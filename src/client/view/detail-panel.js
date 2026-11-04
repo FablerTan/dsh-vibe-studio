@@ -69,12 +69,12 @@ function DetailPanel(props) {
   const detailSource = props.detail
   const state = detailSource.state
   const requestedPath = asString(detailSource.path)
-  // 刚点了另一张卡、effect 还没跑时：上一次的详情不能冒充这一次（先当加载中）。
-  const loaded = state.detail
-  const wrongPath = loaded !== null && loaded !== undefined && requestedPath !== '' && loaded.path !== requestedPath
-  const detail = wrongPath ? null : loaded
-  const failure = wrongPath ? null : (state.error !== null && state.error !== undefined ? state.error : null)
-  const loading = state.phase === 'loading' || state.phase === 'idle' || wrongPath
+  // state.path 是「这份状态对应的请求路径」：不一致说明 effect 还没跑（刚点卡）或正在换项目，
+  // 此时旧项目的 detail / error 都不能冒充当前请求——先当加载中。
+  const pendingPath = asString(state.path) !== requestedPath
+  const detail = pendingPath ? null : state.detail
+  const failure = pendingPath ? null : (state.error !== null && state.error !== undefined ? state.error : null)
+  const loading = pendingPath || state.phase === 'loading' || state.phase === 'idle'
   const refreshing = state.phase === 'refreshing'
   const manifest = detail === null || detail === undefined ? null : detail.manifest
   const stateMeta = detailStateOf(detail)

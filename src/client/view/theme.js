@@ -131,16 +131,22 @@ const STYLES = `
   padding: 0;
   list-style: none;
 }
+.vibe-card-item { display: flex; min-width: 0; }
 .vibe-card {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  width: 100%;
   min-width: 0;
   padding: 14px 16px;
   border: 0.5px solid var(--dsw-alias-settings-card-stroke, #fff3);
   border-radius: var(--dsw-radius-xl, 20px);
   background: var(--dsw-alias-settings-card-fill, #2c2c2e);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font: inherit;
+  text-align: left;
+  appearance: none;
   cursor: pointer;
   transition: border-color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1)),
     background var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));

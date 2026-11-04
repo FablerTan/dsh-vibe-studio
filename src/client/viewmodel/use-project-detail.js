@@ -2,8 +2,9 @@
  * dsh-vibe-studio — client ViewModel：项目详情子页状态（R-12）
  *
  * 只经 Model 取数（fetchProjectDetail → GET /project?path=，只读），不直接发网络请求、不碰 DOM。
- * 状态机：idle（未选项目）→ loading → ready | error；刷新时保留旧数据（refreshing），避免闪屏。
- * 路径变化即重新拉取；返回主页不清空（再次打开同一项目由 app.js 显式 reload，见 openProject）。
+ * 状态机：idle（未选项目）→ loading → ready | error；同一路径刷新时保留旧数据（refreshing），
+ * **路径一变就丢弃旧项目的 detail**：否则新项目读取失败时，视图会把「旧数据 + 新路径」判成加载中。
+ * 返回的 state 里带 path，视图据此判断「这份数据是不是当前请求的」。
  */
 
 /**
@@ -13,33 +14,42 @@ function useProjectDetail(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}
   const path = asString(settings.path).trim()
   const fetchImpl = settings.fetchImpl
-  const [state, setState] = useState({ phase: 'idle', detail: null, error: null })
+  const [state, setState] = useState({ path: '', phase: 'idle', detail: null, error: null })
   const abortRef = useRef(null)
 
   const load = useCallback(async () => {
     if (path === '') {
-      setState({ phase: 'idle', detail: null, error: null })
+      setState({ path: '', phase: 'idle', detail: null, error: null })
       return
     }
     const previous = abortRef.current
     if (previous !== null && previous !== undefined && typeof previous.abort === 'function') previous.abort()
     const controller = typeof AbortController === 'function' ? new AbortController() : null
     abortRef.current = controller
-    setState((current) => ({
-      phase: current.detail === null ? 'loading' : 'refreshing',
-      detail: current.detail,
-      error: null,
-    }))
+    setState((current) => {
+      const sameProject = current.path === path
+      return {
+        path,
+        phase: sameProject && current.detail !== null ? 'refreshing' : 'loading',
+        detail: sameProject ? current.detail : null,
+        error: null,
+      }
+    })
     try {
       const detail = await fetchProjectDetail({
         path,
         fetchImpl,
         ...(controller === null ? {} : { signal: controller.signal }),
       })
-      setState({ phase: 'ready', detail, error: null })
+      setState({ path, phase: 'ready', detail, error: null })
     } catch (error) {
       if (error !== null && typeof error === 'object' && error.name === 'AbortError') return
-      setState((current) => ({ phase: 'error', detail: current.detail, error }))
+      setState((current) => ({
+        path,
+        phase: 'error',
+        detail: current.path === path ? current.detail : null,
+        error,
+      }))
     }
   }, [path, fetchImpl])
 

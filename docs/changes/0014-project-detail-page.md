@@ -103,7 +103,7 @@ roadmap 登记为 R-12：**现在做元信息；结构 / 流程可视化后置�
 - `node scripts/build-client.mjs`：三个新源文件登记进 `SOURCES`，产物重建；
 - `node scripts/probe-client.mjs`：90 项断言，第 21 节覆盖——Model 归一化 / 状态口径；点卡进详情只发 GET
   （无 `/run`）；元信息与差异预览可见；刷新再拉一次；转纳管预填路径且不写；返回看板；
-  plan=null 展示 host warning；读取失败错误态 + 重试成功；
+  plan=null 展示 host warning；**切换项目后读取失败不卡 loading**（错误态 + 刷新 / 重试）且重试成功；
 - `node scripts/probe-host.mjs`：54 项断言（host 零改动，应保持全绿）；
 - `node scripts/check-docs.mjs`：文档配对 / 索引 / 链接 / 版本一致。
 
@@ -130,4 +130,9 @@ roadmap 登记为 R-12：**现在做元信息；结构 / 流程可视化后置�
   `openProject` / `goAdoptFor`；`ProjectCard` 整卡可点；`build-client.mjs` 登记 3 个新源文件。
 - host **零改动**：路由仍 5 条，`GET /project` 形状不变；详情页是该读面的新消费者。
 - 探针：client 82 → **90** 项（新增第 21 节 8 项），host 54 项不变；`pnpm check` 全绿。
-- 与提案的偏差：无。遗留：结构 / 流程可视化、最近一次检查结果（需要 check 能力）仍属候选。
+- 独立复核（verifier）发现一处 P1：**切换项目后若详情请求失败，会因沿用上一个项目的 detail 而永久停在 loading**；
+  已修——`useProjectDetail` 的 state 带上请求路径 `path`，路径变化即丢弃旧 detail / error，视图按
+  `state.path === 当前路径` 判定数据归属；同时把卡片改为 `li > 原生 button`（恢复列表语义 + 原生键盘），
+  并补了两条回归断言（同路径重开重新拉取、切换项目失败 → 错误态 + 重试）。计数仍为 90。
+- 与提案的偏差：无（复核修复属同一能力的缺陷修正）。遗留：结构 / 流程可视化、最近一次检查结果
+  （需要 check 能力）、`pnpm check` 在提交后默认比对空集（按 `--base HEAD~1` 复核）仍属工具改进候选。

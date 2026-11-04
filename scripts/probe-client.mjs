@@ -701,8 +701,9 @@ console.log('11. 渲染主页')
     assert.ok(text.includes('最近'))
     ok('卡片渲染显示名 / 模板 / 绝对路径 / 状态，最近创建的项目带「最近」标记')
 
-    assert.deepEqual(buttonLabels(nodes), ['刷新', '新建项目', '纳管已有项目'])
-    ok('右上角按钮：刷新 / 新建项目 / 纳管已有项目')
+    const pageButtons = buttonsOf(nodes).filter((node) => typeof node.props['data-vibe-project'] !== 'string')
+    assert.deepEqual(pageButtons.map((node) => textOf(flatten(node.children))), ['刷新', '新建项目', '纳管已有项目'])
+    ok('右上角按钮：刷新 / 新建项目 / 纳管已有项目（项目卡本身是可点按钮，不混进页头按钮）')
 
     const createButton = buttonByLabel(nodes, '新建项目')
     assert.equal(typeof createButton.props.onClick, 'function')
@@ -1838,7 +1839,11 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   const calls = []
   let detailOk = true
   globalThis.fetch = async (url, init) => {
-    calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+    calls.push({
+      url,
+      method: init !== undefined && typeof init.method === 'string' ? init.method : 'GET',
+      body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null,
+    })
     if (url === '/dsh-vibe-studio/projects') {
       return responseOf({
         parent: '/tmp/vibe-projects',
@@ -1864,7 +1869,9 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   let nodes = flatten(await settle(harness, renderFn))
   const card = nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path)
   assert.ok(card !== undefined, '主页项目卡应带 data-vibe-project（可点进详情）')
-  assert.equal(card.props.role, 'button')
+  // 卡片本体是原生 <button>：Enter / 空格由浏览器原生支持（列表语义留在外层 <li>）。
+  assert.equal(card.type, 'button')
+  assert.equal(card.props.type, 'button')
   assert.equal(typeof card.props.onClick, 'function')
   card.props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
@@ -1886,6 +1893,7 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   assert.ok(text.includes('已有 .git + 已有 hook'))
   assert.ok(text.includes('计划摘要：digest-detai'))
   assert.equal(calls.some((call) => call.url === '/dsh-vibe-studio/run'), false)
+  assert.ok(calls.every((call) => call.method === 'GET' && call.body === null), '详情页只允许无 body 的 GET')
   ok('详情页只读差异预览：补齐统计 / 文件树 / manifest 与 git 动作；全程零写请求（INV-5）')
 
   const before = calls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?')).length
@@ -1905,7 +1913,13 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   buttonByLabel(nodes, '返回看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   assert.equal(titleOf(nodes), 'Vibe Studio')
-  ok('纳管子页 / 详情页都能返回看板（单一入口下的页面切换）')
+  const reopenBefore = calls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?')).length
+  nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  const reopenAfter = calls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?')).length
+  assert.equal(titleOf(nodes), '项目详情')
+  assert.equal(reopenAfter, reopenBefore + 1, '同一项目再次打开应重新只读拉取')
+  ok('纳管子页 / 详情页都能返回看板；再次点同一张卡会重新只读拉取（不复用旧详情）')
 
   // —— 计划不可用：原样展示 host warning，元信息仍可读 ——
   globalThis.fetch = async (url) => {
@@ -1937,15 +1951,32 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
   ok('计划不可用（plan=null）：原样展示 host warning，元信息仍可读')
 
-  // —— 读取失败：错误态 + 重试；重试成功后正常渲染 ——
-  detailOk = false
+  // —— 切换项目时读取失败：错误态 + 刷新 / 重试；重试成功后显示新项目（P1 回归）——
+  const otherProject = {
+    id: 'other-plugin',
+    path: '/tmp/vibe-projects/other-plugin',
+    dirName: 'other-plugin',
+    displayName: '另一个插件',
+    template: 'dsh-plugin',
+    state: 'ready',
+  }
+  const otherDetail = {
+    ...detailPayload,
+    path: otherProject.path,
+    dirName: 'other-plugin',
+    manifest: { ...detailPayload.manifest, id: 'other-plugin', displayName: '另一个插件' },
+    plan: { ...detailPayload.plan, id: 'other-plugin', displayName: '另一个插件', target: otherProject.path },
+  }
+  let otherOk = false
   globalThis.fetch = async (url) => {
-    calls.push({ url, body: null })
     if (url === '/dsh-vibe-studio/projects') {
-      return responseOf({ parent: '/tmp/vibe-projects', projects: [project], candidates: [], warnings: [] })
+      return responseOf({ parent: '/tmp/vibe-projects', projects: [project, otherProject], candidates: [], warnings: [] })
     }
     if (url.startsWith('/dsh-vibe-studio/project?')) {
-      if (!detailOk) throw new Error('offline')
+      if (url.includes(encodeURIComponent(otherProject.path))) {
+        if (!otherOk) throw new Error('offline')
+        return responseOf(otherDetail)
+      }
       return responseOf(detailPayload)
     }
     throw new Error('未预期的请求：' + url)
@@ -1955,20 +1986,26 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   const hFail = harnessFail.runtime.createElement
   const renderFail = () => harnessFail.render(hFail(viewFail.__internals.StudioPanel))
   let nodesFail = flatten(await settle(harnessFail, renderFail))
-  const cardFail = nodesFail.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path)
-  cardFail.props.onClick()
+  // 先成功打开 A（让 state 里留着一份旧项目的 detail），再切到读取失败的 B。
+  nodesFail.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
+  nodesFail = flatten(await settleAfter(harnessFail, renderFail, 100))
+  assert.equal(titleOf(nodesFail), '项目详情')
+  buttonByLabel(nodesFail, '返回看板').props.onClick()
+  nodesFail = flatten(await settle(harnessFail, renderFail))
+  nodesFail.find((node) => node.props !== undefined && node.props['data-vibe-project'] === otherProject.path).props.onClick()
   nodesFail = flatten(await settleAfter(harnessFail, renderFail, 100))
   let textFail = textOf(nodesFail)
-  assert.ok(textFail.includes('读不到项目详情'))
+  assert.ok(textFail.includes('读不到项目详情'), '实际渲染：' + textFail)
   assert.ok(textFail.includes('插件 host 半身不可达'))
   assert.ok(textFail.includes('重试'))
-  detailOk = true
+  assert.equal(buttonByLabel(nodesFail, '刷新').props.disabled, false, '错误态下刷新按钮必须可用')
+  otherOk = true
   buttonByLabel(nodesFail, '重试').props.onClick()
   nodesFail = flatten(await settleAfter(harnessFail, renderFail, 100))
   textFail = textOf(nodesFail)
   assert.equal(titleOf(nodesFail), '项目详情')
-  assert.ok(textFail.includes('演示插件'))
-  ok('详情读取失败 → 错误态 + 重试；重试成功后正常渲染（缺 host 不白屏）')
+  assert.ok(textFail.includes('另一个插件'))
+  ok('切换到读取失败的项目 → 错误态 + 可刷新 / 重试（不会卡在 loading）；重试成功后显示新项目')
 
   globalThis.fetch = originalFetch
 }

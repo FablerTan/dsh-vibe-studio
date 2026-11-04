@@ -67,43 +67,37 @@ function Icon(props) {
 
 /**
  * 一张项目卡：显示名 / 模板与 id / 绝对路径 / 状态；最近创建或纳管的带「最近」标记。
- * 整卡可点（键盘 Enter / 空格同样有效）→ 打开项目详情子页（R-12）；
- * View 只发「打开某个路径」的意图，取数与页面切换由组合根 / ViewModel 负责。
+ * 卡片本体是原生 <button>（列表语义留在外层 <li>）→ 打开项目详情子页（R-12），
+ * Enter / 空格由 button 原生处理；View 只发「打开某个路径」的意图，取数与页面切换由组合根 / ViewModel 负责。
  */
 function ProjectCard(props) {
   const project = props.project
   const meta = stateMeta(project.state)
-  const open = () => {
-    if (typeof props.onOpen === 'function') props.onOpen(project.path)
-  }
-  return h('li', {
-    className: 'vibe-card',
-    role: 'button',
-    tabIndex: 0,
-    title: '查看项目详情',
-    'aria-label': '查看项目详情：' + project.displayName,
-    'data-vibe-project': project.path,
-    onClick: open,
-    onKeyDown(event) {
-      const key = event !== null && typeof event === 'object' ? event.key : ''
-      if (key !== 'Enter' && key !== ' ') return
-      if (event !== null && typeof event === 'object' && typeof event.preventDefault === 'function') event.preventDefault()
-      open()
+  return h('li', { className: 'vibe-card-item' },
+    h('button', {
+      type: 'button',
+      className: 'vibe-card',
+      title: '查看项目详情',
+      'aria-label': '查看项目详情：' + project.displayName,
+      'data-vibe-project': project.path,
+      onClick() {
+        if (typeof props.onOpen === 'function') props.onOpen(project.path)
+      },
     },
-  },
-    h('div', { className: 'vibe-card-top' },
-      h('div', { className: 'vibe-card-name', title: project.displayName }, project.displayName),
-      project.recent === true
-        ? h(Badge, { tone: 'muted', title: '最近创建或纳管（来自本机缓存；配置扫描目录后可长期列出）' }, '最近')
-        : null,
-      h(Badge, { tone: meta.tone, title: '项目状态：' + meta.label }, meta.label),
+      h('div', { className: 'vibe-card-top' },
+        h('div', { className: 'vibe-card-name', title: project.displayName }, project.displayName),
+        project.recent === true
+          ? h(Badge, { tone: 'muted', title: '最近创建或纳管（来自本机缓存；配置扫描目录后可长期列出）' }, '最近')
+          : null,
+        h(Badge, { tone: meta.tone, title: '项目状态：' + meta.label }, meta.label),
+      ),
+      h('div', { className: 'vibe-card-meta' },
+        h('span', { className: 'vibe-mono' }, project.template === '' ? '未知模板' : project.template),
+        h('span', { 'aria-hidden': 'true' }, '·'),
+        h('code', { className: 'vibe-code' }, project.id),
+      ),
+      h('div', { className: 'vibe-card-path', title: project.path }, project.path),
     ),
-    h('div', { className: 'vibe-card-meta' },
-      h('span', { className: 'vibe-mono' }, project.template === '' ? '未知模板' : project.template),
-      h('span', { 'aria-hidden': 'true' }, '·'),
-      h('code', { className: 'vibe-code' }, project.id),
-    ),
-    h('div', { className: 'vibe-card-path', title: project.path }, project.path),
   )
 }
 
