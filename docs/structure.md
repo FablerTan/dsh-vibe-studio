@@ -1,0 +1,110 @@
+# 结构约束 — dsh-project-init
+
+> 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
+> 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
+>
+> 版本基线：v0.2.0（2026-11-04）。
+
+## 1. 为什么要有这份约束
+
+插件是空的（v0.1.0 只有一个 `name` + 空 `apply`），但「新代码往哪放」必须现在定死，
+否则 v1 实现时会把工具定义、HTTP 路由、脚手架调用、UI 状态全堆进一两个入口文件。
+本插件刻意做成 **源码（`src/`）与产物（`lib/`）分离**：现在手写源码在 `src/`，等 client
+需要 JSX 时接构建链，产物才进 `lib/`，路径与纪律都不用再搬家。
+
+## 2. 目标布局
+
+```
+dsh-project-init/
+├── package.json          # 包元数据；main / exports 指向 src/（接构建后改指 lib/）
+├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
+├── src/                  # 手写源码（唯一源码位置）
+│   ├── index.js          # host 组合根：export name + apply(ctx)
+│   ├── client.js         # client 组合根（过渡态：手写 ModuleLoader 壳）
+│   ├── host/             # 预留（按需新建，见 §3）
+│   │   ├── controller/   # C：工具 schema、入参校验、错误信封、流程编排
+│   │   └── model/        # M：领域模型、外部脚手架调用、文件树 / 日志等适配
+│   └── client/           # 预留（按需新建，见 §3）
+│       ├── model/        # M：状态形状、纯逻辑、HTTP 适配
+│       ├── viewmodel/    # VM：呈现态与动作（hooks / store），无 JSX
+│       └── view/         # V：React 组件与样式
+├── lib/                  # 构建产物预留目录（当前为空，不放手写源码）
+├── docs/                 # 长期文档：一文档一主题，kebab-case
+│   └── structure.md      # 本文件
+├── scripts/              # 自检 / 工具脚本
+│   └── check-docs.mjs    # 文档 ↔ 源码配对 + 版本一致校验（pnpm check 的一环）
+├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
+├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
+└── .gitignore
+```
+
+**尚未建立、出现时同步登记**：`openspec/`、`.agents/skills/`（openspec 工作流副本）、
+`locale/{en,zh}.json`、`icon.svg`、`tests/`、`vite.config.ts`、`tsconfig.json`。
+
+## 3. 分层与依赖方向（实现 v1 起强制执行）
+
+客户端的 MVVM、host 的 MVC（只取 M + C），与仓库内 `self-made/dsh-image-studio/` 同构：
+
+```
+View ──▶ ViewModel ──▶ Model            (client, MVVM)
+        Controller ──▶ Model            (host, MVC 的 M + C)
+        组合根 ──▶ 以上各层               (装配，不含业务逻辑)
+```
+
+| 层 | 放什么 | 禁止 |
+|---|---|---|
+| Model | 类型 / 状态形状、纯函数、脚手架命令行构造、HTTP / 宿主适配 | JSX、React、`ctx` / slot、DOM |
+| ViewModel | 把 Model 数据转成呈现态、暴露动作、loading / error、订阅 | JSX、直接操作 DOM、直接发网络请求、直接注册 slot |
+| View | React 组件、样式、可访问性 | 业务逻辑、网络请求、直接读写宿主服务 |
+| Controller（host） | 工具 schema、入参校验、错误信封、调用 Model | 把脚手架细节写进工具定义、把业务逻辑塞进 `execute` |
+| 组合根 | 插件契约（`name` / `apply`）、注册与销毁、依赖装配 | 承载任何业务逻辑 |
+
+- **落位四问**：与 UI 无关且可单测 → Model；描述界面呈现态 / 用户能做什么 → ViewModel；
+  只负责画出来 → View；模型可见的工具入口 / 校验 / 错误信封 → host Controller；启动装配 → 组合根。
+- **依赖单向**，禁止逆向 import；层间只经显式导出通信，不 import 别人的内部私有模块。
+- **过渡态允许**：当前两个入口都是单文件 + 极少逻辑，这是允许的过渡态——**新增逻辑按上表落位，
+  不要继续堆进入口**；文件长大到需要拆分时再拆，不为分层而分层。
+
+## 4. 目录职责约定（速查）
+
+| 目录 | 用途 | 硬性规则 |
+|---|---|---|
+| `src/` | 全部手写源码 | 唯一源码位置；不生成产物；不出现构建中间物 |
+| `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
+| `docs/` | 长期文档 | 一文档一主题；每次新增文档在 README「文档索引」登记一行 |
+| `scripts/` | 自检、构建、探针 | 零第三方依赖优先；脚本自身改动也要同步 AGENTS.md 的验收说明 |
+
+## 5. 命名与文件约定
+
+- 文件名统一 kebab-case（`job-runner.js`、`project-catalog.js`）；入口文件例外：
+  `src/index.js`（host 组合根）、`src/client.js`（client 组合根）。
+- 一个文件一个主职责；层目录内可按领域再分子目录（如 `src/host/model/scaffold/`）。
+- 导出一个 React 组件的文件用 PascalCase 且与组件同名（`InitPanel.tsx`）。
+- 注释与文档用中文，标识符用英文（与仓库其他插件一致）。
+
+## 6. 依赖与产物纪律
+
+- **零运行时外部依赖**：插件从仓库目录链接加载，`lib/` 必须自包含；host 只用 `node:` 内置模块。
+- client 需要的宿主能力（runtime / locale / ui-slots）由 `package.json` 的 `dsh.client.inject`
+  声明，经 ModuleLoader `require` 取得，**不打包宿主包**（避免双实例）。
+- 接 Vite 后：`src/client.tsx` → `lib/client.js`（`scripts/wrap-client.mjs` 包裹）；此时
+  把 `package.json` 的 `exports["./client"]` 改指 `lib/client.js`，并在 `scripts/check-docs.mjs`
+  的 `GENERATED` 里登记该产物（产物不参与文档配对）。
+- **永不 crash boot**：`apply(ctx)` 取不到服务 / slot 时静默返回。
+
+## 7. 迁移路线（何时动谁）
+
+1. **现在（v0.2.0）**：源码在 `src/`，`lib/` 空置，`main` / `exports` 指向 `src/`；无构建链。
+2. **实现 v1 时**：新增业务逻辑按 §3 落位到 `src/host/**`、`src/client/**`；入口只做装配。
+3. **client 需要 JSX / TS 时**：`src/client.js` 迁为 `src/client.tsx`，补 `vite.config.ts`、
+   `tsconfig.json`、`scripts/wrap-client.mjs`；产物落 `lib/client.js`，改 `exports` 与 `files`。
+4. **host 需要构建时**（可选）：`main` 改指 `lib/index.js`，产物同样提交。
+
+每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
+
+## 8. 自检
+
+```bash
+pnpm check                      # node --check src/*.js + 文档↔源码配对 + 版本一致
+node scripts/check-docs.mjs --allow   # 确属纯代码微调时显式豁免（commit message 写理由）
+```

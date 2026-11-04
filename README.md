@@ -2,8 +2,10 @@
 
 DSH 的**项目初始化面板**插件（自制，独立 git 仓；host + client 双半身）。
 
-> **状态：v0.1.0 空骨架，功能未实现**（2026-11-04 初始化，工程形态参照
-> `self-made/dsh-obsidian-bridge/`：手写 `lib/`，无构建链路、无 openspec）。
+> **状态：v0.2.0 空骨架，功能未实现**（2026-11-04 初始化）。
+> v0.2.0 已落地结构约束：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
+> `pnpm check` 闸门就位；接口与面板在 v1 落地。工程形态对齐兄弟插件
+> `self-made/dsh-image-studio/`、`self-made/dsh-live-preview/` 的「源码 / 产物分离」。
 
 ## 这个插件要做什么（规划）
 
@@ -49,19 +51,42 @@ dsh plugin --profile <name> remove dsh-project-init
 
 ```
 dsh-project-init/
-├── package.json          # name + dsh.bundle.patch + dsh.client（link 加载的必要元数据）
+├── package.json          # name + main / exports（指向 src/）+ dsh.bundle.patch + dsh.client
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
-├── lib/
-│   ├── index.js          # host 半身（空骨架：只导出 name / apply）
-│   └── client.js         # client 半身（手写 ModuleLoader 注册壳，未占座位）
+├── src/                  # 全部手写源码（唯一源码位置）
+│   ├── index.js          # host 组合根：export name + apply(ctx)
+│   └── client.js         # client 组合根：手写 ModuleLoader 注册壳（过渡态）
+├── lib/                  # 构建产物预留目录（当前为空，不放手写源码）
+├── docs/                 # 长期文档：structure.md（结构约束单一来源）
+├── scripts/              # check-docs.mjs（文档↔源码配对 + 版本一致）
+├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
 ```
 
-规划中、尚未落地的文件：`docs/`（长期文档）、`locale/{en,zh}.json`、`icon.svg`；
-client 半身需要 JSX 时再接构建链路（参照 `self-made/dsh-live-preview/`）。
+规划中、尚未落地：`openspec/`、`.agents/skills/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`；
+client 半身需要 JSX 时接 Vite 构建链（`src/client.tsx` → `lib/client.js`，路径与纪律见
+[`docs/structure.md`](./docs/structure.md) §7）。
+
+## 文档索引
+
+| 文档 | 内容 |
+| --- | --- |
+| [`docs/structure.md`](./docs/structure.md) | 目录布局、分层与依赖方向（MVVM / MVC）、产物边界、迁移路线、自检 |
+| [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
+| [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |
+| [`../../docs/dsh-ui-render-tree.md`](../../docs/dsh-ui-render-tree.md) | 渲染树 / UI 选座速查（面板占座时先读） |
+
+## 开发
+
+```bash
+pnpm check     # 语法检查（src/index.js、src/client.js）+ 文档↔源码配对 + 版本一致
+```
 
 ## 版本历史
 
+- **v0.2.0**（2026-11-04）：结构约束落地——手写源码迁入 `src/`，`lib/` 改为构建产物预留目录，
+  新增 `docs/structure.md`、`AGENTS.md`、`scripts/check-docs.mjs` 与 `pnpm check` 闸门；
+  无功能实现。
 - **v0.1.0**（2026-11-04）：初始化空骨架——bundle 元数据、host / client 空入口。
   无功能实现。

@@ -1,0 +1,88 @@
+# AGENTS.md — dsh-project-init 开发纪律
+
+> 供 AI 代理与人类开发者共用：**在本插件里动手前先读本文件**。
+> 本文件只放**本插件自己的入口与硬性纪律**（各目录用途、文档在哪、改完怎么验收）；
+> 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
+>
+> 本插件是：DSH 的**项目初始化面板**插件（host + client 双半身）。
+> 当前 **v0.2.0 空骨架**：结构约束已落地，功能未实现。
+
+## 0. 各目录 / 文件用途（快速地图）
+
+| 路径 | 用途 | 规则 / 当前状态 |
+|---|---|---|
+| `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
+| `src/index.js` | host 组合根：`export const name` + `apply(ctx)` | 只做装配，不堆业务逻辑；空骨架 |
+| `src/client.js` | client 组合根：手写 ModuleLoader 注册壳 | 过渡态；接 Vite 后迁 `src/client.tsx`，产物 `lib/client.js` |
+| `src/host/` | 预留：`controller/`（工具 schema、校验、错误信封、编排）+ `model/`（领域模型、脚手架调用 / 文件树 / 日志适配） | v1 需要时按 [`docs/structure.md`](./docs/structure.md) §3 新建 |
+| `src/client/` | 预留：`model/` + `viewmodel/` + `view/`（MVVM） | 接 React 后按 §3 新建 |
+| `lib/` | **构建产物预留目录** | 当前为空（仅 `README.md` 说明）；**不手写**，接构建后产物放这里并随源码提交 |
+| `docs/` | 长期文档，一文档一主题（kebab-case） | 结构约束的单一来源是 [`docs/structure.md`](./docs/structure.md)；新增文档在 README「文档索引」登记 |
+| `scripts/` | 自检 / 工具脚本 | 现在只有 `check-docs.mjs`；接构建链后放 `wrap-client.mjs` 等 |
+| `package.json` | 包元数据与装配面 | `main` / `exports` 指向 `src/`；`dsh.bundle.patch` + `dsh.client`；`scripts.check` 是闸门 |
+| `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 配置项（`projectParent` 等）v1 再写入 `config` 段 |
+| `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |
+| `README.md` | 总览 / 用法 / 激活 / 结构 / 文档索引 / 版本历史 | 行为与版本变化必须同变更更新 |
+| `AGENTS.md` | 本文件：入口与硬性纪律 | 结构 / 验收方式变化时同变更更新 |
+
+**尚未建立、出现时在本表登记**：`openspec/`、`.agents/skills/`（openspec 工作流副本）、
+`locale/{en,zh}.json`、`icon.svg`、`tests/`、`vite.config.ts`、`tsconfig.json`。
+
+## 1. 文档在哪、各写什么（文档优先：先读后写）
+
+| 用途 | 位置 | 何时看 |
+|---|---|---|
+| 本插件总览 / 用法 / 激活 / 结构 / 版本历史 | [`README.md`](./README.md) | 任何任务第一步 |
+| 目录布局 / 分层与依赖方向 / 迁移路线 | [`docs/structure.md`](./docs/structure.md) | 新增文件、拆目录、接构建链前 |
+| 机制细节 / 设计取舍 / 已知问题 | `docs/`（一文档一主题，kebab-case） | 读写机制、改行为前 |
+| 入口与硬性纪律 | 本文件 | 动手前 |
+| 仓库纪律 / 范围约束 / 提交纪律 / 链接加载 | 上级 [`../../AGENTS.md`](../../AGENTS.md) | 跨插件协作、装入 profile 前 |
+| 渲染树 / UI 选座 / 工程形态 | 上级 [`../../docs/`](../../docs/) | 选 slot、搭骨架时 |
+| 正式需求规格（SHALL 语义） | `openspec/specs/`（**尚未初始化**） | v1 需求成型后按仓库技能补 openspec，不手抄 |
+
+- 探索顺序固定为 **文档 → 规格 → 源码**；文档与代码冲突时以代码 / 单一实现源为准，并**顺手修正腐化文档**。
+- 新增文档时在 `README.md` 的「文档索引」登记一行（路径 + 一句话描述），**不在插件根目录放散文件**。
+
+## 2. 硬性纪律
+
+1. **结构**：`src/` 是唯一手写源码位置，`lib/` 只放构建产物（当前空置）；新代码按
+   [`docs/structure.md`](./docs/structure.md) §3 落层，**不要继续堆进入口文件**；
+   文件名 kebab-case（入口 `index.js` / `client.js` 例外）。改布局时**先改 `docs/structure.md`**。
+2. **文档同步**：改了行为 / 交互 / 工具 schema / 版本号 / 装配面 → 在**同一次变更**里同步
+   `README.md`（版本历史）与 `docs/` 对应文档，不留「先写代码、文档后补」的债。
+3. **提交前跑 `pnpm check`**：闸门 = `node --check src/index.js` + `node --check src/client.js`
+   + `node scripts/check-docs.mjs`（文档↔源码配对：改了源码 / 装配面却没同步 README 或
+   `docs/` 即失败；外加 package.json 版本必须出现在 README）。任一环红 = 未完成，修到全绿再提交。
+   确属纯代码微调要豁免配对，用 `node scripts/check-docs.mjs --allow` 并在 commit message 写明理由。
+4. **零外部依赖 / 永不 crash boot**：`lib/` 必须自包含；host 只用 `node:` 内置模块；
+   `apply(ctx)` 取不到服务 / slot 时**静默返回**，绝不抛错。
+5. **提交纪律**：Conventional Commits、中文 subject（`<主题>: <一句话描述>`）；
+   每完成一个操作就在**本插件自己的 git 仓**提交（`git add -A && git commit`），不要攒大提交。
+6. **不自行 kill / 重启 DSH**：装配 / 依赖加载类改动在交付说明标注「需要用户重启该 profile 的 GUI」。
+7. **范围**：上级仓库当前只做文档梳理与空骨架；实现功能前先落文档 / 规格，或由用户显式解除约束。
+8. **产物与源码分离**：`lib/` 里的文件由 `scripts/` 生成（接构建后），不从 `lib/` 反向手写；
+   产物随源码一起提交（插件通过 `link:` 从仓库目录加载）。
+
+## 3. 自检 / 验收（改完跑一遍）
+
+```bash
+pnpm check                       # 语法 + 文档配对 + 版本一致
+node --check src/index.js && node --check src/client.js
+node -e "import('./src/index.js').then(m => console.log(m.name))"   # 应输出 dsh-project-init
+git status --short               # 确认没有把源码写进 lib/、没有未同步文档
+```
+
+结构抽查（目录建起来后才有输出；有输出即违反 §3 依赖方向，需修）：
+
+```bash
+grep -rn "react" src/client/model/ 2>/dev/null            # 应为空：Model 不碰 React
+grep -rnE "from '.*(view|viewmodel)" src/client/model/ 2>/dev/null   # 应为空：Model 不依赖上层
+```
+
+## 4. 参考
+
+- 仓库纪律与范围：[`../../AGENTS.md`](../../AGENTS.md)
+- 本插件结构约束：[`docs/structure.md`](./docs/structure.md)
+- 分层 / 构建链活样例：`self-made/dsh-image-studio/`（MVVM + MVC）、
+  `self-made/dsh-live-preview/`（Vite + wrap-client）、`self-made/dsh-web-client/`（工程形态基线）
+- 渲染树 / 选座：`../../docs/dsh-ui-render-tree.md`
