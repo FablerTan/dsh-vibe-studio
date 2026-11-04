@@ -141,6 +141,19 @@ const STYLES = `
   border: 0.5px solid var(--dsw-alias-settings-card-stroke, #fff3);
   border-radius: var(--dsw-radius-xl, 20px);
   background: var(--dsw-alias-settings-card-fill, #2c2c2e);
+  cursor: pointer;
+  transition: border-color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1)),
+    background var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
+}
+@media (hover: hover) {
+  .vibe-card:hover {
+    border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 45%, transparent);
+    background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 7%, var(--dsw-alias-settings-card-fill, #2c2c2e));
+  }
+}
+.vibe-card:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #7aaaff));
+  outline-offset: 2px;
 }
 .vibe-card-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .vibe-card-name {

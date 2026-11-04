@@ -65,11 +65,32 @@ function Icon(props) {
   }, paths.map((d, index) => h('path', { key: 'p-' + String(index), d })))
 }
 
-/** 一张项目卡：显示名 / 模板与 id / 绝对路径 / 状态；最近创建或纳管的带「最近」标记。 */
+/**
+ * 一张项目卡：显示名 / 模板与 id / 绝对路径 / 状态；最近创建或纳管的带「最近」标记。
+ * 整卡可点（键盘 Enter / 空格同样有效）→ 打开项目详情子页（R-12）；
+ * View 只发「打开某个路径」的意图，取数与页面切换由组合根 / ViewModel 负责。
+ */
 function ProjectCard(props) {
   const project = props.project
   const meta = stateMeta(project.state)
-  return h('li', { className: 'vibe-card' },
+  const open = () => {
+    if (typeof props.onOpen === 'function') props.onOpen(project.path)
+  }
+  return h('li', {
+    className: 'vibe-card',
+    role: 'button',
+    tabIndex: 0,
+    title: '查看项目详情',
+    'aria-label': '查看项目详情：' + project.displayName,
+    'data-vibe-project': project.path,
+    onClick: open,
+    onKeyDown(event) {
+      const key = event !== null && typeof event === 'object' ? event.key : ''
+      if (key !== 'Enter' && key !== ' ') return
+      if (event !== null && typeof event === 'object' && typeof event.preventDefault === 'function') event.preventDefault()
+      open()
+    },
+  },
     h('div', { className: 'vibe-card-top' },
       h('div', { className: 'vibe-card-name', title: project.displayName }, project.displayName),
       project.recent === true

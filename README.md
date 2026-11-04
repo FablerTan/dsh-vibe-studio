@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.12.0 会话交接（R-11：执行结束自动建会话 + 结构化交接 + 客户端跳转）+ v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.13.0 项目详情子页（R-12：点卡片看元信息 + 只读补齐差异预览，详情页不写盘）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
 > **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
 > + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
@@ -15,12 +15,14 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > 由 `scripts/probe-host.mjs` 的 54 项断言覆盖；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
 > 左栏「工作台」入口、项目卡片看板（最近处理过的项目带「最近」标记）、
 > **创建子页**（模板下拉 + 技能多选 → 填表 → 计划预览 → 执行日志 / 取消）与
-> **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills），
-> 由 `scripts/probe-client.mjs` 的 82 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转全流程的假 React 渲染）。
+> **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills）与
+> **项目详情子页**（点卡片 → manifest 元信息 + 只读补齐差异预览；可刷新、可带路径转纳管），
+> 由 `scripts/probe-client.mjs` 的 90 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转 /
+> 详情页全流程的假 React 渲染）。
 > client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本 `scripts/build-client.mjs` 拼装成 `lib/client.js`
 > （随源码提交）。**v0.11.0 起面板 UI 已统一为 DSH 风格**：样式集中在 `src/client/view/theme.js`，
 > 注入一张插件私有样式表（`vibe-*` 类名），颜色 / 圆角 / 字体跟随宿主 `--dsw-*` 设计令牌
-> （浅色 / 深色自动切换），零新增依赖、无行为变化。项目详情子页仍在 R-12。
+> （浅色 / 深色自动切换），零新增依赖、无行为变化。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
 > `pnpm check` 闸门就位；v0.3.1 新增项目技能
 > [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
@@ -41,12 +43,13 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 - **创建子页**：填基础信息（项目名 / 显示名 / 目标位置）→ 选模板与 skills → 是否启用 git（默认是）
   → 是否写提交前检查 → **计划预览** → 执行并逐行看日志。
 - **纳管子页**：扫描既有项目 → 差异预览 → 非破坏补齐。
-- **项目详情子页**：元信息；结构 / 流程可视化属后续阶段。
+- **项目详情子页**：点卡片查看 manifest 元信息与只读补齐差异预览（v0.13.0 已落地）；
+  结构 / 流程可视化、最近一次检查结果属后续阶段。
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
   投递交接，失败时携带失败阶段与原始 stderr 交给会话兜底。**v0.12.0 已落地**（R-11）：执行结束后
   host 自动建会话并投递结构化交接，成功后客户端自动跳转到该会话。
 
-完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）、创建子页（v0.6.0）、纳管子页（v0.7.0）与会话交接（v0.12.0）已落地，详情子页仍未实现。
+完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）、创建子页（v0.6.0）、纳管子页（v0.7.0）、会话交接（v0.12.0）与项目详情子页（v0.13.0）已落地。
 **为什么叫 studio**：工作台是容器，初始化只是其中一项能力，后续能力在同一入口扩展，
 不再改插件名 / 包名 / 路由前缀；agent 工具保持 `project_init`。
 
@@ -96,6 +99,12 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 装进 profile 并重启该 profile 的 GUI 后，点**左栏「工作台」入口**（`sidebar.panellist`，id `vibe-studio`）
 进入主页看板（页标题「Vibe Studio」）：项目卡片列出显示名 / 模板与 id / 绝对路径 / 状态（就绪 · 需修复）；无项目时给
 「没配扫描目录」或「还没有被管理的项目」两种引导；读取失败给错误说明与「重试」，不白屏。
+
+**点任意项目卡**进入**项目详情子页**（R-12 / v0.13.0；鼠标点击或键盘 Enter / 空格）：展示项目 id / 显示名 /
+模板 / 绝对路径 / 状态 / 创建时间 / 技能 / git 与 hook（来自 manifest），以及**只读**的补齐差异预览
+（复用 `GET /project` 的 adopt 计划：将补齐 / 已有跳过统计、文件树、manifest 与 git 动作、计划摘要、警告）。
+详情页**不写盘**：「刷新」重新只读拉取；「去纳管子页补齐」只把路径预填进纳管子页（真正的补齐仍要先看预览再确认）；
+「返回看板」回主页。读取失败给错误与「重试」，plan 不可用时展示 host 的 warning 且元信息仍可读。
 
 **配置项目父目录**：左栏「插件」→ 打开 `dsh-vibe-studio` → 本 bundle 页面里的
 **「项目父目录（config.projectParent）」**卡片填绝对路径 → **保存**（写回当前 profile 的
@@ -199,9 +208,9 @@ dsh-vibe-studio/
 │   │   ├── controller/   # http.js（信封 / 请求体）· routes.js（5 条路由）· operations.js（operation 层）· session-handover（会话交接适配器）
 │   │   └── model/        # manifest · discover · recent-store（最近项目缓存）· template（含元数据）· template-variables（变量派生）· skills（技能目录）· handover（交接文案）· plan · apply · git · job-table · log-buffer · errors
 │   ├── client/           # client 半身（MVVM 分层，v0.6.0 起）
-│   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 插件配置表单 · 会话交接 · 任务
-│   │   ├── viewmodel/    # hooks：job-tracker（任务轮询）· useDashboard · useCreateWizard · useAdoptWizard
-│   │   ├── view/         # 组件与样式：theme（注入 DSH 令牌样式表，`vibe-*` 类名）· components · dashboard-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
+│   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 项目详情（只读）· 插件配置表单 · 会话交接 · 任务
+│   │   ├── viewmodel/    # hooks：job-tracker（任务轮询）· useDashboard · useProjectDetail · useCreateWizard · useAdoptWizard
+│   │   ├── view/         # 组件与样式：theme（注入 DSH 令牌样式表，`vibe-*` 类名）· components · dashboard-panel · detail-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
 │   │   └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
@@ -215,13 +224,13 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（54 / 82 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（54 / 90 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
 ```
 
-尚未落地：项目详情子页（R-12）、
+尚未落地：项目详情页的结构 / 流程可视化（R-12 候选）、
 Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
 [`docs/structure.md`](./docs/structure.md) §7）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
@@ -251,6 +260,16 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.13.0**（2026-11-05）：**项目详情子页（R-12）**——主页项目卡改为可点（鼠标 / Enter / 空格）→
+  面板内「项目详情」子页：manifest 元信息（id / 显示名 / 模板 / 绝对路径 / 状态 / 创建时间 / 技能 / git 与 hook / schema）+
+  **只读**补齐差异预览（复用 `GET /project?path=` 的 adopt 计划：补齐 / 跳过统计、文件树、manifest 与 git 动作、
+  计划摘要、警告）；「刷新」重新只读拉取，「去纳管子页补齐」只预填路径并切页，「返回看板」回主页。
+  **host 零改动**（路由仍 5 条、`GET /project` 形状不变、详情页不写盘，写盘仍在纳管子页确认补齐）。
+  新增 client `model/project-detail.js`（详情归一化从 `adopt-form.js` 迁出并扩展 manifest 字段）、
+  `viewmodel/use-project-detail.js`、`view/detail-panel.js`；`ProjectCard` 整卡可点；`app.js` 加 `PAGE_DETAIL` 分支。
+  读取失败给错误态 + 重试；plan 不可用（目录在扫描目录之外等）时展示 host warning、元信息仍可读。
+  `scripts/probe-client.mjs` 82 → **90** 项（第 21 节），host 54 项不变，`pnpm check` 全绿。
+  提案 [0014](docs/changes/0014-project-detail-page.md)；**实机验收需用户重启该 profile 的 GUI 后按提案 §8 走一遍。**
 - **v0.12.0**（2026-11-05）：**会话交接（R-11）**——执行结束后由 host 建绑定项目目录的独立 DSH 会话并投递
   结构化交接，客户端成功后自动跳转（提案 [0013](docs/changes/0013-session-handover.md)，路径 A + §9 默认值）。
   host 侧：新增 `src/host/model/handover.js`（成功 / 失败交接文案，纯函数）与

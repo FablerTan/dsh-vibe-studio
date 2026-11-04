@@ -1,0 +1,100 @@
+/**
+ * dsh-vibe-studio — client Model：项目详情（只读，R-12）
+ *
+ * 详情页的数据来自 host 既有的只读路由 `GET /project?path=`（与纳管预览同一条，D2 / D16 风格）：
+ * 目录归属（managed）+ manifest + adopt 差异计划 + warning。**路由集合仍 5 条**，不新增端点。
+ *
+ * 这里只做「归一化 + 展示口径」：manifest 是否可读、模板 / 技能 / git 字段怎么展示；
+ * **不判断目录里有什么、哪些文件要补**——那是 host 引擎的结论（INV-1），面板只展示。
+ */
+
+/** manifest 里的字符串数组（坏条目跳过）。 */
+function detailStringsOf(value) {
+  return Array.isArray(value) ? value.filter((item) => typeof item === 'string' && item.trim() !== '') : []
+}
+
+/**
+ * 详情页状态：以 manifest 是否可读为准（与主页卡片同一判定口径：host 说 managed 才算被管理，INV-10）。
+ * 未知 / 空详情不猜语义，回落「未知」。
+ */
+function detailStateOf(detail) {
+  if (detail === null || detail === undefined) return { label: '未知', tone: 'muted' }
+  // manifest 坏了时 host 的 managed 也是 false，这里先判「有错误」再判「未纳管」，与主页卡片的「需修复」同口径。
+  if (asString(detail.manifestError) !== '') return { label: '需修复', tone: 'warn' }
+  if (detail.managed !== true) return { label: '未纳管', tone: 'muted' }
+  return { label: '就绪', tone: 'ok' }
+}
+
+/** manifest → 详情页展示字段（缺字段给安全默认值，不猜业务语义）。 */
+function normalizeDetailManifest(raw) {
+  const record = asRecord(raw)
+  if (record === undefined) return null
+  const git = asRecord(record.git) ?? {}
+  return {
+    schema: typeof record.schema === 'number' ? record.schema : 0,
+    id: asString(record.id),
+    displayName: asString(record.displayName),
+    template: asString(record.template),
+    skills: detailStringsOf(record.skills),
+    git: { enabled: git.enabled !== false, hooks: detailStringsOf(git.hooks) },
+    createdAt: asString(record.createdAt),
+  }
+}
+
+/**
+ * 归一化 `GET /project?path=` 的详情：目录归属（是否已被管理）+ manifest + 差异计划 + 警告。
+ * plan 为 null 表示 host 无法生成补齐计划（例如目录在扫描目录之外 / 模板缺失）。
+ */
+function normalizeProjectDetail(payload) {
+  const record = asRecord(payload)
+  if (record === undefined) return null
+  return {
+    path: asString(record.path),
+    dirName: asString(record.dirName),
+    managed: record.managed === true,
+    manifestError: asString(record.manifestError),
+    manifest: normalizeDetailManifest(record.manifest),
+    plan: normalizePlan(record.plan),
+    warning: asString(record.warning),
+  }
+}
+
+/** 读目标目录详情与差异计划（只读；INV-5）。 */
+async function fetchProjectDetail(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const path = asString(settings.path).trim()
+  if (path === '') throw apiErrorOf('缺少目标目录路径，无法生成差异计划。', 'INVALID_INPUT')
+  // 预览必须带上「模板 / 技能 / 是否合并 manifest」，否则预览与执行会算出不同摘要（PLAN_STALE）。
+  const query = ['path=' + encodeURIComponent(path)]
+  const template = asString(settings.template).trim()
+  if (template !== '') query.push('template=' + encodeURIComponent(template))
+  const skills = Array.isArray(settings.skills) ? settings.skills.filter((item) => typeof item === 'string' && item !== '') : []
+  if (skills.length > 0) query.push('skills=' + encodeURIComponent(skills.join(',')))
+  if (settings.mergeManifest === true) query.push('mergeManifest=1')
+  const value = await requestEnvelope('/project?' + query.join('&'), {
+    method: 'GET',
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '读取项目详情失败。',
+  })
+  const detail = normalizeProjectDetail(value)
+  if (detail === null) throw apiErrorOf('host 没有返回项目详情；请重试。', 'INVALID_RESPONSE')
+  return detail
+}
+
+/** manifest 的 git 字段 → 一句话（只翻译，不判断状态：是否要 init / 写 hook 由 host 计划给）。 */
+function manifestGitTextOf(manifest) {
+  if (manifest === null || manifest === undefined) return ''
+  if (manifest.git.enabled !== true) return '未启用（不 init、不写 hook）'
+  const hooks = Array.isArray(manifest.git.hooks) ? manifest.git.hooks : []
+  return hooks.length === 0 ? '启用（未声明 hook）' : '启用（hooks: ' + hooks.join(' / ') + '）'
+}
+
+/** 模板 id → 展示文案（label 来自 GET /projects 的只读 templates；未知 id 原样显示）。 */
+function templateTextOf(templates, id) {
+  const templateId = asString(id)
+  const list = Array.isArray(templates) ? templates : []
+  const found = list.find((item) => item !== null && typeof item === 'object' && item.id === templateId)
+  if (templateId === '') return '未知'
+  return found === undefined ? templateId : asString(found.label) + '（' + templateId + '）'
+}

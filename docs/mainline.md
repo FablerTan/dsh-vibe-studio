@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.12.0（2026-11-05，会话交接）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案（Vibe Studio / vibe coding 项目）均已落地**
+> 版本基线：v0.13.0（2026-11-05，项目详情子页）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案（Vibe Studio / vibe coding 项目）均已落地**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
 > 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
 > （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
@@ -23,6 +23,9 @@
 > 2026-11-05 用户「按你默认的执行吧」→ 按 [提案 0013](changes/0013-session-handover.md) 路径 A + 默认值
 > 实施 `R-11` / v0.12.0 会话交接（执行结束建绑定项目目录的会话 + 结构化交接；失败带阶段 / stderr / 日志尾；
 > 客户端自动跳转，缺服务降级不改判任务；见 D23）。
+> 2026-11-05 用户指定「接着做项目详情页吧」→ 按豁免项实施 `R-12` / v0.13.0 项目详情子页
+> （主页卡片可点 → 元信息 + 只读补齐差异预览；复用 `GET /project`，**host 零改动、路由仍 5 条、详情页不写盘**，
+> 写盘仍只在纳管子页的确认补齐；见 D24 与 [提案 0014](changes/0014-project-detail-page.md)）。
 > 细节见 [product-vision.md](product-vision.md)。
 
 ## 1. 当前状态与目标
@@ -51,7 +54,9 @@ v0.11.0 面板 UI 全量改为 DSH 风格（样式集中到 `view/theme.js` 注�
 v0.11.2 主页副标题改为「vibe coding 项目」（R-19，纯文案，页头不再把能力窄化为两类模板，
 见 [提案 0012](changes/0012-subtitle-vibe-coding.md)）；v0.12.0 落地会话交接（R-11）：执行结束
 由 host 建绑定目标目录的会话并投递结构化交接（失败带阶段 + stderr + 日志尾），client 自动跳转、
-缺服务降级且不改判任务（[提案 0013](changes/0013-session-handover.md)，见 D23）。
+缺服务降级且不改判任务（[提案 0013](changes/0013-session-handover.md)，见 D23）；
+v0.13.0 落地项目详情子页（R-12）：点主页项目卡查看 manifest 元信息与**只读**补齐差异预览，
+复用既有 `GET /project`、host 零改动、详情页不写盘（[提案 0014](changes/0014-project-detail-page.md)，见 D24）。
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
 纳管子页 + 项目详情子页。
 
@@ -144,7 +149,8 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
    结构化交接（R-11）✅ v0.12.0（[提案 0013](changes/0013-session-handover.md)：host 收尾建会话 +
    投递结构化交接，client 自动跳转；缺服务降级不改判任务）。
 4. **agent 工具 + 打磨**：`project_init`（与面板共用 operation 层）、locale 双语、错误分级、
-   项目详情页元信息、禁用 / 卸载零残留（L3）；结构可视化与状态记忆属于候选，不占号。
+   禁用 / 卸载零残留（L3）；项目详情页元信息 ✅ v0.13.0（R-12，复用只读 `GET /project`，见 D24）；
+   结构可视化、最近一次检查结果与状态记忆属于候选，不占号。
 
 完成定义（每个能力都适用）：功能可用 + 缺服务可降级 + 自动化与实机验收通过 +
 文档（README / roadmap / mainline 决策 / structure）同步。
@@ -174,8 +180,9 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D19 | **skills 安装与纳管合并（B 加强版）**：技能资产随插件（`src/assets/skills/**` + `catalog.json`），按模板声明落点复制（排除 `data/cache`；Obsidian 另外建 `.dsh/skills` 相对链接），文件零覆盖；纳管**已有 manifest** 的项目默认不动 manifest，仅在用户显式勾选时合并 `skills`（计划标 `update`，摘要覆盖）。 | 2026-11-04，用户选定 B 加强版（[提案 0008](changes/0008-skills-catalog.md)，v0.9.0 已实施） |
 | D20 | **纳管预览参数化**：`GET /project` 增加只读查询参数 `template` / `skills` / `mergeManifest`，让「预览的摘要」与「apply 的摘要」用同一份输入（避免 PLAN_STALE）；路由集合仍 5 条，不新增预览端点 | 2026-11-04，R-4 技能预览需要（提案 0008）；理由：预览与执行必须是同一份计划 |
 | D21 | **配置入口 = DSH 原生设置表单**：`config.projectParent` 的入口放在「插件」页（`plugins.bundle.config`，key = bundle 包名）；host 导出 `Config`（`projectParent: z.string().volatile()`）并声明「自带配置页面」（`settings.configure({auto:false})`），client 经 `ctx.configForms` 读写——保存写回当前 profile 的 Cordis patch，volatile 由 Loader 就地提交，**无需重启 GUI**。不新增插件私有配置文件 / 路由，不产生第二配置来源；`@deepseek-ai/schemastery` 是宿主提供库（peerDependencies，不打包，INV-4 例外）。 | 2026-11-04，R-16（[提案 0009](changes/0009-project-parent-entry.md)）；理由：用户指定入口位置，且只有原生表单既在插件页、又只写 profile 的 `config.projectParent` |
-| D23 | **会话交接 = host 收尾创建 + client 跳转**：`apply` 任务收尾由 host 用 `ctx.sessionController.create({ cwd: 目标目录 })` 建会话并 `prompt` 结构化交接（成功：项目 / 模板 / skills / 统计 / git / manifest / 警告；失败：阶段 + 错误 + 原始 stderr + 日志尾），结果以只读 `handover` 字段进 `state`；client 成功后调 `ctx.uiWorkspace.openSession` 自动跳转（缺服务显示兜底）。交接失败只降级，**不改判任务终态**；`plan` / 取消不交接。 | 2026-11-05，R-11（[提案 0013](changes/0013-session-handover.md)）；理由：D11 的「程序收尾」必须由 host 完成，面板关闭时也要能交接，失败兜底才站得住 |
 | D22 | **UI 样式 = DSH 设计令牌 + 插件私有样式表**：视图样式集中到 `src/client/view/theme.js`，幂等注入一张 `<style data-dsh-vibe-studio-style>`（`document` 缺失 / 注入失败静默跳过）；类名统一 `vibe-*`，颜色 / 圆角 / 字体消费宿主 `--dsw-alias-*` / `--dsw-radius-*` / `--dsh-font-family-code-default` 等变量并带深色 fallback，跟随宿主浅色 / 深色主题；**不引第三方 CSS / 图标包 / UI 组件包，也不 import 宿主私有组件**（零依赖、无版本耦合，INV-2 / INV-4）。 | 2026-11-04，R-17（[提案 0010](changes/0010-dsh-ui-style.md)）；理由：与宿主视觉一致且随主题切换，样式单点集中、可回滚，同时不引入宿主私有组件依赖 |
+| D23 | **会话交接 = host 收尾创建 + client 跳转**：`apply` 任务收尾由 host 用 `ctx.sessionController.create({ cwd: 目标目录 })` 建会话并 `prompt` 结构化交接（成功：项目 / 模板 / skills / 统计 / git / manifest / 警告；失败：阶段 + 错误 + 原始 stderr + 日志尾），结果以只读 `handover` 字段进 `state`；client 成功后调 `ctx.uiWorkspace.openSession` 自动跳转（缺服务显示兜底）。交接失败只降级，**不改判任务终态**；`plan` / 取消不交接。 | 2026-11-05，R-11（[提案 0013](changes/0013-session-handover.md)）；理由：D11 的「程序收尾」必须由 host 完成，面板关闭时也要能交接，失败兜底才站得住 |
+| D24 | **项目详情页 = 复用只读读面 + 页面内只读**：详情子页只消费既有 `GET /project?path=`（manifest + adopt 差异计划），**不新增路由、不改 host 数据面、不在详情页写盘**；入口是主页项目卡（面板内页面切换，左栏仍一个入口）；写盘仍只发生在纳管子页的「确认补齐」。结构 / 流程可视化与「最近一次检查结果」后置（后者需要 check 能力）。 | 2026-11-05，R-12（[提案 0014](changes/0014-project-detail-page.md)）；理由：复用同一份计划口径避免两套差异实现（INV-1），并保持「路由集合 5 条」的既有取舍（D16 / D20） |
 
 ## 5. 走偏红线（做了就要退回）
 
@@ -207,10 +214,12 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   纳管对既有文件零覆盖。
 - **面板**：主页 / 创建 / 纳管 / 详情四页可走完；缺 host / 缺 slot 时静默降级不白屏；
   切语言文案即时更新；执行前必须出现计划与文件树。
-  当前主页看板（R-8）、创建子页（R-9）与纳管子页（R-10）的注册契约（`main` key = `sidebar.panellist` id）、
-  信封解析 / 错误码、空态判定、计划 / 任务 Model、创建与纳管全流程（含预览零写请求、apply 带摘要、
-  计划不可用 / 计划过期的失败态 / 「插件」页配置卡片）与降级，由 `scripts/probe-client.mjs` 断言（78 项，含假 React 渲染），
-  纳入 `pnpm check`；client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
+  当前主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）与项目详情子页（R-12）的注册契约
+  （`main` key = `sidebar.panellist` id）、信封解析 / 错误码、空态判定、计划 / 任务 Model、
+  创建与纳管全流程（含预览零写请求、apply 带摘要、计划不可用 / 计划过期的失败态 / 「插件」页配置卡片）、
+  详情子页（点卡进详情、只读元信息 / 差异预览、刷新 / 转纳管、plan=null 与读取失败的降级）与缺服务降级，
+  由 `scripts/probe-client.mjs` 断言（90 项，含假 React 渲染），纳入 `pnpm check`；
+  client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
 - **一致性**：面板与 `project_init` 工具对同一输入给同一结论（同一 operation 层，INV-7）。
 - **会话交接**：执行结束能创建绑定项目目录的会话并投递结构化交接；失败时交接含失败阶段与原始 stderr。
 - **副作用**：`catalog` / 发现 / `dry-run` / `check` 零写入；创建只写目标项目目录；禁用 / 卸载后无残留。

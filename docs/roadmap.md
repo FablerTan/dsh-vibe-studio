@@ -1,7 +1,7 @@
 # 路线图（需求账本）
 
-> 当前版本 0.12.0（以 `package.json` 为准）· 最后更新 2026-11-05 ·
-> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 会话交接 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案（Vibe Studio / vibe coding 项目）已落地**
+> 当前版本 0.13.0（以 `package.json` 为准）· 最后更新 2026-11-05 ·
+> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + **项目详情子页** + 会话交接 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案（Vibe Studio / vibe coding 项目）已落地**
 > （目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 详情子页。
 
@@ -85,10 +85,18 @@
   「打开交接会话」；`plan` / 取消不交接；缺会话服务 / `uiWorkspace` 时显示原因不阻断。新增 host
   `model/handover` + `controller/session-handover`、client `model/handover`；host 探针 54 项 / client 82 项。
   提案 [0013](changes/0013-session-handover.md)，实机步骤见提案 §8。
+- **v0.13.0 项目详情子页（R-12）**：主页项目卡改为**可点**（鼠标 / Enter / 空格）→ 面板内「项目详情」子页：
+  元信息（项目 id / 显示名 / 模板 / 绝对路径 / 状态 / 创建时间 / 技能 / git 与 hook / manifest schema）+
+  **只读**补齐差异预览（复用既有 `GET /project?path=` 的 adopt 计划：补齐 / 跳过统计、文件树、manifest 与 git 动作、
+  计划摘要、警告）。「刷新」重新只读拉取；「去纳管子页补齐」只预填路径并切页（写盘仍在确认补齐之后，INV-5）；
+  读取失败给错误态 + 重试，plan 不可用时展示 host warning 且元信息仍可读。host **零改动**（路由仍 5 条），
+  client 新增 `model/project-detail` / `viewmodel/use-project-detail` / `view/detail-panel`；
+  host 探针 54 项不变、client 探针 82 → **90** 项。提案 [0014](changes/0014-project-detail-page.md)，
+  实机步骤见提案 §8。
 - **2026-11-04 用户指定「新增 Obsidian 插件模板 + 创建 / 纳管时选择 skills」**：拆成两份提案——
   [0007](changes/0007-multi-template-engine.md)（`R-3`）**已实施 v0.8.0**；
   [0008](changes/0008-skills-catalog.md)（`R-4`）**已实施 v0.9.0**（纳管按 B 加强版默认不改 manifest）。
-- **未开始（代码层面）**：项目详情子页、agent 工具、locale / 错误分级。
+- **未开始（代码层面）**：agent 工具、locale / 错误分级；项目详情页的结构 / 流程可视化属候选。
 - **R-16（v0.10.0）已实施**：配置入口见 [提案 0009](changes/0009-project-parent-entry.md)，
   实机验收待用户重启该 profile 的 GUI 后按提案 §8 走一遍。
 - **R-1 暂缓（2026-11-04 用户：暂时不做、先不实现内容）**：[提案 0001](changes/0001-host-endpoints-and-job-runner.md)
@@ -98,27 +106,27 @@
 
 ## 需求池（未开工，按依赖顺序）
 
-| 能力 | 说明 | 依赖 | 状态 |
-|---|---|---|---|
-| R-1 host 四端点 + 任务运行器（数据面，旧） | `catalog` / `run` / `state` / `cancel` + 错误信封 + `jobId` | 无 | **⏸ 暂缓**；数据面设计由 R-7 / 提案 0002 取代（0001 保留） |
-| R-2 内容资产：DSH 插件模板 | 最小骨架（`package.json` / `cordis.patch.yml` / `AGENTS.md` / `README.md` / `.gitignore`），从 `dsh-web-client` 抽取 | 无 | ✅ 已完成（v0.4.0，随插件分发） |
-| R-3 内容资产：Obsidian 插件模板 | 模板选择 + Obsidian 社区插件骨架（`manifest.json` / `src/main.ts` / 构建配置 / docs 骨架），并引入模板元数据 `template.json` | 无 | ✅ 已完成（v0.8.0；路径 A：元数据 + 通用变量；host 35 / client 65 项断言；实机步骤见提案 0007 §8） |
-| R-4 内容资产：skills catalog | 可复制技能目录 + `catalog.json`（id / 名称 / 说明 / 适用模板）；创建 / 纳管多选；纳管按 B 加强版处理 manifest；openspec 一类标「CLI 生成型」不复制 | 无 | ✅ 已完成（v0.9.0；路径 A：资产 + catalog + 复制 / 相对链接；host 44 / client 73 项断言；实机步骤见提案 0008 §8） |
-| R-5 项目锚点与发现 | `vibe-studio.json` 识别、扫描、状态判定；本期只做进程内扫描（无磁盘缓存） | 无 | ✅ 已完成（v0.4.0，实机验收通过） |
-| R-6 脚手架引擎 | 模板渲染 / 计划 / 零覆盖 apply / 幂等 / `git init` / hook / manifest 写入；skills 复制待 R-4 有资产后接入 | R-2~R-5 | ✅ 已完成（v0.4.0，实机验收通过；skills 为空数组） |
-| R-7 数据面（jobs + 端点） | 项目发现 / 计划 / 执行 / 状态 / 取消端点；`jobId` 逐行日志、错误信封 | R-5 / R-6 | ✅ 已完成（v0.4.0，实机验收通过） |
-| R-8 主页看板 + 两个入口 | 卡片列表 / 空态 / 新建与纳管按钮 | R-7 | ✅ 已完成（v0.5.0；26 项 client 断言；两个按钮的向导本体在 R-9 / R-10） |
-| R-9 创建子页 | 填表（基础信息 / 模板 / skills / git / hook）→ 计划预览 → 执行日志 | R-6 / R-7 | ✅ 已完成（v0.6.0；模板固定走引擎默认、skills 待 R-4；43 项 client 断言；实机步骤见提案 0004 §8） |
-| R-10 纳管子页 | 扫描既有项目 → 差异预览 → 非破坏补齐（零覆盖） | R-6 / R-9 | ✅ 已完成（v0.7.0；`projects.candidates` + `GET /project` 预览 + `apply kind=adopt`；host 27 / client 57 项断言；实机步骤见提案 0005 §8） |
-| R-11 会话交接 | `sessionController.create` + `prompt` 投递结构化交接 + 客户端跳转 | R-9 | ✅ 已完成（v0.12.0；[提案 0013](changes/0013-session-handover.md) 路径 A + §9 默认值；host 54 / client 82 项断言；实机步骤见提案 §8） |
-| R-12 项目详情子页 | 元信息；结构 / 流程可视化后置（候选） | R-8 | 未立项（后置） |
-| R-13 agent 工具 `project_init` | `action: catalog \| plan \| apply \| check`，与面板共用 operation 层 | R-10 | 未立项（后置） |
-| R-14 locale 双语 + 错误分级 | 切语言即时刷新；字段级 / 任务级 / 系统性三级错误 | R-9 | 未立项（后置） |
-| R-15 最近项目回退发现 | 创建 / 纳管后落本机缓存；`projects` 合并并标 `recent`；主页完成提示 + 「最近」标记 | R-10 | ✅ 已完成（v0.7.1；`~/.dsh/storages/dsh-vibe-studio/recent.json` 可重建；host 31 / client 61 项断言；实机步骤见提案 0006 §8） |
-| R-16 projectParent 配置入口（「插件」页） | 「插件」页 `plugins.bundle.config` 卡片读写 profile 的 `config.projectParent`；host 导出 volatile `Config`，保存立即生效 | R-7 | ✅ 已完成（v0.10.0；`ctx.configForms` + host `Config`；host 48 / client 78 项断言；实机步骤见提案 0009 §8） |
-| R-17 面板 UI 统一为 DSH 风格 | 样式改为 DSH 设计令牌 + 插件私有样式表（注入 `<style data-dsh-vibe-studio-style>`，`vibe-*` 类名），跟随宿主浅色 / 深色主题，零新增依赖 | R-8 / R-9 / R-10 | ✅ 已完成（v0.11.0，纯样式变更；host 48 / client 78 项断言不变；实机走查见提案 0010 §8） |
-| R-18 主页页标题改为 Vibe Studio | 主页 `h2.vibe-title` 文案「项目看板」→「Vibe Studio」，与产品名 / 副标题一致；左栏入口仍「工作台」，子页标题不变 | R-8 | ✅ 已完成（v0.11.1，纯文案；host 48 / client 78 项断言不变（标题改精确断言）；实机看主页页头即见，见提案 0011 §8） |
-| R-19 主页副标题改为 vibe coding 项目 | 主页 `p.vibe-subtitle` 文案「DSH 插件 / Obsidian 插件项目」→「vibe coding 项目」，页头不把能力窄化成两类模板；模板清单 / 子页文案不变 | R-8 | ✅ 已完成（v0.11.2，纯文案；host 48 / client 78 项断言不变；实机看主页副标题即见，见提案 0012 §8） |
+| 能力                             | 说明                                                                                                         | 依赖               | 状态                                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| R-1 host 四端点 + 任务运行器（数据面，旧）    | `catalog` / `run` / `state` / `cancel` + 错误信封 + `jobId`                                                    | 无                | **⏸ 暂缓**；数据面设计由 R-7 / 提案 0002 取代（0001 保留）                                                                            |
+| R-2 内容资产：DSH 插件模板              | 最小骨架（`package.json` / `cordis.patch.yml` / `AGENTS.md` / `README.md` / `.gitignore`），从 `dsh-web-client` 抽取 | 无                | ✅ 已完成（v0.4.0，随插件分发）                                                                                                  |
+| R-3 内容资产：Obsidian 插件模板         | 模板选择 + Obsidian 社区插件骨架（`manifest.json` / `src/main.ts` / 构建配置 / docs 骨架），并引入模板元数据 `template.json`          | 无                | ✅ 已完成（v0.8.0；路径 A：元数据 + 通用变量；host 35 / client 65 项断言；实机步骤见提案 0007 §8）                                                |
+| R-4 内容资产：skills catalog        | 可复制技能目录 + `catalog.json`（id / 名称 / 说明 / 适用模板）；创建 / 纳管多选；纳管按 B 加强版处理 manifest；openspec 一类标「CLI 生成型」不复制      | 无                | ✅ 已完成（v0.9.0；路径 A：资产 + catalog + 复制 / 相对链接；host 44 / client 73 项断言；实机步骤见提案 0008 §8）                                  |
+| R-5 项目锚点与发现                    | `vibe-studio.json` 识别、扫描、状态判定；本期只做进程内扫描（无磁盘缓存）                                                             | 无                | ✅ 已完成（v0.4.0，实机验收通过）                                                                                                 |
+| R-6 脚手架引擎                      | 模板渲染 / 计划 / 零覆盖 apply / 幂等 / `git init` / hook / manifest 写入；skills 复制待 R-4 有资产后接入                         | R-2~R-5          | ✅ 已完成（v0.4.0，实机验收通过；skills 为空数组）                                                                                     |
+| R-7 数据面（jobs + 端点）             | 项目发现 / 计划 / 执行 / 状态 / 取消端点；`jobId` 逐行日志、错误信封                                                               | R-5 / R-6        | ✅ 已完成（v0.4.0，实机验收通过）                                                                                                 |
+| R-8 主页看板 + 两个入口                | 卡片列表 / 空态 / 新建与纳管按钮                                                                                        | R-7              | ✅ 已完成（v0.5.0；26 项 client 断言；两个按钮的向导本体在 R-9 / R-10）                                                                   |
+| R-9 创建子页                       | 填表（基础信息 / 模板 / skills / git / hook）→ 计划预览 → 执行日志                                                           | R-6 / R-7        | ✅ 已完成（v0.6.0；模板固定走引擎默认、skills 待 R-4；43 项 client 断言；实机步骤见提案 0004 §8）                                                  |
+| R-10 纳管子页                      | 扫描既有项目 → 差异预览 → 非破坏补齐（零覆盖）                                                                                 | R-6 / R-9        | ✅ 已完成（v0.7.0；`projects.candidates` + `GET /project` 预览 + `apply kind=adopt`；host 27 / client 57 项断言；实机步骤见提案 0005 §8） |
+| R-11 会话交接                      | `sessionController.create` + `prompt` 投递结构化交接 + 客户端跳转                                                      | R-9              | ✅ 已完成（v0.12.0；[提案 0013](changes/0013-session-handover.md) 路径 A + §9 默认值；host 54 / client 82 项断言；实机步骤见提案 §8）          |
+| R-12 项目详情子页                    | 元信息 + 只读补齐差异预览；结构 / 流程可视化后置（候选）                                                                             | R-8              | ✅ 已完成（v0.13.0；复用 `GET /project` 只读详情，host 零改动；host 54 / client 90 项断言；实机步骤见提案 0014 §8）                            |
+| R-13 agent 工具 `project_init`   | `action: catalog \| plan \| apply \| check`，与面板共用 operation 层                                              | R-10             | 未立项（后置）                                                                                                              |
+| R-14 locale 双语 + 错误分级          | 切语言即时刷新；字段级 / 任务级 / 系统性三级错误                                                                                | R-9              | 未立项（后置）                                                                                                              |
+| R-15 最近项目回退发现                  | 创建 / 纳管后落本机缓存；`projects` 合并并标 `recent`；主页完成提示 + 「最近」标记                                                     | R-10             | ✅ 已完成（v0.7.1；`~/.dsh/storages/dsh-vibe-studio/recent.json` 可重建；host 31 / client 61 项断言；实机步骤见提案 0006 §8）              |
+| R-16 projectParent 配置入口（「插件」页） | 「插件」页 `plugins.bundle.config` 卡片读写 profile 的 `config.projectParent`；host 导出 volatile `Config`，保存立即生效       | R-7              | ✅ 已完成（v0.10.0；`ctx.configForms` + host `Config`；host 48 / client 78 项断言；实机步骤见提案 0009 §8）                             |
+| R-17 面板 UI 统一为 DSH 风格          | 样式改为 DSH 设计令牌 + 插件私有样式表（注入 `<style data-dsh-vibe-studio-style>`，`vibe-*` 类名），跟随宿主浅色 / 深色主题，零新增依赖           | R-8 / R-9 / R-10 | ✅ 已完成（v0.11.0，纯样式变更；host 48 / client 78 项断言不变；实机走查见提案 0010 §8）                                                       |
+| R-18 主页页标题改为 Vibe Studio       | 主页 `h2.vibe-title` 文案「项目看板」→「Vibe Studio」，与产品名 / 副标题一致；左栏入口仍「工作台」，子页标题不变                                   | R-8              | ✅ 已完成（v0.11.1，纯文案；host 48 / client 78 项断言不变（标题改精确断言）；实机看主页页头即见，见提案 0011 §8）                                          |
+| R-19 主页副标题改为 vibe coding 项目    | 主页 `p.vibe-subtitle` 文案「DSH 插件 / Obsidian 插件项目」→「vibe coding 项目」，页头不把能力窄化成两类模板；模板清单 / 子页文案不变               | R-8              | ✅ 已完成（v0.11.2，纯文案；host 48 / client 78 项断言不变；实机看主页副标题即见，见提案 0012 §8）                                                  |
 
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。
@@ -151,6 +159,9 @@
 > 2026-11-05 用户指定「你开始提案吧」→ 按 INV-9 写 [0013](changes/0013-session-handover.md)（`R-11` 会话交接，
 > 路径 A/B/C 对比 + DSH 会话服务 API 证据）；同日用户「按你默认的执行吧」→ 选路径 A + §9 默认值，
 > 实施为 **v0.12.0**（host 54 / client 82 项断言，`pnpm check` 全绿；实机待用户重启 GUI 后验收）。
+> 2026-11-05 用户指定「接着做项目详情页吧」→ 按同一豁免项实施 `R-12` 项目详情子页为 **v0.13.0**
+> （[提案 0014](changes/0014-project-detail-page.md) 路径 A：复用 `GET /project` 只读详情 + 差异预览，
+> 不新增路由、详情页不写盘；client 探针 82 → 90 项，host 54 项不变；实机待用户重启 GUI 后按提案 §8 验收）。
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、
 创建完成后「打开目录」、自定义模板目录、

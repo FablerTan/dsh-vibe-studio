@@ -13,7 +13,7 @@
 | [roadmap.md](roadmap.md) | 需求账本：当前状态、需求池（未开工）、非目标与维护规则 |
 | [changes/](changes/README.md) | **变更提案**：改运行行为前先写（含 ≥ 2 条实现路径对比），用户选路后再执行；含模板与编号索引 |
 | [structure.md](structure.md) | 项目结构：目录职责、分层与单向依赖（MVVM / MVC）、产物边界、迁移路线（**架构口径的唯一来源**） |
-| [product-vision.md](product-vision.md) | **产品愿景（初步设想，可删减）**：三页结构（主页 / 创建 / 详情 / 纳管）、执行模型、数据锚点、术语与限制 |
+| [product-vision.md](product-vision.md) | **产品愿景（初步设想，可删减）**：四页结构（主页 / 创建 / 纳管 / 详情）、执行模型、数据锚点、术语与限制 |
 | [../AGENTS.md](../AGENTS.md) | 入口与硬性纪律：各目录用途、文档在哪、验收命令（动手前必读） |
 
 > 结构图：当前以 [structure.md](structure.md) §2 的目录树与 §3 的依赖方向为准，**不另维护图形文件**；

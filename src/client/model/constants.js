@@ -14,10 +14,11 @@ const PANEL_ORDER = 30
 /** host 路由前缀 = 插件名（D2）。 */
 const ROUTE_BASE = '/dsh-vibe-studio'
 
-/** 面板内页面：主页看板 / 创建子页 / 纳管子页。 */
+/** 面板内页面：主页看板 / 创建子页 / 纳管子页 / 项目详情子页。 */
 const PAGE_HOME = 'home'
 const PAGE_CREATE = 'create'
 const PAGE_ADOPT = 'adopt'
+const PAGE_DETAIL = 'detail'
 
 /**
  * 配置命名空间 = profile 里本插件的行 id（`cordis.patch.yml` 的 `insert.id` = 包名 = bundle 包名），

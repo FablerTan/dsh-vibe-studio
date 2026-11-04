@@ -21,7 +21,10 @@
  * 15. 渲染纳管子页：候选目录 → 差异预览（只读）→ 确认补齐 → 完成；
  * 16. 渲染纳管失败：计划不可用 / 计划过期（原样展示 host 文案 + 按 code 的提示）；
  * 17. 创建后在主页看到项目（R-15：完成提示 + 卡片「最近」标记）；
- * 18. 没配扫描目录时主页仍显示最近创建 / 纳管的项目（带说明，不落回空态）。
+ * 18. 没配扫描目录时主页仍显示最近创建 / 纳管的项目（带说明，不落回空态）；
+ * 19. 「插件」页配置入口（config.projectParent）；
+ * 20. 会话交接（R-11）；
+ * 21. 项目详情子页（R-12）：点卡进详情、只读元信息 / 差异预览、刷新 / 转纳管、失败与计划不可用降级。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -1757,6 +1760,215 @@ console.log('20. 会话交接（R-11 / v0.12.0）')
   assert.ok(missing.text.includes('已交接给会话 session-no-ui'))
   assert.ok(missing.text.includes('可在左栏会话列表打开'))
   ok('缺 uiWorkspace → 完成态显示兜底文案（会话已创建，不会静默无反应）')
+
+  globalThis.fetch = originalFetch
+}
+
+console.log('21. 项目详情子页（R-12 / v0.13.0）')
+{
+  // —— Model：manifest 字段 / 状态口径 / 模板 label（不复制引擎判定）——
+  assert.equal(internals.PAGE_DETAIL, 'detail')
+  const manifest = internals.normalizeDetailManifest({
+    schema: 1,
+    id: 'demo-plugin',
+    displayName: '演示插件',
+    template: 'dsh-plugin',
+    skills: ['project-guide'],
+    git: { enabled: true, hooks: ['pre-commit'] },
+    createdAt: '2026-11-04T00:00:00.000Z',
+  })
+  assert.deepEqual(manifest.skills, ['project-guide'])
+  assert.deepEqual(manifest.git, { enabled: true, hooks: ['pre-commit'] })
+  assert.equal(manifest.createdAt, '2026-11-04T00:00:00.000Z')
+  assert.equal(internals.manifestGitTextOf(manifest), '启用（hooks: pre-commit）')
+  assert.equal(internals.manifestGitTextOf(null), '')
+  assert.equal(internals.detailStateOf(null).label, '未知')
+  assert.equal(internals.detailStateOf({ managed: false }).label, '未纳管')
+  assert.equal(internals.detailStateOf({ managed: true, manifestError: '' }).label, '就绪')
+  assert.equal(internals.detailStateOf({ managed: true, manifestError: 'manifest 不是合法 JSON。' }).label, '需修复')
+  assert.equal(internals.detailStateOf({ managed: false, manifestError: 'manifest 不是合法 JSON。' }).label, '需修复')
+  assert.equal(internals.templateTextOf([{ id: 'dsh-plugin', label: 'DSH 插件' }], 'dsh-plugin'), 'DSH 插件（dsh-plugin）')
+  assert.equal(internals.templateTextOf([], 'unknown-template'), 'unknown-template')
+  ok('详情 Model：manifest（skills / git / createdAt）归一化、状态口径、git 文案与模板 label')
+
+  // —— 渲染：点项目卡 → 详情子页（只读 GET /project；零写请求）——
+  const originalFetch = globalThis.fetch
+  const project = {
+    id: 'demo-plugin',
+    path: '/tmp/vibe-projects/demo-plugin',
+    dirName: 'demo-plugin',
+    displayName: '演示插件',
+    template: 'dsh-plugin',
+    state: 'ready',
+  }
+  const detailPayload = {
+    path: project.path,
+    dirName: 'demo-plugin',
+    managed: true,
+    manifest: {
+      schema: 1,
+      id: 'demo-plugin',
+      displayName: '演示插件',
+      template: 'dsh-plugin',
+      skills: ['project-guide'],
+      git: { enabled: true, hooks: ['pre-commit'] },
+      createdAt: '2026-11-04T00:00:00.000Z',
+    },
+    manifestError: '',
+    plan: {
+      kind: 'adopt',
+      id: 'demo-plugin',
+      displayName: '演示插件',
+      template: 'dsh-plugin',
+      target: project.path,
+      variables: { createdAt: '2026-11-04T00:00:00.000Z' },
+      digest: 'digest-detail-123456',
+      files: [
+        { rel: 'AGENTS.md', action: 'write', sha256: 'a' },
+        { rel: 'README.md', action: 'skip', reason: '已存在，零覆盖' },
+      ],
+      links: [],
+      skills: ['project-guide'],
+      manifest: { action: 'skip' },
+      git: { enabled: true, init: false, hook: false },
+      warnings: [],
+    },
+    warning: '',
+  }
+  const calls = []
+  let detailOk = true
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+    if (url === '/dsh-vibe-studio/projects') {
+      return responseOf({
+        parent: '/tmp/vibe-projects',
+        projects: [project],
+        candidates: [],
+        templates: [{ id: 'dsh-plugin', label: 'DSH 插件', description: '' }],
+        skills: [{ id: 'project-guide', name: 'project-guide', description: '项目指引', templates: ['dsh-plugin'] }],
+        warnings: [],
+      })
+    }
+    if (url.startsWith('/dsh-vibe-studio/project?')) {
+      assert.ok(url.includes(encodeURIComponent(project.path)), '详情请求应带编码后的绝对路径')
+      if (!detailOk) throw new Error('offline')
+      return responseOf(detailPayload)
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+  let nodes = flatten(await settle(harness, renderFn))
+  const card = nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path)
+  assert.ok(card !== undefined, '主页项目卡应带 data-vibe-project（可点进详情）')
+  assert.equal(card.props.role, 'button')
+  assert.equal(typeof card.props.onClick, 'function')
+  card.props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  let text = textOf(nodes)
+  assert.equal(titleOf(nodes), '项目详情')
+  assert.ok(text.includes('演示插件'))
+  assert.ok(text.includes('/tmp/vibe-projects/demo-plugin'))
+  assert.ok(text.includes('DSH 插件（dsh-plugin）'))
+  assert.ok(text.includes('project-guide'))
+  assert.ok(text.includes('启用（hooks: pre-commit）'))
+  assert.ok(text.includes('2026-11-04T00:00:00.000Z'))
+  ok('点项目卡 → 项目详情子页：只读 GET /project，元信息（id / 模板 / 技能 / git / 创建时间）可见')
+
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'project-detail'))
+  assert.ok(text.includes('将补齐 1 项，已有 1 项会跳过（零覆盖）'))
+  assert.ok(text.includes('AGENTS.md'))
+  assert.ok(text.includes('已存在，零覆盖'))
+  assert.ok(text.includes('已存在，跳过（零覆盖）'))
+  assert.ok(text.includes('已有 .git + 已有 hook'))
+  assert.ok(text.includes('计划摘要：digest-detai'))
+  assert.equal(calls.some((call) => call.url === '/dsh-vibe-studio/run'), false)
+  ok('详情页只读差异预览：补齐统计 / 文件树 / manifest 与 git 动作；全程零写请求（INV-5）')
+
+  const before = calls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?')).length
+  buttonByLabel(nodes, '刷新').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  const after = calls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?')).length
+  assert.equal(after, before + 1, '点刷新应重新只读拉取详情')
+  ok('详情页「刷新」重新只读拉取（GET /project 再发一次，仍无写请求）')
+
+  buttonByLabel(nodes, '去纳管子页补齐').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  text = textOf(nodes)
+  assert.equal(titleOf(nodes), '纳管已有项目')
+  assert.equal(fieldByKey(nodes, 'path').props.value, project.path)
+  ok('详情页「去纳管子页补齐」→ 纳管子页预填路径（写盘仍只发生在确认补齐之后）')
+
+  buttonByLabel(nodes, '返回看板').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.equal(titleOf(nodes), 'Vibe Studio')
+  ok('纳管子页 / 详情页都能返回看板（单一入口下的页面切换）')
+
+  // —— 计划不可用：原样展示 host warning，元信息仍可读 ——
+  globalThis.fetch = async (url) => {
+    calls.push({ url, body: null })
+    if (url === '/dsh-vibe-studio/projects') {
+      return responseOf({ parent: '/tmp/vibe-projects', projects: [project], candidates: [], warnings: [] })
+    }
+    if (url.startsWith('/dsh-vibe-studio/project?')) {
+      return responseOf({
+        ...detailPayload,
+        plan: null,
+        warning: '目标位置必须在配置的项目父目录内。',
+      })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+  const harnessNoPlan = createRuntime()
+  const viewNoPlan = definition.factory(() => harnessNoPlan.runtime)
+  const hNoPlan = harnessNoPlan.runtime.createElement
+  const renderNoPlan = () => harnessNoPlan.render(hNoPlan(viewNoPlan.__internals.StudioPanel))
+  let nodesNoPlan = flatten(await settle(harnessNoPlan, renderNoPlan))
+  const cardNoPlan = nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path)
+  cardNoPlan.props.onClick()
+  nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
+  const textNoPlan = textOf(nodesNoPlan)
+  assert.ok(textNoPlan.includes('项目详情'))
+  assert.ok(textNoPlan.includes('目标位置必须在配置的项目父目录内。'))
+  assert.ok(textNoPlan.includes('演示插件'))
+  assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
+  ok('计划不可用（plan=null）：原样展示 host warning，元信息仍可读')
+
+  // —— 读取失败：错误态 + 重试；重试成功后正常渲染 ——
+  detailOk = false
+  globalThis.fetch = async (url) => {
+    calls.push({ url, body: null })
+    if (url === '/dsh-vibe-studio/projects') {
+      return responseOf({ parent: '/tmp/vibe-projects', projects: [project], candidates: [], warnings: [] })
+    }
+    if (url.startsWith('/dsh-vibe-studio/project?')) {
+      if (!detailOk) throw new Error('offline')
+      return responseOf(detailPayload)
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+  const harnessFail = createRuntime()
+  const viewFail = definition.factory(() => harnessFail.runtime)
+  const hFail = harnessFail.runtime.createElement
+  const renderFail = () => harnessFail.render(hFail(viewFail.__internals.StudioPanel))
+  let nodesFail = flatten(await settle(harnessFail, renderFail))
+  const cardFail = nodesFail.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path)
+  cardFail.props.onClick()
+  nodesFail = flatten(await settleAfter(harnessFail, renderFail, 100))
+  let textFail = textOf(nodesFail)
+  assert.ok(textFail.includes('读不到项目详情'))
+  assert.ok(textFail.includes('插件 host 半身不可达'))
+  assert.ok(textFail.includes('重试'))
+  detailOk = true
+  buttonByLabel(nodesFail, '重试').props.onClick()
+  nodesFail = flatten(await settleAfter(harnessFail, renderFail, 100))
+  textFail = textOf(nodesFail)
+  assert.equal(titleOf(nodesFail), '项目详情')
+  assert.ok(textFail.includes('演示插件'))
+  ok('详情读取失败 → 错误态 + 重试；重试成功后正常渲染（缺 host 不白屏）')
 
   globalThis.fetch = originalFetch
 }

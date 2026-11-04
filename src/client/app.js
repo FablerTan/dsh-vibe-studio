@@ -1,7 +1,7 @@
 /**
  * dsh-vibe-studio — client 组合根（装配层）
  *
- * 只做三件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页）、座位注册、契约导出。
+ * 只做三件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目详情子页）、座位注册、契约导出。
  * 业务逻辑在 model/（纯函数）、viewmodel/（hooks）、view/（组件），本文件不写业务规则
  * （structure.md §3「组合根」一行）。
  *
@@ -21,6 +21,9 @@ function StudioPanel() {
   const dashboard = useDashboard()
   const [page, setPage] = useState(PAGE_HOME)
   const [homeNotice, setHomeNotice] = useState('')
+  // 项目详情子页（R-12）：只读拉取选中项目的详情；路径变化时由 ViewModel 自动重取。
+  const [detailPath, setDetailPath] = useState('')
+  const projectDetail = useProjectDetail({ path: detailPath })
   const data = dashboard.state.data
   const configuredParent = data === null || data.parent === null ? '' : data.parent
   const reload = dashboard.reload
@@ -45,6 +48,23 @@ function StudioPanel() {
   // 会话交接（R-11）：成功执行后由向导调用 openSessionNow 跳到交接会话（缺服务时返回 false）。
   const wizard = useCreateWizard({ configuredParent, onCreated, openSession: openSessionNow })
   const adopt = useAdoptWizard({ onAdopted, openSession: openSessionNow })
+
+  // 点项目卡 → 详情子页；同一项目再次打开时显式刷新（路径没变不会触发 effect）。
+  const openProject = useCallback((path) => {
+    const target = asString(path)
+    setDetailPath(target)
+    setPage(PAGE_DETAIL)
+    if (target !== '' && target === detailPath) projectDetail.reload()
+  }, [detailPath, projectDetail.reload])
+
+  // 详情页「去纳管子页补齐」：只预填路径并切页，真正的预览 / 写盘仍由纳管子页承担（INV-5）。
+  const goAdoptFor = useCallback((path) => {
+    adopt.reset()
+    const target = asString(path)
+    if (target !== '') adopt.setField('path', target)
+    setHomeNotice('')
+    setPage(PAGE_ADOPT)
+  }, [adopt.reset, adopt.setField])
 
   const goCreate = useCallback(() => {
     wizard.reset()
@@ -72,7 +92,10 @@ function StudioPanel() {
       onBack: goHome,
     })
   }
-  return h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onAdopt: goAdopt })
+  if (page === PAGE_DETAIL) {
+    return h(DetailPanel, { detail: projectDetail, templates, onBack: goHome, onAdopt: goAdoptFor })
+  }
+  return h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onAdopt: goAdopt, onOpen: openProject })
 }
 
 function warnOf(ctx, ...parts) {
@@ -262,6 +285,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     PAGE_HOME,
     PAGE_CREATE,
     PAGE_ADOPT,
+    PAGE_DETAIL,
     panelLabel,
     stateMeta,
     apiUrl,
@@ -286,6 +310,10 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     adoptIssuesOf,
     adoptApplyInputOf,
     normalizeProjectDetail,
+    normalizeDetailManifest,
+    detailStateOf,
+    manifestGitTextOf,
+    templateTextOf,
     fetchProjectDetail,
     normalizeJob,
     appendLines,
@@ -294,12 +322,14 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     fetchJobState,
     requestCancel,
     useDashboard,
+    useProjectDetail,
     useCreateWizard,
     useAdoptWizard,
     trackJob,
     wizardStepOf,
     StudioPanel,
     DashboardPanel,
+    DetailPanel,
     CreatePanel,
     AdoptPanel,
     PanelIcon,

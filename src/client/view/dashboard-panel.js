@@ -63,7 +63,7 @@ function DashboardPanel(props) {
     body = h(EmptyState, { kind: emptyKind, onCreate: props.onCreate, onAdopt: props.onAdopt })
   } else {
     body = h('ul', { className: 'vibe-grid', 'aria-label': '项目列表' },
-      data.projects.map((project) => h(ProjectCard, { key: project.path, project })),
+      data.projects.map((project) => h(ProjectCard, { key: project.path, project, onOpen: props.onOpen })),
     )
   }
 
