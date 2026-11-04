@@ -3,12 +3,13 @@
  *
  * 用假 ctx / 假 webServer / 假 subprocess 把 apply() 拉起来，断言数据面与引擎的行为：
  * 路由注册与降级、计划零写入、执行落盘与幂等、纳管零覆盖与候选清单、非法入参、
- * 任务并发、日志增量与截断、取消、路径安全、git 降级、manifest 校验、计划摘要过期。
+ * 任务并发、日志增量与截断、取消、路径安全、git 降级、manifest 校验、计划摘要过期、
+ * 最近创建 / 纳管项目的回退发现（R-15：没配扫描目录也能在主页看到、落盘可重建）。
  *
  * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
  */
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -126,6 +127,9 @@ async function waitJob(routes, jobId) {
 }
 
 const root = await mkdtemp(join(tmpdir(), 'dsh-vs-probe-'))
+// 把本机缓存目录钉在临时目录：recent-store 写 <root>/storages/dsh-vibe-studio/recent.json，
+// 不碰用户真实的 ~/.dsh（DSH_HOME 是宿主也会注入的环境变量，见 src/index.js）。
+process.env.DSH_HOME = root
 const parent = join(root, 'projects')
 await mkdir(parent)
 
@@ -555,6 +559,69 @@ console.log('10. manifest 校验与清单')
   assert.equal(empty.parent, null)
   assert.ok(empty.warnings.length === 1)
   ok('未配置父目录 → 空清单（projects / candidates 都为空）+ 有可读警告（不失败）')
+}
+
+console.log('11. 最近项目回退发现（R-15）')
+{
+  // 场景一：没有 config.projectParent —— 只能靠"最近创建"缓存发现。
+  const recentRoot = join(root, 'recent-parent')
+  await mkdir(recentRoot)
+  const { routes } = boot({})
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const target = join(recentRoot, 'recent-only')
+  const planned = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'recent-only', displayName: '最近项目', parent: recentRoot } },
+  })
+  const planJob = await waitJob(routes, planned.body.value.jobId)
+  const applied = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'create',
+      input: {
+        id: 'recent-only',
+        displayName: '最近项目',
+        parent: recentRoot,
+        planDigest: planJob.result.plan.digest,
+        createdAt: planJob.result.plan.variables.createdAt,
+      },
+    },
+  })
+  const applyJob = await waitJob(routes, applied.body.value.jobId)
+  assert.equal(applyJob.status, 'done')
+
+  const listed = await call(routeAt(routes, '/dsh-vibe-studio/projects'))
+  assert.equal(listed.body.value.parent, null)
+  const card = listed.body.value.projects.find((item) => item.id === 'recent-only')
+  assert.ok(card !== undefined, '未配置扫描目录时，创建过的项目应出现在清单里')
+  assert.equal(card.recent, true)
+  assert.equal(card.path, target)
+  assert.ok(listed.body.value.warnings.some((line) => line.includes('未配置项目父目录')))
+  ok('创建后在没配扫描目录的情况下也能在主页清单看到项目（带 recent 标记）')
+
+  // 场景二：重启 GUI（新 host 实例）—— 缓存落盘，仍然可见。
+  const reborn = boot({})
+  const listedAgain = await call(routeAt(reborn.routes, '/dsh-vibe-studio/projects'))
+  assert.ok(listedAgain.body.value.projects.some((item) => item.id === 'recent-only' && item.recent === true))
+  ok('最近项目缓存落盘：重启后仍能发现（可重建，不入库）')
+
+  // 场景三：manifest 被删 —— 缓存条目失效并从清单 / 缓存里清掉（不凭缓存认定项目存在）。
+  await rm(join(target, MANIFEST_FILENAME))
+  const cleaned = await call(routeAt(reborn.routes, '/dsh-vibe-studio/projects'))
+  assert.equal(cleaned.body.value.projects.some((item) => item.id === 'recent-only'), false)
+  const storeText = await readFile(join(root, 'storages', 'dsh-vibe-studio', 'recent.json'), 'utf8')
+  const stored = JSON.parse(storeText)
+  assert.equal(stored.projects.some((item) => item.path === target), false)
+  ok('manifest 不存在时缓存条目失效并清理（INV-10：唯一锚点仍是 manifest）')
+
+  // 场景四：配了扫描目录且项目在扫描范围内 —— 缓存与扫描合并去重，不重复出现。
+  const scoped = boot({ projectParent: parent })
+  const scopedListed = await call(routeAt(scoped.routes, '/dsh-vibe-studio/projects'))
+  const created = scopedListed.body.value.projects.filter((item) => item.id === 'demo-create')
+  assert.equal(created.length, 1)
+  assert.notEqual(created[0].recent, true)
+  ok('已配置扫描目录时缓存只做去重补充（同一项目不会出现两次）')
 }
 
 console.log('')

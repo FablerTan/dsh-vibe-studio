@@ -3,14 +3,17 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.7.0（2026-11-04，纳管子页落地）。
+> 版本基线：v0.7.1（2026-11-04，最近项目回退发现落地）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
 > 分层（model / viewmodel / view + app.js），并由零依赖的 `scripts/build-client.mjs` 拼装成
 > `lib/client.js`**（未接 Vite：client 只用 `React.createElement`，没有 JSX / TS 的编译需求）；
 > v0.7.0（R-10 纳管子页）在同一分层里新增 `model/adopt-form.js`、`viewmodel/job-tracker.js`、
-> `viewmodel/use-adopt-wizard.js`、`view/adopt-panel.js`，并把创建 / 纳管共用的任务轮询收进 job-tracker。
+> `viewmodel/use-adopt-wizard.js`、`view/adopt-panel.js`，并把创建 / 纳管共用的任务轮询收进 job-tracker；
+> v0.7.1（R-15 主页显示已创建项目）在 host 侧新增 `model/recent-store.js`（本机缓存，不入库），
+> 读面 `projects` 合并缓存；client 侧只在既有 model / view / app 里加 `recent` 标记与完成提示，
+> 没有新增顶层目录。
 
 ## 1. 为什么要有这份约束
 
@@ -33,7 +36,7 @@ dsh-vibe-studio/
 │   │   └── skills/       # 可复制技能包 <skill-id>/ + catalog.json（尚未建立）
 │   ├── host/             # 已建（v0.4.0）：数据面 + 脚手架引擎
 │   │   ├── controller/   # C：http.js（信封/请求体）· routes.js（5 条路由）· operations.js（operation 层）
-│   │   └── model/        # M：manifest · discover（含未纳管候选）· template · plan · apply · git · job-table · log-buffer · errors
+│   │   └── model/        # M：manifest · discover（含未纳管候选）· recent-store（最近项目缓存）· template · plan · apply · git · job-table · log-buffer · errors
 │   └── client/           # client 半身（v0.6.0 起，MVVM 分层；由 scripts/build-client.mjs 拼装）
 │       ├── model/        # M：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 任务
 │       ├── viewmodel/    # VM：job-tracker（任务轮询）· useDashboard（主页）· useCreateWizard · useAdoptWizard
@@ -52,8 +55,8 @@ dsh-vibe-studio/
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
-│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面与引擎（27 项断言）
-│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（57 项断言）
+│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面与引擎（31 项断言）
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（61 项断言）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore

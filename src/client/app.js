@@ -9,10 +9,18 @@
  * 探针：设 globalThis.__DSH_VIBE_STUDIO_PROBE__ = true 再 import，额外导出 __internals。
  */
 
+/** 项目展示名（完成提示用；缺字段时退回 id / 泛称）。 */
+function projectLabelOf(plan) {
+  if (plan === null || plan === undefined) return '项目'
+  const name = asString(plan.displayName) !== '' ? asString(plan.displayName) : asString(plan.id)
+  return name === '' ? '项目' : name
+}
+
 /** 工作台根组件：主页看板 / 创建子页 / 纳管子页在内部分页（左栏只注册一个入口）。 */
 function StudioPanel() {
   const dashboard = useDashboard()
   const [page, setPage] = useState(PAGE_HOME)
+  const [homeNotice, setHomeNotice] = useState('')
   const data = dashboard.state.data
   const configuredParent = data === null || data.parent === null ? '' : data.parent
   const reload = dashboard.reload
@@ -23,12 +31,15 @@ function StudioPanel() {
   }, [reload])
 
   // 创建 / 纳管成功只刷新清单，不把用户从「完成 + 日志」页赶回主页：由用户点「回到看板」自己走。
-  const onCreated = useCallback(() => {
+  // 回到看板时给一句确认（新项目会以「最近」标记出现在卡片里，见 R-15）。
+  const onCreated = useCallback((plan) => {
     reload()
+    setHomeNotice('已创建「' + projectLabelOf(plan) + '」：已加入最近项目，下面的看板里可以直接看到。')
   }, [reload])
 
-  const onAdopted = useCallback(() => {
+  const onAdopted = useCallback((plan) => {
     reload()
+    setHomeNotice('已纳管「' + projectLabelOf(plan) + '」：已加入最近项目，下面的看板里可以直接看到。')
   }, [reload])
 
   const wizard = useCreateWizard({ configuredParent, onCreated })
@@ -36,11 +47,13 @@ function StudioPanel() {
 
   const goCreate = useCallback(() => {
     wizard.reset()
+    setHomeNotice('')
     setPage(PAGE_CREATE)
   }, [wizard.reset])
 
   const goAdopt = useCallback(() => {
     adopt.reset()
+    setHomeNotice('')
     setPage(PAGE_ADOPT)
   }, [adopt.reset])
 
@@ -54,7 +67,7 @@ function StudioPanel() {
       onBack: goHome,
     })
   }
-  return h(DashboardPanel, { dashboard, onCreate: goCreate, onAdopt: goAdopt })
+  return h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onAdopt: goAdopt })
 }
 
 function warnOf(ctx, ...parts) {

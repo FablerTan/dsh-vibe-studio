@@ -93,7 +93,7 @@ function useCreateWizard(options) {
         }
         setPlan(snapshot.plan)
         setPhase('done')
-        if (typeof settings.onCreated === 'function') settings.onCreated()
+        if (typeof settings.onCreated === 'function') settings.onCreated(snapshot.plan)
       },
     })
     if (outcome === 'cancelled' && isCurrent()) setPhase('cancelled')

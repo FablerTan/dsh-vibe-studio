@@ -117,9 +117,9 @@ function useAdoptWizard(options) {
         setError(failure)
         setPhase('failed')
       },
-      onDone: () => {
+      onDone: (snapshot) => {
         setPhase('done')
-        if (typeof settings.onAdopted === 'function') settings.onAdopted()
+        if (typeof settings.onAdopted === 'function') settings.onAdopted(snapshot.plan)
       },
     }).then((outcome) => {
       if (outcome === 'cancelled' && isCurrent()) setPhase('cancelled')

@@ -45,6 +45,8 @@ function normalizeProjects(payload) {
       template: asString(entry.template),
       state,
       stateLabel: stateMeta(state).label,
+      // host 标明"来自最近创建 / 纳管缓存"（没配扫描目录时也能看见的项目），卡片给个提示。
+      recent: entry.recent === true,
     })
   }
   const candidates = []

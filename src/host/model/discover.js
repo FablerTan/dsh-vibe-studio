@@ -117,6 +117,30 @@ export async function scanProjects(options) {
 }
 
 /**
+ * 由单个目录读 manifest 生成一张项目卡（最近项目回退发现用，R-15）。
+ * 目录不存在 / 没有 manifest / manifest 不合法时返回 null —— 缓存里的路径不能凭空算作项目。
+ * @param {string} target
+ */
+export async function projectCardOf(target) {
+  const path = resolve(target)
+  let found = null
+  try {
+    found = await readManifest(path)
+  } catch {
+    return null
+  }
+  if (found === null) return null
+  return {
+    id: found.manifest.id,
+    path,
+    dirName: path.split(sep).filter(Boolean).pop() ?? '',
+    displayName: found.manifest.displayName,
+    template: found.manifest.template,
+    state: 'ready',
+  }
+}
+
+/**
  * 看一个具体目录：是否存在、被不被管理、manifest 是否合法。只读。
  * @param {{ target: string, parent?: string | null }} options
  */

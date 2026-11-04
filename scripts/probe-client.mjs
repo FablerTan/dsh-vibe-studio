@@ -19,7 +19,9 @@
  * 13. 渲染创建失败与取消；
  * 14. 纳管 Model：必填、apply 入参、GET /project 详情读取；
  * 15. 渲染纳管子页：候选目录 → 差异预览（只读）→ 确认补齐 → 完成；
- * 16. 渲染纳管失败：计划不可用 / 计划过期（原样展示 host 文案 + 按 code 的提示）。
+ * 16. 渲染纳管失败：计划不可用 / 计划过期（原样展示 host 文案 + 按 code 的提示）；
+ * 17. 创建后在主页看到项目（R-15：完成提示 + 卡片「最近」标记）；
+ * 18. 没配扫描目录时主页仍显示最近创建 / 纳管的项目（带说明，不落回空态）。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -170,7 +172,7 @@ console.log('4. 数据契约（GET /projects）')
   const payload = {
     parent: '/tmp/vibe-projects',
     projects: [
-      { id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示插件', template: 'dsh-plugin', state: 'ready' },
+      { id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示插件', template: 'dsh-plugin', state: 'ready', recent: true },
       { id: 'weird', path: '/tmp/vibe-projects/weird', dirName: 'weird', displayName: '', template: '', state: 'mystery' },
       { nope: true },
       'not-an-object',
@@ -198,6 +200,8 @@ console.log('4. 数据契约（GET /projects）')
   assert.equal(data.projects[0].stateLabel, '就绪')
   assert.equal(data.projects[1].displayName, 'weird')
   assert.equal(data.projects[1].stateLabel, 'mystery')
+  assert.equal(data.projects[0].recent, true)
+  assert.equal(data.projects[1].recent, false)
   assert.deepEqual(data.candidates, [
     { dirName: 'legacy', path: '/tmp/vibe-projects/legacy' },
     { dirName: '/tmp/vibe-projects/only-path', path: '/tmp/vibe-projects/only-path' },
@@ -612,7 +616,7 @@ console.log('11. 渲染主页')
     const payload = {
       parent: '/tmp/vibe-projects',
       projects: [
-        { id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示插件', template: 'dsh-plugin', state: 'ready' },
+        { id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示插件', template: 'dsh-plugin', state: 'ready', recent: true },
       ],
       warnings: [],
     }
@@ -629,7 +633,8 @@ console.log('11. 渲染主页')
     assert.ok(text.includes('/tmp/vibe-projects/demo'))
     assert.ok(text.includes('就绪'))
     assert.ok(text.includes('dsh-plugin'))
-    ok('卡片渲染显示名 / 模板 / 绝对路径 / 状态')
+    assert.ok(text.includes('最近'))
+    ok('卡片渲染显示名 / 模板 / 绝对路径 / 状态，最近创建的项目带「最近」标记')
 
     assert.deepEqual(buttonLabels(nodes), ['刷新', '新建项目', '纳管已有项目'])
     ok('右上角按钮：刷新 / 新建项目 / 纳管已有项目')
@@ -1147,6 +1152,123 @@ console.log('16. 渲染纳管失败（计划不可用 / 计划过期）')
     assert.ok(text.includes('请重新生成计划再执行'))
     ok('计划过期（PLAN_STALE）→ 失败态：host 文案 + 重新生成计划的提示')
   }
+
+  globalThis.fetch = originalFetch
+}
+
+console.log('17. 创建后在主页看到项目（R-15）')
+{
+  const originalFetch = globalThis.fetch
+  const plan = {
+    kind: 'create',
+    id: 'demo-plugin',
+    displayName: '演示插件',
+    template: 'dsh-plugin',
+    target: '/tmp/vibe-projects/demo-plugin',
+    variables: { createdAt: '2026-11-04T00:00:00.000Z' },
+    digest: 'digest-home-123456',
+    files: [{ rel: 'package.json', action: 'write', sha256: 'a' }],
+    manifest: { action: 'write' },
+    git: { enabled: true, init: true, hook: true },
+    warnings: [],
+  }
+  const project = {
+    id: 'demo-plugin',
+    path: '/tmp/vibe-projects/demo-plugin',
+    dirName: 'demo-plugin',
+    displayName: '演示插件',
+    template: 'dsh-plugin',
+    state: 'ready',
+    recent: true,
+  }
+  let created = false
+  globalThis.fetch = async (url, init) => {
+    if (url === '/dsh-vibe-studio/projects') {
+      return responseOf({ parent: '/tmp/vibe-projects', projects: created ? [project] : [], candidates: [], warnings: [] })
+    }
+    if (url === '/dsh-vibe-studio/run') {
+      const body = JSON.parse(init.body)
+      return responseOf({ jobId: body.action === 'plan' ? 'job-plan' : 'job-apply' })
+    }
+    if (url.startsWith('/dsh-vibe-studio/state')) {
+      if (url.includes('job-plan')) {
+        return responseOf({ jobId: 'job-plan', status: 'done', next: 1, lines: ['计划就绪：待写 1 个文件，跳过 0 个。'], result: { plan } })
+      }
+      created = true
+      return responseOf({ jobId: 'job-apply', status: 'done', next: 2, lines: ['写入 package.json', '完成：写入 1，跳过 0。'], result: { changed: 1, skipped: 0, plan } })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+  let nodes = flatten(await settle(harness, renderFn))
+  buttonByLabel(nodes, '新建项目').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  fieldByKey(nodes, 'id').props.onChange({ target: { value: 'demo-plugin' } })
+  nodes = flatten(await settle(harness, renderFn))
+  fieldByKey(nodes, 'displayName').props.onChange({ target: { value: '演示插件' } })
+  nodes = flatten(await settle(harness, renderFn))
+  buttonByLabel(nodes, '生成计划').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 800))
+  buttonByLabel(nodes, '确认执行').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 800))
+  buttonByLabel(nodes, '回到看板').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  const text = textOf(nodes)
+  assert.ok(text.includes('已创建「演示插件」'), '实际渲染：' + text)
+  assert.ok(text.includes('已加入最近项目'))
+  ok('创建完成回到主页：给一句「已创建 + 已加入最近项目」的确认提示')
+
+  assert.ok(text.includes('演示插件'))
+  assert.ok(text.includes('/tmp/vibe-projects/demo-plugin'))
+  assert.ok(text.includes('最近'))
+  assert.equal(text.includes('还没有被管理的项目'), false)
+  ok('新建的项目以卡片出现在主页（带「最近」标记，不再是空态）')
+
+  globalThis.fetch = originalFetch
+}
+
+console.log('18. 没配扫描目录也显示最近项目（R-15）')
+{
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    if (url === '/dsh-vibe-studio/projects') {
+      return responseOf({
+        parent: null,
+        projects: [
+          {
+            id: 'recent-demo',
+            path: '/tmp/elsewhere/recent-demo',
+            dirName: 'recent-demo',
+            displayName: '最近演示',
+            template: 'dsh-plugin',
+            state: 'ready',
+            recent: true,
+          },
+        ],
+        candidates: [],
+        warnings: ['未配置项目父目录（config.projectParent）。'],
+      })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+  const nodes = flatten(await settle(harness, renderFn))
+  const text = textOf(nodes)
+  assert.ok(text.includes('下面是最近创建 / 纳管的项目'), '实际渲染：' + text)
+  assert.ok(text.includes('1 个项目'))
+  ok('没配扫描目录但缓存里有项目：meta 行说明下面是最近创建 / 纳管的项目')
+
+  assert.ok(text.includes('最近演示'))
+  assert.ok(text.includes('/tmp/elsewhere/recent-demo'))
+  assert.equal(text.includes('还没配置项目目录'), false)
+  ok('最近项目以卡片显示，不落回「还没配置项目目录」空态')
 
   globalThis.fetch = originalFetch
 }

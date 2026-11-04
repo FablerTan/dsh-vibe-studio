@@ -12,7 +12,7 @@
 
 ## 当前状态
 
-当前 **v0.7.0：主页看板（R-8）、创建子页（R-9）与纳管子页（R-10）均已落地**；
+当前 **v0.7.1：主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）与最近项目回退发现（R-15）均已落地**；
 会话交接（R-11）、项目详情（R-12）、agent 工具（R-13）尚未开工。第一份提案 [0001](0001-host-endpoints-and-job-runner.md)
 （host 四端点契约 + 任务运行器，对应 `R-1`）内容已写好，但用户 2026-11-04 决定**暂时不做**
 （`rejected`，文件保留）；同日调研发现其进程层 API 与现状不符，数据面设计已由
@@ -35,6 +35,10 @@
 路径对比（仅手填路径 / 读面加 `candidates` + 复用详情预览 / 新增候选与预览路由）与实施记录在
 [0005](0005-adopt-page.md)；`GET /projects` 响应新增 `candidates`（路由集合仍 5 条，D16），
 client 新增纳管 Model / ViewModel / View 与共用 `job-tracker`，host 探针 27 项、client 探针 57 项断言。
+同日用户指定「给创建的项目显示在工作台主页里面」→ 按同一豁免项实施 R-15 最近项目回退发现为 v0.7.1：
+路径对比（主页手填扫描目录 / host 最近项目缓存 + 读面合并 / client localStorage 补卡）与实施记录在
+[0006](0006-recent-projects.md)；新增 `~/.dsh/storages/dsh-vibe-studio/recent.json` 本机缓存（D17），
+主页给完成提示与「最近」标记，host 探针 31 项、client 探针 61 项断言。
 
 ## 命名与索引
 
@@ -48,6 +52,7 @@ client 新增纳管 Model / ViewModel / View 与共用 `job-tracker`，host 探�
 | [0003](0003-home-dashboard.md) | 主页看板（`R-8`） | **done**（2026-11-04 用户当轮指定，选路径 A 实施 v0.5.0；client 探针 26 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
 | [0004](0004-create-page.md) | 创建子页（`R-9`） | **done**（2026-11-04 用户当轮指定，选路径 B：`src/client/**` 分层 + 零依赖拼装 `lib/client.js`；client 探针 43 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
 | [0005](0005-adopt-page.md) | 纳管子页（`R-10`） | **done**（2026-11-04 用户当轮指定，选路径 B：`projects.candidates` 候选扫描 + 复用 `GET /project` 只读预览 + `apply kind=adopt`；host 27 项 / client 57 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
+| [0006](0006-recent-projects.md) | 最近项目回退发现（`R-15`） | **done**（2026-11-04 用户当轮指定，选路径 B：host 最近项目缓存 + `projects` 合并并标 `recent`；主页完成提示 + 「最近」标记；host 31 项 / client 61 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

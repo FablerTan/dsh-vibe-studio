@@ -36,7 +36,11 @@ function DashboardPanel(props) {
   const metaLine = data === null
     ? null
     : h('div', { style: styles.metaLine },
-      data.parent === null ? '未配置扫描目录（config.projectParent）' : '扫描目录：' + data.parent,
+      data.parent === null
+        ? (data.projects.length > 0
+          ? '未配置扫描目录（config.projectParent）；下面是最近创建 / 纳管的项目'
+          : '未配置扫描目录（config.projectParent）')
+        : '扫描目录：' + data.parent,
       data.projects.length > 0 ? ' · ' + data.projects.length + ' 个项目' : '',
     )
 
@@ -61,6 +65,7 @@ function DashboardPanel(props) {
   }
 
   const warnings = data === null ? null : h(WarningBar, { warnings: data.warnings })
+  const notice = asString(props.notice) === '' ? null : h(NoticeBar, { tone: 'ok' }, props.notice)
 
   const stale = data !== null && failure !== null
     ? h('div', { style: styles.stale, role: 'status' },
@@ -71,6 +76,7 @@ function DashboardPanel(props) {
   return h('div', { style: styles.root, 'data-vibe-studio-home': '' },
     header,
     metaLine,
+    notice,
     warnings,
     stale,
     h('div', { style: styles.body }, body),

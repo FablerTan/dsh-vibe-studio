@@ -1,8 +1,8 @@
 # 路线图（需求账本）
 
-> 当前版本 0.7.0（以 `package.json` 为准）· 最后更新 2026-11-04 ·
-> **状态：地基可用、主页看板 + 创建子页 + 纳管子页已落地**（目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，
-> 三项代码工作已齐，待实机验收后确认版本号）
+> 当前版本 0.7.1（以 `package.json` 为准）· 最后更新 2026-11-04 ·
+> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现已落地**
+> （目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 详情子页。
 
 主线与硬约束在 [mainline.md](mainline.md)，结构在 [structure.md](structure.md)，
@@ -38,6 +38,12 @@
   `planDigest` + `createdAt`）→ 逐行日志 + 取消 → 完成态；已有文件一律零覆盖（INV-5），预览阶段零写请求。
   任务轮询抽到 `src/client/viewmodel/job-tracker.js` 供创建 / 纳管共用。`scripts/probe-host.mjs` 27 项、
   `scripts/probe-client.mjs` 57 项断言纳入 `pnpm check`。
+- **v0.7.1 最近项目回退发现（R-15）**：创建 / 纳管成功后 host 记一条**最近项目缓存**
+  （`~/.dsh/storages/dsh-vibe-studio/recent.json`，`DSH_HOME` 优先；本机缓存、不入库、可重建，D13）；
+  `GET /projects` 合并缓存并用 `recent: true` 标注——**没配 `config.projectParent`、或项目不在扫描目录下时，
+  主页也能看见刚处理过的项目**，重启 GUI 后仍在；每条仍要求读到合法 `vibe-studio.json` 才进清单（INV-10），
+  manifest 缺失即从缓存清理，与扫描结果按路径去重。client 侧：卡片带「最近」标记、元信息行说明、创建 / 纳管
+  完成回到主页给完成提示，未配目录的空态补「纳管」引导。host 探针 31 项、client 探针 61 项。
 - **未开始（代码层面）**：项目详情子页、会话交接、agent 工具、locale / 错误分级。
 - **R-1 暂缓（2026-11-04 用户：暂时不做、先不实现内容）**：[提案 0001](changes/0001-host-endpoints-and-job-runner.md)
   内容保留、状态 `rejected`（暂缓理由见提案 §10）。同日调研发现其进程层 API 与现状不符
@@ -62,6 +68,7 @@
 | R-12 项目详情子页 | 元信息；结构 / 流程可视化后置（候选） | R-8 | 未立项（后置） |
 | R-13 agent 工具 `project_init` | `action: catalog \| plan \| apply \| check`，与面板共用 operation 层 | R-10 | 未立项（后置） |
 | R-14 locale 双语 + 错误分级 | 切语言即时刷新；字段级 / 任务级 / 系统性三级错误 | R-9 | 未立项（后置） |
+| R-15 最近项目回退发现 | 创建 / 纳管后落本机缓存；`projects` 合并并标 `recent`；主页完成提示 + 「最近」标记 | R-10 | ✅ 已完成（v0.7.1；`~/.dsh/storages/dsh-vibe-studio/recent.json` 可重建；host 31 / client 61 项断言；实机步骤见提案 0006 §8） |
 
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。
@@ -75,10 +82,13 @@
 > 路径取舍（单文件继续堆 vs 拆分 + 零依赖拼装 vs Vite）与验证记在 [提案 0004](changes/0004-create-page.md)；
 > 同日用户再指定「接着做 R10」→ 按同一豁免项实施 `R-10` 纳管子页（v0.7.0），
 > 路径取舍（仅手填路径 vs 读面加 `candidates` + 复用详情预览 vs 新增候选 / 预览路由）与验证记在
-> [提案 0005](changes/0005-adopt-page.md)；下一项按依赖是 `R-11` 会话交接（`R-12` 详情子页候选后置）。
+> [提案 0005](changes/0005-adopt-page.md)；
+> 同日用户指定「给创建的项目显示在工作台主页里面」→ 按同一豁免项实施 `R-15` 最近项目回退发现（v0.7.1），
+> 路径取舍（主页手填扫描目录 vs host 最近项目缓存 + 读面合并 vs client localStorage 补卡）与验证记在
+> [提案 0006](changes/0006-recent-projects.md)；下一项按依赖是 `R-11` 会话交接（`R-12` 详情子页候选后置）。
 
 **候选（不占号，用户提出或闭环完成后再评估）**：`cordis.patch.yml` 的 `config` 写默认父目录、
-最近项目 / 历史记录（本机缓存已定，D13）、创建完成后「打开目录」、自定义模板目录、
+创建完成后「打开目录」、自定义模板目录、
 面板状态记忆、项目详情页的结构 / 流程可视化（右栏新 tab 类型）；
 **仓库级技能 `.agents/skills/dsh-plugin-project-init` 降为入口说明**（上级仓变更，需用户同意后再做，
 对应 INV-1 变更记录）。其他 vibe coding 辅助能力由用户提出后再登记。

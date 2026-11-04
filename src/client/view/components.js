@@ -36,13 +36,16 @@ function PanelIcon(props) {
   )
 }
 
-/** 一张项目卡：显示名 / 模板与 id / 绝对路径 / 状态。 */
+/** 一张项目卡：显示名 / 模板与 id / 绝对路径 / 状态；最近创建或纳管的带「最近」标记。 */
 function ProjectCard(props) {
   const project = props.project
   const meta = stateMeta(project.state)
   return h('li', { style: styles.card },
     h('div', { style: styles.cardTop },
       h('div', { style: styles.cardName, title: project.displayName }, project.displayName),
+      project.recent === true
+        ? h(Badge, { tone: 'muted', title: '最近创建或纳管（来自本机缓存；配置扫描目录后可长期列出）' }, '最近')
+        : null,
       h(Badge, { tone: meta.tone, title: '项目状态：' + meta.label }, meta.label),
     ),
     h('div', { style: styles.cardMeta },
@@ -62,7 +65,8 @@ function EmptyState(props) {
     ? h(Fragment, null,
       '在 profile 的 ', h('code', { style: styles.code }, 'cordis.patch.yml'),
       ' 里给本插件加上 ', h('code', { style: styles.code }, 'config.projectParent'),
-      '（绝对路径）；重启该 profile 的 GUI 后点「刷新」。')
+      '（绝对路径）；重启该 profile 的 GUI 后点「刷新」。已经建好的项目也可以先用「纳管已有项目」接进来，',
+      '接进来的项目会出现在「最近」里。')
     : h(Fragment, null,
       '「被管理」的唯一依据是项目里有 ', h('code', { style: styles.code }, 'vibe-studio.json'),
       '。新建项目会按模板生成骨架与锚点；纳管会把已有项目接进来，只补齐缺失文件、零覆盖。')

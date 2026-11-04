@@ -4,11 +4,12 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.7.0 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
-> host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`）+ 脚手架引擎
-> （模板 / 计划 / 零覆盖执行 / git / 提交前 hook）+ DSH 插件模板由 `scripts/probe-host.mjs` 的 27 项断言覆盖；
-> client 半身有左栏「工作台」入口、项目卡片看板、**创建子页**（填表 → 计划预览 → 执行日志 / 取消）与
-> **纳管子页**（候选目录 → 差异预览 → 零覆盖补齐），由 `scripts/probe-client.mjs` 的 57 项断言覆盖
+> **状态：v0.7.1 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`，并合并**最近创建 / 纳管**的
+> 项目缓存）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）+ DSH 插件模板由
+> `scripts/probe-host.mjs` 的 31 项断言覆盖；client 半身有左栏「工作台」入口、项目卡片看板（最近处理过的
+> 项目带「最近」标记）、**创建子页**（填表 → 计划预览 → 执行日志 / 取消）与
+> **纳管子页**（候选目录 → 差异预览 → 零覆盖补齐），由 `scripts/probe-client.mjs` 的 61 项断言覆盖
 > （含创建 / 纳管全流程的假 React 渲染）。client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本
 > `scripts/build-client.mjs` 拼装成 `lib/client.js`（随源码提交）。项目详情子页与会话交接在 R-12 / R-11。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
@@ -87,6 +88,13 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 计划摘要）→ **确认补齐**（`apply` + `kind: "adopt"`，带同一份摘要与 `createdAt`，已有文件零覆盖）
 → 逐行日志 + 取消 → 完成态。没配 `config.projectParent` 时不能扫描候选，直接填绝对路径即可。
 
+创建 / 纳管成功后，项目会记进**最近项目缓存**（`~/.dsh/storages/dsh-vibe-studio/recent.json`，本机缓存、
+不入库、可重建），回到主页即可看到卡片（带「最近」标记）与一句完成提示；**即使 profile 里没配
+`config.projectParent`、或项目不在扫描目录下，也能看到刚处理过的项目**，重启 GUI 后仍在。
+缓存只是"发现入口"，卡片仍要求项目里有合法 `vibe-studio.json`（唯一锚点，INV-10）——
+manifest 被删掉的项目会自动从清单与缓存里清掉。想让所有项目长期列在主页，仍需配置
+`config.projectParent` 让扫描目录全量扫描（之前已经建好、又不想重新创建的项目，用「纳管已有项目」接一次即可进入最近项目）。
+
 host 侧 5 条路由同样可直接调用：
 
 ```bash
@@ -148,7 +156,7 @@ dsh-vibe-studio/
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
 │   │   ├── controller/   # http.js（信封 / 请求体）· routes.js（5 条路由）· operations.js（operation 层）
-│   │   └── model/        # manifest · discover · template · plan · apply · git · job-table · log-buffer · errors
+│   │   └── model/        # manifest · discover · recent-store（最近项目缓存）· template · plan · apply · git · job-table · log-buffer · errors
 │   ├── client/           # client 半身（MVVM 分层，v0.6.0 起）
 │   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 任务
 │   │   ├── viewmodel/    # hooks：job-tracker（任务轮询）· useDashboard · useCreateWizard · useAdoptWizard
@@ -166,7 +174,7 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（27 / 57 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（31 / 61 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
@@ -202,6 +210,14 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.7.1**（2026-11-04）：**创建 / 纳管的项目显示在工作台主页**（R-15；用户当轮指定，按 AGENTS.md §2 第 9 条
+  豁免项直接实施，路径记录见 [docs/changes/0006](docs/changes/0006-recent-projects.md)）。新增 host 侧
+  **最近项目缓存**（`~/.dsh/storages/dsh-vibe-studio/recent.json`，`DSH_HOME` 优先；本机缓存、不入库、可重建）：
+  `apply` 成功后记录目标目录，`GET /projects` 合并缓存并以 `recent: true` 标注——**没配 `config.projectParent`
+  或项目不在扫描目录下时，主页也能看见刚创建 / 纳管的项目**；每条仍要求读到合法 `vibe-studio.json` 才进清单
+  （INV-10），manifest 缺失即从缓存清掉；同一项目与扫描结果去重。client 侧：主页卡片加「最近」标记、元信息行
+  说明"下面是最近创建 / 纳管的项目"、创建 / 纳管完成回到主页时给完成提示；未配目录的空态补一句「纳管」引导。
+  host 探针 31 项、client 探针 61 项断言。
 - **v0.7.0**（2026-11-04）：**纳管子页落地**（R-10；用户当轮指定「接着做 R10」，按 AGENTS.md §2 第 9 条豁免项直接实施，
   路径记录见 [docs/changes/0005](docs/changes/0005-adopt-page.md)）。`GET /dsh-vibe-studio/projects` 的响应新增
   **`candidates`**（扫描目录里没有 `vibe-studio.json` 的既有目录，只作纳管选择列表，不构成第二份清单，INV-10）；

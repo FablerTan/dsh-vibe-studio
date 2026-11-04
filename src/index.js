@@ -11,13 +11,25 @@
  *
  * 永不 crash boot（INV-3）：取不到服务就静默返回；注册失败只记 warn；dispose 幂等。
  */
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { createOperations } from './host/controller/operations.js'
 import { createRoutes } from './host/controller/routes.js'
 import { createJobTable } from './host/model/job-table.js'
+import { createRecentStore } from './host/model/recent-store.js'
 import { templatesRootOf } from './host/model/template.js'
 
 /** 插件名 = 目录名 = 包名 = 路由前缀。 */
 export const name = 'dsh-vibe-studio'
+
+/**
+ * 本机缓存目录（R-15 / D13）：优先 `DSH_HOME`，否则 `~/.dsh`；
+ * 缓存写 `storages/<插件名>/recent.json`（与本仓库其他插件一致），不入库、可重建。
+ */
+function storageRootOf() {
+  const env = typeof process.env.DSH_HOME === 'string' ? process.env.DSH_HOME.trim() : ''
+  return env === '' ? join(homedir(), '.dsh') : resolve(env)
+}
 
 function warnOf(ctx) {
   return (message, error) => {
@@ -70,6 +82,8 @@ export function apply(ctx, config) {
   const pluginConfig = normalizeConfig(config)
   const jobs = createJobTable()
   const templatesRoot = templatesRootOf()
+  // 最近创建 / 纳管项目缓存：只补充发现范围，清单判定仍只看 manifest（INV-10）。
+  const recentStore = createRecentStore({ file: join(storageRootOf(), 'storages', name, 'recent.json') })
 
   ctx.effect(() => {
     const warn = warnOf(ctx)
@@ -82,7 +96,13 @@ export function apply(ctx, config) {
           try {
             // subprocess 是可选依赖：有就交给 git 步骤，没有则引擎降级。
             const subprocess = optionalService(routeCtx, 'subprocess')
-            const operations = createOperations({ config: pluginConfig, templatesRoot, jobs, subprocess })
+            const operations = createOperations({
+              config: pluginConfig,
+              templatesRoot,
+              jobs,
+              subprocess,
+              recentStore,
+            })
             for (const route of createRoutes({ operations })) {
               try {
                 disposers.push(routeCtx.webServer.register(route))

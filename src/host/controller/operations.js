@@ -9,7 +9,7 @@
  * 只有执行期的意外才算任务 failed。
  */
 import { applyPlan } from '../model/apply.js'
-import { assertAbsolutePath, inspectProject, scanProjects } from '../model/discover.js'
+import { assertAbsolutePath, inspectProject, projectCardOf, scanProjects } from '../model/discover.js'
 import { modelError } from '../model/errors.js'
 import { createGitRunner } from '../model/git.js'
 import { isValidId } from '../model/manifest.js'
@@ -36,6 +36,7 @@ function optionalString(value) {
  *   templatesRoot: string,
  *   jobs: { start: Function, state: Function, cancel: Function },
  *   subprocess?: unknown,
+ *   recentStore?: { add: Function, list: Function, remove: Function },
  * }} options
  */
 export function createOperations(options) {
@@ -43,10 +44,31 @@ export function createOperations(options) {
   const templatesRoot = options.templatesRoot
   const jobs = options.jobs
   const git = createGitRunner({ subprocess: options.subprocess })
+  const recentStore = options.recentStore
 
-  /** 项目清单（只读）。 */
-  function projects() {
-    return scanProjects({ parent: parentOf(config) })
+  /**
+   * 项目清单（只读）。
+   *
+   * 正常来源 = 扫描 config.projectParent；**再并入最近创建 / 纳管的项目**（R-15）：
+   * 没配扫描目录、或项目落在扫描目录之外时，主页也能看见刚处理过的项目。
+   * 缓存只是发现入口：每条都要能读到合法 manifest 才进清单（INV-10），
+   * 读不到就从缓存里清掉，绝不凭缓存认定项目存在。
+   */
+  async function projects() {
+    const scanned = await scanProjects({ parent: parentOf(config) })
+    if (recentStore === undefined || recentStore === null) return scanned
+    const known = new Set(scanned.projects.map((item) => item.path))
+    const extra = []
+    for (const entry of await recentStore.list()) {
+      if (known.has(entry.path)) continue
+      const card = await projectCardOf(entry.path)
+      if (card === null) {
+        await recentStore.remove(entry.path)
+        continue
+      }
+      extra.push({ ...card, recent: true })
+    }
+    return { ...scanned, projects: [...scanned.projects, ...extra] }
   }
 
   /** 单项目详情 + 差异计划（只读；模板缺失时返回 plan=null 与 warning，不失败）。 */
@@ -141,6 +163,14 @@ export function createOperations(options) {
         if (action === 'plan') return { result: { plan } }
         log('开始执行计划：' + plan.target)
         const outcome = await applyPlan({ plan, contents: built.contents, log, signal, git })
+        // 记入最近项目缓存（R-15）：落盘成功后才记，主页即使没配扫描目录也能看见它。
+        if (recentStore !== undefined && recentStore !== null) {
+          try {
+            await recentStore.add(plan.target)
+          } catch {
+            /* 缓存失败不影响任务结果 */
+          }
+        }
         log('完成：写入 ' + outcome.changed + '，跳过 ' + outcome.skipped + (outcome.degraded ? '，已降级' : '') + '。')
         return { result: { ...outcome, plan }, degraded: outcome.degraded }
       },
