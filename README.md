@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.11.1 主页页标题改为「Vibe Studio」（纯文案）+ v0.11.0 面板 UI 已统一为 DSH 风格 + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.11.2 主页页标题 / 副标题文案改为「Vibe Studio」/「vibe coding 项目」（纯文案）+ v0.11.0 面板 UI 已统一为 DSH 风格 + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
 > **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
 > + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
@@ -239,6 +239,13 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.11.2**（2026-11-04）：**主页副标题改为 vibe coding 项目**（R-19；用户指定「把下面的 DSH 插件 /
+  Obsidian 插件项目 这些字改成 vibe coding 项目」，按 AGENTS.md §2 第 9 条豁免项直接实施，提案见
+  [docs/changes/0012](docs/changes/0012-subtitle-vibe-coding.md)）。`src/client/view/dashboard-panel.js` 的
+  `p.vibe-subtitle` 改为「看见、创建、纳管由 Vibe Studio 管理的 **vibe coding 项目**。」——页头不再把工作台
+  能力窄化成两类模板（模板清单 / 下拉、卡片、空态、创建 / 纳管子页文案均不变，能力事实以模板下拉为准）。
+  纯文案变更：host 48 / client 78 项断言不变（副标题不是断言对象），`pnpm check` 全绿。
+  **实机看主页副标题即见（需重启该 profile 的 GUI）。**
 - **v0.11.1**（2026-11-04）：**主页页标题改为 Vibe Studio**（R-18；用户把主页页头圈出来指定「更改这个标题，
   显示为 Vibe Studio」，按 AGENTS.md §2 第 9 条豁免项直接实施，提案见
   [docs/changes/0011](docs/changes/0011-vibe-studio-title.md)）。`src/client/view/dashboard-panel.js` 的

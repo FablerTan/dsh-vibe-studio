@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.11.1（2026-11-04，主页页标题改为 Vibe Studio）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 Vibe Studio 均已落地**
+> 版本基线：v0.11.2（2026-11-04，主页副标题改为 vibe coding 项目）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案（Vibe Studio / vibe coding 项目）均已落地**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
 > 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
 > （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
@@ -17,7 +17,9 @@
 > 2026-11-04 用户指定「参考 DSH 的 UI，把插件前端改成 DSH 风格一致」→ 按豁免项实施 R-17 / v0.11.0
 > （纯样式变更：DSH 设计令牌 + 插件私有样式表，见 D22 与提案 0010）。
 > 同日用户指定「更改这个标题，显示为 Vibe Studio」→ 按豁免项实施 R-18 / v0.11.1
-> （纯文案：主页页头「项目看板」→「Vibe Studio」，左栏入口仍「工作台」，见提案 0011）。
+> （纯文案：主页页头「项目看板」→「Vibe Studio」，左栏入口仍「工作台」，见提案 0011）；
+> 随后指定「把下面的 DSH 插件 / Obsidian 插件项目 这些字改成 vibe coding 项目」→ 按豁免项实施
+> R-19 / v0.11.2（纯文案：主页副标题改为 vibe coding 项目，见提案 0012）。
 > 细节见 [product-vision.md](product-vision.md)。
 
 ## 1. 当前状态与目标
@@ -42,7 +44,9 @@ v0.9.0 已实施；纳管合并策略按 B 加强版，见 D19）。同日用户
 （[提案 0009](changes/0009-project-parent-entry.md)，路径 A：DSH 原生设置表单，见 D21）；
 v0.11.0 面板 UI 全量改为 DSH 风格（样式集中到 `view/theme.js` 注入的令牌样式表，纯样式变更、
 零新增依赖，见 D22 / [提案 0010](changes/0010-dsh-ui-style.md)）；v0.11.1 主页页标题改为「Vibe Studio」
-（R-18，纯文案，左栏入口仍「工作台」，见 [提案 0011](changes/0011-vibe-studio-title.md)）。
+（R-18，纯文案，左栏入口仍「工作台」，见 [提案 0011](changes/0011-vibe-studio-title.md)）；
+v0.11.2 主页副标题改为「vibe coding 项目」（R-19，纯文案，页头不再把能力窄化为两类模板，
+见 [提案 0012](changes/0012-subtitle-vibe-coding.md)）。
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
 纳管子页 + 项目详情子页。
 
