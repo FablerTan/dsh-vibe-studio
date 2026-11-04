@@ -1,8 +1,8 @@
 {
   "name": "dsh-vibe-studio",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目。v0.4.0 落地 host 数据面（projects / project / run / state / cancel）与脚手架引擎（模板渲染、计划、零覆盖执行、git 与提交前 hook），并随插件分发 DSH 插件模板；面板 UI 与纳管页面尚未实现。",
+  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目。v0.5.0 落地主页看板（左栏入口 + main 面板 + 项目卡片 / 空态 / 错误态 + 新建与纳管两个入口），数据经 host 的 projects 路由只读获取；创建与纳管子页、会话交接仍未实现。",
   "type": "module",
   "main": "src/index.js",
   "exports": {
@@ -31,7 +31,7 @@
     "README.md"
   ],
   "scripts": {
-    "check": "node --check src/index.js && node --check src/client.js && node scripts/probe-host.mjs && node scripts/check-docs.mjs",
+    "check": "node --check src/index.js && node --check src/client.js && node scripts/probe-host.mjs && node scripts/probe-client.mjs && node scripts/check-docs.mjs",
     "check:docs": "node scripts/check-docs.mjs"
   },
   "license": "MIT"

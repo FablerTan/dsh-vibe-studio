@@ -3,9 +3,11 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.4.0（2026-11-04，host 数据面 + 脚手架引擎落地）。
+> 版本基线：v0.5.0（2026-11-04，主页看板落地）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
-> 同日 `src/host/{controller,model}` 从"预留"变为已建，client 半身仍为空壳。
+> 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 起 client 半身不再空壳——
+> 主页看板（R-8）落在 `src/client.js` 单文件过渡态（Model / ViewModel / View / 装配四段式），
+> `src/client/**` 分层目录与 Vite 构建链仍待创建子页 / 纳管子页时按 §7 第 3 步接入。
 
 ## 1. 为什么要有这份约束
 
@@ -22,7 +24,7 @@ dsh-vibe-studio/
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── src/                  # 手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)
-│   ├── client.js         # client 组合根（过渡态：手写 ModuleLoader 壳）
+│   ├── client.js         # client 组合根 + 主页看板（过渡态：手写 ModuleLoader + 两处座位注册）
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
 │   │   ├── templates/    # 项目模板：<template-id>/（含占位符变量，由引擎渲染）
 │   │   │   └── dsh-plugin/   # 已落地：最小 DSH 插件骨架
@@ -114,7 +116,11 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 
 1. **现在（v0.3.0）**：源码在 `src/`，`lib/` 空置，`main` / `exports` 指向 `src/`；无构建链。
 2. **v0.4.0 已落位**：host 数据面与引擎在 `src/host/{controller,model}`，DSH 模板在
-   `src/assets/templates/dsh-plugin/`；client 侧（`src/client/**`）仍是预留，UI 落地时按 §3 新建。
+   `src/assets/templates/dsh-plugin/`。
+2.1 **v0.5.0 主页看板**：R-8 的座位注册、看板模型与视图都落在 `src/client.js`（单文件过渡态，
+   文件内按 Model → ViewModel → View → 装配分段，段间只经上一段的导出通信）；仍未建 `src/client/**` 目录、
+   未接构建链。**触发拆分 / 接链的条件**：出现第二页（创建 / 纳管）或文件继续长大到难以定位时，
+   按 §3 的分层与 §7 第 3 步一次性迁移，不再在单文件里堆新视图。
 3. **client 需要 JSX / TS 时**：`src/client.js` 迁为 `src/client.tsx`，补 `vite.config.ts`、
    `tsconfig.json`、`scripts/wrap-client.mjs`；产物落 `lib/client.js`，改 `exports` 与 `files`。
 4. **host 需要构建时**（可选）：`main` 改指 `lib/index.js`，产物同样提交。
@@ -124,6 +130,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 ## 8. 自检
 
 ```bash
-pnpm check                      # node --check src/*.js + 文档↔源码配对 + 索引覆盖 / 链接 + 版本一致
+pnpm check                      # node --check src/*.js + host / client 探针 + 文档↔源码配对 + 索引覆盖 / 链接 + 版本一致
+node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 React / 假 slots；不渲染、零联网）
 node scripts/check-docs.mjs --allow   # 确属纯代码微调时显式豁免（commit message 写理由）
 ```

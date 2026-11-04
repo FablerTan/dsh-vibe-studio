@@ -4,9 +4,11 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.4.0 地基已落地、面板 UI 未实现**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.5.0 主页看板已落地、创建 / 纳管子页未实现**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）+ DSH 插件模板
-> 已可用，由 `scripts/probe-host.mjs` 的 24 项断言覆盖；主页 / 创建 / 纳管 / 详情页面在 R-8 ~ R-12。
+> 由 `scripts/probe-host.mjs` 的 24 项断言覆盖；client 半身新增左栏「工作台」入口与项目卡片看板
+> （卡片 / 空态 / 错误态 / 刷新 + 新建与纳管两个入口按钮），由 `scripts/probe-client.mjs` 的 26 项断言覆盖；
+> 创建子页 / 纳管子页 / 项目详情在 R-9 ~ R-12。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
 > `pnpm check` 闸门就位；v0.3.1 新增项目技能
 > [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
@@ -31,7 +33,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
   投递交接，失败时携带失败阶段与原始 stderr 交给会话兜底。
 
-完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；当前仍未实现。
+完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板 v0.5.0 已落地，创建 / 纳管 / 详情子页仍未实现。
 **为什么叫 studio**：工作台是容器，初始化只是其中一项能力，后续能力在同一入口扩展，
 不再改插件名 / 包名 / 路由前缀；agent 工具保持 `project_init`。
 
@@ -63,8 +65,12 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 
 ## 用法
 
-当前有 **host 数据面、无可见 UI**：装进 profile 并重启该 profile 的 GUI 后，可在宿主 webServer
-上访问 5 条路由；面板在 R-8 ~ R-12 落地。
+装进 profile 并重启该 profile 的 GUI 后，点**左栏「工作台」入口**（`sidebar.panellist`，id `vibe-studio`）
+进入主页看板：项目卡片列出显示名 / 模板与 id / 绝对路径 / 状态（就绪 · 需修复）；无项目时给
+「没配扫描目录」或「还没有被管理的项目」两种引导；读取失败给错误说明与「重试」，不白屏。
+右上角两个入口按钮是**新建项目 / 纳管已有项目**——向导本体在 R-9 / R-10，当前点击先给出说明提示。
+
+host 侧 5 条路由同样可直接调用：
 
 ```bash
 # 只读：项目清单 / 单项目详情（详情含差异计划）
@@ -118,7 +124,7 @@ dsh-vibe-studio/
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
-│   ├── client.js         # client 组合根：ModuleLoader 壳（过渡态，未占座位）
+│   ├── client.js         # client 组合根 + 主页看板（ModuleLoader 壳 + main / sidebar.panellist 注册）
 │   ├── host/
 │   │   ├── controller/   # http.js（信封 / 请求体）· routes.js（5 条路由）· operations.js（operation 层）
 │   │   └── model/        # manifest · discover · template · plan · apply · git · job-table · log-buffer · errors
@@ -140,9 +146,9 @@ dsh-vibe-studio/
 └── .gitignore
 ```
 
-尚未落地：面板 UI 与 client 侧（`src/client/**`）、Obsidian 插件模板（R-3）、skills catalog（R-4）、
-`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`；client 半身需要 JSX 时接 Vite 构建链
-（`src/client.tsx` → `lib/client.js`，路径与纪律见 [`docs/structure.md`](./docs/structure.md) §7）。
+尚未落地：创建子页 / 纳管子页 / 项目详情子页（R-9 ~ R-12）、client MVVM 分层与 Vite 构建链
+（`src/client.tsx` → `lib/client.js`，路径与纪律见 [`docs/structure.md`](./docs/structure.md) §7）、
+Obsidian 插件模板（R-3）、skills catalog（R-4）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
 ## 文档索引
 
@@ -162,12 +168,20 @@ dsh-vibe-studio/
 ## 开发
 
 ```bash
-pnpm check                    # 语法 + host 探针 + 文档配对 / 索引 / 链接 / 版本一致
+pnpm check                    # 语法 + host / client 探针 + 文档配对 / 索引 / 链接 / 版本一致
 node scripts/probe-host.mjs   # 只跑 host 探针（假 ctx / 假 webServer / 假 subprocess，零联网）
+node scripts/probe-client.mjs # 只跑 client 探针（假 ModuleLoader / 假 React + hook 运行器，零联网）
 ```
 
 ## 版本历史
 
+- **v0.5.0**（2026-11-04）：**主页看板落地**（R-8；用户当轮指定「继续做主页看板」，按 AGENTS.md §2 第 9 条豁免项直接实施，提案记录见
+  [docs/changes/0003](docs/changes/0003-home-dashboard.md)）。client 半身（`src/client.js`，仍是手写单文件过渡态）注册两处座位：
+  左栏 `sidebar.panellist` 的「工作台」入口（id `vibe-studio`，label 用 thunk）与 `main` 的同名 key 面板；
+  面板含项目卡片（显示名 / 模板与 id / 绝对路径 / 状态徽标）、「没配扫描目录」与「还没有被管理的项目」两种空态、
+  读取失败的降级错误态与「重试」、「刷新」，以及**新建项目 / 纳管已有项目**两个入口按钮（向导本体在 R-9 / R-10，
+  当前点击给出说明）。数据只经 `GET /dsh-vibe-studio/projects` 只读获取（INV-2 / INV-5）；缺 `slots` 服务静默降级、
+  异常只记 warn（INV-3）。新增 `scripts/probe-client.mjs`（26 项断言，含假 React 渲染）纳入 `pnpm check`。
 - **v0.4.0**（2026-11-04）：host 数据面与脚手架引擎落地（提案 0002，路径 A）。5 条 exact 路由
   `projects` / `project` / `run`（`plan` / `apply`）/ `state` / `cancel`；内存任务表（单并发、
   逐行日志上界、取消、终态）；统一错误信封；项目锚点 `vibe-studio.json` 与发现；
