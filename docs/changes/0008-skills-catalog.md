@@ -1,5 +1,5 @@
 ---
-status: approved         # draft | approved | done | rejected
+status: done             # draft | approved | done | rejected
 created: 2026-11-04
 approved: 2026-11-04     # 用户选定路径 A + 默认值（纳管 B 加强版）
 scope: src/assets/skills, src/host/model, src/host/controller, src/client, scripts, package.json, docs
@@ -173,4 +173,27 @@ node scripts/build-client.mjs --check    # 产物与源码一致
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+（2026-11-04，用户选路径 A + 默认值（纳管 B 加强版）后实施；v0.9.0）
+
+- **资产**：新增 `src/assets/skills/`（vendor 4 个 Obsidian 技能：`obsidian-docs` / `obsidian-cli` /
+  `project-guide` / `project-review`，排除 `data/cache` 与 `node_modules`；`obsidian-docs` 保留
+  `data/index-*.json` 检索索引）+ `catalog.json`（id + 适用模板）+ `README.md`（来源与更新方式）。
+- **engine**：新增 `src/host/model/skills.js`（技能目录扫描 / frontmatter 解析 / 文件展开 / 目标路径拼接）；
+  `plan.js` 把所选技能展开进 `files`、生成 `links`（`.dsh/skills/<id> -> ../../skills/<id>`，DSH 模板落
+  `.agents/skills/` 无链接），`digest` 覆盖技能文件与链接；`manifest.action` 增加 `update`（仅显式
+  `mergeManifest` 且并集变化时），默认 `skip` 并给警告；`apply.js` 零覆盖复制、建相对链接（失败降级）、
+  `update` 时走 `writeManifestForce`；`operations.projects()` 返回 `skills`；`GET /project` 接受
+  `template` / `skills` / `mergeManifest`（D20）。
+- **client**：`projects.js` 归一化 `skills` + `filterSkillsForTemplate`；创建 / 纳管表单加 `skills`
+  （纳管加 `mergeManifest`）；`components.js` 新增 `SkillPicker` / `manifestSummaryOf`；计划预览支持
+  `link` 动作与技能 / 链接统计；纳管预览在已管理项目上出现合并开关，切换即重新生成预览；wizard 新增
+  `toggleSkill` / `setMergeManifest`；`app.js` 下发技能目录。
+- **验证**：`pnpm check` 全绿——host 44 项（新增：技能目录、技能文件与链接、排除缓存、plan 零写入、
+  apply 落盘 / 相对链接、重复纳管全 skip、勾选合并 update 并合并、默认 skip + 警告、摘要随技能变化、
+  未知技能 / 形状错误 400、纳管预览带技能）、client 73 项（新增：skills 归一化与过滤、技能多选渲染、
+  plan / apply 入参带 skills、纳管预览 URL 带参数、合并开关重生成预览、预览显示技能与链接行）断言；
+  `build-client.mjs --check` 一致。
+- **偏差**：无功能偏差；实现取舍——(1) 技能目录额外保留 `data/index-*.json`（约 0.9 MB），只排除
+  `data/cache`；(2) `installSkills` = 已声明技能 ∪ 本次所选（纳管时补齐历史技能文件，零覆盖）；
+  (3) 纳管合并开关切换 = 重新请求 `GET /project`（只读），保证预览摘要与执行一致。
+- **遗留项**：实机验收（用户重启该 profile 的 GUI 后按 §8 走）；上游技能许可确认（见 §9）；技能更新 / 卸载。

@@ -190,6 +190,12 @@ console.log('4. 数据契约（GET /projects）')
       { id: '' },
       'not-an-object',
     ],
+    skills: [
+      { id: 'obsidian-cli', name: 'obsidian-cli', description: 'CLI 技能', templates: ['obsidian-plugin'] },
+      { id: 'project-guide', name: 'project-guide', description: '结构指南', templates: ['obsidian-plugin'] },
+      { id: '' },
+      'not-an-object',
+    ],
     warnings: ['项目 broken 的 manifest 不合法：x'],
   }
   let captured = null
@@ -216,6 +222,11 @@ console.log('4. 数据契约（GET /projects）')
     { id: 'dsh-plugin', label: 'DSH 插件', description: '最小骨架' },
     { id: 'obsidian-plugin', label: 'Obsidian 插件', description: '' },
   ])
+  assert.deepEqual(data.skills, [
+    { id: 'obsidian-cli', name: 'obsidian-cli', description: 'CLI 技能', whenToUse: '', templates: ['obsidian-plugin'] },
+    { id: 'project-guide', name: 'project-guide', description: '结构指南', whenToUse: '', templates: ['obsidian-plugin'] },
+  ])
+  ok('skills 归一化：id 缺失 / 坏条目跳过（名称 / 说明来自 SKILL.md frontmatter）')
   assert.deepEqual(data.warnings, ['项目 broken 的 manifest 不合法：x'])
   ok('成功信封解析 + 坏条目跳过 + 未知状态原样显示')
   ok('candidates 归一化：未纳管候选目录可用（缺 dirName 时回落路径），坏条目跳过')
@@ -247,8 +258,8 @@ console.log('5. 归一化与空态')
   assert.equal(internals.emptyKindOf({ parent: null, projects: [{}], warnings: [] }), null)
   ok('空态分两类：没配目录 / 没被管理项目；有项目时为空')
 
-  assert.deepEqual(internals.normalizeProjects({}), { parent: null, projects: [], candidates: [], templates: [], warnings: [] })
-  assert.deepEqual(internals.normalizeProjects({ projects: 'oops', candidates: 'oops', templates: 'oops', warnings: 'oops', parent: 42 }), { parent: null, projects: [], candidates: [], templates: [], warnings: [] })
+  assert.deepEqual(internals.normalizeProjects({}), { parent: null, projects: [], candidates: [], templates: [], skills: [], warnings: [] })
+  assert.deepEqual(internals.normalizeProjects({ projects: 'oops', candidates: 'oops', templates: 'oops', skills: 'oops', warnings: 'oops', parent: 42 }), { parent: null, projects: [], candidates: [], templates: [], skills: [], warnings: [] })
   ok('坏输入归一化为空清单（不抛，不猜语义）')
 }
 
@@ -292,7 +303,7 @@ console.log('6. 计划预览 Model')
 console.log('7. 创建表单 Model')
 {
   const empty = internals.emptyCreateForm()
-  assert.deepEqual(empty, { id: '', displayName: '', parent: '', template: '', git: true })
+  assert.deepEqual(empty, { id: '', displayName: '', parent: '', template: '', skills: [], git: true })
   assert.equal(internals.formIssuesOf(empty, '').length, 3)
   assert.equal(internals.formIssuesOf(empty, '').every((issue) => issue.field !== undefined && issue.message !== ''), true)
   assert.equal(internals.formIssuesOf({ id: 'a', displayName: 'A' }, '/tmp/p').length, 0)
@@ -315,6 +326,21 @@ console.log('7. 创建表单 Model')
   )
   assert.equal('template' in internals.planInputOf({ id: 'demo', displayName: '演示', git: true }, '/tmp/p'), false)
   ok('模板入参：用户选了模板才传 template；空串表示用引擎默认（不传字段）')
+
+  assert.deepEqual(
+    internals.planInputOf({ id: 'demo', displayName: '演示', template: 'obsidian-plugin', skills: ['obsidian-cli', 'project-guide'], git: true }, '/tmp/p'),
+    { id: 'demo', displayName: '演示', git: true, template: 'obsidian-plugin', skills: ['obsidian-cli', 'project-guide'] },
+  )
+  assert.equal('skills' in internals.planInputOf({ id: 'demo', displayName: '演示', skills: [], git: true }, '/tmp/p'), false)
+  ok('技能入参：选中技能才传 skills 数组；空选择不传字段')
+
+  const catalog = [
+    { id: 'a', name: 'a', description: '', whenToUse: '', templates: ['obsidian-plugin'] },
+    { id: 'b', name: 'b', description: '', whenToUse: '', templates: [] },
+  ]
+  assert.deepEqual(internals.filterSkillsForTemplate(catalog, 'obsidian-plugin').map((skill) => skill.id), ['a', 'b'])
+  assert.deepEqual(internals.filterSkillsForTemplate(catalog, '').map((skill) => skill.id), ['b'])
+  ok('技能按模板过滤：模板为空按默认 dsh-plugin；templates 为空的技能视为通用')
 
   const plan = { digest: 'digest-1', createdAt: '2026-11-04T00:00:00.000Z' }
   const applyInput = internals.applyInputOf({ id: 'demo', displayName: '演示' }, plan, '/tmp/p')
@@ -412,6 +438,10 @@ console.log('9. 视图函数')
   assert.equal(typeof internals.Field, 'function')
   assert.equal(typeof internals.Select, 'function')
   assert.equal(typeof internals.TemplateSelect, 'function')
+  assert.equal(typeof internals.SkillPicker, 'function')
+  assert.equal(typeof internals.manifestSummaryOf, 'function')
+  assert.equal(typeof internals.filterSkillsForTemplate, 'function')
+  assert.equal(internals.manifestSummaryOf('update'), '更新 vibe-studio.json（合并 skills）')
   assert.equal(typeof internals.Stepper, 'function')
   ok('面板 / 子页 / 日志 / 表单 / 步骤组件都是可注册函数')
 
@@ -641,6 +671,9 @@ console.log('11. 渲染主页')
         { id: 'dsh-plugin', label: 'DSH 插件', description: '' },
         { id: 'obsidian-plugin', label: 'Obsidian 插件', description: '' },
       ],
+      skills: [
+        { id: 'obsidian-cli', name: 'obsidian-cli', description: 'CLI 技能', templates: ['obsidian-plugin'] },
+      ],
       warnings: [],
     }
     globalThis.fetch = async (url) => {
@@ -679,6 +712,9 @@ console.log('11. 渲染主页')
     assert.equal(templateSelect.props.value, 'dsh-plugin')
     assert.ok(textOf(flatten(templateSelect.children)).includes('Obsidian 插件'))
     ok('创建表单渲染模板下拉：来自 projects.templates，默认第一项，文案含模板名与 id')
+
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-skills'] === '0'), '默认 dsh-plugin 应显示「没有可选的技能」')
+    ok('创建表单技能区：默认 dsh-plugin 下没有适用技能（按模板过滤，不写死名单）')
 
     const planButton = buttonByLabel(nodes, '生成计划')
     planButton.props.onClick()
@@ -774,7 +810,7 @@ console.log('12. 渲染创建子页（生成计划 → 确认执行）')
   nodes = flatten(await settleAfter(harness, renderFn, 800))
   text = textOf(nodes)
   assert.ok(text.includes('确认执行'))
-  assert.ok(text.includes('将写入 2 个，跳过 1 个（零覆盖）'))
+  assert.ok(text.includes('将写入 2 个，跳过 1 个（含技能与链接；零覆盖）'))
   assert.ok(text.includes('计划预览'))
   assert.ok(text.includes('digest-abc-1…'))
   ok('生成计划 → 计划预览：目标目录 / 文件统计 / 摘要 / 确认执行')
@@ -823,6 +859,8 @@ console.log('12.5 模板选择（R-3）')
     variables: { createdAt: '2026-11-04T00:00:00.000Z' },
     digest: 'digest-obsidian-1',
     files: [{ rel: 'manifest.json', action: 'write', sha256: 'a' }],
+    links: [{ rel: '.dsh/skills/obsidian-cli', target: '../../skills/obsidian-cli', action: 'write' }],
+    skills: ['obsidian-cli'],
     manifest: { action: 'write' },
     git: { enabled: true, init: true, hook: true },
     warnings: [],
@@ -836,6 +874,9 @@ console.log('12.5 模板选择（R-3）')
         templates: [
           { id: 'dsh-plugin', label: 'DSH 插件', description: '' },
           { id: 'obsidian-plugin', label: 'Obsidian 插件', description: '' },
+        ],
+        skills: [
+          { id: 'obsidian-cli', name: 'obsidian-cli', description: 'CLI 技能', templates: ['obsidian-plugin'] },
         ],
         warnings: [],
       })
@@ -861,12 +902,20 @@ console.log('12.5 模板选择（R-3）')
   assert.ok(select !== undefined, '缺少模板下拉')
   select.props.onChange({ target: { value: 'obsidian-plugin' } })
   nodes = flatten(await settle(harness, renderFn))
+  const skillBox = nodes.find((node) => node.type === 'input' && node.props !== undefined && node.props['data-vibe-skill'] === 'obsidian-cli')
+  assert.ok(skillBox !== undefined, '选 Obsidian 模板后应出现适用技能')
+  skillBox.props.onChange({ target: { checked: true } })
+  nodes = flatten(await settle(harness, renderFn))
   buttonByLabel(nodes, '生成计划').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 800))
   const runCall = calls.filter((call) => call.url === '/dsh-vibe-studio/run')[0]
   assert.equal(runCall.body.input.template, 'obsidian-plugin')
-  assert.ok(textOf(nodes).includes('obsidian-plugin'))
-  ok('改选模板 → plan 入参带 template，预览显示所选模板（引擎默认不传字段）')
+  assert.deepEqual(runCall.body.input.skills, ['obsidian-cli'])
+  const previewText = textOf(nodes)
+  assert.ok(previewText.includes('obsidian-plugin'))
+  assert.ok(previewText.includes('obsidian-cli'))
+  assert.ok(previewText.includes('.dsh/skills/obsidian-cli'))
+  ok('改选模板 + 勾技能 → plan 入参带 template / skills，预览显示技能与 .dsh 链接行')
 
   globalThis.fetch = originalFetch
 }
@@ -954,7 +1003,7 @@ console.log('13. 渲染创建失败与取消')
 console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
 {
   const empty = internals.emptyAdoptForm()
-  assert.deepEqual(empty, { path: '', displayName: '', template: '' })
+  assert.deepEqual(empty, { path: '', displayName: '', template: '', skills: [], mergeManifest: false })
   assert.equal(internals.adoptIssuesOf(empty).length, 1)
   assert.equal(internals.adoptIssuesOf({ path: '/tmp/p/demo' }).length, 0)
   ok('纳管表单只判必填：路径为空才提示（存在性与 id 规则交给引擎，INV-1）')
@@ -976,6 +1025,12 @@ console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
   assert.equal(withTemplate.template, 'obsidian-plugin')
   assert.equal('template' in internals.adoptApplyInputOf({ path: '/tmp/p/demo' }, { digest: 'digest-1' }), false)
   ok('纳管模板入参：显式选了模板才传；已有 manifest 时以 manifest 为准（host 判定）')
+
+  const withSkills = internals.adoptApplyInputOf({ path: '/tmp/p/demo', skills: ['obsidian-cli'], mergeManifest: true }, { digest: 'digest-1' })
+  assert.deepEqual(withSkills.skills, ['obsidian-cli'])
+  assert.equal(withSkills.mergeManifest, true)
+  assert.equal('skills' in internals.adoptApplyInputOf({ path: '/tmp/p/demo' }, { digest: 'digest-1' }), false)
+  ok('纳管技能入参：skills 非空才传；mergeManifest 只在勾选时传（B 加强版默认不改 manifest）')
 
   let captured = null
   const detail = await internals.fetchProjectDetail({
@@ -1021,6 +1076,22 @@ console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
   )
   assert.ok(internals.errorHintOf({ code: 'PLAN_UNAVAILABLE' }).includes('补齐计划'))
   ok('无法生成计划时 plan=null + warning；空路径同步 INVALID_INPUT；错误码有下一步提示')
+
+  let previewUrl = ''
+  await internals.fetchProjectDetail({
+    path: '/tmp/p/demo',
+    template: 'obsidian-plugin',
+    skills: ['obsidian-cli', 'project-guide'],
+    mergeManifest: true,
+    fetchImpl: async (url) => {
+      previewUrl = url
+      return responseOf({ managed: true, plan: { digest: 'digest-preview', files: [] }, warning: '' })
+    },
+  })
+  assert.ok(previewUrl.includes('template=obsidian-plugin'))
+  assert.ok(previewUrl.includes('skills=obsidian-cli%2Cproject-guide'))
+  assert.ok(previewUrl.includes('mergeManifest=1'))
+  ok('纳管预览 URL 带模板 / 技能 / 合并标记（预览与执行必须同一摘要口径）')
 }
 
 console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐）')
@@ -1114,7 +1185,7 @@ console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐�
   nodes = flatten(await settleAfter(harness, renderFn, 150))
   text = textOf(nodes)
   assert.ok(text.includes('未纳管（补齐后将写入 vibe-studio.json）'))
-  assert.ok(text.includes('将写入 2 个，跳过 1 个（零覆盖）'))
+  assert.ok(text.includes('将写入 2 个，跳过 1 个（含技能与链接；零覆盖）'))
   assert.ok(text.includes('digest-adopt…'))
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-plan-rows'] === '3'))
   ok('生成差异预览 → 只读预览页：归属 / 文件统计 / 摘要 / 计划树')
@@ -1142,6 +1213,72 @@ console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐�
   nodes = flatten(await settle(harness, renderFn))
   assert.ok(textOf(nodes).includes('项目看板'))
   ok('回到看板：重新读取清单（纳管成功后项目从 candidates 消失、出现在卡片里）')
+
+  globalThis.fetch = originalFetch
+}
+
+console.log('15.5 纳管预览的技能组与合并开关（R-4）')
+{
+  const originalFetch = globalThis.fetch
+  const urls = []
+  const plan = {
+    kind: 'adopt',
+    id: 'managed-plugin',
+    displayName: '已管理插件',
+    template: 'obsidian-plugin',
+    target: '/tmp/vibe-projects/managed-plugin',
+    variables: { createdAt: '2026-11-04T00:00:00.000Z' },
+    digest: 'digest-managed-1',
+    files: [{ rel: 'README.md', action: 'skip', reason: '已存在，零覆盖' }],
+    links: [{ rel: '.dsh/skills/obsidian-cli', target: '../../skills/obsidian-cli', action: 'write' }],
+    skills: ['obsidian-cli'],
+    manifest: { action: 'skip' },
+    git: { enabled: true, init: false, hook: false },
+    warnings: [],
+  }
+  globalThis.fetch = async (url, init) => {
+    urls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+    if (url === '/dsh-vibe-studio/projects') {
+      return responseOf({
+        parent: '/tmp/vibe-projects',
+        projects: [],
+        candidates: [],
+        templates: [{ id: 'obsidian-plugin', label: 'Obsidian 插件', description: '' }],
+        skills: [{ id: 'obsidian-cli', name: 'obsidian-cli', description: 'CLI 技能', templates: ['obsidian-plugin'] }],
+        warnings: [],
+      })
+    }
+    if (url.startsWith('/dsh-vibe-studio/project?')) {
+      return responseOf({ path: '/tmp/vibe-projects/managed-plugin', dirName: 'managed-plugin', managed: true, manifest: { id: 'managed-plugin', displayName: '已管理插件', template: 'obsidian-plugin' }, manifestError: '', plan, warning: '' })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+  let nodes = flatten(await settle(harness, renderFn))
+  buttonByLabel(nodes, '纳管已有项目').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  fieldByKey(nodes, 'path').props.onChange({ target: { value: '/tmp/vibe-projects/managed-plugin' } })
+  nodes = flatten(await settle(harness, renderFn))
+  buttonByLabel(nodes, '生成差异预览').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 800))
+  const text = textOf(nodes)
+  assert.ok(text.includes('已纳管'))
+  assert.ok(text.includes('obsidian-cli'))
+  assert.ok(text.includes('.dsh/skills/obsidian-cli'))
+  assert.ok(text.includes('链接'))
+  ok('纳管预览：归属 / 技能组 / .dsh 链接行都在计划里可见')
+
+  const mergeToggle = nodes.find((node) => node.type === 'input' && node.props !== undefined && node.props['data-vibe-field'] === 'mergeManifest')
+  assert.ok(mergeToggle !== undefined, '已管理项目应出现「同时合并 manifest.skills」开关')
+  mergeToggle.props.onChange({ target: { checked: true } })
+  nodes = flatten(await settleAfter(harness, renderFn, 800))
+  const previewCalls = urls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?'))
+  assert.ok(previewCalls.length >= 2, '切换合并开关应重新生成预览')
+  assert.ok(previewCalls[previewCalls.length - 1].url.includes('mergeManifest=1'))
+  ok('勾选合并 → 重新请求预览并带 mergeManifest=1（摘要随口径变化）')
 
   globalThis.fetch = originalFetch
 }

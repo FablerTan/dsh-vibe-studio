@@ -9,7 +9,7 @@
  * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
  */
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readlink, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -371,6 +371,133 @@ console.log('3.5 多模板与模板元数据（R-3）')
   assert.equal(unknown.status, 503)
   assert.equal(unknown.body.error.code, 'TEMPLATE_NOT_FOUND')
   ok('未知模板 → 503 TEMPLATE_NOT_FOUND（不猜模板）')
+}
+
+console.log('3.6 技能目录与复制（R-4）')
+{
+  const { routes } = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const listed = await call(routeAt(routes, '/dsh-vibe-studio/projects'))
+  assert.equal(listed.status, 200)
+  const catalog = listed.body.value.skills
+  const skillIds = catalog.map((skill) => skill.id)
+  assert.ok(skillIds.includes('obsidian-cli'))
+  assert.ok(skillIds.includes('project-guide'))
+  assert.ok(catalog.every((skill) => typeof skill.name === 'string' && skill.description !== ''))
+  ok('GET /projects 返回技能目录（名称 / 说明来自各 SKILL.md frontmatter）')
+
+  const target = join(parent, 'demo-skills')
+  const planned = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-skills', displayName: '技能演示', template: 'obsidian-plugin', skills: ['obsidian-cli', 'project-guide'] } },
+  })
+  const planJob = await waitJob(routes, planned.body.value.jobId)
+  assert.equal(planJob.status, 'done')
+  const plan = planJob.result.plan
+  assert.deepEqual(plan.skills, ['obsidian-cli', 'project-guide'])
+  const rels = plan.files.map((file) => file.rel)
+  assert.ok(rels.includes('skills/obsidian-cli/SKILL.md'))
+  assert.ok(rels.includes('skills/project-guide/SKILL.md'))
+  assert.equal(rels.some((rel) => rel.includes('data/cache')), false)
+  assert.equal(rels.some((rel) => rel.includes('node_modules')), false)
+  assert.equal(plan.links.length, 2)
+  assert.deepEqual(plan.links.map((link) => link.rel).sort(), ['.dsh/skills/obsidian-cli', '.dsh/skills/project-guide'])
+  assert.ok(plan.links.every((link) => link.target === '../../skills/' + link.rel.split('/').pop()))
+  assert.equal(existsSync(target), false)
+  ok('计划含技能文件与 .dsh/skills 相对链接（排除缓存），plan 仍零写入')
+
+  const applied = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'create',
+      input: { id: 'demo-skills', displayName: '技能演示', template: 'obsidian-plugin', skills: ['obsidian-cli', 'project-guide'], planDigest: plan.digest, createdAt: plan.variables.createdAt },
+    },
+  })
+  const applyJob = await waitJob(routes, applied.body.value.jobId)
+  assert.equal(applyJob.status, 'done')
+  assert.equal(existsSync(join(target, 'skills', 'obsidian-cli', 'SKILL.md')), true)
+  assert.equal(existsSync(join(target, '.dsh', 'skills', 'obsidian-cli')), true)
+  assert.equal(await readlink(join(target, '.dsh', 'skills', 'obsidian-cli')), '../../skills/obsidian-cli')
+  const manifestAfter = await readManifest(target)
+  assert.deepEqual(manifestAfter.manifest.skills, ['obsidian-cli', 'project-guide'])
+  ok('apply 拷贝真实目录 + 建相对链接，manifest.skills 记录所选技能')
+
+  const replan = await call(run, { method: 'POST', body: { action: 'plan', kind: 'adopt', input: { path: target } } })
+  const replanJob = await waitJob(routes, replan.body.value.jobId)
+  assert.equal(replanJob.result.plan.manifest.action, 'skip')
+  assert.ok(replanJob.result.plan.files.every((file) => file.action === 'skip'))
+  assert.ok(replanJob.result.plan.links.every((link) => link.action === 'skip'))
+  ok('重复纳管：技能文件与链接全部 skip，manifest 保持不变（零覆盖）')
+
+  const mergePlan = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'adopt', input: { path: target, skills: ['obsidian-docs'], mergeManifest: true } },
+  })
+  const mergeJob = await waitJob(routes, mergePlan.body.value.jobId)
+  const merge = mergeJob.result.plan
+  assert.equal(merge.manifest.action, 'update')
+  assert.deepEqual(merge.manifest.value.skills, ['obsidian-cli', 'project-guide', 'obsidian-docs'])
+  const mergeApplied = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'adopt',
+      input: { path: target, skills: ['obsidian-docs'], mergeManifest: true, planDigest: merge.digest, createdAt: merge.variables.createdAt },
+    },
+  })
+  const mergeApplyJob = await waitJob(routes, mergeApplied.body.value.jobId)
+  assert.equal(mergeApplyJob.status, 'done')
+  const mergedManifest = await readManifest(target)
+  assert.deepEqual(mergedManifest.manifest.skills, ['obsidian-cli', 'project-guide', 'obsidian-docs'])
+  assert.equal(existsSync(join(target, 'skills', 'obsidian-docs', 'SKILL.md')), true)
+  ok('纳管勾选 mergeManifest：manifest 标 update 并合并 skills，新技能目录补齐（B 加强版）')
+
+  const skipPlan = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'adopt', input: { path: target, skills: ['project-review'] } },
+  })
+  const skipJob = await waitJob(routes, skipPlan.body.value.jobId)
+  assert.equal(skipJob.result.plan.manifest.action, 'skip')
+  assert.ok(skipJob.result.plan.warnings.some((warning) => warning.includes('manifest')))
+  assert.ok(skipJob.result.plan.files.some((file) => file.rel === 'skills/project-review/SKILL.md'))
+  ok('纳管默认不合并 manifest：标 skip + 明确警告（B 加强版默认口）')
+
+  const digestA = (await waitJob(routes, (await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'digest-same', displayName: '相同项目', template: 'obsidian-plugin', skills: ['obsidian-cli'] } },
+  })).body.value.jobId)).result.plan.digest
+  const digestB = (await waitJob(routes, (await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'digest-same', displayName: '相同项目', template: 'obsidian-plugin', skills: ['project-guide'] } },
+  })).body.value.jobId)).result.plan.digest
+  assert.notEqual(digestA, digestB)
+  ok('技能选择进入摘要：同项目选不同技能 → 不同 digest（预览即执行）')
+
+  const unknown = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'bad-skill', displayName: '未知技能', template: 'obsidian-plugin', skills: ['nope-skill'] } },
+  })
+  assert.equal(unknown.status, 400)
+  assert.equal(unknown.body.error.code, 'INVALID_INPUT')
+  const badShape = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'bad-shape', displayName: '形状错误', skills: 'not-array' } },
+  })
+  assert.equal(badShape.status, 400)
+  assert.equal(badShape.body.error.code, 'INVALID_INPUT')
+  ok('未知技能 / skills 非数组 → 同步 400 INVALID_INPUT（引擎判定，INV-1）')
+
+  const previewTarget = join(parent, 'preview-skills')
+  await mkdir(previewTarget)
+  await writeFile(join(previewTarget, 'README.md'), 'EXISTING\n', 'utf8')
+  const preview = await call(routeAt(routes, '/dsh-vibe-studio/project'), {
+    url: '/dsh-vibe-studio/project?path=' + encodeURIComponent(previewTarget) + '&template=obsidian-plugin&skills=obsidian-cli',
+  })
+  assert.equal(preview.status, 200)
+  assert.ok(preview.body.value.plan.files.some((file) => file.rel === 'skills/obsidian-cli/SKILL.md'))
+  assert.ok(preview.body.value.plan.links.some((link) => link.rel === '.dsh/skills/obsidian-cli'))
+  ok('纳管预览（GET /project）带技能时给出技能文件与 .dsh 链接（预览与执行同一输入）')
 }
 
 console.log('4. 纳管零覆盖')

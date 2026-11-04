@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.8.0（2026-11-04，多模板落地）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 最近项目显示 + 多模板（DSH / Obsidian）均已落地**
+> 版本基线：v0.9.0（2026-11-04，skills 选择落地）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制均已落地**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
 > 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
 > （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
@@ -32,8 +32,8 @@ v0.7.0 落地纳管子页（候选目录 → 差异预览 → 零覆盖补齐，
 （代码层面；创建 / 纳管的实机验收待用户重启该 profile 的 GUI 后走提案 0005 §8 与 0006 §8）。
 2026-11-04 用户指定「新增 Obsidian 插件模板（参考 `obsidian-plugin/skills/plugin-scaffold`）+
 创建 / 纳管时选择 skills」→ 拆成 `R-3` / `R-4` 两份提案：[0007](changes/0007-multi-template-engine.md)
-（模板元数据 + Obsidian 模板，v0.8.0 已实施）、[0008](changes/0008-skills-catalog.md)（skills catalog，执行中；
-纳管合并策略已选定 B 加强版，见 D19）。
+（模板元数据 + Obsidian 模板，v0.8.0 已实施）、[0008](changes/0008-skills-catalog.md)（skills 选择 / 复制，
+v0.9.0 已实施；纳管合并策略按 B 加强版，见 D19）。
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
 纳管子页 + 项目详情子页。
 
@@ -112,7 +112,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 不做阶段划分，只按依赖顺序推进；**前一档验收通过再做下一档**：
 
 0. **内容资产**：DSH 插件模板 ✅（v0.4.0）；Obsidian 插件模板（`R-3`）✅ v0.8.0（模板元数据 + 通用变量）；
-   skills catalog（`R-4`）执行中（提案 0008 已批准）。
+   skills catalog（`R-4`）✅ v0.9.0（技能资产 + catalog + 复制 / 链接 + 纳管 B 加强版）。
 1. **数据面 + 引擎内核** ✅（v0.4.0，自动化 24 项断言 + 实机闭环验收通过）：项目锚点（`vibe-studio.json`）
    与发现、模板渲染 / skills 复制（本期 skills 为空）/ git / hook 的 plan 与 apply、
    `jobId` 逐行日志、取消、错误信封。
@@ -149,7 +149,8 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D16 | 纳管的**候选来源与预览通道**：候选目录 = `GET /projects` 响应新增的 `candidates`（扫描目录里没有 manifest 的既有目录，只作选择列表、不构成第二份清单，INV-10）；差异预览走既有 **`GET /project?path=`** 的 adopt 计划（只读），执行仍走 `POST /run {action:'apply', kind:'adopt'}`。**路由集合保持 5 条**（不新增候选 / 预览端点） | 2026-11-04，R-10 纳管子页（提案 0005）；理由：读面加字段是增量、面板无需新增契约面，避免为"列候选"再开一条路由 |
 | D17 | 主页发现 = 扫描 `config.projectParent` + **最近创建 / 纳管项目缓存**：`apply` 成功后把目标目录写进 `~/.dsh/storages/dsh-vibe-studio/recent.json`（`DSH_HOME` 优先；本机缓存、不入库、可重建，D13 / 仓库插件数据惯例）；`GET /projects` 合并缓存并以 `recent: true` 标注。缓存只是**发现入口**：每条仍要读到合法 manifest 才进清单，读不到即清理，与扫描结果按路径去重（INV-10 不变） | 2026-11-04，R-15「让创建的项目显示在主页」（提案 0006）；理由：没配扫描目录时创建只写了目标目录、主页无处发现，形成"建完看不见"的缺口 |
 | D18 | **模板元数据驱动多模板**：每个模板目录带 `template.json`（label / description / 变量默认值 / skills 落点），引擎读取但**不安装**进项目；模板差异不进引擎分支，通用变量（className / version / minAppVersion / author / description / isDesktopOnly / 年份 / 日期）由引擎派生。 | 2026-11-04，`R-3` 新增 Obsidian 模板（[提案 0007](changes/0007-multi-template-engine.md)，v0.8.0 已实施） |
-| D19 | **skills 安装与纳管合并（B 加强版）**：技能资产随插件（`src/assets/skills/**` + `catalog.json`），按模板声明落点复制（排除 `data/cache`；Obsidian 另外建 `.dsh/skills` 相对链接），文件零覆盖；纳管**已有 manifest** 的项目默认不动 manifest，仅在用户显式勾选时合并 `skills`（计划标 `update`，摘要覆盖）。 | 2026-11-04，用户选定 B 加强版（[提案 0008](changes/0008-skills-catalog.md)，`draft`） |
+| D19 | **skills 安装与纳管合并（B 加强版）**：技能资产随插件（`src/assets/skills/**` + `catalog.json`），按模板声明落点复制（排除 `data/cache`；Obsidian 另外建 `.dsh/skills` 相对链接），文件零覆盖；纳管**已有 manifest** 的项目默认不动 manifest，仅在用户显式勾选时合并 `skills`（计划标 `update`，摘要覆盖）。 | 2026-11-04，用户选定 B 加强版（[提案 0008](changes/0008-skills-catalog.md)，v0.9.0 已实施） |
+| D20 | **纳管预览参数化**：`GET /project` 增加只读查询参数 `template` / `skills` / `mergeManifest`，让「预览的摘要」与「apply 的摘要」用同一份输入（避免 PLAN_STALE）；路由集合仍 5 条，不新增预览端点 | 2026-11-04，R-4 技能预览需要（提案 0008）；理由：预览与执行必须是同一份计划 |
 
 ## 5. 走偏红线（做了就要退回）
 

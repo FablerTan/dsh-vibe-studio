@@ -49,10 +49,15 @@
   新增 `obsidian-plugin` 模板（从 `obsidian-plugin/skills/plugin-scaffold` 移植模板 + docs 骨架）；
   `GET /projects` 增加只读 `templates`（路由仍 5 条）；创建 / 纳管子页加**模板下拉**。
   host 探针 35 项、client 探针 65 项；实机步骤见提案 0007 §8。
+- **v0.9.0 skills 选择与复制（R-4）**：新增 `src/assets/skills/`（vendor 4 个 Obsidian 技能，排除 `data/cache`）
+  + `catalog.json`（名称 / 说明读 `SKILL.md` frontmatter）+ `src/host/model/skills.js`；计划把技能展开成文件并生成
+  `.dsh/skills/<id> -> ../../skills/<id>` 相对链接（DSH 模板落 `.agents/skills/`），摘要覆盖；apply 零覆盖复制、
+  建链失败降级；`GET /projects` 增加 `skills`，`GET /project` 支持 `template` / `skills` / `mergeManifest`（D20）。
+  纳管已有 manifest 默认 `skip`（B 加强版），勾选「同时合并 manifest.skills」才 `update` 合并。
+  host 探针 44 项、client 探针 73 项；实机步骤见提案 0008 §8。
 - **2026-11-04 用户指定「新增 Obsidian 插件模板 + 创建 / 纳管时选择 skills」**：拆成两份提案——
-  [0007](changes/0007-multi-template-engine.md)（`R-3`，路径 A：元数据 + 通用变量）**已实施 v0.8.0**；
-  [0008](changes/0008-skills-catalog.md)（`R-4`，路径 A：技能资产 + catalog + 零覆盖复制 / 相对链接；纳管按
-  **B 加强版**：默认不改 manifest，勾选后才合并）已批准、执行中。
+  [0007](changes/0007-multi-template-engine.md)（`R-3`）**已实施 v0.8.0**；
+  [0008](changes/0008-skills-catalog.md)（`R-4`）**已实施 v0.9.0**（纳管按 B 加强版默认不改 manifest）。
 - **未开始（代码层面）**：项目详情子页、会话交接、agent 工具、locale / 错误分级。
 - **R-1 暂缓（2026-11-04 用户：暂时不做、先不实现内容）**：[提案 0001](changes/0001-host-endpoints-and-job-runner.md)
   内容保留、状态 `rejected`（暂缓理由见提案 §10）。同日调研发现其进程层 API 与现状不符
@@ -66,7 +71,7 @@
 | R-1 host 四端点 + 任务运行器（数据面，旧） | `catalog` / `run` / `state` / `cancel` + 错误信封 + `jobId` | 无 | **⏸ 暂缓**；数据面设计由 R-7 / 提案 0002 取代（0001 保留） |
 | R-2 内容资产：DSH 插件模板 | 最小骨架（`package.json` / `cordis.patch.yml` / `AGENTS.md` / `README.md` / `.gitignore`），从 `dsh-web-client` 抽取 | 无 | ✅ 已完成（v0.4.0，随插件分发） |
 | R-3 内容资产：Obsidian 插件模板 | 模板选择 + Obsidian 社区插件骨架（`manifest.json` / `src/main.ts` / 构建配置 / docs 骨架），并引入模板元数据 `template.json` | 无 | ✅ 已完成（v0.8.0；路径 A：元数据 + 通用变量；host 35 / client 65 项断言；实机步骤见提案 0007 §8） |
-| R-4 内容资产：skills catalog | 可复制技能目录 + `catalog.json`（id / 名称 / 说明 / 适用模板）；创建 / 纳管多选；纳管按 B 加强版处理 manifest；openspec 一类标「CLI 生成型」不复制 | 无 | **执行中**（[提案 0008](changes/0008-skills-catalog.md) 已批准 2026-11-04，路径 A：资产 + catalog + 复制） |
+| R-4 内容资产：skills catalog | 可复制技能目录 + `catalog.json`（id / 名称 / 说明 / 适用模板）；创建 / 纳管多选；纳管按 B 加强版处理 manifest；openspec 一类标「CLI 生成型」不复制 | 无 | ✅ 已完成（v0.9.0；路径 A：资产 + catalog + 复制 / 相对链接；host 44 / client 73 项断言；实机步骤见提案 0008 §8） |
 | R-5 项目锚点与发现 | `vibe-studio.json` 识别、扫描、状态判定；本期只做进程内扫描（无磁盘缓存） | 无 | ✅ 已完成（v0.4.0，实机验收通过） |
 | R-6 脚手架引擎 | 模板渲染 / 计划 / 零覆盖 apply / 幂等 / `git init` / hook / manifest 写入；skills 复制待 R-4 有资产后接入 | R-2~R-5 | ✅ 已完成（v0.4.0，实机验收通过；skills 为空数组） |
 | R-7 数据面（jobs + 端点） | 项目发现 / 计划 / 执行 / 状态 / 取消端点；`jobId` 逐行日志、错误信封 | R-5 / R-6 | ✅ 已完成（v0.4.0，实机验收通过） |

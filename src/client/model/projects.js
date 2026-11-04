@@ -67,7 +67,22 @@ function normalizeProjects(payload) {
     if (id === '') continue
     templates.push({ id, label: asString(entry.label) || id, description: asString(entry.description) })
   }
-  return { parent, projects, candidates, templates, warnings: asStringList(record.warnings) }
+  // 可用技能目录（只读；技能多选用。名称 / 说明来自各 SKILL.md frontmatter，INV-1）。
+  const skills = []
+  for (const item of Array.isArray(record.skills) ? record.skills : []) {
+    const entry = asRecord(item)
+    if (entry === undefined) continue
+    const id = asString(entry.id)
+    if (id === '') continue
+    skills.push({
+      id,
+      name: asString(entry.name) || id,
+      description: asString(entry.description),
+      whenToUse: asString(entry.whenToUse),
+      templates: asStringList(entry.templates),
+    })
+  }
+  return { parent, projects, candidates, templates, skills, warnings: asStringList(record.warnings) }
 }
 
 /**
@@ -79,6 +94,15 @@ function normalizeProjects(payload) {
 function emptyKindOf(payload) {
   if (payload.projects.length > 0) return null
   return payload.parent === null ? 'no-parent' : 'no-projects'
+}
+
+/** 按模板过滤技能：模板为空时按默认 dsh-plugin 过滤；templates 为空的技能视为通用。 */
+function filterSkillsForTemplate(skills, template) {
+  const chosen = asString(template) === '' ? 'dsh-plugin' : asString(template)
+  return (Array.isArray(skills) ? skills : []).filter((skill) => {
+    const templates = Array.isArray(skill.templates) ? skill.templates : []
+    return templates.length === 0 || templates.includes(chosen)
+  })
 }
 
 /** 读项目清单（只读；INV-5）。 */

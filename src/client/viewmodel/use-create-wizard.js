@@ -44,6 +44,18 @@ function useCreateWizard(options) {
     setForm((current) => ({ ...current, git: enabled !== false }))
   }
 
+  /** 勾选 / 取消一个技能（只改表单；技能是否可用、装到哪由 host 引擎决定，INV-1）。 */
+  function toggleSkill(id, checked) {
+    setForm((current) => {
+      const currentSkills = Array.isArray(current.skills) ? current.skills : []
+      const next = checked === false
+        ? currentSkills.filter((item) => item !== id)
+        : (currentSkills.includes(id) ? currentSkills : [...currentSkills, id])
+      return { ...current, skills: next }
+    })
+    setIssues((current) => (current.length === 0 ? current : []))
+  }
+
   /** 回到填表：作废正在跑的任务轮询，保留已填内容（用户改了再生成计划）。 */
   function backToForm() {
     runToken.current += 1
@@ -132,6 +144,7 @@ function useCreateWizard(options) {
     form,
     setField,
     setGit,
+    toggleSkill,
     phase,
     step: wizardStepOf(phase),
     issues,

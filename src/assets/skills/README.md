@@ -1,0 +1,24 @@
+# skills/ — 可复制技能包（内容资产）
+
+这些技能随插件分发（D12），由引擎在创建 / 纳管项目时**按用户选择拷贝**进目标项目：
+
+- 每个技能 = 一个子目录（`<id>/SKILL.md` + 附属文件）；
+- `catalog.json` 只声明目录清单与适用模板（`{ schema, skills: [{ id, templates }] }`）；
+  技能的显示名 / 说明从各 `SKILL.md` frontmatter（`name` / `description`）读取，不在 catalog 里抄第二份；
+- 复制时排除 `data/cache` 与 `node_modules`（缓存大且可再生）。
+
+## 来源
+
+首批 4 个 Obsidian 技能 vendor 自：
+
+`/Users/fabler/dsh/obsidian-plugin/skills/plugin-scaffold/resources/skills/`
+
+（`obsidian-docs` / `obsidian-cli` / `project-guide` / `project-review`；2026-11-04 拷贝，
+已排除 `data/cache`）。上游更新时按同一规则重新拷贝，并在 `docs/changes/0008-skills-catalog.md`
+的实施记录里注明版本 / 日期。
+
+## 新增技能
+
+1. 在 `src/assets/skills/<新-id>/` 放 `SKILL.md`（frontmatter 至少含 `name` / `description`）；
+2. 在 `catalog.json` 的 `skills` 里加一行（`id` + `templates`）；
+3. 跑 `pnpm check`（host 探针会断言目录与 catalog 一致）。

@@ -7,11 +7,11 @@
  *
  * 副作用边界：只在 plan.target 之内写；git 只做 init 与 hook（D14）；不碰父目录。
  */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { modelError } from './errors.js'
 import { installPreCommitHook } from './git.js'
-import { writeManifest } from './manifest.js'
+import { writeManifest, writeManifestForce } from './manifest.js'
 
 function cancelled() {
   return modelError('CANCELLED', '任务已取消。')
@@ -78,6 +78,32 @@ export async function applyPlan(options) {
     }
   }
 
+  // —— 技能发现链接（相对符号链接；建链失败降级为 warning，不阻断任务）——
+  for (const link of Array.isArray(plan.links) ? plan.links : []) {
+    if (signal?.aborted === true) throw cancelled()
+    if (link.action === 'skip') {
+      skipped += 1
+      log('跳过链接 ' + link.rel + '（已存在）')
+      continue
+    }
+    const path = join(target, link.rel)
+    await mkdir(dirname(path), { recursive: true })
+    try {
+      await symlink(link.target, path, 'dir')
+      changed += 1
+      log('创建链接 ' + link.rel + ' -> ' + link.target)
+    } catch (error) {
+      if (error !== null && typeof error === 'object' && error.code === 'EEXIST') {
+        skipped += 1
+        warnings.push(link.rel + ' 已存在，未覆盖链接')
+        continue
+      }
+      degraded = true
+      warnings.push('创建技能链接失败：' + link.rel + '（' + firstLine(error?.message) + '）；可运行项目内 npm run skills:link 重试')
+      log('创建技能链接失败：' + link.rel)
+    }
+  }
+
   if (plan.manifest.action === 'write') {
     if (signal?.aborted === true) throw cancelled()
     try {
@@ -92,6 +118,12 @@ export async function applyPlan(options) {
         throw error
       }
     }
+  } else if (plan.manifest.action === 'update') {
+    // 只在用户显式勾选「合并 skills」时出现（D19）；模板文件仍零覆盖。
+    if (signal?.aborted === true) throw cancelled()
+    await writeManifestForce(target, plan.manifest.value)
+    changed += 1
+    log('更新 ' + plan.manifest.filename + '（合并 skills）')
   } else {
     skipped += 1
     log('跳过 ' + plan.manifest.filename + '（已存在，零覆盖）')

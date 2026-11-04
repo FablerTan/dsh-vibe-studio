@@ -10,6 +10,8 @@
 const FILE_ACTION_META = {
   write: { label: '新建', tone: 'ok' },
   skip: { label: '跳过', tone: 'muted' },
+  link: { label: '链接', tone: 'ok' },
+  update: { label: '更新', tone: 'warn' },
 }
 
 function fileActionMeta(action) {
@@ -32,6 +34,23 @@ function normalizePlan(payload) {
     const meta = fileActionMeta(action)
     files.push({ rel, action, label: meta.label, tone: meta.tone, reason: asString(file.reason) })
   }
+  const links = []
+  for (const item of Array.isArray(record.links) ? record.links : []) {
+    const link = asRecord(item)
+    if (link === undefined) continue
+    const rel = asString(link.rel)
+    if (rel === '') continue
+    const action = asString(link.action) || 'write'
+    const target = asString(link.target)
+    links.push({
+      rel,
+      target,
+      action,
+      label: action === 'skip' ? '跳过' : '链接',
+      tone: action === 'skip' ? 'muted' : 'ok',
+      reason: target === '' ? '' : '-> ' + target,
+    })
+  }
   const manifest = asRecord(record.manifest) ?? {}
   const git = asRecord(record.git) ?? {}
   const variables = asRecord(record.variables) ?? {}
@@ -43,6 +62,8 @@ function normalizePlan(payload) {
     digest: asString(record.digest),
     createdAt: asString(variables.createdAt),
     files,
+    links,
+    skills: asStringList(record.skills),
     manifestAction: asString(manifest.action) || 'write',
     git: { enabled: git.enabled === true, init: git.init === true, hook: git.hook === true },
     warnings: asStringList(record.warnings),
@@ -52,11 +73,13 @@ function normalizePlan(payload) {
 /** 写入 / 跳过统计。 */
 function planStats(plan) {
   const files = plan !== null && plan !== undefined && Array.isArray(plan.files) ? plan.files : []
+  const links = plan !== null && plan !== undefined && Array.isArray(plan.links) ? plan.links : []
+  const entries = [...files, ...links]
   let write = 0
-  for (const file of files) {
-    if (file.action === 'write') write += 1
+  for (const entry of entries) {
+    if (entry.action === 'write') write += 1
   }
-  return { write, skip: files.length - write, total: files.length }
+  return { write, skip: entries.length - write, total: entries.length }
 }
 
 /** 由相对路径列表构造目录树（纯函数，探针直接断言）。 */
@@ -102,5 +125,6 @@ function flattenTree(nodes, depth, out) {
 /** 计划 → 拍平的行（View 按 depth 缩进渲染，探针按数组断言）。 */
 function planRows(plan) {
   const files = plan !== null && plan !== undefined && Array.isArray(plan.files) ? plan.files : []
-  return flattenTree(buildFileTree(files), 0, [])
+  const links = plan !== null && plan !== undefined && Array.isArray(plan.links) ? plan.links : []
+  return flattenTree(buildFileTree([...files, ...links]), 0, [])
 }

@@ -4,15 +4,17 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.8.0 多模板（DSH / Obsidian）+ 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
-> host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存
-> 与**可用模板清单** `templates`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）+ `template.json`
-> 模板元数据与通用变量派生，由 `scripts/probe-host.mjs` 的 35 项断言覆盖；模板有 `dsh-plugin` 与
-> `obsidian-plugin` 两种（后者含 Obsidian 构建配置与 docs 骨架）。client 半身有左栏「工作台」入口、
-> 项目卡片看板（最近处理过的项目带「最近」标记）、**创建子页**（模板下拉 → 填表 → 计划预览 → 执行日志 / 取消）与
-> **纳管子页**（候选目录 → 差异预览 → 零覆盖补齐），由 `scripts/probe-client.mjs` 的 65 项断言覆盖
-> （含创建 / 纳管全流程的假 React 渲染）。client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本
-> `scripts/build-client.mjs` 拼装成 `lib/client.js`（随源码提交）。项目详情子页与会话交接在 R-12 / R-11。
+> **状态：v0.9.0 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
+> **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
+> + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**，
+> 由 `scripts/probe-host.mjs` 的 44 项断言覆盖；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
+> 左栏「工作台」入口、项目卡片看板（最近处理过的项目带「最近」标记）、
+> **创建子页**（模板下拉 + 技能多选 → 填表 → 计划预览 → 执行日志 / 取消）与
+> **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills），
+> 由 `scripts/probe-client.mjs` 的 73 项断言覆盖（含创建 / 纳管 / 模板与技能全流程的假 React 渲染）。
+> client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本 `scripts/build-client.mjs` 拼装成 `lib/client.js`
+> （随源码提交）。项目详情子页与会话交接在 R-12 / R-11。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
 > `pnpm check` 闸门就位；v0.3.1 新增项目技能
 > [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
@@ -65,6 +67,12 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
   选择列表，不代表"被管理项目"（判定仍只看 manifest，INV-10），纳管成功后自动从候选移到 `projects`。
 - **模板清单** `templates` = `src/assets/templates/` 下的模板元数据（id / label / description，v0.8.0 起）：
   模板目录可带 `template.json`（引擎读取、不安装进项目，D18），面板的模板下拉用它；默认 `dsh-plugin`。
+- **技能目录** `skills` = `src/assets/skills/` 下的可复制技能（id / 名称 / 说明 / 适用模板，v0.9.0 起）：
+  名称与说明来自各 `SKILL.md` frontmatter，`catalog.json` 只声明清单与适用模板（D19）。
+- **技能安装**：`plan` 把所选技能展开成文件计划（排除 `data/cache` / `node_modules`）；模板声明了链接的
+  （Obsidian）再生成 `.dsh/skills/<id> -> ../../skills/<id>` **相对**链接；文件一律零覆盖。
+- **纳管合并（B 加强版）**：目标已有 `vibe-studio.json` 时计划默认 `manifest: skip`；只有勾选
+  「同时合并 manifest.skills」才标 `update` 并合并 skills（摘要覆盖）。
 - 主要错误码：`INVALID_INPUT`(400) · `JOB_BUSY`(409) · `TARGET_EXISTS`(409) ·
   `PLAN_STALE`(409) · `JOB_NOT_FOUND`(404) · `NOT_FOUND`(404) · `TEMPLATE_NOT_FOUND`(503) ·
   `INTERNAL`(500)。
@@ -79,18 +87,20 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 进入主页看板：项目卡片列出显示名 / 模板与 id / 绝对路径 / 状态（就绪 · 需修复）；无项目时给
 「没配扫描目录」或「还没有被管理的项目」两种引导；读取失败给错误说明与「重试」，不白屏。
 
-右上角**新建项目**进入创建子页（R-9）：**选模板**（默认 DSH 插件；可选 Obsidian 插件，生成其构建配置与
-docs 骨架）→ 填项目名称 / 显示名称（配了 `config.projectParent` 时目标位置按「父目录 + 项目名称」预览，
+右上角**新建项目**进入创建子页（R-9 / R-4）：**选模板**（默认 DSH 插件；可选 Obsidian 插件，生成其构建配置与
+docs 骨架）→ **选技能**（可选；按模板过滤，勾选后复制进项目）→ 填项目名称 / 显示名称（配了 `config.projectParent` 时目标位置按「父目录 + 项目名称」预览，
 没配则填父目录绝对路径）→ 是否启用 git → **生成计划**（只读，`plan` 任务）→ 看到目标目录、模板、
 将写入 / 跳过的文件树、manifest 与 git 动作、计划摘要 → **确认执行**（`apply` 带同一份摘要与 `createdAt`）
 → 逐行日志 + 取消 → 完成态（写入 / 跳过统计）。
 格式与路径规则一律由引擎判定，面板只提示必填项（INV-1）。
 
-右上角**纳管已有项目**进入纳管子页（R-10）：候选目录（host 扫描 `config.projectParent` 得到的
-「没有 `vibe-studio.json` 的既有目录」）点选或直接填绝对路径 → **生成差异预览**（只读
-`GET /project?path=`：目标目录、是否已纳管、模板、将写入 / 跳过的文件树、manifest 与 git 动作、
-计划摘要）→ **确认补齐**（`apply` + `kind: "adopt"`，带同一份摘要与 `createdAt`，已有文件零覆盖）
-→ 逐行日志 + 取消 → 完成态。没配 `config.projectParent` 时不能扫描候选，直接填绝对路径即可。
+右上角**纳管已有项目**进入纳管子页（R-10 / R-4）：候选目录（host 扫描 `config.projectParent` 得到的
+「没有 `vibe-studio.json` 的既有目录」）点选或直接填绝对路径 → 选模板 / 技能（可选）→ **生成差异预览**
+（只读 `GET /project?path=&template=&skills=`：目标目录、是否已纳管、模板、将写入 / 跳过的文件树、
+技能文件与 `.dsh/skills` 链接、manifest 与 git 动作、计划摘要）→ 若已纳管，可勾选「同时合并
+manifest.skills」并**重新生成预览**（计划改标 `update`）→ **确认补齐**（`apply` + `kind: "adopt"`，带同一份
+摘要与 `createdAt`，已有文件零覆盖）→ 逐行日志 + 取消 → 完成态。没配 `config.projectParent` 时不能扫描候选，
+直接填绝对路径即可。
 
 创建 / 纳管成功后，项目会记进**最近项目缓存**（`~/.dsh/storages/dsh-vibe-studio/recent.json`，本机缓存、
 不入库、可重建），回到主页即可看到卡片（带「最近」标记）与一句完成提示；**即使 profile 里没配
@@ -105,6 +115,8 @@ host 侧 5 条路由同样可直接调用：
 # 只读：项目清单 / 单项目详情（详情含差异计划）
 curl -s http://127.0.0.1:<port>/dsh-vibe-studio/projects
 curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/project?path=/abs/project"
+# 纳管预览可带 template / skills / mergeManifest，保证「预览的摘要」= 「执行的摘要」
+curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/project?path=/abs/project&template=obsidian-plugin&skills=obsidian-cli,project-guide"
 
 # 计划（只读）→ 从结果拿 plan.digest 与 plan.variables.createdAt → 执行
 curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/run \
@@ -160,13 +172,13 @@ dsh-vibe-studio/
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
 │   │   ├── controller/   # http.js（信封 / 请求体）· routes.js（5 条路由）· operations.js（operation 层）
-│   │   └── model/        # manifest · discover · recent-store（最近项目缓存）· template · plan · apply · git · job-table · log-buffer · errors
+│   │   └── model/        # manifest · discover · recent-store（最近项目缓存）· template（含元数据）· template-variables（变量派生）· skills（技能目录）· plan · apply · git · job-table · log-buffer · errors
 │   ├── client/           # client 半身（MVVM 分层，v0.6.0 起）
 │   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 任务
 │   │   ├── viewmodel/    # hooks：job-tracker（任务轮询）· useDashboard · useCreateWizard · useAdoptWizard
 │   │   ├── view/         # 组件与样式：theme · components · dashboard-panel · create-panel · adopt-panel
 │   │   └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
-│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板，含 template.json 元数据）
+│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -178,13 +190,13 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（35 / 65 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（44 / 73 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
 ```
 
-尚未落地：项目详情子页（R-12）、会话交接（R-11）、skills catalog（R-4）、
+尚未落地：项目详情子页（R-12）、会话交接（R-11）、
 Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
 [`docs/structure.md`](./docs/structure.md) §7）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
@@ -214,6 +226,16 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.9.0**（2026-11-04）：**skills 选择与复制**（R-4；用户指定「创建 / 纳管时能加 skills」并选定路径 A +
+  纳管 **B 加强版**，提案见 [docs/changes/0008](docs/changes/0008-skills-catalog.md)）。新增内容资产
+  `src/assets/skills/`（vendor 4 个 Obsidian 技能，排除 `data/cache` / `node_modules`）+ `catalog.json`
+  （名称 / 说明从 `SKILL.md` frontmatter 读）；新增 `src/host/model/skills.js`（目录解析 / frontmatter /
+  文件展开），`plan` 把所选技能展开成文件计划并生成 `.dsh/skills/<id> -> ../../skills/<id>` 相对链接
+  （模板声明；DSH 模板落 `.agents/skills/`），摘要覆盖技能文件与链接；`apply` 零覆盖复制、建链失败降级；
+  `GET /projects` 新增只读 `skills`，`GET /project` 支持 `template` / `skills` / `mergeManifest` 查询参数
+  （预览与执行同一摘要口径）。纳管已有 manifest 默认 `skip`（只补目录 + 警告），勾选「同时合并 manifest.skills」
+  才标 `update` 合并（D19）。创建 / 纳管子页新增**技能多选**，纳管预览新增合并开关。host 探针 44 项、
+  client 探针 73 项断言；**实机验收待用户重启该 profile 的 GUI 后按提案 0008 §8 走一遍**。
 - **v0.8.0**（2026-11-04）：**多模板（DSH 插件 / Obsidian 插件）**（R-3；用户指定新增模板并选定路径 A + 默认值，
   提案见 [docs/changes/0007](docs/changes/0007-multi-template-engine.md)）。模板目录新增 `template.json` 元数据
   （label / description / 变量默认值 / skills 落点；引擎读取但**不安装**进项目，D18），引擎新增通用派生变量

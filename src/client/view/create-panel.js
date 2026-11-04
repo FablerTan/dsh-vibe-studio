@@ -41,6 +41,13 @@ function CreateFormSection(props) {
         hint: '模板内容与文件规则由引擎与资产决定（INV-1）；默认 DSH 插件，选 Obsidian 插件会生成其骨架与 docs。',
         onChange: (value) => wizard.setField('template', value),
       }),
+      h(SkillPicker, {
+        skills: filterSkillsForTemplate(props.skills, form.template),
+        selected: form.skills,
+        label: '技能（可选）',
+        hint: '技能按模板落点复制进项目（文件零覆盖）；Obsidian 模板额外建 .dsh/skills 相对链接。',
+        onToggle: wizard.toggleSkill,
+      }),
       parentConfigured
         ? h('div', { style: styles.readonlyRow },
           h('span', { style: styles.fieldLabel }, '目标位置'),
@@ -90,9 +97,11 @@ function CreatePreviewSection(props) {
       h('span', { style: styles.summaryKey }, '模板'),
       h('span', { style: styles.summaryValue }, plan.template),
       h('span', { style: styles.summaryKey }, '文件'),
-      h('span', { style: styles.summaryValue }, '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个（零覆盖）'),
+      h('span', { style: styles.summaryValue }, '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个（含技能与链接；零覆盖）'),
+      h('span', { style: styles.summaryKey }, '技能'),
+      h('span', { style: styles.summaryValue }, plan.skills.length === 0 ? '未选择' : plan.skills.join(' / ')),
       h('span', { style: styles.summaryKey }, 'manifest'),
-      h('span', { style: styles.summaryValue }, plan.manifestAction === 'write' ? '写入 vibe-studio.json' : '已存在，跳过'),
+      h('span', { style: styles.summaryValue }, manifestSummaryOf(plan.manifestAction)),
       h('span', { style: styles.summaryKey }, 'git'),
       h('span', { style: styles.summaryValue }, gitSummaryOf(plan.git)),
       h('span', { style: styles.summaryKey }, '计划摘要'),
@@ -190,7 +199,7 @@ function CreatePanel(props) {
   } else if (phase === 'cancelled') {
     section = h(CreateCancelledSection, { wizard, onHome: props.onBack })
   } else {
-    section = h(CreateFormSection, { wizard, onBack: props.onBack, templates: props.templates })
+    section = h(CreateFormSection, { wizard, onBack: props.onBack, templates: props.templates, skills: props.skills })
   }
 
   return h('div', { style: styles.root, 'data-vibe-studio-create': '' },

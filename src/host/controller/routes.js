@@ -56,10 +56,17 @@ export function createRoutes(options) {
 
   async function handleProject(req, res) {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
-    const raw = requestUrl(req).searchParams.get('path')
+    const params = requestUrl(req).searchParams
+    const raw = params.get('path')
     if (raw === null || raw.trim() === '') return badInput(res, '缺少 path 参数（目标项目目录的绝对路径）。')
+    const skillsRaw = params.get('skills')
+    const options = {
+      template: params.get('template') ?? '',
+      skills: skillsRaw === null ? [] : skillsRaw.split(',').map((item) => item.trim()).filter((item) => item !== ''),
+      mergeManifest: params.get('mergeManifest') === '1',
+    }
     try {
-      sendOk(res, await operations.project(raw))
+      sendOk(res, await operations.project(raw, options))
     } catch (error) {
       sendFailure(res, error)
     }

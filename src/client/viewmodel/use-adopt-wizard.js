@@ -33,6 +33,25 @@ function useAdoptWizard(options) {
     setIssues((current) => (current.length === 0 ? current : []))
   }
 
+  /** 勾选 / 取消一个技能（只改表单；已有 manifest 时默认不合并，见 setMergeManifest）。 */
+  function toggleSkill(id, checked) {
+    setForm((current) => {
+      const currentSkills = Array.isArray(current.skills) ? current.skills : []
+      const next = checked === false
+        ? currentSkills.filter((item) => item !== id)
+        : (currentSkills.includes(id) ? currentSkills : [...currentSkills, id])
+      return { ...current, skills: next }
+    })
+    setIssues((current) => (current.length === 0 ? current : []))
+  }
+
+  /** 切换「同时合并 manifest.skills」：预览阶段立即按新口径重新生成计划（只读）。 */
+  function setMergeManifest(enabled) {
+    const next = { ...normalizeAdoptForm(form), mergeManifest: enabled === true }
+    setForm((current) => ({ ...current, mergeManifest: enabled === true }))
+    if (phase === 'preview' || phase === 'planning') runScan(next)
+  }
+
   /** 点候选目录：把绝对路径写进表单，并丢掉上一轮的详情 / 错误。 */
   function selectCandidate(path) {
     setForm((current) => ({ ...current, path: asString(path) }))
@@ -60,7 +79,11 @@ function useAdoptWizard(options) {
 
   /** 只读：读目标目录详情 + 差异计划（GET /project?path=）；不写盘（INV-5）。 */
   async function submitScan() {
-    const value = normalizeAdoptForm(form)
+    return runScan(normalizeAdoptForm(form))
+  }
+
+  /** 按给定表单值生成差异预览（提交与「切换合并 manifest」共用）。 */
+  async function runScan(value) {
     const found = adoptIssuesOf(value)
     if (found.length > 0) {
       setIssues(found)
@@ -77,7 +100,13 @@ function useAdoptWizard(options) {
     setPhase('planning')
     let next
     try {
-      next = await fetchProjectDetail({ path: value.path, fetchImpl: settings.fetchImpl })
+      next = await fetchProjectDetail({
+        path: value.path,
+        template: value.template,
+        skills: value.skills,
+        mergeManifest: value.mergeManifest,
+        fetchImpl: settings.fetchImpl,
+      })
     } catch (failure) {
       if (!isCurrent()) return
       setError(failure)
@@ -144,6 +173,8 @@ function useAdoptWizard(options) {
   return {
     form,
     setField,
+    toggleSkill,
+    setMergeManifest,
     selectCandidate,
     phase,
     step: wizardStepOf(phase),

@@ -11,7 +11,7 @@
 
 /** 纳管表单初始值（path 可由候选列表点选，也可手填绝对路径）。 */
 function emptyAdoptForm() {
-  return { path: '', displayName: '', template: '' }
+  return { path: '', displayName: '', template: '', skills: [], mergeManifest: false }
 }
 
 function normalizeAdoptForm(raw) {
@@ -20,6 +20,8 @@ function normalizeAdoptForm(raw) {
     path: asString(record.path).trim(),
     displayName: asString(record.displayName).trim(),
     template: asString(record.template).trim(),
+    skills: Array.isArray(record.skills) ? record.skills.filter((item) => typeof item === 'string' && item.trim() !== '') : [],
+    mergeManifest: record.mergeManifest === true,
   }
 }
 
@@ -49,6 +51,8 @@ function adoptApplyInputOf(form, plan) {
   if (value.displayName !== '') input.displayName = value.displayName
   // 目标目录已有 manifest 时 host 以 manifest 的模板为准；这里只在用户显式选择时传。
   if (value.template !== '') input.template = value.template
+  if (value.skills.length > 0) input.skills = value.skills
+  if (value.mergeManifest === true) input.mergeManifest = true
   input.planDigest = plan !== null && plan !== undefined ? asString(plan.digest) : ''
   input.createdAt = plan !== null && plan !== undefined ? asString(plan.createdAt) : ''
   return input
@@ -84,7 +88,14 @@ async function fetchProjectDetail(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}
   const path = asString(settings.path).trim()
   if (path === '') throw apiErrorOf('缺少目标目录路径，无法生成差异计划。', 'INVALID_INPUT')
-  const value = await requestEnvelope('/project?path=' + encodeURIComponent(path), {
+  // 预览必须带上「模板 / 技能 / 是否合并 manifest」，否则预览与执行会算出不同摘要（PLAN_STALE）。
+  const query = ['path=' + encodeURIComponent(path)]
+  const template = asString(settings.template).trim()
+  if (template !== '') query.push('template=' + encodeURIComponent(template))
+  const skills = Array.isArray(settings.skills) ? settings.skills.filter((item) => typeof item === 'string' && item !== '') : []
+  if (skills.length > 0) query.push('skills=' + encodeURIComponent(skills.join(',')))
+  if (settings.mergeManifest === true) query.push('mergeManifest=1')
+  const value = await requestEnvelope('/project?' + query.join('&'), {
     method: 'GET',
     fetchImpl: settings.fetchImpl,
     signal: settings.signal,

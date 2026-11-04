@@ -15,6 +15,7 @@ import { createGitRunner } from '../model/git.js'
 import { isValidId } from '../model/manifest.js'
 import { buildPlan } from '../model/plan.js'
 import { listTemplates } from '../model/template.js'
+import { loadSkillCatalog, skillsRootOf } from '../model/skills.js'
 
 const TEMPLATE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 
@@ -43,6 +44,7 @@ function optionalString(value) {
 export function createOperations(options) {
   const config = options.config ?? {}
   const templatesRoot = options.templatesRoot
+  const skillsRoot = options.skillsRoot ?? skillsRootOf()
   const jobs = options.jobs
   const git = createGitRunner({ subprocess: options.subprocess })
   const recentStore = options.recentStore
@@ -57,9 +59,10 @@ export function createOperations(options) {
    */
   async function projects() {
     const scanned = await scanProjects({ parent: parentOf(config) })
-    // 可用模板（只读；面板的模板下拉用，D16 风格的读面增量字段）。
+    // 可用模板 / 技能目录（只读；面板下拉与多选用，D16 风格的读面增量字段）。
     const templates = await listTemplates(templatesRoot)
-    if (recentStore === undefined || recentStore === null) return { ...scanned, templates }
+    const skills = await loadSkillCatalog(skillsRoot)
+    if (recentStore === undefined || recentStore === null) return { ...scanned, templates, skills }
     const known = new Set(scanned.projects.map((item) => item.path))
     const extra = []
     for (const entry of await recentStore.list()) {
@@ -71,17 +74,22 @@ export function createOperations(options) {
       }
       extra.push({ ...card, recent: true })
     }
-    return { ...scanned, templates, projects: [...scanned.projects, ...extra] }
+    return { ...scanned, templates, skills, projects: [...scanned.projects, ...extra] }
   }
 
   /** 单项目详情 + 差异计划（只读；模板缺失时返回 plan=null 与 warning，不失败）。 */
-  async function project(rawPath) {
+  async function project(rawPath, options) {
     const target = assertAbsolutePath(rawPath, 'path')
     const found = await inspectProject({ target, parent: parentOf(config) })
+    const extra = options !== null && typeof options === 'object' ? options : {}
+    const input = { path: target }
+    if (typeof extra.template === 'string' && extra.template.trim() !== '') input.template = extra.template.trim()
+    if (Array.isArray(extra.skills) && extra.skills.length > 0) input.skills = extra.skills
+    if (extra.mergeManifest === true) input.mergeManifest = true
     let plan = null
     let warning = ''
     try {
-      const built = await buildPlan({ kind: 'adopt', input: { path: target }, config, templatesRoot })
+      const built = await buildPlan({ kind: 'adopt', input, config, templatesRoot, skillsRoot })
       plan = built.plan
     } catch (error) {
       warning = error !== null && typeof error === 'object' && typeof error.message === 'string'
@@ -119,6 +127,14 @@ export function createOperations(options) {
     if (template !== '' && !TEMPLATE_ID_PATTERN.test(template)) {
       throw modelError('INVALID_INPUT', 'template 不是合法模板 id。')
     }
+    if (input.skills !== undefined) {
+      if (!Array.isArray(input.skills) || input.skills.some((item) => typeof item !== 'string')) {
+        throw modelError('INVALID_INPUT', 'skills 必须是字符串数组（技能 id 列表）。')
+      }
+    }
+    if (input.mergeManifest !== undefined && typeof input.mergeManifest !== 'boolean') {
+      throw modelError('INVALID_INPUT', 'mergeManifest 必须是布尔值。')
+    }
   }
 
   /**
@@ -149,6 +165,7 @@ export function createOperations(options) {
       input,
       config,
       templatesRoot,
+      skillsRoot,
       ...(createdAt === '' ? {} : { now: () => createdAt }),
     })
     const plan = built.plan

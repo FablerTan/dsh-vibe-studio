@@ -59,6 +59,13 @@ function AdoptFormSection(props) {
         hint: '目标目录已有 manifest 时以 manifest 的模板为准；否则用这里选的模板生成补齐计划。',
         onChange: (value) => wizard.setField('template', value),
       }),
+      h(SkillPicker, {
+        skills: filterSkillsForTemplate(props.skills, form.template),
+        selected: form.skills,
+        label: '技能（可选）',
+        hint: '按模板落点补齐技能文件（已有文件零覆盖）；已有 manifest 时默认不改 manifest，勾选合并才写 skills。',
+        onToggle: wizard.toggleSkill,
+      }),
     ),
     issues.length === 0
       ? null
@@ -95,14 +102,25 @@ function AdoptPreviewSection(props) {
       h('span', { style: styles.summaryKey }, '模板'),
       h('span', { style: styles.summaryValue }, plan.template),
       h('span', { style: styles.summaryKey }, '文件'),
-      h('span', { style: styles.summaryValue }, '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个（零覆盖）'),
+      h('span', { style: styles.summaryValue }, '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个（含技能与链接；零覆盖）'),
+      h('span', { style: styles.summaryKey }, '技能'),
+      h('span', { style: styles.summaryValue }, plan.skills.length === 0 ? '未选择' : plan.skills.join(' / ')),
       h('span', { style: styles.summaryKey }, 'manifest'),
-      h('span', { style: styles.summaryValue }, plan.manifestAction === 'write' ? '写入 vibe-studio.json' : '已存在，跳过（零覆盖）'),
+      h('span', { style: styles.summaryValue }, manifestSummaryOf(plan.manifestAction)),
       h('span', { style: styles.summaryKey }, 'git'),
       h('span', { style: styles.summaryValue }, gitSummaryOf(plan.git)),
       h('span', { style: styles.summaryKey }, '计划摘要'),
       h('span', { style: styles.summaryValue }, shortDigestOf(plan.digest) + '（执行时由 host 重算比对）'),
     ),
+    detail !== null && detail !== undefined && detail.managed === true
+      ? h(Toggle, {
+        field: 'mergeManifest',
+        label: '同时合并 manifest.skills（默认不改 manifest）',
+        checked: wizard.form.mergeManifest === true,
+        hint: '勾选后计划把 manifest 标成「更新」并合并 skills；模板文件仍零覆盖。切换会重新生成计划。',
+        onChange: wizard.setMergeManifest,
+      })
+      : null,
     h('div', { style: styles.section },
       h('h3', { style: styles.sectionTitle }, '补齐计划（只写缺失文件）'),
       h(PlanFileRows, { rows: wizard.planRows }),
@@ -201,6 +219,7 @@ function AdoptPanel(props) {
       candidates: props.candidates,
       configuredParent: props.configuredParent,
       templates: props.templates,
+      skills: props.skills,
       onRescan: props.onRescan,
       onBack: props.onBack,
     })

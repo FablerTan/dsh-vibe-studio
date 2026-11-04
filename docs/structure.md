@@ -3,10 +3,10 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.8.0（2026-11-04，多模板落地）；
+> 版本基线：v0.9.0（2026-11-04，skills 选择落地）；
 > v0.8.0 起 `src/assets/templates/<id>/` 可带 `template.json` 元数据（引擎读取、不安装进项目，D18），
-> 已落地 `dsh-plugin` 与 `obsidian-plugin` 两个模板；0008（skills catalog）执行中，落地后新增 `src/assets/skills/`
-> 与 `template.json` 的 skills 落点落实。
+> 已落地 `dsh-plugin` 与 `obsidian-plugin` 两个模板；v0.9.0 起 `src/assets/skills/` 提供可复制技能包与
+> `catalog.json`，引擎按模板落点复制并（Obsidian）建 `.dsh/skills` 相对链接（D19）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
@@ -37,10 +37,10 @@ dsh-vibe-studio/
 │   │   ├── templates/    # 项目模板：<template-id>/（占位符变量 + template.json 元数据，由引擎渲染）
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
 │   │   │   └── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
-│   │   └── skills/       # 可复制技能包 <skill-id>/ + catalog.json（提案 0008 draft：按模板落点复制）
+│   │   └── skills/       # v0.9.0 已落地：可复制技能包 <skill-id>/ + catalog.json（按模板落点复制）
 │   ├── host/             # 已建（v0.4.0）：数据面 + 脚手架引擎
 │   │   ├── controller/   # C：http.js（信封/请求体）· routes.js（5 条路由）· operations.js（operation 层）
-│   │   └── model/        # M：manifest · discover（含未纳管候选）· recent-store（最近项目缓存）· template · plan · apply · git · job-table · log-buffer · errors
+│   │   └── model/        # M：manifest · discover（含未纳管候选）· recent-store（最近项目缓存）· template（含元数据）· template-variables · skills（技能目录 / 展开）· plan · apply · git · job-table · log-buffer · errors
 │   └── client/           # client 半身（v0.6.0 起，MVVM 分层；由 scripts/build-client.mjs 拼装）
 │       ├── model/        # M：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 任务
 │       ├── viewmodel/    # VM：job-tracker（任务轮询）· useDashboard（主页）· useCreateWizard · useAdoptWizard

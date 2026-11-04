@@ -1,12 +1,16 @@
 /**
  * dsh-vibe-studio — 计划生成（host Model 层）
  *
- * 计划 = 只读的"将要发生什么"：目标目录、模板、将写 / 将跳过的文件、git 动作、警告。
- * **本模块零写入**（INV-5）：只读模板与目标目录现状，产出计划与摘要。
+ * 计划 = 只读的"将要发生什么"：目标目录、模板、将写 / 将跳过的文件、技能文件与链接、git 动作、警告。
+ * **本模块零写入**（INV-5）：只读模板、技能资产与目标目录现状，产出计划与摘要。
  *
- * 摘要 digest 覆盖文件相对路径、动作、内容哈希与 git 动作：
+ * 摘要 digest 覆盖文件相对路径、动作、内容哈希、链接目标与 git 动作：
  * apply 必须带上同一摘要，服务端重算计划后比对，不一致即 PLAN_STALE。
  * 这样"用户看到的计划"与"真正执行的动作"是同一份（也顺手挡住计划与执行之间的目录变化）。
+ *
+ * 技能（0008 / D19）：按模板声明的落点复制真实目录（排除缓存）；Obsidian 模板额外建
+ * `.dsh/skills/<id> -> ../../skills/<id>` 相对链接。纳管已有 manifest 的项目默认不动 manifest
+ * （skip），只有用户显式 `mergeManifest: true` 时才合并 skills（计划标 update）。
  */
 import { createHash } from 'node:crypto'
 import { lstat, readdir, stat } from 'node:fs/promises'
@@ -19,6 +23,7 @@ import {
   normalizeManifest,
   serializeManifest,
 } from './manifest.js'
+import { expandSkillFiles, loadSkillCatalog, skillTargetRelOf, skillsRootOf } from './skills.js'
 import { loadTemplate, renderTemplate } from './template.js'
 import { deriveTemplateVariables } from './template-variables.js'
 
@@ -62,15 +67,31 @@ function hashOf(text) {
   return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
+/** 去重并保持顺序。 */
+function uniqueStrings(values) {
+  const out = []
+  for (const value of values) {
+    if (typeof value === 'string' && value !== '' && !out.includes(value)) out.push(value)
+  }
+  return out
+}
+
+/** 有序列表的集合相等（skills 顺序按声明顺序稳定）。 */
+function sameSkills(left, right) {
+  return left.length === right.length && left.every((item, index) => item === right[index])
+}
+
 /** 计划摘要：只覆盖"会落盘的事实"，不覆盖警告文案。 */
 export function digestOfPlan(plan) {
+  const manifestWrites = plan.manifest.action === 'write' || plan.manifest.action === 'update'
   const canonical = {
     kind: plan.kind,
     target: plan.target,
     template: plan.template,
     // 只有会落盘的文件才把内容哈希计入摘要：skip 项不写盘，内容不构成事实。
     files: plan.files.map((file) => ({ rel: file.rel, action: file.action, sha256: file.sha256 ?? null })),
-    manifest: { action: plan.manifest.action, sha256: plan.manifest.action === 'write' ? plan.manifest.sha256 : null },
+    links: (Array.isArray(plan.links) ? plan.links : []).map((link) => ({ rel: link.rel, target: link.target, action: link.action })),
+    manifest: { action: plan.manifest.action, sha256: manifestWrites ? plan.manifest.sha256 : null },
     git: plan.git,
   }
   return hashOf(JSON.stringify(canonical))
@@ -83,6 +104,7 @@ export function digestOfPlan(plan) {
  *   input: Record<string, unknown>,
  *   config: { projectParent?: string | null },
  *   templatesRoot: string,
+ *   skillsRoot?: string,
  *   now?: () => string,
  * }} options
  * @returns {Promise<{ plan: Record<string, any>, contents: Map<string, string> }>}
@@ -98,6 +120,7 @@ export async function buildPlan(options) {
   const configuredParent = optionalString(config.projectParent) === ''
     ? null
     : resolve(optionalString(config.projectParent))
+  const skillsRoot = typeof options.skillsRoot === 'string' && options.skillsRoot !== '' ? options.skillsRoot : skillsRootOf()
 
   let target
   let id
@@ -167,7 +190,63 @@ export async function buildPlan(options) {
 
   const loaded = await loadTemplate(options.templatesRoot, template)
   const meta = loaded.meta
+  const skillsDir = meta.skills.dir
+  const linkDir = typeof meta.skills.linkDir === 'string' ? meta.skills.linkDir : ''
+  const linkBase = typeof meta.skills.linkTarget === 'string' && meta.skills.linkTarget !== ''
+    ? meta.skills.linkTarget
+    : '../../' + skillsDir
+
+  // —— 技能选择与 manifest 口径（B 加强版：默认不改 manifest，显式 mergeManifest 才合并）——
+  const catalog = await loadSkillCatalog(skillsRoot)
+  const requestedSkills = uniqueStrings(
+    Array.isArray(input.skills) ? input.skills.map((item) => (typeof item === 'string' ? item.trim() : '')) : [],
+  )
+  const unknownSkills = requestedSkills.filter((skillId) => !catalog.some((skill) => skill.id === skillId))
+  if (unknownSkills.length > 0) {
+    throw modelError('INVALID_INPUT', '未知技能：' + unknownSkills.join(' / ') + '（可用：' + (catalog.map((skill) => skill.id).join(' / ') || '无') + '）。')
+  }
+
+  const manifestExists = await exists(join(target, MANIFEST_FILENAME))
+  const found = kind === 'adopt' ? await inspectProject({ target }) : null
+  const existingValid = found !== null && found.manifest !== null
+  const existingSkills = existingValid ? found.manifest.skills : []
+  const mergeManifest = input.mergeManifest === true
+  const warnings = []
+  let finalSkills
+  let installSkills
+  let manifestAction = 'write'
+
+  if (manifestExists) {
+    if (existingValid) {
+      finalSkills = mergeManifest ? uniqueStrings([...existingSkills, ...requestedSkills]) : existingSkills
+      manifestAction = mergeManifest && !sameSkills(finalSkills, existingSkills) ? 'update' : 'skip'
+      if (!mergeManifest && requestedSkills.some((skillId) => !existingSkills.includes(skillId))) {
+        warnings.push('所选技能未合并进 manifest（未勾选「同时合并 manifest.skills」）；技能目录仍会补齐，manifest 保持不变。')
+      }
+      // 补齐已声明技能 + 本次新增（零覆盖）。
+      installSkills = uniqueStrings([...existingSkills, ...requestedSkills])
+    } else {
+      finalSkills = requestedSkills
+      manifestAction = 'skip'
+      if (found !== null && found.manifest === null && found.manifestError !== '') {
+        warnings.push('目标已有 manifest 但不合法，按零覆盖跳过：' + found.manifestError)
+      }
+      installSkills = requestedSkills
+    }
+  } else {
+    finalSkills = requestedSkills
+    manifestAction = 'write'
+    installSkills = requestedSkills
+  }
+
   const variables = deriveTemplateVariables({ id, displayName, createdAt, meta })
+  variables.skillsSource = installSkills.length === 0 ? '（未选择技能）' : 'dsh-vibe-studio 内置技能（src/assets/skills）'
+  variables.skillsMode = installSkills.length === 0
+    ? '（未安装）'
+    : linkDir === ''
+      ? '拷贝真实目录（随项目入库）'
+      : '拷贝真实目录 + ' + linkDir + ' 相对链接'
+
   const contents = new Map()
   const files = []
   for (const file of loaded.files) {
@@ -181,26 +260,46 @@ export async function buildPlan(options) {
     })
   }
 
+  // —— 技能文件（真实目录拷贝，排除缓存；零覆盖）——
+  for (const skillId of installSkills) {
+    const expanded = await expandSkillFiles(skillsRoot, skillId)
+    if (expanded.length === 0) {
+      warnings.push('技能 ' + skillId + ' 没有可复制文件（目录缺失或为空），已跳过。')
+      continue
+    }
+    for (const skillFile of expanded) {
+      const rel = skillTargetRelOf(skillsDir, skillId, skillFile.rel)
+      const fileExists = await exists(join(target, rel))
+      contents.set(rel, skillFile.content)
+      files.push({
+        rel,
+        action: fileExists ? 'skip' : 'write',
+        ...(fileExists ? { reason: '已存在，零覆盖' } : { sha256: hashOf(skillFile.content) }),
+      })
+    }
+  }
+
+  // —— 技能发现链接（模板声明 linkDir 时；相对链接，项目整体移动不悬空）——
+  const links = []
+  if (linkDir !== '') {
+    for (const skillId of installSkills) {
+      const rel = linkDir + '/' + skillId
+      const linkTarget = linkBase + '/' + skillId
+      const linkExists = await exists(join(target, rel))
+      links.push({ rel, target: linkTarget, action: linkExists ? 'skip' : 'write' })
+    }
+  }
+
   const gitEnabled = input.git !== false
   const manifestObject = normalizeManifest({
     id,
     displayName,
     template,
-    skills: Array.isArray(input.skills) ? input.skills.filter((item) => typeof item === 'string') : [],
+    skills: finalSkills,
     git: { enabled: gitEnabled, hooks: gitEnabled ? ['pre-commit'] : [] },
     createdAt,
   })
   const manifestText = serializeManifest(manifestObject)
-  const manifestExists = await exists(join(target, MANIFEST_FILENAME))
-  const warnings = []
-  let manifestAction = 'write'
-  if (manifestExists) {
-    manifestAction = 'skip'
-    const found = kind === 'adopt' ? await inspectProject({ target }) : null
-    if (found !== null && found.manifest === null && found.manifestError !== '') {
-      warnings.push('目标已有 manifest 但不合法，按零覆盖跳过：' + found.manifestError)
-    }
-  }
 
   const hasGit = await exists(join(target, '.git'))
   const hasHook = await exists(join(target, '.git', 'hooks', 'pre-commit'))
@@ -220,6 +319,8 @@ export async function buildPlan(options) {
     target,
     variables,
     files,
+    links,
+    skills: finalSkills,
     manifest: { filename: MANIFEST_FILENAME, action: manifestAction, value: manifestObject, sha256: hashOf(manifestText) },
     git,
     warnings,

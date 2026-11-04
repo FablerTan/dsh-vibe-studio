@@ -176,6 +176,45 @@ function TemplateSelect(props) {
   })
 }
 
+/** 技能多选（选项来自 GET /projects 的 skills；复制与落点由引擎决定，面板只收集选择）。 */
+function SkillPicker(props) {
+  const skills = Array.isArray(props.skills) ? props.skills : []
+  const selected = Array.isArray(props.selected) ? props.selected : []
+  const label = asString(props.label) || '技能'
+  if (skills.length === 0) {
+    return h('div', { style: styles.field, 'data-vibe-skills': '0' },
+      h('span', { style: styles.fieldLabel }, label),
+      h('span', { style: styles.fieldHint }, '当前模板没有可选的技能。'),
+    )
+  }
+  return h('div', { style: styles.field, 'data-vibe-skills': String(skills.length) },
+    h('span', { style: styles.fieldLabel }, label),
+    skills.map((skill) => h('label', { key: skill.id, style: styles.checkRow },
+      h('input', {
+        type: 'checkbox',
+        'data-vibe-skill': skill.id,
+        checked: selected.includes(skill.id),
+        onChange(event) {
+          const target = event !== null && typeof event === 'object' ? event.target : undefined
+          props.onToggle(skill.id, target !== undefined && target !== null ? target.checked === true : event === true)
+        },
+      }),
+      h('span', null,
+        h('span', { style: styles.checkLabel }, skill.name),
+        skill.description === '' ? null : h('div', { style: styles.fieldHint }, skill.description),
+      ),
+    )),
+    props.hint === undefined || props.hint === '' ? null : h('span', { style: styles.fieldHint }, props.hint),
+  )
+}
+
+/** manifest 动作 → 一句话（write / update / skip）。 */
+function manifestSummaryOf(action) {
+  if (action === 'update') return '更新 vibe-studio.json（合并 skills）'
+  if (action === 'write') return '写入 vibe-studio.json'
+  return '已存在，跳过（零覆盖）'
+}
+
 /** 勾选项（默认值由 Model 给，View 只报告用户的新值）。 */
 function Toggle(props) {
   return h('label', { style: styles.checkRow },

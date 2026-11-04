@@ -58,12 +58,14 @@ function StudioPanel() {
   }, [adopt.reset])
 
   const templates = data === null || data.templates === undefined ? [] : data.templates
-  if (page === PAGE_CREATE) return h(CreatePanel, { wizard, onBack: goHome, templates })
+  const skills = data === null || data.skills === undefined ? [] : data.skills
+  if (page === PAGE_CREATE) return h(CreatePanel, { wizard, onBack: goHome, templates, skills })
   if (page === PAGE_ADOPT) {
     return h(AdoptPanel, {
       wizard: adopt,
       candidates: data === null || data.candidates === undefined ? [] : data.candidates,
       templates,
+      skills,
       configuredParent,
       onRescan: reload,
       onBack: goHome,
@@ -192,6 +194,9 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     Field,
     Select,
     TemplateSelect,
+    SkillPicker,
+    manifestSummaryOf,
+    filterSkillsForTemplate,
     CandidateList,
     styles,
   }

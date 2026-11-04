@@ -121,3 +121,11 @@ export async function readManifest(dir) {
 export async function writeManifest(dir, manifest) {
   await writeFile(manifestPathOf(dir), serializeManifest(manifest), { flag: 'wx', encoding: 'utf8' })
 }
+
+/**
+ * 覆盖写 manifest：只在用户显式确认「合并 skills」时由 apply 使用（0008 / D19）。
+ * 普通写入仍走 writeManifest 的独占（wx）语义，零覆盖。
+ */
+export async function writeManifestForce(dir, manifest) {
+  await writeFile(manifestPathOf(dir), serializeManifest(manifest), 'utf8')
+}

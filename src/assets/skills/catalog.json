@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "skills": [
+    {
+      "id": "obsidian-cli",
+      "templates": [
+        "obsidian-plugin"
+      ]
+    },
+    {
+      "id": "obsidian-docs",
+      "templates": [
+        "obsidian-plugin"
+      ]
+    },
+    {
+      "id": "project-guide",
+      "templates": [
+        "obsidian-plugin"
+      ]
+    },
+    {
+      "id": "project-review",
+      "templates": [
+        "obsidian-plugin"
+      ]
+    }
+  ]
+}
