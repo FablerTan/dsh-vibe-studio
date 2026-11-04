@@ -4,6 +4,7 @@
  * 三个阶段一块画：选目录 / 差异预览 / 补齐日志（含完成、失败、已取消的收尾态）。
  * 所有状态与动作来自 useAdoptWizard（ViewModel）；本文件不取数、不发请求、不做校验规则。
  * 与创建子页共用 LogPanel / PlanFileRows / Stepper / ErrorBox 与同一套任务轮询。
+ * 排版 / 颜色走 theme.js 的 `vibe-` 类名（DSH 设计令牌），组件里不写颜色值与内联样式。
  */
 
 /** 归属一句话：目标目录是否已被管理（判定来自 host 的 inspectProject）。 */
@@ -20,10 +21,10 @@ function AdoptFormSection(props) {
   const issues = Array.isArray(wizard.issues) ? wizard.issues : []
   const configuredParent = asString(props.configuredParent)
   return h('div', null,
-    h('div', { style: styles.form, 'data-vibe-page': 'adopt-form' },
-      h('div', null,
-        h('span', { style: styles.fieldLabel }, '候选目录（已存在但还没被管理）'),
-        h('div', { style: styles.fieldHint },
+    h('div', { className: 'vibe-form', 'data-vibe-page': 'adopt-form' },
+      h('div', { className: 'vibe-field' },
+        h('span', { className: 'vibe-field-label' }, '候选目录（已存在但还没被管理）'),
+        h('div', { className: 'vibe-field-hint' },
           configuredParent === ''
             ? '还没配置项目父目录（config.projectParent）；可在左栏「插件」页给本插件配置，或在下面直接填写目标目录的绝对路径。'
             : '来自扫描目录 ' + configuredParent + '；点一项自动填入目标路径。',
@@ -33,8 +34,8 @@ function AdoptFormSection(props) {
           selected: form.path,
           onSelect: wizard.selectCandidate,
         }),
-        h('div', { style: styles.footer },
-          h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: props.onRescan }, '重新扫描'),
+        h('div', { className: 'vibe-footer' },
+          h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onRescan }, '重新扫描'),
         ),
       ),
       h(Field, {
@@ -69,12 +70,12 @@ function AdoptFormSection(props) {
     ),
     issues.length === 0
       ? null
-      : h('ul', { style: styles.issueList, role: 'alert' },
+      : h('ul', { className: 'vibe-issues', role: 'alert' },
         issues.map((issue) => h('li', { key: issue.field }, issue.message)),
       ),
-    h('div', { style: styles.footer },
-      h('button', { type: 'button', style: buttonStyle('primary', false), onClick: wizard.submitScan }, '生成差异预览'),
-      h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: props.onBack }, '取消'),
+    h('div', { className: 'vibe-footer' },
+      h('button', { type: 'button', className: buttonClass('primary'), onClick: wizard.submitScan }, '生成差异预览'),
+      h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onBack }, '取消'),
     ),
   )
 }
@@ -90,27 +91,29 @@ function AdoptPreviewSection(props) {
     : wizard.planStats
   const manifestError = detail === null || detail === undefined ? '' : asString(detail.manifestError)
   return h('div', null,
-    h('div', { style: styles.summary, 'data-vibe-page': 'adopt-preview' },
-      h('span', { style: styles.summaryKey }, '目标目录'),
-      h('span', { style: styles.summaryValue }, plan.target),
-      h('span', { style: styles.summaryKey }, '归属'),
-      h('span', { style: styles.summaryValue }, ownershipTextOf(detail)),
-      h('span', { style: styles.summaryKey }, '项目 id'),
-      h('span', { style: styles.summaryValue }, plan.id),
-      h('span', { style: styles.summaryKey }, '显示名称'),
-      h('span', { style: styles.summaryValue }, plan.displayName),
-      h('span', { style: styles.summaryKey }, '模板'),
-      h('span', { style: styles.summaryValue }, plan.template),
-      h('span', { style: styles.summaryKey }, '文件'),
-      h('span', { style: styles.summaryValue }, '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个（含技能与链接；零覆盖）'),
-      h('span', { style: styles.summaryKey }, '技能'),
-      h('span', { style: styles.summaryValue }, plan.skills.length === 0 ? '未选择' : plan.skills.join(' / ')),
-      h('span', { style: styles.summaryKey }, 'manifest'),
-      h('span', { style: styles.summaryValue }, manifestSummaryOf(plan.manifestAction)),
-      h('span', { style: styles.summaryKey }, 'git'),
-      h('span', { style: styles.summaryValue }, gitSummaryOf(plan.git)),
-      h('span', { style: styles.summaryKey }, '计划摘要'),
-      h('span', { style: styles.summaryValue }, shortDigestOf(plan.digest) + '（执行时由 host 重算比对）'),
+    h('div', { className: 'vibe-panel', 'data-vibe-page': 'adopt-preview' },
+      h('div', { className: 'vibe-summary' },
+        h('span', { className: 'vibe-summary-key' }, '目标目录'),
+        h('span', { className: 'vibe-summary-value' }, plan.target),
+        h('span', { className: 'vibe-summary-key' }, '归属'),
+        h('span', { className: 'vibe-summary-value' }, ownershipTextOf(detail)),
+        h('span', { className: 'vibe-summary-key' }, '项目 id'),
+        h('span', { className: 'vibe-summary-value' }, plan.id),
+        h('span', { className: 'vibe-summary-key' }, '显示名称'),
+        h('span', { className: 'vibe-summary-value' }, plan.displayName),
+        h('span', { className: 'vibe-summary-key' }, '模板'),
+        h('span', { className: 'vibe-summary-value' }, plan.template),
+        h('span', { className: 'vibe-summary-key' }, '文件'),
+        h('span', { className: 'vibe-summary-value' }, '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个（含技能与链接；零覆盖）'),
+        h('span', { className: 'vibe-summary-key' }, '技能'),
+        h('span', { className: 'vibe-summary-value' }, plan.skills.length === 0 ? '未选择' : plan.skills.join(' / ')),
+        h('span', { className: 'vibe-summary-key' }, 'manifest'),
+        h('span', { className: 'vibe-summary-value' }, manifestSummaryOf(plan.manifestAction)),
+        h('span', { className: 'vibe-summary-key' }, 'git'),
+        h('span', { className: 'vibe-summary-value' }, gitSummaryOf(plan.git)),
+        h('span', { className: 'vibe-summary-key' }, '计划摘要'),
+        h('span', { className: 'vibe-summary-value' }, shortDigestOf(plan.digest) + '（执行时由 host 重算比对）'),
+      ),
     ),
     detail !== null && detail !== undefined && detail.managed === true
       ? h(Toggle, {
@@ -121,15 +124,15 @@ function AdoptPreviewSection(props) {
         onChange: wizard.setMergeManifest,
       })
       : null,
-    h('div', { style: styles.section },
-      h('h3', { style: styles.sectionTitle }, '补齐计划（只写缺失文件）'),
+    h('div', { className: 'vibe-section' },
+      h('h3', { className: 'vibe-section-title' }, '补齐计划（只写缺失文件）'),
       h(PlanFileRows, { rows: wizard.planRows }),
     ),
     manifestError === '' ? null : h(WarningBar, { warnings: ['manifest 无法读取：' + manifestError] }),
     h(WarningBar, { warnings: plan.warnings }),
-    h('div', { style: styles.footer },
-      h('button', { type: 'button', style: buttonStyle('primary', false), onClick: wizard.submitApply }, '确认补齐'),
-      h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: wizard.backToForm }, '返回重选'),
+    h('div', { className: 'vibe-footer' },
+      h('button', { type: 'button', className: buttonClass('primary'), onClick: wizard.submitApply }, '确认补齐'),
+      h('button', { type: 'button', className: buttonClass('secondary'), onClick: wizard.backToForm }, '返回重选'),
     ),
   )
 }
@@ -138,10 +141,10 @@ function AdoptPreviewSection(props) {
 function AdoptRunningSection(props) {
   const wizard = props.wizard
   return h('div', null,
-    h('div', { style: styles.loading, role: 'status', 'aria-live': 'polite', 'data-vibe-page': 'adopt-running' }, props.title),
+    h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite', 'data-vibe-page': 'adopt-running' }, props.title),
     h(LogPanel, { lines: logLinesOf(wizard) }),
-    h('div', { style: styles.footer },
-      h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: wizard.cancel }, '取消任务'),
+    h('div', { className: 'vibe-footer' },
+      h('button', { type: 'button', className: buttonClass('secondary'), onClick: wizard.cancel }, '取消任务'),
     ),
   )
 }
@@ -160,11 +163,11 @@ function AdoptDoneSection(props) {
       '已纳管：写入 ' + String(changed) + ' 个文件，跳过 ' + String(skipped) + ' 个（零覆盖）' +
         (degraded ? '；git 步骤已降级（宿主没有 subprocess）' : '') + '。',
     ),
-    target === '' ? null : h('div', { style: styles.metaLine }, '目标目录：' + target),
+    target === '' ? null : h('div', { className: 'vibe-meta' }, '目标目录：' + target),
     h(LogPanel, { lines: logLinesOf(wizard) }),
-    h('div', { style: styles.footer },
-      h('button', { type: 'button', style: buttonStyle('primary', false), onClick: props.onHome }, '回到看板'),
-      h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: wizard.reset }, '再纳管一个'),
+    h('div', { className: 'vibe-footer' },
+      h('button', { type: 'button', className: buttonClass('primary'), onClick: props.onHome }, '回到看板'),
+      h('button', { type: 'button', className: buttonClass('secondary'), onClick: wizard.reset }, '再纳管一个'),
     ),
   )
 }
@@ -175,9 +178,9 @@ function AdoptFailedSection(props) {
   return h('div', null,
     h(ErrorBox, { error: wizard.error, title: '纳管失败', fallback: '任务失败；请返回重选后重试。' }),
     h(LogPanel, { lines: logLinesOf(wizard) }),
-    h('div', { style: styles.footer },
-      h('button', { type: 'button', style: buttonStyle('primary', false), onClick: wizard.backToForm }, '返回重选'),
-      h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: props.onHome }, '回到看板'),
+    h('div', { className: 'vibe-footer' },
+      h('button', { type: 'button', className: buttonClass('primary'), onClick: wizard.backToForm }, '返回重选'),
+      h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onHome }, '回到看板'),
     ),
   )
 }
@@ -188,9 +191,9 @@ function AdoptCancelledSection(props) {
   return h('div', null,
     h(NoticeBar, null, '已取消：不再产生新的写盘；已写入的文件保留在目标目录，可在看板里查看。'),
     h(LogPanel, { lines: logLinesOf(wizard) }),
-    h('div', { style: styles.footer },
-      h('button', { type: 'button', style: buttonStyle('primary', false), onClick: wizard.backToForm }, '返回重选'),
-      h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: props.onHome }, '回到看板'),
+    h('div', { className: 'vibe-footer' },
+      h('button', { type: 'button', className: buttonClass('primary'), onClick: wizard.backToForm }, '返回重选'),
+      h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onHome }, '回到看板'),
     ),
   )
 }
@@ -225,17 +228,19 @@ function AdoptPanel(props) {
     })
   }
 
-  return h('div', { style: styles.root, 'data-vibe-studio-adopt': '' },
-    h('div', { style: styles.header },
-      h('div', { style: styles.headerText },
-        h('h2', { style: styles.title }, '纳管已有项目'),
-        h('p', { style: styles.subtitle }, '选既有目录 → 差异预览（只读）→ 确认后零覆盖补齐；只补缺失文件，不覆盖已有内容。'),
+  return h('div', { className: 'vibe-root', 'data-vibe-studio-adopt': '' },
+    h('div', { className: 'vibe-page' },
+      h('div', { className: 'vibe-head' },
+        h('div', { className: 'vibe-heading' },
+          h('h2', { className: 'vibe-title' }, '纳管已有项目'),
+          h('p', { className: 'vibe-subtitle' }, '选既有目录 → 差异预览（只读）→ 确认后零覆盖补齐；只补缺失文件，不覆盖已有内容。'),
+        ),
+        h('div', { className: 'vibe-actions' },
+          h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onBack }, '返回看板'),
+        ),
       ),
-      h('div', { style: styles.actions },
-        h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: props.onBack }, '返回看板'),
-      ),
+      h(Stepper, { step: wizard.step, items: ['选目录', '差异预览', '补齐日志'] }),
+      h('div', { className: 'vibe-body' }, section),
     ),
-    h(Stepper, { step: wizard.step, items: ['选目录', '差异预览', '补齐日志'] }),
-    h('div', { style: styles.body }, section),
   )
 }

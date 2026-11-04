@@ -3,12 +3,14 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.10.0（2026-11-04，projectParent 配置入口落地）；
+> 版本基线：v0.11.0（2026-11-04，面板 UI 统一为 DSH 风格）；
 > v0.8.0 起 `src/assets/templates/<id>/` 可带 `template.json` 元数据（引擎读取、不安装进项目，D18），
 > 已落地 `dsh-plugin` 与 `obsidian-plugin` 两个模板；v0.9.0 起 `src/assets/skills/` 提供可复制技能包与
 > `catalog.json`，引擎按模板落点复制并（Obsidian）建 `.dsh/skills` 相对链接（D19）；v0.10.0 起 host 导出
 > `Config`（`projectParent` volatile）供 DSH 设置服务生成表单，client 在 `view/settings-card.js` 画
-> 「插件」页的配置卡片（`plugins.bundle.config`，经 `ctx.configForms` 读写 profile 配置，D21）。
+> 「插件」页的配置卡片（`plugins.bundle.config`，经 `ctx.configForms` 读写 profile 配置，D21）；
+> v0.11.0 起面板样式统一走 `view/theme.js` 注入的 **DSH 设计令牌样式表**（类名 `vibe-*`，颜色 / 圆角 / 字体
+> 消费宿主 `--dsw-*` / `--dsh-*` 变量并带深色 fallback，2026-11-04）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
@@ -46,7 +48,7 @@ dsh-vibe-studio/
 │   └── client/           # client 半身（v0.6.0 起，MVVM 分层；由 scripts/build-client.mjs 拼装）
 │       ├── model/        # M：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 插件配置表单 · 任务
 │       ├── viewmodel/    # VM：job-tracker（任务轮询）· useDashboard（主页）· useCreateWizard · useAdoptWizard
-│       ├── view/         # V：theme · components · dashboard-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
+│       ├── view/         # V：theme（注入 DSH 令牌样式表 + vibe-* 类名）· components · dashboard-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
 │       └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）

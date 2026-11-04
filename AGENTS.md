@@ -5,7 +5,7 @@
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
 > 本插件是：DSH 的 **vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
-> 当前 **v0.10.0：projectParent 配置入口 + 多模板 + skills 选择/复制 + host 数据面 + 脚手架引擎 + 主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现已落地**
+> 当前 **v0.11.0：面板 UI 统一为 DSH 风格 + projectParent 配置入口 + 多模板 + skills 选择/复制 + host 数据面 + 脚手架引擎 + 主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现已落地**
 > （2026-11-04 由 `dsh-project-init` 更名）。
 > host 侧 5 条路由与引擎（模板 / 计划 / 零覆盖执行 / git / hook；`projects` 额外返回未纳管候选 `candidates`、
 > 最近创建 / 纳管项目的本机缓存、可用模板 `templates` 与技能目录 `skills`；模板元数据 `template.json` + 通用变量派生；
@@ -23,7 +23,7 @@
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config`（`projectParent` schema，v0.10.0） | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter |
-| `src/client/` | client 半身（v0.6.0 起 MVVM 分层）：`model/` 纯函数（含 v0.10.0 的 `settings-form`）· `viewmodel/` hooks（job-tracker / useDashboard / useCreateWizard / useAdoptWizard）· `view/` 组件与样式（含 v0.10.0 的 `settings-card`）· `app.js` 组合根 | Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
+| `src/client/` | client 半身（v0.6.0 起 MVVM 分层）：`model/` 纯函数（含 v0.10.0 的 `settings-form`）· `viewmodel/` hooks（job-tracker / useDashboard / useCreateWizard / useAdoptWizard）· `view/` 组件与样式（含 v0.10.0 的 `settings-card`；v0.11.0 起样式统一走 `theme.js` 注入的 DSH 设计令牌样式表 + `vibe-*` 类名）· `app.js` 组合根 | Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
 | `src/host/` | 已建（v0.4.0）：`controller/`（http / routes / operations）+ `model/`（manifest · discover · recent-store（v0.7.1，最近项目缓存）· template（含 template.json 元数据）· template-variables（v0.8.0，通用变量派生）· skills（v0.9.0，技能目录 / frontmatter / 文件展开）· plan · apply · git · job-table · log-buffer · errors） | 业务逻辑只落这里，入口只做装配（[`docs/structure.md`](./docs/structure.md) §3） |
 | `src/assets/` | 内容资产：`templates/dsh-plugin/` + `templates/obsidian-plugin/`（v0.8.0，均带 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（v0.9.0） | **非代码**：只放模板与技能文本；随插件分发（`files` 已含 `src/assets/**`）；校验逻辑在引擎，不写在这里（INV-1） |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 从 `src/client/**` 零依赖拼装（v0.6.0 起）；**不手写**，产物随源码提交 |
@@ -100,6 +100,9 @@
    [`docs/changes/template.md`](./docs/changes/template.md) 写提案（含 ≥ 2 条实现路径对比）→
    用户选路（提案 `approved`）→ 再按提案执行；「顺手一起做」视为违规。
    只改文档 / 注释 / 格式，或用户当轮已明确指定具体项，不在此列。
+10. **View 样式统一走 DSH 设计令牌**：视图样式集中在 `src/client/view/theme.js` 注入的插件私有样式表，
+    类名统一 `vibe-*`，颜色 / 圆角 / 字体消费宿主 `--dsw-*` / `--dsh-*` 变量并带 fallback；
+    **不写死颜色值与内联主题色**，不引第三方 CSS / 图标包 / UI 组件包（INV-4 / mainline D22）。
 
 ## 3. 自检 / 验收（改完跑一遍）
 

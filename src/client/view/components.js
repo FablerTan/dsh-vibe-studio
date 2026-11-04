@@ -2,14 +2,21 @@
  * dsh-vibe-studio — client View：可复用组件（只负责画出来）
  *
  * 全部是函数组件 + React.createElement（无 JSX，未接编译链）；不取数、不发请求、不读宿主服务。
+ * 排版 / 颜色走 theme.js 的 `vibe-` 类名（DSH 设计令牌），本文件不写颜色值。
  * 文案只做展示，错误文案与提示分别来自 Model 的 errorMessageOf / errorHintOf。
  */
 
-/** 状态徽标（项目状态 / 文件动作 / 步骤色调共用）。 */
+/** 状态徽标（项目状态 / 文件动作共用；色调由 data-tone 决定）。 */
 function Badge(props) {
-  const tone = TONE_STYLES[props.tone] ?? TONE_STYLES.muted
-  return h('span', { style: { ...styles.badge, ...tone }, title: props.title }, props.children)
+  return h('span', {
+    className: 'vibe-badge',
+    'data-tone': TONE_NAMES.includes(props.tone) ? props.tone : 'muted',
+    title: props.title,
+  }, props.children)
 }
+
+/** 徽标允许的色调（未知色调回落 muted，不把宿主样式打散）。 */
+const TONE_NAMES = ['ok', 'warn', 'muted']
 
 /** 左栏入口图标：自绘 2×2 看板方块，不引图标包、不读宿主服务。 */
 function PanelIcon(props) {
@@ -36,24 +43,46 @@ function PanelIcon(props) {
   )
 }
 
+/** 小图标：加号 / 刷新 / 文件夹（与 DSH 工具栏按钮同一笔触，避免引图标包）。 */
+function Icon(props) {
+  const name = asString(props.name)
+  const paths = name === 'plus'
+    ? ['M8 3.5v9', 'M3.5 8h9']
+    : name === 'refresh'
+      ? ['M13.2 8a5.2 5.2 0 1 1-1.6-3.8', 'M13.6 2.6v4h-4']
+      : ['M2.2 4.6a1.2 1.2 0 0 1 1.2-1.2h2.4l1.3 1.6h5.5a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z', 'M8 7.2v3.6', 'M6.2 9h3.6']
+  return h('svg', {
+    width: 14,
+    height: 14,
+    viewBox: '0 0 16 16',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.5,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  }, paths.map((d, index) => h('path', { key: 'p-' + String(index), d })))
+}
+
 /** 一张项目卡：显示名 / 模板与 id / 绝对路径 / 状态；最近创建或纳管的带「最近」标记。 */
 function ProjectCard(props) {
   const project = props.project
   const meta = stateMeta(project.state)
-  return h('li', { style: styles.card },
-    h('div', { style: styles.cardTop },
-      h('div', { style: styles.cardName, title: project.displayName }, project.displayName),
+  return h('li', { className: 'vibe-card' },
+    h('div', { className: 'vibe-card-top' },
+      h('div', { className: 'vibe-card-name', title: project.displayName }, project.displayName),
       project.recent === true
         ? h(Badge, { tone: 'muted', title: '最近创建或纳管（来自本机缓存；配置扫描目录后可长期列出）' }, '最近')
         : null,
       h(Badge, { tone: meta.tone, title: '项目状态：' + meta.label }, meta.label),
     ),
-    h('div', { style: styles.cardMeta },
-      h('span', { style: styles.mono }, project.template === '' ? '未知模板' : project.template),
+    h('div', { className: 'vibe-card-meta' },
+      h('span', { className: 'vibe-mono' }, project.template === '' ? '未知模板' : project.template),
       h('span', { 'aria-hidden': 'true' }, '·'),
-      h('code', { style: styles.mono }, project.id),
+      h('code', { className: 'vibe-code' }, project.id),
     ),
-    h('div', { style: styles.cardPath, title: project.path }, project.path),
+    h('div', { className: 'vibe-card-path', title: project.path }, project.path),
   )
 }
 
@@ -63,29 +92,29 @@ function EmptyState(props) {
   const title = kind === 'no-parent' ? '还没配置项目目录' : '还没有被管理的项目'
   const body = kind === 'no-parent'
     ? h(Fragment, null,
-      '在左栏「插件」页打开本插件（', h('code', { style: styles.code }, 'dsh-vibe-studio'),
-      '）的配置，填「项目父目录」（', h('code', { style: styles.code }, 'config.projectParent'),
+      '在左栏「插件」页打开本插件（', h('code', { className: 'vibe-code' }, 'dsh-vibe-studio'),
+      '）的配置，填「项目父目录」（', h('code', { className: 'vibe-code' }, 'config.projectParent'),
       '，绝对路径）；保存后立即生效，回到这里点「刷新」。已经建好的项目也可以先用「纳管已有项目」接进来，',
       '接进来的项目会出现在「最近」里。')
     : h(Fragment, null,
-      '「被管理」的唯一依据是项目里有 ', h('code', { style: styles.code }, 'vibe-studio.json'),
+      '「被管理」的唯一依据是项目里有 ', h('code', { className: 'vibe-code' }, 'vibe-studio.json'),
       '。新建项目会按模板生成骨架与锚点；纳管会把已有项目接进来，只补齐缺失文件、零覆盖。')
-  return h('div', { style: styles.empty },
-    h('p', { style: styles.emptyTitle }, title),
-    h('p', { style: styles.emptyBody }, body),
-    h('div', { style: styles.emptyActions },
+  return h('div', { className: 'vibe-empty' },
+    h('p', { className: 'vibe-empty-title' }, title),
+    h('p', { className: 'vibe-empty-body' }, body),
+    h('div', { className: 'vibe-empty-actions' },
       h('button', {
         type: 'button',
-        style: buttonStyle('primary', false),
+        className: buttonClass('primary'),
         title: '进入创建子页（填表 → 计划预览 → 执行日志）',
         onClick: props.onCreate,
-      }, '新建项目'),
+      }, h(Icon, { name: 'plus' }), '新建项目'),
       h('button', {
         type: 'button',
-        style: buttonStyle('secondary', false),
+        className: buttonClass('secondary'),
         title: '进入纳管子页（选既有目录 → 差异预览 → 零覆盖补齐）',
         onClick: props.onAdopt,
-      }, '纳管已有项目'),
+      }, h(Icon, { name: 'folder' }), '纳管已有项目'),
     ),
   )
 }
@@ -98,20 +127,21 @@ function CandidateList(props) {
   const candidates = Array.isArray(props.candidates) ? props.candidates : []
   const selected = asString(props.selected)
   if (candidates.length === 0) {
-    return h('div', { style: styles.candidateHint, 'data-vibe-candidates': '0' },
+    return h('div', { className: 'vibe-candidate-hint', 'data-vibe-candidates': '0' },
       '扫描目录下没有可纳管的候选目录（或 profile 里没配 config.projectParent）；可在下面直接填写目标目录的绝对路径。')
   }
-  return h('div', { style: styles.candidates, 'data-vibe-candidates': String(candidates.length) },
+  return h('div', { className: 'vibe-candidates', 'data-vibe-candidates': String(candidates.length) },
     candidates.map((candidate) => h('button', {
       key: candidate.path,
       type: 'button',
-      style: candidate.path === selected ? styles.candidateActive : styles.candidate,
+      className: 'vibe-candidate',
+      'data-active': candidate.path === selected ? 'true' : 'false',
       'data-vibe-candidate': candidate.path,
       title: candidate.path,
       onClick: () => props.onSelect(candidate.path),
     },
-      h('span', { style: styles.candidateName }, candidate.dirName),
-      h('span', { style: styles.candidatePath }, candidate.path),
+      h('span', { className: 'vibe-candidate-name' }, candidate.dirName),
+      h('span', { className: 'vibe-candidate-path' }, candidate.path),
     )),
   )
 }
@@ -119,12 +149,12 @@ function CandidateList(props) {
 /** 文本输入（受控；data-vibe-field 供探针定位）。 */
 function Field(props) {
   const field = asString(props.field)
-  return h('label', { style: styles.field },
-    h('span', { style: styles.fieldLabel }, props.label),
+  return h('label', { className: 'vibe-field' },
+    h('span', { className: 'vibe-field-label' }, props.label),
     h('input', {
       type: 'text',
       'data-vibe-field': field,
-      style: styles.input,
+      className: 'vibe-input',
       value: props.value,
       placeholder: props.placeholder,
       spellCheck: false,
@@ -134,7 +164,7 @@ function Field(props) {
         props.onChange(target !== undefined && target !== null ? target.value : event)
       },
     }),
-    props.hint === undefined || props.hint === '' ? null : h('span', { style: styles.fieldHint }, props.hint),
+    props.hint === undefined || props.hint === '' ? null : h('span', { className: 'vibe-field-hint' }, props.hint),
   )
 }
 
@@ -142,18 +172,18 @@ function Field(props) {
 function Select(props) {
   const options = Array.isArray(props.options) ? props.options : []
   const field = asString(props.field)
-  return h('label', { style: styles.field },
-    h('span', { style: styles.fieldLabel }, props.label),
+  return h('label', { className: 'vibe-field' },
+    h('span', { className: 'vibe-field-label' }, props.label),
     h('select', {
       'data-vibe-field': field,
-      style: styles.input,
+      className: 'vibe-select',
       value: props.value,
       onChange(event) {
         const target = event !== null && typeof event === 'object' ? event.target : undefined
         props.onChange(target !== undefined && target !== null ? target.value : event)
       },
     }, options.map((option) => h('option', { key: option.value, value: option.value }, option.label))),
-    props.hint === undefined || props.hint === '' ? null : h('span', { style: styles.fieldHint }, props.hint),
+    props.hint === undefined || props.hint === '' ? null : h('span', { className: 'vibe-field-hint' }, props.hint),
   )
 }
 
@@ -182,16 +212,17 @@ function SkillPicker(props) {
   const selected = Array.isArray(props.selected) ? props.selected : []
   const label = asString(props.label) || '技能'
   if (skills.length === 0) {
-    return h('div', { style: styles.field, 'data-vibe-skills': '0' },
-      h('span', { style: styles.fieldLabel }, label),
-      h('span', { style: styles.fieldHint }, '当前模板没有可选的技能。'),
+    return h('div', { className: 'vibe-field', 'data-vibe-skills': '0' },
+      h('span', { className: 'vibe-field-label' }, label),
+      h('span', { className: 'vibe-field-hint' }, '当前模板没有可选的技能。'),
     )
   }
-  return h('div', { style: styles.field, 'data-vibe-skills': String(skills.length) },
-    h('span', { style: styles.fieldLabel }, label),
-    skills.map((skill) => h('label', { key: skill.id, style: styles.checkRow },
+  return h('div', { className: 'vibe-field', 'data-vibe-skills': String(skills.length) },
+    h('span', { className: 'vibe-field-label' }, label),
+    skills.map((skill) => h('label', { key: skill.id, className: 'vibe-check-row' },
       h('input', {
         type: 'checkbox',
+        className: 'vibe-check',
         'data-vibe-skill': skill.id,
         checked: selected.includes(skill.id),
         onChange(event) {
@@ -200,11 +231,11 @@ function SkillPicker(props) {
         },
       }),
       h('span', null,
-        h('span', { style: styles.checkLabel }, skill.name),
-        skill.description === '' ? null : h('div', { style: styles.fieldHint }, skill.description),
+        h('span', { className: 'vibe-check-label' }, skill.name),
+        skill.description === '' ? null : h('div', { className: 'vibe-field-hint' }, skill.description),
       ),
     )),
-    props.hint === undefined || props.hint === '' ? null : h('span', { style: styles.fieldHint }, props.hint),
+    props.hint === undefined || props.hint === '' ? null : h('span', { className: 'vibe-field-hint' }, props.hint),
   )
 }
 
@@ -217,9 +248,10 @@ function manifestSummaryOf(action) {
 
 /** 勾选项（默认值由 Model 给，View 只报告用户的新值）。 */
 function Toggle(props) {
-  return h('label', { style: styles.checkRow },
+  return h('label', { className: 'vibe-check-row' },
     h('input', {
       type: 'checkbox',
+      className: 'vibe-check',
       'data-vibe-field': asString(props.field),
       checked: props.checked === true,
       onChange(event) {
@@ -228,8 +260,8 @@ function Toggle(props) {
       },
     }),
     h('span', null,
-      h('span', { style: styles.checkLabel }, props.label),
-      props.hint === undefined || props.hint === '' ? null : h('div', { style: styles.fieldHint }, props.hint),
+      h('span', { className: 'vibe-check-label' }, props.label),
+      props.hint === undefined || props.hint === '' ? null : h('div', { className: 'vibe-field-hint' }, props.hint),
     ),
   )
 }
@@ -238,24 +270,26 @@ function Toggle(props) {
 function PlanFileRows(props) {
   const rows = Array.isArray(props.rows) ? props.rows : []
   if (rows.length === 0) {
-    return h('div', { style: styles.tree }, h('div', { style: styles.logEmpty }, '（计划里没有文件）'))
+    return h('div', { className: 'vibe-tree' }, h('div', { className: 'vibe-log-empty' }, '（计划里没有文件）'))
   }
-  return h('div', { style: styles.tree, role: 'list', 'data-vibe-plan-rows': String(rows.length) },
+  return h('div', { className: 'vibe-tree', role: 'list', 'data-vibe-plan-rows': String(rows.length) },
     rows.map((row) => h('div', {
       key: row.key,
-      style: { ...styles.treeRow, paddingLeft: row.depth * 14 },
+      className: 'vibe-tree-row',
+      style: { paddingLeft: 6 + row.depth * 14 },
       role: 'listitem',
       'data-vibe-row': row.path,
     },
-      h('span', { style: styles.treeName }, row.isDir ? row.name + '/' : row.name),
+      h('span', { className: 'vibe-tree-name' }, row.isDir ? row.name + '/' : row.name),
       row.label === '' ? null : h(Badge, { tone: row.tone, title: row.reason === '' ? row.label : row.reason }, row.label),
-      row.reason === '' ? null : h('span', { style: styles.treeNote }, row.reason),
+      row.reason === '' ? null : h('span', { className: 'vibe-tree-note' }, row.reason),
     )),
   )
 }
 
 /** 任务日志：只读、只追加、自动滚到底；行数由 ViewModel 截断（INV-6）。 */
-function LogPanel(props) {  const lines = Array.isArray(props.lines) ? props.lines : []
+function LogPanel(props) {
+  const lines = Array.isArray(props.lines) ? props.lines : []
   const boxRef = useRef(null)
   const count = lines.length
   useEffect(() => {
@@ -265,29 +299,32 @@ function LogPanel(props) {  const lines = Array.isArray(props.lines) ? props.lin
     }
   }, [count])
   return h('div', {
-    style: styles.log,
+    className: 'vibe-log',
     ref: boxRef,
     role: 'log',
     'aria-live': 'polite',
     'data-vibe-log': String(count),
   },
     count === 0
-      ? h('div', { style: styles.logEmpty }, '（暂无日志）')
-      : lines.map((line, index) => h('div', { key: 'line-' + String(index), style: styles.logLine }, line)),
+      ? h('div', { className: 'vibe-log-empty' }, '（暂无日志）')
+      : lines.map((line, index) => h('div', { key: 'line-' + String(index), className: 'vibe-log-line' }, line)),
   )
 }
 
 /** 蓝色提示条。 */
 function NoticeBar(props) {
-  const style = props.tone === 'ok' ? styles.noticeOk : styles.notice
-  return h('div', { style, role: 'status', 'aria-live': 'polite' }, props.children)
+  return h('div', {
+    className: props.tone === 'ok' ? 'vibe-notice vibe-notice--ok' : 'vibe-notice',
+    role: 'status',
+    'aria-live': 'polite',
+  }, props.children)
 }
 
 /** 黄色警告条（host 的 warnings 原样展示）。 */
 function WarningBar(props) {
   const warnings = Array.isArray(props.warnings) ? props.warnings : []
   if (warnings.length === 0) return null
-  return h('div', { style: styles.warning, role: 'status' },
+  return h('div', { className: 'vibe-notice vibe-notice--warn', role: 'status' },
     warnings.map((warning, index) => h('div', { key: 'warn-' + String(index) }, '警告：' + warning)),
   )
 }
@@ -296,10 +333,10 @@ function WarningBar(props) {
 function ErrorBox(props) {
   const error = props.error
   const code = error !== null && typeof error === 'object' ? asString(error.code) : ''
-  return h('div', { style: styles.error, role: 'alert', 'data-vibe-error': code },
-    h('p', { style: styles.errorTitle }, asString(props.title) || '操作失败'),
-    h('p', { style: styles.errorBody }, errorMessageOf(error, props.fallback)),
-    h('p', { style: styles.errorHint }, errorHintOf(error)),
+  return h('div', { className: 'vibe-error', role: 'alert', 'data-vibe-error': code },
+    h('p', { className: 'vibe-error-title' }, asString(props.title) || '操作失败'),
+    h('p', { className: 'vibe-error-body' }, errorMessageOf(error, props.fallback)),
+    h('p', { className: 'vibe-error-hint' }, errorHintOf(error)),
   )
 }
 
@@ -311,13 +348,14 @@ function Stepper(props) {
     : ['填表', '计划预览', '执行日志']
   const nodes = []
   for (let index = 0; index < items.length; index += 1) {
-    if (index > 0) nodes.push(h('span', { key: 'arrow-' + String(index), style: styles.stepArrow }, '→'))
+    if (index > 0) nodes.push(h('span', { key: 'arrow-' + String(index), className: 'vibe-step-arrow', 'aria-hidden': 'true' }, '›'))
     nodes.push(h('span', {
       key: 'step-' + String(index),
-      style: index + 1 === step ? styles.stepActive : styles.step,
-    }, String(index + 1) + '. ' + items[index]))
+      className: 'vibe-step',
+      'data-active': index + 1 === step ? 'true' : 'false',
+    }, items[index]))
   }
-  return h('div', { style: styles.stepBar, 'data-vibe-step': String(step) }, nodes)
+  return h('div', { className: 'vibe-steps', 'data-vibe-step': String(step) }, nodes)
 }
 
 /** git 动作 → 一句话（plan 里是布尔事实，这里只翻译成中文展示）。 */

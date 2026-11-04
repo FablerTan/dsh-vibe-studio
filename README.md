@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.10.0 projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.11.0 面板 UI 已统一为 DSH 风格 + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
 > **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
 > + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
@@ -16,7 +16,9 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills），
 > 由 `scripts/probe-client.mjs` 的 78 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片全流程的假 React 渲染）。
 > client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本 `scripts/build-client.mjs` 拼装成 `lib/client.js`
-> （随源码提交）。项目详情子页与会话交接在 R-12 / R-11。
+> （随源码提交）。**v0.11.0 起面板 UI 已统一为 DSH 风格**：样式集中在 `src/client/view/theme.js`，
+> 注入一张插件私有样式表（`vibe-*` 类名），颜色 / 圆角 / 字体跟随宿主 `--dsw-*` 设计令牌
+> （浅色 / 深色自动切换），零新增依赖、无行为变化。项目详情子页与会话交接在 R-12 / R-11。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
 > `pnpm check` 闸门就位；v0.3.1 新增项目技能
 > [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
@@ -187,7 +189,7 @@ dsh-vibe-studio/
 │   ├── client/           # client 半身（MVVM 分层，v0.6.0 起）
 │   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 插件配置表单 · 任务
 │   │   ├── viewmodel/    # hooks：job-tracker（任务轮询）· useDashboard · useCreateWizard · useAdoptWizard
-│   │   ├── view/         # 组件与样式：theme · components · dashboard-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
+│   │   ├── view/         # 组件与样式：theme（注入 DSH 令牌样式表，`vibe-*` 类名）· components · dashboard-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
 │   │   └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
@@ -237,6 +239,19 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.11.0**（2026-11-04）：**面板 UI 统一为 DSH 风格**（R-17；用户指定「参考 DSH 的 UI，把插件前端改成
+  DSH 风格一致」，按 AGENTS.md §2 第 9 条豁免项直接实施，提案见
+  [docs/changes/0010](docs/changes/0010-dsh-ui-style.md)）。纯样式变更：`src/client/view/theme.js`
+  从内联样式对象改为**插件私有样式表 + DSH 设计令牌**——注入一张 `<style data-dsh-vibe-studio-style>`
+  （幂等、document 缺失时静默跳过、失败不影响功能），类名统一 `vibe-*`；颜色 / 圆角 / 字体全部消费宿主
+  `--dsw-alias-*` / `--dsw-radius-*` / `--dsh-font-family-code-default` 等变量并带深色 fallback，
+  跟随宿主浅色 / 深色主题自动切换。6 个 view 文件（`theme.js` / `components.js` / `dashboard-panel.js` /
+  `create-panel.js` / `adopt-panel.js` / `settings-card.js`）全部改用类名，`app.js` 仅去掉已删除的
+  `styles` 导出；规格对齐 DSH「插件」页（页标题 20/28、副标题 13/20、内容最大宽 960、页顶 28px；卡片圆角 20 +
+  `settings-card-fill`；按钮 / 输入框高 32 / 圆角 12，主按钮白底反色、次按钮 0.5px 描边 + hover；徽标高 18 /
+  字号 10 胶囊；步骤指示改分段控件；文件树 / 日志用 `markdown-code-block` 底；空态 / 错误 / 警告沿用 DSH
+  状态色 `color-mix` 叠色）。不引第三方 CSS / 图标包 / UI 组件包（INV-4 零依赖），功能、契约、路由、数据形状
+  与探针断言数（host 48 / client 78）全部不变；`pnpm check` 全绿。
 - **v0.10.0**（2026-11-04）：**projectParent 配置入口**（R-16；用户指定「添加一个配置项目父目录
   （config.projectParent）的入口，入口放在插件启用页面」，按 AGENTS.md §2 第 9 条豁免项直接实施，
   提案见 [docs/changes/0009](docs/changes/0009-project-parent-entry.md)）。host 入口

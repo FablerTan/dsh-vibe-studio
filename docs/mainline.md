@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.10.0（2026-11-04，projectParent 配置入口落地）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口均已落地**
+> 版本基线：v0.11.0（2026-11-04，面板 UI 统一为 DSH 风格）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI 均已落地**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
 > 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
 > （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
@@ -14,6 +14,8 @@
 > 再接纳管子页（R-10 / v0.7.0，`projects.candidates` + `GET /project` 只读预览 + `apply kind=adopt`，
 > 57 项 client 断言，见提案 0005）；再补最近项目回退发现（R-15 / v0.7.1，创建 / 纳管落本机缓存、
 > `projects` 合并并标 `recent`，主页给完成提示与「最近」标记，61 项 client 断言，见提案 0006）。
+> 2026-11-04 用户指定「参考 DSH 的 UI，把插件前端改成 DSH 风格一致」→ 按豁免项实施 R-17 / v0.11.0
+> （纯样式变更：DSH 设计令牌 + 插件私有样式表，见 D22 与提案 0010）。
 > 细节见 [product-vision.md](product-vision.md)。
 
 ## 1. 当前状态与目标
@@ -35,7 +37,9 @@ v0.7.0 落地纳管子页（候选目录 → 差异预览 → 零覆盖补齐，
 （模板元数据 + Obsidian 模板，v0.8.0 已实施）、[0008](changes/0008-skills-catalog.md)（skills 选择 / 复制，
 v0.9.0 已实施；纳管合并策略按 B 加强版，见 D19）。同日用户指定「添加一个配置项目父目录
 （`config.projectParent`）的入口，入口放在插件启用页面」→ 按豁免项实施 `R-16` / v0.10.0
-（[提案 0009](changes/0009-project-parent-entry.md)，路径 A：DSH 原生设置表单，见 D21）。
+（[提案 0009](changes/0009-project-parent-entry.md)，路径 A：DSH 原生设置表单，见 D21）；
+v0.11.0 面板 UI 全量改为 DSH 风格（样式集中到 `view/theme.js` 注入的令牌样式表，纯样式变更、
+零新增依赖，见 D22 / [提案 0010](changes/0010-dsh-ui-style.md)）。
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
 纳管子页 + 项目详情子页。
 
@@ -157,6 +161,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D19 | **skills 安装与纳管合并（B 加强版）**：技能资产随插件（`src/assets/skills/**` + `catalog.json`），按模板声明落点复制（排除 `data/cache`；Obsidian 另外建 `.dsh/skills` 相对链接），文件零覆盖；纳管**已有 manifest** 的项目默认不动 manifest，仅在用户显式勾选时合并 `skills`（计划标 `update`，摘要覆盖）。 | 2026-11-04，用户选定 B 加强版（[提案 0008](changes/0008-skills-catalog.md)，v0.9.0 已实施） |
 | D20 | **纳管预览参数化**：`GET /project` 增加只读查询参数 `template` / `skills` / `mergeManifest`，让「预览的摘要」与「apply 的摘要」用同一份输入（避免 PLAN_STALE）；路由集合仍 5 条，不新增预览端点 | 2026-11-04，R-4 技能预览需要（提案 0008）；理由：预览与执行必须是同一份计划 |
 | D21 | **配置入口 = DSH 原生设置表单**：`config.projectParent` 的入口放在「插件」页（`plugins.bundle.config`，key = bundle 包名）；host 导出 `Config`（`projectParent: z.string().volatile()`）并声明「自带配置页面」（`settings.configure({auto:false})`），client 经 `ctx.configForms` 读写——保存写回当前 profile 的 Cordis patch，volatile 由 Loader 就地提交，**无需重启 GUI**。不新增插件私有配置文件 / 路由，不产生第二配置来源；`@deepseek-ai/schemastery` 是宿主提供库（peerDependencies，不打包，INV-4 例外）。 | 2026-11-04，R-16（[提案 0009](changes/0009-project-parent-entry.md)）；理由：用户指定入口位置，且只有原生表单既在插件页、又只写 profile 的 `config.projectParent` |
+| D22 | **UI 样式 = DSH 设计令牌 + 插件私有样式表**：视图样式集中到 `src/client/view/theme.js`，幂等注入一张 `<style data-dsh-vibe-studio-style>`（`document` 缺失 / 注入失败静默跳过）；类名统一 `vibe-*`，颜色 / 圆角 / 字体消费宿主 `--dsw-alias-*` / `--dsw-radius-*` / `--dsh-font-family-code-default` 等变量并带深色 fallback，跟随宿主浅色 / 深色主题；**不引第三方 CSS / 图标包 / UI 组件包，也不 import 宿主私有组件**（零依赖、无版本耦合，INV-2 / INV-4）。 | 2026-11-04，R-17（[提案 0010](changes/0010-dsh-ui-style.md)）；理由：与宿主视觉一致且随主题切换，样式单点集中、可回滚，同时不引入宿主私有组件依赖 |
 
 ## 5. 走偏红线（做了就要退回）
 

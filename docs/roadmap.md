@@ -1,7 +1,7 @@
 # 路线图（需求账本）
 
-> 当前版本 0.10.0（以 `package.json` 为准）· 最后更新 2026-11-04 ·
-> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现 + 多模板 / skills + 配置入口已落地**
+> 当前版本 0.11.0（以 `package.json` 为准）· 最后更新 2026-11-04 ·
+> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI 已落地**
 > （目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 详情子页。
 
@@ -61,6 +61,14 @@
   `config.projectParent`（设置服务写 Cordis patch，volatile 就地生效，无需重启 GUI）；
   主页 / 创建 / 纳管的「没配目录」提示改为指向该入口。host 探针 48 项、client 探针 78 项；
   实机步骤见提案 0009 §8。
+- **v0.11.0 面板 UI 统一为 DSH 风格（R-17）**：`src/client/view/theme.js` 从内联样式对象改为
+  **插件私有样式表 + DSH 设计令牌**——注入一张 `<style data-dsh-vibe-studio-style>`（幂等、
+  document 缺失时静默跳过、失败不影响功能），类名统一 `vibe-*`；颜色 / 圆角 / 字体全部消费宿主
+  `--dsw-alias-*` / `--dsw-radius-*` / `--dsh-font-family-code-default` 等变量并带深色 fallback，
+  跟随宿主浅色 / 深色主题；规格对齐 DSH「插件」页（标题 20/28、内容最大宽 960、卡片圆角 20、
+  按钮 / 输入框高 32 / 圆角 12、徽标高 18 / 字号 10、步骤分段控件、文件树 / 日志 markdown-code-block 底、
+  状态色 color-mix 叠色）。纯样式变更：功能 / 契约 / 路由 / 数据形状不变，host 48 / client 78 项断言不变，
+  零新增依赖（INV-4）；实机走查步骤见提案 0010 §8（样式预览见 §10）。
 - **2026-11-04 用户指定「新增 Obsidian 插件模板 + 创建 / 纳管时选择 skills」**：拆成两份提案——
   [0007](changes/0007-multi-template-engine.md)（`R-3`）**已实施 v0.8.0**；
   [0008](changes/0008-skills-catalog.md)（`R-4`）**已实施 v0.9.0**（纳管按 B 加强版默认不改 manifest）。
@@ -91,6 +99,8 @@
 | R-13 agent 工具 `project_init` | `action: catalog \| plan \| apply \| check`，与面板共用 operation 层 | R-10 | 未立项（后置） |
 | R-14 locale 双语 + 错误分级 | 切语言即时刷新；字段级 / 任务级 / 系统性三级错误 | R-9 | 未立项（后置） |
 | R-15 最近项目回退发现 | 创建 / 纳管后落本机缓存；`projects` 合并并标 `recent`；主页完成提示 + 「最近」标记 | R-10 | ✅ 已完成（v0.7.1；`~/.dsh/storages/dsh-vibe-studio/recent.json` 可重建；host 31 / client 61 项断言；实机步骤见提案 0006 §8） |
+| R-16 projectParent 配置入口（「插件」页） | 「插件」页 `plugins.bundle.config` 卡片读写 profile 的 `config.projectParent`；host 导出 volatile `Config`，保存立即生效 | R-7 | ✅ 已完成（v0.10.0；`ctx.configForms` + host `Config`；host 48 / client 78 项断言；实机步骤见提案 0009 §8） |
+| R-17 面板 UI 统一为 DSH 风格 | 样式改为 DSH 设计令牌 + 插件私有样式表（注入 `<style data-dsh-vibe-studio-style>`，`vibe-*` 类名），跟随宿主浅色 / 深色主题，零新增依赖 | R-8 / R-9 / R-10 | ✅ 已完成（v0.11.0，纯样式变更；host 48 / client 78 项断言不变；实机走查见提案 0010 §8） |
 
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。
@@ -114,6 +124,8 @@
 > （config.projectParent）的入口，入口放在插件启用页面」→ 按同一豁免项登记 `R-16` 并实施 v0.10.0
 > （[提案 0009](changes/0009-project-parent-entry.md)，路径 A：DSH 原生设置表单）；`R-11` 会话交接
 > （`R-12` 详情子页候选后置）顺延。
+> 2026-11-04 用户指定「参考 DSH 的 UI，把插件前端改成 DSH 风格一致」→ 按同一豁免项登记 `R-17` 并实施
+> v0.11.0（[提案 0010](changes/0010-dsh-ui-style.md)，路径 A：DSH 设计令牌 + 插件私有样式表；纯样式变更）。
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、
 创建完成后「打开目录」、自定义模板目录、

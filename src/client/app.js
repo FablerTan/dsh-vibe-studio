@@ -249,7 +249,6 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     manifestSummaryOf,
     filterSkillsForTemplate,
     CandidateList,
-    styles,
   }
 }
 
