@@ -3,7 +3,7 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.14.0（2026-11-05，入口合并 + 左栏底部设置占位）；
+> 版本基线：v0.14.0（2026-11-05，入口合并 + 面板左下角设置占位）；
 > v0.8.0 起 `src/assets/templates/<id>/` 可带 `template.json` 元数据（引擎读取、不安装进项目，D18），
 > 已落地 `dsh-plugin` 与 `obsidian-plugin` 两个模板；v0.9.0 起 `src/assets/skills/` 提供可复制技能包与
 > `catalog.json`，引擎按模板落点复制并（Obsidian）建 `.dsh/skills` 相对链接（D19）；v0.10.0 起 host 导出
@@ -17,7 +17,7 @@
 > `model/project-detail.js` + `viewmodel/use-project-detail.js` + `view/detail-panel.js`，
 > 只消费既有只读 `GET /project?path=`（host 零改动、路由仍 5 条、详情页不写盘，D24）；
 > v0.14.0 起主页 / 空态只留一个「新建项目」入口（`view/components.js` 的 `PageSwitch` 连接创建 / 纳管子页），
-> 左栏底部 `sidebar.footer.action` 注册「设置」占位按钮（`SidebarSettingsButton`，纯占位、不打开内容，D25）。
+> 工作台面板内容区左下角挂「设置」占位按钮（`StudioFrame` 外壳 + `PanelSettingsButton` 绝对定位，纯占位、不打开内容，D25）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
@@ -55,8 +55,8 @@ dsh-vibe-studio/
 │   └── client/           # client 半身（v0.6.0 起，MVVM 分层；由 scripts/build-client.mjs 拼装）
 │       ├── model/        # M：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 项目详情（只读）· 插件配置表单 · 会话交接 · 任务
 │       ├── viewmodel/    # VM：job-tracker（任务轮询）· useDashboard（主页）· useProjectDetail（详情）· useCreateWizard · useAdoptWizard
-│       ├── view/         # V：theme（注入 DSH 令牌样式表 + vibe-* 类名）· components（含 PageSwitch / SidebarSettingsButton）· dashboard-panel · detail-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
-│       └── app.js        # 组合根：页面切换 + 座位注册（main / sidebar.panellist / sidebar.footer.action）+ 契约导出
+│       ├── view/         # V：theme（注入 DSH 令牌样式表 + vibe-* 类名）· components（含 PageSwitch / PanelSettingsButton）· dashboard-panel · detail-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
+│       └── app.js        # 组合根：页面切换 + 座位注册（main / sidebar.panellist）+ 面板外壳（StudioFrame）+ 契约导出
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定（新增文档必须在此登记）
@@ -71,7 +71,7 @@ dsh-vibe-studio/
 │   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
 │   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema（54 项断言）
-│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（95 项断言，含详情子页 / 入口合并 / 设置占位）
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（94 项断言，含详情子页 / 入口合并 / 设置占位）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore

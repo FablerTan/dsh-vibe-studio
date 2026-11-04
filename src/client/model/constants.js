@@ -33,26 +33,9 @@ const CONFIG_SLOT = 'plugins.bundle.config'
 /** 配置字段名（与 host `Config` schema 一一对应，DSH 设置表单按字段写 profile 配置）。 */
 const CONFIG_FIELD = 'projectParent'
 
-/** 左栏底部动作座位（DSH `sidebar.footer.action`，list/root）：这里只放一个「设置」占位入口。 */
-const FOOTER_ACTION_SLOT = 'sidebar.footer.action'
-
-/** 左栏底部设置按钮的 list id（座位内唯一；与主面板 key 无关）。 */
-const FOOTER_ACTION_ID = 'vibe-studio-settings'
-
-/** 左栏底部设置按钮的排序（与宿主其它底部动作并列）。 */
-const FOOTER_ACTION_ORDER = 40
-
 /** 左栏入口显示名（宿主用它做可见文字 / 无障碍名 / 收起态提示）。 */
 function panelLabel() {
   return '工作台'
-}
-
-/**
- * 左栏底部设置按钮的可见文字（宽栏显示；收起态只留图标）。
- * 本版只是占位：按钮不打开任何内容（2026-11-05 用户指定「暂时只是个占位，不添加内容」）。
- */
-function footerActionLabel() {
-  return '设置'
 }
 
 /** 路由地址（相对当前 origin，同一 webServer）。 */

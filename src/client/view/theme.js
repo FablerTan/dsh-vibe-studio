@@ -115,48 +115,49 @@ const STYLES = `
 .vibe-btn--secondary:active:not(:disabled) { background: var(--dsw-alias-interactive-bg-active, #ffffff24); }
 .vibe-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-/* ---------- 左栏底部动作（sidebar.footer.action：宽栏一行、收起态圆形图标） ---------- */
-.vibe-rail-action {
+/* ---------- 工作台外壳与左下角设置入口（v0.14.0 占位） ----------
+   .vibe-shell 撑满 main 列并成为定位锚点；内容区仍由 .vibe-root 自己滚动，
+   设置按钮是滚动层之外的兄弟节点，所以常驻面板左下角、不随内容滚走。 */
+.vibe-shell {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+.vibe-settings-dock {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 1;
+}
+.vibe-settings-btn {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 42px;
-  margin: 0;
-  padding: 0 10px 0 8px;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
   border: 0;
   border-radius: var(--dsw-radius-md, 12px);
   background: transparent;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--dsw-alias-label-tertiary, #adb2b8);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 20px;
   cursor: pointer;
-  overflow: hidden;
-  transition: background var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
+  transition: background var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1)),
+    color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
 }
-.vibe-rail-action svg { display: block; flex: 0 0 auto; }
+.vibe-settings-btn svg { display: block; flex: 0 0 auto; }
 @media (hover: hover) {
-  .vibe-rail-action:hover { background: var(--dsw-alias-interactive-bg-hover, #ffffff14); }
+  .vibe-settings-btn:hover {
+    background: var(--dsw-alias-interactive-bg-hover, #ffffff14);
+    color: var(--dsw-alias-label-primary, #f9fafb);
+  }
 }
-.vibe-rail-action:active { background: var(--dsw-alias-interactive-bg-active, #ffffff24); }
-.vibe-rail-action--rail {
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border-radius: 999px;
-}
-.vibe-rail-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.vibe-settings-btn:active { background: var(--dsw-alias-interactive-bg-active, #ffffff24); }
 .vibe-btn:focus-visible,
 .vibe-switch-item:focus-visible,
-.vibe-rail-action:focus-visible,
+.vibe-settings-btn:focus-visible,
 .vibe-input:focus-visible,
 .vibe-select:focus-visible,
 .vibe-candidate:focus-visible {

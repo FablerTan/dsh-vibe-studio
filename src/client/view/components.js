@@ -46,7 +46,6 @@ function PanelIcon(props) {
 /** 小图标：加号 / 刷新 / 文件夹 / 齿轮（与 DSH 工具栏按钮同一笔触，避免引图标包）。 */
 function Icon(props) {
   const name = asString(props.name)
-  const size = typeof props.size === 'number' && props.size > 0 ? props.size : 14
   const paths = name === 'plus'
     ? ['M8 3.5v9', 'M3.5 8h9']
     : name === 'refresh'
@@ -59,8 +58,8 @@ function Icon(props) {
         ]
         : ['M2.2 4.6a1.2 1.2 0 0 1 1.2-1.2h2.4l1.3 1.6h5.5a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z', 'M8 7.2v3.6', 'M6.2 9h3.6']
   return h('svg', {
-    width: size,
-    height: size,
+    width: 14,
+    height: 14,
     viewBox: '0 0 16 16',
     fill: 'none',
     stroke: 'currentColor',
@@ -413,26 +412,24 @@ function PageSwitch(props) {
 }
 
 /**
- * 左栏底部的「设置」入口（v0.14.0 占位）。
+ * 工作台面板左下角的「设置」入口（v0.14.0 占位）。
  *
- * 注册在 `sidebar.footer.action`（list/root，宿主只传 `wide`）：宽栏显示图标 + 文字，
- * 收起态只显示图标（title / aria-label 仍是「设置」）。**本版不打开任何内容**——
+ * 由组合根的外壳（`.vibe-shell`）绝对定位在**面板内容区左下角**（不是应用左栏底部）：
+ * 图标 + 「设置」文字、无边框的安静按钮，hover 才出底色。**本版不打开任何内容**——
  * 用户明确「暂时只是个占位，不添加内容」，所以 click 是空操作，等后续设置子页接入。
  */
-function SidebarSettingsButton(props) {
-  const wide = props !== null && typeof props === 'object' && props.wide === true
-  return h('button', {
-    type: 'button',
-    className: wide ? 'vibe-rail-action' : 'vibe-rail-action vibe-rail-action--rail',
-    'data-vibe-settings': '',
-    title: '设置（占位：内容后续接入）',
-    'aria-label': '设置',
-    onClick() {
-      /* 占位：v0.14.0 不打开设置内容（用户指定「暂时只是个占位」）。 */
-    },
-  },
-    h(Icon, { name: 'settings', size: wide ? 16 : 18 }),
-    wide ? h('span', { className: 'vibe-rail-label' }, '设置') : null,
+function PanelSettingsButton() {
+  return h('div', { className: 'vibe-settings-dock', 'data-vibe-settings-dock': '' },
+    h('button', {
+      type: 'button',
+      className: 'vibe-settings-btn',
+      'data-vibe-settings': '',
+      title: '设置（占位：内容后续接入）',
+      'aria-label': '设置',
+      onClick() {
+        /* 占位：v0.14.0 不打开设置内容（用户指定「暂时只是个占位」）。 */
+      },
+    }, h(Icon, { name: 'settings' }), '设置'),
   )
 }
 
