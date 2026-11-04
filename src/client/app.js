@@ -1,7 +1,7 @@
 /**
  * dsh-vibe-studio — client 组合根（装配层）
  *
- * 只做三件事：页面切换（主页看板 ↔ 创建子页）、座位注册、契约导出。
+ * 只做三件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页）、座位注册、契约导出。
  * 业务逻辑在 model/（纯函数）、viewmodel/（hooks）、view/（组件），本文件不写业务规则
  * （structure.md §3「组合根」一行）。
  *
@@ -9,7 +9,7 @@
  * 探针：设 globalThis.__DSH_VIBE_STUDIO_PROBE__ = true 再 import，额外导出 __internals。
  */
 
-/** 工作台根组件：主页看板与创建子页在内部分页（左栏只注册一个入口）。 */
+/** 工作台根组件：主页看板 / 创建子页 / 纳管子页在内部分页（左栏只注册一个入口）。 */
 function StudioPanel() {
   const dashboard = useDashboard()
   const [page, setPage] = useState(PAGE_HOME)
@@ -22,20 +22,39 @@ function StudioPanel() {
     reload()
   }, [reload])
 
-  // 创建成功只刷新清单，不把用户从「完成 + 日志」页赶回主页：由用户点「回到看板」自己走。
+  // 创建 / 纳管成功只刷新清单，不把用户从「完成 + 日志」页赶回主页：由用户点「回到看板」自己走。
   const onCreated = useCallback(() => {
     reload()
   }, [reload])
 
+  const onAdopted = useCallback(() => {
+    reload()
+  }, [reload])
+
   const wizard = useCreateWizard({ configuredParent, onCreated })
+  const adopt = useAdoptWizard({ onAdopted })
 
   const goCreate = useCallback(() => {
     wizard.reset()
     setPage(PAGE_CREATE)
   }, [wizard.reset])
 
+  const goAdopt = useCallback(() => {
+    adopt.reset()
+    setPage(PAGE_ADOPT)
+  }, [adopt.reset])
+
   if (page === PAGE_CREATE) return h(CreatePanel, { wizard, onBack: goHome })
-  return h(DashboardPanel, { dashboard, onCreate: goCreate })
+  if (page === PAGE_ADOPT) {
+    return h(AdoptPanel, {
+      wizard: adopt,
+      candidates: data === null || data.candidates === undefined ? [] : data.candidates,
+      configuredParent,
+      onRescan: reload,
+      onBack: goHome,
+    })
+  }
+  return h(DashboardPanel, { dashboard, onCreate: goCreate, onAdopt: goAdopt })
 }
 
 function warnOf(ctx, ...parts) {
@@ -111,6 +130,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     ROUTE_BASE,
     PAGE_HOME,
     PAGE_CREATE,
+    PAGE_ADOPT,
     panelLabel,
     stateMeta,
     apiUrl,
@@ -130,6 +150,12 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     formIssuesOf,
     planInputOf,
     applyInputOf,
+    emptyAdoptForm,
+    normalizeAdoptForm,
+    adoptIssuesOf,
+    adoptApplyInputOf,
+    normalizeProjectDetail,
+    fetchProjectDetail,
     normalizeJob,
     appendLines,
     isJobTerminal,
@@ -138,14 +164,18 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     requestCancel,
     useDashboard,
     useCreateWizard,
+    useAdoptWizard,
+    trackJob,
     wizardStepOf,
     StudioPanel,
     DashboardPanel,
     CreatePanel,
+    AdoptPanel,
     PanelIcon,
     LogPanel,
     Stepper,
     Field,
+    CandidateList,
     styles,
   }
 }

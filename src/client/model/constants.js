@@ -14,9 +14,10 @@ const PANEL_ORDER = 30
 /** host 路由前缀 = 插件名（D2）。 */
 const ROUTE_BASE = '/dsh-vibe-studio'
 
-/** 面板内页面：主页看板 / 创建子页（纳管子页在 R-10 接入）。 */
+/** 面板内页面：主页看板 / 创建子页 / 纳管子页。 */
 const PAGE_HOME = 'home'
 const PAGE_CREATE = 'create'
+const PAGE_ADOPT = 'adopt'
 
 /** 左栏入口显示名（宿主用它做可见文字 / 无障碍名 / 收起态提示）。 */
 function panelLabel() {

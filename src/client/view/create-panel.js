@@ -11,30 +11,6 @@ function targetPreviewOf(form, configuredParent) {
   return asString(configuredParent) === '' ? '' : asString(configuredParent) + '/' + name
 }
 
-/** git 动作 → 一句话（plan 里是布尔事实，这里只翻译成中文）。 */
-function gitSummaryOf(git) {
-  if (git === null || git === undefined || git.enabled !== true) return '不启用（不 init、不写 hook）'
-  const parts = []
-  parts.push(git.init === true ? 'git init' : '已有 .git')
-  parts.push(git.hook === true ? '写提交前检查 hook' : '已有 hook')
-  return parts.join(' + ')
-}
-
-/** 计划摘要里的短摘要串（只用于展示，执行时由 host 重算比对）。 */
-function shortDigestOf(digest) {
-  const text = asString(digest)
-  return text === '' ? '（无）' : text.slice(0, 12) + '…'
-}
-
-function targetPathOf(plan) {
-  return plan === null || plan === undefined ? '' : asString(plan.target)
-}
-
-function logLinesOf(wizard) {
-  const job = wizard.job
-  return job === null || job === undefined || !Array.isArray(job.lines) ? [] : job.lines
-}
-
 /** 阶段一：填表。 */
 function CreateFormSection(props) {
   const wizard = props.wizard

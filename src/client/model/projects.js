@@ -21,7 +21,12 @@ function asStringList(value) {
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string' && item.trim() !== '') : []
 }
 
-/** 归一化 host 的 projects 返回值。 */
+/**
+ * 归一化 host 的 projects 返回值。
+ *
+ * `candidates` 是 host 扫描出的「既有但未纳管」目录（纳管子页的选择列表，R-10）；
+ * 它与 projects 互斥、只用于选择，不构成第二份"被管理项目"清单（INV-10）。
+ */
 function normalizeProjects(payload) {
   const record = asRecord(payload) ?? {}
   const parent = asString(record.parent).trim() !== '' ? asString(record.parent) : null
@@ -42,7 +47,16 @@ function normalizeProjects(payload) {
       stateLabel: stateMeta(state).label,
     })
   }
-  return { parent, projects, warnings: asStringList(record.warnings) }
+  const candidates = []
+  for (const item of Array.isArray(record.candidates) ? record.candidates : []) {
+    const entry = asRecord(item)
+    if (entry === undefined) continue
+    const path = asString(entry.path)
+    const dirName = asString(entry.dirName)
+    if (path === '') continue
+    candidates.push({ dirName: dirName === '' ? path : dirName, path })
+  }
+  return { parent, projects, candidates, warnings: asStringList(record.warnings) }
 }
 
 /**

@@ -79,10 +79,36 @@ function EmptyState(props) {
       h('button', {
         type: 'button',
         style: buttonStyle('secondary', false),
-        title: '纳管向导尚未上线（R-10）',
-        onClick: props.onClaim,
+        title: '进入纳管子页（选既有目录 → 差异预览 → 零覆盖补齐）',
+        onClick: props.onAdopt,
       }, '纳管已有项目'),
     ),
+  )
+}
+
+/**
+ * 候选目录列表（host 扫出的「既有但未纳管」目录，R-10）。
+ * 点某一项把它的绝对路径填进表单；判定谁是项目仍由 host/引擎负责，这里只是选择器。
+ */
+function CandidateList(props) {
+  const candidates = Array.isArray(props.candidates) ? props.candidates : []
+  const selected = asString(props.selected)
+  if (candidates.length === 0) {
+    return h('div', { style: styles.candidateHint, 'data-vibe-candidates': '0' },
+      '扫描目录下没有可纳管的候选目录（或 profile 里没配 config.projectParent）；可在下面直接填写目标目录的绝对路径。')
+  }
+  return h('div', { style: styles.candidates, 'data-vibe-candidates': String(candidates.length) },
+    candidates.map((candidate) => h('button', {
+      key: candidate.path,
+      type: 'button',
+      style: candidate.path === selected ? styles.candidateActive : styles.candidate,
+      'data-vibe-candidate': candidate.path,
+      title: candidate.path,
+      onClick: () => props.onSelect(candidate.path),
+    },
+      h('span', { style: styles.candidateName }, candidate.dirName),
+      h('span', { style: styles.candidatePath }, candidate.path),
+    )),
   )
 }
 
@@ -148,8 +174,7 @@ function PlanFileRows(props) {
 }
 
 /** 任务日志：只读、只追加、自动滚到底；行数由 ViewModel 截断（INV-6）。 */
-function LogPanel(props) {
-  const lines = Array.isArray(props.lines) ? props.lines : []
+function LogPanel(props) {  const lines = Array.isArray(props.lines) ? props.lines : []
   const boxRef = useRef(null)
   const count = lines.length
   useEffect(() => {
@@ -197,10 +222,12 @@ function ErrorBox(props) {
   )
 }
 
-/** 三步指示：填表 → 计划预览 → 执行日志。 */
+/** 三步指示：创建页是「填表 → 计划预览 → 执行日志」，纳管页换成同名三步。 */
 function Stepper(props) {
   const step = typeof props.step === 'number' && props.step > 0 ? props.step : 1
-  const items = ['填表', '计划预览', '执行日志']
+  const items = Array.isArray(props.items) && props.items.length > 0
+    ? props.items
+    : ['填表', '计划预览', '执行日志']
   const nodes = []
   for (let index = 0; index < items.length; index += 1) {
     if (index > 0) nodes.push(h('span', { key: 'arrow-' + String(index), style: styles.stepArrow }, '→'))
@@ -210,4 +237,30 @@ function Stepper(props) {
     }, String(index + 1) + '. ' + items[index]))
   }
   return h('div', { style: styles.stepBar, 'data-vibe-step': String(step) }, nodes)
+}
+
+/** git 动作 → 一句话（plan 里是布尔事实，这里只翻译成中文展示）。 */
+function gitSummaryOf(git) {
+  if (git === null || git === undefined || git.enabled !== true) return '不启用（不 init、不写 hook）'
+  const parts = []
+  parts.push(git.init === true ? 'git init' : '已有 .git')
+  parts.push(git.hook === true ? '写提交前检查 hook' : '已有 hook')
+  return parts.join(' + ')
+}
+
+/** 计划摘要里的短摘要串（只用于展示；执行时由 host 重算比对）。 */
+function shortDigestOf(digest) {
+  const text = asString(digest)
+  return text === '' ? '（无）' : text.slice(0, 12) + '…'
+}
+
+/** 目标目录（计划缺失时给空串）。 */
+function targetPathOf(plan) {
+  return plan === null || plan === undefined ? '' : asString(plan.target)
+}
+
+/** 当前任务日志行（没有任务时为空数组）。 */
+function logLinesOf(wizard) {
+  const job = wizard.job
+  return job === null || job === undefined || !Array.isArray(job.lines) ? [] : job.lines
 }

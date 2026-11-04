@@ -4,12 +4,13 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.6.0 主页看板 + 创建子页已落地、纳管子页未实现**（2026-11-04 由 `dsh-project-init` 更名）。
-> host 数据面（5 条路由）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）+ DSH 插件模板
-> 由 `scripts/probe-host.mjs` 的 24 项断言覆盖；client 半身有左栏「工作台」入口、项目卡片看板与
-> **创建子页**（填表 → 计划预览 → 执行日志 / 取消），由 `scripts/probe-client.mjs` 的 43 项断言覆盖
-> （含完整创建流程的假 React 渲染）。client 源码已按 MVVM 拆到 `src/client/**`，由零依赖脚本
-> `scripts/build-client.mjs` 拼装成 `lib/client.js`（随源码提交）。纳管子页 / 项目详情在 R-10 / R-12。
+> **状态：v0.7.0 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`）+ 脚手架引擎
+> （模板 / 计划 / 零覆盖执行 / git / 提交前 hook）+ DSH 插件模板由 `scripts/probe-host.mjs` 的 27 项断言覆盖；
+> client 半身有左栏「工作台」入口、项目卡片看板、**创建子页**（填表 → 计划预览 → 执行日志 / 取消）与
+> **纳管子页**（候选目录 → 差异预览 → 零覆盖补齐），由 `scripts/probe-client.mjs` 的 57 项断言覆盖
+> （含创建 / 纳管全流程的假 React 渲染）。client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本
+> `scripts/build-client.mjs` 拼装成 `lib/client.js`（随源码提交）。项目详情子页与会话交接在 R-12 / R-11。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
 > `pnpm check` 闸门就位；v0.3.1 新增项目技能
 > [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
@@ -34,7 +35,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
   投递交接，失败时携带失败阶段与原始 stderr 交给会话兜底。
 
-完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）与创建子页（v0.6.0）已落地，纳管 / 详情子页仍未实现。
+完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）、创建子页（v0.6.0）与纳管子页（v0.7.0）已落地，详情子页仍未实现。
 **为什么叫 studio**：工作台是容器，初始化只是其中一项能力，后续能力在同一入口扩展，
 不再改插件名 / 包名 / 路由前缀；agent 工具保持 `project_init`。
 
@@ -47,7 +48,7 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
 
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
-| GET | `/dsh-vibe-studio/projects` | 项目清单（只读） |
+| GET | `/dsh-vibe-studio/projects` | 项目清单 + 未纳管候选目录（只读；`projects` / `candidates`） |
 | GET | `/dsh-vibe-studio/project?path=` | 单项目详情与差异（只读） |
 | POST | `/dsh-vibe-studio/run` | 起 `plan` / `apply` 任务，返回 `jobId` |
 | GET | `/dsh-vibe-studio/state?job=` | 轮询任务状态与逐行日志 |
@@ -56,6 +57,10 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
 - 统一信封 `{ ok:true, value }` / `{ ok:false, error:{ code, message } }`。
 - `plan` 只读、零写入；`apply` 必须带 `planDigest` 与 `createdAt`，服务端重算计划不一致
   即 `PLAN_STALE`（保证"用户看到的计划"就是"真正执行的动作"）。
+- `project?path=` 同时给出该目录的 **adopt 差异计划**（纳管预览，只读）；纳管补齐走 `run` 的
+  `kind: "adopt"`，同样要求 `planDigest` + `createdAt`，目标目录里已存在的文件一律零覆盖。
+- **候选目录** `candidates` = 扫描目录里「没有 `vibe-studio.json` 的既有目录」；它只是纳管子页的
+  选择列表，不代表"被管理项目"（判定仍只看 manifest，INV-10），纳管成功后自动从候选移到 `projects`。
 - 主要错误码：`INVALID_INPUT`(400) · `JOB_BUSY`(409) · `TARGET_EXISTS`(409) ·
   `PLAN_STALE`(409) · `JOB_NOT_FOUND`(404) · `NOT_FOUND`(404) · `TEMPLATE_NOT_FOUND`(503) ·
   `INTERNAL`(500)。
@@ -74,8 +79,13 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 目标位置按「父目录 + 项目名称」预览，没配则填父目录绝对路径）→ 是否启用 git → **生成计划**（只读，
 `plan` 任务）→ 看到目标目录、模板、将写入 / 跳过的文件树、manifest 与 git 动作、计划摘要 →
 **确认执行**（`apply` 带同一份摘要与 `createdAt`）→ 逐行日志 + 取消 → 完成态（写入 / 跳过统计）。
-格式与路径规则一律由引擎判定，面板只提示必填项（INV-1）。**纳管已有项目**的向导本体在 R-10，
-当前点击给出说明。
+格式与路径规则一律由引擎判定，面板只提示必填项（INV-1）。
+
+右上角**纳管已有项目**进入纳管子页（R-10）：候选目录（host 扫描 `config.projectParent` 得到的
+「没有 `vibe-studio.json` 的既有目录」）点选或直接填绝对路径 → **生成差异预览**（只读
+`GET /project?path=`：目标目录、是否已纳管、模板、将写入 / 跳过的文件树、manifest 与 git 动作、
+计划摘要）→ **确认补齐**（`apply` + `kind: "adopt"`，带同一份摘要与 `createdAt`，已有文件零覆盖）
+→ 逐行日志 + 取消 → 完成态。没配 `config.projectParent` 时不能扫描候选，直接填绝对路径即可。
 
 host 侧 5 条路由同样可直接调用：
 
@@ -89,6 +99,11 @@ curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/run \
   -d '{"action":"plan","kind":"create","input":{"id":"demo","displayName":"演示"}}'
 curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/run \
   -d '{"action":"apply","kind":"create","input":{"id":"demo","displayName":"演示","planDigest":"<digest>","createdAt":"<createdAt>"}}'
+
+# 纳管：详情自带 adopt 差异计划（只读）→ 用同一份 digest / createdAt 执行 apply（kind=adopt）
+curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/project?path=/abs/existing-project"
+curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/run \
+  -d '{"action":"apply","kind":"adopt","input":{"path":"/abs/existing-project","planDigest":"<digest>","createdAt":"<createdAt>"}}'
 
 # 状态与取消
 curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/state?job=<jobId>"
@@ -135,9 +150,9 @@ dsh-vibe-studio/
 │   │   ├── controller/   # http.js（信封 / 请求体）· routes.js（5 条路由）· operations.js（operation 层）
 │   │   └── model/        # manifest · discover · template · plan · apply · git · job-table · log-buffer · errors
 │   ├── client/           # client 半身（MVVM 分层，v0.6.0 起）
-│   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单 · 计划预览 · 创建表单 · 任务
-│   │   ├── viewmodel/    # hooks：useDashboard · useCreateWizard（创建子页状态机）
-│   │   ├── view/         # 组件与样式：theme · components · dashboard-panel · create-panel
+│   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 任务
+│   │   ├── viewmodel/    # hooks：job-tracker（任务轮询）· useDashboard · useCreateWizard · useAdoptWizard
+│   │   ├── view/         # 组件与样式：theme · components · dashboard-panel · create-panel · adopt-panel
 │   │   └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/dsh-plugin/（DSH 插件模板）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
@@ -151,13 +166,13 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（24 / 43 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（27 / 57 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
 ```
 
-尚未落地：纳管子页 / 项目详情子页（R-10 / R-12）、会话交接（R-11）、Obsidian 插件模板（R-3）、
+尚未落地：项目详情子页（R-12）、会话交接（R-11）、Obsidian 插件模板（R-3）、
 skills catalog（R-4）、Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
 [`docs/structure.md`](./docs/structure.md) §7）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
@@ -187,6 +202,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.7.0**（2026-11-04）：**纳管子页落地**（R-10；用户当轮指定「接着做 R10」，按 AGENTS.md §2 第 9 条豁免项直接实施，
+  路径记录见 [docs/changes/0005](docs/changes/0005-adopt-page.md)）。`GET /dsh-vibe-studio/projects` 的响应新增
+  **`candidates`**（扫描目录里没有 `vibe-studio.json` 的既有目录，只作纳管选择列表，不构成第二份清单，INV-10）；
+  面板「纳管已有项目」进入纳管子页：候选目录点选或手填绝对路径 → **差异预览**（只读 `GET /project?path=`：
+  归属 / 模板 / 将写入与跳过的文件树 / manifest / git / 计划摘要）→ **确认补齐**（`apply` + `kind:"adopt"`，
+  带同一份摘要与 `createdAt`）→ 逐行日志 + 取消 → 完成态；已有文件一律零覆盖，仅补缺失项与 manifest（INV-5）。
+  预览阶段零写请求；目录名非法 / 模板缺失导致的「无法生成计划」与 `PLAN_STALE` 都有明确失败态。
+  重构：创建 / 纳管共用的任务轮询抽到 `viewmodel/job-tracker.js`（两页不再各写一套）；client 探针 57 项、
+  host 探针 27 项。纳管后的会话交接仍是 R-11；实机验收待用户重启该 profile 的 GUI 后按提案 §8 走一遍。
 - **v0.6.0**（2026-11-04）：**创建子页落地**（R-9；用户当轮指定「接着做 R9」，按 AGENTS.md §2 第 9 条豁免项直接实施，路径记录见
   [docs/changes/0004](docs/changes/0004-create-page.md)）。面板内新增「新建项目」子页：填表（项目名称 / 显示名称 / 目标位置 /
   是否启用 git）→ **计划预览**（目标目录、模板、将写入与跳过的文件树、manifest、git 动作、计划摘要）→

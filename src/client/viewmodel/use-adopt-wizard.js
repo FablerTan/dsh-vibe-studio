@@ -1,0 +1,163 @@
+/**
+ * dsh-vibe-studio — client ViewModel：纳管子页状态机（R-10）
+ *
+ * 流程（product-vision §2.4）：选既有目录 → 差异预览（只读）→ 确认补齐（零覆盖）→ 逐行日志 → 完成。
+ * 阶段与创建子页同名：form → planning → preview → applying → done | failed | cancelled
+ * （因此步骤指示可以直接复用 wizardStepOf）。
+ *
+ * 与创建子页的差别只在第一步：
+ *  - 预览不发 `POST /run`，而是读 `GET /project?path=`（host 的详情读面包了 adopt 差异计划，只读）；
+ *  - 只有「确认补齐」才发 `POST /run { action: 'apply', kind: 'adopt' }`，并带同一份摘要 + createdAt（INV-5）。
+ * 目录是否存在 / 目录名能否当 id / 哪些文件要补全部由 host 引擎判定（INV-1）。
+ */
+
+/**
+ * @param {{ onAdopted?: Function, fetchImpl?: Function, pollIntervalMs?: number }} [options]
+ */
+function useAdoptWizard(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const [form, setForm] = useState(emptyAdoptForm)
+  const [phase, setPhase] = useState('form')
+  const [issues, setIssues] = useState([])
+  const [detail, setDetail] = useState(null)
+  const [job, setJob] = useState(null)
+  const [error, setError] = useState(null)
+  const runToken = useRef(0)
+
+  function setField(name, value) {
+    setForm((current) => {
+      const next = { ...current }
+      next[name] = value
+      return next
+    })
+    setIssues((current) => (current.length === 0 ? current : []))
+  }
+
+  /** 点候选目录：把绝对路径写进表单，并丢掉上一轮的详情 / 错误。 */
+  function selectCandidate(path) {
+    setForm((current) => ({ ...current, path: asString(path) }))
+    setIssues([])
+    setDetail(null)
+    setJob(null)
+    setError(null)
+    setPhase('form')
+  }
+
+  /** 回到选择：作废在跑的轮询，保留已填路径（用户改完再生成预览）。 */
+  function backToForm() {
+    runToken.current += 1
+    setJob(null)
+    setDetail(null)
+    setError(null)
+    setIssues([])
+    setPhase('form')
+  }
+
+  function reset() {
+    backToForm()
+    setForm(emptyAdoptForm())
+  }
+
+  /** 只读：读目标目录详情 + 差异计划（GET /project?path=）；不写盘（INV-5）。 */
+  async function submitScan() {
+    const value = normalizeAdoptForm(form)
+    const found = adoptIssuesOf(value)
+    if (found.length > 0) {
+      setIssues(found)
+      setPhase('form')
+      return
+    }
+    const token = runToken.current + 1
+    runToken.current = token
+    const isCurrent = () => runToken.current === token
+    setIssues([])
+    setError(null)
+    setJob(null)
+    setDetail(null)
+    setPhase('planning')
+    let next
+    try {
+      next = await fetchProjectDetail({ path: value.path, fetchImpl: settings.fetchImpl })
+    } catch (failure) {
+      if (!isCurrent()) return
+      setError(failure)
+      setPhase('failed')
+      return
+    }
+    if (!isCurrent()) return
+    setDetail(next)
+    if (next.plan === null) {
+      // host 无法生成补齐计划（目录名不是合法 id / 模板缺失等）：原样展示它的说明。
+      setError({ code: 'PLAN_UNAVAILABLE', message: next.warning === '' ? '目标目录无法生成补齐计划；请检查目录名或模板。' : next.warning })
+      setPhase('failed')
+      return
+    }
+    setPhase('preview')
+  }
+
+  /** 确认补齐：起 apply 任务并轮询到终态（必须带预览里的同一份摘要与 createdAt）。 */
+  function submitApply() {
+    if (detail === null || detail.plan === null) return
+    const token = runToken.current + 1
+    runToken.current = token
+    const isCurrent = () => runToken.current === token
+    setError(null)
+    setIssues([])
+    setJob(null)
+    setPhase('applying')
+    trackJob({
+      action: 'apply',
+      kind: 'adopt',
+      input: adoptApplyInputOf(form, detail.plan),
+      fetchImpl: settings.fetchImpl,
+      pollIntervalMs: settings.pollIntervalMs,
+      isCurrent,
+      onSnapshot: (snapshot) => setJob(snapshot),
+      onFailure: (failure) => {
+        setError(failure)
+        setPhase('failed')
+      },
+      onDone: () => {
+        setPhase('done')
+        if (typeof settings.onAdopted === 'function') settings.onAdopted()
+      },
+    }).then((outcome) => {
+      if (outcome === 'cancelled' && isCurrent()) setPhase('cancelled')
+    })
+  }
+
+  async function cancel() {
+    const current = job
+    runToken.current += 1
+    if (current !== null && current !== undefined && current.jobId !== '') {
+      try {
+        await requestCancel({ jobId: current.jobId, fetchImpl: settings.fetchImpl })
+      } catch {
+        /* 取消是尽力而为：失败也不阻塞 UI */
+      }
+    }
+    setPhase(current === null || current === undefined ? 'form' : 'cancelled')
+  }
+
+  const plan = detail === null ? null : detail.plan
+
+  return {
+    form,
+    setField,
+    selectCandidate,
+    phase,
+    step: wizardStepOf(phase),
+    issues,
+    detail,
+    plan,
+    planRows: plan === null ? [] : planRows(plan),
+    planStats: plan === null ? null : planStats(plan),
+    job,
+    error,
+    submitScan,
+    submitApply,
+    cancel,
+    backToForm,
+    reset,
+  }
+}

@@ -30,13 +30,17 @@ export const SOURCES = [
   'model/projects.js',
   'model/plan-preview.js',
   'model/create-form.js',
+  'model/adopt-form.js',
   'model/job.js',
+  'viewmodel/job-tracker.js',
   'viewmodel/use-dashboard.js',
   'viewmodel/use-create-wizard.js',
+  'viewmodel/use-adopt-wizard.js',
   'view/theme.js',
   'view/components.js',
   'view/dashboard-panel.js',
   'view/create-panel.js',
+  'view/adopt-panel.js',
   'app.js',
 ]
 

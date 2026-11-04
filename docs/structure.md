@@ -3,12 +3,14 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.6.0（2026-11-04，创建子页落地）。
+> 版本基线：v0.7.0（2026-11-04，纳管子页落地）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
 > 分层（model / viewmodel / view + app.js），并由零依赖的 `scripts/build-client.mjs` 拼装成
-> `lib/client.js`**（未接 Vite：client 只用 `React.createElement`，没有 JSX / TS 的编译需求）。
+> `lib/client.js`**（未接 Vite：client 只用 `React.createElement`，没有 JSX / TS 的编译需求）；
+> v0.7.0（R-10 纳管子页）在同一分层里新增 `model/adopt-form.js`、`viewmodel/job-tracker.js`、
+> `viewmodel/use-adopt-wizard.js`、`view/adopt-panel.js`，并把创建 / 纳管共用的任务轮询收进 job-tracker。
 
 ## 1. 为什么要有这份约束
 
@@ -31,11 +33,11 @@ dsh-vibe-studio/
 │   │   └── skills/       # 可复制技能包 <skill-id>/ + catalog.json（尚未建立）
 │   ├── host/             # 已建（v0.4.0）：数据面 + 脚手架引擎
 │   │   ├── controller/   # C：http.js（信封/请求体）· routes.js（5 条路由）· operations.js（operation 层）
-│   │   └── model/        # M：manifest · discover · template · plan · apply · git · job-table · log-buffer · errors
+│   │   └── model/        # M：manifest · discover（含未纳管候选）· template · plan · apply · git · job-table · log-buffer · errors
 │   └── client/           # client 半身（v0.6.0 起，MVVM 分层；由 scripts/build-client.mjs 拼装）
-│       ├── model/        # M：常量 · 信封 / 错误 · 项目清单 · 计划预览 · 创建表单 · 任务
-│       ├── viewmodel/    # VM：useDashboard（主页）· useCreateWizard（创建子页状态机）
-│       ├── view/         # V：theme · components · dashboard-panel · create-panel
+│       ├── model/        # M：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 任务
+│       ├── viewmodel/    # VM：job-tracker（任务轮询）· useDashboard（主页）· useCreateWizard · useAdoptWizard
+│       ├── view/         # V：theme · components · dashboard-panel · create-panel · adopt-panel
 │       └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
@@ -50,8 +52,8 @@ dsh-vibe-studio/
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
-│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面与引擎（24 项断言）
-│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（43 项断言）
+│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面与引擎（27 项断言）
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（57 项断言）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore
@@ -81,8 +83,8 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 - **落位四问**：与 UI 无关且可单测 → Model；描述界面呈现态 / 用户能做什么 → ViewModel；
   只负责画出来 → View；模型可见的工具入口 / 校验 / 错误信封 → host Controller；启动装配 → 组合根。
 - **依赖单向**，禁止逆向 import；层间只经显式导出通信，不 import 别人的内部私有模块。
-- **v0.6.0 起强制分层**：client 已有主页 + 创建子页两个界面（R-9 触发 §7 第 2.1 条的拆分条件），
-  不再有单文件过渡态；新增视图 / 状态一律按上表落位到 `src/client/**`，并登记到
+- **v0.6.0 起强制分层**：client 已有主页 + 创建子页（R-9）+ 纳管子页（R-10）三个界面
+  （R-9 触发 §7 第 2.1 条的拆分条件），不再有单文件过渡态；新增视图 / 状态一律按上表落位到 `src/client/**`，并登记到
   `scripts/build-client.mjs` 的 `SOURCES`（漏登记会让新文件静默丢出产物，构建器会直接报错）。
   Model 不碰 React（`grep -rn "react" src/client/model/` 应为空），View 不取数、不发请求。
 

@@ -43,33 +43,50 @@ async function directoryOf(path) {
   }
 }
 
+/** 候选目录（未纳管的既有目录）上限：防止把超大父目录整个列给面板。 */
+export const MAX_CANDIDATES = 100
+
 /**
  * 扫描父目录下的项目。
+ *
+ * 返回两段清单（都是只读）：
+ *  - projects：有可读 manifest 的项目（被管理；坏 manifest 标 invalid）；
+ *  - candidates：**没有 manifest 的既有目录**，供纳管子页选择（R-10）。
+ * 判定"谁是项目"仍然只看 manifest（INV-10），candidates 只是"还没被管理"的候选，
+ * 不是第二份清单；纳管成功后再扫一次，它自然从 candidates 移到 projects。
+ *
  * @param {{ parent: string | null }} options
  */
 export async function scanProjects(options) {
   const parent = options.parent
   if (typeof parent !== 'string' || parent === '') {
-    return { parent: null, projects: [], warnings: ['未配置项目父目录（config.projectParent）。'] }
+    return { parent: null, projects: [], candidates: [], warnings: ['未配置项目父目录（config.projectParent）。'] }
   }
   const root = resolve(parent)
   if (!(await directoryOf(root))) {
-    return { parent: root, projects: [], warnings: ['项目父目录不存在或不可读。'] }
+    return { parent: root, projects: [], candidates: [], warnings: ['项目父目录不存在或不可读。'] }
   }
   let entries
   try {
     entries = await readdir(root, { withFileTypes: true })
   } catch {
-    return { parent: root, projects: [], warnings: ['项目父目录不可读。'] }
+    return { parent: root, projects: [], candidates: [], warnings: ['项目父目录不可读。'] }
   }
   const projects = []
+  const candidates = []
   const warnings = []
+  let candidateOverflow = false
   for (const entry of entries) {
     if (!entry.isDirectory() || entry.name.startsWith('.')) continue
     const path = join(root, entry.name)
     try {
       const found = await readManifest(path)
-      if (found === null) continue
+      if (found === null) {
+        // 没有 manifest = 既有但未纳管的目录，进候选清单（纳管子页用）。
+        if (candidates.length < MAX_CANDIDATES) candidates.push({ dirName: entry.name, path })
+        else candidateOverflow = true
+        continue
+      }
       projects.push({
         id: found.manifest.id,
         path,
@@ -91,8 +108,12 @@ export async function scanProjects(options) {
       })
     }
   }
+  if (candidateOverflow) {
+    warnings.push('候选目录超过 ' + MAX_CANDIDATES + ' 个，只列前 ' + MAX_CANDIDATES + ' 个；其余请直接填写目标路径。')
+  }
   projects.sort((left, right) => left.dirName.localeCompare(right.dirName))
-  return { parent: root, projects, warnings }
+  candidates.sort((left, right) => left.dirName.localeCompare(right.dirName))
+  return { parent: root, projects, candidates, warnings }
 }
 
 /**

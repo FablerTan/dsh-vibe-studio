@@ -4,16 +4,8 @@
  * 流程（product-vision §2.2）：填表 → 生成计划（只读）→ 计划预览 → 确认执行 → 逐行日志 → 完成。
  * 阶段：form → planning → preview → applying → done | failed | cancelled。
  * 纪律：只有用户点击「生成计划 / 确认执行」才发写请求（INV-5）；执行必须带同一份计划摘要
- * （host 重算后比对，不一致即 PLAN_STALE）；轮询用增量日志并保证终态一定被处理（INV-6）。
+ * （host 重算后比对，不一致即 PLAN_STALE）；轮询统一走 job-tracker（INV-6）。
  */
-
-const POLL_INTERVAL_MS = 700
-
-function delay(ms) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, typeof ms === 'number' && ms >= 0 ? ms : 0)
-  })
-}
 
 /** 步骤指示：1 填表 · 2 计划预览 · 3 执行日志。 */
 function wizardStepOf(phase) {
@@ -71,66 +63,40 @@ function useCreateWizard(options) {
   async function track(action, input) {
     const token = runToken.current + 1
     runToken.current = token
+    const isCurrent = () => runToken.current === token
     setError(null)
     setIssues([])
     setJob(null)
     setPhase(action === 'plan' ? 'planning' : 'applying')
-    let jobId = ''
-    try {
-      const started = await startRun({ action, kind: 'create', input, fetchImpl: settings.fetchImpl })
-      jobId = started.jobId
-    } catch (failure) {
-      if (token !== runToken.current) return
-      setError(failure)
-      setPhase('failed')
-      return
-    }
-    if (token !== runToken.current) return
-    let since = 0
-    for (;;) {
-      await delay(pollIntervalMs)
-      if (token !== runToken.current) return
-      let snapshot
-      try {
-        snapshot = await fetchJobState({ jobId, since, fetchImpl: settings.fetchImpl })
-      } catch (failure) {
-        if (token !== runToken.current) return
+    const outcome = await trackJob({
+      action,
+      kind: 'create',
+      input,
+      fetchImpl: settings.fetchImpl,
+      pollIntervalMs,
+      isCurrent,
+      onSnapshot: (snapshot) => setJob(snapshot),
+      onFailure: (failure) => {
         setError(failure)
         setPhase('failed')
-        return
-      }
-      if (token !== runToken.current) return
-      if (snapshot === null) continue
-      since = snapshot.next
-      setJob((current) => ({
-        ...snapshot,
-        lines: appendLines(current === null || current === undefined ? [] : current.lines, snapshot.lines),
-      }))
-      if (!isJobTerminal(snapshot.status)) continue
-      if (snapshot.status === 'failed') {
-        setError(snapshot.error === null ? { code: 'JOB_FAILED', message: '任务失败。' } : snapshot.error)
-        setPhase('failed')
-        return
-      }
-      if (snapshot.status === 'cancelled') {
-        setPhase('cancelled')
-        return
-      }
-      if (action === 'plan') {
-        if (snapshot.plan === null) {
-          setError({ code: 'INVALID_RESPONSE', message: 'host 没有返回计划内容；请重试。' })
-          setPhase('failed')
+      },
+      onDone: (snapshot) => {
+        if (action === 'plan') {
+          if (snapshot.plan === null) {
+            setError({ code: 'INVALID_RESPONSE', message: 'host 没有返回计划内容；请重试。' })
+            setPhase('failed')
+            return
+          }
+          setPlan(snapshot.plan)
+          setPhase('preview')
           return
         }
         setPlan(snapshot.plan)
-        setPhase('preview')
-        return
-      }
-      setPlan(snapshot.plan)
-      setPhase('done')
-      if (typeof settings.onCreated === 'function') settings.onCreated()
-      return
-    }
+        setPhase('done')
+        if (typeof settings.onCreated === 'function') settings.onCreated()
+      },
+    })
+    if (outcome === 'cancelled' && isCurrent()) setPhase('cancelled')
   }
 
   function submitPlan() {

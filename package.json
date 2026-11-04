@@ -1,8 +1,8 @@
 {
   "name": "dsh-vibe-studio",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
-  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目。v0.6.0 落地创建子页（填表 → 计划预览 → 执行日志 / 取消），client 半身拆为 src/client/** 分层源码并由 scripts/build-client.mjs 拼装成 lib/client.js；纳管子页、会话交接仍未实现。",
+  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目。v0.7.0 落地纳管子页（候选目录 → 差异预览 → 零覆盖补齐），v0.6.0 落地创建子页；client 半身拆为 src/client/** 分层源码并由 scripts/build-client.mjs 拼装成 lib/client.js；会话交接仍未实现。",
   "type": "module",
   "main": "src/index.js",
   "exports": {

@@ -5,10 +5,12 @@
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
 > 本插件是：DSH 的 **vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
-> 当前 **v0.6.0：host 数据面 + 脚手架引擎 + 主页看板 + 创建子页已落地；纳管子页未实现**（2026-11-04 由 `dsh-project-init` 更名）。
-> host 侧 5 条路由与引擎（模板 / 计划 / 零覆盖执行 / git / hook）可用，由 `scripts/probe-host.mjs` 覆盖；
-> client 侧左栏「工作台」入口 + 主页看板 + 创建子页（填表 → 计划预览 → 执行日志 / 取消）由 `scripts/probe-client.mjs`
-> （43 项断言）覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
+> 当前 **v0.7.0：host 数据面 + 脚手架引擎 + 主页看板 + 创建子页 + 纳管子页已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> host 侧 5 条路由与引擎（模板 / 计划 / 零覆盖执行 / git / hook；`projects` 额外返回未纳管候选 `candidates`）
+> 可用，由 `scripts/probe-host.mjs`（27 项断言）覆盖；client 侧左栏「工作台」入口 + 主页看板 +
+> 创建子页（填表 → 计划预览 → 执行日志 / 取消）+ 纳管子页（候选目录 → 差异预览 → 零覆盖补齐）
+> 由 `scripts/probe-client.mjs`（57 项断言）覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs`
+> 拼装成 `lib/client.js`。项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
 > （计划模式：只讨论 / 调研 / 写文档，不写实现）继续有效。
 
 ## 0. 各目录 / 文件用途（快速地图）
@@ -17,7 +19,7 @@
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` | 只做装配，不堆业务逻辑；空骨架 |
-| `src/client/` | client 半身（v0.6.0 起 MVVM 分层）：`model/` 纯函数 · `viewmodel/` hooks（useDashboard / useCreateWizard）· `view/` 组件与样式 · `app.js` 组合根 | Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
+| `src/client/` | client 半身（v0.6.0 起 MVVM 分层）：`model/` 纯函数 · `viewmodel/` hooks（job-tracker / useDashboard / useCreateWizard / useAdoptWizard）· `view/` 组件与样式 · `app.js` 组合根 | Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
 | `src/host/` | 已建（v0.4.0）：`controller/`（http / routes / operations）+ `model/`（manifest · discover · template · plan · apply · git · job-table · log-buffer · errors） | 业务逻辑只落这里，入口只做装配（[`docs/structure.md`](./docs/structure.md) §3） |
 | `src/assets/` | 内容资产：`templates/dsh-plugin/`（已建）+ `skills/<skill-id>/` 与 catalog（未建） | **非代码**：只放模板与技能文本；随插件分发（`files` 已含 `src/assets/**`）；校验逻辑在引擎，不写在这里（INV-1） |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 从 `src/client/**` 零依赖拼装（v0.6.0 起）；**不手写**，产物随源码提交 |
@@ -28,7 +30,7 @@
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `.agents/skills/` | **项目技能**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现） | 触发语 / 硬边界见 `SKILL.md`；技能只放工作约定，不承载实现 |
-| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs`（24 项断言）+ `probe-client.mjs`（43 项断言）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
+| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs`（27 项断言）+ `probe-client.mjs`（57 项断言）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
 | `package.json` | 包元数据与装配面 | `main` 指向 `src/`、`exports["./client"]` 指向 `lib/client.js`；`dsh.bundle.patch` + `dsh.client`；`scripts.check` 是闸门 |
 | `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 注释里登记配置项：`projectParent`（v0.4.0 起支持，由 profile 的插件 config 提供） |
 | `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |
@@ -71,7 +73,7 @@
    + `node scripts/check-docs.mjs`。
    probe-host 覆盖 host 数据面与引擎（路由 / 计划 / 执行 / 幂等 / 取消 / 日志 / 路径安全 / 降级）；
    probe-client 覆盖 client 注册契约（main.key = panellist.id）/ 信封解析与错误码 / 空态判定 / 缺服务降级，
-   并用假 React + 极简 hook 运行器渲染面板，断言卡片 / 空态 / 错误态，以及创建子页全流程
+   并用假 React + 极简 hook 运行器渲染面板，断言卡片 / 空态 / 错误态，以及创建子页与纳管子页全流程
    （填表 → 计划预览 → 确认执行 → 完成 / 失败 / 取消）；check-docs 校验四件事：
    **文档↔源码配对**（改了源码 / 装配面却没同步 README 或 `docs/` 即失败）、**索引覆盖**
    （`docs/*.md` 必须登记在 `docs/README.md` 索引里）、**相对链接不悬空**（索引与顶层文档里的

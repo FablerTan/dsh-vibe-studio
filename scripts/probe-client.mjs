@@ -15,7 +15,11 @@
  *  9. 视图函数：入口图标与面板组件；
  * 10. 探针开关不污染正常运行时；
  * 11. 渲染主页：卡片 / 按钮 / 空态 / 错误态，点「新建项目」进入创建子页；
- * 12. 渲染创建子页：填表 → 生成计划 → 计划预览 → 确认执行 → 完成 / 失败 / 取消。
+ * 12. 渲染创建子页：填表 → 生成计划 → 计划预览 → 确认执行 → 完成 / 失败 / 取消；
+ * 13. 渲染创建失败与取消；
+ * 14. 纳管 Model：必填、apply 入参、GET /project 详情读取；
+ * 15. 渲染纳管子页：候选目录 → 差异预览（只读）→ 确认补齐 → 完成；
+ * 16. 渲染纳管失败：计划不可用 / 计划过期（原样展示 host 文案 + 按 code 的提示）。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -172,6 +176,12 @@ console.log('4. 数据契约（GET /projects）')
       'not-an-object',
       { id: 'no-path' },
     ],
+    candidates: [
+      { dirName: 'legacy', path: '/tmp/vibe-projects/legacy' },
+      { path: '/tmp/vibe-projects/only-path' },
+      'not-an-object',
+      { dirName: 'no-path' },
+    ],
     warnings: ['项目 broken 的 manifest 不合法：x'],
   }
   let captured = null
@@ -188,8 +198,13 @@ console.log('4. 数据契约（GET /projects）')
   assert.equal(data.projects[0].stateLabel, '就绪')
   assert.equal(data.projects[1].displayName, 'weird')
   assert.equal(data.projects[1].stateLabel, 'mystery')
+  assert.deepEqual(data.candidates, [
+    { dirName: 'legacy', path: '/tmp/vibe-projects/legacy' },
+    { dirName: '/tmp/vibe-projects/only-path', path: '/tmp/vibe-projects/only-path' },
+  ])
   assert.deepEqual(data.warnings, ['项目 broken 的 manifest 不合法：x'])
   ok('成功信封解析 + 坏条目跳过 + 未知状态原样显示')
+  ok('candidates 归一化：未纳管候选目录可用（缺 dirName 时回落路径），坏条目跳过')
 
   await assert.rejects(
     () => internals.fetchProjects({ fetchImpl: async () => ({ json: async () => ({ ok: false, error: { code: 'INTERNAL', message: '内部错误；请稍后重试。' } }) }) }),
@@ -218,8 +233,8 @@ console.log('5. 归一化与空态')
   assert.equal(internals.emptyKindOf({ parent: null, projects: [{}], warnings: [] }), null)
   ok('空态分两类：没配目录 / 没被管理项目；有项目时为空')
 
-  assert.deepEqual(internals.normalizeProjects({}), { parent: null, projects: [], warnings: [] })
-  assert.deepEqual(internals.normalizeProjects({ projects: 'oops', warnings: 'oops', parent: 42 }), { parent: null, projects: [], warnings: [] })
+  assert.deepEqual(internals.normalizeProjects({}), { parent: null, projects: [], candidates: [], warnings: [] })
+  assert.deepEqual(internals.normalizeProjects({ projects: 'oops', candidates: 'oops', warnings: 'oops', parent: 42 }), { parent: null, projects: [], candidates: [], warnings: [] })
   ok('坏输入归一化为空清单（不抛，不猜语义）')
 }
 
@@ -835,6 +850,302 @@ console.log('13. 渲染创建失败与取消')
     assert.ok(text.includes('已取消'))
     assert.ok(calls.some((call) => call.url === '/dsh-vibe-studio/cancel' && call.body.jobId === 'job-slow'))
     ok('点「取消任务」→ POST /cancel，界面进入已取消态（不再产生新写盘）')
+  }
+
+  globalThis.fetch = originalFetch
+}
+
+console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
+{
+  const empty = internals.emptyAdoptForm()
+  assert.deepEqual(empty, { path: '', displayName: '' })
+  assert.equal(internals.adoptIssuesOf(empty).length, 1)
+  assert.equal(internals.adoptIssuesOf({ path: '/tmp/p/demo' }).length, 0)
+  ok('纳管表单只判必填：路径为空才提示（存在性与 id 规则交给引擎，INV-1）')
+
+  assert.deepEqual(
+    internals.adoptApplyInputOf(
+      { path: ' /tmp/p/demo ', displayName: ' 演示 ' },
+      { digest: 'digest-1', createdAt: '2026-11-04T00:00:00.000Z' },
+    ),
+    { path: '/tmp/p/demo', displayName: '演示', planDigest: 'digest-1', createdAt: '2026-11-04T00:00:00.000Z' },
+  )
+  assert.deepEqual(
+    internals.adoptApplyInputOf({ path: '/tmp/p/demo' }, { digest: 'digest-1' }),
+    { path: '/tmp/p/demo', planDigest: 'digest-1', createdAt: '' },
+  )
+  ok('apply 入参带同一份计划摘要与 createdAt；显示名称只在非空时传（INV-5）')
+
+  let captured = null
+  const detail = await internals.fetchProjectDetail({
+    path: '/tmp/vibe projects/demo',
+    fetchImpl: async (url, init) => {
+      captured = { url, init }
+      return responseOf({
+        path: '/tmp/vibe projects/demo',
+        dirName: 'demo',
+        managed: false,
+        manifest: null,
+        manifestError: '',
+        plan: {
+          kind: 'adopt',
+          target: '/tmp/vibe projects/demo',
+          digest: 'digest-detail',
+          variables: { createdAt: '2026-11-04T00:00:00.000Z' },
+          files: [{ rel: 'README.md', action: 'skip', reason: '已存在，零覆盖' }],
+          manifest: { action: 'write' },
+          git: { enabled: true, init: true, hook: true },
+        },
+        warning: '',
+      })
+    },
+  })
+  assert.equal(captured.url, '/dsh-vibe-studio/project?path=%2Ftmp%2Fvibe%20projects%2Fdemo')
+  assert.equal(captured.init.method, 'GET')
+  assert.equal(detail.managed, false)
+  assert.equal(detail.plan.digest, 'digest-detail')
+  assert.equal(detail.plan.createdAt, '2026-11-04T00:00:00.000Z')
+  assert.deepEqual(internals.planStats(detail.plan), { write: 0, skip: 1, total: 1 })
+  ok('详情读取：GET /project?path= 编码路径，managed / 差异计划 / createdAt 归一化')
+
+  const unavailable = await internals.fetchProjectDetail({
+    path: '/tmp/p/demo',
+    fetchImpl: async () => responseOf({ managed: false, plan: null, warning: '目录名不是合法项目 id；请改名后重试。' }),
+  })
+  assert.equal(unavailable.plan, null)
+  assert.equal(unavailable.warning, '目录名不是合法项目 id；请改名后重试。')
+  await assert.rejects(
+    () => internals.fetchProjectDetail({ path: '', fetchImpl: async () => responseOf({}) }),
+    (error) => error.code === 'INVALID_INPUT',
+  )
+  assert.ok(internals.errorHintOf({ code: 'PLAN_UNAVAILABLE' }).includes('补齐计划'))
+  ok('无法生成计划时 plan=null + warning；空路径同步 INVALID_INPUT；错误码有下一步提示')
+}
+
+console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐）')
+{
+  const originalFetch = globalThis.fetch
+  const calls = []
+  const plan = {
+    kind: 'adopt',
+    id: 'legacy-plugin',
+    displayName: 'legacy-plugin',
+    template: 'dsh-plugin',
+    target: '/tmp/vibe-projects/legacy-plugin',
+    variables: { createdAt: '2026-11-04T00:00:00.000Z' },
+    digest: 'digest-adopt-123456',
+    files: [
+      { rel: 'README.md', action: 'skip', reason: '已存在，零覆盖' },
+      { rel: 'AGENTS.md', action: 'write', sha256: 'a' },
+      { rel: '.gitignore', action: 'write', sha256: 'b' },
+    ],
+    manifest: { action: 'write' },
+    git: { enabled: true, init: true, hook: true },
+    warnings: [],
+  }
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+    if (url === '/dsh-vibe-studio/projects') {
+      return responseOf({
+        parent: '/tmp/vibe-projects',
+        projects: [],
+        candidates: [{ dirName: 'legacy-plugin', path: '/tmp/vibe-projects/legacy-plugin' }],
+        warnings: [],
+      })
+    }
+    if (url.startsWith('/dsh-vibe-studio/project?')) {
+      return responseOf({
+        path: '/tmp/vibe-projects/legacy-plugin',
+        dirName: 'legacy-plugin',
+        managed: false,
+        manifest: null,
+        manifestError: '',
+        plan,
+        warning: '',
+      })
+    }
+    if (url === '/dsh-vibe-studio/run') {
+      return responseOf({ jobId: 'job-adopt' })
+    }
+    if (url.startsWith('/dsh-vibe-studio/state')) {
+      return responseOf({
+        jobId: 'job-adopt',
+        status: 'done',
+        next: 3,
+        lines: ['写入 AGENTS.md', '跳过 README.md（已存在，零覆盖）', '完成：写入 2，跳过 1。'],
+        result: { changed: 2, skipped: 1, plan },
+      })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+  let nodes = flatten(await settle(harness, renderFn))
+
+  buttonByLabel(nodes, '纳管已有项目').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  let text = textOf(nodes)
+  assert.ok(text.includes('纳管已有项目'))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'adopt-form'))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-candidates'] === '1'))
+  ok('点「纳管已有项目」→ 纳管子页；候选目录来自 /projects 的 candidates（不再只给说明）')
+
+  buttonByLabel(nodes, '生成差异预览').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  text = textOf(nodes)
+  assert.ok(text.includes('请从候选列表选择目录'))
+  assert.equal(calls.some((call) => call.url.startsWith('/dsh-vibe-studio/project?')), false)
+  ok('空路径点「生成差异预览」→ 只提示必填，不发请求')
+
+  const candidate = nodes.find(
+    (node) => node.props !== undefined && node.props['data-vibe-candidate'] === '/tmp/vibe-projects/legacy-plugin',
+  )
+  assert.ok(candidate !== undefined, '缺少候选目录按钮')
+  candidate.props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.equal(fieldByKey(nodes, 'path').props.value, '/tmp/vibe-projects/legacy-plugin')
+  ok('点候选目录 → 目标路径自动填入（候选只是选择器，判定仍由引擎给）')
+
+  buttonByLabel(nodes, '生成差异预览').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 150))
+  text = textOf(nodes)
+  assert.ok(text.includes('未纳管（补齐后将写入 vibe-studio.json）'))
+  assert.ok(text.includes('将写入 2 个，跳过 1 个（零覆盖）'))
+  assert.ok(text.includes('digest-adopt…'))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-plan-rows'] === '3'))
+  ok('生成差异预览 → 只读预览页：归属 / 文件统计 / 摘要 / 计划树')
+
+  const detailCall = calls.find((call) => call.url.startsWith('/dsh-vibe-studio/project?'))
+  assert.ok(detailCall.url.includes(encodeURIComponent('/tmp/vibe-projects/legacy-plugin')))
+  assert.equal(calls.some((call) => call.url === '/dsh-vibe-studio/run'), false)
+  ok('预览阶段零写请求：只 GET /project，POST /run 尚未出现（INV-5）')
+
+  buttonByLabel(nodes, '确认补齐').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 800))
+  text = textOf(nodes)
+  assert.ok(text.includes('已纳管：写入 2 个文件，跳过 1 个（零覆盖）'), '实际渲染：' + text)
+  const applyCall = calls.filter((call) => call.url === '/dsh-vibe-studio/run')[0]
+  assert.equal(applyCall.body.action, 'apply')
+  assert.equal(applyCall.body.kind, 'adopt')
+  assert.deepEqual(applyCall.body.input, {
+    path: '/tmp/vibe-projects/legacy-plugin',
+    planDigest: 'digest-adopt-123456',
+    createdAt: '2026-11-04T00:00:00.000Z',
+  })
+  ok('确认补齐 → POST /run { action: apply, kind: adopt }，带同一份摘要与 createdAt')
+
+  buttonByLabel(nodes, '回到看板').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.ok(textOf(nodes).includes('项目看板'))
+  ok('回到看板：重新读取清单（纳管成功后项目从 candidates 消失、出现在卡片里）')
+
+  globalThis.fetch = originalFetch
+}
+
+console.log('16. 渲染纳管失败（计划不可用 / 计划过期）')
+{
+  const originalFetch = globalThis.fetch
+  {
+    // 目录名不是合法 id：host 详情回 plan=null + warning，面板停在失败态并原样展示说明。
+    globalThis.fetch = async (url) => {
+      if (url === '/dsh-vibe-studio/projects') {
+        return responseOf({ parent: '/tmp/vibe-projects', projects: [], candidates: [], warnings: [] })
+      }
+      if (url.startsWith('/dsh-vibe-studio/project?')) {
+        return responseOf({
+          path: '/tmp/vibe-projects/My Project',
+          dirName: 'My Project',
+          managed: false,
+          manifest: null,
+          manifestError: '',
+          plan: null,
+          warning: '目录名不是合法项目 id（小写 kebab-case）；请改名后重试。',
+        })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h = harness.runtime.createElement
+    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+    let nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '纳管已有项目').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    fieldByKey(nodes, 'path').props.onChange({ target: { value: '/tmp/vibe-projects/My Project' } })
+    nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '生成差异预览').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 150))
+    const text = textOf(nodes)
+    assert.ok(text.includes('纳管失败'))
+    assert.ok(text.includes('目录名不是合法项目 id'))
+    assert.ok(text.includes('返回重选'))
+    ok('计划不可用（目录名非法）→ 失败态：原样展示 host 说明 + 返回重选')
+  }
+
+  {
+    // 计划过期：预览后目录被改动，host 同步 409 PLAN_STALE。
+    const detailPlan = {
+      kind: 'adopt',
+      id: 'legacy-plugin',
+      displayName: 'legacy-plugin',
+      template: 'dsh-plugin',
+      target: '/tmp/vibe-projects/legacy-plugin',
+      variables: { createdAt: '2026-11-04T00:00:00.000Z' },
+      digest: 'digest-adopt-123456',
+      files: [{ rel: 'README.md', action: 'write', sha256: 'a' }],
+      manifest: { action: 'write' },
+      git: { enabled: true, init: true, hook: true },
+      warnings: [],
+    }
+    globalThis.fetch = async (url) => {
+      if (url === '/dsh-vibe-studio/projects') {
+        return responseOf({
+          parent: '/tmp/vibe-projects',
+          projects: [],
+          candidates: [{ dirName: 'legacy-plugin', path: '/tmp/vibe-projects/legacy-plugin' }],
+          warnings: [],
+        })
+      }
+      if (url.startsWith('/dsh-vibe-studio/project?')) {
+        return responseOf({
+          path: '/tmp/vibe-projects/legacy-plugin',
+          dirName: 'legacy-plugin',
+          managed: false,
+          manifest: null,
+          manifestError: '',
+          plan: detailPlan,
+          warning: '',
+        })
+      }
+      if (url === '/dsh-vibe-studio/run') {
+        return failureResponse('PLAN_STALE', '目标目录或模板已变化，计划已过期；请重新生成计划。')
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h = harness.runtime.createElement
+    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+    let nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '纳管已有项目').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    const candidate = nodes.find(
+      (node) => node.props !== undefined && node.props['data-vibe-candidate'] === '/tmp/vibe-projects/legacy-plugin',
+    )
+    candidate.props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '生成差异预览').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 150))
+    buttonByLabel(nodes, '确认补齐').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 200))
+    const text = textOf(nodes)
+    assert.ok(text.includes('纳管失败'))
+    assert.ok(text.includes('计划已过期'))
+    assert.ok(text.includes('请重新生成计划再执行'))
+    ok('计划过期（PLAN_STALE）→ 失败态：host 文案 + 重新生成计划的提示')
   }
 
   globalThis.fetch = originalFetch

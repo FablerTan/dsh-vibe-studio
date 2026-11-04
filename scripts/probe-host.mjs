@@ -2,8 +2,8 @@
  * dsh-vibe-studio — host 半身探针（零第三方依赖、不联网）
  *
  * 用假 ctx / 假 webServer / 假 subprocess 把 apply() 拉起来，断言数据面与引擎的行为：
- * 路由注册与降级、计划零写入、执行落盘与幂等、纳管零覆盖、非法入参、任务并发、
- * 日志增量与截断、取消、路径安全、git 降级、manifest 校验、计划摘要过期。
+ * 路由注册与降级、计划零写入、执行落盘与幂等、纳管零覆盖与候选清单、非法入参、
+ * 任务并发、日志增量与截断、取消、路径安全、git 降级、manifest 校验、计划摘要过期。
  *
  * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
  */
@@ -309,6 +309,12 @@ console.log('4. 纳管零覆盖')
   await writeFile(join(target, 'README.md'), 'CUSTOM README\n', 'utf8')
   await writeFile(join(target, 'package.json'), '{"name":"adopt-me"}\n', 'utf8')
 
+  const candidatesBefore = await call(routeAt(routes, '/dsh-vibe-studio/projects'))
+  assert.equal(candidatesBefore.status, 200)
+  assert.ok(candidatesBefore.body.value.candidates.some((item) => item.dirName === 'adopt-me' && item.path === target))
+  assert.equal(candidatesBefore.body.value.projects.some((item) => item.id === 'adopt-me'), false)
+  ok('未纳管目录进候选清单（candidates），不在项目清单里（清单判定仍只看 manifest）')
+
   const planned = await call(run, {
     method: 'POST',
     body: { action: 'plan', kind: 'adopt', input: { path: target } },
@@ -338,6 +344,8 @@ console.log('4. 纳管零覆盖')
   const projects = await call(routeAt(routes, '/dsh-vibe-studio/projects'))
   assert.equal(projects.status, 200)
   assert.ok(projects.body.value.projects.some((item) => item.id === 'adopt-me' && item.state === 'ready'))
+  assert.equal(projects.body.value.candidates.some((item) => item.dirName === 'adopt-me'), false)
+  ok('纳管后目录从 candidates 移到 projects（同一锚点，INV-10 / INV-5）')
   const detail = await call(routeAt(routes, '/dsh-vibe-studio/project'), {
     url: '/dsh-vibe-studio/project?path=' + encodeURIComponent(target),
   })
@@ -528,16 +536,25 @@ console.log('10. manifest 校验与清单')
   const broken = join(parent, 'broken-manifest')
   await mkdir(broken)
   await writeFile(join(broken, MANIFEST_FILENAME), '{ not json', 'utf8')
+  const plain = join(parent, 'candidate-only')
+  await mkdir(plain)
+  await writeFile(join(plain, 'README.md'), 'existing\n', 'utf8')
   const scan = await scanProjects({ parent })
   assert.ok(scan.projects.some((item) => item.dirName === 'broken-manifest' && item.state === 'invalid'))
   assert.ok(scan.warnings.length >= 1)
   ok('坏 manifest 的项目被标 invalid，不拖垮整份清单')
 
+  assert.ok(scan.candidates.some((item) => item.dirName === 'candidate-only' && item.path === plain))
+  assert.equal(scan.candidates.some((item) => item.dirName === 'broken-manifest'), false)
+  assert.equal(scan.candidates.some((item) => item.dirName === 'adopt-me'), false)
+  ok('候选 = 没有 manifest 的既有目录：坏 manifest / 已纳管目录都不进 candidates')
+
   const empty = await scanProjects({ parent: null })
   assert.deepEqual(empty.projects, [])
+  assert.deepEqual(empty.candidates, [])
   assert.equal(empty.parent, null)
   assert.ok(empty.warnings.length === 1)
-  ok('未配置父目录 → 空清单 + 有可读警告（不失败）')
+  ok('未配置父目录 → 空清单（projects / candidates 都为空）+ 有可读警告（不失败）')
 }
 
 console.log('')

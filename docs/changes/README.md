@@ -12,7 +12,8 @@
 
 ## 当前状态
 
-当前 **v0.6.0：主页看板（R-8）与创建子页（R-9）已落地，纳管子页尚未开工**。第一份提案 [0001](0001-host-endpoints-and-job-runner.md)
+当前 **v0.7.0：主页看板（R-8）、创建子页（R-9）与纳管子页（R-10）均已落地**；
+会话交接（R-11）、项目详情（R-12）、agent 工具（R-13）尚未开工。第一份提案 [0001](0001-host-endpoints-and-job-runner.md)
 （host 四端点契约 + 任务运行器，对应 `R-1`）内容已写好，但用户 2026-11-04 决定**暂时不做**
 （`rejected`，文件保留）；同日调研发现其进程层 API 与现状不符，数据面设计已由
 [0002](0002-project-anchor-and-scaffold-engine.md) 取代，0001 只作历史记录。
@@ -30,6 +31,10 @@
 路径对比（单文件继续堆 / 拆分 + 零依赖拼装 / Vite + TSX）与实施记录在
 [0004](0004-create-page.md)；client 拆为 `src/client/**`，由 `scripts/build-client.mjs`
 拼装成 `lib/client.js`，探针扩到 43 项断言。
+同日用户再指定「接着做 R10」→ 按同一豁免项实施 R-10 纳管子页为 v0.7.0：
+路径对比（仅手填路径 / 读面加 `candidates` + 复用详情预览 / 新增候选与预览路由）与实施记录在
+[0005](0005-adopt-page.md)；`GET /projects` 响应新增 `candidates`（路由集合仍 5 条，D16），
+client 新增纳管 Model / ViewModel / View 与共用 `job-tracker`，host 探针 27 项、client 探针 57 项断言。
 
 ## 命名与索引
 
@@ -42,6 +47,7 @@
 | [0002](0002-project-anchor-and-scaffold-engine.md) | 项目锚点 + 脚手架引擎 + 数据面（`R-2` / `R-5` / `R-6` / `R-7`） | **done**（2026-11-04 选路径 A 并实施 v0.4.0；自动化 24 项断言 + 实机闭环验收均通过） |
 | [0003](0003-home-dashboard.md) | 主页看板（`R-8`） | **done**（2026-11-04 用户当轮指定，选路径 A 实施 v0.5.0；client 探针 26 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
 | [0004](0004-create-page.md) | 创建子页（`R-9`） | **done**（2026-11-04 用户当轮指定，选路径 B：`src/client/**` 分层 + 零依赖拼装 `lib/client.js`；client 探针 43 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
+| [0005](0005-adopt-page.md) | 纳管子页（`R-10`） | **done**（2026-11-04 用户当轮指定，选路径 B：`projects.candidates` 候选扫描 + 复用 `GET /project` 只读预览 + `apply kind=adopt`；host 27 项 / client 57 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

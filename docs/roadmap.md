@@ -1,7 +1,8 @@
 # 路线图（需求账本）
 
-> 当前版本 0.6.0（以 `package.json` 为准）· 最后更新 2026-11-04 ·
-> **状态：地基可用、主页看板 + 创建子页已落地**（目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环）
+> 当前版本 0.7.0（以 `package.json` 为准）· 最后更新 2026-11-04 ·
+> **状态：地基可用、主页看板 + 创建子页 + 纳管子页已落地**（目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，
+> 三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 详情子页。
 
 主线与硬约束在 [mainline.md](mainline.md)，结构在 [structure.md](structure.md)，
@@ -30,7 +31,14 @@
   并按 code 给下一步提示。表单只判必填项，格式 / 路径 / 目录占用由引擎判定（INV-1）；只有用户点击才发写请求
   （INV-5）；任务走 `jobId` 轮询 + 400 行滚动日志（INV-6）。**结构**：`src/client.js` 拆为 `src/client/**`（MVVM），
   由 `scripts/build-client.mjs` 零依赖拼装成 `lib/client.js`；`scripts/probe-client.mjs` 扩到 43 项断言。
-- **未开始（代码层面）**：纳管子页、项目详情、会话交接、agent 工具全部为零。
+- **v0.7.0 纳管子页（R-10）**：`GET /projects` 的响应新增 **`candidates`**（扫描目录里没有
+  `vibe-studio.json` 的既有目录，仅作纳管选择列表，不构成第二份清单，INV-10）；面板「纳管已有项目」
+  进入纳管子页——候选目录点选或手填绝对路径 → **差异预览**（只读 `GET /project?path=`：归属 / 模板 /
+  将写入与跳过的文件树 / manifest / git / 计划摘要）→ **确认补齐**（`apply` + `kind:"adopt"`，带同一份
+  `planDigest` + `createdAt`）→ 逐行日志 + 取消 → 完成态；已有文件一律零覆盖（INV-5），预览阶段零写请求。
+  任务轮询抽到 `src/client/viewmodel/job-tracker.js` 供创建 / 纳管共用。`scripts/probe-host.mjs` 27 项、
+  `scripts/probe-client.mjs` 57 项断言纳入 `pnpm check`。
+- **未开始（代码层面）**：项目详情子页、会话交接、agent 工具、locale / 错误分级。
 - **R-1 暂缓（2026-11-04 用户：暂时不做、先不实现内容）**：[提案 0001](changes/0001-host-endpoints-and-job-runner.md)
   内容保留、状态 `rejected`（暂缓理由见提案 §10）。同日调研发现其进程层 API 与现状不符
   （应走 `ctx.subprocess.spawn`，不是 `ctx.shell`），且数据面设计已被
@@ -49,7 +57,7 @@
 | R-7 数据面（jobs + 端点） | 项目发现 / 计划 / 执行 / 状态 / 取消端点；`jobId` 逐行日志、错误信封 | R-5 / R-6 | ✅ 已完成（v0.4.0，实机验收通过） |
 | R-8 主页看板 + 两个入口 | 卡片列表 / 空态 / 新建与纳管按钮 | R-7 | ✅ 已完成（v0.5.0；26 项 client 断言；两个按钮的向导本体在 R-9 / R-10） |
 | R-9 创建子页 | 填表（基础信息 / 模板 / skills / git / hook）→ 计划预览 → 执行日志 | R-6 / R-7 | ✅ 已完成（v0.6.0；模板固定走引擎默认、skills 待 R-4；43 项 client 断言；实机步骤见提案 0004 §8） |
-| R-10 纳管子页 | 扫描既有项目 → 差异预览 → 非破坏补齐（零覆盖） | R-6 / R-9 | 未立项（下一项；创建页的计划预览 / 日志组件可复用） |
+| R-10 纳管子页 | 扫描既有项目 → 差异预览 → 非破坏补齐（零覆盖） | R-6 / R-9 | ✅ 已完成（v0.7.0；`projects.candidates` + `GET /project` 预览 + `apply kind=adopt`；host 27 / client 57 项断言；实机步骤见提案 0005 §8） |
 | R-11 会话交接 | `sessionController.create` + `prompt` 投递结构化交接 + 客户端跳转 | R-9 | 未立项 |
 | R-12 项目详情子页 | 元信息；结构 / 流程可视化后置（候选） | R-8 | 未立项（后置） |
 | R-13 agent 工具 `project_init` | `action: catalog \| plan \| apply \| check`，与面板共用 operation 层 | R-10 | 未立项（后置） |
@@ -65,7 +73,9 @@
 > `R-8`（v0.5.0），路径取舍与验证记在 [提案 0003](changes/0003-home-dashboard.md)；
 > 同日用户指定「接着做 R9」→ 按同一豁免项实施 `R-9` 创建子页（v0.6.0），
 > 路径取舍（单文件继续堆 vs 拆分 + 零依赖拼装 vs Vite）与验证记在 [提案 0004](changes/0004-create-page.md)；
-> 下一项按依赖是 `R-10` 纳管子页。
+> 同日用户再指定「接着做 R10」→ 按同一豁免项实施 `R-10` 纳管子页（v0.7.0），
+> 路径取舍（仅手填路径 vs 读面加 `candidates` + 复用详情预览 vs 新增候选 / 预览路由）与验证记在
+> [提案 0005](changes/0005-adopt-page.md)；下一项按依赖是 `R-11` 会话交接（`R-12` 详情子页候选后置）。
 
 **候选（不占号，用户提出或闭环完成后再评估）**：`cordis.patch.yml` 的 `config` 写默认父目录、
 最近项目 / 历史记录（本机缓存已定，D13）、创建完成后「打开目录」、自定义模板目录、

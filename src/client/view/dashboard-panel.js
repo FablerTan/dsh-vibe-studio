@@ -8,11 +8,6 @@ function DashboardPanel(props) {
   const dashboard = props.dashboard
   const state = dashboard.state
   const reload = dashboard.reload
-  const [notice, setNotice] = useState('')
-
-  const onClaim = useCallback(() => {
-    setNotice('纳管向导尚未上线（R-10）：它会和创建共用同一套引擎，只补齐缺失文件、不覆盖已有内容。')
-  }, [])
 
   const data = state.data
   const loading = state.phase === 'loading'
@@ -34,7 +29,7 @@ function DashboardPanel(props) {
         title: '重新扫描项目目录',
       }, refreshing ? '刷新中…' : '刷新'),
       h('button', { type: 'button', style: buttonStyle('primary', false), onClick: props.onCreate }, '新建项目'),
-      h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: onClaim }, '纳管已有项目'),
+      h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: props.onAdopt }, '纳管已有项目'),
     ),
   )
 
@@ -58,7 +53,7 @@ function DashboardPanel(props) {
   } else if (data === null) {
     body = h('div', { style: styles.loading, role: 'status', 'aria-live': 'polite' }, '正在读取项目清单…')
   } else if (emptyKind !== null) {
-    body = h(EmptyState, { kind: emptyKind, onCreate: props.onCreate, onClaim })
+    body = h(EmptyState, { kind: emptyKind, onCreate: props.onCreate, onAdopt: props.onAdopt })
   } else {
     body = h('ul', { style: styles.grid, 'aria-label': '项目列表' },
       data.projects.map((project) => h(ProjectCard, { key: project.path, project })),
@@ -76,7 +71,6 @@ function DashboardPanel(props) {
   return h('div', { style: styles.root, 'data-vibe-studio-home': '' },
     header,
     metaLine,
-    notice === '' ? null : h(NoticeBar, null, notice),
     warnings,
     stale,
     h('div', { style: styles.body }, body),
