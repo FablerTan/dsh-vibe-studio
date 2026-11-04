@@ -1,16 +1,17 @@
-# 主线与硬约束 — dsh-project-init
+# 主线与硬约束 — dsh-vibe-studio
 
 > 这份文档是本插件的**主线与硬约束**：新需求、方案选型、代码评审都先对照这里。
 > 状态与待办在 [roadmap.md](roadmap.md)，项目结构在 [structure.md](structure.md)，
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.2.1（2026-11-04）· **状态：空骨架，未开工**
+> 版本基线：v0.3.0（2026-11-04，由 `dsh-project-init` 更名）· **状态：空骨架，未开工**
 
 ## 1. 当前状态与目标
 
 目前项目**还没有开工**：v0.1.0 只有 bundle 装配面 + host / client 空入口，v0.2.0 落地结构约束，
-v0.2.1 补齐文档体系，**没有任何功能代码**。
+v0.2.1 补齐文档体系，v0.3.0 更名 `dsh-vibe-studio` 并把定位扩为「vibe coding 工作台」（初始化是首个
+能力），**没有任何功能代码**。
 
 唯一目标：把「新建一个 DSH 插件 / 仓库项目」从命令行搬进 GUI——左栏一个「初始化」入口，
 主区一块四步看板（基本信息 / 技能组合 / 项目结构 / 创建与检查）；创建前能看计划与文件树，
@@ -88,7 +89,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | 编号 | 决策 | 日期 / 来源 |
 |---|---|---|
 | D1 | 面板**不复制脚手架规则**：校验、id 推导、ASCII 描述、版本一致性都交给外部脚手架脚本 | 2026-11-04 插件 README「原则」 |
-| D2 | host 契约固定为 4 个端点：`GET /dsh-project-init/catalog`、`POST /run`、`GET /state?job=`、`POST /cancel`，以 `jobId` 轮询 | 2026-11-04 README「规划中的 host 契约」 |
+| D2 | host 契约固定为 4 个端点：`GET /dsh-vibe-studio/catalog`、`POST /run`、`GET /state?job=`、`POST /cancel`，以 `jobId` 轮询（前缀 = 插件名） | 2026-11-04 README「规划中的 host 契约」；v0.3.0 随更名更新前缀 |
 | D3 | agent 工具为 `project_init`（`action: catalog \| scaffold \| check`），与面板**共用同一个 operation 层**（INV-7） | 2026-11-04 README「agent 工具规划」 |
 | D4 | 界面文案走 client locale 服务，`label` 用 thunk，切语言不用重新注册 slot | 2026-11-04 README「界面文案」 |
 | D5 | 交互形态：左栏「初始化」入口 + 主区四步看板（基本信息 / 技能组合 / 项目结构 / 创建与检查） | 2026-11-04 README「这个插件要做什么」 |
@@ -96,6 +97,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D7 | 一次只允许一个创建任务；取消 = 终止子进程并停止写盘；日志只在内存（有行数上限），不落盘 | 本文（2026-11-04） |
 | D8 | 脚手架交互方式：以**子进程 + 文本行日志**为准，不引入 IPC 协议；退出码非 0 → `failed` + 原样 `stderr` | 本文（2026-11-04），实现前可用提案调整 |
 | D9 | 文档单一来源：需求状态只在 [roadmap.md](roadmap.md)，提案状态只在 changes 索引 + frontmatter；冲突以本文硬约束为准 | 本文（2026-11-04） |
+| D10 | 更名 `dsh-project-init` → `dsh-vibe-studio`：定位为 vibe coding 工作台，项目初始化是首个能力；插件名 = 目录名 = 包名 = 路由前缀；能力标识（面板 `project-init`、工具 `project_init`）不随更名变动 | 2026-11-04 用户指定 |
 
 ## 5. 走偏红线（做了就要退回）
 

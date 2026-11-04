@@ -1,9 +1,9 @@
-# 结构约束 — dsh-project-init
+# 结构约束 — dsh-vibe-studio
 
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.2.1（2026-11-04）。
+> 版本基线：v0.3.0（2026-11-04，由 `dsh-project-init` 更名）。
 
 ## 1. 为什么要有这份约束
 
@@ -15,7 +15,7 @@
 ## 2. 目标布局
 
 ```
-dsh-project-init/
+dsh-vibe-studio/
 ├── package.json          # 包元数据；main / exports 指向 src/（接构建后改指 lib/）
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── src/                  # 手写源码（唯一源码位置）
@@ -98,7 +98,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 
 ## 7. 迁移路线（何时动谁）
 
-1. **现在（v0.2.1）**：源码在 `src/`，`lib/` 空置，`main` / `exports` 指向 `src/`；无构建链。
+1. **现在（v0.3.0）**：源码在 `src/`，`lib/` 空置，`main` / `exports` 指向 `src/`；无构建链。
 2. **实现 v1 时**：新增业务逻辑按 §3 落位到 `src/host/**`、`src/client/**`；入口只做装配。
 3. **client 需要 JSX / TS 时**：`src/client.js` 迁为 `src/client.tsx`，补 `vite.config.ts`、
    `tsconfig.json`、`scripts/wrap-client.mjs`；产物落 `lib/client.js`，改 `exports` 与 `files`。

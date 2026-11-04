@@ -1,8 +1,8 @@
 {
-  "name": "dsh-project-init",
-  "version": "0.2.1",
+  "name": "dsh-vibe-studio",
+  "version": "0.3.0",
   "private": true,
-  "description": "为 DeepSeek Harness（DSH）提供项目初始化面板：在 GUI 内按步骤生成新的 DSH 插件 / 仓库项目骨架。v0.2.1 结构约束与文档体系落地，功能待实现。",
+  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内辅助新项目落地，首个能力是项目初始化面板（按步骤生成新的 DSH 插件 / 仓库项目骨架）。v0.3.0 由 dsh-project-init 更名，功能待实现。",
   "type": "module",
   "main": "src/index.js",
   "exports": {

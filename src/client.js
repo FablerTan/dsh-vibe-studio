@@ -1,5 +1,5 @@
 /**
- * dsh-project-init — client 半身（空骨架）
+ * dsh-vibe-studio — client 半身（空骨架）
  *
  * 手写的模块注册壳（过渡态）：只把自己挂进 web shell 的 ModuleLoader，未占任何座位。
  * 规划（v1，尚未实现）：
@@ -9,10 +9,10 @@
  * 注册面保持不变。
  */
 window.__ModuleLoader__.load({
-	id: 'dsh-project-init',
+	id: 'dsh-vibe-studio',
 	factory(require) {
 		return {
-			name: 'dsh-project-init',
+			name: 'dsh-vibe-studio',
 			inject: [],
 			apply(ctx) {
 				// 空骨架：尚未注册任何座位。

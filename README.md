@@ -1,32 +1,37 @@
-# dsh-project-init
+# dsh-vibe-studio
 
-DSH 的**项目初始化面板**插件（自制，独立 git 仓；host + client 双半身）。
+DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + client 双半身）：把「新建 DSH 项目」
+这类工程动作从命令行搬进 GUI。**项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.2.1 空骨架，功能未实现**（2026-11-04 初始化）。
-> v0.2.0 已落地结构约束：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
-> `pnpm check` 闸门就位。v0.2.1 补齐**文档体系**：[`docs/mainline.md`](./docs/mainline.md)（主线
-> 与硬约束）、[`docs/roadmap.md`](./docs/roadmap.md)（需求账本）、[`docs/changes/`](./docs/changes/README.md)
-> （变更提案流程）。接口与面板在 v1 落地。工程形态对齐兄弟插件
+> **状态：v0.3.0 空骨架，功能未实现**（2026-11-04 由 `dsh-project-init` 更名）。
+> 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
+> `pnpm check` 闸门就位；[`docs/mainline.md`](./docs/mainline.md)（主线与硬约束）、
+> [`docs/roadmap.md`](./docs/roadmap.md)（需求账本）、[`docs/changes/`](./docs/changes/README.md)
+> （变更提案流程）继续有效。接口与面板在 v1 落地。工程形态对齐兄弟插件
 > `self-made/dsh-image-studio/`、`self-made/dsh-live-preview/` 的「源码 / 产物分离」。
 
 ## 这个插件要做什么（规划）
 
-把「新建一个 DSH 项目」从命令行搬进 GUI：左栏新增「初始化」入口，主区是一块四步看板
-（基本信息 / 技能组合 / 项目结构 / 创建与检查）。创建前可看 `--dry-run` 计划与文件树，
-创建后逐行看日志，并可再跑一次检查。
+**第一个能力：项目初始化面板。** 把「新建一个 DSH 项目（插件 / 仓库）」从命令行搬进 GUI：
+左栏新增「初始化」入口，主区是一块四步看板（基本信息 / 技能组合 / 项目结构 / 创建与检查）。
+创建前可看 `--dry-run` 计划与文件树，创建后逐行看日志，并可再跑一次检查。
+
+**为什么叫 studio**：工作台是容器，初始化只是其中一项能力。命名不再绑定单一功能，
+后续能力（检查、模板复用、脚手架结果查看等）在同一入口下扩展，不必再改插件名 / 包名 / 路由前缀。
+能力标识保持稳定：面板座位 id 仍是 `project-init`，agent 工具仍是 `project_init`。
 
 原则：**面板不复制脚手架规则**——字段校验、id 推导、ASCII 描述、版本一致性都留给外部脚手架
 脚本判定，面板只做即时提示与错误展示，保持单一实现源。主线与需求账本见
 [`docs/mainline.md`](./docs/mainline.md) 与 [`docs/roadmap.md`](./docs/roadmap.md)。
 
-规划中的 host 契约（均未实现）：
+规划中的 host 契约（均未实现；前缀 = 插件名）：
 
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
-| GET | `/dsh-project-init/catalog` | 技能目录 / 模板 / 默认值 |
-| POST | `/dsh-project-init/run` | 起 `dry-run` / `create` / `check` 任务，返回 `jobId` |
-| GET | `/dsh-project-init/state?job=` | 轮询任务状态与逐行日志 |
-| POST | `/dsh-project-init/cancel` | 取消当前任务 |
+| GET | `/dsh-vibe-studio/catalog` | 技能目录 / 模板 / 默认值 |
+| POST | `/dsh-vibe-studio/run` | 起 `dry-run` / `create` / `check` 任务，返回 `jobId` |
+| GET | `/dsh-vibe-studio/state?job=` | 轮询任务状态与逐行日志 |
+| POST | `/dsh-vibe-studio/cancel` | 取消当前任务 |
 
 agent 工具规划为 `project_init`（`action: catalog | scaffold | check`），与面板共用同一个
 operation 层。界面文案预留走 client locale 服务（`label` 用 thunk，切语言不用重注册）。
@@ -39,21 +44,21 @@ operation 层。界面文案预留走 client locale 服务（`label` 用 thunk�
 ## 激活
 
 ```bash
-dsh plugin --profile <name> add link:/Users/fabler/dsh/dsh-plugin/self-made/dsh-project-init
+dsh plugin --profile <name> add link:/Users/fabler/dsh/dsh-plugin/self-made/dsh-vibe-studio
 # 装完需重启该 profile 的 GUI 才生效
 
 # 验证
-ls -la ~/.dsh/profiles/<name>/node_modules/dsh-project-init
+ls -la ~/.dsh/profiles/<name>/node_modules/dsh-vibe-studio
 cat ~/.dsh/profiles/<name>/package.json     # dependencies + dsh.profile.bundles
 
 # 回滚
-dsh plugin --profile <name> remove dsh-project-init
+dsh plugin --profile <name> remove dsh-vibe-studio
 ```
 
 ## 结构
 
 ```
-dsh-project-init/
+dsh-vibe-studio/
 ├── package.json          # name + main / exports（指向 src/）+ dsh.bundle.patch + dsh.client
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── src/                  # 全部手写源码（唯一源码位置）
@@ -97,6 +102,10 @@ pnpm check     # 语法检查（src/index.js、src/client.js）+ 文档↔源码
 
 ## 版本历史
 
+- **v0.3.0**（2026-11-04）：更名 `dsh-project-init` → `dsh-vibe-studio`——目录 / 包名 / 插件 id /
+  路由前缀（`/dsh-vibe-studio/...`）/ 文档全部对齐；定位从「项目初始化面板」扩展为「vibe coding
+  工作台」，项目初始化成为首个能力（能力标识保留：面板 `project-init`、工具 `project_init`）。
+  无功能实现。
 - **v0.2.1**（2026-11-04）：文档体系落地——新增 [`docs/README.md`](./docs/README.md)（索引 + 维护约定）、
   [`docs/mainline.md`](./docs/mainline.md)（主线 / INV / 推进顺序 / 决策 / 红线）、
   [`docs/roadmap.md`](./docs/roadmap.md)（需求账本：未开工，暂不占号）、

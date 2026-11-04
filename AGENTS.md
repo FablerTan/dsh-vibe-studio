@@ -1,11 +1,12 @@
-# AGENTS.md — dsh-project-init 开发纪律
+# AGENTS.md — dsh-vibe-studio 开发纪律
 
 > 供 AI 代理与人类开发者共用：**在本插件里动手前先读本文件**。
 > 本文件只放**本插件自己的入口与硬性纪律**（各目录用途、文档在哪、改完怎么验收）；
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
-> 本插件是：DSH 的**项目初始化面板**插件（host + client 双半身）。
-> 当前 **v0.2.1 空骨架**：结构约束与文档体系已落地，功能未实现（尚未开工）。
+> 本插件是：DSH 的**vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
+> 当前 **v0.3.0 空骨架**（2026-11-04 由 `dsh-project-init` 更名）：结构约束与文档体系沿用 v0.2.x，
+> 功能未实现（尚未开工）。
 
 ## 0. 各目录 / 文件用途（快速地图）
 
@@ -83,7 +84,7 @@
 ```bash
 pnpm check                       # 语法 + 文档配对 + 索引覆盖 / 链接 + 版本一致
 node --check src/index.js && node --check src/client.js
-node -e "import('./src/index.js').then(m => console.log(m.name))"   # 应输出 dsh-project-init
+node -e "import('./src/index.js').then(m => console.log(m.name))"   # 应输出 dsh-vibe-studio
 git status --short               # 确认没有把源码写进 lib/、没有未同步文档
 ```
 

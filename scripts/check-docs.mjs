@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * dsh-project-init — 文档 ↔ 源码同步校验
+ * dsh-vibe-studio — 文档 ↔ 源码同步校验
  *
  * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，四件事：
  *   1. 配对：在**本次变更集合**（默认 = 相对 HEAD 的工作区 + 暂存区 + 未跟踪文件）里，

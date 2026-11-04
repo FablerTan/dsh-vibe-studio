@@ -1,4 +1,4 @@
-# dsh-project-init bundle patch：把插件行插入 profile roster。
+# dsh-vibe-studio bundle patch：把插件行插入 profile roster。
 # 激活：dsh plugin --profile <name> add link:<本目录绝对路径>（装完需重启该 profile 的 GUI）。
 #
 # 当前为空骨架（手写源码在 src/，lib/ 是构建产物预留目录，尚未接构建链）：
@@ -10,5 +10,5 @@
 #   scaffoldScript —— 外部脚手架脚本绝对路径
 #   nodePath       —— 桌面 App 从 Dock 启动时 PATH 里可能没有 nvm 的 node，留可配口
 - insert:
-    - id: dsh-project-init
-      name: dsh-project-init
+    - id: dsh-vibe-studio
+      name: dsh-vibe-studio
