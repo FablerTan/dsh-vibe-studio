@@ -17,7 +17,7 @@
  *   node scripts/check-docs.mjs --allow          # 显式豁免「配对」错误（纯代码微调；commit message 注明理由）
  *
  * 纪律：零第三方依赖；git 不可用时失败退出（不做「静默放行」）。
- * 构建产物「由源码派生」，刻意不参与配对校验（GENERATED；当前无产物，接构建链后登记 lib/client.js）。
+ * 构建产物「由源码派生」，刻意不参与配对校验（GENERATED：lib/client.js 由 src/client/** 拼装）。
  * 索引 / 链接 / 版本是结构性问题，**不接受 --allow 豁免**，必须修到全绿。
  */
 
@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 /** 构建产物：由源码派生，不参与配对校验（纯重建不该被迫带文档）。 */
-const GENERATED = []
+const GENERATED = ['lib/client.js']
 
 /** 源（精确路径或 'dir/**' 前缀）→ 同变更须带上的文档。 */
 const MAP = [

@@ -3,11 +3,12 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.5.0（2026-11-04，主页看板落地）。
+> 版本基线：v0.6.0（2026-11-04，创建子页落地）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
-> 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 起 client 半身不再空壳——
-> 主页看板（R-8）落在 `src/client.js` 单文件过渡态（Model / ViewModel / View / 装配四段式），
-> `src/client/**` 分层目录与 Vite 构建链仍待创建子页 / 纳管子页时按 §7 第 3 步接入。
+> 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
+> 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
+> 分层（model / viewmodel / view + app.js），并由零依赖的 `scripts/build-client.mjs` 拼装成
+> `lib/client.js`**（未接 Vite：client 只用 `React.createElement`，没有 JSX / TS 的编译需求）。
 
 ## 1. 为什么要有这份约束
 
@@ -24,7 +25,6 @@ dsh-vibe-studio/
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── src/                  # 手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)
-│   ├── client.js         # client 组合根 + 主页看板（过渡态：手写 ModuleLoader + 两处座位注册）
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
 │   │   ├── templates/    # 项目模板：<template-id>/（含占位符变量，由引擎渲染）
 │   │   │   └── dsh-plugin/   # 已落地：最小 DSH 插件骨架
@@ -32,11 +32,12 @@ dsh-vibe-studio/
 │   ├── host/             # 已建（v0.4.0）：数据面 + 脚手架引擎
 │   │   ├── controller/   # C：http.js（信封/请求体）· routes.js（5 条路由）· operations.js（operation 层）
 │   │   └── model/        # M：manifest · discover · template · plan · apply · git · job-table · log-buffer · errors
-│   └── client/           # 预留（按需新建，见 §3）
-│       ├── model/        # M：状态形状、纯逻辑、HTTP 适配
-│       ├── viewmodel/    # VM：呈现态与动作（hooks / store），无 JSX
-│       └── view/         # V：React 组件与样式
-├── lib/                  # 构建产物预留目录（当前为空，不放手写源码）
+│   └── client/           # client 半身（v0.6.0 起，MVVM 分层；由 scripts/build-client.mjs 拼装）
+│       ├── model/        # M：常量 · 信封 / 错误 · 项目清单 · 计划预览 · 创建表单 · 任务
+│       ├── viewmodel/    # VM：useDashboard（主页）· useCreateWizard（创建子页状态机）
+│       ├── view/         # V：theme · components · dashboard-panel · create-panel
+│       └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
+├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定（新增文档必须在此登记）
 │   ├── mainline.md       # 主线与硬约束：当前状态 / INV / 推进顺序 / 决策 / 红线 / 验收 / 流程
@@ -48,7 +49,9 @@ dsh-vibe-studio/
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
-│   └── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面与引擎（pnpm check 的一环）
+│   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
+│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面与引擎（24 项断言）
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（43 项断言）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore
@@ -78,8 +81,10 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 - **落位四问**：与 UI 无关且可单测 → Model；描述界面呈现态 / 用户能做什么 → ViewModel；
   只负责画出来 → View；模型可见的工具入口 / 校验 / 错误信封 → host Controller；启动装配 → 组合根。
 - **依赖单向**，禁止逆向 import；层间只经显式导出通信，不 import 别人的内部私有模块。
-- **过渡态允许**：当前两个入口都是单文件 + 极少逻辑，这是允许的过渡态——**新增逻辑按上表落位，
-  不要继续堆进入口**；文件长大到需要拆分时再拆，不为分层而分层。
+- **v0.6.0 起强制分层**：client 已有主页 + 创建子页两个界面（R-9 触发 §7 第 2.1 条的拆分条件），
+  不再有单文件过渡态；新增视图 / 状态一律按上表落位到 `src/client/**`，并登记到
+  `scripts/build-client.mjs` 的 `SOURCES`（漏登记会让新文件静默丢出产物，构建器会直接报错）。
+  Model 不碰 React（`grep -rn "react" src/client/model/` 应为空），View 不取数、不发请求。
 
 ## 4. 目录职责约定（速查）
 
@@ -95,7 +100,8 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 ## 5. 命名与文件约定
 
 - 文件名统一 kebab-case（`job-runner.js`、`project-catalog.js`）；入口文件例外：
-  `src/index.js`（host 组合根）、`src/client.js`（client 组合根）。
+  `src/index.js`（host 组合根）、`src/client/app.js`（client 组合根）、`scripts/*.mjs`。
+  产物 `lib/client.js` 是生成文件，不参与命名约定、不手写。
 - 一个文件一个主职责；层目录内可按领域再分子目录（如 `src/host/model/scaffold/`）。
 - 资产目录用 kebab-case：`templates/<template-id>/`、`skills/<skill-id>/`；模板里的占位符统一
   `<name>` 形式，由引擎替换，不在模板里写逻辑。
@@ -107,9 +113,12 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 - **零运行时外部依赖**：插件从仓库目录链接加载，`lib/` 必须自包含；host 只用 `node:` 内置模块。
 - client 需要的宿主能力（runtime / locale / ui-slots）由 `package.json` 的 `dsh.client.inject`
   声明，经 ModuleLoader `require` 取得，**不打包宿主包**（避免双实例）。
-- 接 Vite 后：`src/client.tsx` → `lib/client.js`（`scripts/wrap-client.mjs` 包裹）；此时
-  把 `package.json` 的 `exports["./client"]` 改指 `lib/client.js`，并在 `scripts/check-docs.mjs`
-  的 `GENERATED` 里登记该产物（产物不参与文档配对）。
+- **v0.6.0 起的 client 产物**：`src/client/**` → `lib/client.js`（`scripts/build-client.mjs` 拼装 +
+  `window.__ModuleLoader__.load` 包裹）；`package.json` 的 `exports["./client"]` 指向产物，
+  `scripts/check-docs.mjs` 的 `GENERATED` 已登记 `lib/client.js`（产物不参与文档配对）。
+  产物由 `node scripts/build-client.mjs` 重建、随源码提交；`--check` 与 `pnpm check` 挡住不一致。
+- 将来需要 JSX / TS 时再换 Vite：`src/client/**` → `src/client.tsx` + `vite.config.ts` +
+  `scripts/wrap-client.mjs`，产物路径不变（`lib/client.js`），迁移面已被这一层包住。
 - **永不 crash boot**：`apply(ctx)` 取不到服务 / slot 时静默返回。
 
 ## 7. 迁移路线（何时动谁）
@@ -117,12 +126,12 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 1. **现在（v0.3.0）**：源码在 `src/`，`lib/` 空置，`main` / `exports` 指向 `src/`；无构建链。
 2. **v0.4.0 已落位**：host 数据面与引擎在 `src/host/{controller,model}`，DSH 模板在
    `src/assets/templates/dsh-plugin/`。
-2.1 **v0.5.0 主页看板**：R-8 的座位注册、看板模型与视图都落在 `src/client.js`（单文件过渡态，
-   文件内按 Model → ViewModel → View → 装配分段，段间只经上一段的导出通信）；仍未建 `src/client/**` 目录、
-   未接构建链。**触发拆分 / 接链的条件**：出现第二页（创建 / 纳管）或文件继续长大到难以定位时，
-   按 §3 的分层与 §7 第 3 步一次性迁移，不再在单文件里堆新视图。
-3. **client 需要 JSX / TS 时**：`src/client.js` 迁为 `src/client.tsx`，补 `vite.config.ts`、
-   `tsconfig.json`、`scripts/wrap-client.mjs`；产物落 `lib/client.js`，改 `exports` 与 `files`。
+2.1 **v0.5.0 主页看板 → v0.6.0 拆分**：R-8 先落在 `src/client.js` 单文件过渡态；R-9 创建子页触发
+   拆分条件（出现第二页），已按 §3 一次性迁到 `src/client/{model,viewmodel,view}/**` + `app.js`，
+   并用 `scripts/build-client.mjs` 拼装成 `lib/client.js`（零依赖，未接 Vite）。
+   **后续新增页面 / 视图照此落层**，不再回退到单文件。
+3. **client 需要 JSX / TS 时**：把 `src/client/**` 迁为 TSX，补 `vite.config.ts`、`tsconfig.json`、
+   `scripts/wrap-client.mjs`；产物路径不变（`lib/client.js`），`exports` 与 `GENERATED` 无需再改。
 4. **host 需要构建时**（可选）：`main` 改指 `lib/index.js`，产物同样提交。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
@@ -130,7 +139,9 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 ## 8. 自检
 
 ```bash
-pnpm check                      # node --check src/*.js + host / client 探针 + 文档↔源码配对 + 索引覆盖 / 链接 + 版本一致
-node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 React / 假 slots；不渲染、零联网）
-node scripts/check-docs.mjs --allow   # 确属纯代码微调时显式豁免（commit message 写理由）
+pnpm check                        # 拼装产物 + 语法 + host / client 探针 + 文档↔源码配对 + 索引覆盖 / 链接 + 版本一致
+node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/client.js）
+node scripts/build-client.mjs --check   # 产物与源码必须一致
+node scripts/probe-client.mjs     # 只跑 client 探针（假 ModuleLoader / 假 React / 假 slots；不渲染真实 DOM、零联网）
+node scripts/check-docs.mjs --allow     # 确属纯代码微调时显式豁免（commit message 写理由）
 ```

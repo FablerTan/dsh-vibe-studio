@@ -5,9 +5,10 @@
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
 > 本插件是：DSH 的 **vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
-> 当前 **v0.5.0：host 数据面 + 脚手架引擎 + 主页看板已落地；创建 / 纳管子页未实现**（2026-11-04 由 `dsh-project-init` 更名）。
+> 当前 **v0.6.0：host 数据面 + 脚手架引擎 + 主页看板 + 创建子页已落地；纳管子页未实现**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 侧 5 条路由与引擎（模板 / 计划 / 零覆盖执行 / git / hook）可用，由 `scripts/probe-host.mjs` 覆盖；
-> client 侧左栏「工作台」入口 + 主页看板（卡片 / 空态 / 错误态 / 两个入口按钮）由 `scripts/probe-client.mjs` 覆盖。项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
+> client 侧左栏「工作台」入口 + 主页看板 + 创建子页（填表 → 计划预览 → 执行日志 / 取消）由 `scripts/probe-client.mjs`
+> （43 项断言）覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
 > （计划模式：只讨论 / 调研 / 写文档，不写实现）继续有效。
 
 ## 0. 各目录 / 文件用途（快速地图）
@@ -16,11 +17,10 @@
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` | 只做装配，不堆业务逻辑；空骨架 |
-| `src/client.js` | client 组合根 + 主页看板（单文件过渡态：Model / ViewModel / View / 装配四段） | 只经路由取数、只注册座位；出现第二页时按 structure.md §3 拆 `src/client/**` 或接 Vite 构建链 |
+| `src/client/` | client 半身（v0.6.0 起 MVVM 分层）：`model/` 纯函数 · `viewmodel/` hooks（useDashboard / useCreateWizard）· `view/` 组件与样式 · `app.js` 组合根 | Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
 | `src/host/` | 已建（v0.4.0）：`controller/`（http / routes / operations）+ `model/`（manifest · discover · template · plan · apply · git · job-table · log-buffer · errors） | 业务逻辑只落这里，入口只做装配（[`docs/structure.md`](./docs/structure.md) §3） |
-| `src/client/` | 预留：`model/` + `viewmodel/` + `view/`（MVVM） | 尚未建立；主页看板暂在 `src/client.js`，出现创建 / 纳管页时按 §3 新建并迁移 |
 | `src/assets/` | 内容资产：`templates/dsh-plugin/`（已建）+ `skills/<skill-id>/` 与 catalog（未建） | **非代码**：只放模板与技能文本；随插件分发（`files` 已含 `src/assets/**`）；校验逻辑在引擎，不写在这里（INV-1） |
-| `lib/` | **构建产物预留目录** | 当前为空（仅 `README.md` 说明）；**不手写**，接构建后产物放这里并随源码提交 |
+| `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 从 `src/client/**` 零依赖拼装（v0.6.0 起）；**不手写**，产物随源码提交 |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [`docs/README.md`](./docs/README.md)；新增文档必须在索引登记 |
 | `docs/mainline.md` | **主线与硬约束**：当前状态 / 目标 / INV / 推进顺序 / 决策登记 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由 |
 | `docs/roadmap.md` | **需求账本**：当前状态 / 需求池 / 非目标 / 维护规则 | **需求状态只在这里写**；开工时按顺序登记 `R-<n>` |
@@ -28,8 +28,8 @@
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `.agents/skills/` | **项目技能**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现） | 触发语 / 硬边界见 `SKILL.md`；技能只放工作约定，不承载实现 |
-| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `probe-host.mjs`（host 探针，24 项断言）+ `probe-client.mjs`（client 探针，26 项断言）；接构建链后放 `wrap-client.mjs` 等 |
-| `package.json` | 包元数据与装配面 | `main` / `exports` 指向 `src/`；`dsh.bundle.patch` + `dsh.client`；`scripts.check` 是闸门 |
+| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs`（24 项断言）+ `probe-client.mjs`（43 项断言）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
+| `package.json` | 包元数据与装配面 | `main` 指向 `src/`、`exports["./client"]` 指向 `lib/client.js`；`dsh.bundle.patch` + `dsh.client`；`scripts.check` 是闸门 |
 | `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 注释里登记配置项：`projectParent`（v0.4.0 起支持，由 profile 的插件 config 提供） |
 | `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |
 | `README.md` | 总览 / 用法 / 激活 / 结构 / 文档索引 / 版本历史 | 行为与版本变化必须同变更更新 |
@@ -60,17 +60,19 @@
 
 ## 2. 硬性纪律
 
-1. **结构**：`src/` 是唯一手写源码位置，`lib/` 只放构建产物（当前空置）；新代码按
+1. **结构**：`src/` 是唯一手写源码位置，`lib/` 只放构建产物（当前只有 `lib/client.js`，由脚本生成）；新代码按
    [`docs/structure.md`](./docs/structure.md) §3 落层，**不要继续堆进入口文件**；
    文件名 kebab-case（入口 `index.js` / `client.js` 例外）。模板与技能这类**内容资产**放
    `src/assets/`，不写成 JS（D12）。改布局时**先改 `docs/structure.md`**。
 2. **文档同步**：改了行为 / 交互 / 工具 schema / 版本号 / 装配面 → 在**同一次变更**里同步
    `README.md`（版本历史）与 `docs/` 对应文档（含 `docs/roadmap.md` 状态），不留「先写代码、文档后补」的债。
-3. **提交前跑 `pnpm check`**：闸门 = `node --check src/index.js` + `node --check src/client.js`
-   + `node scripts/probe-host.mjs` + `node scripts/probe-client.mjs` + `node scripts/check-docs.mjs`。
+3. **提交前跑 `pnpm check`**：闸门 = `node --check src/index.js` + `node scripts/build-client.mjs`
+   + `node --check lib/client.js` + `node scripts/probe-host.mjs` + `node scripts/probe-client.mjs`
+   + `node scripts/check-docs.mjs`。
    probe-host 覆盖 host 数据面与引擎（路由 / 计划 / 执行 / 幂等 / 取消 / 日志 / 路径安全 / 降级）；
    probe-client 覆盖 client 注册契约（main.key = panellist.id）/ 信封解析与错误码 / 空态判定 / 缺服务降级，
-   并用假 React + 极简 hook 运行器渲染面板断言卡片 / 空态 / 错误态 / 按钮；check-docs 校验四件事：
+   并用假 React + 极简 hook 运行器渲染面板，断言卡片 / 空态 / 错误态，以及创建子页全流程
+   （填表 → 计划预览 → 确认执行 → 完成 / 失败 / 取消）；check-docs 校验四件事：
    **文档↔源码配对**（改了源码 / 装配面却没同步 README 或 `docs/` 即失败）、**索引覆盖**
    （`docs/*.md` 必须登记在 `docs/README.md` 索引里）、**相对链接不悬空**（索引与顶层文档里的
    `*.md` 链接目标必须存在）、**版本一致**（package.json 版本必须出现在 README）。
@@ -82,7 +84,7 @@
    每完成一个操作就在**本插件自己的 git 仓**提交（`git add -A && git commit`），不要攒大提交。
 6. **不自行 kill / 重启 DSH**：装配 / 依赖加载类改动在交付说明标注「需要用户重启该 profile 的 GUI」。
 7. **范围**：上级仓库当前只做文档梳理与空骨架；实现功能前先落文档 / 规格，或由用户显式解除约束。
-8. **产物与源码分离**：`lib/` 里的文件由 `scripts/` 生成（接构建后），不从 `lib/` 反向手写；
+8. **产物与源码分离**：`lib/` 里的文件由 `scripts/` 生成（v0.6.0 起为 `build-client.mjs`），不从 `lib/` 反向手写；
    产物随源码一起提交（插件通过 `link:` 从仓库目录加载）。
 9. **先提案后代码**：会改变运行行为的改动（功能 / BUG / 优化）先在
    [`docs/roadmap.md`](./docs/roadmap.md) 登记 `R-<n>`，再按
@@ -93,17 +95,19 @@
 ## 3. 自检 / 验收（改完跑一遍）
 
 ```bash
-pnpm check                       # 语法 + host 探针 + 文档配对 + 索引覆盖 / 链接 + 版本一致
-node scripts/probe-host.mjs      # 只跑 host 探针（假 ctx / 假 webServer / 假 subprocess，零联网）
-node scripts/probe-client.mjs    # 只跑 client 探针（假 ModuleLoader / 假 React + hook 运行器，不装真实 React、零联网）
-node --check src/index.js && node --check src/client.js
+pnpm check                        # 拼装产物 + 语法 + host / client 探针 + 文档配对 / 索引 / 链接 / 版本一致
+node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/client.js，零第三方依赖）
+node scripts/probe-host.mjs       # 只跑 host 探针（假 ctx / 假 webServer / 假 subprocess，零联网）
+node scripts/probe-client.mjs     # 只跑 client 探针（假 ModuleLoader / 假 React + hook 运行器，不装真实 React、零联网）
+node --check src/index.js && node --check lib/client.js
 node -e "import('./src/index.js').then(m => console.log(m.name))"   # 应输出 dsh-vibe-studio
-git status --short               # 确认没有把源码写进 lib/、没有未同步文档
+git status --short                # 确认没有把源码写进 lib/、没有未同步文档
 ```
 
 结构抽查（目录建起来后才有输出；有输出即违反 §3 依赖方向，需修）：
 
 ```bash
+node scripts/build-client.mjs --check                      # 产物与源码必须一致（不一致即忘记重新拼装）
 grep -rn "react" src/client/model/ 2>/dev/null            # 应为空：Model 不碰 React
 grep -rnE "from '.*(view|viewmodel)" src/client/model/ 2>/dev/null   # 应为空：Model 不依赖上层
 ```

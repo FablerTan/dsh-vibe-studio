@@ -12,7 +12,7 @@
 
 ## 当前状态
 
-当前 **v0.5.0：主页看板已落地（R-8），创建 / 纳管子页尚未开工**。第一份提案 [0001](0001-host-endpoints-and-job-runner.md)
+当前 **v0.6.0：主页看板（R-8）与创建子页（R-9）已落地，纳管子页尚未开工**。第一份提案 [0001](0001-host-endpoints-and-job-runner.md)
 （host 四端点契约 + 任务运行器，对应 `R-1`）内容已写好，但用户 2026-11-04 决定**暂时不做**
 （`rejected`，文件保留）；同日调研发现其进程层 API 与现状不符，数据面设计已由
 [0002](0002-project-anchor-and-scaffold-engine.md) 取代，0001 只作历史记录。
@@ -26,6 +26,10 @@
 2026-11-04 用户当轮指定「继续做主页看板」→ 按同一豁免项直接实施 R-8 为 v0.5.0，
 路径取舍（手写单文件 vs 现在接 Vite 构建链）与验证记录补在
 [0003](0003-home-dashboard.md)；`scripts/probe-client.mjs` 26 项断言纳入 `pnpm check`。
+同日用户指定「接着做 R9」→ 按同一豁免项实施 R-9 创建子页为 v0.6.0：
+路径对比（单文件继续堆 / 拆分 + 零依赖拼装 / Vite + TSX）与实施记录在
+[0004](0004-create-page.md)；client 拆为 `src/client/**`，由 `scripts/build-client.mjs`
+拼装成 `lib/client.js`，探针扩到 43 项断言。
 
 ## 命名与索引
 
@@ -37,6 +41,7 @@
 | [0001](0001-host-endpoints-and-job-runner.md) | host 四端点契约 + 任务运行器（`R-1`） | rejected（⏸ 暂缓：用户 2026-11-04「暂时不做」，内容保留；数据面由 0002 取代，进程层事实见其 §11 修订） |
 | [0002](0002-project-anchor-and-scaffold-engine.md) | 项目锚点 + 脚手架引擎 + 数据面（`R-2` / `R-5` / `R-6` / `R-7`） | **done**（2026-11-04 选路径 A 并实施 v0.4.0；自动化 24 项断言 + 实机闭环验收均通过） |
 | [0003](0003-home-dashboard.md) | 主页看板（`R-8`） | **done**（2026-11-04 用户当轮指定，选路径 A 实施 v0.5.0；client 探针 26 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
+| [0004](0004-create-page.md) | 创建子页（`R-9`） | **done**（2026-11-04 用户当轮指定，选路径 B：`src/client/**` 分层 + 零依赖拼装 `lib/client.js`；client 探针 43 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

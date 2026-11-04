@@ -1,0 +1,69 @@
+/**
+ * dsh-vibe-studio — client Model：项目清单（只读）
+ *
+ * 数据只经 GET /dsh-vibe-studio/projects 取（INV-2）；归一化是防御式的：
+ * 坏条目跳过，不让一张坏卡拖垮整板。判定口径（什么算项目）由 host 的发现引擎负责（INV-1）。
+ */
+
+/** 项目状态 → 展示文案与色调。未知状态原样显示，不猜语义。 */
+const STATE_META = {
+  ready: { label: '就绪', tone: 'ok' },
+  invalid: { label: '需修复', tone: 'warn' },
+}
+
+function stateMeta(state) {
+  const meta = STATE_META[state]
+  if (meta !== undefined) return meta
+  return { label: typeof state === 'string' && state !== '' ? state : '未知', tone: 'muted' }
+}
+
+function asStringList(value) {
+  return Array.isArray(value) ? value.filter((item) => typeof item === 'string' && item.trim() !== '') : []
+}
+
+/** 归一化 host 的 projects 返回值。 */
+function normalizeProjects(payload) {
+  const record = asRecord(payload) ?? {}
+  const parent = asString(record.parent).trim() !== '' ? asString(record.parent) : null
+  const projects = []
+  for (const item of Array.isArray(record.projects) ? record.projects : []) {
+    const entry = asRecord(item)
+    if (entry === undefined) continue
+    const path = asString(entry.path)
+    if (path === '') continue
+    const state = asString(entry.state)
+    projects.push({
+      id: asString(entry.id) || asString(entry.dirName) || path,
+      dirName: asString(entry.dirName),
+      displayName: asString(entry.displayName) || asString(entry.dirName) || path,
+      path,
+      template: asString(entry.template),
+      state,
+      stateLabel: stateMeta(state).label,
+    })
+  }
+  return { parent, projects, warnings: asStringList(record.warnings) }
+}
+
+/**
+ * 空态分类：没有项目时该给哪种引导。
+ * - no-parent：没配扫描目录（host 明确回了 parent:null），先指路配置；
+ * - no-projects：目录可读但没有被管理的项目，引导新建 / 纳管。
+ * @returns {'no-parent' | 'no-projects' | null}
+ */
+function emptyKindOf(payload) {
+  if (payload.projects.length > 0) return null
+  return payload.parent === null ? 'no-parent' : 'no-projects'
+}
+
+/** 读项目清单（只读；INV-5）。 */
+async function fetchProjects(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const value = await requestEnvelope('/projects', {
+    method: 'GET',
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '读取项目清单失败。',
+  })
+  return normalizeProjects(value)
+}

@@ -1,0 +1,84 @@
+/**
+ * dsh-vibe-studio — client View：主页看板面板
+ *
+ * 纯展示：取数与刷新由 StudioPanel 的 useDashboard 注入（props.dashboard），
+ * 本组件只渲染卡片 / 空态 / 错误态与两个入口按钮。
+ */
+function DashboardPanel(props) {
+  const dashboard = props.dashboard
+  const state = dashboard.state
+  const reload = dashboard.reload
+  const [notice, setNotice] = useState('')
+
+  const onClaim = useCallback(() => {
+    setNotice('纳管向导尚未上线（R-10）：它会和创建共用同一套引擎，只补齐缺失文件、不覆盖已有内容。')
+  }, [])
+
+  const data = state.data
+  const loading = state.phase === 'loading'
+  const refreshing = state.phase === 'refreshing'
+  const failure = state.error !== null && state.error !== undefined ? state.error : null
+  const emptyKind = data === null ? null : emptyKindOf(data)
+
+  const header = h('div', { style: styles.header },
+    h('div', { style: styles.headerText },
+      h('h2', { style: styles.title }, '项目看板'),
+      h('p', { style: styles.subtitle }, '看见、创建、纳管由 Vibe Studio 管理的 DSH 插件 / Obsidian 插件项目。'),
+    ),
+    h('div', { style: styles.actions },
+      h('button', {
+        type: 'button',
+        style: buttonStyle('secondary', loading || refreshing),
+        disabled: loading || refreshing,
+        onClick: reload,
+        title: '重新扫描项目目录',
+      }, refreshing ? '刷新中…' : '刷新'),
+      h('button', { type: 'button', style: buttonStyle('primary', false), onClick: props.onCreate }, '新建项目'),
+      h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: onClaim }, '纳管已有项目'),
+    ),
+  )
+
+  const metaLine = data === null
+    ? null
+    : h('div', { style: styles.metaLine },
+      data.parent === null ? '未配置扫描目录（config.projectParent）' : '扫描目录：' + data.parent,
+      data.projects.length > 0 ? ' · ' + data.projects.length + ' 个项目' : '',
+    )
+
+  let body
+  if (data === null && failure !== null) {
+    body = h('div', { style: styles.error, role: 'alert' },
+      h('p', { style: styles.errorTitle }, '读不到项目清单'),
+      h('p', { style: styles.errorBody }, errorMessageOf(failure, '读取项目清单失败。')),
+      h('p', { style: styles.errorHint }, errorHintOf(failure)),
+      h('div', { style: { marginTop: 10 } },
+        h('button', { type: 'button', style: buttonStyle('secondary', false), onClick: reload }, '重试'),
+      ),
+    )
+  } else if (data === null) {
+    body = h('div', { style: styles.loading, role: 'status', 'aria-live': 'polite' }, '正在读取项目清单…')
+  } else if (emptyKind !== null) {
+    body = h(EmptyState, { kind: emptyKind, onCreate: props.onCreate, onClaim })
+  } else {
+    body = h('ul', { style: styles.grid, 'aria-label': '项目列表' },
+      data.projects.map((project) => h(ProjectCard, { key: project.path, project })),
+    )
+  }
+
+  const warnings = data === null ? null : h(WarningBar, { warnings: data.warnings })
+
+  const stale = data !== null && failure !== null
+    ? h('div', { style: styles.stale, role: 'status' },
+      '刷新失败：' + errorMessageOf(failure) + '（下面是上一次的结果）',
+    )
+    : null
+
+  return h('div', { style: styles.root, 'data-vibe-studio-home': '' },
+    header,
+    metaLine,
+    notice === '' ? null : h(NoticeBar, null, notice),
+    warnings,
+    stale,
+    h('div', { style: styles.body }, body),
+  )
+}

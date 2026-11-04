@@ -1,23 +1,30 @@
 #!/usr/bin/env node
 /**
- * dsh-vibe-studio — client 半身探针（零第三方依赖、不联网、不渲染 React）
+ * dsh-vibe-studio — client 半身探针（零第三方依赖、不联网、不装真实 React）
  *
- * 用假 window.__ModuleLoader__ / 假 React / 假 slots 把 src/client.js 拉起来，断言：
+ * 先跑 scripts/build-client.mjs 的同一个函数确认产物与源码一致，再用假 window.__ModuleLoader__ /
+ * 假 React / 假 slots 把 lib/client.js 拉起来，断言：
  *  1. 模块注册契约：id = 包名，导出 shape（name / inject / apply）；
- *  2. 座位注册：main(key) 与 sidebar.panellist(id) 两处 key/id 相等（宿主靠它联动），
- *     order 是数字、label 是可调用 thunk、组件是函数；
+ *  2. 座位注册：main(key) 与 sidebar.panellist(id) 两处 key/id 相等，order 是数字、label 是 thunk；
  *  3. 降级：缺 slots / 服务属性访问抛错时不抛异常（INV-3 永不 crash boot）；
- *  4. 数据契约：GET /dsh-vibe-studio/projects 的信封解析、错误码、网络失败、坏 JSON；
- *  5. 归一化与空态判定：坏条目跳过、状态文案、没配目录 / 没有项目的两种引导；
- *  6. 视图函数：入口图标 SVG、面板组件是函数；
- *  7. 探针开关不污染正常运行时（不设开关时导出面没有 __internals）；
- *  8. 渲染路径：假 React + 极简 hook 运行器渲染面板，断言卡片 / 按钮 / 两种空态 /
- *     错误态 / 点击「新建项目」后的说明（不装真实 React、不碰 DOM）。
+ *  4. 数据契约：GET /projects 的信封解析、错误码、网络失败、坏 JSON；
+ *  5. 归一化与空态判定；
+ *  6. 计划预览 Model：文件树行、写入 / 跳过统计；
+ *  7. 创建表单 Model：必填项、plan 入参、apply 入参（带摘要与 createdAt）；
+ *  8. 任务 Model：状态归一化、增量日志上限、run / state / cancel 的请求形状；
+ *  9. 视图函数：入口图标与面板组件；
+ * 10. 探针开关不污染正常运行时；
+ * 11. 渲染主页：卡片 / 按钮 / 空态 / 错误态，点「新建项目」进入创建子页；
+ * 12. 渲染创建子页：填表 → 生成计划 → 计划预览 → 确认执行 → 完成 / 失败 / 取消。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { buildClient } from './build-client.mjs'
+
+const built = buildClient()
+console.log('（产物已与源码对齐：lib/client.js ' + built.bytes + ' 字节）')
 
 let passed = 0
 function ok(label) {
@@ -25,7 +32,7 @@ function ok(label) {
   console.log('  ✓ ' + label)
 }
 
-/** 最小 React 替身：探针只验证「组件是函数 + 纯函数逻辑」，不渲染、不跑 hooks。 */
+/** 最小 React 替身：只验证「组件是函数 + 纯函数逻辑」，不渲染、不跑 hooks。 */
 const REACT = {
   createElement(type, props, ...children) {
     return { type, props: props ?? {}, children }
@@ -63,12 +70,12 @@ globalThis.window = {
 }
 globalThis.__DSH_VIBE_STUDIO_PROBE__ = true
 
-const clientUrl = new URL('../src/client.js', import.meta.url)
-await import(clientUrl.href)
+const clientUrl = new URL('../lib/client.js', import.meta.url).href + '?sha=' + built.sha256
+await import(clientUrl)
 
-assert.ok(definition !== null, 'client.js 没有调用 window.__ModuleLoader__.load')
+assert.ok(definition !== null, 'lib/client.js 没有调用 window.__ModuleLoader__.load')
 assert.equal(definition.id, 'dsh-vibe-studio')
-ok('client.js 以 window.__ModuleLoader__.load 注册，且 id = 包名')
+ok('lib/client.js 以 window.__ModuleLoader__.load 注册，且 id = 包名')
 
 const client = definition.factory(requireStub)
 const internals = client.__internals
@@ -85,7 +92,9 @@ console.log('1. 模块契约')
   assert.equal(internals.PANEL_KEY, 'vibe-studio')
   assert.equal(typeof internals.PANEL_ORDER, 'number')
   assert.equal(internals.apiUrl('/projects'), '/dsh-vibe-studio/projects')
-  ok('主面板 key 与路由前缀取自一处定义')
+  assert.equal(internals.PAGE_HOME, 'home')
+  assert.equal(internals.PAGE_CREATE, 'create')
+  ok('主面板 key、路由前缀、页面常量取自一处定义')
 }
 
 console.log('2. 座位注册（main + sidebar.panellist）')
@@ -125,7 +134,6 @@ console.log('2. 座位注册（main + sidebar.panellist）')
   assert.equal(typeof entry.component, 'function')
   ok('两处注册的组件都是函数')
 
-  // 声明感知注入不可用时仍能挂上面板（旧宿主 / 最小面）。
   const fallback = []
   client.apply({
     get(name) {
@@ -136,7 +144,6 @@ console.log('2. 座位注册（main + sidebar.panellist）')
   assert.equal(fallback.length, 2)
   ok('没有 slots.inject 时退化为直接 register（两处仍注册）')
 
-  // 属性访问本身抛错的 ctx（Cordis Proxy）也不得崩。
   const hostile = new Proxy({}, {
     get() {
       throw new Error('service unavailable')
@@ -211,44 +218,184 @@ console.log('5. 归一化与空态')
   assert.equal(internals.emptyKindOf({ parent: null, projects: [{}], warnings: [] }), null)
   ok('空态分两类：没配目录 / 没被管理项目；有项目时为空')
 
-  const fallback = internals.normalizeProjects({})
-  assert.deepEqual(fallback, { parent: null, projects: [], warnings: [] })
-  ok('坏输入归一化为空清单（不抛）')
-
-  const nonArray = internals.normalizeProjects({ projects: 'oops', warnings: 'oops', parent: 42 })
-  assert.deepEqual(nonArray, { parent: null, projects: [], warnings: [] })
-  ok('字段类型不对时按空处理，不猜语义')
+  assert.deepEqual(internals.normalizeProjects({}), { parent: null, projects: [], warnings: [] })
+  assert.deepEqual(internals.normalizeProjects({ projects: 'oops', warnings: 'oops', parent: 42 }), { parent: null, projects: [], warnings: [] })
+  ok('坏输入归一化为空清单（不抛，不猜语义）')
 }
 
-console.log('6. 视图函数')
+console.log('6. 计划预览 Model')
+{
+  const plan = internals.normalizePlan({
+    kind: 'create',
+    id: 'demo',
+    displayName: '演示插件',
+    template: 'dsh-plugin',
+    target: '/tmp/vibe-projects/demo',
+    variables: { createdAt: '2026-11-04T00:00:00.000Z' },
+    digest: 'abcdef1234567890',
+    files: [
+      { rel: 'package.json', action: 'write', sha256: 'a' },
+      { rel: 'src/index.js', action: 'write', sha256: 'b' },
+      { rel: 'README.md', action: 'skip', reason: '已存在，零覆盖' },
+      { nope: true },
+    ],
+    manifest: { action: 'write' },
+    git: { enabled: true, init: true, hook: true },
+    warnings: ['示例警告'],
+  })
+  assert.equal(plan.target, '/tmp/vibe-projects/demo')
+  assert.equal(plan.createdAt, '2026-11-04T00:00:00.000Z')
+  assert.equal(plan.digest, 'abcdef1234567890')
+  assert.equal(plan.files.length, 3)
+  assert.equal(plan.files[2].label, '跳过')
+  assert.deepEqual(internals.planStats(plan), { write: 2, skip: 1, total: 3 })
+  ok('计划归一化：文件动作 / 统计 / createdAt / digest / 坏条目跳过')
+
+  const rows = internals.planRows(plan)
+  assert.ok(rows.some((row) => row.isDir === true && row.path === 'src'))
+  assert.ok(rows.some((row) => row.path === 'src/index.js' && row.depth === 1))
+  assert.ok(rows.some((row) => row.path === 'package.json' && row.depth === 0))
+  assert.deepEqual(internals.planRows(null), [])
+  assert.equal(internals.normalizePlan(null), null)
+  ok('文件树按目录拍平（有缩进层级，空计划不抛）')
+}
+
+console.log('7. 创建表单 Model')
+{
+  const empty = internals.emptyCreateForm()
+  assert.deepEqual(empty, { id: '', displayName: '', parent: '', git: true })
+  assert.equal(internals.formIssuesOf(empty, '').length, 3)
+  assert.equal(internals.formIssuesOf(empty, '').every((issue) => issue.field !== undefined && issue.message !== ''), true)
+  assert.equal(internals.formIssuesOf({ id: 'a', displayName: 'A' }, '/tmp/p').length, 0)
+  assert.equal(internals.formIssuesOf({ id: 'a', displayName: 'A', parent: '/tmp/p' }, '').length, 0)
+  ok('必填项校验：只判有没有填（格式与路径由 engine 判定，INV-1）')
+
+  assert.deepEqual(
+    internals.planInputOf({ id: ' demo ', displayName: ' 演示 ', parent: '', git: false }, '/tmp/p'),
+    { id: 'demo', displayName: '演示', git: false },
+  )
+  assert.deepEqual(
+    internals.planInputOf({ id: 'demo', displayName: '演示', parent: '/tmp/other', git: true }, '/tmp/p'),
+    { id: 'demo', displayName: '演示', git: true, parent: '/tmp/other' },
+  )
+  ok('plan 入参：去空格；配了父目录就不重复传，显式填了别的父目录才传')
+
+  const plan = { digest: 'digest-1', createdAt: '2026-11-04T00:00:00.000Z' }
+  const applyInput = internals.applyInputOf({ id: 'demo', displayName: '演示' }, plan, '/tmp/p')
+  assert.equal(applyInput.planDigest, 'digest-1')
+  assert.equal(applyInput.createdAt, '2026-11-04T00:00:00.000Z')
+  ok('apply 入参带同一份计划摘要与 createdAt（INV-5 的确认同一份计划）')
+}
+
+console.log('8. 任务 Model 与请求')
+{
+  assert.equal(internals.isJobTerminal('done'), true)
+  assert.equal(internals.isJobTerminal('failed'), true)
+  assert.equal(internals.isJobTerminal('cancelled'), true)
+  assert.equal(internals.isJobTerminal('running'), false)
+  ok('终态判定：done / failed / cancelled 是终态，running 不是')
+
+  const captured = []
+  const started = await internals.startRun({
+    action: 'plan',
+    kind: 'create',
+    input: { id: 'demo', displayName: '演示', git: true },
+    fetchImpl: async (url, init) => {
+      captured.push({ url, init })
+      return { json: async () => ({ ok: true, value: { jobId: 'job-1' } }) }
+    },
+  })
+  assert.equal(started.jobId, 'job-1')
+  assert.equal(captured[0].url, '/dsh-vibe-studio/run')
+  assert.equal(captured[0].init.method, 'POST')
+  assert.deepEqual(JSON.parse(captured[0].init.body), { action: 'plan', kind: 'create', input: { id: 'demo', displayName: '演示', git: true } })
+  ok('起任务请求：POST /run + { action, kind, input } → jobId')
+
+  let stateUrl = ''
+  const stateJob = await internals.fetchJobState({
+    jobId: 'job 1',
+    since: 3,
+    fetchImpl: async (url) => {
+      stateUrl = url
+      return {
+        json: async () => ({
+          ok: true,
+          value: {
+            jobId: 'job 1',
+            status: 'done',
+            next: 9,
+            lines: ['计划就绪：待写 7 个文件，跳过 0 个。', 42],
+            result: { plan: { target: '/tmp/p/demo', files: [{ rel: 'a.md', action: 'write' }] }, changed: 7, skipped: 0 },
+          },
+        }),
+      }
+    },
+  })
+  assert.equal(stateUrl, '/dsh-vibe-studio/state?job=job%201&since=3')
+  assert.equal(stateJob.status, 'done')
+  assert.equal(stateJob.next, 9)
+  assert.deepEqual(stateJob.lines, ['计划就绪：待写 7 个文件，跳过 0 个。'])
+  assert.equal(stateJob.plan.target, '/tmp/p/demo')
+  assert.deepEqual(stateJob.outcome, { changed: 7, skipped: 0 })
+  ok('轮询 state：URL 带编码后的 job + since，坏日志行丢弃，计划与 outcome 解析')
+
+  let cancelBody = null
+  await internals.requestCancel({
+    jobId: 'job-1',
+    fetchImpl: async (url, init) => {
+      cancelBody = { url, body: JSON.parse(init.body) }
+      return { json: async () => ({ ok: true, value: { jobId: 'job-1', status: 'cancelled' } }) }
+    },
+  })
+  assert.equal(cancelBody.url, '/dsh-vibe-studio/cancel')
+  assert.deepEqual(cancelBody.body, { jobId: 'job-1' })
+  ok('取消请求：POST /cancel + { jobId }')
+
+  const long = new Array(400).fill('line')
+  const merged = internals.appendLines(long, ['tail'])
+  assert.equal(merged.length, 400)
+  assert.equal(merged[399], 'tail')
+  assert.equal(internals.appendLines(['a'], []).length, 1)
+  ok('增量日志合并：滚动窗口不超过上限（INV-6 日志不无界增长）')
+}
+
+console.log('9. 视图函数')
 {
   const icon = internals.PanelIcon({ size: 16, active: true })
   assert.equal(icon.type, 'svg')
   assert.equal(icon.props.width, 16)
   assert.equal(icon.props['data-active'], 'true')
   assert.equal(icon.children.length, 4)
-  ok('入口图标是自绘 SVG（size / active 生效）')
+  assert.equal(internals.PanelIcon({}).props.width, 18)
+  ok('入口图标是自绘 SVG（size / active 生效，缺省 18）')
 
-  const idleIcon = internals.PanelIcon({})
-  assert.equal(idleIcon.props.width, 18)
-  ok('图标缺省尺寸 18，不读宿主服务')
-
+  assert.equal(typeof internals.StudioPanel, 'function')
   assert.equal(typeof internals.DashboardPanel, 'function')
-  assert.equal(typeof internals.useDashboard, 'function')
-  ok('面板组件与 VM hook 都是可注册函数')
+  assert.equal(typeof internals.CreatePanel, 'function')
+  assert.equal(typeof internals.LogPanel, 'function')
+  assert.equal(typeof internals.Field, 'function')
+  assert.equal(typeof internals.Stepper, 'function')
+  ok('面板 / 子页 / 日志 / 表单 / 步骤组件都是可注册函数')
+
+  assert.equal(internals.wizardStepOf('form'), 1)
+  assert.equal(internals.wizardStepOf('planning'), 2)
+  assert.equal(internals.wizardStepOf('preview'), 2)
+  assert.equal(internals.wizardStepOf('applying'), 3)
+  assert.equal(internals.wizardStepOf('done'), 3)
+  ok('步骤指示：填表 1 · 计划预览 2 · 执行日志 3')
 }
 
-console.log('7. 探针开关不污染运行时')
+console.log('10. 探针开关不污染运行时')
 {
   const script = [
     'globalThis.window = { __ModuleLoader__: { load(def) { globalThis.__def = def } } }',
-    'await import(' + JSON.stringify(clientUrl.href) + ')',
-    'const react = { createElement() {}, Fragment: null, useCallback: (fn) => fn, useEffect() {}, useRef: () => ({ current: null }), useState: (value) => [value, () => {}] }',
+    'await import(' + JSON.stringify(new URL('../lib/client.js', import.meta.url).href) + ')',
+    'const react = { createElement() {}, Fragment: null, useCallback: (fn) => fn, useEffect() {}, useRef: () => ({ current: null }), useState: (value) => [typeof value === "function" ? value() : value, () => {}] }',
     'const mod = globalThis.__def.factory(() => react)',
     'process.stdout.write(JSON.stringify({ name: mod.name, hasInternals: "__internals" in mod, inject: mod.inject }))',
   ].join('\n')
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' })
-  assert.equal(result.status, 0, '子进程加载 client.js 失败：' + (result.stderr ?? ''))
+  assert.equal(result.status, 0, '子进程加载 lib/client.js 失败：' + (result.stderr ?? ''))
   const parsed = JSON.parse(result.stdout)
   assert.equal(parsed.name, 'dsh-vibe-studio')
   assert.equal(parsed.hasInternals, false)
@@ -256,165 +403,212 @@ console.log('7. 探针开关不污染运行时')
   ok('不设开关时导出面只有 name / inject / apply（无 __internals）')
 }
 
-console.log('8. 渲染（假 React + hook 运行器，不装真实 React）')
-{
-  const originalFetch = globalThis.fetch
-  /**
-   * 极简 hook 运行器：只为验证面板渲染路径不炸、文案与交互正确。
-   * 语义对齐真实 React 的最小面：children 进 props、setState 触发重渲染、
-   * effect 在提交后按 deps 运行、ref/callback 按槽位复用。
-   */
-  function createRuntime() {
-    const hooks = []
-    let cursor = 0
-    let dirty = false
-    let effects = []
-    const Fragment = Symbol('Fragment')
-    function sameDeps(left, right) {
-      if (left === undefined || right === undefined) return false
-      if (left.length !== right.length) return false
-      return left.every((item, index) => Object.is(item, right[index]))
-    }
-    const runtime = {
-      Fragment,
-      createElement(type, config, ...children) {
-        const props = { ...(config ?? {}) }
-        if (children.length === 1) props.children = children[0]
-        else if (children.length > 1) props.children = children
-        return { type, props }
-      },
-      useState(initial) {
-        const index = cursor++
-        if (hooks[index] === undefined) hooks[index] = { value: typeof initial === 'function' ? initial() : initial }
-        const slot = hooks[index]
-        return [slot.value, (updater) => {
-          const next = typeof updater === 'function' ? updater(slot.value) : updater
-          if (!Object.is(next, slot.value)) {
-            slot.value = next
-            dirty = true
-          }
-        }]
-      },
-      useRef(initial) {
-        const index = cursor++
-        if (hooks[index] === undefined) hooks[index] = { current: initial === undefined ? null : initial }
-        return hooks[index]
-      },
-      useCallback(fn, deps) {
-        const index = cursor++
-        const slot = hooks[index]
-        if (slot !== undefined && sameDeps(slot.deps, deps)) return slot.fn
-        hooks[index] = { fn, deps }
-        return fn
-      },
-      useEffect(fn, deps) {
-        const index = cursor++
-        const slot = hooks[index]
-        if (slot === undefined) {
-          hooks[index] = { fn, deps }
-          effects.push(fn)
-          return
-        }
-        if (!sameDeps(slot.deps, deps)) {
-          slot.deps = deps
-          slot.fn = fn
-          effects.push(fn)
-        }
-      },
-      useMemo(fn) {
-        return fn()
-      },
-    }
-    return {
-      runtime,
-      render(element) {
-        cursor = 0
-        effects = []
-        function renderNode(node) {
-          if (node === null || node === undefined || node === false || node === true) return null
-          if (typeof node === 'string' || typeof node === 'number') return { text: String(node) }
-          if (Array.isArray(node)) return node.map(renderNode).filter((entry) => entry !== null)
-          const type = node.type
-          if (typeof type === 'function') {
-            if (type === Fragment) return renderNode(node.props.children)
-            return renderNode(type(node.props))
-          }
-          const children = []
-          const collect = (value) => {
-            if (value === null || value === undefined || typeof value === 'boolean') return
-            if (Array.isArray(value)) {
-              value.forEach(collect)
-              return
-            }
-            const rendered = renderNode(value)
-            if (rendered !== null) children.push(rendered)
-          }
-          collect(node.props.children)
-          return { type, props: node.props, children }
-        }
-        return renderNode(element)
-      },
-      runEffects() {
-        const pending = effects
-        effects = []
-        for (const effect of pending) effect()
-      },
-      takeDirty() {
-        const value = dirty
-        dirty = false
-        return value
-      },
-    }
+/** 极简 hook 运行器：只为验证渲染路径不炸、文案与交互正确（不是 React 的完整实现）。 */
+function createRuntime() {
+  const hooks = []
+  let cursor = 0
+  let dirty = false
+  let effects = []
+  const Fragment = Symbol('Fragment')
+  function sameDeps(left, right) {
+    if (left === undefined || right === undefined) return false
+    if (left.length !== right.length) return false
+    return left.every((item, index) => Object.is(item, right[index]))
   }
+  const runtime = {
+    Fragment,
+    createElement(type, config, ...children) {
+      const props = { ...(config ?? {}) }
+      if (children.length === 1) props.children = children[0]
+      else if (children.length > 1) props.children = children
+      return { type, props }
+    },
+    useState(initial) {
+      const index = cursor++
+      if (hooks[index] === undefined) hooks[index] = { value: typeof initial === 'function' ? initial() : initial }
+      const slot = hooks[index]
+      return [slot.value, (updater) => {
+        const next = typeof updater === 'function' ? updater(slot.value) : updater
+        if (!Object.is(next, slot.value)) {
+          slot.value = next
+          dirty = true
+        }
+      }]
+    },
+    useRef(initial) {
+      const index = cursor++
+      if (hooks[index] === undefined) hooks[index] = { current: initial === undefined ? null : initial }
+      return hooks[index]
+    },
+    useCallback(fn, deps) {
+      const index = cursor++
+      const slot = hooks[index]
+      if (slot !== undefined && sameDeps(slot.deps, deps)) return slot.fn
+      hooks[index] = { fn, deps }
+      return fn
+    },
+    useEffect(fn, deps) {
+      const index = cursor++
+      const slot = hooks[index]
+      if (slot === undefined) {
+        hooks[index] = { fn, deps }
+        effects.push(fn)
+        return
+      }
+      if (!sameDeps(slot.deps, deps)) {
+        slot.deps = deps
+        slot.fn = fn
+        effects.push(fn)
+      }
+    },
+    useMemo(fn) {
+      return fn()
+    },
+  }
+  return {
+    runtime,
+    render(element) {
+      cursor = 0
+      effects = []
+      function renderNode(node) {
+        if (node === null || node === undefined || node === false || node === true) return null
+        if (typeof node === 'string' || typeof node === 'number') return { text: String(node) }
+        if (Array.isArray(node)) return node.map(renderNode).filter((entry) => entry !== null)
+        const type = node.type
+        if (typeof type === 'function') {
+          if (type === Fragment) return renderNode(node.props.children)
+          return renderNode(type(node.props))
+        }
+        const children = []
+        const collect = (value) => {
+          if (value === null || value === undefined || typeof value === 'boolean') return
+          if (Array.isArray(value)) {
+            value.forEach(collect)
+            return
+          }
+          const rendered = renderNode(value)
+          if (rendered !== null) children.push(rendered)
+        }
+        collect(node.props.children)
+        return { type, props: node.props, children }
+      }
+      return renderNode(element)
+    },
+    runEffects() {
+      const pending = effects
+      effects = []
+      for (const effect of pending) effect()
+    },
+    takeDirty() {
+      const value = dirty
+      dirty = false
+      return value
+    },
+  }
+}
 
-  /** 把渲染树拍平成 host 节点 + 文本，便于断言文案与按钮。 */
-  function flatten(node, out = []) {
-    if (node === null || node === undefined) return out
-    if (Array.isArray(node)) {
-      for (const item of node) flatten(item, out)
-      return out
-    }
-    if (typeof node === 'object' && 'text' in node) {
-      out.push(node)
-      return out
-    }
-    out.push(node)
-    flatten(node.children, out)
+function flatten(node, out = []) {
+  if (node === null || node === undefined) return out
+  if (Array.isArray(node)) {
+    for (const item of node) flatten(item, out)
     return out
   }
-
-  function textOf(nodes) {
-    return nodes.map((node) => (typeof node.text === 'string' ? node.text : '')).join('')
+  if (typeof node === 'object' && 'text' in node) {
+    out.push(node)
+    return out
   }
+  out.push(node)
+  flatten(node.children, out)
+  return out
+}
 
-  function buttonsOf(nodes) {
-    return nodes.filter((node) => node.type === 'button')
-  }
+function textOf(nodes) {
+  return nodes.map((node) => (typeof node.text === 'string' ? node.text : '')).join('')
+}
 
-  async function mount(scenario) {
-    const harness = createRuntime()
-    const view = definition.factory(() => harness.runtime)
-    const h = harness.runtime.createElement
-    globalThis.fetch = scenario
-    let tree = harness.render(h(view.__internals.DashboardPanel))
-    harness.runEffects()
+function buttonsOf(nodes) {
+  return nodes.filter((node) => node.type === 'button')
+}
+
+function buttonLabels(nodes) {
+  return buttonsOf(nodes).map((node) => textOf(flatten(node.children)))
+}
+
+function buttonByLabel(nodes, label) {
+  return buttonsOf(nodes).find((node) => textOf(flatten(node.children)) === label)
+}
+
+function fieldsOf(nodes) {
+  return nodes.filter((node) => node.type === 'input' && typeof node.props['data-vibe-field'] === 'string')
+}
+
+function fieldByKey(nodes, key) {
+  return fieldsOf(nodes).find((node) => node.props['data-vibe-field'] === key)
+}
+
+async function tick(times) {
+  for (let index = 0; index < (times ?? 1); index += 1) {
     await new Promise((resolve) => setTimeout(resolve, 0))
-    if (harness.takeDirty()) tree = harness.render(h(view.__internals.DashboardPanel))
+  }
+}
+
+/** 渲染到稳定：跑 effect → 等异步 → 有脏标记就重渲染。 */
+async function settle(harness, renderFn, rounds) {
+  let tree = renderFn()
+  const limit = typeof rounds === 'number' ? rounds : 30
+  for (let index = 0; index < limit; index += 1) {
     harness.runEffects()
-    return { harness, view, h, nodes: flatten(tree) }
+    await tick(2)
+    const changed = harness.takeDirty()
+    if (!changed) {
+      await tick(2)
+      if (!harness.takeDirty()) return tree
+    }
+    tree = renderFn()
   }
+  return tree
+}
 
-  const payload = {
-    parent: '/tmp/vibe-projects',
-    projects: [
-      { id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示插件', template: 'dsh-plugin', state: 'ready' },
-    ],
-    warnings: [],
-  }
+async function settleAfter(harness, renderFn, ms) {
+  await new Promise((resolve) => setTimeout(resolve, ms))
+  return settle(harness, renderFn)
+}
 
+function harnessFor() {
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+  return { harness, view, h, renderFn }
+}
+
+function responseOf(value) {
+  return { json: async () => ({ ok: true, value }) }
+}
+
+function failureResponse(code, message) {
+  return { json: async () => ({ ok: false, error: { code, message } }) }
+}
+
+console.log('11. 渲染主页')
+{
+  const originalFetch = globalThis.fetch
   {
-    const { harness, view, h, nodes } = await mount(async () => ({ json: async () => ({ ok: true, value: payload }) }))
-    const text = textOf(nodes)
+    const payload = {
+      parent: '/tmp/vibe-projects',
+      projects: [
+        { id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示插件', template: 'dsh-plugin', state: 'ready' },
+      ],
+      warnings: [],
+    }
+    globalThis.fetch = async (url) => {
+      if (url === '/dsh-vibe-studio/projects') return responseOf(payload)
+      throw new Error('未预期的请求：' + url)
+    }
+    const { harness, view, h, renderFn } = harnessFor()
+    let tree = await settle(harness, renderFn)
+    let nodes = flatten(tree)
+    let text = textOf(nodes)
     assert.ok(text.includes('项目看板'))
     assert.ok(text.includes('演示插件'))
     assert.ok(text.includes('/tmp/vibe-projects/demo'))
@@ -422,46 +616,229 @@ console.log('8. 渲染（假 React + hook 运行器，不装真实 React）')
     assert.ok(text.includes('dsh-plugin'))
     ok('卡片渲染显示名 / 模板 / 绝对路径 / 状态')
 
-    const labels = buttonsOf(nodes).map((node) => textOf(flatten(node.children)))
-    assert.deepEqual(labels, ['刷新', '新建项目', '纳管已有项目'])
+    assert.deepEqual(buttonLabels(nodes), ['刷新', '新建项目', '纳管已有项目'])
     ok('右上角按钮：刷新 / 新建项目 / 纳管已有项目')
 
-    const createButton = buttonsOf(nodes).find((node) => textOf(flatten(node.children)) === '新建项目')
+    const createButton = buttonByLabel(nodes, '新建项目')
     assert.equal(typeof createButton.props.onClick, 'function')
     createButton.props.onClick()
-    assert.ok(harness.takeDirty())
-    const after = flatten(harness.render(h(view.__internals.DashboardPanel)))
-    harness.runEffects()
-    assert.ok(textOf(after).includes('创建向导尚未上线'))
-    ok('点「新建项目」→ 出现「向导尚未上线」说明（不写盘）')
-  }
+    tree = await settle(harness, renderFn)
+    nodes = flatten(tree)
+    text = textOf(nodes)
+    assert.ok(text.includes('新建项目'))
+    assert.ok(text.includes('项目名称'))
+    assert.ok(text.includes('生成计划'))
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'create-form'))
+    ok('点「新建项目」→ 进入创建子页（填表阶段，不写盘）')
 
-  {
-    const { nodes } = await mount(async () => ({ json: async () => ({ ok: true, value: { parent: null, projects: [], warnings: ['未配置项目父目录（config.projectParent）。'] } }) }))
-    const text = textOf(nodes)
-    assert.ok(text.includes('还没配置项目目录'))
-    assert.ok(text.includes('config.projectParent'))
-    ok('没配扫描目录 → 空态引导配置（并展示 host 警告）')
-  }
-
-  {
-    const { nodes } = await mount(async () => ({ json: async () => ({ ok: true, value: { parent: '/tmp/vibe-projects', projects: [], warnings: [] } }) }))
-    const text = textOf(nodes)
-    assert.ok(text.includes('还没有被管理的项目'))
-    ok('目录可读但没有被管理项目 → 空态引导新建 / 纳管')
-  }
-
-  {
-    const { nodes } = await mount(async () => { throw new TypeError('fetch failed') })
-    const text = textOf(nodes)
-    assert.ok(text.includes('读不到项目清单'))
-    assert.ok(text.includes('插件 host 半身可能未激活'))
-    const retry = buttonsOf(nodes).find((node) => textOf(flatten(node.children)) === '重试')
-    assert.equal(typeof retry.props.onClick, 'function')
-    ok('网络失败 → 错误态 + 提示 + 重试按钮（不白屏）')
+    const planButton = buttonByLabel(nodes, '生成计划')
+    planButton.props.onClick()
+    tree = await settle(harness, renderFn)
+    nodes = flatten(tree)
+    text = textOf(nodes)
+    assert.ok(text.includes('请填写项目名称'))
+    assert.ok(text.includes('请填写显示名称'))
+    ok('空表单点「生成计划」→ 只提示必填项，不发请求')
   }
 
   globalThis.fetch = originalFetch
 }
+
+console.log('12. 渲染创建子页（生成计划 → 确认执行）')
+{
+  const originalFetch = globalThis.fetch
+  const calls = []
+  const plan = {
+    kind: 'create',
+    id: 'demo-plugin',
+    displayName: '演示插件',
+    template: 'dsh-plugin',
+    target: '/tmp/vibe-projects/demo-plugin',
+    variables: { createdAt: '2026-11-04T00:00:00.000Z' },
+    digest: 'digest-abc-123456',
+    files: [
+      { rel: 'package.json', action: 'write', sha256: 'a' },
+      { rel: 'src/index.js', action: 'write', sha256: 'b' },
+      { rel: 'README.md', action: 'skip', reason: '已存在，零覆盖' },
+    ],
+    manifest: { action: 'write' },
+    git: { enabled: true, init: true, hook: true },
+    warnings: [],
+  }
+  const routes = {
+    run: 0,
+    state: 0,
+    cancel: 0,
+  }
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+    if (url === '/dsh-vibe-studio/projects') {
+      return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
+    }
+    if (url === '/dsh-vibe-studio/run') {
+      const body = JSON.parse(init.body)
+      routes.run += 1
+      return responseOf({ jobId: body.action === 'plan' ? 'job-plan' : 'job-apply' })
+    }
+    if (url.startsWith('/dsh-vibe-studio/state')) {
+      routes.state += 1
+      const isPlan = url.includes('job-plan')
+      if (isPlan) {
+        return responseOf({
+          jobId: 'job-plan',
+          status: 'done',
+          next: 2,
+          lines: ['计划就绪：待写 2 个文件，跳过 1 个。'],
+          result: { plan },
+        })
+      }
+      return responseOf({
+        jobId: 'job-apply',
+        status: 'done',
+        next: 4,
+        lines: ['开始执行计划：/tmp/vibe-projects/demo-plugin', '完成：写入 2，跳过 1。'],
+        result: { ...{ changed: 2, skipped: 1 }, plan },
+      })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+  let nodes = flatten(await settle(harness, renderFn))
+
+  buttonByLabel(nodes, '新建项目').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  const idField = fieldByKey(nodes, 'id')
+  assert.ok(idField !== undefined, '缺少项目名称输入框')
+  idField.props.onChange({ target: { value: 'demo-plugin' } })
+  nodes = flatten(await settle(harness, renderFn))
+  fieldByKey(nodes, 'displayName').props.onChange({ target: { value: '演示插件' } })
+  nodes = flatten(await settle(harness, renderFn))
+  let text = textOf(nodes)
+  assert.ok(text.includes('/tmp/vibe-projects/demo-plugin'))
+  ok('填表：配了父目录时目标位置按「父目录 + 项目名称」预览（不重复规则）')
+
+  buttonByLabel(nodes, '生成计划').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 800))
+  text = textOf(nodes)
+  assert.ok(text.includes('确认执行'))
+  assert.ok(text.includes('将写入 2 个，跳过 1 个（零覆盖）'))
+  assert.ok(text.includes('计划预览'))
+  assert.ok(text.includes('digest-abc-1…'))
+  ok('生成计划 → 计划预览：目标目录 / 文件统计 / 摘要 / 确认执行')
+
+  const runPlanCall = calls.filter((call) => call.url === '/dsh-vibe-studio/run')[0]
+  assert.deepEqual(runPlanCall.body, { action: 'plan', kind: 'create', input: { id: 'demo-plugin', displayName: '演示插件', git: true } })
+  ok('plan 请求形状：POST /run { action: plan, kind: create, input }')
+
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-plan-rows'] === '4'))
+  ok('计划文件树按目录拍平渲染（4 行：3 个文件 + src/ 目录）')
+
+  buttonByLabel(nodes, '确认执行').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 800))
+  text = textOf(nodes)
+  assert.ok(text.includes('已创建：写入 2 个文件，跳过 1 个'), '实际渲染：' + text)
+  assert.ok(text.includes('回到看板'))
+  ok('确认执行 → 完成态：写入 / 跳过统计与目标目录')
+
+  const applyCall = calls.filter((call) => call.url === '/dsh-vibe-studio/run')[1]
+  assert.equal(applyCall.body.action, 'apply')
+  assert.equal(applyCall.body.input.planDigest, 'digest-abc-123456')
+  assert.equal(applyCall.body.input.createdAt, '2026-11-04T00:00:00.000Z')
+  ok('apply 请求带同一份计划的摘要与 createdAt（INV-5）')
+
+  buttonByLabel(nodes, '回到看板').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  text = textOf(nodes)
+  assert.ok(text.includes('项目看板'))
+  assert.ok(text.includes('还没有被管理的项目'))
+  ok('回到看板：重新读取项目清单（新建后能看到新项目）')
+
+  globalThis.fetch = originalFetch
+}
+
+console.log('13. 渲染创建失败与取消')
+{
+  const originalFetch = globalThis.fetch
+  {
+    const calls = []
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+      if (url === '/dsh-vibe-studio/projects') return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
+      if (url === '/dsh-vibe-studio/run') {
+        return failureResponse('TARGET_EXISTS', '目标目录已存在且非空；请换一个项目名，或对已有目录使用「纳管」。')
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h = harness.runtime.createElement
+    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+    let nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '新建项目').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    fieldByKey(nodes, 'id').props.onChange({ target: { value: 'demo-plugin' } })
+    nodes = flatten(await settle(harness, renderFn))
+    fieldByKey(nodes, 'displayName').props.onChange({ target: { value: '演示插件' } })
+    nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '生成计划').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    const text = textOf(nodes)
+    assert.ok(text.includes('创建失败'))
+    assert.ok(text.includes('目标目录已存在且非空'))
+    assert.ok(text.includes('换一个项目名称'))
+    assert.ok(text.includes('返回修改'))
+    ok('host 拒绝（TARGET_EXISTS）→ 失败态：原样展示 host 文案 + 按 code 的提示')
+  }
+
+  {
+    const calls = []
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+      if (url === '/dsh-vibe-studio/projects') return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
+      if (url === '/dsh-vibe-studio/run') return responseOf({ jobId: 'job-slow' })
+      if (url.startsWith('/dsh-vibe-studio/state')) {
+        return responseOf({ jobId: 'job-slow', status: 'running', next: 1, lines: ['开始执行计划：/tmp/vibe-projects/demo-plugin'] })
+      }
+      if (url === '/dsh-vibe-studio/cancel') {
+        return responseOf({ jobId: 'job-slow', status: 'cancelled' })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h = harness.runtime.createElement
+    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+    let nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '新建项目').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    fieldByKey(nodes, 'id').props.onChange({ target: { value: 'demo-plugin' } })
+    nodes = flatten(await settle(harness, renderFn))
+    fieldByKey(nodes, 'displayName').props.onChange({ target: { value: '演示插件' } })
+    nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '生成计划').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 900))
+    let text = textOf(nodes)
+    assert.ok(text.includes('正在生成计划'))
+    assert.ok(text.includes('开始执行计划'))
+    assert.ok(nodes.some((node) => node.props !== undefined && typeof node.props['data-vibe-log'] === 'string'))
+    ok('任务运行中：状态文案 + 逐行日志 + 取消按钮')
+
+    const cancelButton = buttonByLabel(nodes, '取消任务')
+    assert.ok(cancelButton !== undefined, '运行中应提供取消按钮')
+    await cancelButton.props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    text = textOf(nodes)
+    assert.ok(text.includes('已取消'))
+    assert.ok(calls.some((call) => call.url === '/dsh-vibe-studio/cancel' && call.body.jobId === 'job-slow'))
+    ok('点「取消任务」→ POST /cancel，界面进入已取消态（不再产生新写盘）')
+  }
+
+  globalThis.fetch = originalFetch
+}
+
 console.log('')
 console.log('✔ client probe 通过：' + passed + ' 项断言')

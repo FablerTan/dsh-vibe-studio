@@ -1,13 +1,13 @@
 {
   "name": "dsh-vibe-studio",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
-  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目。v0.5.0 落地主页看板（左栏入口 + main 面板 + 项目卡片 / 空态 / 错误态 + 新建与纳管两个入口），数据经 host 的 projects 路由只读获取；创建与纳管子页、会话交接仍未实现。",
+  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目。v0.6.0 落地创建子页（填表 → 计划预览 → 执行日志 / 取消），client 半身拆为 src/client/** 分层源码并由 scripts/build-client.mjs 拼装成 lib/client.js；纳管子页、会话交接仍未实现。",
   "type": "module",
   "main": "src/index.js",
   "exports": {
     ".": "./src/index.js",
-    "./client": "./src/client.js",
+    "./client": "./lib/client.js",
     "./package.json": "./package.json"
   },
   "dsh": {
@@ -31,7 +31,8 @@
     "README.md"
   ],
   "scripts": {
-    "check": "node --check src/index.js && node --check src/client.js && node scripts/probe-host.mjs && node scripts/probe-client.mjs && node scripts/check-docs.mjs",
+    "build": "node scripts/build-client.mjs",
+    "check": "node --check src/index.js && node scripts/build-client.mjs && node --check lib/client.js && node scripts/probe-host.mjs && node scripts/probe-client.mjs && node scripts/check-docs.mjs",
     "check:docs": "node scripts/check-docs.mjs"
   },
   "license": "MIT"

@@ -1,0 +1,104 @@
+/**
+ * dsh-vibe-studio — client Model：任务（job）状态与请求
+ *
+ * 写盘任务走 jobId + 增量日志（INV-6）：起任务 → 轮询 state?job=&since= → 终态取结果。
+ * 日志只在内存里保留最近 LOG_MAX_LINES 行（与 host 侧上限同量级，防止 UI 无界增长）。
+ * 本文件不碰 React（轮询循环在 ViewModel 里）。
+ */
+
+/** 任务终态（host 状态机：queued → running → done | failed | cancelled）。 */
+const JOB_TERMINAL_STATUS = { done: true, failed: true, cancelled: true }
+
+/** 日志在 client 内存里的行数上限。 */
+const LOG_MAX_LINES = 400
+
+function isJobTerminal(status) {
+  return JOB_TERMINAL_STATUS[asString(status)] === true
+}
+
+/** 归一化 state 信封（host 已保证形状，这里仍然防御式丢坏行）。 */
+function normalizeJob(payload) {
+  const record = asRecord(payload)
+  if (record === undefined) return null
+  const lines = []
+  for (const line of Array.isArray(record.lines) ? record.lines : []) {
+    if (typeof line === 'string') lines.push(line)
+  }
+  const result = asRecord(record.result)
+  const plan = result === undefined ? null : normalizePlan(result.plan)
+  const error = asRecord(record.error)
+  const changed = result === undefined ? 0 : Number(result.changed)
+  const skipped = result === undefined ? 0 : Number(result.skipped)
+  return {
+    jobId: asString(record.jobId),
+    status: asString(record.status) || 'running',
+    next: typeof record.next === 'number' && record.next > 0 ? record.next : 0,
+    lines,
+    truncated: record.truncated === true,
+    plan,
+    outcome: result === undefined
+      ? null
+      : { changed: Number.isFinite(changed) ? changed : 0, skipped: Number.isFinite(skipped) ? skipped : 0 },
+    error: error === undefined
+      ? null
+      : { code: asString(error.code) || 'JOB_FAILED', message: asString(error.message) || '任务失败。' },
+    degraded: record.degraded === true,
+    finishedAt: asString(record.finishedAt),
+  }
+}
+
+/** 增量日志合并（滚动窗口，超上限丢最旧的）。 */
+function appendLines(current, incoming) {
+  const base = Array.isArray(current) ? current : []
+  const extra = Array.isArray(incoming) ? incoming : []
+  if (extra.length === 0) return base
+  const merged = base.concat(extra)
+  return merged.length > LOG_MAX_LINES ? merged.slice(merged.length - LOG_MAX_LINES) : merged
+}
+
+/** 起任务：POST /run { action, kind, input } → { jobId }（202）。 */
+async function startRun(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const value = await requestEnvelope('/run', {
+    method: 'POST',
+    body: { action: settings.action, kind: settings.kind, input: settings.input },
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '无法启动任务。',
+  })
+  const record = asRecord(value) ?? {}
+  const jobId = asString(record.jobId)
+  if (jobId === '') throw apiErrorOf('host 没有返回 jobId；任务未启动。', 'INVALID_RESPONSE')
+  return { jobId }
+}
+
+/** 轮询任务状态与增量日志：GET /state?job=&since=。 */
+async function fetchJobState(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const jobId = asString(settings.jobId)
+  if (jobId === '') throw apiErrorOf('缺少 jobId，无法查询任务状态。', 'INVALID_INPUT')
+  const since = typeof settings.since === 'number' && settings.since > 0 ? settings.since : 0
+  const value = await requestEnvelope('/state?job=' + encodeURIComponent(jobId) + '&since=' + String(since), {
+    method: 'GET',
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '读取任务状态失败。',
+  })
+  return normalizeJob(value)
+}
+
+/** 取消任务（幂等；取消是尽力而为，失败不阻塞 UI）。 */
+async function requestCancel(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const jobId = asString(settings.jobId)
+  if (jobId === '') return { jobId: '', status: '' }
+  const value = await requestEnvelope('/cancel', {
+    method: 'POST',
+    body: { jobId },
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '取消任务失败。',
+  })
+  const record = asRecord(value) ?? {}
+  return { jobId: asString(record.jobId) || jobId, status: asString(record.status) }
+}
