@@ -11,6 +11,7 @@
  *
  * 永不 crash boot（INV-3）：取不到服务就静默返回；注册失败只记 warn；dispose 幂等。
  */
+import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createOperations } from './host/controller/operations.js'
@@ -21,6 +22,50 @@ import { templatesRootOf } from './host/model/template.js'
 
 /** 插件名 = 目录名 = 包名 = 路由前缀。 */
 export const name = 'dsh-vibe-studio'
+
+/**
+ * 宿主自带的 schemastery（DSH 用它校验插件 Config、并把 volatile 字段投影成设置表单）。
+ *
+ * 用 `createRequire` 软取而不是静态 import：解析不到（或宿主副本过旧、没有 volatile 扩展）时
+ * 降级为「不导出 Config」——插件照常工作，只是「插件」页不出现配置表单，绝不因此让 host
+ * 半身加载失败（INV-3）。包在 package.json 的 `peerDependencies` 里声明，profile 的模块解析
+ * 会把它指向宿主安装里的副本（而不是仓库根的开发副本）。
+ */
+function schemasteryOf() {
+  const usable = (value) => value !== null
+    && (typeof value === 'object' || typeof value === 'function')
+    && typeof value.object === 'function'
+  try {
+    const require = createRequire(import.meta.url)
+    const loaded = require('@deepseek-ai/schemastery')
+    if (usable(loaded)) return loaded
+    if (loaded !== null && typeof loaded === 'object' && usable(loaded.default)) return loaded.default
+    return null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 插件配置 schema：唯一字段 `projectParent`。
+ *
+ * `.volatile()` 让它成为「就地生效」的字段（DSH 设置表单只投影 volatile 字段，保存后 Loader
+ * 把新值提交到运行中的 fiber，不重挂插件）。`normalizeConfig` 的 getter 每次读取都解析最新值，
+ * 因此「插件」页保存后下一次 `/projects` 就按新目录扫描，无需重启 GUI。
+ */
+function configSchemaOf() {
+  const z = schemasteryOf()
+  if (z === null) return undefined
+  try {
+    const field = z.string()
+    return z.object({ projectParent: typeof field.volatile === 'function' ? field.volatile() : field })
+  } catch {
+    return undefined
+  }
+}
+
+/** 插件配置 schema（DSH「插件」页据此生成 `config.projectParent` 表单；取不到时为 undefined）。 */
+export const Config = configSchemaOf()
 
 /**
  * 本机缓存目录（R-15 / D13）：优先 `DSH_HOME`，否则 `~/.dsh`；
@@ -63,13 +108,64 @@ function optionalService(ctx, name) {
   return undefined
 }
 
-/** 只取本插件认识的配置键；缺省 / 类型不对走默认值。 */
+/** 读配置值：volatile 字段是 { get() } 引用（Loader 就地提交），普通字段就是值本身。 */
+function configValueOf(value) {
+  if (value !== null && typeof value === 'object' && typeof value.get === 'function') {
+    try {
+      return value.get()
+    } catch {
+      return undefined
+    }
+  }
+  return value
+}
+
+/**
+ * 只取本插件认识的配置键；**每次读取都解析最新值**。
+ *
+ * 返回对象故意用 getter：`projectParent` 在「插件」页保存后由 Loader 提交到运行中的 volatile
+ * 引用，operation 层每次请求重新读，立即生效（不重挂插件、不重启 GUI）。
+ */
 function normalizeConfig(config) {
   const record = config !== null && typeof config === 'object' && !Array.isArray(config) ? config : {}
-  const parent = typeof record.projectParent === 'string' && record.projectParent.trim() !== ''
-    ? record.projectParent.trim()
-    : null
-  return { projectParent: parent }
+  return {
+    get projectParent() {
+      let raw
+      try {
+        raw = record.projectParent
+      } catch {
+        return null
+      }
+      const value = configValueOf(raw)
+      return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+    },
+  }
+}
+
+/**
+ * 告诉设置服务：本插件自带配置页面（「插件」页里本 bundle 的配置卡片），不要自动生成一页。
+ * settings 是可选服务：没有它插件照常工作，只是没有配置表单（降级不致命）。
+ */
+function configureSettingsPresentation(ctx) {
+  if (typeof ctx.inject !== 'function') return
+  try {
+    ctx.inject(['settings'], (scope) => {
+      try {
+        const settings = scope !== null && typeof scope === 'object' ? scope.settings : undefined
+        const fiber = ctx.fiber
+        if (settings === undefined || typeof settings.configure !== 'function' || fiber === undefined) return
+        if (typeof scope.effect === 'function') {
+          scope.effect(() => settings.configure({ auto: false }, fiber), 'dsh-vibe-studio: settings presentation')
+          return
+        }
+        settings.configure({ auto: false }, fiber)
+      } catch (error) {
+        warnOf(ctx)('configure settings presentation failed', error)
+      }
+    })
+  } catch (error) {
+    warnOf(ctx)('inject settings failed', error)
+  }
 }
 
 /**
@@ -80,6 +176,8 @@ function normalizeConfig(config) {
 export function apply(ctx, config) {
   if (ctx === null || typeof ctx !== 'object' || typeof ctx.effect !== 'function') return
   const pluginConfig = normalizeConfig(config)
+  // 配置入口（「插件」页）走 DSH 设置表单：声明本插件自带页面，避免设置服务再自动生成一页。
+  configureSettingsPresentation(ctx)
   const jobs = createJobTable()
   const templatesRoot = templatesRootOf()
   // 最近创建 / 纳管项目缓存：只补充发现范围，清单判定仍只看 manifest（INV-10）。

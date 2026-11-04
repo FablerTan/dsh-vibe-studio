@@ -25,7 +25,7 @@ function AdoptFormSection(props) {
         h('span', { style: styles.fieldLabel }, '候选目录（已存在但还没被管理）'),
         h('div', { style: styles.fieldHint },
           configuredParent === ''
-            ? 'profile 里没配 config.projectParent，无法扫描候选；请在下面直接填写目标目录的绝对路径。'
+            ? '还没配置项目父目录（config.projectParent）；可在左栏「插件」页给本插件配置，或在下面直接填写目标目录的绝对路径。'
             : '来自扫描目录 ' + configuredParent + '；点一项自动填入目标路径。',
         ),
         h(CandidateList, {

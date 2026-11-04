@@ -17,6 +17,11 @@
 #                    但给了 projectParent 时 input.parent 必须落在它之内。
 #                    不配也能创建 / 纳管（手填父目录），此时主页靠最近项目缓存显示这些项目。
 #
+# 配置入口（v0.10.0）：左栏「插件」页 → 本 bundle（id = 包名 = dsh-vibe-studio）→「项目父目录」卡片；
+#   host 导出的 Config 让 DSH 设置服务据此生成表单，保存写回当前 profile 的本行 config.projectParent
+#   （volatile 就地生效，不用重启 GUI）。「插件」页的座位是 plugins.bundle.config（key = bundle 包名），
+#   因此 insert 的 id 必须与包名一致，否则配置卡片不会出现（client 常量 CONFIG_NAMESPACE 同源）。
+#
 # 本机缓存（不入库、可重建，D13 / D17）：
 #   ~/.dsh/storages/dsh-vibe-studio/recent.json —— 最近创建 / 纳管的项目路径（DSH_HOME 优先）；
 #   删掉它只影响"没配扫描目录时还能不能看见刚处理过的项目"，不影响项目管理状态（唯一锚点仍是

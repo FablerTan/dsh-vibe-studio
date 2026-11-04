@@ -12,8 +12,8 @@
 
 ## 当前状态
 
-当前 **v0.9.0：主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）、最近项目回退发现（R-15）、
-多模板与 Obsidian 模板（R-3）、skills 选择 / 复制（R-4）均已落地**；
+当前 **v0.10.0：主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）、最近项目回退发现（R-15）、
+多模板与 Obsidian 模板（R-3）、skills 选择 / 复制（R-4）、projectParent 配置入口（R-16）均已落地**；
 会话交接（R-11）、项目详情（R-12）、agent 工具（R-13）尚未开工。第一份提案 [0001](0001-host-endpoints-and-job-runner.md)
 （host 四端点契约 + 任务运行器，对应 `R-1`）内容已写好，但用户 2026-11-04 决定**暂时不做**
 （`rejected`，文件保留）；同日调研发现其进程层 API 与现状不符，数据面设计已由
@@ -44,6 +44,11 @@ client 新增纳管 Model / ViewModel / View 与共用 `job-tracker`，host 探�
 创建 / 纳管时选择 skills」→ 拆成两份提案：[0007](0007-multi-template-engine.md)（`R-3`）已实施为
 **v0.8.0**；[0008](0008-skills-catalog.md)（`R-4`）已实施为 **v0.9.0**（host 44 / client 73 项断言；
 纳管合并策略按用户选定的 **B 加强版**：默认不改 manifest，显式勾选后才合并）。
+2026-11-04 用户指定「添加一个配置项目父目录（config.projectParent）的入口，入口放在插件启用页面」→
+登记 `R-16` 并写 [0009](0009-project-parent-entry.md)，按 AGENTS.md §2 第 9 条豁免项直接实施 **v0.10.0**：
+host 导出 `Config`（`projectParent` volatile，保存后 Loader 就地提交）、client 在「插件」页
+`plugins.bundle.config` 注册配置卡片（经 `ctx.configForms` 读写 profile 的 `config.projectParent`；
+host 48 / client 78 项断言）。
 
 ## 命名与索引
 
@@ -60,6 +65,7 @@ client 新增纳管 Model / ViewModel / View 与共用 `job-tracker`，host 探�
 | [0006](0006-recent-projects.md) | 最近项目回退发现（`R-15`） | **done**（2026-11-04 用户当轮指定，选路径 B：host 最近项目缓存 + `projects` 合并并标 `recent`；主页完成提示 + 「最近」标记；host 31 项 / client 61 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
 | [0007](0007-multi-template-engine.md) | 多模板引擎与 Obsidian 插件模板（`R-3`） | **done**（2026-11-04 用户选路径 A + 默认值并实施 v0.8.0：`template.json` 元数据 + 通用派生变量 + 创建 / 纳管模板选择；host 35 / client 65 项断言；实机步骤见提案 §8） |
 | [0008](0008-skills-catalog.md) | skills catalog 与创建 / 纳管接入（`R-4`） | **done**（2026-11-04 用户选路径 A + 默认值并实施 v0.9.0：技能资产 + catalog + 零覆盖复制 / 相对链接；纳管 B 加强版；host 44 / client 73 项断言；实机步骤见提案 §8） |
+| [0009](0009-project-parent-entry.md) | projectParent 配置入口（「插件」页，`R-16`） | **done**（2026-11-04 用户指定入口位置、按豁免项直接实施 v0.10.0：host `Config` volatile schema + client `plugins.bundle.config` 卡片，写 profile 的 `config.projectParent`；host 48 / client 78 项断言；实机步骤见提案 §8） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

@@ -1,7 +1,7 @@
 # 路线图（需求账本）
 
-> 当前版本 0.7.1（以 `package.json` 为准）· 最后更新 2026-11-04 ·
-> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现已落地**
+> 当前版本 0.10.0（以 `package.json` 为准）· 最后更新 2026-11-04 ·
+> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现 + 多模板 / skills + 配置入口已落地**
 > （目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 详情子页。
 
@@ -55,10 +55,18 @@
   建链失败降级；`GET /projects` 增加 `skills`，`GET /project` 支持 `template` / `skills` / `mergeManifest`（D20）。
   纳管已有 manifest 默认 `skip`（B 加强版），勾选「同时合并 manifest.skills」才 `update` 合并。
   host 探针 44 项、client 探针 73 项；实机步骤见提案 0008 §8。
+- **v0.10.0 projectParent 配置入口（R-16）**：host 导出 `Config`（`projectParent` volatile，
+  `createRequire` 软取宿主 schemastery、取不到降级为无 `Config`）并声明「自带配置页面」；client 在
+  「插件」页 `plugins.bundle.config` 注册「项目父目录」卡片，经 `ctx.configForms` 读写 profile 的
+  `config.projectParent`（设置服务写 Cordis patch，volatile 就地生效，无需重启 GUI）；
+  主页 / 创建 / 纳管的「没配目录」提示改为指向该入口。host 探针 48 项、client 探针 78 项；
+  实机步骤见提案 0009 §8。
 - **2026-11-04 用户指定「新增 Obsidian 插件模板 + 创建 / 纳管时选择 skills」**：拆成两份提案——
   [0007](changes/0007-multi-template-engine.md)（`R-3`）**已实施 v0.8.0**；
   [0008](changes/0008-skills-catalog.md)（`R-4`）**已实施 v0.9.0**（纳管按 B 加强版默认不改 manifest）。
 - **未开始（代码层面）**：项目详情子页、会话交接、agent 工具、locale / 错误分级。
+- **R-16（v0.10.0）已实施**：配置入口见 [提案 0009](changes/0009-project-parent-entry.md)，
+  实机验收待用户重启该 profile 的 GUI 后按提案 §8 走一遍。
 - **R-1 暂缓（2026-11-04 用户：暂时不做、先不实现内容）**：[提案 0001](changes/0001-host-endpoints-and-job-runner.md)
   内容保留、状态 `rejected`（暂缓理由见提案 §10）。同日调研发现其进程层 API 与现状不符
   （应走 `ctx.subprocess.spawn`，不是 `ctx.shell`），且数据面设计已被
@@ -102,9 +110,12 @@
 > [提案 0006](changes/0006-recent-projects.md)。2026-11-04 用户指定「新增模板（参考
 > obsidian-plugin/skills/plugin-scaffold）+ 创建 / 纳管时选择 skills」→ 已登记 `R-3` / `R-4` 并写提案
 > [0007](changes/0007-multi-template-engine.md)（v0.8.0 已实施）/ [0008](changes/0008-skills-catalog.md)
-> （执行中；纳管合并策略用户已选「B 加强版」）；`R-11` 会话交接（`R-12` 详情子页候选后置）顺延。
+> （v0.9.0 已实施；纳管合并策略用户已选「B 加强版」）；2026-11-04 用户指定「添加一个配置项目父目录
+> （config.projectParent）的入口，入口放在插件启用页面」→ 按同一豁免项登记 `R-16` 并实施 v0.10.0
+> （[提案 0009](changes/0009-project-parent-entry.md)，路径 A：DSH 原生设置表单）；`R-11` 会话交接
+> （`R-12` 详情子页候选后置）顺延。
 
-**候选（不占号，用户提出或闭环完成后再评估）**：`cordis.patch.yml` 的 `config` 写默认父目录、
+**候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、
 创建完成后「打开目录」、自定义模板目录、
 面板状态记忆、项目详情页的结构 / 流程可视化（右栏新 tab 类型）；
 **仓库级技能 `.agents/skills/dsh-plugin-project-init` 降为入口说明**（上级仓变更，需用户同意后再做，

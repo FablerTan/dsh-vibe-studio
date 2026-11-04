@@ -63,9 +63,9 @@ function EmptyState(props) {
   const title = kind === 'no-parent' ? '还没配置项目目录' : '还没有被管理的项目'
   const body = kind === 'no-parent'
     ? h(Fragment, null,
-      '在 profile 的 ', h('code', { style: styles.code }, 'cordis.patch.yml'),
-      ' 里给本插件加上 ', h('code', { style: styles.code }, 'config.projectParent'),
-      '（绝对路径）；重启该 profile 的 GUI 后点「刷新」。已经建好的项目也可以先用「纳管已有项目」接进来，',
+      '在左栏「插件」页打开本插件（', h('code', { style: styles.code }, 'dsh-vibe-studio'),
+      '）的配置，填「项目父目录」（', h('code', { style: styles.code }, 'config.projectParent'),
+      '，绝对路径）；保存后立即生效，回到这里点「刷新」。已经建好的项目也可以先用「纳管已有项目」接进来，',
       '接进来的项目会出现在「最近」里。')
     : h(Fragment, null,
       '「被管理」的唯一依据是项目里有 ', h('code', { style: styles.code }, 'vibe-studio.json'),

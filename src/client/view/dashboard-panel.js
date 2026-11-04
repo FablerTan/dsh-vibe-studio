@@ -38,8 +38,8 @@ function DashboardPanel(props) {
     : h('div', { style: styles.metaLine },
       data.parent === null
         ? (data.projects.length > 0
-          ? '未配置扫描目录（config.projectParent）；下面是最近创建 / 纳管的项目'
-          : '未配置扫描目录（config.projectParent）')
+          ? '未配置扫描目录（config.projectParent；可在「插件」页配置）；下面是最近创建 / 纳管的项目'
+          : '未配置扫描目录（config.projectParent；可在「插件」页配置）')
         : '扫描目录：' + data.parent,
       data.projects.length > 0 ? ' · ' + data.projects.length + ' 个项目' : '',
     )

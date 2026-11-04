@@ -52,14 +52,14 @@ function CreateFormSection(props) {
         ? h('div', { style: styles.readonlyRow },
           h('span', { style: styles.fieldLabel }, '目标位置'),
           h('div', { style: styles.mono }, targetPreviewOf(form, wizard.configuredParent)),
-          h('span', { style: styles.fieldHint }, '父目录取自 profile 配置（config.projectParent）；目录名 = 项目名称。'),
+          h('span', { style: styles.fieldHint }, '父目录取自「插件」页里的配置（config.projectParent，保存立即生效）；目录名 = 项目名称。'),
         )
         : h(Field, {
           field: 'parent',
           label: '目标位置（父目录绝对路径）',
           value: form.parent,
           placeholder: '/Users/me/projects',
-          hint: 'profile 里没有配置 config.projectParent 时必须填；父目录必须已存在。',
+          hint: '可以在左栏「插件」页给本插件配置项目父目录；没配置时必须在这里填绝对路径（父目录必须已存在）。',
           onChange: (value) => wizard.setField('parent', value),
         }),
       h(Toggle, {

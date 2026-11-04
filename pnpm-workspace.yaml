@@ -1,0 +1,5 @@
+# 本插件是单包（不从属仓库工作区），这里只放 pnpm 11 的安装行为开关：
+# 通过 link: 从仓库目录加载时，配置 schema 库由 DSH profile 的模块解析指向宿主副本（peerDependencies），
+# 探针从仓库根 node_modules 的共享副本解析；插件目录本身**不安装**任何依赖（PROFILES.md 的共享依赖农场约定）。
+autoInstallPeers: false
+verifyDepsBeforeRun: false

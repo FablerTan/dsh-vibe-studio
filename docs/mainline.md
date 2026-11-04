@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.9.0（2026-11-04，skills 选择落地）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制均已落地**
+> 版本基线：v0.10.0（2026-11-04，projectParent 配置入口落地）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口均已落地**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
 > 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
 > （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
@@ -33,7 +33,9 @@ v0.7.0 落地纳管子页（候选目录 → 差异预览 → 零覆盖补齐，
 2026-11-04 用户指定「新增 Obsidian 插件模板（参考 `obsidian-plugin/skills/plugin-scaffold`）+
 创建 / 纳管时选择 skills」→ 拆成 `R-3` / `R-4` 两份提案：[0007](changes/0007-multi-template-engine.md)
 （模板元数据 + Obsidian 模板，v0.8.0 已实施）、[0008](changes/0008-skills-catalog.md)（skills 选择 / 复制，
-v0.9.0 已实施；纳管合并策略按 B 加强版，见 D19）。
+v0.9.0 已实施；纳管合并策略按 B 加强版，见 D19）。同日用户指定「添加一个配置项目父目录
+（`config.projectParent`）的入口，入口放在插件启用页面」→ 按豁免项实施 `R-16` / v0.10.0
+（[提案 0009](changes/0009-project-parent-entry.md)，路径 A：DSH 原生设置表单，见 D21）。
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
 纳管子页 + 项目详情子页。
 
@@ -77,6 +79,9 @@ host 只经 `ctx` 服务与 `node:` 内置模块；两半身**不互相 import**
 
 **INV-4 零外部运行时依赖。**
 host 只用 `node:` 内置模块；`lib/` 必须自包含；确需新增依赖先写提案说明理由与替代方案。
+唯一例外（2026-11-04，D21 / 提案 0009）：配置 schema 用**宿主自带的** `@deepseek-ai/schemastery`，
+在 `package.json` 的 `peerDependencies` 声明、由 profile 模块解析指向宿主副本，**不打包进产物、
+不安装第三方依赖**；取不到时插件降级为「无 Config」。
 
 **INV-5 副作用只在用户点击后发生。**
 项目清单 / 详情 / `plan` / 检查只读；`apply`（创建或补齐）必须发生在用户明确确认计划之后，
@@ -151,6 +156,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D18 | **模板元数据驱动多模板**：每个模板目录带 `template.json`（label / description / 变量默认值 / skills 落点），引擎读取但**不安装**进项目；模板差异不进引擎分支，通用变量（className / version / minAppVersion / author / description / isDesktopOnly / 年份 / 日期）由引擎派生。 | 2026-11-04，`R-3` 新增 Obsidian 模板（[提案 0007](changes/0007-multi-template-engine.md)，v0.8.0 已实施） |
 | D19 | **skills 安装与纳管合并（B 加强版）**：技能资产随插件（`src/assets/skills/**` + `catalog.json`），按模板声明落点复制（排除 `data/cache`；Obsidian 另外建 `.dsh/skills` 相对链接），文件零覆盖；纳管**已有 manifest** 的项目默认不动 manifest，仅在用户显式勾选时合并 `skills`（计划标 `update`，摘要覆盖）。 | 2026-11-04，用户选定 B 加强版（[提案 0008](changes/0008-skills-catalog.md)，v0.9.0 已实施） |
 | D20 | **纳管预览参数化**：`GET /project` 增加只读查询参数 `template` / `skills` / `mergeManifest`，让「预览的摘要」与「apply 的摘要」用同一份输入（避免 PLAN_STALE）；路由集合仍 5 条，不新增预览端点 | 2026-11-04，R-4 技能预览需要（提案 0008）；理由：预览与执行必须是同一份计划 |
+| D21 | **配置入口 = DSH 原生设置表单**：`config.projectParent` 的入口放在「插件」页（`plugins.bundle.config`，key = bundle 包名）；host 导出 `Config`（`projectParent: z.string().volatile()`）并声明「自带配置页面」（`settings.configure({auto:false})`），client 经 `ctx.configForms` 读写——保存写回当前 profile 的 Cordis patch，volatile 由 Loader 就地提交，**无需重启 GUI**。不新增插件私有配置文件 / 路由，不产生第二配置来源；`@deepseek-ai/schemastery` 是宿主提供库（peerDependencies，不打包，INV-4 例外）。 | 2026-11-04，R-16（[提案 0009](changes/0009-project-parent-entry.md)）；理由：用户指定入口位置，且只有原生表单既在插件页、又只写 profile 的 `config.projectParent` |
 
 ## 5. 走偏红线（做了就要退回）
 
@@ -184,7 +190,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   切语言文案即时更新；执行前必须出现计划与文件树。
   当前主页看板（R-8）、创建子页（R-9）与纳管子页（R-10）的注册契约（`main` key = `sidebar.panellist` id）、
   信封解析 / 错误码、空态判定、计划 / 任务 Model、创建与纳管全流程（含预览零写请求、apply 带摘要、
-  计划不可用 / 计划过期的失败态）与降级，由 `scripts/probe-client.mjs` 断言（57 项，含假 React 渲染），
+  计划不可用 / 计划过期的失败态 / 「插件」页配置卡片）与降级，由 `scripts/probe-client.mjs` 断言（78 项，含假 React 渲染），
   纳入 `pnpm check`；client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
 - **一致性**：面板与 `project_init` 工具对同一输入给同一结论（同一 operation 层，INV-7）。
 - **会话交接**：执行结束能创建绑定项目目录的会话并投递结构化交接；失败时交接含失败阶段与原始 stderr。

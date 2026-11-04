@@ -19,6 +19,19 @@ const PAGE_HOME = 'home'
 const PAGE_CREATE = 'create'
 const PAGE_ADOPT = 'adopt'
 
+/**
+ * 配置命名空间 = profile 里本插件的行 id（`cordis.patch.yml` 的 `insert.id` = 包名 = bundle 包名），
+ * 也就是 DSH 设置服务的 settings namespace；「插件」页里的配置卡片按它读写 `config.projectParent`。
+ * 改这里必须同步 `cordis.patch.yml` 的 id（两处不相等时配置卡片静默不出现）。
+ */
+const CONFIG_NAMESPACE = 'dsh-vibe-studio'
+
+/** 「插件」页里本 bundle 的配置座位（keyed，key = bundle 包名）。 */
+const CONFIG_SLOT = 'plugins.bundle.config'
+
+/** 配置字段名（与 host `Config` schema 一一对应，DSH 设置表单按字段写 profile 配置）。 */
+const CONFIG_FIELD = 'projectParent'
+
 /** 左栏入口显示名（宿主用它做可见文字 / 无障碍名 / 收起态提示）。 */
 function panelLabel() {
   return '工作台'

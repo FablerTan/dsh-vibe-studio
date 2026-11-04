@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
-import { apply, name } from '../src/index.js'
+import { apply, Config, name } from '../src/index.js'
 import { createLogBuffer } from '../src/host/model/log-buffer.js'
 import { createJobTable } from '../src/host/model/job-table.js'
 import { MANIFEST_FILENAME, readManifest } from '../src/host/model/manifest.js'
@@ -78,11 +78,11 @@ function fakeSubprocess() {
   }
 }
 
-/** 起一个装配好的 host（返回路由表与 ctx）。 */
-function boot({ projectParent, subprocess } = {}) {
+/** 起一个装配好的 host（返回路由表与 ctx）。config 用来模拟 volatile 配置引用。 */
+function boot({ projectParent, subprocess, config } = {}) {
   const webServer = fakeWebServer()
   const ctx = fakeCtx({ webServer, subprocess })
-  apply(ctx, projectParent === undefined ? {} : { projectParent })
+  apply(ctx, config === undefined ? (projectParent === undefined ? {} : { projectParent }) : config)
   return { ctx, routes: webServer.routes }
 }
 
@@ -818,6 +818,82 @@ console.log('11. 最近项目回退发现（R-15）')
   assert.equal(created.length, 1)
   assert.notEqual(created[0].recent, true)
   ok('已配置扫描目录时缓存只做去重补充（同一项目不会出现两次）')
+}
+
+console.log('12. 插件配置入口（config.projectParent，v0.10.0）')
+{
+  // 配置 schema：DSH 设置服务据此生成「插件」页的配置表单（只有 projectParent 一个字段）。
+  assert.ok(Config !== undefined, '应导出 Config schema（探针需要仓库根 node_modules 的 @deepseek-ai/schemastery 共享副本，见 PROFILES.md）')
+  const validated = Config['~standard'].validate({ projectParent: parent })
+  const field = validated.value.projectParent
+  // 带 volatile 扩展的 schemastery 把字段解析成 { get() } 引用；没有扩展时就是普通字符串。
+  const readField = typeof field === 'object' && field !== null && typeof field.get === 'function' ? field.get() : field
+  assert.equal(readField, parent)
+  assert.ok(JSON.stringify(Config.toJSON()).includes('projectParent'))
+  ok('导出 Config schema：projectParent 按字符串校验、可序列化给设置表单（volatile 引用按 .get() 读）')
+
+  // volatile 字段在运行时是 { get() } 引用：Loader 只管提交新值，插件每次读取都要看最新值。
+  const scoped = join(root, 'config-parent')
+  const other = join(root, 'config-parent-b')
+  await mkdir(scoped)
+  await mkdir(other)
+  let current = scoped
+  const live = { get: () => current }
+  const { routes } = boot({ config: { projectParent: live } })
+  const first = await call(routeAt(routes, '/dsh-vibe-studio/projects'))
+  assert.equal(first.body.value.parent, scoped)
+
+  current = other
+  const second = await call(routeAt(routes, '/dsh-vibe-studio/projects'))
+  assert.equal(second.body.value.parent, other)
+  ok('volatile 配置实时生效：改 .get() 返回的值后，下一次 /projects 就按新目录扫描（无需重启）')
+
+  // 配置目录是创建 / 纳管的落点约束：实时值变化后，落点也随新目录判定。
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const outside = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'outside-demo', displayName: '越界演示', parent: scoped } },
+  })
+  assert.equal(outside.status, 400)
+  assert.equal(outside.body.error.code, 'INVALID_INPUT')
+  const inside = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'inside-demo', displayName: '目录内演示', parent: other } },
+  })
+  assert.equal(inside.status, 202)
+  ok('目标父目录跟着实时配置走：配置目录之外 plan 400，之内 202')
+
+  // 自带页面的插件要让设置服务别自动生成一页（DSH 设置契约），设置服务缺失时静默降级。
+  let presentation = null
+  const settingsCtx = {
+    logger: () => ({ warn() {} }),
+    fiber: {},
+    effect: (callback) => {
+      callback()
+      return () => {}
+    },
+    inject: (names, callback) => {
+      if (names.includes('settings')) {
+        callback({
+          settings: {
+            configure(policy, fiber) {
+              presentation = { policy, fiber }
+              return () => {}
+            },
+          },
+          effect: (callback) => {
+            callback()
+            return () => {}
+          },
+        })
+      }
+      return { dispose() {} }
+    },
+  }
+  apply(settingsCtx, {})
+  assert.deepEqual(presentation.policy, { auto: false })
+  assert.equal(presentation.fiber, settingsCtx.fiber)
+  ok('有 settings 服务时声明「自带配置页面」（auto:false）；缺服务时 apply 不抛（降级）')
 }
 
 console.log('')

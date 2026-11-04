@@ -1506,5 +1506,137 @@ console.log('18. 没配扫描目录也显示最近项目（R-15）')
   globalThis.fetch = originalFetch
 }
 
+console.log('19. 「插件」页配置入口（config.projectParent，v0.10.0）')
+{
+  // —— Model：取值 / 校验 / 写操作形状（只依赖设置服务契约，不碰宿主文件）——
+  assert.equal(internals.CONFIG_NAMESPACE, 'dsh-vibe-studio')
+  assert.equal(internals.CONFIG_SLOT, 'plugins.bundle.config')
+  assert.equal(internals.CONFIG_FIELD, 'projectParent')
+  assert.equal(internals.configParentOf({ status: 'ready', value: { projectParent: ' /tmp/x ' } }), '/tmp/x')
+  assert.equal(internals.configParentOf(null), '')
+  assert.equal(internals.configStatusOf({ status: 'unavailable' }), 'unavailable')
+  assert.equal(internals.configStatusOf({ status: 'loading' }), 'loading')
+  assert.equal(internals.parentPathIssueOf('rel').ok, false)
+  assert.equal(internals.parentPathIssueOf('/abs').value, '/abs')
+  assert.deepEqual(internals.saveParentOpsOf('/abs'), [{ op: 'set', path: ['projectParent'], value: '/abs' }])
+  assert.deepEqual(internals.clearParentOpsOf(), [{ op: 'unset', path: ['projectParent'] }])
+  ok('配置 Model：命名空间 / 字段 / 取值 / 绝对路径校验 / set 与 unset 写操作')
+
+  // —— 注册：只在宿主暴露配置命名空间时进 plugins.bundle.config（key = bundle 包名）——
+  const readySnapshot = { status: 'ready', value: { projectParent: '/tmp/vibe-projects' }, writable: true, revision: 7 }
+  const form = {
+    snapshot: readySnapshot,
+    calls: [],
+    getSnapshot() { return this.snapshot },
+    subscribe() { return () => {} },
+    mutate(ops, revision) {
+      this.calls.push({ ops, revision })
+      return Promise.resolve(true)
+    },
+  }
+  // 渲染用同一套 hook 运行器：组件里的 h / hooks 必须来自 harness runtime（与前面各节一致）。
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const registered = []
+  const slots = {
+    register(options, component) {
+      registered.push({ options, component })
+      return () => {}
+    },
+    inject(name, callback) {
+      const dispose = callback()
+      return typeof dispose === 'function' ? dispose : () => {}
+    },
+  }
+  let watched = null
+  const configForms = {
+    get(namespace) {
+      assert.equal(namespace, internals.CONFIG_NAMESPACE)
+      return form
+    },
+    whileServed(namespaces, register) {
+      watched = namespaces
+      return register()
+    },
+  }
+  view.apply({
+    slots,
+    logger: () => ({ warn() {} }),
+    inject(names, callback) {
+      if (names.includes('configForms')) {
+        callback({ configForms, slots, effect: (fn) => { fn(); return () => {} } })
+      }
+      return { dispose() {} }
+    },
+  })
+  assert.deepEqual(watched, ['dsh-vibe-studio'])
+  const entry = registered.find((item) => item.options.name === 'plugins.bundle.config')
+  assert.ok(entry !== undefined, '缺少 plugins.bundle.config 注册')
+  assert.equal(entry.options.key, 'dsh-vibe-studio')
+  const face = entry.options.inject()
+  assert.equal(face.form, form)
+  assert.equal(typeof entry.component, 'function')
+  ok('注册到「插件」页 plugins.bundle.config：key = bundle 包名，注入面带设置服务的配置 form')
+
+  // —— 渲染 + 交互：当前值 → 编辑 → 保存 → 清除（写操作交给设置服务）——
+  const card = h(entry.component, { view: 'page', form })
+  const renderCard = () => harness.render(card)
+  let nodes = flatten(await settle(harness, renderCard))
+
+  const inputOf = () => nodes.find((node) => node.type === 'input' && node.props['data-vibe-config-input'] === 'projectParent')
+  assert.equal(inputOf().props.value, '/tmp/vibe-projects')
+  assert.equal(inputOf().props.disabled, false)
+  inputOf().props.onChange({ target: { value: '/tmp/new-projects' } })
+  nodes = flatten(await settle(harness, renderCard))
+  buttonByLabel(nodes, '保存').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderCard, 20))
+  assert.deepEqual(form.calls[0], {
+    ops: [{ op: 'set', path: ['projectParent'], value: '/tmp/new-projects' }],
+    revision: 7,
+  })
+  assert.ok(textOf(nodes).includes('已保存：项目父目录 = /tmp/new-projects'), '实际渲染：' + textOf(nodes))
+  buttonByLabel(nodes, '清除配置').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderCard, 20))
+  assert.deepEqual(form.calls[1].ops, [{ op: 'unset', path: ['projectParent'] }])
+  assert.ok(textOf(nodes).includes('已清除'))
+  ok('配置卡片：显示当前值 → 保存发出 set（带 revision）→ 清除发出 unset，反馈文案可见')
+
+  // —— 非法输入不发写请求；loading / unavailable 有可读降级文案 ——
+  const before = form.calls.length
+  inputOf().props.onChange({ target: { value: 'relative/path' } })
+  nodes = flatten(await settle(harness, renderCard))
+  const saveButton = buttonByLabel(nodes, '保存')
+  saveButton.props.onClick()
+  nodes = flatten(await settle(harness, renderCard))
+  assert.equal(form.calls.length, before)
+  assert.ok(textOf(nodes).includes('必须是绝对路径'))
+  for (const snapshot of [
+    { status: 'loading', writable: false, revision: undefined, value: undefined },
+    { status: 'unavailable', writable: false, revision: undefined, value: undefined },
+  ]) {
+    const harnessCase = createRuntime()
+    const caseForm = { getSnapshot: () => snapshot, subscribe: () => () => {}, mutate: () => Promise.resolve(false) }
+    const tree = await settle(harnessCase, () => harnessCase.render(harnessCase.runtime.createElement(entry.component, { view: 'page', form: caseForm })))
+    assert.ok(textOf(flatten(tree)).includes(snapshot.status === 'loading' ? '正在读取插件配置' : '没有提供本插件的配置表单'))
+  }
+  ok('非法路径不写配置（只提示）；loading / unavailable 两态都有可读文案')
+
+  // —— 降级：没有 configForms 服务（旧宿主）/ 没有 slots.inject 时不注册空卡片、也不抛 ——
+  const fallback = []
+  client.apply({
+    slots: {
+      register(options) {
+        fallback.push(options.name)
+        return () => {}
+      }
+    },
+    logger: () => ({ warn() {} }),
+  })
+  assert.equal(fallback.includes('plugins.bundle.config'), false)
+  assert.doesNotThrow(() => client.apply({ inject: () => { throw new Error('no configForms') } }))
+  ok('缺 configForms / 注入失败：不注册空配置卡片、apply 不抛（降级不致命）')
+}
+
 console.log('')
 console.log('✔ client probe 通过：' + passed + ' 项断言')

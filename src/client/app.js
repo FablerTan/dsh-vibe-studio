@@ -105,6 +105,45 @@ function optionalService(ctx, serviceName) {
   return undefined
 }
 
+/**
+ * 注册「插件」页里本 bundle 的配置卡片（config.projectParent 的入口）。
+ *
+ * 座位是 `plugins.bundle.config`（keyed，key = bundle 包名）；配置值 / 写队列来自 DSH 设置服务
+ * （ctx.configForms），所以只在宿主真的暴露本插件配置命名空间时注册（whileServed），旧宿主
+ * 不会多出一块空卡片。configForms 是可选服务：晚到也接得住，拿不到就静默跳过。
+ */
+function registerConfigCard(ctx, slots) {
+  if (typeof ctx.inject !== 'function') return
+  try {
+    ctx.inject(['configForms'], (scope) => {
+      try {
+        const configForms = optionalService(scope, 'configForms')
+        if (configForms === undefined || typeof configForms.get !== 'function') return
+        const form = configForms.get(CONFIG_NAMESPACE)
+        const register = () => slots.inject(CONFIG_SLOT, () => slots.register({
+          name: CONFIG_SLOT,
+          key: CONFIG_NAMESPACE,
+          inject: () => ({ form }),
+        }, ProjectParentCard))
+        if (typeof configForms.whileServed === 'function') {
+          const stop = configForms.whileServed([CONFIG_NAMESPACE], register)
+          if (typeof scope.effect === 'function') {
+            scope.effect(() => stop, 'dsh-vibe-studio: config card')
+            return
+          }
+          stop()
+          return
+        }
+        register()
+      } catch (error) {
+        warnOf(ctx, '注册插件配置卡片失败（降级，不致命）:', error)
+      }
+    })
+  } catch (error) {
+    warnOf(ctx, '注入 configForms 失败（降级，不致命）:', error)
+  }
+}
+
 /** 主面板与左栏入口的 key / id 必须相等，这里集中注册。 */
 function registerPanel(slots) {
   if (typeof slots.inject === 'function') {
@@ -134,6 +173,7 @@ const exportsObject = {
       } catch (error) {
         warnOf(ctx, '注册工作台失败（降级，不致命）:', error)
       }
+      registerConfigCard(ctx, slots)
     } catch (error) {
       warnOf(ctx, '工作台装配失败（降级，不致命）:', error)
     }
@@ -145,6 +185,17 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     PANEL_KEY,
     PANEL_ORDER,
     ROUTE_BASE,
+    CONFIG_NAMESPACE,
+    CONFIG_SLOT,
+    CONFIG_FIELD,
+    configParentOf,
+    configStatusOf,
+    parentPathIssueOf,
+    saveParentOpsOf,
+    clearParentOpsOf,
+    configMessageOf,
+    registerConfigCard,
+    ProjectParentCard,
     PAGE_HOME,
     PAGE_CREATE,
     PAGE_ADOPT,

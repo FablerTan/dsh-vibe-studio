@@ -3,10 +3,12 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.9.0（2026-11-04，skills 选择落地）；
+> 版本基线：v0.10.0（2026-11-04，projectParent 配置入口落地）；
 > v0.8.0 起 `src/assets/templates/<id>/` 可带 `template.json` 元数据（引擎读取、不安装进项目，D18），
 > 已落地 `dsh-plugin` 与 `obsidian-plugin` 两个模板；v0.9.0 起 `src/assets/skills/` 提供可复制技能包与
-> `catalog.json`，引擎按模板落点复制并（Obsidian）建 `.dsh/skills` 相对链接（D19）。
+> `catalog.json`，引擎按模板落点复制并（Obsidian）建 `.dsh/skills` 相对链接（D19）；v0.10.0 起 host 导出
+> `Config`（`projectParent` volatile）供 DSH 设置服务生成表单，client 在 `view/settings-card.js` 画
+> 「插件」页的配置卡片（`plugins.bundle.config`，经 `ctx.configForms` 读写 profile 配置，D21）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
@@ -32,7 +34,7 @@ dsh-vibe-studio/
 ├── package.json          # 包元数据；main / exports 指向 src/（接构建后改指 lib/）
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── src/                  # 手写源码（唯一源码位置）
-│   ├── index.js          # host 组合根：export name + apply(ctx)
+│   ├── index.js          # host 组合根：export name + apply(ctx) + Config（projectParent schema，D21）
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
 │   │   ├── templates/    # 项目模板：<template-id>/（占位符变量 + template.json 元数据，由引擎渲染）
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
@@ -42,9 +44,9 @@ dsh-vibe-studio/
 │   │   ├── controller/   # C：http.js（信封/请求体）· routes.js（5 条路由）· operations.js（operation 层）
 │   │   └── model/        # M：manifest · discover（含未纳管候选）· recent-store（最近项目缓存）· template（含元数据）· template-variables · skills（技能目录 / 展开）· plan · apply · git · job-table · log-buffer · errors
 │   └── client/           # client 半身（v0.6.0 起，MVVM 分层；由 scripts/build-client.mjs 拼装）
-│       ├── model/        # M：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 任务
+│       ├── model/        # M：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 插件配置表单 · 任务
 │       ├── viewmodel/    # VM：job-tracker（任务轮询）· useDashboard（主页）· useCreateWizard · useAdoptWizard
-│       ├── view/         # V：theme · components · dashboard-panel · create-panel · adopt-panel
+│       ├── view/         # V：theme · components · dashboard-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
 │       └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
@@ -59,8 +61,8 @@ dsh-vibe-studio/
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
-│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面与引擎（31 项断言）
-│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（61 项断言）
+│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema（48 项断言）
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（78 项断言，含配置卡片）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore

@@ -4,15 +4,17 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.9.0 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.10.0 projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
 > **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
-> + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**，
-> 由 `scripts/probe-host.mjs` 的 44 项断言覆盖；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
+> + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
+> + **配置入口**（host 导出 `Config`（`projectParent` volatile），client 在「插件」页 `plugins.bundle.config` 画配置卡片；
+> 保存写回 profile 的 `config.projectParent` 并立即生效），
+> 由 `scripts/probe-host.mjs` 的 48 项断言覆盖；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
 > 左栏「工作台」入口、项目卡片看板（最近处理过的项目带「最近」标记）、
 > **创建子页**（模板下拉 + 技能多选 → 填表 → 计划预览 → 执行日志 / 取消）与
 > **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills），
-> 由 `scripts/probe-client.mjs` 的 73 项断言覆盖（含创建 / 纳管 / 模板与技能全流程的假 React 渲染）。
+> 由 `scripts/probe-client.mjs` 的 78 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片全流程的假 React 渲染）。
 > client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本 `scripts/build-client.mjs` 拼装成 `lib/client.js`
 > （随源码提交）。项目详情子页与会话交接在 R-12 / R-11。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
@@ -87,6 +89,12 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 进入主页看板：项目卡片列出显示名 / 模板与 id / 绝对路径 / 状态（就绪 · 需修复）；无项目时给
 「没配扫描目录」或「还没有被管理的项目」两种引导；读取失败给错误说明与「重试」，不白屏。
 
+**配置项目父目录**：左栏「插件」→ 打开 `dsh-vibe-studio` → 本 bundle 页面里的
+**「项目父目录（config.projectParent）」**卡片填绝对路径 → **保存**（写回当前 profile 的
+Cordis patch，volatile 就地生效，**不用重启 GUI**）；「清除配置」把该字段从 profile 配置里
+`unset`。入口就是 DSH 的插件启用页（`plugins.bundle.config`，key = bundle 包名；
+host 侧为 `Config` schema，见提案 0009 / D21）。
+
 右上角**新建项目**进入创建子页（R-9 / R-4）：**选模板**（默认 DSH 插件；可选 Obsidian 插件，生成其构建配置与
 docs 骨架）→ **选技能**（可选；按模板过滤，勾选后复制进项目）→ 填项目名称 / 显示名称（配了 `config.projectParent` 时目标位置按「父目录 + 项目名称」预览，
 没配则填父目录绝对路径）→ 是否启用 git → **生成计划**（只读，`plan` 任务）→ 看到目标目录、模板、
@@ -106,8 +114,9 @@ manifest.skills」并**重新生成预览**（计划改标 `update`）→ **确�
 不入库、可重建），回到主页即可看到卡片（带「最近」标记）与一句完成提示；**即使 profile 里没配
 `config.projectParent`、或项目不在扫描目录下，也能看到刚处理过的项目**，重启 GUI 后仍在。
 缓存只是"发现入口"，卡片仍要求项目里有合法 `vibe-studio.json`（唯一锚点，INV-10）——
-manifest 被删掉的项目会自动从清单与缓存里清掉。想让所有项目长期列在主页，仍需配置
-`config.projectParent` 让扫描目录全量扫描（之前已经建好、又不想重新创建的项目，用「纳管已有项目」接一次即可进入最近项目）。
+manifest 被删掉的项目会自动从清单与缓存里清掉。想让所有项目长期列在主页，配置
+`config.projectParent` 让扫描目录全量扫描即可——在「插件」页的配置卡片里填一次就行
+（之前已经建好、又不想重新创建的项目，用「纳管已有项目」接一次即进入最近项目）。
 
 host 侧 5 条路由同样可直接调用：
 
@@ -134,8 +143,10 @@ curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/state?job=<jobId>"
 curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/cancel -d '{"jobId":"<jobId>"}'
 ```
 
-**父目录**：在 profile 里给本插件行加 `config.projectParent`（绝对路径），或每次请求用
-`input.parent` 显式给出（配了 `projectParent` 时 `input.parent` 必须落在它之内）。
+**父目录**：推荐在左栏「插件」页打开 `dsh-vibe-studio`，在「项目父目录（config.projectParent）」
+卡片里填绝对路径 → **保存**（写回当前 profile 的 Cordis patch，volatile 就地生效，**不用重启 GUI**；
+「清除配置」回到未配置）。也可以按老办法手改 profile 里本插件行的 `config.projectParent`，
+或每次请求用 `input.parent` 显式给出（配了 `projectParent` 时 `input.parent` 必须落在它之内）。
 两种都没给时一律 `INVALID_INPUT`——**不猜落点**（INV-5）。
 
 ## 激活
@@ -174,9 +185,9 @@ dsh-vibe-studio/
 │   │   ├── controller/   # http.js（信封 / 请求体）· routes.js（5 条路由）· operations.js（operation 层）
 │   │   └── model/        # manifest · discover · recent-store（最近项目缓存）· template（含元数据）· template-variables（变量派生）· skills（技能目录）· plan · apply · git · job-table · log-buffer · errors
 │   ├── client/           # client 半身（MVVM 分层，v0.6.0 起）
-│   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 任务
+│   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 插件配置表单 · 任务
 │   │   ├── viewmodel/    # hooks：job-tracker（任务轮询）· useDashboard · useCreateWizard · useAdoptWizard
-│   │   ├── view/         # 组件与样式：theme · components · dashboard-panel · create-panel · adopt-panel
+│   │   ├── view/         # 组件与样式：theme · components · dashboard-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
 │   │   └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
@@ -190,7 +201,7 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（44 / 73 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（48 / 78 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
@@ -226,6 +237,21 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.10.0**（2026-11-04）：**projectParent 配置入口**（R-16；用户指定「添加一个配置项目父目录
+  （config.projectParent）的入口，入口放在插件启用页面」，按 AGENTS.md §2 第 9 条豁免项直接实施，
+  提案见 [docs/changes/0009](docs/changes/0009-project-parent-entry.md)）。host 入口
+  `src/index.js` 导出 `Config`（`projectParent: z.string().volatile()`，`createRequire` 软取宿主自带的
+  `@deepseek-ai/schemastery`、取不到则降级为无 `Config`），并在可选 `settings` 服务里声明
+  `configure({auto:false})`（本插件自带配置页面）；`normalizeConfig` 改为每次读最新值的 getter，
+  所以保存后**下一次 `/projects` 就按新目录扫描**、无需重启 GUI。client 新增
+  `model/settings-form.js`（取值 / 绝对路径校验 / set 与 unset 写操作）与
+  `view/settings-card.js`（加载 / 不可用 / 就绪三态；保存 / 清除 / 反馈），由 `app.js` 在
+  `plugins.bundle.config` 注册（key = bundle 包名 `dsh-vibe-studio`，`whileServed` 只在宿主暴露
+  命名空间时出现），经 `ctx.configForms` 读写 profile 的 `config.projectParent`（写盘与重载由
+  DSH 设置服务 / 配置编辑器负责，不新增私有配置文件与路由）；主页空态 / 创建 / 纳管的
+  「没配目录」提示改为指向该入口。`@deepseek-ai/schemastery` 以 `peerDependencies` 声明（宿主提供、
+  不打包，INV-4 例外 / D21）。host 探针 48 项、client 探针 78 项断言；
+  **实机验收待用户重启该 profile 的 GUI 后按提案 0009 §8 走一遍**。
 - **v0.9.0**（2026-11-04）：**skills 选择与复制**（R-4；用户指定「创建 / 纳管时能加 skills」并选定路径 A +
   纳管 **B 加强版**，提案见 [docs/changes/0008](docs/changes/0008-skills-catalog.md)）。新增内容资产
   `src/assets/skills/`（vendor 4 个 Obsidian 技能，排除 `data/cache` / `node_modules`）+ `catalog.json`
