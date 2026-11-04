@@ -19,7 +19,8 @@
 产品愿景确立（2026-11-04 用户口述，见 [product-vision.md](../product-vision.md)）后，
 首个切片 [0002](0002-project-anchor-and-scaffold-engine.md)（项目锚点 + 脚手架引擎 + 数据面，
 对应 `R-2` / `R-5` / `R-6` / `R-7`）当日选路 **A** 并实施为 v0.4.0：
-自动化验收（`scripts/probe-host.mjs` 24 项断言）通过，**实机待用户重启 profile 的 GUI 验证**。
+自动化验收（`scripts/probe-host.mjs` 24 项断言）与**实机闭环验收**（重启 desktop profile GUI 后
+`projects` 200、`plan` 零写入、`apply` 落 7 文件 + git init + hook、纳管幂等、错误码稳定）均通过。
 工程底座（v0.1.0 ~ v0.3.1）按纪律直接落地，未开提案；更名与愿景文档由用户当轮明确指定，
 属 [AGENTS.md](../../AGENTS.md) §2 第 9 条的豁免项，不占 `R-<n>`。
 
@@ -31,7 +32,7 @@
 | 编号 | 提案 | 状态 |
 |---|---|---|
 | [0001](0001-host-endpoints-and-job-runner.md) | host 四端点契约 + 任务运行器（`R-1`） | rejected（⏸ 暂缓：用户 2026-11-04「暂时不做」，内容保留；数据面由 0002 取代，进程层事实见其 §11 修订） |
-| [0002](0002-project-anchor-and-scaffold-engine.md) | 项目锚点 + 脚手架引擎 + 数据面（`R-2` / `R-5` / `R-6` / `R-7`） | approved（2026-11-04 用户选路径 A；已实施 v0.4.0，自动化验收通过，**实机待重启 profile GUI 验证**） |
+| [0002](0002-project-anchor-and-scaffold-engine.md) | 项目锚点 + 脚手架引擎 + 数据面（`R-2` / `R-5` / `R-6` / `R-7`） | **done**（2026-11-04 选路径 A 并实施 v0.4.0；自动化 24 项断言 + 实机闭环验收均通过） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

@@ -1,5 +1,5 @@
 ---
-status: approved       # draft | approved | done | rejected（2026-11-04 用户选定路径 A 并批准实施）
+status: done           # draft | approved | done | rejected（2026-11-04 实施并实机验收通过）
 created: 2026-11-04
 approved: 2026-11-04   # 用户「按你推荐的来」→ 路径 A + §9 全部建议默认值
 scope: src/host/**, src/assets/templates/dsh-plugin/, scripts/probe-host.mjs, package.json
@@ -295,5 +295,16 @@ curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/state?job=<id>"
 `inject` 回调整体 try/catch 并记 warn；探针补 2 条回归用例（严格 get / Proxy 属性抛错时仍须注册 5 条路由），
 断言 22 → 24。教训：**假 ctx 与真实 Cordis 的差异要当契约测**，装配路径必须有真实运行时回归。
 
-遗留项：实机复验（用户重启 profile GUI 后 curl）；Obsidian 模板（R-3）、skills catalog（R-4）、
-面板 UI（R-8 ~ R-12）。
+**2026-11-04 实机验收（通过，提案置 done）**：重启 desktop profile GUI 后
+`GET /dsh-vibe-studio/projects` → 200 信封（未配父目录时 `parent:null` + 一条可读警告）；
+完整闭环在临时父目录跑通：
+
+- `plan(create)` → `done`，目标目录**未被创建**（只读，INV-5 成立）；`digest` 与 `createdAt` 可取。
+- `apply(create, planDigest+createdAt)` → `done`，`changed: 7`（6 个模板文件 + manifest），
+  逐行日志可读；`git init -b main` 成功、`.git/hooks/pre-commit` 写入（755）。
+- 生成项目：`package.json` 占位符已渲染、`vibe-studio.json` 形状正确、`git status` 显示 7 个待提交文件。
+- `plan(adopt)` 同一项目 → 全部 `skip`（零覆盖与幂等成立）；`GET /project` → `managed:true`、待写 0。
+- 错误路径：缺 `planDigest` → 400 `INVALID_INPUT`；不存在路径 → 404 `NOT_FOUND`；
+  相对父目录 → 400 `INVALID_INPUT`。
+
+遗留项：Obsidian 模板（R-3）、skills catalog（R-4）、面板 UI（R-8 ~ R-12）。

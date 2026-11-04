@@ -173,9 +173,11 @@ node scripts/probe-host.mjs   # 只跑 host 探针（假 ctx / 假 webServer / �
   逐行日志上界、取消、终态）；统一错误信封；项目锚点 `vibe-studio.json` 与发现；
   模板渲染（占位符 + 下划线隐藏文件映射）+ 计划摘要比对 + 零覆盖执行 + 幂等；
   git init 与提交前 hook 经 `ctx.subprocess`，缺服务降级；随插件分发 `dsh-plugin` 模板；
-  `scripts/probe-host.mjs`（24 项断言）纳入 `pnpm check`。**仍无面板 UI**，
-  实机验证需用户重启该 profile 的 GUI。实机首测后修复了 Cordis 可选服务查找导致路由未注册的问题
-  （`ctx.get` 默认 strict / Proxy 属性访问抛错被 fiber 吞掉），并补了 2 条回归用例。
+  `scripts/probe-host.mjs`（24 项断言）纳入 `pnpm check`。**仍无面板 UI**；
+  **实机闭环验收通过**（重启 desktop profile GUI 后：`projects` 200、`plan` 零写入、
+  `apply` 落 7 文件 + `git init` + hook、纳管零覆盖且幂等、错误码稳定）。实机首测曾修复
+  Cordis 可选服务查找导致路由未注册的问题（`ctx.get` 默认 strict / Proxy 属性访问抛错被 fiber 吞掉），
+  并补了 2 条回归用例。
 - **v0.3.1**（2026-11-04）：新增项目技能
   [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)「计划模式」——
   只做讨论、调研与文档产出（README / docs / 提案 / roadmap 登记），不写实现代码、不改装配面；

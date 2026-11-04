@@ -17,8 +17,10 @@
 - **v0.4.0 地基（提案 0002，路径 A）**：host 5 条路由（`projects` / `project` / `run` / `state` /
   `cancel`）、项目锚点 `vibe-studio.json` 与发现、模板渲染与计划摘要、零覆盖执行与幂等、
   git init 与提交前 hook（缺 `subprocess` 降级）、DSH 插件模板；`scripts/probe-host.mjs`
-  24 项断言纳入 `pnpm check`。**面板 UI 仍为零**；实机验证待用户重启 profile GUI。
-- **未开始（代码层面）**：面板、host 路由、任务运行器、agent 工具全部为零。
+  24 项断言纳入 `pnpm check`。**面板 UI 仍为零**。
+  **2026-11-04 实机闭环验收通过**（重启 desktop profile GUI 后：`projects` 200、`plan` 零写入、
+  `apply` 落 7 文件 + `git init` + hook、纳管幂等、错误码稳定）。
+- **未开始（代码层面）**：面板 UI、纳管子页、会话交接、agent 工具全部为零。
 - **R-1 暂缓（2026-11-04 用户：暂时不做、先不实现内容）**：[提案 0001](changes/0001-host-endpoints-and-job-runner.md)
   内容保留、状态 `rejected`（暂缓理由见提案 §10）。同日调研发现其进程层 API 与现状不符
   （应走 `ctx.subprocess.spawn`，不是 `ctx.shell`），且数据面设计已被
@@ -32,9 +34,9 @@
 | R-2 内容资产：DSH 插件模板 | 最小骨架（`package.json` / `cordis.patch.yml` / `AGENTS.md` / `README.md` / `.gitignore`），从 `dsh-web-client` 抽取 | 无 | ✅ 已完成（v0.4.0，随插件分发） |
 | R-3 内容资产：Obsidian 插件模板 | Obsidian 社区插件最小骨架（`manifest.json` / `main.ts` / 样式 / 构建配置） | 无 | 未立项 |
 | R-4 内容资产：skills catalog | 可复制技能目录 + `catalog.json`（id / 名称 / 说明 / 适用模板）；openspec 一类标「CLI 生成型」不复制 | 无 | 未立项 |
-| R-5 项目锚点与发现 | `vibe-studio.json` 识别、扫描、状态判定；本期只做进程内扫描（无磁盘缓存） | 无 | ✅ 已完成（v0.4.0，自动化通过；实机待验） |
-| R-6 脚手架引擎 | 模板渲染 / 计划 / 零覆盖 apply / 幂等 / `git init` / hook / manifest 写入；skills 复制待 R-4 有资产后接入 | R-2~R-5 | ✅ 已完成（v0.4.0；skills 为空数组） |
-| R-7 数据面（jobs + 端点） | 项目发现 / 计划 / 执行 / 状态 / 取消端点；`jobId` 逐行日志、错误信封 | R-5 / R-6 | ✅ 已完成（v0.4.0） |
+| R-5 项目锚点与发现 | `vibe-studio.json` 识别、扫描、状态判定；本期只做进程内扫描（无磁盘缓存） | 无 | ✅ 已完成（v0.4.0，实机验收通过） |
+| R-6 脚手架引擎 | 模板渲染 / 计划 / 零覆盖 apply / 幂等 / `git init` / hook / manifest 写入；skills 复制待 R-4 有资产后接入 | R-2~R-5 | ✅ 已完成（v0.4.0，实机验收通过；skills 为空数组） |
+| R-7 数据面（jobs + 端点） | 项目发现 / 计划 / 执行 / 状态 / 取消端点；`jobId` 逐行日志、错误信封 | R-5 / R-6 | ✅ 已完成（v0.4.0，实机验收通过） |
 | R-8 主页看板 + 两个入口 | 卡片列表 / 空态 / 新建与纳管按钮 | R-7 | 未立项 |
 | R-9 创建子页 | 填表（基础信息 / 模板 / skills / git / hook）→ 计划预览 → 执行日志 | R-6 / R-7 | 未立项 |
 | R-10 纳管子页 | 扫描既有项目 → 差异预览 → 非破坏补齐（零覆盖） | R-6 / R-9 | 未立项 |
@@ -48,7 +50,7 @@
 > 2026-11-04 产品愿景确立后重排了需求池（三页结构 + 内容资产前置）：`R-1` 暂缓保留，
 > 新能力自 `R-2` 起编号；首个切片（R-2 / R-5 / R-6 / R-7）已按
 > [提案 0002](changes/0002-project-anchor-and-scaffold-engine.md) 路径 A 实施（v0.4.0），
-> 自动化验收通过、**实机待用户重启 profile GUI 验证**；`R-3` / `R-4` 仍是内容欠账，`R-8` 起是 UI。
+> 自动化 24 项断言 + **实机闭环验收均通过**（提案置 `done`）；`R-3` / `R-4` 仍是内容欠账，`R-8` 起是 UI。
 
 **候选（不占号，用户提出或闭环完成后再评估）**：`cordis.patch.yml` 的 `config` 写默认父目录、
 最近项目 / 历史记录（本机缓存已定，D13）、创建完成后「打开目录」、自定义模板目录、
