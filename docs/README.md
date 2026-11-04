@@ -31,6 +31,8 @@
   同步本目录对应文件、[structure.md](structure.md)、根 [README.md](../README.md) 与 [AGENTS.md](../AGENTS.md)。
 - **状态只在一处维护**：需求状态只写 [roadmap.md](roadmap.md)；提案状态只写在提案 frontmatter
   与 [changes/README.md](changes/README.md) 索引表。
+- **计划模式先落文档**：按 [../.agents/skills/vibe-studio-plan/SKILL.md](../.agents/skills/vibe-studio-plan/SKILL.md)
+  进入计划模式时，只做讨论 / 调研 / 文档产出，不写实现；恢复实现前必须先有 approved 提案（mainline INV-9）。
 - **链接用相对路径**：GitHub 与本地编辑器都能直接点开；跨仓库引用写清 `../../<plugin>/` 前缀。
 - **不写会过期的细节**：优先写职责、约定与判断依据；具体行号与实现以源码为准，文档只留稳定结论。
 
@@ -41,5 +43,6 @@
 | 第一次接手 / 决定「往哪写代码」 | [structure.md](structure.md) → [mainline.md](mainline.md) |
 | 要加功能 / 改交互 | [mainline.md](mainline.md) §2（INV）+ §3（推进顺序）→ [roadmap.md](roadmap.md) |
 | 要改运行行为（功能 / BUG / 优化） | [roadmap.md](roadmap.md) 登记 → [changes/template.md](changes/template.md) 写提案 |
+| 进入计划模式（只讨论 / 调研 / 写文档，不写实现） | [../.agents/skills/vibe-studio-plan/SKILL.md](../.agents/skills/vibe-studio-plan/SKILL.md) |
 | 验收 / 提交前 | [AGENTS.md](../AGENTS.md) §3（`pnpm check` 与结构抽查） |
 | 查版本变化 | 根 [README.md](../README.md)「版本历史」 |

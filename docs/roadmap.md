@@ -1,6 +1,6 @@
 # 路线图（需求账本）
 
-> 当前版本 0.3.0（以 `package.json` 为准）· 最后更新 2026-11-04 ·
+> 当前版本 0.3.1（以 `package.json` 为准）· 最后更新 2026-11-04 ·
 > **状态：空骨架，未开工**（目标 v1.0.0 = 面板 MVP）
 
 主线与硬约束在 [mainline.md](mainline.md)，结构在 [structure.md](structure.md)，
@@ -11,7 +11,8 @@
 
 - **已完成（工程底座，无功能）**：v0.1.0 bundle 装配面 + host / client 空入口；
   v0.2.0 结构约束（`src/` / `lib/` 分离、`docs/structure.md`、`AGENTS.md`、`pnpm check`）；
-  v0.2.1 文档体系（本目录）；v0.3.0 更名 `dsh-vibe-studio`（定位扩为 vibe coding 工作台，初始化是首个能力）。
+  v0.2.1 文档体系（本目录）；v0.3.0 更名 `dsh-vibe-studio`（定位扩为 vibe coding 工作台，初始化是首个能力）；
+  v0.3.1 计划模式技能（`.agents/skills/vibe-studio-plan/`：只讨论 / 调研 / 写文档，不写实现）——工程底座，非需求。
 - **未开始（代码层面）**：面板、host 路由、任务运行器、agent 工具全部为零。
 - **R-1 暂缓（2026-11-04 用户：暂时不做、先不实现内容）**：[提案 0001](changes/0001-host-endpoints-and-job-runner.md)
   内容保留、状态 `rejected`（暂缓理由见提案 §10）；恢复时把提案改回 `draft` 并重新选路即可。

@@ -3,7 +3,7 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.3.0（2026-11-04，由 `dsh-project-init` 更名）。
+> 版本基线：v0.3.1（2026-11-04，由 `dsh-project-init` 更名；新增项目技能）。
 
 ## 1. 为什么要有这份约束
 
@@ -35,6 +35,8 @@ dsh-vibe-studio/
 │   ├── roadmap.md        # 需求账本：当前状态 / 需求池 / 非目标
 │   ├── structure.md      # 本文件：目录布局与分层纪律的单一来源
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
+├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起）
+│   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 ├── scripts/              # 自检 / 工具脚本
 │   └── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
@@ -42,7 +44,7 @@ dsh-vibe-studio/
 └── .gitignore
 ```
 
-**尚未建立、出现时同步登记**：`openspec/`、`.agents/skills/`（openspec 工作流副本）、
+**尚未建立、出现时同步登记**：`openspec/`（正式规格 / openspec 工作流副本）、
 `locale/{en,zh}.json`、`icon.svg`、`tests/`、`vite.config.ts`、`tsconfig.json`。
 
 ## 3. 分层与依赖方向（实现 v1 起强制执行）
@@ -76,6 +78,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | `src/` | 全部手写源码 | 唯一源码位置；不生成产物；不出现构建中间物 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
 | `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`，提案状态只写 `changes/` |
+| `.agents/skills/` | 项目技能 | 一技能一目录 + `SKILL.md`（frontmatter 含 `name` / `description` / `whenToUse`）；技能只放工作约定，不承载实现；新增技能同步 AGENTS.md 目录地图与 README 结构 |
 | `scripts/` | 自检、构建、探针 | 零第三方依赖优先；脚本自身改动也要同步 AGENTS.md 的验收说明 |
 
 ## 5. 命名与文件约定

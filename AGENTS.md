@@ -5,8 +5,9 @@
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
 > 本插件是：DSH 的**vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
-> 当前 **v0.3.0 空骨架**（2026-11-04 由 `dsh-project-init` 更名）：结构约束与文档体系沿用 v0.2.x，
-> 功能未实现（尚未开工）。
+> 当前 **v0.3.1 空骨架**（2026-11-04 由 `dsh-project-init` 更名）：结构约束与文档体系沿用 v0.2.x，
+> 新增项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
+> （计划模式：只讨论 / 调研 / 写文档，不写实现）；功能未实现（尚未开工）。
 
 ## 0. 各目录 / 文件用途（快速地图）
 
@@ -23,6 +24,7 @@
 | `docs/roadmap.md` | **需求账本**：当前状态 / 需求池 / 非目标 / 维护规则 | **需求状态只在这里写**；开工时按顺序登记 `R-<n>` |
 | `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施 |
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
+| `.agents/skills/` | **项目技能**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现） | 触发语 / 硬边界见 `SKILL.md`；技能只放工作约定，不承载实现 |
 | `scripts/` | 自检 / 工具脚本 | 现在只有 `check-docs.mjs`；接构建链后放 `wrap-client.mjs` 等 |
 | `package.json` | 包元数据与装配面 | `main` / `exports` 指向 `src/`；`dsh.bundle.patch` + `dsh.client`；`scripts.check` 是闸门 |
 | `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 配置项（`projectParent` 等）v1 再写入 `config` 段 |
@@ -30,7 +32,7 @@
 | `README.md` | 总览 / 用法 / 激活 / 结构 / 文档索引 / 版本历史 | 行为与版本变化必须同变更更新 |
 | `AGENTS.md` | 本文件：入口与硬性纪律 | 结构 / 验收方式变化时同变更更新 |
 
-**尚未建立、出现时在本表登记**：`openspec/`、`.agents/skills/`（openspec 工作流副本）、
+**尚未建立、出现时在本表登记**：`openspec/`（正式规格 / openspec 工作流副本）、
 `locale/{en,zh}.json`、`icon.svg`、`tests/`、`vite.config.ts`、`tsconfig.json`。
 
 ## 1. 文档在哪、各写什么（文档优先：先读后写）
@@ -42,6 +44,7 @@
 | 有哪些能力要做、到哪一步 | [`docs/roadmap.md`](./docs/roadmap.md) | 接需求、排顺序时 |
 | 改运行行为的提案流程与模板 | [`docs/changes/`](./docs/changes/README.md) | 动手改功能 / BUG 前 |
 | 目录布局 / 分层与依赖方向 / 迁移路线 | [`docs/structure.md`](./docs/structure.md) | 新增文件、拆目录、接构建链前 |
+| 计划模式（只讨论 / 调研 / 写文档） | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 需求讨论、方案对比、写提案前 |
 | 机制细节 / 设计取舍 / 已知问题 | `docs/`（一文档一主题，kebab-case） | 读写机制、改行为前 |
 | 入口与硬性纪律 | 本文件 | 动手前 |
 | 仓库纪律 / 范围约束 / 提交纪律 / 链接加载 | 上级 [`../../AGENTS.md`](../../AGENTS.md) | 跨插件协作、装入 profile 前 |
@@ -103,6 +106,7 @@ grep -rnE "from '.*(view|viewmodel)" src/client/model/ 2>/dev/null   # 应为空
 - 需求账本：[`docs/roadmap.md`](./docs/roadmap.md)
 - 提案流程与模板：[`docs/changes/README.md`](./docs/changes/README.md)、[`docs/changes/template.md`](./docs/changes/template.md)
 - 本插件结构约束：[`docs/structure.md`](./docs/structure.md)
+- 计划模式技能：[`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md)
 - 分层 / 构建链活样例：`self-made/dsh-image-studio/`（MVVM + MVC）、
   `self-made/dsh-live-preview/`（Vite + wrap-client）、`self-made/dsh-web-client/`（工程形态基线）
 - 渲染树 / 选座：`../../docs/dsh-ui-render-tree.md`
