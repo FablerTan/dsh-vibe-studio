@@ -4,21 +4,23 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.11.2 主页页标题 / 副标题文案改为「Vibe Studio」/「vibe coding 项目」（纯文案）+ v0.11.0 面板 UI 已统一为 DSH 风格 + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.12.0 会话交接（R-11：执行结束自动建会话 + 结构化交接 + 客户端跳转）+ v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
 > **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
 > + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
 > + **配置入口**（host 导出 `Config`（`projectParent` volatile），client 在「插件」页 `plugins.bundle.config` 画配置卡片；
-> 保存写回 profile 的 `config.projectParent` 并立即生效），
-> 由 `scripts/probe-host.mjs` 的 48 项断言覆盖；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
+> 保存写回 profile 的 `config.projectParent` 并立即生效）
+> + **会话交接**（执行结束由 host 建绑定项目目录的独立会话并投递结构化交接，失败带失败阶段 + 原始 stderr；
+> client 成功后自动跳转到该会话，缺服务时降级并在面板显示原因），
+> 由 `scripts/probe-host.mjs` 的 54 项断言覆盖；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
 > 左栏「工作台」入口、项目卡片看板（最近处理过的项目带「最近」标记）、
 > **创建子页**（模板下拉 + 技能多选 → 填表 → 计划预览 → 执行日志 / 取消）与
 > **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills），
-> 由 `scripts/probe-client.mjs` 的 78 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片全流程的假 React 渲染）。
+> 由 `scripts/probe-client.mjs` 的 82 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转全流程的假 React 渲染）。
 > client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本 `scripts/build-client.mjs` 拼装成 `lib/client.js`
 > （随源码提交）。**v0.11.0 起面板 UI 已统一为 DSH 风格**：样式集中在 `src/client/view/theme.js`，
 > 注入一张插件私有样式表（`vibe-*` 类名），颜色 / 圆角 / 字体跟随宿主 `--dsw-*` 设计令牌
-> （浅色 / 深色自动切换），零新增依赖、无行为变化。项目详情子页与会话交接在 R-12 / R-11。
+> （浅色 / 深色自动切换），零新增依赖、无行为变化。项目详情子页仍在 R-12。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
 > `pnpm check` 闸门就位；v0.3.1 新增项目技能
 > [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
@@ -41,9 +43,10 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 - **纳管子页**：扫描既有项目 → 差异预览 → 非破坏补齐。
 - **项目详情子页**：元信息；结构 / 流程可视化属后续阶段。
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
-  投递交接，失败时携带失败阶段与原始 stderr 交给会话兜底。
+  投递交接，失败时携带失败阶段与原始 stderr 交给会话兜底。**v0.12.0 已落地**（R-11）：执行结束后
+  host 自动建会话并投递结构化交接，成功后客户端自动跳转到该会话。
 
-完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）、创建子页（v0.6.0）与纳管子页（v0.7.0）已落地，详情子页仍未实现。
+完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）、创建子页（v0.6.0）、纳管子页（v0.7.0）与会话交接（v0.12.0）已落地，详情子页仍未实现。
 **为什么叫 studio**：工作台是容器，初始化只是其中一项能力，后续能力在同一入口扩展，
 不再改插件名 / 包名 / 路由前缀；agent 工具保持 `project_init`。
 
@@ -77,6 +80,9 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
   （Obsidian）再生成 `.dsh/skills/<id> -> ../../skills/<id>` **相对**链接；文件一律零覆盖。
 - **纳管合并（B 加强版）**：目标已有 `vibe-studio.json` 时计划默认 `manifest: skip`；只有勾选
   「同时合并 manifest.skills」才标 `update` 并合并 skills（摘要覆盖）。
+- `state` 的终态响应含 **`handover`**（v0.12.0 / R-11，增量字段）：`{ delivered, sessionId, target, outcome }`；
+  未交接时是 `{ delivered:false, code, message }`（`SESSION_UNAVAILABLE` / `SESSION_CREATE_FAILED` /
+  `SESSION_PROMPT_FAILED` / `SESSION_TIMEOUT`）。旧客户端忽略该字段即可。
 - 主要错误码：`INVALID_INPUT`(400) · `JOB_BUSY`(409) · `TARGET_EXISTS`(409) ·
   `PLAN_STALE`(409) · `JOB_NOT_FOUND`(404) · `NOT_FOUND`(404) · `TEMPLATE_NOT_FOUND`(503) ·
   `INTERNAL`(500)。
@@ -119,6 +125,12 @@ manifest.skills」并**重新生成预览**（计划改标 `update`）→ **确�
 manifest 被删掉的项目会自动从清单与缓存里清掉。想让所有项目长期列在主页，配置
 `config.projectParent` 让扫描目录全量扫描即可——在「插件」页的配置卡片里填一次就行
 （之前已经建好、又不想重新创建的项目，用「纳管已有项目」接一次即进入最近项目）。
+
+创建 / 纳管**执行结束后**（v0.12.0 / R-11）host 会建一个**绑定目标项目目录的独立 DSH 会话**并投递一条
+**结构化交接**（项目 id / 绝对路径 / 模板 / skills / 写入与跳过统计 / git 与 hook / manifest / 警告），
+要求会话先确认现状再动手；成功后面板**自动跳转到该会话**。执行失败时同样建会话，交接里带**失败阶段 + 错误 +
+原始 stderr + 日志尾**，面板停在失败态并给「打开交接会话」按钮。缺会话服务（或客户端缺 `uiWorkspace`）时
+任务照常收尾，面板显示「未交接：<原因>」，不影响任何现有功能；`plan` 与取消不交接。
 
 host 侧 5 条路由同样可直接调用：
 
@@ -184,10 +196,10 @@ dsh-vibe-studio/
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
-│   │   ├── controller/   # http.js（信封 / 请求体）· routes.js（5 条路由）· operations.js（operation 层）
-│   │   └── model/        # manifest · discover · recent-store（最近项目缓存）· template（含元数据）· template-variables（变量派生）· skills（技能目录）· plan · apply · git · job-table · log-buffer · errors
+│   │   ├── controller/   # http.js（信封 / 请求体）· routes.js（5 条路由）· operations.js（operation 层）· session-handover（会话交接适配器）
+│   │   └── model/        # manifest · discover · recent-store（最近项目缓存）· template（含元数据）· template-variables（变量派生）· skills（技能目录）· handover（交接文案）· plan · apply · git · job-table · log-buffer · errors
 │   ├── client/           # client 半身（MVVM 分层，v0.6.0 起）
-│   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 插件配置表单 · 任务
+│   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 插件配置表单 · 会话交接 · 任务
 │   │   ├── viewmodel/    # hooks：job-tracker（任务轮询）· useDashboard · useCreateWizard · useAdoptWizard
 │   │   ├── view/         # 组件与样式：theme（注入 DSH 令牌样式表，`vibe-*` 类名）· components · dashboard-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
 │   │   └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
@@ -203,13 +215,13 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（48 / 78 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（54 / 82 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
 ```
 
-尚未落地：项目详情子页（R-12）、会话交接（R-11）、
+尚未落地：项目详情子页（R-12）、
 Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
 [`docs/structure.md`](./docs/structure.md) §7）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
@@ -239,6 +251,17 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.12.0**（2026-11-05）：**会话交接（R-11）**——执行结束后由 host 建绑定项目目录的独立 DSH 会话并投递
+  结构化交接，客户端成功后自动跳转（提案 [0013](docs/changes/0013-session-handover.md)，路径 A + §9 默认值）。
+  host 侧：新增 `src/host/model/handover.js`（成功 / 失败交接文案，纯函数）与
+  `src/host/controller/session-handover.js`（`ctx.sessionController.create({ cwd })` + `prompt`，15s 超时，
+  异常 / 缺服务一律降级为 `handover.delivered=false`，**不改判任务终态**）；`operations.run` 在 apply 成功 / 失败
+  收尾各投递一次，`job-table` 的 `state` 增加只读 `handover` 字段，`applyPlan` 收集 git 原始 stderr 诊断。
+  client 侧：新增 `src/client/model/handover.js`，两个向导在终态自动调 `ctx.uiWorkspace.openSession`
+  （只跳一次），完成 / 失败态显示交接提示与「打开交接会话」按钮；`dsh.client.inject` 增
+  `@deepseek-ai/dsh-client-ui-workspace`。`plan` / 取消不交接；缺 `uiWorkspace` 时显示兜底文案。
+  `scripts/probe-host.mjs` 54 项（+6）、`scripts/probe-client.mjs` 82 项（+4）断言，`pnpm check` 全绿。
+  **实机验收需用户重启该 profile 的 GUI 后按提案 0013 §8 走一遍。**
 - **v0.11.2**（2026-11-04）：**主页副标题改为 vibe coding 项目**（R-19；用户指定「把下面的 DSH 插件 /
   Obsidian 插件项目 这些字改成 vibe coding 项目」，按 AGENTS.md §2 第 9 条豁免项直接实施，提案见
   [docs/changes/0012](docs/changes/0012-subtitle-vibe-coding.md)）。`src/client/view/dashboard-panel.js` 的

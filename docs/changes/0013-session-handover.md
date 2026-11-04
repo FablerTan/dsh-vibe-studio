@@ -1,7 +1,7 @@
 ---
-status: draft              # 待用户选路（2026-11-05 起草；选路后改 approved 再实施）
+status: done               # 2026-11-05 实施为 v0.12.0（路径 A + §9 默认值）
 created: 2026-11-05
-approved:
+approved: 2026-11-05
 scope: src/index.js, src/host/{controller,model}, src/client/{model,viewmodel,view}, scripts, package.json, lib/client.js, docs
 requires: R-11
 issue: 创建 / 纳管执行结束后只停在完成态——没有绑定新项目目录的会话，也没有结构化交接；失败时用户只能自己读日志复述
@@ -265,13 +265,32 @@ issue: 创建 / 纳管执行结束后只停在完成态——没有绑定新项�
 
 ## 9. 需要你拍板
 
-- [ ] **选哪条路径**（默认 **A**：host 收尾创建 + 客户端跳转；B / C 的理由见 §4）；
-- [ ] 成功后**自动跳转**（默认）还是只给「打开交接会话」按钮（不抢当前视图）；
-- [ ] 交接消息**自动发送**（默认，符合 D11「投递」）还是预填到输入框由用户点发送（省一次模型调用）；
-- [ ] 失败时是否也创建交接会话（默认**是**，失败兜底是 D11 的一部分）；
-- [ ] 是否给交接会话写标题「<显示名> · 初始化」（默认**不写**，留到 R-14 / 后续）；
-- [ ] 是否把目标目录**注册为 DSH Workspace**（让会话出现在工作区分组里；默认**不注册**，一期用 cwd，后续另开需求）。
+- [x] **选哪条路径**（默认 **A**：host 收尾创建 + 客户端跳转；B / C 的理由见 §4）；
+- [x] 成功后**自动跳转**（默认）还是只给「打开交接会话」按钮（不抢当前视图）；
+- [x] 交接消息**自动发送**（默认，符合 D11「投递」）还是预填到输入框由用户点发送（省一次模型调用）；
+- [x] 失败时是否也创建交接会话（默认**是**，失败兜底是 D11 的一部分）；
+- [x] 是否给交接会话写标题「<显示名> · 初始化」（默认**不写**，留到 R-14 / 后续）；
+- [x] 是否把目标目录**注册为 DSH Workspace**（让会话出现在工作区分组里；默认**不注册**，一期用 cwd，后续另开需求）。
 
 ## 10. 实施记录
 
-（未实施：2026-11-05 起草，等你选路；选路后在此记录实际改动、验证结果、与提案的偏差与遗留项。）
+- 实施日期：2026-11-05（v0.12.0），用户「按你默认的执行吧」→ 路径 A + §9 默认值（自动跳转 / 自动发送 /
+  失败也交接 / 不写会话标题 / 不注册 Workspace）。
+- 实际改动：见 §5，全部落地。
+  - host：`src/host/model/handover.js`（新增，成功 / 失败交接文案）、
+    `src/host/controller/session-handover.js`（新增，create + prompt + 15s 超时 + 降级）、
+    `operations.js`（apply 成功 / 失败各投递一次；取消不交接；交接挂在 error 上）、
+    `job-table.js`（state 增只读 handover，失败从 error 搬入）、
+    `apply.js`（git 诊断进 outcome.diagnostics）、`index.js`（懒取 sessionController）。
+  - client：`src/client/model/handover.js`（新增，归一 / 文案 / 打开判定）、`model/job.js`（归一 handover）、
+    两个向导（终态自动跳转一次 + openHandover）、`components.js`（HandoverNotice）、
+    两个子页（完成 / 失败态提示与按钮）、`app.js`（uiWorkspace 可选绑定 + openSessionNow）。
+  - 装配面：`package.json`（版本 0.12.0、dsh.client.inject 增 @deepseek-ai/dsh-client-ui-workspace）、
+    `scripts/build-client.mjs`（SOURCES 登记 model/handover.js）、`lib/client.js` 重新拼装。
+  - 探针：`scripts/probe-host.mjs` 54 项（+6：plan 不交接 / 成功交接 / 缺服务 / 创建抛错 / 失败兜底 / 取消）、
+    `scripts/probe-client.mjs` 82 项（+4：交接 Model / 自动跳转一次 / 失败按钮 / 缺 uiWorkspace 兜底）。
+- 验证结果：`pnpm check» 全绿；`lib/client.js» 与源码一致（--check 通过）。
+- 与提案的偏差：无。applyPlan 的失败诊断按 §5 落地为 outcome.diagnostics（git 原始 stderr / 退出码）；
+  因 applyPlan 中 git 步骤在最后且失败即降级，失败交接通常靠「阶段 + 错误 + 日志尾」，有 diag 时一并带上。
+- 遗留：**实机验收待用户重启该 profile 的 GUI 后按 §8 走一遍**（重点看：成功自动跳转、失败按钮、
+  缺服务降级、会话在左栏的分组位置）。

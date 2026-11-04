@@ -1644,5 +1644,122 @@ console.log('19. 「插件」页配置入口（config.projectParent，v0.10.0）
   ok('缺 configForms / 注入失败：不注册空配置卡片、apply 不抛（降级不致命）')
 }
 
+console.log('20. 会话交接（R-11 / v0.12.0）')
+{
+  const originalFetch = globalThis.fetch
+  const opened = []
+
+  assert.equal(internals.normalizeHandover(null), null)
+  assert.equal(internals.normalizeHandover(undefined), null)
+  const unavailable = internals.normalizeHandover({ delivered: false, code: 'SESSION_UNAVAILABLE', message: '宿主没有提供会话服务' })
+  assert.equal(unavailable.delivered, false)
+  assert.equal(unavailable.code, 'SESSION_UNAVAILABLE')
+  assert.ok(internals.handoverIssueOf(unavailable).includes('宿主没有提供会话服务'))
+  assert.equal(internals.handoverIssueOf(internals.normalizeHandover({ delivered: true, sessionId: 's1' })), '')
+  assert.equal(internals.handoverSessionOf(internals.normalizeHandover({ delivered: true, sessionId: 's1' })), 's1')
+  ok('交接 Model：缺失 / 旧 host 容错，未交接带稳定 code 与原因')
+
+  const plan = {
+    kind: 'create',
+    id: 'demo-plugin',
+    displayName: '演示插件',
+    template: 'dsh-plugin',
+    target: '/tmp/vibe-projects/demo-plugin',
+    variables: { createdAt: '2026-11-04T00:00:00.000Z' },
+    digest: 'digest-abc-123456',
+    files: [{ rel: 'package.json', action: 'write', sha256: 'a' }],
+    manifest: { action: 'write' },
+    git: { enabled: true, init: true, hook: true },
+    warnings: [],
+  }
+
+  function fetchFor(applyState) {
+    return async (url, init) => {
+      if (url === '/dsh-vibe-studio/projects') return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
+      if (url === '/dsh-vibe-studio/run') {
+        const body = JSON.parse(init.body)
+        return responseOf({ jobId: body.action === 'plan' ? 'job-plan' : 'job-apply' })
+      }
+      if (url.startsWith('/dsh-vibe-studio/state')) {
+        if (url.includes('job-plan')) {
+          return responseOf({ jobId: 'job-plan', status: 'done', next: 2, lines: ['计划就绪'], result: { plan } })
+        }
+        return responseOf(applyState)
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+  }
+
+  async function runCreateFlow(fetchImpl, withService) {
+    globalThis.fetch = fetchImpl
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    // 每个 factory 实例有自己的 uiServices；注入打开会话的探针（缺服务分支传 false）。
+    view.__internals.uiServices.openSession = withService === false
+      ? undefined
+      : (sessionId) => { opened.push(sessionId) }
+    const h = harness.runtime.createElement
+    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+    let nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '新建项目').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    fieldByKey(nodes, 'id').props.onChange({ target: { value: 'demo-plugin' } })
+    nodes = flatten(await settle(harness, renderFn))
+    fieldByKey(nodes, 'displayName').props.onChange({ target: { value: '演示插件' } })
+    nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '生成计划').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 800))
+    buttonByLabel(nodes, '确认执行').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 900))
+    return { nodes, text: textOf(nodes), harness, renderFn }
+  }
+
+  const done = await runCreateFlow(fetchFor({
+    jobId: 'job-apply',
+    status: 'done',
+    next: 4,
+    lines: ['开始执行计划：/tmp/vibe-projects/demo-plugin', '完成：写入 2，跳过 1。'],
+    result: { changed: 2, skipped: 1, plan },
+    handover: { delivered: true, sessionId: 'session-done-1', outcome: 'done', target: plan.target },
+  }))
+  assert.deepEqual(opened, ['session-done-1'])
+  assert.ok(done.text.includes('已交接给会话 session-done-1'))
+  assert.ok(done.text.includes('回到看板'))
+  ok('apply 成功 → 完成态自动打开交接会话（同一次任务只跳一次）并显示交接提示')
+
+  opened.length = 0
+  const failed = await runCreateFlow(fetchFor({
+    jobId: 'job-apply',
+    status: 'failed',
+    next: 4,
+    lines: ['开始执行计划：/tmp/vibe-projects/demo-plugin'],
+    error: { code: 'EACCES', message: '写入失败' },
+    handover: { delivered: true, sessionId: 'session-fail-1', outcome: 'failed', target: plan.target },
+  }))
+  assert.equal(opened.length, 0)
+  assert.ok(failed.text.includes('创建失败'))
+  assert.ok(failed.text.includes('已交接给会话 session-fail-1'))
+  const openButton = buttonByLabel(failed.nodes, '打开交接会话')
+  assert.ok(openButton !== undefined, '失败态应提供「打开交接会话」按钮')
+  openButton.props.onClick()
+  flatten(await settle(failed.harness, failed.renderFn))
+  assert.deepEqual(opened, ['session-fail-1'])
+  ok('apply 失败 → 不自动跳转；点「打开交接会话」才打开失败兜底会话')
+
+  const missing = await runCreateFlow(fetchFor({
+    jobId: 'job-apply',
+    status: 'done',
+    next: 4,
+    lines: ['完成：写入 2，跳过 1。'],
+    result: { changed: 2, skipped: 1, plan },
+    handover: { delivered: true, sessionId: 'session-no-ui', outcome: 'done', target: plan.target },
+  }), false)
+  assert.ok(missing.text.includes('已交接给会话 session-no-ui'))
+  assert.ok(missing.text.includes('可在左栏会话列表打开'))
+  ok('缺 uiWorkspace → 完成态显示兜底文案（会话已创建，不会静默无反应）')
+
+  globalThis.fetch = originalFetch
+}
+
 console.log('')
 console.log('✔ client probe 通过：' + passed + ' 项断言')

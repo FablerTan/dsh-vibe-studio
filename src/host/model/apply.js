@@ -40,6 +40,9 @@ export async function applyPlan(options) {
   const git = options.git
   const target = plan.target
   const warnings = Array.isArray(plan.warnings) ? [...plan.warnings] : []
+  // 诊断（R-11 失败交接用）：git 等外部步骤的原始 stderr / 退出码，供会话定位；
+  // 调用方传入同一个数组，即使后续抛错（任务失败）也能拿到已发生的诊断。
+  const diagnostics = Array.isArray(options.diagnostics) ? options.diagnostics : []
   let changed = 0
   let skipped = 0
   let degraded = false
@@ -135,6 +138,7 @@ export async function applyPlan(options) {
     if (git === undefined || git.available !== true) {
       degraded = true
       warnings.push('未注入 subprocess 服务，已跳过 git 步骤（仓库与 hook 需手动补）。')
+      diagnostics.push({ step: 'git-init', message: 'subprocess 服务不可用' })
       log('跳过 git（subprocess 服务不可用）')
     } else {
       if (plan.git.init) {
@@ -143,10 +147,12 @@ export async function applyPlan(options) {
         if (result.available === false) {
           degraded = true
           warnings.push('git 不可用，已跳过仓库初始化。')
+          diagnostics.push({ step: 'git-init', message: 'git 不可用' })
           log('跳过 git init（git 不可用）')
         } else if (result.exitCode !== 0) {
           degraded = true
           warnings.push('git init 失败：' + firstLine(result.stderr))
+          diagnostics.push({ step: 'git-init', exitCode: result.exitCode, stderr: result.stderr })
           log('git init 失败：' + firstLine(result.stderr))
         } else {
           initialized = true
@@ -168,6 +174,7 @@ export async function applyPlan(options) {
           } else {
             degraded = true
             warnings.push('写入提交前 hook 失败：' + firstLine(error?.message))
+            diagnostics.push({ step: 'git-hook', message: firstLine(error?.message) })
             log('写入提交前 hook 失败')
           }
         }
@@ -176,5 +183,5 @@ export async function applyPlan(options) {
   }
 
   for (const warning of warnings) log('警告：' + warning)
-  return { changed, skipped, warnings, degraded, git: { available: git?.available === true, initialized, hookWritten } }
+  return { changed, skipped, warnings, degraded, diagnostics, git: { available: git?.available === true, initialized, hookWritten } }
 }

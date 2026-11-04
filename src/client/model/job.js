@@ -43,6 +43,8 @@ function normalizeJob(payload) {
       ? null
       : { code: asString(error.code) || 'JOB_FAILED', message: asString(error.message) || '任务失败。' },
     degraded: record.degraded === true,
+    // 会话交接（R-11）：host 增量字段；旧 host 不发时为 null。
+    handover: normalizeHandover(record.handover),
     finishedAt: asString(record.finishedAt),
   }
 }

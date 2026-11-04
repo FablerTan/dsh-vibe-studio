@@ -9,7 +9,7 @@
  * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
  */
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, readlink, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readlink, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -57,6 +57,8 @@ function fakeCtx(services) {
       return { dispose() {} }
     },
   }
+  // 会话服务（R-11）是可选服务：假 ctx 上直接挂属性，验证懒取与降级。
+  if (services.sessionController !== undefined) ctx.sessionController = services.sessionController
   return ctx
 }
 
@@ -79,9 +81,9 @@ function fakeSubprocess() {
 }
 
 /** 起一个装配好的 host（返回路由表与 ctx）。config 用来模拟 volatile 配置引用。 */
-function boot({ projectParent, subprocess, config } = {}) {
+function boot({ projectParent, subprocess, config, sessionController } = {}) {
   const webServer = fakeWebServer()
-  const ctx = fakeCtx({ webServer, subprocess })
+  const ctx = fakeCtx({ webServer, subprocess, sessionController })
   apply(ctx, config === undefined ? (projectParent === undefined ? {} : { projectParent }) : config)
   return { ctx, routes: webServer.routes }
 }
@@ -894,6 +896,178 @@ console.log('12. 插件配置入口（config.projectParent，v0.10.0）')
   assert.deepEqual(presentation.policy, { auto: false })
   assert.equal(presentation.fiber, settingsCtx.fiber)
   ok('有 settings 服务时声明「自带配置页面」（auto:false）；缺服务时 apply 不抛（降级）')
+}
+
+console.log('13. 会话交接（R-11 / v0.12.0）')
+{
+  async function planAndApply(routes, input) {
+    const run = routeAt(routes, '/dsh-vibe-studio/run')
+    const planned = await call(run, { method: 'POST', body: { action: 'plan', kind: 'create', input } })
+    const planJob = await waitJob(routes, planned.body.value.jobId)
+    const plan = planJob.result.plan
+    const applied = await call(run, {
+      method: 'POST',
+      body: { action: 'apply', kind: 'create', input: { ...input, planDigest: plan.digest, createdAt: plan.variables.createdAt } },
+    })
+    return waitJob(routes, applied.body.value.jobId)
+  }
+
+  // 成功交接：create({ cwd }) + prompt(结构化交接)，状态里带 sessionId。
+  const created = []
+  const prompted = []
+  const controller = {
+    async create(request) {
+      created.push(request)
+      return { sessionId: 'session-handover-1' }
+    },
+    async prompt(request) {
+      prompted.push(request)
+      return { accepted: true }
+    },
+  }
+  const live = boot({ projectParent: parent, subprocess: fakeSubprocess(), sessionController: controller })
+  const liveRun = routeAt(live.routes, '/dsh-vibe-studio/run')
+  const target = join(parent, 'demo-handover')
+  const planOnly = await call(liveRun, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-handover', displayName: '交接演示' } },
+  })
+  const planJob = await waitJob(live.routes, planOnly.body.value.jobId)
+  assert.equal(created.length, 0)
+  assert.equal(planJob.handover, undefined)
+  ok('plan 任务不创建会话（只读，无 handover）')
+
+  const applied = await call(liveRun, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'create',
+      input: { id: 'demo-handover', displayName: '交接演示', planDigest: planJob.result.plan.digest, createdAt: planJob.result.plan.variables.createdAt },
+    },
+  })
+  const applyJob = await waitJob(live.routes, applied.body.value.jobId)
+  assert.equal(applyJob.status, 'done')
+  assert.equal(applyJob.handover.delivered, true)
+  assert.equal(applyJob.handover.sessionId, 'session-handover-1')
+  assert.equal(applyJob.handover.outcome, 'done')
+  assert.equal(created.length, 1)
+  assert.equal(created[0].cwd, target)
+  assert.equal(prompted.length, 1)
+  assert.equal(prompted[0].sessionId, 'session-handover-1')
+  assert.equal(prompted[0].mode, 'queue')
+  assert.ok(typeof prompted[0].requestId === 'string' && prompted[0].requestId.length >= 8)
+  assert.equal(prompted[0].content[0].type, 'text')
+  const successText = prompted[0].content[0].text
+  assert.ok(successText.includes('demo-handover'))
+  assert.ok(successText.includes(target))
+  assert.ok(successText.includes('先确认项目现状'))
+  ok('apply 成功 → create({ cwd: 目标目录 }) + prompt 结构化交接（含 id / 路径 / 先汇报再动手约束）')
+
+  // 缺会话服务：任务照常 done，交接降级。
+  const bare = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const bareJob = await planAndApply(bare.routes, { id: 'demo-nosession', displayName: '无会话演示' })
+  assert.equal(bareJob.status, 'done')
+  assert.ok(bareJob.result.changed > 0)
+  assert.equal(bareJob.handover.delivered, false)
+  assert.equal(bareJob.handover.code, 'SESSION_UNAVAILABLE')
+  ok('缺 sessionController → 任务仍 done（changed 不变），handover.delivered=false + SESSION_UNAVAILABLE')
+
+  // 会话创建抛错：任务仍 done，只记 SESSION_CREATE_FAILED，不改判。
+  const broken = boot({
+    projectParent: parent,
+    subprocess: fakeSubprocess(),
+    sessionController: {
+      async create() { throw new Error('create boom') },
+      async prompt() { return { accepted: true } },
+    },
+  })
+  const brokenJob = await planAndApply(broken.routes, { id: 'demo-broken-session', displayName: '创建失败演示' })
+  assert.equal(brokenJob.status, 'done')
+  assert.equal(brokenJob.handover.delivered, false)
+  assert.equal(brokenJob.handover.code, 'SESSION_CREATE_FAILED')
+  ok('会话创建抛错 → 任务仍 done，handover 记 SESSION_CREATE_FAILED（交接失败不改判任务）')
+
+  // 失败兜底：只读父目录让 apply 写入失败，失败交接带阶段 / 错误 / 日志尾。
+  const failCreated = []
+  const failPrompted = []
+  const failController = {
+    async create(request) { failCreated.push(request); return { sessionId: 'session-handover-fail' } },
+    async prompt(request) { failPrompted.push(request); return { accepted: true } },
+  }
+  const locked = join(parent, 'locked-parent')
+  await mkdir(locked)
+  await chmod(locked, 0o500)
+  try {
+    const failing = boot({ projectParent: parent, subprocess: fakeSubprocess(), sessionController: failController })
+    const failRun = routeAt(failing.routes, '/dsh-vibe-studio/run')
+    const planned = await call(failRun, {
+      method: 'POST',
+      body: { action: 'plan', kind: 'create', input: { id: 'demo-fail', displayName: '失败演示', parent: locked } },
+    })
+    const failingPlan = await waitJob(failing.routes, planned.body.value.jobId)
+    const failedApply = await call(failRun, {
+      method: 'POST',
+      body: {
+        action: 'apply',
+        kind: 'create',
+        input: { id: 'demo-fail', displayName: '失败演示', parent: locked, planDigest: failingPlan.result.plan.digest, createdAt: failingPlan.result.plan.variables.createdAt },
+      },
+    })
+    const failedJob = await waitJob(failing.routes, failedApply.body.value.jobId)
+    assert.equal(failedJob.status, 'failed')
+    assert.equal(failedJob.handover.delivered, true)
+    assert.equal(failedJob.handover.outcome, 'failed')
+    assert.equal(failCreated.length, 1)
+    assert.equal(failCreated[0].cwd, join(locked, 'demo-fail'))
+    const failureText = failPrompted[0].content[0].text
+    assert.ok(failureText.includes('失败阶段：apply'))
+    assert.ok(failureText.includes('EACCES') || failureText.includes('permission') || failureText.includes('没有完成'))
+    assert.ok(failureText.includes('日志尾部'))
+    ok('apply 失败 → 任务仍 failed + 失败交接（失败阶段 / 错误 / 日志尾）')
+  } finally {
+    await chmod(locked, 0o700)
+  }
+
+  // 取消：不创建会话、不带 handover（任务被取消就不再交接）。
+  const cancelCreated = []
+  const hangSubprocess = {
+    calls: [],
+    spawn(spec) {
+      hangSubprocess.calls.push(spec.argv.join(' '))
+      return {
+        done: new Promise(() => {}),
+        collected: {
+          stdout: { readFrom: () => ({ text: '' }) },
+          stderr: { readFrom: () => ({ text: '' }) },
+        },
+      }
+    },
+  }
+  const cancelling = boot({
+    projectParent: parent,
+    subprocess: hangSubprocess,
+    sessionController: { async create(request) { cancelCreated.push(request); return { sessionId: 'never' } }, async prompt() { return { accepted: true } } },
+  })
+  const cancelRun = routeAt(cancelling.routes, '/dsh-vibe-studio/run')
+  const cancelPlan = await call(cancelRun, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-cancel-handover', displayName: '取消演示' } },
+  })
+  const cancelPlanJob = await waitJob(cancelling.routes, cancelPlan.body.value.jobId)
+  const running = await call(cancelRun, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'create',
+      input: { id: 'demo-cancel-handover', displayName: '取消演示', planDigest: cancelPlanJob.result.plan.digest, createdAt: cancelPlanJob.result.plan.variables.createdAt },
+    },
+  })
+  await call(routeAt(cancelling.routes, '/dsh-vibe-studio/cancel'), { method: 'POST', body: { jobId: running.body.value.jobId } })
+  const cancelledJob = await waitJob(cancelling.routes, running.body.value.jobId)
+  assert.equal(cancelledJob.status, 'cancelled')
+  assert.equal(cancelledJob.handover, undefined)
+  assert.equal(cancelCreated.length, 0)
+  ok('取消任务 → 不创建会话、状态里没有 handover')
 }
 
 console.log('')

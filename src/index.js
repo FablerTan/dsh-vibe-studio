@@ -182,6 +182,9 @@ export function apply(ctx, config) {
   const templatesRoot = templatesRootOf()
   // 最近创建 / 纳管项目缓存：只补充发现范围，清单判定仍只看 manifest（INV-10）。
   const recentStore = createRecentStore({ file: join(storageRootOf(), 'storages', name, 'recent.json') })
+  // 会话交接（R-11）：会话服务是可选服务，懒取（宿主服务可能晚于路由注册就绪）。
+  // 取不到时 operation 层把交接降级为 delivered=false，任务照常 done / failed（INV-3）。
+  const sessionControllerOf = () => optionalService(ctx, 'sessionController')
 
   ctx.effect(() => {
     const warn = warnOf(ctx)
@@ -200,6 +203,7 @@ export function apply(ctx, config) {
               jobs,
               subprocess,
               recentStore,
+              sessionControllerOf,
             })
             for (const route of createRoutes({ operations })) {
               try {

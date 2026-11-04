@@ -1,7 +1,7 @@
 # 路线图（需求账本）
 
-> 当前版本 0.11.2（以 `package.json` 为准）· 最后更新 2026-11-04 ·
-> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案（Vibe Studio / vibe coding 项目）已落地**
+> 当前版本 0.12.0（以 `package.json` 为准）· 最后更新 2026-11-05 ·
+> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 会话交接 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案（Vibe Studio / vibe coding 项目）已落地**
 > （目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 详情子页。
 
@@ -78,10 +78,17 @@
   管理的 DSH 插件 / Obsidian 插件项目。」改为「看见、创建、纳管由 Vibe Studio 管理的 **vibe coding 项目**。」
   ——页头不再把工作台能力窄化成两类模板；模板清单 / 下拉、卡片、空态与创建 / 纳管子页文案均不变；
   纯文案变更，host 48 / client 78 项断言不变。
+- **v0.12.0 会话交接（R-11）**：执行结束（apply 成功 / 失败）由 host 建**绑定目标项目目录的独立会话**并投递
+  **结构化交接**：成功含项目 / 模板 / skills / 写入与跳过统计 / git 与 hook / manifest / 警告 + 「先汇报再动手」；
+  失败含失败阶段 + 错误 + 原始 stderr（git 诊断）+ 日志尾。任务状态新增只读 `handover`（交付失败只降级、
+  **不改判任务终态**）；client 成功后自动跳转（`ctx.uiWorkspace.openSession`，只跳一次），失败停在面板给
+  「打开交接会话」；`plan` / 取消不交接；缺会话服务 / `uiWorkspace` 时显示原因不阻断。新增 host
+  `model/handover` + `controller/session-handover`、client `model/handover`；host 探针 54 项 / client 82 项。
+  提案 [0013](changes/0013-session-handover.md)，实机步骤见提案 §8。
 - **2026-11-04 用户指定「新增 Obsidian 插件模板 + 创建 / 纳管时选择 skills」**：拆成两份提案——
   [0007](changes/0007-multi-template-engine.md)（`R-3`）**已实施 v0.8.0**；
   [0008](changes/0008-skills-catalog.md)（`R-4`）**已实施 v0.9.0**（纳管按 B 加强版默认不改 manifest）。
-- **未开始（代码层面）**：项目详情子页、agent 工具、locale / 错误分级；会话交接（`R-11`）已写 [提案 0013](changes/0013-session-handover.md)，等你选路。
+- **未开始（代码层面）**：项目详情子页、agent 工具、locale / 错误分级。
 - **R-16（v0.10.0）已实施**：配置入口见 [提案 0009](changes/0009-project-parent-entry.md)，
   实机验收待用户重启该 profile 的 GUI 后按提案 §8 走一遍。
 - **R-1 暂缓（2026-11-04 用户：暂时不做、先不实现内容）**：[提案 0001](changes/0001-host-endpoints-and-job-runner.md)
@@ -103,7 +110,7 @@
 | R-8 主页看板 + 两个入口 | 卡片列表 / 空态 / 新建与纳管按钮 | R-7 | ✅ 已完成（v0.5.0；26 项 client 断言；两个按钮的向导本体在 R-9 / R-10） |
 | R-9 创建子页 | 填表（基础信息 / 模板 / skills / git / hook）→ 计划预览 → 执行日志 | R-6 / R-7 | ✅ 已完成（v0.6.0；模板固定走引擎默认、skills 待 R-4；43 项 client 断言；实机步骤见提案 0004 §8） |
 | R-10 纳管子页 | 扫描既有项目 → 差异预览 → 非破坏补齐（零覆盖） | R-6 / R-9 | ✅ 已完成（v0.7.0；`projects.candidates` + `GET /project` 预览 + `apply kind=adopt`；host 27 / client 57 项断言；实机步骤见提案 0005 §8） |
-| R-11 会话交接 | `sessionController.create` + `prompt` 投递结构化交接 + 客户端跳转 | R-9 | 等你选路（[提案 0013](changes/0013-session-handover.md) 已写，2026-11-05） |
+| R-11 会话交接 | `sessionController.create` + `prompt` 投递结构化交接 + 客户端跳转 | R-9 | ✅ 已完成（v0.12.0；[提案 0013](changes/0013-session-handover.md) 路径 A + §9 默认值；host 54 / client 82 项断言；实机步骤见提案 §8） |
 | R-12 项目详情子页 | 元信息；结构 / 流程可视化后置（候选） | R-8 | 未立项（后置） |
 | R-13 agent 工具 `project_init` | `action: catalog \| plan \| apply \| check`，与面板共用 operation 层 | R-10 | 未立项（后置） |
 | R-14 locale 双语 + 错误分级 | 切语言即时刷新；字段级 / 任务级 / 系统性三级错误 | R-9 | 未立项（后置） |
@@ -142,7 +149,8 @@
 > 随后指定「把下面的 DSH 插件 / Obsidian 插件项目 这些字改成 vibe coding 项目」→ 按同一豁免项登记 `R-19`
 > 并实施 v0.11.2（[提案 0012](changes/0012-subtitle-vibe-coding.md)，路径 A：只改主页副标题）。
 > 2026-11-05 用户指定「你开始提案吧」→ 按 INV-9 写 [0013](changes/0013-session-handover.md)（`R-11` 会话交接，
-> **draft**；路径 A/B/C 对比 + DSH 会话服务 API 证据），本轮只写文档、未改代码；`R-11` 改为「等你选路」。
+> 路径 A/B/C 对比 + DSH 会话服务 API 证据）；同日用户「按你默认的执行吧」→ 选路径 A + §9 默认值，
+> 实施为 **v0.12.0**（host 54 / client 82 项断言，`pnpm check` 全绿；实机待用户重启 GUI 后验收）。
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、
 创建完成后「打开目录」、自定义模板目录、

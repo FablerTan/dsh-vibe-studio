@@ -9,6 +9,7 @@
  * 只有执行期的意外才算任务 failed。
  */
 import { applyPlan } from '../model/apply.js'
+import { createSessionHandover } from './session-handover.js'
 import { assertAbsolutePath, inspectProject, projectCardOf, scanProjects } from '../model/discover.js'
 import { modelError } from '../model/errors.js'
 import { createGitRunner } from '../model/git.js'
@@ -39,6 +40,7 @@ function optionalString(value) {
  *   jobs: { start: Function, state: Function, cancel: Function },
  *   subprocess?: unknown,
  *   recentStore?: { add: Function, list: Function, remove: Function },
+ *   sessionControllerOf?: () => unknown,
  * }} options
  */
 export function createOperations(options) {
@@ -48,6 +50,8 @@ export function createOperations(options) {
   const jobs = options.jobs
   const git = createGitRunner({ subprocess: options.subprocess })
   const recentStore = options.recentStore
+  // 会话交接（R-11）：会话服务懒取（宿主可能晚于路由注册就绪），缺服务时任务照常收尾。
+  const handover = createSessionHandover({ sessionControllerOf: options.sessionControllerOf })
 
   /**
    * 项目清单（只读）。
@@ -177,22 +181,56 @@ export function createOperations(options) {
       kind: action + '-' + kind,
       action,
       run: async ({ log, signal }) => {
-        const pending = plan.files.filter((file) => file.action === 'write').length
-        log('计划就绪：待写 ' + pending + ' 个文件，跳过 ' + (plan.files.length - pending) + ' 个。')
-        for (const warning of plan.warnings) log('警告：' + warning)
-        if (action === 'plan') return { result: { plan } }
-        log('开始执行计划：' + plan.target)
-        const outcome = await applyPlan({ plan, contents: built.contents, log, signal, git })
-        // 记入最近项目缓存（R-15）：落盘成功后才记，主页即使没配扫描目录也能看见它。
-        if (recentStore !== undefined && recentStore !== null) {
-          try {
-            await recentStore.add(plan.target)
-          } catch {
-            /* 缓存失败不影响任务结果 */
-          }
+        // 日志尾部（失败交接用）：任务体自己留最近 40 行，不依赖 job 表的读面。
+        const recent = []
+        const logLine = (line) => {
+          recent.push(String(line))
+          if (recent.length > 40) recent.shift()
+          log(line)
         }
-        log('完成：写入 ' + outcome.changed + '，跳过 ' + outcome.skipped + (outcome.degraded ? '，已降级' : '') + '。')
-        return { result: { ...outcome, plan }, degraded: outcome.degraded }
+        // 诊断（失败交接用）：与 applyPlan 共用同一个数组，抛错时也能拿到已发生的 stderr。
+        const diagnostics = []
+        const pending = plan.files.filter((file) => file.action === 'write').length
+        logLine('计划就绪：待写 ' + pending + ' 个文件，跳过 ' + (plan.files.length - pending) + ' 个。')
+        for (const warning of plan.warnings) logLine('警告：' + warning)
+        if (action === 'plan') return { result: { plan } }
+        logLine('开始执行计划：' + plan.target)
+        try {
+          const outcome = await applyPlan({ plan, contents: built.contents, log: logLine, signal, git, diagnostics })
+          // 记入最近项目缓存（R-15）：落盘成功后才记，主页即使没配扫描目录也能看见它。
+          if (recentStore !== undefined && recentStore !== null) {
+            try {
+              await recentStore.add(plan.target)
+            } catch {
+              /* 缓存失败不影响任务结果 */
+            }
+          }
+          logLine('完成：写入 ' + outcome.changed + '，跳过 ' + outcome.skipped + (outcome.degraded ? '，已降级' : '') + '。')
+          // 成功交接（R-11）：建绑定目标目录的会话并投递结构化交接；失败只降级，不改任务结果。
+          const delivered = await handover.deliver({ plan, outcome, diagnostics, logTail: recent })
+          // 诊断只给交接用（stderr 可能很大），不进 state 的结果载荷。
+          const publicOutcome = { ...outcome }
+          delete publicOutcome.diagnostics
+          return { result: { ...publicOutcome, plan }, degraded: outcome.degraded, handover: delivered }
+        } catch (error) {
+          const cancelled = signal.aborted === true
+            || (error !== null && typeof error === 'object' && error.code === 'CANCELLED')
+          if (!cancelled) {
+            // 失败兜底（R-11）：同样交接，带失败阶段 + 错误 + stderr + 日志尾；交接不改任务终态。
+            const delivered = await handover.deliver({
+              plan,
+              stage: 'apply',
+              error: {
+                code: error !== null && typeof error === 'object' && typeof error.code === 'string' ? error.code : 'INTERNAL',
+                message: error !== null && typeof error === 'object' && typeof error.message === 'string' ? error.message : String(error),
+              },
+              diagnostics,
+              logTail: recent,
+            })
+            if (error !== null && typeof error === 'object') error.handover = delivered
+          }
+          throw error
+        }
       },
     })
   }

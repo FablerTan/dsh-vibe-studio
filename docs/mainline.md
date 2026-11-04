@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.11.2（2026-11-04，主页副标题改为 vibe coding 项目）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案（Vibe Studio / vibe coding 项目）均已落地**
+> 版本基线：v0.12.0（2026-11-05，会话交接）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案（Vibe Studio / vibe coding 项目）均已落地**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
 > 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
 > （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
@@ -20,6 +20,9 @@
 > （纯文案：主页页头「项目看板」→「Vibe Studio」，左栏入口仍「工作台」，见提案 0011）；
 > 随后指定「把下面的 DSH 插件 / Obsidian 插件项目 这些字改成 vibe coding 项目」→ 按豁免项实施
 > R-19 / v0.11.2（纯文案：主页副标题改为 vibe coding 项目，见提案 0012）。
+> 2026-11-05 用户「按你默认的执行吧」→ 按 [提案 0013](changes/0013-session-handover.md) 路径 A + 默认值
+> 实施 `R-11` / v0.12.0 会话交接（执行结束建绑定项目目录的会话 + 结构化交接；失败带阶段 / stderr / 日志尾；
+> 客户端自动跳转，缺服务降级不改判任务；见 D23）。
 > 细节见 [product-vision.md](product-vision.md)。
 
 ## 1. 当前状态与目标
@@ -46,7 +49,9 @@ v0.11.0 面板 UI 全量改为 DSH 风格（样式集中到 `view/theme.js` 注�
 零新增依赖，见 D22 / [提案 0010](changes/0010-dsh-ui-style.md)）；v0.11.1 主页页标题改为「Vibe Studio」
 （R-18，纯文案，左栏入口仍「工作台」，见 [提案 0011](changes/0011-vibe-studio-title.md)）；
 v0.11.2 主页副标题改为「vibe coding 项目」（R-19，纯文案，页头不再把能力窄化为两类模板，
-见 [提案 0012](changes/0012-subtitle-vibe-coding.md)）。
+见 [提案 0012](changes/0012-subtitle-vibe-coding.md)）；v0.12.0 落地会话交接（R-11）：执行结束
+由 host 建绑定目标目录的会话并投递结构化交接（失败带阶段 + stderr + 日志尾），client 自动跳转、
+缺服务降级且不改判任务（[提案 0013](changes/0013-session-handover.md)，见 D23）。
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
 纳管子页 + 项目详情子页。
 
@@ -136,7 +141,8 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
    （创建闭环，L2）✅ v0.6.0；主页显示最近创建 / 纳管的项目（R-15）✅ v0.7.1；纳管闭环见第 3 条。
 3. **纳管 + 会话交接**：差异预览与非破坏补齐 ✅ v0.7.0（候选目录来自 `projects.candidates`，
    预览复用 `GET /project` 的 adopt 计划，执行走 `apply kind=adopt`）；执行结束创建独立会话并投递
-   结构化交接（R-11）[提案 0013](changes/0013-session-handover.md) 已写，等你选路。
+   结构化交接（R-11）✅ v0.12.0（[提案 0013](changes/0013-session-handover.md)：host 收尾建会话 +
+   投递结构化交接，client 自动跳转；缺服务降级不改判任务）。
 4. **agent 工具 + 打磨**：`project_init`（与面板共用 operation 层）、locale 双语、错误分级、
    项目详情页元信息、禁用 / 卸载零残留（L3）；结构可视化与状态记忆属于候选，不占号。
 
@@ -168,6 +174,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D19 | **skills 安装与纳管合并（B 加强版）**：技能资产随插件（`src/assets/skills/**` + `catalog.json`），按模板声明落点复制（排除 `data/cache`；Obsidian 另外建 `.dsh/skills` 相对链接），文件零覆盖；纳管**已有 manifest** 的项目默认不动 manifest，仅在用户显式勾选时合并 `skills`（计划标 `update`，摘要覆盖）。 | 2026-11-04，用户选定 B 加强版（[提案 0008](changes/0008-skills-catalog.md)，v0.9.0 已实施） |
 | D20 | **纳管预览参数化**：`GET /project` 增加只读查询参数 `template` / `skills` / `mergeManifest`，让「预览的摘要」与「apply 的摘要」用同一份输入（避免 PLAN_STALE）；路由集合仍 5 条，不新增预览端点 | 2026-11-04，R-4 技能预览需要（提案 0008）；理由：预览与执行必须是同一份计划 |
 | D21 | **配置入口 = DSH 原生设置表单**：`config.projectParent` 的入口放在「插件」页（`plugins.bundle.config`，key = bundle 包名）；host 导出 `Config`（`projectParent: z.string().volatile()`）并声明「自带配置页面」（`settings.configure({auto:false})`），client 经 `ctx.configForms` 读写——保存写回当前 profile 的 Cordis patch，volatile 由 Loader 就地提交，**无需重启 GUI**。不新增插件私有配置文件 / 路由，不产生第二配置来源；`@deepseek-ai/schemastery` 是宿主提供库（peerDependencies，不打包，INV-4 例外）。 | 2026-11-04，R-16（[提案 0009](changes/0009-project-parent-entry.md)）；理由：用户指定入口位置，且只有原生表单既在插件页、又只写 profile 的 `config.projectParent` |
+| D23 | **会话交接 = host 收尾创建 + client 跳转**：`apply` 任务收尾由 host 用 `ctx.sessionController.create({ cwd: 目标目录 })` 建会话并 `prompt` 结构化交接（成功：项目 / 模板 / skills / 统计 / git / manifest / 警告；失败：阶段 + 错误 + 原始 stderr + 日志尾），结果以只读 `handover` 字段进 `state`；client 成功后调 `ctx.uiWorkspace.openSession` 自动跳转（缺服务显示兜底）。交接失败只降级，**不改判任务终态**；`plan` / 取消不交接。 | 2026-11-05，R-11（[提案 0013](changes/0013-session-handover.md)）；理由：D11 的「程序收尾」必须由 host 完成，面板关闭时也要能交接，失败兜底才站得住 |
 | D22 | **UI 样式 = DSH 设计令牌 + 插件私有样式表**：视图样式集中到 `src/client/view/theme.js`，幂等注入一张 `<style data-dsh-vibe-studio-style>`（`document` 缺失 / 注入失败静默跳过）；类名统一 `vibe-*`，颜色 / 圆角 / 字体消费宿主 `--dsw-alias-*` / `--dsw-radius-*` / `--dsh-font-family-code-default` 等变量并带深色 fallback，跟随宿主浅色 / 深色主题；**不引第三方 CSS / 图标包 / UI 组件包，也不 import 宿主私有组件**（零依赖、无版本耦合，INV-2 / INV-4）。 | 2026-11-04，R-17（[提案 0010](changes/0010-dsh-ui-style.md)）；理由：与宿主视觉一致且随主题切换，样式单点集中、可回滚，同时不引入宿主私有组件依赖 |
 
 ## 5. 走偏红线（做了就要退回）

@@ -158,14 +158,18 @@ function AdoptDoneSection(props) {
   const skipped = outcome === null ? 0 : outcome.skipped
   const degraded = job !== null && job !== undefined && job.degraded === true
   const target = targetPathOf(wizard.plan)
+  const handover = wizard.handover
+  const hasHandover = handover !== null && handover !== undefined && handover.delivered === true
   return h('div', null,
     h(NoticeBar, { tone: 'ok' },
       '已纳管：写入 ' + String(changed) + ' 个文件，跳过 ' + String(skipped) + ' 个（零覆盖）' +
         (degraded ? '；git 步骤已降级（宿主没有 subprocess）' : '') + '。',
     ),
+    h(HandoverNotice, { handover, opened: wizard.opened }),
     target === '' ? null : h('div', { className: 'vibe-meta' }, '目标目录：' + target),
     h(LogPanel, { lines: logLinesOf(wizard) }),
     h('div', { className: 'vibe-footer' },
+      hasHandover ? h('button', { type: 'button', className: buttonClass('secondary'), onClick: wizard.openHandover }, '打开交接会话') : null,
       h('button', { type: 'button', className: buttonClass('primary'), onClick: props.onHome }, '回到看板'),
       h('button', { type: 'button', className: buttonClass('secondary'), onClick: wizard.reset }, '再纳管一个'),
     ),
@@ -175,10 +179,14 @@ function AdoptDoneSection(props) {
 /** 失败态：host 的 message + 按 code 的提示 + 日志。 */
 function AdoptFailedSection(props) {
   const wizard = props.wizard
+  const handover = wizard.handover
+  const hasHandover = handover !== null && handover !== undefined && handover.delivered === true
   return h('div', null,
     h(ErrorBox, { error: wizard.error, title: '纳管失败', fallback: '任务失败；请返回重选后重试。' }),
+    h(HandoverNotice, { handover, opened: wizard.opened }),
     h(LogPanel, { lines: logLinesOf(wizard) }),
     h('div', { className: 'vibe-footer' },
+      hasHandover ? h('button', { type: 'button', className: buttonClass('secondary'), onClick: wizard.openHandover }, '打开交接会话') : null,
       h('button', { type: 'button', className: buttonClass('primary'), onClick: wizard.backToForm }, '返回重选'),
       h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onHome }, '回到看板'),
     ),

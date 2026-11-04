@@ -1,8 +1,8 @@
 {
   "name": "dsh-vibe-studio",
-  "version": "0.11.2",
+  "version": "0.12.0",
   "private": true,
-  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目。v0.11.2 主页副标题改为 vibe coding 项目、v0.11.1 主页页标题改为 Vibe Studio（纯文案）；v0.11.0 面板 UI 统一为 DSH 风格（DSH 设计令牌 + 插件私有样式表，纯样式变更、零新增依赖）；v0.10.0 新增 projectParent 配置入口（「插件」页配置卡片，写 profile 的 config.projectParent 并立即生效）；v0.9.0 skills 选择与复制（技能资产 + catalog + .dsh/skills 相对链接 + 纳管 B 加强版合并）；v0.8.0 多模板（DSH / Obsidian，template.json 元数据）；v0.7.x 创建子页 / 纳管子页 / 最近项目发现；client 半身拆为 src/client/** 分层源码并由 scripts/build-client.mjs 拼装成 lib/client.js；会话交接仍未实现。",
+  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目。v0.12.0 会话交接（执行结束建绑定项目目录的会话 + 结构化交接 + 客户端自动跳转，失败带阶段 / stderr；交接失败只降级不改判任务）；v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI；v0.10.0 projectParent 配置入口（「插件」页配置卡片，写 profile 的 config.projectParent 并立即生效）；v0.9.0 skills 选择与复制（技能资产 + catalog + .dsh/skills 相对链接 + 纳管 B 加强版合并）；v0.8.0 多模板（DSH / Obsidian，template.json 元数据）；v0.7.x 创建子页 / 纳管子页 / 最近项目发现；client 半身拆为 src/client/** 分层源码并由 scripts/build-client.mjs 拼装成 lib/client.js。",
   "type": "module",
   "main": "src/index.js",
   "exports": {
@@ -27,7 +27,8 @@
       "inject": [
         "@deepseek-ai/dsh-client-runtime",
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-slots"
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-workspace"
       ]
     }
   },

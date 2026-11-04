@@ -311,6 +311,19 @@ function LogPanel(props) {
   )
 }
 
+/** 会话交接提示（R-11）：成功 / 降级各一句话；「打开交接会话」按钮由子页决定放哪。 */
+function HandoverNotice(props) {
+  const handover = props.handover
+  if (handover === null || handover === undefined) return null
+  if (handover.delivered !== true) {
+    return h(WarningBar, { warnings: ['未交接：' + handoverIssueOf(handover)] })
+  }
+  const sessionId = handoverSessionOf(handover)
+  const opened = props.opened === true
+  return h(NoticeBar, { tone: 'ok' },
+    '已交接给会话 ' + sessionId + (opened ? '，正在打开…' : '（可在左栏会话列表打开）') + '。')
+}
+
 /** 蓝色提示条。 */
 function NoticeBar(props) {
   return h('div', {

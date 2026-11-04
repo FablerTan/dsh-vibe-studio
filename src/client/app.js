@@ -42,8 +42,9 @@ function StudioPanel() {
     setHomeNotice('已纳管「' + projectLabelOf(plan) + '」：已加入最近项目，下面的看板里可以直接看到。')
   }, [reload])
 
-  const wizard = useCreateWizard({ configuredParent, onCreated })
-  const adopt = useAdoptWizard({ onAdopted })
+  // 会话交接（R-11）：成功执行后由向导调用 openSessionNow 跳到交接会话（缺服务时返回 false）。
+  const wizard = useCreateWizard({ configuredParent, onCreated, openSession: openSessionNow })
+  const adopt = useAdoptWizard({ onAdopted, openSession: openSessionNow })
 
   const goCreate = useCallback(() => {
     wizard.reset()
@@ -106,6 +107,57 @@ function optionalService(ctx, serviceName) {
 }
 
 /**
+ * 交接会话的打开能力（R-11）：uiWorkspace 是宿主注入服务，**可选**。
+ * 缺服务时工作台照常工作，只是执行完不能自动跳到会话；晚到的服务由 ctx.inject 接住。
+ */
+const uiServices = { openSession: undefined }
+
+/** 把一个 uiWorkspace 服务适配成只做一件事的打开函数（抛错只记 warn，不影响面板）。 */
+function adoptUiWorkspace(ctx, service) {
+  if (service === null || typeof service !== 'object' || typeof service.openSession !== 'function') return
+  uiServices.openSession = (sessionId) => {
+    try {
+      service.openSession(sessionId)
+    } catch (error) {
+      warnOf(ctx, '打开交接会话失败（降级，不致命）:', error)
+    }
+  }
+}
+
+/** 同步取一次 + 用 ctx.inject 接晚到的 uiWorkspace；任何失败都只降级。 */
+function bindUiWorkspace(ctx) {
+  try {
+    adoptUiWorkspace(ctx, optionalService(ctx, 'uiWorkspace'))
+  } catch (error) {
+    warnOf(ctx, '读取 uiWorkspace 失败（降级，不致命）:', error)
+  }
+  if (typeof ctx.inject !== 'function') return
+  try {
+    ctx.inject(['uiWorkspace'], (scope) => {
+      try {
+        adoptUiWorkspace(ctx, optionalService(scope, 'uiWorkspace'))
+      } catch (error) {
+        warnOf(ctx, '注入 uiWorkspace 失败（降级，不致命）:', error)
+      }
+    })
+  } catch (error) {
+    warnOf(ctx, '注入 uiWorkspace 失败（降级，不致命）:', error)
+  }
+}
+
+/** 打开交接会话；返回是否真的打开（ViewModel/View 据此显示兜底文案）。 */
+function openSessionNow(sessionId) {
+  const open = uiServices.openSession
+  if (typeof open !== 'function') return false
+  try {
+    open(sessionId)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
  * 注册「插件」页里本 bundle 的配置卡片（config.projectParent 的入口）。
  *
  * 座位是 `plugins.bundle.config`（keyed，key = bundle 包名）；配置值 / 写队列来自 DSH 设置服务
@@ -163,6 +215,8 @@ const exportsObject = {
   inject: ['slots'],
   apply(ctx) {
     try {
+      // 先绑定可选服务（晚到也接得住），再注册座位：绑定失败不影响工作台（INV-3）。
+      bindUiWorkspace(ctx)
       const slots = optionalService(ctx, 'slots')
       if (slots === undefined || typeof slots.register !== 'function') {
         warnOf(ctx, 'slots 服务不可用：工作台未注册（降级，不致命）。')
@@ -188,6 +242,15 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     CONFIG_NAMESPACE,
     CONFIG_SLOT,
     CONFIG_FIELD,
+    // 会话交接（R-11）
+    uiServices,
+    bindUiWorkspace,
+    openSessionNow,
+    normalizeHandover,
+    handoverIssueOf,
+    handoverSessionOf,
+    openHandoverOf,
+    HandoverNotice,
     configParentOf,
     configStatusOf,
     parentPathIssueOf,

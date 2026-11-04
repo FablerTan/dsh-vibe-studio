@@ -15,7 +15,7 @@ function wizardStepOf(phase) {
 }
 
 /**
- * @param {{ configuredParent?: string, onCreated?: Function, fetchImpl?: Function, pollIntervalMs?: number }} [options]
+ * @param {{ configuredParent?: string, onCreated?: Function, openSession?: Function, fetchImpl?: Function, pollIntervalMs?: number }} [options]
  */
 function useCreateWizard(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}
@@ -29,6 +29,10 @@ function useCreateWizard(options) {
   const [job, setJob] = useState(null)
   const [plan, setPlan] = useState(null)
   const [error, setError] = useState(null)
+  // 会话交接（R-11）：handover 来自任务状态；opened 记录自动跳转是否真的发生。
+  const [handover, setHandover] = useState(null)
+  const [opened, setOpened] = useState(false)
+  const jumped = useRef(false)
   const runToken = useRef(0)
 
   function setField(name, value) {
@@ -63,6 +67,9 @@ function useCreateWizard(options) {
     setPlan(null)
     setError(null)
     setIssues([])
+    setHandover(null)
+    setOpened(false)
+    jumped.current = false
     setPhase('form')
   }
 
@@ -87,7 +94,10 @@ function useCreateWizard(options) {
       fetchImpl: settings.fetchImpl,
       pollIntervalMs,
       isCurrent,
-      onSnapshot: (snapshot) => setJob(snapshot),
+      onSnapshot: (snapshot) => {
+        setJob(snapshot)
+        if (snapshot.handover !== null && snapshot.handover !== undefined) setHandover(snapshot.handover)
+      },
       onFailure: (failure) => {
         setError(failure)
         setPhase('failed')
@@ -105,6 +115,12 @@ function useCreateWizard(options) {
         }
         setPlan(snapshot.plan)
         setPhase('done')
+        // 成功交接（R-11）：默认自动打开交接会话；只跳一次，缺 uiWorkspace 时留给面板兜底。
+        const note = snapshot.handover
+        if (note !== null && note !== undefined && note.delivered === true && !jumped.current) {
+          jumped.current = true
+          setOpened(openHandoverOf(settings.openSession, note.sessionId))
+        }
         if (typeof settings.onCreated === 'function') settings.onCreated(snapshot.plan)
       },
     })
@@ -125,6 +141,13 @@ function useCreateWizard(options) {
   function submitApply() {
     if (plan === null) return
     track('apply', applyInputOf(form, plan, configuredParent))
+  }
+
+  /** 打开交接会话（失败态按钮；成功后已自动跳转过就不必再点）。 */
+  function openHandover() {
+    const note = handover
+    if (note === null || note === undefined || note.delivered !== true) return
+    setOpened(openHandoverOf(settings.openSession, note.sessionId))
   }
 
   async function cancel() {
@@ -153,6 +176,9 @@ function useCreateWizard(options) {
     planStats: plan === null ? null : planStats(plan),
     job,
     error,
+    handover,
+    opened,
+    openHandover,
     configuredParent,
     submitPlan,
     submitApply,

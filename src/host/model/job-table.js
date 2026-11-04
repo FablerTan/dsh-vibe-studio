@@ -46,6 +46,7 @@ export function createJobTable(options = {}) {
       result: /** @type {unknown} */ (undefined),
       error: /** @type {{ code: string, message: string } | undefined} */ (undefined),
       degraded: false,
+      handover: /** @type {unknown} */ (undefined),
     }
     jobs.set(id, job)
     activeId = id
@@ -59,6 +60,10 @@ export function createJobTable(options = {}) {
         if (job.status !== 'cancelled') {
           job.result = outcome === undefined ? undefined : outcome.result
           job.degraded = outcome !== null && typeof outcome === 'object' && outcome.degraded === true
+          // 交接结果（R-11）：成功时由任务体给出，随 state 读面返回；旧客户端忽略该字段。
+          job.handover = outcome !== null && typeof outcome === 'object' && outcome.handover !== undefined
+            ? outcome.handover
+            : undefined
           job.status = 'done'
         }
       } catch (error) {
@@ -67,6 +72,10 @@ export function createJobTable(options = {}) {
           job.error = {
             code: error !== null && typeof error === 'object' && typeof error.code === 'string' ? error.code : 'INTERNAL',
             message: error !== null && typeof error === 'object' && typeof error.message === 'string' ? error.message : String(error),
+          }
+          // 失败兜底交接（R-11）：任务体把交接挂在 error 上，这里只搬进任务状态，不改变任务终态。
+          if (error !== null && typeof error === 'object' && error.handover !== undefined) {
+            job.handover = error.handover
           }
         }
       } finally {
@@ -104,6 +113,7 @@ export function createJobTable(options = {}) {
       lines: read.lines,
       ...(job.result === undefined ? {} : { result: job.result }),
       ...(job.error === undefined ? {} : { error: job.error }),
+      ...(job.handover === undefined ? {} : { handover: job.handover }),
       ...(job.degraded ? { degraded: true } : {}),
     }
   }

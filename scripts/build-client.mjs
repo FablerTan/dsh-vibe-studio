@@ -32,6 +32,7 @@ export const SOURCES = [
   'model/create-form.js',
   'model/adopt-form.js',
   'model/settings-form.js',
+  'model/handover.js',
   'model/job.js',
   'viewmodel/job-tracker.js',
   'viewmodel/use-dashboard.js',

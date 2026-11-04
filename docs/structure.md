@@ -3,14 +3,17 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.11.0（2026-11-04，面板 UI 统一为 DSH 风格）；
+> 版本基线：v0.12.0（2026-11-05，会话交接）；
 > v0.8.0 起 `src/assets/templates/<id>/` 可带 `template.json` 元数据（引擎读取、不安装进项目，D18），
 > 已落地 `dsh-plugin` 与 `obsidian-plugin` 两个模板；v0.9.0 起 `src/assets/skills/` 提供可复制技能包与
 > `catalog.json`，引擎按模板落点复制并（Obsidian）建 `.dsh/skills` 相对链接（D19）；v0.10.0 起 host 导出
 > `Config`（`projectParent` volatile）供 DSH 设置服务生成表单，client 在 `view/settings-card.js` 画
 > 「插件」页的配置卡片（`plugins.bundle.config`，经 `ctx.configForms` 读写 profile 配置，D21）；
 > v0.11.0 起面板样式统一走 `view/theme.js` 注入的 **DSH 设计令牌样式表**（类名 `vibe-*`，颜色 / 圆角 / 字体
-> 消费宿主 `--dsw-*` / `--dsh-*` 变量并带深色 fallback，2026-11-04）。
+> 消费宿主 `--dsw-*` / `--dsh-*` 变量并带深色 fallback，2026-11-04）；
+> v0.12.0 起新增**会话交接**：host `model/handover.js`（交接文案纯函数）+ `controller/session-handover.js`
+> （`ctx.sessionController.create` / `prompt` 适配与降级），client `model/handover.js` + 两个向导的终态跳转
+> （`ctx.uiWorkspace.openSession`，D23）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
@@ -43,10 +46,10 @@ dsh-vibe-studio/
 │   │   │   └── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
 │   │   └── skills/       # v0.9.0 已落地：可复制技能包 <skill-id>/ + catalog.json（按模板落点复制）
 │   ├── host/             # 已建（v0.4.0）：数据面 + 脚手架引擎
-│   │   ├── controller/   # C：http.js（信封/请求体）· routes.js（5 条路由）· operations.js（operation 层）
-│   │   └── model/        # M：manifest · discover（含未纳管候选）· recent-store（最近项目缓存）· template（含元数据）· template-variables · skills（技能目录 / 展开）· plan · apply · git · job-table · log-buffer · errors
+│   │   ├── controller/   # C：http.js（信封/请求体）· routes.js（5 条路由）· operations.js（operation 层）· session-handover（交接适配器）
+│   │   └── model/        # M：manifest · discover（含未纳管候选）· recent-store（最近项目缓存）· template（含元数据）· template-variables · skills（技能目录 / 展开）· handover（交接文案）· plan · apply · git · job-table · log-buffer · errors
 │   └── client/           # client 半身（v0.6.0 起，MVVM 分层；由 scripts/build-client.mjs 拼装）
-│       ├── model/        # M：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 插件配置表单 · 任务
+│       ├── model/        # M：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 插件配置表单 · 会话交接 · 任务
 │       ├── viewmodel/    # VM：job-tracker（任务轮询）· useDashboard（主页）· useCreateWizard · useAdoptWizard
 │       ├── view/         # V：theme（注入 DSH 令牌样式表 + vibe-* 类名）· components · dashboard-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
 │       └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
