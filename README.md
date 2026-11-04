@@ -1,7 +1,8 @@
 # dsh-vibe-studio
 
-DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + client 双半身）：把「新建 DSH 项目」
-这类工程动作从命令行搬进 GUI。**项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
+DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + client 双半身）：在 GUI 里
+**看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
+**项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
 > **状态：v0.3.1 空骨架，功能未实现**（2026-11-04 由 `dsh-project-init` 更名）。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
@@ -10,34 +11,45 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > （计划模式：只讨论 / 调研 / 写文档，不写实现）；
 > [`docs/mainline.md`](./docs/mainline.md)（主线与硬约束）、
 > [`docs/roadmap.md`](./docs/roadmap.md)（需求账本）、[`docs/changes/`](./docs/changes/README.md)
-> （变更提案流程）继续有效。接口与面板在 v1 落地。工程形态对齐兄弟插件
+> （变更提案流程）继续有效。2026-11-04 补产品愿景
+> [`docs/product-vision.md`](./docs/product-vision.md)（初步设想，随进度可删减）。
+> 接口与面板在 v1 落地。工程形态对齐兄弟插件
 > `self-made/dsh-image-studio/`、`self-made/dsh-live-preview/` 的「源码 / 产物分离」。
 
 ## 这个插件要做什么（规划）
 
-**第一个能力：项目初始化面板。** 把「新建一个 DSH 项目（插件 / 仓库）」从命令行搬进 GUI：
-左栏新增「初始化」入口，主区是一块四步看板（基本信息 / 技能组合 / 项目结构 / 创建与检查）。
-创建前可看 `--dry-run` 计划与文件树，创建后逐行看日志，并可再跑一次检查。
+**定位：项目管理 + 初始化工作台。** 左栏一个入口进入插件主页：主页用卡片看板列出
+「被插件管理的项目」（DSH 插件 / Obsidian 插件），右上角两个按钮——**新建项目**与
+**纳管已有项目**（把已存在但没被管理的项目接进来，零覆盖补齐）。
 
-**为什么叫 studio**：工作台是容器，初始化只是其中一项能力。命名不再绑定单一功能，
-后续能力（检查、模板复用、脚手架结果查看等）在同一入口下扩展，不必再改插件名 / 包名 / 路由前缀。
-能力标识保持稳定：面板座位 id 仍是 `project-init`，agent 工具仍是 `project_init`。
+- **创建子页**：填基础信息（项目名 / 显示名 / 目标位置）→ 选模板与 skills → 是否启用 git（默认是）
+  → 是否写提交前检查 → **计划预览** → 执行并逐行看日志。
+- **纳管子页**：扫描既有项目 → 差异预览 → 非破坏补齐。
+- **项目详情子页**：元信息；结构 / 流程可视化属后续阶段。
+- **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
+  投递交接，失败时携带失败阶段与原始 stderr 交给会话兜底。
 
-原则：**面板不复制脚手架规则**——字段校验、id 推导、ASCII 描述、版本一致性都留给外部脚手架
-脚本判定，面板只做即时提示与错误展示，保持单一实现源。主线与需求账本见
-[`docs/mainline.md`](./docs/mainline.md) 与 [`docs/roadmap.md`](./docs/roadmap.md)。
+完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；当前仍未实现。
+**为什么叫 studio**：工作台是容器，初始化只是其中一项能力，后续能力在同一入口扩展，
+不再改插件名 / 包名 / 路由前缀；agent 工具保持 `project_init`。
 
-规划中的 host 契约（均未实现；前缀 = 插件名）：
+原则：**脚手架规则只有一个实现源 = 本插件**——模板、字段校验、id 推导、版本一致性由插件内的
+引擎与资产（`src/assets/`）实现；面板、工具与会话都只调这一个 operation 层，文档与仓库技能不再
+复述第二份规则（INV-1）。主线与需求账本见 [`docs/mainline.md`](./docs/mainline.md) 与
+[`docs/roadmap.md`](./docs/roadmap.md)。
+
+规划中的 host 契约（均未实现；前缀 = 插件名，见提案 0002）：
 
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
-| GET | `/dsh-vibe-studio/catalog` | 技能目录 / 模板 / 默认值 |
-| POST | `/dsh-vibe-studio/run` | 起 `dry-run` / `create` / `check` 任务，返回 `jobId` |
+| GET | `/dsh-vibe-studio/projects` | 项目清单（只读） |
+| GET | `/dsh-vibe-studio/project?path=` | 单项目详情与差异（只读） |
+| POST | `/dsh-vibe-studio/run` | 起 `plan` / `apply` 任务，返回 `jobId` |
 | GET | `/dsh-vibe-studio/state?job=` | 轮询任务状态与逐行日志 |
 | POST | `/dsh-vibe-studio/cancel` | 取消当前任务 |
 
-agent 工具规划为 `project_init`（`action: catalog | scaffold | check`），与面板共用同一个
-operation 层。界面文案预留走 client locale 服务（`label` 用 thunk，切语言不用重注册）。
+agent 工具规划为 `project_init`，与面板共用同一个 operation 层。界面文案预留走 client locale
+服务（`label` 用 thunk，切语言不用重注册）。
 
 ## 用法
 
@@ -75,6 +87,7 @@ dsh-vibe-studio/
 ├── package.json          # name + main / exports（指向 src/）+ dsh.bundle.patch + dsh.client
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── src/                  # 全部手写源码（唯一源码位置）
+│   ├── assets/           # 内容资产（模板 / 技能包；随插件分发，非代码）
 │   ├── index.js          # host 组合根：export name + apply(ctx)
 │   └── client.js         # client 组合根：手写 ModuleLoader 注册壳（过渡态）
 ├── lib/                  # 构建产物预留目录（当前为空，不放手写源码）
@@ -83,6 +96,7 @@ dsh-vibe-studio/
 │   ├── mainline.md       # 主线与硬约束（当前状态 / INV / 推进顺序 / 决策 / 红线）
 │   ├── roadmap.md        # 需求账本（当前状态 / 需求池 / 非目标）
 │   ├── structure.md      # 结构约束单一来源（目录 / 分层 / 产物边界 / 迁移）
+│   ├── product-vision.md # 产品愿景（初步设想）：四页结构 / 执行模型 / 数据锚点
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
@@ -106,6 +120,7 @@ client 半身需要 JSX 时接 Vite 构建链（`src/client.tsx` → `lib/client
 | [`docs/roadmap.md`](./docs/roadmap.md) | 需求账本：当前状态、需求池（未开工）、候选、非目标 |
 | [`docs/changes/`](./docs/changes/README.md) | 变更提案流程：改运行行为前先写（≥ 2 条路径对比）+ 模板 + 状态机 |
 | [`docs/structure.md`](./docs/structure.md) | 目录布局、分层与依赖方向（MVVM / MVC）、产物边界、迁移路线、自检 |
+| [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能：只讨论 / 调研 / 写文档，不写实现 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |

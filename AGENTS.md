@@ -18,12 +18,14 @@
 | `src/client.js` | client 组合根：手写 ModuleLoader 注册壳 | 过渡态；接 Vite 后迁 `src/client.tsx`，产物 `lib/client.js` |
 | `src/host/` | 预留：`controller/`（工具 schema、校验、错误信封、编排）+ `model/`（领域模型、脚手架调用 / 文件树 / 日志适配） | v1 需要时按 [`docs/structure.md`](./docs/structure.md) §3 新建 |
 | `src/client/` | 预留：`model/` + `viewmodel/` + `view/`（MVVM） | 接 React 后按 §3 新建 |
+| `src/assets/` | 内容资产：`templates/<template-id>/`（项目模板）+ `skills/<skill-id>/` 与 catalog | **非代码**：只放模板与技能文本；随插件分发（构建后随 `files` 提交）；校验逻辑在引擎，不写在这里（INV-1） |
 | `lib/` | **构建产物预留目录** | 当前为空（仅 `README.md` 说明）；**不手写**，接构建后产物放这里并随源码提交 |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [`docs/README.md`](./docs/README.md)；新增文档必须在索引登记 |
 | `docs/mainline.md` | **主线与硬约束**：当前状态 / 目标 / INV / 推进顺序 / 决策登记 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由 |
 | `docs/roadmap.md` | **需求账本**：当前状态 / 需求池 / 非目标 / 维护规则 | **需求状态只在这里写**；开工时按顺序登记 `R-<n>` |
 | `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施 |
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
+| `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `.agents/skills/` | **项目技能**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现） | 触发语 / 硬边界见 `SKILL.md`；技能只放工作约定，不承载实现 |
 | `scripts/` | 自检 / 工具脚本 | 现在只有 `check-docs.mjs`；接构建链后放 `wrap-client.mjs` 等 |
 | `package.json` | 包元数据与装配面 | `main` / `exports` 指向 `src/`；`dsh.bundle.patch` + `dsh.client`；`scripts.check` 是闸门 |
@@ -59,7 +61,8 @@
 
 1. **结构**：`src/` 是唯一手写源码位置，`lib/` 只放构建产物（当前空置）；新代码按
    [`docs/structure.md`](./docs/structure.md) §3 落层，**不要继续堆进入口文件**；
-   文件名 kebab-case（入口 `index.js` / `client.js` 例外）。改布局时**先改 `docs/structure.md`**。
+   文件名 kebab-case（入口 `index.js` / `client.js` 例外）。模板与技能这类**内容资产**放
+   `src/assets/`，不写成 JS（D12）。改布局时**先改 `docs/structure.md`**。
 2. **文档同步**：改了行为 / 交互 / 工具 schema / 版本号 / 装配面 → 在**同一次变更**里同步
    `README.md`（版本历史）与 `docs/` 对应文档（含 `docs/roadmap.md` 状态），不留「先写代码、文档后补」的债。
 3. **提交前跑 `pnpm check`**：闸门 = `node --check src/index.js` + `node --check src/client.js`

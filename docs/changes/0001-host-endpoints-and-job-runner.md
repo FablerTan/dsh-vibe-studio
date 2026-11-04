@@ -262,3 +262,18 @@ curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/cancel -d '{"jobId":"<id
   [roadmap](../roadmap.md) 的 R-1 标 ⏸ 暂缓。恢复方式：把 frontmatter 改回 `draft`、重新选路后再执行。
 - 实施时在此补：实际改动、验证结果、与提案的偏差、遗留项。
 
+## 11. 事实修订（2026-11-04，暂缓期间调研）
+
+> 本提案保留为历史记录，不改原结论；下列事实与 0001 原文冲突，恢复实现时**以本段为准**。
+
+1. **外部脚手架脚本不存在**：仓库技能 `.agents/skills/dsh-plugin-project-init.zip` 是 prompt 型
+   `SKILL.md` + 模板，没有 CLI / `catalog` / `--dry-run` / JSON 契约 → §6.3 的 `scaffoldScript`
+   配置项无对象可指。模板与技能资产改由插件自带（D12），规则实现源 = 插件（INV-1 已重述）。
+2. **进程层 API 写错**：§4 路径 A 的 `ctx.shell.start()` / `ShellProcess.readOutput()` 不存在；
+   `ctx.shell` 是沙箱 bash 档，不适合跑外部脚本。通用进程服务是 `ctx.subprocess.spawn`，
+   spec = `{ argv, cwd(必填), stdio:{stdout:{maxBytes},stderr:{maxBytes}}, graceMs, signal? }`，
+   结果在 `handle.done` + `handle.collected.stdout.readFrom(n)`（兄弟插件真机实测用法：
+   `self-made/dsh-all-in-one/dsh-all-in-one-eventkit/lib/jxa.js:88-104`）。
+3. **数据面设计已被取代**：端点集合、job 与 `plan/apply` 语义以
+   [0002](0002-project-anchor-and-scaffold-engine.md) 为准；本提案不再实施。
+

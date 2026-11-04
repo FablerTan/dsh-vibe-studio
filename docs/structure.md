@@ -4,6 +4,7 @@
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
 > 版本基线：v0.3.1（2026-11-04，由 `dsh-project-init` 更名；新增项目技能）。
+> 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）。
 
 ## 1. 为什么要有这份约束
 
@@ -21,9 +22,12 @@ dsh-vibe-studio/
 ├── src/                  # 手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)
 │   ├── client.js         # client 组合根（过渡态：手写 ModuleLoader 壳）
+│   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
+│   │   ├── templates/    # 项目模板：<template-id>/（含占位符变量，由引擎渲染）
+│   │   └── skills/       # 可复制技能包 <skill-id>/ + catalog.json
 │   ├── host/             # 预留（按需新建，见 §3）
 │   │   ├── controller/   # C：工具 schema、入参校验、错误信封、流程编排
-│   │   └── model/        # M：领域模型、外部脚手架调用、文件树 / 日志等适配
+│   │   └── model/        # M：领域模型、脚手架引擎、文件树 / 日志等适配
 │   └── client/           # 预留（按需新建，见 §3）
 │       ├── model/        # M：状态形状、纯逻辑、HTTP 适配
 │       ├── viewmodel/    # VM：呈现态与动作（hooks / store），无 JSX
@@ -34,6 +38,7 @@ dsh-vibe-studio/
 │   ├── mainline.md       # 主线与硬约束：当前状态 / INV / 推进顺序 / 决策 / 红线 / 验收 / 流程
 │   ├── roadmap.md        # 需求账本：当前状态 / 需求池 / 非目标
 │   ├── structure.md      # 本文件：目录布局与分层纪律的单一来源
+│   ├── product-vision.md # 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
 ├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
@@ -76,6 +81,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | 目录 | 用途 | 硬性规则 |
 |---|---|---|
 | `src/` | 全部手写源码 | 唯一源码位置；不生成产物；不出现构建中间物 |
+| `src/assets/` | 内容资产：模板 / 技能包 | **不是代码**：只放模板与技能文本，不放 JS；随源码提交并通过 `files` 分发；校验逻辑不写在这里（INV-1 单一源在引擎） |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
 | `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`，提案状态只写 `changes/` |
 | `.agents/skills/` | 项目技能 | 一技能一目录 + `SKILL.md`（frontmatter 含 `name` / `description` / `whenToUse`）；技能只放工作约定，不承载实现；新增技能同步 AGENTS.md 目录地图与 README 结构 |
@@ -86,6 +92,8 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 - 文件名统一 kebab-case（`job-runner.js`、`project-catalog.js`）；入口文件例外：
   `src/index.js`（host 组合根）、`src/client.js`（client 组合根）。
 - 一个文件一个主职责；层目录内可按领域再分子目录（如 `src/host/model/scaffold/`）。
+- 资产目录用 kebab-case：`templates/<template-id>/`、`skills/<skill-id>/`；模板里的占位符统一
+  `<name>` 形式，由引擎替换，不在模板里写逻辑。
 - 导出一个 React 组件的文件用 PascalCase 且与组件同名（`InitPanel.tsx`）。
 - 注释与文档用中文，标识符用英文（与仓库其他插件一致）。
 
@@ -102,7 +110,8 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 ## 7. 迁移路线（何时动谁）
 
 1. **现在（v0.3.0）**：源码在 `src/`，`lib/` 空置，`main` / `exports` 指向 `src/`；无构建链。
-2. **实现 v1 时**：新增业务逻辑按 §3 落位到 `src/host/**`、`src/client/**`；入口只做装配。
+2. **实现 v1 时**：新增业务逻辑按 §3 落位到 `src/host/**`、`src/client/**`；
+   模板与技能资产落 `src/assets/**`；入口只做装配。
 3. **client 需要 JSX / TS 时**：`src/client.js` 迁为 `src/client.tsx`，补 `vite.config.ts`、
    `tsconfig.json`、`scripts/wrap-client.mjs`；产物落 `lib/client.js`，改 `exports` 与 `files`。
 4. **host 需要构建时**（可选）：`main` 改指 `lib/index.js`，产物同样提交。

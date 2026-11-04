@@ -105,14 +105,19 @@ whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码
 
 ## 7. 本插件速查（v0.3.1 现状）
 
-- **状态**：空骨架、未开工；v1 目标 = 项目初始化面板 MVP 闭环（L2 能跑通）。
-- **主线与硬约束**：[docs/mainline.md](../../../docs/mainline.md) §2（INV-1…INV-9）、§5 红线（R-A…R-J）。
-- **首个能力**：四步看板（基本信息 / 技能组合 / 项目结构 / 创建与检查）；host 4 端点
-  `catalog` / `run` / `state` / `cancel`；agent 工具 `project_init`。
-- **当前提案**：[docs/changes/0001](../../../docs/changes/0001-host-endpoints-and-job-runner.md)（R-1 暂缓，
-  `rejected`）；恢复时改回 `draft` 并重新选路。
+- **状态**：空骨架、未开工；v1 目标 = 主页 + 创建闭环 + 纳管闭环（L2）。
+- **产品愿景**：[docs/product-vision.md](../../../docs/product-vision.md)（初步设想，可删减）：
+  主页项目看板 / 创建子页 / 纳管子页 / 详情子页；执行模型 B（程序打底 + 会话收尾）。
+- **主线与硬约束**：[docs/mainline.md](../../../docs/mainline.md) §2（INV-1…INV-10）、
+  §4 决策（D1…D14）、§5 红线（R-A…R-K）。
+- **首个能力**：主页看板 + 创建（填表 → 计划预览 → 执行日志）；数据面 5 端点
+  `projects` / `project` / `run`（action = `plan` | `apply`）/ `state` / `cancel`；
+  项目锚点 `vibe-studio.json`；agent 工具 `project_init`。
+- **当前提案**：[docs/changes/0002](../../../docs/changes/0002-project-anchor-and-scaffold-engine.md)
+  （`draft`，待选路）；[0001](../../../docs/changes/0001-host-endpoints-and-job-runner.md)
+  已 `rejected`，只作历史记录（进程层与数据面由 0002 取代）。
 - **常见误区**：
   - 「计划模式＝可以改一点点代码」→ 禁止；需要代码就先落提案、等 approved。
   - 「只讨论不落文档」→ 结论要落 `docs/` 或提案，否则下一轮从零开始。
-  - 「设计里重写一遍脚手架校验」→ 违反 INV-1，只引用单一实现源的结论。
+  - 「设计里重写一遍脚手架校验 / 模板清单」→ 违反 INV-1 与红线 R-K，只引用插件的实现。
   - 「新增文档不登记索引 / 不跑 `pnpm check`」→ 闸门必红，视为未完成。

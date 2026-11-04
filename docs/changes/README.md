@@ -12,11 +12,15 @@
 
 ## 当前状态
 
-项目**代码尚未开工**（v0.3.0 空骨架）；第一份提案 [0001](0001-host-endpoints-and-job-runner.md)
+项目**代码尚未开工**（v0.3.1 空骨架）；第一份提案 [0001](0001-host-endpoints-and-job-runner.md)
 （host 四端点契约 + 任务运行器，对应 `R-1`）内容已写好，但用户 2026-11-04 决定**暂时不做**
-（`rejected`，附暂缓理由，文件保留）；恢复时改回 `draft` 并重新选路。
-工程底座（v0.1.0 ~ v0.3.0：bundle 装配面 / 结构约束 / 文档体系 / 更名 `dsh-vibe-studio`）按纪律直接落地，未开提案。
-更名由用户当轮明确指定（2026-11-04），属 [AGENTS.md](../../AGENTS.md) §2 第 9 条的豁免项，不占 `R-<n>`。
+（`rejected`，文件保留）；同日调研发现其进程层 API 与现状不符，数据面设计已由
+[0002](0002-project-anchor-and-scaffold-engine.md) 取代，0001 只作历史记录。
+产品愿景确立（2026-11-04 用户口述，见 [product-vision.md](../product-vision.md)）后，
+首个切片 [0002](0002-project-anchor-and-scaffold-engine.md)（项目锚点 + 脚手架引擎 + 数据面，
+对应 `R-5` / `R-6` / `R-7`）已写为 `draft`，等用户选路。
+工程底座（v0.1.0 ~ v0.3.1）按纪律直接落地，未开提案；更名与愿景文档由用户当轮明确指定，
+属 [AGENTS.md](../../AGENTS.md) §2 第 9 条的豁免项，不占 `R-<n>`。
 
 ## 命名与索引
 
@@ -25,7 +29,8 @@
 
 | 编号 | 提案 | 状态 |
 |---|---|---|
-| [0001](0001-host-endpoints-and-job-runner.md) | host 四端点契约 + 任务运行器（`R-1`） | rejected（⏸ 暂缓：用户 2026-11-04「暂时不做」，内容保留） |
+| [0001](0001-host-endpoints-and-job-runner.md) | host 四端点契约 + 任务运行器（`R-1`） | rejected（⏸ 暂缓：用户 2026-11-04「暂时不做」，内容保留；数据面由 0002 取代，进程层事实见其 §11 修订） |
+| [0002](0002-project-anchor-and-scaffold-engine.md) | 项目锚点 + 脚手架引擎 + 数据面（`R-5` / `R-6` / `R-7`） | draft（待用户选路） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
