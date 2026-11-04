@@ -6,7 +6,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 
 > **状态：v0.4.0 地基已落地、面板 UI 未实现**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）+ DSH 插件模板
-> 已可用，由 `scripts/probe-host.mjs` 的 22 项断言覆盖；主页 / 创建 / 纳管 / 详情页面在 R-8 ~ R-12。
+> 已可用，由 `scripts/probe-host.mjs` 的 24 项断言覆盖；主页 / 创建 / 纳管 / 详情页面在 R-8 ~ R-12。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
 > `pnpm check` 闸门就位；v0.3.1 新增项目技能
 > [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
@@ -134,7 +134,7 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ probe-host.mjs（host 探针，22 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ probe-host.mjs（host 探针，24 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
@@ -173,8 +173,9 @@ node scripts/probe-host.mjs   # 只跑 host 探针（假 ctx / 假 webServer / �
   逐行日志上界、取消、终态）；统一错误信封；项目锚点 `vibe-studio.json` 与发现；
   模板渲染（占位符 + 下划线隐藏文件映射）+ 计划摘要比对 + 零覆盖执行 + 幂等；
   git init 与提交前 hook 经 `ctx.subprocess`，缺服务降级；随插件分发 `dsh-plugin` 模板；
-  `scripts/probe-host.mjs`（22 项断言）纳入 `pnpm check`。**仍无面板 UI**，
-  实机验证需用户重启该 profile 的 GUI。
+  `scripts/probe-host.mjs`（24 项断言）纳入 `pnpm check`。**仍无面板 UI**，
+  实机验证需用户重启该 profile 的 GUI。实机首测后修复了 Cordis 可选服务查找导致路由未注册的问题
+  （`ctx.get` 默认 strict / Proxy 属性访问抛错被 fiber 吞掉），并补了 2 条回归用例。
 - **v0.3.1**（2026-11-04）：新增项目技能
   [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)「计划模式」——
   只做讨论、调研与文档产出（README / docs / 提案 / roadmap 登记），不写实现代码、不改装配面；

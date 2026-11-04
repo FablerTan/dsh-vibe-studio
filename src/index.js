@@ -28,6 +28,29 @@ function warnOf(ctx) {
   }
 }
 
+/**
+ * 取可选服务：服务不存在时返回 undefined，绝不抛。
+ * Cordis 的 ctx.get(name) 默认 strict = true —— 服务未提供时会抛错；旧版本可能只接受一个参数。
+ * 这条直接决定「缺 subprocess 时路由是否还能注册」：抛出会被 fiber 吞掉，表现为路由静默为零。
+ */
+function optionalService(ctx, name) {
+  if (ctx === null || typeof ctx !== 'object') return undefined
+  // 先读属性（Cordis 把服务挂成 ctx 上的属性）；未 provide 的服务在 Proxy 上可能直接抛，
+  // 所以属性访问本身也要兜住。
+  try {
+    const direct = ctx[name]
+    if (direct !== undefined && direct !== null) return direct
+  } catch {
+    /* 未提供的服务：继续尝试非 strict get */
+  }
+  try {
+    if (typeof ctx.get === 'function') return ctx.get(name, false)
+  } catch {
+    /* 旧版本 / 未提供：按不可用处理 */
+  }
+  return undefined
+}
+
 /** 只取本插件认识的配置键；缺省 / 类型不对走默认值。 */
 function normalizeConfig(config) {
   const record = config !== null && typeof config === 'object' && !Array.isArray(config) ? config : {}
@@ -55,17 +78,20 @@ export function apply(ctx, config) {
     if (typeof ctx.inject === 'function') {
       try {
         child = ctx.inject(['webServer'], (routeCtx) => {
-          // subprocess 是可选依赖：有就交给 git 步骤，没有则引擎降级。
-          const subprocess = routeCtx.subprocess !== undefined
-            ? routeCtx.subprocess
-            : (typeof routeCtx.get === 'function' ? routeCtx.get('subprocess') : undefined)
-          const operations = createOperations({ config: pluginConfig, templatesRoot, jobs, subprocess })
-          for (const route of createRoutes({ operations })) {
-            try {
-              disposers.push(routeCtx.webServer.register(route))
-            } catch (error) {
-              warn('register route ' + route.path + ' failed', error)
+          // 回调里的异常会被 fiber 吞掉（表现为"路由静默为零"），这里自己兜住并记 warn。
+          try {
+            // subprocess 是可选依赖：有就交给 git 步骤，没有则引擎降级。
+            const subprocess = optionalService(routeCtx, 'subprocess')
+            const operations = createOperations({ config: pluginConfig, templatesRoot, jobs, subprocess })
+            for (const route of createRoutes({ operations })) {
+              try {
+                disposers.push(routeCtx.webServer.register(route))
+              } catch (error) {
+                warn('register route ' + route.path + ' failed', error)
+              }
             }
+          } catch (error) {
+            warn('set up routes failed', error)
           }
         })
       } catch (error) {

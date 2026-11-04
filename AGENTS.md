@@ -28,7 +28,7 @@
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `.agents/skills/` | **项目技能**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现） | 触发语 / 硬边界见 `SKILL.md`；技能只放工作约定，不承载实现 |
-| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `probe-host.mjs`（host 探针，22 项断言）；接构建链后放 `wrap-client.mjs` 等 |
+| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `probe-host.mjs`（host 探针，24 项断言）；接构建链后放 `wrap-client.mjs` 等 |
 | `package.json` | 包元数据与装配面 | `main` / `exports` 指向 `src/`；`dsh.bundle.patch` + `dsh.client`；`scripts.check` 是闸门 |
 | `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 注释里登记配置项：`projectParent`（v0.4.0 起支持，由 profile 的插件 config 提供） |
 | `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |

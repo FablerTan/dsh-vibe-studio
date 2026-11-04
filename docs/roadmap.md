@@ -17,7 +17,7 @@
 - **v0.4.0 地基（提案 0002，路径 A）**：host 5 条路由（`projects` / `project` / `run` / `state` /
   `cancel`）、项目锚点 `vibe-studio.json` 与发现、模板渲染与计划摘要、零覆盖执行与幂等、
   git init 与提交前 hook（缺 `subprocess` 降级）、DSH 插件模板；`scripts/probe-host.mjs`
-  22 项断言纳入 `pnpm check`。**面板 UI 仍为零**；实机验证待用户重启 profile GUI。
+  24 项断言纳入 `pnpm check`。**面板 UI 仍为零**；实机验证待用户重启 profile GUI。
 - **未开始（代码层面）**：面板、host 路由、任务运行器、agent 工具全部为零。
 - **R-1 暂缓（2026-11-04 用户：暂时不做、先不实现内容）**：[提案 0001](changes/0001-host-endpoints-and-job-runner.md)
   内容保留、状态 `rejected`（暂缓理由见提案 §10）。同日调研发现其进程层 API 与现状不符

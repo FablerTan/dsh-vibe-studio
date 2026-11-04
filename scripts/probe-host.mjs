@@ -152,6 +152,64 @@ console.log('1. 路由注册与降级')
   apply(bare, {})
   ok('缺 webServer：apply 不抛、零注册')
 
+  // 回归：Cordis 的 ctx.get(name) 默认 strict，服务不存在会抛；
+  // 早期版本在 inject 回调里调它，异常被 fiber 吞掉 → 路由静默为零（实机踩过）。
+  const strictRoutes = []
+  const strictCtx = {
+    logger: () => ({ warn() {} }),
+    effect: (callback) => {
+      callback()
+      return () => {}
+    },
+    inject: (names, callback) => {
+      callback({
+        webServer: {
+          register: (route) => {
+            strictRoutes.push(route)
+            return () => {}
+          },
+        },
+        get() {
+          throw new Error('cannot get service: not provided')
+        },
+      })
+      return { dispose() {} }
+    },
+  }
+  apply(strictCtx, {})
+  assert.equal(strictRoutes.length, 5)
+  ok('可选服务查找抛错（strict get）时仍注册全部路由')
+
+  // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
+  const proxyRoutes = []
+  const proxyCtx = {
+    logger: () => ({ warn() {} }),
+    effect: (callback) => {
+      callback()
+      return () => {}
+    },
+    inject: (names, callback) => {
+      const routeCtx = {
+        webServer: {
+          register: (route) => {
+            proxyRoutes.push(route)
+            return () => {}
+          },
+        },
+      }
+      Object.defineProperty(routeCtx, 'subprocess', {
+        get() {
+          throw new Error('cannot read unprovided service')
+        },
+      })
+      callback(routeCtx)
+      return { dispose() {} }
+    },
+  }
+  apply(proxyCtx, {})
+  assert.equal(proxyRoutes.length, 5)
+  ok('未 provide 的服务属性访问抛错时仍注册全部路由')
+
   const noop = {}
   apply(noop, {})
   ok('ctx 不完整：apply 静默返回')

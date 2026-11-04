@@ -267,7 +267,7 @@ curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/state?job=<id>"
 | `src/host/model/git.js` | `ctx.subprocess.spawn` 跑 git、`.git/hooks/pre-commit` 写入（0o755） |
 | `src/host/model/errors.js` | 带稳定 `code` 的领域错误（提案外的 1 个小文件，避免每个模型重复 3 行） |
 | `src/assets/templates/dsh-plugin/**` | 最小 DSH 插件模板（package.json / cordis.patch.yml / README / AGENTS / _gitignore / src/index.js） |
-| `scripts/probe-host.mjs` | 假 ctx / 假 webServer / 假 subprocess，22 项断言，纳入 `pnpm check` |
+| `scripts/probe-host.mjs` | 假 ctx / 假 webServer / 假 subprocess，24 项断言，纳入 `pnpm check` |
 
 与提案的偏差（均已写进契约 / 文档）：
 
@@ -280,8 +280,20 @@ curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/state?job=<id>"
 4. **skills**：本期不复制（`skills: []`），等 R-4 有 catalog 后接入。
 5. **status 映射**：`TEMPLATE_NOT_FOUND` → 503、`NOT_FOUND` → 404（提案 §6 未列的部分已补进 README 契约）。
 
-验证结果：`node scripts/probe-host.mjs` 22 项断言全过；`pnpm check` 等价命令
+验证结果：`node scripts/probe-host.mjs` 24 项断言全过；`pnpm check` 等价命令
 （`node --check` ×2 + probe + check-docs）全绿。**实机未验**——装进 profile 并重启 GUI 后，
 按 §8 的 curl 序列由用户验证。
 
-遗留项：实机验收（R-J 由用户重启）；Obsidian 模板（R-3）、skills catalog（R-4）、面板 UI（R-8 ~ R-12）。
+**2026-11-04 实机首测与修复（v0.4.0 内）**：装进 `desktop` profile 并重启 GUI 后，
+`/dsh-vibe-studio/projects` 仍是 404。排查路径：用应用自带 app.asar 里的
+`loadProfileDirectory` + `composeEntries` 确认 **bundle 行已正确插入**（无 skipped bundle）；
+再用 `ELECTRON_RUN_AS_NODE=1` 跑真实 `@deepseek-ai/cordis` 复现加载，发现插件模块可解析、可导入，
+但 `apply()` 的 `ctx.inject(['webServer'], cb)` 回调整体没跑完：真实 Cordis 的
+`ctx.get(name)` 默认 **strict = true**（服务未 provide 即抛），读未 provide 的服务**属性**也会抛；
+异常被 fiber 吞掉，外部只看到「路由静默为零」。
+修复：`src/index.js` 新增 `optionalService()`（属性访问与 `get(name, false)` 双兜住），
+`inject` 回调整体 try/catch 并记 warn；探针补 2 条回归用例（严格 get / Proxy 属性抛错时仍须注册 5 条路由），
+断言 22 → 24。教训：**假 ctx 与真实 Cordis 的差异要当契约测**，装配路径必须有真实运行时回归。
+
+遗留项：实机复验（用户重启 profile GUI 后 curl）；Obsidian 模板（R-3）、skills catalog（R-4）、
+面板 UI（R-8 ~ R-12）。
