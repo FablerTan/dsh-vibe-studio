@@ -4,10 +4,11 @@
 > 本文件只放**本插件自己的入口与硬性纪律**（各目录用途、文档在哪、改完怎么验收）；
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
-> 本插件是：DSH 的**vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
-> 当前 **v0.3.1 空骨架**（2026-11-04 由 `dsh-project-init` 更名）：结构约束与文档体系沿用 v0.2.x，
-> 新增项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
-> （计划模式：只讨论 / 调研 / 写文档，不写实现）；功能未实现（尚未开工）。
+> 本插件是：DSH 的 **vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
+> 当前 **v0.4.0：host 数据面 + 脚手架引擎已落地，面板 UI 未实现**（2026-11-04 由 `dsh-project-init` 更名）。
+> host 侧 5 条路由与引擎（模板 / 计划 / 零覆盖执行 / git / hook）可用，由 `scripts/probe-host.mjs` 覆盖；
+> client 仍是空壳。项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
+> （计划模式：只讨论 / 调研 / 写文档，不写实现）继续有效。
 
 ## 0. 各目录 / 文件用途（快速地图）
 
@@ -16,9 +17,9 @@
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` | 只做装配，不堆业务逻辑；空骨架 |
 | `src/client.js` | client 组合根：手写 ModuleLoader 注册壳 | 过渡态；接 Vite 后迁 `src/client.tsx`，产物 `lib/client.js` |
-| `src/host/` | 预留：`controller/`（工具 schema、校验、错误信封、编排）+ `model/`（领域模型、脚手架调用 / 文件树 / 日志适配） | v1 需要时按 [`docs/structure.md`](./docs/structure.md) §3 新建 |
+| `src/host/` | 已建（v0.4.0）：`controller/`（http / routes / operations）+ `model/`（manifest · discover · template · plan · apply · git · job-table · log-buffer · errors） | 业务逻辑只落这里，入口只做装配（[`docs/structure.md`](./docs/structure.md) §3） |
 | `src/client/` | 预留：`model/` + `viewmodel/` + `view/`（MVVM） | 接 React 后按 §3 新建 |
-| `src/assets/` | 内容资产：`templates/<template-id>/`（项目模板）+ `skills/<skill-id>/` 与 catalog | **非代码**：只放模板与技能文本；随插件分发（构建后随 `files` 提交）；校验逻辑在引擎，不写在这里（INV-1） |
+| `src/assets/` | 内容资产：`templates/dsh-plugin/`（已建）+ `skills/<skill-id>/` 与 catalog（未建） | **非代码**：只放模板与技能文本；随插件分发（`files` 已含 `src/assets/**`）；校验逻辑在引擎，不写在这里（INV-1） |
 | `lib/` | **构建产物预留目录** | 当前为空（仅 `README.md` 说明）；**不手写**，接构建后产物放这里并随源码提交 |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [`docs/README.md`](./docs/README.md)；新增文档必须在索引登记 |
 | `docs/mainline.md` | **主线与硬约束**：当前状态 / 目标 / INV / 推进顺序 / 决策登记 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由 |
@@ -27,9 +28,9 @@
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `.agents/skills/` | **项目技能**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现） | 触发语 / 硬边界见 `SKILL.md`；技能只放工作约定，不承载实现 |
-| `scripts/` | 自检 / 工具脚本 | 现在只有 `check-docs.mjs`；接构建链后放 `wrap-client.mjs` 等 |
+| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `probe-host.mjs`（host 探针，22 项断言）；接构建链后放 `wrap-client.mjs` 等 |
 | `package.json` | 包元数据与装配面 | `main` / `exports` 指向 `src/`；`dsh.bundle.patch` + `dsh.client`；`scripts.check` 是闸门 |
-| `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 配置项（`projectParent` 等）v1 再写入 `config` 段 |
+| `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 注释里登记配置项：`projectParent`（v0.4.0 起支持，由 profile 的插件 config 提供） |
 | `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |
 | `README.md` | 总览 / 用法 / 激活 / 结构 / 文档索引 / 版本历史 | 行为与版本变化必须同变更更新 |
 | `AGENTS.md` | 本文件：入口与硬性纪律 | 结构 / 验收方式变化时同变更更新 |
@@ -66,10 +67,12 @@
 2. **文档同步**：改了行为 / 交互 / 工具 schema / 版本号 / 装配面 → 在**同一次变更**里同步
    `README.md`（版本历史）与 `docs/` 对应文档（含 `docs/roadmap.md` 状态），不留「先写代码、文档后补」的债。
 3. **提交前跑 `pnpm check`**：闸门 = `node --check src/index.js` + `node --check src/client.js`
-   + `node scripts/check-docs.mjs`。check-docs 校验四件事：**文档↔源码配对**（改了源码 / 装配面
-   却没同步 README 或 `docs/` 即失败）、**索引覆盖**（`docs/*.md` 必须登记在 `docs/README.md`
-   索引里）、**相对链接不悬空**（索引与顶层文档里的 `*.md` 链接目标必须存在）、
-   **版本一致**（package.json 版本必须出现在 README）。任一环红 = 未完成，修到全绿再提交。
+   + `node scripts/probe-host.mjs` + `node scripts/check-docs.mjs`。probe-host 覆盖 host 数据面与
+   引擎（路由 / 计划 / 执行 / 幂等 / 取消 / 日志 / 路径安全 / 降级）；check-docs 校验四件事：
+   **文档↔源码配对**（改了源码 / 装配面却没同步 README 或 `docs/` 即失败）、**索引覆盖**
+   （`docs/*.md` 必须登记在 `docs/README.md` 索引里）、**相对链接不悬空**（索引与顶层文档里的
+   `*.md` 链接目标必须存在）、**版本一致**（package.json 版本必须出现在 README）。
+   任一环红 = 未完成，修到全绿再提交。
    确属纯代码微调要豁免配对，用 `node scripts/check-docs.mjs --allow` 并在 commit message 写明理由。
 4. **零外部依赖 / 永不 crash boot**：`lib/` 必须自包含；host 只用 `node:` 内置模块；
    `apply(ctx)` 取不到服务 / slot 时**静默返回**，绝不抛错。
@@ -88,7 +91,8 @@
 ## 3. 自检 / 验收（改完跑一遍）
 
 ```bash
-pnpm check                       # 语法 + 文档配对 + 索引覆盖 / 链接 + 版本一致
+pnpm check                       # 语法 + host 探针 + 文档配对 + 索引覆盖 / 链接 + 版本一致
+node scripts/probe-host.mjs      # 只跑 host 探针（假 ctx / 假 webServer / 假 subprocess，零联网）
 node --check src/index.js && node --check src/client.js
 node -e "import('./src/index.js').then(m => console.log(m.name))"   # 应输出 dsh-vibe-studio
 git status --short               # 确认没有把源码写进 lib/、没有未同步文档

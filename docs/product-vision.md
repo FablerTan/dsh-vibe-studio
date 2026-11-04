@@ -141,6 +141,7 @@
 ## 7. 未决（附建议默认值，进提案时定）
 
 - 面板座位 id：建议 `vibe-studio`（主页语义）；agent 工具是否仍叫 `project_init` 由提案定。
-- manifest 文件名：建议 `vibe-studio.json`（避免与 Obsidian 自己的 `manifest.json` 混淆）。
+- manifest 文件名：**已定** `vibe-studio.json`（2026-11-04，D13；避开 Obsidian 自己的 `manifest.json`）。
 - 首批 skills 清单（内容资产，不占代码工作量）。
-- 项目状态枚举（未就绪 / 有差异 / 检查失败 / 就绪）的判定口径。
+- 项目状态枚举（未就绪 / 有差异 / 检查失败 / 就绪）的判定口径：v0.4.0 只做了 `ready` / `invalid`，
+  "有差异"由详情页的计划差异体现，未进入清单状态。

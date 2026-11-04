@@ -1,0 +1,27 @@
+{
+  "name": "<id>",
+  "version": "0.1.0",
+  "private": true,
+  "description": "<displayName>（由 dsh-vibe-studio 于 <createdAt> 初始化）",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "src/**/*.js",
+    "cordis.patch.yml",
+    "README.md",
+    "AGENTS.md"
+  ],
+  "scripts": {
+    "check": "node --check src/index.js"
+  },
+  "license": "MIT"
+}

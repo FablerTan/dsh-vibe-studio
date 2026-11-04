@@ -4,7 +4,9 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.3.1 空骨架，功能未实现**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.4.0 地基已落地、面板 UI 未实现**（2026-11-04 由 `dsh-project-init` 更名）。
+> host 数据面（5 条路由）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）+ DSH 插件模板
+> 已可用，由 `scripts/probe-host.mjs` 的 22 项断言覆盖；主页 / 创建 / 纳管 / 详情页面在 R-8 ~ R-12。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
 > `pnpm check` 闸门就位；v0.3.1 新增项目技能
 > [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
@@ -38,7 +40,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 复述第二份规则（INV-1）。主线与需求账本见 [`docs/mainline.md`](./docs/mainline.md) 与
 [`docs/roadmap.md`](./docs/roadmap.md)。
 
-规划中的 host 契约（均未实现；前缀 = 插件名，见提案 0002）：
+host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
 
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
@@ -48,13 +50,41 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 | GET | `/dsh-vibe-studio/state?job=` | 轮询任务状态与逐行日志 |
 | POST | `/dsh-vibe-studio/cancel` | 取消当前任务 |
 
-agent 工具规划为 `project_init`，与面板共用同一个 operation 层。界面文案预留走 client locale
+- 统一信封 `{ ok:true, value }` / `{ ok:false, error:{ code, message } }`。
+- `plan` 只读、零写入；`apply` 必须带 `planDigest` 与 `createdAt`，服务端重算计划不一致
+  即 `PLAN_STALE`（保证"用户看到的计划"就是"真正执行的动作"）。
+- 主要错误码：`INVALID_INPUT`(400) · `JOB_BUSY`(409) · `TARGET_EXISTS`(409) ·
+  `PLAN_STALE`(409) · `JOB_NOT_FOUND`(404) · `NOT_FOUND`(404) · `TEMPLATE_NOT_FOUND`(503) ·
+  `INTERNAL`(500)。
+- 缺 `subprocess` 服务时 git 步骤降级（任务仍 `done`，结果标 `degraded`），不影响文件落盘。
+
+agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。界面文案预留走 client locale
 服务（`label` 用 thunk，切语言不用重注册）。
 
 ## 用法
 
-当前为空骨架：装进 profile 后**无任何可见 UI / 工具副作用**，只用于把 link + bundle 组合
-链路验通。接口与面板在 v1 落地。
+当前有 **host 数据面、无可见 UI**：装进 profile 并重启该 profile 的 GUI 后，可在宿主 webServer
+上访问 5 条路由；面板在 R-8 ~ R-12 落地。
+
+```bash
+# 只读：项目清单 / 单项目详情（详情含差异计划）
+curl -s http://127.0.0.1:<port>/dsh-vibe-studio/projects
+curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/project?path=/abs/project"
+
+# 计划（只读）→ 从结果拿 plan.digest 与 plan.variables.createdAt → 执行
+curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/run \
+  -d '{"action":"plan","kind":"create","input":{"id":"demo","displayName":"演示"}}'
+curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/run \
+  -d '{"action":"apply","kind":"create","input":{"id":"demo","displayName":"演示","planDigest":"<digest>","createdAt":"<createdAt>"}}'
+
+# 状态与取消
+curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/state?job=<jobId>"
+curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/cancel -d '{"jobId":"<jobId>"}'
+```
+
+**父目录**：在 profile 里给本插件行加 `config.projectParent`（绝对路径），或每次请求用
+`input.parent` 显式给出（配了 `projectParent` 时 `input.parent` 必须落在它之内）。
+两种都没给时一律 `INVALID_INPUT`——**不猜落点**（INV-5）。
 
 ## 激活
 
@@ -87,9 +117,12 @@ dsh-vibe-studio/
 ├── package.json          # name + main / exports（指向 src/）+ dsh.bundle.patch + dsh.client
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── src/                  # 全部手写源码（唯一源码位置）
-│   ├── assets/           # 内容资产（模板 / 技能包；随插件分发，非代码）
-│   ├── index.js          # host 组合根：export name + apply(ctx)
-│   └── client.js         # client 组合根：手写 ModuleLoader 注册壳（过渡态）
+│   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
+│   ├── client.js         # client 组合根：ModuleLoader 壳（过渡态，未占座位）
+│   ├── host/
+│   │   ├── controller/   # http.js（信封 / 请求体）· routes.js（5 条路由）· operations.js（operation 层）
+│   │   └── model/        # manifest · discover · template · plan · apply · git · job-table · log-buffer · errors
+│   └── assets/           # 内容资产（非代码）：templates/dsh-plugin/（DSH 插件模板）
 ├── lib/                  # 构建产物预留目录（当前为空，不放手写源码）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -101,15 +134,15 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（配对 + 索引覆盖 + 链接 + 版本一致）
+├── scripts/              # check-docs.mjs（文档闸门）+ probe-host.mjs（host 探针，22 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
 ```
 
-规划中、尚未落地：`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`；
-client 半身需要 JSX 时接 Vite 构建链（`src/client.tsx` → `lib/client.js`，路径与纪律见
-[`docs/structure.md`](./docs/structure.md) §7）。
+尚未落地：面板 UI 与 client 侧（`src/client/**`）、Obsidian 插件模板（R-3）、skills catalog（R-4）、
+`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`；client 半身需要 JSX 时接 Vite 构建链
+（`src/client.tsx` → `lib/client.js`，路径与纪律见 [`docs/structure.md`](./docs/structure.md) §7）。
 
 ## 文档索引
 
@@ -129,11 +162,19 @@ client 半身需要 JSX 时接 Vite 构建链（`src/client.tsx` → `lib/client
 ## 开发
 
 ```bash
-pnpm check     # 语法检查（src/index.js、src/client.js）+ 文档↔源码配对 + 索引覆盖 / 链接 + 版本一致
+pnpm check                    # 语法 + host 探针 + 文档配对 / 索引 / 链接 / 版本一致
+node scripts/probe-host.mjs   # 只跑 host 探针（假 ctx / 假 webServer / 假 subprocess，零联网）
 ```
 
 ## 版本历史
 
+- **v0.4.0**（2026-11-04）：host 数据面与脚手架引擎落地（提案 0002，路径 A）。5 条 exact 路由
+  `projects` / `project` / `run`（`plan` / `apply`）/ `state` / `cancel`；内存任务表（单并发、
+  逐行日志上界、取消、终态）；统一错误信封；项目锚点 `vibe-studio.json` 与发现；
+  模板渲染（占位符 + 下划线隐藏文件映射）+ 计划摘要比对 + 零覆盖执行 + 幂等；
+  git init 与提交前 hook 经 `ctx.subprocess`，缺服务降级；随插件分发 `dsh-plugin` 模板；
+  `scripts/probe-host.mjs`（22 项断言）纳入 `pnpm check`。**仍无面板 UI**，
+  实机验证需用户重启该 profile 的 GUI。
 - **v0.3.1**（2026-11-04）：新增项目技能
   [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)「计划模式」——
   只做讨论、调研与文档产出（README / docs / 提案 / roadmap 登记），不写实现代码、不改装配面；

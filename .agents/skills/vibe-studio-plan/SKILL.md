@@ -103,9 +103,10 @@ whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码
 退出后仍执行本仓库纪律：改运行行为 → 先有 **approved** 提案；实现按
 [docs/structure.md](../../../docs/structure.md) §3 落层，入口只做装配。
 
-## 7. 本插件速查（v0.3.1 现状）
+## 7. 本插件速查（v0.4.0 现状）
 
-- **状态**：空骨架、未开工；v1 目标 = 主页 + 创建闭环 + 纳管闭环（L2）。
+- **状态**：host 数据面 + 脚手架引擎已落地（自动化验收通过，实机待验）；面板 UI 未做。
+  v1 目标 = 主页 + 创建闭环 + 纳管闭环（L2）。
 - **产品愿景**：[docs/product-vision.md](../../../docs/product-vision.md)（初步设想，可删减）：
   主页项目看板 / 创建子页 / 纳管子页 / 详情子页；执行模型 B（程序打底 + 会话收尾）。
 - **主线与硬约束**：[docs/mainline.md](../../../docs/mainline.md) §2（INV-1…INV-10）、
@@ -114,8 +115,10 @@ whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码
   `projects` / `project` / `run`（action = `plan` | `apply`）/ `state` / `cancel`；
   项目锚点 `vibe-studio.json`；agent 工具 `project_init`。
 - **当前提案**：[docs/changes/0002](../../../docs/changes/0002-project-anchor-and-scaffold-engine.md)
-  （`draft`，待选路）；[0001](../../../docs/changes/0001-host-endpoints-and-job-runner.md)
+  （`approved`，已实施 v0.4.0；实机待验）；[0001](../../../docs/changes/0001-host-endpoints-and-job-runner.md)
   已 `rejected`，只作历史记录（进程层与数据面由 0002 取代）。
+- **下一步**：R-3（Obsidian 模板）/ R-4（skills catalog）补内容资产，R-8（主页看板）起做 UI；
+  每项都要新提案并选路（INV-9）。
 - **常见误区**：
   - 「计划模式＝可以改一点点代码」→ 禁止；需要代码就先落提案、等 approved。
   - 「只讨论不落文档」→ 结论要落 `docs/` 或提案，否则下一轮从零开始。

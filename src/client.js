@@ -2,9 +2,11 @@
  * dsh-vibe-studio — client 半身（空骨架）
  *
  * 手写的模块注册壳（过渡态）：只把自己挂进 web shell 的 ModuleLoader，未占任何座位。
- * 规划（v1，尚未实现）：
- *  - sidebar.panellist 新增 { id: 'project-init', order: 20 } 入口；
- *  - main 新增 key 'project-init' 面板（id 与左栏入口相等，联动由宿主侧栏完成）。
+ *
+ * 现状（v0.4.0）：host 数据面与引擎已可用，客户端还没有界面。UI 落地时（R-8 ~ R-12）：
+ *  - sidebar.panellist 新增入口（id 建议 vibe-studio，与 main 的 key 对应，联动由宿主侧栏完成）；
+ *  - main 新增同名 key 的面板，内部按视图切换主页 / 创建 / 纳管 / 详情；
+ *  - 只经 fetch 调 /dsh-vibe-studio/* 路由取数，不在 client 读写文件或跑进程（INV-2）。
  * 之后接 Vite 构建时，源码迁到 src/client.tsx，产物为 lib/client.js（scripts/wrap-client.mjs 包裹），
  * 注册面保持不变。
  */

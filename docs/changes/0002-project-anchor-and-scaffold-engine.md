@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: approved       # draft | approved | done | rejected（2026-11-04 用户选定路径 A 并批准实施）
 created: 2026-11-04
-approved:              # 用户批准后填写（日期）
+approved: 2026-11-04   # 用户「按你推荐的来」→ 路径 A + §9 全部建议默认值
 scope: src/host/**, src/assets/templates/dsh-plugin/, scripts/probe-host.mjs, package.json
 requires: R-5, R-6, R-7
 issue: 主页 / 创建 / 纳管都需要「项目锚点 + 计划 + 执行」三件套，当前为零；0001 的数据面建立在两个已失效的假设上
@@ -108,7 +108,8 @@ issue: 主页 / 创建 / 纳管都需要「项目锚点 + 计划 + 执行」三�
 | 复用面 | 面板 / 工具 / 探针 | 面板 / 工具 / 人工 / 外部仓 |
 | 实现量 / 风险 | 中 / 低 | 大 / 中 |
 
-> 本提案写到 §4 为止**停下来等你选路**；选 A 或 B 后我再按选定路径实施。
+> **2026-11-04 用户选定路径 A**（host Model 模块 + 进程内 job 表），§9 其余默认值一并确认；已按 A 实施，
+> 实施记录见 §10（实机验证待用户重启 profile GUI）。
 
 ## 5. 改动清单
 
@@ -146,6 +147,10 @@ issue: 主页 / 创建 / 纳管都需要「项目锚点 + 计划 + 执行」三�
 - `plan` 也走 job：扫描 / 读模板是 I/O，走同一套日志与取消，UI 只需一条轮询代码路径。
 - 路径前缀 = 插件名；`kind` 固定 `exact`。**端点集合与 D2 原文不同 → 本提案附带修订 D2**（读面由
   `catalog` 改为 `projects` / `project`，动作面由 `dry-run/create/check` 改为 `plan/apply` + 未来 `check`）。
+- **实施期收敛（2026-11-04）**：入参形状与计划都在请求内同步预检，非法入参 / `TARGET_EXISTS` /
+  `TEMPLATE_NOT_FOUND` / `PLAN_STALE` 直接返回稳定状态码，**不再以任务失败表达**；
+  `apply` 必须带 `planDigest` 与 `createdAt`（计划里的渲染变量），服务端用同一 `createdAt`
+  重算计划并比对摘要，保证"用户看到的计划 = 真正执行的动作"。
 
 ### 6.2 统一信封与状态码
 
@@ -233,12 +238,50 @@ curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/state?job=<id>"
 
 ## 9. 需要你拍板
 
-- [ ] **选哪条实现路径**：A（host Model 模块 + 进程内 job，推荐）/ B（独立 CLI + 子进程调用）。
-- [ ] **manifest 文件名**：`vibe-studio.json`（推荐；避开 Obsidian 自己的 `manifest.json`）/ `.vibe-studio.json` / 其他。
-- [ ] **写入范围**：是否限制只能写在配置的 `projectParent` 下（推荐：限制；越界直接拒绝）。
-- [ ] **hook 已存在时的策略**：跳过并报告（推荐）/ 备份 `.bak` 后覆盖 / 直接失败。
-- [ ] **本切片是否包含最小 DSH 模板**：包含（推荐，否则引擎无可验收对象）/ 另拆 R-2 提案先做资产。
+- [x] **选哪条实现路径**：**A**（host Model 模块 + 进程内 job）——2026-11-04 用户选定。
+- [x] **manifest 文件名**：**`vibe-studio.json`**（避开 Obsidian 自己的 `manifest.json`）。
+- [x] **写入范围**：**限制**——给了 `config.projectParent` 时 `input.parent` 必须落在它之内；
+  两者都没给 → `INVALID_INPUT`，不猜落点。
+- [x] **hook 已存在时的策略**：**跳过并报告**（零覆盖，不备份不覆盖）。
+- [x] **本切片是否包含最小 DSH 模板**：**包含**（`src/assets/templates/dsh-plugin/`）。
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**2026-11-04 实施（路径 A，v0.4.0）**
+
+实际改动（全部为新增文件 + `src/index.js` 装配）：
+
+| 文件 | 说明 |
+|---|---|
+| `src/index.js` | 组合根：`ctx.effect` + `ctx.inject(['webServer'])` 门控；`subprocess` 作为可选依赖注入；disposer 幂等 |
+| `src/host/controller/http.js` | 信封、错误码→状态码、带上限请求体与 JSON 解析 |
+| `src/host/controller/routes.js` | 5 条 exact 路由，按 `req.method` 分派 |
+| `src/host/controller/operations.js` | operation 层：同步预检 → 计划 → 摘要比对 → 起任务 |
+| `src/host/model/log-buffer.js` | 行号单调、行/字节双上限、`since` 增量、`truncated` |
+| `src/host/model/job-table.js` | 内存任务表：单并发、终态不可变、取消幂等、dispose 清理 |
+| `src/host/model/manifest.js` | `vibe-studio.json` 形状校验 / 读写；未知字段保留；独占写入 |
+| `src/host/model/discover.js` | 扫描父目录、识别 manifest、`isWithin` 边界判定、详情只读 |
+| `src/host/model/template.js` | 模板列举 / 加载、`_x` → `.x` 映射、占位符渲染、路径安全 |
+| `src/host/model/plan.js` | create / adopt 计划、内容哈希、计划摘要（`digest`） |
+| `src/host/model/apply.js` | 按计划落盘：独占写入、EEXIST 跳过、AbortSignal、幂等 |
+| `src/host/model/git.js` | `ctx.subprocess.spawn` 跑 git、`.git/hooks/pre-commit` 写入（0o755） |
+| `src/host/model/errors.js` | 带稳定 `code` 的领域错误（提案外的 1 个小文件，避免每个模型重复 3 行） |
+| `src/assets/templates/dsh-plugin/**` | 最小 DSH 插件模板（package.json / cordis.patch.yml / README / AGENTS / _gitignore / src/index.js） |
+| `scripts/probe-host.mjs` | 假 ctx / 假 webServer / 假 subprocess，22 项断言，纳入 `pnpm check` |
+
+与提案的偏差（均已写进契约 / 文档）：
+
+1. **校验时机**：非法入参、`TARGET_EXISTS`、`TEMPLATE_NOT_FOUND`、`PLAN_STALE` 改为请求内同步失败
+   （400 / 409 / 503），任务只承载长动作；不再用 `failed` 任务表达入参错误。
+2. **摘要协议**：`apply` 需要 `planDigest` + `createdAt`。原因是 `createdAt` 参与模板渲染，
+   服务端必须用同一变量值重算才能复现摘要（否则每次重算都 `PLAN_STALE`）。
+3. **计划缓存**：未做（不需要了——同请求内重算 + `createdAt` 复用已够）；`R-5` 的磁盘缓存也未做，
+   本期只做进程内扫描（可重建、不入库）。
+4. **skills**：本期不复制（`skills: []`），等 R-4 有 catalog 后接入。
+5. **status 映射**：`TEMPLATE_NOT_FOUND` → 503、`NOT_FOUND` → 404（提案 §6 未列的部分已补进 README 契约）。
+
+验证结果：`node scripts/probe-host.mjs` 22 项断言全过；`pnpm check` 等价命令
+（`node --check` ×2 + probe + check-docs）全绿。**实机未验**——装进 profile 并重启 GUI 后，
+按 §8 的 curl 序列由用户验证。
+
+遗留项：实机验收（R-J 由用户重启）；Obsidian 模板（R-3）、skills catalog（R-4）、面板 UI（R-8 ~ R-12）。

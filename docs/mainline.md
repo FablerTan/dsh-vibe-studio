@@ -5,16 +5,19 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.3.1（2026-11-04，由 `dsh-project-init` 更名）· **状态：空骨架，未开工**
+> 版本基线：v0.4.0（2026-11-04，host 数据面 + 脚手架引擎落地）· **状态：地基可用，面板 UI 未实现**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
-> 新增 INV-10 与 D11–D14；细节见 [product-vision.md](product-vision.md)。
+> 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎（自动化验收通过，实机待验）。
+> 细节见 [product-vision.md](product-vision.md)。
 
 ## 1. 当前状态与目标
 
 目前项目**还没有开工**：v0.1.0 只有 bundle 装配面 + host / client 空入口，v0.2.0 落地结构约束，
 v0.2.1 补齐文档体系，v0.3.0 更名 `dsh-vibe-studio` 并把定位扩为「vibe coding 工作台」（初始化是首个
 能力），v0.3.1 新增计划模式技能 `.agents/skills/vibe-studio-plan/`（只讨论 / 调研 / 写文档，不写实现），
-**没有任何功能代码**。2026-11-04 补齐产品愿景（[product-vision.md](product-vision.md)）：
+**没有任何功能代码**。v0.4.0 落地 host 数据面（5 条路由）与脚手架引擎（模板 / 计划 / 执行 /
+  git / hook），由 `scripts/probe-host.mjs` 覆盖；面板与纳管 UI 未做。
+  2026-11-04 补齐产品愿景（[product-vision.md](product-vision.md)）：
 工作台 = 主页项目看板 + 创建子页 + 纳管子页 + 项目详情子页。
 
 目标：把「项目落地」这类工程动作从命令行搬进 GUI——在主页看见被管理的项目，
@@ -90,9 +93,10 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 
 不做阶段划分，只按依赖顺序推进；**前一档验收通过再做下一档**：
 
-0. **内容资产**：DSH 插件模板、Obsidian 插件模板、skills catalog——没有资产，引擎和 UI 都是空转。
-1. **数据面 + 引擎内核**：项目锚点（`vibe-studio.json`）与发现、模板渲染 / skills 复制 /
-   git / hook 的 `dry-run` 与 apply、`jobId` 逐行日志、取消、错误信封。先做这个，UI 才有数据可接。
+0. **内容资产**：DSH 插件模板 ✅（v0.4.0）；Obsidian 插件模板、skills catalog 未做。
+1. **数据面 + 引擎内核** ✅（v0.4.0，自动化验收通过、实机待验）：项目锚点（`vibe-studio.json`）
+   与发现、模板渲染 / skills 复制（本期 skills 为空）/ git / hook 的 plan 与 apply、
+   `jobId` 逐行日志、取消、错误信封。
 2. **主页 + 创建子页**：入口 / 卡片看板 / 空态（L1）→ 填表 → 计划预览 → 执行日志（L2）。
 3. **纳管 + 会话交接**：差异预览与非破坏补齐；执行结束创建独立会话并投递结构化交接。
 4. **agent 工具 + 打磨**：`project_init`（与面板共用 operation 层）、locale 双语、错误分级、
@@ -140,8 +144,8 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 
 每个新能力至少满足对应档位，并写进提案「验证」一节：
 
-- **契约**：端点（`catalog` / `run` / `state` / `cancel` / 项目发现）可 curl 跑通；错误信封字段齐全；
-  非法入参有稳定 `code`；取消后子进程确实退出。
+- **契约**：端点（`projects` / `project` / `run` / `state` / `cancel`）可 curl 跑通；错误信封字段齐全；
+  非法入参有稳定 `code`；取消后不再产生新文件；`pnpm check` 含 `scripts/probe-host.mjs` 断言。
 - **数据锚点**：只有带 `vibe-studio.json` 的项目出现在清单；删掉本机缓存后重建，结论不变（INV-10）。
 - **引擎**：`dry-run` 零写入（前后目录快照 / `git status` 对比）；apply 幂等（重复执行不产生额外变更）；
   纳管对既有文件零覆盖。

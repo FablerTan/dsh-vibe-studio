@@ -1,0 +1,486 @@
+/**
+ * dsh-vibe-studio — host 半身探针（零第三方依赖、不联网）
+ *
+ * 用假 ctx / 假 webServer / 假 subprocess 把 apply() 拉起来，断言数据面与引擎的行为：
+ * 路由注册与降级、计划零写入、执行落盘与幂等、纳管零覆盖、非法入参、任务并发、
+ * 日志增量与截断、取消、路径安全、git 降级、manifest 校验、计划摘要过期。
+ *
+ * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
+ */
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Readable } from 'node:stream'
+import { apply, name } from '../src/index.js'
+import { createLogBuffer } from '../src/host/model/log-buffer.js'
+import { createJobTable } from '../src/host/model/job-table.js'
+import { MANIFEST_FILENAME, readManifest } from '../src/host/model/manifest.js'
+import { assertSafeRelPath, targetRelOf } from '../src/host/model/template.js'
+import { isWithin, scanProjects } from '../src/host/model/discover.js'
+
+let passed = 0
+function ok(label) {
+  passed += 1
+  console.log('  ✓ ' + label)
+}
+
+/** 假 webServer：记录路由并返回可摘除的 disposer。 */
+function fakeWebServer() {
+  const routes = []
+  return {
+    routes,
+    register(route) {
+      routes.push(route)
+      return () => {
+        const at = routes.indexOf(route)
+        if (at >= 0) routes.splice(at, 1)
+      }
+    },
+  }
+}
+
+/** 假 ctx：effect 立即执行并返回 dispose；inject 只认 webServer。 */
+function fakeCtx(services) {
+  const ctx = {
+    logger: () => ({ warn() {} }),
+    effect(callback) {
+      const dispose = callback()
+      ctx.dispose = dispose
+      return dispose
+    },
+    inject(names, callback) {
+      if (!names.includes('webServer') || services.webServer === undefined) return { dispose() {} }
+      callback({ webServer: services.webServer, ...(services.subprocess === undefined ? {} : { subprocess: services.subprocess }) })
+      return { dispose() {} }
+    },
+  }
+  return ctx
+}
+
+/** 假 subprocess：记录 spawn spec，git 命令一律成功（不真起进程）。 */
+function fakeSubprocess() {
+  const calls = []
+  return {
+    calls,
+    spawn(spec) {
+      calls.push(spec.argv.join(' '))
+      return {
+        done: Promise.resolve({ exitCode: 0 }),
+        collected: {
+          stdout: { readFrom: () => ({ text: '' }) },
+          stderr: { readFrom: () => ({ text: '' }) },
+        },
+      }
+    },
+  }
+}
+
+/** 起一个装配好的 host（返回路由表与 ctx）。 */
+function boot({ projectParent, subprocess } = {}) {
+  const webServer = fakeWebServer()
+  const ctx = fakeCtx({ webServer, subprocess })
+  apply(ctx, projectParent === undefined ? {} : { projectParent })
+  return { ctx, routes: webServer.routes }
+}
+
+/** 调一条路由：假 req / 假 res，返回状态码与解析后的信封。 */
+function call(route, { method = 'GET', url, body } = {}) {
+  const chunks = body === undefined ? [] : [Buffer.from(JSON.stringify(body))]
+  const req = Readable.from(chunks)
+  req.method = method
+  req.url = url ?? route.path
+  req.headers = {}
+  let status = 0
+  let text = ''
+  const res = {
+    writeHead(code) {
+      status = code
+    },
+    end(chunk) {
+      if (chunk !== undefined && chunk !== null) text += Buffer.from(chunk).toString('utf8')
+    },
+  }
+  return Promise.resolve(route.handler(req, res)).then(() => ({
+    status,
+    body: text === '' ? null : JSON.parse(text),
+  }))
+}
+
+function routeAt(routes, path) {
+  const route = routes.find((item) => item.path === path)
+  assert.ok(route !== undefined, '缺少路由 ' + path)
+  return route
+}
+
+async function waitJob(routes, jobId) {
+  const state = routeAt(routes, '/dsh-vibe-studio/state')
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const { body } = await call(state, { url: '/dsh-vibe-studio/state?job=' + encodeURIComponent(jobId) })
+    assert.equal(body.ok, true)
+    if (body.value.status !== 'running') return body.value
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  throw new Error('任务 200 次轮询仍未结束')
+}
+
+const root = await mkdtemp(join(tmpdir(), 'dsh-vs-probe-'))
+const parent = join(root, 'projects')
+await mkdir(parent)
+
+console.log('1. 路由注册与降级')
+{
+  assert.equal(name, 'dsh-vibe-studio')
+  const { routes } = boot({ projectParent: parent })
+  assert.equal(routes.length, 5)
+  assert.deepEqual(
+    routes.map((route) => route.path).sort(),
+    [
+      '/dsh-vibe-studio/cancel',
+      '/dsh-vibe-studio/project',
+      '/dsh-vibe-studio/projects',
+      '/dsh-vibe-studio/run',
+      '/dsh-vibe-studio/state',
+    ],
+  )
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 5)
+  assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
+  ok('5 条 exact 路由、前缀正确、(kind, path) 唯一')
+
+  const bare = fakeCtx({})
+  apply(bare, {})
+  ok('缺 webServer：apply 不抛、零注册')
+
+  const noop = {}
+  apply(noop, {})
+  ok('ctx 不完整：apply 静默返回')
+}
+
+console.log('2. 计划零写入')
+{
+  const { routes } = boot({ projectParent: parent })
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const target = join(parent, 'demo-plan')
+  const res = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-plan', displayName: '计划演示' } },
+  })
+  assert.equal(res.status, 202)
+  const jobId = res.body.value.jobId
+  const job = await waitJob(routes, jobId)
+  assert.equal(job.status, 'done')
+  assert.equal(job.result.plan.kind, 'create')
+  assert.equal(job.result.plan.target, target)
+  assert.ok(job.result.plan.files.length > 0)
+  assert.ok(job.result.plan.files.every((file) => file.action === 'write'))
+  assert.ok(typeof job.result.plan.digest === 'string' && job.result.plan.digest.length === 64)
+  assert.equal(existsSync(target), false)
+  ok('plan 产出文件清单与摘要，目标目录零变化')
+}
+
+console.log('3. 执行落盘与幂等')
+{
+  const subprocess = fakeSubprocess()
+  const { routes } = boot({ projectParent: parent, subprocess })
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const target = join(parent, 'demo-create')
+  const planned = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-create', displayName: '创建演示' } },
+  })
+  const planJob = await waitJob(routes, planned.body.value.jobId)
+  const plan = planJob.result.plan
+
+  const applied = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'create',
+      input: { id: 'demo-create', displayName: '创建演示', planDigest: plan.digest, createdAt: plan.variables.createdAt },
+    },
+  })
+  assert.equal(applied.status, 202)
+  const applyJob = await waitJob(routes, applied.body.value.jobId)
+  assert.equal(applyJob.status, 'done')
+  assert.ok(applyJob.result.changed > 0)
+
+  const pkg = await readFile(join(target, 'package.json'), 'utf8')
+  assert.ok(pkg.includes('"name": "demo-create"'))
+  assert.ok(pkg.includes('创建演示'))
+  assert.equal(existsSync(join(target, '.gitignore')), true)
+  assert.equal(existsSync(join(target, 'AGENTS.md')), true)
+  assert.equal(existsSync(join(target, '.git', 'hooks', 'pre-commit')), true)
+  const manifest = await readManifest(target)
+  assert.equal(manifest.manifest.id, 'demo-create')
+  assert.equal(manifest.manifest.template, 'dsh-plugin')
+  assert.ok(subprocess.calls.some((line) => line.startsWith('git init')))
+  ok('apply 落盘、占位符渲染、manifest 与 hook 写入、git init 被调用')
+
+  const replanned = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'adopt', input: { path: target } },
+  })
+  const replanJob = await waitJob(routes, replanned.body.value.jobId)
+  assert.equal(replanJob.status, 'done')
+  assert.ok(replanJob.result.plan.files.every((file) => file.action === 'skip'))
+  const reapply = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'adopt',
+      input: {
+        path: target,
+        planDigest: replanJob.result.plan.digest,
+        createdAt: replanJob.result.plan.variables.createdAt,
+      },
+    },
+  })
+  const reapplyJob = await waitJob(routes, reapply.body.value.jobId)
+  assert.equal(reapplyJob.status, 'done')
+  assert.equal(reapplyJob.result.changed, 0)
+  ok('重复执行幂等：纳管视角全部 skip、changed 为 0')
+}
+
+console.log('4. 纳管零覆盖')
+{
+  const { routes } = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const target = join(parent, 'adopt-me')
+  await mkdir(target)
+  await writeFile(join(target, 'README.md'), 'CUSTOM README\n', 'utf8')
+  await writeFile(join(target, 'package.json'), '{"name":"adopt-me"}\n', 'utf8')
+
+  const planned = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'adopt', input: { path: target } },
+  })
+  const planJob = await waitJob(routes, planned.body.value.jobId)
+  assert.equal(planJob.status, 'done')
+  const skipped = planJob.result.plan.files.filter((file) => file.action === 'skip').map((file) => file.rel)
+  assert.ok(skipped.includes('README.md'))
+  assert.ok(skipped.includes('package.json'))
+
+  const applied = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'adopt',
+      input: { path: target, planDigest: planJob.result.plan.digest, createdAt: planJob.result.plan.variables.createdAt },
+    },
+  })
+  const applyJob = await waitJob(routes, applied.body.value.jobId)
+  assert.equal(applyJob.status, 'done')
+  assert.equal(await readFile(join(target, 'README.md'), 'utf8'), 'CUSTOM README\n')
+  assert.equal(await readFile(join(target, 'package.json'), 'utf8'), '{"name":"adopt-me"}\n')
+  assert.equal(existsSync(join(target, MANIFEST_FILENAME)), true)
+  assert.equal(existsSync(join(target, '.gitignore')), true)
+  ok('纳管对既有文件零覆盖，只补缺失项与 manifest')
+
+  const projects = await call(routeAt(routes, '/dsh-vibe-studio/projects'))
+  assert.equal(projects.status, 200)
+  assert.ok(projects.body.value.projects.some((item) => item.id === 'adopt-me' && item.state === 'ready'))
+  const detail = await call(routeAt(routes, '/dsh-vibe-studio/project'), {
+    url: '/dsh-vibe-studio/project?path=' + encodeURIComponent(target),
+  })
+  assert.equal(detail.status, 200)
+  assert.equal(detail.body.value.managed, true)
+  ok('清单与详情可读，manifest 项目被识别')
+
+  const bad = join(parent, 'nope-missing')
+  const missing = await call(routeAt(routes, '/dsh-vibe-studio/project'), {
+    url: '/dsh-vibe-studio/project?path=' + encodeURIComponent(bad),
+  })
+  assert.equal(missing.status, 404)
+  assert.equal(missing.body.error.code, 'NOT_FOUND')
+  ok('不存在的路径 → 404 NOT_FOUND')
+}
+
+console.log('5. 非法入参与计划摘要')
+{
+  const { routes } = boot({ projectParent: parent })
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+
+  const badAction = await call(run, { method: 'POST', body: { action: 'nope', kind: 'create', input: {} } })
+  assert.equal(badAction.status, 400)
+  assert.equal(badAction.body.error.code, 'INVALID_INPUT')
+
+  const badKind = await call(run, { method: 'POST', body: { action: 'plan', kind: 'nope', input: {} } })
+  assert.equal(badKind.status, 400)
+
+  const badId = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'Bad Id', displayName: 'x' } },
+  })
+  assert.equal(badId.status, 400)
+  assert.equal(badId.body.error.code, 'INVALID_INPUT')
+
+  const relativeParent = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'rel', displayName: 'x', parent: 'relative/dir' } },
+  })
+  assert.equal(relativeParent.status, 400)
+
+  const emptyBody = await call(run, { method: 'POST', body: undefined, url: '/dsh-vibe-studio/run' })
+  assert.equal(emptyBody.status, 400)
+  assert.equal(emptyBody.body.error.code, 'INVALID_INPUT')
+
+  const method = await call(routeAt(routes, '/dsh-vibe-studio/projects'), { method: 'POST' })
+  assert.equal(method.status, 405)
+  ok('非法 action / kind / id / 相对路径 / 方法 → 稳定错误码')
+
+  const missingDigest = await call(run, {
+    method: 'POST',
+    body: { action: 'apply', kind: 'create', input: { id: 'no-digest', displayName: '无摘要' } },
+  })
+  assert.equal(missingDigest.status, 400)
+  assert.equal(missingDigest.body.error.code, 'INVALID_INPUT')
+  ok('apply 缺少 planDigest → 同步 400 INVALID_INPUT（不起任务）')
+
+  const stalePlan = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'stale', displayName: '过期' } },
+  })
+  const staleJob = await waitJob(routes, stalePlan.body.value.jobId)
+  const stale = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'create',
+      input: { id: 'stale', displayName: '过期', planDigest: 'f'.repeat(64), createdAt: staleJob.result.plan.variables.createdAt },
+    },
+  })
+  assert.equal(stale.status, 409)
+  assert.equal(stale.body.error.code, 'PLAN_STALE')
+  assert.ok(staleJob.result.plan.digest.length === 64)
+  ok('摘要不匹配 → 同步 409 PLAN_STALE（防计划与执行漂移）')
+}
+
+console.log('6. 任务并发与取消')
+{
+  const jobs = createJobTable()
+  let release = () => {}
+  const gate = new Promise((resolve) => {
+    release = resolve
+  })
+  const first = jobs.start({ run: async () => { await gate; return { result: {} } } })
+  assert.throws(() => jobs.start({ run: async () => ({}) }), (error) => error.code === 'JOB_BUSY')
+  release()
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(jobs.state(first).status, 'done')
+  ok('同一时刻只允许一个任务（JOB_BUSY），结束后释放')
+
+  let observedAbort = false
+  const long = jobs.start({
+    run: async ({ signal }) => {
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      observedAbort = signal.aborted
+      throw Object.assign(new Error('cancelled'), { code: 'CANCELLED' })
+    },
+  })
+  const cancelled = jobs.cancel(long)
+  assert.equal(cancelled.status, 'cancelled')
+  assert.equal(jobs.cancel(long).status, 'cancelled')
+  await new Promise((resolve) => setTimeout(resolve, 250))
+  assert.equal(jobs.state(long).status, 'cancelled')
+  assert.equal(jobs.state(long).error, undefined)
+  assert.equal(observedAbort, true)
+  ok('取消置终态、signal 中止、重复取消幂等、取消后不再落 error')
+  jobs.dispose()
+}
+
+console.log('7. 日志增量与截断')
+{
+  const buffer = createLogBuffer({ maxLines: 5, maxBytes: 1024 * 1024 })
+  for (let index = 1; index <= 8; index += 1) buffer.push('line-' + index)
+  const tail = buffer.read(0)
+  assert.equal(tail.lines.length, 5)
+  assert.equal(tail.lines[tail.lines.length - 1].n, 8)
+  const since = buffer.read(7)
+  assert.deepEqual(since.lines.map((line) => line.n), [8])
+  assert.equal(buffer.read(2).truncated, true)
+  ok('行号单调、since 增量不重复、超上限标 truncated')
+
+  const big = createLogBuffer()
+  for (let index = 1; index <= 2100; index += 1) big.push('x'.repeat(10))
+  assert.equal(big.length, 2000)
+  assert.equal(big.read(0).truncated, false)
+  assert.equal(big.read(0).firstN, 101)
+  ok('默认保留最近 2000 行')
+}
+
+console.log('8. 路径安全与模板规则')
+{
+  assert.throws(() => assertSafeRelPath('../escape'), (error) => error.code === 'TEMPLATE_INVALID')
+  assert.throws(() => assertSafeRelPath('/abs/path'), (error) => error.code === 'TEMPLATE_INVALID')
+  assert.throws(() => assertSafeRelPath('a/../b'), (error) => error.code === 'TEMPLATE_INVALID')
+  assert.equal(assertSafeRelPath('src/index.js'), 'src/index.js')
+  assert.equal(targetRelOf('_gitignore'), '.gitignore')
+  assert.equal(targetRelOf('src/_hidden'), 'src/.hidden')
+  assert.equal(targetRelOf('AGENTS.md.tpl'), 'AGENTS.md')
+  ok('模板路径拒绝越界，下划线文件映射为隐藏文件')
+
+  assert.equal(isWithin('/a/b', '/a/b/c'), true)
+  assert.equal(isWithin('/a/b', '/a/bc'), false)
+  assert.equal(isWithin('/a/b', '/a'), false)
+  ok('父目录边界判定不吃前缀（/a/b 不含 /a/bc）')
+
+  const escapeTarget = join(root, 'escape')
+  const { routes } = boot({})
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const noParent = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'no-parent', displayName: '无父目录' } },
+  })
+  assert.equal(noParent.status, 400)
+  assert.equal(noParent.body.error.code, 'INVALID_INPUT')
+  assert.equal(existsSync(escapeTarget), false)
+  ok('未配置 / 未给出父目录 → 同步 400 INVALID_INPUT，不猜测落点')
+}
+
+console.log('9. git 降级')
+{
+  const { routes } = boot({ projectParent: parent })
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const target = join(parent, 'no-git')
+  const planned = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'no-git', displayName: '无 git' } },
+  })
+  const planJob = await waitJob(routes, planned.body.value.jobId)
+  const applied = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'create',
+      input: { id: 'no-git', displayName: '无 git', planDigest: planJob.result.plan.digest, createdAt: planJob.result.plan.variables.createdAt },
+    },
+  })
+  const applyJob = await waitJob(routes, applied.body.value.jobId)
+  assert.equal(applyJob.status, 'done')
+  assert.equal(applyJob.degraded, true)
+  assert.ok(applyJob.result.warnings.some((line) => line.includes('subprocess')))
+  assert.equal(existsSync(target), true)
+  assert.equal(existsSync(join(target, 'package.json')), true)
+  ok('缺 subprocess：任务 done + degraded，文件照写、git 步骤跳过')
+}
+
+console.log('10. manifest 校验与清单')
+{
+  const broken = join(parent, 'broken-manifest')
+  await mkdir(broken)
+  await writeFile(join(broken, MANIFEST_FILENAME), '{ not json', 'utf8')
+  const scan = await scanProjects({ parent })
+  assert.ok(scan.projects.some((item) => item.dirName === 'broken-manifest' && item.state === 'invalid'))
+  assert.ok(scan.warnings.length >= 1)
+  ok('坏 manifest 的项目被标 invalid，不拖垮整份清单')
+
+  const empty = await scanProjects({ parent: null })
+  assert.deepEqual(empty.projects, [])
+  assert.equal(empty.parent, null)
+  assert.ok(empty.warnings.length === 1)
+  ok('未配置父目录 → 空清单 + 有可读警告（不失败）')
+}
+
+console.log('')
+console.log('✔ probe 通过：' + passed + ' 项断言')

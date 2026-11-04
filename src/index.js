@@ -1,22 +1,91 @@
 /**
- * dsh-vibe-studio — host 半身（空骨架）
+ * dsh-vibe-studio — host 半身组合根
  *
- * 当前只导出插件契约，不注册任何工具 / HTTP 路由。规划（v1，尚未实现）：
- *  - HTTP 面：GET /dsh-vibe-studio/catalog、POST /dsh-vibe-studio/run、
- *    GET /dsh-vibe-studio/state、POST /dsh-vibe-studio/cancel；
- *  - agent 工具：project_init（action: catalog | scaffold | check），与面板共用同一 operation 层。
+ * 本文件只做装配：导出插件契约（name）、按服务就绪时机注册/摘除 HTTP 路由、
+ * 注入插件配置。项目、计划、模板、落盘的语义都在 host/model/ 与 host/controller/。
  *
- * 纪律：apply(ctx) 取不到服务时静默返回，**永不 crash boot**；零外部依赖（只用 node: 内置模块）。
+ * 一个子 fiber，按服务门控：
+ *  - ctx.inject(['webServer']) → 注册 5 条 /dsh-vibe-studio/* 路由；缺 webServer 时不注册。
+ *  - subprocess 是**可选**服务（只有 git 步骤需要）：拿不到就降级（任务标 degraded），
+ *    不因此不注册路由，也不等待一个可能永远不出现的服务。
+ *
+ * 永不 crash boot（INV-3）：取不到服务就静默返回；注册失败只记 warn；dispose 幂等。
  */
+import { createOperations } from './host/controller/operations.js'
+import { createRoutes } from './host/controller/routes.js'
+import { createJobTable } from './host/model/job-table.js'
+import { templatesRootOf } from './host/model/template.js'
 
-/** 插件名 = 目录名 = 包名。 */
+/** 插件名 = 目录名 = 包名 = 路由前缀。 */
 export const name = 'dsh-vibe-studio'
 
+function warnOf(ctx) {
+  return (message, error) => {
+    const detail = error === null || error === undefined
+      ? ''
+      : ': ' + String(error !== null && typeof error === 'object' && error.message !== undefined ? error.message : error)
+    ctx.logger?.('dsh-vibe-studio')?.warn?.(message + detail)
+  }
+}
+
+/** 只取本插件认识的配置键；缺省 / 类型不对走默认值。 */
+function normalizeConfig(config) {
+  const record = config !== null && typeof config === 'object' && !Array.isArray(config) ? config : {}
+  const parent = typeof record.projectParent === 'string' && record.projectParent.trim() !== ''
+    ? record.projectParent.trim()
+    : null
+  return { projectParent: parent }
+}
+
 /**
- * host 半身入口（空骨架）。
- * @param {unknown} ctx - Cordis 根上下文。
- * @param {Record<string, unknown>} [config] - profile 补丁中 id 为 dsh-vibe-studio 的配置条目。
+ * host 半身入口。
+ * @param {any} ctx Cordis 根上下文。
+ * @param {Record<string, unknown>} [config] profile 补丁中 id 为 dsh-vibe-studio 的配置条目。
  */
 export function apply(ctx, config) {
-  // 空骨架：不注册任何东西。实现 v1 时在此按 ctx.inject(['webServer'] / ['tools']) 分面注册。
+  if (ctx === null || typeof ctx !== 'object' || typeof ctx.effect !== 'function') return
+  const pluginConfig = normalizeConfig(config)
+  const jobs = createJobTable()
+  const templatesRoot = templatesRootOf()
+
+  ctx.effect(() => {
+    const warn = warnOf(ctx)
+    const disposers = []
+    let child = null
+    if (typeof ctx.inject === 'function') {
+      try {
+        child = ctx.inject(['webServer'], (routeCtx) => {
+          // subprocess 是可选依赖：有就交给 git 步骤，没有则引擎降级。
+          const subprocess = routeCtx.subprocess !== undefined
+            ? routeCtx.subprocess
+            : (typeof routeCtx.get === 'function' ? routeCtx.get('subprocess') : undefined)
+          const operations = createOperations({ config: pluginConfig, templatesRoot, jobs, subprocess })
+          for (const route of createRoutes({ operations })) {
+            try {
+              disposers.push(routeCtx.webServer.register(route))
+            } catch (error) {
+              warn('register route ' + route.path + ' failed', error)
+            }
+          }
+        })
+      } catch (error) {
+        warn('inject webServer failed', error)
+      }
+    }
+    return () => {
+      for (const dispose of disposers.splice(0)) {
+        try {
+          dispose()
+        } catch {
+          /* 幂等清理 */
+        }
+      }
+      try {
+        child?.dispose?.()
+      } catch {
+        /* 幂等清理 */
+      }
+      jobs.dispose()
+    }
+  }, 'dsh-vibe-studio: project routes')
 }

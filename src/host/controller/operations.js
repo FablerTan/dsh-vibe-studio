@@ -1,0 +1,159 @@
+/**
+ * dsh-vibe-studio — operation 层（host Controller 层）
+ *
+ * 面板路由与未来的 project_init 工具**共用这一层**（INV-7）：参数形状、校验、
+ * 结果信封只有一份；这里只做流程编排（预检 → 计划 → 摘要比对 → 起任务执行），
+ * 模板、manifest、落盘的语义都在 ../model/。
+ *
+ * 契约纪律：**非法入参在 HTTP 层同步失败**（400/409/503），任务只承载长动作的进度与日志；
+ * 只有执行期的意外才算任务 failed。
+ */
+import { applyPlan } from '../model/apply.js'
+import { assertAbsolutePath, inspectProject, scanProjects } from '../model/discover.js'
+import { modelError } from '../model/errors.js'
+import { createGitRunner } from '../model/git.js'
+import { isValidId } from '../model/manifest.js'
+import { buildPlan } from '../model/plan.js'
+
+const TEMPLATE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
+
+function parentOf(config) {
+  const parent = config === null || typeof config !== 'object' ? undefined : config.projectParent
+  return typeof parent === 'string' && parent.trim() !== '' ? parent.trim() : null
+}
+
+function asRecord(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {}
+}
+
+function optionalString(value) {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : ''
+}
+
+/**
+ * @param {{
+ *   config: { projectParent?: string | null },
+ *   templatesRoot: string,
+ *   jobs: { start: Function, state: Function, cancel: Function },
+ *   subprocess?: unknown,
+ * }} options
+ */
+export function createOperations(options) {
+  const config = options.config ?? {}
+  const templatesRoot = options.templatesRoot
+  const jobs = options.jobs
+  const git = createGitRunner({ subprocess: options.subprocess })
+
+  /** 项目清单（只读）。 */
+  function projects() {
+    return scanProjects({ parent: parentOf(config) })
+  }
+
+  /** 单项目详情 + 差异计划（只读；模板缺失时返回 plan=null 与 warning，不失败）。 */
+  async function project(rawPath) {
+    const target = assertAbsolutePath(rawPath, 'path')
+    const found = await inspectProject({ target, parent: parentOf(config) })
+    let plan = null
+    let warning = ''
+    try {
+      const built = await buildPlan({ kind: 'adopt', input: { path: target }, config, templatesRoot })
+      plan = built.plan
+    } catch (error) {
+      warning = error !== null && typeof error === 'object' && typeof error.message === 'string'
+        ? error.message
+        : '无法生成补齐计划。'
+    }
+    return { ...found, plan, ...(warning === '' ? {} : { warning }) }
+  }
+
+  /**
+   * 入参预检：只做不读磁盘的形状校验，保证非法入参同步 400。
+   * @param {string} action
+   * @param {string} kind
+   * @param {Record<string, unknown>} input
+   */
+  function assertRequestShape(action, kind, input) {
+    if (action !== 'plan' && action !== 'apply') {
+      throw modelError('INVALID_INPUT', 'action 只能是 plan 或 apply。')
+    }
+    if (kind !== 'create' && kind !== 'adopt') {
+      throw modelError('INVALID_INPUT', 'kind 只能是 create 或 adopt。')
+    }
+    if (kind === 'create') {
+      if (!isValidId(optionalString(input.id))) {
+        throw modelError('INVALID_INPUT', '项目 id 必须是小写 kebab-case（如 my-plugin）。')
+      }
+      if (optionalString(input.displayName) === '') {
+        throw modelError('INVALID_INPUT', '缺少项目显示名称（displayName）。')
+      }
+      if (optionalString(input.parent) !== '') assertAbsolutePath(input.parent, 'parent')
+    } else {
+      assertAbsolutePath(input.path, 'path')
+    }
+    const template = optionalString(input.template)
+    if (template !== '' && !TEMPLATE_ID_PATTERN.test(template)) {
+      throw modelError('INVALID_INPUT', 'template 不是合法模板 id。')
+    }
+  }
+
+  /**
+   * 起任务：plan 生成只读计划；apply 先重算计划并比对摘要，再落盘。
+   * @param {{ action: string, kind: string, input: unknown }} request
+   */
+  async function run(request) {
+    const action = typeof request?.action === 'string' ? request.action : ''
+    const kind = typeof request?.kind === 'string' ? request.kind : ''
+    const input = asRecord(request?.input)
+    assertRequestShape(action, kind, input)
+
+    const digestInput = optionalString(input.planDigest)
+    let createdAt = ''
+    if (action === 'apply') {
+      if (digestInput === '') {
+        throw modelError('INVALID_INPUT', '缺少计划摘要（planDigest）；请先生成计划并确认，再执行。')
+      }
+      createdAt = optionalString(input.createdAt)
+      if (createdAt === '') {
+        throw modelError('INVALID_INPUT', '缺少计划变量（createdAt）；请重新生成计划并确认。')
+      }
+    }
+
+    // 同步预检（读模板 + 读目标目录，只读）：失败在这里抛出，HTTP 层给稳定状态码。
+    const built = await buildPlan({
+      kind,
+      input,
+      config,
+      templatesRoot,
+      ...(createdAt === '' ? {} : { now: () => createdAt }),
+    })
+    const plan = built.plan
+    if (action === 'apply' && plan.digest !== digestInput) {
+      throw modelError('PLAN_STALE', '目标目录或模板已变化，计划已过期；请重新生成计划。')
+    }
+
+    return jobs.start({
+      kind: action + '-' + kind,
+      action,
+      run: async ({ log, signal }) => {
+        const pending = plan.files.filter((file) => file.action === 'write').length
+        log('计划就绪：待写 ' + pending + ' 个文件，跳过 ' + (plan.files.length - pending) + ' 个。')
+        for (const warning of plan.warnings) log('警告：' + warning)
+        if (action === 'plan') return { result: { plan } }
+        log('开始执行计划：' + plan.target)
+        const outcome = await applyPlan({ plan, contents: built.contents, log, signal, git })
+        log('完成：写入 ' + outcome.changed + '，跳过 ' + outcome.skipped + (outcome.degraded ? '，已降级' : '') + '。')
+        return { result: { ...outcome, plan }, degraded: outcome.degraded }
+      },
+    })
+  }
+
+  function jobState(jobId, since) {
+    return jobs.state(jobId, since)
+  }
+
+  function cancelJob(jobId) {
+    return jobs.cancel(jobId)
+  }
+
+  return { projects, project, run, jobState, cancelJob }
+}

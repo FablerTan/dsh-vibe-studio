@@ -3,8 +3,9 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.3.1（2026-11-04，由 `dsh-project-init` 更名；新增项目技能）。
-> 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）。
+> 版本基线：v0.4.0（2026-11-04，host 数据面 + 脚手架引擎落地）。
+> 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
+> 同日 `src/host/{controller,model}` 从"预留"变为已建，client 半身仍为空壳。
 
 ## 1. 为什么要有这份约束
 
@@ -24,10 +25,11 @@ dsh-vibe-studio/
 │   ├── client.js         # client 组合根（过渡态：手写 ModuleLoader 壳）
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
 │   │   ├── templates/    # 项目模板：<template-id>/（含占位符变量，由引擎渲染）
-│   │   └── skills/       # 可复制技能包 <skill-id>/ + catalog.json
-│   ├── host/             # 预留（按需新建，见 §3）
-│   │   ├── controller/   # C：工具 schema、入参校验、错误信封、流程编排
-│   │   └── model/        # M：领域模型、脚手架引擎、文件树 / 日志等适配
+│   │   │   └── dsh-plugin/   # 已落地：最小 DSH 插件骨架
+│   │   └── skills/       # 可复制技能包 <skill-id>/ + catalog.json（尚未建立）
+│   ├── host/             # 已建（v0.4.0）：数据面 + 脚手架引擎
+│   │   ├── controller/   # C：http.js（信封/请求体）· routes.js（5 条路由）· operations.js（operation 层）
+│   │   └── model/        # M：manifest · discover · template · plan · apply · git · job-table · log-buffer · errors
 │   └── client/           # 预留（按需新建，见 §3）
 │       ├── model/        # M：状态形状、纯逻辑、HTTP 适配
 │       ├── viewmodel/    # VM：呈现态与动作（hooks / store），无 JSX
@@ -43,7 +45,8 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 ├── scripts/              # 自检 / 工具脚本
-│   └── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
+│   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
+│   └── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面与引擎（pnpm check 的一环）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore
@@ -110,8 +113,8 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 ## 7. 迁移路线（何时动谁）
 
 1. **现在（v0.3.0）**：源码在 `src/`，`lib/` 空置，`main` / `exports` 指向 `src/`；无构建链。
-2. **实现 v1 时**：新增业务逻辑按 §3 落位到 `src/host/**`、`src/client/**`；
-   模板与技能资产落 `src/assets/**`；入口只做装配。
+2. **v0.4.0 已落位**：host 数据面与引擎在 `src/host/{controller,model}`，DSH 模板在
+   `src/assets/templates/dsh-plugin/`；client 侧（`src/client/**`）仍是预留，UI 落地时按 §3 新建。
 3. **client 需要 JSX / TS 时**：`src/client.js` 迁为 `src/client.tsx`，补 `vite.config.ts`、
    `tsconfig.json`、`scripts/wrap-client.mjs`；产物落 `lib/client.js`，改 `exports` 与 `files`。
 4. **host 需要构建时**（可选）：`main` 改指 `lib/index.js`，产物同样提交。
