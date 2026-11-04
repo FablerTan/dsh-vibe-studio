@@ -1,7 +1,7 @@
 ---
-status: draft            # draft | approved | done | rejected
+status: approved         # draft | approved | done | rejected
 created: 2026-11-04
-approved:               # 用户批准后填写（日期）
+approved: 2026-11-04     # 用户选定路径 A + 默认值
 scope: src/assets/templates, src/host/model, src/host/controller, src/client, scripts, package.json, docs
 requires: R-3           # Obsidian 插件模板（docs/roadmap.md）
 issue: 创建页只能产出 dsh-plugin 一种骨架，且没有模板选择；新增 Obsidian 插件模板若把模板差异写进引擎分支，会破坏 INV-1「脚手架规则只有一个实现源」

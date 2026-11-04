@@ -61,8 +61,8 @@
 |---|---|---|---|
 | R-1 host 四端点 + 任务运行器（数据面，旧） | `catalog` / `run` / `state` / `cancel` + 错误信封 + `jobId` | 无 | **⏸ 暂缓**；数据面设计由 R-7 / 提案 0002 取代（0001 保留） |
 | R-2 内容资产：DSH 插件模板 | 最小骨架（`package.json` / `cordis.patch.yml` / `AGENTS.md` / `README.md` / `.gitignore`），从 `dsh-web-client` 抽取 | 无 | ✅ 已完成（v0.4.0，随插件分发） |
-| R-3 内容资产：Obsidian 插件模板 | 模板选择 + Obsidian 社区插件骨架（`manifest.json` / `src/main.ts` / 构建配置 / docs 骨架），并引入模板元数据 `template.json` | 无 | **等你选路**（[提案 0007](changes/0007-multi-template-engine.md) `draft`；推荐路径 A：元数据 + 通用变量） |
-| R-4 内容资产：skills catalog | 可复制技能目录 + `catalog.json`（id / 名称 / 说明 / 适用模板）；创建 / 纳管多选；纳管按 B 加强版处理 manifest；openspec 一类标「CLI 生成型」不复制 | 无 | **等你选路**（[提案 0008](changes/0008-skills-catalog.md) `draft`；推荐路径 A：资产 + catalog + 复制） |
+| R-3 内容资产：Obsidian 插件模板 | 模板选择 + Obsidian 社区插件骨架（`manifest.json` / `src/main.ts` / 构建配置 / docs 骨架），并引入模板元数据 `template.json` | 无 | **执行中**（[提案 0007](changes/0007-multi-template-engine.md) 已批准 2026-11-04，路径 A：元数据 + 通用变量） |
+| R-4 内容资产：skills catalog | 可复制技能目录 + `catalog.json`（id / 名称 / 说明 / 适用模板）；创建 / 纳管多选；纳管按 B 加强版处理 manifest；openspec 一类标「CLI 生成型」不复制 | 无 | **执行中**（[提案 0008](changes/0008-skills-catalog.md) 已批准 2026-11-04，路径 A：资产 + catalog + 复制） |
 | R-5 项目锚点与发现 | `vibe-studio.json` 识别、扫描、状态判定；本期只做进程内扫描（无磁盘缓存） | 无 | ✅ 已完成（v0.4.0，实机验收通过） |
 | R-6 脚手架引擎 | 模板渲染 / 计划 / 零覆盖 apply / 幂等 / `git init` / hook / manifest 写入；skills 复制待 R-4 有资产后接入 | R-2~R-5 | ✅ 已完成（v0.4.0，实机验收通过；skills 为空数组） |
 | R-7 数据面（jobs + 端点） | 项目发现 / 计划 / 执行 / 状态 / 取消端点；`jobId` 逐行日志、错误信封 | R-5 / R-6 | ✅ 已完成（v0.4.0，实机验收通过） |

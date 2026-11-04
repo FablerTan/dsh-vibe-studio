@@ -1,7 +1,7 @@
 ---
-status: draft            # draft | approved | done | rejected
+status: approved         # draft | approved | done | rejected
 created: 2026-11-04
-approved:               # 用户批准后填写（日期）
+approved: 2026-11-04     # 用户选定路径 A + 默认值（纳管 B 加强版）
 scope: src/assets/skills, src/host/model, src/host/controller, src/client, scripts, package.json, docs
 requires: R-4           # skills catalog（docs/roadmap.md）
 issue: 创建 / 纳管页没有 skills 选择，引擎只在 manifest 记一个空数组、从不复制技能目录；纳管到已有 manifest 的项目时也缺合并口径
