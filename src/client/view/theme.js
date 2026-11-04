@@ -114,7 +114,49 @@ const STYLES = `
 }
 .vibe-btn--secondary:active:not(:disabled) { background: var(--dsw-alias-interactive-bg-active, #ffffff24); }
 .vibe-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---------- 左栏底部动作（sidebar.footer.action：宽栏一行、收起态圆形图标） ---------- */
+.vibe-rail-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 42px;
+  margin: 0;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-md, 12px);
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
+}
+.vibe-rail-action svg { display: block; flex: 0 0 auto; }
+@media (hover: hover) {
+  .vibe-rail-action:hover { background: var(--dsw-alias-interactive-bg-hover, #ffffff14); }
+}
+.vibe-rail-action:active { background: var(--dsw-alias-interactive-bg-active, #ffffff24); }
+.vibe-rail-action--rail {
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+}
+.vibe-rail-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .vibe-btn:focus-visible,
+.vibe-switch-item:focus-visible,
+.vibe-rail-action:focus-visible,
 .vibe-input:focus-visible,
 .vibe-select:focus-visible,
 .vibe-candidate:focus-visible {
@@ -325,6 +367,40 @@ const STYLES = `
   color: var(--dsw-alias-label-primary, #f9fafb);
 }
 .vibe-step-arrow { padding: 0 2px; color: var(--dsw-alias-label-caption, #81858c); font-size: 11px; }
+
+/* ---------- 创建 / 纳管模式切换（合并入口后的分段控件，视觉同步骤控件） ---------- */
+.vibe-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-bg-layer-1, #232324);
+}
+.vibe-switch-item {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #adb2b8);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
+}
+@media (hover: hover) {
+  .vibe-switch-item:hover[data-active="false"] { color: var(--dsw-alias-label-primary, #f9fafb); }
+}
+.vibe-switch-item[data-active="true"] {
+  background: var(--dsw-alias-bg-layer-3, #353638);
+  box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l3, #ffffff29);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  cursor: default;
+}
 
 /* ---------- 表单（对齐 DSH 输入框：高 32、圆角 12、layer-1 底 + 0.5px 描边） ---------- */
 .vibe-form { display: flex; flex-direction: column; gap: 14px; max-width: 640px; margin-top: 20px; }

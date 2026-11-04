@@ -244,6 +244,7 @@ function AdoptPanel(props) {
           h('p', { className: 'vibe-subtitle' }, '选既有目录 → 差异预览（只读）→ 确认后零覆盖补齐；只补缺失文件，不覆盖已有内容。'),
         ),
         h('div', { className: 'vibe-actions' },
+          h(PageSwitch, { active: PAGE_ADOPT, onCreate: props.onCreate }),
           h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onBack }, '返回看板'),
         ),
       ),

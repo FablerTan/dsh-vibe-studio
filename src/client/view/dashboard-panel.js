@@ -2,7 +2,8 @@
  * dsh-vibe-studio — client View：主页看板面板
  *
  * 纯展示：取数与刷新由 StudioPanel 的 useDashboard 注入（props.dashboard），
- * 本组件只渲染卡片 / 空态 / 错误态与两个入口按钮。
+ * 本组件只渲染卡片 / 空态 / 错误态与一个入口按钮（v0.14.0 起「新建项目」合并了「纳管已有项目」，
+ * 纳管在创建子页的页头模式切换里）。
  * 排版 / 颜色走 theme.js 的 `vibe-` 类名（DSH 设计令牌），组件里不写颜色值。
  */
 function DashboardPanel(props) {
@@ -29,10 +30,12 @@ function DashboardPanel(props) {
         onClick: reload,
         title: '重新扫描项目目录',
       }, h(Icon, { name: 'refresh' }), refreshing ? '刷新中…' : '刷新'),
-      h('button', { type: 'button', className: buttonClass('primary'), onClick: props.onCreate },
-        h(Icon, { name: 'plus' }), '新建项目'),
-      h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onAdopt },
-        h(Icon, { name: 'folder' }), '纳管已有项目'),
+      h('button', {
+        type: 'button',
+        className: buttonClass('primary'),
+        title: '进入新建项目子页（页头可切到「纳管已有项目」）',
+        onClick: props.onCreate,
+      }, h(Icon, { name: 'plus' }), '新建项目'),
     ),
   )
 
@@ -60,7 +63,7 @@ function DashboardPanel(props) {
   } else if (data === null) {
     body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取项目清单…')
   } else if (emptyKind !== null) {
-    body = h(EmptyState, { kind: emptyKind, onCreate: props.onCreate, onAdopt: props.onAdopt })
+    body = h(EmptyState, { kind: emptyKind, onCreate: props.onCreate })
   } else {
     body = h('ul', { className: 'vibe-grid', 'aria-label': '项目列表' },
       data.projects.map((project) => h(ProjectCard, { key: project.path, project, onOpen: props.onOpen })),

@@ -221,6 +221,7 @@ function CreatePanel(props) {
           h('p', { className: 'vibe-subtitle' }, '填表 → 计划预览（只读）→ 确认执行并逐行看日志；写盘只发生在你确认之后。'),
         ),
         h('div', { className: 'vibe-actions' },
+          h(PageSwitch, { active: PAGE_CREATE, onAdopt: props.onAdopt }),
           h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onBack }, '返回看板'),
         ),
       ),

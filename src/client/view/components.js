@@ -43,17 +43,24 @@ function PanelIcon(props) {
   )
 }
 
-/** 小图标：加号 / 刷新 / 文件夹（与 DSH 工具栏按钮同一笔触，避免引图标包）。 */
+/** 小图标：加号 / 刷新 / 文件夹 / 齿轮（与 DSH 工具栏按钮同一笔触，避免引图标包）。 */
 function Icon(props) {
   const name = asString(props.name)
+  const size = typeof props.size === 'number' && props.size > 0 ? props.size : 14
   const paths = name === 'plus'
     ? ['M8 3.5v9', 'M3.5 8h9']
     : name === 'refresh'
       ? ['M13.2 8a5.2 5.2 0 1 1-1.6-3.8', 'M13.6 2.6v4h-4']
-      : ['M2.2 4.6a1.2 1.2 0 0 1 1.2-1.2h2.4l1.3 1.6h5.5a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z', 'M8 7.2v3.6', 'M6.2 9h3.6']
+      : name === 'settings'
+        ? [
+          'M8 5.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5',
+          'M8 3.4v2.1', 'M8 10.5v2.1', 'M3.4 8h2.1', 'M10.5 8h2.1',
+          'M4.8 4.8l1.5 1.5', 'M9.7 9.7l1.5 1.5', 'M4.8 11.2l1.5-1.5', 'M9.7 6.3l1.5-1.5',
+        ]
+        : ['M2.2 4.6a1.2 1.2 0 0 1 1.2-1.2h2.4l1.3 1.6h5.5a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z', 'M8 7.2v3.6', 'M6.2 9h3.6']
   return h('svg', {
-    width: 14,
-    height: 14,
+    width: size,
+    height: size,
     viewBox: '0 0 16 16',
     fill: 'none',
     stroke: 'currentColor',
@@ -101,7 +108,7 @@ function ProjectCard(props) {
   )
 }
 
-/** 主页空态：没配目录 / 没有项目两种引导。 */
+/** 主页空态：没配目录 / 没有项目两种引导（v0.14.0 起只有一个「新建项目」入口）。 */
 function EmptyState(props) {
   const kind = props.kind
   const title = kind === 'no-parent' ? '还没配置项目目录' : '还没有被管理的项目'
@@ -109,11 +116,12 @@ function EmptyState(props) {
     ? h(Fragment, null,
       '在左栏「插件」页打开本插件（', h('code', { className: 'vibe-code' }, 'dsh-vibe-studio'),
       '）的配置，填「项目父目录」（', h('code', { className: 'vibe-code' }, 'config.projectParent'),
-      '，绝对路径）；保存后立即生效，回到这里点「刷新」。已经建好的项目也可以先用「纳管已有项目」接进来，',
-      '接进来的项目会出现在「最近」里。')
+      '，绝对路径）；保存后立即生效，回到这里点「刷新」。已经建好的项目可以在「新建项目」页头切到',
+      '「纳管已有项目」接进来，接进来的项目会出现在「最近」里。')
     : h(Fragment, null,
       '「被管理」的唯一依据是项目里有 ', h('code', { className: 'vibe-code' }, 'vibe-studio.json'),
-      '。新建项目会按模板生成骨架与锚点；纳管会把已有项目接进来，只补齐缺失文件、零覆盖。')
+      '。新建项目会按模板生成骨架与锚点；在「新建项目」页头切到「纳管已有项目」可以把已有项目接进来，',
+      '只补齐缺失文件、零覆盖。')
   return h('div', { className: 'vibe-empty' },
     h('p', { className: 'vibe-empty-title' }, title),
     h('p', { className: 'vibe-empty-body' }, body),
@@ -121,15 +129,9 @@ function EmptyState(props) {
       h('button', {
         type: 'button',
         className: buttonClass('primary'),
-        title: '进入创建子页（填表 → 计划预览 → 执行日志）',
+        title: '进入新建项目子页（填表 → 计划预览 → 执行日志；页头可切到纳管已有项目）',
         onClick: props.onCreate,
       }, h(Icon, { name: 'plus' }), '新建项目'),
-      h('button', {
-        type: 'button',
-        className: buttonClass('secondary'),
-        title: '进入纳管子页（选既有目录 → 差异预览 → 零覆盖补齐）',
-        onClick: props.onAdopt,
-      }, h(Icon, { name: 'folder' }), '纳管已有项目'),
     ),
   )
 }
@@ -384,6 +386,54 @@ function Stepper(props) {
     }, items[index]))
   }
   return h('div', { className: 'vibe-steps', 'data-vibe-step': String(step) }, nodes)
+}
+
+/**
+ * 创建 / 纳管模式切换（v0.14.0 入口合并）。
+ *
+ * 主页把「新建项目」「纳管已有项目」两个按钮合并成一个「新建项目」入口后，两套向导仍在同一处并列可达：
+ * 创建子页 / 纳管子页各自的页头都放这个分段控件，点另一个模式只切页（重置向导由组合根负责）。
+ * 当前模式那一段没有 onClick（点了不会清空已填内容）。
+ */
+function PageSwitch(props) {
+  const active = asString(props.active)
+  const item = (page, label, handler) => h('button', {
+    type: 'button',
+    role: 'tab',
+    className: 'vibe-switch-item',
+    'data-vibe-switch': page,
+    'data-active': active === page ? 'true' : 'false',
+    'aria-selected': active === page ? 'true' : 'false',
+    onClick: active === page ? undefined : handler,
+  }, label)
+  return h('div', { className: 'vibe-switch', role: 'tablist', 'aria-label': '项目入口' },
+    item(PAGE_CREATE, '新建项目', props.onCreate),
+    item(PAGE_ADOPT, '纳管已有项目', props.onAdopt),
+  )
+}
+
+/**
+ * 左栏底部的「设置」入口（v0.14.0 占位）。
+ *
+ * 注册在 `sidebar.footer.action`（list/root，宿主只传 `wide`）：宽栏显示图标 + 文字，
+ * 收起态只显示图标（title / aria-label 仍是「设置」）。**本版不打开任何内容**——
+ * 用户明确「暂时只是个占位，不添加内容」，所以 click 是空操作，等后续设置子页接入。
+ */
+function SidebarSettingsButton(props) {
+  const wide = props !== null && typeof props === 'object' && props.wide === true
+  return h('button', {
+    type: 'button',
+    className: wide ? 'vibe-rail-action' : 'vibe-rail-action vibe-rail-action--rail',
+    'data-vibe-settings': '',
+    title: '设置（占位：内容后续接入）',
+    'aria-label': '设置',
+    onClick() {
+      /* 占位：v0.14.0 不打开设置内容（用户指定「暂时只是个占位」）。 */
+    },
+  },
+    h(Icon, { name: 'settings', size: wide ? 16 : 18 }),
+    wide ? h('span', { className: 'vibe-rail-label' }, '设置') : null,
+  )
 }
 
 /** git 动作 → 一句话（plan 里是布尔事实，这里只翻译成中文展示）。 */

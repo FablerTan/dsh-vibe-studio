@@ -6,6 +6,7 @@
  * 假 React / 假 slots 把 lib/client.js 拉起来，断言：
  *  1. 模块注册契约：id = 包名，导出 shape（name / inject / apply）；
  *  2. 座位注册：main(key) 与 sidebar.panellist(id) 两处 key/id 相等，order 是数字、label 是 thunk；
+ *     另在 sidebar.footer.action 注册「设置」占位入口（v0.14.0）；
  *  3. 降级：缺 slots / 服务属性访问抛错时不抛异常（INV-3 永不 crash boot）；
  *  4. 数据契约：GET /projects 的信封解析、错误码、网络失败、坏 JSON；
  *  5. 归一化与空态判定；
@@ -25,6 +26,7 @@
  * 19. 「插件」页配置入口（config.projectParent）；
  * 20. 会话交接（R-11）；
  * 21. 项目详情子页（R-12）：点卡进详情、只读元信息 / 差异预览、刷新 / 转纳管、失败与计划不可用降级。
+ * 22. 入口合并（R-20）：主页只剩「新建项目」，创建 / 纳管页头用模式切换互达；左栏底部「设置」占位。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -125,8 +127,10 @@ console.log('2. 座位注册（main + sidebar.panellist）')
 
   const main = registered.find((item) => item.options.name === 'main')
   const entry = registered.find((item) => item.options.name === 'sidebar.panellist')
+  const footer = registered.find((item) => item.options.name === 'sidebar.footer.action')
   assert.ok(main !== undefined, '缺少 main 座位注册')
   assert.ok(entry !== undefined, '缺少 sidebar.panellist 座位注册')
+  assert.ok(footer !== undefined, '缺少 sidebar.footer.action（设置占位）座位注册')
   assert.equal(main.options.key, internals.PANEL_KEY)
   assert.equal(entry.options.id, internals.PANEL_KEY)
   assert.equal(entry.options.id, main.options.key)
@@ -143,6 +147,13 @@ console.log('2. 座位注册（main + sidebar.panellist）')
   assert.equal(typeof entry.component, 'function')
   ok('两处注册的组件都是函数')
 
+  assert.equal(footer.options.id, internals.FOOTER_ACTION_ID)
+  assert.equal(typeof footer.options.order, 'number')
+  assert.equal(typeof footer.options.label, 'function')
+  assert.equal(footer.options.label(), '设置')
+  assert.equal(typeof footer.component, 'function')
+  ok('左栏底部注册「设置」占位入口（sidebar.footer.action，独立 id / order / label）')
+
   const fallback = []
   client.apply({
     get(name) {
@@ -150,8 +161,9 @@ console.log('2. 座位注册（main + sidebar.panellist）')
       return { register: (options, component) => fallback.push({ options, component }) }
     },
   })
-  assert.equal(fallback.length, 2)
-  ok('没有 slots.inject 时退化为直接 register（两处仍注册）')
+  assert.equal(fallback.length, 3)
+  assert.ok(fallback.some((item) => item.options.name === 'sidebar.footer.action'))
+  ok('没有 slots.inject 时退化为直接 register（主面板 / 左栏入口 / 底部设置三处仍注册）')
 
   const hostile = new Proxy({}, {
     get() {
@@ -160,6 +172,26 @@ console.log('2. 座位注册（main + sidebar.panellist）')
   })
   assert.doesNotThrow(() => client.apply(hostile))
   ok('服务属性访问抛错时 apply 不抛（永不 crash boot）')
+}
+
+console.log('2.5 左栏底部设置占位（v0.14.0）')
+{
+  const wide = flatten(internals.SidebarSettingsButton({ wide: true }))
+  const wideButton = buttonsOf(wide)[0]
+  assert.ok(wideButton !== undefined, '设置占位应渲染成一个按钮')
+  assert.equal(wideButton.props['data-vibe-settings'], '')
+  assert.equal(textOf(flatten(wideButton.children)), '设置')
+  assert.match(wideButton.props.title, /占位/)
+  assert.equal(typeof wideButton.props.onClick, 'function')
+  assert.doesNotThrow(() => wideButton.props.onClick())
+  ok('宽栏：设置按钮渲染图标 + 「设置」文字，点击是占位空操作（不打开内容）')
+
+  const rail = flatten(internals.SidebarSettingsButton({ wide: false }))
+  const railButton = buttonsOf(rail)[0]
+  assert.ok(railButton.props.className.includes('vibe-rail-action--rail'))
+  assert.equal(textOf(flatten(railButton.children)), '')
+  assert.equal(railButton.props['aria-label'], '设置')
+  ok('收起态：只显示图标（没有文字），aria-label 仍是「设置」')
 }
 
 console.log('3. 降级')
@@ -594,7 +626,10 @@ function flatten(node, out = []) {
 }
 
 function textOf(nodes) {
-  return nodes.map((node) => (typeof node.text === 'string' ? node.text : '')).join('')
+  return nodes.map((node) => {
+    if (typeof node === 'string') return node
+    return typeof node.text === 'string' ? node.text : ''
+  }).join('')
 }
 
 /** 页面标题（`.vibe-title`）的文案——标题是固定用户文案，单独精确断言。 */
@@ -613,6 +648,18 @@ function buttonLabels(nodes) {
 
 function buttonByLabel(nodes, label) {
   return buttonsOf(nodes).find((node) => textOf(flatten(node.children)) === label)
+}
+
+/**
+ * 从主页进入纳管子页：v0.14.0 起主页只剩「新建项目」，
+ * 先进创建子页，再点页头模式切换的「纳管已有项目」（与用户操作路径一致）。
+ */
+async function openAdoptFromHome(harness, renderFn) {
+  let nodes = flatten(await settle(harness, renderFn))
+  buttonByLabel(nodes, '新建项目').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  buttonByLabel(nodes, '纳管已有项目').props.onClick()
+  return flatten(await settle(harness, renderFn))
 }
 
 function fieldsOf(nodes) {
@@ -702,8 +749,8 @@ console.log('11. 渲染主页')
     ok('卡片渲染显示名 / 模板 / 绝对路径 / 状态，最近创建的项目带「最近」标记')
 
     const pageButtons = buttonsOf(nodes).filter((node) => typeof node.props['data-vibe-project'] !== 'string')
-    assert.deepEqual(pageButtons.map((node) => textOf(flatten(node.children))), ['刷新', '新建项目', '纳管已有项目'])
-    ok('右上角按钮：刷新 / 新建项目 / 纳管已有项目（项目卡本身是可点按钮，不混进页头按钮）')
+    assert.deepEqual(pageButtons.map((node) => textOf(flatten(node.children))), ['刷新', '新建项目'])
+    ok('右上角按钮：刷新 / 新建项目（v0.14.0 合并后不再有单独的「纳管已有项目」按钮）')
 
     const createButton = buttonByLabel(nodes, '新建项目')
     assert.equal(typeof createButton.props.onClick, 'function')
@@ -716,6 +763,24 @@ console.log('11. 渲染主页')
     assert.ok(text.includes('生成计划'))
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'create-form'))
     ok('点「新建项目」→ 进入创建子页（填表阶段，不写盘）')
+
+    const switchItems = nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-switch'] === 'string')
+    assert.deepEqual(switchItems.map((node) => node.props['data-vibe-switch']), ['create', 'adopt'])
+    assert.equal(switchItems[0].props['data-active'], 'true')
+    assert.equal(switchItems[1].props['data-active'], 'false')
+    assert.equal(switchItems[0].props['aria-selected'], 'true')
+    ok('创建子页页头提供「新建项目 / 纳管已有项目」模式切换（合并入口后纳管仍可达）')
+
+    buttonByLabel(nodes, '纳管已有项目').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(titleOf(nodes), '纳管已有项目')
+    const adoptSwitchItems = nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-switch'] === 'string')
+    assert.equal(adoptSwitchItems[0].props['data-active'], 'false')
+    assert.equal(adoptSwitchItems[1].props['data-active'], 'true')
+    buttonByLabel(nodes, '新建项目').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(titleOf(nodes), '新建项目')
+    ok('模式切换可来回切页（纳管 / 新建各自独立，切页即重置对应向导）')
 
     const templateSelect = nodes.find((node) => node.type === 'select' && node.props !== undefined && node.props['data-vibe-field'] === 'template')
     assert.ok(templateSelect !== undefined, '创建表单缺少模板下拉')
@@ -1165,10 +1230,7 @@ console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐�
   const view = definition.factory(() => harness.runtime)
   const h = harness.runtime.createElement
   const renderFn = () => harness.render(h(view.__internals.StudioPanel))
-  let nodes = flatten(await settle(harness, renderFn))
-
-  buttonByLabel(nodes, '纳管已有项目').props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
+  let nodes = await openAdoptFromHome(harness, renderFn)
   let text = textOf(nodes)
   assert.ok(text.includes('纳管已有项目'))
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'adopt-form'))
@@ -1267,9 +1329,7 @@ console.log('15.5 纳管预览的技能组与合并开关（R-4）')
   const view = definition.factory(() => harness.runtime)
   const h = harness.runtime.createElement
   const renderFn = () => harness.render(h(view.__internals.StudioPanel))
-  let nodes = flatten(await settle(harness, renderFn))
-  buttonByLabel(nodes, '纳管已有项目').props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
+  let nodes = await openAdoptFromHome(harness, renderFn)
   fieldByKey(nodes, 'path').props.onChange({ target: { value: '/tmp/vibe-projects/managed-plugin' } })
   nodes = flatten(await settle(harness, renderFn))
   buttonByLabel(nodes, '生成差异预览').props.onClick()
@@ -1319,9 +1379,7 @@ console.log('16. 渲染纳管失败（计划不可用 / 计划过期）')
     const view = definition.factory(() => harness.runtime)
     const h = harness.runtime.createElement
     const renderFn = () => harness.render(h(view.__internals.StudioPanel))
-    let nodes = flatten(await settle(harness, renderFn))
-    buttonByLabel(nodes, '纳管已有项目').props.onClick()
-    nodes = flatten(await settle(harness, renderFn))
+    let nodes = await openAdoptFromHome(harness, renderFn)
     fieldByKey(nodes, 'path').props.onChange({ target: { value: '/tmp/vibe-projects/My Project' } })
     nodes = flatten(await settle(harness, renderFn))
     buttonByLabel(nodes, '生成差异预览').props.onClick()
@@ -1377,9 +1435,7 @@ console.log('16. 渲染纳管失败（计划不可用 / 计划过期）')
     const view = definition.factory(() => harness.runtime)
     const h = harness.runtime.createElement
     const renderFn = () => harness.render(h(view.__internals.StudioPanel))
-    let nodes = flatten(await settle(harness, renderFn))
-    buttonByLabel(nodes, '纳管已有项目').props.onClick()
-    nodes = flatten(await settle(harness, renderFn))
+    let nodes = await openAdoptFromHome(harness, renderFn)
     const candidate = nodes.find(
       (node) => node.props !== undefined && node.props['data-vibe-candidate'] === '/tmp/vibe-projects/legacy-plugin',
     )

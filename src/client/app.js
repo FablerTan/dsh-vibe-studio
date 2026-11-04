@@ -1,7 +1,8 @@
 /**
  * dsh-vibe-studio — client 组合根（装配层）
  *
- * 只做三件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目详情子页）、座位注册、契约导出。
+ * 只做三件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目详情子页）、座位注册（含左栏底部设置占位）、
+ * 契约导出。
  * 业务逻辑在 model/（纯函数）、viewmodel/（hooks）、view/（组件），本文件不写业务规则
  * （structure.md §3「组合根」一行）。
  *
@@ -80,7 +81,10 @@ function StudioPanel() {
 
   const templates = data === null || data.templates === undefined ? [] : data.templates
   const skills = data === null || data.skills === undefined ? [] : data.skills
-  if (page === PAGE_CREATE) return h(CreatePanel, { wizard, onBack: goHome, templates, skills })
+  // v0.14.0 入口合并：主页只剩「新建项目」，创建 / 纳管子页的页头模式切换里互相可达。
+  if (page === PAGE_CREATE) {
+    return h(CreatePanel, { wizard, onBack: goHome, onAdopt: goAdopt, templates, skills })
+  }
   if (page === PAGE_ADOPT) {
     return h(AdoptPanel, {
       wizard: adopt,
@@ -89,13 +93,14 @@ function StudioPanel() {
       skills,
       configuredParent,
       onRescan: reload,
+      onCreate: goCreate,
       onBack: goHome,
     })
   }
   if (page === PAGE_DETAIL) {
     return h(DetailPanel, { detail: projectDetail, templates, onBack: goHome, onAdopt: goAdoptFor })
   }
-  return h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onAdopt: goAdopt, onOpen: openProject })
+  return h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openProject })
 }
 
 function warnOf(ctx, ...parts) {
@@ -219,7 +224,10 @@ function registerConfigCard(ctx, slots) {
   }
 }
 
-/** 主面板与左栏入口的 key / id 必须相等，这里集中注册。 */
+/**
+ * 主面板与左栏入口的 key / id 必须相等，这里集中注册；
+ * 另外在左栏底部（`sidebar.footer.action`）挂一个「设置」占位按钮（v0.14.0，暂不打开内容）。
+ */
 function registerPanel(slots) {
   if (typeof slots.inject === 'function') {
     slots.inject('main', () => slots.register({ name: 'main', key: PANEL_KEY }, StudioPanel))
@@ -227,10 +235,22 @@ function registerPanel(slots) {
       { name: 'sidebar.panellist', id: PANEL_KEY, order: PANEL_ORDER, label: panelLabel },
       PanelIcon,
     ))
+    slots.inject(FOOTER_ACTION_SLOT, () => slots.register({
+      name: FOOTER_ACTION_SLOT,
+      id: FOOTER_ACTION_ID,
+      order: FOOTER_ACTION_ORDER,
+      label: footerActionLabel,
+    }, SidebarSettingsButton))
     return
   }
   slots.register({ name: 'main', key: PANEL_KEY }, StudioPanel)
   slots.register({ name: 'sidebar.panellist', id: PANEL_KEY, order: PANEL_ORDER, label: panelLabel }, PanelIcon)
+  slots.register({
+    name: FOOTER_ACTION_SLOT,
+    id: FOOTER_ACTION_ID,
+    order: FOOTER_ACTION_ORDER,
+    label: footerActionLabel,
+  }, SidebarSettingsButton)
 }
 
 const exportsObject = {
@@ -287,6 +307,10 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     PAGE_ADOPT,
     PAGE_DETAIL,
     panelLabel,
+    FOOTER_ACTION_SLOT,
+    FOOTER_ACTION_ID,
+    FOOTER_ACTION_ORDER,
+    footerActionLabel,
     stateMeta,
     apiUrl,
     normalizeProjects,
@@ -333,6 +357,8 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     CreatePanel,
     AdoptPanel,
     PanelIcon,
+    PageSwitch,
+    SidebarSettingsButton,
     LogPanel,
     Stepper,
     Field,

@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.13.0（2026-11-05，项目详情子页）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案（Vibe Studio / vibe coding 项目）均已落地**
+> 版本基线：v0.14.0（2026-11-05，入口合并 + 左栏底部设置占位）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 设置占位均已落地**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
 > 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
 > （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
@@ -26,6 +26,10 @@
 > 2026-11-05 用户指定「接着做项目详情页吧」→ 按豁免项实施 `R-12` / v0.13.0 项目详情子页
 > （主页卡片可点 → 元信息 + 只读补齐差异预览；复用 `GET /project`，**host 零改动、路由仍 5 条、详情页不写盘**，
 > 写盘仍只在纳管子页的确认补齐；见 D24 与 [提案 0014](changes/0014-project-detail-page.md)）。
+> 2026-11-05 用户指定「将 新建项目、纳管已有项目 两个按钮合并为一个 新建项目按钮，然后在左下角加一个设置按钮
+> （暂时只是占位，不添加内容）」→ 按豁免项实施 `R-20` / v0.14.0：主页 / 空态只留「新建项目」，
+> 创建 / 纳管子页页头模式切换互达；左栏底部 `sidebar.footer.action` 加「设置」占位（点击不打开内容，
+> **host 零改动**；见 D25 与 [提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)）。
 > 细节见 [product-vision.md](product-vision.md)。
 
 ## 1. 当前状态与目标
@@ -56,7 +60,10 @@ v0.11.2 主页副标题改为「vibe coding 项目」（R-19，纯文案，页�
 由 host 建绑定目标目录的会话并投递结构化交接（失败带阶段 + stderr + 日志尾），client 自动跳转、
 缺服务降级且不改判任务（[提案 0013](changes/0013-session-handover.md)，见 D23）；
 v0.13.0 落地项目详情子页（R-12）：点主页项目卡查看 manifest 元信息与**只读**补齐差异预览，
-复用既有 `GET /project`、host 零改动、详情页不写盘（[提案 0014](changes/0014-project-detail-page.md)，见 D24）。
+复用既有 `GET /project`、host 零改动、详情页不写盘（[提案 0014](changes/0014-project-detail-page.md)，见 D24）；
+v0.14.0 把主页「新建项目 / 纳管已有项目」两个入口合并为一个「新建项目」，纳管改走创建子页页头的
+模式切换，并在左栏底部 `sidebar.footer.action` 加「设置」占位按钮（点击不打开内容，host 零改动，
+[提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)，见 D25）。
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
 纳管子页 + 项目详情子页。
 
@@ -183,6 +190,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D22 | **UI 样式 = DSH 设计令牌 + 插件私有样式表**：视图样式集中到 `src/client/view/theme.js`，幂等注入一张 `<style data-dsh-vibe-studio-style>`（`document` 缺失 / 注入失败静默跳过）；类名统一 `vibe-*`，颜色 / 圆角 / 字体消费宿主 `--dsw-alias-*` / `--dsw-radius-*` / `--dsh-font-family-code-default` 等变量并带深色 fallback，跟随宿主浅色 / 深色主题；**不引第三方 CSS / 图标包 / UI 组件包，也不 import 宿主私有组件**（零依赖、无版本耦合，INV-2 / INV-4）。 | 2026-11-04，R-17（[提案 0010](changes/0010-dsh-ui-style.md)）；理由：与宿主视觉一致且随主题切换，样式单点集中、可回滚，同时不引入宿主私有组件依赖 |
 | D23 | **会话交接 = host 收尾创建 + client 跳转**：`apply` 任务收尾由 host 用 `ctx.sessionController.create({ cwd: 目标目录 })` 建会话并 `prompt` 结构化交接（成功：项目 / 模板 / skills / 统计 / git / manifest / 警告；失败：阶段 + 错误 + 原始 stderr + 日志尾），结果以只读 `handover` 字段进 `state`；client 成功后调 `ctx.uiWorkspace.openSession` 自动跳转（缺服务显示兜底）。交接失败只降级，**不改判任务终态**；`plan` / 取消不交接。 | 2026-11-05，R-11（[提案 0013](changes/0013-session-handover.md)）；理由：D11 的「程序收尾」必须由 host 完成，面板关闭时也要能交接，失败兜底才站得住 |
 | D24 | **项目详情页 = 复用只读读面 + 页面内只读**：详情子页只消费既有 `GET /project?path=`（manifest + adopt 差异计划），**不新增路由、不改 host 数据面、不在详情页写盘**；入口是主页项目卡（面板内页面切换，左栏仍一个入口）；写盘仍只发生在纳管子页的「确认补齐」。结构 / 流程可视化与「最近一次检查结果」后置（后者需要 check 能力）。 | 2026-11-05，R-12（[提案 0014](changes/0014-project-detail-page.md)）；理由：复用同一份计划口径避免两套差异实现（INV-1），并保持「路由集合 5 条」的既有取舍（D16 / D20） |
+| D25 | **入口合并 + 左栏底部设置占位**：主页页头 / 空态只保留一个「新建项目」按钮，纳管能力改由创建子页 / 纳管子页页头的 `PageSwitch` 分段控件互达（两套向导本体不变，切换即重置对应向导）；「设置」按钮注册在 DSH 的 `sidebar.footer.action`（list/root，侧栏底部动作，宽栏图标 + 文字、收起态只有图标），**本版纯占位**：点击不打开内容、不读写配置、不新增路由。 | 2026-11-05，R-20（[提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)）；理由：两个入口共用同一引擎，平级按钮让用户先判断「新建还是纳管」；设置入口按渲染树放在左栏底部座位，不抢官方座位 |
 
 ## 5. 走偏红线（做了就要退回）
 
@@ -218,7 +226,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   （`main` key = `sidebar.panellist` id）、信封解析 / 错误码、空态判定、计划 / 任务 Model、
   创建与纳管全流程（含预览零写请求、apply 带摘要、计划不可用 / 计划过期的失败态 / 「插件」页配置卡片）、
   详情子页（点卡进详情、只读元信息 / 差异预览、刷新 / 转纳管、plan=null 与读取失败的降级）与缺服务降级，
-  由 `scripts/probe-client.mjs` 断言（90 项，含假 React 渲染），纳入 `pnpm check`；
+  由 `scripts/probe-client.mjs` 断言（95 项，含假 React 渲染），纳入 `pnpm check`；
   client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
 - **一致性**：面板与 `project_init` 工具对同一输入给同一结论（同一 operation 层，INV-7）。
 - **会话交接**：执行结束能创建绑定项目目录的会话并投递结构化交接；失败时交接含失败阶段与原始 stderr。
