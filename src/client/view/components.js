@@ -138,6 +138,44 @@ function Field(props) {
   )
 }
 
+/** 下拉选择（受控；data-vibe-field 供探针定位）。 */
+function Select(props) {
+  const options = Array.isArray(props.options) ? props.options : []
+  const field = asString(props.field)
+  return h('label', { style: styles.field },
+    h('span', { style: styles.fieldLabel }, props.label),
+    h('select', {
+      'data-vibe-field': field,
+      style: styles.input,
+      value: props.value,
+      onChange(event) {
+        const target = event !== null && typeof event === 'object' ? event.target : undefined
+        props.onChange(target !== undefined && target !== null ? target.value : event)
+      },
+    }, options.map((option) => h('option', { key: option.value, value: option.value }, option.label))),
+    props.hint === undefined || props.hint === '' ? null : h('span', { style: styles.fieldHint }, props.hint),
+  )
+}
+
+/** 模板下拉：值空表示用引擎默认模板；templates 来自 GET /projects（只读，INV-1）。 */
+function TemplateSelect(props) {
+  const templates = Array.isArray(props.templates) ? props.templates : []
+  if (templates.length === 0) return null
+  const options = templates.map((template) => ({
+    value: template.id,
+    label: template.label + '（' + template.id + '）',
+  }))
+  const value = asString(props.value) === '' ? templates[0].id : props.value
+  return h(Select, {
+    field: 'template',
+    label: '模板',
+    value,
+    options,
+    hint: props.hint,
+    onChange: props.onChange,
+  })
+}
+
 /** 勾选项（默认值由 Model 给，View 只报告用户的新值）。 */
 function Toggle(props) {
   return h('label', { style: styles.checkRow },

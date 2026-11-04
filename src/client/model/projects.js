@@ -58,7 +58,16 @@ function normalizeProjects(payload) {
     if (path === '') continue
     candidates.push({ dirName: dirName === '' ? path : dirName, path })
   }
-  return { parent, projects, candidates, warnings: asStringList(record.warnings) }
+  // 可用模板目录（只读；模板下拉用。模板本身的内容与规则由 host 引擎决定，INV-1）。
+  const templates = []
+  for (const item of Array.isArray(record.templates) ? record.templates : []) {
+    const entry = asRecord(item)
+    if (entry === undefined) continue
+    const id = asString(entry.id)
+    if (id === '') continue
+    templates.push({ id, label: asString(entry.label) || id, description: asString(entry.description) })
+  }
+  return { parent, projects, candidates, templates, warnings: asStringList(record.warnings) }
 }
 
 /**

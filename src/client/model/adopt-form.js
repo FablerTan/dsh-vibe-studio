@@ -11,7 +11,7 @@
 
 /** 纳管表单初始值（path 可由候选列表点选，也可手填绝对路径）。 */
 function emptyAdoptForm() {
-  return { path: '', displayName: '' }
+  return { path: '', displayName: '', template: '' }
 }
 
 function normalizeAdoptForm(raw) {
@@ -19,6 +19,7 @@ function normalizeAdoptForm(raw) {
   return {
     path: asString(record.path).trim(),
     displayName: asString(record.displayName).trim(),
+    template: asString(record.template).trim(),
   }
 }
 
@@ -46,6 +47,8 @@ function adoptApplyInputOf(form, plan) {
   const value = normalizeAdoptForm(form)
   const input = { path: value.path }
   if (value.displayName !== '') input.displayName = value.displayName
+  // 目标目录已有 manifest 时 host 以 manifest 的模板为准；这里只在用户显式选择时传。
+  if (value.template !== '') input.template = value.template
   input.planDigest = plan !== null && plan !== undefined ? asString(plan.digest) : ''
   input.createdAt = plan !== null && plan !== undefined ? asString(plan.createdAt) : ''
   return input

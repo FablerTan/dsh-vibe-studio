@@ -2,17 +2,21 @@
  * dsh-vibe-studio — 模板加载与渲染（host Model 层）
  *
  * 模板资产随插件分发在 src/assets/templates/<template-id>/（D12）。
- * 这里只做三件事：列出模板、把模板文件读成「相对路径 + 文本」、用占位符渲染。
+ * 这里做四件事：列出模板、读模板元数据、把模板文件读成「相对路径 + 文本」、用占位符渲染。
  * 模板里不写逻辑：隐藏文件映射、占位符、路径安全都由本文件实现（INV-1）。
  *
- * 两条安全规则：
+ * 三条规则：
  *  - 模板内相对路径必须安全（拒绝绝对路径、..、盘符），否则拒绝整个模板；
- *  - 以 _ 开头的文件名映射为隐藏文件（_gitignore 映射为 .gitignore）。
+ *  - 以 _ 开头的文件名映射为隐藏文件（_gitignore 映射为 .gitignore）；
+ *  - 模板根目录的 template.json 是**元数据**（label / variables / skills 落点），引擎读取但**不安装**（D18）。
  */
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { modelError } from './errors.js'
+
+/** 模板元数据文件名（只在模板根；不写进目标项目）。 */
+export const TEMPLATE_META_FILENAME = 'template.json'
 
 /**
  * 模板根目录。**始终相对本模块解析**（src/host/model 到 src/assets/templates），
@@ -69,10 +73,69 @@ export async function listTemplateIds(templatesRoot) {
     .sort()
 }
 
+/** 模板元数据的默认值（缺 template.json 时按此降级，不阻断创建）。 */
+export function defaultTemplateMeta(id) {
+  return {
+    id,
+    label: id,
+    description: '',
+    variables: {},
+    skills: { dir: '.agents/skills' },
+  }
+}
+
+/**
+ * 读模板元数据（0007 / D18）。缺失 / 损坏一律降级为默认值（只读、不抛）。
+ * @param {string} templatesRoot
+ * @param {string} id
+ */
+export async function loadTemplateMeta(templatesRoot, id) {
+  let text
+  try {
+    text = await readFile(join(templatesRoot, id, TEMPLATE_META_FILENAME), 'utf8')
+  } catch {
+    return defaultTemplateMeta(id)
+  }
+  let raw
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return defaultTemplateMeta(id)
+  }
+  const record = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  const variables = record.variables !== null && typeof record.variables === 'object' && !Array.isArray(record.variables)
+    ? Object.fromEntries(Object.entries(record.variables).filter(([, value]) => typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'))
+    : {}
+  const skillsRaw = record.skills !== null && typeof record.skills === 'object' && !Array.isArray(record.skills) ? record.skills : {}
+  const dir = typeof skillsRaw.dir === 'string' && skillsRaw.dir.trim() !== '' ? skillsRaw.dir.trim() : '.agents/skills'
+  const linkDir = typeof skillsRaw.linkDir === 'string' && skillsRaw.linkDir.trim() !== '' ? skillsRaw.linkDir.trim() : ''
+  const linkTarget = typeof skillsRaw.linkTarget === 'string' && skillsRaw.linkTarget.trim() !== '' ? skillsRaw.linkTarget.trim() : ''
+  return {
+    id,
+    label: typeof record.label === 'string' && record.label.trim() !== '' ? record.label.trim() : id,
+    description: typeof record.description === 'string' ? record.description.trim() : '',
+    variables,
+    skills: { dir, ...(linkDir === '' ? {} : { linkDir }), ...(linkTarget === '' ? {} : { linkTarget }) },
+  }
+}
+
+/** 模板清单（只读；供 GET /projects 的 templates 字段，面板列模板用）。 */
+export async function listTemplates(templatesRoot) {
+  const ids = await listTemplateIds(templatesRoot)
+  const out = []
+  for (const id of ids) {
+    const meta = await loadTemplateMeta(templatesRoot, id)
+    out.push({ id, label: meta.label, description: meta.description })
+  }
+  return out
+}
+
 async function walk(dir, prefix, out) {
   const entries = await readdir(dir, { withFileTypes: true })
   for (const entry of entries) {
     if (entry.name.startsWith('.')) continue
+    // 元数据只属于引擎，不安装进项目（D18）。
+    if (prefix === '' && entry.name === TEMPLATE_META_FILENAME) continue
     const rel = assertSafeRelPath(prefix === '' ? entry.name : prefix + '/' + entry.name)
     if (entry.isDirectory()) {
       await walk(join(dir, entry.name), rel, out)
@@ -85,7 +148,7 @@ async function walk(dir, prefix, out) {
 }
 
 /**
- * 读一个模板。
+ * 读一个模板（文件与元数据）。
  * @param {string} templatesRoot
  * @param {string} id
  */
@@ -100,11 +163,12 @@ export async function loadTemplate(templatesRoot, id) {
   const files = []
   await walk(root, '', files)
   if (files.length === 0) throw modelError('TEMPLATE_INVALID', '模板是空的：' + id + '。')
-  return { id, files }
+  const meta = await loadTemplateMeta(templatesRoot, id)
+  return { id, files, meta }
 }
 
 /**
- * 占位符渲染：把 <id> / <displayName> / <createdAt> 换成变量值。
+ * 占位符渲染：把 <id> / <displayName> / <createdAt> 等换成变量值。
  * 未定义的占位符原样保留（不猜），由探针或人工发现。
  * @param {string} content
  * @param {Record<string, string>} variables

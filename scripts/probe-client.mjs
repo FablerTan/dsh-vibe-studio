@@ -184,6 +184,12 @@ console.log('4. 数据契约（GET /projects）')
       'not-an-object',
       { dirName: 'no-path' },
     ],
+    templates: [
+      { id: 'dsh-plugin', label: 'DSH 插件', description: '最小骨架' },
+      { id: 'obsidian-plugin', label: 'Obsidian 插件', description: '' },
+      { id: '' },
+      'not-an-object',
+    ],
     warnings: ['项目 broken 的 manifest 不合法：x'],
   }
   let captured = null
@@ -205,6 +211,10 @@ console.log('4. 数据契约（GET /projects）')
   assert.deepEqual(data.candidates, [
     { dirName: 'legacy', path: '/tmp/vibe-projects/legacy' },
     { dirName: '/tmp/vibe-projects/only-path', path: '/tmp/vibe-projects/only-path' },
+  ])
+  assert.deepEqual(data.templates, [
+    { id: 'dsh-plugin', label: 'DSH 插件', description: '最小骨架' },
+    { id: 'obsidian-plugin', label: 'Obsidian 插件', description: '' },
   ])
   assert.deepEqual(data.warnings, ['项目 broken 的 manifest 不合法：x'])
   ok('成功信封解析 + 坏条目跳过 + 未知状态原样显示')
@@ -237,8 +247,8 @@ console.log('5. 归一化与空态')
   assert.equal(internals.emptyKindOf({ parent: null, projects: [{}], warnings: [] }), null)
   ok('空态分两类：没配目录 / 没被管理项目；有项目时为空')
 
-  assert.deepEqual(internals.normalizeProjects({}), { parent: null, projects: [], candidates: [], warnings: [] })
-  assert.deepEqual(internals.normalizeProjects({ projects: 'oops', candidates: 'oops', warnings: 'oops', parent: 42 }), { parent: null, projects: [], candidates: [], warnings: [] })
+  assert.deepEqual(internals.normalizeProjects({}), { parent: null, projects: [], candidates: [], templates: [], warnings: [] })
+  assert.deepEqual(internals.normalizeProjects({ projects: 'oops', candidates: 'oops', templates: 'oops', warnings: 'oops', parent: 42 }), { parent: null, projects: [], candidates: [], templates: [], warnings: [] })
   ok('坏输入归一化为空清单（不抛，不猜语义）')
 }
 
@@ -282,7 +292,7 @@ console.log('6. 计划预览 Model')
 console.log('7. 创建表单 Model')
 {
   const empty = internals.emptyCreateForm()
-  assert.deepEqual(empty, { id: '', displayName: '', parent: '', git: true })
+  assert.deepEqual(empty, { id: '', displayName: '', parent: '', template: '', git: true })
   assert.equal(internals.formIssuesOf(empty, '').length, 3)
   assert.equal(internals.formIssuesOf(empty, '').every((issue) => issue.field !== undefined && issue.message !== ''), true)
   assert.equal(internals.formIssuesOf({ id: 'a', displayName: 'A' }, '/tmp/p').length, 0)
@@ -298,6 +308,13 @@ console.log('7. 创建表单 Model')
     { id: 'demo', displayName: '演示', git: true, parent: '/tmp/other' },
   )
   ok('plan 入参：去空格；配了父目录就不重复传，显式填了别的父目录才传')
+
+  assert.deepEqual(
+    internals.planInputOf({ id: 'demo', displayName: '演示', template: 'obsidian-plugin', git: true }, '/tmp/p'),
+    { id: 'demo', displayName: '演示', git: true, template: 'obsidian-plugin' },
+  )
+  assert.equal('template' in internals.planInputOf({ id: 'demo', displayName: '演示', git: true }, '/tmp/p'), false)
+  ok('模板入参：用户选了模板才传 template；空串表示用引擎默认（不传字段）')
 
   const plan = { digest: 'digest-1', createdAt: '2026-11-04T00:00:00.000Z' }
   const applyInput = internals.applyInputOf({ id: 'demo', displayName: '演示' }, plan, '/tmp/p')
@@ -393,6 +410,8 @@ console.log('9. 视图函数')
   assert.equal(typeof internals.CreatePanel, 'function')
   assert.equal(typeof internals.LogPanel, 'function')
   assert.equal(typeof internals.Field, 'function')
+  assert.equal(typeof internals.Select, 'function')
+  assert.equal(typeof internals.TemplateSelect, 'function')
   assert.equal(typeof internals.Stepper, 'function')
   ok('面板 / 子页 / 日志 / 表单 / 步骤组件都是可注册函数')
 
@@ -618,6 +637,10 @@ console.log('11. 渲染主页')
       projects: [
         { id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示插件', template: 'dsh-plugin', state: 'ready', recent: true },
       ],
+      templates: [
+        { id: 'dsh-plugin', label: 'DSH 插件', description: '' },
+        { id: 'obsidian-plugin', label: 'Obsidian 插件', description: '' },
+      ],
       warnings: [],
     }
     globalThis.fetch = async (url) => {
@@ -650,6 +673,12 @@ console.log('11. 渲染主页')
     assert.ok(text.includes('生成计划'))
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'create-form'))
     ok('点「新建项目」→ 进入创建子页（填表阶段，不写盘）')
+
+    const templateSelect = nodes.find((node) => node.type === 'select' && node.props !== undefined && node.props['data-vibe-field'] === 'template')
+    assert.ok(templateSelect !== undefined, '创建表单缺少模板下拉')
+    assert.equal(templateSelect.props.value, 'dsh-plugin')
+    assert.ok(textOf(flatten(templateSelect.children)).includes('Obsidian 插件'))
+    ok('创建表单渲染模板下拉：来自 projects.templates，默认第一项，文案含模板名与 id')
 
     const planButton = buttonByLabel(nodes, '生成计划')
     planButton.props.onClick()
@@ -780,6 +809,68 @@ console.log('12. 渲染创建子页（生成计划 → 确认执行）')
   globalThis.fetch = originalFetch
 }
 
+console.log('12.5 模板选择（R-3）')
+{
+  const originalFetch = globalThis.fetch
+  const calls = []
+  const plan = {
+    kind: 'create',
+    id: 'demo-obsidian',
+    displayName: 'Obsidian 演示',
+    template: 'obsidian-plugin',
+    templateLabel: 'Obsidian 插件',
+    target: '/tmp/vibe-projects/demo-obsidian',
+    variables: { createdAt: '2026-11-04T00:00:00.000Z' },
+    digest: 'digest-obsidian-1',
+    files: [{ rel: 'manifest.json', action: 'write', sha256: 'a' }],
+    manifest: { action: 'write' },
+    git: { enabled: true, init: true, hook: true },
+    warnings: [],
+  }
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+    if (url === '/dsh-vibe-studio/projects') {
+      return responseOf({
+        parent: '/tmp/vibe-projects',
+        projects: [],
+        templates: [
+          { id: 'dsh-plugin', label: 'DSH 插件', description: '' },
+          { id: 'obsidian-plugin', label: 'Obsidian 插件', description: '' },
+        ],
+        warnings: [],
+      })
+    }
+    if (url === '/dsh-vibe-studio/run') return responseOf({ jobId: 'job-plan-template' })
+    if (url.startsWith('/dsh-vibe-studio/state')) {
+      return responseOf({ jobId: 'job-plan-template', status: 'done', next: 1, lines: [], result: { plan } })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+  let nodes = flatten(await settle(harness, renderFn))
+  buttonByLabel(nodes, '新建项目').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  fieldByKey(nodes, 'id').props.onChange({ target: { value: 'demo-obsidian' } })
+  nodes = flatten(await settle(harness, renderFn))
+  fieldByKey(nodes, 'displayName').props.onChange({ target: { value: 'Obsidian 演示' } })
+  nodes = flatten(await settle(harness, renderFn))
+  const select = nodes.find((node) => node.type === 'select' && node.props !== undefined && node.props['data-vibe-field'] === 'template')
+  assert.ok(select !== undefined, '缺少模板下拉')
+  select.props.onChange({ target: { value: 'obsidian-plugin' } })
+  nodes = flatten(await settle(harness, renderFn))
+  buttonByLabel(nodes, '生成计划').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 800))
+  const runCall = calls.filter((call) => call.url === '/dsh-vibe-studio/run')[0]
+  assert.equal(runCall.body.input.template, 'obsidian-plugin')
+  assert.ok(textOf(nodes).includes('obsidian-plugin'))
+  ok('改选模板 → plan 入参带 template，预览显示所选模板（引擎默认不传字段）')
+
+  globalThis.fetch = originalFetch
+}
+
 console.log('13. 渲染创建失败与取消')
 {
   const originalFetch = globalThis.fetch
@@ -863,7 +954,7 @@ console.log('13. 渲染创建失败与取消')
 console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
 {
   const empty = internals.emptyAdoptForm()
-  assert.deepEqual(empty, { path: '', displayName: '' })
+  assert.deepEqual(empty, { path: '', displayName: '', template: '' })
   assert.equal(internals.adoptIssuesOf(empty).length, 1)
   assert.equal(internals.adoptIssuesOf({ path: '/tmp/p/demo' }).length, 0)
   ok('纳管表单只判必填：路径为空才提示（存在性与 id 规则交给引擎，INV-1）')
@@ -880,6 +971,11 @@ console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
     { path: '/tmp/p/demo', planDigest: 'digest-1', createdAt: '' },
   )
   ok('apply 入参带同一份计划摘要与 createdAt；显示名称只在非空时传（INV-5）')
+
+  const withTemplate = internals.adoptApplyInputOf({ path: '/tmp/p/demo', template: 'obsidian-plugin' }, { digest: 'digest-1' })
+  assert.equal(withTemplate.template, 'obsidian-plugin')
+  assert.equal('template' in internals.adoptApplyInputOf({ path: '/tmp/p/demo' }, { digest: 'digest-1' }), false)
+  ok('纳管模板入参：显式选了模板才传；已有 manifest 时以 manifest 为准（host 判定）')
 
   let captured = null
   const detail = await internals.fetchProjectDetail({

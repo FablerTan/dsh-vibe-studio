@@ -1,5 +1,5 @@
 ---
-status: approved         # draft | approved | done | rejected
+status: done             # draft | approved | done | rejected
 created: 2026-11-04
 approved: 2026-11-04     # 用户选定路径 A + 默认值
 scope: src/assets/templates, src/host/model, src/host/controller, src/client, scripts, package.json, docs
@@ -177,4 +177,21 @@ grep -rn "react" src/client/model/       # 应为空
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+（2026-11-04，用户选路径 A + 默认值后实施；v0.8.0）
+
+- **engine**：`template.js` 增加 `TEMPLATE_META_FILENAME` / `loadTemplateMeta` / `listTemplates` / `defaultTemplateMeta`，
+  `walk` 在模板根跳过 `template.json`（不安装进项目）；新增 `template-variables.js`（`classNameOf` /
+  `mainJsSectionOf` / `deriveTemplateVariables`，纯函数）；`plan.js` 用元数据 + 派生变量渲染，计划新增
+  `templateLabel`（不参与 digest）；`operations.projects()` 返回 `templates`。
+- **资产**：新增 `src/assets/templates/obsidian-plugin/`（23 个文件：模板 + docs 骨架；`.gitignore` → `_gitignore`、
+  `AGENTS.md` → `AGENTS.md.tpl`、`__X__` → `<x>`；技能说明改为「真实目录拷贝 + 相对链接」）；两个模板各补
+  `template.json`。
+- **client**：`projects.js` 归一化 `templates`；`create-form.js` / `adopt-form.js` 加 `template` 字段并在非空时传；
+  `components.js` 新增 `Select` / `TemplateSelect`；创建 / 纳管子页加模板下拉；`app.js` 把 `templates` 传给两个子页。
+- **验证**：`pnpm check` 全绿——host 35 项（新增：模板清单、Obsidian 计划文件、`template.json` 不安装、渲染无残留、
+  未知模板 503）、client 65 项（新增：`templates` 归一化、模板下拉渲染、`planInputOf` / `adoptApplyInputOf` 传 template、
+  改选模板 → plan 入参带 template）断言；`build-client.mjs --check` 一致。
+- **偏差**：无功能偏差；实现取舍——(1) 元数据文件固定名 `template.json` 且只在模板根生效（不做多级元数据）；
+  (2) 变量优先级为「元数据覆盖内置默认值，id / displayName / createdAt 永远以计划为准」；
+  (3) Obsidian 模板的 `skills/` 说明改为「拷贝安装 + 相对链接」，与 0008 的落点一致。
+- **遗留项**：实机验收（用户重启该 profile 的 GUI 后按 §8 走）；模板表单化 author / description 字段（未列入本期）。

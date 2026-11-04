@@ -1,0 +1,10 @@
+{
+	"id": "<id>",
+	"name": "<displayName>",
+	"version": "<version>",
+	"minAppVersion": "<minAppVersion>",
+	"description": "<description>",
+	"author": "<author>",
+	"authorUrl": "<authorUrl>",
+	"isDesktopOnly": <isDesktopOnly>
+}

@@ -35,6 +35,12 @@ function CreateFormSection(props) {
         hint: '只写进 manifest 用作卡片展示名，不污染项目元数据。',
         onChange: (value) => wizard.setField('displayName', value),
       }),
+      h(TemplateSelect, {
+        templates: props.templates,
+        value: form.template,
+        hint: '模板内容与文件规则由引擎与资产决定（INV-1）；默认 DSH 插件，选 Obsidian 插件会生成其骨架与 docs。',
+        onChange: (value) => wizard.setField('template', value),
+      }),
       parentConfigured
         ? h('div', { style: styles.readonlyRow },
           h('span', { style: styles.fieldLabel }, '目标位置'),
@@ -184,7 +190,7 @@ function CreatePanel(props) {
   } else if (phase === 'cancelled') {
     section = h(CreateCancelledSection, { wizard, onHome: props.onBack })
   } else {
-    section = h(CreateFormSection, { wizard, onBack: props.onBack })
+    section = h(CreateFormSection, { wizard, onBack: props.onBack, templates: props.templates })
   }
 
   return h('div', { style: styles.root, 'data-vibe-studio-create': '' },

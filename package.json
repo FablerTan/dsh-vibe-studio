@@ -1,8 +1,8 @@
 {
   "name": "dsh-vibe-studio",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "private": true,
-  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目。v0.7.1 让创建 / 纳管的项目落本机缓存并显示在工作台主页（含最近提示）；v0.7.0 纳管子页、v0.6.0 创建子页；client 半身拆为 src/client/** 分层源码并由 scripts/build-client.mjs 拼装成 lib/client.js；会话交接仍未实现。",
+  "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目。v0.8.0 支持多模板（DSH 插件 / Obsidian 插件，模板元数据 template.json + 通用变量派生）；v0.7.x 创建子页 / 纳管子页 / 最近项目发现；client 半身拆为 src/client/** 分层源码并由 scripts/build-client.mjs 拼装成 lib/client.js；skills 选择与会话交接仍未实现。",
   "type": "module",
   "main": "src/index.js",
   "exports": {

@@ -4,12 +4,13 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.7.1 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
-> host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`，并合并**最近创建 / 纳管**的
-> 项目缓存）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）+ DSH 插件模板由
-> `scripts/probe-host.mjs` 的 31 项断言覆盖；client 半身有左栏「工作台」入口、项目卡片看板（最近处理过的
-> 项目带「最近」标记）、**创建子页**（填表 → 计划预览 → 执行日志 / 取消）与
-> **纳管子页**（候选目录 → 差异预览 → 零覆盖补齐），由 `scripts/probe-client.mjs` 的 61 项断言覆盖
+> **状态：v0.8.0 多模板（DSH / Obsidian）+ 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存
+> 与**可用模板清单** `templates`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）+ `template.json`
+> 模板元数据与通用变量派生，由 `scripts/probe-host.mjs` 的 35 项断言覆盖；模板有 `dsh-plugin` 与
+> `obsidian-plugin` 两种（后者含 Obsidian 构建配置与 docs 骨架）。client 半身有左栏「工作台」入口、
+> 项目卡片看板（最近处理过的项目带「最近」标记）、**创建子页**（模板下拉 → 填表 → 计划预览 → 执行日志 / 取消）与
+> **纳管子页**（候选目录 → 差异预览 → 零覆盖补齐），由 `scripts/probe-client.mjs` 的 65 项断言覆盖
 > （含创建 / 纳管全流程的假 React 渲染）。client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本
 > `scripts/build-client.mjs` 拼装成 `lib/client.js`（随源码提交）。项目详情子页与会话交接在 R-12 / R-11。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
@@ -62,6 +63,8 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
   `kind: "adopt"`，同样要求 `planDigest` + `createdAt`，目标目录里已存在的文件一律零覆盖。
 - **候选目录** `candidates` = 扫描目录里「没有 `vibe-studio.json` 的既有目录」；它只是纳管子页的
   选择列表，不代表"被管理项目"（判定仍只看 manifest，INV-10），纳管成功后自动从候选移到 `projects`。
+- **模板清单** `templates` = `src/assets/templates/` 下的模板元数据（id / label / description，v0.8.0 起）：
+  模板目录可带 `template.json`（引擎读取、不安装进项目，D18），面板的模板下拉用它；默认 `dsh-plugin`。
 - 主要错误码：`INVALID_INPUT`(400) · `JOB_BUSY`(409) · `TARGET_EXISTS`(409) ·
   `PLAN_STALE`(409) · `JOB_NOT_FOUND`(404) · `NOT_FOUND`(404) · `TEMPLATE_NOT_FOUND`(503) ·
   `INTERNAL`(500)。
@@ -76,10 +79,11 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 进入主页看板：项目卡片列出显示名 / 模板与 id / 绝对路径 / 状态（就绪 · 需修复）；无项目时给
 「没配扫描目录」或「还没有被管理的项目」两种引导；读取失败给错误说明与「重试」，不白屏。
 
-右上角**新建项目**进入创建子页（R-9）：填项目名称 / 显示名称（配了 `config.projectParent` 时
-目标位置按「父目录 + 项目名称」预览，没配则填父目录绝对路径）→ 是否启用 git → **生成计划**（只读，
-`plan` 任务）→ 看到目标目录、模板、将写入 / 跳过的文件树、manifest 与 git 动作、计划摘要 →
-**确认执行**（`apply` 带同一份摘要与 `createdAt`）→ 逐行日志 + 取消 → 完成态（写入 / 跳过统计）。
+右上角**新建项目**进入创建子页（R-9）：**选模板**（默认 DSH 插件；可选 Obsidian 插件，生成其构建配置与
+docs 骨架）→ 填项目名称 / 显示名称（配了 `config.projectParent` 时目标位置按「父目录 + 项目名称」预览，
+没配则填父目录绝对路径）→ 是否启用 git → **生成计划**（只读，`plan` 任务）→ 看到目标目录、模板、
+将写入 / 跳过的文件树、manifest 与 git 动作、计划摘要 → **确认执行**（`apply` 带同一份摘要与 `createdAt`）
+→ 逐行日志 + 取消 → 完成态（写入 / 跳过统计）。
 格式与路径规则一律由引擎判定，面板只提示必填项（INV-1）。
 
 右上角**纳管已有项目**进入纳管子页（R-10）：候选目录（host 扫描 `config.projectParent` 得到的
@@ -162,7 +166,7 @@ dsh-vibe-studio/
 │   │   ├── viewmodel/    # hooks：job-tracker（任务轮询）· useDashboard · useCreateWizard · useAdoptWizard
 │   │   ├── view/         # 组件与样式：theme · components · dashboard-panel · create-panel · adopt-panel
 │   │   └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
-│   └── assets/           # 内容资产（非代码）：templates/dsh-plugin/（DSH 插件模板）
+│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板，含 template.json 元数据）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -174,14 +178,14 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（31 / 61 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（35 / 65 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
 ```
 
-尚未落地：项目详情子页（R-12）、会话交接（R-11）、Obsidian 插件模板（R-3）、
-skills catalog（R-4）、Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
+尚未落地：项目详情子页（R-12）、会话交接（R-11）、skills catalog（R-4）、
+Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
 [`docs/structure.md`](./docs/structure.md) §7）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
 ## 文档索引
@@ -210,6 +214,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.8.0**（2026-11-04）：**多模板（DSH 插件 / Obsidian 插件）**（R-3；用户指定新增模板并选定路径 A + 默认值，
+  提案见 [docs/changes/0007](docs/changes/0007-multi-template-engine.md)）。模板目录新增 `template.json` 元数据
+  （label / description / 变量默认值 / skills 落点；引擎读取但**不安装**进项目，D18），引擎新增通用派生变量
+  （className / version / minAppVersion / author / description / isDesktopOnly / 年份 / 日期 / main.js 段落），
+  `plan` 多输出 `templateLabel`；新增 **obsidian-plugin** 模板（从 `obsidian-plugin/skills/plugin-scaffold` 移植：
+  manifest / tsconfig / esbuild / eslint / 提交检查 / 技能接入脚本 / docs 骨架，机械改名为 `<token>` 与
+  `_gitignore` / `AGENTS.md.tpl`）。`GET /projects` 新增只读 `templates` 字段（路由集合仍 5 条，D16 风格）；
+  创建子页与纳管子页新增**模板下拉**。host 探针 35 项、client 探针 65 项断言；**实机验收待用户重启该 profile 的
+  GUI 后按提案 0007 §8 走一遍**。
 - **v0.7.1**（2026-11-04）：**创建 / 纳管的项目显示在工作台主页**（R-15；用户当轮指定，按 AGENTS.md §2 第 9 条
   豁免项直接实施，路径记录见 [docs/changes/0006](docs/changes/0006-recent-projects.md)）。新增 host 侧
   **最近项目缓存**（`~/.dsh/storages/dsh-vibe-studio/recent.json`，`DSH_HOME` 优先；本机缓存、不入库、可重建）：

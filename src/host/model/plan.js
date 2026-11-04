@@ -20,6 +20,7 @@ import {
   serializeManifest,
 } from './manifest.js'
 import { loadTemplate, renderTemplate } from './template.js'
+import { deriveTemplateVariables } from './template-variables.js'
 
 /** 默认模板（DSH 插件最小骨架）。 */
 export const DEFAULT_TEMPLATE = 'dsh-plugin'
@@ -165,7 +166,8 @@ export async function buildPlan(options) {
   }
 
   const loaded = await loadTemplate(options.templatesRoot, template)
-  const variables = { id, displayName, createdAt }
+  const meta = loaded.meta
+  const variables = deriveTemplateVariables({ id, displayName, createdAt, meta })
   const contents = new Map()
   const files = []
   for (const file of loaded.files) {
@@ -213,6 +215,7 @@ export async function buildPlan(options) {
     id,
     displayName,
     template,
+    templateLabel: meta.label,
     parent: parent === null ? null : parent,
     target,
     variables,

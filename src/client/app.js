@@ -57,11 +57,13 @@ function StudioPanel() {
     setPage(PAGE_ADOPT)
   }, [adopt.reset])
 
-  if (page === PAGE_CREATE) return h(CreatePanel, { wizard, onBack: goHome })
+  const templates = data === null || data.templates === undefined ? [] : data.templates
+  if (page === PAGE_CREATE) return h(CreatePanel, { wizard, onBack: goHome, templates })
   if (page === PAGE_ADOPT) {
     return h(AdoptPanel, {
       wizard: adopt,
       candidates: data === null || data.candidates === undefined ? [] : data.candidates,
+      templates,
       configuredParent,
       onRescan: reload,
       onBack: goHome,
@@ -188,6 +190,8 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     LogPanel,
     Stepper,
     Field,
+    Select,
+    TemplateSelect,
     CandidateList,
     styles,
   }

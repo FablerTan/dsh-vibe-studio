@@ -1,0 +1,18 @@
+{
+  "id": "obsidian-plugin",
+  "label": "Obsidian 插件",
+  "description": "Obsidian 社区插件最小骨架：manifest / tsconfig / esbuild / eslint / 提交检查 / 技能接入 / docs 文档骨架。",
+  "variables": {
+    "version": "0.1.0",
+    "minAppVersion": "1.7.2",
+    "author": "unknown",
+    "authorUrl": "https://github.com/unknown",
+    "description": "A new Obsidian plugin.",
+    "isDesktopOnly": "false"
+  },
+  "skills": {
+    "dir": "skills",
+    "linkDir": ".dsh/skills",
+    "linkTarget": "../../skills"
+  }
+}

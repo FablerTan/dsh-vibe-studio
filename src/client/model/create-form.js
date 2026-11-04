@@ -8,7 +8,7 @@
 
 /** 创建表单的初始值。 */
 function emptyCreateForm() {
-  return { id: '', displayName: '', parent: '', git: true }
+  return { id: '', displayName: '', parent: '', template: '', git: true }
 }
 
 function normalizeCreateForm(raw) {
@@ -17,6 +17,7 @@ function normalizeCreateForm(raw) {
     id: asString(record.id).trim(),
     displayName: asString(record.displayName).trim(),
     parent: asString(record.parent).trim(),
+    template: asString(record.template).trim(),
     git: record.git !== false,
   }
 }
@@ -51,6 +52,8 @@ function planInputOf(form, configuredParent) {
   if (value.parent !== '' && (!hasConfiguredParent || value.parent !== asString(configuredParent))) {
     input.parent = value.parent
   }
+  // 模板由面板下拉给；空串表示用引擎默认模板（dsh-plugin），不传字段。
+  if (value.template !== '') input.template = value.template
   return input
 }
 

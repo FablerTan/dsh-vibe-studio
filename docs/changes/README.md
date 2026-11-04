@@ -40,9 +40,9 @@ client 新增纳管 Model / ViewModel / View 与共用 `job-tracker`，host 探�
 [0006](0006-recent-projects.md)；新增 `~/.dsh/storages/dsh-vibe-studio/recent.json` 本机缓存（D17），
 主页给完成提示与「最近」标记，host 探针 31 项、client 探针 61 项断言。
 2026-11-04 用户指定「新增 Obsidian 插件模板（参考 obsidian-plugin/skills/plugin-scaffold）+
-创建 / 纳管时选择 skills」→ 已写提案 [0007](0007-multi-template-engine.md)（`R-3`）与
-[0008](0008-skills-catalog.md)（`R-4`），均为 `draft`，等用户选路；纳管合并策略用户已选
-**B 加强版**（默认不改 manifest，显式勾选后才合并）。
+创建 / 纳管时选择 skills」→ 拆成两份提案：[0007](0007-multi-template-engine.md)（`R-3`）已实施为
+**v0.8.0**（host 探针 35 / client 探针 65 项断言）；[0008](0008-skills-catalog.md)（`R-4`）已批准、执行中
+（纳管合并策略用户已选 **B 加强版**：默认不改 manifest，显式勾选后才合并）。
 
 ## 命名与索引
 
@@ -57,7 +57,7 @@ client 新增纳管 Model / ViewModel / View 与共用 `job-tracker`，host 探�
 | [0004](0004-create-page.md) | 创建子页（`R-9`） | **done**（2026-11-04 用户当轮指定，选路径 B：`src/client/**` 分层 + 零依赖拼装 `lib/client.js`；client 探针 43 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
 | [0005](0005-adopt-page.md) | 纳管子页（`R-10`） | **done**（2026-11-04 用户当轮指定，选路径 B：`projects.candidates` 候选扫描 + 复用 `GET /project` 只读预览 + `apply kind=adopt`；host 27 项 / client 57 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
 | [0006](0006-recent-projects.md) | 最近项目回退发现（`R-15`） | **done**（2026-11-04 用户当轮指定，选路径 B：host 最近项目缓存 + `projects` 合并并标 `recent`；主页完成提示 + 「最近」标记；host 31 项 / client 61 项 + `pnpm check` 全绿；实机步骤见提案 §8） |
-| [0007](0007-multi-template-engine.md) | 多模板引擎与 Obsidian 插件模板（`R-3`） | **approved**（2026-11-04 用户选路径 A + 默认值：`template.json` 元数据 + 通用派生变量 + 创建 / 纳管模板选择；执行中） |
+| [0007](0007-multi-template-engine.md) | 多模板引擎与 Obsidian 插件模板（`R-3`） | **done**（2026-11-04 用户选路径 A + 默认值并实施 v0.8.0：`template.json` 元数据 + 通用派生变量 + 创建 / 纳管模板选择；host 35 / client 65 项断言；实机步骤见提案 §8） |
 | [0008](0008-skills-catalog.md) | skills catalog 与创建 / 纳管接入（`R-4`） | **approved**（2026-11-04 用户选路径 A + 默认值：资产 + catalog + 零覆盖复制；纳管按 B 加强版；执行中） |
 
 > 索引只登记提案，不登记 [模板](template.md)。

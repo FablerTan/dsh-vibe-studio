@@ -14,6 +14,7 @@ import { modelError } from '../model/errors.js'
 import { createGitRunner } from '../model/git.js'
 import { isValidId } from '../model/manifest.js'
 import { buildPlan } from '../model/plan.js'
+import { listTemplates } from '../model/template.js'
 
 const TEMPLATE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 
@@ -56,7 +57,9 @@ export function createOperations(options) {
    */
   async function projects() {
     const scanned = await scanProjects({ parent: parentOf(config) })
-    if (recentStore === undefined || recentStore === null) return scanned
+    // 可用模板（只读；面板的模板下拉用，D16 风格的读面增量字段）。
+    const templates = await listTemplates(templatesRoot)
+    if (recentStore === undefined || recentStore === null) return { ...scanned, templates }
     const known = new Set(scanned.projects.map((item) => item.path))
     const extra = []
     for (const entry of await recentStore.list()) {
@@ -68,7 +71,7 @@ export function createOperations(options) {
       }
       extra.push({ ...card, recent: true })
     }
-    return { ...scanned, projects: [...scanned.projects, ...extra] }
+    return { ...scanned, templates, projects: [...scanned.projects, ...extra] }
   }
 
   /** 单项目详情 + 差异计划（只读；模板缺失时返回 plan=null 与 warning，不失败）。 */

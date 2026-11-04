@@ -304,6 +304,75 @@ console.log('3. 执行落盘与幂等')
   ok('重复执行幂等：纳管视角全部 skip、changed 为 0')
 }
 
+console.log('3.5 多模板与模板元数据（R-3）')
+{
+  const { routes } = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const listed = await call(routeAt(routes, '/dsh-vibe-studio/projects'))
+  assert.equal(listed.status, 200)
+  const templateIds = listed.body.value.templates.map((item) => item.id)
+  assert.ok(templateIds.includes('dsh-plugin'))
+  assert.ok(templateIds.includes('obsidian-plugin'))
+  const obsidian = listed.body.value.templates.find((item) => item.id === 'obsidian-plugin')
+  assert.equal(obsidian.label, 'Obsidian 插件')
+  assert.ok(obsidian.description.length > 0)
+  ok('GET /projects 返回模板清单（label / description），含 dsh-plugin 与 obsidian-plugin')
+
+  const target = join(parent, 'demo-obsidian')
+  const planned = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-obsidian', displayName: 'Obsidian 演示', template: 'obsidian-plugin' } },
+  })
+  assert.equal(planned.status, 202)
+  const planJob = await waitJob(routes, planned.body.value.jobId)
+  assert.equal(planJob.status, 'done')
+  const plan = planJob.result.plan
+  assert.equal(plan.template, 'obsidian-plugin')
+  assert.equal(plan.templateLabel, 'Obsidian 插件')
+  const rels = plan.files.map((file) => file.rel)
+  assert.ok(rels.includes('manifest.json'))
+  assert.ok(rels.includes('src/main.ts'))
+  assert.ok(rels.includes('docs/README.md'))
+  assert.ok(rels.includes('.gitignore'))
+  assert.equal(rels.includes('template.json'), false)
+  ok('Obsidian 模板计划：含 manifest / src / docs / .gitignore，且 template.json 不安装')
+
+  const applied = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'create',
+      input: { id: 'demo-obsidian', displayName: 'Obsidian 演示', template: 'obsidian-plugin', planDigest: plan.digest, createdAt: plan.variables.createdAt },
+    },
+  })
+  const applyJob = await waitJob(routes, applied.body.value.jobId)
+  assert.equal(applyJob.status, 'done')
+  const manifest = JSON.parse(await readFile(join(target, 'manifest.json'), 'utf8'))
+  assert.equal(manifest.id, 'demo-obsidian')
+  assert.equal(manifest.name, 'Obsidian 演示')
+  assert.equal(manifest.minAppVersion, '1.7.2')
+  assert.equal(manifest.isDesktopOnly, false)
+  const main = await readFile(join(target, 'src/main.ts'), 'utf8')
+  assert.ok(main.includes('class DemoObsidianPlugin extends Plugin'))
+  const leftovers = []
+  const tokenPattern = /__(?:PLUGIN|AUTHOR|MIN|IS_DESKTOP|MAIN|SKILLS|VERSION|YEAR|TODAY)[A-Z_]*__|<(?:id|displayName|className|createdAt|version|minAppVersion|author|authorUrl|description|isDesktopOnly|year|today|mainJsSection|skillsSource|skillsMode)>/
+  for (const rel of ['manifest.json', 'src/main.ts', 'versions.json', 'LICENSE', '.gitignore', 'docs/README.md', 'AGENTS.md']) {
+    const text = await readFile(join(target, rel), 'utf8')
+    const found = text.match(tokenPattern)
+    if (found !== null) leftovers.push(rel + ':' + found[0])
+  }
+  assert.deepEqual(leftovers, [])
+  ok('apply 渲染 Obsidian 模板：manifest / 类名 / 版本正确，无占位符残留')
+
+  const unknown = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'unknown-template', displayName: '未知模板', template: 'nope-template' } },
+  })
+  assert.equal(unknown.status, 503)
+  assert.equal(unknown.body.error.code, 'TEMPLATE_NOT_FOUND')
+  ok('未知模板 → 503 TEMPLATE_NOT_FOUND（不猜模板）')
+}
+
 console.log('4. 纳管零覆盖')
 {
   const { routes } = boot({ projectParent: parent, subprocess: fakeSubprocess() })

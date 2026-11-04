@@ -53,6 +53,12 @@ function AdoptFormSection(props) {
         hint: '只对还没有 manifest 的目录生效，留空则用目录名；已纳管项目以 manifest 为准。',
         onChange: (value) => wizard.setField('displayName', value),
       }),
+      h(TemplateSelect, {
+        templates: props.templates,
+        value: form.template,
+        hint: '目标目录已有 manifest 时以 manifest 的模板为准；否则用这里选的模板生成补齐计划。',
+        onChange: (value) => wizard.setField('template', value),
+      }),
     ),
     issues.length === 0
       ? null
@@ -194,6 +200,7 @@ function AdoptPanel(props) {
       wizard,
       candidates: props.candidates,
       configuredParent: props.configuredParent,
+      templates: props.templates,
       onRescan: props.onRescan,
       onBack: props.onBack,
     })
