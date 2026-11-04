@@ -132,7 +132,12 @@ client 探针覆盖（可判定）：
 - 2026-11-04：按用户当轮指定实施路径 A，落地 v0.5.0。
 - 改动：`src/client.js`（主页看板 + 两处座位注册）、`scripts/probe-client.mjs`（26 项断言，含假 React 渲染）、`package.json
   （0.5.0 + check 追加 client 探针）、`cordis.patch.yml` 注释、README / roadmap / mainline / structure / AGENTS / 本文件。
-- 验证：`pnpm check` 全绿（host 24 项 + client 26 项 + 文档闸门）；实机验证待用户重启 profile 的 GUI 后按 §8 走一遍。
+- 验证：`pnpm check` 全绿（host 24 项 + client 26 项 + 文档闸门）。
+- **实机验收（2026-11-04，重启 desktop profile 的 GUI 后）**：左栏出现「工作台」入口与自绘图标，
+  点击进入后中列渲染「项目看板」——说明 `sidebar.panellist` 与 `main` 两处座位在真实宿主里注册成功；
+  未配 `config.projectParent` 时按 §8 第 3 步显示「还没配置项目目录」空态 + 两个入口按钮 + host 警告，
+  **读取成功**（若是路由不通会落到错误态），刷新按钮可用。卡片列表与错误态仍需配好父目录 / 停 host 半身后复验。
 - 与提案偏差：无。
 - 遗留：创建子页（R-9）、纳管子页（R-10）、详情子页（R-12）、locale 双语（R-14）；页面数到 2+ 时另开提案接
-  Vite + MVVM 目录（structure.md §7 第 3 步）。
+  Vite + MVVM 目录（structure.md §7 第 3 步）。小修：未配父目录时「meta 行 + host 警告条 + 空态」三处重复提示，
+  可在 R-9 一起收敛为「空态只保留一处引导」。
