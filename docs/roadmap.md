@@ -44,6 +44,11 @@
   主页也能看见刚处理过的项目**，重启 GUI 后仍在；每条仍要求读到合法 `vibe-studio.json` 才进清单（INV-10），
   manifest 缺失即从缓存清理，与扫描结果按路径去重。client 侧：卡片带「最近」标记、元信息行说明、创建 / 纳管
   完成回到主页给完成提示，未配目录的空态补「纳管」引导。host 探针 31 项、client 探针 61 项。
+- **2026-11-04 用户指定「新增 Obsidian 插件模板 + 创建 / 纳管时选择 skills」**：已按纪律写提案待选路——
+  [0007 多模板引擎与 Obsidian 插件模板](changes/0007-multi-template-engine.md)（`R-3`，路径 A 推荐：
+  `template.json` 元数据 + 通用派生变量 + 模板选择）、[0008 skills catalog 与创建 / 纳管接入](changes/0008-skills-catalog.md)
+  （`R-4`，路径 A 推荐：技能资产 + catalog + 零覆盖复制 / 相对链接；纳管按用户选定的 **B 加强版**：默认不改 manifest，
+  勾选后才合并）。两份均 `draft`，尚未实施。
 - **未开始（代码层面）**：项目详情子页、会话交接、agent 工具、locale / 错误分级。
 - **R-1 暂缓（2026-11-04 用户：暂时不做、先不实现内容）**：[提案 0001](changes/0001-host-endpoints-and-job-runner.md)
   内容保留、状态 `rejected`（暂缓理由见提案 §10）。同日调研发现其进程层 API 与现状不符
@@ -56,8 +61,8 @@
 |---|---|---|---|
 | R-1 host 四端点 + 任务运行器（数据面，旧） | `catalog` / `run` / `state` / `cancel` + 错误信封 + `jobId` | 无 | **⏸ 暂缓**；数据面设计由 R-7 / 提案 0002 取代（0001 保留） |
 | R-2 内容资产：DSH 插件模板 | 最小骨架（`package.json` / `cordis.patch.yml` / `AGENTS.md` / `README.md` / `.gitignore`），从 `dsh-web-client` 抽取 | 无 | ✅ 已完成（v0.4.0，随插件分发） |
-| R-3 内容资产：Obsidian 插件模板 | Obsidian 社区插件最小骨架（`manifest.json` / `main.ts` / 样式 / 构建配置） | 无 | 未立项 |
-| R-4 内容资产：skills catalog | 可复制技能目录 + `catalog.json`（id / 名称 / 说明 / 适用模板）；openspec 一类标「CLI 生成型」不复制 | 无 | 未立项 |
+| R-3 内容资产：Obsidian 插件模板 | 模板选择 + Obsidian 社区插件骨架（`manifest.json` / `src/main.ts` / 构建配置 / docs 骨架），并引入模板元数据 `template.json` | 无 | **等你选路**（[提案 0007](changes/0007-multi-template-engine.md) `draft`；推荐路径 A：元数据 + 通用变量） |
+| R-4 内容资产：skills catalog | 可复制技能目录 + `catalog.json`（id / 名称 / 说明 / 适用模板）；创建 / 纳管多选；纳管按 B 加强版处理 manifest；openspec 一类标「CLI 生成型」不复制 | 无 | **等你选路**（[提案 0008](changes/0008-skills-catalog.md) `draft`；推荐路径 A：资产 + catalog + 复制） |
 | R-5 项目锚点与发现 | `vibe-studio.json` 识别、扫描、状态判定；本期只做进程内扫描（无磁盘缓存） | 无 | ✅ 已完成（v0.4.0，实机验收通过） |
 | R-6 脚手架引擎 | 模板渲染 / 计划 / 零覆盖 apply / 幂等 / `git init` / hook / manifest 写入；skills 复制待 R-4 有资产后接入 | R-2~R-5 | ✅ 已完成（v0.4.0，实机验收通过；skills 为空数组） |
 | R-7 数据面（jobs + 端点） | 项目发现 / 计划 / 执行 / 状态 / 取消端点；`jobId` 逐行日志、错误信封 | R-5 / R-6 | ✅ 已完成（v0.4.0，实机验收通过） |
@@ -85,7 +90,10 @@
 > [提案 0005](changes/0005-adopt-page.md)；
 > 同日用户指定「给创建的项目显示在工作台主页里面」→ 按同一豁免项实施 `R-15` 最近项目回退发现（v0.7.1），
 > 路径取舍（主页手填扫描目录 vs host 最近项目缓存 + 读面合并 vs client localStorage 补卡）与验证记在
-> [提案 0006](changes/0006-recent-projects.md)；下一项按依赖是 `R-11` 会话交接（`R-12` 详情子页候选后置）。
+> [提案 0006](changes/0006-recent-projects.md)。2026-11-04 用户指定「新增模板（参考
+> obsidian-plugin/skills/plugin-scaffold）+ 创建 / 纳管时选择 skills」→ 已登记 `R-3` / `R-4` 并写提案
+> [0007](changes/0007-multi-template-engine.md) / [0008](changes/0008-skills-catalog.md)（均 `draft`，
+> 等用户选路；纳管合并策略用户已选「B 加强版」）；`R-11` 会话交接（`R-12` 详情子页候选后置）顺延。
 
 **候选（不占号，用户提出或闭环完成后再评估）**：`cordis.patch.yml` 的 `config` 写默认父目录、
 创建完成后「打开目录」、自定义模板目录、

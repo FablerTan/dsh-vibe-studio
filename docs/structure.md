@@ -3,7 +3,9 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.7.1（2026-11-04，最近项目回退发现落地）。
+> 版本基线：v0.7.1（2026-11-04，最近项目回退发现落地）；
+> 2026-11-04 已出提案 0007（模板元数据 + Obsidian 模板）/ 0008（skills catalog），均 `draft`，
+> 落地后 `src/assets/` 新增 `templates/obsidian-plugin/` 与 `skills/`，本文件的目录树与 §4 已按目标形态登记。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
@@ -31,9 +33,10 @@ dsh-vibe-studio/
 ├── src/                  # 手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
-│   │   ├── templates/    # 项目模板：<template-id>/（含占位符变量，由引擎渲染）
-│   │   │   └── dsh-plugin/   # 已落地：最小 DSH 插件骨架
-│   │   └── skills/       # 可复制技能包 <skill-id>/ + catalog.json（尚未建立）
+│   │   ├── templates/    # 项目模板：<template-id>/（占位符变量 + template.json 元数据，由引擎渲染）
+│   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
+│   │   │   └── obsidian-plugin/   # 提案 0007（draft）：Obsidian 社区插件骨架 + docs 骨架
+│   │   └── skills/       # 可复制技能包 <skill-id>/ + catalog.json（提案 0008 draft：按模板落点复制）
 │   ├── host/             # 已建（v0.4.0）：数据面 + 脚手架引擎
 │   │   ├── controller/   # C：http.js（信封/请求体）· routes.js（5 条路由）· operations.js（operation 层）
 │   │   └── model/        # M：manifest · discover（含未纳管候选）· recent-store（最近项目缓存）· template · plan · apply · git · job-table · log-buffer · errors
@@ -96,7 +99,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | 目录 | 用途 | 硬性规则 |
 |---|---|---|
 | `src/` | 全部手写源码 | 唯一源码位置；不生成产物；不出现构建中间物 |
-| `src/assets/` | 内容资产：模板 / 技能包 | **不是代码**：只放模板与技能文本，不放 JS；随源码提交并通过 `files` 分发；校验逻辑不写在这里（INV-1 单一源在引擎） |
+| `src/assets/` | 内容资产：模板 / 技能包 | **不是代码**：只放模板与技能文本，不放 JS；随源码提交并通过 `files` 分发；校验逻辑不写在这里（INV-1 单一源在引擎）。模板目录可带 `template.json` 元数据（引擎读取、**不安装**进项目，D18）；技能来源目录带 `catalog.json`（名称 / 说明从各 `SKILL.md` frontmatter 读，D19） |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
 | `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`，提案状态只写 `changes/` |
 | `.agents/skills/` | 项目技能 | 一技能一目录 + `SKILL.md`（frontmatter 含 `name` / `description` / `whenToUse`）；技能只放工作约定，不承载实现；新增技能同步 AGENTS.md 目录地图与 README 结构 |
