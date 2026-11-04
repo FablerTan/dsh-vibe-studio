@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.11.0 面板 UI 已统一为 DSH 风格 + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.11.1 主页页标题改为「Vibe Studio」（纯文案）+ v0.11.0 面板 UI 已统一为 DSH 风格 + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
 > **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
 > + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
@@ -88,7 +88,7 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 ## 用法
 
 装进 profile 并重启该 profile 的 GUI 后，点**左栏「工作台」入口**（`sidebar.panellist`，id `vibe-studio`）
-进入主页看板：项目卡片列出显示名 / 模板与 id / 绝对路径 / 状态（就绪 · 需修复）；无项目时给
+进入主页看板（页标题「Vibe Studio」）：项目卡片列出显示名 / 模板与 id / 绝对路径 / 状态（就绪 · 需修复）；无项目时给
 「没配扫描目录」或「还没有被管理的项目」两种引导；读取失败给错误说明与「重试」，不白屏。
 
 **配置项目父目录**：左栏「插件」→ 打开 `dsh-vibe-studio` → 本 bundle 页面里的
@@ -239,6 +239,14 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.11.1**（2026-11-04）：**主页页标题改为 Vibe Studio**（R-18；用户把主页页头圈出来指定「更改这个标题，
+  显示为 Vibe Studio」，按 AGENTS.md §2 第 9 条豁免项直接实施，提案见
+  [docs/changes/0011](docs/changes/0011-vibe-studio-title.md)）。`src/client/view/dashboard-panel.js` 的
+  `h2.vibe-title` 文案由「项目看板」改为「Vibe Studio」，与产品名 / 副标题（"由 Vibe Studio 管理"）一致；
+  **左栏入口仍「工作台」**，创建子页「新建项目」/ 纳管子页「纳管已有项目」标题、按钮、卡片、路由与数据形状均不变。
+  纯文案变更：`scripts/probe-client.mjs` 新增 `titleOf`，把 3 处标题断言从"渲染文本包含"改为按 `.vibe-title`
+  **精确断言**（避免副标题里也含 "Vibe Studio" 造成假通过），断言总数仍 78 项、host 48 项不变；
+  `pnpm check` 全绿。**实机看主页页头即见（需重启该 profile 的 GUI）。**
 - **v0.11.0**（2026-11-04）：**面板 UI 统一为 DSH 风格**（R-17；用户指定「参考 DSH 的 UI，把插件前端改成
   DSH 风格一致」，按 AGENTS.md §2 第 9 条豁免项直接实施，提案见
   [docs/changes/0010](docs/changes/0010-dsh-ui-style.md)）。纯样式变更：`src/client/view/theme.js`

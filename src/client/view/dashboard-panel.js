@@ -18,7 +18,7 @@ function DashboardPanel(props) {
 
   const header = h('div', { className: 'vibe-head' },
     h('div', { className: 'vibe-heading' },
-      h('h2', { className: 'vibe-title' }, '项目看板'),
+      h('h2', { className: 'vibe-title' }, 'Vibe Studio'),
       h('p', { className: 'vibe-subtitle' }, '看见、创建、纳管由 Vibe Studio 管理的 DSH 插件 / Obsidian 插件项目。'),
     ),
     h('div', { className: 'vibe-actions' },

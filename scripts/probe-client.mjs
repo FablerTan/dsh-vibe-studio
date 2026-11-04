@@ -594,6 +594,12 @@ function textOf(nodes) {
   return nodes.map((node) => (typeof node.text === 'string' ? node.text : '')).join('')
 }
 
+/** 页面标题（`.vibe-title`）的文案——标题是固定用户文案，单独精确断言。 */
+function titleOf(nodes) {
+  const title = nodes.find((node) => node.props !== undefined && node.props !== null && node.props.className === 'vibe-title')
+  return title === undefined ? '' : textOf(flatten(title.children))
+}
+
 function buttonsOf(nodes) {
   return nodes.filter((node) => node.type === 'button')
 }
@@ -684,7 +690,7 @@ console.log('11. 渲染主页')
     let tree = await settle(harness, renderFn)
     let nodes = flatten(tree)
     let text = textOf(nodes)
-    assert.ok(text.includes('项目看板'))
+    assert.equal(titleOf(nodes), 'Vibe Studio', '主页标题应为「Vibe Studio」')
     assert.ok(text.includes('演示插件'))
     assert.ok(text.includes('/tmp/vibe-projects/demo'))
     assert.ok(text.includes('就绪'))
@@ -838,7 +844,7 @@ console.log('12. 渲染创建子页（生成计划 → 确认执行）')
   buttonByLabel(nodes, '回到看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   text = textOf(nodes)
-  assert.ok(text.includes('项目看板'))
+  assert.equal(titleOf(nodes), 'Vibe Studio')
   assert.ok(text.includes('还没有被管理的项目'))
   ok('回到看板：重新读取项目清单（新建后能看到新项目）')
 
@@ -1211,7 +1217,7 @@ console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐�
 
   buttonByLabel(nodes, '回到看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
-  assert.ok(textOf(nodes).includes('项目看板'))
+  assert.equal(titleOf(nodes), 'Vibe Studio')
   ok('回到看板：重新读取清单（纳管成功后项目从 candidates 消失、出现在卡片里）')
 
   globalThis.fetch = originalFetch

@@ -12,9 +12,9 @@
 
 ## 当前状态
 
-当前 **v0.11.0：主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）、最近项目回退发现（R-15）、
+当前 **v0.11.1：主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）、最近项目回退发现（R-15）、
 多模板与 Obsidian 模板（R-3）、skills 选择 / 复制（R-4）、projectParent 配置入口（R-16）、
-面板 UI 统一为 DSH 风格（R-17）均已落地**；
+面板 UI 统一为 DSH 风格（R-17）、主页标题改为 Vibe Studio（R-18）均已落地**；
 会话交接（R-11）、项目详情（R-12）、agent 工具（R-13）尚未开工。第一份提案 [0001](0001-host-endpoints-and-job-runner.md)
 （host 四端点契约 + 任务运行器，对应 `R-1`）内容已写好，但用户 2026-11-04 决定**暂时不做**
 （`rejected`，文件保留）；同日调研发现其进程层 API 与现状不符，数据面设计已由
@@ -55,6 +55,10 @@ host 48 / client 78 项断言）。
 **DSH 设计令牌 + 插件私有样式表**（注入 `<style data-dsh-vibe-studio-style>`，类名统一 `vibe-*`，
 颜色 / 圆角 / 字体跟随宿主 `--dsw-*` / `--dsh-*` 变量并带深色 fallback）；纯样式变更、零新增依赖，
 host 48 / client 78 项断言不变。
+2026-11-04 用户把主页页头圈出来指定「更改这个标题，显示为 Vibe Studio」→ 登记 `R-18` 并写
+[0011](0011-vibe-studio-title.md)，按 AGENTS.md §2 第 9 条豁免项直接实施 **v0.11.1**：
+主页 `h2.vibe-title` 文案「项目看板」→「Vibe Studio」（左栏入口仍「工作台」、创建 / 纳管子页标题不变）；
+纯文案变更，client 78 项断言不变（标题断言改为按 `.vibe-title` 精确断言）。
 
 ## 命名与索引
 
@@ -73,6 +77,7 @@ host 48 / client 78 项断言不变。
 | [0008](0008-skills-catalog.md) | skills catalog 与创建 / 纳管接入（`R-4`） | **done**（2026-11-04 用户选路径 A + 默认值并实施 v0.9.0：技能资产 + catalog + 零覆盖复制 / 相对链接；纳管 B 加强版；host 44 / client 73 项断言；实机步骤见提案 §8） |
 | [0009](0009-project-parent-entry.md) | projectParent 配置入口（「插件」页，`R-16`） | **done**（2026-11-04 用户指定入口位置、按豁免项直接实施 v0.10.0：host `Config` volatile schema + client `plugins.bundle.config` 卡片，写 profile 的 `config.projectParent`；host 48 / client 78 项断言；实机步骤见提案 §8） |
 | [0010](0010-dsh-ui-style.md) | 面板 UI 统一为 DSH 风格（`R-17`） | **done**（2026-11-04 用户指定「参考 DSH UI 改前端风格」、按豁免项直接实施 v0.11.0：DSH 设计令牌 + 插件私有样式表 + `vibe-*` 类名；纯样式变更、零新增依赖，host 48 / client 78 项断言不变；实机走查步骤与样式预览见提案 §8 / §10） |
+| [0011](0011-vibe-studio-title.md) | 主页页标题改为 Vibe Studio（`R-18`） | **done**（2026-11-04 用户指定「更改这个标题，显示为 Vibe Studio」、按豁免项直接实施 v0.11.1：主页 `h2.vibe-title` 文案「项目看板」→「Vibe Studio」，左栏入口仍「工作台」；纯文案变更，host 48 / client 78 项断言不变（标题改精确断言）；实机看主页页头即见） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
