@@ -5,7 +5,7 @@
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
 > 本插件是：DSH 的**项目初始化面板**插件（host + client 双半身）。
-> 当前 **v0.2.0 空骨架**：结构约束已落地，功能未实现。
+> 当前 **v0.2.1 空骨架**：结构约束与文档体系已落地，功能未实现（尚未开工）。
 
 ## 0. 各目录 / 文件用途（快速地图）
 
@@ -17,7 +17,11 @@
 | `src/host/` | 预留：`controller/`（工具 schema、校验、错误信封、编排）+ `model/`（领域模型、脚手架调用 / 文件树 / 日志适配） | v1 需要时按 [`docs/structure.md`](./docs/structure.md) §3 新建 |
 | `src/client/` | 预留：`model/` + `viewmodel/` + `view/`（MVVM） | 接 React 后按 §3 新建 |
 | `lib/` | **构建产物预留目录** | 当前为空（仅 `README.md` 说明）；**不手写**，接构建后产物放这里并随源码提交 |
-| `docs/` | 长期文档，一文档一主题（kebab-case） | 结构约束的单一来源是 [`docs/structure.md`](./docs/structure.md)；新增文档在 README「文档索引」登记 |
+| `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [`docs/README.md`](./docs/README.md)；新增文档必须在索引登记 |
+| `docs/mainline.md` | **主线与硬约束**：当前状态 / 目标 / INV / 推进顺序 / 决策登记 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由 |
+| `docs/roadmap.md` | **需求账本**：当前状态 / 需求池 / 非目标 / 维护规则 | **需求状态只在这里写**；开工时按顺序登记 `R-<n>` |
+| `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施 |
+| `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
 | `scripts/` | 自检 / 工具脚本 | 现在只有 `check-docs.mjs`；接构建链后放 `wrap-client.mjs` 等 |
 | `package.json` | 包元数据与装配面 | `main` / `exports` 指向 `src/`；`dsh.bundle.patch` + `dsh.client`；`scripts.check` 是闸门 |
 | `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 配置项（`projectParent` 等）v1 再写入 `config` 段 |
@@ -33,6 +37,9 @@
 | 用途 | 位置 | 何时看 |
 |---|---|---|
 | 本插件总览 / 用法 / 激活 / 结构 / 版本历史 | [`README.md`](./README.md) | 任何任务第一步 |
+| 当前状态 / 目标 / 硬约束（INV）/ 推进顺序 / 决策 / 红线 / 验收 | [`docs/mainline.md`](./docs/mainline.md) | 立项、选型、评审前 |
+| 有哪些能力要做、到哪一步 | [`docs/roadmap.md`](./docs/roadmap.md) | 接需求、排顺序时 |
+| 改运行行为的提案流程与模板 | [`docs/changes/`](./docs/changes/README.md) | 动手改功能 / BUG 前 |
 | 目录布局 / 分层与依赖方向 / 迁移路线 | [`docs/structure.md`](./docs/structure.md) | 新增文件、拆目录、接构建链前 |
 | 机制细节 / 设计取舍 / 已知问题 | `docs/`（一文档一主题，kebab-case） | 读写机制、改行为前 |
 | 入口与硬性纪律 | 本文件 | 动手前 |
@@ -41,7 +48,8 @@
 | 正式需求规格（SHALL 语义） | `openspec/specs/`（**尚未初始化**） | v1 需求成型后按仓库技能补 openspec，不手抄 |
 
 - 探索顺序固定为 **文档 → 规格 → 源码**；文档与代码冲突时以代码 / 单一实现源为准，并**顺手修正腐化文档**。
-- 新增文档时在 `README.md` 的「文档索引」登记一行（路径 + 一句话描述），**不在插件根目录放散文件**。
+- 新增文档时在 [`docs/README.md`](./docs/README.md) 与根 `README.md` 的「文档索引」各登记一行（路径 + 一句话描述），
+  **不在插件根目录放散文件**；`pnpm check` 会校验索引覆盖与相对链接不悬空。
 
 ## 2. 硬性纪律
 
@@ -49,10 +57,12 @@
    [`docs/structure.md`](./docs/structure.md) §3 落层，**不要继续堆进入口文件**；
    文件名 kebab-case（入口 `index.js` / `client.js` 例外）。改布局时**先改 `docs/structure.md`**。
 2. **文档同步**：改了行为 / 交互 / 工具 schema / 版本号 / 装配面 → 在**同一次变更**里同步
-   `README.md`（版本历史）与 `docs/` 对应文档，不留「先写代码、文档后补」的债。
+   `README.md`（版本历史）与 `docs/` 对应文档（含 `docs/roadmap.md` 状态），不留「先写代码、文档后补」的债。
 3. **提交前跑 `pnpm check`**：闸门 = `node --check src/index.js` + `node --check src/client.js`
-   + `node scripts/check-docs.mjs`（文档↔源码配对：改了源码 / 装配面却没同步 README 或
-   `docs/` 即失败；外加 package.json 版本必须出现在 README）。任一环红 = 未完成，修到全绿再提交。
+   + `node scripts/check-docs.mjs`。check-docs 校验四件事：**文档↔源码配对**（改了源码 / 装配面
+   却没同步 README 或 `docs/` 即失败）、**索引覆盖**（`docs/*.md` 必须登记在 `docs/README.md`
+   索引里）、**相对链接不悬空**（索引与顶层文档里的 `*.md` 链接目标必须存在）、
+   **版本一致**（package.json 版本必须出现在 README）。任一环红 = 未完成，修到全绿再提交。
    确属纯代码微调要豁免配对，用 `node scripts/check-docs.mjs --allow` 并在 commit message 写明理由。
 4. **零外部依赖 / 永不 crash boot**：`lib/` 必须自包含；host 只用 `node:` 内置模块；
    `apply(ctx)` 取不到服务 / slot 时**静默返回**，绝不抛错。
@@ -62,11 +72,16 @@
 7. **范围**：上级仓库当前只做文档梳理与空骨架；实现功能前先落文档 / 规格，或由用户显式解除约束。
 8. **产物与源码分离**：`lib/` 里的文件由 `scripts/` 生成（接构建后），不从 `lib/` 反向手写；
    产物随源码一起提交（插件通过 `link:` 从仓库目录加载）。
+9. **先提案后代码**：会改变运行行为的改动（功能 / BUG / 优化）先在
+   [`docs/roadmap.md`](./docs/roadmap.md) 登记 `R-<n>`，再按
+   [`docs/changes/template.md`](./docs/changes/template.md) 写提案（含 ≥ 2 条实现路径对比）→
+   用户选路（提案 `approved`）→ 再按提案执行；「顺手一起做」视为违规。
+   只改文档 / 注释 / 格式，或用户当轮已明确指定具体项，不在此列。
 
 ## 3. 自检 / 验收（改完跑一遍）
 
 ```bash
-pnpm check                       # 语法 + 文档配对 + 版本一致
+pnpm check                       # 语法 + 文档配对 + 索引覆盖 / 链接 + 版本一致
 node --check src/index.js && node --check src/client.js
 node -e "import('./src/index.js').then(m => console.log(m.name))"   # 应输出 dsh-project-init
 git status --short               # 确认没有把源码写进 lib/、没有未同步文档
@@ -82,6 +97,10 @@ grep -rnE "from '.*(view|viewmodel)" src/client/model/ 2>/dev/null   # 应为空
 ## 4. 参考
 
 - 仓库纪律与范围：[`../../AGENTS.md`](../../AGENTS.md)
+- 文档入口 / 索引：[`docs/README.md`](./docs/README.md)
+- 主线与硬约束：[`docs/mainline.md`](./docs/mainline.md)
+- 需求账本：[`docs/roadmap.md`](./docs/roadmap.md)
+- 提案流程与模板：[`docs/changes/README.md`](./docs/changes/README.md)、[`docs/changes/template.md`](./docs/changes/template.md)
 - 本插件结构约束：[`docs/structure.md`](./docs/structure.md)
 - 分层 / 构建链活样例：`self-made/dsh-image-studio/`（MVVM + MVC）、
   `self-made/dsh-live-preview/`（Vite + wrap-client）、`self-made/dsh-web-client/`（工程形态基线）

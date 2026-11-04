@@ -1,0 +1,45 @@
+# 项目文档
+
+本目录存放**需要长期维护、会随实现变化**的说明；根目录 [README.md](../README.md) 只保留插件介绍、
+用法 / 激活与版本历史，细节都在这里。
+
+**动代码前先看这里**：先对照 [mainline.md](mainline.md) 的主线与硬约束（INV），
+新需求登记到 [roadmap.md](roadmap.md)，会改运行行为的改动先在 [changes/](changes/README.md)
+写提案（含 ≥ 2 条实现路径对比），用户选路后再实施。
+
+| 文档 | 内容 |
+|---|---|
+| [mainline.md](mainline.md) | **主线与硬约束**：当前状态与目标、不变量（INV）、推进顺序、走偏红线、决策登记；新需求先对照这里 |
+| [roadmap.md](roadmap.md) | 需求账本：当前状态、需求池（未开工）、非目标与维护规则 |
+| [changes/](changes/README.md) | **变更提案**：改运行行为前先写（含 ≥ 2 条实现路径对比），用户选路后再执行；含模板与编号索引 |
+| [structure.md](structure.md) | 项目结构：目录职责、分层与单向依赖（MVVM / MVC）、产物边界、迁移路线（**架构口径的唯一来源**） |
+| [../AGENTS.md](../AGENTS.md) | 入口与硬性纪律：各目录用途、文档在哪、验收命令（动手前必读） |
+
+> 结构图：当前以 [structure.md](structure.md) §2 的目录树与 §3 的依赖方向为准，**不另维护图形文件**；
+> 需要给外部读者画分层图时再补 `architecture.canvas`，并在同一次变更里与 structure.md 对齐。
+
+## 维护约定
+
+- **先看主线**：新需求 / 方案选型先对照 [mainline.md](mainline.md) 的硬约束（INV）与走偏红线，
+  再走登记 / 提案流程；冲突时以 mainline 为准，要改约束先改 mainline 并写理由与日期。
+- **需求先登记、路径先选**：任何会改变运行行为的改动（功能 / BUG / 优化）先在
+  [roadmap.md](roadmap.md)「需求池」登记 `R-<n>`，再在 [changes/](changes/README.md) 按模板写提案，
+  把 ≥ 2 条实现路径给用户选，选定后才改代码。只改文档 / 注释 / 格式不用提案。
+- **索引先行**：新增文档必须登记到上面的表；`pnpm check`（`scripts/check-docs.mjs`）会校验
+  **索引覆盖所有 `docs/*.md`**，以及索引 / 顶层文档里的相对链接不悬空。
+- **文档跟着行为走**：命令 / 工具 schema、路由、设置项默认值、目录结构、构建步骤变化 →
+  同步本目录对应文件、[structure.md](structure.md)、根 [README.md](../README.md) 与 [AGENTS.md](../AGENTS.md)。
+- **状态只在一处维护**：需求状态只写 [roadmap.md](roadmap.md)；提案状态只写在提案 frontmatter
+  与 [changes/README.md](changes/README.md) 索引表。
+- **链接用相对路径**：GitHub 与本地编辑器都能直接点开；跨仓库引用写清 `../../<plugin>/` 前缀。
+- **不写会过期的细节**：优先写职责、约定与判断依据；具体行号与实现以源码为准，文档只留稳定结论。
+
+## 文档地图（谁读、什么时候读）
+
+| 场景 | 先读 |
+|---|---|
+| 第一次接手 / 决定「往哪写代码」 | [structure.md](structure.md) → [mainline.md](mainline.md) |
+| 要加功能 / 改交互 | [mainline.md](mainline.md) §2（INV）+ §3（推进顺序）→ [roadmap.md](roadmap.md) |
+| 要改运行行为（功能 / BUG / 优化） | [roadmap.md](roadmap.md) 登记 → [changes/template.md](changes/template.md) 写提案 |
+| 验收 / 提交前 | [AGENTS.md](../AGENTS.md) §3（`pnpm check` 与结构抽查） |
+| 查版本变化 | 根 [README.md](../README.md)「版本历史」 |

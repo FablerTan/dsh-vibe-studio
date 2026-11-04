@@ -2,27 +2,27 @@
 /**
  * dsh-project-init — 文档 ↔ 源码同步校验
  *
- * 把仓库级纪律「改动插件同步更新其 README / docs」机器化：在**本次变更集合**
- * （默认 = 相对 HEAD 的工作区 + 暂存区 + 未跟踪文件）里，若改了源码 / 装配面
- * 却没有同步触碰对应的面向读者的文档，则失败退出，防止只写代码不更新文档。
+ * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，四件事：
+ *   1. 配对：在**本次变更集合**（默认 = 相对 HEAD 的工作区 + 暂存区 + 未跟踪文件）里，
+ *      若改了源码 / 装配面却没有同步触碰对应的面向读者的文档，则失败退出。
+ *   2. 索引覆盖：`docs/*.md` 必须登记在 `docs/README.md` 的索引表里（新增文档不在索引 = 失败）。
+ *   3. 链接：索引与顶层文档里的相对链接必须不悬空（目标存在；`changes/NNNN-*.md` 提案正文不查）。
+ *   4. 版本一致：`package.json` 的 version 必须出现在 `README.md`（版本横幅或版本历史）。
  *
  * 用法：
  *   node scripts/check-docs.mjs                  # 相对 HEAD 检查（工作区 + 暂存区 + 未跟踪）
  *   node scripts/check-docs.mjs --staged         # 只查暂存集（pre-commit 用）
  *   node scripts/check-docs.mjs --base <ref>     # CI：相对某基线 ref 检查整条变更
  *   node scripts/check-docs.mjs --files a.js,b.md   # 显式传入变更集（自测）
- *   node scripts/check-docs.mjs --allow          # 显式豁免（确属纯代码微调；须在 commit message 注明理由）
- *
- * 两件事：
- *   1. 配对：源码 / 装配面 → 同一次变更里必须出现的文档（下表 MAP；新增源文件 / 目录时同步维护）。
- *   2. 版本一致：package.json 的 version 必须出现在 README.md（版本横幅或版本历史）。
+ *   node scripts/check-docs.mjs --allow          # 显式豁免「配对」错误（纯代码微调；commit message 注明理由）
  *
  * 纪律：零第三方依赖；git 不可用时失败退出（不做「静默放行」）。
  * 构建产物「由源码派生」，刻意不参与配对校验（GENERATED；当前无产物，接构建链后登记 lib/client.js）。
+ * 索引 / 链接 / 版本是结构性问题，**不接受 --allow 豁免**，必须修到全绿。
  */
 
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -51,6 +51,20 @@ const MAP = [
     severity: 'error',
     why: '校验闸门或纪律件本身变了，AGENTS.md 的验收说明必须同步',
   },
+]
+
+/** 文档索引（新增 docs/*.md 必须登记在这里）。 */
+const INDEX_FILE = 'docs/README.md'
+
+/** 索引与顶层文档：相对链接必须不悬空（提案正文 `changes/NNNN-*.md` 不查）。 */
+const LINK_CHECK_FILES = [
+  'README.md',
+  'AGENTS.md',
+  INDEX_FILE,
+  'docs/mainline.md',
+  'docs/roadmap.md',
+  'docs/structure.md',
+  'docs/changes/README.md',
 ]
 
 function fail(message) {
@@ -97,15 +111,78 @@ function hit(entry, file) {
   return file === entry
 }
 
+/** 读文件，不存在返回 null（索引 / 链接检查需要区分「缺文件」而不是崩）。 */
+function readOrNull(rel) {
+  try {
+    return readFileSync(resolve(ROOT, rel), 'utf8')
+  } catch {
+    return null
+  }
+}
+
+/** 去掉围栏代码块，避免把示例命令 / 模板里的 `[文字](路径)` 当链接。 */
+function stripFenced(text) {
+  return text.replace(/^```[^\n]*\n[\s\S]*?^```/gm, '')
+}
+
+/** 索引覆盖：docs/*.md 全登记；根 README 的文档索引指向 docs/README.md。 */
+function checkIndex(docsIndex) {
+  const problems = []
+  let names = []
+  try {
+    names = readdirSync(resolve(ROOT, 'docs'))
+      .filter((name) => name.endsWith('.md') && name !== 'README.md')
+      .sort()
+  } catch {
+    return ['docs/ 目录不存在（文档索引缺失）']
+  }
+  for (const name of names) {
+    if (!docsIndex.includes(`](${name})`)) {
+      problems.push(`${INDEX_FILE} 索引未登记 docs/${name}（新增文档必须登记一行）`)
+    }
+  }
+  if (existsSync(resolve(ROOT, 'docs/changes/README.md')) && !docsIndex.includes('changes/README.md')) {
+    problems.push(`${INDEX_FILE} 索引未登记 docs/changes/README.md`)
+  }
+  const rootReadme = readOrNull('README.md')
+  if (rootReadme && !rootReadme.includes('docs/README.md')) {
+    problems.push('根 README.md 的「文档索引」未指向 docs/README.md')
+  }
+  return problems
+}
+
+/** 链接：索引与顶层文档里的相对链接目标必须存在（跳过 http / mailto / 锚点 / 绝对路径）。 */
+function checkLinks() {
+  const problems = []
+  for (const rel of LINK_CHECK_FILES) {
+    const text = readOrNull(rel)
+    if (text == null) {
+      problems.push(`${rel} 不存在（索引 / 链接检查的必读文件）`)
+      continue
+    }
+    const baseDir = dirname(resolve(ROOT, rel))
+    for (const match of stripFenced(text).matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
+      let target = match[1].trim()
+      if (!target || /^(https?:|mailto:|tel:|#|\/)/.test(target)) continue
+      target = target.split('#')[0].split('?')[0]
+      if (!target) continue
+      if (!existsSync(resolve(baseDir, target))) {
+        problems.push(`${rel} → ${target} 链接悬空（目标不存在）`)
+      }
+    }
+  }
+  return problems
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2))
   const changed = changedFiles(opts)
   const changedSet = new Set(changed)
 
-  let errors = 0
+  let pairingErrors = 0
   let warnings = 0
+  const hardErrors = []
 
-  const pairingViolations = []
   for (const rule of MAP) {
     const touchedSources = changed.filter(
       (file) => !GENERATED.includes(file) && rule.sources.some((entry) => hit(entry, file)),
@@ -117,14 +194,10 @@ function main() {
     )
     if (docsPresent) continue
 
-    pairingViolations.push({ rule, touchedSources })
-  }
-
-  for (const { rule, touchedSources } of pairingViolations) {
     const where = rule.docs.files.join(' / ')
     const message = `改了 ${touchedSources.join(', ')} 却没有同步 ${where} —— ${rule.why}`
     if (rule.severity === 'error') {
-      errors += 1
+      pairingErrors += 1
       console.error(`✖ ${message}`)
     } else {
       warnings += 1
@@ -136,21 +209,30 @@ function main() {
   const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'))
   const readme = readFileSync(resolve(ROOT, 'README.md'), 'utf8')
   if (!readme.includes(pkg.version)) {
-    errors += 1
-    console.error(`✖ package.json 版本 ${pkg.version} 未出现在 README.md（版本横幅或版本历史）`)
+    hardErrors.push(`package.json 版本 ${pkg.version} 未出现在 README.md（版本横幅或版本历史）`)
   }
 
-  if (errors + warnings === 0) {
+  // 索引覆盖 + 链接不悬空（结构性问题，不接受 --allow 豁免）。
+  const docsIndex = readOrNull(INDEX_FILE)
+  if (docsIndex == null) hardErrors.push(`${INDEX_FILE} 不存在（文档索引缺失）`)
+  else hardErrors.push(...checkIndex(docsIndex))
+  hardErrors.push(...checkLinks())
+
+  for (const message of hardErrors) console.error(`✖ ${message}`)
+
+  const failed = hardErrors.length > 0 || warnings > 0 || (pairingErrors > 0 && !opts.allow)
+  if (!failed) {
+    if (pairingErrors > 0) {
+      console.warn(`（--allow 显式豁免 ${pairingErrors} 条文档配对错误；请在 commit message 注明理由）`)
+    }
     console.log(`✔ 文档校验通过（变更 ${changed.length} 个文件，版本 ${pkg.version}）`)
     return
   }
 
-  if (opts.allow && warnings === 0) {
-    console.warn(`（--allow 显式豁免 ${errors} 条文档配对错误；请在 commit message 注明理由）`)
-    return
-  }
-
-  console.error(`✖ 文档校验未通过：${errors} 条错误、${warnings} 条警告`)
+  console.error(
+    `✖ 文档校验未通过：${hardErrors.length + pairingErrors + warnings} 条问题` +
+      `（结构性 ${hardErrors.length}、配对 ${pairingErrors}、警告 ${warnings}）`,
+  )
   process.exit(1)
 }
 

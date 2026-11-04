@@ -3,7 +3,7 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.2.0（2026-11-04）。
+> 版本基线：v0.2.1（2026-11-04）。
 
 ## 1. 为什么要有这份约束
 
@@ -29,10 +29,14 @@ dsh-project-init/
 │       ├── viewmodel/    # VM：呈现态与动作（hooks / store），无 JSX
 │       └── view/         # V：React 组件与样式
 ├── lib/                  # 构建产物预留目录（当前为空，不放手写源码）
-├── docs/                 # 长期文档：一文档一主题，kebab-case
-│   └── structure.md      # 本文件
+├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
+│   ├── README.md         # 文档索引 + 维护约定（新增文档必须在此登记）
+│   ├── mainline.md       # 主线与硬约束：当前状态 / INV / 推进顺序 / 决策 / 红线 / 验收 / 流程
+│   ├── roadmap.md        # 需求账本：当前状态 / 需求池 / 非目标
+│   ├── structure.md      # 本文件：目录布局与分层纪律的单一来源
+│   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
 ├── scripts/              # 自检 / 工具脚本
-│   └── check-docs.mjs    # 文档 ↔ 源码配对 + 版本一致校验（pnpm check 的一环）
+│   └── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore
@@ -71,7 +75,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 |---|---|---|
 | `src/` | 全部手写源码 | 唯一源码位置；不生成产物；不出现构建中间物 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
-| `docs/` | 长期文档 | 一文档一主题；每次新增文档在 README「文档索引」登记一行 |
+| `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`，提案状态只写 `changes/` |
 | `scripts/` | 自检、构建、探针 | 零第三方依赖优先；脚本自身改动也要同步 AGENTS.md 的验收说明 |
 
 ## 5. 命名与文件约定
@@ -94,7 +98,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 
 ## 7. 迁移路线（何时动谁）
 
-1. **现在（v0.2.0）**：源码在 `src/`，`lib/` 空置，`main` / `exports` 指向 `src/`；无构建链。
+1. **现在（v0.2.1）**：源码在 `src/`，`lib/` 空置，`main` / `exports` 指向 `src/`；无构建链。
 2. **实现 v1 时**：新增业务逻辑按 §3 落位到 `src/host/**`、`src/client/**`；入口只做装配。
 3. **client 需要 JSX / TS 时**：`src/client.js` 迁为 `src/client.tsx`，补 `vite.config.ts`、
    `tsconfig.json`、`scripts/wrap-client.mjs`；产物落 `lib/client.js`，改 `exports` 与 `files`。
@@ -105,6 +109,6 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 ## 8. 自检
 
 ```bash
-pnpm check                      # node --check src/*.js + 文档↔源码配对 + 版本一致
+pnpm check                      # node --check src/*.js + 文档↔源码配对 + 索引覆盖 / 链接 + 版本一致
 node scripts/check-docs.mjs --allow   # 确属纯代码微调时显式豁免（commit message 写理由）
 ```

@@ -1,8 +1,8 @@
 {
   "name": "dsh-project-init",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
-  "description": "为 DeepSeek Harness（DSH）提供项目初始化面板：在 GUI 内按步骤生成新的 DSH 插件 / 仓库项目骨架。v0.2.0 结构约束落地，功能待实现。",
+  "description": "为 DeepSeek Harness（DSH）提供项目初始化面板：在 GUI 内按步骤生成新的 DSH 插件 / 仓库项目骨架。v0.2.1 结构约束与文档体系落地，功能待实现。",
   "type": "module",
   "main": "src/index.js",
   "exports": {
