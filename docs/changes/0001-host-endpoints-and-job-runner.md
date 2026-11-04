@@ -1,5 +1,5 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: rejected       # draft | approved | done | rejected（rejected = 用户 2026-11-04 暂缓，内容保留）
 created: 2026-11-04
 approved:              # 用户批准后填写（日期）
 scope: src/index.js, src/host/controller, src/host/model, scripts/probe-host.mjs
@@ -257,4 +257,8 @@ curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/cancel -d '{"jobId":"<id
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+- **2026-11-04 暂缓**：用户对 §9 的选路与脚手架来源均答复「暂时不做 / 先不实现内容」，
+  故未实施、`src/` 未动。本提案按 [changes/README](../changes/README.md) 的约定标 `rejected`（附暂缓理由）并保留文件；
+  [roadmap](../roadmap.md) 的 R-1 标 ⏸ 暂缓。恢复方式：把 frontmatter 改回 `draft`、重新选路后再执行。
+- 实施时在此补：实际改动、验证结果、与提案的偏差、遗留项。
+
