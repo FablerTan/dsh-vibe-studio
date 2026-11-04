@@ -64,6 +64,10 @@ host 48 / client 78 项断言不变。
 主页副标题改为「看见、创建、纳管由 Vibe Studio 管理的 vibe coding 项目。」（模板清单 / 卡片 / 子页文案不变）；
 纯文案变更，host 48 / client 78 项断言不变。
 
+2026-11-05 用户指定「你开始提案吧」→ 写 [0013](0013-session-handover.md)（`R-11` 会话交接，**draft**）：
+执行结束后由 host 创建绑定项目目录的独立会话并投递结构化交接（失败带失败阶段 + 原始 stderr），
+客户端跳转 / 缺服务降级；本轮只写文档（路径 A/B/C 对比 + DSH 会话服务 API 证据），**等你选路**。
+
 ## 命名与索引
 
 文件名 `NNNN-<kebab-slug>.md`，四位编号递增，不复用、不删除（被否也保留，状态改 `rejected`）。
@@ -83,6 +87,7 @@ host 48 / client 78 项断言不变。
 | [0010](0010-dsh-ui-style.md) | 面板 UI 统一为 DSH 风格（`R-17`） | **done**（2026-11-04 用户指定「参考 DSH UI 改前端风格」、按豁免项直接实施 v0.11.0：DSH 设计令牌 + 插件私有样式表 + `vibe-*` 类名；纯样式变更、零新增依赖，host 48 / client 78 项断言不变；实机走查步骤与样式预览见提案 §8 / §10） |
 | [0011](0011-vibe-studio-title.md) | 主页页标题改为 Vibe Studio（`R-18`） | **done**（2026-11-04 用户指定「更改这个标题，显示为 Vibe Studio」、按豁免项直接实施 v0.11.1：主页 `h2.vibe-title` 文案「项目看板」→「Vibe Studio」，左栏入口仍「工作台」；纯文案变更，host 48 / client 78 项断言不变（标题改精确断言）；实机看主页页头即见） |
 | [0012](0012-subtitle-vibe-coding.md) | 主页副标题改为 vibe coding 项目（`R-19`） | **done**（2026-11-04 用户指定「把下面的 DSH 插件 / Obsidian 插件项目 这些字改成 vibe coding 项目」、按豁免项直接实施 v0.11.2：主页 `p.vibe-subtitle` 文案改为「…由 Vibe Studio 管理的 vibe coding 项目。」；模板下拉 / 卡片 / 子页文案不变；纯文案变更，host 48 / client 78 项断言不变） |
+| [0013](0013-session-handover.md) | 会话交接（执行结束创建独立会话 + 结构化交接 / 客户端跳转，`R-11`） | draft（2026-11-05 起草，等选路；路径 A 推荐：host 收尾创建 + client 跳转，失败也交接） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
