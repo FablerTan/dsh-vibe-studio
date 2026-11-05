@@ -157,7 +157,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 
 > 多能力目标布局（`kernel` + `capabilities`）是 [capability-architecture.md](capability-architecture.md) 的规划稿；
-> P0 提案 = [0016](changes/0016-capability-kernel-p0.md)（**draft，待用户选路**）；获批后**先按提案 A1 回写本文件 §2 / §3 / §7**，
+> P0 提案 = [0016](changes/0016-capability-kernel-p0.md)（**approved，路径 B**）；实施前**先回写本文件 §2 / §3 / §7**，
 > 再动代码，避免两份结构口径。
 
 ## 8. 自检
