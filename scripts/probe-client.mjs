@@ -2640,6 +2640,40 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
   assert.equal(internals.normalizeProjectDetail({ path: '/tmp/x' }).modules, null)
   assert.equal(internals.normalizeProjectDetail({ ...rawDetail, modules: { units: 'nope' } }).modules, null)
   ok('详情归一化挑出 modules / modulesError，视图入口转 ready；缺字段 / units 非数组按未登记（v0.23.3 回归）')
+
+  // 12) v0.23.4 回归：上面 10) / 11) 都是直接渲染 WorkspacePanel，绕过了 kernel 页面注册表
+  //     （pages.js 的 props 中转）。真实故障就是这一层漏传 onModules：按钮渲染正常，onClick 是
+  //     undefined，点了没反应。所以这里必须从 renderPage(PAGE_WORKSPACE) 走。
+  let openedFromRegistry = 0
+  const registryProps = {
+    detail: sourceOf(detailOf()),
+    templates: [],
+    onBack: () => {},
+    onBackWorkspace: () => {},
+    onAdoptFor: () => {},
+    onModules: () => { openedFromRegistry += 1 },
+  }
+  const registryNodes = flatten(
+    await settle(harness, () => harness.render(internals.renderPage(internals.PAGE_WORKSPACE, registryProps))),
+  )
+  const registryButton = registryNodes.find(
+    (node) => node.props !== undefined && node.props['data-vibe-open-modules'] === 'ready',
+  )
+  assert.ok(registryButton !== undefined, '页面注册表渲染的工作台应有「功能图」入口')
+  assert.equal(typeof registryButton.props.onClick, 'function', 'pages.js 必须把 onModules 传进 WorkspacePanel')
+  registryButton.props.onClick()
+  assert.equal(openedFromRegistry, 1, '点「功能图」应切页')
+
+  let backFromRegistry = 0
+  const modulesPageNodes = flatten(
+    await settle(harness, () => harness.render(internals.renderPage(internals.PAGE_MODULES, {
+      detail: sourceOf(detailOf()),
+      onBackWorkspace: () => { backFromRegistry += 1 },
+    }))),
+  )
+  buttonByLabel(modulesPageNodes, '返回工作台').props.onClick()
+  assert.equal(backFromRegistry, 1, 'pages.js 必须把 onBackWorkspace 传进 ModulesPanel 的 onBack')
+  ok('页面注册表中转接线：工作台入口可点（onModules）、功能图可返回（onBackWorkspace）（v0.23.4 回归）')
 }
 
 console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')

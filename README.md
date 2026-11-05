@@ -316,6 +316,13 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.23.4**（2026-11-05）：**修复：工作台的「功能图」按钮点了没反应**（[0028](docs/changes/0028-project-module-graph.md) 实施缺陷，与 v0.23.3 同源）。
+  `modules` 数据已经能拿到了、按钮也渲染出来了，但 `pages.js`（page id → 渲染的映射层）**没把 `onModules`
+  中转给 `WorkspacePanel`** —— `onClick` 是 `undefined`，点下去静默无反应。
+  ①`pages.js` 补上中转，并在文件头写死**接线纪律**：组合根 `pageProps` 新增的字段必须在这一层显式传下去；
+  ②探针补**页面注册表路径**的断言（`renderPage(PAGE_WORKSPACE)` → 点入口 → 断言切页、
+  `renderPage(PAGE_MODULES)` → 点返回 → 断言回工作台），此前都是直接渲染组件，正好绕开这一层；
+  ③台账 `projects-client-pages` 补 `updatedIn` 与这条 guard。client 157 → **158** 断言。**刷新页面即可**。
 - **v0.23.3**（2026-11-05）：**修复：工作台「功能图」入口永远显示「未登记」**（[0028](docs/changes/0028-project-module-graph.md) 实施缺陷）。
   client Model 的详情归一化是**字段白名单**：v0.23.1 加了 `modules` / `modulesError` 读面，却没在
   `normalizeProjectDetail` 里把它们挑出来——host 明明返回了 33 条单元，视图永远拿到 `null`。

@@ -716,18 +716,20 @@
         "page-registry",
         "projects-client-views"
       ],
-      "guard": "页面 id 只在工作台面板内分页用，左栏仍是一个「工作台」入口；client 只走 canonical 路径，旧 alias 留给 host",
+      "guard": "页面 id 只在工作台面板内分页用，左栏仍是一个「工作台」入口；client 只走 canonical 路径，旧 alias 留给 host；组合根 pageProps 新增的字段必须在这一层显式中转——漏传不报错、按钮点了没反应（v0.23.4 onModules 即此）",
       "constraints": [
         "INV-2",
         "D16"
       ],
+      "updatedIn": "0.23.4",
       "keywords": [
         "页面",
         "页面 id",
         "路由常量",
         "注册",
         "pages",
-        "canonical"
+        "canonical",
+        "页面接线"
       ]
     },
     {

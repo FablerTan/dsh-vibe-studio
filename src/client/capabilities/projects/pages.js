@@ -1,8 +1,10 @@
 /**
  * dsh-vibe-studio — projects 能力：页面注册（client）
  *
- * 四页（主页看板 / 创建 / 纳管 / 详情）注册进 client kernel 的页面表；
+ * 六页（主页看板 / 创建 / 纳管 / 项目工作台 / 功能图 / 设置）注册进 client kernel 的页面表；
  * hooks 在组合根里调用，本文件只做「page id → 渲染」的映射，不取数、不发请求。
+ * **接线纪律**：组合根的 pageProps 新增字段后必须在这里显式传给对应组件——
+ * 这一层漏传不会报错，只会让按钮点了没反应（v0.23.4 的 onModules 就是这么漏的）。
  */
 const PROJECT_PAGES = [
   {
@@ -45,6 +47,8 @@ const PROJECT_PAGES = [
       templates: props.templates,
       onBack: props.onBack,
       onAdopt: props.onAdoptFor,
+      // v0.23.4 修：这一层漏传 onModules，入口按钮的 onClick 是 undefined —— 点了没反应。
+      onModules: props.onModules,
     }),
   },
   {

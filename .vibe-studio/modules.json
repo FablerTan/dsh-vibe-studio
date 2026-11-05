@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 8,
-  "updatedAt": "2026-11-05T18:20:15+08:00",
+  "revision": 9,
+  "updatedAt": "2026-11-05T18:27:37+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -734,7 +734,7 @@
         "page-registry",
         "projects-client-views"
       ],
-      "guard": "页面 id 只在工作台面板内分页用，左栏仍是一个「工作台」入口；client 只走 canonical 路径，旧 alias 留给 host",
+      "guard": "页面 id 只在工作台面板内分页用，左栏仍是一个「工作台」入口；client 只走 canonical 路径，旧 alias 留给 host；组合根 pageProps 新增的字段必须在这一层显式中转——漏传不报错、按钮点了没反应（v0.23.4 onModules 即此）",
       "constraints": [
         "INV-2",
         "D16"
@@ -745,8 +745,10 @@
         "路由常量",
         "注册",
         "pages",
-        "canonical"
-      ]
+        "canonical",
+        "页面接线"
+      ],
+      "updatedIn": "0.23.4"
     },
     {
       "id": "projects-board",
