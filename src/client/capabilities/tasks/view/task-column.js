@@ -23,24 +23,26 @@ function TaskColumn(props) {
         onClick: () => props.onAdd(column.id),
       }, '+ 新建'),
     ),
-    column.tasks.length === 0
-      ? h('div', { className: 'vibe-task-empty-col' }, '暂无任务')
-      : null,
-    column.tasks.map((task) => h(TaskCard, {
-      key: task.id,
-      task,
-      onOpen: props.onOpen,
-      onMove: props.onMove,
-    })),
-    props.composer === true
-      ? h(TaskComposer, {
-        columnId: column.id,
-        draft: props.draft,
-        issues: props.issues,
-        onChange: props.onDraftChange,
-        onSubmit: props.onSubmit,
-        onCancel: props.onCancel,
-      })
-      : null,
+    h('div', { className: 'vibe-board-col-body', 'data-vibe-column-body': column.id },
+      column.tasks.length === 0
+        ? h('div', { className: 'vibe-task-empty-col' }, '暂无任务')
+        : null,
+      column.tasks.map((task) => h(TaskCard, {
+        key: task.id,
+        task,
+        onOpen: props.onOpen,
+        onMove: props.onMove,
+      })),
+      props.composer === true
+        ? h(TaskComposer, {
+          columnId: column.id,
+          draft: props.draft,
+          issues: props.issues,
+          onChange: props.onDraftChange,
+          onSubmit: props.onSubmit,
+          onCancel: props.onCancel,
+        })
+        : null,
+    ),
   )
 }

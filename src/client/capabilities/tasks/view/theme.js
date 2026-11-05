@@ -78,6 +78,52 @@ const TASKS_STYLES = `
   outline-offset: 2px;
 }
 
+/* ---------- 填满可用高度（v0.16.1）：页头 / 筛选固定，看板吃满剩余空间，列内独立滚动 ---------- */
+.vibe-root[data-vibe-studio-tasks] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.vibe-root[data-vibe-studio-tasks] .vibe-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 8px;
+}
+.vibe-root[data-vibe-studio-tasks] .vibe-head,
+.vibe-root[data-vibe-studio-tasks] .vibe-task-filters,
+.vibe-root[data-vibe-studio-tasks] .vibe-task-empty,
+.vibe-root[data-vibe-studio-tasks] .vibe-task-board-hint { flex: 0 0 auto; }
+.vibe-root[data-vibe-studio-tasks] .vibe-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.vibe-root[data-vibe-studio-tasks] .vibe-board {
+  flex: 1 1 auto;
+  align-items: stretch;
+  min-height: 200px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.vibe-root[data-vibe-studio-tasks] .vibe-board-col {
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  max-height: 100%;
+}
+.vibe-board-col-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow: hidden auto;
+  padding-right: 2px;
+}
+
 /* ---------- 任务卡（标题 / 优先级点 / 标签 / 项目短名 / 状态下拉） ---------- */
 .vibe-task-card {
   box-sizing: border-box;

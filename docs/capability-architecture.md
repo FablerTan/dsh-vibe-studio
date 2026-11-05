@@ -261,7 +261,7 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | **P0**（R-21） | 抽 `kernel/`，把现有代码机械包成 `capabilities/projects`；5 条路由 / URL / 数据形状 / client 行为全部不变；探针按能力重组。**提案：[0016](changes/0016-capability-kernel-p0.md)（done，v0.15.0）** | 已完成：canonical 6 条 + 旧 alias 4 条可用、`pnpm check` 全绿（host 61 / client 96 项断言） |
-| **P1**（R-22） | 任务看板（第一个新能力）：领域模型 / 存储 / API / UI / 活动审计。**已落地 v0.16.0**：[0017](changes/0017-task-board-p1.md)（路径 A） | 看板闭环 + 幂等 / 冲突 / 降级探针（host 61 → 73 / client 96 → 122 项断言，`pnpm check` 全绿） |
+| **P1**（R-22） | 任务看板（第一个新能力）：领域模型 / 存储 / API / UI / 活动审计。**已落地 v0.16.0**：[0017](changes/0017-task-board-p1.md)（路径 A） | 看板闭环 + 幂等 / 冲突 / 降级探针（host 61 → 73 / client 96 → 123 项断言，`pnpm check` 全绿） |
 | **P2**（R-23） | 外部监测 → 提案 → 确认（GitHub 先行） | 去重 / 重试 / 审计 / 人工确认 / 失败降级 |
 | **P3**（R-24） | 素材库 + 图片加工（账本 / recipe / job / 子进程 adapter） | 原图保留、缓存正确、安全限制、能力探测降级 |
 | **P4**（R-25） | 手机网关（独立信任域） | 配对 / token / 窄 API / TLS / 多端写锁 / 渗透自检 |

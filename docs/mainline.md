@@ -231,7 +231,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   （`main` key = `sidebar.panellist` id）、信封解析 / 错误码、空态判定、计划 / 任务 Model、
   创建与纳管全流程（含预览零写请求、apply 带摘要、计划不可用 / 计划过期的失败态 / 「插件」页配置卡片）、
   详情子页（点卡进详情、只读元信息 / 差异预览、刷新 / 转纳管、plan=null 与读取失败的降级）与缺服务降级，
-  由 `scripts/probe-client.mjs` 断言（122 项，含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力由 `scripts/probe-host.mjs`（73 项）覆盖；
+  由 `scripts/probe-client.mjs` 断言（123 项，含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力由 `scripts/probe-host.mjs`（73 项）覆盖；
   client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
 - **任务看板**：7 条 canonical 任务路由可 curl 跑通；建 / 改 / 移动 / 软删 / 恢复与 `revision` 冲突（409）有稳定错误码；活动审计有上限；
   重启 GUI 后任务仍在；读接口零写入（坏文件只在下次写入前备份）；任务不写项目 manifest（INV-10）。
