@@ -113,6 +113,12 @@ client 双面板座位（`vibe-studio` / `vibe-studio-tasks`）+ `PanelShell` / 
 任务入口图标；任务看板内容 / 请求 / 存储不变；host / 路由 / 存储零改动；client 探针 138 → **139** 项，
 `pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收。
 
+2026-11-05 用户「你写R28提案吧」→ 按 INV-9 写 [0022](0022-project-workspace.md)（R-28 项目工作台）：
+详情页升级为工作台（页内三 tab：概览 / 待办 / 差异）+ 项目内 AI 状态库 .vibe-studio/status.json（schema 1，插件只读）
++ 内容资产技能 project-status + 扩展 GET /projects/item 读面（status / statusError / todos / todosError，不新增路由）
++ host 统一待办聚合（任务就绪 / 待复核 + 差异 + 未决决策）。路径 A（推荐）/ B（新路由 + 客户端聚合）/
+C（状态库放本机存储）/ D（只升级视觉）对比；状态 draft，待用户选路。
+
 ## 命名与索引
 
 文件名 `NNNN-<kebab-slug>.md`，四位编号递增，不复用、不删除（被否也保留，状态改 `rejected`）。
@@ -141,6 +147,7 @@ client 双面板座位（`vibe-studio` / `vibe-studio-tasks`）+ `PanelShell` / 
 | [0019](0019-task-drag-and-drop.md) | 任务卡拖拽改状态（`R-22` 交互修正，v0.16.2） | **done**（2026-11-05 用户截图指定「去掉状态下拉框、改成直接拖动修改状态」，按豁免项选路径 A 直接实施 v0.16.2：整卡原生 HTML5 拖拽、列放置高亮、drop 复用既有 move（revision / 409 重拉），抽屉状态下拉保留；纯 client 交互变更，host / 存储 / 路由零改动；client 探针 123 → 124 项，`pnpm check` 全绿；实机待重启 GUI 后验证手感） |
 | [0020](0020-task-auto-dispatch.md) | 任务自动派单与复核回流（`R-26`） | **done**（2026-11-05 用户「按你默认的来」选路径 A + 默认值后「开始实施」，实施 v0.17.0：kernel `session.js` 会话桥 + tasks 调度器（就绪队列 / 并发上限默认 3 / 同项目互斥 / 失败退避 / 暂停 / 30s 对账 / `turn/end` 回流）/ 跟踪表 / 任务简报 / `handoff`·`dispatch` 两条 canonical 路由 / 配置 `autoDispatch`·`maxRunningSessions`；client 派单条 / 暂停 / 已派单 / 交给 DSH / 会话小节 / 5s 轮询；零数据迁移；host 73 → 88 / client 124 → 138 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8.4 验收） |
 | [0021](0021-task-panel-sidebar.md) | 任务独立左栏入口（`R-27`） | **done**（2026-11-05 用户「按默认」选路径 A + 默认值后「开始实施」，实施 v0.18.0：左栏「工作台 / 任务」两个 `sidebar.panellist` 入口 + 两个 `main` 面板，任务页独立成面板、工作台只留项目页面；`TasksPanel` / `PanelShell` / 能力 `panel` 归属 / 单能力隐藏导航 / 任务入口图标；host / 路由 / 存储零改动；client 探针 138 → 139，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
+| [0022](0022-project-workspace.md) | 项目工作台：概览 / 待办 / 差异 + AI 状态库与 `project-status` 技能（`R-28`） | **draft**（2026-11-05 用户「你写R28提案吧」→ 按 INV-9 写提案：推荐路径 A（扩展 `GET /projects/item` 读面 + host 聚合待办）、状态库 `.vibe-studio/status.json`、技能 `project-status`、页面 id `detail` → `workspace`；§9 默认值待用户选路） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

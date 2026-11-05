@@ -147,7 +147,7 @@
 | R-25 局域网 / 手机网关                | 独立信任域 / 第二 WebServer 或独立网关 / 设备配对 token / 窄 API / 独立薄 UI / Tailscale·LAN TLS 拓扑                            | R-21             | 未立项（待提案；建议独立包 / 独立进程）                                                                                                                                                                                                                                           |
 | R-26 任务自动派单与复核回流               | host 调度器（事件 + 轮询双通道）/ 就绪队列 / 并发上限（默认 3）/ 同项目互斥 / 自动转待复核 / 手动派单 / 看板派单条与暂停 / 会话桥提升到 kernel                  | R-22             | ✅ 已完成（v0.17.0；[0020](changes/0020-task-auto-dispatch.md) 路径 A + 默认值；host 73 → 88 / client 124 → 138 项断言；实机待重启 GUI 后按提案 §8.4 验收）                                                                                                                                 |
 | R-27 任务独立左栏入口 | 任务页从工作台壳内搬出：左栏两个 `sidebar.panellist` 入口（`vibe-studio` / `vibe-studio-tasks`）+ 两个 `main` 面板；工作台只保留项目页面、移除壳内能力导航；任务看板内容与 host 契约不变 | R-21 / R-22 | ✅ 已完成（v0.18.0；[提案 0021](changes/0021-task-panel-sidebar.md) 路径 A + 默认值；client 138 → 139 项断言；host 88 项不变；实机待重启 GUI 后按提案 §8 验收） |
-| R-28 项目工作台 | 项目详情升级为工作台：概览（AI 状态库 + 插件事实）/ 待办（任务 + 差异 + 决策）/ 差异子页；状态库 `.vibe-studio/status.json` + `project-status` 技能；任务看板不在该面板 | R-27 / R-12 / R-26 | 未立项（待提案；R-27 落地后开工） |
+| R-28 项目工作台 | 项目详情升级为工作台：概览（AI 状态库 + 插件事实）/ 待办（任务 + 差异 + 决策）/ 差异子页；状态库 `.vibe-studio/status.json` + `project-status` 技能；任务看板不在该面板 | R-27 / R-12 / R-26 | 提案已写（[0022](changes/0022-project-workspace.md)，推荐路径 A + §9 默认值；等你选路） |
 
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。
@@ -160,7 +160,7 @@
 > 路径 B「能力即入口」/ C「不拆面板」对比）；用户「按默认」→ 选路径 A + 默认值，随后「开始实施」→
 > **v0.18.0 已实施**（client：两对 `main` + `sidebar.panellist` 座位、`PanelShell` / `TasksPanel`、能力注册表 `panel`
 > 与单能力隐藏导航、任务入口图标；host / 路由 / 存储零改动；client 探针 138 → 139 项，`pnpm check` 全绿）。
-> `R-28` 项目工作台（概览 / 待办 / 差异 + 状态库）为后续规划，待 R-27 落地后再写提案。
+> `R-28` 项目工作台提案已写（[0022](changes/0022-project-workspace.md)）：详情页升级为工作台（页内三 tab 概览 / 待办 / 差异）+ 项目内 AI 状态库 `.vibe-studio/status.json`（插件只读）+ 技能 `project-status` + 扩展 `GET /projects/item` 读面（`status` / `statusError` / `todos` / `todosError`，不新增路由）+ host 统一待办聚合；推荐路径 A，待用户选路后实施。
 > 2026-11-04 产品愿景确立后重排了需求池（三页结构 + 内容资产前置）：`R-1` 暂缓保留，
 > 新能力自 `R-2` 起编号；首个切片（R-2 / R-5 / R-6 / R-7）已按
 > [提案 0002](changes/0002-project-anchor-and-scaffold-engine.md) 路径 A 实施（v0.4.0），
