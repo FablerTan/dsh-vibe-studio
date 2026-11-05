@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.23.6**（功能图页视觉修订：详情卡固定底部可收起 + 设置入口只在看板页）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.23.7**（项目工作台按项目里实际的技能副本判断「装没装」，不再拿 manifest 声明当安装事实）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -319,6 +319,16 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.23.7**（2026-11-05）：**修复：工作台把「manifest 未声明」误报成「技能没安装」**（[0029](docs/changes/0029-project-skill-install-state.md)，R-28 修正）。
+  用户截图指出：项目里 `.agents/skills/project-status` 明明已经装好、状态库也一直由它维护，
+  工作台却提示「项目里还没有 project-status 技能（内容资产），状态库暂时没人维护」，还给了无用的「补齐技能」入口。
+  根因是 v0.19.0 用 `manifest.skills` 的**声明**反推**安装**——副本可以手工补齐（本仓演示项目就是），两者不是一回事。
+  ①host `model/skills.js` 新增 `detectInstalledSkills`：按模板 `skills.dir` 落点里的 `SKILL.md` 发现已安装副本
+  （目录不存在 = 没装、读失败给 error、上限 100）；②`GET /projects/item` **增量返回** `skillsState: { dir, installed, error }`
+  （不新增路由，沿用 D16 / D20 / D24 / D30）；③client **只认 host 的扫描结论**：确实没有副本才提示，
+  扫描失败 / 未纳管 / 旧 host 缺字段一律按「未知」不提示（宁可少提示，也不误报）；
+  ④演示项目的 `vibe-studio.json` 声明与副本对齐（`skills: ["project-modules","project-status"]`）。
+  host 105 → **106** / client 160 → **161** 断言。**实机需重启该 profile 的 GUI**（host 改了读面）。
 - **v0.23.6**（2026-11-05）：**功能图页视觉修订：详情卡固定底部可收起 + 设置入口只留看板页**（用户指定，不改数据面）。
   ①功能图页改成 `vibe-mod-shell` 的上下两段：上段 `.vibe-root` 仍是唯一滚动层（v0.23.5 约束不变），
   下段 `.vibe-mod-dock` 是**滚动层之外的兄弟节点**——看板上下滚动时，选中单元的详情

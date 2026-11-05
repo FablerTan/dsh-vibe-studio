@@ -46,6 +46,21 @@ function normalizeDetailManifest(raw) {
 }
 
 /**
+ * 技能副本状态（v0.23.7）：host 只读扫描项目技能落点后的结果（`{ dir, installed, error }`）。
+ * 缺字段 / 坏形状给 null（未知）——**不拿 manifest.skills 反推安装状态**，
+ * 声明与副本是两件事（副本可手工补齐）；视图只按 host 的扫描结论决定是否提示补齐。
+ */
+function normalizeSkillsState(raw) {
+  const record = asRecord(raw)
+  if (record === undefined) return null
+  return {
+    dir: asString(record.dir),
+    installed: detailStringsOf(record.installed),
+    error: asString(record.error),
+  }
+}
+
+/**
  * 归一化 `GET /project?path=` 的详情：目录归属（是否已被管理）+ manifest + 差异计划 + 警告。
  * plan 为 null 表示 host 无法生成补齐计划（例如目录在扫描目录之外 / 模板缺失）。
  */
@@ -68,6 +83,8 @@ function normalizeProjectDetail(payload) {
     // 功能台账（R-29）：同样是增量字段；**必须在这里挑出来**，否则视图永远拿不到（v0.23.3 修）。
     modules: normalizeProjectModules(record.modules),
     modulesError: asString(record.modulesError),
+    // 技能副本状态（v0.23.7）：同样是白名单字段——漏挑会让工作台退回「按 manifest 声明猜安装」的旧口径。
+    skillsState: normalizeSkillsState(record.skillsState),
   }
 }
 

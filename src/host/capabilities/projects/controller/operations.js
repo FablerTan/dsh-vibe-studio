@@ -8,6 +8,7 @@
  * 契约纪律：**非法入参在 HTTP 层同步失败**（400/409/503），任务只承载长动作的进度与日志；
  * 只有执行期的意外才算任务 failed。
  */
+import { join } from 'node:path'
 import { applyPlan } from '../model/apply.js'
 import { createSessionHandover } from './session-handover.js'
 import { inspectProject, projectCardOf, scanProjects } from '../model/discover.js'
@@ -16,9 +17,9 @@ import { assertAbsolutePath } from '../../../kernel/paths.js'
 import { createGitRunner } from '../model/git.js'
 import { isValidId } from '../model/manifest.js'
 import { readProjectModules } from '../model/modules.js'
-import { buildPlan } from '../model/plan.js'
-import { listTemplates } from '../model/template.js'
-import { loadSkillCatalog, skillsRootOf } from '../model/skills.js'
+import { DEFAULT_TEMPLATE, buildPlan } from '../model/plan.js'
+import { assertSafeRelPath, listTemplates, loadTemplateMeta } from '../model/template.js'
+import { detectInstalledSkills, loadSkillCatalog, skillsRootOf } from '../model/skills.js'
 import { readProjectStatus } from '../model/status.js'
 import { buildProjectTodos } from '../model/todos.js'
 
@@ -108,6 +109,31 @@ export function createOperations(options) {
     return { todos: buildProjectTodos({ status, plan, taskList }), todosError }
   }
 
+  /**
+   * 项目技能副本状态（只读）：模板 `skills.dir` 落点下按 `SKILL.md` 发现已安装副本。
+   *
+   * **技能装没装以项目落点目录为准**（v0.23.7 修正：旧口径拿 manifest.skills 当安装事实，
+   * 会对「副本已手工补齐、manifest 未声明」的项目误报「还没有技能」）。
+   * 模板元数据缺失 / 落点路径越界 → null（未知）；目录不可读 → 带 error 的形状；
+   * 两者都让面板按「未知」降级、不显示「未安装」结论（INV-1 / INV-3）。
+   * @param {string} target
+   * @param {{ manifest: Record<string, any> | null }} found
+   */
+  async function skillsStateOf(target, found) {
+    const template = found.manifest !== null && typeof found.manifest.template === 'string' && found.manifest.template !== ''
+      ? found.manifest.template
+      : DEFAULT_TEMPLATE
+    const meta = await loadTemplateMeta(templatesRoot, template)
+    let dir = ''
+    try {
+      dir = assertSafeRelPath(meta.skills.dir)
+    } catch {
+      return null
+    }
+    const detected = await detectInstalledSkills(join(target, dir))
+    return { dir, installed: detected.installed, error: detected.error }
+  }
+
   /** 单项目详情 + 差异计划（只读；模板缺失时返回 plan=null 与 warning，不失败）。 */
   async function project(rawPath, options) {
     const target = assertAbsolutePath(rawPath, 'path')
@@ -132,6 +158,8 @@ export function createOperations(options) {
     const statusRead = await readProjectStatus(target)
     const modulesRead = await readProjectModules(target)
     const workbench = await todosOf(target, statusRead.status, plan)
+    // v0.23.7：技能副本状态是「安装事实」，与 manifest 的声明口径分开取（面板据此判断是否提示补齐）。
+    const skillsState = await skillsStateOf(target, found)
     return {
       ...found,
       plan,
@@ -141,6 +169,7 @@ export function createOperations(options) {
       ...workbench,
       modules: modulesRead.modules,
       modulesError: modulesRead.modulesError,
+      skillsState,
     }
   }
 

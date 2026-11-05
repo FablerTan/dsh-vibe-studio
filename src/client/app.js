@@ -536,7 +536,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     statusStaleOf,
     todoMetaOf,
     todoTextOf,
-    statusSkillMissingOf,
+    statusSkillStateOf,
     normalizeJob,
     appendLines,
     isJobTerminal,

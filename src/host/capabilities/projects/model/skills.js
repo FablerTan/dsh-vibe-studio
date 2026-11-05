@@ -21,6 +21,9 @@ export function skillsRootOf() {
 const EXCLUDED_SEGMENTS = ['node_modules']
 const EXCLUDED_PATHS = ['data/cache']
 
+/** 项目内技能落点最多列出的副本数（只读展示用；超出截断，不影响「有没有装」的判定）。 */
+const MAX_INSTALLED_SKILLS = 100
+
 /** 技能 id 形态（与模板 id / 项目 id 一致的小写 kebab-case）。 */
 const SKILL_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 
@@ -78,6 +81,37 @@ async function isDirectorySKill(dir) {
   } catch {
     return false
   }
+}
+
+/**
+ * 项目内已安装的技能副本（只读）：落点目录下有 `SKILL.md` 的子目录即视为安装。
+ *
+ * 发现规则与插件资产目录（readSkillDirs）一致，但对象是**项目自己的落点**：
+ * 副本可能由纳管子页复制，也可能被手工补齐（本仓演示项目就是后一种，v0.23.7），
+ * 所以「装没装」必须以目录里的副本为准，不能拿 manifest.skills 的声明反推。
+ * 目录不存在 = 没装（不是错误）；读失败给 error，让调用方按「未知」降级而不是猜（INV-3）。
+ *
+ * @param {string} dir 技能落点绝对路径（模板 skills.dir 相对项目根解析后）
+ * @returns {Promise<{ installed: string[], error: string }>}
+ */
+export async function detectInstalledSkills(dir) {
+  let entries
+  try {
+    entries = await readdir(dir, { withFileTypes: true })
+  } catch (error) {
+    if (error !== null && typeof error === 'object' && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
+      return { installed: [], error: '' }
+    }
+    return { installed: [], error: '技能落点目录不可读。' }
+  }
+  const installed = []
+  for (const entry of entries) {
+    if (installed.length >= MAX_INSTALLED_SKILLS) break
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue
+    if (entry.name.startsWith('.') || !SKILL_ID_PATTERN.test(entry.name)) continue
+    if (await isDirectorySKill(join(dir, entry.name))) installed.push(entry.name)
+  }
+  return { installed: installed.sort(), error: '' }
 }
 
 /**

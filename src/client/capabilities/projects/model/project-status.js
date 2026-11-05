@@ -166,11 +166,20 @@ function normalizeProjectTodos(payload) {
 }
 
 /**
- * 技能是否未声明：manifest.skills 里没有 project-status 就提示补齐。
- * 只读 manifest 的声明口径（不猜文件系统里有没有副本，也不重新实现「技能落点」规则，INV-1）。
+ * project-status 技能副本状态：'installed' / 'missing' / 'unknown'。
+ *
+ * 只看 host 扫描的项目技能落点（detail.skillsState.installed），**不再拿 manifest.skills 声明反推安装**：
+ * 副本可以由纳管子页复制，也可能被手工补齐（v0.23.7 按用户反馈修正——旧口径对
+ * 「manifest 未声明、但项目里已有副本」的项目会误报「还没有 project-status 技能」）。
+ * 落点扫描缺失 / 失败 / 项目未纳管时返回 'unknown'：视图不显示「未安装」结论（不猜，INV-1 / INV-3）。
+ * @param {ReturnType<typeof normalizeProjectDetail> | null} detail
  */
-function statusSkillMissingOf(manifest) {
-  if (manifest === null || manifest === undefined) return false
-  const skills = Array.isArray(manifest.skills) ? manifest.skills : []
-  return !skills.includes(STATUS_SKILL_ID)
+function statusSkillStateOf(detail) {
+  if (detail === null || detail === undefined) return 'unknown'
+  if (detail.manifest === null || detail.manifest === undefined) return 'unknown'
+  const state = detail.skillsState
+  if (state === null || state === undefined) return 'unknown'
+  if (asString(state.error) !== '') return 'unknown'
+  const installed = Array.isArray(state.installed) ? state.installed : []
+  return installed.includes(STATUS_SKILL_ID) ? 'installed' : 'missing'
 }

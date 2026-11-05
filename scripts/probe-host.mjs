@@ -1879,6 +1879,21 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.equal(throwOut.status.summary, '数据面已完成，正在补项目工作台')
   assert.equal(throwOut.todos.counts.diff, 1)
   ok('任务读面抛错：只降级任务项，状态库与差异照常（INV-3）')
+
+  // 9) 技能副本状态（v0.23.7）：装没装以项目落点里的 SKILL.md 为准，与 manifest.skills 声明无关。
+  const noSkills = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.deepEqual(noSkills.body.value.skillsState, { dir: '.agents/skills', installed: [], error: '' })
+  await mkdir(join(target, '.agents', 'skills', 'project-status'), { recursive: true })
+  await mkdir(join(target, '.agents', 'skills', 'project-modules'), { recursive: true })
+  await mkdir(join(target, '.agents', 'skills', 'no-skill-md'), { recursive: true })
+  await writeFile(join(target, '.agents', 'skills', 'project-status', 'SKILL.md'), '---\nname: project-status\n---\n', 'utf8')
+  await writeFile(join(target, '.agents', 'skills', 'project-modules', 'SKILL.md'), '---\nname: project-modules\n---\n', 'utf8')
+  const installed = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(installed.body.value.skillsState.dir, '.agents/skills')
+  assert.equal(installed.body.value.skillsState.error, '')
+  assert.deepEqual(installed.body.value.skillsState.installed, ['project-modules', 'project-status'])
+  assert.equal(installed.body.value.managed, false, '技能副本状态不影响「是否被管理」判定')
+  ok('技能副本状态：按项目落点里的 SKILL.md 发现已安装技能（无 SKILL.md 的目录不算），与 manifest 声明无关')
 }
 
 console.log('17. 项目功能台账（R-29 / v0.23.0 / 提案 0028）')

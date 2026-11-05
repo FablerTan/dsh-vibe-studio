@@ -3,7 +3,10 @@
   "id": "dsh-vibe-studio",
   "displayName": "Vibe Studio（本插件仓库）",
   "template": "dsh-plugin",
-  "skills": [],
+  "skills": [
+    "project-modules",
+    "project-status"
+  ],
   "git": {
     "enabled": true,
     "hooks": []

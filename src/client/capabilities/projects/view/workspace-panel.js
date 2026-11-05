@@ -102,12 +102,13 @@ function riskMetaOf(level) {
 
 /**
  * 项目状态块（AI 维护）：有 / 未初始化 / 读不出来三态；
- * 缺 project-status 技能时给补齐入口，一切都只读。
+ * 项目里没有 project-status 技能副本时给补齐入口（v0.23.7：按 host 扫描的安装事实，不看 manifest 声明），
+ * 一切都只读。
  */
 function StatusBlock(props) {
   const status = props.status
   const statusError = asString(props.statusError)
-  const skillMissing = props.skillMissing === true
+  const skillState = asString(props.skillState)
   const nodes = []
   nodes.push(h('div', { className: 'vibe-ws-block-head' },
     h('h3', { className: 'vibe-section-title' }, '项目状态'),
@@ -147,7 +148,7 @@ function StatusBlock(props) {
     nodes.push(h('div', { className: 'vibe-ws-empty' },
       '状态库还没有初始化：让 DSH 用 project-status 技能写一份（阶段 / 摘要 / 当前焦点 / 下一步 / 风险 / 待决决策）。'))
   }
-  if (skillMissing) {
+  if (skillState === 'missing') {
     nodes.push(h('div', { className: 'vibe-ws-hint' },
       h('span', null, '项目里还没有 project-status 技能（内容资产），状态库暂时没人维护。'),
       h('button', {
@@ -272,7 +273,7 @@ function WorkspacePanel(props) {
           status: detail.status,
           statusError: detail.statusError,
           stale: statusStaleOf(detail.status, manifest),
-          skillMissing: statusSkillMissingOf(manifest),
+          skillState: statusSkillStateOf(detail),
           onAdopt: () => props.onAdopt(detail.path, [STATUS_SKILL_ID]),
         }),
         h('div', { className: 'vibe-ws-block', 'data-vibe-page': 'project-workspace' },

@@ -1994,10 +1994,36 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(internals.todoTextOf(todos.items[2]), '状态库是否进 git')
   assert.equal(internals.todoTextOf(todos.items[3]), '补齐 3 个缺失文件')
   assert.deepEqual(internals.normalizeProjectTodos(null).counts, { review: 0, ready: 0, decision: 0, diff: 0 })
-  assert.equal(internals.statusSkillMissingOf({ skills: ['project-guide'] }), true)
-  assert.equal(internals.statusSkillMissingOf({ skills: ['project-guide', 'project-status'] }), false)
-  assert.equal(internals.statusSkillMissingOf(null), false)
-  ok('工作台 Model：manifest 归一化 / 状态库与待办展示口径 / 相对时间 / 新鲜度 / 技能声明判定')
+  // v0.23.7：技能「装没装」看 host 扫描的项目落点（skillsState），不看 manifest.skills 声明。
+  const detailWithSkills = (installed) => ({
+    manifest: { skills: ['project-guide'] },
+    skillsState: { dir: '.agents/skills', installed, error: '' },
+  })
+  assert.equal(internals.statusSkillStateOf(detailWithSkills(['project-guide'])), 'missing')
+  assert.equal(internals.statusSkillStateOf(detailWithSkills(['project-guide', 'project-status'])), 'installed')
+  assert.equal(
+    internals.statusSkillStateOf({ manifest: { skills: [] }, skillsState: { dir: '.agents/skills', installed: ['project-status'], error: '' } }),
+    'installed',
+    'manifest 未声明但副本已安装 → 视为已安装（旧口径会误报缺失）',
+  )
+  assert.equal(internals.statusSkillStateOf({ manifest: { skills: [] }, skillsState: null }), 'unknown')
+  assert.equal(
+    internals.statusSkillStateOf({ manifest: { skills: [] }, skillsState: { dir: '', installed: [], error: '技能落点目录不可读。' } }),
+    'unknown',
+    '扫描失败按未知降级，不显示「未安装」结论',
+  )
+  assert.equal(internals.statusSkillStateOf({ manifest: null, skillsState: { installed: [] } }), 'unknown')
+  assert.equal(internals.statusSkillStateOf(null), 'unknown')
+  const normalizedSkills = internals.normalizeProjectDetail({
+    path: '/tmp/vibe-projects/demo-plugin',
+    dirName: 'demo-plugin',
+    managed: true,
+    manifest: { schema: 1, id: 'demo-plugin', displayName: '演示插件', template: 'dsh-plugin', skills: [], git: { enabled: true, hooks: [] }, createdAt: '2026-11-04T00:00:00.000Z' },
+    skillsState: { dir: '.agents/skills', installed: ['project-status'], error: '' },
+  })
+  assert.deepEqual(normalizedSkills.skillsState, { dir: '.agents/skills', installed: ['project-status'], error: '' })
+  assert.equal(internals.normalizeProjectDetail({ path: '/tmp/x', dirName: 'x', managed: true }).skillsState, null)
+  ok('工作台 Model：manifest 归一化 / 状态库与待办展示口径 / 相对时间 / 新鲜度 / 技能安装状态判定')
 
   // —— 渲染 A：点项目卡 → 工作台主页（单页：状态 + 事实 + 待办 + 差异入口；只读 GET /projects/item）——
   const originalFetch = globalThis.fetch
@@ -2064,6 +2090,8 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
       counts: { review: 1, ready: 0, decision: 1, diff: 1 },
     },
     todosError: '',
+    // v0.23.7：技能副本由 host 扫描项目落点给出；manifest.skills 只是声明，不能当安装事实。
+    skillsState: { dir: '.agents/skills', installed: ['project-guide'], error: '' },
   }
   const calls = []
   let detailOk = true
@@ -2415,6 +2443,39 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(titleOf(nodesFail), '项目工作台')
   assert.ok(textFail.includes('另一个插件'))
   ok('切换到读取失败的项目 → 错误态 + 可刷新 / 重试（不会卡在 loading）；重试成功后显示新项目')
+
+  // —— 渲染 F：技能副本已安装但 manifest 未声明 → 不误报「还没有 project-status 技能」（v0.23.7）——
+  globalThis.fetch = async (url) => {
+    if (url === LIST_URL) {
+      return responseOf({
+        parent: '/tmp/vibe-projects',
+        projects: [project],
+        candidates: [],
+        templates: [{ id: 'dsh-plugin', label: 'DSH 插件', description: '' }],
+        skills: [],
+        warnings: [],
+      })
+    }
+    if (url.startsWith(ITEM_URL + '?')) {
+      return responseOf({
+        ...detailPayload,
+        skillsState: { dir: '.agents/skills', installed: ['project-guide', 'project-status'], error: '' },
+      })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+  const harnessInstalled = createRuntime()
+  const viewInstalled = definition.factory(() => harnessInstalled.runtime)
+  const hInstalled = harnessInstalled.runtime.createElement
+  const renderInstalled = () => harnessInstalled.render(hInstalled(viewInstalled.__internals.StudioPanel))
+  let nodesInstalled = flatten(await settle(harnessInstalled, renderInstalled))
+  nodesInstalled.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
+  nodesInstalled = flatten(await settleAfter(harnessInstalled, renderInstalled, 100))
+  const textInstalled = textOf(nodesInstalled)
+  assert.equal(nodesInstalled.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'ready'), true)
+  assert.equal(textInstalled.includes('项目里还没有 project-status 技能'), false, '副本已在项目里，不应再提示技能缺失')
+  assert.equal(buttonByLabel(nodesInstalled, '去纳管子页补齐技能'), undefined)
+  ok('技能副本已安装（manifest 未声明）→ 工作台不再误报缺失、也不给无用的「补齐技能」入口（v0.23.7）')
 
   globalThis.fetch = originalFetch
 }

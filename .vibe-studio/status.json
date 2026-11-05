@@ -1,20 +1,20 @@
 {
   "schema": 1,
-  "revision": 2,
-  "updatedAt": "2026-11-05T15:09:28.785Z",
+  "revision": 3,
+  "updatedAt": "2026-11-05T15:22:16.856Z",
   "stage": "building",
   "health": "ok",
-  "summary": "v0.23.6：功能图页视觉修订完成（详情卡固定底部可收起、设置入口只留看板页）；本仓演示台账由 build-modules 派生，项目级技能副本已补齐。",
-  "focus": "重启 GUI 验收 v0.23.6 功能图页（详情卡固定底部、可收起）",
+  "summary": "v0.23.7：工作台技能安装判定改为扫描项目落点副本（修复「副本已装却提示缺失」的误报）；manifest 声明与安装事实分开。",
+  "focus": "重启 GUI 验收 v0.23.7 工作台：本仓不再出现「还没有 project-status 技能」提示，技能栏显示两个已声明技能",
   "next": [
-    "重启该 profile 的 GUI，按提案 0028 §8 验收功能图页",
+    "重启该 profile 的 GUI，打开本仓项目工作台验收 v0.23.7",
     "功能图段三：搜索 / 只看 full（R-29）",
     "R-23 / R-24 / R-25 待提案"
   ],
   "risks": [
     {
-      "text": "功能图与状态库需 GUI 重启后加载 v0.23.6 才可见",
-      "level": "medium"
+      "text": "工作台技能提示现在依赖 host 扫描项目落点；落点不可读时按「未知」不提示（宁可少提示）",
+      "level": "low"
     },
     {
       "text": "项目内 project-status / project-modules 副本靠手工同步 src/assets/skills，可能漂移",
@@ -30,6 +30,11 @@
     {
       "id": "d2",
       "text": "scripts/ 故意不进 exclude，留作「未登记文件」的真实样例",
+      "status": "decided"
+    },
+    {
+      "id": "d3",
+      "text": "技能安装判定 = 项目落点里的副本（host 扫描），不拿 manifest.skills 声明反推（D36）",
       "status": "decided"
     }
   ]

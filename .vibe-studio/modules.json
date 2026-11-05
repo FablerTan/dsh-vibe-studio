@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 10,
-  "updatedAt": "2026-11-05T18:38:23+08:00",
+  "revision": 11,
+  "updatedAt": "2026-11-05T19:14:34+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -221,7 +221,8 @@
         "operations",
         "handlers",
         "描述符"
-      ]
+      ],
+      "updatedIn": "0.23.7"
     },
     {
       "id": "project-anchor",
@@ -272,7 +273,7 @@
       "dependsOn": [
         "store-paths"
       ],
-      "guard": "模板差异不进引擎分支，元数据读 template.json；技能文件零覆盖复制，建链失败降级",
+      "guard": "模板差异不进引擎分支，元数据读 template.json；技能文件零覆盖复制，建链失败降级；技能装没装按项目落点里的 SKILL.md 扫描（v0.23.7，不拿 manifest 声明反推）",
       "constraints": [
         "INV-1",
         "D12",
@@ -287,7 +288,8 @@
         "skills",
         "复制",
         "落点"
-      ]
+      ],
+      "updatedIn": "0.23.7"
     },
     {
       "id": "scaffold-engine",
@@ -866,6 +868,7 @@
         "normalizeProjectTodos",
         "normalizeProjectModules",
         "statusHealthMeta",
+        "statusSkillStateOf",
         "todoTextOf",
         "useProjectDetail",
         "modulesGroupsOf",
@@ -875,7 +878,7 @@
         "modulesSummaryOf",
         "modulesDependentsOf"
       ],
-      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；路径一变就丢弃旧 detail",
+      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能安装状态只看 host 的 skillsState 扫描结论，不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail",
       "constraints": [
         "INV-1",
         "INV-2"
@@ -892,7 +895,7 @@
         "覆盖率",
         "模块分组"
       ],
-      "updatedIn": "0.23.3"
+      "updatedIn": "0.23.7"
     },
     {
       "id": "projects-config-card",
@@ -936,7 +939,7 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色；**功能图页根是 `.vibe-mod-shell`（v0.23.6）：滚动层 `.vibe-root` + 底部固定详情卡（兄弟节点、滚动时不动）**，其他页根仍是 `.vibe-root`——外壳不滚，漏了滚动层内容超高就被裁掉、没有滚动条（v0.23.5）",
+      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色；**技能补齐提示只在 host 扫描到「确实没有副本」时出现（v0.23.7）**；**功能图页根是 `.vibe-mod-shell`（v0.23.6）：滚动层 `.vibe-root` + 底部固定详情卡（兄弟节点、滚动时不动）**，其他页根仍是 `.vibe-root`——外壳不滚，漏了滚动层内容超高就被裁掉、没有滚动条（v0.23.5）",
       "constraints": [
         "INV-2",
         "INV-4",
@@ -954,7 +957,7 @@
         "详情卡",
         "收起"
       ],
-      "updatedIn": "0.23.6"
+      "updatedIn": "0.23.7"
     },
     {
       "id": "tasks-client-pages",
