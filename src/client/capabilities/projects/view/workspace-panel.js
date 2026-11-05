@@ -2,8 +2,8 @@
  * dsh-vibe-studio — client View：项目工作台（R-28；v0.19.1 起单页 + 差异子页）
  *
  * 工作台**只有一个主页**（没有页内 tab）：页头 → 项目状态（AI 维护）/ 插件事实（manifest）两栏 →
- * 待办清单（直接显示）→ 差异摘要 + 「查看差异」按钮；点按钮进**差异子页**（只读补齐预览 + 去纳管子页补齐）。
- * 两页共用同一个 useProjectDetail 状态，切页不重新请求。
+ * 待办清单（直接显示）。**补齐差异不在主页**：面板左下角「设置」按钮打开**设置页**（v0.19.2 起；
+ * 只读补齐预览 + 去纳管子页补齐）。两页共用同一个 useProjectDetail 状态，切页不重新请求。
  *
  * 全部是展示：数据来自 host 只读路由 GET /projects/item，状态库只读；写盘仍在纳管子页（INV-5 / D24）。
  * 不重算待办口径、不重新实现技能落点（INV-1）；排版 / 颜色走 theme.js 的 vibe- 类名（D22 令牌）。
@@ -188,19 +188,7 @@ function WorkspaceTodos(props) {
   return h('div', { className: 'vibe-ws-section', 'data-vibe-workspace-panel': 'todos' }, nodes)
 }
 
-/** 差异摘要一句话（只翻译 host 的结论，不重算计划）。 */
-function diffSummaryTextOf(detail) {
-  const plan = detail.plan
-  if (plan === null || plan === undefined) {
-    return asString(detail.warning) || 'host 暂时无法生成补齐计划；点「查看差异」看具体原因。'
-  }
-  const write = planStats(plan).write
-  return write === 0
-    ? '当前没有缺失文件（零覆盖）。'
-    : '将补齐 ' + String(write) + ' 项缺失文件（只读预览，不会写盘）。'
-}
-
-/** 未纳管 / manifest 坏 / 刷新失败的提示条（工作台与差异子页共用）。 */
+/** 未纳管 / manifest 坏 / 刷新失败的提示条（工作台与设置页共用）。 */
 function workspaceBarsOf(detail, failure) {
   const nodes = []
   if (failure !== null && failure !== undefined) {
@@ -228,7 +216,7 @@ function WorkspaceFailure(props) {
 }
 
 /**
- * 项目工作台主页（单页）：状态 / 事实两栏 → 待办（直接显示）→ 差异摘要 + 「查看差异」按钮。
+ * 项目工作台主页（单页）：状态 / 事实两栏 → 待办（直接显示）；补齐差异在「设置」页。
  * 加载 / 失败态与详情页一致（可刷新 / 重试），数据全部来自同一个 useProjectDetail。
  */
 function WorkspacePanel(props) {
@@ -266,7 +254,6 @@ function WorkspacePanel(props) {
   } else if (detail === null) {
     body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取项目工作台…')
   } else {
-    const writeCount = planStats(detail.plan).write
     const todoCount = detail.todos.items.length
     body = h('div', null,
       workspaceBarsOf(detail, failure),
@@ -293,19 +280,6 @@ function WorkspacePanel(props) {
         ),
         h(WorkspaceTodos, { todos: detail.todos, todosError: detail.todosError }),
       ),
-      h('div', { className: 'vibe-ws-section', 'data-vibe-workspace-diff-section': '' },
-        h('div', { className: 'vibe-ws-section-head' },
-          h('h3', { className: 'vibe-section-title' }, '补齐差异'),
-          h('button', {
-            type: 'button',
-            className: buttonClass('secondary'),
-            'data-vibe-workspace-diff': String(writeCount),
-            onClick: props.onOpenDiff,
-            title: '查看只读补齐差异（不会写盘）',
-          }, '查看差异'),
-        ),
-        h('p', { className: 'vibe-ws-diff-line' }, diffSummaryTextOf(detail)),
-      ),
     )
   }
 
@@ -314,27 +288,34 @@ function WorkspacePanel(props) {
   )
 }
 
-/** 差异子页：只读补齐预览 + 去纳管子页补齐 + 返回工作台（复用同一份 detail，不额外请求）。 */
-function WorkspaceDiffPanel(props) {
+/**
+ * 工作台的设置页（v0.19.2）：面板左下角「设置」按钮打开。
+ *
+ * 低频 / 项目级内容放这里：目前是**只读补齐差异**（统计 / 文件树 / manifest 与 git 动作 / 警告）
+ * + 「去纳管子页补齐」。设置页是全局入口，没选中项目时给「先在项目卡打开项目」的提示。
+ * 复用工作台同一份 detail（不额外请求）；设置页不写盘（写盘仍在纳管子页确认后）。
+ */
+function WorkspaceSettingsPanel(props) {
   const detailSource = props.detail
   const state = detailSource.state
   const requestedPath = asString(detailSource.path)
+  const hasProject = requestedPath !== ''
   const pendingPath = asString(state.path) !== requestedPath
   const detail = pendingPath ? null : state.detail
   const failure = pendingPath ? null : (state.error !== null && state.error !== undefined ? state.error : null)
-  const loading = pendingPath || state.phase === 'loading' || state.phase === 'idle'
+  const loading = hasProject && (pendingPath || state.phase === 'loading' || state.phase === 'idle')
   const refreshing = state.phase === 'refreshing'
   const manifest = detail === null || detail === undefined ? null : detail.manifest
-  const subtitle = detail === null || detail === undefined
-    ? '读取只读补齐预览…'
-    : (manifest !== null && manifest.displayName !== '' ? manifest.displayName : detail.dirName) +
-      '（' + (manifest !== null && manifest.id !== '' ? manifest.id : '未纳管') + '）'
+  const projectLabel = manifest !== null && manifest.displayName !== '' ? manifest.displayName : (detail === null || detail === undefined ? '' : detail.dirName)
+  const subtitle = hasProject
+    ? (projectLabel === '' ? '项目级工具' : '项目：' + projectLabel + '（' + (manifest !== null && manifest.id !== '' ? manifest.id : '未纳管') + '）')
+    : '工作台设置：项目级低频内容放在这里'
 
   const header = h(WorkspaceHeader, {
-    title: '补齐差异',
+    title: '设置',
     subtitle,
-    onBack: props.onBackWorkspace,
-    backLabel: '返回工作台',
+    onBack: hasProject ? props.onBackWorkspace : props.onBackHome,
+    backLabel: hasProject ? '返回工作台' : '返回看板',
     onRefresh: detailSource.reload,
     refreshTitle: '重新读取项目详情与补齐差异（只读）',
     loading,
@@ -342,7 +323,19 @@ function WorkspaceDiffPanel(props) {
   })
 
   let body
-  if (detail === null && failure !== null) {
+  if (!hasProject) {
+    body = h('div', null,
+      h(NoticeBar, null, '还没有选中项目：回工作台主页点一张项目卡打开项目，设置里会显示它的补齐差异预览。'),
+      h('div', { className: 'vibe-ws-section', 'data-vibe-settings-project': '0' },
+        h('div', { className: 'vibe-ws-section-head' },
+          h('h3', { className: 'vibe-section-title' }, '项目级工具'),
+          h(Badge, { tone: 'muted' }, '需要先打开项目'),
+        ),
+        h('p', { className: 'vibe-ws-diff-line' },
+          '补齐差异（只读预览）、技能补齐等按项目生效的内容都放在这里，不会写盘。'),
+      ),
+    )
+  } else if (detail === null && failure !== null) {
     body = h(WorkspaceFailure, { failure, onRetry: detailSource.reload, onBack: props.onBackWorkspace, backLabel: '返回工作台' })
   } else if (detail === null) {
     body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取补齐差异…')
@@ -364,7 +357,7 @@ function WorkspaceDiffPanel(props) {
     )
   }
 
-  return h('div', { className: 'vibe-root', 'data-vibe-studio-workspace-diff': '' },
+  return h('div', { className: 'vibe-root', 'data-vibe-studio-settings': '' },
     h('div', { className: 'vibe-page' }, header, h('div', { className: 'vibe-body' }, body)),
   )
 }

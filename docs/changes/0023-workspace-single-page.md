@@ -121,3 +121,6 @@ v0.19.0 的项目工作台把内容分成三个 tab（截图红框：概览 / �
 - `theme.js` / 探针：client 探针第 21 节改写为单页 + 差异子页流程，`pageIds` 增 `workspace-diff`；
   host 探针 96 项不变，`pnpm check` 全绿。
 - 偏差：无。实机待用户重启该 profile 的 GUI 后按 §8 验收。
+
+> 后续修正：v0.19.2 按 [0024](0024-settings-page-diff.md) 把「补齐差异」从主页移入「设置」按钮打开的设置页
+> （页面 id `workspace-diff` → `settings`），本文的「差异摘要 + 查看差异按钮」形态已被取代。

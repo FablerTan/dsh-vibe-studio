@@ -205,21 +205,26 @@ console.log('2. 座位注册（main + sidebar.panellist）')
   ok('服务属性访问抛错时 apply 不抛（永不 crash boot）')
 }
 
-console.log('2.5 面板左下角设置占位（v0.14.0）')
+console.log('2.5 面板左下角设置入口（v0.14.0 占位；v0.19.2 起打开设置页）')
 {
-  const nodes = flatten(internals.PanelSettingsButton({}))
+  const calls = []
+  const nodes = flatten(internals.PanelSettingsButton({ onClick: () => calls.push('settings') }))
   const dock = nodes.find((node) => node.props !== undefined && node.props.className === 'vibe-settings-dock')
-  assert.ok(dock !== undefined, '设置占位应渲染在一个底部左侧抓点容器里')
+  assert.ok(dock !== undefined, '设置入口应渲染在一个底部左侧抓点容器里')
   const button = buttonsOf(nodes)[0]
-  assert.ok(button !== undefined, '设置占位应渲染成一个按钮')
+  assert.ok(button !== undefined, '设置入口应渲染成一个按钮')
   assert.equal(button.props['data-vibe-settings'], '')
   assert.equal(button.props.className, 'vibe-settings-btn')
   assert.equal(textOf(flatten(button.children)), '设置')
-  assert.match(button.props.title, /占位/)
+  assert.equal(button.props.title, '打开设置')
   assert.equal(button.props['aria-label'], '设置')
   assert.equal(typeof button.props.onClick, 'function')
-  assert.doesNotThrow(() => button.props.onClick())
-  ok('面板左下角：图标 + 「设置」按钮，点击是占位空操作（不打开内容）')
+  button.props.onClick()
+  assert.deepEqual(calls, ['settings'], '点设置应回调组合根（由它切到设置页）')
+  // 没注入 onClick 时也不抛（缺服务降级，INV-3）。
+  const bare = buttonsOf(flatten(internals.PanelSettingsButton({})))[0]
+  assert.doesNotThrow(() => bare.props.onClick())
+  ok('面板左下角：图标 + 「设置」按钮，点击回调切到设置页；无回调时静默不抛')
 }
 
 console.log('3. 降级')
@@ -1911,7 +1916,7 @@ console.log('21. 项目工作台（R-28 / v0.19.1 单页 + 差异子页）')
 {
   // —— Model：manifest / 状态库 / 待办 / 新鲜度 / 待办文案 / 技能声明判定 / 差异摘要 ——
   assert.equal(internals.PAGE_WORKSPACE, 'workspace')
-  assert.equal(internals.PAGE_WORKSPACE_DIFF, 'workspace-diff')
+  assert.equal(internals.PAGE_SETTINGS, 'settings')
   assert.equal(internals.STATUS_SKILL_ID, 'project-status')
   const manifest = internals.normalizeDetailManifest({
     schema: 1,
@@ -2117,7 +2122,7 @@ console.log('21. 项目工作台（R-28 / v0.19.1 单页 + 差异子页）')
   assert.ok(text.includes('项目里还没有 project-status 技能'))
   assert.equal(calls.some((call) => call.url === PLAN_URL || call.url === APPLY_URL), false)
   assert.ok(calls.every((call) => call.method === 'GET' && call.body === null), '工作台只允许无 body 的 GET')
-  ok('点项目卡 → 工作台单页：状态块 + 插件事实 + 待办 + 差异入口同屏（无 tab），全程零写请求')
+  ok('点项目卡 → 工作台单页：状态块 + 插件事实 + 待办同屏（无 tab；差异不在主页），全程零写请求')
 
   const todoRows = nodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo'] !== undefined)
   assert.equal(todoRows.length, 3)
@@ -2129,12 +2134,14 @@ console.log('21. 项目工作台（R-28 / v0.19.1 单页 + 差异子页）')
   assert.equal(todoRows[0].props['data-vibe-todo'], 'task')
   ok('待办直接显示在主页：三条待办（任务 / 决策 / 差异）带来源徽标与去处提示（不点 tab 就能看见）')
 
-  const diffButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined)
-  assert.ok(diffButton !== undefined, '工作台主页应有「查看差异」按钮')
-  assert.equal(textOf(flatten(diffButton.children)).includes('查看差异'), true)
-  assert.equal(diffButton.props['data-vibe-workspace-diff'], '1')
-  assert.ok(text.includes('将补齐 1 项缺失文件（只读预览，不会写盘）。'))
-  ok('差异在主页只留摘要 + 「查看差异」按钮（文件列表不铺在主页）')
+  // v0.19.2：补齐差异整个模块搬进「设置」页，主页不再展示。
+  assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)
+  assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined), false)
+  assert.equal(text.includes('补齐差异'), false, '主页不应再出现补齐差异模块')
+  const settingsButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined)
+  assert.ok(settingsButton !== undefined, '工作台左下角应有「设置」入口')
+  assert.equal(typeof settingsButton.props.onClick, 'function', '「设置」按钮应可点击（打开设置页）')
+  ok('主页不再展示补齐差异（模块移到「设置」页）；左下角「设置」按钮可点击')
 
   // —— 概览「补齐技能」→ 纳管子页预填路径 + 预选 project-status（不写盘）——
   buttonByLabel(nodes, '去纳管子页补齐技能').props.onClick()
@@ -2147,19 +2154,19 @@ console.log('21. 项目工作台（R-28 / v0.19.1 单页 + 差异子页）')
   assert.equal(statusSkillBox.props.checked, true)
   ok('「去纳管子页补齐技能」→ 纳管页预填路径并预选 project-status（写盘仍要确认）')
 
-  // —— 「查看差异」→ 差异子页（复用同一份 detail：切页不重新请求；刷新才拉）——
+  // —— 「设置」→ 设置页（项目级补齐差异放在这里；复用同一份 detail：切页不重新请求，刷新才拉）——
   buttonByLabel(nodes, '返回看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   assert.equal(titleOf(nodes), 'Vibe Studio')
   nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const beforeDiff = itemCallCount()
-  nodes.find((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined).props.onClick()
+  const beforeSettings = itemCallCount()
+  nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   text = textOf(nodes)
-  assert.equal(titleOf(nodes), '补齐差异')
-  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-studio-workspace-diff'] !== undefined))
-  assert.equal(itemCallCount(), beforeDiff, '进差异子页复用已有 detail，不重新请求')
+  assert.equal(titleOf(nodes), '设置')
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-studio-settings'] !== undefined))
+  assert.equal(itemCallCount(), beforeSettings, '进设置页复用已有 detail，不重新请求')
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === '1'))
   assert.ok(text.includes('将补齐 1 项，已有 1 项会跳过（零覆盖）'))
   assert.ok(text.includes('AGENTS.md'))
@@ -2167,25 +2174,25 @@ console.log('21. 项目工作台（R-28 / v0.19.1 单页 + 差异子页）')
   assert.ok(text.includes('已存在，跳过（零覆盖）'))
   assert.ok(text.includes('已有 .git + 已有 hook'))
   assert.ok(text.includes('计划摘要：digest-detai'))
-  ok('「查看差异」→ 差异子页：只读补齐预览（统计 / 文件树 / manifest 与 git 动作），切页不重复请求')
+  ok('「设置」→ 设置页：项目级只读补齐差异（统计 / 文件树 / manifest 与 git 动作），切页不重复请求')
 
   buttonByLabel(nodes, '刷新').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  assert.equal(itemCallCount(), beforeDiff + 1, '差异子页「刷新」重新只读拉取')
-  assert.equal(titleOf(nodes), '补齐差异')
+  assert.equal(itemCallCount(), beforeSettings + 1, '设置页「刷新」重新只读拉取')
+  assert.equal(titleOf(nodes), '设置')
   buttonByLabel(nodes, '返回工作台').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   assert.equal(titleOf(nodes), '项目工作台')
-  assert.equal(itemCallCount(), beforeDiff + 1, '返回工作台不重新请求')
-  ok('差异子页「刷新」重新只读拉取；「返回工作台」回到单页主页（不重复请求）')
+  assert.equal(itemCallCount(), beforeSettings + 1, '返回工作台不重新请求')
+  ok('设置页「刷新」重新只读拉取；「返回工作台」回到单页主页（不重复请求）')
 
-  nodes.find((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined).props.onClick()
+  nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   buttonByLabel(nodes, '去纳管子页补齐').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   assert.equal(titleOf(nodes), '纳管已有项目')
   assert.equal(fieldByKey(nodes, 'path').props.value, project.path)
-  ok('差异子页「去纳管子页补齐」→ 纳管子页预填路径（写盘仍只发生在确认补齐之后）')
+  ok('设置页「去纳管子页补齐」→ 纳管子页预填路径（写盘仍只发生在确认补齐之后）')
 
   buttonByLabel(nodes, '返回看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
@@ -2196,6 +2203,31 @@ console.log('21. 项目工作台（R-28 / v0.19.1 单页 + 差异子页）')
   assert.equal(titleOf(nodes), '项目工作台')
   assert.equal(itemCallCount(), reopenBefore + 1, '同一项目再次打开应重新只读拉取')
   ok('返回看板 / 重新点开同一项目：重新只读拉取并回到工作台主页')
+
+  // —— 设置页是全局入口：还没打开过项目时给「先打开项目」提示，不请求详情 ——
+  const emptyCalls = []
+  const originalFetchInner = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    emptyCalls.push(url)
+    return originalFetchInner(url, init)
+  }
+  const harnessFresh = createRuntime()
+  const viewFresh = definition.factory(() => harnessFresh.runtime)
+  const hFresh = harnessFresh.runtime.createElement
+  const renderFresh = () => harnessFresh.render(hFresh(viewFresh.__internals.StudioPanel))
+  let nodesFresh = flatten(await settle(harnessFresh, renderFresh))
+  nodesFresh.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
+  nodesFresh = flatten(await settle(harnessFresh, renderFresh))
+  const textFresh = textOf(nodesFresh)
+  assert.equal(titleOf(nodesFresh), '设置')
+  assert.ok(textFresh.includes('还没有选中项目'))
+  assert.ok(nodesFresh.some((node) => node.props !== undefined && node.props['data-vibe-settings-project'] === '0'))
+  assert.equal(emptyCalls.some((url) => url.startsWith(ITEM_URL + '?')), false, '没选中项目时设置页不发详情请求')
+  buttonByLabel(nodesFresh, '返回看板').props.onClick()
+  nodesFresh = flatten(await settle(harnessFresh, renderFresh))
+  assert.equal(titleOf(nodesFresh), 'Vibe Studio')
+  globalThis.fetch = originalFetchInner
+  ok('设置页是全局入口：没打开项目时给提示且不请求详情，「返回看板」回主页')
 
   // —— 渲染 B：状态库未初始化（空态 + 待办空态 + 差异 0 项）——
   globalThis.fetch = async (url) => {
@@ -2228,9 +2260,13 @@ console.log('21. 项目工作台（R-28 / v0.19.1 单页 + 差异子页）')
   assert.ok(textEmpty.includes('状态库还没有初始化'))
   assert.ok(textEmpty.includes('没有待办事项'))
   assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-todos'] !== undefined), false)
-  assert.ok(textEmpty.includes('暂时无法生成补齐计划'))
-  assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined), true)
-  ok('状态库未初始化：主页给「未初始化」空态、待办空态、差异入口仍在（不报错）')
+  assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)
+  nodesEmpty.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
+  nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
+  assert.equal(titleOf(nodesEmpty), '设置')
+  assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
+  assert.ok(textOf(nodesEmpty).includes('host 暂时无法生成补齐计划'))
+  ok('状态库未初始化：主页给「未初始化」空态、待办空态；设置页给「无法生成补齐计划」（不报错）')
 
   // —— 渲染 C：状态库损坏 → 只报 statusError，其余照常 ——
   globalThis.fetch = async (url) => {
@@ -2282,14 +2318,14 @@ console.log('21. 项目工作台（R-28 / v0.19.1 单页 + 差异子页）')
   nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
   assert.ok(textOf(nodesNoPlan).includes('演示插件'))
-  assert.ok(textOf(nodesNoPlan).includes('目标位置必须在配置的项目父目录内。'))
-  nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined).props.onClick()
+  assert.equal(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)
+  nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
   nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
   const textNoPlan = textOf(nodesNoPlan)
-  assert.equal(titleOf(nodesNoPlan), '补齐差异')
+  assert.equal(titleOf(nodesNoPlan), '设置')
   assert.ok(textNoPlan.includes('目标位置必须在配置的项目父目录内。'))
   assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
-  ok('计划不可用（plan=null）：主页给摘要，差异子页原样展示 host warning')
+  ok('计划不可用（plan=null）：主页不展示差异模块，设置页原样展示 host warning')
 
   // —— 渲染 E：切换项目时读取失败 → 错误态 + 刷新 / 重试；重试成功后显示新项目（P1 回归）——
   const otherProject = {
@@ -2356,8 +2392,8 @@ console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')
   const view = definition.factory(() => harness.runtime)
   const internals = view.__internals
 
-  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'home', 'tasks', 'workspace', 'workspace-diff'])
-  ok('projects / tasks 两个能力把六页注册进 kernel（home / create / adopt / workspace / workspace-diff / tasks）')
+  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'home', 'settings', 'tasks', 'workspace'])
+  ok('projects / tasks 两个能力把六页注册进 kernel（home / create / adopt / workspace / settings / tasks）')
 
   internals.registerPage({ id: 'probe-page', render: () => 'probe-render' })
   internals.setDefaultPage('probe-page')
@@ -2452,7 +2488,7 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     assert.equal(caps[1].home, 'tasks')
     assert.equal(model.capabilityOfPage('home').id, 'projects')
     assert.equal(model.capabilityOfPage('workspace').id, 'projects')
-    assert.equal(model.capabilityOfPage('workspace-diff').id, 'projects')
+    assert.equal(model.capabilityOfPage('settings').id, 'projects')
     assert.equal(model.capabilityOfPage('tasks').id, 'tasks')
     assert.equal(model.capabilityOfPage('nope'), null)
     assert.deepEqual(caps.map((cap) => cap.panel), [model.PANEL_KEY, model.TASKS_PANEL_KEY])

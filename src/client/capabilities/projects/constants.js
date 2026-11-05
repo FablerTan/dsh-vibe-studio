@@ -11,8 +11,8 @@ const PAGE_ADOPT = 'adopt'
 // v0.19.0（R-28）：项目详情升级为项目工作台（单页），页面 id 同步改名。
 const PAGE_WORKSPACE = 'workspace'
 
-/** 工作台内的只读差异子页（v0.19.1 起：差异从页内 tab 改为按钮跳转的子页）。 */
-const PAGE_WORKSPACE_DIFF = 'workspace-diff'
+/** 工作台的设置页（v0.19.2 起：面板左下角「设置」按钮打开；项目级低频内容放这里，例如只读补齐差异）。 */
+const PAGE_SETTINGS = 'settings'
 
 /** 项目状态库技能 id（内容资产；工作台据此判断「技能未安装」并给出补齐入口）。 */
 const STATUS_SKILL_ID = 'project-status'

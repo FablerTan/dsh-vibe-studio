@@ -52,12 +52,12 @@ function CapabilityNav(props) {
  * `.vibe-shell` 撑满 main 列并成为定位锚点，内容区（`.vibe-root`）自己滚动，
  * 「设置」按钮是滚动层之外的兄弟节点——常驻面板左下角、不随内容滚走
  * （2026-11-05 用户指定位置：面板内容区左下角，不是应用左栏底部）。
- * 任务面板传 `settings: false`：设置占位只在工作台保留。
+ * 任务面板传 `settings: false`：设置入口只在工作台保留；点击「设置」由组合根注入切页（v0.19.2 起打开设置页）。
  */
 function PanelShell(props) {
   return h('div', { className: 'vibe-shell' },
     props.children,
-    props.settings === false ? null : h(PanelSettingsButton),
+    props.settings === false ? null : h(PanelSettingsButton, { onClick: props.onSettings }),
   )
 }
 
@@ -65,7 +65,7 @@ function PanelShell(props) {
  * 工作台外壳：面板外壳 + 面板内能力导航（当前只有 projects，导航自动隐藏）。
  */
 function StudioFrame(props) {
-  return h(PanelShell, null,
+  return h(PanelShell, { onSettings: props.onSettings },
     h(CapabilityNav, {
       page: props.page,
       capabilities: props.capabilities,
@@ -129,9 +129,9 @@ function StudioPanel() {
     if (target !== '' && target === detailPath) projectDetail.reload()
   }, [detailPath, projectDetail.reload])
 
-  // 工作台主页 → 差异子页（复用同一份 detail，不重新请求）；差异子页 → 返回工作台（也不重新拉取）。
-  const goWorkspaceDiff = useCallback(() => {
-    setPage(PAGE_WORKSPACE_DIFF)
+  // 左下角「设置」→ 设置页（复用同一份 detail，不重新请求；没选项目时给提示）；设置页可返回工作台。
+  const goSettings = useCallback(() => {
+    setPage(PAGE_SETTINGS)
   }, [])
   const backToWorkspace = useCallback(() => {
     setPage(PAGE_WORKSPACE)
@@ -178,7 +178,6 @@ function StudioPanel() {
     onBack: goHome,
     onRescan: reload,
     onAdoptFor: goAdoptFor,
-    onOpenDiff: goWorkspaceDiff,
     onBackWorkspace: backToWorkspace,
   }
   const content = renderPage(page, pageProps)
@@ -187,6 +186,7 @@ function StudioPanel() {
     page,
     capabilities,
     onSelectCapability: selectCapability,
+    onSettings: goSettings,
   }, content)
 }
 
@@ -423,7 +423,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     PAGE_CREATE,
     PAGE_ADOPT,
     PAGE_WORKSPACE,
-    PAGE_WORKSPACE_DIFF,
+    PAGE_SETTINGS,
     STATUS_SKILL_ID,
     // client kernel 页面注册表（R-21）：能力注册 / 渲染 / 默认页
     registerPage,
@@ -527,7 +527,6 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     todoMetaOf,
     todoTextOf,
     statusSkillMissingOf,
-    diffSummaryTextOf,
     normalizeJob,
     appendLines,
     isJobTerminal,
@@ -543,7 +542,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     StudioPanel,
     DashboardPanel,
     WorkspacePanel,
-    WorkspaceDiffPanel,
+    WorkspaceSettingsPanel,
     CreatePanel,
     AdoptPanel,
     PanelIcon,

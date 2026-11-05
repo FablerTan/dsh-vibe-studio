@@ -43,6 +43,9 @@
 > **v0.19.1（R-28 修正）**：工作台收敛为**单页**（状态 / 事实 / 待办同屏），差异改为按钮进入的只读子页；
 > `workspace-panel.js` 内新增 `WorkspaceDiffPanel` 与页面 id `workspace-diff`（同一能力内的第二个页面），
 > 页面注册总数 5 → 6；host / 契约 / 存储零改动。提案：[0023](changes/0023-workspace-single-page.md)。
+> **v0.19.2（R-28 修正 2）**：补齐差异从工作台主页移入**设置页**（页面 id `workspace-diff` → `settings`）；
+> `kernel/ui.js` 的设置按钮接 `onClick`（组合根注入切页），`WorkspaceDiffPanel` → `WorkspaceSettingsPanel`；
+> host / 契约零改动。提案：[0024](changes/0024-settings-page-diff.md)。
 > **v0.18.0（R-27 / 路径 A）**：client 座位从「一个工作台面板」扩为「工作台 / 任务两块面板」——
 > `sidebar.panellist` 两个入口（`vibe-studio` / `vibe-studio-tasks`）+ 同名 `main` key；
 > `app.js` 抽出 `PanelShell` / 新增 `TasksPanel`（装配层取 `useDashboard` 项目清单 + 任务页渲染），
@@ -105,7 +108,7 @@ dsh-vibe-studio/
 │   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
 │   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力 / 派单调度 / 工作台读面（96 项断言）
-│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（145 项断言，含项目工作台三 tab / 双面板座位 / 任务看板 / 派单展示与轮询）
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（146 项断言，含项目工作台单页 / 设置页 / 双面板座位 / 任务看板 / 派单展示与轮询）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore
@@ -211,6 +214,9 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
    `workspace-diff` 只读子页（`WorkspaceDiffPanel`）；两页共用同一份 detail，切页不重复请求；
    页面注册 5 → 6（projects 五页：home / create / adopt / workspace / workspace-diff；tasks 一页）。
    提案：[0023](changes/0023-workspace-single-page.md)。
+10. **v0.19.2 已落地（R-28 修正 2，2026-11-05）**：补齐差异从工作台主页移入「设置」按钮打开的
+    `settings` 设置页（`WorkspaceSettingsPanel`）；`kernel/ui.js` 的设置按钮接 `onClick`（组合根注入切页，缺省空实现）；
+    host / 契约 / 存储零改动。提案：[0024](changes/0024-settings-page-diff.md)。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 

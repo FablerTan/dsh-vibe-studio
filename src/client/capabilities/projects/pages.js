@@ -38,22 +38,22 @@ const PROJECT_PAGES = [
     }),
   },
   {
-    // v0.19.0（R-28）：详情子页升级为项目工作台（概览 / 待办 / 差异），页面 id 同步改为 workspace。
+    // v0.19.0（R-28）：详情子页升级为项目工作台（单页）；v0.19.1 起去掉页内 tab。
     id: PAGE_WORKSPACE,
     render: (props) => h(WorkspacePanel, {
       detail: props.detail,
       templates: props.templates,
       onBack: props.onBack,
       onAdopt: props.onAdoptFor,
-      onOpenDiff: props.onOpenDiff,
     }),
   },
   {
-    // v0.19.1（R-28 修正）：差异从页内 tab 改为按钮跳转的只读子页（与创建 / 纳管子页同级）。
-    id: PAGE_WORKSPACE_DIFF,
-    render: (props) => h(WorkspaceDiffPanel, {
+    // v0.19.2（R-28 修正）：面板左下角「设置」打开的设置页；项目级低频内容（补齐差异）放这里。
+    id: PAGE_SETTINGS,
+    render: (props) => h(WorkspaceSettingsPanel, {
       detail: props.detail,
       onAdopt: props.onAdoptFor,
+      onBackHome: props.onBack,
       onBackWorkspace: props.onBackWorkspace,
     }),
   },
@@ -70,5 +70,5 @@ registerCapability({
   order: 10,
   panel: PANEL_KEY,
   home: PAGE_HOME,
-  pages: [PAGE_HOME, PAGE_CREATE, PAGE_ADOPT, PAGE_WORKSPACE, PAGE_WORKSPACE_DIFF],
+  pages: [PAGE_HOME, PAGE_CREATE, PAGE_ADOPT, PAGE_WORKSPACE, PAGE_SETTINGS],
 })

@@ -223,23 +223,26 @@ function Toggle(props) {
 }
 
 /**
- * 工作台面板左下角的「设置」入口（v0.14.0 占位）。
+ * 工作台面板左下角的「设置」入口（v0.14.0 占位；v0.19.2 起打开设置页）。
  *
  * 由组合根的外壳（`.vibe-shell`）绝对定位在**面板内容区左下角**（不是应用左栏底部）：
- * 图标 + 「设置」文字、无边框的安静按钮，hover 才出底色。**本版不打开任何内容**——
- * 用户明确「暂时只是个占位，不添加内容」，所以 click 是空操作，等后续设置子页接入。
+ * 图标 + 「设置」文字、无边框的安静按钮，hover 才出底色。
+ * 点击切到工作台的设置页（项目级低频内容，例如只读补齐差异）；onClick 由组合根注入，
+ * 组件本身不取数、不切页。
  */
-function PanelSettingsButton() {
+function PanelSettingsButton(props) {
+  // 缺回调时用空实现：按钮始终可点（不打开设置页就静默），最多降级不抛。
+  const onClick = props !== null && typeof props === 'object' && typeof props.onClick === 'function'
+    ? props.onClick
+    : () => {}
   return h('div', { className: 'vibe-settings-dock', 'data-vibe-settings-dock': '' },
     h('button', {
       type: 'button',
       className: 'vibe-settings-btn',
       'data-vibe-settings': '',
-      title: '设置（占位：内容后续接入）',
+      title: '打开设置',
       'aria-label': '设置',
-      onClick() {
-        /* 占位：v0.14.0 不打开设置内容（用户指定「暂时只是个占位」）。 */
-      },
+      onClick,
     }, h(Icon, { name: 'settings' }), '设置'),
   )
 }
