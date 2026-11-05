@@ -385,13 +385,13 @@
         "scanCoverage",
         "modulesPathOf"
       ],
-      "guard": "缺文件=未初始化不是错误；坏文件 / schema 不支持只给 modulesError；单条单元非法只跳过那条；扫描不跟随符号链接、超上限置 truncated",
+      "guard": "缺文件=未初始化不是错误；坏文件 / schema 不支持只给 modulesError；单条单元非法只跳过那条；扫描不跟随符号链接、跳过依赖与产物目录（含 lib）、台账 exclude 的路径不进覆盖率分母、超上限置 truncated",
       "constraints": [
         "INV-1",
         "INV-3",
         "INV-5"
       ],
-      "updatedIn": "0.23.0",
+      "updatedIn": "0.23.2",
       "keywords": [
         "功能台账",
         "模块清单",
@@ -401,7 +401,9 @@
         "上限",
         "modules.json",
         "依赖关系",
-        "功能图"
+        "功能图",
+        "exclude",
+        "排除"
       ]
     },
     {

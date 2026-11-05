@@ -1969,6 +1969,17 @@ console.log('17. 项目功能台账（R-29 / v0.23.0 / 提案 0028）')
   assert.equal(modules.coverage.truncated, false)
   ok('覆盖率：entry 与 owns 命中 2 个文件；orphan 未覆盖；node_modules / .git / md 不计入')
 
+  // 3.5) 台账可声明 exclude：不算功能代码的路径既不进分母，也不进未登记清单。
+  await writeFile(ledgerFile, JSON.stringify(ledgerOf({ exclude: ['src/tasks/**'] })), 'utf8')
+  const excludedRead = await call(itemRoute, { url: itemUrlOf(target) })
+  const excludedCoverage = excludedRead.body.value.modules.coverage
+  assert.equal(excludedCoverage.scanned, 2)
+  assert.equal(excludedCoverage.covered, 1)
+  assert.deepEqual(excludedCoverage.uncovered, ['src/orphan.js'])
+  ok('台账 exclude：声明为内容资产 / 生成物的路径不参与覆盖率（分母与清单都不含）')
+
+  await writeFile(ledgerFile, JSON.stringify(ledgerOf({ units: [unitA, unitTasks, { id: 'broken' }] })), 'utf8')
+
   // 4) 符号链接不跟随（只读扫描也不越出项目根）。
   const outside = join(parent, 'outside-code.js')
   await writeFile(outside, 'export const z = 1\n', 'utf8')

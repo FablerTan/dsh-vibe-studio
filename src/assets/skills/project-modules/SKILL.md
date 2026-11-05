@@ -85,6 +85,10 @@ whenToUse: 用户要求「登记功能模块 / 画功能图 / 整理项目结构
 
 一条单元**必填**只有 5 项：`id` / `whenToUse` / `capability` / `kind` / `role`。缺了这几项的那一条会被跳过（其余照常展示），并计入"被跳过"提示。
 
+顶层还可以有一个 `exclude`（字符串数组，可选）：**不算功能代码**的路径——内容资产 / 生成物 / vendored 代码。
+写法与 `owns` 完全相同（`dir/**` / `dir/*.js` / 精确路径），命中这些路径的文件既不计入覆盖率分母，也不进未登记清单。
+典型用法：`"exclude": ["src/assets/**", "vendor/**"]`。**别用它藏掉真正的业务代码**——那只是把指标做漂亮。
+
 ## 3. `owns` 的三种写法（与插件自己的台账同一套语义）
 
 | 写法 | 命中 |
@@ -94,7 +98,7 @@ whenToUse: 用户要求「登记功能模块 / 画功能图 / 整理项目结构
 | `src/tasks/store.js` | 精确文件 |
 
 覆盖率只统计**代码文件**（js / ts / vue / py / go / rs / java / kt / swift / rb / php / cs / c / cpp / sh 等），
-并且跳过 `.git`、`node_modules`、`dist`、`build`、`out`、`coverage`、`.next`、`.nuxt`、`.venv`、`vendor`、`.vibe-studio`。
+并且跳过 `.git`、`node_modules`、`dist`、`build`、`out`、`lib`、`coverage`、`.next`、`.nuxt`、`.venv`、`vendor`、`.vibe-studio`。
 目录过大（> 3000 个代码文件 / 深于 10 层）时只扫一部分，工作台会提示"只扫了前 N 个"。
 **覆盖率不参与任何判定**，只是让你看见"还有多少代码没归到功能单元"。
 

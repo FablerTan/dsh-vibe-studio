@@ -1,0 +1,1135 @@
+{
+  "schema": 1,
+  "revision": 7,
+  "updatedAt": "2026-11-05T18:04:25+08:00",
+  "source": "docs/modules/index.json",
+  "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
+  "exclude": [
+    "src/assets/**"
+  ],
+  "units": [
+    {
+      "id": "session-bridge",
+      "side": "host",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "需要在 host 侧建 DSH 会话、投递 prompt、列会话或订阅会话事件时（交接 / 派单都走它）",
+      "entry": "src/host/kernel/session.js",
+      "owns": [
+        "src/host/kernel/session.js"
+      ],
+      "dependsOn": [
+        "config",
+        "kernel-contract"
+      ],
+      "exports": [
+        "createSession",
+        "promptSession",
+        "listSessions",
+        "subscribeSession"
+      ],
+      "guard": "缺 ctx.sessionController 时返回 null / 降级结果，调用方必须降级而不是抛错",
+      "constraints": [
+        "INV-3",
+        "D23",
+        "D28"
+      ],
+      "keywords": [
+        "会话",
+        "session",
+        "交接",
+        "派单",
+        "prompt"
+      ],
+      "detail": "docs/modules/session-bridge.md",
+      "updatedIn": "0.17.0"
+    },
+    {
+      "id": "job-runner",
+      "side": "host",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要跑一个会写盘的异步长任务并逐行吐日志、支持取消时（脚手架 apply / 外部命令）",
+      "entry": "src/host/kernel/jobs.js",
+      "owns": [
+        "src/host/kernel/jobs.js",
+        "src/host/kernel/job-table.js",
+        "src/host/kernel/log-buffer.js"
+      ],
+      "dependsOn": [
+        "kernel-contract"
+      ],
+      "exports": [
+        "jobs",
+        "createJobId",
+        "logBuffer"
+      ],
+      "guard": "同一时刻只允许一个写入任务；日志只留内存最近 N 行（INV-6 / D7）；job 表不落盘",
+      "constraints": [
+        "INV-6",
+        "D7"
+      ],
+      "keywords": [
+        "任务",
+        "job",
+        "日志",
+        "取消",
+        "异步",
+        "jobId"
+      ],
+      "updatedIn": "0.15.0"
+    },
+    {
+      "id": "store-paths",
+      "side": "host",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要在本机存插件数据（缓存 / 任务库 / 活动审计）或定位数据目录 / 资产根（模板与技能）时",
+      "entry": "src/host/kernel/store.js",
+      "owns": [
+        "src/host/kernel/store.js",
+        "src/host/kernel/paths.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "pathOf",
+        "domainPathOf",
+        "assetsRoot"
+      ],
+      "guard": "本机数据只在 <DSH_HOME 或 ~/.dsh>/storages/<插件名>/ 下；DSH_HOME 缺失时回退 ~/.dsh",
+      "constraints": [
+        "INV-10",
+        "D13",
+        "D17",
+        "D27"
+      ],
+      "keywords": [
+        "存储",
+        "路径",
+        "数据目录",
+        "storages",
+        "DSH_HOME",
+        "缓存",
+        "本机数据"
+      ],
+      "updatedIn": "0.16.0"
+    },
+    {
+      "id": "config",
+      "side": "host",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "adapter",
+      "level": "full",
+      "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions）时",
+      "entry": "src/host/kernel/config.js",
+      "owns": [
+        "src/host/kernel/config.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "normalizeConfig"
+      ],
+      "guard": "配置 schema 由宿主 @deepseek-ai/schemastery 提供，取不到时降级为无 Config；读取走实时 getter",
+      "constraints": [
+        "INV-4",
+        "D21"
+      ],
+      "keywords": [
+        "配置",
+        "config",
+        "schema",
+        "volatile",
+        "项目父目录",
+        "并发上限"
+      ],
+      "updatedIn": "0.17.0"
+    },
+    {
+      "id": "kernel-contract",
+      "side": "host",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "entry",
+      "level": "full",
+      "whenToUse": "要注册新能力、新增 canonical 路由、统一错误信封或请求体解析时",
+      "entry": "src/host/kernel/routes.js",
+      "owns": [
+        "src/host/kernel/capability.js",
+        "src/host/kernel/operations.js",
+        "src/host/kernel/routes.js",
+        "src/host/kernel/http.js",
+        "src/host/kernel/errors.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "createCapabilityRegistry",
+        "createOperationRegistry",
+        "createRouteTable",
+        "mountRoutes",
+        "sendOk",
+        "sendError",
+        "modelError"
+      ],
+      "guard": "异常一律走 { ok:false, error:{ code, message, detail? } }；kernel 不 import 任何 capabilities/**",
+      "constraints": [
+        "INV-3",
+        "INV-7",
+        "D26"
+      ],
+      "keywords": [
+        "路由",
+        "能力注册",
+        "operation",
+        "信封",
+        "错误码",
+        "canonical",
+        "别名",
+        "挂载"
+      ],
+      "updatedIn": "0.15.0"
+    },
+    {
+      "id": "projects-controller",
+      "side": "host",
+      "capability": "projects",
+      "kind": "controller",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时",
+      "entry": "src/host/capabilities/projects/index.js",
+      "owns": [
+        "src/host/capabilities/projects/index.js",
+        "src/host/capabilities/projects/controller/*.js"
+      ],
+      "dependsOn": [
+        "kernel-contract"
+      ],
+      "constraints": [
+        "INV-5",
+        "INV-7"
+      ],
+      "keywords": [
+        "projects",
+        "端点",
+        "operations",
+        "handlers",
+        "描述符"
+      ]
+    },
+    {
+      "id": "project-anchor",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要判断某个目录「是不是被管理的项目」、扫描目录或维护最近项目缓存时",
+      "entry": "src/host/capabilities/projects/model/manifest.js",
+      "owns": [
+        "src/host/capabilities/projects/model/manifest.js",
+        "src/host/capabilities/projects/model/discover.js",
+        "src/host/capabilities/projects/model/recent-store.js"
+      ],
+      "dependsOn": [
+        "store-paths"
+      ],
+      "guard": "唯一锚点是项目内 vibe-studio.json；本机缓存只是发现入口，读不到 manifest 即清理",
+      "constraints": [
+        "INV-10",
+        "D13",
+        "D17"
+      ],
+      "keywords": [
+        "manifest",
+        "发现",
+        "扫描",
+        "候选",
+        "最近项目",
+        "锚点"
+      ]
+    },
+    {
+      "id": "template-engine",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要渲染模板文件、派生通用变量或按落点复制技能包时",
+      "entry": "src/host/capabilities/projects/model/template.js",
+      "owns": [
+        "src/host/capabilities/projects/model/template.js",
+        "src/host/capabilities/projects/model/template-variables.js",
+        "src/host/capabilities/projects/model/skills.js"
+      ],
+      "dependsOn": [
+        "store-paths"
+      ],
+      "guard": "模板差异不进引擎分支，元数据读 template.json；技能文件零覆盖复制，建链失败降级",
+      "constraints": [
+        "INV-1",
+        "D12",
+        "D18",
+        "D19"
+      ],
+      "keywords": [
+        "模板",
+        "template",
+        "变量",
+        "技能",
+        "skills",
+        "复制",
+        "落点"
+      ]
+    },
+    {
+      "id": "scaffold-engine",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要做计划预览、零覆盖执行、幂等校验或 git init / 提交前 hook 时",
+      "entry": "src/host/capabilities/projects/model/plan.js",
+      "owns": [
+        "src/host/capabilities/projects/model/plan.js",
+        "src/host/capabilities/projects/model/apply.js",
+        "src/host/capabilities/projects/model/git.js"
+      ],
+      "dependsOn": [
+        "template-engine",
+        "project-anchor"
+      ],
+      "guard": "plan 零写入；apply 只在用户确认后发生且零覆盖既有文件；缺 subprocess 时 git 步骤降级跳过",
+      "constraints": [
+        "INV-1",
+        "INV-5",
+        "D8",
+        "D11",
+        "D14"
+      ],
+      "keywords": [
+        "计划",
+        "plan",
+        "执行",
+        "apply",
+        "幂等",
+        "零覆盖",
+        "git",
+        "hook"
+      ]
+    },
+    {
+      "id": "handover-copy",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "要生成执行结束后的结构化交接文案（成功 / 失败两种形状）时",
+      "entry": "src/host/capabilities/projects/model/handover.js",
+      "owns": [
+        "src/host/capabilities/projects/model/handover.js"
+      ],
+      "dependsOn": [],
+      "guard": "纯函数，不建会话、不写盘；投递由 session-bridge 负责",
+      "constraints": [
+        "D23"
+      ],
+      "keywords": [
+        "交接",
+        "handover",
+        "文案",
+        "失败阶段",
+        "stderr"
+      ]
+    },
+    {
+      "id": "workspace-read",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "要读项目内 .vibe-studio/status.json 或聚合工作台待办清单时",
+      "entry": "src/host/capabilities/projects/model/status.js",
+      "owns": [
+        "src/host/capabilities/projects/model/status.js",
+        "src/host/capabilities/projects/model/todos.js"
+      ],
+      "dependsOn": [],
+      "guard": "状态库插件只读、永不写；文件缺失 = 未初始化、损坏只给 statusError；缺任务读面时只降级任务项",
+      "constraints": [
+        "INV-1",
+        "D30"
+      ],
+      "keywords": [
+        "状态库",
+        "status",
+        "待办",
+        "todos",
+        "工作台",
+        "风险",
+        "决策"
+      ]
+    },
+    {
+      "id": "project-module-graph",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要读项目功能台账 .vibe-studio/modules.json，或排查覆盖率扫描（扫哪些目录、跳过什么、上限多少、符号链接）时",
+      "entry": "src/host/capabilities/projects/model/modules.js",
+      "owns": [
+        "src/host/capabilities/projects/model/modules.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "readProjectModules",
+        "scanCoverage",
+        "modulesPathOf"
+      ],
+      "guard": "缺文件=未初始化不是错误；坏文件 / schema 不支持只给 modulesError；单条单元非法只跳过那条；扫描不跟随符号链接、跳过依赖与产物目录（含 lib）、台账 exclude 的路径不进覆盖率分母、超上限置 truncated",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-5"
+      ],
+      "keywords": [
+        "功能台账",
+        "模块清单",
+        "覆盖率",
+        "扫描",
+        "目录",
+        "上限",
+        "modules.json",
+        "依赖关系",
+        "功能图",
+        "exclude",
+        "排除"
+      ],
+      "updatedIn": "0.23.2"
+    },
+    {
+      "id": "task-store",
+      "side": "host",
+      "capability": "tasks",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要建 / 改 / 移动 / 软删任务，或处理 revision 冲突时（任务看板与派单的共用底座）",
+      "entry": "src/host/capabilities/tasks/model/task-store.js",
+      "owns": [
+        "src/host/capabilities/tasks/model/task.js",
+        "src/host/capabilities/tasks/model/task-store.js"
+      ],
+      "dependsOn": [
+        "store-paths"
+      ],
+      "exports": [
+        "createTask",
+        "updateTask",
+        "moveTask",
+        "deleteTask",
+        "restoreTask",
+        "listTasks"
+      ],
+      "guard": "落 <DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json（schema 1，不可重建）；坏文件下次写入前备份；CRUD 同步短写、不进 job 表",
+      "constraints": [
+        "INV-10",
+        "D27"
+      ],
+      "keywords": [
+        "任务",
+        "task",
+        "看板",
+        "revision",
+        "软删除",
+        "状态组"
+      ],
+      "detail": "docs/modules/task-store.md",
+      "updatedIn": "0.16.0"
+    },
+    {
+      "id": "task-activity",
+      "side": "host",
+      "capability": "tasks",
+      "kind": "model",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "要给任务操作记一条活动审计（含 reason.kind）时",
+      "entry": "src/host/capabilities/tasks/model/activity.js",
+      "owns": [
+        "src/host/capabilities/tasks/model/activity.js"
+      ],
+      "dependsOn": [],
+      "guard": "审计有上限；只追加不改历史",
+      "constraints": [
+        "D27"
+      ],
+      "keywords": [
+        "活动",
+        "审计",
+        "activity",
+        "时间线",
+        "reason"
+      ]
+    },
+    {
+      "id": "dispatch-scheduler",
+      "side": "host",
+      "capability": "tasks",
+      "kind": "controller",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要让就绪任务自动派单给 DSH 会话执行，或调并发上限 / 同项目互斥 / 失败退避 / 暂停 / 对账时",
+      "entry": "src/host/capabilities/tasks/controller/dispatcher.js",
+      "owns": [
+        "src/host/capabilities/tasks/controller/dispatcher.js",
+        "src/host/capabilities/tasks/controller/tracker.js",
+        "src/host/capabilities/tasks/model/task-brief.js"
+      ],
+      "dependsOn": [
+        "task-store",
+        "session-bridge",
+        "config"
+      ],
+      "guard": "并发默认 3（只数本插件派单的会话）、同项目同时 1 个；失败不改任务、按 30s→5min 退避；缺 sessionController 时任务留就绪并提示",
+      "constraints": [
+        "INV-5",
+        "D28"
+      ],
+      "keywords": [
+        "派单",
+        "调度",
+        "dispatch",
+        "dispatcher",
+        "并发",
+        "退避",
+        "待复核"
+      ]
+    },
+    {
+      "id": "tasks-controller",
+      "side": "host",
+      "capability": "tasks",
+      "kind": "controller",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要给任务能力加 / 改 HTTP 端点（9 条 canonical）或派单操作时",
+      "entry": "src/host/capabilities/tasks/index.js",
+      "owns": [
+        "src/host/capabilities/tasks/index.js",
+        "src/host/capabilities/tasks/controller/handlers.js",
+        "src/host/capabilities/tasks/controller/operations.js"
+      ],
+      "dependsOn": [
+        "kernel-contract",
+        "task-store"
+      ],
+      "guard": "CRUD 无 job；task 相关错误码稳定（409 revision 冲突等）",
+      "constraints": [
+        "INV-7",
+        "D27"
+      ],
+      "keywords": [
+        "tasks",
+        "端点",
+        "handlers",
+        "operations",
+        "canonical"
+      ]
+    },
+    {
+      "id": "page-registry",
+      "side": "client",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "entry",
+      "level": "full",
+      "whenToUse": "要新增 / 改页面（页面 id、切页、页面渲染映射）或排查「某页点不进去」时",
+      "entry": "src/client/kernel/pages.js",
+      "owns": [
+        "src/client/kernel/pages.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "registerPage",
+        "getPage",
+        "listPages"
+      ],
+      "guard": "缺页 / 未注册 → 渲染降级为空，不白屏（INV-3）",
+      "constraints": [
+        "INV-3",
+        "D24"
+      ],
+      "keywords": [
+        "页面",
+        "page",
+        "注册",
+        "切页",
+        "子页",
+        "工作台"
+      ],
+      "detail": "docs/modules/page-registry.md",
+      "updatedIn": "0.19.2"
+    },
+    {
+      "id": "ui-components",
+      "side": "client",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "ui",
+      "level": "full",
+      "whenToUse": "要画徽标 / 图标 / 空态 / 表单控件 / 提示条 / 开关 / 设置按钮时（别自己再造一个）",
+      "entry": "src/client/kernel/ui.js",
+      "owns": [
+        "src/client/kernel/ui.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "Badge",
+        "Icon",
+        "PanelIcon",
+        "EmptyState",
+        "Field",
+        "Select",
+        "NoticeBar",
+        "WarningBar",
+        "ErrorBox",
+        "Toggle",
+        "PanelSettingsButton"
+      ],
+      "guard": "只负责画出来：不取数、不发请求、不读宿主服务；颜色走 theme 的 vibe-* 类名",
+      "constraints": [
+        "INV-4",
+        "D22"
+      ],
+      "keywords": [
+        "组件",
+        "按钮",
+        "空态",
+        "徽标",
+        "表单控件",
+        "提示条",
+        "设置按钮",
+        "图标",
+        "graph"
+      ],
+      "updatedIn": "0.23.1"
+    },
+    {
+      "id": "theme-tokens",
+      "side": "client",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "adapter",
+      "level": "full",
+      "whenToUse": "要加样式、改视觉或排查主题 / 深色模式不生效时",
+      "entry": "src/client/kernel/theme.js",
+      "owns": [
+        "src/client/kernel/theme.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "registerStyleBlock",
+        "ensureTheme"
+      ],
+      "guard": "幂等注入单张 <style data-dsh-vibe-studio-style>；document 缺失 / 注入失败静默跳过",
+      "constraints": [
+        "INV-4",
+        "D22"
+      ],
+      "keywords": [
+        "样式",
+        "主题",
+        "theme",
+        "令牌",
+        "深色",
+        "css",
+        "vibe-"
+      ],
+      "updatedIn": "0.16.0"
+    },
+    {
+      "id": "client-api",
+      "side": "client",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "adapter",
+      "level": "stub",
+      "whenToUse": "要在 client 侧发一个 HTTP 请求、解信封或加新的宿主身份常量时",
+      "entry": "src/client/kernel/api.js",
+      "owns": [
+        "src/client/kernel/api.js",
+        "src/client/kernel/constants.js"
+      ],
+      "dependsOn": [
+        "kernel-contract"
+      ],
+      "guard": "只经 fetch 调 host 路由；非 ok 信封统一转错误态；不读写文件（INV-2）",
+      "constraints": [
+        "INV-2",
+        "INV-3"
+      ],
+      "keywords": [
+        "请求",
+        "信封",
+        "api",
+        "fetch",
+        "路由前缀",
+        "常量"
+      ]
+    },
+    {
+      "id": "client-capability-registry",
+      "side": "client",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要新增能力 / 面板归属，或排查某入口没出现在左栏时",
+      "entry": "src/client/kernel/capabilities.js",
+      "owns": [
+        "src/client/kernel/capabilities.js"
+      ],
+      "dependsOn": [],
+      "guard": "能力之间零 import，只经 kernel；单能力面板不渲染能力导航",
+      "constraints": [
+        "D26",
+        "D29"
+      ],
+      "keywords": [
+        "能力",
+        "capability",
+        "面板",
+        "panel",
+        "左栏",
+        "座位"
+      ]
+    },
+    {
+      "id": "projects-client-pages",
+      "side": "client",
+      "capability": "projects",
+      "kind": "view",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要加 / 改工作台里的项目页面、改页面 id 或 canonical 路由常量时",
+      "entry": "src/client/capabilities/projects/pages.js",
+      "owns": [
+        "src/client/capabilities/projects/constants.js",
+        "src/client/capabilities/projects/pages.js"
+      ],
+      "dependsOn": [
+        "page-registry",
+        "projects-client-views"
+      ],
+      "guard": "页面 id 只在工作台面板内分页用，左栏仍是一个「工作台」入口；client 只走 canonical 路径，旧 alias 留给 host",
+      "constraints": [
+        "INV-2",
+        "D16"
+      ],
+      "keywords": [
+        "页面",
+        "页面 id",
+        "路由常量",
+        "注册",
+        "pages",
+        "canonical"
+      ]
+    },
+    {
+      "id": "projects-board",
+      "side": "client",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要在主页看板列出项目、改项目状态文案 / 色调，或处理清单读取失败与刷新时",
+      "entry": "src/client/capabilities/projects/model/projects.js",
+      "owns": [
+        "src/client/capabilities/projects/model/projects.js",
+        "src/client/capabilities/projects/viewmodel/use-dashboard.js"
+      ],
+      "dependsOn": [
+        "client-api"
+      ],
+      "exports": [
+        "normalizeProjects",
+        "fetchProjects",
+        "stateMeta",
+        "useDashboard"
+      ],
+      "guard": "坏条目跳过，不让一张坏卡拖垮整板；刷新保留旧数据（refreshing）不闪屏；取不到 host 走空态 / 错误态",
+      "constraints": [
+        "INV-1",
+        "INV-2"
+      ],
+      "keywords": [
+        "看板",
+        "项目清单",
+        "项目列表",
+        "状态文案",
+        "刷新",
+        "dashboard"
+      ],
+      "updatedIn": "0.15.0"
+    },
+    {
+      "id": "projects-wizard",
+      "side": "client",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要做创建 / 纳管向导（表单必填 → 计划预览 → 执行日志 → 完成交接），或加一种新的项目流程时",
+      "entry": "src/client/capabilities/projects/viewmodel/use-create-wizard.js",
+      "owns": [
+        "src/client/capabilities/projects/model/create-form.js",
+        "src/client/capabilities/projects/model/adopt-form.js",
+        "src/client/capabilities/projects/model/plan-preview.js",
+        "src/client/capabilities/projects/model/job.js",
+        "src/client/capabilities/projects/model/handover.js",
+        "src/client/capabilities/projects/viewmodel/job-tracker.js",
+        "src/client/capabilities/projects/viewmodel/use-create-wizard.js",
+        "src/client/capabilities/projects/viewmodel/use-adopt-wizard.js"
+      ],
+      "dependsOn": [
+        "client-api"
+      ],
+      "exports": [
+        "useCreateWizard",
+        "useAdoptWizard",
+        "trackJob",
+        "normalizePlan",
+        "planRows",
+        "startRun",
+        "fetchJobState",
+        "formIssuesOf",
+        "adoptIssuesOf",
+        "normalizeHandover",
+        "wizardStepOf"
+      ],
+      "guard": "只有用户点「生成计划 / 确认执行」才发写请求（INV-5）；轮询统一走 trackJob，token 失效即丢结果；旧 host 不发 handover 就不显示",
+      "constraints": [
+        "INV-1",
+        "INV-5",
+        "INV-6"
+      ],
+      "keywords": [
+        "创建向导",
+        "纳管向导",
+        "表单校验",
+        "计划预览",
+        "执行日志",
+        "job 轮询",
+        "交接"
+      ],
+      "updatedIn": "0.19.0"
+    },
+    {
+      "id": "projects-workspace",
+      "side": "client",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要做项目详情 / 工作台（状态库健康度、待办清单、设置页只读差异、功能图分组与覆盖率展示口径）时",
+      "entry": "src/client/capabilities/projects/model/project-detail.js",
+      "owns": [
+        "src/client/capabilities/projects/model/project-detail.js",
+        "src/client/capabilities/projects/model/project-status.js",
+        "src/client/capabilities/projects/viewmodel/use-project-detail.js",
+        "src/client/capabilities/projects/model/project-modules.js"
+      ],
+      "dependsOn": [
+        "client-api"
+      ],
+      "exports": [
+        "normalizeProjectDetail",
+        "fetchProjectDetail",
+        "normalizeProjectStatus",
+        "normalizeProjectTodos",
+        "statusHealthMeta",
+        "todoTextOf",
+        "useProjectDetail",
+        "modulesGroupsOf",
+        "modulesStatsTextOf",
+        "modulesCoverageTextOf",
+        "modulesFreshnessOf",
+        "modulesSummaryOf",
+        "modulesDependentsOf"
+      ],
+      "guard": "待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；路径一变就丢弃旧 detail",
+      "constraints": [
+        "INV-1",
+        "INV-2"
+      ],
+      "keywords": [
+        "详情",
+        "工作台",
+        "状态库",
+        "待办",
+        "健康度",
+        "设置页",
+        "差异",
+        "功能图",
+        "覆盖率",
+        "模块分组"
+      ],
+      "updatedIn": "0.23.1"
+    },
+    {
+      "id": "projects-config-card",
+      "side": "client",
+      "capability": "projects",
+      "kind": "model",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "要在「插件」页读写本 bundle 配置（项目父目录 / 自动派单 / 并发上限）时",
+      "entry": "src/client/capabilities/projects/model/settings-form.js",
+      "owns": [
+        "src/client/capabilities/projects/model/settings-form.js"
+      ],
+      "dependsOn": [],
+      "guard": "只做纯函数：取值 / 校验 / 写操作形状；写盘与重载交给宿主设置服务（INV-2）",
+      "constraints": [
+        "INV-2",
+        "D21"
+      ],
+      "keywords": [
+        "配置卡片",
+        "projectParent",
+        "插件页",
+        "configForms",
+        "配置"
+      ]
+    },
+    {
+      "id": "projects-client-views",
+      "side": "client",
+      "capability": "projects",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要改项目相关界面的布局 / 文案 / 交互呈现（含功能图页的分栏 / 卡片 / 选中详情），或调本项目样式块时",
+      "entry": "src/client/capabilities/projects/view/workspace-panel.js",
+      "owns": [
+        "src/client/capabilities/projects/view/*.js"
+      ],
+      "dependsOn": [
+        "ui-components",
+        "theme-tokens"
+      ],
+      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色",
+      "constraints": [
+        "INV-2",
+        "INV-4",
+        "D22"
+      ],
+      "keywords": [
+        "界面",
+        "页面",
+        "布局",
+        "文案",
+        "交互",
+        "样式块",
+        "css",
+        "vibe-"
+      ],
+      "updatedIn": "0.23.1"
+    },
+    {
+      "id": "tasks-client-pages",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要加 / 改任务页面、改任务页 id、canonical 路径或看板中文文案时",
+      "entry": "src/client/capabilities/tasks/pages.js",
+      "owns": [
+        "src/client/capabilities/tasks/constants.js",
+        "src/client/capabilities/tasks/pages.js"
+      ],
+      "dependsOn": [
+        "page-registry",
+        "tasks-client-views"
+      ],
+      "guard": "列的显示顺序 / 中文文案在 client，状态组合法性在 host（INV-1）；client 只做未知值回落",
+      "constraints": [
+        "INV-1"
+      ],
+      "keywords": [
+        "任务页",
+        "路径常量",
+        "看板文案",
+        "注册",
+        "canonical"
+      ]
+    },
+    {
+      "id": "tasks-domain",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "model",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "要改任务领域派生（状态组 / 列归属 / 优先级排序 / 派单态 / 活动归一）时",
+      "entry": "src/client/capabilities/tasks/model/task.js",
+      "owns": [
+        "src/client/capabilities/tasks/model/task.js"
+      ],
+      "dependsOn": [],
+      "guard": "只做归一与派生，不做枚举校验（判定在 host）；未知状态 / 优先级回落，不抛错",
+      "constraints": [
+        "INV-1",
+        "D27"
+      ],
+      "keywords": [
+        "任务派生",
+        "状态组",
+        "看板列",
+        "优先级",
+        "派单态",
+        "活动"
+      ]
+    },
+    {
+      "id": "tasks-board-state",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "viewmodel",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要给任务看板接读面与动作（建卡 / 移动 / 软删 / 派单 / 5s 轮询）时",
+      "entry": "src/client/capabilities/tasks/viewmodel/use-tasks.js",
+      "owns": [
+        "src/client/capabilities/tasks/model/task-api.js",
+        "src/client/capabilities/tasks/viewmodel/use-tasks.js"
+      ],
+      "dependsOn": [
+        "client-api",
+        "tasks-domain"
+      ],
+      "guard": "改任务一律带 revision；409 / STORE_STALE / 网络失败 → 重拉 list 并给提示；document.hidden 时不轮询",
+      "constraints": [
+        "INV-2",
+        "D27"
+      ],
+      "keywords": [
+        "任务读面",
+        "看板状态",
+        "轮询",
+        "revision",
+        "409",
+        "派单"
+      ]
+    },
+    {
+      "id": "tasks-client-views",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要改任务看板 / 卡片 / 抽屉 / 拖拽 / 派单进度条（含暂停按钮）的界面或本项目样式块时",
+      "entry": "src/client/capabilities/tasks/view/task-board-panel.js",
+      "owns": [
+        "src/client/capabilities/tasks/view/*.js"
+      ],
+      "dependsOn": [
+        "ui-components",
+        "theme-tokens"
+      ],
+      "guard": "View 不取数；拖拽 drop 复用既有 move，不新写状态机；样式块只经 registerStyleBlock 注册",
+      "constraints": [
+        "INV-2",
+        "INV-4",
+        "D22"
+      ],
+      "keywords": [
+        "看板",
+        "卡片",
+        "抽屉",
+        "拖拽",
+        "派单条",
+        "派单进度",
+        "暂停按钮",
+        "任务界面",
+        "样式块",
+        "css"
+      ]
+    },
+    {
+      "id": "host-composition-root",
+      "side": "host",
+      "capability": "kernel",
+      "kind": "controller",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要装配 host 插件（apply / Config / teardown）或改 host 侧启动流程时",
+      "entry": "src/index.js",
+      "owns": [
+        "src/index.js"
+      ],
+      "dependsOn": [
+        "kernel-contract",
+        "config"
+      ],
+      "guard": "只做装配、不堆业务；取不到服务 / slot 时静默返回，绝不 crash boot（INV-3）",
+      "constraints": [
+        "INV-3",
+        "D26"
+      ],
+      "keywords": [
+        "组合根",
+        "apply",
+        "入口",
+        "装配",
+        "index"
+      ]
+    },
+    {
+      "id": "client-composition-root",
+      "side": "client",
+      "capability": "kernel",
+      "kind": "controller",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要注册面板座位（main / sidebar.panellist）、装配页面渲染或注入 openSession 时",
+      "entry": "src/client/app.js",
+      "owns": [
+        "src/client/app.js"
+      ],
+      "dependsOn": [
+        "page-registry",
+        "client-capability-registry",
+        "ui-components"
+      ],
+      "guard": "双面板双注册；缺 slot / 缺服务静默降级；页面状态不进左栏座位",
+      "constraints": [
+        "INV-3",
+        "D29"
+      ],
+      "keywords": [
+        "组合根",
+        "面板",
+        "座位",
+        "main",
+        "panellist",
+        "app"
+      ]
+    }
+  ]
+}

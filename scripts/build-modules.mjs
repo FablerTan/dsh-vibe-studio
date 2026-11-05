@@ -20,11 +20,14 @@
  *   node scripts/build-modules.mjs            # 校验（只读）
  *   node scripts/build-modules.mjs --check    # 同上（显式语义，供 pnpm check 调用）
  *   node scripts/build-modules.mjs --json     # 校验后输出展开结果（供渲染 / 工具消费）
+ *   node scripts/build-modules.mjs --emit-project [--stdout]  # 派生项目侧台账 .vibe-studio/modules.json
  *
- * 零第三方依赖；只读，不写盘。
+ * 零第三方依赖。**默认只读**；唯一的写盘路径是显式传 `--emit-project`（把本插件的台账投影成
+ * 项目侧台账，供「功能图」页演示 / 自检），其余模式一律不写盘。
  */
 
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -101,13 +104,75 @@ function mainlineConstraintIds() {
   return ids
 }
 
+/**
+ * 派生项目侧台账（`.vibe-studio/modules.json`）：把本插件的台账**投影**成项目侧形状，
+ * 好让「功能图」页在本仓库自己身上也能看到东西（演示 / 自检用）。
+ *
+ * 为什么是派生而不是手写：本仓库的事实源只有 `docs/modules/index.json` 一份；
+ * 手写第二份 = 两份真相（INV-10 的精神）。`source` 字段标明来源，便于将来加漂移检查。
+ *
+ * `updatedAt` / `revision` 取 git（台账文件最后一次提交时间 / 提交次数），保证同一份源码
+ * 派生出逐字节相同的结果——不会因为"跑一次就变"而脏工作区。
+ */
+function emitProjectLedger(units, opts) {
+  const git = (args) => {
+    const res = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
+    return res.status === 0 ? res.stdout.trim() : ''
+  }
+  const updatedAt = git(['log', '-1', '--format=%cI', '--', INDEX_FILE])
+  const revision = Number.parseInt(git(['rev-list', '--count', 'HEAD', '--', INDEX_FILE]), 10)
+  if (updatedAt === '') {
+    fail(['派生项目台账需要 git 历史（读不到 ' + INDEX_FILE + ' 的最后提交时间）'])
+  }
+  const doc = {
+    schema: 1,
+    revision: Number.isSafeInteger(revision) && revision > 0 ? revision : 1,
+    updatedAt,
+    source: INDEX_FILE,
+    note: '本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。',
+    // 内容资产（模板 / 技能文本）不是功能单元，别让它们拉低覆盖率（D12）。
+    // `scripts/**` 故意不排除：门禁脚本是真实代码，本来就该出现在「未登记」清单里。
+    exclude: ['src/assets/**'],
+    units: units.map((unit) => {
+      const out = {
+        id: unit.id,
+        side: unit.side,
+        capability: unit.capability,
+        kind: unit.kind,
+        role: unit.role,
+        level: unit.level ?? 'full',
+        whenToUse: unit.whenToUse,
+        entry: unit.entry,
+        owns: unit.owns,
+        dependsOn: unit.dependsOn ?? [],
+      }
+      if (unit.exports !== undefined) out.exports = unit.exports
+      if (unit.guard !== undefined) out.guard = unit.guard
+      if (unit.constraints !== undefined) out.constraints = unit.constraints
+      if (unit.keywords !== undefined) out.keywords = unit.keywords
+      if (unit.detail !== undefined) out.detail = unit.detail
+      if (unit.updatedIn !== undefined) out.updatedIn = unit.updatedIn
+      return out
+    }),
+  }
+  const text = JSON.stringify(doc, null, 2) + '\n'
+  if (opts.stdout) {
+    process.stdout.write(text)
+    return
+  }
+  const target = resolve(ROOT, '.vibe-studio/modules.json')
+  mkdirSync(resolve(ROOT, '.vibe-studio'), { recursive: true })
+  writeFileSync(target, text, 'utf8')
+  console.log(`✔ 已派生项目台账 .vibe-studio/modules.json（${doc.units.length} 条单元，revision ${doc.revision}）`)
+}
+
 function main() {
   const argv = process.argv.slice(2)
-  const opts = { json: argv.includes('--json') }
+  const opts = { json: argv.includes('--json'), emitProject: argv.includes('--emit-project'), stdout: argv.includes('--stdout') }
   for (const arg of argv) {
-    if (arg === '--check' || arg === '--json') continue
+    if (arg === '--check' || arg === '--json' || arg === '--emit-project' || arg === '--stdout') continue
     if (arg === '-h' || arg === '--help') {
-      console.log('用法：node scripts/build-modules.mjs [--check] [--json]')
+      console.log('用法：node scripts/build-modules.mjs [--check] [--json] [--emit-project [--stdout]]')
       process.exit(0)
     }
     fail([`未知参数：${arg}`])
@@ -238,6 +303,11 @@ function main() {
       `详解 md 覆盖 ${withDetail} 条 < 基线 ${DETAIL_BASELINE}（棘轮只许上升）`,
       '要么把 detail 指向的 md 找回来，要么把 DETAIL_BASELINE 下调并写明理由。',
     ])
+  }
+
+  if (opts.emitProject) {
+    emitProjectLedger(expanded, opts)
+    return
   }
 
   if (opts.json) {

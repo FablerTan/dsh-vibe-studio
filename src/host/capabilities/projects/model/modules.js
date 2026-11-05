@@ -46,7 +46,7 @@ const ROLES = ['entry', 'service', 'adapter', 'pure', 'ui']
 
 /** 扫描时跳过的目录（依赖 / 产物 / 缓存 / 自身数据都不算"项目的功能代码"）。 */
 const SKIP_DIRS = new Set([
-  '.git', 'node_modules', 'dist', 'build', 'out', 'coverage',
+  '.git', 'node_modules', 'dist', 'build', 'out', 'lib', 'coverage',
   '.next', '.nuxt', '.venv', 'vendor', '.vibe-studio',
 ])
 
@@ -108,17 +108,8 @@ function pathPatternOf(value) {
  *  - `dir/*.js` → 该目录**一层**里的 `.js` 文件；
  *  - 其它       → 精确文件。
  */
-function matcherOf(unit) {
-  const patterns = []
-  if (Array.isArray(unit.owns)) {
-    for (const raw of unit.owns) {
-      const pattern = pathPatternOf(raw)
-      if (pattern !== '') patterns.push(pattern)
-    }
-  }
-  const entry = pathPatternOf(unit.entry)
-  if (entry !== '') patterns.push(entry)
-  if (patterns.length === 0) return null
+function matcherForPatterns(patterns) {
+  if (!Array.isArray(patterns) || patterns.length === 0) return null
   return (rel) => {
     for (const pattern of patterns) {
       if (pattern.endsWith('/**')) {
@@ -137,6 +128,20 @@ function matcherOf(unit) {
     }
     return false
   }
+}
+
+/** 一条单元的覆盖判定：`owns` + `entry` 合起来算它「拥有」的文件。 */
+function matcherOf(unit) {
+  const patterns = []
+  if (Array.isArray(unit.owns)) {
+    for (const raw of unit.owns) {
+      const pattern = pathPatternOf(raw)
+      if (pattern !== '') patterns.push(pattern)
+    }
+  }
+  const entry = pathPatternOf(unit.entry)
+  if (entry !== '') patterns.push(entry)
+  return matcherForPatterns(patterns)
 }
 
 /** 单条单元归一；非法（缺 id / whenToUse / 枚举）返回 null，由调用方计 skipped。 */
@@ -189,6 +194,8 @@ export async function scanCoverage(rootDir, units, options = {}) {
     return empty
   }
   const matchers = (Array.isArray(units) ? units : []).map(matcherOf).filter(Boolean)
+  // 台账可声明「不算功能代码」的路径（内容资产 / 生成物 / vendored 代码），与单元覆盖同一套写法。
+  const excluded = matcherForPatterns((Array.isArray(options.exclude) ? options.exclude : []).map(pathPatternOf).filter((item) => item !== ''))
   let scanned = 0
   let covered = 0
   let uncoveredTotal = 0
@@ -223,12 +230,14 @@ export async function scanCoverage(rootDir, units, options = {}) {
       }
       if (!entry.isFile()) continue
       if (!CODE_EXTENSIONS.has(extname(entry.name).toLowerCase())) continue
+      // 先剔掉台账声明的「不算功能代码」路径，再算扫描数——否则排除项会虚增分母。
+      const rel = relative(root, abs).split(sep).join('/')
+      if (excluded !== null && excluded(rel)) continue
       if (scanned >= maxFiles) {
         truncated = true
         break
       }
       scanned += 1
-      const rel = relative(root, abs).split(sep).join('/')
       if (matchers.length > 0 && matchers.some((match) => match(rel))) {
         covered += 1
         continue
@@ -319,7 +328,8 @@ export async function readProjectModules(dir, options = {}) {
     warnings.push('有 ' + String(skipped) + ' 条单元因缺字段 / 枚举非法被跳过。')
   }
 
-  const coverage = await scanCoverage(dir, units, options)
+  const exclude = Array.isArray(raw.exclude) ? raw.exclude : []
+  const coverage = await scanCoverage(dir, units, { ...options, exclude })
   const edges = units.reduce((sum, unit) => sum + unit.dependsOn.length, 0)
   const full = units.filter((unit) => unit.level === 'full').length
 

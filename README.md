@@ -246,17 +246,19 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 dsh-vibe-studio/
 ├── package.json          # name + main（src/）+ exports.client（lib/client.js）+ dsh.bundle.patch + dsh.client
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
+├── vibe-studio.json      # 项目锚点（v0.23.2 起）：本仓自己也被插件管理（演示项目，见 README「演示项目」）
+├── .vibe-studio/         # 项目内数据（v0.23.0 起）：status.json（AI 判断，project-status）+ modules.json（功能台账，project-modules；本仓由 build-modules --emit-project 派生）
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
 │   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
-│   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover）+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.19.0 待办聚合））
+│   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover）+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.19.0 待办聚合）/ modules（v0.23.0 功能台账 + 只读覆盖率））
 │   │       └── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker）+ model（task / task-brief / task-store / activity）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
 │   │   ├── capabilities/
-│   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view · pages（注册：home / create / adopt / workspace / settings）
+│   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   └── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务两个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules）
@@ -314,6 +316,16 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.23.2**（2026-11-05）：**功能台账的 exclude 契约 + 本仓纳为演示项目**（[0028](docs/changes/0028-project-module-graph.md) 段后补）。
+  ①项目台账新增**可选 `exclude`**（与 `owns` 同一套写法）：声明「不算功能代码」的路径（内容资产 / 生成物 / vendored 代码），
+  既不进覆盖率分母也不进未登记清单——否则模板里的 `.mjs/.ts` 会把覆盖率压得像 bug；
+  ②扫描跳过目录补 `lib`（构建产物，与 dist / build 同类）；
+  ③`build-modules.mjs` 新增 `--emit-project`（唯一写盘路径，默认仍只读）：把插件台账**投影**成
+  `.vibe-studio/modules.json`，`updatedAt` / `revision` 取 git 保证同一源码派生逐字节一致；
+  ④**本仓自己纳为演示项目**：根目录加 `vibe-studio.json` + `.vibe-studio/{status,modules}.json`，
+  工作台与功能图页有了一个真实（且非玩具）的样例：**33 个单元 / 89 个代码文件 / 覆盖率 93%**，
+  未登记的 6 个正好是 `scripts/*.mjs`（门禁脚本，故意不排除，留作「未登记文件」的真实样例）。
+  host 104 → **105** 断言。**实机需重启该 profile 的 GUI**。
 - **v0.23.1**（2026-11-05）：**项目功能图 · 段二（渲染）**（[0028](docs/changes/0028-project-module-graph.md)，
   `R-29` 后半，至此 `R-29` 完成）。工作台主页新增「功能图 · N 个单元 · 覆盖率 X%」入口 → 二级页 `modules`：
   按 **side（host → client）→ capability** 分栏分组、组内按 `role` 排序（entry / service 在前，ui 在后）；

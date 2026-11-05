@@ -20,6 +20,8 @@
 dsh-vibe-studio/
 ├── package.json          # 包元数据；main / exports 指向 src/（接构建后改指 lib/）
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
+├── vibe-studio.json      # 项目锚点：本仓自己也被插件管理（演示项目，v0.23.2 起）
+├── .vibe-studio/         # 项目内数据（插件只读）：status.json（AI 判断）+ modules.json（功能台账，派生）
 ├── src/                  # 手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx) + Config（projectParent / autoDispatch / maxRunningSessions，D21 / D28）
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
@@ -104,6 +106,8 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | `src/host/capabilities/`、`src/client/capabilities/` | 能力纵切模块 | 一个能力一个目录（`<id>/`）；能力之间零 import、只经 kernel；新增能力 = 新目录 + 注册描述符 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
 | `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`，提案状态只写 `changes/` |
+| `.vibe-studio/` | 项目内数据（随项目进 git、**插件只读**） | `status.json`（AI 判断，技能 `project-status`）+ `modules.json`（功能台账，技能 `project-modules`；**本仓这份由 `build-modules.mjs --emit-project` 派生**，事实源仍是 `docs/modules/index.json`）；缺文件 = 未初始化，坏文件只给 `*Error`（v0.23.0 起） |
+| `vibe-studio.json` | 项目锚点（`schema: 1`：id / displayName / template / skills / git / createdAt） | 「被插件管理」的**唯一**判定依据（INV-10）；本仓这份是**演示用**，让工作台能打开自己（v0.23.2 起） |
 | `docs/modules/` | 功能台账与条目详解 | `index.json`（`schema: 1`）是**唯一语义源**，`owns` 覆盖由 `scripts/build-modules.mjs --check` 校验；`retrieval.json` 的用例由 `scripts/eval-modules.mjs` 跑分（hit@1 基线棘轮）；不落第二份生成物；详解只写"怎么用 / 红线"，规则链接回 mainline / 本文件 |
 | `.agents/skills/` | 项目技能 | 一技能一目录 + `SKILL.md`（frontmatter 含 `name` / `description` / `whenToUse`）；技能只放工作约定，不承载实现；新增技能同步 AGENTS.md 目录地图与 README 结构 |
 | `scripts/` | 自检、构建、探针 | 零第三方依赖优先；脚本自身改动也要同步 AGENTS.md 的验收说明 |

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "updatedAt": "2026-11-05T10:02:15.024Z",
+  "stage": "building",
+  "health": "ok",
+  "summary": "v0.23.1：R-29 项目功能图两段已落地（项目内台账 + 覆盖率扫描 + 功能图页），本仓已纳为演示项目。",
+  "focus": "把本仓接进工作台看功能图的真实效果",
+  "next": [
+    "重启 GUI 后验功能图页",
+    "段三：搜索 / 只看 full",
+    "R-23 / R-24 / R-25 待提案"
+  ],
+  "risks": [
+    {
+      "text": "功能图依赖 GUI 重启后加载 v0.23.1 才可见",
+      "level": "medium"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d1",
+      "text": "演示台账由 build-modules --emit-project 派生，不手写第二份",
+      "status": "decided"
+    },
+    {
+      "id": "d2",
+      "text": "scripts/ 故意不进 exclude，留作「未登记文件」的真实样例",
+      "status": "decided"
+    }
+  ]
+}

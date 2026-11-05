@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "dsh-vibe-studio",
+  "displayName": "Vibe Studio（本插件仓库）",
+  "template": "dsh-plugin",
+  "skills": [],
+  "git": {
+    "enabled": true,
+    "hooks": []
+  },
+  "createdAt": "2026-11-05T10:02:15.024Z"
+}

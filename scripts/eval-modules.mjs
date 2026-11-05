@@ -65,21 +65,39 @@ function normalize(text) {
     .replace(/[^\p{Script=Han}a-z0-9]+/gu, '')
 }
 
-/** 二元组集合（中文不分词的零依赖近似）。 */
-function bigrams(text) {
+/**
+ * 二元组集合（中文不分词的零依赖近似），**按字符种类分开**：
+ * 汉字二元组承载"意图"，latin / 数字二元组多为路径与标识符（`.vibe-studio/modules.json` vs
+ * `status.json` 会共享一串 `vibestudio` 前缀，那不代表同义）。分开后按权重合并，避免路径前缀刷分。
+ */
+function bigramsOf(text) {
   const t = normalize(text)
-  const out = new Set()
-  for (let i = 0; i + 2 <= t.length; i += 1) out.add(t.slice(i, i + 2))
-  return out
+  const han = new Set()
+  const latin = new Set()
+  for (let i = 0; i + 2 <= t.length; i += 1) {
+    const gram = t.slice(i, i + 2)
+    if (/^\p{Script=Han}{2}$/u.test(gram)) han.add(gram)
+    else if (!/\p{Script=Han}/u.test(gram)) latin.add(gram)
+  }
+  return { han, latin }
 }
 
-/** 查询词在被检索文本里的覆盖率（0–1）。 */
+/** 汉字二元组权重：意图主要靠中文；latin 只作辅助（路径 / 标识符的偶然重合不该抢排位）。 */
+const HAN_WEIGHT = 0.8
+
+/** 查询词在被检索文本里的覆盖率（0–1）：汉字部分权重更高。 */
 function coverage(queryGrams, text) {
-  if (queryGrams.size === 0) return 0
-  const field = bigrams(text)
-  let hits = 0
-  for (const gram of queryGrams) if (field.has(gram)) hits += 1
-  return hits / queryGrams.size
+  const field = bigramsOf(text)
+  const ratio = (query, target) => {
+    if (query.size === 0) return 0
+    let hits = 0
+    for (const gram of query) if (target.has(gram)) hits += 1
+    return hits / query.size
+  }
+  const han = ratio(queryGrams.han, field.han)
+  const latin = ratio(queryGrams.latin, field.latin)
+  const hanWeight = queryGrams.han.size > 0 && queryGrams.latin.size > 0 ? HAN_WEIGHT : (queryGrams.han.size > 0 ? 1 : 0)
+  return han * hanWeight + latin * (1 - hanWeight)
 }
 
 function scoreOf(queryGrams, unit) {
@@ -93,7 +111,7 @@ function scoreOf(queryGrams, unit) {
 
 /** 按一句查询给全部条目排序。 */
 export function rank(query, units) {
-  const queryGrams = bigrams(query)
+  const queryGrams = bigramsOf(query)
   return units
     .map((unit) => ({ id: unit.id, score: Number(scoreOf(queryGrams, unit).toFixed(4)) }))
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))

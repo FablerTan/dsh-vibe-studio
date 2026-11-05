@@ -23,6 +23,8 @@
 | `src/host/` | v0.15.0 起按能力纵切；v0.16.0 起第二个能力 `tasks`：`kernel/`（capability 注册表 · operations 注册表 · routes 挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` + `domainPathOf`）· config · paths · http · errors · session（会话桥：create + prompt + list + 事件订阅，v0.17.0 起由 R-11 交接泛化））+ `capabilities/projects/`（`index.js` 描述符（canonical 路由 + 旧 URL alias）· `controller/`（handlers · operations · session-handover（薄封装，投递走 kernel 会话桥））· `model/`（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git · status（v0.19.0 状态库只读）· todos（v0.19.0 待办聚合）· modules（v0.23.0 项目功能台账 + 只读覆盖率）））+ `capabilities/tasks/`（`index.js` 9 条 canonical 路由 + 调度器装配 · `controller/`（handlers · operations · dispatcher · tracker）· `model/`（task · task-brief · task-store · activity）） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配（[`docs/structure.md`](./docs/structure.md) §3） |
 | `src/assets/` | 内容资产：`templates/dsh-plugin/` + `templates/obsidian-plugin/`（v0.8.0，均带 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（v0.9.0；v0.19.0 起含内置 `project-status`：维护 `.vibe-studio/status.json`；v0.23.0 起含 `project-modules`：维护 `.vibe-studio/modules.json`——两个技能都适用两个模板） | **非代码**：只放模板与技能文本；随插件分发（`files` 已含 `src/assets/**`）；校验逻辑在引擎，不写在这里（INV-1） |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 从 `src/client/**` 零依赖拼装（v0.6.0 起）；**不手写**，产物随源码提交 |
+| `vibe-studio.json` | 项目锚点（本仓**自己**作为演示项目被插件管理，v0.23.2 起） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |
+| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（功能台账） | **插件只读**；本仓的 `modules.json` 由 `node scripts/build-modules.mjs --emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [`docs/README.md`](./docs/README.md)；新增文档必须在索引登记 |
 | `docs/mainline.md` | **主线与硬约束**：当前状态 / 目标 / INV / 推进顺序 / 决策登记 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由 |
 | `docs/roadmap.md` | **需求账本**：当前状态 / 需求池 / 非目标 / 维护规则 | **需求状态只在这里写**；开工时按顺序登记 `R-<n>` |
@@ -79,7 +81,7 @@
    + `node scripts/check-docs.mjs` + `node scripts/build-modules.mjs --check`。
    probe-host 覆盖 host 数据面与引擎（路由 / 计划 / 执行 / 幂等 / 取消 / 日志 / 路径安全 / 降级）、任务派单
    （并发上限 / 同项目互斥 / 暂停 / 失败退避 / `turn/end` 回流 / 重启对账）与项目工作台读面
-   （状态库只读解析 / 坏文件降级 / 待办聚合与缺任务读面降级 / 功能台账只读解析与覆盖率扫描：通配匹配、跳过依赖与产物目录、不跟随符号链接、上限截断）；
+   （状态库只读解析 / 坏文件降级 / 待办聚合与缺任务读面降级 / 功能台账只读解析与覆盖率扫描：通配匹配、台账 `exclude`、跳过依赖与产物目录、不跟随符号链接、上限截断）；
    probe-client 覆盖 client 注册契约（main.key = panellist.id）/ 信封解析与错误码 / 空态判定 / 缺服务降级，
    并用假 React + 极简 hook 运行器渲染面板，断言卡片 / 空态 / 错误态 / 最近项目标记与完成提示，
    以及创建子页 / 纳管子页 / 项目工作台全流程（工作台含点卡进工作台单页、状态库三态、待办清单、
@@ -129,6 +131,7 @@
 pnpm check                        # 拼装产物 + 语法 + host / client 探针 + 文档配对 / 索引 / 链接 / 版本一致
 node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/client.js，零第三方依赖）
 node scripts/build-modules.mjs --check   # 功能台账：src/**/*.js 是否全部有归属（漏登记即红）
+node scripts/build-modules.mjs --emit-project   # 派生本仓的 .vibe-studio/modules.json（演示台账，唯一写盘路径）
 node scripts/eval-modules.mjs            # 台账检索自测：hit@1 / hit@3 低于基线即红（--verbose 看每条 top3）
 node scripts/probe-host.mjs       # 只跑 host 探针（假 ctx / 假 webServer / 假 subprocess，零联网）
 node scripts/probe-client.mjs     # 只跑 client 探针（假 ModuleLoader / 假 React + hook 运行器，不装真实 React、零联网）

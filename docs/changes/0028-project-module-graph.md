@@ -251,4 +251,28 @@ node scripts/probe-client.mjs   # client 断言增加（见下表）
 **把这条的 expect 补全为两条都算对**，同时**另加一条只认 host 的精确用例**（覆盖率怎么算 / 扫哪些目录），
 而不是把用例删掉或降基线。顺带又暴露出 `project-module-graph.whenToUse` 缺「扫描 / 目录 / 上限」等真实说法，已补。
 
+### 段后补（2026-11-05 · v0.23.2 · 让本仓自己当演示项目）
+
+用户要求「把当前项目加入 vibe studio，用当前项目做演示项目」，落地过程中暴露三处真问题：
+
+1. **内容资产把覆盖率压成假的**：模板目录里的 `.mjs/.ts/.sh` 被当成"未登记的功能代码"。190% 的
+   台账本来就排除 `src/assets/**`（`build-modules` 的 `EXCLUDE_PREFIXES`），但项目侧的扫描看不见这条约定。
+   → 台账新增**顶层可选 `exclude`**（写法与 `owns` 完全一致），命中的路径既不进分母也不进清单；
+   派生脚本为本仓写 `exclude: ["src/assets/**"]`；`scripts/**` **故意不排除**——门禁脚本是真实代码，
+   正好当「未登记文件」的真实样例。
+2. **构建产物也被算进来**：`lib/client.js` 是拼装产物。→ 扫描跳过目录补 `lib`（与 dist / build 同类）。
+3. **本仓需要一份项目侧台账，但不能手写**：手写 = 两份真相。→ `build-modules.mjs` 新增
+   `--emit-project`（**唯一写盘路径**，默认仍只读）把插件台账投影成 `.vibe-studio/modules.json`；
+   `updatedAt` / `revision` 取 git（台账文件最后提交时间 / 提交次数），同一份源码派生逐字节一致，
+   不会"跑一次就脏工作区"；文件里带 `source` 与 `note` 标明来源。
+   顺带修好两个百分比 bug：`exclude` 命中项曾先计入分母（`scanned` 在排除之前自增），
+   以及 `matcherForPatterns` 少了一个闭合括号（`owns` 通配因此静默失效）——都是先被断言抓出来的。
+
+**本仓演示数据**：33 个单元 / 89 个代码文件 / **覆盖率 93%** / 未登记 6 个（全是 `scripts/*.mjs`）。
+根目录加 `vibe-studio.json`（`schema: 1`，`id: dsh-vibe-studio`）+ `.vibe-studio/status.json`（AI 判断）。
+
+**检索自测的连带修正**：给 `project-module-graph` 补 `exclude` 关键词后，一条「status.json 怎么读」的用例
+被它抢了排位——根因是打分把 `.vibe-studio/` 这类 **latin 路径前缀**当成了语义重合。
+→ `eval-modules.mjs` 把二元组按字符种类拆开（汉字权重 0.8），路径前缀不再刷分；基线保持 26/26。
+
 **遗留（不属于本提案）**：`detail` 字段只展示文字、不加载 md 内容；段三（搜索 / 只看 full）未做。
