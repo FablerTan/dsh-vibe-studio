@@ -129,6 +129,20 @@ export function apply(ctx, config) {
             // 能力列表装配：每个能力只声明自己的描述符，组合根不认识其内部结构（R-E）。
             // 单个能力构造失败只 warn，其余能力照常注册（INV-3）。
             capabilities = []
+            // R-28：先建 tasks，再把它的只读 list 作为 readTasks 注入 projects（项目工作台待办）；
+            // 反向依赖不存在（tasks 不认识 projects），缺 tasks 时待办降级为差异 + 决策。
+            let tasksCapability = null
+            try {
+              tasksCapability = createTasksCapability({
+                storage,
+                ctx: routeCtx,
+                config: pluginConfig,
+                sessionControllerOf,
+                warn,
+              })
+            } catch (error) {
+              warn('create tasks capability failed', error)
+            }
             try {
               capabilities.push(createProjectsCapability({
                 routeBase: ROUTE_BASE,
@@ -138,21 +152,12 @@ export function apply(ctx, config) {
                 subprocess,
                 recentStore,
                 sessionControllerOf,
+                readTasks: tasksCapability === null ? undefined : (query) => tasksCapability.operations.list(query),
               }))
             } catch (error) {
               warn('create projects capability failed', error)
             }
-            try {
-              capabilities.push(createTasksCapability({
-                storage,
-                ctx: routeCtx,
-                config: pluginConfig,
-                sessionControllerOf,
-                warn,
-              }))
-            } catch (error) {
-              warn('create tasks capability failed', error)
-            }
+            if (tasksCapability !== null) capabilities.push(tasksCapability)
             // 能力只声明描述符；canonical / alias 路由统一由 kernel 生成并挂载（只挂一次）。
             const registry = createCapabilityRegistry({ warn })
             for (const capability of capabilities) registry.register(capability.descriptor)

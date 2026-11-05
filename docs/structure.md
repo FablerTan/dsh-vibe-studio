@@ -34,6 +34,12 @@
 > `controller/tracker.js`（派单跟踪表，纯内存 + 对账重建）与 `model/task-brief.js`（任务简报纯函数），
 > 路由 7 → 9 条（`handoff` / `dispatch`）；client tasks 新增派单条 / 会话小节 / 5s 轮询，组合根把
 > `uiWorkspace.openSession` 注入任务页 props（与 projects 同一适配）。
+> **v0.19.0（R-28 / 路径 A）**：projects 能力的「详情页」升级为**项目工作台**（页内 概览 / 待办 / 差异 三 tab）——
+> host 新增 `capabilities/projects/model/status.js`（只读解析项目内 `.vibe-studio/status.json`）与
+> `model/todos.js`（待办单一聚合）；`GET /projects/item` 增量返回 `status` / `statusError` / `todos` / `todosError`；
+> 任务读面由**组合根**注入 `readTasks`（projects 不 import tasks 目录）；assets 新增内置技能 `project-status`；
+> client `view/detail-panel.js` → `view/workspace-panel.js`、新增 `model/project-status.js`（展示口径），
+> 页面 id `detail` → `workspace`；不新增能力 / 面板 / 路由。提案：[0022](changes/0022-project-workspace.md)。
 > **v0.18.0（R-27 / 路径 A）**：client 座位从「一个工作台面板」扩为「工作台 / 任务两块面板」——
 > `sidebar.panellist` 两个入口（`vibe-studio` / `vibe-studio-tasks`）+ 同名 `main` key；
 > `app.js` 抽出 `PanelShell` / 新增 `TasksPanel`（装配层取 `useDashboard` 项目清单 + 任务页渲染），
@@ -95,8 +101,8 @@ dsh-vibe-studio/
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
-│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力 / 派单调度（88 项断言）
-│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（139 项断言，含详情子页 / 双面板座位 / 任务看板 / 派单展示与轮询）
+│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力 / 派单调度 / 工作台读面（96 项断言）
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（145 项断言，含项目工作台三 tab / 双面板座位 / 任务看板 / 派单展示与轮询）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore
@@ -129,7 +135,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 - **依赖单向**，禁止逆向 import；层间只经显式导出通信，不 import 别人的内部私有模块。
 - **能力纵切（v0.15.0 起）**：`capabilities/<id>` 只依赖 `kernel` 与宿主服务；能力之间零 import，
   跨能力只经 kernel 注册表 / 事件。加能力 = 新目录 + 向 kernel 注册一份描述符（不改其他能力、不改组合根的 if/else）。
-- **v0.6.0 起强制分层**：client 已有主页 + 创建子页（R-9）+ 纳管子页（R-10）+ 项目详情子页（R-12）四个界面
+- **v0.6.0 起强制分层**：client 已有主页 + 创建子页（R-9）+ 纳管子页（R-10）+ 项目工作台（R-28，原详情子页 R-12）四个界面
   （R-9 触发 §7 第 2.1 条的拆分条件），不再有单文件过渡态；新增视图 / 状态一律按上表落位到 `src/client/**`，并登记到
   `scripts/build-client.mjs` 的 `SOURCES`（漏登记会让新文件静默丢出产物，构建器会直接报错）。
   Model 不碰 React（`grep -rn "react" src/client/capabilities/**/model/` 应为空），View 不取数、不发请求。
@@ -193,6 +199,11 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 7. **v0.18.0 已落地（R-27 / 路径 A，2026-11-05）**：任务页从工作台壳内搬出，左栏新增第二个
    `sidebar.panellist` 入口（`vibe-studio-tasks`）与同名 `main` 面板；`app.js` 双注册 + `PanelShell` / `TasksPanel`；
    `kernel/capabilities.js` 加 `panel` 归属，单能力面板不渲染导航；host / 路由 / 存储零改动。提案：[0021](changes/0021-task-panel-sidebar.md)。
+8. **v0.19.0 已落地（R-28 / 路径 A，2026-11-05）**：project 能力的详情页升级为项目工作台——
+   host `model/status.js` + `model/todos.js`，`GET /projects/item` 增量返回状态库与待办（不新增路由）；
+   任务读面经**组合根**注入（能力之间仍零 import）；assets 新增内置技能 `project-status`；
+   client `view/workspace-panel.js` + `model/project-status.js`，页面 id `detail` → `workspace`。
+   提案：[0022](changes/0022-project-workspace.md)。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 

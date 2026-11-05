@@ -1,7 +1,7 @@
 /**
  * dsh-vibe-studio — client 组合根（装配层）
  *
- * 只做四件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目详情子页 ↔ 任务看板）、
+ * 只做四件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目工作台 ↔ 任务看板）、
  * 壳内能力导航（v0.16.0，来自 kernel 能力注册表）、座位注册、契约导出；
  * 另外给面板套一层外壳（`.vibe-shell`），在**面板内容区左下角**挂「设置」占位按钮（v0.14.0）。
  * 业务逻辑在 model/（纯函数）、viewmodel/（hooks）、view/（组件），本文件不写业务规则
@@ -86,6 +86,8 @@ function StudioPanel() {
   const data = dashboard.state.data
   const configuredParent = data === null || data.parent === null ? '' : data.parent
   const reload = dashboard.reload
+  const templates = data === null || data.templates === undefined ? [] : data.templates
+  const skills = data === null || data.skills === undefined ? [] : data.skills
   // 面板内能力导航数据来自 kernel 注册表：只取工作台这个面板拥有的能力（v0.18.0 / R-27）。
   const capabilities = capabilitiesForPanel(PANEL_KEY)
 
@@ -119,28 +121,30 @@ function StudioPanel() {
   const wizard = useCreateWizard({ configuredParent, onCreated, openSession: openSessionNow })
   const adopt = useAdoptWizard({ onAdopted, openSession: openSessionNow })
 
-  // 点项目卡 → 详情子页；同一项目再次打开时显式刷新（路径没变不会触发 effect）。
-  const openProject = useCallback((path) => {
+  // 点项目卡 → 项目工作台（概览 / 待办 / 差异）；同一项目再次打开时显式刷新（路径没变不会触发 effect）。
+  const openWorkspace = useCallback((path) => {
     const target = asString(path)
     setDetailPath(target)
-    setPage(PAGE_DETAIL)
+    setPage(PAGE_WORKSPACE)
     if (target !== '' && target === detailPath) projectDetail.reload()
   }, [detailPath, projectDetail.reload])
 
-  // 详情页「去纳管子页补齐」：只预填路径并切页，真正的预览 / 写盘仍由纳管子页承担（INV-5）。
-  const goAdoptFor = useCallback((path) => {
-    adopt.reset()
+  // 工作台「去纳管子页补齐 / 补齐技能」：只预填路径（与技能）并切页，真正的预览 / 写盘仍由纳管子页承担（INV-5）。
+  const goAdoptFor = useCallback((path, skillIds) => {
     const target = asString(path)
-    if (target !== '') adopt.setField('path', target)
+    adopt.prefill({ path: target, skills: Array.isArray(skillIds) ? skillIds : [] })
     setHomeNotice('')
     setPage(PAGE_ADOPT)
-  }, [adopt.reset, adopt.setField])
+  }, [adopt.prefill])
 
+  // R-28：新项目默认勾选项目状态技能（只在技能目录里真的有它时预选；用户可取消）。
+  // 依赖用「技能 id 串」而不是每次新建的数组，避免 useCallback 每次渲染都变。
+  const defaultCreateSkillKey = skills.some((skill) => skill.id === STATUS_SKILL_ID) ? STATUS_SKILL_ID : ''
   const goCreate = useCallback(() => {
-    wizard.reset()
+    wizard.reset({ defaultSkills: defaultCreateSkillKey === '' ? [] : [defaultCreateSkillKey] })
     setHomeNotice('')
     setPage(PAGE_CREATE)
-  }, [wizard.reset])
+  }, [wizard.reset, defaultCreateSkillKey])
 
   const goAdopt = useCallback(() => {
     adopt.reset()
@@ -148,8 +152,6 @@ function StudioPanel() {
     setPage(PAGE_ADOPT)
   }, [adopt.reset])
 
-  const templates = data === null || data.templates === undefined ? [] : data.templates
-  const skills = data === null || data.skills === undefined ? [] : data.skills
   // v0.15.0（R-21）：页面渲染走 kernel 页面注册表——projects 能力在 pages.js 注册自己的四页，
   // 这里只组装一次 props（hooks 必须在壳里调用），加能力不再改组合根的 if/else 链。
   const pageProps = {
@@ -162,7 +164,7 @@ function StudioPanel() {
     templates,
     skills,
     configuredParent,
-    onOpen: openProject,
+    onOpen: openWorkspace,
     onCreate: goCreate,
     onAdopt: goAdopt,
     onBack: goHome,
@@ -170,7 +172,7 @@ function StudioPanel() {
     onAdoptFor: goAdoptFor,
   }
   const content = renderPage(page, pageProps)
-    ?? h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openProject })
+    ?? h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openWorkspace })
   return h(StudioFrame, {
     page,
     capabilities,
@@ -410,7 +412,8 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     PAGE_HOME,
     PAGE_CREATE,
     PAGE_ADOPT,
-    PAGE_DETAIL,
+    PAGE_WORKSPACE,
+    STATUS_SKILL_ID,
     // client kernel 页面注册表（R-21）：能力注册 / 渲染 / 默认页
     registerPage,
     setDefaultPage,
@@ -504,6 +507,16 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     manifestGitTextOf,
     templateTextOf,
     fetchProjectDetail,
+    // 项目工作台（R-28）：状态库 / 待办归一化与展示口径（待办口径本身在 host 一处实现）
+    normalizeProjectStatus,
+    normalizeProjectTodos,
+    statusHealthMeta,
+    statusUpdatedText,
+    statusStaleOf,
+    todoMetaOf,
+    todoTextOf,
+    statusSkillMissingOf,
+    WORKSPACE_TABS,
     normalizeJob,
     appendLines,
     isJobTerminal,
@@ -518,7 +531,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     wizardStepOf,
     StudioPanel,
     DashboardPanel,
-    DetailPanel,
+    WorkspacePanel,
     CreatePanel,
     AdoptPanel,
     PanelIcon,

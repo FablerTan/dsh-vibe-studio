@@ -1,7 +1,7 @@
 ---
-status: draft            # draft | approved | done | rejected
+status: done             # draft | approved | done | rejected
 created: 2026-11-05
-approved:                # 用户批准后填写（日期）
+approved: 2026-11-05     # 用户「开工」：选路径 A + §9 默认值
 scope: src/host/capabilities/projects/{controller,model}, src/index.js, src/assets/skills, src/client/capabilities/projects/**, scripts/probe-{host,client}.mjs, docs
 requires: R-28
 issue: 项目详情页只展示 manifest 事实与只读补齐差异，缺「这个项目现在到哪一步、下一步做什么」的统一视角；用户要求把详情升级为项目工作台：AI 维护的状态库 + 统一待办清单 + 差异子页。
@@ -21,7 +21,7 @@ issue: 项目详情页只展示 manifest 事实与只读补齐差异，缺「这
 - **待办聚合归 host**：任务（就绪 / 待复核）+ 差异（`write > 0`）+ 未决决策，由 host 一处算出单一清单；client 只展示（INV-1）。
   任务读面由**装配层**注入 projects 能力（`readTasks`），能力目录之间仍零 import。
 - 差异补齐从详情页正文收进「差异」tab；写盘仍只在纳管子页（INV-5 / D24 不变）。
-- 计划版本 **v0.19.0**；host 探针 88 → 约 100 项、client 探针 139 → 约 150 项（实施时以实际为准）。
+- 版本 **v0.19.0**；实际落地后 host 探针 88 → **96** 项、client 探针 139 → **145** 项。
 
 ## 1. 背景与问题
 
@@ -358,5 +358,31 @@ issue: 项目详情页只展示 manifest 事实与只读补齐差异，缺「这
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**2026-11-05 实施（v0.19.0）**：用户「开工」→ 按路径 A + §9 默认值落地。
+
+- host：新增 `capabilities/projects/model/status.js`（`statusPathOf` / `readProjectStatus`：只读解析
+  `.vibe-studio/status.json`，schema 1 校验 + 逐字段归一化 / 截断，缺文件 = `status: null`、坏文件 = `statusError`，永不抛）
+  与 `model/todos.js`（`buildProjectTodos`：任务待复核 / 就绪 + 差异 + 未决决策，固定排序 + counts）；
+  `controller/operations.js` 的 `project()` 合并 `status` / `statusError` / `todos` / `todosError`，新增可选依赖 `readTasks`；
+  `src/index.js` 先建 tasks 再建 projects，把 `operations.list` 作为 `readTasks` 注入（缺 tasks 时待办降级）。
+- 读面：`GET /projects/item` 增量返回四个字段，**不新增路由**（projects 仍 6 canonical + 4 alias、tasks 9）。
+- assets：新增 `skills/project-status/SKILL.md`（状态库契约 + 写入纪律 + 不写什么），`catalog.json` 归两个模板，
+  `skills/README.md` 区分内置资产与 vendor。
+- client：`constants.js` `PAGE_DETAIL` → `PAGE_WORKSPACE` + `STATUS_SKILL_ID`；新增 `model/project-status.js`
+  （状态库 / 待办归一化、健康度徽标、相对时间、新鲜度、待办文案、技能声明判定）；
+  `model/project-detail.js` 带四个新字段；`view/detail-panel.js` → `view/workspace-panel.js`
+  （页头 + 三 tab + 状态块 + manifest 事实 + 待办清单 + 差异区）；`view/theme.js` 加 workspace 样式块；
+  `pages.js` 注册 `workspace`；`use-adopt-wizard.js` 新增 `prefill`；`use-create-wizard.js` 的 `reset` 支持 `defaultSkills`；
+  `app.js` `openProject` → `openWorkspace`、`goAdoptFor(path, skills)`、创建页默认勾选（技能目录里有时才预选）、
+  `__internals` 导出新组件 / 函数。
+- 探针：host 88 → **96**（无状态库 / 合法状态库 / 超长截断 / 坏 JSON / schema 不支持 / 缺 updatedAt / 待办排序与过滤 /
+  任务完成消失 / 缺 `readTasks` / 任务读面抛错）；client 139 → **145**（工作台 Model、三 tab 渲染与切换、
+  状态库三态、待办清单与计数、技能补齐预填、刷新保留 tab、同项目重开保留 tab / 换项目回概览、
+  plan=null 与读取失败降级、pageIds 改 `workspace`、创建页默认勾选）；`pnpm check` 全绿。
+- 偏差：无（路径 A + 默认值）。实现细节说明两点：
+  1. 「技能未声明」按 **manifest.skills** 判断（只读声明口径，不猜文件系统里有没有副本），
+     因此入口文案是「项目里还没有 project-status 技能」，补齐时路径与技能都预选；
+  2. 同一项目再次点开时保留上次的 tab（换项目才回「概览」）——比每次重置更符合「回来接着看」；
+- 遗留：`.vibe-studio/status.json` 的实际内容由 AI 会话按技能写入，实机验收需要用户在项目里让 DSH 写一份；
+  面板内编辑状态库仍是非目标（另案）。**实机待用户重启该 profile 的 GUI 后按 §8 验收。**
 

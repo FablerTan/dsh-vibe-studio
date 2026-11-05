@@ -84,6 +84,24 @@ function useAdoptWizard(options) {
     setForm(emptyAdoptForm())
   }
 
+  /**
+   * 预填表单（R-28 项目工作台「补齐技能」用）：只填 path / skills，不预览、不写盘（INV-5）。
+   * 预选的技能仍由用户可在纳管子页取消；复制与落点由引擎决定（INV-1）。
+   */
+  function prefill(next) {
+    const value = next !== null && typeof next === 'object' ? next : {}
+    backToForm()
+    const path = asString(value.path).trim()
+    const skills = Array.isArray(value.skills)
+      ? value.skills.filter((item) => typeof item === 'string' && item.trim() !== '')
+      : []
+    setForm({
+      ...emptyAdoptForm(),
+      ...(path === '' ? {} : { path }),
+      ...(skills.length === 0 ? {} : { skills }),
+    })
+  }
+
   /** 只读：读目标目录详情 + 差异计划（GET /project?path=）；不写盘（INV-5）。 */
   async function submitScan() {
     return runScan(normalizeAdoptForm(form))
@@ -216,5 +234,6 @@ function useAdoptWizard(options) {
     cancel,
     backToForm,
     reset,
+    prefill,
   }
 }

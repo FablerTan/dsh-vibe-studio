@@ -5,6 +5,10 @@
 > 壳内能力导航 / 活动审计 / 软删除；`BoardView`、拖拽、外部来源连接器后置（§5.2）。
 > **v0.18.0（R-27）**：任务页搬出工作台，改为左栏独立入口 + 同名 `main` 面板；能力描述符新增 `panel` 归属，
 > 单能力面板不渲染壳内导航（[提案 0021](changes/0021-task-panel-sidebar.md)）。
+> **v0.19.0（R-28）**：projects 能力把「详情页」升级为**项目工作台**（页内 概览 / 待办 / 差异 三 tab），
+> **不新增能力、不新增面板、不新增路由**：状态库（`.vibe-studio/status.json`，AI 维护、插件只读）与待办聚合
+> 落在 projects 的 model 层，任务读面经组合根注入（[提案 0022](changes/0022-project-workspace.md)，见 mainline D30）。
+> 这说明**能力内部的页面可以长成工作台，而「能力 = 面板」的边界不变**：页内 tab 不是新的左栏入口。
 > P0 已按 [changes/0016](changes/0016-capability-kernel-p0.md)（路径 B）落地为 **v0.15.0**：kernel + capabilities 纵切、
 > canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId；当前实际布局以 [structure.md](structure.md) 为准。
 > 本文只回答「能力怎么切、内核给什么契约、什么时候拆包、按什么顺序推进」，不写实现细节；
@@ -125,7 +129,7 @@ src/
 │   │   ├── config.js              # 聚合各能力的 Config 片段
 │   │   └── errors.js
 │   └── capabilities/
-│       ├── projects/              # 现有：看板 / 创建 / 纳管 / 详情（原样搬入）
+│       ├── projects/              # 现有：看板 / 创建 / 纳管 / 项目工作台（v0.19.0 起详情升级为工作台，原样搬入）
 │       ├── tasks/                 # 看板（第一个新能力）
 │       ├── watch/                 # 外部信息 → 提案 → 确认
 │       ├── assets/                # 素材库 + 加工
@@ -176,6 +180,8 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 5. **存储分域**：每能力一个 domain（起步 `<capability>.v1.json`），schema version + 迁移；项目事实仍以 `vibe-studio.json` 为唯一锚点（INV-10），工作台本机库可重建。
 6. **配置聚合**：一个根 `Config`，嵌套各能力 section；密钥走 `ctx.credentials`，不进 config，也不进 manifest。
 7. **UI 按面板归属**（v0.18.0 起）：每个左栏入口 = 一个 `main` 面板 + 该面板拥有的能力；工作台（projects）与任务（tasks）各自独立入口，单能力面板不渲染壳内导航；不抢 single 座；任务详情这类放右栏 `sidebar.right.pane.tab`（open keyed，纯增量）。
+   **v0.19.0 补充**：能力内部可以有页内 tab（项目工作台的 概览 / 待办 / 差异），那是页面内分区、不是新面板；
+   能力之间的只读数据（如工作台读任务待办）经**组合根注入**，能力目录之间仍零 import。
 8. **外部输入不可信**：入站事件带幂等键、重试、审计；外部内容当数据不当指令；确认前不执行写操作。
 9. **能力可禁用**：禁用某能力时 boot 不崩、其余能力照常；每个能力有「禁用态」探针用例。
 10. **拆分阈值 ≥2 条才拆包**（见 §4）；拆包前先有契约与迁移方案，不做「先拆再补契约」。

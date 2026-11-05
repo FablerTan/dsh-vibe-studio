@@ -8,7 +8,11 @@
 const PAGE_HOME = 'home'
 const PAGE_CREATE = 'create'
 const PAGE_ADOPT = 'adopt'
-const PAGE_DETAIL = 'detail'
+// v0.19.0（R-28）：项目详情升级为项目工作台（页内 tab：概览 / 待办 / 差异），页面 id 同步改名。
+const PAGE_WORKSPACE = 'workspace'
+
+/** 项目状态库技能 id（内容资产；工作台据此判断「技能未安装」并给出补齐入口）。 */
+const STATUS_SKILL_ID = 'project-status'
 
 /** 相对 ROUTE_BASE 的 canonical 路径（与 host operation 一一对应）。 */
 const PROJECTS_PATHS = {

@@ -15,7 +15,7 @@ function wizardStepOf(phase) {
 }
 
 /**
- * @param {{ configuredParent?: string, onCreated?: Function, openSession?: Function, fetchImpl?: Function, pollIntervalMs?: number }} [options]
+ * @param {{ configuredParent?: string, onCreated?: Function, openSession?: Function, fetchImpl?: Function, pollIntervalMs?: number, defaultSkills?: string[] }} [options]
  */
 function useCreateWizard(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}
@@ -73,9 +73,20 @@ function useCreateWizard(options) {
     setPhase('form')
   }
 
-  function reset() {
+  /**
+   * 清空表单（回到看板 / 再次进创建页时由组合根调用）。
+   * R-28：可带 defaultSkills（组合根按实时技能目录给，例如 project-status）——新项目默认勾选，
+   * 用户仍可取消；技能不在目录里时不预选，避免提交一个面板上看不见的技能。
+   */
+  function reset(next) {
+    const value = next !== null && typeof next === 'object' ? next : {}
+    const defaultSkills = Array.isArray(value.defaultSkills)
+      ? value.defaultSkills.filter((item) => typeof item === 'string' && item.trim() !== '')
+      : []
     backToForm()
-    setForm(emptyCreateForm())
+    setForm(defaultSkills.length === 0
+      ? emptyCreateForm()
+      : { ...emptyCreateForm(), skills: [...defaultSkills] })
   }
 
   /** 起任务并轮询到终态；token 变化即视为本轮作废（用户返回 / 取消 / 重新提交）。 */

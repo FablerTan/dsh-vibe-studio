@@ -18,6 +18,8 @@ import { isValidId } from '../model/manifest.js'
 import { buildPlan } from '../model/plan.js'
 import { listTemplates } from '../model/template.js'
 import { loadSkillCatalog, skillsRootOf } from '../model/skills.js'
+import { readProjectStatus } from '../model/status.js'
+import { buildProjectTodos } from '../model/todos.js'
 
 const TEMPLATE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 
@@ -53,6 +55,8 @@ export function createOperations(options) {
   const recentStore = options.recentStore
   // 会话交接（R-11）：会话服务懒取（宿主可能晚于路由注册就绪），缺服务时任务照常收尾。
   const handover = createSessionHandover({ sessionControllerOf: options.sessionControllerOf })
+  // 项目工作台（R-28）：任务读面由组合根注入（projects 不 import tasks 目录）；缺省时待办只含差异与决策。
+  const readTasks = typeof options.readTasks === 'function' ? options.readTasks : null
 
   /**
    * 项目清单（只读）。
@@ -82,6 +86,27 @@ export function createOperations(options) {
     return { ...scanned, templates, skills, projects: [...scanned.projects, ...extra] }
   }
 
+  /**
+   * 工作台待办（R-28）：任务读面缺失 / 读失败只降级任务项，差异与决策照常（INV-3）。
+   * 任务读面由组合根注入的 readTasks 提供，本能力不 import tasks 目录（D26 / D30）。
+   */
+  async function todosOf(target, status, plan) {
+    let taskList = null
+    let todosError = ''
+    if (readTasks === null) {
+      todosError = '任务读面不可用（本部署缺 tasks 能力）：待办不含任务项。'
+    } else {
+      try {
+        const listed = await readTasks({ project: target })
+        taskList = Array.isArray(listed?.tasks) ? listed.tasks : []
+      } catch {
+        taskList = null
+        todosError = '任务库读取失败：待办不含任务项。'
+      }
+    }
+    return { todos: buildProjectTodos({ status, plan, taskList }), todosError }
+  }
+
   /** 单项目详情 + 差异计划（只读；模板缺失时返回 plan=null 与 warning，不失败）。 */
   async function project(rawPath, options) {
     const target = assertAbsolutePath(rawPath, 'path')
@@ -101,7 +126,17 @@ export function createOperations(options) {
         ? error.message
         : '无法生成补齐计划。'
     }
-    return { ...found, plan, ...(warning === '' ? {} : { warning }) }
+    // 项目工作台（R-28）：状态库只读 + 待办聚合；两者都降级，不影响元信息与差异预览。
+    const statusRead = await readProjectStatus(target)
+    const workbench = await todosOf(target, statusRead.status, plan)
+    return {
+      ...found,
+      plan,
+      ...(warning === '' ? {} : { warning }),
+      status: statusRead.status,
+      statusError: statusRead.statusError,
+      ...workbench,
+    }
   }
 
   /**

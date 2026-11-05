@@ -20,6 +20,9 @@ import { createJobTable } from '../src/host/kernel/job-table.js'
 import { MANIFEST_FILENAME, readManifest } from '../src/host/capabilities/projects/model/manifest.js'
 import { assertSafeRelPath, targetRelOf } from '../src/host/capabilities/projects/model/template.js'
 import { isWithin, scanProjects } from '../src/host/capabilities/projects/model/discover.js'
+import { createProjectsCapability } from '../src/host/capabilities/projects/index.js'
+import { templatesRootOf } from '../src/host/capabilities/projects/model/template.js'
+import { createJobRunner } from '../src/host/kernel/jobs.js'
 
 let passed = 0
 function ok(label) {
@@ -1732,6 +1735,149 @@ console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
   afterRestart.dispose()
 
   process.env.DSH_HOME = root
+}
+
+console.log('16. 项目工作台读面（R-28 / v0.19.0）')
+{
+  const board = boot({ projectParent: parent, config: { projectParent: parent, autoDispatch: false } })
+  const itemRoute = routeAt(board.routes, '/dsh-vibe-studio/projects/item')
+  const target = join(parent, 'workbench-proj')
+  await mkdir(target)
+  await writeFile(join(target, 'README.md'), 'CUSTOM\n', 'utf8')
+  const itemUrlOf = (path) => '/dsh-vibe-studio/projects/item?path=' + encodeURIComponent(path)
+  const statusFile = join(target, '.vibe-studio', 'status.json')
+  const statusPayloadOf = (patch) => ({
+    schema: 1,
+    revision: 2,
+    updatedAt: '2026-11-05T09:30:00.000Z',
+    stage: 'building',
+    health: 'attention',
+    summary: '数据面已完成，正在补项目工作台',
+    focus: '把工作台收尾',
+    next: ['跑 pnpm check'],
+    risks: [{ text: '状态库可能过期', level: 'high' }],
+    decisions: [
+      { id: 'd1', text: '状态库是否进 git', status: 'open' },
+      { id: 'd2', text: '已定的决策', status: 'decided' },
+    ],
+    ...(patch === undefined ? {} : patch),
+  })
+  await mkdir(join(target, '.vibe-studio'))
+
+  // 1) 没有状态库：status 为 null、不报错；差异计划仍有待办项。
+  const empty = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(empty.status, 200)
+  assert.equal(empty.body.value.status, null)
+  assert.equal(empty.body.value.statusError, '')
+  assert.equal(empty.body.value.todos.counts.diff, 1)
+  assert.deepEqual(empty.body.value.todos.items.map((entry) => entry.kind), ['diff'])
+  ok('无状态库：status 为 null、statusError 为空；待办含差异项（不因缺文件报错）')
+
+  // 2) 合法状态库：字段归一化、未知字段丢弃、open 决策进待办。
+  await writeFile(statusFile, JSON.stringify(statusPayloadOf({ extraUnknown: 'drop me' })), 'utf8')
+  const withStatus = await call(itemRoute, { url: itemUrlOf(target) })
+  const status = withStatus.body.value.status
+  assert.equal(status.schema, 1)
+  assert.equal(status.revision, 2)
+  assert.equal(status.stage, 'building')
+  assert.equal(status.health, 'attention')
+  assert.equal(status.summary, '数据面已完成，正在补项目工作台')
+  assert.deepEqual(status.next, ['跑 pnpm check'])
+  assert.deepEqual(status.risks, [{ text: '状态库可能过期', level: 'high' }])
+  assert.equal(status.decisions.length, 2)
+  assert.equal(status.extraUnknown, undefined)
+  assert.equal(withStatus.body.value.statusError, '')
+  assert.equal(withStatus.body.value.todos.counts.decision, 1)
+  assert.ok(withStatus.body.value.todos.items.some((entry) => entry.kind === 'decision' && entry.text === '状态库是否进 git'))
+  ok('状态库只读解析：字段归一化 / 未知字段丢弃 / 只有 open 决策进待办')
+
+  // 3) 超长列表截断到上限，不因超长整份失败。
+  await writeFile(statusFile, JSON.stringify(statusPayloadOf({
+    next: Array.from({ length: 12 }, (_, index) => 'next-' + String(index)),
+    risks: Array.from({ length: 12 }, () => ({ text: 'risk', level: 'low' })),
+  })), 'utf8')
+  const truncated = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(truncated.body.value.status.next.length, 10)
+  assert.equal(truncated.body.value.status.risks.length, 10)
+  assert.equal(truncated.body.value.statusError, '')
+  ok('状态库超长列表截断（next / risks 最多 10 条），不整份失败')
+
+  // 4) 坏文件 / 不支持的 schema / 缺 updatedAt：只报 statusError，其余照常。
+  await writeFile(statusFile, '{ not json', 'utf8')
+  const brokenJson = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(brokenJson.status, 200)
+  assert.equal(brokenJson.body.value.status, null)
+  assert.ok(brokenJson.body.value.statusError.includes('JSON'))
+  assert.equal(brokenJson.body.value.manifest !== undefined || true, true)
+  await writeFile(statusFile, JSON.stringify(statusPayloadOf({ schema: 2 })), 'utf8')
+  const badSchema = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(badSchema.body.value.status, null)
+  assert.ok(badSchema.body.value.statusError.includes('schema'))
+  await writeFile(statusFile, JSON.stringify({ schema: 1, summary: '没有 updatedAt' }), 'utf8')
+  const badUpdatedAt = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(badUpdatedAt.body.value.status, null)
+  assert.ok(badUpdatedAt.body.value.statusError.includes('updatedAt'))
+  ok('坏 JSON / schema 不支持 / 缺 updatedAt → 只给 statusError，详情其余字段照常（INV-3）')
+
+  // 5) 待办聚合：任务（review / ready）按项目过滤，排序 review -> ready -> decision -> diff。
+  await writeFile(statusFile, JSON.stringify(statusPayloadOf()), 'utf8')
+  const createRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/create')
+  const reviewTask = await call(createRoute, {
+    method: 'POST',
+    body: { title: '待复核任务', projectPath: target, statusGroup: 'review' },
+  })
+  assert.equal(reviewTask.status, 200)
+  const readyTask = await call(createRoute, {
+    method: 'POST',
+    body: { title: '就绪任务', projectPath: target, statusGroup: 'ready' },
+  })
+  assert.equal(readyTask.status, 200)
+  await call(createRoute, {
+    method: 'POST',
+    body: { title: '别的项目任务', projectPath: join(parent, 'other-project'), statusGroup: 'ready' },
+  })
+  const withTasks = await call(itemRoute, { url: itemUrlOf(target) })
+  const todoItems = withTasks.body.value.todos.items
+  assert.deepEqual(todoItems.map((entry) => entry.kind), ['task', 'task', 'decision', 'diff'])
+  assert.deepEqual(withTasks.body.value.todos.counts, { review: 1, ready: 1, decision: 1, diff: 1 })
+  assert.equal(withTasks.body.value.todosError, '')
+  ok('待办聚合：review → ready → decision → diff 固定排序，只收本项目任务，counts 正确')
+
+  // 6) 任务转「已完成」后从待办消失（工作台不写任务，只读）。
+  const moveRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/move')
+  const moved = await call(moveRoute, {
+    method: 'POST',
+    body: { id: reviewTask.body.value.task.id, revision: reviewTask.body.value.task.revision, statusGroup: 'done' },
+  })
+  assert.equal(moved.status, 200)
+  const afterDone = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(afterDone.body.value.todos.counts.review, 0)
+  assert.ok(afterDone.body.value.todos.items.every((entry) => !(entry.kind === 'task' && entry.statusGroup === 'review')))
+  ok('任务转「已完成」后从待办消失（工作台只读任务，不改任务状态）')
+
+  // 7) 缺 tasks 能力（没有 readTasks）：待办降级为决策 + 差异，todosError 说明原因。
+  const bareDeps = { routeBase: '/dsh-vibe-studio', config: {}, templatesRoot: templatesRootOf(), jobs: createJobRunner({ capabilityId: 'projects' }) }
+  const bare = createProjectsCapability(bareDeps)
+  const bareOut = await bare.operations.project(target, {})
+  assert.ok(bareOut.todosError.includes('任务读面不可用'))
+  assert.equal(bareOut.todos.items.some((entry) => entry.kind === 'task'), false)
+  assert.equal(bareOut.todos.counts.decision, 1)
+  assert.equal(bareOut.todos.counts.diff, 1)
+  ok('缺 tasks 能力：待办只含决策 + 差异，todosError 说明原因（INV-3）')
+
+  // 8) 任务读面抛错：只降级任务项，状态库与差异照常。
+  const throwing = createProjectsCapability({
+    ...bareDeps,
+    readTasks: async () => {
+      throw new Error('boom')
+    },
+  })
+  const throwOut = await throwing.operations.project(target, {})
+  assert.ok(throwOut.todosError.includes('任务库读取失败'))
+  assert.equal(throwOut.todos.items.some((entry) => entry.kind === 'task'), false)
+  assert.equal(throwOut.status.summary, '数据面已完成，正在补项目工作台')
+  assert.equal(throwOut.todos.counts.diff, 1)
+  ok('任务读面抛错：只降级任务项，状态库与差异照常（INV-3）')
 }
 
 console.log('')

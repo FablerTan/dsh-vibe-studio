@@ -17,6 +17,12 @@
 已排除 `data/cache`）。上游更新时按同一规则重新拷贝，并在 `docs/changes/0008-skills-catalog.md`
 的实施记录里注明版本 / 日期。
 
+## 内置技能（本插件自有）
+
+- `project-status`（2026-11-05，R-28 / [提案 0022](../../../docs/changes/0022-project-workspace.md)）：
+  维护项目内 `.vibe-studio/status.json` 状态库，供项目工作台只读展示（阶段 / 健康度 / 摘要 /
+  下一步 / 风险 / 待决决策）。**不来自上游**，随本插件演进；适用于两个模板。
+
 ## 新增技能
 
 1. 在 `src/assets/skills/<新-id>/` 放 `SKILL.md`（frontmatter 至少含 `name` / `description`）；

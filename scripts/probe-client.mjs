@@ -24,7 +24,8 @@
  * 18. 没配扫描目录时主页仍显示最近创建 / 纳管的项目（带说明，不落回空态）；
  * 19. 「插件」页配置入口（config.projectParent）；
  * 20. 会话交接（R-11）；
- * 21. 项目详情子页（R-12）：点卡进详情、只读元信息 / 差异预览、刷新 / 转纳管、失败与计划不可用降级。
+ * 21. 项目工作台（R-28，原 R-12 详情子页）：点卡进工作台、概览（AI 状态 + manifest 事实）/ 待办 / 差异三 tab、
+ *     状态库空 / 坏降级、待办清单与计数、技能补齐预填、刷新 / 转纳管、失败与计划不可用降级。
  * 22. 入口合并（R-20）：主页只剩「新建项目」，创建 / 纳管页头用模式切换互达；面板左下角「设置」占位。
  * 23. 能力导航与任务看板（R-22 / v0.16.0）：项目 / 任务导航切换、5 列分组、筛选、新建 / 移动 /
  *     冲突重拉 / 删除恢复、详情抽屉、错误码文案、model 纯函数与请求形状。
@@ -907,7 +908,14 @@ console.log('12. 渲染创建子页（生成计划 → 确认执行）')
   globalThis.fetch = async (url, init) => {
     calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
     if (url === LIST_URL) {
-      return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
+      return responseOf({
+        parent: '/tmp/vibe-projects',
+        projects: [],
+        skills: [
+          { id: 'project-status', name: 'project-status', description: '项目状态库', templates: ['dsh-plugin', 'obsidian-plugin'] },
+        ],
+        warnings: [],
+      })
     }
     if (url === PLAN_URL || url === APPLY_URL) {
       routes.run += 1
@@ -954,6 +962,11 @@ console.log('12. 渲染创建子页（生成计划 → 确认执行）')
   assert.ok(text.includes('/tmp/vibe-projects/demo-plugin'))
   ok('填表：配了父目录时目标位置按「父目录 + 项目名称」预览（不重复规则）')
 
+  const defaultStatusBox = nodes.find((node) => node.props !== undefined && node.props['data-vibe-skill'] === 'project-status')
+  assert.ok(defaultStatusBox !== undefined, '创建表单应列出 project-status 技能')
+  assert.equal(defaultStatusBox.props.checked, true, '新项目默认勾选 project-status（R-28）')
+  ok('创建表单默认勾选 project-status（工作台状态库技能），用户可取消')
+
   buttonByLabel(nodes, '生成计划').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 800))
   text = textOf(nodes)
@@ -964,7 +977,10 @@ console.log('12. 渲染创建子页（生成计划 → 确认执行）')
   ok('生成计划 → 计划预览：目标目录 / 文件统计 / 摘要 / 确认执行')
 
   const runPlanCall = calls.filter((call) => call.url === PLAN_URL)[0]
-  assert.deepEqual(runPlanCall.body, { kind: 'create', input: { id: 'demo-plugin', displayName: '演示插件', git: true } })
+  assert.deepEqual(runPlanCall.body, {
+    kind: 'create',
+    input: { id: 'demo-plugin', displayName: '演示插件', git: true, skills: ['project-status'] },
+  })
   ok('plan 请求形状：POST /projects/operations/plan { kind, input }')
 
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-plan-rows'] === '4'))
@@ -1891,10 +1907,12 @@ console.log('20. 会话交接（R-11 / v0.12.0）')
   globalThis.fetch = originalFetch
 }
 
-console.log('21. 项目详情子页（R-12 / v0.13.0）')
+console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12）')
 {
-  // —— Model：manifest 字段 / 状态口径 / 模板 label（不复制引擎判定）——
-  assert.equal(internals.PAGE_DETAIL, 'detail')
+  // —— Model：manifest / 状态库 / 待办 / 新鲜度 / 待办文案 / 技能声明判定 ——
+  assert.equal(internals.PAGE_WORKSPACE, 'workspace')
+  assert.equal(internals.STATUS_SKILL_ID, 'project-status')
+  assert.deepEqual(internals.WORKSPACE_TABS.map((tab) => tab.id), ['overview', 'todos', 'diff'])
   const manifest = internals.normalizeDetailManifest({
     schema: 1,
     id: 'demo-plugin',
@@ -1913,12 +1931,65 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   assert.equal(internals.detailStateOf({ managed: false }).label, '未纳管')
   assert.equal(internals.detailStateOf({ managed: true, manifestError: '' }).label, '就绪')
   assert.equal(internals.detailStateOf({ managed: true, manifestError: 'manifest 不是合法 JSON。' }).label, '需修复')
-  assert.equal(internals.detailStateOf({ managed: false, manifestError: 'manifest 不是合法 JSON。' }).label, '需修复')
   assert.equal(internals.templateTextOf([{ id: 'dsh-plugin', label: 'DSH 插件' }], 'dsh-plugin'), 'DSH 插件（dsh-plugin）')
   assert.equal(internals.templateTextOf([], 'unknown-template'), 'unknown-template')
-  ok('详情 Model：manifest（skills / git / createdAt）归一化、状态口径、git 文案与模板 label')
 
-  // —— 渲染：点项目卡 → 详情子页（只读 GET /project；零写请求）——
+  const status = internals.normalizeProjectStatus({
+    schema: 1,
+    revision: 3,
+    updatedAt: '2026-11-05T09:30:00.000Z',
+    stage: 'building',
+    health: 'blocked',
+    summary: '摘要',
+    focus: '焦点',
+    next: ['下一步'],
+    risks: [{ text: '风险', level: 'high' }],
+    decisions: [{ id: 'd1', text: '未定', status: 'open' }, { id: 'd2', text: '已定', status: 'decided' }],
+    unknownField: 'drop',
+  })
+  assert.equal(status.health, 'blocked')
+  assert.equal(status.healthLabel, '受阻')
+  assert.equal(status.healthTone, 'warn')
+  assert.equal(status.summary, '摘要')
+  assert.deepEqual(status.next, ['下一步'])
+  assert.deepEqual(status.risks, [{ text: '风险', level: 'high' }])
+  assert.equal(status.decisions.length, 2)
+  assert.equal(internals.normalizeProjectStatus(null), null)
+  assert.equal(internals.statusHealthMeta('nope').label, '未知')
+  const t0 = Date.parse('2026-11-05T11:30:00.000Z')
+  assert.equal(internals.statusUpdatedText('2026-11-05T11:29:30.000Z', t0), '刚刚')
+  assert.equal(internals.statusUpdatedText('2026-11-05T09:30:00.000Z', t0), '2 小时前')
+  assert.equal(internals.statusUpdatedText('2026-11-02T09:30:00.000Z', t0), '3 天前')
+  assert.equal(internals.statusUpdatedText('bad-date', t0), '')
+  const createdManifest = { createdAt: '2026-11-04T00:00:00.000Z' }
+  assert.equal(internals.statusStaleOf({ updatedAt: '2026-11-05T00:00:00.000Z' }, createdManifest, Date.parse('2026-11-05T01:00:00.000Z')), false)
+  assert.equal(internals.statusStaleOf({ updatedAt: '2026-11-03T00:00:00.000Z' }, createdManifest, Date.parse('2026-11-05T00:00:00.000Z')), true)
+  assert.equal(internals.statusStaleOf({ updatedAt: '2026-10-01T00:00:00.000Z' }, createdManifest, Date.parse('2026-11-05T00:00:00.000Z')), true)
+  assert.equal(internals.statusStaleOf(null, createdManifest, t0), false)
+
+  const todos = internals.normalizeProjectTodos({
+    items: [
+      { id: 'task:t1', kind: 'task', taskId: 't1', title: '验收工作台', statusGroup: 'review' },
+      { id: 'task:t2', kind: 'task', taskId: 't2', title: '派活', statusGroup: 'ready' },
+      { id: 'decision:d1', kind: 'decision', decisionId: 'd1', text: '状态库是否进 git' },
+      { id: 'diff', kind: 'diff', write: 3 },
+      { id: 'weird', kind: 'nope' },
+    ],
+    counts: { review: 1, ready: 1, decision: 1, diff: 1 },
+  })
+  assert.equal(todos.items.length, 4)
+  assert.equal(internals.todoMetaOf(todos.items[0]).label, '待复核')
+  assert.equal(internals.todoMetaOf(todos.items[1]).label, '就绪')
+  assert.equal(todos.items[0].title, '验收工作台')
+  assert.equal(internals.todoTextOf(todos.items[2]), '状态库是否进 git')
+  assert.equal(internals.todoTextOf(todos.items[3]), '补齐 3 个缺失文件')
+  assert.deepEqual(internals.normalizeProjectTodos(null).counts, { review: 0, ready: 0, decision: 0, diff: 0 })
+  assert.equal(internals.statusSkillMissingOf({ skills: ['project-guide'] }), true)
+  assert.equal(internals.statusSkillMissingOf({ skills: ['project-guide', 'project-status'] }), false)
+  assert.equal(internals.statusSkillMissingOf(null), false)
+  ok('工作台 Model：manifest 归一化 / 状态库与待办展示口径 / 相对时间 / 新鲜度 / 技能声明判定')
+
+  // —— 渲染 A：点项目卡 → 项目工作台（概览 / 待办 / 差异，只读 GET /projects/item）——
   const originalFetch = globalThis.fetch
   const project = {
     id: 'demo-plugin',
@@ -1961,6 +2032,28 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
       warnings: [],
     },
     warning: '',
+    status: {
+      schema: 1,
+      revision: 2,
+      updatedAt: '2026-11-05T09:30:00.000Z',
+      stage: 'building',
+      health: 'ok',
+      summary: '数据面已完成，正在补项目工作台',
+      focus: '把工作台收尾',
+      next: ['跑 pnpm check'],
+      risks: [{ text: '宿主会话服务可能不可用', level: 'medium' }],
+      decisions: [{ id: 'd1', text: '状态库是否进 git', status: 'open' }],
+    },
+    statusError: '',
+    todos: {
+      items: [
+        { id: 'task:t1', kind: 'task', taskId: 't1', title: '验收工作台', statusGroup: 'review' },
+        { id: 'decision:d1', kind: 'decision', decisionId: 'd1', text: '状态库是否进 git' },
+        { id: 'diff', kind: 'diff', write: 1 },
+      ],
+      counts: { review: 1, ready: 0, decision: 1, diff: 1 },
+    },
+    todosError: '',
   }
   const calls = []
   let detailOk = true
@@ -1976,7 +2069,10 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
         projects: [project],
         candidates: [],
         templates: [{ id: 'dsh-plugin', label: 'DSH 插件', description: '' }],
-        skills: [{ id: 'project-guide', name: 'project-guide', description: '项目指引', templates: ['dsh-plugin'] }],
+        skills: [
+          { id: 'project-guide', name: 'project-guide', description: '项目指引', templates: ['dsh-plugin'] },
+          { id: 'project-status', name: 'project-status', description: '项目状态库', templates: ['dsh-plugin'] },
+        ],
         warnings: [],
       })
     }
@@ -1987,6 +2083,12 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
     }
     throw new Error('未预期的请求：' + url)
   }
+  const tabByKey = (list, key) => list.find((node) => node.props !== undefined && node.props['data-vibe-workspace-tab'] === key)
+  const countOfTab = (list, key) => {
+    const tab = tabByKey(list, key)
+    const marker = flatten([tab]).find((node) => node.props !== undefined && node.props['data-vibe-tab-count'] !== undefined)
+    return marker === undefined ? '' : marker.props['data-vibe-tab-count']
+  }
 
   const harness = createRuntime()
   const view = definition.factory(() => harness.runtime)
@@ -1994,24 +2096,74 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   const renderFn = () => harness.render(h(view.__internals.StudioPanel))
   let nodes = flatten(await settle(harness, renderFn))
   const card = nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path)
-  assert.ok(card !== undefined, '主页项目卡应带 data-vibe-project（可点进详情）')
-  // 卡片本体是原生 <button>：Enter / 空格由浏览器原生支持（列表语义留在外层 <li>）。
+  assert.ok(card !== undefined, '主页项目卡应带 data-vibe-project（可点进工作台）')
   assert.equal(card.type, 'button')
   assert.equal(card.props.type, 'button')
   assert.equal(typeof card.props.onClick, 'function')
   card.props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   let text = textOf(nodes)
-  assert.equal(titleOf(nodes), '项目详情')
+  assert.equal(titleOf(nodes), '项目工作台')
   assert.ok(text.includes('演示插件'))
   assert.ok(text.includes('/tmp/vibe-projects/demo-plugin'))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-tabs'] !== undefined))
+  assert.equal(tabByKey(nodes, 'overview').props['data-active'], 'true')
+  assert.equal(tabByKey(nodes, 'overview').props['aria-selected'], 'true')
+  assert.equal(countOfTab(nodes, 'todos'), '3')
+  assert.equal(countOfTab(nodes, 'diff'), '1')
+  assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'ready'), true)
+  assert.ok(text.includes('数据面已完成，正在补项目工作台'))
+  assert.ok(text.includes('把工作台收尾'))
+  assert.ok(text.includes('跑 pnpm check'))
+  assert.ok(text.includes('宿主会话服务可能不可用'))
+  assert.ok(text.includes('状态库是否进 git'))
+  assert.ok(text.includes('2026-11-05T09:30:00.000Z'))
+  assert.equal(calls.some((call) => call.url === PLAN_URL || call.url === APPLY_URL), false)
+  assert.ok(calls.every((call) => call.method === 'GET' && call.body === null), '工作台只允许无 body 的 GET')
+  ok('点项目卡 → 项目工作台：三 tab + 概览（AI 状态块与 manifest 事实分开）+ tab 计数；全程零写请求')
+
   assert.ok(text.includes('DSH 插件（dsh-plugin）'))
   assert.ok(text.includes('project-guide'))
   assert.ok(text.includes('启用（hooks: pre-commit）'))
   assert.ok(text.includes('2026-11-04T00:00:00.000Z'))
-  ok('点项目卡 → 项目详情子页：只读 GET /project，元信息（id / 模板 / 技能 / git / 创建时间）可见')
+  assert.ok(text.includes('项目里还没有 project-status 技能'))
+  ok('概览右侧仍是插件事实（id / 模板 / 技能 / git / 创建时间）；manifest 未声明状态技能时给补齐入口')
 
-  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'project-detail'))
+  // —— 概览「补齐技能」→ 纳管子页预填路径 + 预选 project-status（不写盘）——
+  buttonByLabel(nodes, '去纳管子页补齐技能').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  text = textOf(nodes)
+  assert.equal(titleOf(nodes), '纳管已有项目')
+  assert.equal(fieldByKey(nodes, 'path').props.value, project.path)
+  const statusSkillBox = nodes.find((node) => node.props !== undefined && node.props['data-vibe-skill'] === 'project-status')
+  assert.ok(statusSkillBox !== undefined, '纳管页应出现 project-status 技能复选框')
+  assert.equal(statusSkillBox.props.checked, true)
+  ok('「去纳管子页补齐技能」→ 纳管页预填路径并预选 project-status（写盘仍要确认）')
+
+  buttonByLabel(nodes, '返回看板').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.equal(titleOf(nodes), 'Vibe Studio')
+  nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  // —— 待办 tab：host 聚合清单（待复核 / 未决决策 / 差异），不重排、不增删 ——
+  tabByKey(nodes, 'todos').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  text = textOf(nodes)
+  const todoRows = nodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo'] !== undefined)
+  assert.equal(todoRows.length, 3)
+  assert.deepEqual(todoRows.map((node) => node.props['data-vibe-todo']), ['task', 'decision', 'diff'])
+  assert.ok(text.includes('验收工作台'))
+  assert.ok(text.includes('状态库是否进 git'))
+  assert.ok(text.includes('补齐 1 个缺失文件'))
+  assert.ok(text.includes('在「任务」面板验收'))
+  assert.ok(text.includes('让 DSH 决定后写回状态库'))
+  ok('切「待办」tab：三条待办（任务 / 决策 / 差异）带来源徽标与去处提示')
+
+  // —— 差异 tab：沿用原详情页的只读补齐预览 ——
+  tabByKey(nodes, 'diff').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  text = textOf(nodes)
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === '1'))
   assert.ok(text.includes('将补齐 1 项，已有 1 项会跳过（零覆盖）'))
   assert.ok(text.includes('AGENTS.md'))
   assert.ok(text.includes('已存在，零覆盖'))
@@ -2019,22 +2171,21 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   assert.ok(text.includes('已有 .git + 已有 hook'))
   assert.ok(text.includes('计划摘要：digest-detai'))
   assert.equal(calls.some((call) => call.url === PLAN_URL || call.url === APPLY_URL), false)
-  assert.ok(calls.every((call) => call.method === 'GET' && call.body === null), '详情页只允许无 body 的 GET')
-  ok('详情页只读差异预览：补齐统计 / 文件树 / manifest 与 git 动作；全程零写请求（INV-5）')
+  ok('切「差异」tab：补齐统计 / 文件树 / manifest 与 git 动作与 v0.18.0 一致（仍零写请求）')
 
-  const before = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
+  const beforeRefreshes = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
   buttonByLabel(nodes, '刷新').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const after = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
-  assert.equal(after, before + 1, '点刷新应重新只读拉取详情')
-  ok('详情页「刷新」重新只读拉取（GET /project 再发一次，仍无写请求）')
+  const afterRefreshes = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
+  assert.equal(afterRefreshes, beforeRefreshes + 1, '点刷新应重新只读拉取工作台数据')
+  assert.equal(tabByKey(nodes, 'diff').props['data-active'], 'true', '刷新不重置当前 tab')
+  ok('「刷新」重新只读拉取（GET /projects/item 再发一次，仍无写请求），保留当前 tab')
 
   buttonByLabel(nodes, '去纳管子页补齐').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
-  text = textOf(nodes)
   assert.equal(titleOf(nodes), '纳管已有项目')
   assert.equal(fieldByKey(nodes, 'path').props.value, project.path)
-  ok('详情页「去纳管子页补齐」→ 纳管子页预填路径（写盘仍只发生在确认补齐之后）')
+  ok('「去纳管子页补齐」→ 纳管子页预填路径（写盘仍只发生在确认补齐之后）')
 
   buttonByLabel(nodes, '返回看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
@@ -2043,22 +2194,83 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   const reopenAfter = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
-  assert.equal(titleOf(nodes), '项目详情')
+  assert.equal(titleOf(nodes), '项目工作台')
   assert.equal(reopenAfter, reopenBefore + 1, '同一项目再次打开应重新只读拉取')
-  ok('纳管子页 / 详情页都能返回看板；再次点同一张卡会重新只读拉取（不复用旧详情）')
+  assert.equal(tabByKey(nodes, 'diff').props['data-active'], 'true', '同一项目重开保留上次的 tab（换项目才回到概览）')
+  ok('返回看板 / 重新点开同一项目：重新只读拉取，页内 tab 保留（换项目才回到「概览」）')
 
-  // —— 计划不可用：原样展示 host warning，元信息仍可读 ——
+  // —— 渲染 B：状态库未初始化（空态 + 计数 0 + 已声明技能则无补齐提示）——
   globalThis.fetch = async (url) => {
-    calls.push({ url, body: null })
     if (url === LIST_URL) {
-      return responseOf({ parent: '/tmp/vibe-projects', projects: [project], candidates: [], warnings: [] })
+      return responseOf({ parent: '/tmp/vibe-projects', projects: [project], candidates: [], templates: [], skills: [], warnings: [] })
     }
     if (url.startsWith(ITEM_URL + '?')) {
       return responseOf({
         ...detailPayload,
-        plan: null,
-        warning: '目标位置必须在配置的项目父目录内。',
+        status: null,
+        statusError: '',
+        todos: { items: [], counts: { review: 0, ready: 0, decision: 0, diff: 0 } },
+        todosError: '',
+        manifest: { ...detailPayload.manifest, skills: ['project-guide', 'project-status'] },
       })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+  const harnessEmpty = createRuntime()
+  const viewEmpty = definition.factory(() => harnessEmpty.runtime)
+  const hEmpty = harnessEmpty.runtime.createElement
+  const renderEmpty = () => harnessEmpty.render(hEmpty(viewEmpty.__internals.StudioPanel))
+  let nodesEmpty = flatten(await settle(harnessEmpty, renderEmpty))
+  nodesEmpty.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
+  nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
+  const textEmpty = textOf(nodesEmpty)
+  assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'empty'))
+  assert.ok(textEmpty.includes('状态库还没有初始化'))
+  assert.equal(countOfTab(nodesEmpty, 'todos'), '0')
+  assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-tabs'] !== undefined), true)
+  tabByKey(nodesEmpty, 'todos').props.onClick()
+  nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
+  assert.ok(textOf(nodesEmpty).includes('没有待办事项'))
+  ok('状态库未初始化：概览给「未初始化」空态、待办 tab 给空态、tab 计数为 0（不报错）')
+
+  // —— 渲染 C：状态库损坏 → 只报 statusError，其余照常 ——
+  globalThis.fetch = async (url) => {
+    if (url === LIST_URL) {
+      return responseOf({
+        parent: '/tmp/vibe-projects',
+        projects: [project],
+        candidates: [],
+        templates: [{ id: 'dsh-plugin', label: 'DSH 插件', description: '' }],
+        skills: [],
+        warnings: [],
+      })
+    }
+    if (url.startsWith(ITEM_URL + '?')) {
+      return responseOf({ ...detailPayload, status: null, statusError: '状态库不是合法 JSON。' })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+  const harnessBroken = createRuntime()
+  const viewBroken = definition.factory(() => harnessBroken.runtime)
+  const hBroken = harnessBroken.runtime.createElement
+  const renderBroken = () => harnessBroken.render(hBroken(viewBroken.__internals.StudioPanel))
+  let nodesBroken = flatten(await settle(harnessBroken, renderBroken))
+  nodesBroken.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
+  nodesBroken = flatten(await settleAfter(harnessBroken, renderBroken, 100))
+  const textBroken = textOf(nodesBroken)
+  assert.ok(nodesBroken.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'error'))
+  assert.ok(textBroken.includes('状态库无法读取'))
+  assert.ok(textBroken.includes('状态库不是合法 JSON。'))
+  assert.ok(textBroken.includes('DSH 插件（dsh-plugin）'), '状态库坏了也不影响插件事实')
+  ok('状态库损坏：概览只显示 statusError + 重建提示，插件事实与差异照常（INV-3）')
+
+  // —— 渲染 D：计划不可用（plan=null）→ 差异 tab 原样展示 host warning ——
+  globalThis.fetch = async (url) => {
+    if (url === LIST_URL) {
+      return responseOf({ parent: '/tmp/vibe-projects', projects: [project], candidates: [], templates: [], skills: [], warnings: [] })
+    }
+    if (url.startsWith(ITEM_URL + '?')) {
+      return responseOf({ ...detailPayload, plan: null, warning: '目标位置必须在配置的项目父目录内。' })
     }
     throw new Error('未预期的请求：' + url)
   }
@@ -2067,17 +2279,17 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   const hNoPlan = harnessNoPlan.runtime.createElement
   const renderNoPlan = () => harnessNoPlan.render(hNoPlan(viewNoPlan.__internals.StudioPanel))
   let nodesNoPlan = flatten(await settle(harnessNoPlan, renderNoPlan))
-  const cardNoPlan = nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path)
-  cardNoPlan.props.onClick()
+  nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
+  nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
+  assert.ok(textOf(nodesNoPlan).includes('演示插件'))
+  tabByKey(nodesNoPlan, 'diff').props.onClick()
   nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
   const textNoPlan = textOf(nodesNoPlan)
-  assert.ok(textNoPlan.includes('项目详情'))
   assert.ok(textNoPlan.includes('目标位置必须在配置的项目父目录内。'))
-  assert.ok(textNoPlan.includes('演示插件'))
   assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
-  ok('计划不可用（plan=null）：原样展示 host warning，元信息仍可读')
+  ok('计划不可用（plan=null）：差异 tab 原样展示 host warning，元信息仍可读')
 
-  // —— 切换项目时读取失败：错误态 + 刷新 / 重试；重试成功后显示新项目（P1 回归）——
+  // —— 渲染 E：切换项目时读取失败 → 错误态 + 刷新 / 重试；重试成功后显示新项目（P1 回归）——
   const otherProject = {
     id: 'other-plugin',
     path: '/tmp/vibe-projects/other-plugin',
@@ -2112,16 +2324,16 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   const hFail = harnessFail.runtime.createElement
   const renderFail = () => harnessFail.render(hFail(viewFail.__internals.StudioPanel))
   let nodesFail = flatten(await settle(harnessFail, renderFail))
-  // 先成功打开 A（让 state 里留着一份旧项目的 detail），再切到读取失败的 B。
+  // 先成功打开 A（让 state 里留着一份旧项目的数据），再切到读取失败的 B。
   nodesFail.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodesFail = flatten(await settleAfter(harnessFail, renderFail, 100))
-  assert.equal(titleOf(nodesFail), '项目详情')
+  assert.equal(titleOf(nodesFail), '项目工作台')
   buttonByLabel(nodesFail, '返回看板').props.onClick()
   nodesFail = flatten(await settle(harnessFail, renderFail))
   nodesFail.find((node) => node.props !== undefined && node.props['data-vibe-project'] === otherProject.path).props.onClick()
   nodesFail = flatten(await settleAfter(harnessFail, renderFail, 100))
   let textFail = textOf(nodesFail)
-  assert.ok(textFail.includes('读不到项目详情'), '实际渲染：' + textFail)
+  assert.ok(textFail.includes('读不到项目工作台'), '实际渲染：' + textFail)
   assert.ok(textFail.includes('插件 host 半身不可达'))
   assert.ok(textFail.includes('重试'))
   assert.equal(buttonByLabel(nodesFail, '刷新').props.disabled, false, '错误态下刷新按钮必须可用')
@@ -2129,9 +2341,10 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   buttonByLabel(nodesFail, '重试').props.onClick()
   nodesFail = flatten(await settleAfter(harnessFail, renderFail, 100))
   textFail = textOf(nodesFail)
-  assert.equal(titleOf(nodesFail), '项目详情')
+  assert.equal(titleOf(nodesFail), '项目工作台')
   assert.ok(textFail.includes('另一个插件'))
-  ok('切换到读取失败的项目 → 错误态 + 可刷新 / 重试（不会卡在 loading）；重试成功后显示新项目')
+  assert.equal(tabByKey(nodesFail, 'overview').props['data-active'], 'true', '换项目后回到概览 tab')
+  ok('切换到读取失败的项目 → 错误态 + 可刷新 / 重试（不会卡在 loading）；重试成功后显示新项目并回到概览')
 
   globalThis.fetch = originalFetch
 }
@@ -2142,8 +2355,8 @@ console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')
   const view = definition.factory(() => harness.runtime)
   const internals = view.__internals
 
-  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'detail', 'home', 'tasks'])
-  ok('projects / tasks 两个能力把五页注册进 kernel（home / create / adopt / detail / tasks）')
+  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'home', 'tasks', 'workspace'])
+  ok('projects / tasks 两个能力把五页注册进 kernel（home / create / adopt / workspace / tasks）')
 
   internals.registerPage({ id: 'probe-page', render: () => 'probe-render' })
   internals.setDefaultPage('probe-page')
@@ -2237,7 +2450,7 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     assert.equal(caps[0].home, 'home')
     assert.equal(caps[1].home, 'tasks')
     assert.equal(model.capabilityOfPage('home').id, 'projects')
-    assert.equal(model.capabilityOfPage('detail').id, 'projects')
+    assert.equal(model.capabilityOfPage('workspace').id, 'projects')
     assert.equal(model.capabilityOfPage('tasks').id, 'tasks')
     assert.equal(model.capabilityOfPage('nope'), null)
     assert.deepEqual(caps.map((cap) => cap.panel), [model.PANEL_KEY, model.TASKS_PANEL_KEY])

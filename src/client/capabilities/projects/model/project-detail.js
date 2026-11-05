@@ -4,6 +4,7 @@
  * 详情页的数据来自 host 既有的只读路由 `GET /project?path=`（与纳管预览同一条，D2 / D16 风格）：
  * 目录归属（managed）+ manifest + adopt 差异计划 + warning。**路由集合仍 5 条**，不新增端点。
  *
+ * v0.19.0（R-28）起同一份详情还带项目工作台用的 `status` / `todos`（host 只读读面的增量字段）。
  * 这里只做「归一化 + 展示口径」：manifest 是否可读、模板 / 技能 / git 字段怎么展示；
  * **不判断目录里有什么、哪些文件要补**——那是 host 引擎的结论（INV-1），面板只展示。
  */
@@ -56,6 +57,11 @@ function normalizeProjectDetail(payload) {
     manifest: normalizeDetailManifest(record.manifest),
     plan: normalizePlan(record.plan),
     warning: asString(record.warning),
+    // 项目工作台（R-28）：状态库与待办是 host 读面的增量字段（不新增路由）。
+    status: normalizeProjectStatus(record.status),
+    statusError: asString(record.statusError),
+    todos: normalizeProjectTodos(record.todos),
+    todosError: asString(record.todosError),
   }
 }
 

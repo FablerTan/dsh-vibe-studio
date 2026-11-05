@@ -38,8 +38,9 @@ const PROJECT_PAGES = [
     }),
   },
   {
-    id: PAGE_DETAIL,
-    render: (props) => h(DetailPanel, {
+    // v0.19.0（R-28）：详情子页升级为项目工作台（概览 / 待办 / 差异），页面 id 同步改为 workspace。
+    id: PAGE_WORKSPACE,
+    render: (props) => h(WorkspacePanel, {
       detail: props.detail,
       templates: props.templates,
       onBack: props.onBack,
@@ -59,5 +60,5 @@ registerCapability({
   order: 10,
   panel: PANEL_KEY,
   home: PAGE_HOME,
-  pages: [PAGE_HOME, PAGE_CREATE, PAGE_ADOPT, PAGE_DETAIL],
+  pages: [PAGE_HOME, PAGE_CREATE, PAGE_ADOPT, PAGE_WORKSPACE],
 })
