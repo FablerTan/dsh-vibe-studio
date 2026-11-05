@@ -232,6 +232,7 @@
 ## 8. 闸门升级清单（第二步，需提案）
 
 以下改动会**改变 `pnpm check` 的语义**，属于验收方式变更（AGENTS §2.3），按 INV-9 走提案后再做：
+➜ 提案已写：[0025](changes/0025-module-ledger-and-doc-gates.md)（`draft`，待选路；分两段，段二可单独暂缓）。
 
 1. **头部横幅行数上限**：mainline / structure / roadmap 的 `>` 版本流水块 ≤ 5 行，超出即失败——把"每次加 3 行"变成"必须删才能加"。
 2. **能力精确配对**：改 `src/{host,client}/capabilities/<id>/**` → 必须触碰该能力相关文档或台账条目；kernel / 根级仍走 `any`（避免跨能力改动被逼着四处碰文档）。

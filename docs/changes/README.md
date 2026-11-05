@@ -138,6 +138,10 @@ host / 契约 / 存储零改动，host 探针 96 项不变、client 探针 145 �
 「去纳管子页补齐」，可刷新 / 返回工作台）；两页共用同一份 detail，切页不重复请求；host / 契约零改动，
 host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收。
 
+2026-11-05 开发循环第二步（工程底座，不占 `R` 号）：讨论结论落 [dev-loop-skills.md](../dev-loop-skills.md)（`D31`）并完成只读回放后，
+写 [0025](0025-module-ledger-and-doc-gates.md)（功能台账 `schema: 1` + `build-modules.mjs --check` + 文档闸门分级收紧；
+两段可分别选路）。**待选路，未实施**。
+
 ## 命名与索引
 
 文件名 `NNNN-<kebab-slug>.md`，四位编号递增，不复用、不删除（被否也保留，状态改 `rejected`）。
@@ -169,6 +173,8 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0022](0022-project-workspace.md) | 项目工作台：概览 / 待办 / 差异 + AI 状态库与 `project-status` 技能（`R-28`） | **done**（2026-11-05 用户「你写R28提案吧」→ 写提案（路径 A / B / C / D 对比），随后「开工」→ 选路径 A + §9 默认值并实施 v0.19.0：host `model/status.js`（状态库只读）+ `model/todos.js`（待办单一聚合）+ `GET /projects/item` 增量字段（不新增路由）+ 组合根注入 `readTasks`；assets 内置技能 `project-status`；client `WorkspacePanel` 三 tab / 页面 id `workspace` / 纳管 `prefill` / 创建页默认勾选；host 探针 88 → 96、client 139 → 145，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 | [0023](0023-workspace-single-page.md) | 工作台去掉页内 tab：单页 + 差异子页（`R-28` 修正，v0.19.1） | **done**（2026-11-05 用户截图指定「不要 tab、只有一个主页、待办直接显示、其它内容按钮跳转」，按豁免项写提案（路径 A / B / C 对比）并直接实施 v0.19.1：`WorkspacePanel` 改单页（状态 / 事实 / 待办同屏）+ `WorkspaceDiffPanel` 差异子页（页面 id `workspace-diff`，复用同一份 detail、切页不重复请求）；删 tab 样式；host / 契约 / 存储零改动；host 探针 96 项不变、client 探针 145 项（断言重排），`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 | [0024](0024-settings-page-diff.md) | 补齐差异移入设置页：设置按钮打开设置页（`R-28` 修正 2，v0.19.2） | **done**（2026-11-05 用户截图指定「补齐差异移到设置按钮点开的页面，不要在外面展示」，按豁免项写提案（路径 A / B / C 对比）并直接实施 v0.19.2：`PanelSettingsButton` 接 `onClick` → `settings` 设置页；主页删除补齐差异模块；`WorkspaceDiffPanel` → `WorkspaceSettingsPanel`（无项目提示 / 只读差异 + 去纳管 / 刷新 / 返回工作台，切页不重复请求）；host / 契约 / 存储零改动；host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
+
+| [0025](0025-module-ledger-and-doc-gates.md) | 功能台账与文档闸门收紧（开发循环第二步，工程底座不占 `R` 号） | draft（2026-11-05 待选路：台账 A/B/C、闸门 A/B/C 分级） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
