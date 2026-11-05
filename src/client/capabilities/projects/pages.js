@@ -45,6 +45,16 @@ const PROJECT_PAGES = [
       templates: props.templates,
       onBack: props.onBack,
       onAdopt: props.onAdoptFor,
+      onOpenDiff: props.onOpenDiff,
+    }),
+  },
+  {
+    // v0.19.1（R-28 修正）：差异从页内 tab 改为按钮跳转的只读子页（与创建 / 纳管子页同级）。
+    id: PAGE_WORKSPACE_DIFF,
+    render: (props) => h(WorkspaceDiffPanel, {
+      detail: props.detail,
+      onAdopt: props.onAdoptFor,
+      onBackWorkspace: props.onBackWorkspace,
     }),
   },
 ]
@@ -60,5 +70,5 @@ registerCapability({
   order: 10,
   panel: PANEL_KEY,
   home: PAGE_HOME,
-  pages: [PAGE_HOME, PAGE_CREATE, PAGE_ADOPT, PAGE_WORKSPACE],
+  pages: [PAGE_HOME, PAGE_CREATE, PAGE_ADOPT, PAGE_WORKSPACE, PAGE_WORKSPACE_DIFF],
 })

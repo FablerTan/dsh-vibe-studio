@@ -1,19 +1,13 @@
 /**
- * dsh-vibe-studio — client View：项目工作台（R-28，原「项目详情子页」升级）
+ * dsh-vibe-studio — client View：项目工作台（R-28；v0.19.1 起单页 + 差异子页）
  *
- * 页内三个 tab：概览（AI 维护的项目状态 + 插件事实 manifest）/ 待办（host 聚合的单一清单）/
- * 差异（只读补齐预览）。全部是展示：数据来自 host 只读路由 GET /projects/item，状态库只读；
- * 真正写盘的「确认补齐」仍在纳管子页（INV-5 / D24）。
+ * 工作台**只有一个主页**（没有页内 tab）：页头 → 项目状态（AI 维护）/ 插件事实（manifest）两栏 →
+ * 待办清单（直接显示）→ 差异摘要 + 「查看差异」按钮；点按钮进**差异子页**（只读补齐预览 + 去纳管子页补齐）。
+ * 两页共用同一个 useProjectDetail 状态，切页不重新请求。
  *
+ * 全部是展示：数据来自 host 只读路由 GET /projects/item，状态库只读；写盘仍在纳管子页（INV-5 / D24）。
  * 不重算待办口径、不重新实现技能落点（INV-1）；排版 / 颜色走 theme.js 的 vibe- 类名（D22 令牌）。
  */
-
-/** tab 定义（顺序即展示顺序；计数由页面按数据算）。 */
-const WORKSPACE_TABS = [
-  { id: 'overview', label: '概览' },
-  { id: 'todos', label: '待办' },
-  { id: 'diff', label: '差异' },
-]
 
 /** 摘要行（键 / 值两列；key 只用于 React 列表）。 */
 function DetailSummaryRows(props) {
@@ -54,7 +48,7 @@ function DetailDiffSection(props) {
       h('h3', { className: 'vibe-section-title' }, '补齐差异（只读预览，不会写盘）'),
       h(WarningBar, { warnings: [reason] }),
       h('p', { className: 'vibe-field-hint' },
-        '常见原因是目标目录不在配置的项目父目录内、目录名不是合法 id，或模板缺失；不影响查看上面的元信息。'),
+        '常见原因是目标目录不在配置的项目父目录内、目录名不是合法 id，或模板缺失；不影响查看项目状态与元信息。'),
     )
   }
   const stats = planStats(plan)
@@ -71,27 +65,23 @@ function DetailDiffSection(props) {
   )
 }
 
-/** 页内 tab（不是能力导航：这里只切当前页面内的分区）。 */
-function WorkspaceTabs(props) {
-  const tabs = Array.isArray(props.tabs) ? props.tabs : []
-  return h('div', { className: 'vibe-tabs', role: 'tablist', 'aria-label': '项目工作台分区', 'data-vibe-workspace-tabs': '' },
-    tabs.map((tab) => h('button', {
-      key: tab.id,
-      type: 'button',
-      role: 'tab',
-      className: 'vibe-tab',
-      'data-vibe-workspace-tab': tab.id,
-      'data-active': props.active === tab.id ? 'true' : 'false',
-      'aria-selected': props.active === tab.id ? 'true' : 'false',
-      onClick: () => {
-        if (typeof props.onSelect === 'function') props.onSelect(tab.id)
-      },
-    },
-      tab.label,
-      tab.count === undefined || tab.count === null
-        ? null
-        : h('span', { className: 'vibe-tab-count', 'data-vibe-tab-count': String(tab.count) }, String(tab.count)),
-    )),
+/** 页头：标题 / 副标题 + 返回 + 刷新（工作台主页与差异子页共用）。 */
+function WorkspaceHeader(props) {
+  return h('div', { className: 'vibe-head' },
+    h('div', { className: 'vibe-heading' },
+      h('h2', { className: 'vibe-title' }, props.title),
+      h('p', { className: 'vibe-subtitle' }, props.subtitle),
+    ),
+    h('div', { className: 'vibe-actions' },
+      h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onBack }, props.backLabel),
+      h('button', {
+        type: 'button',
+        className: buttonClass('secondary'),
+        disabled: props.loading === true || props.refreshing === true,
+        onClick: props.onRefresh,
+        title: props.refreshTitle,
+      }, h(Icon, { name: 'refresh' }), props.refreshing === true ? '刷新中…' : '刷新'),
+    ),
   )
 }
 
@@ -152,7 +142,7 @@ function StatusBlock(props) {
   } else if (statusError !== '') {
     nodes.push(h(WarningBar, { warnings: ['状态库无法读取：' + statusError] }))
     nodes.push(h('p', { className: 'vibe-field-hint' },
-      '让 DSH 用 project-status 技能按契约整份重建；不影响下面的插件事实与「差异」tab。'))
+      '让 DSH 用 project-status 技能按契约整份重建；不影响右边的插件事实与「补齐差异」。'))
   } else {
     nodes.push(h('div', { className: 'vibe-ws-empty' },
       '状态库还没有初始化：让 DSH 用 project-status 技能写一份（阶段 / 摘要 / 当前焦点 / 下一步 / 风险 / 待决决策）。'))
@@ -198,7 +188,49 @@ function WorkspaceTodos(props) {
   return h('div', { className: 'vibe-ws-section', 'data-vibe-workspace-panel': 'todos' }, nodes)
 }
 
-/** 项目工作台：页头 + 三 tab；加载 / 失败态与详情页一致（可刷新 / 重试）。 */
+/** 差异摘要一句话（只翻译 host 的结论，不重算计划）。 */
+function diffSummaryTextOf(detail) {
+  const plan = detail.plan
+  if (plan === null || plan === undefined) {
+    return asString(detail.warning) || 'host 暂时无法生成补齐计划；点「查看差异」看具体原因。'
+  }
+  const write = planStats(plan).write
+  return write === 0
+    ? '当前没有缺失文件（零覆盖）。'
+    : '将补齐 ' + String(write) + ' 项缺失文件（只读预览，不会写盘）。'
+}
+
+/** 未纳管 / manifest 坏 / 刷新失败的提示条（工作台与差异子页共用）。 */
+function workspaceBarsOf(detail, failure) {
+  const nodes = []
+  if (failure !== null && failure !== undefined) {
+    nodes.push(h('div', { className: 'vibe-stale', role: 'status' },
+      '刷新失败：' + errorMessageOf(failure) + '（下面是上一次的结果）'))
+  }
+  if (detail.manifestError !== '') {
+    nodes.push(h(WarningBar, { warnings: ['manifest 无法读取：' + detail.manifestError] }))
+  }
+  if (detail.managed !== true && detail.manifestError === '') {
+    nodes.push(h(NoticeBar, null, '该目录还没有 vibe-studio.json（未纳管）；可在纳管子页补齐后接入。'))
+  }
+  return nodes
+}
+
+/** 读取失败态（两个页面共用）。 */
+function WorkspaceFailure(props) {
+  return h('div', null,
+    h(ErrorBox, { error: props.failure, title: '读不到项目工作台', fallback: '读取项目详情失败。' }),
+    h('div', { className: 'vibe-footer' },
+      h('button', { type: 'button', className: buttonClass('primary'), onClick: props.onRetry }, '重试'),
+      h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onBack }, props.backLabel),
+    ),
+  )
+}
+
+/**
+ * 项目工作台主页（单页）：状态 / 事实两栏 → 待办（直接显示）→ 差异摘要 + 「查看差异」按钮。
+ * 加载 / 失败态与详情页一致（可刷新 / 重试），数据全部来自同一个 useProjectDetail。
+ */
 function WorkspacePanel(props) {
   const detailSource = props.detail
   const state = detailSource.state
@@ -212,88 +244,38 @@ function WorkspacePanel(props) {
   const refreshing = state.phase === 'refreshing'
   const manifest = detail === null || detail === undefined ? null : detail.manifest
   const stateMeta = detailStateOf(detail)
-  const [tab, setTab] = useState('overview')
-  // 换项目（path 变化）回到「概览」：tab 是页内状态，不跨项目复用。
-  useEffect(() => {
-    setTab('overview')
-  }, [requestedPath])
-
   const subtitle = detail === null || detail === undefined
-    ? '读取项目状态与只读补齐预览…'
+    ? '读取项目状态与待办…'
     : (manifest !== null && manifest.displayName !== '' ? manifest.displayName : detail.dirName) +
       '（' + (manifest !== null && manifest.id !== '' ? manifest.id : '未纳管') + '）'
 
-  const header = h('div', { className: 'vibe-head' },
-    h('div', { className: 'vibe-heading' },
-      h('h2', { className: 'vibe-title' }, '项目工作台'),
-      h('p', { className: 'vibe-subtitle' }, subtitle),
-    ),
-    h('div', { className: 'vibe-actions' },
-      h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onBack }, '返回看板'),
-      h('button', {
-        type: 'button',
-        className: buttonClass('secondary'),
-        disabled: loading || refreshing,
-        onClick: detailSource.reload,
-        title: '重新读取项目状态与详情（只读）',
-      }, h(Icon, { name: 'refresh' }), refreshing ? '刷新中…' : '刷新'),
-    ),
-  )
+  const header = h(WorkspaceHeader, {
+    title: '项目工作台',
+    subtitle,
+    onBack: props.onBack,
+    backLabel: '返回看板',
+    onRefresh: detailSource.reload,
+    refreshTitle: '重新读取项目状态、待办与差异（只读）',
+    loading,
+    refreshing,
+  })
 
   let body
   if (detail === null && failure !== null) {
-    body = h('div', null,
-      h(ErrorBox, { error: failure, title: '读不到项目工作台', fallback: '读取项目详情失败。' }),
-      h('div', { className: 'vibe-footer' },
-        h('button', { type: 'button', className: buttonClass('primary'), onClick: detailSource.reload }, '重试'),
-        h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onBack }, '返回看板'),
-      ),
-    )
+    body = h(WorkspaceFailure, { failure, onRetry: detailSource.reload, onBack: props.onBack, backLabel: '返回看板' })
   } else if (detail === null) {
     body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取项目工作台…')
   } else {
-    const stale = failure === null
-      ? null
-      : h('div', { className: 'vibe-stale', role: 'status' },
-        '刷新失败：' + errorMessageOf(failure) + '（下面是上一次的结果）')
-    const manifestWarning = detail.manifestError === ''
-      ? null
-      : h(WarningBar, { warnings: ['manifest 无法读取：' + detail.manifestError] })
-    const unmanaged = detail.managed === true || detail.manifestError !== ''
-      ? null
-      : h(NoticeBar, null, '该目录还没有 vibe-studio.json（未纳管）；可在纳管子页补齐后接入。')
-    const canAdopt = detail.plan !== null && detail.plan !== undefined
-    const skillMissing = statusSkillMissingOf(manifest)
     const writeCount = planStats(detail.plan).write
-    const tabItems = WORKSPACE_TABS.map((item) => {
-      if (item.id === 'todos') return { ...item, count: detail.todos.items.length }
-      if (item.id === 'diff') return { ...item, count: writeCount }
-      return { ...item, count: undefined }
-    })
-    let panel
-    if (tab === 'todos') {
-      panel = h(WorkspaceTodos, { todos: detail.todos, todosError: detail.todosError })
-    } else if (tab === 'diff') {
-      panel = h('div', { className: 'vibe-ws-section', 'data-vibe-workspace-panel': 'diff' },
-        h(DetailDiffSection, { detail }),
-        h('div', { className: 'vibe-footer' },
-          canAdopt
-            ? h('button', {
-              type: 'button',
-              className: buttonClass('primary'),
-              onClick: () => props.onAdopt(detail.path),
-              title: '带这个路径进入纳管子页：先生成差异预览，确认后才补齐',
-            }, '去纳管子页补齐')
-            : null,
-        ),
-      )
-    } else {
-      panel = h('div', { className: 'vibe-workspace-grid', 'data-vibe-workspace-panel': 'overview' },
+    const todoCount = detail.todos.items.length
+    body = h('div', null,
+      workspaceBarsOf(detail, failure),
+      h('div', { className: 'vibe-workspace-grid', 'data-vibe-workspace-panel': 'overview' },
         h(StatusBlock, {
           status: detail.status,
           statusError: detail.statusError,
           stale: statusStaleOf(detail.status, manifest),
-          skillMissing,
+          skillMissing: statusSkillMissingOf(manifest),
           onAdopt: () => props.onAdopt(detail.path, [STATUS_SKILL_ID]),
         }),
         h('div', { className: 'vibe-ws-block', 'data-vibe-page': 'project-workspace' },
@@ -303,21 +285,86 @@ function WorkspacePanel(props) {
           ),
           h(DetailSummaryRows, { rows: detailRowsOf(detail, manifest, stateMeta, props.templates) }),
         ),
-      )
-    }
-    body = h('div', null,
-      stale,
-      manifestWarning,
-      unmanaged,
-      h(WorkspaceTabs, { tabs: tabItems, active: tab, onSelect: setTab }),
-      panel,
+      ),
+      h('div', { className: 'vibe-ws-section', 'data-vibe-workspace-todos-section': '' },
+        h('div', { className: 'vibe-ws-section-head' },
+          h('h3', { className: 'vibe-section-title' }, '待办'),
+          h(Badge, { tone: todoCount === 0 ? 'muted' : 'ok', title: '任务待复核 / 就绪 + 未决决策 + 补齐差异' }, String(todoCount) + ' 项'),
+        ),
+        h(WorkspaceTodos, { todos: detail.todos, todosError: detail.todosError }),
+      ),
+      h('div', { className: 'vibe-ws-section', 'data-vibe-workspace-diff-section': '' },
+        h('div', { className: 'vibe-ws-section-head' },
+          h('h3', { className: 'vibe-section-title' }, '补齐差异'),
+          h('button', {
+            type: 'button',
+            className: buttonClass('secondary'),
+            'data-vibe-workspace-diff': String(writeCount),
+            onClick: props.onOpenDiff,
+            title: '查看只读补齐差异（不会写盘）',
+          }, '查看差异'),
+        ),
+        h('p', { className: 'vibe-ws-diff-line' }, diffSummaryTextOf(detail)),
+      ),
     )
   }
 
   return h('div', { className: 'vibe-root', 'data-vibe-studio-workspace': '' },
-    h('div', { className: 'vibe-page' },
-      header,
-      h('div', { className: 'vibe-body' }, body),
-    ),
+    h('div', { className: 'vibe-page' }, header, h('div', { className: 'vibe-body' }, body)),
+  )
+}
+
+/** 差异子页：只读补齐预览 + 去纳管子页补齐 + 返回工作台（复用同一份 detail，不额外请求）。 */
+function WorkspaceDiffPanel(props) {
+  const detailSource = props.detail
+  const state = detailSource.state
+  const requestedPath = asString(detailSource.path)
+  const pendingPath = asString(state.path) !== requestedPath
+  const detail = pendingPath ? null : state.detail
+  const failure = pendingPath ? null : (state.error !== null && state.error !== undefined ? state.error : null)
+  const loading = pendingPath || state.phase === 'loading' || state.phase === 'idle'
+  const refreshing = state.phase === 'refreshing'
+  const manifest = detail === null || detail === undefined ? null : detail.manifest
+  const subtitle = detail === null || detail === undefined
+    ? '读取只读补齐预览…'
+    : (manifest !== null && manifest.displayName !== '' ? manifest.displayName : detail.dirName) +
+      '（' + (manifest !== null && manifest.id !== '' ? manifest.id : '未纳管') + '）'
+
+  const header = h(WorkspaceHeader, {
+    title: '补齐差异',
+    subtitle,
+    onBack: props.onBackWorkspace,
+    backLabel: '返回工作台',
+    onRefresh: detailSource.reload,
+    refreshTitle: '重新读取项目详情与补齐差异（只读）',
+    loading,
+    refreshing,
+  })
+
+  let body
+  if (detail === null && failure !== null) {
+    body = h(WorkspaceFailure, { failure, onRetry: detailSource.reload, onBack: props.onBackWorkspace, backLabel: '返回工作台' })
+  } else if (detail === null) {
+    body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取补齐差异…')
+  } else {
+    const canAdopt = detail.plan !== null && detail.plan !== undefined
+    body = h('div', null,
+      workspaceBarsOf(detail, failure),
+      h(DetailDiffSection, { detail }),
+      h('div', { className: 'vibe-footer' },
+        canAdopt
+          ? h('button', {
+            type: 'button',
+            className: buttonClass('primary'),
+            onClick: () => props.onAdopt(detail.path),
+            title: '带这个路径进入纳管子页：先生成差异预览，确认后才补齐',
+          }, '去纳管子页补齐')
+          : null,
+      ),
+    )
+  }
+
+  return h('div', { className: 'vibe-root', 'data-vibe-studio-workspace-diff': '' },
+    h('div', { className: 'vibe-page' }, header, h('div', { className: 'vibe-body' }, body)),
   )
 }

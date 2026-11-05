@@ -9,6 +9,8 @@
 > **不新增能力、不新增面板、不新增路由**：状态库（`.vibe-studio/status.json`，AI 维护、插件只读）与待办聚合
 > 落在 projects 的 model 层，任务读面经组合根注入（[提案 0022](changes/0022-project-workspace.md)，见 mainline D30）。
 > 这说明**能力内部的页面可以长成工作台，而「能力 = 面板」的边界不变**：页内 tab 不是新的左栏入口。
+> **v0.19.1（R-28 修正）**：工作台进一步收敛为**单页**（状态 / 事实 / 待办同屏），差异改为按钮进入的只读子页
+> `workspace-diff`（同一能力内的第二个页面 id）；能力边界与面板归属不变（[提案 0023](changes/0023-workspace-single-page.md)）。
 > P0 已按 [changes/0016](changes/0016-capability-kernel-p0.md)（路径 B）落地为 **v0.15.0**：kernel + capabilities 纵切、
 > canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId；当前实际布局以 [structure.md](structure.md) 为准。
 > 本文只回答「能力怎么切、内核给什么契约、什么时候拆包、按什么顺序推进」，不写实现细节；

@@ -40,6 +40,9 @@
 > 任务读面由**组合根**注入 `readTasks`（projects 不 import tasks 目录）；assets 新增内置技能 `project-status`；
 > client `view/detail-panel.js` → `view/workspace-panel.js`、新增 `model/project-status.js`（展示口径），
 > 页面 id `detail` → `workspace`；不新增能力 / 面板 / 路由。提案：[0022](changes/0022-project-workspace.md)。
+> **v0.19.1（R-28 修正）**：工作台收敛为**单页**（状态 / 事实 / 待办同屏），差异改为按钮进入的只读子页；
+> `workspace-panel.js` 内新增 `WorkspaceDiffPanel` 与页面 id `workspace-diff`（同一能力内的第二个页面），
+> 页面注册总数 5 → 6；host / 契约 / 存储零改动。提案：[0023](changes/0023-workspace-single-page.md)。
 > **v0.18.0（R-27 / 路径 A）**：client 座位从「一个工作台面板」扩为「工作台 / 任务两块面板」——
 > `sidebar.panellist` 两个入口（`vibe-studio` / `vibe-studio-tasks`）+ 同名 `main` key；
 > `app.js` 抽出 `PanelShell` / 新增 `TasksPanel`（装配层取 `useDashboard` 项目清单 + 任务页渲染），
@@ -204,6 +207,10 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
    任务读面经**组合根**注入（能力之间仍零 import）；assets 新增内置技能 `project-status`；
    client `view/workspace-panel.js` + `model/project-status.js`，页面 id `detail` → `workspace`。
    提案：[0022](changes/0022-project-workspace.md)。
+9. **v0.19.1 已落地（R-28 修正，2026-11-05）**：工作台去掉页内 tab（单页 + 待办同屏），差异改为按钮进入的
+   `workspace-diff` 只读子页（`WorkspaceDiffPanel`）；两页共用同一份 detail，切页不重复请求；
+   页面注册 5 → 6（projects 五页：home / create / adopt / workspace / workspace-diff；tasks 一页）。
+   提案：[0023](changes/0023-workspace-single-page.md)。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 

@@ -1,6 +1,6 @@
 # 路线图（需求账本）
 
-> 当前版本 0.19.0（以 `package.json` 为准）· 最后更新 2026-11-05 ·
+> 当前版本 0.19.1（以 `package.json` 为准）· 最后更新 2026-11-05 ·
 > **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 项目工作台（R-28：概览 / 待办 / 差异 + AI 状态库 + `project-status` 技能 + host 聚合待办）+ 会话交接 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 面板左下角设置占位 + R-21 内核接缝 + R-22 任务看板 + R-26 任务自动派单与复核回流 + R-27 任务独立左栏入口均已落地**
 > （目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 项目工作台（原详情子页）。
@@ -93,6 +93,10 @@
   client 新增 `model/project-detail` / `viewmodel/use-project-detail` / `view/detail-panel`；
   host 探针 54 项不变、client 探针 82 → **90** 项。提案 [0014](changes/0014-project-detail-page.md)，
   实机步骤见提案 §8。
+- **v0.19.1 工作台去掉页内 tab（R-28 修正）**：按用户截图「工作台只有一个主页、其它内容按钮跳转、待办直接显示」
+  改写工作台——单页（状态 / 事实两栏 + 待办同屏 + 差异摘要与「查看差异」按钮）+ `workspace-diff` 只读子页
+  （返回工作台 / 刷新 / 转纳管，切页不重复请求）；host / 契约 / 存储零改动，host 探针 96 项不变、
+  client 探针 145 项（断言重排）；提案 [0023](changes/0023-workspace-single-page.md)，实机步骤见提案 §8。
 - **v0.19.0 项目工作台（R-28）**：项目详情页升级为**项目工作台**（页内 概览 / 待办 / 差异 三 tab）；
   概览 = 左「项目状态（AI 维护的状态库 `.vibe-studio/status.json`）」+ 右「插件事实（manifest）」；
   待办 = host 聚合的单一清单（任务待复核 / 就绪 + 差异 + 未决决策，固定排序）；差异 = 只读补齐预览（转入 tab）。
@@ -156,7 +160,7 @@
 | R-25 局域网 / 手机网关                | 独立信任域 / 第二 WebServer 或独立网关 / 设备配对 token / 窄 API / 独立薄 UI / Tailscale·LAN TLS 拓扑                            | R-21             | 未立项（待提案；建议独立包 / 独立进程）                                                                                                                                                                                                                                           |
 | R-26 任务自动派单与复核回流               | host 调度器（事件 + 轮询双通道）/ 就绪队列 / 并发上限（默认 3）/ 同项目互斥 / 自动转待复核 / 手动派单 / 看板派单条与暂停 / 会话桥提升到 kernel                  | R-22             | ✅ 已完成（v0.17.0；[0020](changes/0020-task-auto-dispatch.md) 路径 A + 默认值；host 73 → 88 / client 124 → 138 项断言；实机待重启 GUI 后按提案 §8.4 验收）                                                                                                                                 |
 | R-27 任务独立左栏入口 | 任务页从工作台壳内搬出：左栏两个 `sidebar.panellist` 入口（`vibe-studio` / `vibe-studio-tasks`）+ 两个 `main` 面板；工作台只保留项目页面、移除壳内能力导航；任务看板内容与 host 契约不变 | R-21 / R-22 | ✅ 已完成（v0.18.0；[提案 0021](changes/0021-task-panel-sidebar.md) 路径 A + 默认值；client 138 → 139 项断言；host 88 项不变；实机待重启 GUI 后按提案 §8 验收） |
-| R-28 项目工作台 | 项目详情升级为工作台：概览（AI 状态库 + 插件事实）/ 待办（任务 + 差异 + 决策）/ 差异子页；状态库 `.vibe-studio/status.json` + `project-status` 技能；任务看板不在该面板 | R-27 / R-12 / R-26 | ✅ 已完成（v0.19.0；[提案 0022](changes/0022-project-workspace.md) 路径 A + 默认值；host 88 → 96 / client 139 → 145 项断言；实机待重启 GUI 后按提案 §8 验收） |
+| R-28 项目工作台 | 项目详情升级为工作台：概览（AI 状态库 + 插件事实）/ 待办（任务 + 差异 + 决策）/ 差异子页；状态库 `.vibe-studio/status.json` + `project-status` 技能；任务看板不在该面板 | R-27 / R-12 / R-26 | ✅ 已完成（v0.19.0；[提案 0022](changes/0022-project-workspace.md) 路径 A + 默认值；v0.19.1 按 [0023](changes/0023-workspace-single-page.md) 改为单页 + 差异子页（去掉页内 tab）；host 88 → 96 / client 139 → 145 项断言；实机待重启 GUI 后按提案 §8 验收） |
 
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。
@@ -173,6 +177,9 @@
 > （页内三 tab 概览 / 待办 / 差异）+ 项目内 AI 状态库 `.vibe-studio/status.json`（插件只读）+ 技能 `project-status` +
 > 扩展 `GET /projects/item` 读面（`status` / `statusError` / `todos` / `todosError`，不新增路由）+ host 统一待办聚合；
 > host 探针 88 → 96 / client 探针 139 → 145，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收。
+> 同日用户截图指定「工作台不要用 tab 分，只有一个主页，其它内容按钮跳转，待办直接显示」→ 写
+> [提案 0023](changes/0023-workspace-single-page.md) 并按路径 A 实施 **v0.19.1**：工作台单页（状态 / 事实 / 待办同屏）
+> + `workspace-diff` 只读子页；host / 契约零改动，探针计数不变（断言重排）。
 > 2026-11-04 产品愿景确立后重排了需求池（三页结构 + 内容资产前置）：`R-1` 暂缓保留，
 > 新能力自 `R-2` 起编号；首个切片（R-2 / R-5 / R-6 / R-7）已按
 > [提案 0002](changes/0002-project-anchor-and-scaffold-engine.md) 路径 A 实施（v0.4.0），

@@ -360,6 +360,9 @@ issue: 项目详情页只展示 manifest 事实与只读补齐差异，缺「这
 
 **2026-11-05 实施（v0.19.0）**：用户「开工」→ 按路径 A + §9 默认值落地。
 
+> 后续修正：v0.19.1 按 [0023](0023-workspace-single-page.md) 去掉页内 tab（工作台单页 + 差异子页），
+> 本文描述的「三 tab」形态已被取代；状态库、待办口径、host 读面与技能均不变。
+
 - host：新增 `capabilities/projects/model/status.js`（`statusPathOf` / `readProjectStatus`：只读解析
   `.vibe-studio/status.json`，schema 1 校验 + 逐字段归一化 / 截断，缺文件 = `status: null`、坏文件 = `statusError`，永不抛）
   与 `model/todos.js`（`buildProjectTodos`：任务待复核 / 就绪 + 差异 + 未决决策，固定排序 + counts）；

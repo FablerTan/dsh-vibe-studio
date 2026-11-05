@@ -12,7 +12,7 @@
 
 ## 当前状态
 
-当前 **v0.19.0：项目工作台（R-28）、任务独立左栏入口（R-27）、主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）、最近项目回退发现（R-15）、
+当前 **v0.19.1：工作台去掉页内 tab（R-28 修正）、项目工作台（R-28）、任务独立左栏入口（R-27）、主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）、最近项目回退发现（R-15）、
 多模板与 Obsidian 模板（R-3）、skills 选择 / 复制（R-4）、projectParent 配置入口（R-16）、
 面板 UI 统一为 DSH 风格（R-17）、主页标题改为 Vibe Studio（R-18）、主页副标题改为 vibe coding 项目（R-19）、
 会话交接（R-11）、项目详情子页（R-12）、入口合并与面板左下角设置占位（R-20）、多能力内核接缝（R-21）、任务看板 P1（R-22）、任务看板布局修正（v0.16.1）、任务卡拖拽改状态（v0.16.2）与任务自动派单 / 复核回流（R-26）均已落地**；
@@ -123,6 +123,14 @@ C（状态库放本机存储）/ D（只升级视觉）对比；用户随后「�
 纳管 `prefill` / 创建页默认勾选；host 探针 88 → **96**、client 探针 139 → **145**，`pnpm check` 全绿；
 实机待重启 GUI 后按提案 §8 验收。
 
+2026-11-05 用户截图指定「工作台不要用 tab 分，只有一个主页，然后其他的内容由按钮点击跳转，待办直接显示在主页」→
+按 AGENTS.md §2 第 9 条豁免项写 [0023](0023-workspace-single-page.md)（路径 A：单页 + 差异子页；
+路径 B 折叠展开 / C 差异内联对比）并直接实施 **v0.19.1**：`WorkspacePanel` 去掉 `WORKSPACE_TABS` / `WorkspaceTabs`，
+改为单页（状态 / 事实两栏 → 待办直接显示 → 差异摘要 + 「查看差异」按钮）；新增 `WorkspaceDiffPanel` 与页面 id
+`workspace-diff`（返回工作台 / 刷新 / 转纳管，复用同一份 detail、切页不重复请求）；`theme.js` 删 tab 样式；
+host / 契约 / 存储零改动，host 探针 96 项不变、client 探针 145 项（断言重排），`pnpm check` 全绿；
+实机待重启 GUI 后按提案 §8 验收。
+
 ## 命名与索引
 
 文件名 `NNNN-<kebab-slug>.md`，四位编号递增，不复用、不删除（被否也保留，状态改 `rejected`）。
@@ -152,6 +160,7 @@ C（状态库放本机存储）/ D（只升级视觉）对比；用户随后「�
 | [0020](0020-task-auto-dispatch.md) | 任务自动派单与复核回流（`R-26`） | **done**（2026-11-05 用户「按你默认的来」选路径 A + 默认值后「开始实施」，实施 v0.17.0：kernel `session.js` 会话桥 + tasks 调度器（就绪队列 / 并发上限默认 3 / 同项目互斥 / 失败退避 / 暂停 / 30s 对账 / `turn/end` 回流）/ 跟踪表 / 任务简报 / `handoff`·`dispatch` 两条 canonical 路由 / 配置 `autoDispatch`·`maxRunningSessions`；client 派单条 / 暂停 / 已派单 / 交给 DSH / 会话小节 / 5s 轮询；零数据迁移；host 73 → 88 / client 124 → 138 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8.4 验收） |
 | [0021](0021-task-panel-sidebar.md) | 任务独立左栏入口（`R-27`） | **done**（2026-11-05 用户「按默认」选路径 A + 默认值后「开始实施」，实施 v0.18.0：左栏「工作台 / 任务」两个 `sidebar.panellist` 入口 + 两个 `main` 面板，任务页独立成面板、工作台只留项目页面；`TasksPanel` / `PanelShell` / 能力 `panel` 归属 / 单能力隐藏导航 / 任务入口图标；host / 路由 / 存储零改动；client 探针 138 → 139，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 | [0022](0022-project-workspace.md) | 项目工作台：概览 / 待办 / 差异 + AI 状态库与 `project-status` 技能（`R-28`） | **done**（2026-11-05 用户「你写R28提案吧」→ 写提案（路径 A / B / C / D 对比），随后「开工」→ 选路径 A + §9 默认值并实施 v0.19.0：host `model/status.js`（状态库只读）+ `model/todos.js`（待办单一聚合）+ `GET /projects/item` 增量字段（不新增路由）+ 组合根注入 `readTasks`；assets 内置技能 `project-status`；client `WorkspacePanel` 三 tab / 页面 id `workspace` / 纳管 `prefill` / 创建页默认勾选；host 探针 88 → 96、client 139 → 145，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
+| [0023](0023-workspace-single-page.md) | 工作台去掉页内 tab：单页 + 差异子页（`R-28` 修正，v0.19.1） | **done**（2026-11-05 用户截图指定「不要 tab、只有一个主页、待办直接显示、其它内容按钮跳转」，按豁免项写提案（路径 A / B / C 对比）并直接实施 v0.19.1：`WorkspacePanel` 改单页（状态 / 事实 / 待办同屏）+ `WorkspaceDiffPanel` 差异子页（页面 id `workspace-diff`，复用同一份 detail、切页不重复请求）；删 tab 样式；host / 契约 / 存储零改动；host 探针 96 项不变、client 探针 145 项（断言重排），`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

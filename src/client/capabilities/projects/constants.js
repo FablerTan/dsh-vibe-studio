@@ -8,8 +8,11 @@
 const PAGE_HOME = 'home'
 const PAGE_CREATE = 'create'
 const PAGE_ADOPT = 'adopt'
-// v0.19.0（R-28）：项目详情升级为项目工作台（页内 tab：概览 / 待办 / 差异），页面 id 同步改名。
+// v0.19.0（R-28）：项目详情升级为项目工作台（单页），页面 id 同步改名。
 const PAGE_WORKSPACE = 'workspace'
+
+/** 工作台内的只读差异子页（v0.19.1 起：差异从页内 tab 改为按钮跳转的子页）。 */
+const PAGE_WORKSPACE_DIFF = 'workspace-diff'
 
 /** 项目状态库技能 id（内容资产；工作台据此判断「技能未安装」并给出补齐入口）。 */
 const STATUS_SKILL_ID = 'project-status'

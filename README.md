@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.19.0 项目工作台（R-28：项目详情升级为工作台，页内 `概览 / 待办 / 差异` 三 tab · 项目内 `.vibe-studio/status.json` 状态库（AI 维护、插件只读）+ 内容资产技能 `project-status` · `GET /projects/item` 增量返回 `status` / `statusError` / `todos` / `todosError`（不新增路由）· 待办由 host 一处聚合：任务就绪 / 待复核 + 差异 + 未决决策 · 创建页默认勾选 `project-status`） + v0.18.0 任务独立左栏入口（R-27：工作台 / 任务两个 `sidebar.panellist` 入口 + 两个 `main` 面板 · 能力注册表加 `panel` 字段 · 工作台只保留项目内容、移除壳内能力导航）+ v0.17.0 任务自动派单与复核回流（R-26：tasks 扩到 9 条 canonical 路由 · host 调度器（`api-session/status` + `session/event` 事件为主、30s `list()` 对账兜底）· 会话桥提升到 `kernel/session.js` · 配置 `autoDispatch` / `maxRunningSessions`（默认开 / 3）· 看板派单条 / 暂停 / 会话入口）+ v0.16.2 任务卡拖拽改状态 + v0.16.1 任务看板布局修正（看板拉满可用高度）+ v0.16.0 任务看板 P1（第二个能力 `tasks`：7 条 canonical 路由 · 6 状态组 / 5 默认列 · 本地 JSON 分域存储 · 活动审计 · 软删除 · 工作台壳内「项目 / 任务」能力导航；client kernel 新增 `capabilities` / `theme` / `ui` 共享层）+ v0.15.0 R-21 内核接缝（kernel + capabilities 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）与面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览，详情页不写盘）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.19.1 工作台去掉页内 tab（R-28 修正：工作台只有一个主页——项目状态 / 插件事实 / 待办清单同屏，差异改由「查看差异」按钮进只读子页；host / 契约零改动）+ v0.19.0 项目工作台（R-28：项目详情升级为工作台，单页 + 差异子页 · 项目内 `.vibe-studio/status.json` 状态库（AI 维护、插件只读）+ 内容资产技能 `project-status` · `GET /projects/item` 增量返回 `status` / `statusError` / `todos` / `todosError`（不新增路由）· 待办由 host 一处聚合：任务就绪 / 待复核 + 差异 + 未决决策 · 创建页默认勾选 `project-status`） + v0.18.0 任务独立左栏入口（R-27：工作台 / 任务两个 `sidebar.panellist` 入口 + 两个 `main` 面板 · 能力注册表加 `panel` 字段 · 工作台只保留项目内容、移除壳内能力导航）+ v0.17.0 任务自动派单与复核回流（R-26：tasks 扩到 9 条 canonical 路由 · host 调度器（`api-session/status` + `session/event` 事件为主、30s `list()` 对账兜底）· 会话桥提升到 `kernel/session.js` · 配置 `autoDispatch` / `maxRunningSessions`（默认开 / 3）· 看板派单条 / 暂停 / 会话入口）+ v0.16.2 任务卡拖拽改状态 + v0.16.1 任务看板布局修正（看板拉满可用高度）+ v0.16.0 任务看板 P1（第二个能力 `tasks`：7 条 canonical 路由 · 6 状态组 / 5 默认列 · 本地 JSON 分域存储 · 活动审计 · 软删除 · 工作台壳内「项目 / 任务」能力导航；client kernel 新增 `capabilities` / `theme` / `ui` 共享层）+ v0.15.0 R-21 内核接缝（kernel + capabilities 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）与面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览，详情页不写盘）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
 > **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
 > + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
@@ -16,12 +16,12 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > 左栏「工作台」「任务」两个入口、项目卡片看板（最近处理过的项目带「最近」标记）、
 > **创建子页**（模板下拉 + 技能多选 → 填表 → 计划预览 → 执行日志 / 取消）与
 > **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills）与
-> **项目工作台**（点卡片 → 页内 `概览 / 待办 / 差异` 三 tab：AI 维护的状态库 + manifest 事实、host 聚合的待办清单、只读补齐差异预览；可刷新、可带路径转纳管、可预选技能补齐），
+> **项目工作台**（点卡片 → 单页：AI 维护的状态库 + manifest 事实 + host 聚合的待办清单同屏；差异由「查看差异」按钮进只读子页；可刷新、可带路径转纳管、可预选技能补齐），
 > 工作台面板内容区左下角的**设置占位按钮**（点击暂不打开内容），
 > + **任务看板页**（v0.18.0 起是独立左栏入口 / `main` 面板，5 默认列、列头新建、卡片拖拽改状态、页内抽屉、筛选、软删除 / 恢复）
 > + **任务自动派单**（页头「派单 N/M + 暂停 / 继续」、卡片「已派单」、抽屉「交给 DSH」与「会话」小节 / 打开会话、5s 轮询看自动流转）
 > 由 `scripts/probe-client.mjs` 的 145 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转 /
-> 工作台三 tab 与状态库三态 / 待办清单与计数 / 技能补齐预填 / 入口合并与设置占位 / 双面板座位与能力过滤 /
+> 工作台单页（状态三态 / 待办清单 / 差异子页）与技能补齐预填 / 入口合并与设置占位 / 双面板座位与能力过滤 /
 > 任务看板 / 派单展示与暂停 / 轮询与 `document.hidden` 的假 React 渲染）。
 > client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本 `scripts/build-client.mjs` 拼装成 `lib/client.js`
 > （随源码提交）。**v0.11.0 起面板 UI 已统一为 DSH 风格**：样式走插件私有样式表（`vibe-*` 类名、
@@ -50,10 +50,11 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 - **创建子页**：填基础信息（项目名 / 显示名 / 目标位置）→ 选模板与 skills → 是否启用 git（默认是）
   → 是否写提交前检查 → **计划预览** → 执行并逐行看日志。
 - **纳管子页**：扫描既有项目 → 差异预览 → 非破坏补齐。
-- **项目工作台**（v0.19.0 已落地，R-28，[提案 0022](docs/changes/0022-project-workspace.md)）：点卡片进工作台，
-  页内三个 tab——**概览**（左「项目状态（AI 维护的状态库）」+ 右「插件事实（manifest）」，各自标来源）、
-  **待办**（host 聚合：任务待复核 / 就绪 + 差异待补 + 未决决策，带来源与去处提示）、**差异**（只读补齐预览 + 转纳管）；
-  状态库是项目内 `.vibe-studio/status.json`，由技能 `project-status` 维护、插件只读；结构 / 流程可视化属后续阶段。
+- **项目工作台**（v0.19.0 已落地，R-28，[提案 0022](docs/changes/0022-project-workspace.md)；v0.19.1 起去掉页内 tab）：
+  点卡片进**单页工作台**——上排「项目状态（AI 维护的状态库）」+「插件事实（manifest）」两栏，
+  下面是 **host 聚合的待办清单**（任务待复核 / 就绪 + 差异待补 + 未决决策，带来源与去处提示，直接可见）；
+  **差异**由「查看差异」按钮进只读子页（文件树 + 转纳管）。状态库是项目内 `.vibe-studio/status.json`，
+  由技能 `project-status` 维护、插件只读；结构 / 流程可视化属后续阶段。
 - **任务看板**（v0.16.0 已落地，R-22；v0.16.1 看板拉满高度、v0.16.2 卡片拖拽改状态；v0.18.0 起改为**独立左栏入口**）：
   5 默认列 / 整卡拖拽换列 / 页内抽屉 / 筛选 / 软删除与恢复 / 活动审计；任务落本机 `tasks.v1.json`，不写项目 manifest。
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
@@ -134,21 +135,22 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 
 **v0.18.0 起左栏两个入口**：**工作台**（项目相关：看板 / 创建 / 纳管 / 项目工作台）与**任务**（任务看板）。两个入口各自对应一个独立 `main` 面板；工作台面板内不再出现「项目 / 任务」能力导航，任务面板也不显示工作台的「设置」占位。
 
-**点任意项目卡**进入**项目工作台**（R-28 / v0.19.0，原项目详情子页 R-12；鼠标点击或键盘 Enter / 空格）：
-页内三个 tab，页头显示项目名 / id / 路径 / 状态徽标。
+**点任意项目卡**进入**项目工作台**（R-28 / v0.19.0，v0.19.1 起单页；原项目详情子页 R-12；鼠标点击或键盘 Enter / 空格）：
+**只有一个主页**（没有页内 tab），页头显示项目名 / id / 路径 / 状态徽标。
 
-- **概览**：左侧「**项目状态（AI 维护）**」——读取项目内 `.vibe-studio/status.json`（阶段 / 健康度 / 摘要 /
-  当前焦点 / 下一步 / 风险 / 待决决策 / 更新于 + 新鲜度提示）；右侧「**插件事实**」——manifest 的
+- **上排两栏**：左「**项目状态（AI 维护）**」——读取项目内 `.vibe-studio/status.json`（阶段 / 健康度 / 摘要 /
+  当前焦点 / 下一步 / 风险 / 待决决策 / 更新于 + 新鲜度提示）；右「**插件事实**」——manifest 的
   id / 显示名 / 模板 / 路径 / 状态 / 创建时间 / 技能 / git 与 hook。两块各自标来源，不混成一份真相。
   状态库缺失显示「未初始化」并说明怎么让 DSH 初始化；损坏只显示错误提示（不影响右侧事实）；
   manifest 未声明 `project-status` 技能时给「去纳管子页补齐技能」（路径 + 技能已预选）。
-- **待办**：host 聚合的**单一清单**——任务「待复核 / 就绪」+ 未决决策 + 差异待补，固定排序并带
-  来源徽标与去处提示（在「任务」面板验收 / 派单、让 DSH 决定后写回状态库、去差异 tab 补齐）；空态有说明。
-- **差异**：**只读**补齐预览（复用 `GET /projects/item` 的 adopt 计划：将补齐 / 已有跳过统计、文件树、
-  manifest 与 git 动作、计划摘要、警告）；「去纳管子页补齐」只把路径预填进纳管子页（真正补齐仍要先看预览再确认）。
+- **待办（直接显示在主页）**：host 聚合的**单一清单**——任务「待复核 / 就绪」+ 未决决策 + 差异待补，
+  固定排序并带来源徽标与去处提示（在「任务」面板验收 / 派单、让 DSH 决定后写回状态库、去差异子页补齐）；空态有说明。
+- **补齐差异（摘要 + 按钮）**：主页只放一句摘要（将补齐 N 项 / 没有缺失文件）+「**查看差异**」按钮；
+  点进去是**只读差异子页**（复用 `GET /projects/item` 的 adopt 计划：统计 / 文件树 / manifest 与 git 动作 /
+  计划摘要 / 警告），子页可「刷新」「返回工作台」「去纳管子页补齐」（只预填路径，真正补齐仍要先看预览再确认）。
 
-工作台**不写盘**：「刷新」重新只读拉取（保留当前 tab）；换项目回到「概览」，同项目重开保留上次 tab。
-读取失败给错误与「重试」，plan 不可用时差异 tab 展示 host 的 warning 且概览仍可读。
+工作台**不写盘**：「刷新」重新只读拉取；差异子页复用同一份数据，切页不重复请求。
+读取失败给错误与「重试」；plan 不可用时主页摘要给 host 的 warning，差异子页展示具体原因。
 
 **左栏「任务」入口**（v0.18.0 / R-27，[提案 0021](docs/changes/0021-task-panel-sidebar.md)）：任务看板是独立 `main` 面板，不再挂在工作台壳内；工作台面板只保留项目页面。任务面板内容：
 5 个默认列（待办 / 就绪 / 进行中 / 待复核 / 已完成），列头「+ 新建」建任务（回车即存），**按住卡片拖到其他列**即改状态组（v0.16.2），
@@ -279,7 +281,7 @@ dsh-vibe-studio/
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
 │   │   ├── capabilities/
-│   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view · pages（四页注册：home / create / adopt / workspace）
+│   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view · pages（注册：home / create / adopt / workspace / workspace-diff）
 │   │   │   └── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务两个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status）
@@ -332,6 +334,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.19.1**（2026-11-05）：**工作台去掉页内 tab（R-28 修正）**——用户截图指定「工作台不要用这个 tab 分，
+  只有一个主页，然后其他的内容由按钮点击跳转，待办直接显示在主页」→ 写 [0023](docs/changes/0023-workspace-single-page.md)
+  （路径 A / B / C 对比）并按路径 A 实施。
+  client：`workspace-panel.js` 去掉 `WORKSPACE_TABS` / `WorkspaceTabs`，`WorkspacePanel` 改为单页
+  （状态 / 事实两栏 → 待办直接铺开 → 差异摘要 + 「查看差异」按钮）；新增 `WorkspaceDiffPanel` 作为
+  `workspace-diff` 子页（返回工作台 / 刷新 / 去纳管子页补齐）；两页共用同一个 `useProjectDetail`，
+  切页不重复请求；`theme.js` 删 tab 样式、加区块标题 / 差异摘要样式；`app.js` 加 `goWorkspaceDiff` / `backToWorkspace`。
+  host / 路由 / 状态库 / 待办口径 / 任务契约零改动；host 探针 **96** 项不变、client 探针 **145** 项（断言重排），
+  `pnpm check` 全绿。**实机需用户重启该 profile 的 GUI 后按提案 §8 验收。**
 - **v0.19.0**（2026-11-05）：**项目工作台（R-28）**——用户讨论「由 AI 维护一个数据库、插件读取显示 + 统一待办清单 + 差异收进子页」→
   写 [0022](docs/changes/0022-project-workspace.md)（路径 A / B / C / D 对比），用户「开工」后按路径 A + §9 默认值实施。
   host：新增 `model/status.js`（只读解析项目内 `.vibe-studio/status.json`，逐字段归一化，坏文件只给 `statusError`）与

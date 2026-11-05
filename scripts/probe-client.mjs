@@ -24,8 +24,8 @@
  * 18. 没配扫描目录时主页仍显示最近创建 / 纳管的项目（带说明，不落回空态）；
  * 19. 「插件」页配置入口（config.projectParent）；
  * 20. 会话交接（R-11）；
- * 21. 项目工作台（R-28，原 R-12 详情子页）：点卡进工作台、概览（AI 状态 + manifest 事实）/ 待办 / 差异三 tab、
- *     状态库空 / 坏降级、待办清单与计数、技能补齐预填、刷新 / 转纳管、失败与计划不可用降级。
+ * 21. 项目工作台（R-28，原 R-12 详情子页）：v0.19.1 起单页（状态 + 事实 + 待办 + 差异入口，无页内 tab）、
+ *     差异改由按钮进只读子页、状态库空 / 坏降级、技能补齐预填、刷新 / 转纳管、失败与计划不可用降级。
  * 22. 入口合并（R-20）：主页只剩「新建项目」，创建 / 纳管页头用模式切换互达；面板左下角「设置」占位。
  * 23. 能力导航与任务看板（R-22 / v0.16.0）：项目 / 任务导航切换、5 列分组、筛选、新建 / 移动 /
  *     冲突重拉 / 删除恢复、详情抽屉、错误码文案、model 纯函数与请求形状。
@@ -1907,12 +1907,12 @@ console.log('20. 会话交接（R-11 / v0.12.0）')
   globalThis.fetch = originalFetch
 }
 
-console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12）')
+console.log('21. 项目工作台（R-28 / v0.19.1 单页 + 差异子页）')
 {
-  // —— Model：manifest / 状态库 / 待办 / 新鲜度 / 待办文案 / 技能声明判定 ——
+  // —— Model：manifest / 状态库 / 待办 / 新鲜度 / 待办文案 / 技能声明判定 / 差异摘要 ——
   assert.equal(internals.PAGE_WORKSPACE, 'workspace')
+  assert.equal(internals.PAGE_WORKSPACE_DIFF, 'workspace-diff')
   assert.equal(internals.STATUS_SKILL_ID, 'project-status')
-  assert.deepEqual(internals.WORKSPACE_TABS.map((tab) => tab.id), ['overview', 'todos', 'diff'])
   const manifest = internals.normalizeDetailManifest({
     schema: 1,
     id: 'demo-plugin',
@@ -1989,7 +1989,7 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
   assert.equal(internals.statusSkillMissingOf(null), false)
   ok('工作台 Model：manifest 归一化 / 状态库与待办展示口径 / 相对时间 / 新鲜度 / 技能声明判定')
 
-  // —— 渲染 A：点项目卡 → 项目工作台（概览 / 待办 / 差异，只读 GET /projects/item）——
+  // —— 渲染 A：点项目卡 → 工作台主页（单页：状态 + 事实 + 待办 + 差异入口；只读 GET /projects/item）——
   const originalFetch = globalThis.fetch
   const project = {
     id: 'demo-plugin',
@@ -2083,12 +2083,7 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
     }
     throw new Error('未预期的请求：' + url)
   }
-  const tabByKey = (list, key) => list.find((node) => node.props !== undefined && node.props['data-vibe-workspace-tab'] === key)
-  const countOfTab = (list, key) => {
-    const tab = tabByKey(list, key)
-    const marker = flatten([tab]).find((node) => node.props !== undefined && node.props['data-vibe-tab-count'] !== undefined)
-    return marker === undefined ? '' : marker.props['data-vibe-tab-count']
-  }
+  const itemCallCount = () => calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
 
   const harness = createRuntime()
   const view = definition.factory(() => harness.runtime)
@@ -2098,7 +2093,6 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
   const card = nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path)
   assert.ok(card !== undefined, '主页项目卡应带 data-vibe-project（可点进工作台）')
   assert.equal(card.type, 'button')
-  assert.equal(card.props.type, 'button')
   assert.equal(typeof card.props.onClick, 'function')
   card.props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
@@ -2106,28 +2100,41 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
   assert.equal(titleOf(nodes), '项目工作台')
   assert.ok(text.includes('演示插件'))
   assert.ok(text.includes('/tmp/vibe-projects/demo-plugin'))
-  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-tabs'] !== undefined))
-  assert.equal(tabByKey(nodes, 'overview').props['data-active'], 'true')
-  assert.equal(tabByKey(nodes, 'overview').props['aria-selected'], 'true')
-  assert.equal(countOfTab(nodes, 'todos'), '3')
-  assert.equal(countOfTab(nodes, 'diff'), '1')
+  // 单页：没有任何页内 tab，状态 / 事实 / 待办同时可见。
+  assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-tabs'] !== undefined), false)
+  assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-tab'] !== undefined), false)
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'ready'), true)
+  assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'project-workspace'), true)
   assert.ok(text.includes('数据面已完成，正在补项目工作台'))
   assert.ok(text.includes('把工作台收尾'))
   assert.ok(text.includes('跑 pnpm check'))
   assert.ok(text.includes('宿主会话服务可能不可用'))
   assert.ok(text.includes('状态库是否进 git'))
   assert.ok(text.includes('2026-11-05T09:30:00.000Z'))
-  assert.equal(calls.some((call) => call.url === PLAN_URL || call.url === APPLY_URL), false)
-  assert.ok(calls.every((call) => call.method === 'GET' && call.body === null), '工作台只允许无 body 的 GET')
-  ok('点项目卡 → 项目工作台：三 tab + 概览（AI 状态块与 manifest 事实分开）+ tab 计数；全程零写请求')
-
   assert.ok(text.includes('DSH 插件（dsh-plugin）'))
   assert.ok(text.includes('project-guide'))
   assert.ok(text.includes('启用（hooks: pre-commit）'))
-  assert.ok(text.includes('2026-11-04T00:00:00.000Z'))
   assert.ok(text.includes('项目里还没有 project-status 技能'))
-  ok('概览右侧仍是插件事实（id / 模板 / 技能 / git / 创建时间）；manifest 未声明状态技能时给补齐入口')
+  assert.equal(calls.some((call) => call.url === PLAN_URL || call.url === APPLY_URL), false)
+  assert.ok(calls.every((call) => call.method === 'GET' && call.body === null), '工作台只允许无 body 的 GET')
+  ok('点项目卡 → 工作台单页：状态块 + 插件事实 + 待办 + 差异入口同屏（无 tab），全程零写请求')
+
+  const todoRows = nodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo'] !== undefined)
+  assert.equal(todoRows.length, 3)
+  assert.deepEqual(todoRows.map((node) => node.props['data-vibe-todo']), ['task', 'decision', 'diff'])
+  assert.ok(text.includes('验收工作台'))
+  assert.ok(text.includes('补齐 1 个缺失文件'))
+  assert.ok(text.includes('在「任务」面板验收'))
+  assert.ok(text.includes('让 DSH 决定后写回状态库'))
+  assert.equal(todoRows[0].props['data-vibe-todo'], 'task')
+  ok('待办直接显示在主页：三条待办（任务 / 决策 / 差异）带来源徽标与去处提示（不点 tab 就能看见）')
+
+  const diffButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined)
+  assert.ok(diffButton !== undefined, '工作台主页应有「查看差异」按钮')
+  assert.equal(textOf(flatten(diffButton.children)).includes('查看差异'), true)
+  assert.equal(diffButton.props['data-vibe-workspace-diff'], '1')
+  assert.ok(text.includes('将补齐 1 项缺失文件（只读预览，不会写盘）。'))
+  ok('差异在主页只留摘要 + 「查看差异」按钮（文件列表不铺在主页）')
 
   // —— 概览「补齐技能」→ 纳管子页预填路径 + 预选 project-status（不写盘）——
   buttonByLabel(nodes, '去纳管子页补齐技能').props.onClick()
@@ -2140,29 +2147,19 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
   assert.equal(statusSkillBox.props.checked, true)
   ok('「去纳管子页补齐技能」→ 纳管页预填路径并预选 project-status（写盘仍要确认）')
 
+  // —— 「查看差异」→ 差异子页（复用同一份 detail：切页不重新请求；刷新才拉）——
   buttonByLabel(nodes, '返回看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   assert.equal(titleOf(nodes), 'Vibe Studio')
   nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  // —— 待办 tab：host 聚合清单（待复核 / 未决决策 / 差异），不重排、不增删 ——
-  tabByKey(nodes, 'todos').props.onClick()
+  const beforeDiff = itemCallCount()
+  nodes.find((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   text = textOf(nodes)
-  const todoRows = nodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo'] !== undefined)
-  assert.equal(todoRows.length, 3)
-  assert.deepEqual(todoRows.map((node) => node.props['data-vibe-todo']), ['task', 'decision', 'diff'])
-  assert.ok(text.includes('验收工作台'))
-  assert.ok(text.includes('状态库是否进 git'))
-  assert.ok(text.includes('补齐 1 个缺失文件'))
-  assert.ok(text.includes('在「任务」面板验收'))
-  assert.ok(text.includes('让 DSH 决定后写回状态库'))
-  ok('切「待办」tab：三条待办（任务 / 决策 / 差异）带来源徽标与去处提示')
-
-  // —— 差异 tab：沿用原详情页的只读补齐预览 ——
-  tabByKey(nodes, 'diff').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  text = textOf(nodes)
+  assert.equal(titleOf(nodes), '补齐差异')
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-studio-workspace-diff'] !== undefined))
+  assert.equal(itemCallCount(), beforeDiff, '进差异子页复用已有 detail，不重新请求')
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === '1'))
   assert.ok(text.includes('将补齐 1 项，已有 1 项会跳过（零覆盖）'))
   assert.ok(text.includes('AGENTS.md'))
@@ -2170,36 +2167,37 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
   assert.ok(text.includes('已存在，跳过（零覆盖）'))
   assert.ok(text.includes('已有 .git + 已有 hook'))
   assert.ok(text.includes('计划摘要：digest-detai'))
-  assert.equal(calls.some((call) => call.url === PLAN_URL || call.url === APPLY_URL), false)
-  ok('切「差异」tab：补齐统计 / 文件树 / manifest 与 git 动作与 v0.18.0 一致（仍零写请求）')
+  ok('「查看差异」→ 差异子页：只读补齐预览（统计 / 文件树 / manifest 与 git 动作），切页不重复请求')
 
-  const beforeRefreshes = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
   buttonByLabel(nodes, '刷新').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const afterRefreshes = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
-  assert.equal(afterRefreshes, beforeRefreshes + 1, '点刷新应重新只读拉取工作台数据')
-  assert.equal(tabByKey(nodes, 'diff').props['data-active'], 'true', '刷新不重置当前 tab')
-  ok('「刷新」重新只读拉取（GET /projects/item 再发一次，仍无写请求），保留当前 tab')
+  assert.equal(itemCallCount(), beforeDiff + 1, '差异子页「刷新」重新只读拉取')
+  assert.equal(titleOf(nodes), '补齐差异')
+  buttonByLabel(nodes, '返回工作台').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  assert.equal(titleOf(nodes), '项目工作台')
+  assert.equal(itemCallCount(), beforeDiff + 1, '返回工作台不重新请求')
+  ok('差异子页「刷新」重新只读拉取；「返回工作台」回到单页主页（不重复请求）')
 
+  nodes.find((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined).props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
   buttonByLabel(nodes, '去纳管子页补齐').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   assert.equal(titleOf(nodes), '纳管已有项目')
   assert.equal(fieldByKey(nodes, 'path').props.value, project.path)
-  ok('「去纳管子页补齐」→ 纳管子页预填路径（写盘仍只发生在确认补齐之后）')
+  ok('差异子页「去纳管子页补齐」→ 纳管子页预填路径（写盘仍只发生在确认补齐之后）')
 
   buttonByLabel(nodes, '返回看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   assert.equal(titleOf(nodes), 'Vibe Studio')
-  const reopenBefore = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
+  const reopenBefore = itemCallCount()
   nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const reopenAfter = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
   assert.equal(titleOf(nodes), '项目工作台')
-  assert.equal(reopenAfter, reopenBefore + 1, '同一项目再次打开应重新只读拉取')
-  assert.equal(tabByKey(nodes, 'diff').props['data-active'], 'true', '同一项目重开保留上次的 tab（换项目才回到概览）')
-  ok('返回看板 / 重新点开同一项目：重新只读拉取，页内 tab 保留（换项目才回到「概览」）')
+  assert.equal(itemCallCount(), reopenBefore + 1, '同一项目再次打开应重新只读拉取')
+  ok('返回看板 / 重新点开同一项目：重新只读拉取并回到工作台主页')
 
-  // —— 渲染 B：状态库未初始化（空态 + 计数 0 + 已声明技能则无补齐提示）——
+  // —— 渲染 B：状态库未初始化（空态 + 待办空态 + 差异 0 项）——
   globalThis.fetch = async (url) => {
     if (url === LIST_URL) {
       return responseOf({ parent: '/tmp/vibe-projects', projects: [project], candidates: [], templates: [], skills: [], warnings: [] })
@@ -2207,6 +2205,8 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
     if (url.startsWith(ITEM_URL + '?')) {
       return responseOf({
         ...detailPayload,
+        plan: null,
+        warning: '',
         status: null,
         statusError: '',
         todos: { items: [], counts: { review: 0, ready: 0, decision: 0, diff: 0 } },
@@ -2226,12 +2226,11 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
   const textEmpty = textOf(nodesEmpty)
   assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'empty'))
   assert.ok(textEmpty.includes('状态库还没有初始化'))
-  assert.equal(countOfTab(nodesEmpty, 'todos'), '0')
-  assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-tabs'] !== undefined), true)
-  tabByKey(nodesEmpty, 'todos').props.onClick()
-  nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
-  assert.ok(textOf(nodesEmpty).includes('没有待办事项'))
-  ok('状态库未初始化：概览给「未初始化」空态、待办 tab 给空态、tab 计数为 0（不报错）')
+  assert.ok(textEmpty.includes('没有待办事项'))
+  assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-todos'] !== undefined), false)
+  assert.ok(textEmpty.includes('暂时无法生成补齐计划'))
+  assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined), true)
+  ok('状态库未初始化：主页给「未初始化」空态、待办空态、差异入口仍在（不报错）')
 
   // —— 渲染 C：状态库损坏 → 只报 statusError，其余照常 ——
   globalThis.fetch = async (url) => {
@@ -2262,9 +2261,10 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
   assert.ok(textBroken.includes('状态库无法读取'))
   assert.ok(textBroken.includes('状态库不是合法 JSON。'))
   assert.ok(textBroken.includes('DSH 插件（dsh-plugin）'), '状态库坏了也不影响插件事实')
-  ok('状态库损坏：概览只显示 statusError + 重建提示，插件事实与差异照常（INV-3）')
+  assert.ok(textBroken.includes('验收工作台'), '状态库坏了也不影响待办')
+  ok('状态库损坏：主页只显示 statusError + 重建提示，插件事实与待办照常（INV-3）')
 
-  // —— 渲染 D：计划不可用（plan=null）→ 差异 tab 原样展示 host warning ——
+  // —— 渲染 D：计划不可用（plan=null）→ 差异子页原样展示 host warning ——
   globalThis.fetch = async (url) => {
     if (url === LIST_URL) {
       return responseOf({ parent: '/tmp/vibe-projects', projects: [project], candidates: [], templates: [], skills: [], warnings: [] })
@@ -2282,12 +2282,14 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
   nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
   assert.ok(textOf(nodesNoPlan).includes('演示插件'))
-  tabByKey(nodesNoPlan, 'diff').props.onClick()
+  assert.ok(textOf(nodesNoPlan).includes('目标位置必须在配置的项目父目录内。'))
+  nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined).props.onClick()
   nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
   const textNoPlan = textOf(nodesNoPlan)
+  assert.equal(titleOf(nodesNoPlan), '补齐差异')
   assert.ok(textNoPlan.includes('目标位置必须在配置的项目父目录内。'))
   assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
-  ok('计划不可用（plan=null）：差异 tab 原样展示 host warning，元信息仍可读')
+  ok('计划不可用（plan=null）：主页给摘要，差异子页原样展示 host warning')
 
   // —— 渲染 E：切换项目时读取失败 → 错误态 + 刷新 / 重试；重试成功后显示新项目（P1 回归）——
   const otherProject = {
@@ -2343,8 +2345,7 @@ console.log('21. 项目工作台（R-28 / v0.19.0，原项目详情子页 R-12�
   textFail = textOf(nodesFail)
   assert.equal(titleOf(nodesFail), '项目工作台')
   assert.ok(textFail.includes('另一个插件'))
-  assert.equal(tabByKey(nodesFail, 'overview').props['data-active'], 'true', '换项目后回到概览 tab')
-  ok('切换到读取失败的项目 → 错误态 + 可刷新 / 重试（不会卡在 loading）；重试成功后显示新项目并回到概览')
+  ok('切换到读取失败的项目 → 错误态 + 可刷新 / 重试（不会卡在 loading）；重试成功后显示新项目')
 
   globalThis.fetch = originalFetch
 }
@@ -2355,8 +2356,8 @@ console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')
   const view = definition.factory(() => harness.runtime)
   const internals = view.__internals
 
-  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'home', 'tasks', 'workspace'])
-  ok('projects / tasks 两个能力把五页注册进 kernel（home / create / adopt / workspace / tasks）')
+  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'home', 'tasks', 'workspace', 'workspace-diff'])
+  ok('projects / tasks 两个能力把六页注册进 kernel（home / create / adopt / workspace / workspace-diff / tasks）')
 
   internals.registerPage({ id: 'probe-page', render: () => 'probe-render' })
   internals.setDefaultPage('probe-page')
@@ -2451,6 +2452,7 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     assert.equal(caps[1].home, 'tasks')
     assert.equal(model.capabilityOfPage('home').id, 'projects')
     assert.equal(model.capabilityOfPage('workspace').id, 'projects')
+    assert.equal(model.capabilityOfPage('workspace-diff').id, 'projects')
     assert.equal(model.capabilityOfPage('tasks').id, 'tasks')
     assert.equal(model.capabilityOfPage('nope'), null)
     assert.deepEqual(caps.map((cap) => cap.panel), [model.PANEL_KEY, model.TASKS_PANEL_KEY])

@@ -285,55 +285,19 @@ const PROJECTS_STYLES = `
 .vibe-tree::-webkit-scrollbar-track,
 .vibe-log::-webkit-scrollbar-track { background: transparent; }
 
-/* ---------- 项目工作台（R-28：页内 tab / 状态块 / 待办清单） ---------- */
-.vibe-tabs {
-  display: inline-flex;
+/* ---------- 项目工作台（R-28；v0.19.1 起单页 + 差异子页：状态块 / 区块标题 / 待办清单） ---------- */
+.vibe-ws-section-head {
+  display: flex;
   align-items: center;
-  gap: 2px;
-  margin-top: 14px;
-  padding: 2px;
-  border-radius: var(--dsw-radius-md, 12px);
-  background: var(--dsw-alias-bg-layer-1, #232324);
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
 }
-.vibe-tab {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--dsw-radius-sm, 8px);
-  background: transparent;
+.vibe-ws-diff-line {
+  margin: 0;
   color: var(--dsw-alias-label-tertiary, #adb2b8);
-  font: inherit;
-  font-size: 12px;
-  line-height: 18px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .vibe-tab:hover[data-active="false"] { color: var(--dsw-alias-label-primary, #f9fafb); }
-}
-.vibe-tab[data-active="true"] {
-  background: var(--dsw-alias-bg-layer-3, #353638);
-  box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l3, #ffffff29);
-  color: var(--dsw-alias-label-primary, #f9fafb);
-  cursor: default;
-}
-.vibe-tab:focus-visible {
-  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #7aaaff));
-  outline-offset: 2px;
-}
-.vibe-tab-count {
-  min-width: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-2, #2c2c2e);
-  color: var(--dsw-alias-label-tertiary, #adb2b8);
-  font-size: 11px;
-  line-height: 16px;
-  text-align: center;
+  font-size: 13px;
+  line-height: 20px;
 }
 .vibe-workspace-grid {
   display: grid;
@@ -385,7 +349,7 @@ const PROJECTS_STYLES = `
   font-size: 12px;
   line-height: 18px;
 }
-.vibe-ws-section { margin-top: 12px; }
+.vibe-ws-section { margin-top: 16px; }
 .vibe-ws-todos { display: flex; flex-direction: column; gap: 6px; }
 .vibe-ws-todo {
   display: flex;

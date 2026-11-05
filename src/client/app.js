@@ -129,6 +129,14 @@ function StudioPanel() {
     if (target !== '' && target === detailPath) projectDetail.reload()
   }, [detailPath, projectDetail.reload])
 
+  // 工作台主页 → 差异子页（复用同一份 detail，不重新请求）；差异子页 → 返回工作台（也不重新拉取）。
+  const goWorkspaceDiff = useCallback(() => {
+    setPage(PAGE_WORKSPACE_DIFF)
+  }, [])
+  const backToWorkspace = useCallback(() => {
+    setPage(PAGE_WORKSPACE)
+  }, [])
+
   // 工作台「去纳管子页补齐 / 补齐技能」：只预填路径（与技能）并切页，真正的预览 / 写盘仍由纳管子页承担（INV-5）。
   const goAdoptFor = useCallback((path, skillIds) => {
     const target = asString(path)
@@ -170,6 +178,8 @@ function StudioPanel() {
     onBack: goHome,
     onRescan: reload,
     onAdoptFor: goAdoptFor,
+    onOpenDiff: goWorkspaceDiff,
+    onBackWorkspace: backToWorkspace,
   }
   const content = renderPage(page, pageProps)
     ?? h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openWorkspace })
@@ -413,6 +423,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     PAGE_CREATE,
     PAGE_ADOPT,
     PAGE_WORKSPACE,
+    PAGE_WORKSPACE_DIFF,
     STATUS_SKILL_ID,
     // client kernel 页面注册表（R-21）：能力注册 / 渲染 / 默认页
     registerPage,
@@ -516,7 +527,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     todoMetaOf,
     todoTextOf,
     statusSkillMissingOf,
-    WORKSPACE_TABS,
+    diffSummaryTextOf,
     normalizeJob,
     appendLines,
     isJobTerminal,
@@ -532,6 +543,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     StudioPanel,
     DashboardPanel,
     WorkspacePanel,
+    WorkspaceDiffPanel,
     CreatePanel,
     AdoptPanel,
     PanelIcon,

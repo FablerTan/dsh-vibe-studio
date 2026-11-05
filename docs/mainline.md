@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.19.0（2026-11-05，R-28 项目工作台：项目详情升级为工作台（页内 概览 / 待办 / 差异 三 tab）· 项目内 `.vibe-studio/status.json` 状态库（AI 维护、插件只读）+ 内容资产技能 `project-status` · `GET /projects/item` 增量返回 `status` / `statusError` / `todos` / `todosError`（不新增路由）· 待办由 host 一处聚合（任务待复核 / 就绪 + 差异 + 未决决策），任务读面经组合根注入 `readTasks`；v0.18.0 R-27 任务独立左栏入口：`sidebar.panellist` 两个入口 + 两个 `main` 面板，能力注册表加 `panel` 字段，工作台只保留项目内容；v0.17.0 R-26 任务自动派单与复核回流：kernel 会话桥 + tasks 调度器 / 派单跟踪 / 任务简报 + 配置 autoDispatch / maxRunningSessions）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 设置占位 + 任务看板 + 任务自动派单与复核回流均已落地**
+> 版本基线：v0.19.1（2026-11-05，R-28 修正：工作台去掉页内 tab —— 工作台只有一个主页（项目状态 / 插件事实 / 待办清单同屏），差异改由「查看差异」按钮进 `workspace-diff` 只读子页，host / 契约零改动；v0.19.0 R-28 项目工作台：项目详情升级为工作台（单页）· 项目内 `.vibe-studio/status.json` 状态库（AI 维护、插件只读）+ 内容资产技能 `project-status` · `GET /projects/item` 增量返回 `status` / `statusError` / `todos` / `todosError`（不新增路由）· 待办由 host 一处聚合（任务待复核 / 就绪 + 差异 + 未决决策），任务读面经组合根注入 `readTasks`；v0.18.0 R-27 任务独立左栏入口：`sidebar.panellist` 两个入口 + 两个 `main` 面板，能力注册表加 `panel` 字段，工作台只保留项目内容；v0.17.0 R-26 任务自动派单与复核回流：kernel 会话桥 + tasks 调度器 / 派单跟踪 / 任务简报 + 配置 autoDispatch / maxRunningSessions）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 设置占位 + 任务看板 + 任务自动派单与复核回流均已落地**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
 > 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
 > （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
@@ -69,7 +69,9 @@ v0.14.0 把主页「新建项目 / 纳管已有项目」两个入口合并为一
 把任务页搬到左栏独立入口：工作台 / 任务双面板（见 D29）。v0.19.0 按 [提案 0022](changes/0022-project-workspace.md)
 把项目详情升级为**项目工作台**：页内三 tab（概览 = AI 状态库 + 插件事实 / 待办 = host 聚合清单 / 差异 = 只读补齐预览），
 状态库是项目内 `.vibe-studio/status.json`（由技能 `project-status` 维护、插件只读），读面在既有
-`GET /projects/item` 上增量返回，任务读面经组合根注入（见 D30）。
+`GET /projects/item` 上增量返回，任务读面经组合根注入（见 D30）。v0.19.1 按 [提案 0023](changes/0023-workspace-single-page.md)
+把工作台的页内 tab 去掉：工作台**只有一个主页**（状态 / 事实两栏 + 待办直接显示 + 差异摘要与按钮），
+差异改为按钮进入的只读子页 `workspace-diff`（复用同一份 detail，切页不重复请求）。
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
 纳管子页 + 项目工作台；任务看板是独立左栏入口（v0.18.0 起）。
 
@@ -255,11 +257,12 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 - **任务看板**：9 条 canonical 任务路由可 curl 跑通；建 / 改 / 移动 / 软删 / 恢复与 `revision` 冲突（409）有稳定错误码；活动审计有上限；
   重启 GUI 后任务仍在；读接口零写入（坏文件只在下次写入前备份）；任务不写项目 manifest（INV-10）。
   由 `scripts/probe-host.mjs` / `scripts/probe-client.mjs` 断言覆盖；实机步骤见提案 0017 §8.4。
-- **项目工作台（R-28 / v0.19.0）**：点项目卡进工作台，页内三 tab；概览的状态库来自项目内
-  `.vibe-studio/status.json`（缺失 = 未初始化、损坏 = 只给 `statusError`，都不影响 manifest 事实与差异）；
+- **项目工作台（R-28 / v0.19.0，v0.19.1 起单页）**：点项目卡进工作台，**没有页内 tab**——状态 / 事实两栏、
+  待办清单直接显示、差异摘要 + 「查看差异」按钮；状态库来自项目内 `.vibe-studio/status.json`
+  （缺失 = 未初始化、损坏 = 只给 `statusError`，都不影响 manifest 事实与待办）；
   待办由 host 一处聚合（任务待复核 / 就绪 + 差异 + 未决决策，固定排序），缺 tasks 读面时只降级任务项；
-  工作台不写盘（写盘仍只在纳管子页确认后发生）。由 host 探针第 16 节与 client 探针第 21 节断言覆盖；
-  实机步骤见提案 0022 §8。
+  差异是只读子页（刷新 / 返回工作台 / 转纳管，切页不重复请求）；工作台不写盘（写盘仍只在纳管子页确认后发生）。
+  由 host 探针第 16 节与 client 探针第 21 节断言覆盖；实机步骤见提案 0022 §8 与 0023 §8。
 - **任务派单（R-26 / v0.17.0）**：就绪列 + 并发上限（默认 3）下自动派生会话；同项目同时只 1 个；
   完成按首个 `turn/end`（`api-session/status` / 30s 对账兜底）自动转「待复核」，活动记 `reason.kind`；
   派单失败不改任务、按 30s→5min 退避；暂停 / 继续与 `autoDispatch` 开关生效；重启后 `list()` 对账
