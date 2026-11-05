@@ -2,12 +2,13 @@
 /**
  * dsh-vibe-studio — 文档 ↔ 源码同步校验
  *
- * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，四件事：
+ * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，五件事：
  *   1. 配对：在**本次变更集合**（默认 = 相对 HEAD 的工作区 + 暂存区 + 未跟踪文件）里，
  *      若改了源码 / 装配面却没有同步触碰对应的面向读者的文档，则失败退出。
  *   2. 索引覆盖：`docs/*.md` 必须登记在 `docs/README.md` 的索引表里（新增文档不在索引 = 失败）。
  *   3. 链接：索引与顶层文档里的相对链接必须不悬空（目标存在；`changes/NNNN-*.md` 提案正文不查）。
  *   4. 版本一致：`package.json` 的 version 必须出现在 `README.md`（版本横幅或版本历史）。
+ *   5. 头部流水棘轮：`mainline / structure / roadmap` 的版本 / 日期流水行不得超过预算（只许持平或下降）。
  *
  * 用法：
  *   node scripts/check-docs.mjs                  # 相对 HEAD 检查（工作区 + 暂存区 + 未跟踪）
@@ -55,6 +56,46 @@ const MAP = [
 
 /** 文档索引（新增 docs/*.md 必须登记在这里）。 */
 const INDEX_FILE = 'docs/README.md'
+
+/**
+ * 头部版本流水预算（棘轮）：每份顶层文档允许的「版本 / 日期流水型 `>` 行」上限 = 加入本规则时的现状。
+ * **只允许持平或下降**：想加一行，必须先从同一文件里删掉一行（版本历史应搬进 README「版本历史」，
+ * 那里是唯一允许累积流水的地方，不设上限）。
+ * 目标值是 5 行；现状离目标还有距离（一次性迁移风险大），所以先用棘轮锁住增长，逐次迁移下调。
+ */
+const HEADER_FLOW_BUDGET = {
+  'docs/mainline.md': 14,
+  'docs/structure.md': 21,
+  'docs/roadmap.md': 38,
+}
+const HEADER_FLOW_TARGET = 5
+
+/** 版本 / 日期流水行：以 `>` 开头，且含 semver 或以日期开头。 */
+function isFlowLine(line) {
+  return /^>\s/.test(line) && (/\d+\.\d+\.\d+/.test(line) || /^>\s*20\d\d-\d\d-\d\d/.test(line))
+}
+
+/** 头部流水棘轮：超预算即失败（不做一次性大手术，只锁住增长）。 */
+function checkHeaderFlow() {
+  const problems = []
+  const notes = []
+  for (const [rel, budget] of Object.entries(HEADER_FLOW_BUDGET)) {
+    const text = readOrNull(rel)
+    if (text == null) {
+      problems.push(`${rel} 不存在（头部流水预算检查的必读文件）`)
+      continue
+    }
+    const count = text.split('\n').filter(isFlowLine).length
+    if (count > budget) {
+      problems.push(
+        `${rel} 头部版本流水 ${count} 行 > 预算 ${budget} —— 把旧行搬进 README「版本历史」，不要只往后追加`,
+      )
+    } else {
+      notes.push(`${rel} 头部流水 ${count}/${budget}（目标 ${HEADER_FLOW_TARGET}）`)
+    }
+  }
+  return { problems, notes }
+}
 
 /** 索引与顶层文档：相对链接必须不悬空（提案正文 `changes/NNNN-*.md` 不查）。 */
 const LINK_CHECK_FILES = [
@@ -218,7 +259,12 @@ function main() {
   else hardErrors.push(...checkIndex(docsIndex))
   hardErrors.push(...checkLinks())
 
+  // 头部版本流水棘轮（结构性问题，不接受 --allow 豁免）。
+  const headerFlow = checkHeaderFlow()
+  hardErrors.push(...headerFlow.problems)
+
   for (const message of hardErrors) console.error(`✖ ${message}`)
+  for (const note of headerFlow.notes) console.log(`· ${note}`)
 
   const failed = hardErrors.length > 0 || warnings > 0 || (pairingErrors > 0 && !opts.allow)
   if (!failed) {

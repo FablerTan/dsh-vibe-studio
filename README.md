@@ -292,6 +292,8 @@ dsh-vibe-studio/
 │   ├── mainline.md       # 主线与硬约束（当前状态 / INV / 推进顺序 / 决策 / 红线）
 │   ├── roadmap.md        # 需求账本（当前状态 / 需求池 / 非目标）
 │   ├── structure.md      # 结构约束单一来源（目录 / 分层 / 产物边界 / 迁移）
+│   ├── dev-loop-skills.md # 开发循环技能体系（4 个技能边界 + 台账 schema + 闸门清单）
+│   ├── modules/          # 功能台账：index.json（schema 1）+ 高频条目详解（v0.20.0）
 │   ├── product-vision.md # 产品愿景（初步设想）：四页结构 / 执行模型 / 数据锚点
 │   ├── capability-architecture.md # 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
@@ -320,6 +322,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
+| [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，27 条功能单元）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」 |
 | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能：只讨论 / 调研 / 写文档，不写实现 |
 | [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
@@ -337,6 +340,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.20.0**（2026-11-05）：**开发循环第二步：功能台账与文档闸门级 1**（[0025](docs/changes/0025-module-ledger-and-doc-gates.md)，
+  工程底座、不占 `R` 号、**零运行行为变更**）。新增 `docs/modules/index.json`（`schema: 1`，27 条功能单元：
+  `whenToUse` 写成"什么时候用"、`role` 排序、`constraints` 红线、`owns` 归属）+ 4 条 full 详解
+  （`session-bridge` / `page-registry` / `task-store` 等高频条目）+ `scripts/build-modules.mjs`：
+  **`src/**/*.js` 每个文件必须恰好被一条单元覆盖，漏登记即 `pnpm check` 变红**（承重，非装饰），
+  `--json` 供渲染 / 工具消费；闸门级 1 新增**头部版本流水棘轮**（mainline / structure / roadmap 只许持平或下降，
+  目标 5 行，版本历史统一进本文「版本历史」）。级 2（能力精确配对 / 断言计数单一化）按提案 §4.2 暂缓。
+  配套：开发循环三技能（`vibe-studio-modules` / `ship` / `docs`）+ 设计定稿 [`docs/dev-loop-skills.md`](docs/dev-loop-skills.md)（`D31`）。
+  host / client / 路由 / 存储零改动，**无需重启 GUI**；`pnpm check` 全绿（host 96 / client 146 项断言不变）。
 - **v0.19.2**（2026-11-05）：**补齐差异移入设置页（R-28 修正 2）**——用户截图指定「将补齐差异这个模块移到设置按钮
   点开的页面里面，不要在外面展示」→ 写 [0024](docs/changes/0024-settings-page-diff.md)（路径 A / B / C 对比）并按 A 实施。
   client：面板左下角「设置」按钮从 v0.14.0 的占位变成真入口（`PanelSettingsButton` 接 `onClick`，缺省空实现），

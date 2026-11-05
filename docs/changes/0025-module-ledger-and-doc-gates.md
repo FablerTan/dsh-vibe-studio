@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-05
-approved:
+approved: 2026-11-05
 scope: scripts/build-modules.mjs（新增）, scripts/check-docs.mjs, docs/modules/**, package.json（scripts.check）, AGENTS.md, docs/structure.md, docs/README.md, docs/dev-loop-skills.md
 requires: 无 R 编号（工程底座，不占需求号；见 §1「为什么还是开提案」）
 issue: 让"复用优先"有可查的台账；让"文档更新"从"碰了某个 docs 文件"升级为"写对了、且没越写越长"
@@ -156,12 +156,45 @@ node scripts/build-modules.mjs --check     # 预期：✖ <id> 缺必填字段 w
 
 ## 9. 需要你拍板
 
-- [ ] **段一台账路径**：A 纯手写 / B 纯派生 / **C 混合（推荐）**；是否采用 **C′**（首批 8 条 full + 其余 stub，用到再补）——推荐采用。
-- [ ] **段二闸门路径**：A 一次全上 / **B 分两级（推荐，级 1 只做台账一致性 + 头部行数上限）** / C 只做台账一致性。
-- [ ] **首批 full 条目清单**（建议 8 条）：`session-bridge`、`job-runner`（job-table + log-buffer）、`store-paths`、`config`、`page-registry`（client）、`ui-components`、`theme-tokens`、`task-store`。要加 / 减请直接说。
-- [ ] **stub 的允许期**：是否设上限（如"连续两轮未升级的 stub 必须补全"），还是靠用到再补。
-- [ ] **级 2 的上线时机**：本提案批准后立即做，还是等台账跑顺一轮（建议后者）。
+- [x] **段一台账路径**：**C 混合 + C′**（用户 2026-11-05「按你默认来」）——语义手写 + `owns` 覆盖派生，首批 8 条 full、其余 stub。
+- [x] **段二闸门路径**：**B 分两级**——本次只落级 1（台账一致性 + 头部流水）；级 2（能力精确配对 / 断言计数单一化）暂缓。
+- [x] **首批 full 条目**：按建议 8 条 —— `session-bridge` / `job-runner` / `store-paths` / `config` / `task-store` / `page-registry` / `ui-components` / `theme-tokens`。
+- [x] **stub 允许期**：不设硬上限，用到再补。
+- [x] **级 2 时机**：等台账跑顺一轮再上。
 
 ## 10. 实施记录
 
-（批准后填写：选定路径、实际改动、验证结果、与提案的偏差、遗留项）
+**实施日期**：2026-11-05 · 版本 **v0.20.0** · 零运行行为变更（`git diff --stat` 不含 `src/**`、`lib/**`）
+
+### 实际改动
+
+| 文件 | 结果 |
+|---|---|
+| `scripts/build-modules.mjs` | 新增（零依赖，只读）：展开 `owns`（目录 / `*.js` / `**` / 精确文件）、校验必填字段 / 枚举 / id 唯一 / `dependsOn` 引用 / 文件双覆盖；`--check` 只读，`--json` 输出展开结果 |
+| `docs/modules/index.json` | 新增：`schema: 1`，**27 条单元**（8 full + 19 stub），覆盖 `src/**/*.js` **80 个文件**（排除 `src/assets/**`） |
+| `docs/modules/{session-bridge,page-registry,task-store}.md` | 新增：高频条目详解（怎么用 / 红线 / 坑），规则一律链接回 mainline / structure |
+| `scripts/check-docs.mjs` | 新增 `HEADER_FLOW_BUDGET` 棘轮（mainline 14 / structure 21 / roadmap 38，目标 5）+ 头注释改「五件事」 |
+| `package.json` | `0.19.2 → 0.20.0`；`check` / `check:docs` 追加 `node scripts/build-modules.mjs --check` |
+| 文档同步 | README（版本历史 / 文档索引 / 结构树）、roadmap（版本 + 工程底座）、mainline（版本基线 + D31）、structure（§2 / §4 / §8）、AGENTS（头部 / §0 / §1 / §2.3 / §3）、docs/README、dev-loop-skills §8 |
+
+### 与提案的偏差（两处，均已记录）
+
+1. **头部流水上限改为「基线棘轮」**：提案写「≤ 5 行」，但现状是 14 / 21 / 38 行，硬设 5 会让 `pnpm check` 立刻全红。
+   改为预算 = 落规则时的现状、**只许持平或下降**，目标 5 写在脚本注释与每次输出里。
+   遗留：逐步把版本流水迁进 README「版本历史」，迁完把预算下调到 5。
+2. **台账校验放在 `package.json` 的 check 链，未塞进 `check-docs.mjs`**：避免 check-docs 去 exec 另一个脚本（单职责）；
+   `check:docs` 也带它，两个入口都覆盖。
+
+### 验证结果
+
+- `node scripts/build-modules.mjs` → `✔ 台账校验通过（27 条单元 / 80 个源码文件全覆盖；full 8 / stub 19）`
+- 负向 ① 新建未登记文件 `src/host/kernel/tmp-probe.js` → **红**（「源码文件未被任何单元覆盖」）
+- 负向 ② 删掉某条 `whenToUse` → **红**（「缺必填字段 whenToUse」）
+- 负向 ③ mainline 头部加 2 行流水 → **红**（「16 行 > 预算 14」）
+- `pnpm check` 全绿：host **96** / client **146** 项断言不变；文档五检（配对 / 索引 / 链接 / 版本 / 头部流水）通过
+
+### 遗留项
+
+- 段二级 2（能力精确配对 / 断言计数单一化）待台账跑顺一轮后再提案。
+- 19 条 stub 在**第一次被用到时**升级为 full（补 `exports` / `guard` / `constraints` / `keywords`）。
+- 版本流水迁移（见偏差 1）——迁完可把 `HEADER_FLOW_BUDGET` 下调到 5。
