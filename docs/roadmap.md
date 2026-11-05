@@ -141,7 +141,7 @@
 | R-19 主页副标题改为 vibe coding 项目    | 主页 `p.vibe-subtitle` 文案「DSH 插件 / Obsidian 插件项目」→「vibe coding 项目」，页头不把能力窄化成两类模板；模板清单 / 子页文案不变               | R-8              | ✅ 已完成（v0.11.2，纯文案；host 48 / client 78 项断言不变；实机看主页副标题即见，见提案 0012 §8）                                                  |
 | R-20 入口合并 + 面板左下角设置占位       | 主页 / 空态只留「新建项目」；创建 / 纳管子页页头用模式切换互达；工作台面板内容区左下角加「设置」占位按钮（点击不打开内容、不占左栏座位）                                          | R-8 / R-9 / R-10 | ✅ 已完成（v0.14.0；host 零改动 / client 90 → 94 项断言；实机步骤见提案 0015 §8）                                                                  |
 | R-21 内核接缝（capability kernel）   | 能力注册表 / 路由命名空间 / operation 注册表 / job 命名空间 / 分域存储 / 事件 / 会话桥 / 配置聚合；现有代码机械搬入 `capabilities/projects`，行为零变化 | 无 | ✅ 已完成（v0.15.0；[提案 0016](changes/0016-capability-kernel-p0.md) 路径 B：canonical 路由 + 旧 URL alias + operation 注册表 + 带前缀 jobId；host 61 / client 96 项断言） |
-| R-22 任务看板（第一个新能力）           | Task 领域模型（状态组与列解耦）/ 外部来源 upsert 字段 / 活动审计 / 看板 UI / 任务详情 / 与项目·会话·素材 id 关联 | R-21 | ✅ 已完成（v0.16.0；[提案 0017](changes/0017-task-board-p1.md) done，路径 A + A1 + 默认值；host 61 → 73 / client 96 → 123 项断言；v0.16.1 补看板拉满高度布局修正 [0018](changes/0018-task-board-fill-height.md)；实机待重启 GUI 后验收） |
+| R-22 任务看板（第一个新能力）           | Task 领域模型（状态组与列解耦）/ 外部来源 upsert 字段 / 活动审计 / 看板 UI / 任务详情 / 与项目·会话·素材 id 关联 | R-21 | ✅ 已完成（v0.16.0；[提案 0017](changes/0017-task-board-p1.md) done，路径 A + A1 + 默认值；host 61 → 73 / client 96 → 124 项断言；v0.16.1 补看板拉满高度布局修正 [0018](changes/0018-task-board-fill-height.md)；v0.16.2 卡片状态下拉改原生拖拽 [0019](changes/0019-task-drag-and-drop.md)；实机待重启 GUI 后验收） |
 | R-23 外部监测 → 提案                | GitHub issues / PR 先行；连接器 / 去重 / 重试 / 投递审计 / 提案与人工确认 / agent 调研 | R-22 | 未立项（待提案） |
 | R-24 素材库与图片加工                | 内容寻址账本 / recipe 缓存 / 后台 job / 加工 seam（client Canvas → host subprocess → 可选 WASM）/ 安全限制 | R-21 | 未立项（待提案） |
 | R-25 局域网 / 手机网关              | 独立信任域 / 第二 WebServer 或独立网关 / 设备配对 token / 窄 API / 独立薄 UI / Tailscale·LAN TLS 拓扑 | R-21 | 未立项（待提案；建议独立包 / 独立进程） |
@@ -194,6 +194,9 @@
 > 2026-11-05 用户截图指定「将任务看板（红框）拉长到蓝框位置」→ 按豁免项实施 **v0.16.1** 布局修正
 > （[0018](changes/0018-task-board-fill-height.md) 路径 A：flex 高度链 + 列内独立滚动；client 探针 122 → 123；
 > 实机待用户重启 GUI 后看效果）。
+> 2026-11-05 用户截图指定「去掉任务卡上的状态下拉框，改成直接拖动修改状态」→ 按豁免项实施 **v0.16.2**
+> （[0019](changes/0019-task-drag-and-drop.md) 路径 A：整卡原生 HTML5 拖拽 + 列放置高亮，drop 复用既有 move；
+> client 探针 123 → 124；实机待用户重启 GUI 后验证拖拽手感）。
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、
 创建完成后「打开目录」、自定义模板目录、

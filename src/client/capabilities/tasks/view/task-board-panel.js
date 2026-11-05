@@ -4,6 +4,7 @@
  * 唯一持有 tasks hooks 的组件（useTasks 在组件内部调用，不塞进 app.js 壳）：
  * 加载 / 刷新 / 筛选 / 列内新建草稿 / 详情抽屉草稿都在这层；子组件全部是受控纯展示。
  * 不轮询；动作成功用返回值替换本地任务，409 / 网络失败由 ViewModel 自动重拉并给提示。
+ * v0.16.2：卡片整卡拖拽到其他列即改状态（原生 HTML5 DnD，板级持有 draggingId / dragOverColumn）。
  * 不写颜色值（样式在 view/theme.js 的 .vibe-board-* / .vibe-task-* 块）。
  */
 
@@ -15,6 +16,9 @@ function TaskBoardPanel(props) {
   const [composerDraft, setComposerDraft] = useState(emptyTaskDraft('backlog'))
   const [composerIssues, setComposerIssues] = useState([])
   const [drawerDraft, setDrawerDraft] = useState(emptyTaskDraft('backlog'))
+  // v0.16.2 拖拽：拖拽中的任务 id + 当前悬停列（列高亮由列组件按 dragOver 渲染）。
+  const [draggingId, setDraggingId] = useState('')
+  const [dragOverColumn, setDragOverColumn] = useState('')
   const closeRef = useRef(null)
 
   const detail = source.detail
@@ -82,6 +86,26 @@ function TaskBoardPanel(props) {
       setDrawerDraft((current) => ({ ...current, statusGroup: updated.statusGroup }))
     }
   }
+  const startDrag = (task) => {
+    setDraggingId(task.id)
+    setDragOverColumn('')
+  }
+  const endDrag = () => {
+    setDraggingId('')
+    setDragOverColumn('')
+  }
+  const dragOverColumnOf = (columnId) => setDragOverColumn(columnId)
+  const dragLeaveColumnOf = (columnId) => {
+    setDragOverColumn((current) => (current === columnId ? '' : current))
+  }
+  // 放置：只认拖拽中的任务；同列 / 已清空则不发请求。
+  const dropOnColumn = async (columnId) => {
+    const task = source.tasks.find((item) => item.id === draggingId)
+    setDraggingId('')
+    setDragOverColumn('')
+    if (task === undefined || task === null || task.statusGroup === columnId) return
+    await moveTaskTo(task, columnId)
+  }
   const saveDrawer = async () => {
     if (!drawerOpen) return
     const updated = await source.update(drawerTask, drawerDraft)
@@ -137,12 +161,18 @@ function TaskBoardPanel(props) {
           composer: composerColumn === column.id,
           draft: composerDraft,
           issues: composerIssues,
+          draggingId,
+          dragOver: dragOverColumn === column.id,
           onAdd: startComposer,
           onDraftChange: changeComposer,
           onSubmit: submitComposer,
           onCancel: cancelComposer,
           onOpen: openTask,
-          onMove: moveTaskTo,
+          onTaskDragStart: startDrag,
+          onTaskDragEnd: endDrag,
+          onDragOver: dragOverColumnOf,
+          onDragLeave: dragLeaveColumnOf,
+          onDrop: dropOnColumn,
         })),
       ),
     )

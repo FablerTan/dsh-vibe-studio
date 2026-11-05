@@ -193,24 +193,14 @@ const TASKS_STYLES = `
   font-size: 10px;
   line-height: 16px;
 }
-.vibe-task-move {
-  box-sizing: border-box;
-  width: 100%;
-  height: 24px;
-  padding: 0 22px 0 8px;
-  border: 0.5px solid var(--dsw-alias-border-l4, #fff3);
-  border-radius: var(--dsw-radius-sm, 8px);
-  outline: none;
-  appearance: none;
-  background-color: var(--dsw-alias-bg-layer-1, #232324);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: right 6px center;
-  background-repeat: no-repeat;
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
-  font: inherit;
-  font-size: 10.5px;
-  line-height: 16px;
-  cursor: pointer;
+/* ---------- 拖拽改状态（v0.16.2）：整卡可拖、整列可放置，悬停列高亮 ---------- */
+.vibe-task-card { cursor: grab; }
+.vibe-task-card[data-dragging="true"] { opacity: 0.55; cursor: grabbing; }
+.vibe-board-col,
+.vibe-task-card { transition: border-color 0.12s ease, background-color 0.12s ease, opacity 0.12s ease; }
+.vibe-board-col[data-drag-over="true"] {
+  border-color: var(--dsw-alias-state-business-primary, #7aaaff);
+  background: var(--dsw-alias-bg-layer-2, #1f2022);
 }
 .vibe-task-empty-col {
   padding: 6px 2px;

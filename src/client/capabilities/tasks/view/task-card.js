@@ -1,8 +1,8 @@
 /**
  * dsh-vibe-studio — tasks 能力 View：任务卡
  *
- * 纯展示：标题 / 优先级点 / 标签（最多 2 个 + 「+n」）/ 项目短名；卡片右下角原生 <select>
- * 直接改状态组（P1 不做拖拽）；点卡片主体打开右侧抽屉（由 TaskBoardPanel 负责取详情）。
+ * 纯展示：标题 / 优先级点 / 标签（最多 2 个 + 「+n」）/ 项目短名；整卡可拖拽（v0.16.2，原生 HTML5 DnD），
+ * 拖到其他列即改状态组；点卡片主体打开右侧抽屉（由 TaskBoardPanel 负责取详情）。
  * 不写颜色值；优先级颜色由 theme 的 data-priority 选择器决定。
  */
 
@@ -26,7 +26,20 @@ function TaskCard(props) {
     className: 'vibe-task-card',
     'data-vibe-task': task.id,
     'data-vibe-task-column': task.statusGroup,
+    'data-dragging': props.dragging === true ? 'true' : 'false',
+    draggable: true,
     role: 'group',
+    title: '拖动到其他列可修改状态',
+    onDragStart(event) {
+      if (event !== null && typeof event === 'object' && event.dataTransfer !== null && event.dataTransfer !== undefined) {
+        try { event.dataTransfer.effectAllowed = 'move' } catch { /* 非标准事件：忽略 */ }
+        try { event.dataTransfer.setData('text/plain', task.id) } catch { /* 非标准事件：忽略 */ }
+      }
+      if (typeof props.onDragStart === 'function') props.onDragStart(task)
+    },
+    onDragEnd() {
+      if (typeof props.onDragEnd === 'function') props.onDragEnd(task)
+    },
   },
     h('button', {
       type: 'button',
@@ -44,13 +57,5 @@ function TaskCard(props) {
         more > 0 ? h('span', { className: 'vibe-task-label' }, '+' + String(more)) : null,
       ),
     ),
-    h('select', {
-      className: 'vibe-select vibe-task-move',
-      'data-vibe-task-move': task.id,
-      'data-vibe-task-id': task.id,
-      value: task.statusGroup,
-      'aria-label': '移动任务：' + (task.title === '' ? '未命名任务' : task.title),
-      onChange: (event) => props.onMove(task, taskEventValueOf(event)),
-    }, TASK_STATUS_GROUPS.map((group) => h('option', { key: group, value: group }, STATUS_LABELS[group]))),
   )
 }

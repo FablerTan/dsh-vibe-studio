@@ -2158,6 +2158,22 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     return flatten(await settle(runtime.harness, runtime.renderFn))
   }
 
+  /** 模拟拖拽（v0.16.2）：卡片 dragstart → 目标列 dragover（悬停高亮）→ drop。 */
+  async function dragTaskTo(harness, renderFn, nodes, taskId, columnId) {
+    const card = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task'] === taskId)
+    assert.ok(card !== undefined, '找不到任务卡：' + taskId)
+    card.props.onDragStart({ dataTransfer: { setData() {}, effectAllowed: '' } })
+    let next = flatten(await settle(harness, renderFn))
+    const column = next.find((node) => node.props !== undefined && node.props['data-vibe-column'] === columnId)
+    assert.ok(column !== undefined, '找不到看板列：' + columnId)
+    column.props.onDragOver({ preventDefault() {} })
+    next = flatten(await settle(harness, renderFn))
+    const hovered = next.find((node) => node.props !== undefined && node.props['data-vibe-column'] === columnId)
+    assert.equal(hovered.props['data-drag-over'], 'true', '拖拽悬停时目标列应高亮')
+    hovered.props.onDrop({ preventDefault() {} })
+    return flatten(await settle(harness, renderFn))
+  }
+
   // —— Model / 注册表纯函数：能力导航、任务归一化、分组 / 筛选 / 排序、表单必填、活动文案 ——
   {
     const runtime = tasksHarness()
@@ -2506,18 +2522,19 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     const runtime = tasksHarness()
     const { harness, renderFn } = runtime
     let nodes = await openTasksPage(runtime)
-    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-move'] === 't_move')
-      .props.onChange({ target: { value: 'in_progress' } })
-    nodes = flatten(await settle(harness, renderFn))
+    const dragCard = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_move')
+    assert.equal(dragCard.props.draggable, true)
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-move'] !== undefined), false)
+    ok('任务卡整卡可拖拽、不再有状态下拉（v0.16.2）')
+
+    nodes = await dragTaskTo(harness, renderFn, nodes, 't_move', 'in_progress')
     const firstMove = calls.find((call) => call.url === TASK_MOVE_URL)
     assert.deepEqual(firstMove.body, { id: 't_move', revision: 3, statusGroup: 'in_progress' })
     assert.equal(nodes.find((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_move').props['data-vibe-task-column'], 'in_progress')
-    ok('卡片状态下拉调 move：带当前 revision，返回后用返回值换列')
+    ok('拖到「进行中」列 → move 带当前 revision，返回后用返回值换列')
 
     const beforeList = listCalls
-    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-move'] === 't_move')
-      .props.onChange({ target: { value: 'done' } })
-    nodes = flatten(await settle(harness, renderFn))
+    nodes = await dragTaskTo(harness, renderFn, nodes, 't_move', 'done')
     assert.ok(listCalls > beforeList, '409 后应自动重拉 list')
     assert.ok(textOf(nodes).includes('该任务已被修改，已刷新'), '实际渲染：' + textOf(nodes))
     assert.equal(nodes.find((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_move').props['data-vibe-task-column'], 'done')
@@ -2615,9 +2632,7 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     const runtime = tasksHarness()
     const { harness, renderFn } = runtime
     let nodes = await openTasksPage(runtime)
-    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-move'] === 't_hold')
-      .props.onChange({ target: { value: 'done' } })
-    nodes = flatten(await settle(harness, renderFn))
+    nodes = await dragTaskTo(harness, renderFn, nodes, 't_hold', 'done')
     const text = textOf(nodes)
     assert.ok(text.includes('任务库暂时不可读写'), '实际渲染：' + text)
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-board'] !== undefined))

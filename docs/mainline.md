@@ -64,7 +64,8 @@ v0.13.0 落地项目详情子页（R-12）：点主页项目卡查看 manifest �
 v0.14.0 把主页「新建项目 / 纳管已有项目」两个入口合并为一个「新建项目」，纳管改走创建子页页头的
 模式切换，并在工作台面板内容区左下角加「设置」占位按钮（点击不打开内容、不占左栏座位，host 零改动，
 [提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)，见 D25）。v0.15.0 按 [提案 0016](changes/0016-capability-kernel-p0.md) 的路径 B 落地 R-21 内核接缝（`kernel` + `capabilities` 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId，见 D26）。v0.16.0 按 [提案 0017](changes/0017-task-board-p1.md) 的路径 A + A1 落地 R-22 任务看板 P1
-（第二个能力 `tasks`、本地 JSON 分域存储、壳内能力导航、活动审计 / 软删除，见 D27）。
+（第二个能力 `tasks`、本地 JSON 分域存储、壳内能力导航、活动审计 / 软删除，见 D27）；v0.16.2 按 [0019](changes/0019-task-drag-and-drop.md)
+把任务卡状态下拉改为原生 HTML5 拖拽（纯 client，不改数据契约）。
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
 纳管子页 + 项目详情子页 + 任务看板。
 
@@ -231,7 +232,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   （`main` key = `sidebar.panellist` id）、信封解析 / 错误码、空态判定、计划 / 任务 Model、
   创建与纳管全流程（含预览零写请求、apply 带摘要、计划不可用 / 计划过期的失败态 / 「插件」页配置卡片）、
   详情子页（点卡进详情、只读元信息 / 差异预览、刷新 / 转纳管、plan=null 与读取失败的降级）与缺服务降级，
-  由 `scripts/probe-client.mjs` 断言（123 项，含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力由 `scripts/probe-host.mjs`（73 项）覆盖；
+  由 `scripts/probe-client.mjs` 断言（124 项，含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力由 `scripts/probe-host.mjs`（73 项）覆盖；
   client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
 - **任务看板**：7 条 canonical 任务路由可 curl 跑通；建 / 改 / 移动 / 软删 / 恢复与 `revision` 冲突（409）有稳定错误码；活动审计有上限；
   重启 GUI 后任务仍在；读接口零写入（坏文件只在下次写入前备份）；任务不写项目 manifest（INV-10）。

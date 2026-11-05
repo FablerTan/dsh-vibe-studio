@@ -395,3 +395,5 @@ pnpm check                              # 语法 + 拼装 + host / client 探针
   ④ `delete` 响应无 revision，client 本地 +1 后 GET `item` 同步（host 若补 revision，client 优先采用）；
   ⑤ 抽屉关闭后的焦点回填留作实机走查项。
 - **遗留 / 实机**：需用户重启该 profile 的 GUI 后按 §8.4 走一遍；拖拽 / 自定义列 / 外部来源连接器不在本版（R-23 起）。
+- **后续（2026-11-05）**：v0.16.2 已按用户要求补上原生 HTML5 拖拽并移除卡片状态下拉（[0019](0019-task-drag-and-drop.md)）；
+  自定义列 / 外部来源连接器仍后置。

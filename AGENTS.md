@@ -5,7 +5,7 @@
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
 > 本插件是：DSH 的 **vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
-> 当前 **v0.16.1：R-22 任务看板 P1（含 v0.16.1「看板拉满可用高度」布局修正；第二个能力 `tasks`：7 条 canonical 路由 · 6 状态组 / 5 默认列 · 本地 JSON 分域存储 `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json` · 活动审计 · 软删除 · 工作台壳内「项目 / 任务」能力导航；client kernel 新增 `capabilities` / `theme` / `ui` 共享层）+ v0.15.0 R-21 内核接缝（host `kernel/` + `capabilities/projects`、client `kernel/` + 页面注册表、canonical 路由 `/dsh-vibe-studio/projects/...` + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）+ 面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择/复制 + host 数据面 + 脚手架引擎 + 主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现已落地**
+> 当前 **v0.16.2：R-22 任务看板 P1（含 v0.16.2「任务卡拖拽改状态」与 v0.16.1「看板拉满可用高度」布局修正；第二个能力 `tasks`：7 条 canonical 路由 · 6 状态组 / 5 默认列 · 本地 JSON 分域存储 `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json` · 活动审计 · 软删除 · 工作台壳内「项目 / 任务」能力导航；client kernel 新增 `capabilities` / `theme` / `ui` 共享层）+ v0.15.0 R-21 内核接缝（host `kernel/` + `capabilities/projects`、client `kernel/` + 页面注册表、canonical 路由 `/dsh-vibe-studio/projects/...` + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）+ 面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择/复制 + host 数据面 + 脚手架引擎 + 主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现已落地**
 > （2026-11-04 由 `dsh-project-init` 更名）。
 > host 侧 5 条路由与引擎（模板 / 计划 / 零覆盖执行 / git / hook；`projects` 额外返回未纳管候选 `candidates`、
 > 最近创建 / 纳管项目的本机缓存、可用模板 `templates` 与技能目录 `skills`；模板元数据 `template.json` + 通用变量派生；
@@ -19,8 +19,8 @@
 > 执行日志 / 取消）+ 纳管子页（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills）+
 > 项目详情子页（点卡片 → manifest 元信息 + 只读补齐差异预览；可刷新、可带路径转纳管，详情页不写盘）+
 > 创建 / 纳管子页页头的「新建项目 / 纳管已有项目」模式切换 + 工作台面板内容区左下角的「设置」占位按钮 +
-> 「插件」页的本 bundle 配置卡片（项目父目录，读写 profile 的 `config.projectParent`）+ 工作台壳内「项目 / 任务」能力导航 + 任务看板页（5 默认列 / 卡片状态下拉 / 页内抽屉 / 软删除 / 筛选）
-> + 交接会话自动跳转（`ctx.uiWorkspace.openSession`，缺服务降级）由 `scripts/probe-client.mjs`（123 项断言）覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs`
+> 「插件」页的本 bundle 配置卡片（项目父目录，读写 profile 的 `config.projectParent`）+ 工作台壳内「项目 / 任务」能力导航 + 任务看板页（5 默认列 / 卡片拖拽改状态 / 页内抽屉 / 软删除 / 筛选）
+> + 交接会话自动跳转（`ctx.uiWorkspace.openSession`，缺服务降级）由 `scripts/probe-client.mjs`（124 项断言）覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs`
 > 拼装成 `lib/client.js`。项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
 > （计划模式：只讨论 / 调研 / 写文档，不写实现）继续有效。
 
@@ -42,7 +42,7 @@
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `docs/capability-architecture.md` | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿） | 新增能力、拆包、定接口前；P0 提案获批后先回写 `docs/structure.md` 再改代码 |
 | `.agents/skills/` | **项目技能**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现） | 触发语 / 硬边界见 `SKILL.md`；技能只放工作约定，不承载实现 |
-| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs`（73 项断言）+ `probe-client.mjs`（123 项断言）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
+| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs`（73 项断言）+ `probe-client.mjs`（124 项断言）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
 | `package.json` | 包元数据与装配面 | `main` 指向 `src/`、`exports["./client"]` 指向 `lib/client.js`；`dsh.bundle.patch` + `dsh.client`；`peerDependencies` 声明宿主提供的 `@deepseek-ai/schemastery`（配置 schema，D21）；`scripts.check` 是闸门 |
 | `pnpm-workspace.yaml` | pnpm 安装行为开关（v0.10.0） | 只写 `autoInstallPeers: false` / `verifyDepsBeforeRun: false`：插件目录**不安装**依赖，配置 schema 由 profile 解析到宿主副本、探针走仓库根共享依赖农场 |
 | `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 注释里登记配置项：`projectParent`（v0.4.0 起支持；v0.10.0 起可在「插件」页配置卡片编辑，写回 profile 的 config） |

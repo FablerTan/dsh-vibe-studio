@@ -203,7 +203,7 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 
 > **P1 已落地（v0.16.0，[提案 0017](changes/0017-task-board-p1.md) 路径 A）**：Task / Activity 落工作台本机库
 > `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json`；7 条 canonical 路由；UI 为工作台壳内「任务」页
-> （5 默认列 / 按钮移动 / 页内抽屉 / 软删除）。**未做**：`BoardView` 实体与自定义列、拖拽、手工排序、外部来源连接器。
+> （5 默认列 / 按钮移动 / 页内抽屉 / 软删除）。**未做**：`BoardView` 实体与自定义列、手工排序、外部来源连接器（原生 HTML5 拖拽已在 v0.16.2 补上，见 [0019](changes/0019-task-drag-and-drop.md)）。
 > 下列模型是目标形态，P1 只实现了其中一部分（以提案 §5.1 为准）。
 
 **领域模型（建议，进提案时定）**：
@@ -261,7 +261,7 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | **P0**（R-21） | 抽 `kernel/`，把现有代码机械包成 `capabilities/projects`；5 条路由 / URL / 数据形状 / client 行为全部不变；探针按能力重组。**提案：[0016](changes/0016-capability-kernel-p0.md)（done，v0.15.0）** | 已完成：canonical 6 条 + 旧 alias 4 条可用、`pnpm check` 全绿（host 61 / client 96 项断言） |
-| **P1**（R-22） | 任务看板（第一个新能力）：领域模型 / 存储 / API / UI / 活动审计。**已落地 v0.16.0**：[0017](changes/0017-task-board-p1.md)（路径 A） | 看板闭环 + 幂等 / 冲突 / 降级探针（host 61 → 73 / client 96 → 123 项断言，`pnpm check` 全绿） |
+| **P1**（R-22） | 任务看板（第一个新能力）：领域模型 / 存储 / API / UI / 活动审计。**已落地 v0.16.0**：[0017](changes/0017-task-board-p1.md)（路径 A） | 看板闭环 + 幂等 / 冲突 / 降级探针（host 61 → 73 / client 96 → 124 项断言，`pnpm check` 全绿） |
 | **P2**（R-23） | 外部监测 → 提案 → 确认（GitHub 先行） | 去重 / 重试 / 审计 / 人工确认 / 失败降级 |
 | **P3**（R-24） | 素材库 + 图片加工（账本 / recipe / job / 子进程 adapter） | 原图保留、缓存正确、安全限制、能力探测降级 |
 | **P4**（R-25） | 手机网关（独立信任域） | 配对 / token / 窄 API / TLS / 多端写锁 / 渗透自检 |
