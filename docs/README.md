@@ -16,7 +16,7 @@
 | [product-vision.md](product-vision.md) | **产品愿景（初步设想，可删减）**：四页结构（主页 / 创建 / 纳管 / 详情）、执行模型、数据锚点、术语与限制 |
 | [capability-architecture.md](capability-architecture.md) | **多能力架构规划**：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿；第一个新能力 = 任务看板，落地前按 INV-9 写提案） |
 | [dev-loop-skills.md](dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的分工边界、功能台账 `schema: 1`、事实归属与退役、闸门升级清单；A 阶段已落地，B 阶段 = `R-29` |
-| [modules/](modules/index.json) | **功能台账**（`schema: 1`，27 条功能单元）：`whenToUse` / `role` / `constraints` / `owns`；落功能前先查（`D31`），`owns` 覆盖由 `scripts/build-modules.mjs --check` 承重 |
+| [modules/](modules/index.json) | **功能台账**（`schema: 1`）：`whenToUse` / `role` / `constraints` / `owns`；落功能前先查（`D31`），条数与 `owns` 覆盖由 `scripts/build-modules.mjs --check` 承重 |
 | [../AGENTS.md](../AGENTS.md) | 入口与硬性纪律：各目录用途、文档在哪、验收命令（动手前必读） |
 
 > 结构图：当前以 [structure.md](structure.md) §2 的目录树与 §3 的依赖方向为准，**不另维护图形文件**；

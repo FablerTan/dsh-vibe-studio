@@ -253,8 +253,8 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   项目工作台（点卡进工作台、三 tab、状态库三态、待办清单与计数、技能补齐预填、差异预览、刷新 / 转纳管、
   plan=null 与读取失败的降级）与缺服务降级，
   以及 v0.18.0 起的左栏「工作台 / 任务」两个入口与任务面板独立（单能力面板隐藏导航、任务面板不带设置占位）
-  由 `scripts/probe-client.mjs` 断言（146 项，含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力与派单调度、
-  项目工作台读面（状态库只读解析 / 坏文件降级 / 待办聚合与缺任务读面降级）由 `scripts/probe-host.mjs`（96 项）覆盖；
+  由 `scripts/probe-client.mjs` 断言（含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力与派单调度、
+  项目工作台读面（状态库只读解析 / 坏文件降级 / 待办聚合与缺任务读面降级）由 `scripts/probe-host.mjs` 覆盖；
   client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
 - **任务看板**：9 条 canonical 任务路由可 curl 跑通；建 / 改 / 移动 / 软删 / 恢复与 `revision` 冲突（409）有稳定错误码；活动审计有上限；
   重启 GUI 后任务仍在；读接口零写入（坏文件只在下次写入前备份）；任务不写项目 manifest（INV-10）。

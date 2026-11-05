@@ -17,13 +17,13 @@
 > 失败退避 / 暂停 / 30s 对账 / `turn/end` 回流）、`handoff` / `dispatch` 两条操作；见提案 0020 / D28）
 > + 项目工作台（v0.19.0：状态库只读解析 / 逐字段归一化 / 坏文件只给 `statusError`、待办聚合与降级、
 > `GET /projects/item` 增量字段）
-> 由 `scripts/probe-host.mjs`（96 项断言）覆盖；client 侧
+> 由 `scripts/probe-host.mjs` 覆盖；client 侧
 > 左栏「工作台」「任务」两个入口 + 主页看板（最近处理过的项目带「最近」标记）+ 创建子页（模板下拉 + 技能多选 → 填表 → 计划预览 →
 > 执行日志 / 取消）+ 纳管子页（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills）+
 > 项目工作台（点卡片 → 单页：AI 状态块 + manifest 事实 + host 聚合待办同屏；补齐差异在面板左下角「设置」打开的设置页里，可刷新 / 转纳管 / 预选技能补齐，工作台不写盘）+
 > 创建 / 纳管子页页头的「新建项目 / 纳管已有项目」模式切换 + 工作台面板内容区左下角的「设置」入口（v0.19.2 起打开设置页）+
 > 「插件」页的本 bundle 配置卡片（项目父目录 / 自动派单 / 并发上限，读写 profile 的 config）+ 任务看板页（独立 `main` 面板；5 默认列 / 卡片拖拽改状态 / 页内抽屉 / 软删除 / 筛选）
-> + 任务派单展示（页头「派单 N/M + 暂停」/ 卡片「已派单」/ 抽屉「交给 DSH」与「会话」小节 / 5s 轮询）+ 交接会话与派单会话的自动 / 手动打开（`ctx.uiWorkspace.openSession`，缺服务降级）由 `scripts/probe-client.mjs`（146 项断言）覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs`
+> + 任务派单展示（页头「派单 N/M + 暂停」/ 卡片「已派单」/ 抽屉「交给 DSH」与「会话」小节 / 5s 轮询）+ 交接会话与派单会话的自动 / 手动打开（`ctx.uiWorkspace.openSession`，缺服务降级）由 `scripts/probe-client.mjs` 覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs`
 > 拼装成 `lib/client.js`。项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
 > （计划模式：只讨论 / 调研 / 写文档，不写实现）继续有效。
 
@@ -42,11 +42,11 @@
 | `docs/roadmap.md` | **需求账本**：当前状态 / 需求池 / 非目标 / 维护规则 | **需求状态只在这里写**；开工时按顺序登记 `R-<n>` |
 | `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施 |
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
-| `docs/modules/` | **功能台账**：`index.json`（`schema: 1`，27 条功能单元：`whenToUse` / `role` / `constraints` / `owns`）+ 高频条目详解 md | 落功能前先查这里（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `scripts/build-modules.mjs --check` 承重 |
+| `docs/modules/` | **功能台账**：`index.json`（`schema: 1`：`whenToUse` / `role` / `constraints` / `owns`）+ 高频条目详解 md | 落功能前先查这里（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `scripts/build-modules.mjs --check` 承重 |
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `docs/capability-architecture.md` | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿） | 新增能力、拆包、定接口前；P0 提案获批后先回写 `docs/structure.md` 再改代码 |
 | `.agents/skills/` | **项目技能（4 个）**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现）+ 开发循环三件套 `vibe-studio-modules`（复用 → 升级 → 新建）/ `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/ `vibe-studio-docs`（事实归属与退役） | 触发语 / 硬边界见各自 `SKILL.md`；技能只放工作约定，不承载实现；设计取舍与分工见 [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md)（D31） |
-| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门：配对 / 索引 / 链接 / 版本 / 头部流水棘轮）+ `build-modules.mjs`（功能台账校验：文件全覆盖，v0.20.0）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs`（96 项断言）+ `probe-client.mjs`（146 项断言）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
+| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门：配对 / 索引 / 链接 / 版本 / 头部流水棘轮）+ `build-modules.mjs`（功能台账校验：文件全覆盖，v0.20.0）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs` + `probe-client.mjs`（断言条数以探针输出为准，文档不复述）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
 | `package.json` | 包元数据与装配面 | `main` 指向 `src/`、`exports["./client"]` 指向 `lib/client.js`；`dsh.bundle.patch` + `dsh.client`；`peerDependencies` 声明宿主提供的 `@deepseek-ai/schemastery`（配置 schema，D21）；`scripts.check` 是闸门 |
 | `pnpm-workspace.yaml` | pnpm 安装行为开关（v0.10.0） | 只写 `autoInstallPeers: false` / `verifyDepsBeforeRun: false`：插件目录**不安装**依赖，配置 schema 由 profile 解析到宿主副本、探针走仓库根共享依赖农场 |
 | `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 注释里登记配置项：`projectParent`（v0.4.0 起支持；v0.10.0 起可在「插件」页配置卡片编辑，写回 profile 的 config） |

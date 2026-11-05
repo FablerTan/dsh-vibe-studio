@@ -100,7 +100,7 @@ dsh-vibe-studio/
 │   ├── mainline.md       # 主线与硬约束：当前状态 / INV / 推进顺序 / 决策 / 红线 / 验收 / 流程
 │   ├── roadmap.md        # 需求账本：当前状态 / 需求池 / 非目标
 │   ├── structure.md      # 本文件：目录布局与分层纪律的单一来源
-│   ├── modules/          # 功能台账：index.json（schema 1，27 条功能单元）+ 高频条目详解（v0.20.0）
+│   ├── modules/          # 功能台账：index.json（schema 1）+ 高频条目详解（v0.20.0）
 │   ├── product-vision.md # 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
 ├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起）
@@ -108,8 +108,8 @@ dsh-vibe-studio/
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
-│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力 / 派单调度 / 工作台读面（96 项断言）
-│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（146 项断言，含项目工作台单页 / 设置页 / 双面板座位 / 任务看板 / 派单展示与轮询）
+│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力 / 派单调度 / 工作台读面
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（含项目工作台单页 / 设置页 / 双面板座位 / 任务看板 / 派单展示与轮询）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore
