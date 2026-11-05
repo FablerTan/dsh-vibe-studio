@@ -105,6 +105,12 @@ B（含拖拽与自定义列）/ C（只读聚合）/ D（宿主 `ctx.storageDom
 调度器 / 跟踪表 / 任务简报 / handoff·dispatch / 配置两项；client：派单条 / 暂停 / 已派单 / 交给 DSH / 会话小节 / 5s 轮询；
 host 73 → 88 / client 124 → 138 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8.4 验收）。
 
+2026-11-05 用户讨论项目工作台时指定「把任务页面搬到左侧边栏，工作台只保留项目相关内容」→ 登记 `R-27` 并写
+[0021](0021-task-panel-sidebar.md)（路径 A：左栏两个 `sidebar.panellist` 入口 + 两个 `main` 面板，工作台移除壳内能力导航；
+路径 B「能力即入口」/ C「不拆面板」对比）；用户「按默认」→ **选路径 A + §9 默认值并置 approved**：
+左栏「工作台 / 任务」、order 30 / 31、设置只在工作台、单能力隐藏导航；host / 路由 / 存储零改动；
+**实施待用户明确「开始实施」**。
+
 ## 命名与索引
 
 文件名 `NNNN-<kebab-slug>.md`，四位编号递增，不复用、不删除（被否也保留，状态改 `rejected`）。
@@ -132,6 +138,7 @@ host 73 → 88 / client 124 → 138 项断言，`pnpm check` 全绿；实机待�
 | [0018](0018-task-board-fill-height.md) | 任务看板拉满可用高度（`R-22` 布局修正，v0.16.1） | **done**（2026-11-05 用户截图指定「把看板拉长到蓝框位置」，按豁免项选路径 A 直接实施 v0.16.1：任务页 flex 高度链、列等高、`vibe-board-col-body` 列内独立滚动；纯布局变更，host / projects 零改动；client 探针 122 → 123 项，`pnpm check` 全绿；实机待重启 GUI 后看效果） |
 | [0019](0019-task-drag-and-drop.md) | 任务卡拖拽改状态（`R-22` 交互修正，v0.16.2） | **done**（2026-11-05 用户截图指定「去掉状态下拉框、改成直接拖动修改状态」，按豁免项选路径 A 直接实施 v0.16.2：整卡原生 HTML5 拖拽、列放置高亮、drop 复用既有 move（revision / 409 重拉），抽屉状态下拉保留；纯 client 交互变更，host / 存储 / 路由零改动；client 探针 123 → 124 项，`pnpm check` 全绿；实机待重启 GUI 后验证手感） |
 | [0020](0020-task-auto-dispatch.md) | 任务自动派单与复核回流（`R-26`） | **done**（2026-11-05 用户「按你默认的来」选路径 A + 默认值后「开始实施」，实施 v0.17.0：kernel `session.js` 会话桥 + tasks 调度器（就绪队列 / 并发上限默认 3 / 同项目互斥 / 失败退避 / 暂停 / 30s 对账 / `turn/end` 回流）/ 跟踪表 / 任务简报 / `handoff`·`dispatch` 两条 canonical 路由 / 配置 `autoDispatch`·`maxRunningSessions`；client 派单条 / 暂停 / 已派单 / 交给 DSH / 会话小节 / 5s 轮询；零数据迁移；host 73 → 88 / client 124 → 138 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8.4 验收） |
+| [0021](0021-task-panel-sidebar.md) | 任务独立左栏入口（`R-27`） | **approved**（2026-11-05 用户「按默认」选路径 A + 默认值：左栏「工作台 / 任务」两个 `sidebar.panellist` 入口 + 两个 `main` 面板，工作台移除壳内能力导航、任务页独立成面板；单能力隐藏导航；host / 路由 / 存储零改动；待用户「开始实施」） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
