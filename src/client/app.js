@@ -50,9 +50,11 @@ function CapabilityNav(props) {
 /**
  * 面板外壳（v0.18.0 从 StudioFrame 抽出，工作台 / 任务共用）：
  * `.vibe-shell` 撑满 main 列并成为定位锚点，内容区（`.vibe-root`）自己滚动，
- * 「设置」按钮是滚动层之外的兄弟节点——常驻面板左下角、不随内容滚走
+ * 「设置」按钮是滚动层之外的兄弟节点——不随内容滚走
  * （2026-11-05 用户指定位置：面板内容区左下角，不是应用左栏底部）。
- * 任务面板传 `settings: false`：设置入口只在工作台保留；点击「设置」由组合根注入切页（v0.19.2 起打开设置页）。
+ * v0.23.6 起设置入口**只在看板页（工作台主页）出现**：创建 / 纳管 / 项目工作台 / 功能图 / 设置
+ * 这些子页传 `settings: false`，把左下角让给内容（功能图页底部固定详情卡就在这里）。
+ * 任务面板始终 `settings: false`；点击「设置」由组合根注入切页（v0.19.2 起打开设置页）。
  */
 function PanelShell(props) {
   return h('div', { className: 'vibe-shell' },
@@ -65,7 +67,7 @@ function PanelShell(props) {
  * 工作台外壳：面板外壳 + 面板内能力导航（当前只有 projects，导航自动隐藏）。
  */
 function StudioFrame(props) {
-  return h(PanelShell, { onSettings: props.onSettings },
+  return h(PanelShell, { settings: props.settings, onSettings: props.onSettings },
     h(CapabilityNav, {
       page: props.page,
       capabilities: props.capabilities,
@@ -192,6 +194,8 @@ function StudioPanel() {
     capabilities,
     onSelectCapability: selectCapability,
     onSettings: goSettings,
+    // v0.23.6：设置入口只留在看板页（工作台主页）；子页不再显示左下角「设置」。
+    settings: page === PAGE_HOME,
   }, content)
 }
 

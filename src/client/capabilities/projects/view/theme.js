@@ -452,14 +452,82 @@ const PROJECTS_STYLES = `
 }
 .vibe-mod-badge[data-badge='stub'] { color: var(--dsw-alias-label-warning, #d9a04a); }
 .vibe-mod-deps { font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-caption, #81858c); }
+/* v0.23.6：功能图页的纵向布局 = 可滚看板 + 底部固定详情卡（卡片是滚动层之外的兄弟节点）。 */
+.vibe-mod-shell {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.vibe-mod-dock {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  padding: 10px clamp(20px, 4vw, 48px) 16px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
+}
+.vibe-mod-shell > .vibe-root { padding-bottom: 24px; }
 .vibe-mod-detail {
   margin-top: 12px;
-  padding: 12px;
+  padding: 12px 14px;
   border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
   border-radius: var(--dsw-radius-md, 12px);
   background: var(--dsw-alias-bg-layer-1, #232324);
 }
-.vibe-mod-detail-head { display: flex; flex-direction: column; gap: 4px; }
+.vibe-mod-dock .vibe-mod-detail { margin-top: 0; }
+.vibe-mod-detail[data-collapsed='true'] { padding-top: 10px; padding-bottom: 10px; }
+.vibe-mod-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.vibe-mod-detail[data-collapsed='true'] .vibe-mod-detail-head { align-items: center; }
+.vibe-mod-detail-head-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.vibe-mod-detail-toggle {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #adb2b8);
+  cursor: pointer;
+  transition: background var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1)),
+    color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
+}
+@media (hover: hover) {
+  .vibe-mod-detail-toggle:hover {
+    background: var(--dsw-alias-interactive-bg-hover, #ffffff14);
+    color: var(--dsw-alias-label-primary, #f9fafb);
+  }
+}
+.vibe-mod-detail-toggle:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #7aaaff));
+  outline-offset: 2px;
+}
+.vibe-mod-detail-body {
+  max-height: 30vh;
+  margin-top: 10px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dsw-alias-scrollbar-bg-l2, #545557) transparent;
+}
+.vibe-mod-detail-body::-webkit-scrollbar { width: 5px; height: 5px; }
+.vibe-mod-detail-body::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--dsw-alias-scrollbar-bg-l2, #545557); }
+.vibe-mod-detail-body::-webkit-scrollbar-thumb:hover { background: var(--dsw-alias-scrollbar-hover-l2, #65676b); }
+.vibe-mod-detail-body::-webkit-scrollbar-track { background: transparent; }
 `
 
 registerStyleBlock('projects', PROJECTS_STYLES)

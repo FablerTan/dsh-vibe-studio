@@ -842,8 +842,12 @@ console.log('11. 渲染主页')
     assert.ok(text.includes('项目名称'))
     assert.ok(text.includes('生成计划'))
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'create-form'))
-    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined), '子页也应保留左下角设置占位')
-    ok('点「新建项目」→ 进入创建子页（填表阶段，不写盘；左下角设置仍在）')
+    assert.equal(
+      nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
+      false,
+      '子页不再保留左下角设置占位（v0.23.6：设置入口只在看板页）',
+    )
+    ok('点「新建项目」→ 进入创建子页（填表阶段，不写盘；子页不再有左下角设置入口）')
 
     const switchItems = nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-switch'] === 'string')
     assert.deepEqual(switchItems.map((node) => node.props['data-vibe-switch']), ['create', 'adopt'])
@@ -2139,10 +2143,12 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined), false)
   assert.equal(text.includes('补齐差异'), false, '主页不应再出现补齐差异模块')
-  const settingsButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined)
-  assert.ok(settingsButton !== undefined, '工作台左下角应有「设置」入口')
-  assert.equal(typeof settingsButton.props.onClick, 'function', '「设置」按钮应可点击（打开设置页）')
-  ok('主页不再展示补齐差异（模块移到「设置」页）；左下角「设置」按钮可点击')
+  assert.equal(
+    nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
+    false,
+    '项目工作台子页不应再显示「设置」入口（v0.23.6：设置只在看板页）',
+  )
+  ok('主页不再展示补齐差异（模块移到「设置」页）；项目工作台子页不再显示左下角「设置」')
 
   // —— 概览「补齐技能」→ 纳管子页预填路径 + 预选 project-status（不写盘）——
   buttonByLabel(nodes, '去纳管子页补齐技能').props.onClick()
@@ -2162,7 +2168,17 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   const beforeSettings = itemCallCount()
-  nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
+  // v0.23.6：设置入口只在看板页，工作台子页先返回看板再点「设置」（返回看板只重拉清单，不拉详情）。
+  assert.equal(
+    nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
+    false,
+    '工作台子页不应有设置入口',
+  )
+  buttonByLabel(nodes, '返回看板').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  const homeSettings = nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined)
+  assert.ok(homeSettings !== undefined, '看板页应保留「设置」入口')
+  homeSettings.props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   text = textOf(nodes)
   assert.equal(titleOf(nodes), '设置')
@@ -2187,6 +2203,8 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(itemCallCount(), beforeSettings + 1, '返回工作台不重新请求')
   ok('设置页「刷新」重新只读拉取；「返回工作台」回到单页主页（不重复请求）')
 
+  buttonByLabel(nodes, '返回看板').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
   nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   buttonByLabel(nodes, '去纳管子页补齐').props.onClick()
@@ -2262,6 +2280,13 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.ok(textEmpty.includes('没有待办事项'))
   assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-todos'] !== undefined), false)
   assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)
+  assert.equal(
+    nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
+    false,
+    '工作台子页不应显示设置入口',
+  )
+  buttonByLabel(nodesEmpty, '返回看板').props.onClick()
+  nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
   nodesEmpty.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
   nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
   assert.equal(titleOf(nodesEmpty), '设置')
@@ -2320,6 +2345,13 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
   assert.ok(textOf(nodesNoPlan).includes('演示插件'))
   assert.equal(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)
+  assert.equal(
+    nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
+    false,
+    '工作台子页不应显示设置入口',
+  )
+  buttonByLabel(nodesNoPlan, '返回看板').props.onClick()
+  nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
   nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
   nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
   const textNoPlan = textOf(nodesNoPlan)
@@ -2675,9 +2707,9 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
   assert.equal(backFromRegistry, 1, 'pages.js 必须把 onBackWorkspace 传进 ModulesPanel 的 onBack')
   ok('页面注册表中转接线：工作台入口可点（onModules）、功能图可返回（onBackWorkspace）（v0.23.4 回归）')
 
-  // 13) v0.23.5 回归：页面根必须落在滚动容器 `.vibe-root` 上。
-  //     面板外壳不滚（`.vibe-root` 才是 overflow:hidden auto + flex:1 1 auto; min-height:0 那一层）；
-  //     功能图页漏了这层壳 → 内容一超高就被裁掉、没有滚动条，下方卡片永远看不到。
+  // 13) v0.23.5 回归：功能图页 / 工作台的可滚内容必须落在 `.vibe-root`（外壳不滚）。
+  //     v0.23.6 起功能图页根改为 `.vibe-mod-shell`（滚动层 + 底部固定详情卡两个兄弟节点），
+  //     滚动容器仍在，只是不再是页面根——所以这里改成「根是 flex 壳、里面必须有 vibe-root」。
   const nodesOfPage = async (page, props) =>
     flatten(await settle(harness, () => harness.render(internals.renderPage(page, props))))
   const classOf = (node) => (node.props !== undefined && typeof node.props.className === 'string' ? node.props.className : '')
@@ -2685,11 +2717,74 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
     detail: sourceOf(detailOf()),
     onBackWorkspace: () => {},
   })
-  assert.ok(classOf(modulesPage[0]).includes('vibe-root'), '功能图页根要有滚动容器 vibe-root，实际：' + classOf(modulesPage[0]))
-  assert.ok(modulesPage.some((node) => classOf(node).includes('vibe-page')), '功能图页根里要有 .vibe-page 内容层')
+  assert.ok(
+    classOf(modulesPage[0]).includes('vibe-mod-shell'),
+    '功能图页根要有 flex 壳 vibe-mod-shell，实际：' + classOf(modulesPage[0]),
+  )
+  assert.ok(modulesPage.some((node) => classOf(node).includes('vibe-root')), '功能图页里要有滚动容器 .vibe-root')
+  assert.ok(
+    modulesPage.some((node) => node.props !== undefined && node.props['data-vibe-mod-dock'] !== undefined),
+    '功能图页要有底部固定详情卡 .vibe-mod-dock',
+  )
+  assert.ok(modulesPage.some((node) => classOf(node).includes('vibe-page')), '功能图页里要有 .vibe-page 内容层')
   const workspacePage = await nodesOfPage(internals.PAGE_WORKSPACE, registryProps)
   assert.ok(classOf(workspacePage[0]).includes('vibe-root'), '工作台根要有滚动容器 vibe-root，实际：' + classOf(workspacePage[0]))
-  ok('页面根落在滚动容器 .vibe-root 上（功能图 / 工作台），内容超高可滚（v0.23.5 回归）')
+  ok('功能图页根是 flex 壳（滚动层 .vibe-root + 底部详情卡），工作台根仍是滚动容器 .vibe-root（v0.23.5 / v0.23.6 回归）')
+
+  // 14) v0.23.6：详情卡是滚动层的兄弟节点（上下滚动时不动），右上角可收起 / 展开。
+  const layoutProps = { detail: sourceOf(detailOf()), onBackWorkspace: () => {} }
+  const renderModules = () => harness.render(internals.renderPage(internals.PAGE_MODULES, layoutProps))
+  const topChildren = (node) => (Array.isArray(node.children) ? node.children : (node.children === undefined ? [] : [node.children]))
+  let layoutTree = await settle(harness, renderModules)
+  const layers = topChildren(layoutTree)
+  const scrollLayer = layers.find((node) => classOf(node).includes('vibe-root'))
+  const dockLayer = layers.find((node) => node.props !== undefined && node.props['data-vibe-mod-dock'] !== undefined)
+  assert.ok(scrollLayer !== undefined, '功能图页第一层要有滚动层 .vibe-root')
+  assert.ok(dockLayer !== undefined, '功能图页第一层要有底部详情卡 .vibe-mod-dock')
+  assert.equal(
+    flatten(scrollLayer).some((node) => node.props !== undefined && node.props['data-vibe-mod-detail'] !== undefined),
+    false,
+    '详情卡必须在滚动层之外（否则会跟着内容滚走）',
+  )
+  let layoutNodes = flatten(layoutTree)
+  assert.equal(
+    flatten(dockLayer).some((node) => node.props !== undefined && node.props['data-vibe-mod-detail'] !== undefined),
+    true,
+    '底部详情卡始终渲染（空态或选中态）',
+  )
+  layoutNodes.find((node) => node.props !== undefined && node.props['data-vibe-mod'] === 'kernel-contract').props.onClick()
+  layoutTree = await settleAfter(harness, renderModules, 0)
+  layoutNodes = flatten(layoutTree)
+  const selectedDetail = layoutNodes.find(
+    (node) => node.props !== undefined && node.props['data-vibe-mod-detail'] === 'kernel-contract',
+  )
+  assert.ok(selectedDetail !== undefined, '点卡后底部详情卡显示该单元')
+  assert.equal(selectedDetail.props['data-collapsed'], 'false')
+  let detailToggle = layoutNodes.find((node) => node.props !== undefined && node.props['data-vibe-mod-detail-toggle'] !== undefined)
+  assert.ok(detailToggle !== undefined, '详情卡右上角要有收起按钮')
+  assert.equal(detailToggle.props['aria-expanded'], 'true')
+  assert.equal(detailToggle.props.title, '收起详情')
+  detailToggle.props.onClick()
+  layoutTree = await settleAfter(harness, renderModules, 0)
+  layoutNodes = flatten(layoutTree)
+  const collapsedDetail = layoutNodes.find(
+    (node) => node.props !== undefined && node.props['data-vibe-mod-detail'] === 'kernel-contract',
+  )
+  assert.equal(collapsedDetail.props['data-collapsed'], 'true')
+  assert.equal(textOf(layoutNodes).includes('缺服务静默返回'), false, '收起后详情行隐藏')
+  assert.ok(textOf(layoutNodes).includes('kernel-contract'), '收起后仍显示单元标题')
+  detailToggle = layoutNodes.find((node) => node.props !== undefined && node.props['data-vibe-mod-detail-toggle'] !== undefined)
+  assert.equal(detailToggle.props['aria-expanded'], 'false')
+  assert.equal(detailToggle.props.title, '展开详情')
+  detailToggle.props.onClick()
+  layoutTree = await settleAfter(harness, renderModules, 0)
+  layoutNodes = flatten(layoutTree)
+  const reExpanded = layoutNodes.find(
+    (node) => node.props !== undefined && node.props['data-vibe-mod-detail'] === 'kernel-contract',
+  )
+  assert.equal(reExpanded.props['data-collapsed'], 'false')
+  assert.ok(textOf(layoutNodes).includes('缺服务静默返回'), '再次展开后详情行回来')
+  ok('v0.23.6：底部详情卡在滚动层之外（滚动不动），右上角可收起 / 展开，收起后隐藏详情行')
 }
 
 console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')

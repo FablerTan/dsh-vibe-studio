@@ -8,6 +8,8 @@
  *  - 加载 / 失败：与项目工作台同一套（共用 WorkspaceHeader / WorkspaceFailure）。
  *
  * 不画依赖连线（提案 0028 Q2 = A）：卡片显示「被依赖 N」，点开看列表，零布局算法、纯 DOM。
+ * v0.23.6：页根改成 `.vibe-mod-shell` = 上段滚动看板（`.vibe-root`）+ 下段固定详情卡
+ * （`.vibe-mod-dock`，滚动层之外的兄弟节点）；详情卡右上角可收起 / 展开。
  * View 不取数、不发请求（structure.md §3）。
  */
 
@@ -33,12 +35,44 @@ function ModulesUnitCard(props) {
   )
 }
 
-/** 选中单元的详情：guard / constraints / 依赖 / 导出 / 关键词。 */
+/**
+ * 选中单元的详情：guard / constraints / 依赖 / 导出 / 关键词。
+ *
+ * v0.23.6：详情卡从滚动内容里移到面板底部固定区（由 ModulesPanel 放兄弟节点），
+ * 右上角加收起按钮——滚动看卡片时详情不动，收起后只留一行标题（省出看板高度）。
+ * 收起状态只影响展示，不取数、不改选中项（View 无业务状态）。
+ */
 function ModulesUnitDetail(props) {
   const unit = props.unit
+  const collapsed = props.collapsed === true
+  const onToggle = typeof props.onToggle === 'function' ? props.onToggle : null
+  const toggleButton = onToggle === null
+    ? null
+    : h('button', {
+      type: 'button',
+      className: 'vibe-mod-detail-toggle',
+      'data-vibe-mod-detail-toggle': '',
+      'data-collapsed': collapsed ? 'true' : 'false',
+      'aria-expanded': collapsed ? 'false' : 'true',
+      title: collapsed ? '展开详情' : '收起详情',
+      'aria-label': collapsed ? '展开详情' : '收起详情',
+      onClick: onToggle,
+    }, h(Icon, { name: collapsed ? 'chevron-up' : 'chevron-down' }))
   if (unit === null || unit === undefined) {
-    return h('div', { className: 'vibe-mod-detail', 'data-vibe-mod-detail': 'empty' },
-      h('p', { className: 'vibe-field-hint' }, '点任意一张卡片看它的红线、依赖与导出。'),
+    return h('div', {
+      className: 'vibe-mod-detail',
+      'data-vibe-mod-detail': 'empty',
+      'data-collapsed': collapsed ? 'true' : 'false',
+    },
+      h('div', { className: 'vibe-mod-detail-head' },
+        h('div', { className: 'vibe-mod-detail-head-main' },
+          h('span', { className: 'vibe-mod-id' }, '功能单元详情'),
+        ),
+        toggleButton,
+      ),
+      collapsed ? null : h('div', { className: 'vibe-mod-detail-body' },
+        h('p', { className: 'vibe-field-hint' }, '点任意一张卡片看它的红线、依赖与导出。'),
+      ),
     )
   }
   const rows = []
@@ -52,17 +86,28 @@ function ModulesUnitDetail(props) {
   if (dependsText !== '') rows.push({ key: 'dependsOn', label: '依赖', value: dependsText })
   if (exportsText !== '') rows.push({ key: 'exports', label: '可复用导出', value: exportsText })
   if (keywordsText !== '') rows.push({ key: 'keywords', label: '别名', value: keywordsText })
-  return h('div', { className: 'vibe-mod-detail', 'data-vibe-mod-detail': asString(unit.id) },
+  return h('div', {
+    className: 'vibe-mod-detail',
+    'data-vibe-mod-detail': asString(unit.id),
+    'data-collapsed': collapsed ? 'true' : 'false',
+  },
     h('div', { className: 'vibe-mod-detail-head' },
-      h('span', { className: 'vibe-mod-id' }, asString(unit.id)),
-      h('span', { className: 'vibe-mod-when' }, asString(unit.whenToUse)),
+      h('div', { className: 'vibe-mod-detail-head-main' },
+        h('span', { className: 'vibe-mod-id' }, asString(unit.id)),
+        h('span', { className: 'vibe-mod-when' }, asString(unit.whenToUse)),
+      ),
+      toggleButton,
     ),
-    rows.length === 0
-      ? h('p', { className: 'vibe-field-hint' }, '这条单元还没写 guard / 依赖 / 导出（level: stub 时正常）。')
-      : h('div', { className: 'vibe-ws-rows' }, rows.map((row) => h('div', { key: row.key, className: 'vibe-ws-row' },
-        h('span', { className: 'vibe-ws-row-key' }, row.label),
-        h('span', { className: 'vibe-ws-row-value' }, row.value),
-      ))),
+    collapsed
+      ? null
+      : h('div', { className: 'vibe-mod-detail-body' },
+        rows.length === 0
+          ? h('p', { className: 'vibe-field-hint' }, '这条单元还没写 guard / 依赖 / 导出（level: stub 时正常）。')
+          : h('div', { className: 'vibe-ws-rows' }, rows.map((row) => h('div', { key: row.key, className: 'vibe-ws-row' },
+            h('span', { className: 'vibe-ws-row-key' }, row.label),
+            h('span', { className: 'vibe-ws-row-value' }, row.value),
+          ))),
+      ),
   )
 }
 
@@ -110,6 +155,9 @@ function ModulesPanel(props) {
   const selectedIdRaw = props.selectedId
   const [selectedId, setSelectedId] = useState(asString(selectedIdRaw))
   const selectUnit = useCallback((id) => setSelectedId(asString(id)), [])
+  // v0.23.6：底部详情卡的收起状态（默认展开；只影响展示，不重新取数）。
+  const [detailCollapsed, setDetailCollapsed] = useState(false)
+  const toggleDetailCollapsed = useCallback(() => setDetailCollapsed((value) => value !== true), [])
 
   const subtitle = detail === null || detail === undefined
     ? '读取功能台账…'
@@ -127,6 +175,8 @@ function ModulesPanel(props) {
   })
 
   let body
+  // 详情卡固定在面板底部（滚动层之外），只有读到台账、真的有单元时才出现。
+  let detailDock = null
   if (detail === null && failure !== null) {
     body = h(WorkspaceFailure, { failure, onRetry: detailSource.reload, onBack: props.onBack, backLabel: '返回工作台' })
   } else if (detail === null) {
@@ -174,7 +224,6 @@ function ModulesPanel(props) {
           selectedId,
           onSelect: selectUnit,
         }))),
-      h(ModulesUnitDetail, { unit: selectedUnit }),
       uncovered.length > 0
         ? h('div', { className: 'vibe-section', 'data-vibe-modules-uncovered': String(uncovered.length) },
           h('h3', { className: 'vibe-section-title' }, '还没归到任何功能单元的文件'),
@@ -190,12 +239,24 @@ function ModulesPanel(props) {
         )
         : null,
     )
+    detailDock = h('div', { className: 'vibe-mod-dock', 'data-vibe-mod-dock': '' },
+      h('div', { className: 'vibe-page' },
+        h(ModulesUnitDetail, {
+          unit: selectedUnit,
+          collapsed: detailCollapsed,
+          onToggle: toggleDetailCollapsed,
+        }),
+      ),
+    )
   }
 
-  // 页面根必须是滚动容器：`.vibe-root` 才是 `overflow: hidden auto` + `flex: 1 1 auto; min-height: 0`
-  // 的那一层（面板外壳不滚）。少了它，内容一超出面板高度就被裁掉、也没有滚动条 ——
-  // 功能图页的卡片数量本来就多，用户看到的就是「下方卡片永远摸不到」（v0.23.5 修）。
-  return h('div', { className: 'vibe-root', 'data-vibe-studio-modules': '' },
-    h('div', { className: 'vibe-page', 'data-vibe-page': 'modules' }, header, h('div', { className: 'vibe-body' }, body)),
+  // 页面根是「可滚内容 + 底部固定详情卡」的 flex 壳（v0.23.6）：
+  // `.vibe-root` 仍是唯一的滚动层（外壳不滚，v0.23.5 约束不变），详情卡是它的**兄弟节点**，
+  // 所以上下滚动时卡片不动；卡片右上角可收起，收起后只占一行。
+  return h('div', { className: 'vibe-mod-shell', 'data-vibe-studio-modules': '' },
+    h('div', { className: 'vibe-root' },
+      h('div', { className: 'vibe-page', 'data-vibe-page': 'modules' }, header, h('div', { className: 'vibe-body' }, body)),
+    ),
+    detailDock,
   )
 }

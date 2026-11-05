@@ -76,7 +76,7 @@ function TasksPanelIcon(props) {
   )
 }
 
-/** 小图标：加号 / 刷新 / 文件夹 / 齿轮（与 DSH 工具栏按钮同一笔触，避免引图标包）。 */
+/** 小图标：加号 / 刷新 / 文件夹 / 齿轮 / 功能图 / 收起展开（与 DSH 工具栏按钮同一笔触，避免引图标包）。 */
 function Icon(props) {
   const name = asString(props.name)
   const paths = name === 'plus'
@@ -97,7 +97,11 @@ function Icon(props) {
             'M4.9 4.3l6 2.1',
             'M4.5 5.2l.4 5.6',
           ]
-          : ['M2.2 4.6a1.2 1.2 0 0 1 1.2-1.2h2.4l1.3 1.6h5.5a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z', 'M8 7.2v3.6', 'M6.2 9h3.6']
+          : name === 'chevron-down'
+            ? ['M4 6.2l4 4 4-4']
+            : name === 'chevron-up'
+              ? ['M4 9.8l4-4 4 4']
+              : ['M2.2 4.6a1.2 1.2 0 0 1 1.2-1.2h2.4l1.3 1.6h5.5a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z', 'M8 7.2v3.6', 'M6.2 9h3.6']
   return h('svg', {
     width: 14,
     height: 14,
