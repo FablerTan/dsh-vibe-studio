@@ -193,8 +193,25 @@ node scripts/build-modules.mjs --check     # 预期：✖ <id> 缺必填字段 w
 - 负向 ③ mainline 头部加 2 行流水 → **红**（「16 行 > 预算 14」）
 - `pnpm check` 全绿：host **96** / client **146** 项断言不变；文档五检（配对 / 索引 / 链接 / 版本 / 头部流水）通过
 
+### 审计后修正（2026-11-05，仅文档与台账，不改运行行为、不升版本号）
+
+按开发循环三技能回放审计本仓库后做的两处结构化修正（对应提交 `12cc6d1` 与紧随其后的台账重切）：
+
+1. **易变计数归口**：断言条数 / 台账条数不再出现在描述「现在」的文档里——删除 12 处
+   （AGENTS ×3、structure ×2、mainline ×2、README 结构树 ×1、三个索引行、dev-loop ×1），
+   唯一事实改为探针与 `build-modules.mjs --check` 的输出。同时明确**带版本号 / 日期的记录不参与退役**
+   （README 版本历史 / roadmap 已完成行 / 提案正文是当时的快照，改写历史比留下旧数字更有害），
+   已回写 `vibe-studio-docs` 技能与 dev-loop §4.2 退役规则第 4 条。
+2. **台账按关注点重切**：第一版按层切（`client-model` / `client-state` / `client-views`），
+   导致单条吃 10 个文件、5 个互不相干的关注点，`whenToUse` 只能写成一串「或」。
+   重切为——`projects`：`projects-client-pages`（entry）/ `projects-board` / `projects-wizard` /
+   `projects-workspace` / `projects-config-card` / `projects-client-views`；
+   `tasks`：`tasks-client-pages`（entry）/ `tasks-domain` / `tasks-board-state` / `tasks-client-views`。
+   **27 → 32 条**（full 8 → 12：`projects-board` / `projects-wizard` / `projects-workspace` 按真实导出升 full），
+   仍恰好覆盖 80 个源码文件。切分判据回写 dev-loop §5.2：**共享同一组约束的合一条，约束不同、不同步改动的拆开**。
+
 ### 遗留项
 
-- 段二级 2（能力精确配对 / 断言计数单一化）待台账跑顺一轮后再提案。
-- 19 条 stub 在**第一次被用到时**升级为 full（补 `exports` / `guard` / `constraints` / `keywords`）。
+- 段二级 2（能力精确配对 / 易变计数机器检查 / 提案状态一致性）待提案。
+- 20 条 stub 在**第一次被用到时**升级为 full（补 `exports` / `guard` / `constraints` / `keywords`）。
 - 版本流水迁移（见偏差 1）——迁完可把 `HEADER_FLOW_BUDGET` 下调到 5。

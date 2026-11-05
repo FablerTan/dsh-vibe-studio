@@ -659,60 +659,190 @@
       ]
     },
     {
-      "id": "projects-client-model",
+      "id": "projects-client-pages",
+      "side": "client",
+      "capability": "projects",
+      "kind": "view",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要加 / 改工作台里的项目页面、改页面 id 或 canonical 路由常量时",
+      "entry": "src/client/capabilities/projects/pages.js",
+      "owns": [
+        "src/client/capabilities/projects/constants.js",
+        "src/client/capabilities/projects/pages.js"
+      ],
+      "dependsOn": [
+        "page-registry",
+        "projects-client-views"
+      ],
+      "guard": "页面 id 只在工作台面板内分页用，左栏仍是一个「工作台」入口；client 只走 canonical 路径，旧 alias 留给 host",
+      "constraints": [
+        "INV-2",
+        "D16"
+      ],
+      "keywords": [
+        "页面",
+        "页面 id",
+        "路由常量",
+        "注册",
+        "pages",
+        "canonical"
+      ]
+    },
+    {
+      "id": "projects-board",
+      "side": "client",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要在主页看板列出项目、改项目状态文案 / 色调，或处理清单读取失败与刷新时",
+      "entry": "src/client/capabilities/projects/model/projects.js",
+      "owns": [
+        "src/client/capabilities/projects/model/projects.js",
+        "src/client/capabilities/projects/viewmodel/use-dashboard.js"
+      ],
+      "exports": [
+        "normalizeProjects",
+        "fetchProjects",
+        "stateMeta",
+        "useDashboard"
+      ],
+      "dependsOn": [
+        "client-api"
+      ],
+      "guard": "坏条目跳过，不让一张坏卡拖垮整板；刷新保留旧数据（refreshing）不闪屏；取不到 host 走空态 / 错误态",
+      "constraints": [
+        "INV-1",
+        "INV-2"
+      ],
+      "updatedIn": "0.15.0",
+      "keywords": [
+        "看板",
+        "项目清单",
+        "项目列表",
+        "状态文案",
+        "刷新",
+        "dashboard"
+      ]
+    },
+    {
+      "id": "projects-wizard",
+      "side": "client",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要做创建 / 纳管向导（表单必填 → 计划预览 → 执行日志 → 完成交接），或加一种新的项目流程时",
+      "entry": "src/client/capabilities/projects/viewmodel/use-create-wizard.js",
+      "owns": [
+        "src/client/capabilities/projects/model/create-form.js",
+        "src/client/capabilities/projects/model/adopt-form.js",
+        "src/client/capabilities/projects/model/plan-preview.js",
+        "src/client/capabilities/projects/model/job.js",
+        "src/client/capabilities/projects/model/handover.js",
+        "src/client/capabilities/projects/viewmodel/job-tracker.js",
+        "src/client/capabilities/projects/viewmodel/use-create-wizard.js",
+        "src/client/capabilities/projects/viewmodel/use-adopt-wizard.js"
+      ],
+      "exports": [
+        "useCreateWizard",
+        "useAdoptWizard",
+        "trackJob",
+        "normalizePlan",
+        "planRows",
+        "startRun",
+        "fetchJobState",
+        "formIssuesOf",
+        "adoptIssuesOf",
+        "normalizeHandover",
+        "wizardStepOf"
+      ],
+      "dependsOn": [
+        "client-api"
+      ],
+      "guard": "只有用户点「生成计划 / 确认执行」才发写请求（INV-5）；轮询统一走 trackJob，token 失效即丢结果；旧 host 不发 handover 就不显示",
+      "constraints": [
+        "INV-1",
+        "INV-5",
+        "INV-6"
+      ],
+      "updatedIn": "0.19.0",
+      "keywords": [
+        "创建向导",
+        "纳管向导",
+        "表单校验",
+        "计划预览",
+        "执行日志",
+        "job 轮询",
+        "交接"
+      ]
+    },
+    {
+      "id": "projects-workspace",
+      "side": "client",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要做项目详情 / 工作台（状态库健康度、待办清单、设置页只读差异）的读取与展示口径时",
+      "entry": "src/client/capabilities/projects/model/project-detail.js",
+      "owns": [
+        "src/client/capabilities/projects/model/project-detail.js",
+        "src/client/capabilities/projects/model/project-status.js",
+        "src/client/capabilities/projects/viewmodel/use-project-detail.js"
+      ],
+      "exports": [
+        "normalizeProjectDetail",
+        "fetchProjectDetail",
+        "normalizeProjectStatus",
+        "normalizeProjectTodos",
+        "statusHealthMeta",
+        "todoTextOf",
+        "useProjectDetail"
+      ],
+      "dependsOn": [
+        "client-api"
+      ],
+      "guard": "待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；路径一变就丢弃旧 detail",
+      "constraints": [
+        "INV-1",
+        "INV-2"
+      ],
+      "updatedIn": "0.19.0",
+      "keywords": [
+        "详情",
+        "工作台",
+        "状态库",
+        "待办",
+        "健康度",
+        "设置页",
+        "差异"
+      ]
+    },
+    {
+      "id": "projects-config-card",
       "side": "client",
       "capability": "projects",
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要处理项目表单校验口径、计划预览展示、任务轮询或工作台状态展示口径时",
-      "entry": "src/client/capabilities/projects/model/projects.js",
+      "whenToUse": "要在「插件」页读写本 bundle 配置（项目父目录 / 自动派单 / 并发上限）时",
+      "entry": "src/client/capabilities/projects/model/settings-form.js",
       "owns": [
-        "src/client/capabilities/projects/model/*.js",
-        "src/client/capabilities/projects/constants.js"
+        "src/client/capabilities/projects/model/settings-form.js"
       ],
-      "guard": "Model 不碰 React、不 import 上层；只判必填，格式 / 路径 / 占用交给引擎（INV-1）",
-      "constraints": [
-        "INV-1",
-        "INV-2"
-      ],
-      "keywords": [
-        "表单",
-        "校验",
-        "计划预览",
-        "轮询",
-        "状态展示",
-        "model"
-      ]
-    },
-    {
-      "id": "projects-client-state",
-      "side": "client",
-      "capability": "projects",
-      "kind": "viewmodel",
-      "role": "service",
-      "level": "stub",
-      "whenToUse": "要给项目页面接 loading / error / 动作（向导、看板、详情）时",
-      "entry": "src/client/capabilities/projects/viewmodel/use-dashboard.js",
-      "owns": [
-        "src/client/capabilities/projects/viewmodel/*.js"
-      ],
-      "dependsOn": [
-        "projects-client-model",
-        "client-api"
-      ],
-      "guard": "不发直接网络请求（走 model）；缺服务时降级不抛错",
+      "guard": "只做纯函数：取值 / 校验 / 写操作形状；写盘与重载交给宿主设置服务（INV-2）",
       "constraints": [
         "INV-2",
-        "INV-3"
+        "D21"
       ],
       "keywords": [
-        "viewmodel",
-        "hook",
-        "向导",
-        "看板",
-        "loading",
-        "error"
+        "配置卡片",
+        "projectParent",
+        "插件页",
+        "configForms",
+        "配置"
       ]
     },
     {
@@ -722,19 +852,19 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改项目相关界面的布局 / 文案 / 交互呈现时",
+      "whenToUse": "要改项目相关界面的布局 / 文案 / 交互呈现，或调本项目样式块（配色 / 类名）时",
       "entry": "src/client/capabilities/projects/view/workspace-panel.js",
       "owns": [
-        "src/client/capabilities/projects/view/*.js",
-        "src/client/capabilities/projects/pages.js"
+        "src/client/capabilities/projects/view/*.js"
       ],
       "dependsOn": [
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "View 不取数、不发请求、不读写宿主服务；样式只走 vibe-* 类名",
+      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色",
       "constraints": [
         "INV-2",
+        "INV-4",
         "D22"
       ],
       "keywords": [
@@ -743,38 +873,95 @@
         "布局",
         "文案",
         "交互",
-        "view"
+        "样式块",
+        "css",
+        "vibe-"
       ]
     },
     {
-      "id": "tasks-client-model",
+      "id": "tasks-client-pages",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要加 / 改任务页面、改任务页 id、canonical 路径或看板中文文案时",
+      "entry": "src/client/capabilities/tasks/pages.js",
+      "owns": [
+        "src/client/capabilities/tasks/constants.js",
+        "src/client/capabilities/tasks/pages.js"
+      ],
+      "dependsOn": [
+        "page-registry",
+        "tasks-client-views"
+      ],
+      "guard": "列的显示顺序 / 中文文案在 client，状态组合法性在 host（INV-1）；client 只做未知值回落",
+      "constraints": [
+        "INV-1"
+      ],
+      "keywords": [
+        "任务页",
+        "路径常量",
+        "看板文案",
+        "注册",
+        "canonical"
+      ]
+    },
+    {
+      "id": "tasks-domain",
       "side": "client",
       "capability": "tasks",
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要处理任务列表派生（列 / 筛选 / 派单态）、任务请求形状或任务页状态时",
+      "whenToUse": "要改任务领域派生（状态组 / 列归属 / 优先级排序 / 派单态 / 活动归一）时",
       "entry": "src/client/capabilities/tasks/model/task.js",
       "owns": [
-        "src/client/capabilities/tasks/model/*.js",
-        "src/client/capabilities/tasks/viewmodel/*.js",
-        "src/client/capabilities/tasks/constants.js"
+        "src/client/capabilities/tasks/model/task.js"
+      ],
+      "guard": "只做归一与派生，不做枚举校验（判定在 host）；未知状态 / 优先级回落，不抛错",
+      "constraints": [
+        "INV-1",
+        "D27"
+      ],
+      "keywords": [
+        "任务派生",
+        "状态组",
+        "看板列",
+        "优先级",
+        "派单态",
+        "活动"
+      ]
+    },
+    {
+      "id": "tasks-board-state",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "viewmodel",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要给任务看板接读面与动作（建卡 / 移动 / 软删 / 派单 / 5s 轮询）时",
+      "entry": "src/client/capabilities/tasks/viewmodel/use-tasks.js",
+      "owns": [
+        "src/client/capabilities/tasks/model/task-api.js",
+        "src/client/capabilities/tasks/viewmodel/use-tasks.js"
       ],
       "dependsOn": [
-        "client-api"
+        "client-api",
+        "tasks-domain"
       ],
-      "guard": "Model 不碰 React；改任务一律带 revision，409 时重拉",
+      "guard": "改任务一律带 revision；409 / STORE_STALE / 网络失败 → 重拉 list 并给提示；document.hidden 时不轮询",
       "constraints": [
         "INV-2",
         "D27"
       ],
       "keywords": [
-        "任务",
-        "看板列",
-        "筛选",
-        "派生",
+        "任务读面",
+        "看板状态",
+        "轮询",
         "revision",
-        "task"
+        "409",
+        "派单"
       ]
     },
     {
@@ -784,19 +971,19 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改任务看板 / 卡片 / 抽屉 / 拖拽 / 派单条的界面时",
+      "whenToUse": "要改任务看板 / 卡片 / 抽屉 / 拖拽 / 派单条的界面或本项目样式块时",
       "entry": "src/client/capabilities/tasks/view/task-board-panel.js",
       "owns": [
-        "src/client/capabilities/tasks/view/*.js",
-        "src/client/capabilities/tasks/pages.js"
+        "src/client/capabilities/tasks/view/*.js"
       ],
       "dependsOn": [
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "View 不取数；拖拽 drop 复用既有 move，不新写状态机",
+      "guard": "View 不取数；拖拽 drop 复用既有 move，不新写状态机；样式块只经 registerStyleBlock 注册",
       "constraints": [
         "INV-2",
+        "INV-4",
         "D22"
       ],
       "keywords": [
@@ -805,7 +992,9 @@
         "抽屉",
         "拖拽",
         "派单条",
-        "任务界面"
+        "任务界面",
+        "样式块",
+        "css"
       ]
     },
     {
