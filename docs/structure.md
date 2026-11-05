@@ -51,7 +51,7 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 ├── scripts/              # 自检 / 工具脚本
-│   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
+│   ├── check-docs.mjs    # 文档闸门八件事：配对 / 索引 / 链接 / 版本 / 流水棘轮 / 提案状态 / 能力配对 / 计数
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
 │   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力 / 派单调度 / 工作台读面
 │   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（含项目工作台单页 / 设置页 / 双面板座位 / 任务看板 / 派单展示与轮询）

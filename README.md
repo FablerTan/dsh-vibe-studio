@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.20.0**（开发循环第二步：功能台账 + 文档闸门级 1）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.21.0**（开发循环第二步之二级：文档闸门级 2 + 头部流水迁移）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -310,6 +310,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.21.0**（2026-11-05）：**文档闸门级 2 + 头部流水迁移**（[0026](docs/changes/0026-doc-gate-level-2.md)，
+  工程底座、不占 `R` 号、**零运行行为变更、无需重启 GUI**）。`pnpm check` 从「七环 / 五检」升到**八件事**：
+  ①**提案状态一致**（每个提案必须登记在 `docs/changes/README.md`，且 frontmatter 的 `status` 与索引行一致）；
+  ②**能力精确配对**（改了 `src/{host,client}/capabilities/<能力>/**` → 台账里该能力的条目必须同变更变化，
+  至少 bump `updatedIn`，堵住"碰一下 README 就绿"）；③**易变计数禁令**（断言条数 / 台账条数只属于脚本输出，
+  只有 README「版本历史」可写历史数字）；+ 台账侧三条不变量（`entry` 必须在 `owns` 内、`constraints`
+  只能引用 mainline 里真实存在的 `INV-n` / `Dn`、`level: full` 必须带 `exports` + `keywords≥2` + `updatedIn`）。
+  **头部流水一次性迁移**：`AGENTS.md` 26 → 0 行、`mainline.md` 14 → 1、`structure.md` 21 → 1、`roadmap.md` 38 → 3
+  （净 **-205 行**），四份预算统一下调到目标 5 行——版本历史此后只写在本文「版本历史」一处。
 - **v0.20.0**（2026-11-05）：**开发循环第二步：功能台账与文档闸门级 1**（[0025](docs/changes/0025-module-ledger-and-doc-gates.md)，
   工程底座、不占 `R` 号、**零运行行为变更**）。新增 `docs/modules/index.json`（`schema: 1`，27 条功能单元：
   `whenToUse` 写成"什么时候用"、`role` 排序、`constraints` 红线、`owns` 归属）+ 4 条 full 详解

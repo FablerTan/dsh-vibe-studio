@@ -5,27 +5,13 @@
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
 > 本插件是：DSH 的 **vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
-> 当前 **v0.20.0：开发循环第二步（功能台账 `docs/modules/index.json` + `scripts/build-modules.mjs --check` + 文档闸门级 1：头部流水棘轮；提案 0025）**；v0.19.2：R-28 补齐差异移入设置页（面板左下角「设置」按钮打开 `settings` 设置页：项目级只读补齐差异 + 去纳管子页补齐；工作台主页不再展示差异；host / 契约零改动）+ v0.19.1：R-28 工作台去掉页内 tab（工作台只有一个主页：项目状态 / 插件事实 / 待办清单同屏）+ v0.19.0：R-28 项目工作台（项目详情升级为工作台：单页 · 项目内 `.vibe-studio/status.json` 状态库（AI 维护、插件只读）· 内容资产技能 `project-status`（两个模板都适用）· `GET /projects/item` 增量返回 `status` / `statusError` / `todos` / `todosError`（不新增路由）· 待办由 host `model/todos.js` 一处聚合（任务待复核 / 就绪 + 差异 + 未决决策），任务读面经组合根注入 `readTasks`（projects 不 import tasks 目录）+ 创建页默认勾选 `project-status`）+ v0.18.0 R-27 任务独立左栏入口（`sidebar.panellist` 两个入口 + 两个 `main` 面板 · 能力注册表加 `panel` 字段 · 单能力面板隐藏导航 · 工作台只保留项目内容）+ v0.17.0：R-26 任务自动派单与复核回流（就绪列队列 · 并发上限默认 3 · 同项目互斥 · 会话桥 `kernel/session.js` · 完成自动转待复核 · 配置 `autoDispatch` / `maxRunningSessions`；tasks 7 → 9 条 canonical 路由）+ v0.16.2 任务卡拖拽改状态 + v0.16.1 看板拉满可用高度 + v0.16.0 任务看板 P1（第二个能力 `tasks`：7 条 canonical 路由 · 6 状态组 / 5 默认列 · 本地 JSON 分域存储 `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json` · 活动审计 · 软删除 · 工作台壳内「项目 / 任务」能力导航；client kernel 新增 `capabilities` / `theme` / `ui` 共享层）+ v0.15.0 R-21 内核接缝（host `kernel/` + `capabilities/projects`、client `kernel/` + 页面注册表、canonical 路由 `/dsh-vibe-studio/projects/...` + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）+ 面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择/复制 + host 数据面 + 脚手架引擎 + 主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现已落地**
-> （2026-11-04 由 `dsh-project-init` 更名）。
-> host 侧路由与引擎（projects canonical 6 条 + 旧 alias 4 条；tasks canonical 9 条；模板 / 计划 / 零覆盖执行 / git / hook；`projects` 额外返回未纳管候选 `candidates`、
-> 最近创建 / 纳管项目的本机缓存、可用模板 `templates` 与技能目录 `skills`；模板元数据 `template.json` + 通用变量派生；
-> 技能按模板落点复制 + `.dsh/skills` 相对链接；纳管按 B 加强版处理 manifest；导出 `Config`（`projectParent` / `autoDispatch` / `maxRunningSessions` volatile）供「插件」页配置卡片使用）可用，
-> + 会话交接（apply 收尾用 `ctx.sessionController` 建会话并投递结构化交接，失败带阶段 / stderr / 日志尾；
-> 交接失败只降级、不改判任务）
-> + 第二个能力 `tasks`（任务看板 P1：领域模型 / 本地 JSON 分域存储 / 活动审计 / 软删除，不写项目 manifest、
-> CRUD 不进 job 表；见提案 0017 / D27）+ 任务派单（v0.17.0：kernel 会话桥、调度器（就绪队列 / 并发上限 / 同项目互斥 /
-> 失败退避 / 暂停 / 30s 对账 / `turn/end` 回流）、`handoff` / `dispatch` 两条操作；见提案 0020 / D28）
-> + 项目工作台（v0.19.0：状态库只读解析 / 逐字段归一化 / 坏文件只给 `statusError`、待办聚合与降级、
-> `GET /projects/item` 增量字段）
-> 由 `scripts/probe-host.mjs` 覆盖；client 侧
-> 左栏「工作台」「任务」两个入口 + 主页看板（最近处理过的项目带「最近」标记）+ 创建子页（模板下拉 + 技能多选 → 填表 → 计划预览 →
-> 执行日志 / 取消）+ 纳管子页（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills）+
-> 项目工作台（点卡片 → 单页：AI 状态块 + manifest 事实 + host 聚合待办同屏；补齐差异在面板左下角「设置」打开的设置页里，可刷新 / 转纳管 / 预选技能补齐，工作台不写盘）+
-> 创建 / 纳管子页页头的「新建项目 / 纳管已有项目」模式切换 + 工作台面板内容区左下角的「设置」入口（v0.19.2 起打开设置页）+
-> 「插件」页的本 bundle 配置卡片（项目父目录 / 自动派单 / 并发上限，读写 profile 的 config）+ 任务看板页（独立 `main` 面板；5 默认列 / 卡片拖拽改状态 / 页内抽屉 / 软删除 / 筛选）
-> + 任务派单展示（页头「派单 N/M + 暂停」/ 卡片「已派单」/ 抽屉「交给 DSH」与「会话」小节 / 5s 轮询）+ 交接会话与派单会话的自动 / 手动打开（`ctx.uiWorkspace.openSession`，缺服务降级）由 `scripts/probe-client.mjs` 覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs`
-> 拼装成 `lib/client.js`。项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
-> （计划模式：只讨论 / 调研 / 写文档，不写实现）继续有效。
+> **当前版本 / 能力状态 / 版本历史**：见 [README.md](./README.md)（版本历史）与
+> [docs/roadmap.md](./docs/roadmap.md)（需求状态）；硬约束与决策见 [docs/mainline.md](./docs/mainline.md)。
+> 一句话现状：host 半身（projects / tasks 两个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行 /
+> git / hook 引擎、`Config`）与 client 半身（左栏「工作台」「任务」两个入口：主页看板 / 创建 / 纳管 /
+> 项目工作台 / 设置页 / 任务看板 / 「插件」页配置卡片）均已落地，分别由 `scripts/probe-host.mjs` /
+> `scripts/probe-client.mjs` 覆盖，client 源码在 `src/client/**` 由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
+> 项目技能 [`.agents/skills/`](./.agents/skills/vibe-studio-plan/SKILL.md)（4 个：计划模式 + 开发循环三件套）继续有效。
 
 ## 0. 各目录 / 文件用途（快速地图）
 
@@ -46,7 +32,7 @@
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `docs/capability-architecture.md` | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿） | 新增能力、拆包、定接口前；P0 提案获批后先回写 `docs/structure.md` 再改代码 |
 | `.agents/skills/` | **项目技能（4 个）**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现）+ 开发循环三件套 `vibe-studio-modules`（复用 → 升级 → 新建）/ `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/ `vibe-studio-docs`（事实归属与退役） | 触发语 / 硬边界见各自 `SKILL.md`；技能只放工作约定，不承载实现；设计取舍与分工见 [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md)（D31） |
-| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门：配对 / 索引 / 链接 / 版本 / 头部流水棘轮）+ `build-modules.mjs`（功能台账校验：文件全覆盖，v0.20.0）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs` + `probe-client.mjs`（断言条数以探针输出为准，文档不复述）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
+| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门八件事：配对 / 索引 / 链接 / 版本 / 头部流水棘轮 / 提案状态 / 能力精确配对 / 易变计数）+ `build-modules.mjs`（功能台账校验：文件全覆盖，v0.20.0）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs` + `probe-client.mjs`（断言条数以探针输出为准，文档不复述）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
 | `package.json` | 包元数据与装配面 | `main` 指向 `src/`、`exports["./client"]` 指向 `lib/client.js`；`dsh.bundle.patch` + `dsh.client`；`peerDependencies` 声明宿主提供的 `@deepseek-ai/schemastery`（配置 schema，D21）；`scripts.check` 是闸门 |
 | `pnpm-workspace.yaml` | pnpm 安装行为开关（v0.10.0） | 只写 `autoInstallPeers: false` / `verifyDepsBeforeRun: false`：插件目录**不安装**依赖，配置 schema 由 profile 解析到宿主副本、探针走仓库根共享依赖农场 |
 | `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 注释里登记配置项：`projectParent`（v0.4.0 起支持；v0.10.0 起可在「插件」页配置卡片编辑，写回 profile 的 config） |
@@ -98,14 +84,18 @@
    并用假 React + 极简 hook 运行器渲染面板，断言卡片 / 空态 / 错误态 / 最近项目标记与完成提示，
    以及创建子页 / 纳管子页 / 项目工作台全流程（工作台含点卡进工作台单页、状态库三态、待办清单、
    技能补齐预填、设置页「补齐差异」（刷新 / 返回 / 转纳管 / 无项目提示且不发请求）、plan=null 与读取失败降级），以及任务看板（工作台 / 任务双面板座位 / 单能力隐藏导航 / 5 列看板 / 列内新建 / 移动 / 409 冲突 / 软删除恢复 / 详情抽屉 / 读失败重试），
-   以及派单展示与交互（派单条 / 暂停 / 已派单 / 交给 DSH / 会话打开 / 5s 轮询与 `document.hidden`）；check-docs 校验五件事：
+   以及派单展示与交互（派单条 / 暂停 / 已派单 / 交给 DSH / 会话打开 / 5s 轮询与 `document.hidden`）；check-docs 校验八件事：
    **文档↔源码配对**（改了源码 / 装配面却没同步 README 或 `docs/` 即失败）、**索引覆盖**
    （`docs/*.md` 必须登记在 `docs/README.md` 索引里）、**相对链接不悬空**（索引与顶层文档里的
    `*.md` 链接目标必须存在）、**版本一致**（package.json 版本必须出现在 README）、
    **头部流水棘轮**（mainline / structure / roadmap 的版本 / 日期流水型 `>` 行 ≤ 5 行，且只许持平或下降——
-   版本历史只写在 `README.md`「版本历史」一处）；
-   `build-modules.mjs --check` 校验**功能台账覆盖**：`src/**/*.js`（排除 `src/assets/**`）每个文件
-   恰好被一条单元覆盖，漏登记即红。
+   版本历史只写在 `README.md`「版本历史」一处）、**提案状态一致**（每个提案都登记在
+   `docs/changes/README.md`，且 frontmatter 的 `status` 与索引行一致）、**能力精确配对**
+   （改了 `src/{host,client}/capabilities/<能力>/**` → 台账里该能力的条目必须同变更变化，至少 bump
+   `updatedIn`）、**易变计数禁令**（断言条数 / 台账条数只属于脚本输出，只有 README「版本历史」可写历史数字）；
+   `build-modules.mjs --check` 校验**功能台账**：`src/**/*.js`（排除 `src/assets/**`）每个文件
+   恰好被一条单元覆盖（漏登记即红）、`entry` 必须在 `owns` 内、`constraints` 只能引用 mainline 里
+   真实存在的 `INV-n` / `Dn`、`level: full` 必须带 `exports` + `keywords≥2` + `updatedIn`。
    任一环红 = 未完成，修到全绿再提交。
    确属纯代码微调要豁免配对，用 `node scripts/check-docs.mjs --allow` 并在 commit message 写明理由。
 4. **零外部依赖 / 永不 crash boot**：`lib/` 必须自包含；host 只用 `node:` 内置模块

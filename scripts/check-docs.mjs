@@ -2,13 +2,18 @@
 /**
  * dsh-vibe-studio — 文档 ↔ 源码同步校验
  *
- * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，五件事：
+ * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，八件事：
  *   1. 配对：在**本次变更集合**（默认 = 相对 HEAD 的工作区 + 暂存区 + 未跟踪文件）里，
  *      若改了源码 / 装配面却没有同步触碰对应的面向读者的文档，则失败退出。
  *   2. 索引覆盖：`docs/*.md` 必须登记在 `docs/README.md` 的索引表里（新增文档不在索引 = 失败）。
  *   3. 链接：索引与顶层文档里的相对链接必须不悬空（目标存在；`changes/NNNN-*.md` 提案正文不查）。
  *   4. 版本一致：`package.json` 的 version 必须出现在 `README.md`（版本横幅或版本历史）。
  *   5. 头部流水棘轮：`mainline / structure / roadmap` 的版本 / 日期流水行不得超过预算（只许持平或下降）。
+ *   6. 提案状态一致：每个 `docs/changes/NNNN-*.md` 都要登记在 `changes/README.md`，
+ *      且 frontmatter 的 `status` 与索引行写的状态一致（两处说法不许漂）。
+ *   7. **能力精确配对**：改了 `src/{host,client}/capabilities/<能力>/**`，台账里该能力的条目必须同变更变化
+ *      （至少 `updatedIn`）——把"碰了任意一个 docs 文件"堵到"必须说明这个能力变了什么"。
+ *   8. 易变计数禁令：断言条数 / 台账条数不属于任何文档，只属于脚本输出；`README` 的「版本历史」是唯一例外。
  *
  * 用法：
  *   node scripts/check-docs.mjs                  # 相对 HEAD 检查（工作区 + 暂存区 + 未跟踪）
@@ -23,7 +28,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -61,9 +66,10 @@ const INDEX_FILE = 'docs/README.md'
  * 头部版本流水预算（棘轮）：每份顶层文档允许的「版本 / 日期流水型 `>` 行」上限。
  * **只允许持平或下降**：想加一行，必须先从同一文件里删掉一行（版本历史应搬进 README「版本历史」，
  * 那里是唯一允许累积流水的地方，不设上限）。
- * 2026-11-05 完成一次性迁移（mainline 14 → 1、structure 21 → 1、roadmap 38 → 3），预算降到目标 5。
+ * 2026-11-05 完成一次性迁移（AGENTS 26 行诵读清零、mainline 14 → 1、structure 21 → 1、roadmap 38 → 3），预算降到目标 5。
  */
 const HEADER_FLOW_BUDGET = {
+  'AGENTS.md': 5,
   'docs/mainline.md': 5,
   'docs/structure.md': 5,
   'docs/roadmap.md': 5,
@@ -95,6 +101,161 @@ function checkHeaderFlow() {
     }
   }
   return { problems, notes }
+}
+
+/** ---------- 提案状态一致性（frontmatter ↔ changes/README 索引行） ---------- */
+
+const PROPOSAL_INDEX = 'docs/changes/README.md'
+const PROPOSAL_DIR = 'docs/changes'
+
+function checkProposalStatus() {
+  const problems = []
+  const index = readOrNull(PROPOSAL_INDEX)
+  if (index == null) return [`${PROPOSAL_INDEX} 不存在（提案索引缺失）`]
+  let names = []
+  try {
+    names = readdirSync(resolve(ROOT, PROPOSAL_DIR))
+      .filter((name) => /^\d{4}-[\w-]+\.md$/.test(name))
+      .sort()
+  } catch {
+    return [`${PROPOSAL_DIR}/ 目录不存在`]
+  }
+  for (const name of names) {
+    const id = name.slice(0, 4)
+    if (!index.includes(`](${name})`)) {
+      problems.push(`${PROPOSAL_INDEX} 未登记提案 ${name}（新提案必须补一行）`)
+      continue
+    }
+    const text = readOrNull(`${PROPOSAL_DIR}/${name}`) ?? ''
+    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
+    if (frontmatter == null) {
+      problems.push(`${PROPOSAL_DIR}/${name} 缺 frontmatter（需要 --- status: ... ---）`)
+      continue
+    }
+    const status = (/^status:\s*(\S+)/m.exec(frontmatter[1]) ?? [])[1]
+    if (!status) {
+      problems.push(`${PROPOSAL_DIR}/${name} 的 frontmatter 缺 status`)
+      continue
+    }
+    const row = new RegExp(`^\\|\\s*\\[${id}\\]\\([^)]*\\)[^\\n]*$`, 'm').exec(index)
+    if (row == null) {
+      problems.push(`${PROPOSAL_INDEX} 里 ${id} 那行不是「| [NNNN](文件) | ...」形态`)
+      continue
+    }
+    const cell = (row[0].split('|')[3] ?? '').replace(/[`*\s]/g, '')
+    if (!cell.startsWith(status)) {
+      problems.push(
+        `提案 ${name} 的 frontmatter 写 ${status}，${PROPOSAL_INDEX} 索引行写 ${cell.slice(0, 16) || '(空)'} —— 两处状态不许漂`,
+      )
+    }
+  }
+  return problems
+}
+
+/** ---------- 能力精确配对（改某能力代码 → 台账里该能力的条目必须变） ---------- */
+
+const CAPABILITY_SRC = /^src\/(?:host|client)\/capabilities\/([^/]+)\//
+const LEDGER_FILE = 'docs/modules/index.json'
+
+function gitShowHead(rel) {
+  const res = spawnSync('git', ['show', `HEAD:${rel}`], { cwd: ROOT, encoding: 'utf8' })
+  return res.status === 0 ? res.stdout : null
+}
+
+function parseLedger(text) {
+  if (text == null) return null
+  try {
+    const doc = JSON.parse(text)
+    if (!Array.isArray(doc.units)) return null
+    const units = new Map()
+    for (const unit of doc.units) if (unit && typeof unit.id === 'string') units.set(unit.id, unit)
+    return units
+  } catch {
+    return null
+  }
+}
+
+function checkCapabilityLedger(changed) {
+  const capabilities = new Set()
+  for (const file of changed) {
+    const match = CAPABILITY_SRC.exec(file)
+    if (match) capabilities.add(match[1])
+  }
+  if (capabilities.size === 0) return []
+  const before = parseLedger(gitShowHead(LEDGER_FILE))
+  const after = parseLedger(readOrNull(LEDGER_FILE))
+  if (before == null || after == null) return [] // 台账缺失 / 首次落地：由 build-modules.mjs 报错
+
+  const touched = new Set()
+  for (const [id, unit] of after) {
+    const old = before.get(id)
+    if (old == null || JSON.stringify(old) !== JSON.stringify(unit)) touched.add(unit.capability)
+  }
+  for (const [id, unit] of before) if (!after.has(id)) touched.add(unit.capability)
+
+  const problems = []
+  for (const capability of capabilities) {
+    if (touched.has(capability)) continue
+    problems.push(
+      `改了 ${capability} 能力的代码，却没动台账里该能力的条目 —— 至少更新受影响条目的 ` +
+        `updatedIn / exports / constraints（${LEDGER_FILE}）；确实无语义变化就 bump updatedIn`,
+    )
+  }
+  return problems
+}
+
+/** ---------- 易变计数禁令（只属于脚本输出，不属于文档） ---------- */
+
+const VOLATILE_COUNT = /\d+\s*(?:项断言|条功能单元|条单元|个源码文件)/
+const VOLATILE_COUNT_FILES = [
+  'AGENTS.md',
+  'docs/structure.md',
+  'docs/mainline.md',
+  'docs/dev-loop-skills.md',
+  'docs/README.md',
+]
+const README_HISTORY_HEADING = '## 版本历史'
+
+function checkVolatileCounts() {
+  const targets = VOLATILE_COUNT_FILES.map((rel) => [rel, readOrNull(rel)])
+
+  // README 的「版本历史」是唯一允许写历史数字的地方（历史是当时的快照）。
+  const readme = readOrNull('README.md')
+  if (readme != null) {
+    const cut = readme.indexOf(README_HISTORY_HEADING)
+    targets.push(['README.md（「版本历史」之前）', cut >= 0 ? readme.slice(0, cut) : readme])
+  }
+
+  // 台账详解与项目技能也不许复述（条数以脚本输出为准）。
+  const dirs = [
+    ['docs/modules', (name) => name.endsWith('.md')],
+    ['.agents/skills', (name) => name === 'SKILL.md'],
+  ]
+  for (const [dir, accept] of dirs) {
+    const abs = resolve(ROOT, dir)
+    if (!existsSync(abs)) continue
+    const walk = (rel) => {
+      for (const name of readdirSync(resolve(ROOT, rel))) {
+        const child = `${rel}/${name}`
+        const childAbs = resolve(ROOT, child)
+        if (existsSync(childAbs) && statSync(childAbs).isDirectory()) walk(child)
+        else if (accept(name)) targets.push([child, readOrNull(child)])
+      }
+    }
+    walk(dir)
+  }
+
+  const problems = []
+  for (const [label, text] of targets) {
+    if (text == null) continue
+    text.split('\n').forEach((line, i) => {
+      if (!VOLATILE_COUNT.test(line)) return
+      problems.push(
+        `${label}:${i + 1} 复述了易变计数「${line.trim().slice(0, 36)}…」—— 断言条数 / 台账条数只以脚本输出为准`,
+      )
+    })
+  }
+  return problems
 }
 
 /** 索引与顶层文档：相对链接必须不悬空（提案正文 `changes/NNNN-*.md` 不查）。 */
@@ -262,6 +423,11 @@ function main() {
   // 头部版本流水棘轮（结构性问题，不接受 --allow 豁免）。
   const headerFlow = checkHeaderFlow()
   hardErrors.push(...headerFlow.problems)
+
+  // 提案状态一致 / 能力精确配对 / 易变计数禁令（结构性问题，不接受 --allow 豁免）。
+  hardErrors.push(...checkProposalStatus())
+  hardErrors.push(...checkCapabilityLedger(changed))
+  hardErrors.push(...checkVolatileCounts())
 
   for (const message of hardErrors) console.error(`✖ ${message}`)
   for (const note of headerFlow.notes) console.log(`· ${note}`)

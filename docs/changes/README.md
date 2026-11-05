@@ -174,6 +174,7 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0023](0023-workspace-single-page.md) | 工作台去掉页内 tab：单页 + 差异子页（`R-28` 修正，v0.19.1） | **done**（2026-11-05 用户截图指定「不要 tab、只有一个主页、待办直接显示、其它内容按钮跳转」，按豁免项写提案（路径 A / B / C 对比）并直接实施 v0.19.1：`WorkspacePanel` 改单页（状态 / 事实 / 待办同屏）+ `WorkspaceDiffPanel` 差异子页（页面 id `workspace-diff`，复用同一份 detail、切页不重复请求）；删 tab 样式；host / 契约 / 存储零改动；host 探针 96 项不变、client 探针 145 项（断言重排），`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 | [0024](0024-settings-page-diff.md) | 补齐差异移入设置页：设置按钮打开设置页（`R-28` 修正 2，v0.19.2） | **done**（2026-11-05 用户截图指定「补齐差异移到设置按钮点开的页面，不要在外面展示」，按豁免项写提案（路径 A / B / C 对比）并直接实施 v0.19.2：`PanelSettingsButton` 接 `onClick` → `settings` 设置页；主页删除补齐差异模块；`WorkspaceDiffPanel` → `WorkspaceSettingsPanel`（无项目提示 / 只读差异 + 去纳管 / 刷新 / 返回工作台，切页不重复请求）；host / 契约 / 存储零改动；host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 
+| [0026](0026-doc-gate-level-2.md) | 文档闸门级 2 + 头部流水迁移（工程底座，不占 `R` 号） | **done**（2026-11-05 用户「你按顺序开始吧」指定本项，选路径 A 实施 **v0.21.0**：check-docs 新增提案状态一致 / 能力精确配对 / 易变计数禁令三检查（五件事 → 八件事）、`HEADER_FLOW_BUDGET` 四份统一到目标 5、AGENTS 头部 26 行诵读退役；build-modules 新增 `entry` 归属 / `constraints` 可解析 / `full` 完备性三条不变量；流水迁移净 -205 行；host / client / 路由 / 存储零改动，**无需重启 GUI**） |
 | [0025](0025-module-ledger-and-doc-gates.md) | 功能台账与文档闸门收紧（开发循环第二步，工程底座不占 `R` 号） | **done**（2026-11-05 用户「按你默认来」选段一 C + C′、段二 B 级 1，实施 **v0.20.0**：台账 27 条单元（8 full / 19 stub）+ `build-modules.mjs --check` 文件全覆盖 + 头部流水棘轮（偏差：上限改基线棘轮）；host / client / 路由 / 存储零改动，`pnpm check` 全绿，级 2 暂缓） |
 
 > 索引只登记提案，不登记 [模板](template.md)。

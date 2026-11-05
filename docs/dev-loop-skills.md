@@ -243,20 +243,21 @@
 | A6 | **继续 append-only**：只往后追加版本流水，从不删旧说法 |
 | A7 | **把台账当提案**（用台账条目替代"为什么变"的论证） |
 
-## 8. 闸门升级清单（第二步，需提案）
+## 8. 闸门升级清单（逐步落地）
 
-以下改动会**改变 `pnpm check` 的语义**，属于验收方式变更（AGENTS §2.3），按 INV-9 走提案后再做：
-➜ 提案已写并实施：[0025](changes/0025-module-ledger-and-doc-gates.md)（v0.20.0：段一 = 台账 + `build-modules.mjs --check`；
-段二级 1 = 头部流水棘轮已落地，段二级 2 暂缓）。
+以下改动会**改变 `pnpm check` 的语义**，属于验收方式变更（AGENTS §2.3），按 INV-9 先提案：
+[0025](changes/0025-module-ledger-and-doc-gates.md)（v0.20.0，级 1）与
+[0026](changes/0026-doc-gate-level-2.md)（v0.21.0，级 2 + 迁移）。
 
-1. **头部横幅行数上限**：mainline / structure / roadmap 的 `>` 版本流水块 ≤ 5 行，超出即失败——把"每次加 3 行"变成"必须删才能加"。
-2. **能力精确配对**：改 `src/{host,client}/capabilities/<id>/**` → 必须触碰该能力相关文档或台账条目；kernel / 根级仍走 `any`（避免跨能力改动被逼着四处碰文档）。
-3. **台账一致性** `scripts/build-modules.mjs --check`：条目 ↔ 文件双向一致 + `files[]` 与目录树一致。
-4. **易变计数不复述**（✅ 已清理 12 处，描述性文档里的断言条数 / 台账条数已删）：`probe-*.mjs` 与
-   `build-modules.mjs --check` 的实际输出为唯一事实，文档只在版本历史处引用；配套机器检查（结构性文档
-   出现 `N 项断言` / `N 条功能单元` 即失败）随级 2 一起做。
-
-同时落地：`docs/modules/index.json`（`schema: 1`）+ 每条目一份详解 md + `docs/README.md` 索引。
+| 级 | 项 | 状态 |
+|---|---|---|
+| 1 | 功能台账 `docs/modules/index.json` + `build-modules.mjs --check`（文件全覆盖） | ✅ v0.20.0 |
+| 1 | 头部版本流水棘轮（四份顶层文档 ≤ 5 行，只许持平或下降） | ✅ v0.21.0（迁移完成，净 -205 行） |
+| 1 | 台账不变量：`entry` 在 `owns` 内 / `constraints` 可解析 / `full` 完备性 | ✅ v0.21.0 |
+| 2 | 提案状态一致（frontmatter ↔ `changes/README.md` 索引行） | ✅ v0.21.0 |
+| 2 | **能力精确配对**（改 `capabilities/<id>/**` → 台账该能力条目必须变，至少 bump `updatedIn`） | ✅ v0.21.0 |
+| 2 | **易变计数禁令**（断言条数 / 台账条数只属于脚本输出） | ✅ v0.21.0 |
+| 3 | `--allow` 使用审计（豁免要留痕）/ 台账检索质量 / 详解覆盖率 | 未提案 |
 
 ## 9. B 阶段（R-29，待提案）：项目内台账 + 工作台渲染
 

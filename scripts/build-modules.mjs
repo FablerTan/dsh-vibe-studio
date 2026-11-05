@@ -9,9 +9,11 @@
  * 校验（任一失败即退出 1）：
  *   1. schema 结构：`schema: 1` + `units` 数组
  *   2. 每条单元：必填字段齐全、枚举合法、id 唯一、dependsOn 指向已存在 id
- *   3. owns 可解析：目录 / `*.js` / `**` / 精确文件，且目标存在
+ *   3. owns 可解析：目录 / `*.js` / `**` / 精确文件，且目标存在；`entry` 必须在 `owns` 覆盖范围内
  *   4. **文件全覆盖**：`src/**\/*.js`（排除 `src/assets/**` 内容资产）每个文件恰好被一条单元覆盖
  *      —— 漏登记 = 红。这是台账"承重"的地方，不是装饰。
+ *   5. `constraints` 只许引用 mainline 里**真实存在**的 `INV-n` / `Dn`（写了个不存在的红线 = 红）
+ *   6. `level: full` 必须完备：`exports` 非空 + `keywords` ≥ 2 + `updatedIn`（stub 允许留空）
  *
  * 用法：
  *   node scripts/build-modules.mjs            # 校验（只读）
@@ -77,6 +79,20 @@ function expandOnce(pattern) {
   return existsSync(abs) && statSync(abs).isFile() ? [pattern] : null
 }
 
+/** mainline 里出现过的硬约束编号（INV-n / Dn 表格行）：台账的 constraints 只许引用它们。 */
+function mainlineConstraintIds() {
+  let text = null
+  try {
+    text = readFileSync(resolve(ROOT, 'docs/mainline.md'), 'utf8')
+  } catch {
+    return null // mainline 缺失时不阻塞台账校验（由 check-docs 报缺文件）
+  }
+  const ids = new Set()
+  for (const match of text.matchAll(/INV-(\d+)/g)) ids.add(`INV-${match[1]}`)
+  for (const match of text.matchAll(/\|\s*D(\d+)\s*\|/g)) ids.add(`D${match[1]}`)
+  return ids
+}
+
 function main() {
   const argv = process.argv.slice(2)
   const opts = { json: argv.includes('--json') }
@@ -110,6 +126,7 @@ function main() {
   const problems = []
   const ids = new Set()
   const expanded = []
+  const knownConstraints = mainlineConstraintIds()
 
   for (const [i, unit] of doc.units.entries()) {
     const at = `units[${i}]${unit?.id ? `（${unit.id}）` : ''}`
@@ -140,7 +157,31 @@ function main() {
       if (hit == null) problems.push(`${at} 的 owns 无法解析：${pattern}`)
       else files.push(...hit)
     }
-    expanded.push({ ...unit, files: [...new Set(files)].sort() })
+    const owned = [...new Set(files)].sort()
+    if (typeof unit.entry === 'string' && unit.entry !== '' && !owned.includes(unit.entry)) {
+      problems.push(`${at} 的 entry（${unit.entry}）不在 owns 覆盖范围内`)
+    }
+    if (Array.isArray(unit.constraints)) {
+      for (const constraint of unit.constraints) {
+        if (typeof constraint !== 'string' || !/^(INV-\d+|D\d+)$/.test(constraint)) {
+          problems.push(`${at} 的 constraints 只允许 INV-n / Dn，实际 ${JSON.stringify(constraint)}`)
+        } else if (knownConstraints != null && !knownConstraints.has(constraint)) {
+          problems.push(`${at} 的 constraints 引用了 mainline 里不存在的编号：${constraint}`)
+        }
+      }
+    }
+    if ((unit.level ?? 'full') === 'full') {
+      if (!Array.isArray(unit.exports) || unit.exports.length === 0) {
+        problems.push(`${at} 是 full，必须列 exports（可复用的导出名）；语义没核完就标 stub`)
+      }
+      if (!Array.isArray(unit.keywords) || unit.keywords.length < 2) {
+        problems.push(`${at} 是 full，keywords 至少 2 个中文别名`)
+      }
+      if (typeof unit.updatedIn !== 'string' || unit.updatedIn.trim() === '') {
+        problems.push(`${at} 是 full，要有 updatedIn（最近一次变更的版本）`)
+      }
+    }
+    expanded.push({ ...unit, files: owned })
   }
 
   for (const unit of doc.units) {

@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.20.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
+> 版本基线：v0.21.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
 > 走过的路（每次的用户原话、选路与偏差）记在各提案正文里，本文只保留**仍然生效的硬约束与决策**（§2 / §4）。
 
 ## 1. 当前状态与目标
@@ -103,7 +103,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 
 0. **内容资产**：DSH 插件模板 ✅（v0.4.0）；Obsidian 插件模板（`R-3`）✅ v0.8.0（模板元数据 + 通用变量）；
    skills catalog（`R-4`）✅ v0.9.0（技能资产 + catalog + 复制 / 链接 + 纳管 B 加强版）。
-1. **数据面 + 引擎内核** ✅（v0.4.0，自动化 24 项断言 + 实机闭环验收通过）：项目锚点（`vibe-studio.json`）
+1. **数据面 + 引擎内核** ✅（v0.4.0，自动化 + 实机闭环验收通过）：项目锚点（`vibe-studio.json`）
    与发现、模板渲染 / skills 复制（本期 skills 为空）/ git / hook 的 plan 与 apply、
    `jobId` 逐行日志、取消、错误信封。
 2. **主页 + 创建子页**：入口 / 卡片看板 / 空态（L1）✅ v0.5.0 → 填表 → 计划预览 → 执行日志 / 取消
@@ -158,6 +158,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D29 | **任务独立左栏入口（R-27）**：工作台 / 任务各注册一对 `sidebar.panellist` + `main` 座位（id / key 同名）；工作台只保留项目页面并移除壳内能力导航，任务看板成为独立面板；能力注册表加 `panel` 字段，单能力面板不渲染导航；`TasksPanel` 在装配层取 `useDashboard` 的项目清单，能力间仍零 import；host / 路由 / 存储零改动。 | 2026-11-05，R-27（[提案 0021](changes/0021-task-panel-sidebar.md)）；理由：用户要求任务页进左栏、工作台只留项目内容；`sidebar.panellist` 是 list 座、`main` 新 key 为纯增量，不替换任何 shipped 座位 |
 | D30 | **项目工作台 = 项目内状态库（AI 维护、插件只读）+ host 聚合读面**：`.vibe-studio/status.json`（schema 1：stage / health / summary / focus / next / risks / decisions）由内容资产技能 `project-status` 整份重写，插件**永不写**；读面在既有 `GET /projects/item` 上增量返回 `status` / `statusError` / `todos` / `todosError`（**不新增路由**）；待办口径只在 host `model/todos.js` 一处（任务待复核 / 就绪 + 差异 write>0 + 未决决策，固定排序），任务读面由**组合根**注入 `readTasks`（projects 不 import tasks 目录）；状态库不参与「是否被管理」判定、不复制 manifest 字段（INV-10）。 | 2026-11-05，R-28（[提案 0022](changes/0022-project-workspace.md)）；理由：状态是项目自己的事实（随项目走、可进 git、团队可见），插件只读避免第二份写入口；读面加字段沿用 D16 / D20 / D24 取舍；单一聚合让面板与将来的工具共用一份口径（INV-1） |
 | D31 | **开发循环 = 4 个技能 + 功能台账 + 事实归属**：`vibe-studio-plan`（提案）/ `vibe-studio-modules`（复用 → 升级 → 新建，台账 `schema: 1`，`files[]` 由脚本派生、禁手写）/ `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/ `vibe-studio-docs`（每个事实只在一处、同变更删旧说法）；**技能只写步骤不复述规则**（复述 = 第二份实现源，同 R-K）；台账本体与闸门升级（头部行数上限 / 能力精确配对 / `build-modules --check`）留第二步提案；项目内台账 + 工作台渲染登记 `R-29` | 2026-11-05，用户「按你建议来」（[dev-loop-skills.md](dev-loop-skills.md)）；理由：现有闸门只证明"碰了文档"、不证明"写对了"，且文档只增不删已累积 268 KB、同一版本事实重复 4 处；**已实施 v0.20.0**（[提案 0025](changes/0025-module-ledger-and-doc-gates.md)：段一 = 台账 + 派生校验，段二级 1 = 头部流水棘轮；段二级 2 暂缓） |
+| D32 | **文档闸门的八件事 + 版本历史唯一归属**：配对（任一 docs）、索引覆盖、链接、版本一致、头部流水棘轮（AGENTS / mainline / structure / roadmap 各 ≤ 5 行）、提案状态一致（frontmatter ↔ 索引行）、**能力精确配对**（改 `src/{host,client}/capabilities/<能力>/**` → 台账该能力条目必须同变更变化）、**易变计数禁令**（断言条数 / 台账条数只属于脚本输出）。**带版本号 / 日期的记录是当时的快照，不参与退役** | 2026-11-05，按开发循环三技能审计后定（[提案 0026](changes/0026-doc-gate-level-2.md) / v0.21.0）；理由：级 1 的「碰任一 docs 即通过」与「只锁流水不迁移」被实测证明挡漏不挡错 |
 
 ## 5. 走偏红线（做了就要退回）
 
