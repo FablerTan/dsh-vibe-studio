@@ -28,6 +28,12 @@
 > client：constants / model / viewmodel / view / pages），并把 client 的**样式注入 + 基础样式块**（`kernel/theme.js`）、
 > **通用组件**（`kernel/ui.js`）、**能力导航注册表**（`kernel/capabilities.js`）提到 kernel；
 > 能力之间仍零 import，共享层只经 kernel（D22 / D27）。
+> **v0.17.0（R-26 / 路径 A）**：会话能力从 projects 泛化到 kernel `kernel/session.js`（create + prompt + list +
+> 会话事件订阅；projects 的 `session-handover.js` 退化为只负责交接文案 + 结果形状的薄封装）；tasks 新增
+> `controller/dispatcher.js`（就绪队列 / 并发上限 / 同项目互斥 / 失败退避 / 暂停 / 30s 对账 / `turn/end` 回流）、
+> `controller/tracker.js`（派单跟踪表，纯内存 + 对账重建）与 `model/task-brief.js`（任务简报纯函数），
+> 路由 7 → 9 条（`handoff` / `dispatch`）；client tasks 新增派单条 / 会话小节 / 5s 轮询，组合根把
+> `uiWorkspace.openSession` 注入任务页 props（与 projects 同一适配）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
@@ -53,23 +59,23 @@ dsh-vibe-studio/
 ├── package.json          # 包元数据；main / exports 指向 src/（接构建后改指 lib/）
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── src/                  # 手写源码（唯一源码位置）
-│   ├── index.js          # host 组合根：export name + apply(ctx) + Config（projectParent schema，D21）
+│   ├── index.js          # host 组合根：export name + apply(ctx) + Config（projectParent / autoDispatch / maxRunningSessions，D21 / D28）
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
 │   │   ├── templates/    # 项目模板：<template-id>/（占位符变量 + template.json 元数据，由引擎渲染）
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
 │   │   │   └── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
 │   │   └── skills/       # v0.9.0 已落地：可复制技能包 <skill-id>/ + catalog.json（按模板落点复制）
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
-│   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors
+│   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover）+ model（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git）
-│   │       └── tasks/    # 任务能力（v0.16.0）：index.js（7 条 canonical 路由）+ controller（handlers · operations）+ model（task · task-store · activity）
+│   │       └── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker）+ model（task · task-brief · task-store · activity）
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；由 scripts/build-client.mjs 拼装）
 │       ├── kernel/       # 插件身份常量（PANEL_KEY / ROUTE_BASE / 配置命名空间）· api（信封 / 请求）· pages（页面注册表）
 │       │                 # · capabilities（能力导航注册表）· theme（样式注入 + 基础样式块）· ui（通用组件）
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model · viewmodel · view · pages（四页注册进 kernel）
-│       │   └── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages（注册任务页）
+│       │   └── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选 / 派单条）· pages（注册任务页）
 │       └── app.js        # 组合根：座位注册（main / sidebar.panellist）+ 面板外壳（StudioFrame）+ 能力导航 + 页面注册表渲染 + 契约导出
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
@@ -84,8 +90,8 @@ dsh-vibe-studio/
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
-│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力（73 项断言）
-│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（124 项断言，含详情子页 / 入口合并 / 设置占位 / 任务看板与能力导航）
+│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力 / 派单调度（88 项断言）
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（138 项断言，含详情子页 / 任务看板 / 派单展示与轮询）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore

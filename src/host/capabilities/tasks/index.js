@@ -1,17 +1,23 @@
 /**
- * dsh-vibe-studio — tasks 能力（host 侧纵切模块，R-22 / v0.16.0）
+ * dsh-vibe-studio — tasks 能力（host 侧纵切模块，R-22 / v0.16.0；R-26 起含自动派单调度器）
  *
- * 第二个能力：只向 kernel 注册一份描述符（7 条 canonical 路由，无旧 URL alias）。
+ * 第二个能力：只向 kernel 注册一份描述符（9 条 canonical 路由，无旧 URL alias）。
  * controller / model 全在本目录内；跨能力只经 kernel（本能力不 import projects）。
  *
- * 依赖由组合根显式注入（描述符字段不扩，提案 0017 §1）：
+ * 依赖由组合根显式注入：
  *  - storage：kernel createStoragePaths，任务库落在 <DSH_HOME>/storages/dsh-vibe-studio/tasks/；
- *  - now：可选时钟注入（探针 / 测试用），默认 new Date().toISOString()。
- * 缺 storage 时降级为自建一份默认路径（不 crash boot）；存储异常在 operation 层收敛为错误信封。
+ *  - config：kernel normalizeConfig（autoDispatch / maxRunningSessions 实时读，D21）；
+ *  - sessionControllerOf：宿主会话服务（懒取；缺服务时派单降级，不 crash boot）；
+ *  - ctx：订阅宿主会话事件（session/event 的 turn/end、api-session/status）；
+ *  - now / timers / intervalMs：可选时钟与定时器注入（探针用，默认真实全局）；
+ *  - warn：可选日志钩子；缺 storage 时降级为自建一份默认路径（不 crash boot）。
  */
+import { createSessionBridge } from '../../kernel/session.js'
 import { createStoragePaths } from '../../kernel/store.js'
+import { createDispatcher } from './controller/dispatcher.js'
 import { createHandlers } from './controller/handlers.js'
 import { createOperations } from './controller/operations.js'
+import { createDispatchTracker } from './controller/tracker.js'
 
 export const CAPABILITY_ID = 'tasks'
 
@@ -21,21 +27,60 @@ function fallbackStorage() {
 }
 
 /**
- * @param {{ storage?: any, now?: () => string | Date }} [deps]
+ * @param {{ storage?: any, now?: () => string | Date, config?: any, sessionControllerOf?: () => unknown, ctx?: any, warn?: Function, timers?: any, intervalMs?: number }} [deps]
  */
 export function createTasksCapability(deps) {
   const record = deps !== null && typeof deps === 'object' ? deps : {}
   const storage = record.storage !== undefined && record.storage !== null ? record.storage : fallbackStorage()
-  const operations = createOperations({ storage, now: record.now })
+  const config = record.config !== null && typeof record.config === 'object' ? record.config : {}
+  // R-26：派单共享件（跟踪表 / 运行时暂停状态 / 会话桥）先建，再交给 operations 与调度器。
+  const tracker = createDispatchTracker()
+  const state = { paused: false }
+  const bridge = createSessionBridge({ sessionControllerOf: record.sessionControllerOf })
+  const holder = { dispatcher: null }
+  const operations = createOperations({
+    storage,
+    now: record.now,
+    config,
+    bridge,
+    tracker,
+    state,
+    notify: () => {
+      try {
+        holder.dispatcher?.notify?.()
+      } catch {
+        /* 调度器未就绪 / 已销毁：通知失败不影响写操作 */
+      }
+    },
+  })
+  const dispatcher = createDispatcher({
+    operations,
+    bridge,
+    tracker,
+    state,
+    config,
+    ctx: record.ctx,
+    now: record.now,
+    warn: record.warn,
+    timers: record.timers,
+    intervalMs: record.intervalMs,
+  })
+  holder.dispatcher = dispatcher
+  dispatcher.start()
   const handlers = createHandlers({ operations })
 
   return {
     operations,
     handlers,
+    dispatcher,
+    /** 组合根 teardown：停定时器 + 退订事件（幂等）。 */
+    dispose() {
+      dispatcher.stop()
+    },
     descriptor: {
       id: CAPABILITY_ID,
       label: '任务',
-      version: 1,
+      version: 2,
       requires: ['webServer'],
       routes: [
         { id: 'list', method: 'GET', path: '', handler: handlers.list },
@@ -45,6 +90,8 @@ export function createTasksCapability(deps) {
         { id: 'move', method: 'POST', path: '/operations/move', handler: handlers.move },
         { id: 'delete', method: 'POST', path: '/operations/delete', handler: handlers.remove },
         { id: 'restore', method: 'POST', path: '/operations/restore', handler: handlers.restore },
+        { id: 'handoff', method: 'POST', path: '/operations/handoff', handler: handlers.handoff },
+        { id: 'dispatch', method: 'POST', path: '/operations/dispatch', handler: handlers.dispatch },
       ],
       aliases: [],
     },

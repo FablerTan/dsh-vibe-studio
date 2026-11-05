@@ -42,10 +42,21 @@ function fakeWebServer() {
   }
 }
 
-/** 假 ctx：effect 立即执行并返回 dispose；inject 只认 webServer。 */
+/** 假 ctx：effect 立即执行并返回 dispose；inject 只认 webServer；on/emit 模拟宿主事件总线（R-26）。 */
 function fakeCtx(services) {
+  const listeners = new Map()
+  const on = (event, handler) => {
+    if (!listeners.has(event)) listeners.set(event, new Set())
+    listeners.get(event).add(handler)
+    return () => { listeners.get(event)?.delete(handler) }
+  }
+  const emit = (event, ...args) => {
+    for (const handler of [...(listeners.get(event) ?? [])]) handler(...args)
+  }
   const ctx = {
     logger: () => ({ warn() {} }),
+    on,
+    emit,
     effect(callback) {
       const dispose = callback()
       ctx.dispose = dispose
@@ -53,7 +64,7 @@ function fakeCtx(services) {
     },
     inject(names, callback) {
       if (!names.includes('webServer') || services.webServer === undefined) return { dispose() {} }
-      callback({ webServer: services.webServer, ...(services.subprocess === undefined ? {} : { subprocess: services.subprocess }) })
+      callback({ webServer: services.webServer, on, ...(services.subprocess === undefined ? {} : { subprocess: services.subprocess }) })
       return { dispose() {} }
     },
   }
@@ -86,6 +97,11 @@ function boot({ projectParent, subprocess, config, sessionController } = {}) {
   const ctx = fakeCtx({ webServer, subprocess, sessionController })
   apply(ctx, config === undefined ? (projectParent === undefined ? {} : { projectParent }) : config)
   return { ctx, routes: webServer.routes }
+}
+
+/** 等一小段（派单 kick 有 500ms 防抖，事件回写是异步的）。 */
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 /** 调一条路由：假 req / 假 res，返回状态码与解析后的信封。 */
@@ -162,8 +178,8 @@ console.log('1. 路由注册与降级')
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
   // projects canonical 6 条（能力命名空间）+ 旧插件级 alias 4 条（projects 本身就是能力前缀根，无需别名）
-  // + tasks canonical 7 条（v0.16.0 / R-22，无 alias）= 17 条。
-  assert.equal(routes.length, 17)
+  // + tasks canonical 9 条（v0.16.0 / R-22 的 7 条 + v0.17.0 / R-26 的 handoff / dispatch）= 19 条。
+  assert.equal(routes.length, 19)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -181,15 +197,17 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/item',
       '/dsh-vibe-studio/tasks/operations/create',
       '/dsh-vibe-studio/tasks/operations/delete',
+      '/dsh-vibe-studio/tasks/operations/dispatch',
+      '/dsh-vibe-studio/tasks/operations/handoff',
       '/dsh-vibe-studio/tasks/operations/move',
       '/dsh-vibe-studio/tasks/operations/restore',
       '/dsh-vibe-studio/tasks/operations/update',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 17)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 19)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 6 条 + 旧 alias 4 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 6 + alias 4 + tasks 9 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -220,7 +238,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 17)
+  assert.equal(strictRoutes.length, 19)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -250,7 +268,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 17)
+  assert.equal(proxyRoutes.length, 19)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -967,6 +985,17 @@ console.log('12. 插件配置入口（config.projectParent，v0.10.0）')
   assert.ok(JSON.stringify(Config.toJSON()).includes('projectParent'))
   ok('导出 Config schema：projectParent 按字符串校验、可序列化给设置表单（volatile 引用按 .get() 读）')
 
+  // R-26：自动派单开关与并发上限也在同一个根 Config 里（默认 true / 3）。
+  const readConfigField = (value) => (
+    typeof value === 'object' && value !== null && typeof value.get === 'function' ? value.get() : value
+  )
+  assert.equal(readConfigField(validated.value.autoDispatch), true)
+  assert.equal(readConfigField(validated.value.maxRunningSessions), 3)
+  const configText = JSON.stringify(Config.toJSON())
+  assert.ok(configText.includes('autoDispatch'))
+  assert.ok(configText.includes('maxRunningSessions'))
+  ok('Config 追加 autoDispatch / maxRunningSessions（默认 true / 3，同一根 schema）')
+
   // volatile 字段在运行时是 { get() } 引用：Loader 只管提交新值，插件每次读取都要看最新值。
   const scoped = join(root, 'config-parent')
   const other = join(root, 'config-parent-b')
@@ -1221,7 +1250,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
   const listTasks = (query = '') => call(listRoute, { url: '/dsh-vibe-studio/tasks' + query })
   const itemOf = (id) => call(itemRoute, { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(id) })
 
-  // 1) 路由表：tasks 7 条 canonical 存在、无 alias；projects 仍 6 canonical + 4 alias。
+  // 1) 路由表：tasks 9 条 canonical 存在、无 alias；projects 仍 6 canonical + 4 alias。
   const taskRoutes = board.routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/tasks'))
   assert.deepEqual(
     taskRoutes.map((route) => route.path).sort(),
@@ -1230,15 +1259,17 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
       '/dsh-vibe-studio/tasks/item',
       '/dsh-vibe-studio/tasks/operations/create',
       '/dsh-vibe-studio/tasks/operations/delete',
+      '/dsh-vibe-studio/tasks/operations/dispatch',
+      '/dsh-vibe-studio/tasks/operations/handoff',
       '/dsh-vibe-studio/tasks/operations/move',
       '/dsh-vibe-studio/tasks/operations/restore',
       '/dsh-vibe-studio/tasks/operations/update',
     ],
   )
-  assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 7)
+  assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 9)
   assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 6)
   assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias === true).length, 4)
-  ok('tasks 7 条 canonical 路由存在且无 alias；projects 仍 6 canonical + 4 alias')
+  ok('tasks 9 条 canonical 路由存在且无 alias；projects 仍 6 canonical + 4 alias')
 
   // 2) 建任务：最小入参 → 200、revision=1、backlog、活动 1 条。
   const createdTask = await createTask({ title: '  第一张任务卡  ' })
@@ -1420,6 +1451,287 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
   const bareTasks = fakeCtx({})
   apply(bareTasks, {})
   ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 的 10 条路由与读面照常')
+}
+
+console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
+{
+  // 独立 DSH_HOME：派单用例与前面任务库隔离（会话清单 / 跟踪表都从零开始）。
+  const dispatchHome = join(root, 'dispatch-home')
+  await mkdir(dispatchHome, { recursive: true })
+  process.env.DSH_HOME = dispatchHome
+
+  /** 假会话服务：create 返回自增 sessionId，list 返回可控 running（验证事件 + 对账双通道）。 */
+  function fakeSessionController() {
+    const sessions = []
+    const created = []
+    const prompted = []
+    let counter = 0
+    return {
+      sessions,
+      created,
+      prompted,
+      async create(request) {
+        counter += 1
+        const sessionId = 'session-dispatch-' + String(counter)
+        created.push(request)
+        sessions.push({ sessionId, running: true, cwd: request.cwd })
+        return { sessionId }
+      },
+      async prompt(request) {
+        prompted.push(request)
+        return { accepted: true }
+      },
+      async list() {
+        return { items: sessions.map((item) => ({ ...item })) }
+      },
+      setRunning(sessionId, running) {
+        const found = sessions.find((item) => item.sessionId === sessionId)
+        if (found !== undefined) found.running = running
+      },
+    }
+  }
+
+  /** 把 boot 出来的实例包装成任务看板常用调用（派单 / 暂停 / 列表 / 详情）。 */
+  function boardOf(instance) {
+    const createRoute = routeAt(instance.routes, '/dsh-vibe-studio/tasks/operations/create')
+    const handoffRoute = routeAt(instance.routes, '/dsh-vibe-studio/tasks/operations/handoff')
+    const dispatchRoute = routeAt(instance.routes, '/dsh-vibe-studio/tasks/operations/dispatch')
+    const listRoute = routeAt(instance.routes, '/dsh-vibe-studio/tasks')
+    const itemRoute = routeAt(instance.routes, '/dsh-vibe-studio/tasks/item')
+    const moveRoute = routeAt(instance.routes, '/dsh-vibe-studio/tasks/operations/move')
+    return {
+      ctx: instance.ctx,
+      create: (body) => call(createRoute, { method: 'POST', body }),
+      handoff: (body) => call(handoffRoute, { method: 'POST', body }),
+      dispatch: (body) => call(dispatchRoute, { method: 'POST', body }),
+      move: (body) => call(moveRoute, { method: 'POST', body }),
+      list: (query = '') => call(listRoute, { url: '/dsh-vibe-studio/tasks' + query }),
+      item: (id) => call(itemRoute, { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(id) }),
+      dispose: () => instance.ctx.dispose?.(),
+    }
+  }
+
+  /** 每个自动派单子场景用独立 DSH_HOME：避免上一场景留下的就绪任务被下一个实例派出去。 */
+  async function useHome(name) {
+    const dir = join(root, 'dispatch-home-' + name)
+    await mkdir(dir, { recursive: true })
+    process.env.DSH_HOME = dir
+    return dir
+  }
+
+  const dirs = []
+  for (let index = 1; index <= 8; index += 1) {
+    const dir = join(root, 'dispatch-projects', 'p' + String(index))
+    await mkdir(dir, { recursive: true })
+    dirs.push(dir)
+  }
+
+  const config = { autoDispatch: { get: () => true }, maxRunningSessions: { get: () => 3 } }
+  const controller = fakeSessionController()
+  const live = boardOf(boot({ config, sessionController: controller }))
+
+  // 1) 并发上限：4 张就绪、上限 3 → 自动派生 3 个会话，任务转进行中并留 dispatch 活动。
+  const autoTasks = []
+  for (let index = 0; index < 4; index += 1) {
+    const response = await live.create({ title: '自动派单 ' + String(index + 1), statusGroup: 'ready', projectPath: dirs[index] })
+    assert.equal(response.status, 200)
+    autoTasks.push(response.body.value.task)
+  }
+  await sleep(900)
+  let listed = await live.list()
+  assert.equal(listed.body.value.dispatch.enabled, true)
+  assert.equal(listed.body.value.dispatch.paused, false)
+  assert.equal(listed.body.value.dispatch.limit, 3)
+  assert.equal(listed.body.value.dispatch.running, 3)
+  const dispatched = listed.body.value.tasks.filter((task) => task.statusGroup === 'in_progress')
+  assert.equal(dispatched.length, 3)
+  assert.equal(controller.created.length, 3)
+  const createdCwds = controller.created.map((entry) => entry.cwd)
+  assert.equal(new Set(createdCwds).size, 3)
+  assert.ok(createdCwds.every((cwd) => dirs.includes(cwd)))
+  assert.ok(controller.prompted.every((entry) => entry.content[0].text.includes('工作约定')))
+  assert.ok(controller.prompted.every((entry) => entry.content[0].text.includes('你被自动派单执行一个任务')))
+  const dispatchEntries = await live.item(dispatched[0].id)
+  assert.ok(dispatchEntries.body.value.activity.some((entry) => entry.verb === 'dispatch'))
+  ok('就绪 4 张 + 上限 3 → 自动派生 3 个会话（cwd = 项目目录），任务转进行中并留 dispatch 活动')
+
+  // 2) 同一任务重复派单：已有在跑会话 → 409 TASK_ALREADY_RUNNING，不再建第二个会话。
+  const runningTask = dispatched[1]
+  const again = await live.handoff({ id: runningTask.id, revision: runningTask.revision })
+  assert.equal(again.status, 409)
+  assert.equal(again.body.error.code, 'TASK_ALREADY_RUNNING')
+  assert.equal(controller.created.length, 3)
+  ok('已有在跑会话时再派单 → 409 TASK_ALREADY_RUNNING（不重复建会话）')
+
+  // 3) 完成回流：turn/end(completed) → 任务转待复核，活动记 completed + reason。
+  const victim = dispatched[0]
+  const victimSession = victim.sessionIds[victim.sessionIds.length - 1]
+  live.ctx.emit('session/event', { id: victimSession }, { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } })
+  await sleep(150)
+  listed = await live.list()
+  const reviewed = listed.body.value.tasks.find((task) => task.id === victim.id)
+  assert.equal(reviewed.statusGroup, 'review')
+  const victimDetail = await live.item(victim.id)
+  const completedEntry = victimDetail.body.value.activity.find((entry) => entry.verb === 'completed')
+  assert.ok(completedEntry !== undefined)
+  assert.equal(completedEntry.to, 'completed')
+  ok('turn/end → 任务自动转待复核，活动记 completed + reason.kind')
+
+  // 4) 结算空出额度：第 4 张就绪任务自动补位（会话数回到 3）。
+  await sleep(900)
+  listed = await live.list()
+  assert.equal(listed.body.value.tasks.filter((task) => task.statusGroup === 'in_progress').length, 3)
+  assert.equal(controller.created.length, 4)
+  ok('完成回流后自动补位下一张就绪任务（并发上限仍为 3）')
+
+  // 5) 会话被销毁：不判完成、留在进行中，但额度释放（另一张能派出去）。
+  const disposedTask = listed.body.value.tasks.find((task) => task.statusGroup === 'in_progress' && task.sessionIds.length > 0)
+  const disposedSession = disposedTask.sessionIds[disposedTask.sessionIds.length - 1]
+  live.ctx.emit('session/disposed', { id: disposedSession })
+  await sleep(100)
+  const disposedAfter = await live.item(disposedTask.id)
+  assert.equal(disposedAfter.body.value.task.statusGroup, 'in_progress')
+  ok('session/disposed → 不猜完成，任务仍在进行中（只释放额度）')
+  live.dispose()
+
+  // 6) 手动派单的前置失败：未关联项目 / 目录不存在 / 缺会话服务 / 建会话失败。
+  const manualConfig = { autoDispatch: { get: () => false }, maxRunningSessions: { get: () => 3 } }
+  const manual = boardOf(boot({ config: manualConfig, sessionController: fakeSessionController() }))
+  const noProjectTask = (await manual.create({ title: '没有项目' })).body.value.task
+  const noProject = await manual.handoff({ id: noProjectTask.id, revision: noProjectTask.revision })
+  assert.equal(noProject.status, 400)
+  assert.equal(noProject.body.error.code, 'TASK_PROJECT_REQUIRED')
+  const missingDir = join(dispatchHome, 'missing-dir')
+  const badDirTask = (await manual.create({ title: '目录不存在', projectPath: missingDir })).body.value.task
+  const badDir = await manual.handoff({ id: badDirTask.id, revision: badDirTask.revision })
+  assert.equal(badDir.status, 409)
+  assert.equal(badDir.body.error.code, 'TASK_PROJECT_UNAVAILABLE')
+  assert.equal(existsSync(missingDir), false)
+  ok('无项目 400 TASK_PROJECT_REQUIRED；目录不存在 409 TASK_PROJECT_UNAVAILABLE 且不 mkdir')
+  manual.dispose()
+
+  const offline = boardOf(boot({ config: manualConfig }))
+  const offlineTask = (await offline.create({ title: '缺会话服务', statusGroup: 'ready', projectPath: dirs[0] })).body.value.task
+  const offlineRes = await offline.handoff({ id: offlineTask.id, revision: offlineTask.revision })
+  assert.equal(offlineRes.status, 503)
+  assert.equal(offlineRes.body.error.code, 'SESSION_UNAVAILABLE')
+  const offlineDetail = await offline.item(offlineTask.id)
+  assert.equal(offlineDetail.body.value.task.statusGroup, 'ready')
+  assert.equal(offlineDetail.body.value.task.revision, offlineTask.revision)
+  ok('缺 sessionController → 503 SESSION_UNAVAILABLE，任务一字不改（留就绪）')
+  offline.dispose()
+
+  const broken = boardOf(boot({ config: manualConfig, sessionController: {
+    async create() { throw new Error('create boom') },
+    async prompt() { return { accepted: true } },
+    async list() { return { items: [] } },
+  } }))
+  const brokenTask = (await broken.create({ title: '建会话失败', projectPath: dirs[1] })).body.value.task
+  const brokenRes = await broken.handoff({ id: brokenTask.id, revision: brokenTask.revision })
+  assert.equal(brokenRes.status, 502)
+  assert.equal(brokenRes.body.error.code, 'SESSION_CREATE_FAILED')
+  const brokenDetail = await broken.item(brokenTask.id)
+  assert.equal(brokenDetail.body.value.task.revision, brokenTask.revision)
+  ok('会话 create 抛错 → 502 SESSION_CREATE_FAILED，任务不变')
+  broken.dispose()
+
+  const promptFail = boardOf(boot({ config: manualConfig, sessionController: {
+    async create(request) { return { sessionId: 'session-prompt-fail' } },
+    async prompt() { throw new Error('prompt boom') },
+    async list() { return { items: [] } },
+  } }))
+  const promptTask = (await promptFail.create({ title: '简报投递失败', statusGroup: 'ready', projectPath: dirs[2] })).body.value.task
+  const promptRes = await promptFail.handoff({ id: promptTask.id, revision: promptTask.revision })
+  assert.equal(promptRes.status, 200)
+  assert.equal(promptRes.body.value.session.delivered, false)
+  assert.equal(promptRes.body.value.session.sessionId, 'session-prompt-fail')
+  assert.equal(promptRes.body.value.session.code, 'SESSION_PROMPT_FAILED')
+  const promptDetail = await promptFail.item(promptTask.id)
+  assert.equal(promptDetail.body.value.task.statusGroup, 'ready')
+  assert.equal(promptDetail.body.value.task.revision, promptTask.revision)
+  ok('会话已建但简报投递失败 → 200 + delivered=false + sessionId，任务不变（面板可兜底打开）')
+  promptFail.dispose()
+
+  // 7) 暂停期间不派单；继续后补派。
+  await useHome('pause')
+  const pauseController = fakeSessionController()
+  const pauseBoard = boardOf(boot({ config, sessionController: pauseController }))
+  const paused = await pauseBoard.dispatch({ paused: true })
+  assert.equal(paused.body.value.dispatch.paused, true)
+  const pausedTask = (await pauseBoard.create({ title: '暂停中', statusGroup: 'ready', projectPath: dirs[3] })).body.value.task
+  await sleep(700)
+  const pausedList = await pauseBoard.list()
+  assert.equal(pausedList.body.value.tasks.find((task) => task.id === pausedTask.id).statusGroup, 'ready')
+  assert.equal(pauseController.created.length, 0)
+  const resumed = await pauseBoard.dispatch({ paused: false })
+  assert.equal(resumed.body.value.dispatch.paused, false)
+  await sleep(900)
+  const resumedList = await pauseBoard.list()
+  assert.equal(resumedList.body.value.tasks.find((task) => task.id === pausedTask.id).statusGroup, 'in_progress')
+  assert.equal(pauseController.created.length, 1)
+  ok('暂停后不再派单（任务留就绪），继续后自动补派')
+  pauseBoard.dispose()
+
+  // 8) 上限 1：两张就绪只派一张。
+  await useHome('limit')
+  const oneController = fakeSessionController()
+  const oneBoard = boardOf(boot({ config: { autoDispatch: { get: () => true }, maxRunningSessions: { get: () => 1 } }, sessionController: oneController }))
+  await oneBoard.create({ title: '上限一 A', statusGroup: 'ready', projectPath: dirs[4] })
+  await oneBoard.create({ title: '上限一 B', statusGroup: 'ready', projectPath: dirs[5] })
+  await sleep(900)
+  const oneList = await oneBoard.list()
+  assert.equal(oneList.body.value.tasks.filter((task) => task.statusGroup === 'in_progress').length, 1)
+  assert.equal(oneController.created.length, 1)
+  ok('maxRunningSessions=1 → 两张就绪只派一张（上限实时读配置）')
+  oneBoard.dispose()
+
+  // 9) 同一项目互斥：两个任务指向同一目录，只派一个。
+  await useHome('same-project')
+  const sameController = fakeSessionController()
+  const sameBoard = boardOf(boot({ config, sessionController: sameController }))
+  await sameBoard.create({ title: '同项目 A', statusGroup: 'ready', projectPath: dirs[6] })
+  await sameBoard.create({ title: '同项目 B', statusGroup: 'ready', projectPath: dirs[6] })
+  await sleep(900)
+  const sameList = await sameBoard.list()
+  assert.equal(sameList.body.value.tasks.filter((task) => task.statusGroup === 'in_progress').length, 1)
+  assert.equal(sameController.created.length, 1)
+  ok('同一项目同时只派 1 个会话（防两个 agent 在同目录互踩）')
+  sameBoard.dispose()
+
+  // 10) 重启对账：进行中 + sessionIds 的任务在新实例里按 list() 对账（会话已结束 → 自动转待复核）。
+  await useHome('restart')
+  const restartController = fakeSessionController()
+  const beforeRestart = boardOf(boot({ config, sessionController: restartController }))
+  const restartTask = (await beforeRestart.create({ title: '重启对账', statusGroup: 'ready', projectPath: dirs[7] })).body.value.task
+  await sleep(900)
+  const restartListed = await beforeRestart.list()
+  const restartRunning = restartListed.body.value.tasks.find((task) => task.id === restartTask.id)
+  assert.equal(restartRunning.statusGroup, 'in_progress')
+  const restartSession = restartRunning.sessionIds[restartRunning.sessionIds.length - 1]
+  beforeRestart.dispose()
+  restartController.setRunning(restartSession, false)
+  const afterRestart = boardOf(boot({ config, sessionController: restartController }))
+  void afterRestart.create({ title: '触发对账', statusGroup: 'backlog' })
+  await sleep(900)
+  const reconciled = await afterRestart.item(restartTask.id)
+  assert.equal(reconciled.body.value.task.statusGroup, 'review')
+  ok('重启后对账：进行中任务的会话已不在运行 → 自动转待复核（事件丢失也能补偿）')
+
+  // 人工接管：把「待复核」拖回「进行中」后，旧会话不应再把它弹回（尊重人工操作）。
+  const movedBack = await afterRestart.move({
+    id: restartTask.id,
+    revision: reconciled.body.value.task.revision,
+    statusGroup: 'in_progress',
+  })
+  assert.equal(movedBack.status, 200)
+  void afterRestart.create({ title: '触发对账二', statusGroup: 'backlog' })
+  await sleep(900)
+  const kept = await afterRestart.item(restartTask.id)
+  assert.equal(kept.body.value.task.statusGroup, 'in_progress')
+  ok('人工把待复核拖回进行中后，对账不再按旧会话弹回（尊重人工操作）')
+  afterRestart.dispose()
+
+  process.env.DSH_HOME = root
 }
 
 console.log('')

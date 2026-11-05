@@ -4,7 +4,9 @@
  * 纯展示 + 受控字段：草稿由 TaskBoardPanel 持有；本组件只报告用户的新值。
  * 字段：标题 / 正文（textarea，white-space: pre-wrap）/ 优先级 / 标签 / 项目 / 状态组 /
  * 活动时间线（最近 10 条，来自 GET /tasks/item）/ 删除（软删）与恢复 / 关闭。
- * 不写颜色值、不发请求（动作由 ViewModel 经 props 注入）。
+ * v0.17.0（R-26）：「交给 DSH」派单按钮（未关联项目 / 已删除时禁用并说明）、
+ * 投递失败兜底（会话已创建但简报失败）、「会话」小节（最近 sessionId + 打开会话）。
+ * 不写颜色值、不发请求（动作由 ViewModel / 组合根经 props 注入）。
  */
 
 function TaskDetail(props) {
@@ -13,6 +15,13 @@ function TaskDetail(props) {
   const projects = Array.isArray(props.projects) ? props.projects : []
   const activity = Array.isArray(props.activity) ? props.activity : []
   const deleted = task.deletedAt !== null && task.deletedAt !== undefined
+  const openSession = typeof props.openSession === 'function' ? props.openSession : null
+  const handoffSession = props.handoffSession !== null && typeof props.handoffSession === 'object'
+    ? props.handoffSession
+    : null
+  const latestSessionId = latestSessionIdOf(task)
+  const hasProject = task.projectPath !== null && task.projectPath !== undefined && asString(task.projectPath) !== ''
+  const handoffDisabled = deleted || !hasProject
   const projectOptions = [{ value: '', label: '不关联项目' }].concat(
     projects.map((project) => ({ value: project.path, label: project.displayName })),
   )
@@ -93,6 +102,36 @@ function TaskDetail(props) {
       disabled: deleted,
       onChange: (event) => props.onChange('projectPath', taskEventValueOf(event)),
     }, projectOptions.map((option) => h('option', { key: option.value, value: option.value }, option.label)))),
+    h('div', { className: 'vibe-task-handoff' },
+      h('button', {
+        type: 'button',
+        className: buttonClass(deleted ? 'secondary' : 'primary'),
+        'data-vibe-task-handoff': task.id,
+        disabled: handoffDisabled,
+        title: hasProject ? '在项目目录创建 DSH 会话并投递任务简报' : DISPATCH_TEXT.handoffNoProject,
+        onClick: handoffDisabled ? undefined : props.onHandoff,
+      }, DISPATCH_TEXT.handoff),
+      handoffDisabled
+        ? h('span', { className: 'vibe-field-hint', 'data-vibe-task-handoff-hint': '' },
+          deleted ? DISPATCH_TEXT.handoffDeleted : DISPATCH_TEXT.handoffNoProject)
+        : null,
+      handoffSession !== null && handoffSession.delivered !== true
+        ? h('div', { className: 'vibe-task-handoff-failed', 'data-vibe-task-handoff-failed': '' },
+          h('span', null, DISPATCH_TEXT.handoffFailed +
+            (handoffSession.message === '' ? '' : '：' + handoffSession.message)),
+          handoffSession.sessionId === ''
+            ? null
+            : h('button', {
+              type: 'button',
+              className: buttonClass('secondary'),
+              'data-vibe-task-open-failed-session': handoffSession.sessionId,
+              disabled: openSession === null,
+              title: openSession === null ? DISPATCH_TEXT.openSessionUnavailable : '打开已创建的会话',
+              onClick: openSession === null ? undefined : () => openSession(handoffSession.sessionId),
+            }, DISPATCH_TEXT.openSession),
+        )
+        : null,
+    ),
     h('div', { className: 'vibe-task-actions' },
       deleted
         ? h('button', { type: 'button', className: buttonClass('primary'), 'data-vibe-task-restore': '', onClick: props.onRestore }, '恢复')
@@ -100,6 +139,25 @@ function TaskDetail(props) {
       deleted
         ? null
         : h('button', { type: 'button', className: buttonClass('secondary'), 'data-vibe-task-delete': '', onClick: props.onDelete }, '删除'),
+    ),
+    h('div', { className: 'vibe-task-field', 'data-vibe-task-sessions': latestSessionId },
+      h('h4', { className: 'vibe-section-title' }, DISPATCH_TEXT.sessionsTitle),
+      latestSessionId === ''
+        ? h('span', { className: 'vibe-field-hint' }, DISPATCH_TEXT.noSessions)
+        : h('div', { className: 'vibe-task-session-row' },
+          h('code', { className: 'vibe-code' }, latestSessionId),
+          h('button', {
+            type: 'button',
+            className: buttonClass('secondary'),
+            'data-vibe-task-open-session': latestSessionId,
+            disabled: openSession === null,
+            title: openSession === null ? DISPATCH_TEXT.openSessionUnavailable : '打开该派单会话',
+            onClick: openSession === null ? undefined : () => openSession(latestSessionId),
+          }, DISPATCH_TEXT.openSession),
+          openSession === null
+            ? h('span', { className: 'vibe-field-hint' }, DISPATCH_TEXT.openSessionUnavailable)
+            : null,
+        ),
     ),
     h('div', { className: 'vibe-task-field' },
       h('h4', { className: 'vibe-section-title' }, '活动时间线'),

@@ -2,26 +2,38 @@
  * dsh-vibe-studio — tasks 能力 ViewModel：看板状态与动作
  *
  * 只经 Model 发请求（task-api），不直接 fetch、不碰 DOM（structure.md §3）。
- * 数据流（提案 0017 §5.5）：
+ * 数据流（提案 0017 §5.5 + 提案 0020）：
  *  - 挂载时 list 一次；动作成功后用返回值替换本地任务（不整表重拉）；
  *  - 409（TASK_REVISION_CONFLICT）/ STORE_STALE / 网络失败 → 自动重拉 list + 可读提示；
- *  - 不做轮询（单机单用户，刷新 / 切页 / 动作后即为最新）。
+ *  - v0.17.0 派单展示：list 里的 dispatch 元信息；手动 handoff / 暂停 setPaused；
+ *  - v0.17.0 轮询：默认 5s quiet 重拉一次（自动派单 / 回流能被看见）；间隔可经 options.pollIntervalMs
+ *    注入（探针传小值）；页面隐藏判定由 View 经 options.isHidden 注入（本层不读 DOM）；卸载时清理 interval。
  */
+
+const TASKS_POLL_INTERVAL_MS = 5000
 
 function useTasks(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}
   const fetchImpl = settings.fetchImpl
+  const pollIntervalMs = typeof settings.pollIntervalMs === 'number' && settings.pollIntervalMs >= 0
+    ? settings.pollIntervalMs
+    : TASKS_POLL_INTERVAL_MS
+  // 页面可见性由 View 注入（ViewModel 不直接读 DOM）；缺省视为可见。
+  const isHidden = typeof settings.isHidden === 'function' ? settings.isHidden : () => false
   const [state, setState] = useState({
     phase: 'loading',
     tasks: [],
     updatedAt: '',
     warning: '',
+    dispatch: emptyDispatch(),
     error: null,
     actionError: null,
     notice: '',
     detail: null,
+    handoffSession: null,
   })
   const abortRef = useRef(null)
+  const pollBusyRef = useRef(false)
 
   /** 重拉清单：quiet 时不清空已有卡片（刷新中保留旧数据，避免闪屏）。 */
   const load = useCallback(async (mode) => {
@@ -46,6 +58,7 @@ function useTasks(options) {
         tasks: data.tasks,
         updatedAt: data.updatedAt,
         warning: data.warning,
+        dispatch: data.dispatch,
         error: null,
       }))
       return data
@@ -63,6 +76,26 @@ function useTasks(options) {
       if (controller !== null && controller !== undefined && typeof controller.abort === 'function') controller.abort()
     }
   }, [load])
+
+  /**
+   * 轮询：默认每 5s quiet 重拉一次（自动派单 / 完成回流由 host 推进，面板只负责看见）。
+   * 页面隐藏时跳过；上一次还没回来不叠加请求；卸载 / 间隔变化时清理 interval（INV-3 不泄漏）。
+   */
+  useEffect(() => {
+    if (pollIntervalMs <= 0 || typeof setInterval !== 'function') return undefined
+    const timer = setInterval(() => {
+      if (pollBusyRef.current) return
+      if (isHidden() === true) return
+      pollBusyRef.current = true
+      load('quiet').finally(() => {
+        pollBusyRef.current = false
+      })
+    }, pollIntervalMs)
+    return () => {
+      pollBusyRef.current = false
+      if (typeof clearInterval === 'function') clearInterval(timer)
+    }
+  }, [pollIntervalMs, load, isHidden])
 
   /** 冲突 / 网络失败：提示 + 自动重拉（notice 在重拉过程中保留）。 */
   const refreshAfterConflict = useCallback(async (message) => {
@@ -181,6 +214,42 @@ function useTasks(options) {
     return true
   }, [fetchImpl, runWrite])
 
+  /**
+   * 手动派单（R-26）：成功后用返回值替换本地任务，并记住会话结果（投递失败也能打开会话）。
+   * 错误一律不自动重拉（TASK_ALREADY_RUNNING 等提示即可），走 actionError 给 ErrorBox。
+   */
+  const handoff = useCallback(async (task) => {
+    if (task === null || task === undefined) return null
+    setState((current) => ({ ...current, actionError: null, notice: '' }))
+    try {
+      const result = await handoffTask({ id: task.id, revision: task.revision, fetchImpl })
+      setState((current) => ({
+        ...current,
+        tasks: replaceTaskInList(current.tasks, result.task),
+        actionError: null,
+        notice: result.session.delivered === true ? DISPATCH_TEXT.handoffOk : DISPATCH_TEXT.handoffFailed + '。',
+        handoffSession: result.session,
+      }))
+      return result
+    } catch (error) {
+      setState((current) => ({ ...current, actionError: error, notice: '', handoffSession: null }))
+      return null
+    }
+  }, [fetchImpl])
+
+  /** 暂停 / 继续自动派单：成功用 host 返回的 dispatch 元信息更新页头。 */
+  const setPaused = useCallback(async (paused) => {
+    const next = paused === true
+    try {
+      const dispatch = await setDispatchPaused({ paused: next, fetchImpl })
+      setState((current) => ({ ...current, dispatch, actionError: null, notice: '' }))
+      return dispatch
+    } catch (error) {
+      setState((current) => ({ ...current, actionError: error }))
+      return null
+    }
+  }, [fetchImpl])
+
   /** 打开抽屉：先用本地任务立即渲染，再只读拉详情与活动（失败只提示，不阻断）。 */
   const openTask = useCallback(async (task) => {
     setState((current) => ({
@@ -221,16 +290,21 @@ function useTasks(options) {
     tasks: state.tasks,
     updatedAt: state.updatedAt,
     warning: state.warning,
+    dispatch: state.dispatch,
     error: state.error,
     actionError: state.actionError,
     notice: state.notice,
     detail: state.detail,
+    handoffSession: state.handoffSession,
+    pollIntervalMs,
     reload: () => load(),
     create,
     update,
     move,
     remove,
     restore,
+    handoff,
+    setPaused,
     openTask,
     closeTask,
     clearNotice,

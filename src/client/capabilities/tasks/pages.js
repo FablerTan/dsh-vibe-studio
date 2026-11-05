@@ -7,7 +7,11 @@
 const TASKS_PAGES = [
   {
     id: PAGE_TASKS,
-    render: (props) => h(TaskBoardPanel, { projects: props.projects }),
+    // 组合根把既有 uiWorkspace 适配成 openSession 注入（v0.17.0 派单「打开会话」用）。
+    render: (props) => {
+      const tasks = props.tasks !== null && typeof props.tasks === 'object' ? props.tasks : {}
+      return h(TaskBoardPanel, { projects: props.projects, openSession: tasks.openSession })
+    },
   },
 ]
 

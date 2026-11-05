@@ -13,20 +13,25 @@
  * 写语义：move 到同一状态组算成功但不递增 revision、不记活动；delete 已删除 / restore 未删除
  * 幂等返回当前任务。所有写操作先校验 revision。
  */
+import { stat } from 'node:fs/promises'
 import { modelError } from '../../../kernel/errors.js'
 import { assertAbsolutePath } from '../../../kernel/paths.js'
 import { activityForTask, appendActivities, createActivityEntry } from '../model/activity.js'
 import {
   applyTaskDelete,
+  applyTaskDispatch,
   applyTaskMove,
   applyTaskRestore,
+  applyTaskReview,
   applyTaskUpdate,
   createTaskRecord,
   isTaskId,
+  normalizeMaxRunningSessions,
   normalizeStatusGroup,
   sortTasksForList,
   validateUpdatePatch,
 } from '../model/task.js'
+import { taskBriefTextOf } from '../model/task-brief.js'
 import { createTaskStore, tasksFilePathOf } from '../model/task-store.js'
 
 /** model 层可能抛出的稳定错误码（其余一律收敛为 STORE_UNAVAILABLE）。 */
@@ -97,11 +102,17 @@ function normalizeProjectFilter(value) {
 }
 
 /**
- * @param {{ storage: any, now?: () => string | Date }} options
+ * @param {{ storage: any, now?: () => string | Date, config?: any, bridge?: any, tracker?: any, state?: { paused: boolean }, notify?: Function }} options
  */
 export function createOperations(options) {
   const record = options !== null && typeof options === 'object' ? options : {}
   const store = createTaskStore({ file: tasksFilePathOf(record.storage) })
+  // R-26：派单相关依赖全部可选 —— 缺任意一项时降级（不派单、不崩 boot）。
+  const config = record.config !== null && typeof record.config === 'object' ? record.config : {}
+  const bridge = record.bridge !== null && typeof record.bridge === 'object' ? record.bridge : null
+  const tracker = record.tracker !== null && typeof record.tracker === 'object' ? record.tracker : null
+  const state = record.state !== null && typeof record.state === 'object' ? record.state : { paused: false }
+  const notify = typeof record.notify === 'function' ? record.notify : () => {}
 
   function timeNow() {
     if (typeof record.now === 'function') {
@@ -110,6 +121,29 @@ export function createOperations(options) {
       if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString()
     }
     return new Date().toISOString()
+  }
+
+  /** 派单元信息（list 响应增量字段，看板页头直接消费；R-26）。 */
+  function dispatchMeta() {
+    return {
+      enabled: config.autoDispatch !== false,
+      paused: state.paused === true,
+      running: tracker === null ? 0 : tracker.count(),
+      limit: normalizeMaxRunningSessions(config.maxRunningSessions),
+    }
+  }
+
+  /** 派单前确认项目目录存在且是目录（**不 mkdir**：派单不该凭空造目录）。 */
+  async function assertProjectDirectory(projectPath) {
+    let info
+    try {
+      info = await stat(projectPath)
+    } catch {
+      throw modelError('TASK_PROJECT_UNAVAILABLE', '任务关联的项目目录不存在或不可读；请检查路径后再派单。')
+    }
+    if (typeof info.isDirectory !== 'function' || info.isDirectory() !== true) {
+      throw modelError('TASK_PROJECT_UNAVAILABLE', '任务关联的路径不是目录；请检查路径后再派单。')
+    }
   }
 
   /** 存储 / model 异常收敛：已知稳定码原样抛出，其余按 STORE_UNAVAILABLE。 */
@@ -147,6 +181,7 @@ export function createOperations(options) {
     return {
       tasks,
       updatedAt: updatedAt === '' ? timeNow() : updatedAt,
+      dispatch: dispatchMeta(),
       ...(warning === '' ? {} : { warning }),
     }
   }
@@ -164,7 +199,7 @@ export function createOperations(options) {
     const input = requireRecord(raw)
     // 纯预检放在写链外：非法入参不触达存储。
     const candidate = createTaskRecord(input, { now: timeNow() })
-    return storeCall(() => store.mutate((data) => {
+    const result = await storeCall(() => store.mutate((data) => {
       if (candidate.clientToken !== null) {
         const hit = data.tasks.find(
           (task) => task !== null && task.deletedAt === null && task.clientToken === candidate.clientToken,
@@ -195,6 +230,9 @@ export function createOperations(options) {
         result: { task: candidate, created: true },
       }
     }))
+    // 新建可能直接落在「就绪」列：通知调度器尝试补位（R-26）。
+    notify()
+    return result
   }
 
   /** update：patch 只改传入字段；旧 revision → TASK_REVISION_CONFLICT。 */
@@ -204,7 +242,7 @@ export function createOperations(options) {
     const revision = requireRevision(input.revision)
     // 写链外同步预检：非法 patch 不触达存储（也不会被存储故障改写成 503）。
     const patch = validateUpdatePatch(input.patch === undefined ? {} : input.patch)
-    return storeCall(() => store.mutate((data) => {
+    const result = await storeCall(() => store.mutate((data) => {
       const task = findTask(data, id)
       assertRevision(task, revision)
       const applied = applyTaskUpdate(task, patch, { now: timeNow() })
@@ -227,6 +265,8 @@ export function createOperations(options) {
         result: { task: applied.task },
       }
     }))
+    notify()
+    return result
   }
 
   /** move：目标状态组与当前相同 → 成功但不变更。 */
@@ -235,7 +275,7 @@ export function createOperations(options) {
     const id = requireTaskId(input.id)
     const revision = requireRevision(input.revision)
     const statusGroup = normalizeStatusGroup(input.statusGroup)
-    return storeCall(() => store.mutate((data) => {
+    const result = await storeCall(() => store.mutate((data) => {
       const task = findTask(data, id)
       assertRevision(task, revision)
       const moved = applyTaskMove(task, statusGroup, { now: timeNow() })
@@ -258,6 +298,9 @@ export function createOperations(options) {
         result: { task: moved.task },
       }
     }))
+    // 拖进「就绪」= 纳入派单队列：立刻尝试补位（防抖在调度器里）。
+    notify()
+    return result
   }
 
   /** delete：软删除；已删除时幂等返回当前任务（不递增 revision）。 */
@@ -265,7 +308,7 @@ export function createOperations(options) {
     const input = requireRecord(raw)
     const id = requireTaskId(input.id)
     const revision = requireRevision(input.revision)
-    return storeCall(() => store.mutate((data) => {
+    const result = await storeCall(() => store.mutate((data) => {
       const task = findTask(data, id)
       assertRevision(task, revision)
       const deleted = applyTaskDelete(task, { now: timeNow() })
@@ -285,6 +328,8 @@ export function createOperations(options) {
         result: { id: deleted.task.id, deletedAt: deleted.task.deletedAt },
       }
     }))
+    notify()
+    return result
   }
 
   /** restore：未删除时幂等返回当前任务。 */
@@ -292,7 +337,7 @@ export function createOperations(options) {
     const input = requireRecord(raw)
     const id = requireTaskId(input.id)
     const revision = requireRevision(input.revision)
-    return storeCall(() => store.mutate((data) => {
+    const result = await storeCall(() => store.mutate((data) => {
       const task = findTask(data, id)
       assertRevision(task, revision)
       const restored = applyTaskRestore(task, { now: timeNow() })
@@ -312,7 +357,210 @@ export function createOperations(options) {
         result: { task: restored.task },
       }
     }))
+    notify()
+    return result
   }
 
-  return { file: store.file, list, item, create, update, move, remove, restore }
+  /**
+   * 派单（R-26）：建会话 + 投递任务简报；**成功才写库**，任何失败都不改任务。
+   * - 前置失败（无项目 / 目录不存在 / 已有在跑会话 / 缺会话服务 / 建会话失败）→ 抛稳定错误码；
+   * - 会话已建但简报投递失败 → 返回 delivered=false + sessionId，任务不变（面板可兜底打开）。
+   * @param {unknown} raw
+   * @param {{ internal?: boolean }} [options]
+   */
+  async function handoff(raw, options) {
+    const input = requireRecord(raw)
+    const id = requireTaskId(input.id)
+    const revision = requireRevision(input.revision)
+    const settings = options !== null && typeof options === 'object' ? options : {}
+    const internal = settings.internal === true
+    const { data } = await storeCall(() => store.read())
+    const task = findTask(data, id)
+    if (task.deletedAt !== null && task.deletedAt !== undefined) {
+      throw modelError('INVALID_INPUT', '任务已删除，不能派单。')
+    }
+    assertRevision(task, revision)
+    const projectPath = typeof task.projectPath === 'string' ? task.projectPath : ''
+    if (projectPath === '') {
+      throw modelError('TASK_PROJECT_REQUIRED', '任务未关联项目目录，无法派单；请先在任务详情里选择项目。')
+    }
+    if (tracker !== null && tracker.byTask(task.id) !== undefined) {
+      throw modelError('TASK_ALREADY_RUNNING', '该任务已有正在运行的会话；等它结束后再派单。')
+    }
+    await assertProjectDirectory(projectPath)
+    if (bridge === null || bridge.available() !== true) {
+      throw modelError('SESSION_UNAVAILABLE', '宿主没有提供会话服务（sessionController）；无法创建会话。')
+    }
+    const posted = await bridge.createAndPrompt({ cwd: projectPath, text: taskBriefTextOf(task) })
+    if (posted.delivered !== true) {
+      if (posted.code === 'SESSION_CREATE_FAILED') {
+        throw modelError('SESSION_CREATE_FAILED', posted.message === '' ? '创建会话失败；请稍后重试。' : posted.message)
+      }
+      return {
+        task,
+        session: {
+          delivered: false,
+          ...(typeof posted.sessionId === 'string' && posted.sessionId !== '' ? { sessionId: posted.sessionId } : {}),
+          code: posted.code,
+          message: posted.message,
+        },
+      }
+    }
+    const sessionId = posted.sessionId
+    const dispatched = await storeCall(() => store.mutate((snapshot) => {
+      const fresh = findTask(snapshot, id)
+      assertRevision(fresh, revision)
+      const applied = applyTaskDispatch(fresh, sessionId, { now: timeNow() })
+      const entries = []
+      if (applied.moved === true) {
+        entries.push(createActivityEntry({
+          taskId: fresh.id,
+          verb: 'move',
+          field: 'statusGroup',
+          from: fresh.statusGroup,
+          to: 'in_progress',
+          revision: applied.task.revision,
+          at: applied.task.updatedAt,
+        }))
+      }
+      entries.push(createActivityEntry({
+        taskId: fresh.id,
+        verb: 'dispatch',
+        field: 'sessionId',
+        to: sessionId,
+        revision: applied.task.revision,
+        at: applied.task.updatedAt,
+      }))
+      return {
+        next: {
+          schema: 1,
+          tasks: snapshot.tasks.map((item) => (item.id === fresh.id ? applied.task : item)),
+          activity: appendActivities(snapshot.activity, entries),
+        },
+        result: applied.task,
+      }
+    }))
+    if (tracker !== null) {
+      tracker.register({
+        sessionId,
+        taskId: dispatched.id,
+        projectPath: dispatched.projectPath,
+        startedAt: dispatched.updatedAt,
+        sawRunning: false,
+      })
+    }
+    if (internal !== true) notify()
+    return { task: dispatched, session: { delivered: true, sessionId } }
+  }
+
+  /**
+   * 暂停 / 继续派单（运行时开关，不写库；重启后跟随配置）。
+   * @param {unknown} raw
+   */
+  async function dispatch(raw) {
+    const input = requireRecord(raw)
+    if (typeof input.paused !== 'boolean') {
+      throw modelError('INVALID_INPUT', 'paused 必须是布尔值。')
+    }
+    state.paused = input.paused
+    if (input.paused !== true) notify()
+    return { dispatch: dispatchMeta() }
+  }
+
+  /**
+   * 会话结束回写（内部 operation，R-26）：任务仍是「进行中」且会话匹配才转待复核。
+   * @param {{ taskId?: unknown, sessionId?: unknown, reason?: unknown }} raw
+   */
+  async function reviewFromSession(raw) {
+    const input = requireRecord(raw)
+    const taskId = requireTaskId(input.taskId)
+    const sessionId = typeof input.sessionId === 'string' ? input.sessionId : ''
+    const reason = typeof input.reason === 'string' ? input.reason : ''
+    return storeCall(() => store.mutate((snapshot) => {
+      const task = findTask(snapshot, taskId)
+      const sessions = Array.isArray(task.sessionIds) ? task.sessionIds : []
+      if (sessions.length === 0) return { next: null, result: { task, changed: false } }
+      if (sessionId !== '' && sessions[sessions.length - 1] !== sessionId) {
+        return { next: null, result: { task, changed: false } }
+      }
+      const applied = applyTaskReview(task, reason, { now: timeNow() })
+      if (applied.changed !== true) return { next: null, result: { task: applied.task, changed: false } }
+      const entries = [
+        createActivityEntry({
+          taskId: task.id,
+          verb: 'move',
+          field: 'statusGroup',
+          from: 'in_progress',
+          to: 'review',
+          revision: applied.task.revision,
+          at: applied.task.updatedAt,
+        }),
+        createActivityEntry({
+          taskId: task.id,
+          verb: 'completed',
+          field: 'reason',
+          to: applied.reason,
+          revision: applied.task.revision,
+          at: applied.task.updatedAt,
+        }),
+      ]
+      return {
+        next: {
+          schema: 1,
+          tasks: snapshot.tasks.map((item) => (item.id === task.id ? applied.task : item)),
+          activity: appendActivities(snapshot.activity, entries),
+        },
+        result: { task: applied.task, changed: true },
+      }
+    }))
+  }
+
+  /**
+   * 记录一次派单失败（自动派单用；不改状态，只留活动 + 推进 revision）。
+   * @param {{ id?: unknown, code?: unknown, message?: unknown }} raw
+   */
+  async function recordDispatchFailure(raw) {
+    const input = requireRecord(raw)
+    const id = requireTaskId(input.id)
+    const code = typeof input.code === 'string' && input.code.trim() !== '' ? input.code.trim() : 'INTERNAL'
+    const message = typeof input.message === 'string' ? input.message : ''
+    return storeCall(() => store.mutate((snapshot) => {
+      const task = findTask(snapshot, id)
+      if (task.deletedAt !== null && task.deletedAt !== undefined) return { next: null, result: { task } }
+      const now = timeNow()
+      const nextTask = { ...task, revision: task.revision + 1, updatedAt: now }
+      const entry = createActivityEntry({
+        taskId: task.id,
+        verb: 'dispatch_failed',
+        field: 'dispatch',
+        from: code,
+        to: message === '' ? code : message.slice(0, 200),
+        revision: nextTask.revision,
+        at: now,
+      })
+      return {
+        next: {
+          schema: 1,
+          tasks: snapshot.tasks.map((item) => (item.id === task.id ? nextTask : item)),
+          activity: appendActivities(snapshot.activity, [entry]),
+        },
+        result: { task: nextTask },
+      }
+    }))
+  }
+
+  return {
+    file: store.file,
+    list,
+    item,
+    create,
+    update,
+    move,
+    remove,
+    restore,
+    handoff,
+    dispatch,
+    reviewFromSession,
+    recordDispatchFailure,
+  }
 }

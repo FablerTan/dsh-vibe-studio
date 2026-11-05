@@ -315,6 +315,97 @@ const TASKS_STYLES = `
   line-height: 16px;
 }
 
+/* ---------- 派单（v0.17.0 / R-26）：页头计数 + 暂停、卡片「已派单」、抽屉会话 / 兜底 ---------- */
+.vibe-dispatch-bar {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3, #ffffff29);
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-bg-layer-1, #232324);
+}
+.vibe-dispatch-count {
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.vibe-dispatch-state {
+  color: var(--dsw-alias-state-warn-secondary, #f7ad31);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.vibe-dispatch-toggle {
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3, #ffffff29);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .vibe-dispatch-toggle:hover { background: var(--dsw-alias-interactive-bg-hover, #ffffff14); color: var(--dsw-alias-label-primary, #f9fafb); }
+}
+.vibe-dispatch-toggle:focus-visible,
+.vibe-task-open-session:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #7aaaff));
+  outline-offset: 2px;
+}
+.vibe-task-dispatch {
+  align-self: flex-start;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 18%, transparent);
+  color: var(--dsw-alias-state-business-primary, #7aaaff);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.vibe-task-handoff {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
+}
+.vibe-task-session-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.vibe-task-session-row .vibe-code {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-task-handoff-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 32%, transparent);
+  border-radius: var(--dsw-radius-md, 12px);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 10%, transparent);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 /* ---------- 看板自己的滚动条（横向） ---------- */
 .vibe-board { scrollbar-width: thin; scrollbar-color: var(--dsw-alias-scrollbar-bg-l2, #545557) transparent; }
 .vibe-board::-webkit-scrollbar { width: 5px; height: 5px; }

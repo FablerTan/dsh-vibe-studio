@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 export const ACTIVITY_LIMIT = 2000
 
 /** 合法动词（与任务操作一一对应）。 */
-export const ACTIVITY_VERBS = ['create', 'update', 'move', 'delete', 'restore']
+export const ACTIVITY_VERBS = ['create', 'update', 'move', 'delete', 'restore', 'dispatch', 'dispatch_failed', 'completed']
 
 /** 活动 id：a_ + uuid-v4。 */
 export function newActivityId() {

@@ -3,14 +3,22 @@
  *
  * 唯一持有 tasks hooks 的组件（useTasks 在组件内部调用，不塞进 app.js 壳）：
  * 加载 / 刷新 / 筛选 / 列内新建草稿 / 详情抽屉草稿都在这层；子组件全部是受控纯展示。
- * 不轮询；动作成功用返回值替换本地任务，409 / 网络失败由 ViewModel 自动重拉并给提示。
+ * 动作成功用返回值替换本地任务，409 / 网络失败由 ViewModel 自动重拉并给提示。
  * v0.16.2：卡片整卡拖拽到其他列即改状态（原生 HTML5 DnD，板级持有 draggingId / dragOverColumn）。
+ * v0.17.0（R-26）：页头派单条（running/limit + 暂停）、抽屉「交给 DSH」、5s 轮询（间隔可注入；
+ * 页面隐藏时跳过——可见性判定留在 View 层，不塞进 ViewModel）。
  * 不写颜色值（样式在 view/theme.js 的 .vibe-board-* / .vibe-task-* 块）。
  */
 
+/** 页面是否隐藏（View 层的 DOM 读取；拿不到 document 时视为可见，探针不炸）。 */
+function tasksPageHidden() {
+  return typeof document !== 'undefined' && document !== null && document.hidden === true
+}
+
 function TaskBoardPanel(props) {
   const projects = Array.isArray(props.projects) ? props.projects : []
-  const source = useTasks()
+  const openSession = typeof props.openSession === 'function' ? props.openSession : null
+  const source = useTasks({ pollIntervalMs: props.pollIntervalMs, isHidden: tasksPageHidden })
   const [filters, setFilters] = useState({ search: '', projectPath: '', priority: '', includeCancelled: false })
   const [composerColumn, setComposerColumn] = useState('')
   const [composerDraft, setComposerDraft] = useState(emptyTaskDraft('backlog'))
@@ -120,13 +128,46 @@ function TaskBoardPanel(props) {
     const restored = await source.restore(drawerTask)
     if (restored === true) setDrawerDraft(taskDraftOf(drawerTask))
   }
+  // 派单：成功后任务已转「进行中」+ 追加 sessionIds，同步抽屉草稿的状态组。
+  const handoffDrawer = async () => {
+    if (!drawerOpen) return
+    const result = await source.handoff(drawerTask)
+    if (result !== null && result.task !== null && result.task !== undefined) {
+      setDrawerDraft(taskDraftOf(result.task))
+    }
+  }
+
+  const dispatch = source.dispatch
+  const dispatchVisible = dispatch.enabled === true || dispatch.limit > 0
+  const dispatchBar = dispatchVisible
+    ? h('div', {
+      className: 'vibe-dispatch-bar',
+      'data-vibe-dispatch': '',
+      'data-paused': dispatch.paused === true ? 'true' : 'false',
+    },
+    h('span', { className: 'vibe-dispatch-count', 'data-vibe-dispatch-count': '' },
+      DISPATCH_TEXT.barTitle + ' ' + String(dispatch.running) + '/' + String(dispatch.limit)),
+    dispatch.paused === true
+      ? h('span', { className: 'vibe-dispatch-state' }, DISPATCH_TEXT.paused)
+      : null,
+    h('button', {
+      type: 'button',
+      className: 'vibe-dispatch-toggle',
+      'data-vibe-dispatch-toggle': '',
+      'aria-pressed': dispatch.paused === true ? 'true' : 'false',
+      title: dispatch.paused === true ? '继续自动派单' : '暂停自动派单（已派出的会话仍会回流）',
+      onClick: () => source.setPaused(dispatch.paused !== true),
+    }, dispatch.paused === true ? DISPATCH_TEXT.resume : DISPATCH_TEXT.pause),
+    )
+    : null
 
   const header = h('div', { className: 'vibe-head' },
     h('div', { className: 'vibe-heading' },
       h('h2', { className: 'vibe-title' }, '任务'),
       h('p', { className: 'vibe-subtitle' },
-        '看板：5 个状态列，卡片右下角可直接移动；点卡片打开详情抽屉。数据只存在本机，不写项目文件。'),
+        '看板：5 个状态列，卡片可直接拖拽 / 派单给 DSH；点卡片打开详情抽屉。数据只存在本机，不写项目文件。'),
     ),
+    dispatchBar === null ? null : h('div', { className: 'vibe-actions' }, dispatchBar),
   )
 
   let content
@@ -198,8 +239,11 @@ function TaskBoardPanel(props) {
         loading: detail === null || detail === undefined ? false : detail.loading,
         error: detail === null || detail === undefined ? null : detail.error,
         projects,
+        openSession,
+        handoffSession: source.handoffSession,
         closeRef,
         onChange: changeDrawerDraft,
+        onHandoff: handoffDrawer,
         onMove: moveTaskTo,
         onSave: saveDrawer,
         onDelete: deleteDrawer,

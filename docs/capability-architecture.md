@@ -119,7 +119,7 @@ src/
 │   │   ├── jobs.js                # job 注册表：kind 命名空间 + 每能力并发 / 取消
 │   │   ├── store.js               # 分域持久化：schema version + 原子写 + 迁移
 │   │   ├── events.js              # 能力间唯一通道（事件名只增不改）
-│   │   ├── session.js             # 建会话 + 投递（由 R-11 handover 泛化；R-26 提案 0020 触发落地）
+│   │   ├── session.js             # 建会话 + 投递 + 会话事件（由 R-11 handover 泛化；R-26 / v0.17.0 已落地）
 │   │   ├── config.js              # 聚合各能力的 Config 片段
 │   │   └── errors.js
 │   └── capabilities/

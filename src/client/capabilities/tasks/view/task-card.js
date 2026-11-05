@@ -3,6 +3,7 @@
  *
  * 纯展示：标题 / 优先级点 / 标签（最多 2 个 + 「+n」）/ 项目短名；整卡可拖拽（v0.16.2，原生 HTML5 DnD），
  * 拖到其他列即改状态组；点卡片主体打开右侧抽屉（由 TaskBoardPanel 负责取详情）。
+ * v0.17.0（R-26）：进行中 + 有会话 id 时在标题行加「已派单」小标记（判定在 model，View 只展示）。
  * 不写颜色值；优先级颜色由 theme 的 data-priority 选择器决定。
  */
 
@@ -22,6 +23,7 @@ function TaskCard(props) {
   const labels = task.labels.slice(0, 2)
   const more = task.labels.length - labels.length
   const projectName = projectShortNameOf(task.projectPath)
+  const dispatched = taskDispatchedOf(task)
   return h('div', {
     className: 'vibe-task-card',
     'data-vibe-task': task.id,
@@ -50,6 +52,9 @@ function TaskCard(props) {
       onClick: () => props.onOpen(task),
     },
       h('span', { className: 'vibe-task-title' }, task.title === '' ? '（未命名任务）' : task.title),
+      dispatched
+        ? h('span', { className: 'vibe-task-dispatch', 'data-vibe-task-dispatch': task.id, title: '已派单到 DSH 会话：' + latestSessionIdOf(task) }, DISPATCH_TEXT.dispatched)
+        : null,
       h('span', { className: 'vibe-task-meta' },
         h(TaskPriorityDot, { priority: task.priority }),
         projectName === '' ? null : h('span', { className: 'vibe-task-project', title: task.projectPath }, projectName),

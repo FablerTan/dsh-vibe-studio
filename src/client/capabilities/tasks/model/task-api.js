@@ -107,6 +107,37 @@ async function deleteTask(options) {
   }
 }
 
+
+/** 手动派单（R-26）：建 DSH 会话 + 投递任务简报；失败不改任务（host 语义）。 */
+async function handoffTask(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const value = await requestEnvelope(TASKS_PATHS.handoff, {
+    method: 'POST',
+    body: { id: asString(settings.id), revision: settings.revision },
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '派单失败。',
+  })
+  const record = asRecord(value) ?? {}
+  const task = normalizeTask(record.task)
+  if (task === null) throw apiErrorOf('host 没有返回派单后的任务；请重试。', 'INVALID_RESPONSE')
+  return { task, session: normalizeHandoffSession(record.session) }
+}
+
+/** 暂停 / 继续自动派单（进程内开关；host 返回最新 dispatch 元信息）。 */
+async function setDispatchPaused(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const value = await requestEnvelope(TASKS_PATHS.dispatch, {
+    method: 'POST',
+    body: { paused: settings.paused === true },
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '切换派单状态失败。',
+  })
+  const record = asRecord(value) ?? {}
+  return normalizeDispatch(record.dispatch)
+}
+
 /** 恢复软删除（host 回 { task }）。 */
 async function restoreTask(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}

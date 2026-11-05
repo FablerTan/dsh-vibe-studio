@@ -32,8 +32,14 @@ export function configSchemaOf() {
   const z = schemasteryOf()
   if (z === null) return undefined
   try {
-    const field = z.string()
-    return z.object({ projectParent: typeof field.volatile === 'function' ? field.volatile() : field })
+    /** volatile 字段由 Loader 就地提交（D21）；宿主副本过旧时退化为普通字段。 */
+    const volatileOf = (field) => (typeof field.volatile === 'function' ? field.volatile() : field)
+    return z.object({
+      projectParent: volatileOf(z.string()),
+      // R-26：自动派单开关与并发上限（保存即生效，无需重启）。
+      autoDispatch: volatileOf(z.boolean().default(true)),
+      maxRunningSessions: volatileOf(z.natural().min(1).max(10).default(3)),
+    })
   } catch {
     return undefined
   }
@@ -57,16 +63,29 @@ function configValueOf(value) {
  */
 export function normalizeConfig(config) {
   const record = config !== null && typeof config === 'object' && !Array.isArray(config) ? config : {}
+  function rawOf(key) {
+    try {
+      return configValueOf(record[key])
+    } catch {
+      return undefined
+    }
+  }
+
   return {
     get projectParent() {
-      let raw
-      try {
-        raw = record.projectParent
-      } catch {
-        return null
-      }
-      const value = configValueOf(raw)
+      const value = rawOf('projectParent')
       return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+    },
+    /** 自动派单（R-26）：缺省开启；只有显式 false 才关闭。 */
+    get autoDispatch() {
+      const value = rawOf('autoDispatch')
+      return value === undefined || value === null ? true : value !== false
+    },
+    /** 派单并发上限（R-26）：1..10，缺省 3。 */
+    get maxRunningSessions() {
+      const number = Number(rawOf('maxRunningSessions'))
+      if (!Number.isInteger(number) || number < 1) return 3
+      return number > 10 ? 10 : number
     },
   }
 }

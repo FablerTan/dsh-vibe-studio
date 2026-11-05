@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-05
 approved: 2026-11-05
 scope: src/host/kernel, src/host/capabilities/{projects,tasks}, src/client/capabilities/tasks, src/client/app.js, src/index.js, scripts, docs
@@ -182,8 +182,8 @@ v0.16.2 的任务看板已经能建 / 改 / 拖 / 软删 / 恢复，但「谁来
 | `dispatch` | `POST /dsh-vibe-studio/tasks/operations/dispatch` | `{ paused: boolean }` | `{ dispatch: { enabled, paused, running, limit } }` |
 
 - `list` 响应增量字段（只加不改）：`dispatch: { enabled, paused, running, limit }`，看板页头直接消费。
-- `handoff` 错误：`TASK_PROJECT_REQUIRED`(400，任务未关联项目)、`TASK_PROJECT_UNAVAILABLE`(409，目录不存在 / 不是目录)、`TASK_REVISION_CONFLICT`(409)、`TASK_ALREADY_RUNNING`(409，该任务已有在跑会话)、`NOT_FOUND`(404)、`SESSION_UNAVAILABLE`(503)、`SESSION_CREATE_FAILED` / `SESSION_PROMPT_FAILED`(502)。
-- 失败语义：**任何失败都不改任务**（不写 `sessionIds`、不改状态）；prompt 失败时把已创建的 `sessionId` 放回响应，面板给「打开会话」兜底。
+- `handoff` 错误信封（都不改任务）：`TASK_PROJECT_REQUIRED`(400，任务未关联项目)、`TASK_PROJECT_UNAVAILABLE`(409，目录不存在 / 不是目录)、`TASK_REVISION_CONFLICT`(409)、`TASK_ALREADY_RUNNING`(409，该任务已有在跑会话)、`NOT_FOUND`(404)、`SESSION_UNAVAILABLE`(503)、`SESSION_CREATE_FAILED`(502)。
+- **prompt 投递失败返回 200**：`{ task（原样）, session: { delivered: false, sessionId, code: SESSION_PROMPT_FAILED | SESSION_TIMEOUT, message } }`——会话已建但简报没投递，任务一字不改，面板用 `sessionId` 给「打开会话」兜底（实施后按这条落地，见 §10）。
 - 目录存在性：`handoff` 前用 `node:fs/promises` 的 `stat` 确认；自动派单同样走这条校验。
 - 所有写操作仍要求 `revision`（INV-7 / 0017 §5.3 一致）；内部调度器从最新快照取 revision 后调用同一 operation。
 
@@ -304,7 +304,7 @@ createSessionBridge({ ctx, sessionControllerOf, timeoutMs = 15000 })
 
 ### 8.1 自动化
 
-`pnpm check`（语法 + 拼装 + host 探针 + client 探针 + 文档闸门）全绿；预计 host 探针 73 → 约 88 项、client 探针 124 → 约 138 项（以实际为准，README / AGENTS / mainline 同步最终数字）。
+`pnpm check`（语法 + 拼装 + host 探针 + client 探针 + 文档闸门）全绿；实际 host 探针 73 → **88** 项、client 探针 124 → **138** 项（README / AGENTS / mainline 已同步最终数字）。
 
 ### 8.2 host 探针新增用例（`scripts/probe-host.mjs`，temp `DSH_HOME`）
 
@@ -312,7 +312,7 @@ createSessionBridge({ ctx, sessionControllerOf, timeoutMs = 15000 })
 2. 项目目录不存在 → 409 `TASK_PROJECT_UNAVAILABLE`，且不创建目录；
 3. 缺 `sessionController` → 503 `SESSION_UNAVAILABLE`，任务不变；
 4. `create` 抛错 → 502 `SESSION_CREATE_FAILED`，任务不变；
-5. `prompt` 抛错 → 502 `SESSION_PROMPT_FAILED`，响应带 `sessionId`，任务不变；
+5. `prompt` 抛错 → 200 + `session.delivered=false` + `sessionId`（`SESSION_PROMPT_FAILED`），任务不变；
 6. 成功派单 → 任务转 `in_progress`、`sessionIds` 追加、`revision + 1`、活动 `dispatch`；
 7. 已有在跑会话时再 `handoff` → 409 `TASK_ALREADY_RUNNING`；
 8. 并发上限：4 个就绪任务、上限 3 → 只派 3 个，第 4 个等待；
@@ -322,7 +322,8 @@ createSessionBridge({ ctx, sessionControllerOf, timeoutMs = 15000 })
 12. 暂停后 tick 不再派新单，但已有会话的完成仍回流；
 13. 对账补偿：伪造「进行中 + sessionIds」且 `list()` 里该会话不 running → 转 `review`；
 14. 同一项目两个就绪任务 → 只派 1 个；
-15. `list` 响应含 `dispatch: { enabled, paused, running, limit }`。
+15. `list` 响应含 `dispatch: { enabled, paused, running, limit }`；
+16. 人工把「待复核」拖回「进行中」后，对账不按旧会话弹回（只认最新活动为 `dispatch` 的进行中任务）。
 
 ### 8.3 client 探针新增用例（假 React + 假 fetch）
 
@@ -366,5 +367,67 @@ createSessionBridge({ ctx, sessionControllerOf, timeoutMs = 15000 })
 
 ## 10. 实施记录
 
-（待实施：按 P1 手动派单 + 内核会话桥 → P2 调度器与事件回流 → P3 client 展示与轮询的顺序推进；
-完成后回填实际断言数、与提案的偏差与遗留项。）
+**实施结果**：2026-11-05 用户「开始实施」→ 按路径 A + §9 默认值落地 **v0.17.0**，与原提案的偏差与遗留如下。
+
+**host**
+
+- `kernel/session.js`：会话桥（`available` / `createAndPrompt`（create + prompt + 超时 / 错误收敛）/ `listSessions`）+
+  独立的 `subscribeSessionEvents({ ctx, onStatus, onTurnEnd, onDisposed })`；projects 的 `session-handover.js` 退化为
+  「交接文案 + 结果形状」薄封装，R-11 行为与降级语义不变。
+- `kernel/config.js`：`Config` 增 `autoDispatch`（默认 true）/ `maxRunningSessions`（1..10，默认 3），volatile 实时读；
+  `normalizeConfig` 增对应 getter。`kernel/http.js` 增 7 个派单错误码。
+- `tasks/controller/dispatcher.js`：就绪队列（priority 降序 → createdAt 升序）、并发上限、同项目互斥、失败退避
+  （30s→60s→120s→300s，上限 5min）、暂停、写操作后 500ms 防抖 kick、30s 定时对账、事件回流；tick 串行防重入，
+  定时器 `unref`，dispose 清定时器 + 退订。
+- `tasks/controller/tracker.js`：派单跟踪表（sessionId → taskId / projectPath / startedAt / sawRunning），纯内存、
+  重启靠 `list()` 对账重建。
+- `tasks/controller/operations.js`：`handoff`（目录存在性校验、不 mkdir、成功才写库、失败不改任务）、`dispatch`（暂停 / 继续）、
+  内部 `reviewFromSession` / `recordDispatchFailure`；`list` 增 `dispatch` 元信息；create / update / move / delete / restore
+  成功后 `notify()` 触发派单补位。
+- `tasks/model/task.js`：`applyTaskDispatch`（追加 `sessionIds`、置进行中、revision+1）/ `applyTaskReview`（只对
+  「未删除 + 进行中」生效）/ `normalizeMaxRunningSessions`；`model/task-brief.js`（简报纯函数，正文 8 KiB 截断）；
+  `model/activity.js` 动词扩到 8 个。
+- `tasks/index.js` 路由 7 → 9（`handoff` / `dispatch`），能力 `version: 2`，返回 `dispose()`；`src/index.js` 组合根
+  注入 `ctx` / `config` / `sessionControllerOf` / `warn`，teardown 逐个 `capability.dispose?.()`。
+
+**client**
+
+- 常量 / API：`TASKS_PATHS` 增 `handoff` / `dispatch`；`handoffTask` / `setDispatchPaused`；list 解析 `dispatch`。
+- Model：`normalizeDispatch`（缺省安全回落）、`normalizeHandoffSession`、`latestSessionIdOf`、`taskDispatchedOf`；
+  活动动词文案补 3 个。
+- ViewModel：`dispatch` 状态、`handoff(task)`、`setPaused(paused)`、5s 轮询（`pollIntervalMs` 可注入、quiet 重拉、
+  `document.hidden` 跳过、卸载清理、防重入）。
+- View：页头派单条（`data-vibe-dispatch` + 暂停 `data-vibe-dispatch-toggle`）、卡片「已派单」、抽屉「交给 DSH」与
+  「会话」小节 / 打开会话、投递失败兜底块；样式仍走 `registerStyleBlock` + `--dsw-*` 令牌。
+- `app.js` 把既有 `uiWorkspace.openSession` 适配注入 `pageProps.tasks`；projects 侧零变化。
+
+**与提案的偏差（已按实现更新 §5.2 / §8）**
+
+1. `prompt` 投递失败改为 **200 + `session.delivered=false` + `sessionId`**（原写 502）；会话已建但简报没投递属于
+   「可打开但未开工」，任务不变、面板给兜底按钮，比错误信封更可用。
+2. 事件订阅做成独立函数 `subscribeSessionEvents`，不挂在会话桥对象上（bridge 只管服务调用，订阅只依赖 `ctx`）。
+3. 新增 `controller/tracker.js`（提案文件清单未列）：跟踪表同时被 operations 与 dispatcher 使用，独立文件避免循环依赖。
+4. `reviewFromSession` / `recordDispatchFailure` 是内部 operation，不暴露 HTTP 路由（路由仍 9 条）。
+5. 同项目并发固定 1（内部常量，未做成配置）；暂停是进程内状态，重启跟随 `autoDispatch`。
+6. `api-session/status(false)` 有 2s 宽限（等 `turn/end` 先到，便于活动记到真实 `reason.kind`）。
+
+**已知限制**
+
+- 会话创建成功、但写库时 revision 已被别的窗口改动 → 返回 409 并留下一个未登记的会话（窗口极小，未做补偿）；
+- DSH 未向插件暴露会话终止接口，跑飞的会话只能由用户处理（看板不提供强杀）；
+- 重启后对账依赖 30s tick 或下一次任务写操作触发；内存里的失败退避重启即清空；
+- 同一任务重复派单被 `TASK_ALREADY_RUNNING` 挡住，但会话被关闭后额度释放、任务仍在进行中，需要用户手动拖回
+  「就绪」重派（不自动重试，避免烧 token）。
+
+**验证**
+
+- `pnpm check` 全绿：host 探针 73 → **88**（新增第 15 节 15 条：并发上限 / 同项目互斥 / 暂停 / 补位 / 完成回流 /
+  `session/disposed` / 四类前置失败 / 简报投递失败 / 上限 1 / 重启对账），client 探针 124 → **138**（新增第 24 节 14 条）；
+- 零数据迁移：仍是 `schema 1`，只开始使用预留的 `sessionIds`；
+- 实机验收：待用户重启该 profile 的 GUI 后按 §8.4 执行（本轮不能代做）。
+
+**遗留（另开需求）**
+
+- `R-27`：注册 agent 工具让会话反向更新任务（状态 / 进展留言 / 结果摘要），替代「首个 `turn/end` 即完成」的粗判定；
+- 会话「在等人类回答」与「已完成」的区分（需要观察 assistant 结束时的交互状态）；
+- 自定义列 / 外部来源连接器仍按 R-23 起排期。

@@ -35,10 +35,18 @@ export const TASK_LIMITS = {
   externalIdMax: 200,
   externalUrlMax: 2048,
   activityTextMax: 200,
+  sessionIdsMax: 20,
 }
 
 /** 优先级排序权重：数值越大越靠前。 */
 export const PRIORITY_RANK = { none: 0, low: 1, medium: 2, high: 3, urgent: 4 }
+
+/** 派单并发上限归一化（R-26）：1..10，非法值回落到 3。 */
+export function normalizeMaxRunningSessions(value) {
+  const number = Number(value)
+  if (!Number.isInteger(number) || number < 1) return 3
+  return number > 10 ? 10 : number
+}
 
 /** 任务 id：t_ + uuid-v4。 */
 export function newTaskId() {
@@ -320,6 +328,55 @@ export function applyTaskRestore(task, options = {}) {
   return {
     task: { ...task, deletedAt: null, revision: task.revision + 1, updatedAt: now },
     changed: true,
+  }
+}
+
+/** 会话 id 追加：去重、最新在末尾、只留最近 20 个（R-26）。 */
+function appendSessionId(list, sessionId) {
+  const base = Array.isArray(list) ? list.filter((item) => typeof item === 'string' && item !== '') : []
+  const next = base.filter((item) => item !== sessionId)
+  next.push(sessionId)
+  return next.length > TASK_LIMITS.sessionIdsMax ? next.slice(next.length - TASK_LIMITS.sessionIdsMax) : next
+}
+
+/**
+ * 派单成功：追加 sessionIds，必要时把状态组推进到 in_progress，revision +1（R-26 / D28）。
+ * 纯函数；任务已删除时抛 INVALID_INPUT（由 operation 层转 400 / 404 语义）。
+ * @param {any} task
+ * @param {string} sessionId
+ * @param {{ now?: string }} [options]
+ */
+export function applyTaskDispatch(task, sessionId, options = {}) {
+  if (typeof sessionId !== 'string' || sessionId.trim() === '') {
+    throw invalid('派单必须带会话 id（sessionId）。')
+  }
+  if (task.deletedAt !== null && task.deletedAt !== undefined) {
+    throw invalid('任务已删除，不能再派单。')
+  }
+  const now = typeof options.now === 'string' && options.now !== '' ? options.now : new Date().toISOString()
+  const next = { ...task, sessionIds: appendSessionId(task.sessionIds, sessionId.trim()) }
+  const moved = next.statusGroup !== 'in_progress'
+  if (moved) next.statusGroup = 'in_progress'
+  next.revision = task.revision + 1
+  next.updatedAt = now
+  return { task: next, moved }
+}
+
+/**
+ * 自动回写复核：只有「未删除 + 进行中」的任务才转 review；其余情况原样返回（不猜完成）。
+ * @param {any} task
+ * @param {string} reason turn/end 的 reason.kind（completed / error / aborted / …）
+ * @param {{ now?: string }} [options]
+ */
+export function applyTaskReview(task, reason, options = {}) {
+  if (task.deletedAt !== null && task.deletedAt !== undefined) return { task, changed: false }
+  if (task.statusGroup !== 'in_progress') return { task, changed: false }
+  const now = typeof options.now === 'string' && options.now !== '' ? options.now : new Date().toISOString()
+  const kind = typeof reason === 'string' && reason.trim() !== '' ? reason.trim() : 'completed'
+  return {
+    task: { ...task, statusGroup: 'review', revision: task.revision + 1, updatedAt: now },
+    changed: true,
+    reason: kind,
   }
 }
 

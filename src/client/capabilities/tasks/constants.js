@@ -18,6 +18,27 @@ const TASKS_PATHS = {
   move: '/tasks/operations/move',
   delete: '/tasks/operations/delete',
   restore: '/tasks/operations/restore',
+  // v0.17.0（R-26）：派单（建会话 + 投递简报）与全局暂停开关
+  handoff: '/tasks/operations/handoff',
+  dispatch: '/tasks/operations/dispatch',
+}
+
+/** 派单相关文案（呈现层；派单规则 / 简报内容在 host，client 只展示，INV-1）。 */
+const DISPATCH_TEXT = {
+  barTitle: '派单',
+  paused: '已暂停',
+  pause: '暂停',
+  resume: '继续',
+  handoff: '交给 DSH',
+  handoffNoProject: '先关联项目目录，才能派单给 DSH 会话。',
+  handoffDeleted: '已删除的任务不能派单。',
+  handoffOk: '已派单：任务已转到「进行中」，可在下面打开会话。',
+  handoffFailed: '会话已创建，简报投递失败',
+  sessionsTitle: '会话',
+  noSessions: '还没有派单会话。',
+  openSession: '打开会话',
+  openSessionUnavailable: '宿主没有提供会话服务；可复制会话 id 手动打开。',
+  dispatched: '已派单',
 }
 
 /** 默认 5 列（列只是视图；任务只存 statusGroup）。 */

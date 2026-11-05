@@ -28,6 +28,8 @@
  * 22. 入口合并（R-20）：主页只剩「新建项目」，创建 / 纳管页头用模式切换互达；面板左下角「设置」占位。
  * 23. 能力导航与任务看板（R-22 / v0.16.0）：项目 / 任务导航切换、5 列分组、筛选、新建 / 移动 /
  *     冲突重拉 / 删除恢复、详情抽屉、错误码文案、model 纯函数与请求形状。
+ * 24. 任务派单展示与交互（R-26 / v0.17.0）：页头 running/limit + 暂停、卡片「已派单」、
+ *     抽屉会话 / 交给 DSH / 投递失败兜底、409 不重拉、未关联项目禁用、5s 轮询（可注入间隔）。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -77,6 +79,23 @@ const REACT = {
 function requireStub(specifier) {
   if (specifier === 'react') return REACT
   throw new Error('探针未预期的 require：' + specifier)
+}
+
+// —— 假 interval（v0.17.0 任务看板轮询）：接到可控队列，不自动触发、不阻塞探针进程退出 ——
+const fakeIntervals = []
+globalThis.setInterval = (fn, ms) => {
+  const handle = { fn, ms: typeof ms === 'number' ? ms : 0, cleared: false }
+  fakeIntervals.push(handle)
+  return handle
+}
+globalThis.clearInterval = (handle) => {
+  if (handle !== null && typeof handle === 'object') handle.cleared = true
+}
+/** 手动触发所有未清理的 interval（探针按需模拟「轮询到点」）。 */
+function runFakeIntervals() {
+  for (const handle of fakeIntervals) {
+    if (handle.cleared !== true && typeof handle.fn === 'function') handle.fn()
+  }
 }
 
 // —— 假宿主：记录 __ModuleLoader__ 注册，打开探针开关后再 import ——
@@ -519,6 +538,7 @@ function createRuntime() {
   let cursor = 0
   let dirty = false
   let effects = []
+  let cleanups = []
   const Fragment = Symbol('Fragment')
   function sameDeps(left, right) {
     if (left === undefined || right === undefined) return false
@@ -607,7 +627,22 @@ function createRuntime() {
     runEffects() {
       const pending = effects
       effects = []
-      for (const effect of pending) effect()
+      for (const effect of pending) {
+        const cleanup = effect()
+        if (typeof cleanup === 'function') cleanups.push(cleanup)
+      }
+    },
+    /** 模拟卸载：跑所有 effect 的 cleanup（interval / abort 等；探针只在需要时显式调用）。 */
+    unmount() {
+      const pending = cleanups
+      cleanups = []
+      for (const cleanup of pending) {
+        try {
+          cleanup()
+        } catch {
+          /* 清理失败不影响断言 */
+        }
+      }
     },
     takeDirty() {
       const value = dirty
@@ -2640,6 +2675,396 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     ok('写失败（STORE_UNAVAILABLE）→ 错误条 + 下一步提示，看板与卡片仍在（不白屏）')
 
     globalThis.fetch = originalFetch
+  }
+}
+
+
+console.log('24. 任务派单展示与交互（R-26 / v0.17.0）')
+{
+  const TASKS_LIST_URL = '/dsh-vibe-studio/tasks'
+  const TASKS_ITEM_URL = '/dsh-vibe-studio/tasks/item'
+  const TASK_HANDOFF_URL = '/dsh-vibe-studio/tasks/operations/handoff'
+  const TASK_DISPATCH_URL = '/dsh-vibe-studio/tasks/operations/dispatch'
+
+  const TASK_PROJECTS = [{
+    id: 'demo',
+    path: '/tmp/vibe-projects/demo',
+    dirName: 'demo',
+    displayName: '演示项目',
+    template: 'dsh-plugin',
+    state: 'ready',
+  }]
+
+  /** 任务 fixture（与 §23 同形；只给断言需要的字段）。 */
+  function taskFixture(id, statusGroup, extra) {
+    return {
+      id,
+      title: '任务 ' + id,
+      body: '正文 ' + id,
+      statusGroup,
+      priority: 'none',
+      labels: [],
+      projectPath: null,
+      source: 'local',
+      sessionIds: [],
+      revision: 1,
+      deletedAt: null,
+      createdAt: '2026-11-05T00:00:00.000Z',
+      updatedAt: '2026-11-05T00:00:00.000Z',
+      ...(extra === undefined ? {} : extra),
+    }
+  }
+
+  function projectListResponse() {
+    return responseOf({ parent: '/tmp/vibe-projects', projects: TASK_PROJECTS, candidates: [], templates: [], skills: [], warnings: [] })
+  }
+
+  /** 直接渲染任务面板（不需要壳 / 能力导航）：便于注入 openSession 与 pollIntervalMs。 */
+  function panelHarness(props) {
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h = harness.runtime.createElement
+    const renderFn = () => harness.render(h(view.__internals.TaskBoardPanel, props))
+    return { harness, view, h, renderFn }
+  }
+
+  /** 全壳路径：主页 → 点「任务」导航（覆盖 app.js 的 pageProps.tasks 注入）。 */
+  async function openTasksViaShell(runtime) {
+    let nodes = flatten(await settle(runtime.harness, runtime.renderFn))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-cap'] === 'tasks').props.onClick()
+    return flatten(await settle(runtime.harness, runtime.renderFn))
+  }
+
+  // —— 派单元信息 / 派生规则 / 请求形状 / 错误码文案（纯函数 + 假 fetch） ——
+  {
+    const harness = createRuntime()
+    const model = definition.factory(() => harness.runtime).__internals
+    assert.deepEqual(model.emptyDispatch(), { enabled: false, paused: false, running: 0, limit: 0 })
+    assert.deepEqual(model.normalizeDispatch(undefined), { enabled: false, paused: false, running: 0, limit: 0 })
+    assert.deepEqual(model.normalizeDispatch({ enabled: true, paused: true, running: 2, limit: 3 }), { enabled: true, paused: true, running: 2, limit: 3 })
+    const listed = model.normalizeTaskList({ tasks: [], dispatch: { enabled: true, paused: false, running: 1, limit: 4 } })
+    assert.equal(listed.dispatch.limit, 4)
+    assert.equal(model.latestSessionIdOf(taskFixture('t_s', 'in_progress', { sessionIds: ['s1', 's2'] })), 's2')
+    assert.equal(model.taskDispatchedOf(taskFixture('t_s', 'in_progress', { sessionIds: ['s1'] })), true)
+    assert.equal(model.taskDispatchedOf(taskFixture('t_s', 'in_progress')), false)
+    assert.equal(model.taskDispatchedOf(taskFixture('t_s', 'ready', { sessionIds: ['s1'] })), false)
+    assert.ok(model.activityTextOf({ verb: 'dispatch' }).includes('派单'))
+    ok('派单元信息安全回落（缺省=关闭 0/0）+ 已派单派生（进行中且有会话）+ 活动文案')
+
+    const calls = []
+    const fetchImpl = async (url, init) => {
+      calls.push({
+        url,
+        method: init !== undefined && typeof init.method === 'string' ? init.method : 'GET',
+        body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null,
+      })
+      if (url === TASK_HANDOFF_URL) {
+        return responseOf({
+          task: taskFixture('t_one', 'in_progress', { revision: 2, sessionIds: ['s-new'] }),
+          session: { delivered: true, sessionId: 's-new' },
+        })
+      }
+      if (url === TASK_DISPATCH_URL) return responseOf({ dispatch: { enabled: true, paused: true, running: 1, limit: 3 } })
+      throw new Error('未预期的请求：' + url)
+    }
+    const handoff = await model.handoffTask({ id: 't_one', revision: 1, fetchImpl })
+    assert.equal(calls[0].url, TASK_HANDOFF_URL)
+    assert.equal(calls[0].method, 'POST')
+    assert.deepEqual(calls[0].body, { id: 't_one', revision: 1 })
+    assert.equal(handoff.task.statusGroup, 'in_progress')
+    assert.equal(handoff.session.delivered, true)
+    assert.equal(handoff.session.sessionId, 's-new')
+    const dispatch = await model.setDispatchPaused({ paused: true, fetchImpl })
+    assert.equal(calls[1].url, TASK_DISPATCH_URL)
+    assert.deepEqual(calls[1].body, { paused: true })
+    assert.equal(dispatch.paused, true)
+    ok('handoff / dispatch 请求形状：POST canonical 路径 + { id, revision } / { paused }')
+
+    assert.ok(model.errorHintOf({ code: 'TASK_PROJECT_REQUIRED' }).includes('关联项目'))
+    assert.ok(model.errorHintOf({ code: 'TASK_PROJECT_UNAVAILABLE' }).includes('项目目录'))
+    assert.ok(model.errorHintOf({ code: 'TASK_ALREADY_RUNNING' }).includes('已有'))
+    assert.ok(model.errorHintOf({ code: 'SESSION_UNAVAILABLE' }).includes('会话服务'))
+    assert.ok(model.errorHintOf({ code: 'SESSION_CREATE_FAILED' }).includes('创建 DSH 会话失败'))
+    assert.ok(model.errorHintOf({ code: 'SESSION_PROMPT_FAILED' }).includes('打开会话'))
+    ok('派单错误码（PROJECT_REQUIRED / UNAVAILABLE / ALREADY_RUNNING / SESSION_*）都有下一步提示')
+  }
+
+  // —— 页头派单条 + 卡片「已派单」标记（列表 dispatch 元信息驱动） ——
+  {
+    const originalFetch = globalThis.fetch
+    const tasks = [
+      taskFixture('t_disp', 'in_progress', { projectPath: '/tmp/vibe-projects/demo', sessionIds: ['s-running-1'], revision: 2 }),
+      taskFixture('t_ready', 'ready', { projectPath: '/tmp/vibe-projects/demo' }),
+    ]
+    globalThis.fetch = async (url) => {
+      if (url === TASKS_LIST_URL) {
+        return responseOf({ tasks, updatedAt: '', dispatch: { enabled: true, paused: false, running: 2, limit: 3 } })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = panelHarness({ projects: TASK_PROJECTS, openSession: () => {}, pollIntervalMs: 0 })
+    const { harness, renderFn } = runtime
+    let nodes = flatten(await settle(harness, renderFn))
+    const bar = nodes.find((node) => node.props !== undefined && node.props['data-vibe-dispatch'] !== undefined)
+    assert.ok(bar !== undefined, '缺少页头派单条')
+    assert.ok(textOf(nodes).includes('派单 2/3'), '实际渲染：' + textOf(nodes))
+    const toggle = nodes.find((node) => node.props !== undefined && node.props['data-vibe-dispatch-toggle'] !== undefined)
+    assert.equal(toggle.props['aria-pressed'], 'false')
+    assert.equal(textOf(flatten(toggle.children)), '暂停')
+    ok('页头派单条显示「派单 2/3」+ 暂停按钮（aria-pressed=false）')
+
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-dispatch'] === 't_disp'))
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-dispatch'] === 't_ready'), false)
+    assert.ok(textOf(nodes).includes('已派单'))
+    ok('卡片「已派单」标记：进行中 + sessionIds 才有，就绪卡没有')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 抽屉「会话」小节 + 打开会话（全壳路径，验证 app.js 注入 uiWorkspace） ——
+  {
+    const originalFetch = globalThis.fetch
+    const opened = []
+    const task = taskFixture('t_session', 'in_progress', {
+      projectPath: '/tmp/vibe-projects/demo',
+      sessionIds: ['s-running-9'],
+      revision: 2,
+    })
+    globalThis.fetch = async (url) => {
+      if (url === LIST_URL) return projectListResponse()
+      if (url === TASKS_LIST_URL) return responseOf({ tasks: [task], updatedAt: '', dispatch: { enabled: true, paused: false, running: 1, limit: 3 } })
+      if (url.startsWith(TASKS_ITEM_URL)) {
+        return responseOf({ task, activity: [{ id: 'a_d', taskId: task.id, verb: 'dispatch', to: 's-running-9', at: '2026-11-05T00:00:00.000Z', revision: 2 }] })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    // app.js 的 uiServices 是模块内单例：从探针注入打开会话的桩，验证 pageProps.tasks 接线。
+    view.__internals.uiServices.openSession = (sessionId) => { opened.push(sessionId) }
+    const h = harness.runtime.createElement
+    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+    let nodes = await openTasksViaShell({ harness, view, renderFn })
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open'] === 't_session').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    const sessions = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-sessions'] !== undefined)
+    assert.ok(sessions !== undefined, '抽屉缺少「会话」小节')
+    assert.equal(sessions.props['data-vibe-task-sessions'], 's-running-9')
+    const openButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open-session'] === 's-running-9')
+    assert.ok(openButton !== undefined, '缺少「打开会话」按钮')
+    assert.equal(openButton.props.disabled, false)
+    openButton.props.onClick()
+    assert.deepEqual(opened, ['s-running-9'])
+    ok('抽屉「会话」显示最近 sessionId，「打开会话」经 app 注入的 uiWorkspace 打开')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 「交给 DSH」成功：URL / body / revision → 任务换列 + 已派单标记 ——
+  {
+    const originalFetch = globalThis.fetch
+    const calls = []
+    const opened = []
+    let current = [taskFixture('t_hand', 'ready', { projectPath: '/tmp/vibe-projects/demo', revision: 2 })]
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+      if (url === TASKS_LIST_URL) return responseOf({ tasks: current, updatedAt: '', dispatch: { enabled: true, paused: false, running: 0, limit: 3 } })
+      if (url.startsWith(TASKS_ITEM_URL)) return responseOf({ task: current[0], activity: [] })
+      if (url === TASK_HANDOFF_URL) {
+        const body = JSON.parse(init.body)
+        const updated = { ...current[0], statusGroup: 'in_progress', sessionIds: ['s-new-1'], revision: body.revision + 1 }
+        current = [updated]
+        return responseOf({ task: updated, session: { delivered: true, sessionId: 's-new-1' } })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = panelHarness({ projects: TASK_PROJECTS, openSession: (id) => { opened.push(id) }, pollIntervalMs: 0 })
+    const { harness, renderFn } = runtime
+    let nodes = flatten(await settle(harness, renderFn))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open'] === 't_hand').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    const handoffButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-handoff'] === 't_hand')
+    assert.ok(handoffButton !== undefined, '抽屉缺少「交给 DSH」按钮')
+    assert.equal(handoffButton.props.disabled, false)
+    handoffButton.props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    const handoffCall = calls.find((call) => call.url === TASK_HANDOFF_URL)
+    assert.ok(handoffCall !== undefined, '缺少 handoff 请求')
+    assert.deepEqual(handoffCall.body, { id: 't_hand', revision: 2 })
+    const card = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_hand')
+    assert.equal(card.props['data-vibe-task-column'], 'in_progress')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-dispatch'] === 't_hand'))
+    assert.ok(textOf(nodes).includes('已派单'))
+    ok('「交给 DSH」→ POST handoff 带 { id, revision }；返回后任务转进行中并出现「已派单」')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 投递失败（200 + delivered=false）：提示「会话已创建，简报投递失败」+ 打开会话兜底 ——
+  {
+    const originalFetch = globalThis.fetch
+    const opened = []
+    const task = taskFixture('t_prompt', 'ready', { projectPath: '/tmp/vibe-projects/demo', revision: 1 })
+    globalThis.fetch = async (url) => {
+      if (url === TASKS_LIST_URL) return responseOf({ tasks: [task], updatedAt: '', dispatch: { enabled: true, paused: false, running: 0, limit: 3 } })
+      if (url.startsWith(TASKS_ITEM_URL)) return responseOf({ task, activity: [] })
+      if (url === TASK_HANDOFF_URL) {
+        return responseOf({
+          task,
+          session: { delivered: false, sessionId: 's-created-1', code: 'SESSION_PROMPT_FAILED', message: '简报投递超时。' },
+        })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = panelHarness({ projects: TASK_PROJECTS, openSession: (id) => { opened.push(id) }, pollIntervalMs: 0 })
+    const { harness, renderFn } = runtime
+    let nodes = flatten(await settle(harness, renderFn))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open'] === 't_prompt').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-handoff'] === 't_prompt').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    const text = textOf(nodes)
+    assert.ok(text.includes('会话已创建，简报投递失败'), '实际渲染：' + text)
+    assert.ok(text.includes('简报投递超时'))
+    const failOpen = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open-failed-session'] === 's-created-1')
+    assert.ok(failOpen !== undefined, '缺少投递失败时的打开会话入口')
+    failOpen.props.onClick()
+    assert.deepEqual(opened, ['s-created-1'])
+    ok('投递失败（200 + delivered=false）→ 提示「会话已创建，简报投递失败」且可打开已建会话')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 409 TASK_ALREADY_RUNNING：显示提示、不自动重拉整页 ——
+  {
+    const originalFetch = globalThis.fetch
+    let listCalls = 0
+    const task = taskFixture('t_running', 'ready', { projectPath: '/tmp/vibe-projects/demo', revision: 1 })
+    globalThis.fetch = async (url) => {
+      if (url === TASKS_LIST_URL) {
+        listCalls += 1
+        return responseOf({ tasks: [task], updatedAt: '', dispatch: { enabled: true, paused: false, running: 3, limit: 3 } })
+      }
+      if (url.startsWith(TASKS_ITEM_URL)) return responseOf({ task, activity: [] })
+      if (url === TASK_HANDOFF_URL) return failureResponse('TASK_ALREADY_RUNNING', '该任务已有在跑的派单会话；请等它结束。')
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = panelHarness({ projects: TASK_PROJECTS, openSession: () => {}, pollIntervalMs: 0 })
+    const { harness, renderFn } = runtime
+    let nodes = flatten(await settle(harness, renderFn))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open'] === 't_running').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    const before = listCalls
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-handoff'] === 't_running').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    const text = textOf(nodes)
+    assert.ok(text.includes('已有在跑的派单会话'), '实际渲染：' + text)
+    assert.equal(listCalls, before, 'TASK_ALREADY_RUNNING 不应重拉整页')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_running'))
+    ok('409 TASK_ALREADY_RUNNING → 错误条提示且不重拉整页，看板仍可用')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 未关联项目：按钮禁用 + 说明，不发请求 ——
+  {
+    const originalFetch = globalThis.fetch
+    const calls = []
+    const task = taskFixture('t_noproj', 'ready', { projectPath: null, revision: 1 })
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+      if (url === TASKS_LIST_URL) return responseOf({ tasks: [task], updatedAt: '' })
+      if (url.startsWith(TASKS_ITEM_URL)) return responseOf({ task, activity: [] })
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = panelHarness({ projects: TASK_PROJECTS, openSession: () => {}, pollIntervalMs: 0 })
+    const { harness, renderFn } = runtime
+    let nodes = flatten(await settle(harness, renderFn))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open'] === 't_noproj').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    const handoffButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-handoff'] === 't_noproj')
+    assert.equal(handoffButton.props.disabled, true)
+    const hint = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-handoff-hint'] !== undefined)
+    assert.ok(hint !== undefined, '缺少禁用原因说明')
+    assert.ok(textOf(flatten(hint.children)).includes('关联项目'))
+    assert.equal(calls.some((call) => call.url === TASK_HANDOFF_URL), false)
+    ok('任务未关联项目 → 「交给 DSH」禁用并说明原因，不发请求')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 暂停：POST dispatch { paused:true } → 页头更新为已暂停 ——
+  {
+    const originalFetch = globalThis.fetch
+    const calls = []
+    const task = taskFixture('t_pause', 'ready', { revision: 1 })
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+      if (url === TASKS_LIST_URL) return responseOf({ tasks: [task], updatedAt: '', dispatch: { enabled: true, paused: false, running: 1, limit: 3 } })
+      if (url === TASK_DISPATCH_URL) {
+        return responseOf({ dispatch: { enabled: true, paused: true, running: 1, limit: 3 } })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = panelHarness({ projects: TASK_PROJECTS, openSession: () => {}, pollIntervalMs: 0 })
+    const { harness, renderFn } = runtime
+    let nodes = flatten(await settle(harness, renderFn))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-dispatch-toggle'] !== undefined).props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    const dispatchCall = calls.find((call) => call.url === TASK_DISPATCH_URL)
+    assert.ok(dispatchCall !== undefined, '缺少 dispatch 请求')
+    assert.deepEqual(dispatchCall.body, { paused: true })
+    const toggle = nodes.find((node) => node.props !== undefined && node.props['data-vibe-dispatch-toggle'] !== undefined)
+    assert.equal(toggle.props['aria-pressed'], 'true')
+    assert.ok(textOf(nodes).includes('已暂停'))
+    assert.ok(textOf(nodes).includes('派单 1/3'))
+    ok('点击「暂停」→ POST dispatch { paused:true }，页头显示「已暂停」且 aria-pressed=true')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 轮询：注入短间隔会 quiet 重拉 list；document.hidden 时跳过；卸载清理 interval ——
+  {
+    const originalFetch = globalThis.fetch
+    // 先清掉 §23 / §24 里挂载过但未卸载的 interval，避免手动 tick 时触发旧看板。
+    for (const handle of fakeIntervals) handle.cleared = true
+    let listCalls = 0
+    const task = taskFixture('t_poll', 'ready', { revision: 1 })
+    globalThis.fetch = async (url) => {
+      if (url === TASKS_LIST_URL) {
+        listCalls += 1
+        return responseOf({ tasks: [task], updatedAt: '', dispatch: { enabled: true, paused: false, running: 0, limit: 3 } })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = panelHarness({ projects: TASK_PROJECTS, openSession: () => {}, pollIntervalMs: 20 })
+    const { harness, renderFn } = runtime
+    try {
+      let nodes = flatten(await settle(harness, renderFn))
+      const initial = listCalls
+      runFakeIntervals()
+      nodes = flatten(await settle(harness, renderFn))
+      assert.ok(listCalls > initial, '轮询到点应重拉 list')
+      assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_poll'))
+      ok('注入短间隔后轮询到点 quiet 重拉 list（卡片仍在，不闪屏）')
+
+      globalThis.document = { hidden: true }
+      const hiddenCalls = listCalls
+      runFakeIntervals()
+      nodes = flatten(await settle(harness, renderFn))
+      assert.equal(listCalls, hiddenCalls)
+      ok('document.hidden=true 时跳过轮询（不额外拉 list）')
+
+      globalThis.document = { hidden: false }
+      runFakeIntervals()
+      nodes = flatten(await settle(harness, renderFn))
+      assert.ok(listCalls > hiddenCalls)
+      ok('页面恢复可见后轮询继续（document.hidden=false）')
+    } finally {
+      runtime.harness.unmount()
+      delete globalThis.document
+      globalThis.fetch = originalFetch
+    }
   }
 }
 

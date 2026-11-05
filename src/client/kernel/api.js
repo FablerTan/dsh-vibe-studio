@@ -104,5 +104,13 @@ function errorHintOf(error) {
   if (code === 'TASK_REVISION_CONFLICT') return '该任务已被修改：已自动刷新，请确认最新内容后重试。'
   if (code === 'STORE_STALE') return '任务库刚被写入过：已自动刷新，请重试。'
   if (code === 'STORE_UNAVAILABLE') return '任务库暂时不可读写：检查 DSH 主目录权限后重试。'
+  // 任务派单（v0.17.0 / R-26）：失败一律不改任务，按码给下一步。
+  if (code === 'TASK_PROJECT_REQUIRED') return '任务还没有关联项目目录：在抽屉的项目下拉里选一个项目，再点「交给 DSH」。'
+  if (code === 'TASK_PROJECT_UNAVAILABLE') return '项目目录不存在或不是目录：检查路径后重试（派单不会创建目录）。'
+  if (code === 'TASK_ALREADY_RUNNING') return '该任务已有在跑的派单会话：等它结束（会自动转「待复核」），或先暂停派单。'
+  if (code === 'SESSION_UNAVAILABLE') return '宿主没有提供会话服务：确认 DSH 版本支持 sessionController 后重启该 profile 的 GUI。'
+  if (code === 'SESSION_CREATE_FAILED') return '创建 DSH 会话失败：任务未被改动，可稍后重试。'
+  if (code === 'SESSION_PROMPT_FAILED') return '会话已创建但简报投递失败：用「打开会话」查看，并手动粘贴任务说明。'
+  if (code === 'SESSION_TIMEOUT') return '会话服务响应超时：任务未被改动，可稍后重试。'
   return '可返回修改后重试；若持续失败，检查插件是否已随 profile 加载。'
 }

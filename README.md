@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.16.2 任务卡拖拽改状态 + v0.16.1 任务看板布局修正（看板拉满可用高度）+ v0.16.0 任务看板 P1（第二个能力 `tasks`：7 条 canonical 路由 · 6 状态组 / 5 默认列 · 本地 JSON 分域存储 · 活动审计 · 软删除 · 工作台壳内「项目 / 任务」能力导航；client kernel 新增 `capabilities` / `theme` / `ui` 共享层）+ v0.15.0 R-21 内核接缝（kernel + capabilities 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）与面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览，详情页不写盘）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.17.0 任务自动派单与复核回流（R-26：tasks 扩到 9 条 canonical 路由 · host 调度器（`api-session/status` + `session/event` 事件为主、30s `list()` 对账兜底）· 会话桥提升到 `kernel/session.js` · 配置 `autoDispatch` / `maxRunningSessions`（默认开 / 3）· 看板派单条 / 暂停 / 会话入口）+ v0.16.2 任务卡拖拽改状态 + v0.16.1 任务看板布局修正（看板拉满可用高度）+ v0.16.0 任务看板 P1（第二个能力 `tasks`：7 条 canonical 路由 · 6 状态组 / 5 默认列 · 本地 JSON 分域存储 · 活动审计 · 软删除 · 工作台壳内「项目 / 任务」能力导航；client kernel 新增 `capabilities` / `theme` / `ui` 共享层）+ v0.15.0 R-21 内核接缝（kernel + capabilities 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）与面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览，详情页不写盘）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
 > **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
 > + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
@@ -12,15 +12,16 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > 保存写回 profile 的 `config.projectParent` 并立即生效）
 > + **会话交接**（执行结束由 host 建绑定项目目录的独立会话并投递结构化交接，失败带失败阶段 + 原始 stderr；
 > client 成功后自动跳转到该会话，缺服务时降级并在面板显示原因），
-> 由 `scripts/probe-host.mjs` 的 73 项断言覆盖（含 canonical / alias 同 handler 的 parity 与 operation 注册表）；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
+> 由 `scripts/probe-host.mjs` 的 88 项断言覆盖（含 canonical / alias 同 handler 的 parity、operation 注册表、任务派单 / 回流 / 对账 / 退避）；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
 > 左栏「工作台」入口、项目卡片看板（最近处理过的项目带「最近」标记）、
 > **创建子页**（模板下拉 + 技能多选 → 填表 → 计划预览 → 执行日志 / 取消）与
 > **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills）与
 > **项目详情子页**（点卡片 → manifest 元信息 + 只读补齐差异预览；可刷新、可带路径转纳管），
 > 工作台面板内容区左下角的**设置占位按钮**（点击暂不打开内容），
 > + **任务看板页**（壳内「项目 / 任务」能力导航、5 默认列、列头新建、卡片拖拽改状态、页内抽屉、筛选、软删除 / 恢复）
-> 由 `scripts/probe-client.mjs` 的 124 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转 /
-> 详情页全流程 / 入口合并与设置占位 / 任务看板与能力导航的假 React 渲染）。
+> + **任务自动派单**（页头「派单 N/M + 暂停 / 继续」、卡片「已派单」、抽屉「交给 DSH」与「会话」小节 / 打开会话、5s 轮询看自动流转）
+> 由 `scripts/probe-client.mjs` 的 138 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转 /
+> 详情页全流程 / 入口合并与设置占位 / 任务看板与能力导航 / 派单展示与暂停 / 轮询与 `document.hidden` 的假 React 渲染）。
 > client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本 `scripts/build-client.mjs` 拼装成 `lib/client.js`
 > （随源码提交）。**v0.11.0 起面板 UI 已统一为 DSH 风格**：样式走插件私有样式表（`vibe-*` 类名、
 > 宿主 `--dsw-*` 设计令牌、浅色 / 深色自动切换）；**v0.16.0 起**注入器与基础样式块在
@@ -140,6 +141,14 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 `DSH_HOME` 时后写覆盖前写，属已知限制）。写入遇到 `revision` 冲突会提示并自动刷新，不会静默覆盖。
 **v0.16.1 起看板拉满面板可用高度**：页头 / 筛选栏固定，列等高拉伸，卡片多时在列内滚动，下缘贴近面板内容区底部。
 
+**v0.17.0 起任务自动派单**（R-26 / [提案 0020](docs/changes/0020-task-auto-dispatch.md)）：「**就绪**」列就是派单队列——
+插件在后台监测，正在运行的派单会话数未达上限（默认 **3**，可在「插件」页配置）时，把就绪任务交给一个新 DSH 会话
+（cwd = 任务关联的项目目录，首条消息是任务简报：标题 / 正文 / 优先级 / 标签 / 工作约定），任务自动转**进行中**并记录会话；
+会话首个轮次结束后任务自动转**待复核**，由你人工确认后拖到「已完成」。同一项目同时只派 1 个会话（防两个 agent 互踩）；
+页头显示「派单 N/M」并可**暂停 / 继续**；抽屉里也能对单张任务点「**交给 DSH**」手动派单（立即派，不受就绪列限制）；
+「已派单」卡片与抽屉「会话」小节可打开对应会话。派单失败不改任务（活动记 `dispatch_failed`，按 30s→5min 退避重试）；
+缺会话服务时任务留在就绪并提示原因。**注意**：自动派单会消耗模型调用，关掉开关或点暂停即可停。
+
 **配置项目父目录**：左栏「插件」→ 打开 `dsh-vibe-studio` → 本 bundle 页面里的
 **「项目父目录（config.projectParent）」**卡片填绝对路径 → **保存**（写回当前 profile 的
 Cordis patch，volatile 就地生效，**不用重启 GUI**）；「清除配置」把该字段从 profile 配置里
@@ -177,7 +186,7 @@ manifest 被删掉的项目会自动从清单与缓存里清掉。想让所有�
 原始 stderr + 日志尾**，面板停在失败态并给「打开交接会话」按钮。缺会话服务（或客户端缺 `uiWorkspace`）时
 任务照常收尾，面板显示「未交接：<原因>」，不影响任何现有功能；`plan` 与取消不交接。
 
-host 侧 5 条路由同样可直接调用：
+host 路由同样可直接调用（projects canonical 6 条 + 旧 alias 4 条；tasks canonical 9 条）：
 
 ```bash
 # 只读：项目清单 / 单项目详情（详情含差异计划）
@@ -200,6 +209,11 @@ curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/run \
 # 状态与取消
 curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/state?job=<jobId>"
 curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/cancel -d '{"jobId":"<jobId>"}'
+
+# 任务看板（v0.16.0 / v0.17.0）：list 含 dispatch 元信息；handoff 需带当前 revision
+curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/tasks"
+curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/tasks/operations/handoff -d '{"id":"t_<uuid>","revision":1}'
+curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/tasks/operations/dispatch -d '{"paused":true}'
 ```
 
 **父目录**：推荐在左栏「插件」页打开 `dsh-vibe-studio`，在「项目父目录（config.projectParent）」
@@ -241,10 +255,10 @@ dsh-vibe-studio/
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
-│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors
+│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover）+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git）
-│   │       └── tasks/    # 任务能力（v0.16.0）：index.js（7 条 canonical 路由）+ controller（handlers / operations）+ model（task / task-store / activity）
+│   │       └── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker）+ model（task / task-brief / task-store / activity）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
 │   │   ├── capabilities/
@@ -264,13 +278,13 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（73 / 124 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（88 / 138 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
 ```
 
-尚未落地：任务看板 P2 候选（拖拽 / 自定义列 / 外部来源连接器，R-22 之后按 R-23 起）、后续能力（R-23 ~ R-25，规划见 [`docs/capability-architecture.md`](./docs/capability-architecture.md)）、项目详情页的结构 / 流程可视化（R-12 候选）、
+尚未落地：任务看板 P2 候选（自定义列 / 外部来源连接器 / agent 工具回写，R-23 起）、后续能力（R-23 ~ R-25，规划见 [`docs/capability-architecture.md`](./docs/capability-architecture.md)）、项目详情页的结构 / 流程可视化（R-12 候选）、
 Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
 [`docs/structure.md`](./docs/structure.md) §7）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
@@ -301,6 +315,19 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.17.0**（2026-11-05）：**任务自动派单与复核回流（R-26）**——用户讨论「插件监测就绪 / 进行中的内容，
+  运行中的会话数未超设定值（默认 3）就把任务交给新会话、执行完转待复核由人确认」→ 写
+  [0020](docs/changes/0020-task-auto-dispatch.md)（路径 A：host 调度器），用户「按你默认的来」后实施。
+  host 新增 `kernel/session.js`（会话桥：create + prompt + list + 会话事件订阅；R-11 交接改为薄封装）与
+  `tasks/controller/dispatcher.js`（就绪队列 / 并发上限 / 同项目互斥 / 失败退避 / 暂停 / 30s 对账 / 事件回流）、
+  `tasks/controller/tracker.js`、`tasks/model/task-brief.js` 与 `applyTaskDispatch` / `applyTaskReview`；
+  tasks 路由 7 → **9**（`handoff` / `dispatch`），`list` 增量 `dispatch` 元信息；新增 7 个错误码；
+  `Config` 增 `autoDispatch`（默认开）/ `maxRunningSessions`（1..10，默认 3，volatile 即时生效）。
+  完成判定 = 该会话首个 `turn/end`（`api-session/status` 兜底 + `list()` 对账补偿），任务自动转「待复核」并记
+  `reason.kind`；「已完成」仍由人工确认；INV-5 增「任务库自动化」例外（D28）。client 增页头派单条 / 暂停 /
+  「已派单」标记 / 抽屉派单与会话小节 / 5s 轮询（`document.hidden` 跳过）/ 派单错误码提示。
+  **零数据迁移**（复用预留的 `sessionIds`，`schema` 仍 1）。`scripts/probe-host.mjs` 73 → **88** 项、
+  `scripts/probe-client.mjs` 124 → **138** 项，`pnpm check` 全绿。**实机需用户重启该 profile 的 GUI 后按提案 §8.4 验收。**
 - **v0.16.2**（2026-11-05）：**任务卡拖拽改状态（R-22 交互修正）**——用户截图指定「去掉红框的下拉框，改成直接通过拖动实现修改状态」，
   按 [0019](docs/changes/0019-task-drag-and-drop.md) 路径 A 实施：卡片去掉 `vibe-task-move` 状态下拉、整卡 `draggable`，
   列作为放置目标（dragover / drop 高亮），板级持 `draggingId` / `dragOverColumn`，drop 复用既有 `move`（带 revision，409 自动重拉）；

@@ -75,7 +75,29 @@ function normalizeActivity(raw) {
   }
 }
 
-/** 列表响应归一化：{ tasks, updatedAt, warning? }。 */
+/** 派单元信息默认值（旧 host / 缺字段时安全回落：关闭、未暂停、0/0）。 */
+function emptyDispatch() {
+  return { enabled: false, paused: false, running: 0, limit: 0 }
+}
+
+/**
+ * 派单元信息归一化（v0.17.0 / 提案 0020）：list 响应里的 dispatch 是可选字段，
+ * 缺省 / 坏值一律回落为「关闭、未暂停、0/0」，界面据此隐藏派单条。
+ */
+function normalizeDispatch(raw) {
+  const record = asRecord(raw)
+  if (record === undefined) return emptyDispatch()
+  const limit = Number.isInteger(record.limit) && record.limit >= 0 ? record.limit : 0
+  const running = Number.isInteger(record.running) && record.running >= 0 ? record.running : 0
+  return {
+    enabled: record.enabled === true,
+    paused: record.paused === true,
+    running,
+    limit,
+  }
+}
+
+/** 列表响应归一化：{ tasks, updatedAt, warning?, dispatch? }。 */
 function normalizeTaskList(payload) {
   const record = asRecord(payload) ?? {}
   const tasks = []
@@ -87,7 +109,33 @@ function normalizeTaskList(payload) {
     tasks,
     updatedAt: asString(record.updatedAt),
     warning: asString(record.warning),
+    dispatch: normalizeDispatch(record.dispatch),
   }
+}
+
+/** 派单会话结果归一化（200 也算成功；delivered=false 表示会话建成但简报投递失败）。 */
+function normalizeHandoffSession(raw) {
+  const record = asRecord(raw)
+  if (record === undefined) {
+    return { delivered: false, sessionId: '', code: '', message: '' }
+  }
+  return {
+    delivered: record.delivered === true,
+    sessionId: asString(record.sessionId),
+    code: asString(record.code),
+    message: asString(record.message),
+  }
+}
+
+/** 最近一个派单会话 id（sessionIds 末条；没有则空串）。 */
+function latestSessionIdOf(task) {
+  if (task === null || task === undefined || !Array.isArray(task.sessionIds)) return ''
+  return task.sessionIds.length === 0 ? '' : task.sessionIds[task.sessionIds.length - 1]
+}
+
+/** 是否「已派单」：进行中 + 有会话 id（提案 0020 §5.8 的派生规则，不落库）。 */
+function taskDispatchedOf(task) {
+  return task !== null && task !== undefined && task.statusGroup === 'in_progress' && latestSessionIdOf(task) !== ''
 }
 
 /** 详情响应归一化：{ task, activity }（activity 可能是坏条目，逐条跳过）。 */
@@ -278,7 +326,15 @@ function newClientToken() {
 function activityTextOf(activity) {
   if (activity === null || activity === undefined) return ''
   const verb = asString(activity.verb)
-  const label = verb === 'create' ? '创建' : verb === 'update' ? '修改' : verb === 'move' ? '移动' : verb === 'delete' ? '删除' : verb === 'restore' ? '恢复' : verb
+  const label = verb === 'create' ? '创建'
+    : verb === 'update' ? '修改'
+      : verb === 'move' ? '移动'
+        : verb === 'delete' ? '删除'
+          : verb === 'restore' ? '恢复'
+            : verb === 'dispatch' ? '派单'
+              : verb === 'dispatch_failed' ? '派单失败'
+                : verb === 'completed' ? '完成回流'
+                  : verb
   const field = asString(activity.field)
   const from = STATUS_LABELS[asString(activity.from)] ?? asString(activity.from)
   const to = STATUS_LABELS[asString(activity.to)] ?? asString(activity.to)

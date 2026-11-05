@@ -116,6 +116,8 @@ export function apply(ctx, config) {
   ctx.effect(() => {
     const warn = warnOf(ctx)
     const disposers = []
+    /** 能力实例（teardown 时逐个 dispose：停调度器 / 退订事件）。 */
+    let capabilities = []
     let child = null
     if (typeof ctx.inject === 'function') {
       try {
@@ -126,7 +128,7 @@ export function apply(ctx, config) {
             const subprocess = optionalService(routeCtx, 'subprocess')
             // 能力列表装配：每个能力只声明自己的描述符，组合根不认识其内部结构（R-E）。
             // 单个能力构造失败只 warn，其余能力照常注册（INV-3）。
-            const capabilities = []
+            capabilities = []
             try {
               capabilities.push(createProjectsCapability({
                 routeBase: ROUTE_BASE,
@@ -141,7 +143,13 @@ export function apply(ctx, config) {
               warn('create projects capability failed', error)
             }
             try {
-              capabilities.push(createTasksCapability({ storage }))
+              capabilities.push(createTasksCapability({
+                storage,
+                ctx: routeCtx,
+                config: pluginConfig,
+                sessionControllerOf,
+                warn,
+              }))
             } catch (error) {
               warn('create tasks capability failed', error)
             }
@@ -158,6 +166,13 @@ export function apply(ctx, config) {
       }
     }
     return () => {
+      for (const capability of capabilities.splice(0)) {
+        try {
+          capability.dispose?.()
+        } catch {
+          /* 幂等清理 */
+        }
+      }
       for (const dispose of disposers.splice(0)) {
         try {
           dispose()

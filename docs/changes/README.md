@@ -12,10 +12,10 @@
 
 ## 当前状态
 
-当前 **v0.15.0：主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）、最近项目回退发现（R-15）、
+当前 **v0.17.0：主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）、最近项目回退发现（R-15）、
 多模板与 Obsidian 模板（R-3）、skills 选择 / 复制（R-4）、projectParent 配置入口（R-16）、
 面板 UI 统一为 DSH 风格（R-17）、主页标题改为 Vibe Studio（R-18）、主页副标题改为 vibe coding 项目（R-19）、
-会话交接（R-11）、项目详情子页（R-12）、入口合并与面板左下角设置占位（R-20）、多能力内核接缝（R-21）、任务看板 P1（R-22）、任务看板布局修正（v0.16.1）与任务卡拖拽改状态（v0.16.2）均已落地**；
+会话交接（R-11）、项目详情子页（R-12）、入口合并与面板左下角设置占位（R-20）、多能力内核接缝（R-21）、任务看板 P1（R-22）、任务看板布局修正（v0.16.1）、任务卡拖拽改状态（v0.16.2）与任务自动派单 / 复核回流（R-26）均已落地**；
 agent 工具（R-13）与 locale / 错误分级（R-14）尚未开工。第一份提案 [0001](0001-host-endpoints-and-job-runner.md)
 （host 四端点契约 + 任务运行器，对应 `R-1`）内容已写好，但用户 2026-11-04 决定**暂时不做**
 （`rejected`，文件保留）；同日调研发现其进程层 API 与现状不符，数据面设计已由
@@ -101,7 +101,9 @@ B（含拖拽与自定义列）/ C（只读聚合）/ D（宿主 `ctx.storageDom
 由人工确认。→ 登记 `R-26` 并写 [0020](0020-task-auto-dispatch.md)（路径 A：host 调度器，
 `api-session/status` + `session/event` 事件为主、30s `list()` 对账兜底；`kernel/session.js` 由 R-11 交接泛化）；
 用户「按你默认的来」→ 选路径 A + §9 默认值（就绪队列 / 只数插件会话 / INV-5 加例外并记 D28 /
-首个 `turn/end` 即转待复核 / 自动派单默认开），提案置 **approved**，待实施为 v0.17.0。
+首个 `turn/end` 即转待复核 / 自动派单默认开）；用户「开始实施」→ **已实施为 v0.17.0**（host：kernel 会话桥 +
+调度器 / 跟踪表 / 任务简报 / handoff·dispatch / 配置两项；client：派单条 / 暂停 / 已派单 / 交给 DSH / 会话小节 / 5s 轮询；
+host 73 → 88 / client 124 → 138 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8.4 验收）。
 
 ## 命名与索引
 
@@ -129,7 +131,7 @@ B（含拖拽与自定义列）/ C（只读聚合）/ D（宿主 `ctx.storageDom
 | [0017](0017-task-board-p1.md) | 任务看板 P1（第一个新能力，`R-22`） | **done**（2026-11-05 用户「开始实施」，选路径 A + A1 + 默认值并实施 v0.16.0：host `capabilities/tasks`（7 条 canonical 路由 / 本地 JSON 分域存储 / 活动审计 / 软删除 / revision 冲突）+ kernel `domainPathOf` / 路径校验 / 错误码；client 任务看板（5 默认列 / 抽屉 / 软删）+ 壳内「项目 / 任务」导航 + kernel `capabilities` / `theme` / `ui` 共享层；host 61 → 73 / client 96 → 122 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8.4 验收） |
 | [0018](0018-task-board-fill-height.md) | 任务看板拉满可用高度（`R-22` 布局修正，v0.16.1） | **done**（2026-11-05 用户截图指定「把看板拉长到蓝框位置」，按豁免项选路径 A 直接实施 v0.16.1：任务页 flex 高度链、列等高、`vibe-board-col-body` 列内独立滚动；纯布局变更，host / projects 零改动；client 探针 122 → 123 项，`pnpm check` 全绿；实机待重启 GUI 后看效果） |
 | [0019](0019-task-drag-and-drop.md) | 任务卡拖拽改状态（`R-22` 交互修正，v0.16.2） | **done**（2026-11-05 用户截图指定「去掉状态下拉框、改成直接拖动修改状态」，按豁免项选路径 A 直接实施 v0.16.2：整卡原生 HTML5 拖拽、列放置高亮、drop 复用既有 move（revision / 409 重拉），抽屉状态下拉保留；纯 client 交互变更，host / 存储 / 路由零改动；client 探针 123 → 124 项，`pnpm check` 全绿；实机待重启 GUI 后验证手感） |
-| [0020](0020-task-auto-dispatch.md) | 任务自动派单与复核回流（`R-26`） | **approved**（2026-11-05 用户「按你默认的来」：选路径 A + 默认值——就绪队列 / 只数插件派单会话 / 并发默认 3 / 同项目互斥 / 首个 turn/end 转待复核 / 自动派单默认开 / INV-5 加例外并记 D28；待实施 v0.17.0） |
+| [0020](0020-task-auto-dispatch.md) | 任务自动派单与复核回流（`R-26`） | **done**（2026-11-05 用户「按你默认的来」选路径 A + 默认值后「开始实施」，实施 v0.17.0：kernel `session.js` 会话桥 + tasks 调度器（就绪队列 / 并发上限默认 3 / 同项目互斥 / 失败退避 / 暂停 / 30s 对账 / `turn/end` 回流）/ 跟踪表 / 任务简报 / `handoff`·`dispatch` 两条 canonical 路由 / 配置 `autoDispatch`·`maxRunningSessions`；client 派单条 / 暂停 / 已派单 / 交给 DSH / 会话小节 / 5s 轮询；零数据迁移；host 73 → 88 / client 124 → 138 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8.4 验收） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

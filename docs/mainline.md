@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.16.0（2026-11-05，R-22 任务看板 P1：第二个能力 tasks + client kernel 共享层）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 设置占位 + 任务看板均已落地**
+> 版本基线：v0.17.0（2026-11-05，R-26 任务自动派单与复核回流：kernel 会话桥 + tasks 调度器 / 派单跟踪 / 任务简报 + 配置 autoDispatch / maxRunningSessions）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 设置占位 + 任务看板 + 任务自动派单与复核回流均已落地**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
 > 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
 > （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
@@ -167,7 +167,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
    禁用 / 卸载零残留（L3）；项目详情页元信息 ✅ v0.13.0（R-12，复用只读 `GET /project`，见 D24）；
    结构可视化、最近一次检查结果与状态记忆属于候选，不占号。
 5. **后续能力（v1 之后）**：任务看板 ✅ v0.16.0（R-22，[提案 0017](changes/0017-task-board-p1.md)，见 D27）；
-   任务自动派单与复核回流（R-26）提案 [0020](changes/0020-task-auto-dispatch.md) approved、待实施（见 D28）；
+   任务自动派单与复核回流（R-26）✅ v0.17.0（[提案 0020](changes/0020-task-auto-dispatch.md) 路径 A；见 D28）；
    外部监测 → 提案（R-23）、素材库与图片加工（R-24）、局域网 / 手机网关（R-25）待提案。
 
 完成定义（每个能力都适用）：功能可用 + 缺服务可降级 + 自动化与实机验收通过 +
@@ -240,11 +240,16 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   （`main` key = `sidebar.panellist` id）、信封解析 / 错误码、空态判定、计划 / 任务 Model、
   创建与纳管全流程（含预览零写请求、apply 带摘要、计划不可用 / 计划过期的失败态 / 「插件」页配置卡片）、
   详情子页（点卡进详情、只读元信息 / 差异预览、刷新 / 转纳管、plan=null 与读取失败的降级）与缺服务降级，
-  由 `scripts/probe-client.mjs` 断言（124 项，含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力由 `scripts/probe-host.mjs`（73 项）覆盖；
+  由 `scripts/probe-client.mjs` 断言（138 项，含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力与派单调度由 `scripts/probe-host.mjs`（88 项）覆盖；
   client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
-- **任务看板**：7 条 canonical 任务路由可 curl 跑通；建 / 改 / 移动 / 软删 / 恢复与 `revision` 冲突（409）有稳定错误码；活动审计有上限；
+- **任务看板**：9 条 canonical 任务路由可 curl 跑通；建 / 改 / 移动 / 软删 / 恢复与 `revision` 冲突（409）有稳定错误码；活动审计有上限；
   重启 GUI 后任务仍在；读接口零写入（坏文件只在下次写入前备份）；任务不写项目 manifest（INV-10）。
   由 `scripts/probe-host.mjs` / `scripts/probe-client.mjs` 断言覆盖；实机步骤见提案 0017 §8.4。
+- **任务派单（R-26 / v0.17.0）**：就绪列 + 并发上限（默认 3）下自动派生会话；同项目同时只 1 个；
+  完成按首个 `turn/end`（`api-session/status` / 30s 对账兜底）自动转「待复核」，活动记 `reason.kind`；
+  派单失败不改任务、按 30s→5min 退避；暂停 / 继续与 `autoDispatch` 开关生效；重启后 `list()` 对账
+  不误判完成、不重复派单；缺 `sessionController` 时任务留就绪并提示。由 host 探针 15 节与 client 探针
+  第 24 节断言覆盖；实机步骤见提案 0020 §8.4。
 - **一致性**：面板与 `project_init` 工具对同一输入给同一结论（同一 operation 层，INV-7）。
 - **会话交接**：执行结束能创建绑定项目目录的会话并投递结构化交接；失败时交接含失败阶段与原始 stderr。
 - **副作用**：`catalog` / 发现 / `dry-run` / `check` 零写入；创建只写目标项目目录；禁用 / 卸载后无残留。

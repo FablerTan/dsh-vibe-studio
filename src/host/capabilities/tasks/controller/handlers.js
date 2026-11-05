@@ -1,14 +1,16 @@
 /**
  * dsh-vibe-studio — tasks 能力的 operation handlers（host Controller 层）
  *
- * canonical 7 条 operation（路径前缀由 kernel 拼：<routeBase>/tasks）：
- *   list    GET  /tasks                     任务清单（只读；since / includeDeleted / project）
- *   item    GET  /tasks/item?id=            单任务 + 最近 10 条活动（只读）
- *   create  POST /tasks/operations/create   建任务（clientToken 幂等）
- *   update  POST /tasks/operations/update   改字段（带 revision）
- *   move    POST /tasks/operations/move     改状态组（带 revision）
- *   delete  POST /tasks/operations/delete   软删除（带 revision）
- *   restore POST /tasks/operations/restore  恢复（带 revision）
+ * canonical 9 条 operation（路径前缀由 kernel 拼：<routeBase>/tasks）：
+ *   list     GET  /tasks                     任务清单（只读；since / includeDeleted / project；含 dispatch 元信息）
+ *   item     GET  /tasks/item?id=            单任务 + 最近 10 条活动（只读）
+ *   create   POST /tasks/operations/create   建任务（clientToken 幂等）
+ *   update   POST /tasks/operations/update   改字段（带 revision）
+ *   move     POST /tasks/operations/move     改状态组（带 revision）
+ *   delete   POST /tasks/operations/delete   软删除（带 revision）
+ *   restore  POST /tasks/operations/restore  恢复（带 revision）
+ *   handoff  POST /tasks/operations/handoff  派单：建会话 + 投递任务简报（带 revision，R-26）
+ *   dispatch POST /tasks/operations/dispatch 暂停 / 继续自动派单（R-26）
  *
  * 请求体上限 64 KiB；非 GET / POST 一律 405 METHOD_NOT_ALLOWED，与 projects handlers 同风格。
  * 这里只做 HTTP 适配（查参 / 读体 / 信封），语义与错误码都在 operation 层。
@@ -99,6 +101,9 @@ export function createHandlers(options) {
   const move = writeOperation((record) => operations.move(record))
   const remove = writeOperation((record) => operations.remove(record))
   const restore = writeOperation((record) => operations.restore(record))
+  // R-26：手动派单与暂停 / 继续（自动调度器走同一 operation 层）。
+  const handoff = writeOperation((record) => operations.handoff(record))
+  const dispatch = writeOperation((record) => operations.dispatch(record))
 
-  return { list, item, create, update, move, remove, restore }
+  return { list, item, create, update, move, remove, restore, handoff, dispatch }
 }
