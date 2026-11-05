@@ -9,7 +9,7 @@
 > [docs/roadmap.md](./docs/roadmap.md)（需求状态）；硬约束与决策见 [docs/mainline.md](./docs/mainline.md)。
 > 一句话现状：host 半身（projects / tasks 两个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行 /
 > git / hook 引擎、`Config`）与 client 半身（左栏「工作台」「任务」两个入口：主页看板 / 创建 / 纳管 /
-> 项目工作台 / 设置页 / 任务看板 / 「插件」页配置卡片）均已落地，分别由 `scripts/probe-host.mjs` /
+> 项目工作台 / 功能图 / 设置页 / 任务看板 / 「插件」页配置卡片）均已落地，分别由 `scripts/probe-host.mjs` /
 > `scripts/probe-client.mjs` 覆盖，client 源码在 `src/client/**` 由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
 > 项目技能 [`.agents/skills/`](./.agents/skills/vibe-studio-plan/SKILL.md)（4 个：计划模式 + 开发循环三件套）继续有效。
 
@@ -19,7 +19,7 @@
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config`（`projectParent` v0.10.0；`autoDispatch` / `maxRunningSessions` v0.17.0） | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter；teardown 逐个 `capability.dispose?.()` |
-| `src/client/` | client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层）：`kernel/`（身份常量 · HTTP 信封 · 页面注册表 · 能力注册表 `capabilities`（含面板归属 `panel`）· 样式注入与基础块 `theme` · 通用组件 `ui`）+ `capabilities/projects/`（`constants` · `model`（含 v0.19.0 `project-status` 展示口径）· `viewmodel` · `view`（v0.19.0 `workspace-panel`：`WorkspacePanel` 单页 + v0.19.2 `WorkspaceSettingsPanel` 设置页）· `pages` 注册：home / create / adopt / workspace / settings）+ `capabilities/tasks/`（`constants` · `model` · `viewmodel` · `view` 看板 / 卡片 / 抽屉 / 筛选 / 派单条 · `pages` 注册任务页）+ `app.js` 组合根（工作台 / 任务两块座位的双注册 · 面板外壳 · 能力过滤 · 渲染分派 / `openSession` 注入） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
+| `src/client/` | client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层）：`kernel/`（身份常量 · HTTP 信封 · 页面注册表 · 能力注册表 `capabilities`（含面板归属 `panel`）· 样式注入与基础块 `theme` · 通用组件 `ui`）+ `capabilities/projects/`（`constants` · `model`（含 v0.19.0 `project-status` 展示口径）· `viewmodel` · `view`（v0.19.0 `workspace-panel`：`WorkspacePanel` 单页 + v0.19.2 `WorkspaceSettingsPanel` 设置页 + v0.23.1 `modules-panel`：功能图页）· `pages` 注册：home / create / adopt / workspace / modules / settings）+ `capabilities/tasks/`（`constants` · `model` · `viewmodel` · `view` 看板 / 卡片 / 抽屉 / 筛选 / 派单条 · `pages` 注册任务页）+ `app.js` 组合根（工作台 / 任务两块座位的双注册 · 面板外壳 · 能力过滤 · 渲染分派 / `openSession` 注入） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
 | `src/host/` | v0.15.0 起按能力纵切；v0.16.0 起第二个能力 `tasks`：`kernel/`（capability 注册表 · operations 注册表 · routes 挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` + `domainPathOf`）· config · paths · http · errors · session（会话桥：create + prompt + list + 事件订阅，v0.17.0 起由 R-11 交接泛化））+ `capabilities/projects/`（`index.js` 描述符（canonical 路由 + 旧 URL alias）· `controller/`（handlers · operations · session-handover（薄封装，投递走 kernel 会话桥））· `model/`（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git · status（v0.19.0 状态库只读）· todos（v0.19.0 待办聚合）· modules（v0.23.0 项目功能台账 + 只读覆盖率）））+ `capabilities/tasks/`（`index.js` 9 条 canonical 路由 + 调度器装配 · `controller/`（handlers · operations · dispatcher · tracker）· `model/`（task · task-brief · task-store · activity）） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配（[`docs/structure.md`](./docs/structure.md) §3） |
 | `src/assets/` | 内容资产：`templates/dsh-plugin/` + `templates/obsidian-plugin/`（v0.8.0，均带 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（v0.9.0；v0.19.0 起含内置 `project-status`：维护 `.vibe-studio/status.json`；v0.23.0 起含 `project-modules`：维护 `.vibe-studio/modules.json`——两个技能都适用两个模板） | **非代码**：只放模板与技能文本；随插件分发（`files` 已含 `src/assets/**`）；校验逻辑在引擎，不写在这里（INV-1） |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 从 `src/client/**` 零依赖拼装（v0.6.0 起）；**不手写**，产物随源码提交 |
@@ -83,7 +83,8 @@
    probe-client 覆盖 client 注册契约（main.key = panellist.id）/ 信封解析与错误码 / 空态判定 / 缺服务降级，
    并用假 React + 极简 hook 运行器渲染面板，断言卡片 / 空态 / 错误态 / 最近项目标记与完成提示，
    以及创建子页 / 纳管子页 / 项目工作台全流程（工作台含点卡进工作台单页、状态库三态、待办清单、
-   技能补齐预填、设置页「补齐差异」（刷新 / 返回 / 转纳管 / 无项目提示且不发请求）、plan=null 与读取失败降级），以及任务看板（工作台 / 任务双面板座位 / 单能力隐藏导航 / 5 列看板 / 列内新建 / 移动 / 409 冲突 / 软删除恢复 / 详情抽屉 / 读失败重试），
+   技能补齐预填、设置页「补齐差异」（刷新 / 返回 / 转纳管 / 无项目提示且不发请求）、plan=null 与读取失败降级、
+   功能图页（分栏 / 能力分组 / role 排序 / 被依赖计数 / 点卡详情 / 未覆盖清单 / 可能过期 / 未初始化 / 坏台账 / 返回），以及任务看板（工作台 / 任务双面板座位 / 单能力隐藏导航 / 5 列看板 / 列内新建 / 移动 / 409 冲突 / 软删除恢复 / 详情抽屉 / 读失败重试），
    以及派单展示与交互（派单条 / 暂停 / 已派单 / 交给 DSH / 会话打开 / 5s 轮询与 `document.hidden`）；check-docs 校验九件事：
    **文档↔源码配对**（改了源码 / 装配面却没同步 README 或 `docs/` 即失败）、**索引覆盖**
    （`docs/*.md` 必须登记在 `docs/README.md` 索引里）、**相对链接不悬空**（索引与顶层文档里的

@@ -255,8 +255,18 @@ function WorkspacePanel(props) {
     body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取项目工作台…')
   } else {
     const todoCount = detail.todos.items.length
+    const modules = modulesOfDetail(detail)
+    const modulesSummary = modulesSummaryOf(modules)
     body = h('div', null,
       workspaceBarsOf(detail, failure),
+      h('div', { className: 'vibe-ws-actions' },
+        h('button', {
+          type: 'button',
+          className: buttonClass('secondary'),
+          onClick: props.onModules,
+          'data-vibe-open-modules': modules === null ? 'empty' : 'ready',
+        }, h(Icon, { name: 'graph' }), modulesSummary === '' ? '功能图（未登记）' : '功能图 · ' + modulesSummary),
+      ),
       h('div', { className: 'vibe-workspace-grid', 'data-vibe-workspace-panel': 'overview' },
         h(StatusBlock, {
           status: detail.status,

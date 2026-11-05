@@ -175,6 +175,13 @@
     {
       "query": "项目里的功能图和覆盖率数据是从哪读的、怎么算的",
       "expect": [
+        "project-module-graph",
+        "projects-workspace"
+      ]
+    },
+    {
+      "query": "覆盖率是怎么算出来的，扫哪些目录、跳过什么、有没有上限",
+      "expect": [
         "project-module-graph"
       ]
     }

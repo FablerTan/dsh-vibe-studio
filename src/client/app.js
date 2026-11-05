@@ -136,6 +136,10 @@ function StudioPanel() {
   const backToWorkspace = useCallback(() => {
     setPage(PAGE_WORKSPACE)
   }, [])
+  // v0.23.0（R-29 段二）：工作台 →「功能图」页（复用同一份 detail，不重复请求）。
+  const goModules = useCallback(() => {
+    setPage(PAGE_MODULES)
+  }, [])
 
   // 工作台「去纳管子页补齐 / 补齐技能」：只预填路径（与技能）并切页，真正的预览 / 写盘仍由纳管子页承担（INV-5）。
   const goAdoptFor = useCallback((path, skillIds) => {
@@ -179,6 +183,7 @@ function StudioPanel() {
     onRescan: reload,
     onAdoptFor: goAdoptFor,
     onBackWorkspace: backToWorkspace,
+    onModules: goModules,
   }
   const content = renderPage(page, pageProps)
     ?? h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openWorkspace })
@@ -424,6 +429,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     PAGE_ADOPT,
     PAGE_WORKSPACE,
     PAGE_SETTINGS,
+    PAGE_MODULES,
     STATUS_SKILL_ID,
     // client kernel 页面注册表（R-21）：能力注册 / 渲染 / 默认页
     registerPage,
@@ -542,6 +548,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     StudioPanel,
     DashboardPanel,
     WorkspacePanel,
+    ModulesPanel,
     WorkspaceSettingsPanel,
     CreatePanel,
     AdoptPanel,

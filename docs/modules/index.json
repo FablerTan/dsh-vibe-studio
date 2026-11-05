@@ -375,7 +375,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要读项目功能台账 .vibe-studio/modules.json，或算「有多少代码文件还没归到功能单元」时",
+      "whenToUse": "要读项目功能台账 .vibe-studio/modules.json，或排查覆盖率扫描（扫哪些目录、跳过什么、上限多少、符号链接）时",
       "entry": "src/host/capabilities/projects/model/modules.js",
       "owns": [
         "src/host/capabilities/projects/model/modules.js"
@@ -396,6 +396,9 @@
         "功能台账",
         "模块清单",
         "覆盖率",
+        "扫描",
+        "目录",
+        "上限",
         "modules.json",
         "依赖关系",
         "功能图"
@@ -593,7 +596,7 @@
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.19.2",
+      "updatedIn": "0.23.1",
       "keywords": [
         "组件",
         "按钮",
@@ -601,7 +604,9 @@
         "徽标",
         "表单控件",
         "提示条",
-        "设置按钮"
+        "设置按钮",
+        "图标",
+        "graph"
       ]
     },
     {
@@ -819,12 +824,13 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要做项目详情 / 工作台（状态库健康度、待办清单、设置页只读差异）的读取与展示口径时",
+      "whenToUse": "要做项目详情 / 工作台（状态库健康度、待办清单、设置页只读差异、功能图分组与覆盖率展示口径）时",
       "entry": "src/client/capabilities/projects/model/project-detail.js",
       "owns": [
         "src/client/capabilities/projects/model/project-detail.js",
         "src/client/capabilities/projects/model/project-status.js",
-        "src/client/capabilities/projects/viewmodel/use-project-detail.js"
+        "src/client/capabilities/projects/viewmodel/use-project-detail.js",
+        "src/client/capabilities/projects/model/project-modules.js"
       ],
       "exports": [
         "normalizeProjectDetail",
@@ -833,7 +839,13 @@
         "normalizeProjectTodos",
         "statusHealthMeta",
         "todoTextOf",
-        "useProjectDetail"
+        "useProjectDetail",
+        "modulesGroupsOf",
+        "modulesStatsTextOf",
+        "modulesCoverageTextOf",
+        "modulesFreshnessOf",
+        "modulesSummaryOf",
+        "modulesDependentsOf"
       ],
       "dependsOn": [
         "client-api"
@@ -843,7 +855,7 @@
         "INV-1",
         "INV-2"
       ],
-      "updatedIn": "0.19.0",
+      "updatedIn": "0.23.1",
       "keywords": [
         "详情",
         "工作台",
@@ -851,7 +863,10 @@
         "待办",
         "健康度",
         "设置页",
-        "差异"
+        "差异",
+        "功能图",
+        "覆盖率",
+        "模块分组"
       ]
     },
     {
@@ -886,7 +901,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改项目相关界面的布局 / 文案 / 交互呈现，或调本项目样式块（配色 / 类名）时",
+      "whenToUse": "要改项目相关界面的布局 / 文案 / 交互呈现（含功能图页的分栏 / 卡片 / 选中详情），或调本项目样式块时",
       "entry": "src/client/capabilities/projects/view/workspace-panel.js",
       "owns": [
         "src/client/capabilities/projects/view/*.js"
@@ -910,7 +925,8 @@
         "样式块",
         "css",
         "vibe-"
-      ]
+      ],
+      "updatedIn": "0.23.1"
     },
     {
       "id": "tasks-client-pages",

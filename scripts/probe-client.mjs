@@ -2387,14 +2387,222 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   globalThis.fetch = originalFetch
 }
 
+console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
+{
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const internals = view.__internals
+  const h = harness.runtime.createElement
+
+  const modulesPayloadOf = (patch) => ({
+    schema: 1,
+    revision: 3,
+    updatedAt: '2026-11-05T09:30:00.000Z',
+    units: [
+      {
+        id: 'kernel-contract',
+        whenToUse: '要注册新能力或统一错误信封时',
+        capability: 'kernel',
+        kind: 'kernel',
+        role: 'entry',
+        level: 'full',
+        side: 'host',
+        exports: ['mountRoutes'],
+        dependsOn: [],
+        guard: '缺服务静默返回',
+        constraints: ['INV-3'],
+        keywords: ['路由'],
+      },
+      {
+        id: 'task-store',
+        whenToUse: '要建 / 改 / 移任务时',
+        capability: 'tasks',
+        kind: 'model',
+        role: 'service',
+        level: 'full',
+        side: 'host',
+        exports: ['readTasks'],
+        dependsOn: ['kernel-contract'],
+        guard: '坏文件下次写入前备份',
+        constraints: ['INV-10'],
+        keywords: ['任务库'],
+      },
+      {
+        id: 'tasks-views',
+        whenToUse: '要改任务看板界面时',
+        capability: 'tasks',
+        kind: 'view',
+        role: 'ui',
+        level: 'stub',
+        side: 'client',
+      },
+    ],
+    stats: { units: 3, full: 2, stub: 1, edges: 1 },
+    coverage: { scanned: 4, covered: 2, ratio: 0.5, uncovered: ['src/orphan.js', 'src/dead.js'], uncoveredTotal: 2, truncated: false, skippedLinks: 0 },
+    warnings: ['unit-x 依赖了未知单元：ghost'],
+    ...patch,
+  })
+  const detailOf = (patch) => ({
+    path: '/tmp/vibe-projects/demo-plugin',
+    dirName: 'demo-plugin',
+    managed: true,
+    manifest: {
+      schema: 1,
+      id: 'demo-plugin',
+      displayName: '演示插件',
+      template: 'dsh-plugin',
+      skills: ['project-guide'],
+      git: { enabled: true, hooks: [] },
+      createdAt: '2026-11-04T00:00:00.000Z',
+    },
+    manifestError: '',
+    status: null,
+    statusError: '',
+    todos: { items: [], counts: { review: 0, ready: 0, decision: 0, diff: 0 } },
+    todosError: '',
+    modules: modulesPayloadOf(),
+    modulesError: '',
+    plan: null,
+    warning: '',
+    ...patch,
+  })
+  const sourceOf = (detail) => ({
+    path: detail.path,
+    state: { path: detail.path, phase: 'ready', detail, error: null },
+    reload: () => {},
+  })
+  const mountModules = async (detail, extra = {}) => {
+    const props = { detail: sourceOf(detail), onBack: extra.onBack ?? (() => {}), nowMs: extra.nowMs }
+    return flatten(await settle(harness, () => harness.render(h(internals.ModulesPanel, props))))
+  }
+
+  // 1) 正常态：统计 / 覆盖率 / 新鲜度。
+  let nodes = await mountModules(detailOf())
+  let text = textOf(nodes)
+  assert.equal(titleOf(nodes), '功能图')
+  assert.ok(text.includes('3 个单元'), text)
+  assert.ok(text.includes('依赖 1 条'))
+  assert.ok(text.includes('1 个 stub'))
+  assert.ok(text.includes('覆盖率 50%（2/4 文件）'))
+  assert.ok(text.includes('未登记 2 个'))
+  assert.ok(text.includes('今天更新'), '应有新鲜度文案：' + text)
+  assert.equal(
+    nodes.some((node) => node.props !== undefined && node.props['data-vibe-modules-stale'] === 'false'),
+    true,
+  )
+  ok('功能图正常态：统计条（单元 / 依赖 / stub）+ 覆盖率（百分比 / 未登记数）+ 新鲜度')
+
+  // 2) 分栏与能力分组：host / client 两栏，kernel / tasks 分组。
+  const sides = nodes
+    .filter((node) => node.props !== undefined && node.props['data-vibe-mod-side'] !== undefined)
+    .map((node) => node.props['data-vibe-mod-side'])
+  assert.deepEqual(sides, ['host', 'client'])
+  const caps = nodes
+    .filter((node) => node.props !== undefined && node.props['data-vibe-mod-cap'] !== undefined)
+    .map((node) => node.props['data-vibe-mod-cap'])
+  assert.deepEqual(caps, ['kernel', 'tasks', 'tasks'])
+  ok('功能图分栏：按 side（host → client）分栏、栏内按 capability 分组')
+
+  // 3) role 排序 + 卡片内容 + 被依赖计数。
+  const cardIds = nodes
+    .filter((node) => node.props !== undefined && node.props['data-vibe-mod'] !== undefined)
+    .map((node) => node.props['data-vibe-mod'])
+  assert.deepEqual(cardIds, ['kernel-contract', 'task-store', 'tasks-views'])
+  assert.ok(text.includes('被依赖 1'), '被 kernel-contract 依赖一次应显示「被依赖 1」')
+  assert.ok(text.includes('要注册新能力或统一错误信封时'))
+  ok('功能图卡片：role 排序（entry → service → ui）、显示 whenToUse 与被依赖计数')
+
+  // 4) 点卡片 → 选中详情（guard / 硬约束 / 导出）。
+  nodes.find((node) => node.props !== undefined && node.props['data-vibe-mod'] === 'task-store').props.onClick()
+  nodes = flatten(await settleAfter(harness, () => harness.render(h(internals.ModulesPanel, {
+    detail: sourceOf(detailOf()),
+    onBack: () => {},
+  })), 0))
+  text = textOf(nodes)
+  assert.ok(text.includes('坏文件下次写入前备份'), '详情应显示 guard')
+  assert.ok(text.includes('INV-10'))
+  assert.ok(text.includes('kernel-contract'), '详情应显示依赖')
+  assert.equal(
+    nodes.some((node) => node.props !== undefined && node.props['data-vibe-mod'] === 'task-store' && node.props['data-active'] === 'true'),
+    true,
+  )
+  ok('点单元卡 → 选中态 + 详情（降级边界 / 硬约束 / 依赖 / 导出）')
+
+  // 5) 未覆盖清单与台账小问题。
+  assert.ok(text.includes('src/orphan.js'))
+  assert.ok(text.includes('还没归到任何功能单元的文件'))
+  assert.ok(text.includes('ghost'), '应显示 dependsOn 悬空提示')
+  ok('未覆盖文件清单与台账警告都渲染出来（覆盖率只提示、不判定）')
+
+  // 6) 可能过期：updatedAt 很旧时给提示。
+  const staleNodes = await mountModules(
+    detailOf({ modules: modulesPayloadOf({ updatedAt: '2020-01-01T00:00:00.000Z' }) }),
+  )
+  const staleText = textOf(staleNodes)
+  assert.ok(staleText.includes('可能过期'), staleText)
+  assert.equal(
+    staleNodes.some((node) => node.props !== undefined && node.props['data-vibe-modules-stale'] === 'true'),
+    true,
+  )
+  ok('功能台账超过 14 天未更新 → 标「可能过期」（与状态库同口径）')
+
+  // 7) 未初始化：教用户跑技能，不给错误。
+  const emptyNodes = await mountModules(detailOf({ modules: null, modulesError: '' }))
+  const emptyText = textOf(emptyNodes)
+  assert.ok(emptyText.includes('还没有功能台账'))
+  assert.ok(emptyText.includes('project-modules'))
+  assert.equal(emptyNodes.some((node) => node.props !== undefined && node.props['data-vibe-modules-error'] !== undefined), false)
+  ok('未初始化：显示「还没有功能台账」+ 技能名，不报错')
+
+  // 8) 坏文件：只显示 modulesError + 修法，页面其余照常。
+  const errorNodes = await mountModules(detailOf({ modules: null, modulesError: '功能台账不是合法 JSON。' }))
+  const errorText = textOf(errorNodes)
+  assert.ok(errorText.includes('功能台账读不出来'))
+  assert.ok(errorText.includes('不是合法 JSON'))
+  assert.ok(errorText.includes('刷新'))
+  ok('坏功能台账：只给 modulesError 与修法，不白屏（INV-3）')
+
+  // 9) 返回按钮接到 onBack。
+  let backed = 0
+  const backNodes = await mountModules(detailOf(), { onBack: () => { backed += 1 } })
+  buttonByLabel(backNodes, '返回工作台').props.onClick()
+  assert.equal(backed, 1)
+  ok('功能图「返回工作台」接 onBack（回到工作台，不新开面板座位）')
+
+  // 10) 工作台入口按钮两种态。
+  const wsProps = (modules) => ({
+    detail: sourceOf(detailOf({ modules })),
+    templates: [],
+    onBack: () => {},
+    onAdopt: () => {},
+    onModules: () => {},
+  })
+  let opened = 0
+  const wsReady = flatten(await settle(harness, () => harness.render(h(internals.WorkspacePanel, {
+    ...wsProps(modulesPayloadOf()),
+    onModules: () => { opened += 1 },
+  }))))
+  const readyButton = wsReady.find((node) => node.props !== undefined && node.props['data-vibe-open-modules'] === 'ready')
+  assert.ok(readyButton !== undefined, '有台账时工作台应有「功能图」入口')
+  assert.equal(typeof readyButton.props.onClick, 'function')
+  readyButton.props.onClick()
+  assert.equal(opened, 1, '点「功能图」应切到功能图页')
+  assert.ok(textOf(wsReady).includes('功能图 · 3 个单元'))
+  const wsEmpty = flatten(await settle(harness, () => harness.render(h(internals.WorkspacePanel, wsProps(null)))))
+  const emptyButton = wsEmpty.find((node) => node.props !== undefined && node.props['data-vibe-open-modules'] === 'empty')
+  assert.ok(emptyButton !== undefined)
+  assert.ok(textOf(wsEmpty).includes('功能图（未登记）'))
+  ok('工作台入口两种态：有台账显示「功能图 · N 个单元 · 覆盖率」，未登记显示「功能图（未登记）」')
+}
+
 console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')
 {
   const harness = createRuntime()
   const view = definition.factory(() => harness.runtime)
   const internals = view.__internals
 
-  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'home', 'settings', 'tasks', 'workspace'])
-  ok('projects / tasks 两个能力把六页注册进 kernel（home / create / adopt / workspace / settings / tasks）')
+  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'home', 'modules', 'settings', 'tasks', 'workspace'])
+  ok('projects / tasks 两个能力把七页注册进 kernel（home / create / adopt / workspace / modules / settings / tasks）')
 
   internals.registerPage({ id: 'probe-page', render: () => 'probe-render' })
   internals.setDefaultPage('probe-page')

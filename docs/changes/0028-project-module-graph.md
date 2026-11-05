@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-05
 approved: 2026-11-05    # 用户「开始实现吧」；路径已按 Q1 = B / Q2 = A / Q3 = A 选定
 scope: src/host/capabilities/projects/model/modules.js（新增）, src/host/capabilities/projects/controller/operations.js, src/client/capabilities/projects/{constants,pages}.js, src/client/capabilities/projects/model/project-modules.js（新增）, src/client/capabilities/projects/view/{modules-panel.js（新增）,workspace-panel.js,theme.js}, src/assets/skills/{catalog.json,project-modules/SKILL.md（新增）}, scripts/probe-{host,client}.mjs, docs
@@ -233,5 +233,22 @@ node scripts/probe-client.mjs   # client 断言增加（见下表）
 **过程中修掉的真 bug**：`owns` 的 `dir/**` 匹配把 `pattern.slice(0, -2)` 当成前缀，算出 `src/tasks//`，
 导致通配形同失效——被覆盖率断言（`covered 2` 实测 1）当场抓住并修正为 `slice(0, -3)`。
 
-**段二未做**：`project-modules.js`（client model）/ `modules-panel.js`（功能图页）/ 页面注册与工作台入口 /
-样式块 / client 断言 / 本提案 §6 段二各行。
+**段二已完成**（2026-11-05 · 版本 **v0.23.1** · 渲染）
+
+| 文件 | 结果 |
+|---|---|
+| `src/client/capabilities/projects/model/project-modules.js` | 新增：展示口径（分栏 → 能力分组 → role 排序、统计 / 覆盖率 / 新鲜度文案、被依赖计数、徽标） |
+| `src/client/capabilities/projects/view/modules-panel.js` | 新增：功能图页（统计条 / 分栏 / 单元卡 / 选中详情 / 未覆盖清单 / 台账警告 / 三态） |
+| `src/client/capabilities/projects/{constants,pages}.js` | 页面 id `modules` + 注册（能力 pages 从 5 → 6） |
+| `src/client/capabilities/projects/view/workspace-panel.js` | 工作台主页「功能图 · N 个单元 · 覆盖率 X%」入口（未登记时显示「功能图（未登记）」） |
+| `src/client/app.js` | `goModules` 切页 + `onModules` 注入 + `__internals` 导出 `ModulesPanel` |
+| `src/client/kernel/ui.js` | 新增 `graph` 图标（非破坏：新增一个 name 分支） |
+| `src/client/capabilities/projects/view/theme.js` | 追加 `vibe-mod-*` 样式块（DSH 令牌，无写死颜色） |
+| `scripts/probe-client.mjs` | 新增第 21.5 节 10 条断言（146 → **156**）；页面注册表断言补 `modules` |
+
+**检索自测的一个真实反馈**：把「功能图 / 覆盖率」写进 client 条目的 whenToUse 后，
+原先只认 host 条目的用例命中率下降——说明两个条目语义上都在覆盖它。处理方式是
+**把这条的 expect 补全为两条都算对**，同时**另加一条只认 host 的精确用例**（覆盖率怎么算 / 扫哪些目录），
+而不是把用例删掉或降基线。顺带又暴露出 `project-module-graph.whenToUse` 缺「扫描 / 目录 / 上限」等真实说法，已补。
+
+**遗留（不属于本提案）**：`detail` 字段只展示文字、不加载 md 内容；段三（搜索 / 只看 full）未做。

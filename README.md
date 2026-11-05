@@ -24,7 +24,11 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   点卡片进**单页工作台**——上排「项目状态（AI 维护的状态库）」+「插件事实（manifest）」两栏，
   下面是 **host 聚合的待办清单**（任务待复核 / 就绪 + 差异待补 + 未决决策，带来源与去处提示，直接可见）；
   **补齐差异**在面板左下角「设置」打开的设置页里（文件树 + 转纳管）。状态库是项目内 `.vibe-studio/status.json`，
-  由技能 `project-status` 维护、插件只读；结构 / 流程可视化属后续阶段。
+  由技能 `project-status` 维护、插件只读。
+- **功能图**（v0.23.0 / v0.23.1 已落地，`R-29`，[提案 0028](docs/changes/0028-project-module-graph.md)）：工作台里点「功能图」进二级页，
+  **只读**渲染项目内 `.vibe-studio/modules.json`（由技能 `project-modules` 维护）——按 host / client 分栏、
+  按能力分组，卡片写「什么时候用 + 被依赖 N」，点开看降级边界 / 硬约束 / 依赖 / 导出；
+  顶部还有**覆盖率**（有多少代码文件还没归到任何功能单元）与新鲜度提示。没有台账时教你跑哪个技能。
 - **任务看板**（v0.16.0 已落地，R-22；v0.16.1 看板拉满高度、v0.16.2 卡片拖拽改状态；v0.18.0 起改为**独立左栏入口**）：
   5 默认列 / 整卡拖拽换列 / 页内抽屉 / 筛选 / 软删除与恢复 / 活动审计；任务落本机 `tasks.v1.json`，不写项目 manifest。
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
@@ -310,6 +314,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.23.1**（2026-11-05）：**项目功能图 · 段二（渲染）**（[0028](docs/changes/0028-project-module-graph.md)，
+  `R-29` 后半，至此 `R-29` 完成）。工作台主页新增「功能图 · N 个单元 · 覆盖率 X%」入口 → 二级页 `modules`：
+  按 **side（host → client）→ capability** 分栏分组、组内按 `role` 排序（entry / service 在前，ui 在后）；
+  单元卡显示 `whenToUse` + 徽标（角色 / stub）+ **被依赖 N**（不画连线，提案 Q2 = A）；点卡看降级边界 /
+  硬约束 / 依赖 / 导出。顶部统计条（单元 / 依赖 / stub）+ **覆盖率** + 新鲜度（超 14 天标「可能过期」，
+  与状态库同口径）；页尾列**未覆盖文件**与台账小问题（`dependsOn` 悬空等）。
+  三态齐全：未初始化（教跑技能 `project-modules`，不报错）/ 坏文件（只给 `modulesError` + 修法）/
+  正常；读取失败与工作台共用同一套错误态。`kernel/ui.js` 新增 `graph` 图标。client 探针 146 → **156** 断言；
+  **实机需重启该 profile 的 GUI** 才能看到功能图页。
 - **v0.23.0**（2026-11-05）：**项目功能图 · 段一（数据面 + 内容资产技能）**（[0028](docs/changes/0028-project-module-graph.md)，
   `R-29` 前半）。项目内新增 `.vibe-studio/modules.json`（`schema: 1`：功能单元 / `whenToUse` / 依赖 / `owns`），
   由技能 **`project-modules`** 维护、**插件只读**（D30 同模式，两个模板都适用）；`GET /projects/item`

@@ -34,7 +34,7 @@ const CASES = 'docs/modules/retrieval.json'
  * 检索质量基线（棘轮）：**只许上升**。
  * 降了就是台账的 `whenToUse` / `keywords` 被改坏了；要么改回来，要么按新基线重新测并说明理由。
  */
-const BASELINE = { hit1: 25, hit3: 25 }
+const BASELINE = { hit1: 26, hit3: 26 }
 
 /** 字段权重：whenToUse 是检索主键，exports 只作辅助（多数条目还没核 exports）。 */
 const FIELD_WEIGHT = { whenToUse: 1.6, keywords: 1, exports: 0.6, id: 0.8 }

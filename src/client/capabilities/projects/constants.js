@@ -14,6 +14,9 @@ const PAGE_WORKSPACE = 'workspace'
 /** 工作台的设置页（v0.19.2 起：面板左下角「设置」按钮打开；项目级低频内容放这里，例如只读补齐差异）。 */
 const PAGE_SETTINGS = 'settings'
 
+/** 功能图页（v0.23.0 / R-29 段二）：只读渲染项目内 `.vibe-studio/modules.json`。 */
+const PAGE_MODULES = 'modules'
+
 /** 项目状态库技能 id（内容资产；工作台据此判断「技能未安装」并给出补齐入口）。 */
 const STATUS_SKILL_ID = 'project-status'
 

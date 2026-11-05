@@ -48,6 +48,14 @@ const PROJECT_PAGES = [
     }),
   },
   {
+    // v0.23.0（R-29 段二）：功能图页——只读渲染项目内 `.vibe-studio/modules.json`（无依赖连线）。
+    id: PAGE_MODULES,
+    render: (props) => h(ModulesPanel, {
+      detail: props.detail,
+      onBack: props.onBackWorkspace,
+    }),
+  },
+  {
     // v0.19.2（R-28 修正）：面板左下角「设置」打开的设置页；项目级低频内容（补齐差异）放这里。
     id: PAGE_SETTINGS,
     render: (props) => h(WorkspaceSettingsPanel, {
@@ -70,5 +78,5 @@ registerCapability({
   order: 10,
   panel: PANEL_KEY,
   home: PAGE_HOME,
-  pages: [PAGE_HOME, PAGE_CREATE, PAGE_ADOPT, PAGE_WORKSPACE, PAGE_SETTINGS],
+  pages: [PAGE_HOME, PAGE_CREATE, PAGE_ADOPT, PAGE_WORKSPACE, PAGE_MODULES, PAGE_SETTINGS],
 })
