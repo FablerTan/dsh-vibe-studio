@@ -37,6 +37,7 @@
 | `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施 |
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
+| `docs/capability-architecture.md` | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿） | 新增能力、拆包、定接口前；P0 提案获批后先回写 `docs/structure.md` 再改代码 |
 | `.agents/skills/` | **项目技能**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现） | 触发语 / 硬边界见 `SKILL.md`；技能只放工作约定，不承载实现 |
 | `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs`（54 项断言）+ `probe-client.mjs`（94 项断言）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
 | `package.json` | 包元数据与装配面 | `main` 指向 `src/`、`exports["./client"]` 指向 `lib/client.js`；`dsh.bundle.patch` + `dsh.client`；`peerDependencies` 声明宿主提供的 `@deepseek-ai/schemastery`（配置 schema，D21）；`scripts.check` 是闸门 |
@@ -58,6 +59,7 @@
 | 有哪些能力要做、到哪一步 | [`docs/roadmap.md`](./docs/roadmap.md) | 接需求、排顺序时 |
 | 改运行行为的提案流程与模板 | [`docs/changes/`](./docs/changes/README.md) | 动手改功能 / BUG 前 |
 | 目录布局 / 分层与依赖方向 / 迁移路线 | [`docs/structure.md`](./docs/structure.md) | 新增文件、拆目录、接构建链前 |
+| 多能力架构规划 / 拆分阈值 / 迁移阶段 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 新增能力、拆包、定接口前 |
 | 计划模式（只讨论 / 调研 / 写文档） | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 需求讨论、方案对比、写提案前 |
 | 机制细节 / 设计取舍 / 已知问题 | `docs/`（一文档一主题，kebab-case） | 读写机制、改行为前 |
 | 入口与硬性纪律 | 本文件 | 动手前 |

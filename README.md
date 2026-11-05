@@ -52,6 +52,11 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   host 自动建会话并投递结构化交接，成功后客户端自动跳转到该会话。
 
 完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）、创建子页（v0.6.0）、纳管子页（v0.7.0）、会话交接（v0.12.0）、项目详情子页（v0.13.0）与入口合并 / 设置占位（v0.14.0）已落地。
+
+> **后续多能力（2026-11-05 规划）**：任务看板（R-22，第一个新能力）、外部信息监测 → 提案（R-23）、
+> 素材库与图片加工（R-24）、局域网 / 手机网关（R-25）的边界与解耦方案见
+> [`docs/capability-architecture.md`](./docs/capability-architecture.md)；先做内核接缝（R-21），不预防性拆包。
+
 **为什么叫 studio**：工作台是容器，初始化只是其中一项能力，后续能力在同一入口扩展，
 不再改插件名 / 包名 / 路由前缀；agent 工具保持 `project_init`。
 
@@ -228,6 +233,7 @@ dsh-vibe-studio/
 │   ├── roadmap.md        # 需求账本（当前状态 / 需求池 / 非目标）
 │   ├── structure.md      # 结构约束单一来源（目录 / 分层 / 产物边界 / 迁移）
 │   ├── product-vision.md # 产品愿景（初步设想）：四页结构 / 执行模型 / 数据锚点
+│   ├── capability-architecture.md # 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
@@ -238,7 +244,7 @@ dsh-vibe-studio/
 └── .gitignore
 ```
 
-尚未落地：项目详情页的结构 / 流程可视化（R-12 候选）、
+尚未落地：多能力内核接缝与后续能力（R-21 ~ R-25，见 [`docs/capability-architecture.md`](./docs/capability-architecture.md)）、项目详情页的结构 / 流程可视化（R-12 候选）、
 Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
 [`docs/structure.md`](./docs/structure.md) §7）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
@@ -252,6 +258,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/changes/`](./docs/changes/README.md) | 变更提案流程：改运行行为前先写（≥ 2 条路径对比）+ 模板 + 状态机 |
 | [`docs/structure.md`](./docs/structure.md) | 目录布局、分层与依赖方向（MVVM / MVC）、产物边界、迁移路线、自检 |
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
+| [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
 | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能：只讨论 / 调研 / 写文档，不写实现 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |

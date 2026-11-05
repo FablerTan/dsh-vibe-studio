@@ -14,6 +14,7 @@
 | [changes/](changes/README.md) | **变更提案**：改运行行为前先写（含 ≥ 2 条实现路径对比），用户选路后再执行；含模板与编号索引 |
 | [structure.md](structure.md) | 项目结构：目录职责、分层与单向依赖（MVVM / MVC）、产物边界、迁移路线（**架构口径的唯一来源**） |
 | [product-vision.md](product-vision.md) | **产品愿景（初步设想，可删减）**：四页结构（主页 / 创建 / 纳管 / 详情）、执行模型、数据锚点、术语与限制 |
+| [capability-architecture.md](capability-architecture.md) | **多能力架构规划**：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿；第一个新能力 = 任务看板，落地前按 INV-9 写提案） |
 | [../AGENTS.md](../AGENTS.md) | 入口与硬性纪律：各目录用途、文档在哪、验收命令（动手前必读） |
 
 > 结构图：当前以 [structure.md](structure.md) §2 的目录树与 §3 的依赖方向为准，**不另维护图形文件**；
@@ -44,6 +45,7 @@
 | 第一次接手 / 决定「往哪写代码」 | [structure.md](structure.md) → [mainline.md](mainline.md) |
 | 要加功能 / 改交互 | [mainline.md](mainline.md) §2（INV）+ §3（推进顺序）→ [roadmap.md](roadmap.md) |
 | 想知道插件最终长什么样 | [product-vision.md](product-vision.md)（初步设想）→ [roadmap.md](roadmap.md) 看落到哪一步 |
+| 想知道后续能力怎么规划、什么时候拆包 | [capability-architecture.md](capability-architecture.md) → [roadmap.md](roadmap.md) |
 | 要改运行行为（功能 / BUG / 优化） | [roadmap.md](roadmap.md) 登记 → [changes/template.md](changes/template.md) 写提案 |
 | 进入计划模式（只讨论 / 调研 / 写文档，不写实现） | [../.agents/skills/vibe-studio-plan/SKILL.md](../.agents/skills/vibe-studio-plan/SKILL.md) |
 | 验收 / 提交前 | [AGENTS.md](../AGENTS.md) §3（`pnpm check` 与结构抽查） |
