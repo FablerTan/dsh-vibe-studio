@@ -96,6 +96,13 @@ B（含拖拽与自定义列）/ C（只读聚合）/ D（宿主 `ctx.storageDom
 列作为放置目标并高亮，drop 复用既有 `move`（带 revision / 409 重拉）；抽屉里的「状态」下拉保留为键盘入口；
 纯 client 交互变更，host / 存储 / 路由零改动；client 探针 123 → 124 项。
 
+2026-11-05 用户讨论「后续如何把任务转交给 DSH 实现」，提出自动派单设想：插件监测「就绪 / 进行中」，
+正在运行的会话数未超过设定值（默认 3）时自动把就绪任务交给新会话、任务转「进行中」，执行完毕转「待复核」
+由人工确认。→ 登记 `R-26` 并写 [0020](0020-task-auto-dispatch.md)（路径 A：host 调度器，
+`api-session/status` + `session/event` 事件为主、30s `list()` 对账兜底；`kernel/session.js` 由 R-11 交接泛化）；
+用户「按你默认的来」→ 选路径 A + §9 默认值（就绪队列 / 只数插件会话 / INV-5 加例外并记 D28 /
+首个 `turn/end` 即转待复核 / 自动派单默认开），提案置 **approved**，待实施为 v0.17.0。
+
 ## 命名与索引
 
 文件名 `NNNN-<kebab-slug>.md`，四位编号递增，不复用、不删除（被否也保留，状态改 `rejected`）。
@@ -122,6 +129,7 @@ B（含拖拽与自定义列）/ C（只读聚合）/ D（宿主 `ctx.storageDom
 | [0017](0017-task-board-p1.md) | 任务看板 P1（第一个新能力，`R-22`） | **done**（2026-11-05 用户「开始实施」，选路径 A + A1 + 默认值并实施 v0.16.0：host `capabilities/tasks`（7 条 canonical 路由 / 本地 JSON 分域存储 / 活动审计 / 软删除 / revision 冲突）+ kernel `domainPathOf` / 路径校验 / 错误码；client 任务看板（5 默认列 / 抽屉 / 软删）+ 壳内「项目 / 任务」导航 + kernel `capabilities` / `theme` / `ui` 共享层；host 61 → 73 / client 96 → 122 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8.4 验收） |
 | [0018](0018-task-board-fill-height.md) | 任务看板拉满可用高度（`R-22` 布局修正，v0.16.1） | **done**（2026-11-05 用户截图指定「把看板拉长到蓝框位置」，按豁免项选路径 A 直接实施 v0.16.1：任务页 flex 高度链、列等高、`vibe-board-col-body` 列内独立滚动；纯布局变更，host / projects 零改动；client 探针 122 → 123 项，`pnpm check` 全绿；实机待重启 GUI 后看效果） |
 | [0019](0019-task-drag-and-drop.md) | 任务卡拖拽改状态（`R-22` 交互修正，v0.16.2） | **done**（2026-11-05 用户截图指定「去掉状态下拉框、改成直接拖动修改状态」，按豁免项选路径 A 直接实施 v0.16.2：整卡原生 HTML5 拖拽、列放置高亮、drop 复用既有 move（revision / 409 重拉），抽屉状态下拉保留；纯 client 交互变更，host / 存储 / 路由零改动；client 探针 123 → 124 项，`pnpm check` 全绿；实机待重启 GUI 后验证手感） |
+| [0020](0020-task-auto-dispatch.md) | 任务自动派单与复核回流（`R-26`） | **approved**（2026-11-05 用户「按你默认的来」：选路径 A + 默认值——就绪队列 / 只数插件派单会话 / 并发默认 3 / 同项目互斥 / 首个 turn/end 转待复核 / 自动派单默认开 / INV-5 加例外并记 D28；待实施 v0.17.0） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

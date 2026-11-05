@@ -145,12 +145,14 @@
 | R-23 外部监测 → 提案                | GitHub issues / PR 先行；连接器 / 去重 / 重试 / 投递审计 / 提案与人工确认 / agent 调研 | R-22 | 未立项（待提案） |
 | R-24 素材库与图片加工                | 内容寻址账本 / recipe 缓存 / 后台 job / 加工 seam（client Canvas → host subprocess → 可选 WASM）/ 安全限制 | R-21 | 未立项（待提案） |
 | R-25 局域网 / 手机网关              | 独立信任域 / 第二 WebServer 或独立网关 / 设备配对 token / 窄 API / 独立薄 UI / Tailscale·LAN TLS 拓扑 | R-21 | 未立项（待提案；建议独立包 / 独立进程） |
+| R-26 任务自动派单与复核回流         | host 调度器（事件 + 轮询双通道）/ 就绪队列 / 并发上限（默认 3）/ 同项目互斥 / 自动转待复核 / 手动派单 / 看板派单条与暂停 / 会话桥提升到 kernel | R-22 | 提案已写：[0020](changes/0020-task-auto-dispatch.md)（approved；用户 2026-11-05「按你默认的来」选路径 A + 默认值；待实施） |
 
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。
-> 2026-11-05 起 `R-21 ~ R-25` 已登记但均未立项；阶段划分与拆分阈值见 [capability-architecture.md](capability-architecture.md) §6，
-> 其中 `R-21` 是 `R-22 ~ R-25` 的前置（提案 [0016](changes/0016-capability-kernel-p0.md) done，v0.15.0），`R-22` 已定为第一个新能力；
-> `R-22` 提案 [0017](changes/0017-task-board-p1.md) 已写（draft，等你选路，默认路径 A）。
+> 2026-11-05 起 `R-21 ~ R-26` 已登记；阶段划分与拆分阈值见 [capability-architecture.md](capability-architecture.md) §6，
+> 其中 `R-21` 是 `R-22 ~ R-26` 的前置（提案 [0016](changes/0016-capability-kernel-p0.md) done，v0.15.0），
+> `R-22` 是第一个新能力（[0017](changes/0017-task-board-p1.md) done，v0.16.0）；
+> `R-26` 提案 [0020](changes/0020-task-auto-dispatch.md) 已写并置 approved（用户 2026-11-05 选路径 A + 默认值，待实施）。
 > 2026-11-04 产品愿景确立后重排了需求池（三页结构 + 内容资产前置）：`R-1` 暂缓保留，
 > 新能力自 `R-2` 起编号；首个切片（R-2 / R-5 / R-6 / R-7）已按
 > [提案 0002](changes/0002-project-anchor-and-scaffold-engine.md) 路径 A 实施（v0.4.0），
@@ -197,6 +199,11 @@
 > 2026-11-05 用户截图指定「去掉任务卡上的状态下拉框，改成直接拖动修改状态」→ 按豁免项实施 **v0.16.2**
 > （[0019](changes/0019-task-drag-and-drop.md) 路径 A：整卡原生 HTML5 拖拽 + 列放置高亮，drop 复用既有 move；
 > client 探针 123 → 124；实机待用户重启 GUI 后验证拖拽手感）。
+> 2026-11-05 用户讨论「任务转交给 DSH 实现」→ 提出自动派单设想（监测就绪 / 进行中、并发默认 3、
+> 执行完转待复核）→ 登记 `R-26` 并写 [0020](changes/0020-task-auto-dispatch.md)（路径 A：host 调度器，
+> `api-session/status` + `session/event` 事件为主、30s 轮询对账兜底，`kernel/session.js` 由 R-11 交接泛化）；
+> 用户「按你默认的来」→ 选路径 A + 默认值（就绪队列 / 只数插件会话 / INV-5 加例外 / 首个 turn/end 转待复核 /
+> 自动派单默认开），提案置 approved，待实施为 v0.17.0。
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、
 创建完成后「打开目录」、自定义模板目录、

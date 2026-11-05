@@ -118,6 +118,12 @@ host 只用 `node:` 内置模块；`lib/` 必须自包含；确需新增依赖�
 且确认前必须展示将写入的路径清单与文件树；取消 = 立刻停止后续写盘（git 等外部命令经
 `ctx.subprocess` 终止），已写入的文件逐行列进日志交给用户处理。
 
+**INV-5 例外（2026-11-05，R-26 / [提案 0020](changes/0020-task-auto-dispatch.md)）：任务看板的自动派单与自动复核回流。**
+「就绪」列即派单队列：用户把任务拖进该列、或在「插件」页开启自动派单，即视为对**插件自有任务库**
+的持续授权；调度器可自行创建 DSH 会话、投递任务简报，并在轮次结束后推进 / 回填任务状态。
+该授权**不涉及用户项目目录**：派单不写盘、不跑脚手架、不创建目录；项目内的任何写盘仍需用户确认。
+关闭开关或暂停派单后，新任务不再自动派发。
+
 **INV-6 长任务不阻塞。**
 写盘任务走异步 job + `jobId` 轮询（进程内异步；git 等外部命令经 `ctx.subprocess`），日志逐行产出；
 轮询有界（内存里只保留最近 N 行 + 行号上限），同一时刻只允许一个写入任务；
@@ -161,6 +167,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
    禁用 / 卸载零残留（L3）；项目详情页元信息 ✅ v0.13.0（R-12，复用只读 `GET /project`，见 D24）；
    结构可视化、最近一次检查结果与状态记忆属于候选，不占号。
 5. **后续能力（v1 之后）**：任务看板 ✅ v0.16.0（R-22，[提案 0017](changes/0017-task-board-p1.md)，见 D27）；
+   任务自动派单与复核回流（R-26）提案 [0020](changes/0020-task-auto-dispatch.md) approved、待实施（见 D28）；
    外部监测 → 提案（R-23）、素材库与图片加工（R-24）、局域网 / 手机网关（R-25）待提案。
 
 完成定义（每个能力都适用）：功能可用 + 缺服务可降级 + 自动化与实机验收通过 +
@@ -197,6 +204,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D25 | **入口合并 + 面板左下角设置占位**：主页页头 / 空态只保留一个「新建项目」按钮，纳管能力改由创建子页 / 纳管子页页头的 `PageSwitch` 分段控件互达（两套向导本体不变，切换即重置对应向导）；「设置」按钮由组合根外壳 `StudioFrame`（`.vibe-shell` 撑满 main 列、`position: relative`）绝对定位在**工作台面板内容区左下角**，是滚动层之外的兄弟节点，四个子页常驻、不随内容滚动；**本版纯占位**：点击不打开内容、不读写配置、不新增路由，也不占任何宿主座位。 | 2026-11-05，R-20（[提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)）；理由：两个入口共用同一引擎，平级按钮让用户先判断「新建还是纳管」；设置位置由用户截图圈定（面板内容区左下角，不是应用左栏底部） |
 | D26 | **多能力纵切（kernel + capabilities，R-21 路径 B）**：host 侧 `kernel/`（能力 / operation 注册表、路由挂载、任务命名空间、存储路径、配置聚合、资产根、信封、错误）+ `capabilities/projects`；client 侧 `kernel/`（身份常量 / 信封 / 页面注册表）+ `capabilities/projects`（model / viewmodel / view / pages）。canonical 路由 `/dsh-vibe-studio/projects/...`（6 个 operation），**旧 5 条插件级 URL 作 alias 长期保留**；`jobId = <capability>:<action>-<uuid>`；按默认不做存储分域迁移 / 配置嵌套 / events·session 空模块（提案 §4.2.5）。 | 2026-11-05，R-21（[提案 0016](changes/0016-capability-kernel-p0.md)）；理由：R-22 起每加一个能力不再动路由表 / job 表 / 组合根 if/else，旧 URL 保兼容 |
 | D27 | **任务数据归属工作台本机库，状态组与列解耦（R-22）**：任务 CRUD 落 `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json`（schema 1，**不可重建**，与本机缓存不同），不写项目 manifest；状态组 `backlog / ready / in_progress / review / done / cancelled` 是语义，默认 5 列只是视图（不建 `BoardView`、不存 `columnId`）；删除为软删可恢复；任务 CRUD 是同步短写，**不进 job 表**（D7 只约束脚手架写盘 job）；外部来源只预留 `source + externalId` 唯一键（R-23 启用）。 | 2026-11-05，R-22（[提案 0017](changes/0017-task-board-p1.md)）；理由：先定 Task 契约，R-23 / R-24 只加字段、不改形状 |
+| D28 | **任务自动派单 = host 调度器（R-26）**：「就绪」列即队列，`maxRunningSessions`（默认 3）为并发上限、只数本插件派单的会话；同项目同时最多 1 个；派单 = `kernel/session.js` 建会话（cwd = 任务 `projectPath`，目录必须已存在、不 mkdir）+ 投递任务简报，成功才把任务转「进行中」并追加 `sessionIds`；完成 = 该会话首个 `turn/end`（`api-session/status` 兜底、30s `list()` 对账），自动转「待复核」并记 `reason.kind`，「已完成」仍由人工确认；失败一律不改任务、按 30s→5min 退避；自动派单默认开启但只作用于「就绪」，可全局暂停。 | 2026-11-05，R-26（[提案 0020](changes/0020-task-auto-dispatch.md)），用户「按你默认的来」拍板；理由：用户要的是「有上限地连续把活交给 DSH」，host 侧才能面板关闭也生效，且复用 R-11 会话能力 |
 
 ## 5. 走偏红线（做了就要退回）
 
