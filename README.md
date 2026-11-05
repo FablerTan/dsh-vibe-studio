@@ -4,39 +4,9 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.19.2 补齐差异移入设置页（R-28 修正 2：面板左下角「设置」按钮打开设置页，补齐差异只在设置页展示、主页不再出现；host / 契约零改动）+ v0.19.1 工作台去掉页内 tab（R-28 修正：工作台只有一个主页——项目状态 / 插件事实 / 待办清单同屏，差异改由「查看差异」按钮进只读子页；host / 契约零改动）+ v0.19.0 项目工作台（R-28：项目详情升级为工作台，单页 + 差异子页 · 项目内 `.vibe-studio/status.json` 状态库（AI 维护、插件只读）+ 内容资产技能 `project-status` · `GET /projects/item` 增量返回 `status` / `statusError` / `todos` / `todosError`（不新增路由）· 待办由 host 一处聚合：任务就绪 / 待复核 + 差异 + 未决决策 · 创建页默认勾选 `project-status`） + v0.18.0 任务独立左栏入口（R-27：工作台 / 任务两个 `sidebar.panellist` 入口 + 两个 `main` 面板 · 能力注册表加 `panel` 字段 · 工作台只保留项目内容、移除壳内能力导航）+ v0.17.0 任务自动派单与复核回流（R-26：tasks 扩到 9 条 canonical 路由 · host 调度器（`api-session/status` + `session/event` 事件为主、30s `list()` 对账兜底）· 会话桥提升到 `kernel/session.js` · 配置 `autoDispatch` / `maxRunningSessions`（默认开 / 3）· 看板派单条 / 暂停 / 会话入口）+ v0.16.2 任务卡拖拽改状态 + v0.16.1 任务看板布局修正（看板拉满可用高度）+ v0.16.0 任务看板 P1（第二个能力 `tasks`：7 条 canonical 路由 · 6 状态组 / 5 默认列 · 本地 JSON 分域存储 · 活动审计 · 软删除 · 工作台壳内「项目 / 任务」能力导航；client kernel 新增 `capabilities` / `theme` / `ui` 共享层）+ v0.15.0 R-21 内核接缝（kernel + capabilities 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）与面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览，详情页不写盘）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
-> host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
-> **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
-> + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
-> + **配置入口**（host 导出 `Config`（`projectParent` volatile），client 在「插件」页 `plugins.bundle.config` 画配置卡片；
-> 保存写回 profile 的 `config.projectParent` 并立即生效）
-> + **会话交接**（执行结束由 host 建绑定项目目录的独立会话并投递结构化交接，失败带失败阶段 + 原始 stderr；
-> client 成功后自动跳转到该会话，缺服务时降级并在面板显示原因），
-> 由 `scripts/probe-host.mjs` 的 96 项断言覆盖（含 canonical / alias 同 handler 的 parity、operation 注册表、任务派单 / 回流 / 对账 / 退避、项目状态库只读解析与待办聚合）；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
-> 左栏「工作台」「任务」两个入口、项目卡片看板（最近处理过的项目带「最近」标记）、
-> **创建子页**（模板下拉 + 技能多选 → 填表 → 计划预览 → 执行日志 / 取消）与
-> **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills）与
-> **项目工作台**（点卡片 → 单页：AI 维护的状态库 + manifest 事实 + host 聚合的待办清单同屏；补齐差异移入面板左下角「设置」打开的设置页；可刷新、可带路径转纳管、可预选技能补齐），
-> 工作台面板内容区左下角的**设置占位按钮**（点击暂不打开内容），
-> + **任务看板页**（v0.18.0 起是独立左栏入口 / `main` 面板，5 默认列、列头新建、卡片拖拽改状态、页内抽屉、筛选、软删除 / 恢复）
-> + **任务自动派单**（页头「派单 N/M + 暂停 / 继续」、卡片「已派单」、抽屉「交给 DSH」与「会话」小节 / 打开会话、5s 轮询看自动流转）
-> 由 `scripts/probe-client.mjs` 的 146 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转 /
-> 工作台单页（状态三态 / 待办清单 / 差异子页）与技能补齐预填 / 入口合并与设置占位 / 双面板座位与能力过滤 /
-> 任务看板 / 派单展示与暂停 / 轮询与 `document.hidden` 的假 React 渲染）。
-> client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本 `scripts/build-client.mjs` 拼装成 `lib/client.js`
-> （随源码提交）。**v0.11.0 起面板 UI 已统一为 DSH 风格**：样式走插件私有样式表（`vibe-*` 类名、
-> 宿主 `--dsw-*` 设计令牌、浅色 / 深色自动切换）；**v0.16.0 起**注入器与基础样式块在
-> `src/client/kernel/theme.js`，各能力只注册自己的样式块（projects / tasks），零新增依赖。
-> 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
-> `pnpm check` 闸门就位；v0.3.1 新增项目技能
-> [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
-> （计划模式：只讨论 / 调研 / 写文档，不写实现）；
-> [`docs/mainline.md`](./docs/mainline.md)（主线与硬约束）、
-> [`docs/roadmap.md`](./docs/roadmap.md)（需求账本）、[`docs/changes/`](./docs/changes/README.md)
-> （变更提案流程）继续有效。2026-11-04 补产品愿景
-> [`docs/product-vision.md`](./docs/product-vision.md)（初步设想，随进度可删减）。
-> 接口与面板在 v1 落地。工程形态对齐兄弟插件
-> `self-made/dsh-image-studio/`、`self-made/dsh-live-preview/` 的「源码 / 产物分离」。
+> **当前版本 v0.20.0**（开发循环第二步：功能台账 + 文档闸门级 1）。逐版本变化见[版本历史](#版本历史)，
+> 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
+> 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
 ## 这个插件要做什么（规划）
 
