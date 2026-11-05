@@ -14,6 +14,7 @@
  *      —— 漏登记 = 红。这是台账"承重"的地方，不是装饰。
  *   5. `constraints` 只许引用 mainline 里**真实存在**的 `INV-n` / `Dn`（写了个不存在的红线 = 红）
  *   6. `level: full` 必须完备：`exports` 非空 + `keywords` ≥ 2 + `updatedIn`（stub 允许留空）
+ *   7. `detail`（详解 md）若声明则必须存在、且必须在 `docs/modules/` 下；数量不得低于基线（棘轮）
  *
  * 用法：
  *   node scripts/build-modules.mjs            # 校验（只读）
@@ -35,6 +36,13 @@ const SCAN_ROOTS = ['src']
 const EXCLUDE_PREFIXES = ['src/assets/']
 
 const REQUIRED_FIELDS = ['id', 'side', 'capability', 'kind', 'role', 'whenToUse']
+
+/**
+ * 详解 md 覆盖基线（棘轮）：**只许上升**。
+ * 详解只给高频 / 易踩坑的条目写（见 dev-loop-skills §5.4 三层加载），所以不要求全覆盖，
+ * 但已有的不许悄悄消失——降了就说明有人删了文档却没改台账。
+ */
+const DETAIL_BASELINE = 3
 const ENUMS = {
   side: ['host', 'client', 'shared'],
   kind: ['kernel', 'controller', 'model', 'viewmodel', 'view', 'content-asset'],
@@ -170,6 +178,13 @@ function main() {
         }
       }
     }
+    if (unit.detail != null) {
+      if (typeof unit.detail !== 'string' || !unit.detail.startsWith('docs/modules/')) {
+        problems.push(`${at} 的 detail 必须是 docs/modules/ 下的相对路径，实际 ${JSON.stringify(unit.detail)}`)
+      } else if (!existsSync(resolve(ROOT, unit.detail))) {
+        problems.push(`${at} 的 detail 指向的文件不存在：${unit.detail}`)
+      }
+    }
     if ((unit.level ?? 'full') === 'full') {
       if (!Array.isArray(unit.exports) || unit.exports.length === 0) {
         problems.push(`${at} 是 full，必须列 exports（可复用的导出名）；语义没核完就标 stub`)
@@ -217,6 +232,13 @@ function main() {
 
   const full = expanded.filter((unit) => (unit.level ?? 'full') === 'full').length
   const stub = expanded.length - full
+  const withDetail = expanded.filter((unit) => typeof unit.detail === 'string' && unit.detail !== '').length
+  if (withDetail < DETAIL_BASELINE) {
+    fail([
+      `详解 md 覆盖 ${withDetail} 条 < 基线 ${DETAIL_BASELINE}（棘轮只许上升）`,
+      '要么把 detail 指向的 md 找回来，要么把 DETAIL_BASELINE 下调并写明理由。',
+    ])
+  }
 
   if (opts.json) {
     console.log(JSON.stringify({ schema: 1, units: expanded }, null, 2))
@@ -224,7 +246,8 @@ function main() {
   }
 
   console.log(
-    `✔ 台账校验通过（${expanded.length} 条单元 / ${scanned.length} 个源码文件全覆盖；full ${full} / stub ${stub}）`,
+    `✔ 台账校验通过（${expanded.length} 条单元 / ${scanned.length} 个源码文件全覆盖；` +
+      `full ${full} / stub ${stub}；详解 md ${withDetail} 条 / 基线 ${DETAIL_BASELINE}）`,
   )
 }
 

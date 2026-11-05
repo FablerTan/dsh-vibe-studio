@@ -74,8 +74,11 @@ client 新文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`（漏�
 | extend | `exports`（新增的导出）、`guard`（降级边界变了吗）、`updatedIn`、`dependsOn`（新依赖） |
 | new | 新增整条条目；`files` 由脚本派生，**不手写** |
 
-**别名陷阱**：中文意图 vs 英文模块名是主要检索断点（你说"派单"，模块叫 `dispatcher`）。
-新增条目至少给 2 个中文 `keywords`。
+**别名陷阱**：中文意图 vs 英文模块名是主要检索断点（你说"派单"，模块叫 `dispatcher`）——新增条目至少给 2 个中文 `keywords`。
+
+**改完跑 `node scripts/eval-modules.mjs`**（台账检索质量自测：`docs/modules/retrieval.json` 用例的
+hit@1 / hit@3 对比基线，降了就红）。降了先想 `whenToUse` 贴不贴真实说法；真跑过一次任务就**补一条用例**
+（把"我实际怎么找到这个模块"写成 `query`）——这份资产越用越准。
 
 ## 6. 不许做
 
@@ -88,7 +91,7 @@ client 新文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`（漏�
 
 1. 交付说明含 `reuse` / `extend` / `new` 判定 + 对应说明。
 2. `extend` 的影响面已列出；涉及对外契约的已转提案。
-3. 台账已同步（或明确记下"台账未落地，条目待补"）。
+3. 台账已同步（或明确记下"台账未落地，条目待补"），且 `eval-modules` 绿。
 4. 新文件已按落位四问选层，client 侧已登记 `SOURCES`。
 
 ## 8. 相关

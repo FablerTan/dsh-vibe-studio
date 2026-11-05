@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "purpose": "台账检索质量用例：query 写成「一句真实的活」（用户 / agent 会怎么说），expect 列出「查到了就算对」的条目 id。多个条目都算对时全部列出——跨层改动本来就该看多条。",
+  "howToAdd": "真跑一次实现任务时，先记下你实际是怎么找到模块的：找到了就补一条正向用例；没找到就先修 whenToUse 再补。",
+  "cases": [
+    {
+      "query": "我要给任务卡加一个字段，最后还要在看板上显示出来",
+      "expect": [
+        "tasks-domain",
+        "tasks-board-state",
+        "tasks-client-views",
+        "tasks-controller",
+        "task-store"
+      ]
+    },
+    {
+      "query": "任务改到一半报 409 冲突了怎么办",
+      "expect": [
+        "tasks-board-state",
+        "task-store"
+      ]
+    },
+    {
+      "query": "想给自动派单加一个失败后的重试与退避",
+      "expect": [
+        "dispatch-scheduler"
+      ]
+    },
+    {
+      "query": "执行结束后要新建一个 DSH 会话，把交接内容投递进去",
+      "expect": [
+        "session-bridge",
+        "handover-copy"
+      ]
+    },
+    {
+      "query": "新增一条 canonical 路由，并且统一错误信封的字段",
+      "expect": [
+        "kernel-contract"
+      ]
+    },
+    {
+      "query": "模板里想多派生一个变量",
+      "expect": [
+        "template-engine"
+      ]
+    },
+    {
+      "query": "执行计划前要做零覆盖校验，别把已有文件覆盖了",
+      "expect": [
+        "scaffold-engine"
+      ]
+    },
+    {
+      "query": "项目清单是从哪来的，为什么某个目录不出现在主页",
+      "expect": [
+        "project-anchor",
+        "projects-board"
+      ]
+    },
+    {
+      "query": "工作台那条待办清单的口径是什么、谁来聚合",
+      "expect": [
+        "projects-workspace",
+        "workspace-read"
+      ]
+    },
+    {
+      "query": "项目里的 .vibe-studio/status.json 状态库怎么读、坏了怎么办",
+      "expect": [
+        "projects-workspace",
+        "workspace-read"
+      ]
+    },
+    {
+      "query": "想改面板整体的配色和圆角，深色模式下也得对",
+      "expect": [
+        "theme-tokens",
+        "projects-client-views",
+        "tasks-client-views"
+      ]
+    },
+    {
+      "query": "要加一个可折叠区块这种通用小控件",
+      "expect": [
+        "ui-components"
+      ]
+    },
+    {
+      "query": "注册一个新的左栏面板入口，让它出现在侧边栏",
+      "expect": [
+        "page-registry",
+        "client-capability-registry",
+        "client-composition-root"
+      ]
+    },
+    {
+      "query": "长任务执行时的日志怎么一行行拿到、怎么取消",
+      "expect": [
+        "job-runner",
+        "projects-wizard"
+      ]
+    },
+    {
+      "query": "projectParent 这个配置项在客户端怎么读到、怎么保存",
+      "expect": [
+        "config",
+        "projects-config-card"
+      ]
+    },
+    {
+      "query": "任务数据文件落在哪个目录，路径是怎么拼出来的",
+      "expect": [
+        "task-store",
+        "store-paths"
+      ]
+    },
+    {
+      "query": "要不要新开一个能力，能力是往哪注册的",
+      "expect": [
+        "kernel-contract",
+        "client-capability-registry"
+      ]
+    },
+    {
+      "query": "设置页里那个只读的补齐差异预览",
+      "expect": [
+        "projects-workspace",
+        "projects-client-views"
+      ]
+    },
+    {
+      "query": "创建页表单的必填校验规则写在哪",
+      "expect": [
+        "projects-wizard"
+      ]
+    },
+    {
+      "query": "加一个页面，还要把页面 id 和路由常量登记进去",
+      "expect": [
+        "projects-client-pages",
+        "tasks-client-pages",
+        "page-registry"
+      ]
+    },
+    {
+      "query": "活动审计记录的是谁在什么时候改了什么",
+      "expect": [
+        "task-activity"
+      ]
+    },
+    {
+      "query": "任务页面上的派单进度条和暂停按钮",
+      "expect": [
+        "tasks-client-views",
+        "tasks-board-state"
+      ]
+    },
+    {
+      "query": "纳管一个已有项目时，差异预览是怎么算出来的",
+      "expect": [
+        "projects-wizard",
+        "scaffold-engine",
+        "projects-client-views"
+      ]
+    },
+    {
+      "query": "主页上的项目卡片点进去能看到什么",
+      "expect": [
+        "projects-client-views",
+        "projects-board",
+        "projects-workspace"
+      ]
+    }
+  ]
+}

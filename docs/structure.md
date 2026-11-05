@@ -45,13 +45,15 @@ dsh-vibe-studio/
 │   ├── mainline.md       # 主线与硬约束：当前状态 / INV / 推进顺序 / 决策 / 红线 / 验收 / 流程
 │   ├── roadmap.md        # 需求账本：当前状态 / 需求池 / 非目标
 │   ├── structure.md      # 本文件：目录布局与分层纪律的单一来源
-│   ├── modules/          # 功能台账：index.json（schema 1）+ 高频条目详解（v0.20.0）
+│   ├── modules/          # 功能台账：index.json（schema 1）+ retrieval.json（检索用例）+ 高频条目详解
 │   ├── product-vision.md # 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
 ├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 ├── scripts/              # 自检 / 工具脚本
-│   ├── check-docs.mjs    # 文档闸门八件事：配对 / 索引 / 链接 / 版本 / 流水棘轮 / 提案状态 / 能力配对 / 计数
+│   ├── check-docs.mjs    # 文档闸门九件事：配对 / 索引 / 链接 / 版本 / 流水棘轮 / 提案状态 / 能力配对 / 计数 / 豁免留痕
+│   ├── build-modules.mjs # 功能台账校验：文件全覆盖 + entry / constraints / detail / full 完备性（--json 展开）
+│   ├── eval-modules.mjs  # 台账检索自测：retrieval.json 用例的 hit@1 / hit@3 对比基线（--verbose 看 top3）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
 │   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力 / 派单调度 / 工作台读面
 │   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（含项目工作台单页 / 设置页 / 双面板座位 / 任务看板 / 派单展示与轮询）
@@ -102,7 +104,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | `src/host/capabilities/`、`src/client/capabilities/` | 能力纵切模块 | 一个能力一个目录（`<id>/`）；能力之间零 import、只经 kernel；新增能力 = 新目录 + 注册描述符 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
 | `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`，提案状态只写 `changes/` |
-| `docs/modules/` | 功能台账与条目详解 | `index.json`（`schema: 1`）是**唯一语义源**，`owns` 覆盖由 `scripts/build-modules.mjs --check` 校验；不落第二份生成物；详解只写"怎么用 / 红线"，规则链接回 mainline / 本文件（v0.20.0） |
+| `docs/modules/` | 功能台账与条目详解 | `index.json`（`schema: 1`）是**唯一语义源**，`owns` 覆盖由 `scripts/build-modules.mjs --check` 校验；`retrieval.json` 的用例由 `scripts/eval-modules.mjs` 跑分（hit@1 基线棘轮）；不落第二份生成物；详解只写"怎么用 / 红线"，规则链接回 mainline / 本文件 |
 | `.agents/skills/` | 项目技能 | 一技能一目录 + `SKILL.md`（frontmatter 含 `name` / `description` / `whenToUse`）；技能只放工作约定，不承载实现；新增技能同步 AGENTS.md 目录地图与 README 结构 |
 | `scripts/` | 自检、构建、探针 | 零第三方依赖优先；脚本自身改动也要同步 AGENTS.md 的验收说明 |
 
@@ -177,6 +179,7 @@ pnpm check                        # 拼装产物 + 语法 + host / client 探针
 node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/client.js）
 node scripts/build-client.mjs --check   # 产物与源码必须一致
 node scripts/build-modules.mjs --check  # 功能台账：src/**/*.js 是否全部有归属（漏登记即红）
+node scripts/eval-modules.mjs           # 台账检索自测：hit@1 / hit@3 低于基线即红
 node scripts/probe-client.mjs     # 只跑 client 探针（假 ModuleLoader / 假 React / 假 slots；不渲染真实 DOM、零联网）
 node scripts/check-docs.mjs --allow     # 确属纯代码微调时显式豁免（commit message 写理由）
 

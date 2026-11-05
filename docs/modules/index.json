@@ -83,7 +83,7 @@
       "kind": "kernel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要在本机存插件数据（缓存 / 任务库 / 活动审计）或用资产根定位模板与技能时",
+      "whenToUse": "要在本机存插件数据（缓存 / 任务库 / 活动审计）或定位数据目录 / 资产根（模板与技能）时",
       "entry": "src/host/kernel/store.js",
       "owns": [
         "src/host/kernel/store.js",
@@ -105,6 +105,7 @@
       "keywords": [
         "存储",
         "路径",
+        "数据目录",
         "storages",
         "DSH_HOME",
         "缓存",
@@ -438,7 +439,7 @@
       "kind": "controller",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要让「就绪」任务自动交给 DSH 会话执行、控制并发 / 互斥 / 退避 / 暂停时",
+      "whenToUse": "要让就绪任务自动派单给 DSH 会话执行，或调并发上限 / 同项目互斥 / 失败退避 / 暂停 / 对账时",
       "entry": "src/host/capabilities/tasks/controller/dispatcher.js",
       "owns": [
         "src/host/capabilities/tasks/controller/dispatcher.js",
@@ -971,7 +972,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改任务看板 / 卡片 / 抽屉 / 拖拽 / 派单条的界面或本项目样式块时",
+      "whenToUse": "要改任务看板 / 卡片 / 抽屉 / 拖拽 / 派单进度条（含暂停按钮）的界面或本项目样式块时",
       "entry": "src/client/capabilities/tasks/view/task-board-panel.js",
       "owns": [
         "src/client/capabilities/tasks/view/*.js"
@@ -992,6 +993,8 @@
         "抽屉",
         "拖拽",
         "派单条",
+        "派单进度",
+        "暂停按钮",
         "任务界面",
         "样式块",
         "css"

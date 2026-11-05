@@ -310,6 +310,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.22.0**（2026-11-05）：**文档闸门级 3**（[0027](docs/changes/0027-doc-gate-level-3.md)，
+  工程底座、不占 `R` 号、**零运行行为变更、无需重启 GUI**）。把三处「只能靠自觉」变成数字：
+  ①**豁免留痕**——`--allow` 必须带理由（`--allow=<理由>`），且「只改源码没同步文档」的提交必须在
+  commit message 里带 `allow=<理由>`（回溯审计，自举基线，不用硬编码 sha）；
+  ②**台账检索自测**——新增零依赖 `scripts/eval-modules.mjs` + `docs/modules/retrieval.json`（24 条用例，
+  query 写成"一句真实的活"），按 `whenToUse` / `keywords` / `exports` / `id` 加权 + 角色权重排序，
+  输出 hit@1 / hit@3，**低于基线即红（棘轮）**；实测 hit@1 **24/24**，过程中还揪出两处 `whenToUse`
+  措辞缺口（`store-paths` 没写"数据目录"、`tasks-client-views` 没写"派单进度条 / 暂停按钮"）；
+  ③**详解覆盖棘轮**——`detail` 指向的 md 必须存在，条数不得低于基线（当前 3）。
 - **v0.21.0**（2026-11-05）：**文档闸门级 2 + 头部流水迁移**（[0026](docs/changes/0026-doc-gate-level-2.md)，
   工程底座、不占 `R` 号、**零运行行为变更、无需重启 GUI**）。`pnpm check` 从「七环 / 五检」升到**八件事**：
   ①**提案状态一致**（每个提案必须登记在 `docs/changes/README.md`，且 frontmatter 的 `status` 与索引行一致）；

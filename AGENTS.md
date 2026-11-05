@@ -28,11 +28,11 @@
 | `docs/roadmap.md` | **需求账本**：当前状态 / 需求池 / 非目标 / 维护规则 | **需求状态只在这里写**；开工时按顺序登记 `R-<n>` |
 | `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施 |
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
-| `docs/modules/` | **功能台账**：`index.json`（`schema: 1`：`whenToUse` / `role` / `constraints` / `owns`）+ 高频条目详解 md | 落功能前先查这里（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `scripts/build-modules.mjs --check` 承重 |
+| `docs/modules/` | **功能台账**：`index.json`（`schema: 1`：`whenToUse` / `role` / `constraints` / `owns` / `detail`）+ `retrieval.json`（检索质量用例）+ 高频条目详解 md | 落功能前先查这里（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `scripts/build-modules.mjs --check` 承重 |
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `docs/capability-architecture.md` | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿） | 新增能力、拆包、定接口前；P0 提案获批后先回写 `docs/structure.md` 再改代码 |
 | `.agents/skills/` | **项目技能（4 个）**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现）+ 开发循环三件套 `vibe-studio-modules`（复用 → 升级 → 新建）/ `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/ `vibe-studio-docs`（事实归属与退役） | 触发语 / 硬边界见各自 `SKILL.md`；技能只放工作约定，不承载实现；设计取舍与分工见 [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md)（D31） |
-| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门八件事：配对 / 索引 / 链接 / 版本 / 头部流水棘轮 / 提案状态 / 能力精确配对 / 易变计数）+ `build-modules.mjs`（功能台账校验：文件全覆盖，v0.20.0）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs` + `probe-client.mjs`（断言条数以探针输出为准，文档不复述）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
+| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门九件事：配对 / 索引 / 链接 / 版本 / 头部流水棘轮 / 提案状态 / 能力精确配对 / 易变计数 / 豁免留痕）+ `build-modules.mjs`（功能台账校验：文件全覆盖 + 三条不变量 + 详解棘轮）+ `eval-modules.mjs`（台账检索自测：hit@1 基线棘轮）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs` + `probe-client.mjs`（断言条数以探针输出为准，文档不复述）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
 | `package.json` | 包元数据与装配面 | `main` 指向 `src/`、`exports["./client"]` 指向 `lib/client.js`；`dsh.bundle.patch` + `dsh.client`；`peerDependencies` 声明宿主提供的 `@deepseek-ai/schemastery`（配置 schema，D21）；`scripts.check` 是闸门 |
 | `pnpm-workspace.yaml` | pnpm 安装行为开关（v0.10.0） | 只写 `autoInstallPeers: false` / `verifyDepsBeforeRun: false`：插件目录**不安装**依赖，配置 schema 由 profile 解析到宿主副本、探针走仓库根共享依赖农场 |
 | `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 注释里登记配置项：`projectParent`（v0.4.0 起支持；v0.10.0 起可在「插件」页配置卡片编辑，写回 profile 的 config） |
@@ -84,7 +84,7 @@
    并用假 React + 极简 hook 运行器渲染面板，断言卡片 / 空态 / 错误态 / 最近项目标记与完成提示，
    以及创建子页 / 纳管子页 / 项目工作台全流程（工作台含点卡进工作台单页、状态库三态、待办清单、
    技能补齐预填、设置页「补齐差异」（刷新 / 返回 / 转纳管 / 无项目提示且不发请求）、plan=null 与读取失败降级），以及任务看板（工作台 / 任务双面板座位 / 单能力隐藏导航 / 5 列看板 / 列内新建 / 移动 / 409 冲突 / 软删除恢复 / 详情抽屉 / 读失败重试），
-   以及派单展示与交互（派单条 / 暂停 / 已派单 / 交给 DSH / 会话打开 / 5s 轮询与 `document.hidden`）；check-docs 校验八件事：
+   以及派单展示与交互（派单条 / 暂停 / 已派单 / 交给 DSH / 会话打开 / 5s 轮询与 `document.hidden`）；check-docs 校验九件事：
    **文档↔源码配对**（改了源码 / 装配面却没同步 README 或 `docs/` 即失败）、**索引覆盖**
    （`docs/*.md` 必须登记在 `docs/README.md` 索引里）、**相对链接不悬空**（索引与顶层文档里的
    `*.md` 链接目标必须存在）、**版本一致**（package.json 版本必须出现在 README）、
@@ -92,12 +92,16 @@
    版本历史只写在 `README.md`「版本历史」一处）、**提案状态一致**（每个提案都登记在
    `docs/changes/README.md`，且 frontmatter 的 `status` 与索引行一致）、**能力精确配对**
    （改了 `src/{host,client}/capabilities/<能力>/**` → 台账里该能力的条目必须同变更变化，至少 bump
-   `updatedIn`）、**易变计数禁令**（断言条数 / 台账条数只属于脚本输出，只有 README「版本历史」可写历史数字）；
+   `updatedIn`）、**易变计数禁令**（断言条数 / 台账条数只属于脚本输出，只有 README「版本历史」可写历史数字）、
+   **`--allow` 留痕**（豁免必须 `--allow=<理由>`；「只改源码没同步文档」的提交必须在 message 里带
+   `allow=<理由>`，回溯审计）；
    `build-modules.mjs --check` 校验**功能台账**：`src/**/*.js`（排除 `src/assets/**`）每个文件
    恰好被一条单元覆盖（漏登记即红）、`entry` 必须在 `owns` 内、`constraints` 只能引用 mainline 里
-   真实存在的 `INV-n` / `Dn`、`level: full` 必须带 `exports` + `keywords≥2` + `updatedIn`。
+   真实存在的 `INV-n` / `Dn`、`level: full` 必须带 `exports` + `keywords≥2` + `updatedIn`、`detail` 的 md 必须存在且条数不低于基线；
+   `scripts/eval-modules.mjs` 是**台账检索质量**自测：`retrieval.json` 用例的 hit@1 / hit@3 低于基线即红。
    任一环红 = 未完成，修到全绿再提交。
-   确属纯代码微调要豁免配对，用 `node scripts/check-docs.mjs --allow` 并在 commit message 写明理由。
+   确属纯代码微调要豁免配对，用 `node scripts/check-docs.mjs --allow=<理由>`，并在 commit message 带一行
+   `allow=<理由>`——豁免要留痕，回溯审计会查（没有记号的「只改源码没同步文档」提交 = 红）。
 4. **零外部依赖 / 永不 crash boot**：`lib/` 必须自包含；host 只用 `node:` 内置模块
    （唯一例外：配置 schema 用宿主自带的 `@deepseek-ai/schemastery`，在 `peerDependencies` 声明、
    由 profile 解析到宿主副本，**不打包、不安装第三方依赖**；取不到时降级为无 `Config`，见 mainline D21 / 提案 0009）；
@@ -124,6 +128,7 @@
 pnpm check                        # 拼装产物 + 语法 + host / client 探针 + 文档配对 / 索引 / 链接 / 版本一致
 node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/client.js，零第三方依赖）
 node scripts/build-modules.mjs --check   # 功能台账：src/**/*.js 是否全部有归属（漏登记即红）
+node scripts/eval-modules.mjs            # 台账检索自测：hit@1 / hit@3 低于基线即红（--verbose 看每条 top3）
 node scripts/probe-host.mjs       # 只跑 host 探针（假 ctx / 假 webServer / 假 subprocess，零联网）
 node scripts/probe-client.mjs     # 只跑 client 探针（假 ModuleLoader / 假 React + hook 运行器，不装真实 React、零联网）
 node --check src/index.js && node --check lib/client.js

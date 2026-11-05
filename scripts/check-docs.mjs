@@ -14,13 +14,15 @@
  *   7. **能力精确配对**：改了 `src/{host,client}/capabilities/<能力>/**`，台账里该能力的条目必须同变更变化
  *      （至少 `updatedIn`）——把"碰了任意一个 docs 文件"堵到"必须说明这个能力变了什么"。
  *   8. 易变计数禁令：断言条数 / 台账条数不属于任何文档，只属于脚本输出；`README` 的「版本历史」是唯一例外。
+ *   9. `--allow` 留痕：豁免必须带理由（`--allow=<理由>`），且历史上每个「改了源码却没同步文档」的提交
+ *      都必须在 commit message 里留下 `allow=<理由>` —— 豁免可以被查，才算豁免，否则就是绕过。
  *
  * 用法：
  *   node scripts/check-docs.mjs                  # 相对 HEAD 检查（工作区 + 暂存区 + 未跟踪）
  *   node scripts/check-docs.mjs --staged         # 只查暂存集（pre-commit 用）
  *   node scripts/check-docs.mjs --base <ref>     # CI：相对某基线 ref 检查整条变更
  *   node scripts/check-docs.mjs --files a.js,b.md   # 显式传入变更集（自测）
- *   node scripts/check-docs.mjs --allow          # 显式豁免「配对」错误（纯代码微调；commit message 注明理由）
+ *   node scripts/check-docs.mjs --allow=<理由>   # 显式豁免「配对」错误（必须给理由，会打印出来并写进 commit）
  *
  * 纪律：零第三方依赖；git 不可用时失败退出（不做「静默放行」）。
  * 构建产物「由源码派生」，刻意不参与配对校验（GENERATED：lib/client.js 由 src/client/** 拼装）。
@@ -204,6 +206,53 @@ function checkCapabilityLedger(changed) {
   return problems
 }
 
+/** ---------- `--allow` 留痕（豁免必须可查） ---------- */
+
+/** 引入本规则的那次提交：自举基线，不用硬编码 sha。 */
+const ALLOW_AUDIT_BASE_FILE = 'docs/changes/0027-doc-gate-level-3.md'
+/** 本次变更里「会让配对闸门亮红」的源码面（构建产物不算）。 */
+const PAIRING_SOURCE = ['package.json', 'cordis.patch.yml']
+const MAX_AUDIT_COMMITS = 200
+
+function gitOut(args) {
+  const res = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
+  return res.status === 0 ? res.stdout : null
+}
+
+function checkAllowAudit() {
+  const baseOut = gitOut(['log', '--format=%H', '--reverse', '-n', '1', '--', ALLOW_AUDIT_BASE_FILE])
+  const base = (baseOut ?? '').trim()
+  if (base === '') return [] // 规则刚落地 / 浅克隆：没有基线就不追溯
+
+  const range = `${base}^..HEAD`
+  const shas = (gitOut(['rev-list', '--no-merges', '--max-count', String(MAX_AUDIT_COMMITS), range]) ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  if (shas.length === 0) return []
+
+  const problems = []
+  for (const sha of shas) {
+    const raw = gitOut(['show', '--name-only', '--format=%B%x00', sha])
+    if (raw == null) continue
+    const [bodyRaw, ...rest] = raw.split('\u0000')
+    const files = (rest.join('\u0000') ?? '').split('\n').map((f) => f.trim()).filter(Boolean)
+    const touchedSource = files.some(
+      (file) =>
+        !GENERATED.includes(file) &&
+        (file.startsWith('src/') || PAIRING_SOURCE.includes(file)),
+    )
+    const touchedDocs = files.some((file) => file === 'README.md' || file.startsWith('docs/'))
+    if (!touchedSource || touchedDocs) continue
+    if (/allow=/i.test(bodyRaw ?? '')) continue
+    problems.push(
+      `提交 ${sha} 改了源码却没同步任何文档，且 message 里没有 allow=<理由> —— ` +
+        `豁免要留痕，否则没人能复核（补文档，或在提交说明里写清为什么不需要）`,
+    )
+  }
+  return problems
+}
+
 /** ---------- 易变计数禁令（只属于脚本输出，不属于文档） ---------- */
 
 const VOLATILE_COUNT = /\d+\s*(?:项断言|条功能单元|条单元|个源码文件)/
@@ -283,15 +332,16 @@ function git(args) {
 }
 
 function parseArgs(argv) {
-  const out = { staged: false, base: null, files: null, allow: false }
+  const out = { staged: false, base: null, files: null, allow: null, allowError: null }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--staged') out.staged = true
-    else if (arg === '--allow') out.allow = true
+    else if (arg === '--allow') out.allowError = '--allow 必须带理由：--allow=<为什么这次不需要文档>'
+    else if (arg.startsWith('--allow=')) out.allow = arg.slice('--allow='.length).trim()
     else if (arg === '--base') out.base = argv[++i] ?? fail('--base 需要一个 ref 参数')
     else if (arg === '--files') out.files = (argv[++i] ?? fail('--files 需要一个逗号分隔的列表')).split(',').map((s) => s.trim()).filter(Boolean)
     else if (arg === '-h' || arg === '--help') {
-      console.log('用法：node scripts/check-docs.mjs [--staged] [--base <ref>] [--files a,b] [--allow]')
+      console.log('用法：node scripts/check-docs.mjs [--staged] [--base <ref>] [--files a,b] [--allow=<理由>]')
       process.exit(0)
     } else fail(`未知参数：${arg}`)
   }
@@ -378,6 +428,7 @@ function checkLinks() {
 
 function main() {
   const opts = parseArgs(process.argv.slice(2))
+  if (opts.allowError) fail(opts.allowError)
   const changed = changedFiles(opts)
   const changedSet = new Set(changed)
 
@@ -428,14 +479,16 @@ function main() {
   hardErrors.push(...checkProposalStatus())
   hardErrors.push(...checkCapabilityLedger(changed))
   hardErrors.push(...checkVolatileCounts())
+  hardErrors.push(...checkAllowAudit())
 
   for (const message of hardErrors) console.error(`✖ ${message}`)
   for (const note of headerFlow.notes) console.log(`· ${note}`)
 
-  const failed = hardErrors.length > 0 || warnings > 0 || (pairingErrors > 0 && !opts.allow)
+  const failed = hardErrors.length > 0 || warnings > 0 || (pairingErrors > 0 && opts.allow == null)
   if (!failed) {
     if (pairingErrors > 0) {
-      console.warn(`（--allow 显式豁免 ${pairingErrors} 条文档配对错误；请在 commit message 注明理由）`)
+      console.warn(`⚠ --allow 豁免 ${pairingErrors} 条文档配对错误；理由：${opts.allow}`)
+      console.warn(`  commit message 必须带一行 「allow=${opts.allow}」，否则下次运行 check-docs 会报这条提交`)
     }
     console.log(`✔ 文档校验通过（变更 ${changed.length} 个文件，版本 ${pkg.version}）`)
     return

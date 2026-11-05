@@ -1,6 +1,6 @@
 # 路线图（需求账本）
 
-> 当前版本 0.21.0（以 `package.json` 为准）· 最后更新 2026-11-05 ·
+> 当前版本 0.22.0（以 `package.json` 为准）· 最后更新 2026-11-05 ·
 > **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 项目工作台（R-28：概览 / 待办 / 差异 + AI 状态库 + `project-status` 技能 + host 聚合待办）+ 会话交接 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 面板左下角设置占位 + R-21 内核接缝 + R-22 任务看板 + R-26 任务自动派单与复核回流 + R-27 任务独立左栏入口均已落地**
 > （目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 项目工作台（原详情子页）。
@@ -21,6 +21,7 @@
   `scripts/build-modules.mjs --check`（文件全覆盖承重）+ 文档闸门级 1（头部流水棘轮）——工程底座，
   见 [提案 0025](changes/0025-module-ledger-and-doc-gates.md)。
   2026-11-05 **v0.21.0 开发循环第二步之二级**：文档闸门级 2（提案状态一致 / 能力精确配对 / 易变计数禁令）+ 头部流水迁移（AGENTS / mainline / structure / roadmap 全部降到目标 5 行以内）——工程底座，见 [提案 0026](changes/0026-doc-gate-level-2.md)。
+  2026-11-05 **v0.22.0 开发循环第二步之三级**：豁免留痕（`--allow=<理由>` + 提交回溯审计）+ 台账检索自测（`retrieval.json` 用例 / hit@1 基线棘轮）+ 详解 md 覆盖棘轮——工程底座，见 [提案 0027](changes/0027-doc-gate-level-3.md)。
 - **v0.4.0 地基（提案 0002，路径 A）**：host 5 条路由（`projects` / `project` / `run` / `state` /
   `cancel`）、项目锚点 `vibe-studio.json` 与发现、模板渲染与计划摘要、零覆盖执行与幂等、
   git init 与提交前 hook（缺 `subprocess` 降级）、DSH 插件模板；`scripts/probe-host.mjs`
