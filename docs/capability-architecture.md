@@ -1,6 +1,8 @@
 # 多能力架构规划 — dsh-vibe-studio
 
 > 状态：**规划稿**（2026-11-05 用户确认：先落架构文档，**第一个新能力 = 任务看板**）。
+> P0 提案已写：[changes/0016-capability-kernel-p0.md](changes/0016-capability-kernel-p0.md)（draft，待用户选路）；
+> 获批后先回写 [structure.md](structure.md)，再按提案 A1~A6 分步执行，本文只作规划依据。
 > 本文只回答「能力怎么切、内核给什么契约、什么时候拆包、按什么顺序推进」，不写实现细节；
 > **不改变** [mainline.md](mainline.md) 的 INV / 决策登记。目录布局的单一来源仍是 [structure.md](structure.md)——
 > 本文的目标结构是候选，P0 提案获批后**先回写 structure.md，再改代码**。需求状态只在 [roadmap.md](roadmap.md) 维护。
@@ -249,7 +251,7 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
-| **P0**（R-21） | 抽 `kernel/`，把现有代码机械包成 `capabilities/projects`；5 条路由 / URL / 数据形状 / client 行为全部不变；探针按能力重组 | 行为零变化、`pnpm check` 全绿、旧 URL 全部可用 |
+| **P0**（R-21） | 抽 `kernel/`，把现有代码机械包成 `capabilities/projects`；5 条路由 / URL / 数据形状 / client 行为全部不变；探针按能力重组。**提案：[0016](changes/0016-capability-kernel-p0.md)（draft）** | 行为零变化、`pnpm check` 全绿、旧 URL 全部可用 |
 | **P1**（R-22） | 任务看板（第一个新能力）：领域模型 / 存储 / API / UI / 活动审计 | 看板闭环 + 幂等 / 冲突 / 禁用态探针 |
 | **P2**（R-23） | 外部监测 → 提案 → 确认（GitHub 先行） | 去重 / 重试 / 审计 / 人工确认 / 失败降级 |
 | **P3**（R-24） | 素材库 + 图片加工（账本 / recipe / job / 子进程 adapter） | 原图保留、缓存正确、安全限制、能力探测降级 |
