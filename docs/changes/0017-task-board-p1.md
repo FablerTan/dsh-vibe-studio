@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: done            # draft | approved | done | rejected
 created: 2026-11-05
-approved:              # 用户选路后填写（日期）
+approved: 2026-11-05    # 用户「开始实施」，选路径 A + A1 + §9 默认值
 scope: src/host/capabilities/tasks, src/host/kernel, src/index.js, src/client/kernel, src/client/capabilities/tasks, src/client/capabilities/projects/view, scripts/*.mjs, docs/*
 requires: R-22
 issue: 工作台只有「项目」能力，任务无处记录与推进；R-22 要落地第一个新能力「任务看板」，需先定领域模型 / 存储 / API / 看板 UI / 活动审计的实现路径。
@@ -16,7 +16,7 @@ issue: 工作台只有「项目」能力，任务无处记录与推进；R-22 �
 
 在工作台壳内新增**第二个能力页「任务」**：单机单用户的任务看板（6 个状态组 / 默认 5 列 / 按钮移动 /
 页内抽屉详情 / 活动审计），数据落**本机 JSON 分域文件**，不写项目 manifest、不占新宿主座位、不引第三方依赖。
-本提案推荐**路径 A**（最小看板闭环）并给出讨论阶段确认的默认值；**状态 draft，用户选路后置 approved 再实施**。
+本提案推荐**路径 A**（最小看板闭环）；用户 2026-11-05「开始实施」选定 **A + A1 + §9 默认值**，已实施为 **v0.16.0**（实施记录见 §10）。
 
 选座结论（对照上级渲染树）：**不新增宿主座位**。左栏仍只有一个「工作台」入口（`sidebar.panellist`，id `vibe-studio`），
 主区仍是同一个 `main` 面板；「项目 / 任务」是面板壳内的能力导航，视角切换不改变座位注册，
@@ -367,6 +367,8 @@ pnpm check                              # 语法 + 拼装 + host / client 探针
 
 ## 9. 需要你拍板
 
+> 2026-11-05 用户「开始实施」→ **选定路径 A + A1 + 下列默认值全部按默认**，实施目标 v0.16.0。
+
 - [ ] **选哪条实现路径**：默认 **A**（最小看板闭环）；B / C / D 需说明理由。
 - [ ] **共享层**：默认 **A1**（抽 `client/kernel/theme.js` + `ui.js`，projects 调用点不变）；
       若想缩小 P1 风险可改 **A2**（tasks 自带组件 / 样式，不碰 projects）。
@@ -375,4 +377,21 @@ pnpm check                              # 语法 + 拼装 + host / client 探针
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、`pnpm check` 断言数（host / client）、实机验收结果、与提案的偏差、遗留项。）
+**2026-11-05 实施（v0.16.0）**：用户「开始实施」，选路径 A + A1 + §9 默认值。
+
+- **host**：新增 `src/host/capabilities/tasks/**`（index + 2 controller + 3 model）；`kernel/store.js` 增 `domainPathOf`，
+  `kernel/paths.js` 收编 `assertAbsolutePath` / `normalizeAbsolutePath`（projects 三处调用改导入），
+  `kernel/http.js` 增 3 个错误码；`src/index.js` 改为能力列表装配（projects + tasks，路由 10 → 17）。
+  任务库 `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json`；坏文件备份名把 ISO 的 `:` / `.` 换成 `-`（跨平台安全）。
+- **client**：新增 `src/client/kernel/{capabilities,theme,ui}.js`（能力导航 / 单标签样式注入 + 基础块 / 通用组件上移）；
+  projects 的 theme / components 收窄并注册样式块；新增 `src/client/capabilities/tasks/**`（看板 / 列 / 卡片 / 草稿 / 筛选 / 抽屉）；
+  `app.js` 壳顶「项目 / 任务」导航，任务页 hook 自持；`projects` 清单由组合根作为 prop 传入（tasks 不 import projects 代码）。
+- **验证**：`node scripts/probe-host.mjs` 61 → **73** 项（路由 17；12 条任务用例）；`node scripts/probe-client.mjs` 96 → **122** 项
+  （`pageIds` 5；能力导航 / 看板 / 创建 / 移动 / 409 / 删除恢复 / 抽屉 / 错误态）；`node scripts/build-client.mjs --check` 通过；
+  `pnpm check` 全绿（含 check-docs）。
+- **与提案的偏差**：① `projects/model/plan.js` 也改了 import（提案只提 discover.js，不改为断链）；
+  ② `STORE_STALE` 的并发重放分支已实现，但探针无法确定性制造并发窗口、未被断言覆盖；
+  ③ `item` 的 activity 返回最新在前（提案未定序）；
+  ④ `delete` 响应无 revision，client 本地 +1 后 GET `item` 同步（host 若补 revision，client 优先采用）；
+  ⑤ 抽屉关闭后的焦点回填留作实机走查项。
+- **遗留 / 实机**：需用户重启该 profile 的 GUI 后按 §8.4 走一遍；拖拽 / 自定义列 / 外部来源连接器不在本版（R-23 起）。

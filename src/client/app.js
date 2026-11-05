@@ -1,7 +1,8 @@
 /**
  * dsh-vibe-studio — client 组合根（装配层）
  *
- * 只做三件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目详情子页）、座位注册、契约导出；
+ * 只做四件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目详情子页 ↔ 任务看板）、
+ * 壳内能力导航（v0.16.0，来自 kernel 能力注册表）、座位注册、契约导出；
  * 另外给面板套一层外壳（`.vibe-shell`），在**面板内容区左下角**挂「设置」占位按钮（v0.14.0）。
  * 业务逻辑在 model/（纯函数）、viewmodel/（hooks）、view/（组件），本文件不写业务规则
  * （structure.md §3「组合根」一行）。
@@ -18,7 +19,34 @@ function projectLabelOf(plan) {
 }
 
 /**
- * 工作台外壳：面板内容 + 左下角「设置」占位入口。
+ * 壳内能力导航（v0.16.0）：「项目 / 任务」两个按钮，当前页属于哪个能力就点亮哪个。
+ *
+ * 导航数据只来自 kernel 能力注册表（listCapabilities），加能力不用改壳的 if/else；
+ * 点按钮只切到该能力的 home 页（页面切换由组合根负责，导航自己不取数、不做业务判断）。
+ */
+function CapabilityNav(props) {
+  const capabilities = Array.isArray(props.capabilities) ? props.capabilities : []
+  if (capabilities.length === 0) return null
+  const current = capabilityOfPage(asString(props.page))
+  const currentId = current === null || current === undefined ? '' : current.id
+  return h('nav', { className: 'vibe-capnav', 'aria-label': '能力', 'data-vibe-capnav': '' },
+    capabilities.map((capability) => h('button', {
+      key: capability.id,
+      type: 'button',
+      className: 'vibe-capnav-btn',
+      'data-vibe-cap': capability.id,
+      'data-active': capability.id === currentId ? 'true' : 'false',
+      ...(capability.id === currentId ? { 'aria-current': 'page' } : {}),
+      title: '切换到' + capability.label + '能力页',
+      onClick() {
+        if (typeof props.onSelect === 'function') props.onSelect(capability)
+      },
+    }, capability.label)),
+  )
+}
+
+/**
+ * 工作台外壳：能力导航 + 面板内容 + 左下角「设置」占位入口。
  *
  * 宿主给 `main` 座位一整列；`.vibe-shell` 撑满这列并成为定位锚点，内容区
  * （`.vibe-root`）自己滚动，设置按钮是滚动层之外的兄弟节点——所以它常驻面板左下角、
@@ -26,6 +54,11 @@ function projectLabelOf(plan) {
  */
 function StudioFrame(props) {
   return h('div', { className: 'vibe-shell' },
+    h(CapabilityNav, {
+      page: props.page,
+      capabilities: props.capabilities,
+      onSelect: props.onSelectCapability,
+    }),
     props.children,
     h(PanelSettingsButton),
   )
@@ -42,10 +75,21 @@ function StudioPanel() {
   const data = dashboard.state.data
   const configuredParent = data === null || data.parent === null ? '' : data.parent
   const reload = dashboard.reload
+  // 能力导航数据来自 kernel 注册表（projects / tasks 各自在 pages.js 里注册；壳只读）。
+  const capabilities = listCapabilities()
 
   const goHome = useCallback(() => {
     setPage(PAGE_HOME)
     reload()
+  }, [reload])
+
+  // 能力导航：只切到该能力的 home 页（回项目主页时顺手刷新清单，与「返回看板」一致）。
+  const selectCapability = useCallback((capability) => {
+    const home = capability !== null && typeof capability === 'object' ? asString(capability.home) : ''
+    if (home === '') return
+    setPage(home)
+    setHomeNotice('')
+    if (home === PAGE_HOME) reload()
   }, [reload])
 
   // 创建 / 纳管成功只刷新清单，不把用户从「完成 + 日志」页赶回主页：由用户点「回到看板」自己走。
@@ -103,6 +147,8 @@ function StudioPanel() {
     detail: projectDetail,
     wizard,
     adopt,
+    // 任务页的项目下拉复用既有 GET /projects 清单（只读；tasks 不 import projects 代码）。
+    projects: data === null || data.projects === undefined ? [] : data.projects,
     candidates: data === null || data.candidates === undefined ? [] : data.candidates,
     templates,
     skills,
@@ -116,7 +162,11 @@ function StudioPanel() {
   }
   const content = renderPage(page, pageProps)
     ?? h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openProject })
-  return h(StudioFrame, null, content)
+  return h(StudioFrame, {
+    page,
+    capabilities,
+    onSelectCapability: selectCapability,
+  }, content)
 }
 
 function warnOf(ctx, ...parts) {
@@ -312,6 +362,57 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     setDefaultPage,
     renderPage,
     pageIds,
+    // client kernel 能力导航 / 样式注入（v0.16.0）：壳按能力表渲染导航，能力注册样式块
+    registerCapability,
+    listCapabilities,
+    capabilityOfPage,
+    registerStyleBlock,
+    buttonClass,
+    Badge,
+    Icon,
+    Toggle,
+    // tasks 能力（v0.16.0）：常量 / 纯函数 / 请求适配 / ViewModel / 视图
+    PAGE_TASKS,
+    TASKS_PATHS,
+    TASK_COLUMNS,
+    TASK_STATUS_GROUPS,
+    TASK_PRIORITIES,
+    STATUS_LABELS,
+    PRIORITY_LABELS,
+    PRIORITY_ORDER,
+    normalizeTask,
+    normalizeTaskList,
+    normalizeTaskItem,
+    normalizeActivity,
+    sortTasks,
+    groupByColumn,
+    filterTasks,
+    replaceTaskInList,
+    markTaskDeleted,
+    emptyTaskDraft,
+    taskDraftOf,
+    taskFormIssues,
+    parseTaskLabels,
+    taskCreateInputOf,
+    taskPatchOf,
+    projectShortNameOf,
+    newClientToken,
+    activityTextOf,
+    fetchTaskList,
+    fetchTaskItem,
+    createTask,
+    updateTask,
+    moveTask,
+    deleteTask,
+    restoreTask,
+    useTasks,
+    TaskBoardPanel,
+    TaskFilters,
+    TaskCard,
+    TaskComposer,
+    TaskColumn,
+    TaskDetail,
+    CapabilityNav,
     panelLabel,
     stateMeta,
     apiUrl,

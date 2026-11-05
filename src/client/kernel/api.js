@@ -100,5 +100,9 @@ function errorHintOf(error) {
   if (code === 'JOB_BUSY') return '已有任务在运行：等它结束或先取消，再开始新的任务。'
   if (code === 'NO_FETCH') return '当前 GUI 环境不支持 fetch；请升级宿主后重试。'
   if (code === 'INVALID_INPUT') return '按提示修正输入后重试；格式与路径规则由 engine 判定。'
+  // 任务能力（v0.16.0）：冲突类由 ViewModel 自动重拉，这里给用户可执行的下一步。
+  if (code === 'TASK_REVISION_CONFLICT') return '该任务已被修改：已自动刷新，请确认最新内容后重试。'
+  if (code === 'STORE_STALE') return '任务库刚被写入过：已自动刷新，请重试。'
+  if (code === 'STORE_UNAVAILABLE') return '任务库暂时不可读写：检查 DSH 主目录权限后重试。'
   return '可返回修改后重试；若持续失败，检查插件是否已随 profile 加载。'
 }

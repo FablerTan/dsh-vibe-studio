@@ -10,8 +10,9 @@
  */
 import { applyPlan } from '../model/apply.js'
 import { createSessionHandover } from './session-handover.js'
-import { assertAbsolutePath, inspectProject, projectCardOf, scanProjects } from '../model/discover.js'
+import { inspectProject, projectCardOf, scanProjects } from '../model/discover.js'
 import { modelError } from '../../../kernel/errors.js'
+import { assertAbsolutePath } from '../../../kernel/paths.js'
 import { createGitRunner } from '../model/git.js'
 import { isValidId } from '../model/manifest.js'
 import { buildPlan } from '../model/plan.js'

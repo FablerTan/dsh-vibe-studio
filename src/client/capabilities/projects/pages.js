@@ -50,3 +50,12 @@ const PROJECT_PAGES = [
 
 for (const page of PROJECT_PAGES) registerPage(page)
 setDefaultPage(PAGE_HOME)
+
+// 能力导航元数据（v0.16.0）：壳按它渲染「项目 / 任务」，projects 的 home 仍是主页。
+registerCapability({
+  id: 'projects',
+  label: '项目',
+  order: 10,
+  home: PAGE_HOME,
+  pages: [PAGE_HOME, PAGE_CREATE, PAGE_ADOPT, PAGE_DETAIL],
+})

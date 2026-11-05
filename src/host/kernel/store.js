@@ -2,9 +2,9 @@
  * dsh-vibe-studio — 分域存储路径（host kernel）
  *
  * 本机数据只放在 profile 数据目录：<DSH_HOME 或 ~/.dsh>/storages/<插件名>/...
- * P0 先只提供「同一个根 + 同一层目录」的路径 helper，输出与搬迁前逐字符一致
- * （storages/<插件名>/recent.json）；按能力分域（<插件名>/<能力>/...）留到 R-22 的存储提案，
- * 届时必须带「旧路径读兼容 + 迁移探针」，不能静默换位置（INV-10 的缓存可重建口径）。
+ *  - pathOf(...)：插件根下的扁平文件（recent.json），输出与搬迁前逐字符一致；
+ *  - domainPathOf(capabilityId, ...)：按能力分域（<插件名>/<能力>/...），R-22 起 tasks 使用。
+ * 两者都只拼路径、不碰文件系统；分域目录由写入方自己 mkdir -p（任务库是新建文件，无旧路径迁移）。
  */
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -30,6 +30,15 @@ export function createStoragePaths(options) {
     /** 插件存储目录下的文件路径（保持与搬迁前同层同形状）。 */
     pathOf(...parts) {
       return join(base, ...parts.map((part) => String(part)))
+    },
+    /**
+     * 能力分域路径：<插件存储目录>/<能力 id>/<...parts>（R-22）。
+     * 能力 id 必须是非空字符串；不校验 id 字符集（能力注册表已校验）。
+     */
+    domainPathOf(capabilityId, ...parts) {
+      const domain = String(capabilityId ?? '').trim()
+      if (domain === '') throw new Error('domainPathOf 需要能力 id')
+      return join(base, domain, ...parts.map((part) => String(part)))
     },
   }
 }

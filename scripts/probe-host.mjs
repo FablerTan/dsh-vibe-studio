@@ -9,10 +9,10 @@
  * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
  */
 import assert from 'node:assert/strict'
-import { chmod, mkdir, mkdtemp, readFile, readlink, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readdir, readlink, rm, stat, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { apply, Config, name } from '../src/index.js'
 import { createLogBuffer } from '../src/host/kernel/log-buffer.js'
@@ -161,8 +161,9 @@ console.log('1. 路由注册与降级')
 {
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
-  // 路径 B：canonical 6 条（能力命名空间）+ 旧插件级 alias 4 条（projects 本身就是能力前缀根，无需别名）。
-  assert.equal(routes.length, 10)
+  // projects canonical 6 条（能力命名空间）+ 旧插件级 alias 4 条（projects 本身就是能力前缀根，无需别名）
+  // + tasks canonical 7 条（v0.16.0 / R-22，无 alias）= 17 条。
+  assert.equal(routes.length, 17)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -176,9 +177,16 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/projects/operations/plan',
       '/dsh-vibe-studio/run',
       '/dsh-vibe-studio/state',
+      '/dsh-vibe-studio/tasks',
+      '/dsh-vibe-studio/tasks/item',
+      '/dsh-vibe-studio/tasks/operations/create',
+      '/dsh-vibe-studio/tasks/operations/delete',
+      '/dsh-vibe-studio/tasks/operations/move',
+      '/dsh-vibe-studio/tasks/operations/restore',
+      '/dsh-vibe-studio/tasks/operations/update',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 10)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 17)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
   ok('canonical 6 条 + 旧 alias 4 条 exact 路由，前缀正确、(kind, path) 唯一')
@@ -212,7 +220,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 10)
+  assert.equal(strictRoutes.length, 17)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -242,7 +250,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 10)
+  assert.equal(proxyRoutes.length, 17)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -1193,6 +1201,225 @@ console.log('13. 会话交接（R-11 / v0.12.0）')
   assert.equal(cancelledJob.handover, undefined)
   assert.equal(cancelCreated.length, 0)
   ok('取消任务 → 不创建会话、状态里没有 handover')
+}
+
+console.log('14. 任务看板（R-22 / v0.16.0）')
+{
+  // 任务库固定落在临时 DSH_HOME 下（与 recent.json 同根，新分域目录 tasks/）。
+  const taskFile = join(root, 'storages', 'dsh-vibe-studio', 'tasks', 'tasks.v1.json')
+  const board = boot({ projectParent: parent })
+  const listRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks')
+  const itemRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/item')
+  const createRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/create')
+  const updateRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/update')
+  const moveRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/move')
+  const deleteRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/delete')
+  const restoreRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/restore')
+
+  const createTask = (body) => call(createRoute, { method: 'POST', body })
+  const post = (route, body) => call(route, { method: 'POST', body })
+  const listTasks = (query = '') => call(listRoute, { url: '/dsh-vibe-studio/tasks' + query })
+  const itemOf = (id) => call(itemRoute, { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(id) })
+
+  // 1) 路由表：tasks 7 条 canonical 存在、无 alias；projects 仍 6 canonical + 4 alias。
+  const taskRoutes = board.routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/tasks'))
+  assert.deepEqual(
+    taskRoutes.map((route) => route.path).sort(),
+    [
+      '/dsh-vibe-studio/tasks',
+      '/dsh-vibe-studio/tasks/item',
+      '/dsh-vibe-studio/tasks/operations/create',
+      '/dsh-vibe-studio/tasks/operations/delete',
+      '/dsh-vibe-studio/tasks/operations/move',
+      '/dsh-vibe-studio/tasks/operations/restore',
+      '/dsh-vibe-studio/tasks/operations/update',
+    ],
+  )
+  assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 7)
+  assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 6)
+  assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias === true).length, 4)
+  ok('tasks 7 条 canonical 路由存在且无 alias；projects 仍 6 canonical + 4 alias')
+
+  // 2) 建任务：最小入参 → 200、revision=1、backlog、活动 1 条。
+  const createdTask = await createTask({ title: '  第一张任务卡  ' })
+  assert.equal(createdTask.status, 200)
+  assert.equal(createdTask.body.value.created, true)
+  const first = createdTask.body.value.task
+  assert.match(first.id, /^t_[0-9a-f-]{36}$/)
+  assert.equal(first.title, '第一张任务卡')
+  assert.equal(first.revision, 1)
+  assert.equal(first.statusGroup, 'backlog')
+  assert.equal(first.priority, 'none')
+  assert.deepEqual(first.labels, [])
+  assert.equal(first.deletedAt, null)
+  const firstDetail = await itemOf(first.id)
+  assert.equal(firstDetail.status, 200)
+  assert.equal(firstDetail.body.value.task.id, first.id)
+  assert.equal(firstDetail.body.value.activity.length, 1)
+  assert.equal(firstDetail.body.value.activity[0].verb, 'create')
+  ok('建任务：最小入参 → 200 / revision=1 / backlog / 活动 1 条')
+
+  // 3) 非法入参：形状 / 枚举 / labels 超限一律 400 INVALID_INPUT。
+  const badCreateBodies = [
+    { title: '' },
+    { title: 'x'.repeat(201) },
+    { title: 'x', statusGroup: 'nope' },
+    { title: 'x', priority: 'nope' },
+    { title: 'x', labels: Array.from({ length: 21 }, (_, index) => 'label-' + index) },
+  ]
+  for (const body of badCreateBodies) {
+    const response = await createTask(body)
+    assert.equal(response.status, 400)
+    assert.equal(response.body.error.code, 'INVALID_INPUT')
+  }
+  ok('非法入参（空 / 超长 title、非法 statusGroup / priority、超量 labels）→ 400 INVALID_INPUT')
+
+  // 4) clientToken 幂等：同 token 再建返回同一 id、created=false、无第二条。
+  const token = 'probe-client-token-1'
+  const tokenFirst = await createTask({ title: '幂等任务', clientToken: token })
+  const tokenSecond = await createTask({ title: '幂等任务（重复提交）', clientToken: token })
+  assert.equal(tokenFirst.body.value.created, true)
+  assert.equal(tokenSecond.body.value.created, false)
+  assert.equal(tokenSecond.body.value.task.id, tokenFirst.body.value.task.id)
+  const tokenList = await listTasks()
+  assert.equal(tokenList.body.value.tasks.filter((task) => task.clientToken === token).length, 1)
+  ok('clientToken 幂等：同 token 再建 → 同 id / created=false / 无第二条任务')
+
+  // 5) move：revision+1、活动记 from/to；同状态组幂等（不递增 revision）。
+  const moved = await post(moveRoute, { id: first.id, revision: 1, statusGroup: 'in_progress' })
+  assert.equal(moved.status, 200)
+  assert.equal(moved.body.value.task.revision, 2)
+  assert.equal(moved.body.value.task.statusGroup, 'in_progress')
+  const movedDetail = await itemOf(first.id)
+  const moveActivity = movedDetail.body.value.activity.find((entry) => entry.verb === 'move')
+  assert.equal(moveActivity.field, 'statusGroup')
+  assert.equal(moveActivity.from, 'backlog')
+  assert.equal(moveActivity.to, 'in_progress')
+  const sameMove = await post(moveRoute, { id: first.id, revision: 2, statusGroup: 'in_progress' })
+  assert.equal(sameMove.status, 200)
+  assert.equal(sameMove.body.value.task.revision, 2)
+  ok('move：revision+1、活动记 from/to；同状态组 move 幂等（revision 不变）')
+
+  // 6) update：patch 只改传入字段；旧 revision → 409 TASK_REVISION_CONFLICT。
+  const updated = await post(updateRoute, {
+    id: first.id,
+    revision: 2,
+    patch: { title: '改过的标题', priority: 'high' },
+  })
+  assert.equal(updated.status, 200)
+  assert.equal(updated.body.value.task.title, '改过的标题')
+  assert.equal(updated.body.value.task.priority, 'high')
+  assert.equal(updated.body.value.task.statusGroup, 'in_progress')
+  assert.equal(updated.body.value.task.revision, 3)
+  const staleUpdate = await post(updateRoute, { id: first.id, revision: 2, patch: { title: '过期写' } })
+  assert.equal(staleUpdate.status, 409)
+  assert.equal(staleUpdate.body.error.code, 'TASK_REVISION_CONFLICT')
+  ok('update：patch 只改传入字段；旧 revision 再写 → 409 TASK_REVISION_CONFLICT')
+
+  // 7) delete / restore：软删默认不出现、includeDeleted=1 可见；重复操作幂等。
+  const deleted = await post(deleteRoute, { id: first.id, revision: 3 })
+  assert.equal(deleted.status, 200)
+  assert.equal(deleted.body.value.id, first.id)
+  assert.equal(typeof deleted.body.value.deletedAt, 'string')
+  assert.equal((await listTasks()).body.value.tasks.some((task) => task.id === first.id), false)
+  assert.equal((await listTasks('?includeDeleted=1')).body.value.tasks.some((task) => task.id === first.id), true)
+  const deletedAgain = await post(deleteRoute, { id: first.id, revision: 4 })
+  assert.equal(deletedAgain.status, 200)
+  assert.equal(deletedAgain.body.value.deletedAt, deleted.body.value.deletedAt)
+  const restored = await post(restoreRoute, { id: first.id, revision: 4 })
+  assert.equal(restored.status, 200)
+  assert.equal(restored.body.value.task.deletedAt, null)
+  assert.equal(restored.body.value.task.revision, 5)
+  const restoredAgain = await post(restoreRoute, { id: first.id, revision: 5 })
+  assert.equal(restoredAgain.status, 200)
+  assert.equal(restoredAgain.body.value.task.revision, 5)
+  ok('delete / restore：软删默认不出现、includeDeleted=1 可见；恢复回来；重复操作幂等')
+
+  // 8) 持久化：同一 DSH_HOME 重新 apply()（新 store 实例）后 list 仍有任务。
+  const reborn = boot({ projectParent: parent })
+  const persisted = await call(routeAt(reborn.routes, '/dsh-vibe-studio/tasks'), {
+    url: '/dsh-vibe-studio/tasks?includeDeleted=1',
+  })
+  assert.equal(persisted.status, 200)
+  assert.ok(persisted.body.value.tasks.some((task) => task.id === first.id))
+  ok('重启后持久化：重新 apply 后 list 仍返回任务（新 store 实例读文件）')
+
+  // 9) 坏文件：list 空 + warning 且**不重命名**；下一次 create 前才备份为 .corrupt-*。
+  const corruptHome = join(root, 'corrupt-home')
+  const corruptDir = join(corruptHome, 'storages', 'dsh-vibe-studio', 'tasks')
+  const corruptFile = join(corruptDir, 'tasks.v1.json')
+  await mkdir(corruptDir, { recursive: true })
+  await writeFile(corruptFile, '{ not json', 'utf8')
+  process.env.DSH_HOME = corruptHome
+  try {
+    const broken = boot({ projectParent: parent })
+    const brokenList = await call(routeAt(broken.routes, '/dsh-vibe-studio/tasks'), { url: '/dsh-vibe-studio/tasks' })
+    assert.equal(brokenList.status, 200)
+    assert.deepEqual(brokenList.body.value.tasks, [])
+    assert.ok(typeof brokenList.body.value.warning === 'string' && brokenList.body.value.warning !== '')
+    assert.equal(existsSync(corruptFile), true)
+    assert.equal((await readdir(corruptDir)).some((entry) => entry.includes('.corrupt-')), false)
+    const repaired = await call(routeAt(broken.routes, '/dsh-vibe-studio/tasks/operations/create'), {
+      method: 'POST',
+      body: { title: '坏文件修复后的任务' },
+    })
+    assert.equal(repaired.status, 200)
+    assert.equal((await readdir(corruptDir)).some((entry) => entry.startsWith('tasks.v1.json.corrupt-')), true)
+    assert.equal(existsSync(corruptFile), true)
+    const repairedList = await call(routeAt(broken.routes, '/dsh-vibe-studio/tasks'), { url: '/dsh-vibe-studio/tasks' })
+    assert.equal(repairedList.body.value.tasks.length, 1)
+    assert.equal(repairedList.body.value.warning, undefined)
+  } finally {
+    process.env.DSH_HOME = root
+  }
+  ok('坏文件：list 空 + warning 且文件不重命名；create 后 .corrupt-* 出现并写入新库')
+
+  // 10) projectPath：相对路径 → 400；绝对路径入库并归一化。
+  const relativeProject = await createTask({ title: '相对路径', projectPath: 'relative/path' })
+  assert.equal(relativeProject.status, 400)
+  assert.equal(relativeProject.body.error.code, 'INVALID_INPUT')
+  const absoluteProject = join(root, 'affinity-project')
+  const withProject = await createTask({ title: '带项目', projectPath: absoluteProject })
+  assert.equal(withProject.status, 200)
+  assert.equal(withProject.body.value.task.projectPath, resolve(absoluteProject))
+  ok('projectPath：相对路径 → 400；绝对路径入库并归一化')
+
+  // 11) 读接口零写入：连续 list / item 前后文件 mtimeMs / size 不变。
+  const beforeStat = await stat(taskFile)
+  await listTasks('?includeDeleted=1')
+  await itemOf(first.id)
+  const afterStat = await stat(taskFile)
+  assert.equal(afterStat.mtimeMs, beforeStat.mtimeMs)
+  assert.equal(afterStat.size, beforeStat.size)
+  ok('读接口零写入：连续 list / item 前后文件 mtime / size 不变')
+
+  // 12) 缺 webServer：boot 不崩；tasks 路由注册失败不影响 projects 的 10 条路由与读面。
+  const guardedRoutes = []
+  const guardedCtx = {
+    logger: () => ({ warn() {} }),
+    effect: (callback) => callback(),
+    inject: (names, callback) => {
+      callback({
+        webServer: {
+          register(route) {
+            if (route.path.includes('/tasks')) throw new Error('tasks route rejected')
+            guardedRoutes.push(route)
+            return () => {}
+          },
+        },
+      })
+      return { dispose() {} }
+    },
+  }
+  apply(guardedCtx, {})
+  assert.equal(guardedRoutes.length, 10)
+  const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
+    url: '/dsh-vibe-studio/projects',
+  })
+  assert.equal(guardedList.status, 200)
+  const bareTasks = fakeCtx({})
+  apply(bareTasks, {})
+  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 的 10 条路由与读面照常')
 }
 
 console.log('')

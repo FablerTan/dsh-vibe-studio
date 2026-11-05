@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.15.0 R-21 内核接缝（kernel + capabilities 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）与面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览，详情页不写盘）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.16.0 任务看板 P1（第二个能力 `tasks`：7 条 canonical 路由 · 6 状态组 / 5 默认列 · 本地 JSON 分域存储 · 活动审计 · 软删除 · 工作台壳内「项目 / 任务」能力导航；client kernel 新增 `capabilities` / `theme` / `ui` 共享层）+ v0.15.0 R-21 内核接缝（kernel + capabilities 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）与面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览，详情页不写盘）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
 > **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
 > + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
@@ -12,18 +12,19 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > 保存写回 profile 的 `config.projectParent` 并立即生效）
 > + **会话交接**（执行结束由 host 建绑定项目目录的独立会话并投递结构化交接，失败带失败阶段 + 原始 stderr；
 > client 成功后自动跳转到该会话，缺服务时降级并在面板显示原因），
-> 由 `scripts/probe-host.mjs` 的 61 项断言覆盖（含 canonical / alias 同 handler 的 parity 与 operation 注册表）；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
+> 由 `scripts/probe-host.mjs` 的 73 项断言覆盖（含 canonical / alias 同 handler 的 parity 与 operation 注册表）；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
 > 左栏「工作台」入口、项目卡片看板（最近处理过的项目带「最近」标记）、
 > **创建子页**（模板下拉 + 技能多选 → 填表 → 计划预览 → 执行日志 / 取消）与
 > **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills）与
 > **项目详情子页**（点卡片 → manifest 元信息 + 只读补齐差异预览；可刷新、可带路径转纳管），
 > 工作台面板内容区左下角的**设置占位按钮**（点击暂不打开内容），
-> 由 `scripts/probe-client.mjs` 的 96 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转 /
-> 详情页全流程 / 入口合并与设置占位的假 React 渲染）。
+> + **任务看板页**（壳内「项目 / 任务」能力导航、5 默认列、列头新建、卡片状态下拉、页内抽屉、筛选、软删除 / 恢复）
+> 由 `scripts/probe-client.mjs` 的 122 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转 /
+> 详情页全流程 / 入口合并与设置占位 / 任务看板与能力导航的假 React 渲染）。
 > client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本 `scripts/build-client.mjs` 拼装成 `lib/client.js`
-> （随源码提交）。**v0.11.0 起面板 UI 已统一为 DSH 风格**：样式集中在 `src/client/capabilities/projects/view/theme.js`，
-> 注入一张插件私有样式表（`vibe-*` 类名），颜色 / 圆角 / 字体跟随宿主 `--dsw-*` 设计令牌
-> （浅色 / 深色自动切换），零新增依赖、无行为变化。
+> （随源码提交）。**v0.11.0 起面板 UI 已统一为 DSH 风格**：样式走插件私有样式表（`vibe-*` 类名、
+> 宿主 `--dsw-*` 设计令牌、浅色 / 深色自动切换）；**v0.16.0 起**注入器与基础样式块在
+> `src/client/kernel/theme.js`，各能力只注册自己的样式块（projects / tasks），零新增依赖。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
 > `pnpm check` 闸门就位；v0.3.1 新增项目技能
 > [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
@@ -47,15 +48,17 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 - **纳管子页**：扫描既有项目 → 差异预览 → 非破坏补齐。
 - **项目详情子页**：点卡片查看 manifest 元信息与只读补齐差异预览（v0.13.0 已落地）；
   结构 / 流程可视化、最近一次检查结果属后续阶段。
+- **任务看板**（v0.16.0 已落地，R-22）：工作台壳内「项目 / 任务」能力导航；5 默认列 / 卡片状态下拉 /
+  页内抽屉 / 筛选 / 软删除与恢复 / 活动审计；任务落本机 `tasks.v1.json`，不写项目 manifest。
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
   投递交接，失败时携带失败阶段与原始 stderr 交给会话兜底。**v0.12.0 已落地**（R-11）：执行结束后
   host 自动建会话并投递结构化交接，成功后客户端自动跳转到该会话。
 
-完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）、创建子页（v0.6.0）、纳管子页（v0.7.0）、会话交接（v0.12.0）、项目详情子页（v0.13.0）、入口合并 / 设置占位（v0.14.0）与内核接缝（v0.15.0）已落地。
+完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）、创建子页（v0.6.0）、纳管子页（v0.7.0）、会话交接（v0.12.0）、项目详情子页（v0.13.0）、入口合并 / 设置占位（v0.14.0）、内核接缝（v0.15.0）与任务看板（v0.16.0）已落地。
 
-> **后续多能力（2026-11-05 规划）**：任务看板（R-22，第一个新能力）、外部信息监测 → 提案（R-23）、
+> **后续多能力（2026-11-05 规划）**：任务看板（R-22，第一个新能力，**v0.16.0 已落地**）、外部信息监测 → 提案（R-23）、
 > 素材库与图片加工（R-24）、局域网 / 手机网关（R-25）的边界与解耦方案见
-> [`docs/capability-architecture.md`](./docs/capability-architecture.md)；先做内核接缝（R-21），不预防性拆包。
+> [`docs/capability-architecture.md`](./docs/capability-architecture.md)；内核接缝（R-21）已落地，不预防性拆包。
 
 **为什么叫 studio**：工作台是容器，初始化只是其中一项能力，后续能力在同一入口扩展，
 不再改插件名 / 包名 / 路由前缀；agent 工具保持 `project_init`。
@@ -74,6 +77,18 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
 | POST | `/dsh-vibe-studio/run` | 起 `plan` / `apply` 任务，返回 `jobId` |
 | GET | `/dsh-vibe-studio/state?job=` | 轮询任务状态与逐行日志 |
 | POST | `/dsh-vibe-studio/cancel` | 取消当前任务 |
+
+任务能力（v0.16.0 / R-22，只有 canonical，无旧 alias；请求体上限 64 KiB）：
+
+| 方法 | 路径 | 作用 |
+| --- | --- | --- |
+| GET | `/dsh-vibe-studio/tasks` | 任务清单（只读；`since` / `includeDeleted=1` / `project=`） |
+| GET | `/dsh-vibe-studio/tasks/item?id=` | 单任务 + 最近 10 条活动（只读） |
+| POST | `/dsh-vibe-studio/tasks/operations/create` | 建任务（可带 `clientToken` 幂等） |
+| POST | `/dsh-vibe-studio/tasks/operations/update` | 改任务（带 `revision`） |
+| POST | `/dsh-vibe-studio/tasks/operations/move` | 改状态组（带 `revision`） |
+| POST | `/dsh-vibe-studio/tasks/operations/delete` | 软删除（带 `revision`） |
+| POST | `/dsh-vibe-studio/tasks/operations/restore` | 恢复（带 `revision`） |
 
 - 统一信封 `{ ok:true, value }` / `{ ok:false, error:{ code, message } }`。
 - `plan` 只读、零写入；`apply` 必须带 `planDigest` 与 `createdAt`，服务端重算计划不一致
@@ -95,7 +110,7 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
   `SESSION_PROMPT_FAILED` / `SESSION_TIMEOUT`）。旧客户端忽略该字段即可。
 - 主要错误码：`INVALID_INPUT`(400) · `JOB_BUSY`(409) · `TARGET_EXISTS`(409) ·
   `PLAN_STALE`(409) · `JOB_NOT_FOUND`(404) · `NOT_FOUND`(404) · `TEMPLATE_NOT_FOUND`(503) ·
-  `INTERNAL`(500)。
+  `INTERNAL`(500)；任务能力另有 `TASK_REVISION_CONFLICT`(409) · `STORE_STALE`(409) · `STORE_UNAVAILABLE`(503)。
 - 缺 `subprocess` 服务时 git 步骤降级（任务仍 `done`，结果标 `degraded`），不影响文件落盘。
 
 agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。界面文案预留走 client locale
@@ -116,6 +131,13 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 （复用 `GET /project` 的 adopt 计划：将补齐 / 已有跳过统计、文件树、manifest 与 git 动作、计划摘要、警告）。
 详情页**不写盘**：「刷新」重新只读拉取；「去纳管子页补齐」只把路径预填进纳管子页（真正的补齐仍要先看预览再确认）；
 「返回看板」回主页。读取失败给错误与「重试」，plan 不可用时展示 host 的 warning 且元信息仍可读。
+
+**顶部「项目 / 任务」能力导航**（v0.16.0）：工作台壳内切换两个能力页，默认仍是项目页。切到**任务**进入任务看板：
+5 个默认列（待办 / 就绪 / 进行中 / 待复核 / 已完成），列头「+ 新建」建任务（回车即存），卡片右下角下拉改状态组，
+点卡片打开**页内抽屉**（标题 / 正文 / 优先级 / 标签 / 项目 / 状态 / 活动时间线 / 删除与恢复）；筛选栏支持搜索、
+项目 / 优先级过滤与「刷新」，`已取消` 与已删除默认隐藏。任务数据落本机
+`~/.dsh/storages/dsh-vibe-studio/tasks/tasks.v1.json`（**不写项目 manifest**；两个 profile 同时开 GUI 指向同一
+`DSH_HOME` 时后写覆盖前写，属已知限制）。写入遇到 `revision` 冲突会提示并自动刷新，不会静默覆盖。
 
 **配置项目父目录**：左栏「插件」→ 打开 `dsh-vibe-studio` → 本 bundle 页面里的
 **「项目父目录（config.projectParent）」**卡片填绝对路径 → **保存**（写回当前 profile 的
@@ -218,14 +240,16 @@ dsh-vibe-studio/
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
-│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store · config · paths · http · errors
+│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors
 │   │   └── capabilities/
-│   │       └── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover）+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git）
-│   ├── client/           # client 半身（v0.15.0 起按能力纵切）
-│   │   ├── kernel/       # 插件身份常量 · 信封 / 请求 · 页面注册表
+│   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover）+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git）
+│   │       └── tasks/    # 任务能力（v0.16.0）：index.js（7 条 canonical 路由）+ controller（handlers / operations）+ model（task / task-store / activity）
+│   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层）
+│   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
 │   │   ├── capabilities/
-│   │   │   └── projects/ # 项目能力：constants（页面 id / canonical 路径）· model · viewmodel · view · pages（四页注册）
-│   │   └── app.js        # 组合根：座位注册 + 外壳 + 页面注册表渲染 + 契约导出
+│   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view · pages（四页注册）
+│   │   │   └── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
+│   │   └── app.js        # 组合根：座位注册 + 外壳 + 能力导航 + 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
@@ -239,13 +263,13 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（61 / 96 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（73 / 122 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
 ```
 
-尚未落地：后续能力（R-22 ~ R-25，内核接缝 R-21 已落地、见提案 0016；规划见 [`docs/capability-architecture.md`](./docs/capability-architecture.md)）、项目详情页的结构 / 流程可视化（R-12 候选）、
+尚未落地：任务看板 P2 候选（拖拽 / 自定义列 / 外部来源连接器，R-22 之后按 R-23 起）、后续能力（R-23 ~ R-25，规划见 [`docs/capability-architecture.md`](./docs/capability-architecture.md)）、项目详情页的结构 / 流程可视化（R-12 候选）、
 Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
 [`docs/structure.md`](./docs/structure.md) §7）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
@@ -276,6 +300,16 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.16.0**（2026-11-05）：**任务看板 P1（R-22，第一个新能力）**——用户「开始实施」，按 [0017](docs/changes/0017-task-board-p1.md)
+  路径 A + A1 + §9 默认值实施。host 新增 `src/host/capabilities/tasks/**`（Task / Activity 领域模型、本地 JSON 分域存储
+  `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json`（原子写 / 坏文件备份 / mtime 并发防护 / 写链串行）、
+  7 条 canonical 路由（list / item / create / update / move / delete / restore，无 alias）、活动审计上限 2000、软删除 + 恢复、
+  revision 冲突 409）；`kernel/store.js` 增 `domainPathOf`、`kernel/paths.js` 收编绝对路径校验、`kernel/http.js` 增
+  `TASK_REVISION_CONFLICT` / `STORE_STALE` / `STORE_UNAVAILABLE`；任务 CRUD 是同步短写、**不进 job 表**（D27）。
+  client 新增 `capabilities/tasks/**`（看板 / 列 / 卡片 / 列内草稿 / 筛选 / 详情抽屉）与 kernel 共享层
+  `capabilities.js`（能力导航）/ `theme.js`（单标签样式注入 + 基础块）/ `ui.js`（通用组件上移），工作台壳顶新增
+  「项目 / 任务」能力导航；projects 四页行为 / 数据形状 / 路由不变。`scripts/probe-host.mjs` 61 → **73** 项、
+  `scripts/probe-client.mjs` 96 → **122** 项，`pnpm check` 全绿。**实机验收需用户重启该 profile 的 GUI 后按提案 §8.4 走一遍。**
 - **v0.15.0**（2026-11-05）：**R-21 内核接缝（路径 B）**——用户选定路径 B 后按 [0016](docs/changes/0016-capability-kernel-p0.md) 实施：
   目录改为 **kernel + capabilities 纵切**（host：`src/host/kernel/**` + `src/host/capabilities/projects/**`；
   client：`src/client/kernel/**` + `src/client/capabilities/projects/**`，页面走 kernel 页面注册表，组合根不再有 if/else 链）；

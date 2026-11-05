@@ -26,6 +26,8 @@
  * 20. 会话交接（R-11）；
  * 21. 项目详情子页（R-12）：点卡进详情、只读元信息 / 差异预览、刷新 / 转纳管、失败与计划不可用降级。
  * 22. 入口合并（R-20）：主页只剩「新建项目」，创建 / 纳管页头用模式切换互达；面板左下角「设置」占位。
+ * 23. 能力导航与任务看板（R-22 / v0.16.0）：项目 / 任务导航切换、5 列分组、筛选、新建 / 移动 /
+ *     冲突重拉 / 删除恢复、详情抽屉、错误码文案、model 纯函数与请求形状。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -753,8 +755,11 @@ console.log('11. 渲染主页')
     assert.ok(text.includes('最近'))
     ok('卡片渲染显示名 / 模板 / 绝对路径 / 状态，最近创建的项目带「最近」标记')
 
+    // 排除项目卡主体与左下角设置占位；v0.16.0 起壳顶的能力导航（项目 / 任务）也不属于页头按钮。
     const pageButtons = buttonsOf(nodes).filter((node) =>
-      typeof node.props['data-vibe-project'] !== 'string' && node.props['data-vibe-settings'] === undefined)
+      typeof node.props['data-vibe-project'] !== 'string' &&
+      node.props['data-vibe-settings'] === undefined &&
+      typeof node.props['data-vibe-cap'] !== 'string')
     assert.deepEqual(pageButtons.map((node) => textOf(flatten(node.children))), ['刷新', '新建项目'])
     ok('右上角按钮：刷新 / 新建项目（v0.14.0 合并后不再有单独的「纳管已有项目」按钮）')
 
@@ -2080,14 +2085,543 @@ console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')
   const view = definition.factory(() => harness.runtime)
   const internals = view.__internals
 
-  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'detail', 'home'])
-  ok('projects 能力把四页注册进 kernel（home / create / adopt / detail）')
+  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'detail', 'home', 'tasks'])
+  ok('projects / tasks 两个能力把五页注册进 kernel（home / create / adopt / detail / tasks）')
 
   internals.registerPage({ id: 'probe-page', render: () => 'probe-render' })
   internals.setDefaultPage('probe-page')
   assert.equal(internals.renderPage('unknown-page', {}), 'probe-render')
   internals.setDefaultPage('home')
   ok('未知 page id 回退默认页（加能力只注册页面，不改组合根 if/else）')
+}
+
+
+console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
+{
+  // canonical 任务路由（client 只调这些；旧插件级 URL 只属于 projects alias）。
+  const TASKS_LIST_URL = '/dsh-vibe-studio/tasks'
+  const TASKS_ITEM_URL = '/dsh-vibe-studio/tasks/item'
+  const TASK_CREATE_URL = '/dsh-vibe-studio/tasks/operations/create'
+  const TASK_UPDATE_URL = '/dsh-vibe-studio/tasks/operations/update'
+  const TASK_MOVE_URL = '/dsh-vibe-studio/tasks/operations/move'
+  const TASK_DELETE_URL = '/dsh-vibe-studio/tasks/operations/delete'
+  const TASK_RESTORE_URL = '/dsh-vibe-studio/tasks/operations/restore'
+
+  const TASKS_PROJECTS = [{
+    id: 'demo',
+    path: '/tmp/vibe-projects/demo',
+    dirName: 'demo',
+    displayName: '演示项目',
+    template: 'dsh-plugin',
+    state: 'ready',
+  }]
+
+  /** 任务 fixture（只给断言需要的字段；未知字段由 normalizeTask 补齐默认值）。 */
+  function taskFixture(id, statusGroup, extra) {
+    return {
+      id,
+      title: '任务 ' + id,
+      body: '正文 ' + id,
+      statusGroup,
+      priority: 'none',
+      labels: [],
+      projectPath: null,
+      source: 'local',
+      revision: 1,
+      deletedAt: null,
+      createdAt: '2026-11-05T00:00:00.000Z',
+      updatedAt: '2026-11-05T00:00:00.000Z',
+      ...(extra === undefined ? {} : extra),
+    }
+  }
+
+  /** GET /projects 的统一响应（看板只消费它的 projects 清单）。 */
+  function projectListResponse() {
+    return responseOf({ parent: '/tmp/vibe-projects', projects: TASKS_PROJECTS, candidates: [], templates: [], skills: [], warnings: [] })
+  }
+
+  /** 独立的 StudioPanel 运行时（每个 factory 实例有自己的页面 / 能力注册表）。 */
+  function tasksHarness() {
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h = harness.runtime.createElement
+    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+    return { harness, view, h, renderFn }
+  }
+
+  /** 从主页点「任务」导航进任务页，返回稳定后的节点。 */
+  async function openTasksPage(runtime) {
+    let nodes = flatten(await settle(runtime.harness, runtime.renderFn))
+    const nav = nodes.find((node) => node.props !== undefined && node.props['data-vibe-cap'] === 'tasks')
+    assert.ok(nav !== undefined, '缺少「任务」能力导航按钮')
+    nav.props.onClick()
+    return flatten(await settle(runtime.harness, runtime.renderFn))
+  }
+
+  // —— Model / 注册表纯函数：能力导航、任务归一化、分组 / 筛选 / 排序、表单必填、活动文案 ——
+  {
+    const runtime = tasksHarness()
+    const model = runtime.view.__internals
+    const caps = model.listCapabilities()
+    assert.deepEqual(caps.map((cap) => cap.id), ['projects', 'tasks'])
+    assert.deepEqual(caps.map((cap) => cap.label), ['项目', '任务'])
+    assert.equal(caps[0].home, 'home')
+    assert.equal(caps[1].home, 'tasks')
+    assert.equal(model.capabilityOfPage('home').id, 'projects')
+    assert.equal(model.capabilityOfPage('detail').id, 'projects')
+    assert.equal(model.capabilityOfPage('tasks').id, 'tasks')
+    assert.equal(model.capabilityOfPage('nope'), null)
+    ok('能力导航注册表：项目 / 任务按 order 排序，page → 能力归属正确')
+
+    assert.equal(model.registerCapability({ id: 'Bad Id', label: 'x', order: 1, home: 'x', pages: ['x'] }), false)
+    assert.equal(model.registerCapability({ id: 'probe-cap', label: '探针', order: 99, home: 'nope', pages: ['probe-page'] }), false)
+    assert.equal(model.registerCapability({ id: 'projects', label: '覆盖', order: 1, home: 'home', pages: ['home'] }), false)
+    assert.equal(model.listCapabilities().find((cap) => cap.id === 'projects').label, '项目')
+    ok('能力注册校验：kebab-case / home 必须在 pages 内 / 重复 id 首个生效')
+
+    const task = model.normalizeTask(taskFixture('t_1', 'in_progress', {
+      priority: 'high',
+      labels: ['ui', 'ui', ''],
+      projectPath: '/tmp/vibe-projects/demo',
+    }))
+    assert.equal(task.statusGroup, 'in_progress')
+    assert.equal(task.priority, 'high')
+    assert.deepEqual(task.labels, ['ui'])
+    assert.equal(task.projectPath, '/tmp/vibe-projects/demo')
+    assert.equal(model.normalizeTask({ statusGroup: 'backlog' }), null)
+    assert.equal(model.normalizeTask({ id: 't_x', statusGroup: 'mystery', priority: 'weird' }).statusGroup, 'backlog')
+    assert.equal(model.normalizeTask({ id: 't_x', statusGroup: 'mystery', priority: 'weird' }).priority, 'none')
+    assert.equal(model.normalizeTaskList({ tasks: [taskFixture('t_1', 'ready'), { nope: true }] }).tasks.length, 1)
+    ok('normalizeTask / normalizeTaskList：坏条目跳过、未知枚举回落、标签去重')
+
+    const six = [
+      taskFixture('t_a', 'backlog'),
+      taskFixture('t_b', 'ready'),
+      taskFixture('t_c', 'in_progress'),
+      taskFixture('t_d', 'review'),
+      taskFixture('t_e', 'done'),
+      taskFixture('t_f', 'cancelled'),
+    ]
+    const fiveCols = model.groupByColumn(six)
+    assert.deepEqual(fiveCols.map((column) => column.id), ['backlog', 'ready', 'in_progress', 'review', 'done'])
+    assert.equal(fiveCols.reduce((sum, column) => sum + column.tasks.length, 0), 5)
+    assert.equal(model.groupByColumn(six, { includeCancelled: true }).length, 6)
+    ok('groupByColumn：默认 5 列、cancelled 默认不出现；打开筛选后追加第 6 列')
+
+    const sorted = model.sortTasks([
+      taskFixture('t_none', 'backlog', { priority: 'none', updatedAt: '2026-11-05T03:00:00.000Z' }),
+      taskFixture('t_urgent', 'backlog', { priority: 'urgent', updatedAt: '2026-11-05T01:00:00.000Z' }),
+      taskFixture('t_medium', 'backlog', { priority: 'medium', updatedAt: '2026-11-05T02:00:00.000Z' }),
+    ])
+    assert.deepEqual(sorted.map((task) => task.id), ['t_urgent', 't_medium', 't_none'])
+    const filtered = model.filterTasks([
+      taskFixture('t_a', 'backlog', { title: '修复搜索', labels: ['ui'] }),
+      taskFixture('t_b', 'backlog', { title: '写文档', priority: 'high', projectPath: '/tmp/vibe-projects/demo' }),
+      taskFixture('t_c', 'cancelled'),
+      taskFixture('t_d', 'backlog', { deletedAt: '2026-11-05T01:00:00.000Z' }),
+    ], { search: 'ui' })
+    assert.deepEqual(filtered.map((task) => task.id), ['t_a'])
+    assert.deepEqual(model.filterTasks([taskFixture('t_b', 'backlog', { priority: 'high', projectPath: '/tmp/vibe-projects/demo' })], { priority: 'high', projectPath: '/tmp/vibe-projects/demo' }).length, 1)
+    assert.equal(model.filterTasks([taskFixture('t_c', 'cancelled')], {}).length, 0)
+    assert.equal(model.filterTasks([taskFixture('t_c', 'cancelled')], { includeCancelled: true }).length, 1)
+    assert.equal(model.filterTasks([taskFixture('t_d', 'backlog', { deletedAt: '2026-11-05T01:00:00.000Z' })], { includeDeleted: true }).length, 1)
+    ok('filterTasks：搜索标题 / 正文 / 标签，项目 / 优先级过滤，已取消 / 已删除默认排除')
+
+    assert.equal(model.taskFormIssues({ title: '   ' }).length, 1)
+    assert.equal(model.taskFormIssues({ title: '  ' })[0].field, 'title')
+    const createInput = model.taskCreateInputOf({ title: '  写测试  ', body: '', statusGroup: 'review', priority: 'high', labels: 'a, b，a', projectPath: '' })
+    assert.deepEqual(createInput, { title: '写测试', statusGroup: 'review', priority: 'high', labels: ['a', 'b'] })
+    const stableTask = taskFixture('t_stable', 'backlog', { title: '写测试', body: '', priority: 'high', labels: ['a'], projectPath: null })
+    assert.equal(model.taskPatchOf({ title: '写测试', body: '', priority: 'high', labels: 'a', projectPath: '' }, stableTask), null)
+    assert.deepEqual(model.taskPatchOf({ title: '改标题', body: '', priority: 'high', labels: 'a', projectPath: '' }, stableTask), { title: '改标题' })
+    assert.equal(model.projectShortNameOf('/tmp/vibe-projects/demo/'), 'demo')
+    assert.ok(model.activityTextOf({ verb: 'move', from: 'backlog', to: 'done' }).includes('待办'))
+    ok('表单草稿：只提示必填、空字段不传、只发变化字段、项目短名与活动文案')
+
+    // —— 请求形状：7 条 canonical operation 的 URL / 方法 / body（假 fetch 捕获）——
+    const calls = []
+    const fetchImpl = async (url, init) => {
+      calls.push({
+        url,
+        method: init !== undefined && typeof init.method === 'string' ? init.method : 'GET',
+        body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null,
+      })
+      if (url === TASKS_LIST_URL + '?includeDeleted=1') return responseOf({ tasks: [taskFixture('t_list', 'ready')], updatedAt: '2026-11-05T00:00:00.000Z' })
+      if (url === TASKS_LIST_URL) return responseOf({ tasks: [], updatedAt: '' })
+      if (url.startsWith(TASKS_ITEM_URL)) return responseOf({ task: taskFixture('t_one', 'ready'), activity: [{ id: 'a_1', taskId: 't_one', verb: 'create', at: '2026-11-05T00:00:00.000Z', revision: 1 }] })
+      if (url === TASK_CREATE_URL) return responseOf({ task: taskFixture('t_new', 'backlog'), created: true })
+      if (url === TASK_UPDATE_URL) return responseOf({ task: taskFixture('t_one', 'ready', { revision: 2 }) })
+      if (url === TASK_MOVE_URL) return responseOf({ task: taskFixture('t_one', 'done', { revision: 2 }) })
+      if (url === TASK_DELETE_URL) return responseOf({ id: 't_one', deletedAt: '2026-11-05T01:00:00.000Z' })
+      if (url === TASK_RESTORE_URL) return responseOf({ task: taskFixture('t_one', 'ready', { revision: 3 }) })
+      throw new Error('未预期的请求：' + url)
+    }
+    const listed = await model.fetchTaskList({ fetchImpl, includeDeleted: true })
+    assert.equal(calls[0].url, TASKS_LIST_URL + '?includeDeleted=1')
+    assert.equal(calls[0].method, 'GET')
+    assert.equal(listed.tasks.length, 1)
+    const item = await model.fetchTaskItem({ id: 't one', fetchImpl })
+    assert.equal(calls[1].url, TASKS_ITEM_URL + '?id=t%20one')
+    assert.equal(item.activity.length, 1)
+    const created = await model.createTask({ title: '新建' }, { fetchImpl })
+    assert.equal(calls[2].url, TASK_CREATE_URL)
+    assert.deepEqual(calls[2].body, { title: '新建' })
+    assert.equal(created.created, true)
+    await model.updateTask({ id: 't_one', revision: 1, patch: { title: '改' }, fetchImpl })
+    assert.deepEqual(calls[3].body, { id: 't_one', revision: 1, patch: { title: '改' } })
+    await model.moveTask({ id: 't_one', revision: 2, statusGroup: 'done', fetchImpl })
+    assert.equal(calls[4].url, TASK_MOVE_URL)
+    assert.deepEqual(calls[4].body, { id: 't_one', revision: 2, statusGroup: 'done' })
+    await model.deleteTask({ id: 't_one', revision: 2, fetchImpl })
+    assert.deepEqual(calls[5].body, { id: 't_one', revision: 2 })
+    await model.restoreTask({ id: 't_one', revision: 3, fetchImpl })
+    assert.deepEqual(calls[6].body, { id: 't_one', revision: 3 })
+    ok('任务请求形状：list / item / create / update / move / delete / restore 全部走 canonical 路径')
+
+    assert.ok(model.errorHintOf({ code: 'STORE_STALE' }).includes('已自动刷新'))
+    assert.ok(model.errorHintOf({ code: 'STORE_UNAVAILABLE' }).includes('任务库'))
+    assert.ok(model.errorHintOf({ code: 'TASK_REVISION_CONFLICT' }).includes('已自动刷新'))
+    ok('STORE_STALE / STORE_UNAVAILABLE / TASK_REVISION_CONFLICT 都有可执行的下一步提示')
+  }
+
+  // —— 导航 + 看板：5 列分组、cancelled 默认隐藏、筛选（取消 / 项目 / 搜索 / 刷新）、回主页 ——
+  {
+    const originalFetch = globalThis.fetch
+    const tasks = [
+      taskFixture('t_backlog', 'backlog', { priority: 'low' }),
+      taskFixture('t_ready', 'ready'),
+      taskFixture('t_progress', 'in_progress', { priority: 'high', labels: ['ui', 'bug', 'v0.16'], projectPath: '/tmp/vibe-projects/demo' }),
+      taskFixture('t_review', 'review'),
+      taskFixture('t_done', 'done'),
+      taskFixture('t_cancelled', 'cancelled'),
+    ]
+    let listCalls = 0
+    globalThis.fetch = async (url) => {
+      if (url === LIST_URL) return projectListResponse()
+      if (url === TASKS_LIST_URL) {
+        listCalls += 1
+        return responseOf({ tasks, updatedAt: '2026-11-05T00:00:00.000Z' })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = tasksHarness()
+    const { harness, renderFn } = runtime
+    let nodes = flatten(await settle(harness, renderFn))
+    const navButtons = nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-cap'] === 'string')
+    assert.deepEqual(navButtons.map((node) => textOf(flatten(node.children))), ['项目', '任务'])
+    assert.equal(navButtons[0].props['aria-current'], 'page')
+    assert.equal(navButtons[1].props['aria-current'], undefined)
+    ok('壳顶能力导航：项目 / 任务两个按钮，当前页（主页）高亮「项目」')
+
+    // 加载态：另起一个运行时，点进任务页后只渲染一次（不跑 effect），看到初始 loading；
+    // 不能先单独 render 再 settle——假 hook 运行器的首次 effect 会被下一次 render 清掉。
+    const loadingRuntime = tasksHarness()
+    const loadingHome = flatten(await settle(loadingRuntime.harness, loadingRuntime.renderFn))
+    loadingHome.find((node) => node.props !== undefined && node.props['data-vibe-cap'] === 'tasks').props.onClick()
+    const loadingNodes = flatten(loadingRuntime.renderFn())
+    assert.ok(textOf(loadingNodes).includes('正在读取任务'), '实际渲染：' + textOf(loadingNodes))
+    ok('切任务页后先显示加载态（「正在读取任务…」），不白屏')
+
+    navButtons[1].props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(titleOf(nodes), '任务')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-board'] === '5'))
+    const columns = nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-column'] === 'string')
+    assert.deepEqual(columns.map((node) => node.props['data-vibe-column']), ['backlog', 'ready', 'in_progress', 'review', 'done'])
+    const cards = nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-task'] === 'string')
+    assert.equal(cards.length, 5)
+    assert.deepEqual(cards.map((node) => node.props['data-vibe-task-column']).sort(), ['backlog', 'done', 'in_progress', 'ready', 'review'])
+    assert.equal(cards.some((node) => node.props['data-vibe-task'] === 't_cancelled'), false)
+    ok('任务页 5 列看板：6 个状态各一条时按列分组，cancelled 默认不出现')
+
+    const cancelToggle = nodes.find((node) => node.props !== undefined && node.props['data-vibe-filter'] === 'cancelled')
+    cancelToggle.props.onChange({ target: { checked: true } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-board'] === '6'))
+    const cancelledCards = nodes.filter((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_cancelled')
+    assert.equal(cancelledCards.length, 1)
+    ok('勾选「显示已取消」→ 出现第 6 列与 cancelled 卡片')
+
+    cancelToggle.props.onChange({ target: { checked: false } })
+    nodes = flatten(await settle(harness, renderFn))
+    const projectSelect = nodes.find((node) => node.props !== undefined && node.props['data-vibe-filter'] === 'project')
+    projectSelect.props.onChange({ target: { value: '/tmp/vibe-projects/demo' } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.deepEqual(
+      nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-task'] === 'string').map((node) => node.props['data-vibe-task']),
+      ['t_progress'],
+    )
+    projectSelect.props.onChange({ target: { value: '' } })
+    nodes = flatten(await settle(harness, renderFn))
+    const searchInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-filter'] === 'search')
+    searchInput.props.onChange({ target: { value: 'v0.16' } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.deepEqual(
+      nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-task'] === 'string').map((node) => node.props['data-vibe-task']),
+      ['t_progress'],
+    )
+    ok('筛选栏：项目下拉与标签搜索都走 client 过滤（不额外发请求）')
+
+    searchInput.props.onChange({ target: { value: '' } })
+    nodes = flatten(await settle(harness, renderFn))
+    const beforeRefresh = listCalls
+    buttonByLabel(nodes, '刷新').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(listCalls, beforeRefresh + 1)
+    ok('筛选栏「刷新」重新只读拉取 list（无轮询，用户主动触发）')
+
+    const backNav = nodes.find((node) => node.props !== undefined && node.props['data-vibe-cap'] === 'projects')
+    backNav.props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(titleOf(nodes), 'Vibe Studio')
+    assert.equal(nodes.find((node) => node.props !== undefined && node.props['data-vibe-cap'] === 'projects').props['aria-current'], 'page')
+    assert.equal(nodes.filter((node) => node.props !== undefined && node.props['data-vibe-task'] !== undefined).length, 0)
+    ok('点「项目」导航 → 回主页，导航高亮切回「项目」（任务页不残留）')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 空态 / 读失败 + 重试 ——
+  {
+    const originalFetch = globalThis.fetch
+    let listOk = false
+    globalThis.fetch = async (url) => {
+      if (url === LIST_URL) return projectListResponse()
+      if (url === TASKS_LIST_URL) {
+        if (!listOk) throw new TypeError('offline')
+        return responseOf({ tasks: [], updatedAt: '' })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = tasksHarness()
+    const { harness, renderFn } = runtime
+    let nodes = await openTasksPage(runtime)
+    let text = textOf(nodes)
+    assert.ok(text.includes('读不到任务清单'), '实际渲染：' + text)
+    assert.ok(text.includes('插件 host 半身不可达'))
+    assert.ok(text.includes('重试'))
+    ok('读失败：错误条 + host 不可达说明 + 「重试」，不白屏')
+
+    listOk = true
+    buttonByLabel(nodes, '重试').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    text = textOf(nodes)
+    assert.ok(text.includes('还没有任务'))
+    assert.equal(nodes.filter((node) => node.props !== undefined && node.props['data-vibe-column'] !== undefined).length, 5)
+    assert.ok(text.includes('暂无任务'))
+    ok('重试成功 → 空态说明 + 5 个空列「暂无任务」')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 新建：列头「+ 新建」→ 草稿卡片 → 提交调 create（URL / body / clientToken）——
+  {
+    const originalFetch = globalThis.fetch
+    const calls = []
+    let tasks = [taskFixture('t_existing', 'backlog', { title: '已有任务' })]
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, method: init !== undefined ? init.method : 'GET', body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+      if (url === LIST_URL) return projectListResponse()
+      if (url === TASKS_LIST_URL) return responseOf({ tasks, updatedAt: '' })
+      if (url === TASK_CREATE_URL) {
+        const body = JSON.parse(init.body)
+        const task = taskFixture('t_created', body.statusGroup === undefined ? 'backlog' : body.statusGroup, {
+          title: body.title,
+          priority: body.priority,
+          labels: body.labels,
+          projectPath: body.projectPath === undefined ? null : body.projectPath,
+        })
+        tasks = tasks.concat([task])
+        return responseOf({ task, created: true })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = tasksHarness()
+    const { harness, renderFn } = runtime
+    let nodes = await openTasksPage(runtime)
+    const addButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-column-add'] === 'backlog')
+    assert.ok(addButton !== undefined, '列头缺少「+ 新建」')
+    addButton.props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-draft'] === 'backlog'))
+    buttonByLabel(nodes, '保存').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(textOf(nodes).includes('请填写任务标题'))
+    assert.equal(calls.some((call) => call.url === TASK_CREATE_URL), false)
+    ok('列头「+ 新建」→ 列内草稿卡；空标题只提示必填，不发请求')
+
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-draft'] === 'backlog')
+      .props.onChange({ target: { value: '新任务' } })
+    nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '保存').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    const createCall = calls.find((call) => call.url === TASK_CREATE_URL)
+    assert.ok(createCall !== undefined, '缺少 create 请求')
+    assert.equal(createCall.method, 'POST')
+    assert.equal(createCall.body.title, '新任务')
+    assert.equal(createCall.body.statusGroup, 'backlog')
+    assert.equal(createCall.body.priority, 'none')
+    assert.deepEqual(createCall.body.labels, [])
+    assert.equal(typeof createCall.body.clientToken, 'string')
+    assert.ok(createCall.body.clientToken.length > 0)
+    assert.equal('body' in createCall.body, false)
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_created'))
+    ok('提交草稿 → POST /tasks/operations/create，带 title / statusGroup / labels / clientToken；卡片出现')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 移动与冲突：move 带 revision；409 自动重拉 list + 提示 ——
+  {
+    const originalFetch = globalThis.fetch
+    const calls = []
+    let moveCount = 0
+    let listCalls = 0
+    let current = [taskFixture('t_move', 'backlog', { title: '要移动', revision: 3 })]
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+      if (url === LIST_URL) return projectListResponse()
+      if (url === TASKS_LIST_URL) {
+        listCalls += 1
+        return responseOf({ tasks: current, updatedAt: '' })
+      }
+      if (url === TASK_MOVE_URL) {
+        moveCount += 1
+        const body = JSON.parse(init.body)
+        if (moveCount === 1) {
+          const updated = { ...current[0], statusGroup: 'in_progress', revision: 4, updatedAt: '2026-11-05T01:00:00.000Z' }
+          current = [updated]
+          return responseOf({ task: updated })
+        }
+        // 第二个窗口已把任务改到 done：revision 不匹配 → 409。
+        current = [{ ...current[0], statusGroup: 'done', priority: 'urgent', revision: 5, updatedAt: '2026-11-05T02:00:00.000Z' }]
+        return failureResponse('TASK_REVISION_CONFLICT', '任务已被其他窗口修改；请刷新后重试。')
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = tasksHarness()
+    const { harness, renderFn } = runtime
+    let nodes = await openTasksPage(runtime)
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-move'] === 't_move')
+      .props.onChange({ target: { value: 'in_progress' } })
+    nodes = flatten(await settle(harness, renderFn))
+    const firstMove = calls.find((call) => call.url === TASK_MOVE_URL)
+    assert.deepEqual(firstMove.body, { id: 't_move', revision: 3, statusGroup: 'in_progress' })
+    assert.equal(nodes.find((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_move').props['data-vibe-task-column'], 'in_progress')
+    ok('卡片状态下拉调 move：带当前 revision，返回后用返回值换列')
+
+    const beforeList = listCalls
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-move'] === 't_move')
+      .props.onChange({ target: { value: 'done' } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(listCalls > beforeList, '409 后应自动重拉 list')
+    assert.ok(textOf(nodes).includes('该任务已被修改，已刷新'), '实际渲染：' + textOf(nodes))
+    assert.equal(nodes.find((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_move').props['data-vibe-task-column'], 'done')
+    ok('409 TASK_REVISION_CONFLICT → 自动重拉 list + 提示「该任务已被修改，已刷新」')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 抽屉 + 删除 / 恢复：点卡片看详情（标题 / 正文 / 活动 / 项目），软删后消失 / 恢复后回来 ——
+  {
+    const originalFetch = globalThis.fetch
+    const calls = []
+    let current = [taskFixture('t_detail', 'backlog', {
+      title: '抽屉任务',
+      body: '任务正文内容',
+      labels: ['ui'],
+      projectPath: '/tmp/vibe-projects/demo',
+      revision: 1,
+    })]
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+      if (url === LIST_URL) return projectListResponse()
+      if (url === TASKS_LIST_URL) return responseOf({ tasks: current, updatedAt: '' })
+      if (url.startsWith(TASKS_ITEM_URL)) {
+        const task = current[0]
+        return responseOf({
+          task,
+          activity: [{ id: 'a_1', taskId: task.id, verb: 'create', at: '2026-11-05T00:00:00.000Z', revision: task.revision }],
+        })
+      }
+      if (url === TASK_DELETE_URL) {
+        const body = JSON.parse(init.body)
+        current = current.map((task) => task.id === body.id
+          ? { ...task, deletedAt: '2026-11-05T01:00:00.000Z', revision: body.revision + 1 }
+          : task)
+        return responseOf({ id: body.id, deletedAt: '2026-11-05T01:00:00.000Z' })
+      }
+      if (url === TASK_RESTORE_URL) {
+        const body = JSON.parse(init.body)
+        current = current.map((task) => task.id === body.id
+          ? { ...task, deletedAt: null, revision: body.revision + 1 }
+          : task)
+        return responseOf({ task: current[0] })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = tasksHarness()
+    const { harness, renderFn } = runtime
+    let nodes = await openTasksPage(runtime)
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open'] === 't_detail').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-drawer'] === 't_detail'))
+    const titleField = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'title')
+    const bodyField = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'body')
+    const projectField = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'project')
+    assert.equal(titleField.props.value, '抽屉任务')
+    assert.equal(bodyField.props.value, '任务正文内容')
+    assert.equal(projectField.props.value, '/tmp/vibe-projects/demo')
+    assert.equal(nodes.find((node) => node.props !== undefined && node.props['data-vibe-activity'] !== undefined).props['data-vibe-activity'], '1')
+    ok('点卡片 → 详情抽屉：标题 / 正文 / 项目关联 / 活动时间线都在（GET /tasks/item）')
+
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-delete'] !== undefined).props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_detail'), false)
+    assert.ok(textOf(nodes).includes('已删除'))
+    const deleteCall = calls.find((call) => call.url === TASK_DELETE_URL)
+    assert.deepEqual(deleteCall.body, { id: 't_detail', revision: 1 })
+    ok('抽屉「删除」→ POST delete：卡片从默认视图消失，抽屉进入已删除态')
+
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-restore'] !== undefined).props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_detail'))
+    const restoreCall = calls.find((call) => call.url === TASK_RESTORE_URL)
+    assert.deepEqual(restoreCall.body, { id: 't_detail', revision: 2 })
+    ok('抽屉「恢复」→ POST restore：卡片回到看板（软删除可恢复）')
+
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-close'] !== undefined).props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 50))
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-drawer'] !== undefined), false)
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-board'] !== undefined))
+    ok('「关闭」抽屉 → 回到看板（不占新宿主座位）')
+
+    globalThis.fetch = originalFetch
+  }
+
+  // —— 写失败（STORE_UNAVAILABLE）：错误条按 code 给提示，看板仍可用 ——
+  {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = async (url, init) => {
+      if (url === LIST_URL) return projectListResponse()
+      if (url === TASKS_LIST_URL) return responseOf({ tasks: [taskFixture('t_hold', 'backlog', { revision: 2 })], updatedAt: '' })
+      if (url === TASK_MOVE_URL) return failureResponse('STORE_UNAVAILABLE', '任务库暂时不可用；请稍后重试。')
+      throw new Error('未预期的请求：' + url)
+    }
+    const runtime = tasksHarness()
+    const { harness, renderFn } = runtime
+    let nodes = await openTasksPage(runtime)
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-move'] === 't_hold')
+      .props.onChange({ target: { value: 'done' } })
+    nodes = flatten(await settle(harness, renderFn))
+    const text = textOf(nodes)
+    assert.ok(text.includes('任务库暂时不可读写'), '实际渲染：' + text)
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-board'] !== undefined))
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task'] === 't_hold'))
+    ok('写失败（STORE_UNAVAILABLE）→ 错误条 + 下一步提示，看板与卡片仍在（不白屏）')
+
+    globalThis.fetch = originalFetch
+  }
 }
 
 console.log('')

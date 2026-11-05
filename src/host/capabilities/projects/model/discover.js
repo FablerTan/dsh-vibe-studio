@@ -22,18 +22,6 @@ export function isWithin(parent, target) {
   return to.startsWith(from.endsWith(sep) ? from : from + sep)
 }
 
-/** 绝对路径校验（错误文案不包含具体路径）。 */
-export function assertAbsolutePath(value, field) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw modelError('INVALID_INPUT', field + ' 必须是非空字符串。')
-  }
-  const path = value.trim()
-  if (!path.startsWith('/')) {
-    throw modelError('INVALID_INPUT', field + ' 必须是绝对路径。')
-  }
-  return resolve(path)
-}
-
 async function directoryOf(path) {
   try {
     const info = await stat(path)

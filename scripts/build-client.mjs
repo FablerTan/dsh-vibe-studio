@@ -25,11 +25,14 @@ const OUT_FILE = join(ROOT, 'lib', 'client.js')
 
 /** 拼装顺序 = 依赖方向（Model → ViewModel → View → 装配）；新增文件必须登记在这里。 */
 export const SOURCES = [
-  // client kernel：插件身份 / HTTP 信封 / 页面注册表（能力都用这一层，不各写一份）
+  // client kernel：插件身份 / HTTP 信封 / 页面注册表 / 能力导航 / 样式注入 / 通用组件
   'kernel/constants.js',
   'kernel/api.js',
   'kernel/pages.js',
-  // projects 能力：常量 → Model → ViewModel → View → 页面注册
+  'kernel/capabilities.js',
+  'kernel/theme.js',
+  'kernel/ui.js',
+  // projects 能力：常量 → Model → ViewModel → View（theme 先于 components / 面板）→ 页面注册
   'capabilities/projects/constants.js',
   'capabilities/projects/model/projects.js',
   'capabilities/projects/model/plan-preview.js',
@@ -52,7 +55,20 @@ export const SOURCES = [
   'capabilities/projects/view/create-panel.js',
   'capabilities/projects/view/adopt-panel.js',
   'capabilities/projects/pages.js',
-  // 组合根：座位注册 + 面板外壳（页面渲染交给注册表）
+  // tasks 能力：常量 → Model → ViewModel → View（theme 先于组件）→ 页面注册
+  'capabilities/tasks/constants.js',
+  'capabilities/tasks/model/task.js',
+  'capabilities/tasks/model/task-api.js',
+  'capabilities/tasks/viewmodel/use-tasks.js',
+  'capabilities/tasks/view/theme.js',
+  'capabilities/tasks/view/task-filters.js',
+  'capabilities/tasks/view/task-card.js',
+  'capabilities/tasks/view/task-composer.js',
+  'capabilities/tasks/view/task-column.js',
+  'capabilities/tasks/view/task-detail.js',
+  'capabilities/tasks/view/task-board-panel.js',
+  'capabilities/tasks/pages.js',
+  // 组合根：座位注册 + 面板外壳（能力导航 + 页面渲染交给注册表）
   'app.js',
 ]
 

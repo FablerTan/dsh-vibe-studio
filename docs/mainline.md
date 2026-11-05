@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.15.0（2026-11-05，R-21 内核接缝：kernel + capabilities 纵切、canonical 路由 + 旧 URL alias）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 设置占位均已落地**
+> 版本基线：v0.16.0（2026-11-05，R-22 任务看板 P1：第二个能力 tasks + client kernel 共享层）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 设置占位 + 任务看板均已落地**
 > 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
 > 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
 > （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
@@ -63,9 +63,10 @@ v0.13.0 落地项目详情子页（R-12）：点主页项目卡查看 manifest �
 复用既有 `GET /project`、host 零改动、详情页不写盘（[提案 0014](changes/0014-project-detail-page.md)，见 D24）；
 v0.14.0 把主页「新建项目 / 纳管已有项目」两个入口合并为一个「新建项目」，纳管改走创建子页页头的
 模式切换，并在工作台面板内容区左下角加「设置」占位按钮（点击不打开内容、不占左栏座位，host 零改动，
-[提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)，见 D25）。v0.15.0 按 [提案 0016](changes/0016-capability-kernel-p0.md) 的路径 B 落地 R-21 内核接缝（`kernel` + `capabilities` 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId，见 D26）。
+[提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)，见 D25）。v0.15.0 按 [提案 0016](changes/0016-capability-kernel-p0.md) 的路径 B 落地 R-21 内核接缝（`kernel` + `capabilities` 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId，见 D26）。v0.16.0 按 [提案 0017](changes/0017-task-board-p1.md) 的路径 A + A1 落地 R-22 任务看板 P1
+（第二个能力 `tasks`、本地 JSON 分域存储、壳内能力导航、活动审计 / 软删除，见 D27）。
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
-纳管子页 + 项目详情子页。
+纳管子页 + 项目详情子页 + 任务看板。
 
 目标：把「项目落地」这类工程动作从命令行搬进 GUI——在主页看见被管理的项目，
 点按钮新建或纳管（把已有项目接进来），执行前能看计划与文件树，执行后逐行看日志，
@@ -158,6 +159,8 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 4. **agent 工具 + 打磨**：`project_init`（与面板共用 operation 层）、locale 双语、错误分级、
    禁用 / 卸载零残留（L3）；项目详情页元信息 ✅ v0.13.0（R-12，复用只读 `GET /project`，见 D24）；
    结构可视化、最近一次检查结果与状态记忆属于候选，不占号。
+5. **后续能力（v1 之后）**：任务看板 ✅ v0.16.0（R-22，[提案 0017](changes/0017-task-board-p1.md)，见 D27）；
+   外部监测 → 提案（R-23）、素材库与图片加工（R-24）、局域网 / 手机网关（R-25）待提案。
 
 完成定义（每个能力都适用）：功能可用 + 缺服务可降级 + 自动化与实机验收通过 +
 文档（README / roadmap / mainline 决策 / structure）同步。
@@ -192,6 +195,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D24 | **项目详情页 = 复用只读读面 + 页面内只读**：详情子页只消费既有 `GET /project?path=`（manifest + adopt 差异计划），**不新增路由、不改 host 数据面、不在详情页写盘**；入口是主页项目卡（面板内页面切换，左栏仍一个入口）；写盘仍只发生在纳管子页的「确认补齐」。结构 / 流程可视化与「最近一次检查结果」后置（后者需要 check 能力）。 | 2026-11-05，R-12（[提案 0014](changes/0014-project-detail-page.md)）；理由：复用同一份计划口径避免两套差异实现（INV-1），并保持「路由集合 5 条」的既有取舍（D16 / D20） |
 | D25 | **入口合并 + 面板左下角设置占位**：主页页头 / 空态只保留一个「新建项目」按钮，纳管能力改由创建子页 / 纳管子页页头的 `PageSwitch` 分段控件互达（两套向导本体不变，切换即重置对应向导）；「设置」按钮由组合根外壳 `StudioFrame`（`.vibe-shell` 撑满 main 列、`position: relative`）绝对定位在**工作台面板内容区左下角**，是滚动层之外的兄弟节点，四个子页常驻、不随内容滚动；**本版纯占位**：点击不打开内容、不读写配置、不新增路由，也不占任何宿主座位。 | 2026-11-05，R-20（[提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)）；理由：两个入口共用同一引擎，平级按钮让用户先判断「新建还是纳管」；设置位置由用户截图圈定（面板内容区左下角，不是应用左栏底部） |
 | D26 | **多能力纵切（kernel + capabilities，R-21 路径 B）**：host 侧 `kernel/`（能力 / operation 注册表、路由挂载、任务命名空间、存储路径、配置聚合、资产根、信封、错误）+ `capabilities/projects`；client 侧 `kernel/`（身份常量 / 信封 / 页面注册表）+ `capabilities/projects`（model / viewmodel / view / pages）。canonical 路由 `/dsh-vibe-studio/projects/...`（6 个 operation），**旧 5 条插件级 URL 作 alias 长期保留**；`jobId = <capability>:<action>-<uuid>`；按默认不做存储分域迁移 / 配置嵌套 / events·session 空模块（提案 §4.2.5）。 | 2026-11-05，R-21（[提案 0016](changes/0016-capability-kernel-p0.md)）；理由：R-22 起每加一个能力不再动路由表 / job 表 / 组合根 if/else，旧 URL 保兼容 |
+| D27 | **任务数据归属工作台本机库，状态组与列解耦（R-22）**：任务 CRUD 落 `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json`（schema 1，**不可重建**，与本机缓存不同），不写项目 manifest；状态组 `backlog / ready / in_progress / review / done / cancelled` 是语义，默认 5 列只是视图（不建 `BoardView`、不存 `columnId`）；删除为软删可恢复；任务 CRUD 是同步短写，**不进 job 表**（D7 只约束脚手架写盘 job）；外部来源只预留 `source + externalId` 唯一键（R-23 启用）。 | 2026-11-05，R-22（[提案 0017](changes/0017-task-board-p1.md)）；理由：先定 Task 契约，R-23 / R-24 只加字段、不改形状 |
 
 ## 5. 走偏红线（做了就要退回）
 
@@ -227,8 +231,11 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   （`main` key = `sidebar.panellist` id）、信封解析 / 错误码、空态判定、计划 / 任务 Model、
   创建与纳管全流程（含预览零写请求、apply 带摘要、计划不可用 / 计划过期的失败态 / 「插件」页配置卡片）、
   详情子页（点卡进详情、只读元信息 / 差异预览、刷新 / 转纳管、plan=null 与读取失败的降级）与缺服务降级，
-  由 `scripts/probe-client.mjs` 断言（96 项，含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表由 `scripts/probe-host.mjs`（61 项）覆盖；
+  由 `scripts/probe-client.mjs` 断言（122 项，含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力由 `scripts/probe-host.mjs`（73 项）覆盖；
   client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
+- **任务看板**：7 条 canonical 任务路由可 curl 跑通；建 / 改 / 移动 / 软删 / 恢复与 `revision` 冲突（409）有稳定错误码；活动审计有上限；
+  重启 GUI 后任务仍在；读接口零写入（坏文件只在下次写入前备份）；任务不写项目 manifest（INV-10）。
+  由 `scripts/probe-host.mjs` / `scripts/probe-client.mjs` 断言覆盖；实机步骤见提案 0017 §8.4。
 - **一致性**：面板与 `project_init` 工具对同一输入给同一结论（同一 operation 层，INV-7）。
 - **会话交接**：执行结束能创建绑定项目目录的会话并投递结构化交接；失败时交接含失败阶段与原始 stderr。
 - **副作用**：`catalog` / 发现 / `dry-run` / `check` 零写入；创建只写目标项目目录；禁用 / 卸载后无残留。

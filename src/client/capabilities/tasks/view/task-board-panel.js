@@ -1,0 +1,181 @@
+/**
+ * dsh-vibe-studio — tasks 能力 View：任务看板页（页头 + 筛选栏 + 5 列 + 抽屉）
+ *
+ * 唯一持有 tasks hooks 的组件（useTasks 在组件内部调用，不塞进 app.js 壳）：
+ * 加载 / 刷新 / 筛选 / 列内新建草稿 / 详情抽屉草稿都在这层；子组件全部是受控纯展示。
+ * 不轮询；动作成功用返回值替换本地任务，409 / 网络失败由 ViewModel 自动重拉并给提示。
+ * 不写颜色值（样式在 view/theme.js 的 .vibe-board-* / .vibe-task-* 块）。
+ */
+
+function TaskBoardPanel(props) {
+  const projects = Array.isArray(props.projects) ? props.projects : []
+  const source = useTasks()
+  const [filters, setFilters] = useState({ search: '', projectPath: '', priority: '', includeCancelled: false })
+  const [composerColumn, setComposerColumn] = useState('')
+  const [composerDraft, setComposerDraft] = useState(emptyTaskDraft('backlog'))
+  const [composerIssues, setComposerIssues] = useState([])
+  const [drawerDraft, setDrawerDraft] = useState(emptyTaskDraft('backlog'))
+  const closeRef = useRef(null)
+
+  const detail = source.detail
+  const detailId = detail === null || detail === undefined ? '' : detail.id
+  const found = detail === null || detail === undefined
+    ? undefined
+    : source.tasks.find((task) => task.id === detail.id)
+  const drawerTask = detail === null || detail === undefined
+    ? null
+    : (found === undefined ? detail.task : found)
+  const drawerOpen = drawerTask !== null && drawerTask !== undefined
+
+  // 无障碍：抽屉打开后焦点落到「关闭」按钮（拿不到真实 DOM 时静默跳过，探针不炸）。
+  useEffect(() => {
+    if (!drawerOpen) return
+    const node = closeRef.current
+    if (node !== null && node !== undefined && typeof node.focus === 'function') node.focus()
+  }, [drawerOpen, detailId])
+
+  const visible = filterTasks(source.tasks, filters)
+  const columns = groupByColumn(visible, { includeCancelled: filters.includeCancelled })
+  const loading = source.phase === 'loading' && source.tasks.length === 0
+  const readError = source.error === undefined ? null : source.error
+  const retryable = readError !== null && source.tasks.length === 0
+
+  const changeFilters = (patch) => {
+    setFilters((current) => ({ ...current, ...patch }))
+    source.clearNotice()
+  }
+
+  const startComposer = (columnId) => {
+    setComposerColumn(columnId)
+    setComposerDraft(emptyTaskDraft(columnId))
+    setComposerIssues([])
+  }
+  const changeComposer = (field, value) => {
+    setComposerDraft((current) => ({ ...current, [field]: value }))
+  }
+  const cancelComposer = () => {
+    setComposerColumn('')
+    setComposerIssues([])
+  }
+  const submitComposer = async () => {
+    const issues = taskFormIssues(composerDraft)
+    setComposerIssues(issues)
+    if (issues.length > 0) return
+    const task = await source.create(composerDraft)
+    if (task !== null) {
+      setComposerColumn('')
+      setComposerDraft(emptyTaskDraft('backlog'))
+      setComposerIssues([])
+    }
+  }
+
+  const openTask = (task) => {
+    setDrawerDraft(taskDraftOf(task))
+    source.openTask(task)
+  }
+  const changeDrawerDraft = (field, value) => {
+    setDrawerDraft((current) => ({ ...current, [field]: value }))
+  }
+  const moveTaskTo = async (task, statusGroup) => {
+    const updated = await source.move(task, statusGroup)
+    if (updated !== null && updated !== undefined && updated.id === detailId) {
+      setDrawerDraft((current) => ({ ...current, statusGroup: updated.statusGroup }))
+    }
+  }
+  const saveDrawer = async () => {
+    if (!drawerOpen) return
+    const updated = await source.update(drawerTask, drawerDraft)
+    if (updated !== null && updated !== undefined) setDrawerDraft(taskDraftOf(updated))
+  }
+  const deleteDrawer = async () => {
+    if (!drawerOpen) return
+    await source.remove(drawerTask)
+  }
+  const restoreDrawer = async () => {
+    if (!drawerOpen) return
+    const restored = await source.restore(drawerTask)
+    if (restored === true) setDrawerDraft(taskDraftOf(drawerTask))
+  }
+
+  const header = h('div', { className: 'vibe-head' },
+    h('div', { className: 'vibe-heading' },
+      h('h2', { className: 'vibe-title' }, '任务'),
+      h('p', { className: 'vibe-subtitle' },
+        '看板：5 个状态列，卡片右下角可直接移动；点卡片打开详情抽屉。数据只存在本机，不写项目文件。'),
+    ),
+  )
+
+  let content
+  if (loading) {
+    content = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取任务…')
+  } else if (retryable) {
+    content = h('div', null,
+      h(ErrorBox, { error: readError, title: '读不到任务清单', fallback: '读取任务清单失败。' }),
+      h('div', { className: 'vibe-footer' },
+        h('button', { type: 'button', className: buttonClass('primary'), onClick: source.reload }, '重试'),
+      ),
+    )
+  } else {
+    content = h(Fragment, null,
+      source.warning === '' ? null : h(WarningBar, { warnings: [source.warning] }),
+      source.actionError === null || source.actionError === undefined
+        ? null
+        : h(ErrorBox, { error: source.actionError, title: '操作失败', fallback: '任务操作失败；请重试。' }),
+      source.notice === '' ? null : h(NoticeBar, null, source.notice),
+      source.tasks.length === 0
+        ? h('div', { className: 'vibe-task-empty', 'data-vibe-task-empty': '' },
+          '还没有任务：在任意列点「+ 新建」创建第一条。')
+        : null,
+      visible.length === 0 && source.tasks.length > 0
+        ? h('div', { className: 'vibe-task-board-hint', 'data-vibe-task-filtered': '' },
+          '当前筛选条件没有匹配的任务；清空搜索或切换项目 / 优先级试试。')
+        : null,
+      h('div', { className: 'vibe-board', role: 'group', 'aria-label': '任务看板', 'data-vibe-board': String(columns.length) },
+        columns.map((column) => h(TaskColumn, {
+          key: column.id,
+          column,
+          composer: composerColumn === column.id,
+          draft: composerDraft,
+          issues: composerIssues,
+          onAdd: startComposer,
+          onDraftChange: changeComposer,
+          onSubmit: submitComposer,
+          onCancel: cancelComposer,
+          onOpen: openTask,
+          onMove: moveTaskTo,
+        })),
+      ),
+    )
+  }
+
+  return h('div', { className: 'vibe-root', 'data-vibe-studio-tasks': '' },
+    h('div', { className: 'vibe-page' },
+      header,
+      h(TaskFilters, {
+        filters,
+        projects,
+        refreshing: source.phase === 'refreshing',
+        onChange: changeFilters,
+        onRefresh: source.reload,
+      }),
+      h('div', { className: 'vibe-body' }, content),
+    ),
+    drawerOpen
+      ? h(TaskDetail, {
+        task: drawerTask,
+        draft: drawerDraft,
+        activity: detail === null || detail === undefined ? [] : detail.activity,
+        loading: detail === null || detail === undefined ? false : detail.loading,
+        error: detail === null || detail === undefined ? null : detail.error,
+        projects,
+        closeRef,
+        onChange: changeDrawerDraft,
+        onMove: moveTaskTo,
+        onSave: saveDrawer,
+        onDelete: deleteDrawer,
+        onRestore: restoreDrawer,
+        onClose: source.closeTask,
+      })
+      : null,
+  )
+}

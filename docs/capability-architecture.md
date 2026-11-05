@@ -1,6 +1,8 @@
 # 多能力架构规划 — dsh-vibe-studio
 
 > 状态：**规划稿**（2026-11-05 用户确认：先落架构文档，**第一个新能力 = 任务看板**）。
+> P1 已按 [changes/0017](changes/0017-task-board-p1.md) 路径 A 落地为 **v0.16.0**：6 状态组 / 5 默认列 / 本地 JSON 分域存储 /
+> 壳内能力导航 / 活动审计 / 软删除；`BoardView`、拖拽、外部来源连接器后置（§5.2）。
 > P0 已按 [changes/0016](changes/0016-capability-kernel-p0.md)（路径 B）落地为 **v0.15.0**：kernel + capabilities 纵切、
 > canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId；当前实际布局以 [structure.md](structure.md) 为准。
 > 本文只回答「能力怎么切、内核给什么契约、什么时候拆包、按什么顺序推进」，不写实现细节；
@@ -199,6 +201,11 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 
 ### 5.2 tasks（第一个新能力，R-22）
 
+> **P1 已落地（v0.16.0，[提案 0017](changes/0017-task-board-p1.md) 路径 A）**：Task / Activity 落工作台本机库
+> `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json`；7 条 canonical 路由；UI 为工作台壳内「任务」页
+> （5 默认列 / 按钮移动 / 页内抽屉 / 软删除）。**未做**：`BoardView` 实体与自定义列、拖拽、手工排序、外部来源连接器。
+> 下列模型是目标形态，P1 只实现了其中一部分（以提案 §5.1 为准）。
+
 **领域模型（建议，进提案时定）**：
 
 | 实体 | 关键字段 | 说明 |
@@ -210,6 +217,8 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 
 **状态机**：`backlog → triage → ready → in_progress → review → done`，另有 `cancelled`；
 看板列只是这组状态的可配置视图，不把「列」写进任务语义。
+**P1 实际**：先落 6 个状态组（`backlog / ready / in_progress / review / done / cancelled`），`triage` 留给 R-23 外部来源阶段；
+默认 5 列是这组状态的有序视图，任务行不存 `columnId`。
 
 **API 与 UI**：
 
@@ -252,7 +261,7 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 | 阶段 | 内容 | 验收 |
 |---|---|---|
 | **P0**（R-21） | 抽 `kernel/`，把现有代码机械包成 `capabilities/projects`；5 条路由 / URL / 数据形状 / client 行为全部不变；探针按能力重组。**提案：[0016](changes/0016-capability-kernel-p0.md)（done，v0.15.0）** | 已完成：canonical 6 条 + 旧 alias 4 条可用、`pnpm check` 全绿（host 61 / client 96 项断言） |
-| **P1**（R-22） | 任务看板（第一个新能力）：领域模型 / 存储 / API / UI / 活动审计 | 看板闭环 + 幂等 / 冲突 / 禁用态探针 |
+| **P1**（R-22） | 任务看板（第一个新能力）：领域模型 / 存储 / API / UI / 活动审计。**已落地 v0.16.0**：[0017](changes/0017-task-board-p1.md)（路径 A） | 看板闭环 + 幂等 / 冲突 / 降级探针（host 61 → 73 / client 96 → 122 项断言，`pnpm check` 全绿） |
 | **P2**（R-23） | 外部监测 → 提案 → 确认（GitHub 先行） | 去重 / 重试 / 审计 / 人工确认 / 失败降级 |
 | **P3**（R-24） | 素材库 + 图片加工（账本 / recipe / job / 子进程 adapter） | 原图保留、缓存正确、安全限制、能力探测降级 |
 | **P4**（R-25） | 手机网关（独立信任域） | 配对 / token / 窄 API / TLS / 多端写锁 / 渗透自检 |

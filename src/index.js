@@ -1,19 +1,20 @@
 /**
  * dsh-vibe-studio — host 半身组合根
  *
- * 只做装配：kernel（配置 / 任务 / 存储 / 资产根）+ 注册 projects 能力 + 由 kernel 挂路由。
- * 业务语义在 capabilities/projects/**（能力纵切），跨能力契约在 host/kernel/**；
+ * 只做装配：kernel（配置 / 任务 / 存储 / 资产根）+ 注册能力列表（projects / tasks）+ 由 kernel 挂路由。
+ * 业务语义在 capabilities/<id>/**（能力纵切），跨能力契约在 host/kernel/**；
  * 本文件不承载任何业务规则（structure.md §3 组合根一行）。
  *
  * 一个子 fiber，按服务门控：
- *  - ctx.inject(['webServer']) → 注册能力路由（canonical 6 条 + 旧插件级 alias 4 条）；
- *    缺 webServer 时不注册，插件照常加载。
+ *  - ctx.inject(['webServer']) → 注册能力路由：projects canonical 6 条 + 旧插件级 alias 4 条，
+ *    tasks canonical 7 条（无 alias）；缺 webServer 时不注册，插件照常加载。
  *  - subprocess 是**可选**服务（只有 git 步骤需要）：拿不到就降级（任务标 degraded），
  *    不因此不注册路由，也不等待一个可能永远不出现的服务。
  *
  * 永不 crash boot（INV-3）：取不到服务就静默返回；注册失败只记 warn；dispose 幂等。
  */
 import { createProjectsCapability } from './host/capabilities/projects/index.js'
+import { createTasksCapability } from './host/capabilities/tasks/index.js'
 import { createRecentStore } from './host/capabilities/projects/model/recent-store.js'
 import { templatesRootOf } from './host/capabilities/projects/model/template.js'
 import { createCapabilityRegistry } from './host/kernel/capability.js'
@@ -28,7 +29,7 @@ export const name = 'dsh-vibe-studio'
 /** 能力命名空间基址：<ROUTE_BASE>/<capability>/... 是 canonical，旧插件级 URL 由能力声明为 alias。 */
 const ROUTE_BASE = '/dsh-vibe-studio'
 
-/** 当前唯一能力（R-22 起新增能力只需再注册一份描述符）。 */
+/** projects 的 job 命名空间（job 表仍只归 projects；任务 CRUD 是同步短写，不进 job 表）。 */
 const CAPABILITY_ID = 'projects'
 
 /** 插件配置 schema（DSH「插件」页据此生成 `config.projectParent` 表单；取不到时为 undefined）。 */
@@ -123,18 +124,30 @@ export function apply(ctx, config) {
           try {
             // subprocess 是可选依赖：有就交给 git 步骤，没有则引擎降级。
             const subprocess = optionalService(routeCtx, 'subprocess')
-            const capability = createProjectsCapability({
-              routeBase: ROUTE_BASE,
-              config: pluginConfig,
-              templatesRoot,
-              jobs,
-              subprocess,
-              recentStore,
-              sessionControllerOf,
-            })
-            // 能力只声明描述符；canonical / alias 路由统一由 kernel 生成并挂载。
+            // 能力列表装配：每个能力只声明自己的描述符，组合根不认识其内部结构（R-E）。
+            // 单个能力构造失败只 warn，其余能力照常注册（INV-3）。
+            const capabilities = []
+            try {
+              capabilities.push(createProjectsCapability({
+                routeBase: ROUTE_BASE,
+                config: pluginConfig,
+                templatesRoot,
+                jobs,
+                subprocess,
+                recentStore,
+                sessionControllerOf,
+              }))
+            } catch (error) {
+              warn('create projects capability failed', error)
+            }
+            try {
+              capabilities.push(createTasksCapability({ storage }))
+            } catch (error) {
+              warn('create tasks capability failed', error)
+            }
+            // 能力只声明描述符；canonical / alias 路由统一由 kernel 生成并挂载（只挂一次）。
             const registry = createCapabilityRegistry({ warn })
-            registry.register(capability.descriptor)
+            for (const capability of capabilities) registry.register(capability.descriptor)
             disposers.push(...mountRoutes(routeCtx.webServer, { registry, routeBase: ROUTE_BASE, warn }))
           } catch (error) {
             warn('set up routes failed', error)

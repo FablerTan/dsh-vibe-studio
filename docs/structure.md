@@ -24,6 +24,10 @@
 > 与 `host/capabilities/projects/{controller,model}`；client 侧新增 `client/kernel/`（身份常量 / 信封 / 页面注册表）
 > 与 `client/capabilities/projects/{model,viewmodel,view,pages}`；canonical 路由为 `/dsh-vibe-studio/projects/...`，
 > 旧 5 条插件级 URL 作为 alias 长期保留（§7 第 5 步）。
+> **v0.16.0（R-22 / 路径 A）**：新增第二个能力 `capabilities/tasks`（host：index + 2 controller + 3 model；
+> client：constants / model / viewmodel / view / pages），并把 client 的**样式注入 + 基础样式块**（`kernel/theme.js`）、
+> **通用组件**（`kernel/ui.js`）、**能力导航注册表**（`kernel/capabilities.js`）提到 kernel；
+> 能力之间仍零 import，共享层只经 kernel（D22 / D27）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
@@ -58,12 +62,15 @@ dsh-vibe-studio/
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
 │   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors
 │   │   └── capabilities/
-│   │       └── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover）+ model（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git）
+│   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover）+ model（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git）
+│   │       └── tasks/    # 任务能力（v0.16.0）：index.js（7 条 canonical 路由）+ controller（handlers · operations）+ model（task · task-store · activity）
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；由 scripts/build-client.mjs 拼装）
 │       ├── kernel/       # 插件身份常量（PANEL_KEY / ROUTE_BASE / 配置命名空间）· api（信封 / 请求）· pages（页面注册表）
+│       │                 # · capabilities（能力导航注册表）· theme（样式注入 + 基础样式块）· ui（通用组件）
 │       ├── capabilities/
-│       │   └── projects/ # 项目能力：constants（页面 id / canonical 路径）· model · viewmodel · view · pages（四页注册进 kernel）
-│       └── app.js        # 组合根：座位注册（main / sidebar.panellist）+ 面板外壳（StudioFrame）+ 页面注册表渲染 + 契约导出
+│       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model · viewmodel · view · pages（四页注册进 kernel）
+│       │   └── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages（注册任务页）
+│       └── app.js        # 组合根：座位注册（main / sidebar.panellist）+ 面板外壳（StudioFrame）+ 能力导航 + 页面注册表渲染 + 契约导出
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定（新增文档必须在此登记）
@@ -77,8 +84,8 @@ dsh-vibe-studio/
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档↔源码配对 + 索引覆盖 + 链接不悬空 + 版本一致（pnpm check 的一环）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
-│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema（54 项断言）
-│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（94 项断言，含详情子页 / 入口合并 / 设置占位）
+│   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力（73 项断言）
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（122 项断言，含详情子页 / 入口合并 / 设置占位 / 任务看板与能力导航）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore
@@ -104,7 +111,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | View | React 组件、样式、可访问性 | 业务逻辑、网络请求、直接读写宿主服务 |
 | Controller（host） | 工具 schema、入参校验、错误信封、调用 Model | 把脚手架细节写进工具定义、把业务逻辑塞进 `execute` |
 | 组合根 | 插件契约（`name` / `apply`）、注册与销毁、依赖装配 | 承载任何业务逻辑 |
-| kernel（host / client） | 跨能力契约：能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表 | import 任何 `capabilities/**`；写业务规则 |
+| kernel（host / client） | 跨能力契约：能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表；client kernel 另含能力导航（`capabilities`）、样式注入与基础样式块（`theme`）、通用组件（`ui`） | import 任何 `capabilities/**`；写业务规则 |
 
 - **落位四问**：与 UI 无关且可单测 → Model；描述界面呈现态 / 用户能做什么 → ViewModel；
   只负责画出来 → View；模型可见的工具入口 / 校验 / 错误信封 → host Controller；启动装配 → 组合根。
@@ -122,7 +129,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 |---|---|---|
 | `src/` | 全部手写源码 | 唯一源码位置；不生成产物；不出现构建中间物 |
 | `src/assets/` | 内容资产：模板 / 技能包 | **不是代码**：只放模板与技能文本，不放 JS；随源码提交并通过 `files` 分发；校验逻辑不写在这里（INV-1 单一源在引擎）。模板目录可带 `template.json` 元数据（引擎读取、**不安装**进项目，D18）；技能来源目录带 `catalog.json`（名称 / 说明从各 `SKILL.md` frontmatter 读，D19） |
-| `src/host/kernel/`、`src/client/kernel/` | 跨能力契约层 | 只放能力无关的机制（能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表）；不 import 任何 `capabilities/**` |
+| `src/host/kernel/`、`src/client/kernel/` | 跨能力契约层 | 只放能力无关的机制（能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表；client 另含能力导航 / 样式注入 / 通用组件）；不 import 任何 `capabilities/**` |
 | `src/host/capabilities/`、`src/client/capabilities/` | 能力纵切模块 | 一个能力一个目录（`<id>/`）；能力之间零 import、只经 kernel；新增能力 = 新目录 + 注册描述符 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
 | `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`，提案状态只写 `changes/` |
@@ -169,6 +176,9 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
    client 从 `src/client/{model,viewmodel,view}` 改为 `src/client/kernel` + `src/client/capabilities/projects/{model,viewmodel,view}` + `pages.js`；
    canonical 路由 `/dsh-vibe-studio/projects/...`（旧 5 条插件级 URL 作 alias 长期保留），operation 注册表替代 `action / kind` 联合，jobId 带能力前缀；
    **后续新增能力照此加目录 + 注册描述符，不再搬目录。** P0 提案：[0016](changes/0016-capability-kernel-p0.md)（done）。
+6. **v0.16.0 已落地（R-22 / 路径 A，2026-11-05）**：第二个能力 `capabilities/tasks` 按同一纵切加目录；
+   client 把样式注入 / 基础样式块 / 通用组件 / 能力导航提到 kernel（`kernel/theme.js`、`kernel/ui.js`、`kernel/capabilities.js`），
+   能力之间仍零 import；P1 提案：[0017](changes/0017-task-board-p1.md)。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 
