@@ -1,6 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-11-05
+approved: 2026-11-05    # 用户「开始实现吧」；路径已按 Q1 = B / Q2 = A / Q3 = A 选定
 scope: src/host/capabilities/projects/model/modules.js（新增）, src/host/capabilities/projects/controller/operations.js, src/client/capabilities/projects/{constants,pages}.js, src/client/capabilities/projects/model/project-modules.js（新增）, src/client/capabilities/projects/view/{modules-panel.js（新增）,workspace-panel.js,theme.js}, src/assets/skills/{catalog.json,project-modules/SKILL.md（新增）}, scripts/probe-{host,client}.mjs, docs
 requires: R-29
 issue: 功能台账目前只服务本插件自己（`docs/modules/index.json`）；项目里的功能模块既没有结构化的地方写，也没有画面看。R-29 把台账变成随项目走的内容资产，并让插件只读地渲染成功能图。
@@ -218,4 +219,19 @@ node scripts/probe-client.mjs   # client 断言增加（见下表）
 
 ## 10. 实施记录
 
-（待用户说「开始实现」后填写）
+**段一已完成**（2026-11-05 · 版本 **v0.23.0** · 数据面 + 内容资产技能；渲染待段二）
+
+| 文件 | 结果 |
+|---|---|
+| `src/host/capabilities/projects/model/modules.js` | 新增（约 350 行，零依赖）：只读解析 + 枚举 / 上限校验 + 单条非法只跳过 + `dependsOn` 悬空只提示 + `scanCoverage()`（realpath 边界、不跟随符号链接、跳过依赖 / 产物目录、代码扩展名白名单、上限可注入） |
+| `src/host/capabilities/projects/controller/operations.js` | `project()` 增量返回 `modules` / `modulesError`（与 status / todos 同一处、同一套降级） |
+| `src/assets/skills/project-modules/SKILL.md` | 新增：位置 / 形状 / 字段表 / `owns` 三种写法 / 怎么写 / 不写什么 / 与 status 分工 / 何时更新 |
+| `src/assets/skills/catalog.json` | 登记 `project-modules`（dsh-plugin + obsidian-plugin，同 `project-status`） |
+| `scripts/probe-host.mjs` | 新增第 17 节 8 条断言（96 → **104**） |
+| `docs/modules/index.json` · `retrieval.json` | 新增单元 `project-module-graph`（33 条 / 81 文件，full 13）+ 一条检索用例 |
+
+**过程中修掉的真 bug**：`owns` 的 `dir/**` 匹配把 `pattern.slice(0, -2)` 当成前缀，算出 `src/tasks//`，
+导致通配形同失效——被覆盖率断言（`covered 2` 实测 1）当场抓住并修正为 `slice(0, -3)`。
+
+**段二未做**：`project-modules.js`（client model）/ `modules-panel.js`（功能图页）/ 页面注册与工作台入口 /
+样式块 / client 断言 / 本提案 §6 段二各行。

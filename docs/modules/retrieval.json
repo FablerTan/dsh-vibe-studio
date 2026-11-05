@@ -171,6 +171,12 @@
         "projects-board",
         "projects-workspace"
       ]
+    },
+    {
+      "query": "项目里的功能图和覆盖率数据是从哪读的、怎么算的",
+      "expect": [
+        "project-module-graph"
+      ]
     }
   ]
 }

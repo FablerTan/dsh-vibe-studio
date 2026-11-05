@@ -255,7 +255,7 @@ dsh-vibe-studio/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view · pages（注册：home / create / adopt / workspace / settings）
 │   │   │   └── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务两个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
-│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status）
+│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -292,7 +292,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
-| [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
+| [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
 | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能：只讨论 / 调研 / 写文档，不写实现 |
 | [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
@@ -310,6 +310,16 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.23.0**（2026-11-05）：**项目功能图 · 段一（数据面 + 内容资产技能）**（[0028](docs/changes/0028-project-module-graph.md)，
+  `R-29` 前半）。项目内新增 `.vibe-studio/modules.json`（`schema: 1`：功能单元 / `whenToUse` / 依赖 / `owns`），
+  由技能 **`project-modules`** 维护、**插件只读**（D30 同模式，两个模板都适用）；`GET /projects/item`
+  **增量返回** `modules` / `modulesError`（不新增路由），沿用同一条降级语义——缺文件 = 未初始化（不是错误）、
+  坏文件 / 不支持的 schema 只给人话错误、单条单元非法只跳过那条、`dependsOn` 悬空只提示。
+  **只读覆盖率**（提案 Q1 = B）：host 扫项目目录里的代码文件，按 `owns`（`dir/**` / `dir/*.js` / 精确路径）
+  与 `entry` 匹配，回「多少文件还没归到功能单元」——扫描不跟随符号链接、跳过依赖 / 产物目录、
+  上限 3000 文件 / 深度 10（超限 `truncated` 降级）、未覆盖清单最多 30 条，且**覆盖率不参与任何判定**。
+  台账不参与「是否被管理」（锚点仍是 `vibe-studio.json`）。host 探针 96 → **104** 断言；
+  台账 33 条单元 / 81 文件。段二（功能图页面）待做；**实机需重启该 profile 的 GUI 后 curl 验新字段**。
 - **v0.22.0**（2026-11-05）：**文档闸门级 3**（[0027](docs/changes/0027-doc-gate-level-3.md)，
   工程底座、不占 `R` 号、**零运行行为变更、无需重启 GUI**）。把三处「只能靠自觉」变成数字：
   ①**豁免留痕**——`--allow` 必须带理由（`--allow=<理由>`），且「只改源码没同步文档」的提交必须在

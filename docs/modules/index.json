@@ -369,6 +369,39 @@
       ]
     },
     {
+      "id": "project-module-graph",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要读项目功能台账 .vibe-studio/modules.json，或算「有多少代码文件还没归到功能单元」时",
+      "entry": "src/host/capabilities/projects/model/modules.js",
+      "owns": [
+        "src/host/capabilities/projects/model/modules.js"
+      ],
+      "exports": [
+        "readProjectModules",
+        "scanCoverage",
+        "modulesPathOf"
+      ],
+      "guard": "缺文件=未初始化不是错误；坏文件 / schema 不支持只给 modulesError；单条单元非法只跳过那条；扫描不跟随符号链接、超上限置 truncated",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-5"
+      ],
+      "updatedIn": "0.23.0",
+      "keywords": [
+        "功能台账",
+        "模块清单",
+        "覆盖率",
+        "modules.json",
+        "依赖关系",
+        "功能图"
+      ]
+    },
+    {
       "id": "task-store",
       "side": "host",
       "capability": "tasks",

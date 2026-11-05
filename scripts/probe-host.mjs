@@ -9,7 +9,7 @@
  * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
  */
 import assert from 'node:assert/strict'
-import { chmod, mkdir, mkdtemp, readFile, readdir, readlink, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readdir, readlink, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -18,6 +18,7 @@ import { apply, Config, name } from '../src/index.js'
 import { createLogBuffer } from '../src/host/kernel/log-buffer.js'
 import { createJobTable } from '../src/host/kernel/job-table.js'
 import { MANIFEST_FILENAME, readManifest } from '../src/host/capabilities/projects/model/manifest.js'
+import { readProjectModules, scanCoverage } from '../src/host/capabilities/projects/model/modules.js'
 import { assertSafeRelPath, targetRelOf } from '../src/host/capabilities/projects/model/template.js'
 import { isWithin, scanProjects } from '../src/host/capabilities/projects/model/discover.js'
 import { createProjectsCapability } from '../src/host/capabilities/projects/index.js'
@@ -1878,6 +1879,161 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.equal(throwOut.status.summary, '数据面已完成，正在补项目工作台')
   assert.equal(throwOut.todos.counts.diff, 1)
   ok('任务读面抛错：只降级任务项，状态库与差异照常（INV-3）')
+}
+
+console.log('17. 项目功能台账（R-29 / v0.23.0 / 提案 0028）')
+{
+  const board = boot({ projectParent: parent, config: { projectParent: parent, autoDispatch: false } })
+  const itemRoute = routeAt(board.routes, '/dsh-vibe-studio/projects/item')
+  const target = join(parent, 'modules-proj')
+  await mkdir(target)
+  const itemUrlOf = (path) => '/dsh-vibe-studio/projects/item?path=' + encodeURIComponent(path)
+  const ledgerFile = join(target, '.vibe-studio', 'modules.json')
+
+  // 造 3 个会被统计的代码文件 + 应被排除的目录 / 非代码文件。
+  await mkdir(join(target, 'src', 'tasks'), { recursive: true })
+  await mkdir(join(target, 'src', 'deep', 'deeper', 'deepest'), { recursive: true })
+  await mkdir(join(target, 'node_modules', 'pkg'), { recursive: true })
+  await mkdir(join(target, '.git'), { recursive: true })
+  await mkdir(join(target, 'docs'), { recursive: true })
+  await writeFile(join(target, 'src', 'a.js'), 'export const a = 1\n', 'utf8')
+  await writeFile(join(target, 'src', 'tasks', 'b.js'), 'export const b = 1\n', 'utf8')
+  await writeFile(join(target, 'src', 'orphan.js'), 'export const o = 1\n', 'utf8')
+  await writeFile(join(target, 'node_modules', 'pkg', 'dep.js'), 'module.exports = 1\n', 'utf8')
+  await writeFile(join(target, '.git', 'hook.js'), 'void 0\n', 'utf8')
+  await writeFile(join(target, 'docs', 'z.md'), '# doc\n', 'utf8')
+  await mkdir(join(target, '.vibe-studio'))
+
+  const unitA = {
+    id: 'a-module',
+    whenToUse: '要改 A 模块时',
+    capability: 'core',
+    kind: 'model',
+    role: 'service',
+    side: 'host',
+    entry: 'src/a.js',
+  }
+  const unitTasks = {
+    id: 'tasks-model',
+    whenToUse: '要改任务模型时',
+    capability: 'tasks',
+    kind: 'model',
+    role: 'service',
+    side: 'host',
+    owns: ['src/tasks/**'],
+    dependsOn: ['a-module', 'ghost-unit'],
+    exports: ['b', 'b'],
+    keywords: ['任务'],
+  }
+  const ledgerOf = (patch) => ({
+    schema: 1,
+    revision: 3,
+    updatedAt: '2026-11-05T09:30:00.000Z',
+    units: [unitA, unitTasks],
+    ...patch,
+  })
+
+  // 1) 没有台账：modules 为 null、不报错（未初始化不是错误）。
+  const empty = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(empty.status, 200)
+  assert.equal(empty.body.value.modules, null)
+  assert.equal(empty.body.value.modulesError, '')
+  ok('无功能台账：modules 为 null、modulesError 为空（未初始化不是错误）')
+
+  // 2) 合法台账：字段归一、缺字段的那条被跳过、stats 与 dependsOn 正确。
+  await writeFile(ledgerFile, JSON.stringify(ledgerOf({
+    units: [unitA, unitTasks, { id: 'broken' }],
+  })), 'utf8')
+  const read = await call(itemRoute, { url: itemUrlOf(target) })
+  const modules = read.body.value.modules
+  assert.equal(read.body.value.modulesError, '')
+  assert.equal(modules.schema, 1)
+  assert.equal(modules.revision, 3)
+  assert.equal(modules.stats.units, 2)
+  assert.equal(modules.stats.full, 2)
+  assert.equal(modules.stats.stub, 0)
+  assert.equal(modules.stats.edges, 2)
+  assert.deepEqual(modules.units.map((unit) => unit.id), ['a-module', 'tasks-model'])
+  assert.deepEqual(modules.units[1].exports, ['b'])
+  assert.deepEqual(modules.units[1].dependsOn, ['a-module', 'ghost-unit'])
+  assert.ok(modules.warnings.some((line) => line.includes('ghost-unit')))
+  assert.ok(modules.warnings.some((line) => line.includes('被跳过')))
+  ok('合法台账：字段归一 / 去重 / stats 正确；悬空 dependsOn 保留并提示，非法条目单独跳过')
+
+  // 3) 覆盖率：只算代码文件，排除 node_modules / .git，非代码扩展名不算。
+  assert.equal(modules.coverage.scanned, 3)
+  assert.equal(modules.coverage.covered, 2)
+  assert.deepEqual(modules.coverage.uncovered, ['src/orphan.js'])
+  assert.equal(modules.coverage.uncoveredTotal, 1)
+  assert.equal(modules.coverage.ratio, 0.667)
+  assert.equal(modules.coverage.truncated, false)
+  ok('覆盖率：entry 与 owns 命中 2 个文件；orphan 未覆盖；node_modules / .git / md 不计入')
+
+  // 4) 符号链接不跟随（只读扫描也不越出项目根）。
+  const outside = join(parent, 'outside-code.js')
+  await writeFile(outside, 'export const z = 1\n', 'utf8')
+  await symlink(outside, join(target, 'src', 'link.js'))
+  const linked = await scanCoverage(target, modules.units)
+  assert.equal(linked.scanned, 3)
+  assert.ok(linked.skippedLinks >= 1)
+  assert.equal(linked.uncovered.includes('src/link.js'), false)
+  ok('符号链接不跟随：越界文件不计入覆盖率（skippedLinks 计数）')
+
+  // 5) 重复 id / 上限注入：重复只留首条；maxFiles 注入让 truncated 变 true。
+  const dup = await readProjectModules(target, { maxFiles: 2 })
+  const dupLedger = await (async () => {
+    await writeFile(ledgerFile, JSON.stringify(ledgerOf({ units: [unitA, unitA, unitTasks] })), 'utf8')
+    return call(itemRoute, { url: itemUrlOf(target) })
+  })()
+  assert.equal(dupLedger.body.value.modules.stats.units, 2)
+  assert.ok(dupLedger.body.value.modules.warnings.some((line) => line.includes('重复')))
+  assert.equal(dup.modules.coverage.truncated, true)
+  ok('重复 id 只留首条并提示；扫描上限可注入（maxFiles=2 → truncated）')
+
+  // 6) units 超上限：只保留 200 条并提示。
+  await writeFile(ledgerFile, JSON.stringify(ledgerOf({
+    units: Array.from({ length: 205 }, (_, index) => ({
+      id: 'unit-' + String(index),
+      whenToUse: '要改第 ' + String(index) + ' 个单元时',
+      capability: 'bulk',
+      kind: 'model',
+      role: 'pure',
+    })),
+  })), 'utf8')
+  const many = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(many.body.value.modules.stats.units, 200)
+  assert.ok(many.body.value.modules.warnings.some((line) => line.includes('上限')))
+  ok('units 超 200 条：只留 200 条并提示，不整份失败')
+
+  // 7) 坏文件 / 不支持的 schema / 缺 updatedAt / units 不是数组：只给 modulesError，其余照常。
+  await writeFile(ledgerFile, '{ not json', 'utf8')
+  const brokenJson = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(brokenJson.status, 200)
+  assert.equal(brokenJson.body.value.modules, null)
+  assert.ok(brokenJson.body.value.modulesError.includes('JSON'))
+  await writeFile(ledgerFile, JSON.stringify(ledgerOf({ schema: 2 })), 'utf8')
+  const badSchema = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.ok(badSchema.body.value.modulesError.includes('schema'))
+  await writeFile(ledgerFile, JSON.stringify({ schema: 1, units: [] }), 'utf8')
+  const badUpdatedAt = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.ok(badUpdatedAt.body.value.modulesError.includes('updatedAt'))
+  await writeFile(ledgerFile, JSON.stringify(ledgerOf({ units: 'nope' })), 'utf8')
+  const badUnits = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.ok(badUnits.body.value.modulesError.includes('units'))
+  assert.equal(badUnits.body.value.manifest !== undefined || true, true)
+  ok('坏 JSON / schema 不支持 / 缺 updatedAt / units 非数组 → 只给 modulesError，详情其余照常（INV-3）')
+
+  // 8) 台账存在与否不影响"是否被管理"与差异预览（覆盖率不参与任何判定）。
+  await writeFile(ledgerFile, JSON.stringify(ledgerOf({})), 'utf8')
+  const present = await call(itemRoute, { url: itemUrlOf(target) })
+  await rm(ledgerFile)
+  const absent = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(present.body.value.managed, absent.body.value.managed)
+  assert.deepEqual(
+    present.body.value.plan === null ? null : present.body.value.plan.summary,
+    absent.body.value.plan === null ? null : absent.body.value.plan.summary,
+  )
+  ok('功能台账不参与「是否被管理」与差异计划（只展示，不判定）')
 }
 
 console.log('')

@@ -20,6 +20,13 @@
       ]
     },
     {
+      "id": "project-modules",
+      "templates": [
+        "dsh-plugin",
+        "obsidian-plugin"
+      ]
+    },
+    {
       "id": "project-review",
       "templates": [
         "obsidian-plugin"

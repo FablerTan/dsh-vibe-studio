@@ -15,6 +15,7 @@ import { modelError } from '../../../kernel/errors.js'
 import { assertAbsolutePath } from '../../../kernel/paths.js'
 import { createGitRunner } from '../model/git.js'
 import { isValidId } from '../model/manifest.js'
+import { readProjectModules } from '../model/modules.js'
 import { buildPlan } from '../model/plan.js'
 import { listTemplates } from '../model/template.js'
 import { loadSkillCatalog, skillsRootOf } from '../model/skills.js'
@@ -126,8 +127,10 @@ export function createOperations(options) {
         ? error.message
         : '无法生成补齐计划。'
     }
-    // 项目工作台（R-28）：状态库只读 + 待办聚合；两者都降级，不影响元信息与差异预览。
+    // 项目工作台（R-28）：状态库只读 + 待办聚合 + 功能台账只读（R-29）；三者都降级，
+    // 不影响元信息与差异预览（INV-3）。功能台账的覆盖率扫描也在 model 里，此处只取结果。
     const statusRead = await readProjectStatus(target)
+    const modulesRead = await readProjectModules(target)
     const workbench = await todosOf(target, statusRead.status, plan)
     return {
       ...found,
@@ -136,6 +139,8 @@ export function createOperations(options) {
       status: statusRead.status,
       statusError: statusRead.statusError,
       ...workbench,
+      modules: modulesRead.modules,
+      modulesError: modulesRead.modulesError,
     }
   }
 
