@@ -3,6 +3,8 @@
 > 状态：**规划稿**（2026-11-05 用户确认：先落架构文档，**第一个新能力 = 任务看板**）。
 > P1 已按 [changes/0017](changes/0017-task-board-p1.md) 路径 A 落地为 **v0.16.0**：6 状态组 / 5 默认列 / 本地 JSON 分域存储 /
 > 壳内能力导航 / 活动审计 / 软删除；`BoardView`、拖拽、外部来源连接器后置（§5.2）。
+> **v0.18.0（R-27）**：任务页搬出工作台，改为左栏独立入口 + 同名 `main` 面板；能力描述符新增 `panel` 归属，
+> 单能力面板不渲染壳内导航（[提案 0021](changes/0021-task-panel-sidebar.md)）。
 > P0 已按 [changes/0016](changes/0016-capability-kernel-p0.md)（路径 B）落地为 **v0.15.0**：kernel + capabilities 纵切、
 > canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId；当前实际布局以 [structure.md](structure.md) 为准。
 > 本文只回答「能力怎么切、内核给什么契约、什么时候拆包、按什么顺序推进」，不写实现细节；
@@ -152,7 +154,8 @@ src/
 | `jobs` | 该能力的 job kind 与并发上限 | 统一状态 / 日志 / 取消；结果按能力版本化 |
 | `store` | 该能力的分域存储声明 | 只拥有自己的数据；不读写别的能力的 domain |
 | `config` | 该能力的 Config 片段 | 根 Config 聚合；密钥不进 config（走 `ctx.credentials`） |
-| `pages` | 该能力的 client 页面声明 | 注册进工作台壳；不抢宿主 single 座 |
+| `pages` | 该能力的 client 页面声明 | 注册进 kernel 页面表；不抢宿主 single 座 |
+| `panel` | 该能力所属的左栏面板（v0.18.0 起） | 与 `sidebar.panellist` id 同名；单能力面板不渲染能力导航 |
 | `requires` / `optional` | 依赖的 kernel 服务 | 缺服务时能力降级或禁用，不 crash boot（INV-3） |
 | `enabled` | 能力开关 | 默认值 + 全局 kill switch；禁用后 boot 仍成功 |
 
@@ -172,7 +175,7 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 4. **Job 命名空间**：`jobId = <capability>:<kind>-<uuid>`，每能力独立并发上限；大结果按能力版本化；日志 / 取消仍统一。
 5. **存储分域**：每能力一个 domain（起步 `<capability>.v1.json`），schema version + 迁移；项目事实仍以 `vibe-studio.json` 为唯一锚点（INV-10），工作台本机库可重建。
 6. **配置聚合**：一个根 `Config`，嵌套各能力 section；密钥走 `ctx.credentials`，不进 config，也不进 manifest。
-7. **UI 一个壳**：左栏仍一个「工作台」入口，内部能力页注册；不抢 single 座；任务详情这类放右栏 `sidebar.right.pane.tab`（open keyed，纯增量）。
+7. **UI 按面板归属**（v0.18.0 起）：每个左栏入口 = 一个 `main` 面板 + 该面板拥有的能力；工作台（projects）与任务（tasks）各自独立入口，单能力面板不渲染壳内导航；不抢 single 座；任务详情这类放右栏 `sidebar.right.pane.tab`（open keyed，纯增量）。
 8. **外部输入不可信**：入站事件带幂等键、重试、审计；外部内容当数据不当指令；确认前不执行写操作。
 9. **能力可禁用**：禁用某能力时 boot 不崩、其余能力照常；每个能力有「禁用态」探针用例。
 10. **拆分阈值 ≥2 条才拆包**（见 §4）；拆包前先有契约与迁移方案，不做「先拆再补契约」。
@@ -224,7 +227,7 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 
 - 路由：`/dsh-vibe-studio/tasks/...`（列表 / 创建 / 更新 / 移动 / 活动）；读接口支持 `since` 增量。
 - 写操作带 `revision`（If-Match 语义），冲突返回稳定错误码；创建支持幂等键。
-- UI：工作台内「任务看板」页（列 / 拖拽 / 筛选）；任务详情可后续挂右栏 open-keyed tab。
+- UI：任务看板是独立左栏入口 / `main` 面板（v0.18.0 起；列 / 拖拽 / 筛选）；任务详情可后续挂右栏 open-keyed tab。
 - 关联：任务 ↔ 项目（manifest 路径）↔ 会话（`sessionId`）↔ 素材（`assetId`）都用 id 引用，不嵌套对象。
 
 **数据归属**：任务 / 活动 / 看板视图落工作台本机库（可重建），不写进项目 manifest；

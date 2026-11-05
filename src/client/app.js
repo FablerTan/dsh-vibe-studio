@@ -19,14 +19,16 @@ function projectLabelOf(plan) {
 }
 
 /**
- * 壳内能力导航（v0.16.0）：「项目 / 任务」两个按钮，当前页属于哪个能力就点亮哪个。
+ * 面板内能力导航（v0.16.0；v0.18.0 起按面板过滤）：只列当前面板拥有的能力，
+ * 当前页属于哪个能力就点亮哪个；单能力面板（工作台 / 任务）不出导航，
+ * 能力切换改由左栏各自的面板入口承担。
  *
- * 导航数据只来自 kernel 能力注册表（listCapabilities），加能力不用改壳的 if/else；
+ * 导航数据只来自 kernel 能力注册表，加能力不用改壳的 if/else；
  * 点按钮只切到该能力的 home 页（页面切换由组合根负责，导航自己不取数、不做业务判断）。
  */
 function CapabilityNav(props) {
   const capabilities = Array.isArray(props.capabilities) ? props.capabilities : []
-  if (capabilities.length === 0) return null
+  if (capabilities.length <= 1) return null
   const current = capabilityOfPage(asString(props.page))
   const currentId = current === null || current === undefined ? '' : current.id
   return h('nav', { className: 'vibe-capnav', 'aria-label': '能力', 'data-vibe-capnav': '' },
@@ -46,21 +48,30 @@ function CapabilityNav(props) {
 }
 
 /**
- * 工作台外壳：能力导航 + 面板内容 + 左下角「设置」占位入口。
- *
- * 宿主给 `main` 座位一整列；`.vibe-shell` 撑满这列并成为定位锚点，内容区
- * （`.vibe-root`）自己滚动，设置按钮是滚动层之外的兄弟节点——所以它常驻面板左下角、
- * 不随项目卡片滚走（2026-11-05 用户指定位置：面板内容区左下角，不是应用左栏底部）。
+ * 面板外壳（v0.18.0 从 StudioFrame 抽出，工作台 / 任务共用）：
+ * `.vibe-shell` 撑满 main 列并成为定位锚点，内容区（`.vibe-root`）自己滚动，
+ * 「设置」按钮是滚动层之外的兄弟节点——常驻面板左下角、不随内容滚走
+ * （2026-11-05 用户指定位置：面板内容区左下角，不是应用左栏底部）。
+ * 任务面板传 `settings: false`：设置占位只在工作台保留。
+ */
+function PanelShell(props) {
+  return h('div', { className: 'vibe-shell' },
+    props.children,
+    props.settings === false ? null : h(PanelSettingsButton),
+  )
+}
+
+/**
+ * 工作台外壳：面板外壳 + 面板内能力导航（当前只有 projects，导航自动隐藏）。
  */
 function StudioFrame(props) {
-  return h('div', { className: 'vibe-shell' },
+  return h(PanelShell, null,
     h(CapabilityNav, {
       page: props.page,
       capabilities: props.capabilities,
       onSelect: props.onSelectCapability,
     }),
     props.children,
-    h(PanelSettingsButton),
   )
 }
 
@@ -75,8 +86,8 @@ function StudioPanel() {
   const data = dashboard.state.data
   const configuredParent = data === null || data.parent === null ? '' : data.parent
   const reload = dashboard.reload
-  // 能力导航数据来自 kernel 注册表（projects / tasks 各自在 pages.js 里注册；壳只读）。
-  const capabilities = listCapabilities()
+  // 面板内能力导航数据来自 kernel 注册表：只取工作台这个面板拥有的能力（v0.18.0 / R-27）。
+  const capabilities = capabilitiesForPanel(PANEL_KEY)
 
   const goHome = useCallback(() => {
     setPage(PAGE_HOME)
@@ -147,10 +158,6 @@ function StudioPanel() {
     detail: projectDetail,
     wizard,
     adopt,
-    // 任务页的项目下拉复用既有 GET /projects 清单（只读；tasks 不 import projects 代码）。
-    projects: data === null || data.projects === undefined ? [] : data.projects,
-    // 任务页的「打开派单会话」复用既有 uiWorkspace 适配（v0.17.0 / R-26；缺服务时返回 false）。
-    tasks: { openSession: openSessionNow },
     candidates: data === null || data.candidates === undefined ? [] : data.candidates,
     templates,
     skills,
@@ -169,6 +176,24 @@ function StudioPanel() {
     capabilities,
     onSelectCapability: selectCapability,
   }, content)
+}
+
+/**
+ * 任务面板（v0.18.0 / R-27）：独立 main 面板的装配层。
+ *
+ * 只做接线：项目清单复用既有 `useDashboard`（GET /projects，只读）给筛选 / 新建用，
+ * 「打开会话」复用模块级的 uiWorkspace 适配；任务数据与交互仍由 TaskBoardPanel 内部的
+ * useTasks 负责。任务面板不显示左下角设置占位（设置只在工作台保留）。
+ */
+function TasksPanel() {
+  const dashboard = useDashboard()
+  const data = dashboard.state.data
+  const projects = data === null || data.projects === undefined ? [] : data.projects
+  const pageProps = {
+    projects,
+    tasks: { openSession: openSessionNow },
+  }
+  return h(PanelShell, { settings: false }, renderPage(PAGE_TASKS, pageProps))
 }
 
 function warnOf(ctx, ...parts) {
@@ -292,18 +317,38 @@ function registerConfigCard(ctx, slots) {
   }
 }
 
-/** 主面板与左栏入口的 key / id 必须相等，这里集中注册（设置占位在面板外壳里，不占左栏座位）。 */
-function registerPanel(slots) {
+/** 注册一对「main 面板 + 左栏入口」；key 与 id 必须相等（宿主靠它联动图标与面板）。 */
+function registerSeat(slots, seat) {
+  const registerMain = () => slots.register({ name: 'main', key: seat.key }, seat.component)
+  const registerEntry = () => slots.register(
+    { name: 'sidebar.panellist', id: seat.key, order: seat.order, label: seat.label },
+    seat.icon,
+  )
   if (typeof slots.inject === 'function') {
-    slots.inject('main', () => slots.register({ name: 'main', key: PANEL_KEY }, StudioPanel))
-    slots.inject('sidebar.panellist', () => slots.register(
-      { name: 'sidebar.panellist', id: PANEL_KEY, order: PANEL_ORDER, label: panelLabel },
-      PanelIcon,
-    ))
+    slots.inject('main', registerMain)
+    slots.inject('sidebar.panellist', registerEntry)
     return
   }
-  slots.register({ name: 'main', key: PANEL_KEY }, StudioPanel)
-  slots.register({ name: 'sidebar.panellist', id: PANEL_KEY, order: PANEL_ORDER, label: panelLabel }, PanelIcon)
+  registerMain()
+  registerEntry()
+}
+
+/**
+ * 注册工作台与任务两个面板（v0.18.0 / R-27）：逐对降级——某个面板注册失败只 warn，
+ * 不影响另一个面板（INV-3：永不 crash boot）。设置占位在面板外壳里，不占左栏座位。
+ */
+function registerPanel(slots, ctx) {
+  const seats = [
+    { key: PANEL_KEY, order: PANEL_ORDER, label: panelLabel, component: StudioPanel, icon: PanelIcon },
+    { key: TASKS_PANEL_KEY, order: TASKS_PANEL_ORDER, label: tasksPanelLabel, component: TasksPanel, icon: TasksPanelIcon },
+  ]
+  for (const seat of seats) {
+    try {
+      registerSeat(slots, seat)
+    } catch (error) {
+      warnOf(ctx, '注册面板失败（降级，不致命）:', error)
+    }
+  }
 }
 
 const exportsObject = {
@@ -319,7 +364,7 @@ const exportsObject = {
         return
       }
       try {
-        registerPanel(slots)
+        registerPanel(slots, ctx)
       } catch (error) {
         warnOf(ctx, '注册工作台失败（降级，不致命）:', error)
       }
@@ -334,6 +379,13 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
   exportsObject.__internals = {
     PANEL_KEY,
     PANEL_ORDER,
+    TASKS_PANEL_KEY,
+    TASKS_PANEL_ORDER,
+    tasksPanelLabel,
+    capabilitiesForPanel,
+    TasksPanel,
+    TasksPanelIcon,
+    PanelShell,
     ROUTE_BASE,
     CONFIG_NAMESPACE,
     CONFIG_SLOT,

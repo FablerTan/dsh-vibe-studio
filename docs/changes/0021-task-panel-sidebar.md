@@ -1,5 +1,5 @@
 ---
-status: approved         # draft | approved | done | rejected
+status: done             # draft | approved | done | rejected
 created: 2026-11-05
 approved: 2026-11-05     # 用户 2026-11-05「按默认」：选路径 A + §9 默认值
 scope: src/client/kernel, src/client/app.js, src/client/capabilities/{projects,tasks}/pages.js, scripts/probe-client.mjs, docs
@@ -18,7 +18,7 @@ issue: 任务页现在住在工作台面板内（壳内「项目 / 任务」能�
 - 任务看板内容不变（5 列 / 筛选 / 抽屉 / 派单条 / 暂停 / 5s 轮询 / 拖拽）；host 路由、任务存储、派单调度、host 探针**零改动**。
 - 任务面板的项目下拉由**装配层** `useDashboard()` 读 `GET /projects` 后注入，能力之间仍然零 import。
 - 能力描述符新增可选 `panel` 字段（默认工作台）；单能力面板不渲染能力导航。
-- 预计版本 **v0.18.0**（实施时定）；**计划模式下不动代码，待用户明确「开始实施」**。
+- 版本 **v0.18.0**；2026-11-05 用户「开始实施」后落地。
 
 ## 1. 背景与问题
 
@@ -164,7 +164,7 @@ issue: 任务页现在住在工作台面板内（壳内「项目 / 任务」能�
   6. `pageIds()` 仍为 `adopt / create / detail / home / tasks`；
   7. 任务 CRUD / 抽屉 / 派单 / 409 / 空态等既有任务断言改由 `TasksPanel` 驱动后仍全绿。
 - host 探针 88 项不变（本提案零 host 改动）。
-- 预计 client 断言 **138 → 约 146**（实施时定稿）。
+- client 断言 **138 → 139**（新增双面板座位 / 能力过滤 / 任务面板独立与设置隔离；任务用例改由 `TasksPanel` 驱动，总量基本持平）。
 
 **实机（用户重启该 profile 的 GUI 后）**：
 
@@ -185,4 +185,17 @@ issue: 任务页现在住在工作台面板内（壳内「项目 / 任务」能�
 
 ## 10. 实施记录
 
-（待用户明确「开始实施」后填写：实际改动、探针计数、实机验收结果、与提案的偏差、遗留项。）
+**2026-11-05 实施（v0.18.0）**：按路径 A + §9 默认值落地。
+
+- client kernel：`constants.js` 新增 `TASKS_PANEL_KEY` / `TASKS_PANEL_ORDER` / `tasksPanelLabel`；
+  `capabilities.js` 描述符加 `panel`（缺省 `PANEL_KEY`）+ `capabilitiesForPanel`；`ui.js` 新增 `TasksPanelIcon`。
+- 组合根：`app.js` 抽出 `PanelShell`；`StudioFrame` = `PanelShell` + 面板内能力导航（≤ 1 个能力时不渲染）；
+  新增 `TasksPanel`（`useDashboard` 取 `GET /projects` + `renderPage(PAGE_TASKS)` + `openSessionNow`）；
+  `registerPanel` 改为逐对注册，第二对失败只 warn。
+- 页面注册：projects / tasks 的 `registerCapability` 显式声明 `panel`。
+- 探针：座位注册断言 2 → 4（两对 key/id 相等、order、label、组件）；能力 `panel` 过滤；
+  工作台无壳内导航 / 无任务卡；任务面板独立、无设置占位；任务相关用例改由 `TasksPanel` 驱动；
+  client 138 → **139** 项，host 88 项不变，`pnpm check` 全绿。
+- 文档：README / AGENTS / mainline（D29）/ capability-architecture / product-vision / structure / roadmap / changes 索引同变更更新。
+- 偏差：无（路径 A + 默认值）。已知限制：切面板后任务筛选 / 滚动 / 抽屉会重置（宿主只渲染激活的 `main` 面板）；
+  实机待用户重启该 profile 的 GUI 后按 §8 验收。

@@ -51,11 +51,13 @@ const PROJECT_PAGES = [
 for (const page of PROJECT_PAGES) registerPage(page)
 setDefaultPage(PAGE_HOME)
 
-// 能力导航元数据（v0.16.0）：壳按它渲染「项目 / 任务」，projects 的 home 仍是主页。
+// 能力元数据（v0.16.0；v0.18.0 起带 panel）：projects 只属于工作台面板，home 仍是主页。
+// 工作台 / 任务各自是独立 main 面板，单能力面板不渲染壳内导航（R-27）。
 registerCapability({
   id: 'projects',
   label: '项目',
   order: 10,
+  panel: PANEL_KEY,
   home: PAGE_HOME,
   pages: [PAGE_HOME, PAGE_CREATE, PAGE_ADOPT, PAGE_DETAIL],
 })

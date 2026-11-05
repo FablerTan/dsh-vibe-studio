@@ -29,6 +29,20 @@ function panelLabel() {
   return '工作台'
 }
 
+/**
+ * 任务面板 key = 第二个左栏入口 id（v0.18.0 / R-27）。
+ * 与 `main` 面板 key 同名；与工作台 `vibe-studio` 并列注册，互不替换。
+ */
+const TASKS_PANEL_KEY = 'vibe-studio-tasks'
+
+/** 左栏「任务」入口排序（紧跟工作台之后）。 */
+const TASKS_PANEL_ORDER = 31
+
+/** 左栏「任务」入口显示名。 */
+function tasksPanelLabel() {
+  return '任务'
+}
+
 /** 相对路由基址的地址（旧插件级 URL 也用这个拼，但新代码一律走 capabilityUrl）。 */
 function apiUrl(path) {
   return ROUTE_BASE + path

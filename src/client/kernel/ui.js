@@ -46,6 +46,36 @@ function PanelIcon(props) {
   )
 }
 
+/**
+ * 左栏「任务」入口图标（v0.18.0 / R-27）：清单 + 勾选笔触。
+ * 与 PanelIcon 同尺寸 / 同笔触，只用 currentColor，不写死颜色、不引图标包。
+ */
+function TasksPanelIcon(props) {
+  const size = typeof props.size === 'number' && props.size > 0 ? props.size : 18
+  const active = props.active === true
+  return h('svg', {
+    'data-vibe-studio-tasks-icon': '',
+    'data-active': active ? 'true' : 'false',
+    width: size,
+    height: size,
+    viewBox: '0 0 16 16',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: active ? 1.7 : 1.3,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  },
+    h('rect', { x: 2.2, y: 2.4, width: 2.2, height: 2.2, rx: 0.6 }),
+    h('path', { d: 'M6.2 3.5h7.6' }),
+    h('rect', { x: 2.2, y: 6.9, width: 2.2, height: 2.2, rx: 0.6 }),
+    h('path', { d: 'M6.2 8h7.6' }),
+    h('rect', { x: 2.2, y: 11.4, width: 2.2, height: 2.2, rx: 0.6 }),
+    h('path', { d: 'M6.2 12.5h7.6' }),
+  )
+}
+
 /** 小图标：加号 / 刷新 / 文件夹 / 齿轮（与 DSH 工具栏按钮同一笔触，避免引图标包）。 */
 function Icon(props) {
   const name = asString(props.name)

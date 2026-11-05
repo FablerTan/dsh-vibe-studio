@@ -153,25 +153,37 @@ console.log('2. 座位注册（main + sidebar.panellist）')
   }
   client.apply({ slots, logger: () => ({ warn() {} }) })
 
-  const main = registered.find((item) => item.options.name === 'main')
-  const entry = registered.find((item) => item.options.name === 'sidebar.panellist')
-  assert.ok(main !== undefined, '缺少 main 座位注册')
-  assert.ok(entry !== undefined, '缺少 sidebar.panellist 座位注册')
-  assert.equal(main.options.key, internals.PANEL_KEY)
-  assert.equal(entry.options.id, internals.PANEL_KEY)
-  assert.equal(entry.options.id, main.options.key)
-  ok('main.key 与 sidebar.panellist.id 相等（宿主靠它联动图标与面板）')
+  const mains = registered.filter((item) => item.options.name === 'main')
+  const entries = registered.filter((item) => item.options.name === 'sidebar.panellist')
+  assert.equal(mains.length, 2, '应注册「工作台 + 任务」两个 main 面板')
+  assert.equal(entries.length, 2, '应注册「工作台 + 任务」两个左栏入口')
+  const mainByKey = new Map(mains.map((item) => [item.options.key, item]))
+  const entryById = new Map(entries.map((item) => [item.options.id, item]))
+  for (const key of [internals.PANEL_KEY, internals.TASKS_PANEL_KEY]) {
+    assert.ok(mainByKey.has(key), '缺少 main 面板：' + key)
+    assert.ok(entryById.has(key), '缺少左栏入口：' + key)
+    assert.equal(entryById.get(key).options.id, mainByKey.get(key).options.key)
+  }
+  ok('两个面板的 main.key 与 sidebar.panellist.id 一一相等（工作台 / 任务）')
 
-  assert.equal(typeof entry.options.order, 'number')
-  assert.equal(typeof entry.options.label, 'function')
-  const label = entry.options.label()
-  assert.equal(typeof label, 'string')
-  assert.ok(label.length > 0)
-  ok('左栏入口 order 是数字、label 是可调用 thunk')
+  const workbench = entryById.get(internals.PANEL_KEY)
+  const tasksEntry = entryById.get(internals.TASKS_PANEL_KEY)
+  assert.equal(typeof workbench.options.order, 'number')
+  assert.equal(typeof tasksEntry.options.order, 'number')
+  assert.ok(tasksEntry.options.order > workbench.options.order, '任务入口应排在工作台之后')
+  assert.equal(typeof workbench.options.label, 'function')
+  assert.equal(typeof tasksEntry.options.label, 'function')
+  assert.equal(workbench.options.label(), '工作台')
+  assert.equal(tasksEntry.options.label(), '任务')
+  ok('左栏「工作台 / 任务」两个入口：order 递增、label 是可调用 thunk')
 
-  assert.equal(typeof main.component, 'function')
-  assert.equal(typeof entry.component, 'function')
-  ok('两处注册的组件都是函数')
+  assert.equal(mainByKey.get(internals.PANEL_KEY).component, internals.StudioPanel)
+  assert.equal(mainByKey.get(internals.TASKS_PANEL_KEY).component, internals.TasksPanel)
+  assert.equal(workbench.component, internals.PanelIcon)
+  assert.equal(tasksEntry.component, internals.TasksPanelIcon)
+  assert.equal(typeof mainByKey.get(internals.PANEL_KEY).component, 'function')
+  assert.equal(typeof mainByKey.get(internals.TASKS_PANEL_KEY).component, 'function')
+  ok('两个 main 面板分别渲染 StudioPanel / TasksPanel，两个入口分别用工作台 / 任务图标')
 
   const fallback = []
   client.apply({
@@ -180,8 +192,8 @@ console.log('2. 座位注册（main + sidebar.panellist）')
       return { register: (options, component) => fallback.push({ options, component }) }
     },
   })
-  assert.equal(fallback.length, 2)
-  ok('没有 slots.inject 时退化为直接 register（两处仍注册）')
+  assert.equal(fallback.length, 4)
+  ok('没有 slots.inject 时退化为直接 register（两个面板各两处仍注册）')
 
   const hostile = new Proxy({}, {
     get() {
@@ -492,7 +504,17 @@ console.log('9. 视图函数')
   assert.equal(internals.PanelIcon({}).props.width, 18)
   ok('入口图标是自绘 SVG（size / active 生效，缺省 18）')
 
+  const tasksIcon = internals.TasksPanelIcon({ size: 16, active: true })
+  assert.equal(tasksIcon.type, 'svg')
+  assert.equal(tasksIcon.props.width, 16)
+  assert.equal(tasksIcon.props['data-vibe-studio-tasks-icon'], '')
+  assert.equal(tasksIcon.children.length, 6)
+  assert.equal(internals.TasksPanelIcon({}).props.width, 18)
+  ok('任务入口图标也是自绘 SVG（清单笔触，size / active 生效）')
+
   assert.equal(typeof internals.StudioPanel, 'function')
+  assert.equal(typeof internals.TasksPanel, 'function')
+  assert.equal(typeof internals.PanelShell, 'function')
   assert.equal(typeof internals.DashboardPanel, 'function')
   assert.equal(typeof internals.CreatePanel, 'function')
   assert.equal(typeof internals.LogPanel, 'function')
@@ -2175,21 +2197,17 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     return responseOf({ parent: '/tmp/vibe-projects', projects: TASKS_PROJECTS, candidates: [], templates: [], skills: [], warnings: [] })
   }
 
-  /** 独立的 StudioPanel 运行时（每个 factory 实例有自己的页面 / 能力注册表）。 */
+  /** 独立的 TasksPanel 运行时（v0.18.0 / R-27：任务面板是独立 main 面板，不再在壳内切页）。 */
   function tasksHarness() {
     const harness = createRuntime()
     const view = definition.factory(() => harness.runtime)
     const h = harness.runtime.createElement
-    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+    const renderFn = () => harness.render(h(view.__internals.TasksPanel))
     return { harness, view, h, renderFn }
   }
 
-  /** 从主页点「任务」导航进任务页，返回稳定后的节点。 */
+  /** 任务面板首屏（打开左栏「任务」入口后的初始渲染）。 */
   async function openTasksPage(runtime) {
-    let nodes = flatten(await settle(runtime.harness, runtime.renderFn))
-    const nav = nodes.find((node) => node.props !== undefined && node.props['data-vibe-cap'] === 'tasks')
-    assert.ok(nav !== undefined, '缺少「任务」能力导航按钮')
-    nav.props.onClick()
     return flatten(await settle(runtime.harness, runtime.renderFn))
   }
 
@@ -2222,7 +2240,11 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     assert.equal(model.capabilityOfPage('detail').id, 'projects')
     assert.equal(model.capabilityOfPage('tasks').id, 'tasks')
     assert.equal(model.capabilityOfPage('nope'), null)
-    ok('能力导航注册表：项目 / 任务按 order 排序，page → 能力归属正确')
+    assert.deepEqual(caps.map((cap) => cap.panel), [model.PANEL_KEY, model.TASKS_PANEL_KEY])
+    assert.deepEqual(model.capabilitiesForPanel(model.PANEL_KEY).map((cap) => cap.id), ['projects'])
+    assert.deepEqual(model.capabilitiesForPanel(model.TASKS_PANEL_KEY).map((cap) => cap.id), ['tasks'])
+    assert.deepEqual(model.capabilitiesForPanel('nope'), [])
+    ok('能力注册表：项目 / 任务按 order 排序，page → 能力归属 / panel 过滤正确')
 
     assert.equal(model.registerCapability({ id: 'Bad Id', label: 'x', order: 1, home: 'x', pages: ['x'] }), false)
     assert.equal(model.registerCapability({ id: 'probe-cap', label: '探针', order: 99, home: 'nope', pages: ['probe-page'] }), false)
@@ -2335,7 +2357,7 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     ok('STORE_STALE / STORE_UNAVAILABLE / TASK_REVISION_CONFLICT 都有可执行的下一步提示')
   }
 
-  // —— 导航 + 看板：5 列分组、cancelled 默认隐藏、筛选（取消 / 项目 / 搜索 / 刷新）、回主页 ——
+  // —— 面板归属 + 看板：工作台无壳内导航、任务面板独立；5 列分组 / 筛选 / 刷新 ——
   {
     const originalFetch = globalThis.fetch
     const tasks = [
@@ -2355,27 +2377,29 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
       }
       throw new Error('未预期的请求：' + url)
     }
+    // 工作台面板：只挂 projects 一个能力 → 不渲染壳内能力导航，也没有任务卡。
+    const shell = createRuntime()
+    const shellView = definition.factory(() => shell.runtime)
+    const shellH = shell.runtime.createElement
+    const shellRender = () => shell.render(shellH(shellView.__internals.StudioPanel))
+    const shellNodes = flatten(await settle(shell, shellRender))
+    assert.equal(shellNodes.some((node) => node.props !== undefined && node.props['data-vibe-capnav'] !== undefined), false)
+    assert.equal(titleOf(shellNodes), 'Vibe Studio')
+    assert.equal(shellNodes.some((node) => node.props !== undefined && node.props['data-vibe-task'] !== undefined), false)
+    assert.equal(shellNodes.some((node) => node.props !== undefined && node.props['data-vibe-studio-tasks'] !== undefined), false)
+    ok('工作台面板只挂 projects：不渲染壳内能力导航、不出现任务页 / 任务卡')
+
+    // 加载态：任务面板首屏只渲染一次（不跑 effect），看到初始 loading。
+    const loadingRuntime = tasksHarness()
+    const loadingNodes = flatten(loadingRuntime.renderFn())
+    assert.ok(textOf(loadingNodes).includes('正在读取任务'), '实际渲染：' + textOf(loadingNodes))
+    ok('任务面板首屏先显示加载态（「正在读取任务…」），不白屏')
+
     const runtime = tasksHarness()
     const { harness, renderFn } = runtime
     let nodes = flatten(await settle(harness, renderFn))
-    const navButtons = nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-cap'] === 'string')
-    assert.deepEqual(navButtons.map((node) => textOf(flatten(node.children))), ['项目', '任务'])
-    assert.equal(navButtons[0].props['aria-current'], 'page')
-    assert.equal(navButtons[1].props['aria-current'], undefined)
-    ok('壳顶能力导航：项目 / 任务两个按钮，当前页（主页）高亮「项目」')
-
-    // 加载态：另起一个运行时，点进任务页后只渲染一次（不跑 effect），看到初始 loading；
-    // 不能先单独 render 再 settle——假 hook 运行器的首次 effect 会被下一次 render 清掉。
-    const loadingRuntime = tasksHarness()
-    const loadingHome = flatten(await settle(loadingRuntime.harness, loadingRuntime.renderFn))
-    loadingHome.find((node) => node.props !== undefined && node.props['data-vibe-cap'] === 'tasks').props.onClick()
-    const loadingNodes = flatten(loadingRuntime.renderFn())
-    assert.ok(textOf(loadingNodes).includes('正在读取任务'), '实际渲染：' + textOf(loadingNodes))
-    ok('切任务页后先显示加载态（「正在读取任务…」），不白屏')
-
-    navButtons[1].props.onClick()
-    nodes = flatten(await settle(harness, renderFn))
     assert.equal(titleOf(nodes), '任务')
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-capnav'] !== undefined), false)
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-board'] === '5'))
     const columns = nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-column'] === 'string')
     assert.deepEqual(columns.map((node) => node.props['data-vibe-column']), ['backlog', 'ready', 'in_progress', 'review', 'done'])
@@ -2425,13 +2449,8 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     assert.equal(listCalls, beforeRefresh + 1)
     ok('筛选栏「刷新」重新只读拉取 list（无轮询，用户主动触发）')
 
-    const backNav = nodes.find((node) => node.props !== undefined && node.props['data-vibe-cap'] === 'projects')
-    backNav.props.onClick()
-    nodes = flatten(await settle(harness, renderFn))
-    assert.equal(titleOf(nodes), 'Vibe Studio')
-    assert.equal(nodes.find((node) => node.props !== undefined && node.props['data-vibe-cap'] === 'projects').props['aria-current'], 'page')
-    assert.equal(nodes.filter((node) => node.props !== undefined && node.props['data-vibe-task'] !== undefined).length, 0)
-    ok('点「项目」导航 → 回主页，导航高亮切回「项目」（任务页不残留）')
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined), false)
+    ok('任务面板不显示工作台的左下角「设置」占位（设置只在工作台保留）')
 
     globalThis.fetch = originalFetch
   }
@@ -2728,10 +2747,8 @@ console.log('24. 任务派单展示与交互（R-26 / v0.17.0）')
     return { harness, view, h, renderFn }
   }
 
-  /** 全壳路径：主页 → 点「任务」导航（覆盖 app.js 的 pageProps.tasks 注入）。 */
-  async function openTasksViaShell(runtime) {
-    let nodes = flatten(await settle(runtime.harness, runtime.renderFn))
-    nodes.find((node) => node.props !== undefined && node.props['data-vibe-cap'] === 'tasks').props.onClick()
+  /** 任务面板路径（覆盖 app.js 的 TasksPanel 接线：projects 清单 + openSession 注入）。 */
+  async function openTasksPanel(runtime) {
     return flatten(await settle(runtime.harness, runtime.renderFn))
   }
 
@@ -2840,11 +2857,11 @@ console.log('24. 任务派单展示与交互（R-26 / v0.17.0）')
     }
     const harness = createRuntime()
     const view = definition.factory(() => harness.runtime)
-    // app.js 的 uiServices 是模块内单例：从探针注入打开会话的桩，验证 pageProps.tasks 接线。
+    // app.js 的 uiServices 是模块内单例：从探针注入打开会话的桩，验证 TasksPanel 的 openSession 接线。
     view.__internals.uiServices.openSession = (sessionId) => { opened.push(sessionId) }
     const h = harness.runtime.createElement
-    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
-    let nodes = await openTasksViaShell({ harness, view, renderFn })
+    const renderFn = () => harness.render(h(view.__internals.TasksPanel))
+    let nodes = await openTasksPanel({ harness, view, renderFn })
     nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open'] === 't_session').props.onClick()
     nodes = flatten(await settleAfter(harness, renderFn, 50))
     const sessions = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-sessions'] !== undefined)

@@ -1,8 +1,9 @@
 /**
- * dsh-vibe-studio — tasks 能力：页面注册（client）+ 能力导航元数据
+ * dsh-vibe-studio — tasks 能力：页面注册（client）+ 能力元数据
  *
- * 任务页把 useTasks 收在 TaskBoardPanel 内部（壳不膨胀）；本文件只做
- * 「page id → 渲染」映射与能力导航注册（order 20 = 项目之后）。
+ * 任务页把 useTasks 收在 TaskBoardPanel 内部；本文件只做「page id → 渲染」映射与
+ * 能力注册。v0.18.0（R-27）起任务拥有自己的左栏入口与 main 面板，
+ * panel = TASKS_PANEL_KEY，不再挂在工作台的壳内导航里。
  */
 const TASKS_PAGES = [
   {
@@ -16,4 +17,4 @@ const TASKS_PAGES = [
 ]
 
 for (const page of TASKS_PAGES) registerPage(page)
-registerCapability({ id: 'tasks', label: '任务', order: 20, home: PAGE_TASKS, pages: [PAGE_TASKS] })
+registerCapability({ id: 'tasks', label: '任务', order: 20, panel: TASKS_PANEL_KEY, home: PAGE_TASKS, pages: [PAGE_TASKS] })
