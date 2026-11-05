@@ -316,6 +316,13 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.23.5**（2026-11-05）：**修复：功能图页不能上下滚，下方卡片看不到**（[0028](docs/changes/0028-project-module-graph.md) 实施缺陷，第三个装配点）。
+  其他五页的根都是 `div.vibe-root > div.vibe-page`，`vibe-root` 才是 `overflow: hidden auto` +
+  `flex: 1 1 auto; min-height: 0` 的**滚动层**（面板外壳自己不滚）；功能图页只返回了 `div.vibe-page`，
+  内容一超高就被外壳裁掉 —— 既没有滚动条，下面的分组 / 选中详情 / 未登记清单也永远露不出来。
+  ①补上 `.vibe-root` 外壳（顺带补 `.vibe-body` 间距，与工作台同构）；②探针补**根节点结构**断言：
+  `renderPage(PAGE_MODULES)` / `(PAGE_WORKSPACE)` 的首个节点的 className 必须含 `vibe-root`；
+  ③台账 `projects-client-views` 的 guard 加写「页面根必须是滚动容器」。client 158 → **159** 断言。**刷新页面即可**。
 - **v0.23.4**（2026-11-05）：**修复：工作台的「功能图」按钮点了没反应**（[0028](docs/changes/0028-project-module-graph.md) 实施缺陷，与 v0.23.3 同源）。
   `modules` 数据已经能拿到了、按钮也渲染出来了，但 `pages.js`（page id → 渲染的映射层）**没把 `onModules`
   中转给 `WorkspacePanel`** —— `onClick` 是 `undefined`，点下去静默无反应。

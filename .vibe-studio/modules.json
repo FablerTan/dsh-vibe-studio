@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 9,
-  "updatedAt": "2026-11-05T18:27:37+08:00",
+  "revision": 10,
+  "updatedAt": "2026-11-05T18:38:23+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -934,7 +934,7 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色",
+      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色；**页面根必须是滚动容器 `.vibe-root`**——外壳不滚，漏了这层内容超高就被裁掉、没有滚动条（v0.23.5）",
       "constraints": [
         "INV-2",
         "INV-4",
@@ -950,7 +950,7 @@
         "css",
         "vibe-"
       ],
-      "updatedIn": "0.23.1"
+      "updatedIn": "0.23.5"
     },
     {
       "id": "tasks-client-pages",

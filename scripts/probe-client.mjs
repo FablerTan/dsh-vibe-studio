@@ -2674,6 +2674,22 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
   buttonByLabel(modulesPageNodes, '返回工作台').props.onClick()
   assert.equal(backFromRegistry, 1, 'pages.js 必须把 onBackWorkspace 传进 ModulesPanel 的 onBack')
   ok('页面注册表中转接线：工作台入口可点（onModules）、功能图可返回（onBackWorkspace）（v0.23.4 回归）')
+
+  // 13) v0.23.5 回归：页面根必须落在滚动容器 `.vibe-root` 上。
+  //     面板外壳不滚（`.vibe-root` 才是 overflow:hidden auto + flex:1 1 auto; min-height:0 那一层）；
+  //     功能图页漏了这层壳 → 内容一超高就被裁掉、没有滚动条，下方卡片永远看不到。
+  const nodesOfPage = async (page, props) =>
+    flatten(await settle(harness, () => harness.render(internals.renderPage(page, props))))
+  const classOf = (node) => (node.props !== undefined && typeof node.props.className === 'string' ? node.props.className : '')
+  const modulesPage = await nodesOfPage(internals.PAGE_MODULES, {
+    detail: sourceOf(detailOf()),
+    onBackWorkspace: () => {},
+  })
+  assert.ok(classOf(modulesPage[0]).includes('vibe-root'), '功能图页根要有滚动容器 vibe-root，实际：' + classOf(modulesPage[0]))
+  assert.ok(modulesPage.some((node) => classOf(node).includes('vibe-page')), '功能图页根里要有 .vibe-page 内容层')
+  const workspacePage = await nodesOfPage(internals.PAGE_WORKSPACE, registryProps)
+  assert.ok(classOf(workspacePage[0]).includes('vibe-root'), '工作台根要有滚动容器 vibe-root，实际：' + classOf(workspacePage[0]))
+  ok('页面根落在滚动容器 .vibe-root 上（功能图 / 工作台），内容超高可滚（v0.23.5 回归）')
 }
 
 console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')
