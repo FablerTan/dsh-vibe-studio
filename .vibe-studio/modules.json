@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 7,
-  "updatedAt": "2026-11-05T18:04:25+08:00",
+  "revision": 8,
+  "updatedAt": "2026-11-05T18:20:15+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -860,6 +860,7 @@
         "fetchProjectDetail",
         "normalizeProjectStatus",
         "normalizeProjectTodos",
+        "normalizeProjectModules",
         "statusHealthMeta",
         "todoTextOf",
         "useProjectDetail",
@@ -870,7 +871,7 @@
         "modulesSummaryOf",
         "modulesDependentsOf"
       ],
-      "guard": "待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；路径一变就丢弃旧 detail",
+      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；路径一变就丢弃旧 detail",
       "constraints": [
         "INV-1",
         "INV-2"
@@ -887,7 +888,7 @@
         "覆盖率",
         "模块分组"
       ],
-      "updatedIn": "0.23.1"
+      "updatedIn": "0.23.3"
     },
     {
       "id": "projects-config-card",

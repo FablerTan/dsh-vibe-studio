@@ -839,6 +839,7 @@
         "fetchProjectDetail",
         "normalizeProjectStatus",
         "normalizeProjectTodos",
+        "normalizeProjectModules",
         "statusHealthMeta",
         "todoTextOf",
         "useProjectDetail",
@@ -852,12 +853,12 @@
       "dependsOn": [
         "client-api"
       ],
-      "guard": "待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；路径一变就丢弃旧 detail",
+      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；路径一变就丢弃旧 detail",
       "constraints": [
         "INV-1",
         "INV-2"
       ],
-      "updatedIn": "0.23.1",
+      "updatedIn": "0.23.3",
       "keywords": [
         "详情",
         "工作台",

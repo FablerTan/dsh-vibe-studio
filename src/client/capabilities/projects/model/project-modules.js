@@ -26,6 +26,85 @@ function modulesStaleDays() {
   return typeof STATUS_STALE_DAYS === 'number' ? STATUS_STALE_DAYS : 14
 }
 
+/** 非负整数兜底：host 给什么算什么，坏值一律 0。 */
+function modulesCountOf(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
+}
+
+/** 字符串数组兜底（坏条目丢弃；不改写内容）。 */
+function modulesStringsOf(value) {
+  return Array.isArray(value) ? value.filter((item) => typeof item === 'string' && item.trim() !== '') : []
+}
+
+/** 单条单元：只挑视图要用到的字段（多来的字段不往视图层带，少了的给安全默认值）。 */
+function normalizeProjectModulesUnit(payload) {
+  const record = asRecord(payload)
+  if (record === undefined) return null
+  const id = asString(record.id)
+  if (id === '') return null
+  return {
+    id,
+    whenToUse: asString(record.whenToUse),
+    capability: asString(record.capability),
+    kind: asString(record.kind),
+    role: asString(record.role),
+    level: asString(record.level) === 'stub' ? 'stub' : 'full',
+    side: asString(record.side),
+    entry: asString(record.entry),
+    owns: modulesStringsOf(record.owns),
+    exports: modulesStringsOf(record.exports),
+    dependsOn: modulesStringsOf(record.dependsOn),
+    guard: asString(record.guard),
+    constraints: modulesStringsOf(record.constraints),
+    keywords: modulesStringsOf(record.keywords),
+    updatedIn: asString(record.updatedIn),
+    detail: asString(record.detail),
+  }
+}
+
+/**
+ * 归一化 host 的 `modules` 载荷（白名单 + 类型兜底）。
+ *
+ * 与状态库同一口径：client Model 只信**字段形状**，语义由 host 判定（INV-1）。
+ * 这里必须把视图要用到的字段逐个挑出来——白名单漏一个字段，视图就永远拿不到它
+ * （v0.23.3 修的正是这个：归一化时整个 `modules` 被丢掉，工作台一直显示「功能图（未登记）」）。
+ * `units` 不是数组 → 当作没登记（null）；是空数组 → 空台账（照实展示 0 个单元）。
+ */
+function normalizeProjectModules(payload) {
+  const record = asRecord(payload)
+  if (record === undefined) return null
+  if (!Array.isArray(record.units)) return null
+  const units = []
+  for (const item of record.units) {
+    const unit = normalizeProjectModulesUnit(item)
+    if (unit !== null) units.push(unit)
+  }
+  const stats = asRecord(record.stats) ?? {}
+  const coverage = asRecord(record.coverage)
+  const uncovered = coverage === undefined ? [] : modulesStringsOf(coverage.uncovered)
+  return {
+    schema: modulesCountOf(record.schema),
+    revision: modulesCountOf(record.revision),
+    updatedAt: asString(record.updatedAt),
+    units,
+    stats: {
+      units: modulesCountOf(stats.units) || units.length,
+      full: modulesCountOf(stats.full) || units.filter((unit) => unit.level === 'full').length,
+      stub: modulesCountOf(stats.stub) || units.filter((unit) => unit.level === 'stub').length,
+      edges: modulesCountOf(stats.edges),
+    },
+    coverage: coverage === undefined ? null : {
+      scanned: modulesCountOf(coverage.scanned),
+      covered: modulesCountOf(coverage.covered),
+      uncovered,
+      uncoveredTotal: modulesCountOf(coverage.uncoveredTotal) || uncovered.length,
+      truncated: coverage.truncated === true,
+      skippedLinks: modulesCountOf(coverage.skippedLinks),
+    },
+    warnings: modulesStringsOf(record.warnings),
+  }
+}
+
 /** 从 detail 里取 modules（缺字段 / 非对象一律 null，视图按空态处理）。 */
 function modulesOfDetail(detail) {
   if (detail === null || detail === undefined || typeof detail !== 'object') return null

@@ -2593,6 +2593,53 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
   assert.ok(emptyButton !== undefined)
   assert.ok(textOf(wsEmpty).includes('功能图（未登记）'))
   ok('工作台入口两种态：有台账显示「功能图 · N 个单元 · 覆盖率」，未登记显示「功能图（未登记）」')
+
+  // 11) v0.23.3 回归：详情归一化（client Model 的字段白名单）必须把 host 的 `modules` / `modulesError`
+  //     挑进 detail。上面 10) 直接喂 detail 夹具，测不到「fetch → 归一化 → 视图」这条链路；
+  //     真实故障就是白名单漏挑 `modules`，工作台入口永远是「未登记」。
+  const rawDetail = {
+    path: '/tmp/vibe-projects/demo-plugin',
+    dirName: 'demo-plugin',
+    managed: true,
+    manifest: {
+      schema: 1,
+      id: 'demo-plugin',
+      displayName: '演示插件',
+      template: 'dsh-plugin',
+      skills: [],
+      git: { enabled: true, hooks: [] },
+      createdAt: '2026-11-04T00:00:00.000Z',
+    },
+    plan: null,
+    warning: '',
+    status: null,
+    statusError: '',
+    todos: { items: [], counts: { review: 0, ready: 0, decision: 0, diff: 0 } },
+    todosError: '',
+    modules: modulesPayloadOf(),
+    modulesError: '',
+  }
+  const normalized = internals.normalizeProjectDetail(rawDetail)
+  assert.equal(normalized.modules.units.length, 3)
+  assert.equal(normalized.modules.stats.full, 2)
+  assert.equal(normalized.modules.coverage.covered, 2)
+  assert.deepEqual(normalized.modules.warnings, ['unit-x 依赖了未知单元：ghost'])
+  assert.equal(normalized.modulesError, '')
+  const normalizedNodes = flatten(await settle(harness, () => harness.render(h(internals.WorkspacePanel, {
+    detail: sourceOf(normalized),
+    templates: [],
+    onBack: () => {},
+    onAdopt: () => {},
+    onModules: () => {},
+  }))))
+  assert.ok(
+    normalizedNodes.some((node) => node.props !== undefined && node.props['data-vibe-open-modules'] === 'ready'),
+    '归一化后的详情必须让工作台入口 ready；否则就是白名单又漏挑字段',
+  )
+  assert.ok(textOf(normalizedNodes).includes('功能图 · 3 个单元'))
+  assert.equal(internals.normalizeProjectDetail({ path: '/tmp/x' }).modules, null)
+  assert.equal(internals.normalizeProjectDetail({ ...rawDetail, modules: { units: 'nope' } }).modules, null)
+  ok('详情归一化挑出 modules / modulesError，视图入口转 ready；缺字段 / units 非数组按未登记（v0.23.3 回归）')
 }
 
 console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')

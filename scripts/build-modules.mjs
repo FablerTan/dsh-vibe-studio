@@ -113,13 +113,15 @@ function mainlineConstraintIds() {
  *
  * `updatedAt` / `revision` 取 git（台账文件最后一次提交时间 / 提交次数），保证同一份源码
  * 派生出逐字节相同的结果——不会因为"跑一次就变"而脏工作区。
+ * 取的是 **author 时间（%aI）而不是 committer 时间**：`git commit --amend` 会刷新 committer 时间，
+ * 那样派生物在每次 amend 后又会变一次，永远追不平。
  */
 function emitProjectLedger(units, opts) {
   const git = (args) => {
     const res = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
     return res.status === 0 ? res.stdout.trim() : ''
   }
-  const updatedAt = git(['log', '-1', '--format=%cI', '--', INDEX_FILE])
+  const updatedAt = git(['log', '-1', '--format=%aI', '--', INDEX_FILE])
   const revision = Number.parseInt(git(['rev-list', '--count', 'HEAD', '--', INDEX_FILE]), 10)
   if (updatedAt === '') {
     fail(['派生项目台账需要 git 历史（读不到 ' + INDEX_FILE + ' 的最后提交时间）'])

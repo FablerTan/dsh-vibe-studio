@@ -316,6 +316,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.23.3**（2026-11-05）：**修复：工作台「功能图」入口永远显示「未登记」**（[0028](docs/changes/0028-project-module-graph.md) 实施缺陷）。
+  client Model 的详情归一化是**字段白名单**：v0.23.1 加了 `modules` / `modulesError` 读面，却没在
+  `normalizeProjectDetail` 里把它们挑出来——host 明明返回了 33 条单元，视图永远拿到 `null`。
+  ①新增 `normalizeProjectModules`（白名单 + 类型兜底：`units` 非数组按未登记、空数组按空台账）；
+  ②`normalizeProjectDetail` 带出这两个字段；③补**回归断言**：从 host 原始载荷走一遍
+  `normalizeProjectDetail → WorkspacePanel`，断言入口转 ready（原来只喂 detail 夹具，正好绕过这条链路）。
+  只改 client 产物：**刷新页面即可**，host 无需重启。client 156 → **157** 断言。
+  顺带把 `--emit-project` 的 `updatedAt` 从 committer 时间改成 **author 时间**（`%aI`）：
+  `git commit --amend` 会刷新 committer 时间，否则派生物每次 amend 后又脏一次、永远追不平。
 - **v0.23.2**（2026-11-05）：**功能台账的 exclude 契约 + 本仓纳为演示项目**（[0028](docs/changes/0028-project-module-graph.md) 段后补）。
   ①项目台账新增**可选 `exclude`**（与 `owns` 同一套写法）：声明「不算功能代码」的路径（内容资产 / 生成物 / vendored 代码），
   既不进覆盖率分母也不进未登记清单——否则模板里的 `.mjs/.ts` 会把覆盖率压得像 bug；
