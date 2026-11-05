@@ -261,9 +261,9 @@
 | 3 | **台账检索自测**（`retrieval.json` 用例 + hit@1 基线棘轮，`eval-modules.mjs`） | ✅ v0.22.0 |
 | 3 | 详解 md 覆盖棘轮（`detail` 存在性 + 条数只许上升） | ✅ v0.22.0 |
 
-## 9. B 阶段（R-29，待提案）：项目内台账 + 工作台渲染
+## 9. B 阶段（R-29，[提案 0028](../docs/changes/0028-project-module-graph.md) 已写，待开工）：项目内台账 + 工作台渲染
 
-方向（**只记方向，不设计**）：把同一套 `schema: 1` 台账作为**内容资产**随项目走——
+方向（设计见提案，本节只记方向）：把同一套 `schema: 1` 台账作为**内容资产**随项目走——
 项目内 `.vibe-studio/modules.json`，由技能 `project-modules` 维护，**插件只读**，工作台新增一个页面渲染功能图。
 
 已可复用的取舍：与 [mainline.md](mainline.md) D30 的「AI 维护、插件只读」同一模式（状态库 `.vibe-studio/status.json`）；
