@@ -34,11 +34,11 @@ whenToUse: 任何要动 `src/` 的功能实现之前；需要判断"这个有没
      └──────────► ④ 新建（new）+ 台账条目
 ```
 
-**① 查台账。** 先读 `docs/modules/index.json`（`schema: 1`），按 `whenToUse` / `keywords` 命中。
-台账尚未落地时（见设计稿 §8 的第二步）退化为：按目录枚举 `src/host/capabilities/*/`、`src/client/capabilities/*/`，
-再 `grep` 关键词；**在交付说明里记一笔「待补台账条目」**，不要当成已完成。
+**① 查台账。** 读 `docs/modules/index.json`（`schema: 1`）按 `whenToUse` 命中 → `role` 排序（先 `entry` / `service`，`ui` 最后）→ `constraints` 看红线。
+台账未落地时退化为目录枚举 + `grep`：**召回通常够（中文注释可命中），顺序要自己判**——入口 / 注册表 / 组合根优先，
+文案里提到关键词的 UI 文件最后看；交付说明记一笔「待补台账条目」。
 
-**② 复用。** 确认三件事：`whenToUse` 覆盖本次需求、`guard` 的降级路径可接受、`dependsOn` 不会拖出你不想碰的范围。
+**② 复用。** 确认四件事：`whenToUse` 覆盖需求、`constraints` 逐条满足、`guard` 降级可接受、`dependsOn` 不拖出不想碰的范围。
 满足就直接用，**零新增文件**。
 
 **③ 升级。** 只允许两种加法：**加可选参数**（不给就保持原行为）、**新增导出**。
