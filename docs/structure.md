@@ -3,64 +3,9 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.15.0（2026-11-05，R-21 内核接缝：host `kernel/` + `capabilities/projects`、client `kernel/` +
-> 页面注册表、canonical 路由与旧 URL alias）；
-> v0.8.0 起 `src/assets/templates/<id>/` 可带 `template.json` 元数据（引擎读取、不安装进项目，D18），
-> 已落地 `dsh-plugin` 与 `obsidian-plugin` 两个模板；v0.9.0 起 `src/assets/skills/` 提供可复制技能包与
-> `catalog.json`，引擎按模板落点复制并（Obsidian）建 `.dsh/skills` 相对链接（D19）；v0.10.0 起 host 导出
-> `Config`（`projectParent` volatile）供 DSH 设置服务生成表单，client 在 `view/settings-card.js` 画
-> 「插件」页的配置卡片（`plugins.bundle.config`，经 `ctx.configForms` 读写 profile 配置，D21）；
-> v0.11.0 起面板样式统一走 `view/theme.js` 注入的 **DSH 设计令牌样式表**（类名 `vibe-*`，颜色 / 圆角 / 字体
-> 消费宿主 `--dsw-*` / `--dsh-*` 变量并带深色 fallback，2026-11-04）；
-> v0.12.0 起新增**会话交接**：host `model/handover.js`（交接文案纯函数）+ `controller/session-handover.js`
-> （`ctx.sessionController.create` / `prompt` 适配与降级），client `model/handover.js` + 两个向导的终态跳转
-> （`ctx.uiWorkspace.openSession`，D23）；v0.13.0 起新增**项目详情子页**（R-12）：client
-> `model/project-detail.js` + `viewmodel/use-project-detail.js` + `view/detail-panel.js`，
-> 只消费既有只读 `GET /project?path=`（host 零改动、路由仍 5 条、详情页不写盘，D24）；
-> v0.14.0 起主页 / 空态只留一个「新建项目」入口（`view/components.js` 的 `PageSwitch` 连接创建 / 纳管子页），
-> 工作台面板内容区左下角挂「设置」占位按钮（`StudioFrame` 外壳 + `PanelSettingsButton` 绝对定位，纯占位、不打开内容，D25）。
-> **v0.15.0（R-21 / 路径 B）把目录改成「kernel + capabilities」**：host 侧新增
-> `host/kernel/`（能力注册表 / operation 注册表 / 路由挂载 / 任务命名空间 / 分域路径 / 配置聚合 / 资产根 / 信封 / 错误）
-> 与 `host/capabilities/projects/{controller,model}`；client 侧新增 `client/kernel/`（身份常量 / 信封 / 页面注册表）
-> 与 `client/capabilities/projects/{model,viewmodel,view,pages}`；canonical 路由为 `/dsh-vibe-studio/projects/...`，
-> 旧 5 条插件级 URL 作为 alias 长期保留（§7 第 5 步）。
-> **v0.16.0（R-22 / 路径 A）**：新增第二个能力 `capabilities/tasks`（host：index + 2 controller + 3 model；
-> client：constants / model / viewmodel / view / pages），并把 client 的**样式注入 + 基础样式块**（`kernel/theme.js`）、
-> **通用组件**（`kernel/ui.js`）、**能力导航注册表**（`kernel/capabilities.js`）提到 kernel；
-> 能力之间仍零 import，共享层只经 kernel（D22 / D27）。
-> **v0.17.0（R-26 / 路径 A）**：会话能力从 projects 泛化到 kernel `kernel/session.js`（create + prompt + list +
-> 会话事件订阅；projects 的 `session-handover.js` 退化为只负责交接文案 + 结果形状的薄封装）；tasks 新增
-> `controller/dispatcher.js`（就绪队列 / 并发上限 / 同项目互斥 / 失败退避 / 暂停 / 30s 对账 / `turn/end` 回流）、
-> `controller/tracker.js`（派单跟踪表，纯内存 + 对账重建）与 `model/task-brief.js`（任务简报纯函数），
-> 路由 7 → 9 条（`handoff` / `dispatch`）；client tasks 新增派单条 / 会话小节 / 5s 轮询，组合根把
-> `uiWorkspace.openSession` 注入任务页 props（与 projects 同一适配）。
-> **v0.19.0（R-28 / 路径 A）**：projects 能力的「详情页」升级为**项目工作台**（页内 概览 / 待办 / 差异 三 tab）——
-> host 新增 `capabilities/projects/model/status.js`（只读解析项目内 `.vibe-studio/status.json`）与
-> `model/todos.js`（待办单一聚合）；`GET /projects/item` 增量返回 `status` / `statusError` / `todos` / `todosError`；
-> 任务读面由**组合根**注入 `readTasks`（projects 不 import tasks 目录）；assets 新增内置技能 `project-status`；
-> client `view/detail-panel.js` → `view/workspace-panel.js`、新增 `model/project-status.js`（展示口径），
-> 页面 id `detail` → `workspace`；不新增能力 / 面板 / 路由。提案：[0022](changes/0022-project-workspace.md)。
-> **v0.19.1（R-28 修正）**：工作台收敛为**单页**（状态 / 事实 / 待办同屏），差异改为按钮进入的只读子页；
-> `workspace-panel.js` 内新增 `WorkspaceDiffPanel` 与页面 id `workspace-diff`（同一能力内的第二个页面），
-> 页面注册总数 5 → 6；host / 契约 / 存储零改动。提案：[0023](changes/0023-workspace-single-page.md)。
-> **v0.19.2（R-28 修正 2）**：补齐差异从工作台主页移入**设置页**（页面 id `workspace-diff` → `settings`）；
-> `kernel/ui.js` 的设置按钮接 `onClick`（组合根注入切页），`WorkspaceDiffPanel` → `WorkspaceSettingsPanel`；
-> host / 契约零改动。提案：[0024](changes/0024-settings-page-diff.md)。
-> **v0.18.0（R-27 / 路径 A）**：client 座位从「一个工作台面板」扩为「工作台 / 任务两块面板」——
-> `sidebar.panellist` 两个入口（`vibe-studio` / `vibe-studio-tasks`）+ 同名 `main` key；
-> `app.js` 抽出 `PanelShell` / 新增 `TasksPanel`（装配层取 `useDashboard` 项目清单 + 任务页渲染），
-> `kernel/capabilities.js` 增加 `panel` 归属与 `capabilitiesForPanel`，单能力面板不渲染导航；
-> host / 路由 / 存储零改动。
-> 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
-> 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
-> 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
-> 分层（model / viewmodel / view + app.js），并由零依赖的 `scripts/build-client.mjs` 拼装成
-> `lib/client.js`**（未接 Vite：client 只用 `React.createElement`，没有 JSX / TS 的编译需求）；
-> v0.7.0（R-10 纳管子页）在同一分层里新增 `model/adopt-form.js`、`viewmodel/job-tracker.js`、
-> `viewmodel/use-adopt-wizard.js`、`view/adopt-panel.js`，并把创建 / 纳管共用的任务轮询收进 job-tracker；
-> v0.7.1（R-15 主页显示已创建项目）在 host 侧新增 `model/recent-store.js`（本机缓存，不入库），
-> 读面 `projects` 合并缓存；client 侧只在既有 model / view / app 里加 `recent` 标记与完成提示，
-> 没有新增顶层目录。
+> 当前布局 = `kernel` + `capabilities/{projects,tasks}`：§2 是实际目录树，§3 是分层与依赖方向，
+> §7 是迁移路线（每一步都可在代码里核对）。**每个目录 / 共享层在引入时的理由**记在对应提案与
+> [README 版本历史](../README.md#版本历史) 里；结论性依据见 [capability-architecture.md](capability-architecture.md)。
 
 ## 1. 为什么要有这份约束
 

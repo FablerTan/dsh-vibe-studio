@@ -102,7 +102,8 @@
    **文档↔源码配对**（改了源码 / 装配面却没同步 README 或 `docs/` 即失败）、**索引覆盖**
    （`docs/*.md` 必须登记在 `docs/README.md` 索引里）、**相对链接不悬空**（索引与顶层文档里的
    `*.md` 链接目标必须存在）、**版本一致**（package.json 版本必须出现在 README）、
-   **头部流水棘轮**（mainline / structure / roadmap 的版本 / 日期流水行不得超预算，只许持平或下降）；
+   **头部流水棘轮**（mainline / structure / roadmap 的版本 / 日期流水型 `>` 行 ≤ 5 行，且只许持平或下降——
+   版本历史只写在 `README.md`「版本历史」一处）；
    `build-modules.mjs --check` 校验**功能台账覆盖**：`src/**/*.js`（排除 `src/assets/**`）每个文件
    恰好被一条单元覆盖，漏登记即红。
    任一环红 = 未完成，修到全绿再提交。

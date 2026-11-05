@@ -5,76 +5,18 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.20.0（2026-11-05，开发循环第二步：功能台账 `docs/modules/index.json` + `scripts/build-modules.mjs --check` + 文档闸门级 1 头部流水棘轮，见 [提案 0025](changes/0025-module-ledger-and-doc-gates.md)；此前 v0.19.2 R-28 修正 2：补齐差异移入面板左下角「设置」打开的设置页，工作台主页不再展示差异；v0.19.1 R-28 修正：工作台去掉页内 tab —— 工作台只有一个主页（项目状态 / 插件事实 / 待办清单同屏），差异改由「查看差异」按钮进 `workspace-diff` 只读子页，host / 契约零改动；v0.19.0 R-28 项目工作台：项目详情升级为工作台（单页）· 项目内 `.vibe-studio/status.json` 状态库（AI 维护、插件只读）+ 内容资产技能 `project-status` · `GET /projects/item` 增量返回 `status` / `statusError` / `todos` / `todosError`（不新增路由）· 待办由 host 一处聚合（任务待复核 / 就绪 + 差异 + 未决决策），任务读面经组合根注入 `readTasks`；v0.18.0 R-27 任务独立左栏入口：`sidebar.panellist` 两个入口 + 两个 `main` 面板，能力注册表加 `panel` 字段，工作台只保留项目内容；v0.17.0 R-26 任务自动派单与复核回流：kernel 会话桥 + tasks 调度器 / 派单跟踪 / 任务简报 + 配置 autoDispatch / maxRunningSessions）· **状态：地基可用，主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目显示 + 多模板（DSH / Obsidian）+ skills 选择 / 复制 + projectParent 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 设置占位 + 任务看板 + 任务自动派单与复核回流均已落地**
-> 2026-11-04：产品愿景确立（三页结构 + 执行模型 B），INV-1 重述为「单一实现源 = 本插件」，
-> 新增 INV-10 与 D11–D14；同日按提案 0002 落地数据面与引擎
-> （自动化 27 项断言 + 实机闭环验收通过，提案 0002 置 done）；随后按用户当轮指定直接实施
-> 主页看板（R-8 / v0.5.0，26 项 client 断言，路径记录见提案 0003）；再接创建子页
-> （R-9 / v0.6.0，client 拆为 `src/client/**` + 零依赖拼装 `lib/client.js`，43 项 client 断言，见提案 0004）；
-> 再接纳管子页（R-10 / v0.7.0，`projects.candidates` + `GET /project` 只读预览 + `apply kind=adopt`，
-> 57 项 client 断言，见提案 0005）；再补最近项目回退发现（R-15 / v0.7.1，创建 / 纳管落本机缓存、
-> `projects` 合并并标 `recent`，主页给完成提示与「最近」标记，61 项 client 断言，见提案 0006）。
-> 2026-11-04 用户指定「参考 DSH 的 UI，把插件前端改成 DSH 风格一致」→ 按豁免项实施 R-17 / v0.11.0
-> （纯样式变更：DSH 设计令牌 + 插件私有样式表，见 D22 与提案 0010）。
-> 同日用户指定「更改这个标题，显示为 Vibe Studio」→ 按豁免项实施 R-18 / v0.11.1
-> （纯文案：主页页头「项目看板」→「Vibe Studio」，左栏入口仍「工作台」，见提案 0011）；
-> 随后指定「把下面的 DSH 插件 / Obsidian 插件项目 这些字改成 vibe coding 项目」→ 按豁免项实施
-> R-19 / v0.11.2（纯文案：主页副标题改为 vibe coding 项目，见提案 0012）。
-> 2026-11-05 用户「按你默认的执行吧」→ 按 [提案 0013](changes/0013-session-handover.md) 路径 A + 默认值
-> 实施 `R-11` / v0.12.0 会话交接（执行结束建绑定项目目录的会话 + 结构化交接；失败带阶段 / stderr / 日志尾；
-> 客户端自动跳转，缺服务降级不改判任务；见 D23）。
-> 2026-11-05 用户指定「接着做项目详情页吧」→ 按豁免项实施 `R-12` / v0.13.0 项目详情子页
-> （主页卡片可点 → 元信息 + 只读补齐差异预览；复用 `GET /project`，**host 零改动、路由仍 5 条、详情页不写盘**，
-> 写盘仍只在纳管子页的确认补齐；见 D24 与 [提案 0014](changes/0014-project-detail-page.md)）。
-> 2026-11-05 用户指定「将 新建项目、纳管已有项目 两个按钮合并为一个 新建项目按钮，然后在左下角加一个设置按钮
-> （暂时只是占位，不添加内容）」→ 按豁免项实施 `R-20` / v0.14.0：主页 / 空态只留「新建项目」，
-> 创建 / 纳管子页页头模式切换互达；工作台面板内容区左下角加「设置」占位（点击不打开内容，
-> **host 零改动**；见 D25 与 [提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)）。
-> 细节见 [product-vision.md](product-vision.md)。
+> 版本基线：v0.20.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
+> 走过的路（每次的用户原话、选路与偏差）记在各提案正文里，本文只保留**仍然生效的硬约束与决策**（§2 / §4）。
 
 ## 1. 当前状态与目标
 
-目前状态：v0.1.0 只有 bundle 装配面 + host / client 空入口，v0.2.0 落地结构约束，
-v0.2.1 补齐文档体系，v0.3.0 更名 `dsh-vibe-studio` 并把定位扩为「vibe coding 工作台」（初始化是首个
-能力），v0.3.1 新增计划模式技能 `.agents/skills/vibe-studio-plan/`（只讨论 / 调研 / 写文档，不写实现），
-v0.4.0 落地 host 数据面（5 条路由）与脚手架引擎（模板 / 计划 / 执行 / git / hook）——
-**自动化 24 项断言 + 实机闭环验收均通过**（提案 0002 置 done）；v0.5.0 落地主页看板
-（左栏入口 + 卡片看板 + 空态 / 错误态 + 新建与纳管按钮，`scripts/probe-client.mjs` 26 项断言）——
-**L1「能看见」达成**；v0.6.0 落地创建子页（填表 → 计划预览 → 执行日志 / 取消，client 拆为
-`src/client/**` + 零依赖拼装 `lib/client.js`，43 项 client 断言）——**L2 的创建闭环达成**；
-v0.7.0 落地纳管子页（候选目录 → 差异预览 → 零覆盖补齐，57 项 client 断言 / 27 项 host 断言）——
-**L2 的纳管闭环达成**；v0.7.1 补最近项目回退发现（创建 / 纳管成功后项目落本机缓存并显示在主页，
-没配扫描目录也可见，61 项 client 断言 / 31 项 host 断言）——**"创建了却看不见"的缺口补上**
-（代码层面；创建 / 纳管的实机验收待用户重启该 profile 的 GUI 后走提案 0005 §8 与 0006 §8）。
-2026-11-04 用户指定「新增 Obsidian 插件模板（参考 `obsidian-plugin/skills/plugin-scaffold`）+
-创建 / 纳管时选择 skills」→ 拆成 `R-3` / `R-4` 两份提案：[0007](changes/0007-multi-template-engine.md)
-（模板元数据 + Obsidian 模板，v0.8.0 已实施）、[0008](changes/0008-skills-catalog.md)（skills 选择 / 复制，
-v0.9.0 已实施；纳管合并策略按 B 加强版，见 D19）。同日用户指定「添加一个配置项目父目录
-（`config.projectParent`）的入口，入口放在插件启用页面」→ 按豁免项实施 `R-16` / v0.10.0
-（[提案 0009](changes/0009-project-parent-entry.md)，路径 A：DSH 原生设置表单，见 D21）；
-v0.11.0 面板 UI 全量改为 DSH 风格（样式集中到 `view/theme.js` 注入的令牌样式表，纯样式变更、
-零新增依赖，见 D22 / [提案 0010](changes/0010-dsh-ui-style.md)）；v0.11.1 主页页标题改为「Vibe Studio」
-（R-18，纯文案，左栏入口仍「工作台」，见 [提案 0011](changes/0011-vibe-studio-title.md)）；
-v0.11.2 主页副标题改为「vibe coding 项目」（R-19，纯文案，页头不再把能力窄化为两类模板，
-见 [提案 0012](changes/0012-subtitle-vibe-coding.md)）；v0.12.0 落地会话交接（R-11）：执行结束
-由 host 建绑定目标目录的会话并投递结构化交接（失败带阶段 + stderr + 日志尾），client 自动跳转、
-缺服务降级且不改判任务（[提案 0013](changes/0013-session-handover.md)，见 D23）；
-v0.13.0 落地项目详情子页（R-12）：点主页项目卡查看 manifest 元信息与**只读**补齐差异预览，
-复用既有 `GET /project`、host 零改动、详情页不写盘（[提案 0014](changes/0014-project-detail-page.md)，见 D24）；
-v0.14.0 把主页「新建项目 / 纳管已有项目」两个入口合并为一个「新建项目」，纳管改走创建子页页头的
-模式切换，并在工作台面板内容区左下角加「设置」占位按钮（点击不打开内容、不占左栏座位，host 零改动，
-[提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)，见 D25）。v0.15.0 按 [提案 0016](changes/0016-capability-kernel-p0.md) 的路径 B 落地 R-21 内核接缝（`kernel` + `capabilities` 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId，见 D26）。v0.16.0 按 [提案 0017](changes/0017-task-board-p1.md) 的路径 A + A1 落地 R-22 任务看板 P1
-（第二个能力 `tasks`、本地 JSON 分域存储、壳内能力导航、活动审计 / 软删除，见 D27）；v0.16.2 按 [0019](changes/0019-task-drag-and-drop.md)
-把任务卡状态下拉改为原生 HTML5 拖拽（纯 client，不改数据契约）。v0.18.0 按 [提案 0021](changes/0021-task-panel-sidebar.md)
-把任务页搬到左栏独立入口：工作台 / 任务双面板（见 D29）。v0.19.0 按 [提案 0022](changes/0022-project-workspace.md)
-把项目详情升级为**项目工作台**：页内三 tab（概览 = AI 状态库 + 插件事实 / 待办 = host 聚合清单 / 差异 = 只读补齐预览），
-状态库是项目内 `.vibe-studio/status.json`（由技能 `project-status` 维护、插件只读），读面在既有
-`GET /projects/item` 上增量返回，任务读面经组合根注入（见 D30）。v0.19.1 按 [提案 0023](changes/0023-workspace-single-page.md)
-把工作台的页内 tab 去掉：工作台**只有一个主页**（状态 / 事实两栏 + 待办直接显示 + 差异摘要与按钮），
-差异改为按钮进入的只读子页 `workspace-diff`（复用同一份 detail，切页不重复请求）。v0.19.2 按 [提案 0024](changes/0024-settings-page-diff.md)
-把补齐差异移入「设置」按钮打开的 `settings` 设置页（主页不再展示差异；无选中项目时给提示、不发请求）。
+**当前状态**：v1 主线三页（主页看板 + 创建子页 + 纳管子页）与项目工作台、任务看板、会话交接、
+多模板 / skills 复制、配置入口均已落地；工程形态是 host / client 双半身、按能力纵切
+（`kernel` + `capabilities/{projects,tasks}`，见 [structure.md](structure.md)）。逐版本变化见
+[README 版本历史](../README.md#版本历史)，需求状态见 [roadmap.md](roadmap.md)。
+
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
-纳管子页 + 项目工作台；任务看板是独立左栏入口（v0.18.0 起）。
+纳管子页 + 项目工作台；任务看板是独立左栏入口。
 
 目标：把「项目落地」这类工程动作从命令行搬进 GUI——在主页看见被管理的项目，
 点按钮新建或纳管（把已有项目接进来），执行前能看计划与文件树，执行后逐行看日志，
@@ -86,7 +28,7 @@ v0.14.0 把主页「新建项目 / 纳管已有项目」两个入口合并为一
   不白屏、不 crash boot。
 - **L2 能跑通闭环**：创建子页（填表 → 计划预览 → 执行日志）与纳管子页（差异预览 → 补齐）
   全流程在面板内完成，输出逐行可见、可取消、失败原因可读。**v1.0.0 以这一档为准**
-  （v0.6.0 创建闭环 + v0.7.0 纳管闭环均已落地，待实机验收后确认版本号）。
+  （创建闭环与纳管闭环的代码均已落地，待实机验收后确认版本号）。
 - **L3 能替代命令行**：agent 工具 `project_init` 与面板共用同一 operation 层，同一输入给同一结论；
   会话交接、locale 双语、错误分级、重跑与卸载回退齐备（v1.x 增量）。
 

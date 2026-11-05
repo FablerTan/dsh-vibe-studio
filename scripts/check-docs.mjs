@@ -58,15 +58,15 @@ const MAP = [
 const INDEX_FILE = 'docs/README.md'
 
 /**
- * 头部版本流水预算（棘轮）：每份顶层文档允许的「版本 / 日期流水型 `>` 行」上限 = 加入本规则时的现状。
+ * 头部版本流水预算（棘轮）：每份顶层文档允许的「版本 / 日期流水型 `>` 行」上限。
  * **只允许持平或下降**：想加一行，必须先从同一文件里删掉一行（版本历史应搬进 README「版本历史」，
  * 那里是唯一允许累积流水的地方，不设上限）。
- * 目标值是 5 行；现状离目标还有距离（一次性迁移风险大），所以先用棘轮锁住增长，逐次迁移下调。
+ * 2026-11-05 完成一次性迁移（mainline 14 → 1、structure 21 → 1、roadmap 38 → 3），预算降到目标 5。
  */
 const HEADER_FLOW_BUDGET = {
-  'docs/mainline.md': 14,
-  'docs/structure.md': 21,
-  'docs/roadmap.md': 38,
+  'docs/mainline.md': 5,
+  'docs/structure.md': 5,
+  'docs/roadmap.md': 5,
 }
 const HEADER_FLOW_TARGET = 5
 

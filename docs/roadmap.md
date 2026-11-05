@@ -174,80 +174,9 @@
 
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。
-> 2026-11-05 起 `R-21 ~ R-28` 已登记；阶段划分与拆分阈值见 [capability-architecture.md](capability-architecture.md) §6，
-> 其中 `R-21` 是 `R-22 ~ R-26` 的前置（提案 [0016](changes/0016-capability-kernel-p0.md) done，v0.15.0），
-> `R-22` 是第一个新能力（[0017](changes/0017-task-board-p1.md) done，v0.16.0）；
-> `R-26` 提案 [0020](changes/0020-task-auto-dispatch.md) 已实施为 **v0.17.0**（用户 2026-11-05 选路径 A + 默认值）。
-> 2026-11-05 用户指定「把任务页面搬到左侧边栏，工作台只保留项目相关内容」→ 登记 `R-27` 并写
-> [提案 0021](changes/0021-task-panel-sidebar.md)（路径 A：左栏双入口 + 双 `main` 面板、工作台移除壳内能力导航；
-> 路径 B「能力即入口」/ C「不拆面板」对比）；用户「按默认」→ 选路径 A + 默认值，随后「开始实施」→
-> **v0.18.0 已实施**（client：两对 `main` + `sidebar.panellist` 座位、`PanelShell` / `TasksPanel`、能力注册表 `panel`
-> 与单能力隐藏导航、任务入口图标；host / 路由 / 存储零改动；client 探针 138 → 139 项，`pnpm check` 全绿）。
-> `R-28` 项目工作台已实施为 **v0.19.0**（[0022](changes/0022-project-workspace.md) 路径 A + §9 默认值）：详情页升级为工作台
-> （页内三 tab 概览 / 待办 / 差异）+ 项目内 AI 状态库 `.vibe-studio/status.json`（插件只读）+ 技能 `project-status` +
-> 扩展 `GET /projects/item` 读面（`status` / `statusError` / `todos` / `todosError`，不新增路由）+ host 统一待办聚合；
-> host 探针 88 → 96 / client 探针 139 → 145，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收。
-> 同日用户截图指定「工作台不要用 tab 分，只有一个主页，其它内容按钮跳转，待办直接显示」→ 写
-> [提案 0023](changes/0023-workspace-single-page.md) 并按路径 A 实施 **v0.19.1**：工作台单页（状态 / 事实 / 待办同屏）
-> + `workspace-diff` 只读子页；host / 契约零改动，探针计数不变（断言重排）。
-> 2026-11-04 产品愿景确立后重排了需求池（三页结构 + 内容资产前置）：`R-1` 暂缓保留，
-> 新能力自 `R-2` 起编号；首个切片（R-2 / R-5 / R-6 / R-7）已按
-> [提案 0002](changes/0002-project-anchor-and-scaffold-engine.md) 路径 A 实施（v0.4.0），
-> 自动化 24 项断言 + **实机闭环验收均通过**（提案置 `done`）；`R-3` / `R-4` 仍是内容欠账。
-> 2026-11-04 用户当轮指定「继续做主页看板」→ 按 [AGENTS.md](../AGENTS.md) §2 第 9 条豁免项直接实施
-> `R-8`（v0.5.0），路径取舍与验证记在 [提案 0003](changes/0003-home-dashboard.md)；
-> 同日用户指定「接着做 R9」→ 按同一豁免项实施 `R-9` 创建子页（v0.6.0），
-> 路径取舍（单文件继续堆 vs 拆分 + 零依赖拼装 vs Vite）与验证记在 [提案 0004](changes/0004-create-page.md)；
-> 同日用户再指定「接着做 R10」→ 按同一豁免项实施 `R-10` 纳管子页（v0.7.0），
-> 路径取舍（仅手填路径 vs 读面加 `candidates` + 复用详情预览 vs 新增候选 / 预览路由）与验证记在
-> [提案 0005](changes/0005-adopt-page.md)；
-> 同日用户指定「给创建的项目显示在工作台主页里面」→ 按同一豁免项实施 `R-15` 最近项目回退发现（v0.7.1），
-> 路径取舍（主页手填扫描目录 vs host 最近项目缓存 + 读面合并 vs client localStorage 补卡）与验证记在
-> [提案 0006](changes/0006-recent-projects.md)。2026-11-04 用户指定「新增模板（参考
-> obsidian-plugin/skills/plugin-scaffold）+ 创建 / 纳管时选择 skills」→ 已登记 `R-3` / `R-4` 并写提案
-> [0007](changes/0007-multi-template-engine.md)（v0.8.0 已实施）/ [0008](changes/0008-skills-catalog.md)
-> （v0.9.0 已实施；纳管合并策略用户已选「B 加强版」）；2026-11-04 用户指定「添加一个配置项目父目录
-> （config.projectParent）的入口，入口放在插件启用页面」→ 按同一豁免项登记 `R-16` 并实施 v0.10.0
-> （[提案 0009](changes/0009-project-parent-entry.md)，路径 A：DSH 原生设置表单）；`R-11` 会话交接
-> （`R-12` 详情子页候选后置）顺延。
-> 2026-11-04 用户指定「参考 DSH 的 UI，把插件前端改成 DSH 风格一致」→ 按同一豁免项登记 `R-17` 并实施
-> v0.11.0（[提案 0010](changes/0010-dsh-ui-style.md)，路径 A：DSH 设计令牌 + 插件私有样式表；纯样式变更）；
-> 同日用户指定「更改这个标题，显示为 Vibe Studio」→ 按同一豁免项登记 `R-18` 并实施 v0.11.1
-> （[提案 0011](changes/0011-vibe-studio-title.md)，路径 A：只改主页 h2 文案，左栏入口不改名）；
-> 随后指定「把下面的 DSH 插件 / Obsidian 插件项目 这些字改成 vibe coding 项目」→ 按同一豁免项登记 `R-19`
-> 并实施 v0.11.2（[提案 0012](changes/0012-subtitle-vibe-coding.md)，路径 A：只改主页副标题）。
-> 2026-11-05 用户指定「你开始提案吧」→ 按 INV-9 写 [0013](changes/0013-session-handover.md)（`R-11` 会话交接，
-> 路径 A/B/C 对比 + DSH 会话服务 API 证据）；同日用户「按你默认的执行吧」→ 选路径 A + §9 默认值，
-> 实施为 **v0.12.0**（host 54 / client 82 项断言，`pnpm check` 全绿；实机待用户重启 GUI 后验收）。
-> 2026-11-05 用户指定「接着做项目详情页吧」→ 按同一豁免项实施 `R-12` 项目详情子页为 **v0.13.0**
-> （[提案 0014](changes/0014-project-detail-page.md) 路径 A：复用 `GET /project` 只读详情 + 差异预览，
-> 不新增路由、详情页不写盘；client 探针 82 → 90 项，host 54 项不变；实机待用户重启 GUI 后按提案 §8 验收）。
-> 2026-11-05 用户指定「将 新建项目、纳管已有项目 两个按钮合并为一个 新建项目按钮，然后在左下角加一个设置按钮
-> （暂时只是占位，不添加内容）」→ 按同一豁免项登记 `R-20` 并实施 **v0.14.0**（[提案 0015](changes/0015-merged-entry-and-settings-placeholder.md)
-> 路径 A：创建 / 纳管子页页头模式切换 + 面板内容区左下角设置占位；host 零改动，client 探针 90 → 94 项；
-> 实机待用户重启 GUI 后按提案 §8 验收）。
-> 2026-11-05 用户「开始实施」→ 按 [0017](changes/0017-task-board-p1.md) 路径 A + A1 + 默认值实施 `R-22` 任务看板 P1 为
-> **v0.16.0**（第二个能力 `tasks`：7 条 canonical 路由 / 本地 JSON 分域存储 / 活动审计 / 软删除；client 任务看板 +
-> 壳内「项目 / 任务」导航 + kernel 共享层；host 探针 61 → 73、client 96 → 122，`pnpm check` 全绿；
-> 实机待用户重启 GUI 后按提案 §8.4 验收）。
-> 2026-11-05 用户截图指定「将任务看板（红框）拉长到蓝框位置」→ 按豁免项实施 **v0.16.1** 布局修正
-> （[0018](changes/0018-task-board-fill-height.md) 路径 A：flex 高度链 + 列内独立滚动；client 探针 122 → 123；
-> 实机待用户重启 GUI 后看效果）。
-> 2026-11-05 用户截图指定「去掉任务卡上的状态下拉框，改成直接拖动修改状态」→ 按豁免项实施 **v0.16.2**
-> （[0019](changes/0019-task-drag-and-drop.md) 路径 A：整卡原生 HTML5 拖拽 + 列放置高亮，drop 复用既有 move；
-> client 探针 123 → 124；实机待用户重启 GUI 后验证拖拽手感）。
-> 2026-11-05 用户讨论「任务转交给 DSH 实现」→ 提出自动派单设想（监测就绪 / 进行中、并发默认 3、
-> 执行完转待复核）→ 登记 `R-26` 并写 [0020](changes/0020-task-auto-dispatch.md)（路径 A：host 调度器，
-> `api-session/status` + `session/event` 事件为主、30s 轮询对账兜底，`kernel/session.js` 由 R-11 交接泛化）；
-> 用户「按你默认的来」→ 选路径 A + 默认值（就绪队列 / 只数插件会话 / INV-5 加例外 / 首个 turn/end 转待复核 /
-> 自动派单默认开）；随后用户「开始实施」→ **v0.17.0 已实施**（host：kernel 会话桥 + 调度器 / 派单跟踪 /
-> 任务简报 / handoff·dispatch 两条 operation / 配置两项；client：派单条 / 暂停 / 已派单 / 交给 DSH / 会话小节 /
-> 5s 轮询；host 73 → 88 / client 124 → 138 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8.4 验收）。
-> 2026-11-05 用户指定「任务页面搬到左边栏、工作台只保留项目相关内容」→ 写 [0021](changes/0021-task-panel-sidebar.md)
-> （路径 A：左栏两个入口 + 两个 `main` 面板）；用户「按默认」→ 选路径 A + 默认值，随后「开始实施」→
-> **v0.18.0 已实施**（client 双面板座位 / `TasksPanel` / `PanelShell` / 能力 `panel` 归属 / 单能力隐藏导航 /
-> 任务入口图标；host / 路由 / 存储零改动；client 探针 138 → 139，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收）。
-
+> **落地路径、用户原话与选路记录只写在对应提案里**；逐版本变化只写在
+> [README 版本历史](../README.md#版本历史)——本表只保留「到哪一步」这一列事实。
+> 阶段划分与拆分阈值见 [capability-architecture.md](capability-architecture.md) §6。
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、
 创建完成后「打开目录」、自定义模板目录、
 面板状态记忆、项目详情页的结构 / 流程可视化（右栏新 tab 类型）；
