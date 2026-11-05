@@ -1,5 +1,5 @@
 ---
-status: approved         # draft | approved | done | rejected
+status: done             # draft | approved | done | rejected
 created: 2026-11-05
 approved: 2026-11-05     # 用户「直接B，其他的按默认」→ 选路径 B；按默认值收窄三处范围（见 §4.2.5）
 scope: src/index.js, src/host/kernel/**, src/host/capabilities/projects/**, src/client/kernel/**, src/client/capabilities/projects/**, src/client/app.js, scripts/build-client.mjs, scripts/probe-host.mjs, scripts/probe-client.mjs
@@ -241,4 +241,16 @@ curl -s -o /dev/null -w '%{http_code}\n' "$BASE/nope"                        # �
 
 ## 10. 实施记录
 
-（实施后填写：三个提交的实际改动、canonical / alias 验证结果、断言数、与提案的偏差（尤其 §4.2.5 三处）、遗留项。）
+- 2026-11-05：按路径 B 实施完成，版本 **v0.15.0**；`pnpm check` 全绿（host 61 / client 96 项断言）。
+  - 目录：`src/host/kernel/**`（capability / operations / routes / jobs / job-table / log-buffer / store / config / paths / http / errors）
+    + `src/host/capabilities/projects/{index.js,controller,model}`；`src/client/kernel/**`（constants / api / pages）
+    + `src/client/capabilities/projects/{constants,pages,model,viewmodel,view}`。
+  - canonical 路由 6 条（`/projects`、`/projects/item`、`/projects/operations/{plan,apply}`、`/projects/jobs`、`/projects/jobs/cancel`）；
+    旧 4 条插件级 URL（`/project`、`/run`、`/state`、`/cancel`）作 alias 长期保留，host 探针含 canonical / alias 同一 handler 的 parity 断言。
+  - `jobId = projects:plan|apply-<uuid>`；job 表支持外部注入 id，并发 / 取消 / 日志语义不变。
+  - 与提案的偏差：① `controller/http.js` 实际移到 `kernel/http.js`（信封 / 请求体是跨能力传输层）；
+    ② 未注册 prefix 兜底路由——宿主对 prefix 与 exact 的匹配优先级没有契约保证，抢注册可能遮蔽 exact 路由，
+    未知路径交给宿主 webServer 的 404（提案 §4.2.1 的「未知 operation 404」改为「不命中任何能力 handler」）；
+    ③ 按 §4.2.5 未做存储分域 / 配置嵌套 / events·session 空模块。
+  - 文档同变更：structure / mainline（D26）/ roadmap / capability-architecture / README / AGENTS / changes 索引。
+  - 实机验收：需用户重启该 profile 的 GUI 后按 §8 走查（本轮未执行）。

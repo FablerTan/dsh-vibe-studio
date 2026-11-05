@@ -71,7 +71,7 @@ async function fetchProjectDetail(options) {
   const skills = Array.isArray(settings.skills) ? settings.skills.filter((item) => typeof item === 'string' && item !== '') : []
   if (skills.length > 0) query.push('skills=' + encodeURIComponent(skills.join(',')))
   if (settings.mergeManifest === true) query.push('mergeManifest=1')
-  const value = await requestEnvelope('/project?' + query.join('&'), {
+  const value = await requestEnvelope(PROJECTS_PATHS.item + '?' + query.join('&'), {
     method: 'GET',
     fetchImpl: settings.fetchImpl,
     signal: settings.signal,

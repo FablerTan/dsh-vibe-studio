@@ -15,11 +15,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { apply, Config, name } from '../src/index.js'
-import { createLogBuffer } from '../src/host/model/log-buffer.js'
-import { createJobTable } from '../src/host/model/job-table.js'
-import { MANIFEST_FILENAME, readManifest } from '../src/host/model/manifest.js'
-import { assertSafeRelPath, targetRelOf } from '../src/host/model/template.js'
-import { isWithin, scanProjects } from '../src/host/model/discover.js'
+import { createLogBuffer } from '../src/host/kernel/log-buffer.js'
+import { createJobTable } from '../src/host/kernel/job-table.js'
+import { MANIFEST_FILENAME, readManifest } from '../src/host/capabilities/projects/model/manifest.js'
+import { assertSafeRelPath, targetRelOf } from '../src/host/capabilities/projects/model/template.js'
+import { isWithin, scanProjects } from '../src/host/capabilities/projects/model/discover.js'
 
 let passed = 0
 function ok(label) {
@@ -117,6 +117,28 @@ function routeAt(routes, path) {
   return route
 }
 
+/** 去掉每次调用都会变的字段（计划摘要 / 时间戳 / 变量），用于 canonical 与 alias 的 parity 比对。 */
+function stableOf(value) {
+  const clone = JSON.parse(JSON.stringify(value))
+  const drop = (node) => {
+    if (node === null || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const item of node) drop(item)
+      return
+    }
+    delete node.digest
+    delete node.variables
+    delete node.sha256
+    if (node.manifest !== null && typeof node.manifest === 'object') {
+      delete node.manifest.sha256
+      if (node.manifest.value !== null && typeof node.manifest.value === 'object') delete node.manifest.value.createdAt
+    }
+    for (const key of Object.keys(node)) drop(node[key])
+  }
+  drop(clone)
+  return clone
+}
+
 async function waitJob(routes, jobId) {
   const state = routeAt(routes, '/dsh-vibe-studio/state')
   for (let attempt = 0; attempt < 200; attempt += 1) {
@@ -139,20 +161,27 @@ console.log('1. 路由注册与降级')
 {
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
-  assert.equal(routes.length, 5)
+  // 路径 B：canonical 6 条（能力命名空间）+ 旧插件级 alias 4 条（projects 本身就是能力前缀根，无需别名）。
+  assert.equal(routes.length, 10)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
       '/dsh-vibe-studio/cancel',
       '/dsh-vibe-studio/project',
       '/dsh-vibe-studio/projects',
+      '/dsh-vibe-studio/projects/item',
+      '/dsh-vibe-studio/projects/jobs',
+      '/dsh-vibe-studio/projects/jobs/cancel',
+      '/dsh-vibe-studio/projects/operations/apply',
+      '/dsh-vibe-studio/projects/operations/plan',
       '/dsh-vibe-studio/run',
       '/dsh-vibe-studio/state',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 5)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 10)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
-  ok('5 条 exact 路由、前缀正确、(kind, path) 唯一')
+  assert.ok(routes.every((route) => route.kind === 'exact'))
+  ok('canonical 6 条 + 旧 alias 4 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -183,7 +212,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 5)
+  assert.equal(strictRoutes.length, 10)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -213,12 +242,108 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 5)
+  assert.equal(proxyRoutes.length, 10)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
   apply(noop, {})
   ok('ctx 不完整：apply 静默返回')
+}
+
+console.log('1.5 canonical 与 alias 双入口（R-21 / 路径 B）')
+{
+  // 独立扫描目录：不污染后面的候选 / 最近项目断言。
+  const isoParent = join(root, 'canonical-projects')
+  await mkdir(isoParent, { recursive: true })
+  const { routes } = boot({ projectParent: isoParent })
+
+  // 1) canonical 命名空间：/projects 下 6 条 operation
+  const canonical = routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/projects'))
+  assert.deepEqual(
+    canonical.map((route) => route.path).sort(),
+    [
+      '/dsh-vibe-studio/projects',
+      '/dsh-vibe-studio/projects/item',
+      '/dsh-vibe-studio/projects/jobs',
+      '/dsh-vibe-studio/projects/jobs/cancel',
+      '/dsh-vibe-studio/projects/operations/apply',
+      '/dsh-vibe-studio/projects/operations/plan',
+    ],
+  )
+  assert.deepEqual(
+    canonical.map((route) => route.method).sort(),
+    ['GET', 'GET', 'GET', 'POST', 'POST', 'POST'],
+  )
+  ok('canonical 6 条 operation 挂在 /dsh-vibe-studio/projects 下（方法齐全）')
+
+  // 2) 详情 parity：canonical /projects/item 与旧 /project 是同一 handler，响应逐字段一致
+  const parityTarget = join(isoParent, 'parity-demo')
+  await mkdir(parityTarget, { recursive: true })
+  await writeFile(join(parityTarget, 'README.md'), '# demo\n', 'utf8')
+  const query = '?path=' + encodeURIComponent(parityTarget)
+  const viaCanonical = await call(routeAt(routes, '/dsh-vibe-studio/projects/item'), { url: '/dsh-vibe-studio/projects/item' + query })
+  const viaAlias = await call(routeAt(routes, '/dsh-vibe-studio/project'), { url: '/dsh-vibe-studio/project' + query })
+  assert.equal(viaCanonical.status, 200)
+  assert.equal(viaAlias.status, 200)
+  // 计划摘要 / 时间戳每次调用都会变，比稳定结构而不是逐字节。
+  assert.deepEqual(stableOf(viaCanonical.body), stableOf(viaAlias.body))
+  ok('详情 canonical / alias 命中同一 handler，稳定结构完全一致')
+
+  // 3) canonical plan：请求体不再带 action；jobId 带能力前缀
+  const planned = await call(routeAt(routes, '/dsh-vibe-studio/projects/operations/plan'), {
+    method: 'POST',
+    body: { kind: 'create', input: { id: 'demo-canonical', displayName: 'canonical 演示' } },
+  })
+  assert.equal(planned.status, 202)
+  assert.match(planned.body.value.jobId, /^projects:plan-[0-9a-f-]{36}$/)
+  const planJob = await waitJob(routes, planned.body.value.jobId)
+  assert.equal(planJob.status, 'done')
+  assert.equal(planJob.result.plan.target, join(isoParent, 'demo-canonical'))
+  ok('canonical plan 起任务，jobId = projects:plan-<uuid>')
+
+  // 4) canonical apply
+  const applied = await call(routeAt(routes, '/dsh-vibe-studio/projects/operations/apply'), {
+    method: 'POST',
+    body: {
+      kind: 'create',
+      input: {
+        id: 'demo-canonical',
+        displayName: 'canonical 演示',
+        planDigest: planJob.result.plan.digest,
+        createdAt: planJob.result.plan.variables.createdAt,
+      },
+    },
+  })
+  assert.equal(applied.status, 202)
+  assert.match(applied.body.value.jobId, /^projects:apply-[0-9a-f-]{36}$/)
+  const applyJob = await waitJob(routes, applied.body.value.jobId)
+  assert.equal(applyJob.status, 'done')
+  assert.equal(existsSync(join(isoParent, 'demo-canonical', 'package.json')), true)
+  ok('canonical apply 落盘，jobId = projects:apply-<uuid>')
+
+  // 5) canonical jobState 与旧 /state 指向同一 handler（同一 jobId 同一状态口径）
+  const stateUrl = '/dsh-vibe-studio/projects/jobs?job=' + encodeURIComponent(applyJob.jobId)
+  const state = await call(routeAt(routes, '/dsh-vibe-studio/projects/jobs'), { url: stateUrl })
+  const legacyState = await call(routeAt(routes, '/dsh-vibe-studio/state'), { url: '/dsh-vibe-studio/state?job=' + encodeURIComponent(applyJob.jobId) })
+  assert.equal(state.status, 200)
+  assert.equal(state.body.value.jobId, applyJob.jobId)
+  assert.deepEqual(state.body, legacyState.body)
+  ok('canonical jobState 与旧 /state 同结果')
+
+  // 6) 旧 /run 的 action 仍在：非法 action 仍返回 INVALID_INPUT（alias 适配不改判错误）
+  const badAction = await call(routeAt(routes, '/dsh-vibe-studio/run'), {
+    method: 'POST',
+    body: { action: 'nope', kind: 'create', input: {} },
+  })
+  assert.equal(badAction.status, 400)
+  assert.equal(badAction.body.error.code, 'INVALID_INPUT')
+  ok('旧 /run 缺 / 非法 action 仍返回 INVALID_INPUT')
+
+  // 7) canonical 方法校验：GET 打 plan → 405
+  const wrongMethod = await call(routeAt(routes, '/dsh-vibe-studio/projects/operations/plan'), { method: 'GET' })
+  assert.equal(wrongMethod.status, 405)
+  assert.equal(wrongMethod.body.error.code, 'METHOD_NOT_ALLOWED')
+  ok('canonical plan 只接受 POST（GET → 405）')
 }
 
 console.log('2. 计划零写入')

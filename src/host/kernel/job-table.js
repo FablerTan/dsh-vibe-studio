@@ -32,7 +32,8 @@ export function createJobTable(options = {}) {
    */
   function start(spec) {
     if (activeId !== null) throw jobError('JOB_BUSY', '已有任务在运行，请等它结束或先取消。')
-    const id = randomUUID()
+    // jobId 由 kernel/jobs 生成（带能力前缀）；独立使用时退回纯 UUID（探针直用）。
+    const id = typeof spec.id === 'string' && spec.id !== '' ? spec.id : randomUUID()
     const controller = new AbortController()
     const job = {
       id,

@@ -15,7 +15,7 @@
 import { createHash } from 'node:crypto'
 import { lstat, readdir, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { modelError } from './errors.js'
+import { modelError } from '../../../kernel/errors.js'
 import { assertAbsolutePath, inspectProject, isWithin } from './discover.js'
 import {
   MANIFEST_FILENAME,

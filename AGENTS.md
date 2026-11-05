@@ -5,19 +5,19 @@
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
 > 本插件是：DSH 的 **vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
-> 当前 **v0.14.0：入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）+ 面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择/复制 + host 数据面 + 脚手架引擎 + 主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现已落地**
+> 当前 **v0.15.0：R-21 内核接缝（host `kernel/` + `capabilities/projects`、client `kernel/` + 页面注册表、canonical 路由 `/dsh-vibe-studio/projects/...` + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）+ 面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择/复制 + host 数据面 + 脚手架引擎 + 主页看板 + 创建子页 + 纳管子页 + 最近项目回退发现已落地**
 > （2026-11-04 由 `dsh-project-init` 更名）。
 > host 侧 5 条路由与引擎（模板 / 计划 / 零覆盖执行 / git / hook；`projects` 额外返回未纳管候选 `candidates`、
 > 最近创建 / 纳管项目的本机缓存、可用模板 `templates` 与技能目录 `skills`；模板元数据 `template.json` + 通用变量派生；
 > 技能按模板落点复制 + `.dsh/skills` 相对链接；纳管按 B 加强版处理 manifest；导出 `Config`（`projectParent` volatile）供「插件」页配置卡片使用）可用，
 > + 会话交接（apply 收尾用 `ctx.sessionController` 建会话并投递结构化交接，失败带阶段 / stderr / 日志尾；
 > 交接失败只降级、不改判任务）
-> 由 `scripts/probe-host.mjs`（54 项断言）覆盖；client 侧
+> 由 `scripts/probe-host.mjs`（61 项断言）覆盖；client 侧
 > 左栏「工作台」入口 + 主页看板（最近处理过的项目带「最近」标记）+ 创建子页（模板下拉 + 技能多选 → 填表 → 计划预览 →
 > 执行日志 / 取消）+ 纳管子页（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills）+
 > 项目详情子页（点卡片 → manifest 元信息 + 只读补齐差异预览；可刷新、可带路径转纳管，详情页不写盘）+
 > 创建 / 纳管子页页头的「新建项目 / 纳管已有项目」模式切换 + 工作台面板内容区左下角的「设置」占位按钮 +
-> 「插件」页的本 bundle 配置卡片（项目父目录，读写 profile 的 `config.projectParent`）+ 交接会话自动跳转（`ctx.uiWorkspace.openSession`，缺服务降级）由 `scripts/probe-client.mjs`（94 项断言）覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs`
+> 「插件」页的本 bundle 配置卡片（项目父目录，读写 profile 的 `config.projectParent`）+ 交接会话自动跳转（`ctx.uiWorkspace.openSession`，缺服务降级）由 `scripts/probe-client.mjs`（96 项断言）覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs`
 > 拼装成 `lib/client.js`。项目技能 [`.agents/skills/vibe-studio-plan/`](./.agents/skills/vibe-studio-plan/SKILL.md)
 > （计划模式：只讨论 / 调研 / 写文档，不写实现）继续有效。
 
@@ -27,8 +27,8 @@
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config`（`projectParent` schema，v0.10.0） | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter |
-| `src/client/` | client 半身（v0.6.0 起 MVVM 分层）：`model/` 纯函数（含 v0.10.0 的 `settings-form`、v0.13.0 的 `project-detail`）· `viewmodel/` hooks（job-tracker / useDashboard / useProjectDetail / useCreateWizard / useAdoptWizard）· `view/` 组件与样式（含 v0.10.0 的 `settings-card`、v0.13.0 的 `detail-panel`、v0.14.0 的 `PageSwitch` / `PanelSettingsButton` / `StudioFrame`；v0.11.0 起样式统一走 `theme.js` 注入的 DSH 设计令牌样式表 + `vibe-*` 类名）· `app.js` 组合根 | Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
-| `src/host/` | 已建（v0.4.0）：`controller/`（http / routes / operations）+ `model/`（manifest · discover · recent-store（v0.7.1，最近项目缓存）· template（含 template.json 元数据）· template-variables（v0.8.0，通用变量派生）· skills（v0.9.0，技能目录 / frontmatter / 文件展开）· plan · apply · git · job-table · log-buffer · errors） | 业务逻辑只落这里，入口只做装配（[`docs/structure.md`](./docs/structure.md) §3） |
+| `src/client/` | client 半身（v0.15.0 起按能力纵切）：`kernel/`（身份常量 · HTTP 信封 · 页面注册表）+ `capabilities/projects/`（`constants` 页面 id / canonical 路径 · `model` 纯函数 · `viewmodel` hooks · `view` 组件与样式（`theme` / `components` / `PageSwitch` / `PanelSettingsButton` / `StudioFrame`）· `pages` 四页注册）+ `app.js` 组合根（座位 / 外壳 / 渲染分派） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
+| `src/host/` | v0.15.0 起按能力纵切：`kernel/`（capability 注册表 · operations 注册表 · routes 挂载 · jobs 命名空间 · job-table / log-buffer · store · config · paths · http · errors）+ `capabilities/projects/`（`index.js` 描述符（canonical 路由 + 旧 URL alias）· `controller/`（handlers · operations · session-handover）· `model/`（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git）） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配（[`docs/structure.md`](./docs/structure.md) §3） |
 | `src/assets/` | 内容资产：`templates/dsh-plugin/` + `templates/obsidian-plugin/`（v0.8.0，均带 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（v0.9.0） | **非代码**：只放模板与技能文本；随插件分发（`files` 已含 `src/assets/**`）；校验逻辑在引擎，不写在这里（INV-1） |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 从 `src/client/**` 零依赖拼装（v0.6.0 起）；**不手写**，产物随源码提交 |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [`docs/README.md`](./docs/README.md)；新增文档必须在索引登记 |
@@ -39,7 +39,7 @@
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `docs/capability-architecture.md` | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿） | 新增能力、拆包、定接口前；P0 提案获批后先回写 `docs/structure.md` 再改代码 |
 | `.agents/skills/` | **项目技能**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现） | 触发语 / 硬边界见 `SKILL.md`；技能只放工作约定，不承载实现 |
-| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs`（54 项断言）+ `probe-client.mjs`（94 项断言）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
+| `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs`（61 项断言）+ `probe-client.mjs`（96 项断言）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
 | `package.json` | 包元数据与装配面 | `main` 指向 `src/`、`exports["./client"]` 指向 `lib/client.js`；`dsh.bundle.patch` + `dsh.client`；`peerDependencies` 声明宿主提供的 `@deepseek-ai/schemastery`（配置 schema，D21）；`scripts.check` 是闸门 |
 | `pnpm-workspace.yaml` | pnpm 安装行为开关（v0.10.0） | 只写 `autoInstallPeers: false` / `verifyDepsBeforeRun: false`：插件目录**不安装**依赖，配置 schema 由 profile 解析到宿主副本、探针走仓库根共享依赖农场 |
 | `cordis.patch.yml` | bundle patch：把插件行插入 profile roster | 注释里登记配置项：`projectParent`（v0.4.0 起支持；v0.10.0 起可在「插件」页配置卡片编辑，写回 profile 的 config） |
@@ -107,7 +107,7 @@
    [`docs/changes/template.md`](./docs/changes/template.md) 写提案（含 ≥ 2 条实现路径对比）→
    用户选路（提案 `approved`）→ 再按提案执行；「顺手一起做」视为违规。
    只改文档 / 注释 / 格式，或用户当轮已明确指定具体项，不在此列。
-10. **View 样式统一走 DSH 设计令牌**：视图样式集中在 `src/client/view/theme.js` 注入的插件私有样式表，
+10. **View 样式统一走 DSH 设计令牌**：视图样式集中在 `src/client/capabilities/projects/view/theme.js` 注入的插件私有样式表，
     类名统一 `vibe-*`，颜色 / 圆角 / 字体消费宿主 `--dsw-*` / `--dsh-*` 变量并带 fallback；
     **不写死颜色值与内联主题色**，不引第三方 CSS / 图标包 / UI 组件包（INV-4 / mainline D22）。
 
@@ -130,8 +130,8 @@ git status --short                # 确认没有把源码写进 lib/、没有未
 
 ```bash
 node scripts/build-client.mjs --check                      # 产物与源码必须一致（不一致即忘记重新拼装）
-grep -rn "react" src/client/model/ 2>/dev/null            # 应为空：Model 不碰 React
-grep -rnE "from '.*(view|viewmodel)" src/client/model/ 2>/dev/null   # 应为空：Model 不依赖上层
+grep -rn "react" src/client/capabilities/*/model/ 2>/dev/null            # 应为空：Model 不碰 React
+grep -rnE "from '.*(view|viewmodel)" src/client/capabilities/*/model/ 2>/dev/null   # 应为空：Model 不依赖上层
 ```
 
 ## 4. 参考

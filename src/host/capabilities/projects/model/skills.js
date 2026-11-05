@@ -10,11 +10,11 @@
  */
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { assetsRootOf } from '../../../kernel/paths.js'
 
-/** 技能资产根目录（始终相对本模块解析）。 */
+/** 技能资产根目录（始终相对资产根解析）。 */
 export function skillsRootOf() {
-  return fileURLToPath(new URL('../../assets/skills/', import.meta.url))
+  return join(assetsRootOf(), 'skills')
 }
 
 /** 复制时排除的路径片段：缓存与依赖。 */

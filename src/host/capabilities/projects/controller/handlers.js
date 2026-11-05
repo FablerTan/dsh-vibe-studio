@@ -1,34 +1,29 @@
 /**
- * dsh-vibe-studio — HTTP 路由（host Controller 层）
+ * dsh-vibe-studio — 项目能力的 operation handlers（host Controller 层）
  *
- * 5 条 exact 路由（前缀 = 插件名；D2 修订版）：
- *   GET  /dsh-vibe-studio/projects            项目清单（只读）
- *   GET  /dsh-vibe-studio/project?path=<abs>   单项目详情 + 差异计划（只读）
- *   POST /dsh-vibe-studio/run                起 plan / apply 任务，返回 jobId
- *   GET  /dsh-vibe-studio/state?job=&since=  任务状态 + 增量日志
- *   POST /dsh-vibe-studio/cancel             取消任务
+ * canonical 6 条 operation（路径前缀由 kernel 拼：<routeBase>/projects）：
+ *   list     GET  /projects                  项目清单（只读）
+ *   item     GET  /projects/item?path=       单项目详情 + 差异计划（只读）
+ *   plan     POST /projects/operations/plan  起 plan 任务，返回 jobId
+ *   apply    POST /projects/operations/apply 起 apply 任务，返回 jobId
+ *   jobState GET  /projects/jobs?job=&since= 任务状态 + 增量日志
+ *   cancel   POST /projects/jobs/cancel      取消任务
  *
- * 宿主 webServer 的 (kind, path) 必须唯一，所以同路径读写统一由 req.method 分派。
+ * 旧插件级 URL（/project、/run、/state、/cancel）在能力描述符的 aliases 里指向**同一批 handler**；
+ * 其中 /run 保留 action 字段，由 legacyRun 适配到 plan / apply（缺 / 非法 action 仍由 operation 层
+ * 返回 INVALID_INPUT，文案与搬迁前一致）。
  */
 import {
   asRecord,
   readJsonBody,
   requestUrl,
+  sendError,
   sendFailure,
   sendOk,
-  sendError,
-} from './http.js'
+} from '../../../kernel/http.js'
 
 /** 请求体上限：入参只有几个字段，256 KiB 已是上限。 */
 const MAX_BODY_BYTES = 256 * 1024
-
-export const ROUTE_PATHS = {
-  projects: '/dsh-vibe-studio/projects',
-  project: '/dsh-vibe-studio/project',
-  run: '/dsh-vibe-studio/run',
-  state: '/dsh-vibe-studio/state',
-  cancel: '/dsh-vibe-studio/cancel',
-}
 
 function methodNotAllowed(res, allowed) {
   sendError(res, 405, 'METHOD_NOT_ALLOWED', '该地址只接受 ' + allowed + '。')
@@ -41,10 +36,24 @@ function badInput(res, message) {
 /**
  * @param {{ operations: any }} options
  */
-export function createRoutes(options) {
+export function createHandlers(options) {
   const operations = options.operations
 
-  async function handleProjects(req, res) {
+  async function readBody(req, res) {
+    const body = await readJsonBody(req, MAX_BODY_BYTES)
+    if (body.ok !== true) {
+      sendError(res, body.code === 'BODY_TOO_LARGE' ? 413 : 400, body.code, body.message)
+      return undefined
+    }
+    const record = asRecord(body.value)
+    if (record === undefined) {
+      badInput(res, '请求体必须是 JSON 对象。')
+      return undefined
+    }
+    return record
+  }
+
+  async function list(req, res) {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     try {
       sendOk(res, await operations.projects())
@@ -54,7 +63,7 @@ export function createRoutes(options) {
     return undefined
   }
 
-  async function handleProject(req, res) {
+  async function item(req, res) {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const params = requestUrl(req).searchParams
     const raw = params.get('path')
@@ -73,12 +82,33 @@ export function createRoutes(options) {
     return undefined
   }
 
-  async function handleRun(req, res) {
+  /** canonical plan / apply：action 由路径表达，请求体只要 kind + input。 */
+  async function runAction(action, req, res) {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
-    const body = await readJsonBody(req, MAX_BODY_BYTES)
-    if (body.ok !== true) return sendError(res, body.code === 'BODY_TOO_LARGE' ? 413 : 400, body.code, body.message)
-    const record = asRecord(body.value)
-    if (record === undefined) return badInput(res, '请求体必须是 JSON 对象。')
+    const record = await readBody(req, res)
+    if (record === undefined) return undefined
+    try {
+      const jobId = await operations.run({ action, kind: record.kind, input: record.input })
+      sendOk(res, { jobId }, 202)
+    } catch (error) {
+      sendFailure(res, error)
+    }
+    return undefined
+  }
+
+  function plan(req, res) {
+    return runAction('plan', req, res)
+  }
+
+  function apply(req, res) {
+    return runAction('apply', req, res)
+  }
+
+  /** 旧 /run：保留 action 字段，语义与搬迁前逐字一致。 */
+  async function legacyRun(req, res) {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    const record = await readBody(req, res)
+    if (record === undefined) return undefined
     try {
       const jobId = await operations.run({ action: record.action, kind: record.kind, input: record.input })
       sendOk(res, { jobId }, 202)
@@ -88,7 +118,7 @@ export function createRoutes(options) {
     return undefined
   }
 
-  async function handleState(req, res) {
+  async function jobState(req, res) {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const params = requestUrl(req).searchParams
     const job = params.get('job')
@@ -103,12 +133,10 @@ export function createRoutes(options) {
     return undefined
   }
 
-  async function handleCancel(req, res) {
+  async function cancel(req, res) {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
-    const body = await readJsonBody(req, MAX_BODY_BYTES)
-    if (body.ok !== true) return sendError(res, body.code === 'BODY_TOO_LARGE' ? 413 : 400, body.code, body.message)
-    const record = asRecord(body.value)
-    if (record === undefined) return badInput(res, '请求体必须是 JSON 对象。')
+    const record = await readBody(req, res)
+    if (record === undefined) return undefined
     const jobId = typeof record.jobId === 'string' ? record.jobId.trim() : ''
     if (jobId === '') return badInput(res, '缺少 jobId。')
     try {
@@ -119,11 +147,5 @@ export function createRoutes(options) {
     return undefined
   }
 
-  return [
-    { kind: 'exact', path: ROUTE_PATHS.projects, handler: handleProjects },
-    { kind: 'exact', path: ROUTE_PATHS.project, handler: handleProject },
-    { kind: 'exact', path: ROUTE_PATHS.run, handler: handleRun },
-    { kind: 'exact', path: ROUTE_PATHS.state, handler: handleState },
-    { kind: 'exact', path: ROUTE_PATHS.cancel, handler: handleCancel },
-  ]
+  return { list, item, plan, apply, jobState, cancel, legacyRun }
 }

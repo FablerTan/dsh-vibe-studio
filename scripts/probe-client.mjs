@@ -17,7 +17,7 @@
  * 11. 渲染主页：卡片 / 按钮 / 空态 / 错误态，点「新建项目」进入创建子页；
  * 12. 渲染创建子页：填表 → 生成计划 → 计划预览 → 确认执行 → 完成 / 失败 / 取消；
  * 13. 渲染创建失败与取消；
- * 14. 纳管 Model：必填、apply 入参、GET /project 详情读取；
+ * 14. 纳管 Model：必填、apply 入参、GET /projects/item 详情读取；
  * 15. 渲染纳管子页：候选目录 → 差异预览（只读）→ 确认补齐 → 完成；
  * 16. 渲染纳管失败：计划不可用 / 计划过期（原样展示 host 文案 + 按 code 的提示）；
  * 17. 创建后在主页看到项目（R-15：完成提示 + 卡片「最近」标记）；
@@ -35,6 +35,14 @@ import { buildClient } from './build-client.mjs'
 
 const built = buildClient()
 console.log('（产物已与源码对齐：lib/client.js ' + built.bytes + ' 字节）')
+
+// canonical 路由（能力命名空间；client 只调这些，旧插件级 URL 只是 host 的 alias）。
+const LIST_URL = '/dsh-vibe-studio/projects'
+const ITEM_URL = '/dsh-vibe-studio/projects/item'
+const PLAN_URL = '/dsh-vibe-studio/projects/operations/plan'
+const APPLY_URL = '/dsh-vibe-studio/projects/operations/apply'
+const JOBS_URL = '/dsh-vibe-studio/projects/jobs'
+const CANCEL_URL = '/dsh-vibe-studio/projects/jobs/cancel'
 
 let passed = 0
 function ok(label) {
@@ -101,7 +109,7 @@ console.log('1. 模块契约')
 
   assert.equal(internals.PANEL_KEY, 'vibe-studio')
   assert.equal(typeof internals.PANEL_ORDER, 'number')
-  assert.equal(internals.apiUrl('/projects'), '/dsh-vibe-studio/projects')
+  assert.equal(internals.apiUrl('/projects'), LIST_URL)
   assert.equal(internals.PAGE_HOME, 'home')
   assert.equal(internals.PAGE_CREATE, 'create')
   ok('主面板 key、路由前缀、页面常量取自一处定义')
@@ -226,7 +234,7 @@ console.log('4. 数据契约（GET /projects）')
       return { json: async () => ({ ok: true, value: payload }) }
     },
   })
-  assert.equal(captured.url, '/dsh-vibe-studio/projects')
+  assert.equal(captured.url, LIST_URL)
   assert.equal(captured.init.method, 'GET')
   assert.equal(data.parent, '/tmp/vibe-projects')
   assert.equal(data.projects.length, 2)
@@ -389,10 +397,21 @@ console.log('8. 任务 Model 与请求')
     },
   })
   assert.equal(started.jobId, 'job-1')
-  assert.equal(captured[0].url, '/dsh-vibe-studio/run')
+  assert.equal(captured[0].url, PLAN_URL)
   assert.equal(captured[0].init.method, 'POST')
-  assert.deepEqual(JSON.parse(captured[0].init.body), { action: 'plan', kind: 'create', input: { id: 'demo', displayName: '演示', git: true } })
-  ok('起任务请求：POST /run + { action, kind, input } → jobId')
+  assert.deepEqual(JSON.parse(captured[0].init.body), { kind: 'create', input: { id: 'demo', displayName: '演示', git: true } })
+  let applyUrl = ''
+  await internals.startRun({
+    action: 'apply',
+    kind: 'create',
+    input: {},
+    fetchImpl: async (url) => {
+      applyUrl = url
+      return { json: async () => ({ ok: true, value: { jobId: 'job-2' } }) }
+    },
+  })
+  assert.equal(applyUrl, APPLY_URL)
+  ok('起任务请求：POST /projects/operations/plan|apply + { kind, input } → jobId')
 
   let stateUrl = ''
   const stateJob = await internals.fetchJobState({
@@ -414,7 +433,7 @@ console.log('8. 任务 Model 与请求')
       }
     },
   })
-  assert.equal(stateUrl, '/dsh-vibe-studio/state?job=job%201&since=3')
+  assert.equal(stateUrl, JOBS_URL + '?job=job%201&since=3')
   assert.equal(stateJob.status, 'done')
   assert.equal(stateJob.next, 9)
   assert.deepEqual(stateJob.lines, ['计划就绪：待写 7 个文件，跳过 0 个。'])
@@ -430,7 +449,7 @@ console.log('8. 任务 Model 与请求')
       return { json: async () => ({ ok: true, value: { jobId: 'job-1', status: 'cancelled' } }) }
     },
   })
-  assert.equal(cancelBody.url, '/dsh-vibe-studio/cancel')
+  assert.equal(cancelBody.url, CANCEL_URL)
   assert.deepEqual(cancelBody.body, { jobId: 'job-1' })
   ok('取消请求：POST /cancel + { jobId }')
 
@@ -719,7 +738,7 @@ console.log('11. 渲染主页')
       warnings: [],
     }
     globalThis.fetch = async (url) => {
-      if (url === '/dsh-vibe-studio/projects') return responseOf(payload)
+      if (url === LIST_URL) return responseOf(payload)
       throw new Error('未预期的请求：' + url)
     }
     const { harness, view, h, renderFn } = harnessFor()
@@ -825,15 +844,14 @@ console.log('12. 渲染创建子页（生成计划 → 确认执行）')
   }
   globalThis.fetch = async (url, init) => {
     calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
-    if (url === '/dsh-vibe-studio/projects') {
+    if (url === LIST_URL) {
       return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
     }
-    if (url === '/dsh-vibe-studio/run') {
-      const body = JSON.parse(init.body)
+    if (url === PLAN_URL || url === APPLY_URL) {
       routes.run += 1
-      return responseOf({ jobId: body.action === 'plan' ? 'job-plan' : 'job-apply' })
+      return responseOf({ jobId: url === PLAN_URL ? 'job-plan' : 'job-apply' })
     }
-    if (url.startsWith('/dsh-vibe-studio/state')) {
+    if (url.startsWith(JOBS_URL)) {
       routes.state += 1
       const isPlan = url.includes('job-plan')
       if (isPlan) {
@@ -883,9 +901,9 @@ console.log('12. 渲染创建子页（生成计划 → 确认执行）')
   assert.ok(text.includes('digest-abc-1…'))
   ok('生成计划 → 计划预览：目标目录 / 文件统计 / 摘要 / 确认执行')
 
-  const runPlanCall = calls.filter((call) => call.url === '/dsh-vibe-studio/run')[0]
-  assert.deepEqual(runPlanCall.body, { action: 'plan', kind: 'create', input: { id: 'demo-plugin', displayName: '演示插件', git: true } })
-  ok('plan 请求形状：POST /run { action: plan, kind: create, input }')
+  const runPlanCall = calls.filter((call) => call.url === PLAN_URL)[0]
+  assert.deepEqual(runPlanCall.body, { kind: 'create', input: { id: 'demo-plugin', displayName: '演示插件', git: true } })
+  ok('plan 请求形状：POST /projects/operations/plan { kind, input }')
 
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-plan-rows'] === '4'))
   ok('计划文件树按目录拍平渲染（4 行：3 个文件 + src/ 目录）')
@@ -897,8 +915,8 @@ console.log('12. 渲染创建子页（生成计划 → 确认执行）')
   assert.ok(text.includes('回到看板'))
   ok('确认执行 → 完成态：写入 / 跳过统计与目标目录')
 
-  const applyCall = calls.filter((call) => call.url === '/dsh-vibe-studio/run')[1]
-  assert.equal(applyCall.body.action, 'apply')
+  const applyCall = calls.filter((call) => call.url === APPLY_URL)[0]
+  assert.equal(applyCall.body.kind, 'create')
   assert.equal(applyCall.body.input.planDigest, 'digest-abc-123456')
   assert.equal(applyCall.body.input.createdAt, '2026-11-04T00:00:00.000Z')
   ok('apply 请求带同一份计划的摘要与 createdAt（INV-5）')
@@ -935,7 +953,7 @@ console.log('12.5 模板选择（R-3）')
   }
   globalThis.fetch = async (url, init) => {
     calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
-    if (url === '/dsh-vibe-studio/projects') {
+    if (url === LIST_URL) {
       return responseOf({
         parent: '/tmp/vibe-projects',
         projects: [],
@@ -949,8 +967,8 @@ console.log('12.5 模板选择（R-3）')
         warnings: [],
       })
     }
-    if (url === '/dsh-vibe-studio/run') return responseOf({ jobId: 'job-plan-template' })
-    if (url.startsWith('/dsh-vibe-studio/state')) {
+    if (url === PLAN_URL) return responseOf({ jobId: 'job-plan-template' })
+    if (url.startsWith(JOBS_URL)) {
       return responseOf({ jobId: 'job-plan-template', status: 'done', next: 1, lines: [], result: { plan } })
     }
     throw new Error('未预期的请求：' + url)
@@ -976,7 +994,7 @@ console.log('12.5 模板选择（R-3）')
   nodes = flatten(await settle(harness, renderFn))
   buttonByLabel(nodes, '生成计划').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 800))
-  const runCall = calls.filter((call) => call.url === '/dsh-vibe-studio/run')[0]
+  const runCall = calls.filter((call) => call.url === PLAN_URL)[0]
   assert.equal(runCall.body.input.template, 'obsidian-plugin')
   assert.deepEqual(runCall.body.input.skills, ['obsidian-cli'])
   const previewText = textOf(nodes)
@@ -995,8 +1013,8 @@ console.log('13. 渲染创建失败与取消')
     const calls = []
     globalThis.fetch = async (url, init) => {
       calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
-      if (url === '/dsh-vibe-studio/projects') return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
-      if (url === '/dsh-vibe-studio/run') {
+      if (url === LIST_URL) return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
+      if (url === PLAN_URL) {
         return failureResponse('TARGET_EXISTS', '目标目录已存在且非空；请换一个项目名，或对已有目录使用「纳管」。')
       }
       throw new Error('未预期的请求：' + url)
@@ -1026,12 +1044,12 @@ console.log('13. 渲染创建失败与取消')
     const calls = []
     globalThis.fetch = async (url, init) => {
       calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
-      if (url === '/dsh-vibe-studio/projects') return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
-      if (url === '/dsh-vibe-studio/run') return responseOf({ jobId: 'job-slow' })
-      if (url.startsWith('/dsh-vibe-studio/state')) {
+      if (url === LIST_URL) return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
+      if (url === PLAN_URL) return responseOf({ jobId: 'job-slow' })
+      if (url.startsWith(JOBS_URL)) {
         return responseOf({ jobId: 'job-slow', status: 'running', next: 1, lines: ['开始执行计划：/tmp/vibe-projects/demo-plugin'] })
       }
-      if (url === '/dsh-vibe-studio/cancel') {
+      if (url === CANCEL_URL) {
         return responseOf({ jobId: 'job-slow', status: 'cancelled' })
       }
       throw new Error('未预期的请求：' + url)
@@ -1061,7 +1079,7 @@ console.log('13. 渲染创建失败与取消')
     nodes = flatten(await settle(harness, renderFn))
     text = textOf(nodes)
     assert.ok(text.includes('已取消'))
-    assert.ok(calls.some((call) => call.url === '/dsh-vibe-studio/cancel' && call.body.jobId === 'job-slow'))
+    assert.ok(calls.some((call) => call.url === CANCEL_URL && call.body.jobId === 'job-slow'))
     ok('点「取消任务」→ POST /cancel，界面进入已取消态（不再产生新写盘）')
   }
 
@@ -1124,7 +1142,7 @@ console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
       })
     },
   })
-  assert.equal(captured.url, '/dsh-vibe-studio/project?path=%2Ftmp%2Fvibe%20projects%2Fdemo')
+  assert.equal(captured.url, ITEM_URL + '?path=%2Ftmp%2Fvibe%20projects%2Fdemo')
   assert.equal(captured.init.method, 'GET')
   assert.equal(detail.managed, false)
   assert.equal(detail.plan.digest, 'digest-detail')
@@ -1185,7 +1203,7 @@ console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐�
   }
   globalThis.fetch = async (url, init) => {
     calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
-    if (url === '/dsh-vibe-studio/projects') {
+    if (url === LIST_URL) {
       return responseOf({
         parent: '/tmp/vibe-projects',
         projects: [],
@@ -1193,7 +1211,7 @@ console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐�
         warnings: [],
       })
     }
-    if (url.startsWith('/dsh-vibe-studio/project?')) {
+    if (url.startsWith(ITEM_URL + '?')) {
       return responseOf({
         path: '/tmp/vibe-projects/legacy-plugin',
         dirName: 'legacy-plugin',
@@ -1204,10 +1222,10 @@ console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐�
         warning: '',
       })
     }
-    if (url === '/dsh-vibe-studio/run') {
+    if (url === APPLY_URL) {
       return responseOf({ jobId: 'job-adopt' })
     }
-    if (url.startsWith('/dsh-vibe-studio/state')) {
+    if (url.startsWith(JOBS_URL)) {
       return responseOf({
         jobId: 'job-adopt',
         status: 'done',
@@ -1234,7 +1252,7 @@ console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐�
   nodes = flatten(await settle(harness, renderFn))
   text = textOf(nodes)
   assert.ok(text.includes('请从候选列表选择目录'))
-  assert.equal(calls.some((call) => call.url.startsWith('/dsh-vibe-studio/project?')), false)
+  assert.equal(calls.some((call) => call.url.startsWith(ITEM_URL + '?')), false)
   ok('空路径点「生成差异预览」→ 只提示必填，不发请求')
 
   const candidate = nodes.find(
@@ -1255,24 +1273,23 @@ console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐�
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-plan-rows'] === '3'))
   ok('生成差异预览 → 只读预览页：归属 / 文件统计 / 摘要 / 计划树')
 
-  const detailCall = calls.find((call) => call.url.startsWith('/dsh-vibe-studio/project?'))
+  const detailCall = calls.find((call) => call.url.startsWith(ITEM_URL + '?'))
   assert.ok(detailCall.url.includes(encodeURIComponent('/tmp/vibe-projects/legacy-plugin')))
-  assert.equal(calls.some((call) => call.url === '/dsh-vibe-studio/run'), false)
-  ok('预览阶段零写请求：只 GET /project，POST /run 尚未出现（INV-5）')
+  assert.equal(calls.some((call) => call.url === PLAN_URL || call.url === APPLY_URL), false)
+  ok('预览阶段零写请求：只 GET /projects/item，POST /projects/operations/* 尚未出现（INV-5）')
 
   buttonByLabel(nodes, '确认补齐').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 800))
   text = textOf(nodes)
   assert.ok(text.includes('已纳管：写入 2 个文件，跳过 1 个（零覆盖）'), '实际渲染：' + text)
-  const applyCall = calls.filter((call) => call.url === '/dsh-vibe-studio/run')[0]
-  assert.equal(applyCall.body.action, 'apply')
+  const applyCall = calls.filter((call) => call.url === APPLY_URL)[0]
   assert.equal(applyCall.body.kind, 'adopt')
   assert.deepEqual(applyCall.body.input, {
     path: '/tmp/vibe-projects/legacy-plugin',
     planDigest: 'digest-adopt-123456',
     createdAt: '2026-11-04T00:00:00.000Z',
   })
-  ok('确认补齐 → POST /run { action: apply, kind: adopt }，带同一份摘要与 createdAt')
+  ok('确认补齐 → POST /projects/operations/apply { kind: adopt }，带同一份摘要与 createdAt')
 
   buttonByLabel(nodes, '回到看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
@@ -1303,7 +1320,7 @@ console.log('15.5 纳管预览的技能组与合并开关（R-4）')
   }
   globalThis.fetch = async (url, init) => {
     urls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
-    if (url === '/dsh-vibe-studio/projects') {
+    if (url === LIST_URL) {
       return responseOf({
         parent: '/tmp/vibe-projects',
         projects: [],
@@ -1313,7 +1330,7 @@ console.log('15.5 纳管预览的技能组与合并开关（R-4）')
         warnings: [],
       })
     }
-    if (url.startsWith('/dsh-vibe-studio/project?')) {
+    if (url.startsWith(ITEM_URL + '?')) {
       return responseOf({ path: '/tmp/vibe-projects/managed-plugin', dirName: 'managed-plugin', managed: true, manifest: { id: 'managed-plugin', displayName: '已管理插件', template: 'obsidian-plugin' }, manifestError: '', plan, warning: '' })
     }
     throw new Error('未预期的请求：' + url)
@@ -1338,7 +1355,7 @@ console.log('15.5 纳管预览的技能组与合并开关（R-4）')
   assert.ok(mergeToggle !== undefined, '已管理项目应出现「同时合并 manifest.skills」开关')
   mergeToggle.props.onChange({ target: { checked: true } })
   nodes = flatten(await settleAfter(harness, renderFn, 800))
-  const previewCalls = urls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?'))
+  const previewCalls = urls.filter((call) => call.url.startsWith(ITEM_URL + '?'))
   assert.ok(previewCalls.length >= 2, '切换合并开关应重新生成预览')
   assert.ok(previewCalls[previewCalls.length - 1].url.includes('mergeManifest=1'))
   ok('勾选合并 → 重新请求预览并带 mergeManifest=1（摘要随口径变化）')
@@ -1352,10 +1369,10 @@ console.log('16. 渲染纳管失败（计划不可用 / 计划过期）')
   {
     // 目录名不是合法 id：host 详情回 plan=null + warning，面板停在失败态并原样展示说明。
     globalThis.fetch = async (url) => {
-      if (url === '/dsh-vibe-studio/projects') {
+      if (url === LIST_URL) {
         return responseOf({ parent: '/tmp/vibe-projects', projects: [], candidates: [], warnings: [] })
       }
-      if (url.startsWith('/dsh-vibe-studio/project?')) {
+      if (url.startsWith(ITEM_URL + '?')) {
         return responseOf({
           path: '/tmp/vibe-projects/My Project',
           dirName: 'My Project',
@@ -1400,7 +1417,7 @@ console.log('16. 渲染纳管失败（计划不可用 / 计划过期）')
       warnings: [],
     }
     globalThis.fetch = async (url) => {
-      if (url === '/dsh-vibe-studio/projects') {
+      if (url === LIST_URL) {
         return responseOf({
           parent: '/tmp/vibe-projects',
           projects: [],
@@ -1408,7 +1425,7 @@ console.log('16. 渲染纳管失败（计划不可用 / 计划过期）')
           warnings: [],
         })
       }
-      if (url.startsWith('/dsh-vibe-studio/project?')) {
+      if (url.startsWith(ITEM_URL + '?')) {
         return responseOf({
           path: '/tmp/vibe-projects/legacy-plugin',
           dirName: 'legacy-plugin',
@@ -1419,7 +1436,7 @@ console.log('16. 渲染纳管失败（计划不可用 / 计划过期）')
           warning: '',
         })
       }
-      if (url === '/dsh-vibe-studio/run') {
+      if (url === APPLY_URL) {
         return failureResponse('PLAN_STALE', '目标目录或模板已变化，计划已过期；请重新生成计划。')
       }
       throw new Error('未预期的请求：' + url)
@@ -1475,14 +1492,13 @@ console.log('17. 创建后在主页看到项目（R-15）')
   }
   let created = false
   globalThis.fetch = async (url, init) => {
-    if (url === '/dsh-vibe-studio/projects') {
+    if (url === LIST_URL) {
       return responseOf({ parent: '/tmp/vibe-projects', projects: created ? [project] : [], candidates: [], warnings: [] })
     }
-    if (url === '/dsh-vibe-studio/run') {
-      const body = JSON.parse(init.body)
-      return responseOf({ jobId: body.action === 'plan' ? 'job-plan' : 'job-apply' })
+    if (url === PLAN_URL || url === APPLY_URL) {
+      return responseOf({ jobId: url === PLAN_URL ? 'job-plan' : 'job-apply' })
     }
-    if (url.startsWith('/dsh-vibe-studio/state')) {
+    if (url.startsWith(JOBS_URL)) {
       if (url.includes('job-plan')) {
         return responseOf({ jobId: 'job-plan', status: 'done', next: 1, lines: ['计划就绪：待写 1 个文件，跳过 0 个。'], result: { plan } })
       }
@@ -1527,7 +1543,7 @@ console.log('18. 没配扫描目录也显示最近项目（R-15）')
 {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async (url) => {
-    if (url === '/dsh-vibe-studio/projects') {
+    if (url === LIST_URL) {
       return responseOf({
         parent: null,
         projects: [
@@ -1728,12 +1744,11 @@ console.log('20. 会话交接（R-11 / v0.12.0）')
 
   function fetchFor(applyState) {
     return async (url, init) => {
-      if (url === '/dsh-vibe-studio/projects') return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
-      if (url === '/dsh-vibe-studio/run') {
-        const body = JSON.parse(init.body)
-        return responseOf({ jobId: body.action === 'plan' ? 'job-plan' : 'job-apply' })
+      if (url === LIST_URL) return responseOf({ parent: '/tmp/vibe-projects', projects: [], warnings: [] })
+      if (url === PLAN_URL || url === APPLY_URL) {
+        return responseOf({ jobId: url === PLAN_URL ? 'job-plan' : 'job-apply' })
       }
-      if (url.startsWith('/dsh-vibe-studio/state')) {
+      if (url.startsWith(JOBS_URL)) {
         if (url.includes('job-plan')) {
           return responseOf({ jobId: 'job-plan', status: 'done', next: 2, lines: ['计划就绪'], result: { plan } })
         }
@@ -1893,7 +1908,7 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
       method: init !== undefined && typeof init.method === 'string' ? init.method : 'GET',
       body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null,
     })
-    if (url === '/dsh-vibe-studio/projects') {
+    if (url === LIST_URL) {
       return responseOf({
         parent: '/tmp/vibe-projects',
         projects: [project],
@@ -1903,7 +1918,7 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
         warnings: [],
       })
     }
-    if (url.startsWith('/dsh-vibe-studio/project?')) {
+    if (url.startsWith(ITEM_URL + '?')) {
       assert.ok(url.includes(encodeURIComponent(project.path)), '详情请求应带编码后的绝对路径')
       if (!detailOk) throw new Error('offline')
       return responseOf(detailPayload)
@@ -1941,14 +1956,14 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   assert.ok(text.includes('已存在，跳过（零覆盖）'))
   assert.ok(text.includes('已有 .git + 已有 hook'))
   assert.ok(text.includes('计划摘要：digest-detai'))
-  assert.equal(calls.some((call) => call.url === '/dsh-vibe-studio/run'), false)
+  assert.equal(calls.some((call) => call.url === PLAN_URL || call.url === APPLY_URL), false)
   assert.ok(calls.every((call) => call.method === 'GET' && call.body === null), '详情页只允许无 body 的 GET')
   ok('详情页只读差异预览：补齐统计 / 文件树 / manifest 与 git 动作；全程零写请求（INV-5）')
 
-  const before = calls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?')).length
+  const before = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
   buttonByLabel(nodes, '刷新').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const after = calls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?')).length
+  const after = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
   assert.equal(after, before + 1, '点刷新应重新只读拉取详情')
   ok('详情页「刷新」重新只读拉取（GET /project 再发一次，仍无写请求）')
 
@@ -1962,10 +1977,10 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   buttonByLabel(nodes, '返回看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   assert.equal(titleOf(nodes), 'Vibe Studio')
-  const reopenBefore = calls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?')).length
+  const reopenBefore = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
   nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const reopenAfter = calls.filter((call) => call.url.startsWith('/dsh-vibe-studio/project?')).length
+  const reopenAfter = calls.filter((call) => call.url.startsWith(ITEM_URL + '?')).length
   assert.equal(titleOf(nodes), '项目详情')
   assert.equal(reopenAfter, reopenBefore + 1, '同一项目再次打开应重新只读拉取')
   ok('纳管子页 / 详情页都能返回看板；再次点同一张卡会重新只读拉取（不复用旧详情）')
@@ -1973,10 +1988,10 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   // —— 计划不可用：原样展示 host warning，元信息仍可读 ——
   globalThis.fetch = async (url) => {
     calls.push({ url, body: null })
-    if (url === '/dsh-vibe-studio/projects') {
+    if (url === LIST_URL) {
       return responseOf({ parent: '/tmp/vibe-projects', projects: [project], candidates: [], warnings: [] })
     }
-    if (url.startsWith('/dsh-vibe-studio/project?')) {
+    if (url.startsWith(ITEM_URL + '?')) {
       return responseOf({
         ...detailPayload,
         plan: null,
@@ -2018,10 +2033,10 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   }
   let otherOk = false
   globalThis.fetch = async (url) => {
-    if (url === '/dsh-vibe-studio/projects') {
+    if (url === LIST_URL) {
       return responseOf({ parent: '/tmp/vibe-projects', projects: [project, otherProject], candidates: [], warnings: [] })
     }
-    if (url.startsWith('/dsh-vibe-studio/project?')) {
+    if (url.startsWith(ITEM_URL + '?')) {
       if (url.includes(encodeURIComponent(otherProject.path))) {
         if (!otherOk) throw new Error('offline')
         return responseOf(otherDetail)
@@ -2057,6 +2072,22 @@ console.log('21. 项目详情子页（R-12 / v0.13.0）')
   ok('切换到读取失败的项目 → 错误态 + 可刷新 / 重试（不会卡在 loading）；重试成功后显示新项目')
 
   globalThis.fetch = originalFetch
+}
+
+console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')
+{
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const internals = view.__internals
+
+  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'detail', 'home'])
+  ok('projects 能力把四页注册进 kernel（home / create / adopt / detail）')
+
+  internals.registerPage({ id: 'probe-page', render: () => 'probe-render' })
+  internals.setDefaultPage('probe-page')
+  assert.equal(internals.renderPage('unknown-page', {}), 'probe-render')
+  internals.setDefaultPage('home')
+  ok('未知 page id 回退默认页（加能力只注册页面，不改组合根 if/else）')
 }
 
 console.log('')

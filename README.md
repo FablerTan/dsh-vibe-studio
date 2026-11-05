@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **状态：v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）与面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览，详情页不写盘）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
+> **状态：v0.15.0 R-21 内核接缝（kernel + capabilities 纵切、canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId）+ v0.14.0 入口合并（新建项目 / 纳管已有项目 → 一个「新建项目」+ 创建页页头模式切换）与面板左下角设置占位 + v0.13.0 项目详情子页（点卡片看元信息 + 只读补齐差异预览，详情页不写盘）+ v0.12.0 会话交接 + v0.11.x 主页标题 / 副标题文案与 DSH 风格 UI + projectParent 配置入口 + 多模板 + skills 选择 + 主页看板 + 创建子页 + 纳管子页均已落地**（2026-11-04 由 `dsh-project-init` 更名）。
 > host 数据面（5 条路由；`projects` 额外返回**未纳管候选目录** `candidates`、**最近创建 / 纳管**的项目缓存、
 > **可用模板清单** `templates` 与**可用技能目录** `skills`）+ 脚手架引擎（模板 / 计划 / 零覆盖执行 / git / 提交前 hook）
 > + `template.json` 模板元数据与通用变量派生 + **skills 复制 / `.dsh/skills` 相对链接 / 纳管按 B 加强版合并 manifest**
@@ -12,16 +12,16 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > 保存写回 profile 的 `config.projectParent` 并立即生效）
 > + **会话交接**（执行结束由 host 建绑定项目目录的独立会话并投递结构化交接，失败带失败阶段 + 原始 stderr；
 > client 成功后自动跳转到该会话，缺服务时降级并在面板显示原因），
-> 由 `scripts/probe-host.mjs` 的 54 项断言覆盖；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
+> 由 `scripts/probe-host.mjs` 的 61 项断言覆盖（含 canonical / alias 同 handler 的 parity 与 operation 注册表）；模板有 `dsh-plugin` 与 `obsidian-plugin` 两种。client 半身有
 > 左栏「工作台」入口、项目卡片看板（最近处理过的项目带「最近」标记）、
 > **创建子页**（模板下拉 + 技能多选 → 填表 → 计划预览 → 执行日志 / 取消）与
 > **纳管子页**（候选目录 + 技能多选 → 差异预览 → 零覆盖补齐，可选合并 manifest.skills）与
 > **项目详情子页**（点卡片 → manifest 元信息 + 只读补齐差异预览；可刷新、可带路径转纳管），
 > 工作台面板内容区左下角的**设置占位按钮**（点击暂不打开内容），
-> 由 `scripts/probe-client.mjs` 的 94 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转 /
+> 由 `scripts/probe-client.mjs` 的 96 项断言覆盖（含创建 / 纳管 / 模板 / 技能 / 配置卡片 / 交接跳转 /
 > 详情页全流程 / 入口合并与设置占位的假 React 渲染）。
 > client 源码按 MVVM 拆到 `src/client/**`，由零依赖脚本 `scripts/build-client.mjs` 拼装成 `lib/client.js`
-> （随源码提交）。**v0.11.0 起面板 UI 已统一为 DSH 风格**：样式集中在 `src/client/view/theme.js`，
+> （随源码提交）。**v0.11.0 起面板 UI 已统一为 DSH 风格**：样式集中在 `src/client/capabilities/projects/view/theme.js`，
 > 注入一张插件私有样式表（`vibe-*` 类名），颜色 / 圆角 / 字体跟随宿主 `--dsw-*` 设计令牌
 > （浅色 / 深色自动切换），零新增依赖、无行为变化。
 > 结构约束与文档体系沿用 v0.2.x：手写源码在 `src/`，`lib/` 预留构建产物，`docs/` + `AGENTS.md` +
@@ -51,7 +51,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   投递交接，失败时携带失败阶段与原始 stderr 交给会话兜底。**v0.12.0 已落地**（R-11）：执行结束后
   host 自动建会话并投递结构化交接，成功后客户端自动跳转到该会话。
 
-完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）、创建子页（v0.6.0）、纳管子页（v0.7.0）、会话交接（v0.12.0）、项目详情子页（v0.13.0）与入口合并 / 设置占位（v0.14.0）已落地。
+完整设想（含术语与限制）见 [`docs/product-vision.md`](./docs/product-vision.md)；主页看板（v0.5.0）、创建子页（v0.6.0）、纳管子页（v0.7.0）、会话交接（v0.12.0）、项目详情子页（v0.13.0）、入口合并 / 设置占位（v0.14.0）与内核接缝（v0.15.0）已落地。
 
 > **后续多能力（2026-11-05 规划）**：任务看板（R-22，第一个新能力）、外部信息监测 → 提案（R-23）、
 > 素材库与图片加工（R-24）、局域网 / 手机网关（R-25）的边界与解耦方案见
@@ -218,13 +218,14 @@ dsh-vibe-studio/
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
-│   │   ├── controller/   # http.js（信封 / 请求体）· routes.js（5 条路由）· operations.js（operation 层）· session-handover（会话交接适配器）
-│   │   └── model/        # manifest · discover · recent-store（最近项目缓存）· template（含元数据）· template-variables（变量派生）· skills（技能目录）· handover（交接文案）· plan · apply · git · job-table · log-buffer · errors
-│   ├── client/           # client 半身（MVVM 分层，v0.6.0 起）
-│   │   ├── model/        # 纯函数：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 项目详情（只读）· 插件配置表单 · 会话交接 · 任务
-│   │   ├── viewmodel/    # hooks：job-tracker（任务轮询）· useDashboard · useProjectDetail · useCreateWizard · useAdoptWizard
-│   │   ├── view/         # 组件与样式：theme（注入 DSH 令牌样式表，`vibe-*` 类名）· components · dashboard-panel · detail-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
-│   │   └── app.js        # 组合根：页面切换 + 座位注册 + 契约导出
+│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store · config · paths · http · errors
+│   │   └── capabilities/
+│   │       └── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover）+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git）
+│   ├── client/           # client 半身（v0.15.0 起按能力纵切）
+│   │   ├── kernel/       # 插件身份常量 · 信封 / 请求 · 页面注册表
+│   │   ├── capabilities/
+│   │   │   └── projects/ # 项目能力：constants（页面 id / canonical 路径）· model · viewmodel · view · pages（四页注册）
+│   │   └── app.js        # 组合根：座位注册 + 外壳 + 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
@@ -238,13 +239,13 @@ dsh-vibe-studio/
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
 │       └── SKILL.md
-├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（54 / 94 项断言）
+├── scripts/              # check-docs.mjs（文档闸门）+ build-client.mjs（拼装 client）+ 两个探针（61 / 96 项断言）
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
 └── .gitignore
 ```
 
-尚未落地：多能力内核接缝与后续能力（R-21 ~ R-25，见 [`docs/capability-architecture.md`](./docs/capability-architecture.md)）、项目详情页的结构 / 流程可视化（R-12 候选）、
+尚未落地：后续能力（R-22 ~ R-25，内核接缝 R-21 已落地、见提案 0016；规划见 [`docs/capability-architecture.md`](./docs/capability-architecture.md)）、项目详情页的结构 / 流程可视化（R-12 候选）、
 Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
 [`docs/structure.md`](./docs/structure.md) §7）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
@@ -275,6 +276,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.15.0**（2026-11-05）：**R-21 内核接缝（路径 B）**——用户选定路径 B 后按 [0016](docs/changes/0016-capability-kernel-p0.md) 实施：
+  目录改为 **kernel + capabilities 纵切**（host：`src/host/kernel/**` + `src/host/capabilities/projects/**`；
+  client：`src/client/kernel/**` + `src/client/capabilities/projects/**`，页面走 kernel 页面注册表，组合根不再有 if/else 链）；
+  新增 **canonical 路由** `/dsh-vibe-studio/projects/...`（`/projects`、`/projects/item`、`/projects/operations/plan|apply`、
+  `/projects/jobs`、`/projects/jobs/cancel`），**旧 5 条插件级 URL 作 alias 长期保留**；operation 注册表替代 `action/kind` 联合，
+  `jobId` 带能力前缀（`projects:plan-<uuid>`）；按默认不做存储分域 / 配置嵌套 / events·session 空模块（提案 §4.2.5）。
+  **行为零变化**：面板 UI / 数据形状 / 配置 / 存储路径不变。`scripts/probe-host.mjs` 54 → **61** 项（canonical / alias parity、
+  operation 注册表、jobId 前缀），`scripts/probe-client.mjs` 94 → **96** 项（页面注册表），`pnpm check` 全绿。
+  **实机验收需用户重启该 profile 的 GUI 后按提案 §8 走一遍。**
 - **v0.14.0**（2026-11-05）：**入口合并 + 面板左下角设置占位（R-20）**——用户指定「将 新建项目、纳管已有项目
   两个按钮合并为一个 新建项目按钮，然后在左下角加一个设置按钮（暂时只是占位，不添加内容）」，
   并用截图圈定「左下角」= **工作台面板内容区左下角**；按 AGENTS.md §2 第 9 条豁免项直接实施，提案见

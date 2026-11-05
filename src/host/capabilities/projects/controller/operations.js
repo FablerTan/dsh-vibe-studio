@@ -11,7 +11,7 @@
 import { applyPlan } from '../model/apply.js'
 import { createSessionHandover } from './session-handover.js'
 import { assertAbsolutePath, inspectProject, projectCardOf, scanProjects } from '../model/discover.js'
-import { modelError } from '../model/errors.js'
+import { modelError } from '../../../kernel/errors.js'
 import { createGitRunner } from '../model/git.js'
 import { isValidId } from '../model/manifest.js'
 import { buildPlan } from '../model/plan.js'

@@ -9,7 +9,7 @@
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { modelError } from './errors.js'
+import { modelError } from '../../../kernel/errors.js'
 
 /** 项目内 manifest 文件名（建议名落定后随提案确认）。 */
 export const MANIFEST_FILENAME = 'vibe-studio.json'

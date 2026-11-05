@@ -1,0 +1,48 @@
+/**
+ * dsh-vibe-studio — projects 能力（host 侧纵切模块）
+ *
+ * 一个能力只向 kernel 注册一份描述符：
+ *   - id / label / version / requires；
+ *   - routes：canonical operation（路径相对 <routeBase>/<id>）；
+ *   - aliases：搬迁前的插件级 URL（/project、/run、/state、/cancel），与 canonical 同一 handler。
+ * 能力的 controller / model 全在本目录内，互相只经相对路径引用；跨能力一律经 kernel。
+ */
+import { createHandlers } from './controller/handlers.js'
+import { createOperations } from './controller/operations.js'
+
+export const CAPABILITY_ID = 'projects'
+
+/**
+ * @param {{ routeBase: string, config: any, templatesRoot: string, jobs: any, subprocess?: unknown, recentStore?: unknown, sessionControllerOf?: () => unknown }} deps
+ */
+export function createProjectsCapability(deps) {
+  const record = deps !== null && typeof deps === 'object' ? deps : {}
+  const routeBase = typeof record.routeBase === 'string' && record.routeBase !== '' ? record.routeBase : '/dsh-vibe-studio'
+  const operations = createOperations(record)
+  const handlers = createHandlers({ operations })
+
+  return {
+    operations,
+    handlers,
+    descriptor: {
+      id: CAPABILITY_ID,
+      label: '项目',
+      version: 1,
+      requires: ['webServer'],
+      routes: [
+        { id: 'list', method: 'GET', path: '', handler: handlers.list },
+        { id: 'item', method: 'GET', path: '/item', handler: handlers.item },
+        { id: 'plan', method: 'POST', path: '/operations/plan', handler: handlers.plan },
+        { id: 'apply', method: 'POST', path: '/operations/apply', handler: handlers.apply },
+        { id: 'jobState', method: 'GET', path: '/jobs', handler: handlers.jobState },
+        { id: 'cancel', method: 'POST', path: '/jobs/cancel', handler: handlers.cancel },
+      ],
+      aliases: [
+        { method: 'GET', path: routeBase + '/project', operation: 'item', handler: handlers.item },
+        { method: 'POST', path: routeBase + '/run', operation: 'legacyRun', handler: handlers.legacyRun },
+        { method: 'GET', path: routeBase + '/state', operation: 'jobState', handler: handlers.jobState },
+        { method: 'POST', path: routeBase + '/cancel', operation: 'cancel', handler: handlers.cancel },
+      ],
+    },
+  }
+}

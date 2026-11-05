@@ -1,80 +1,38 @@
 /**
  * dsh-vibe-studio — host 半身组合根
  *
- * 本文件只做装配：导出插件契约（name）、按服务就绪时机注册/摘除 HTTP 路由、
- * 注入插件配置。项目、计划、模板、落盘的语义都在 host/model/ 与 host/controller/。
+ * 只做装配：kernel（配置 / 任务 / 存储 / 资产根）+ 注册 projects 能力 + 由 kernel 挂路由。
+ * 业务语义在 capabilities/projects/**（能力纵切），跨能力契约在 host/kernel/**；
+ * 本文件不承载任何业务规则（structure.md §3 组合根一行）。
  *
  * 一个子 fiber，按服务门控：
- *  - ctx.inject(['webServer']) → 注册 5 条 /dsh-vibe-studio/* 路由；缺 webServer 时不注册。
+ *  - ctx.inject(['webServer']) → 注册能力路由（canonical 6 条 + 旧插件级 alias 4 条）；
+ *    缺 webServer 时不注册，插件照常加载。
  *  - subprocess 是**可选**服务（只有 git 步骤需要）：拿不到就降级（任务标 degraded），
  *    不因此不注册路由，也不等待一个可能永远不出现的服务。
  *
  * 永不 crash boot（INV-3）：取不到服务就静默返回；注册失败只记 warn；dispose 幂等。
  */
-import { createRequire } from 'node:module'
-import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { createOperations } from './host/controller/operations.js'
-import { createRoutes } from './host/controller/routes.js'
-import { createJobTable } from './host/model/job-table.js'
-import { createRecentStore } from './host/model/recent-store.js'
-import { templatesRootOf } from './host/model/template.js'
+import { createProjectsCapability } from './host/capabilities/projects/index.js'
+import { createRecentStore } from './host/capabilities/projects/model/recent-store.js'
+import { templatesRootOf } from './host/capabilities/projects/model/template.js'
+import { createCapabilityRegistry } from './host/kernel/capability.js'
+import { configSchemaOf, normalizeConfig } from './host/kernel/config.js'
+import { createJobRunner } from './host/kernel/jobs.js'
+import { mountRoutes } from './host/kernel/routes.js'
+import { createStoragePaths } from './host/kernel/store.js'
 
 /** 插件名 = 目录名 = 包名 = 路由前缀。 */
 export const name = 'dsh-vibe-studio'
 
-/**
- * 宿主自带的 schemastery（DSH 用它校验插件 Config、并把 volatile 字段投影成设置表单）。
- *
- * 用 `createRequire` 软取而不是静态 import：解析不到（或宿主副本过旧、没有 volatile 扩展）时
- * 降级为「不导出 Config」——插件照常工作，只是「插件」页不出现配置表单，绝不因此让 host
- * 半身加载失败（INV-3）。包在 package.json 的 `peerDependencies` 里声明，profile 的模块解析
- * 会把它指向宿主安装里的副本（而不是仓库根的开发副本）。
- */
-function schemasteryOf() {
-  const usable = (value) => value !== null
-    && (typeof value === 'object' || typeof value === 'function')
-    && typeof value.object === 'function'
-  try {
-    const require = createRequire(import.meta.url)
-    const loaded = require('@deepseek-ai/schemastery')
-    if (usable(loaded)) return loaded
-    if (loaded !== null && typeof loaded === 'object' && usable(loaded.default)) return loaded.default
-    return null
-  } catch {
-    return null
-  }
-}
+/** 能力命名空间基址：<ROUTE_BASE>/<capability>/... 是 canonical，旧插件级 URL 由能力声明为 alias。 */
+const ROUTE_BASE = '/dsh-vibe-studio'
 
-/**
- * 插件配置 schema：唯一字段 `projectParent`。
- *
- * `.volatile()` 让它成为「就地生效」的字段（DSH 设置表单只投影 volatile 字段，保存后 Loader
- * 把新值提交到运行中的 fiber，不重挂插件）。`normalizeConfig` 的 getter 每次读取都解析最新值，
- * 因此「插件」页保存后下一次 `/projects` 就按新目录扫描，无需重启 GUI。
- */
-function configSchemaOf() {
-  const z = schemasteryOf()
-  if (z === null) return undefined
-  try {
-    const field = z.string()
-    return z.object({ projectParent: typeof field.volatile === 'function' ? field.volatile() : field })
-  } catch {
-    return undefined
-  }
-}
+/** 当前唯一能力（R-22 起新增能力只需再注册一份描述符）。 */
+const CAPABILITY_ID = 'projects'
 
 /** 插件配置 schema（DSH「插件」页据此生成 `config.projectParent` 表单；取不到时为 undefined）。 */
 export const Config = configSchemaOf()
-
-/**
- * 本机缓存目录（R-15 / D13）：优先 `DSH_HOME`，否则 `~/.dsh`；
- * 缓存写 `storages/<插件名>/recent.json`（与本仓库其他插件一致），不入库、可重建。
- */
-function storageRootOf() {
-  const env = typeof process.env.DSH_HOME === 'string' ? process.env.DSH_HOME.trim() : ''
-  return env === '' ? join(homedir(), '.dsh') : resolve(env)
-}
 
 function warnOf(ctx) {
   return (message, error) => {
@@ -106,40 +64,6 @@ function optionalService(ctx, name) {
     /* 旧版本 / 未提供：按不可用处理 */
   }
   return undefined
-}
-
-/** 读配置值：volatile 字段是 { get() } 引用（Loader 就地提交），普通字段就是值本身。 */
-function configValueOf(value) {
-  if (value !== null && typeof value === 'object' && typeof value.get === 'function') {
-    try {
-      return value.get()
-    } catch {
-      return undefined
-    }
-  }
-  return value
-}
-
-/**
- * 只取本插件认识的配置键；**每次读取都解析最新值**。
- *
- * 返回对象故意用 getter：`projectParent` 在「插件」页保存后由 Loader 提交到运行中的 volatile
- * 引用，operation 层每次请求重新读，立即生效（不重挂插件、不重启 GUI）。
- */
-function normalizeConfig(config) {
-  const record = config !== null && typeof config === 'object' && !Array.isArray(config) ? config : {}
-  return {
-    get projectParent() {
-      let raw
-      try {
-        raw = record.projectParent
-      } catch {
-        return null
-      }
-      const value = configValueOf(raw)
-      return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
-    },
-  }
 }
 
 /**
@@ -178,10 +102,12 @@ export function apply(ctx, config) {
   const pluginConfig = normalizeConfig(config)
   // 配置入口（「插件」页）走 DSH 设置表单：声明本插件自带页面，避免设置服务再自动生成一页。
   configureSettingsPresentation(ctx)
-  const jobs = createJobTable()
+  // kernel：任务命名空间 / 本机存储路径 / 资产根。
+  const jobs = createJobRunner({ capabilityId: CAPABILITY_ID })
+  const storage = createStoragePaths({ pluginName: name })
   const templatesRoot = templatesRootOf()
   // 最近创建 / 纳管项目缓存：只补充发现范围，清单判定仍只看 manifest（INV-10）。
-  const recentStore = createRecentStore({ file: join(storageRootOf(), 'storages', name, 'recent.json') })
+  const recentStore = createRecentStore({ file: storage.pathOf('recent.json') })
   // 会话交接（R-11）：会话服务是可选服务，懒取（宿主服务可能晚于路由注册就绪）。
   // 取不到时 operation 层把交接降级为 delivered=false，任务照常 done / failed（INV-3）。
   const sessionControllerOf = () => optionalService(ctx, 'sessionController')
@@ -197,7 +123,8 @@ export function apply(ctx, config) {
           try {
             // subprocess 是可选依赖：有就交给 git 步骤，没有则引擎降级。
             const subprocess = optionalService(routeCtx, 'subprocess')
-            const operations = createOperations({
+            const capability = createProjectsCapability({
+              routeBase: ROUTE_BASE,
               config: pluginConfig,
               templatesRoot,
               jobs,
@@ -205,13 +132,10 @@ export function apply(ctx, config) {
               recentStore,
               sessionControllerOf,
             })
-            for (const route of createRoutes({ operations })) {
-              try {
-                disposers.push(routeCtx.webServer.register(route))
-              } catch (error) {
-                warn('register route ' + route.path + ' failed', error)
-              }
-            }
+            // 能力只声明描述符；canonical / alias 路由统一由 kernel 生成并挂载。
+            const registry = createCapabilityRegistry({ warn })
+            registry.register(capability.descriptor)
+            disposers.push(...mountRoutes(routeCtx.webServer, { registry, routeBase: ROUTE_BASE, warn }))
           } catch (error) {
             warn('set up routes failed', error)
           }

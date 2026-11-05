@@ -1,5 +1,5 @@
 /**
- * dsh-vibe-studio — client Model：HTTP 信封与错误
+ * dsh-vibe-studio — client kernel：HTTP 信封与错误（各能力共用）
  *
  * client 只经 host 路由通信（INV-2）；所有调用共用同一个信封解析：
  * 成功 = { ok: true, value }，失败 = { ok: false, error: { code, message } }。

@@ -80,7 +80,7 @@ client 成功后自动跳转、失败给按钮、缺服务降级（不改判任�
 同日用户「直接B，其他的按默认」→ **选路径 B 并置 approved**：canonical 路由 `/dsh-vibe-studio/projects/...`
 + operation 注册表（替代 `action/kind` 联合）+ 带能力前缀 `jobId`，**旧 5 条 URL 作长期 alias**；
 按默认值收窄三处（存储分域迁移 / 配置嵌套 section / events·session 空模块均不做，见提案 §4.2.5）。
-**实施需用户明确退出计划模式后开工**。
+**实施需用户明确退出计划模式后开工**；同日按路径 B 实施为 **v0.15.0**（host 61 / client 96 项断言，`pnpm check` 全绿；实机待用户重启 GUI 后按提案 §8 验收）。
 
 ## 命名与索引
 
@@ -105,7 +105,7 @@ client 成功后自动跳转、失败给按钮、缺服务降级（不改判任�
 | [0014](0014-project-detail-page.md) | 项目详情子页（元信息 + 只读补齐差异预览，`R-12`） | **done**（2026-11-05 用户指定「接着做项目详情页吧」，按豁免项选路径 A 并实施 v0.13.0：主页卡片可点 → 详情子页只读展示 manifest 元信息 + 复用 `GET /project` 的 adopt 差异预览；host 零改动、路由仍 5 条、详情页不写盘（写盘仍在纳管子页确认补齐）；client 82 → 90 项 / host 54 项断言；实机步骤见提案 §8） |
 | [0015](0015-merged-entry-and-settings-placeholder.md) | 入口合并（新建项目 / 纳管已有项目）+ 面板左下角设置占位（`R-20`） | **done**（2026-11-05 用户指定「合并两个按钮 + 左下角加设置占位」并用截图圈定位置，按豁免项选路径 A 并实施 v0.14.0：主页 / 空态只留「新建项目」，创建 / 纳管子页页头模式切换互达；工作台面板内容区左下角加「设置」占位按钮（`StudioFrame` 外壳 + 绝对定位，点击不打开内容、不占左栏座位）；host 零改动，client 90 → 94 项断言；实机步骤见提案 §8） |
 
-| [0016](0016-capability-kernel-p0.md) | 多能力内核接缝与能力纵切（`R-21` / P0） | **approved**（2026-11-05 用户选路径 **B** + 其余按默认：一次性落 kernel + canonical 命名空间 + operation 注册表 + 带前缀 jobId，旧 5 条 URL 长期 alias；按默认不做存储迁移 / 配置嵌套 / events·session 空模块；版本 0.15.0；实施待退出计划模式） |
+| [0016](0016-capability-kernel-p0.md) | 多能力内核接缝与能力纵切（`R-21` / P0） | **done**（2026-11-05 实施 v0.15.0：用户选路径 **B** + 其余按默认：一次性落 kernel + canonical 命名空间 + operation 注册表 + 带前缀 jobId，旧 5 条 URL 长期 alias；按默认不做存储迁移 / 配置嵌套 / events·session 空模块；版本 0.15.0；host 61 / client 96 项断言，`pnpm check` 全绿） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

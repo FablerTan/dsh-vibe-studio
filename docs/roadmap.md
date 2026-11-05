@@ -1,7 +1,7 @@
 # 路线图（需求账本）
 
 > 当前版本 0.14.0（以 `package.json` 为准）· 最后更新 2026-11-05 ·
-> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 面板左下角设置占位已落地**
+> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 项目详情子页 + 会话交接 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 面板左下角设置占位 + R-21 内核接缝（kernel + capabilities 纵切）已落地**
 > （目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 详情子页。
 
@@ -114,7 +114,7 @@
 - **2026-11-05 R-21 提案**：用户「写R21提案吧」→ 按 INV-9 写 [提案 0016](changes/0016-capability-kernel-p0.md)
   （P0 内核接缝，路径 A / B / C 对比）；用户「直接B，其他的按默认」→ **选路径 B 并置 approved**：
   一次性落 kernel + canonical 路由 + operation 注册表 + 带前缀 jobId，旧 5 条 URL 长期 alias；
-  存储迁移 / 配置嵌套 / events·session 按默认不做。**实施待用户退出计划模式**。
+  存储迁移 / 配置嵌套 / events·session 按默认不做。**已按路径 B 实施为 v0.15.0**（canonical 6 条 + 旧 alias 4 条、operation 注册表、`jobId = projects:<action>-<uuid>`；host 61 / client 96 项断言，`pnpm check` 全绿；实机待用户重启 GUI 后验收）。
 
 ## 需求池（未开工，按依赖顺序）
 
@@ -140,7 +140,7 @@
 | R-18 主页页标题改为 Vibe Studio       | 主页 `h2.vibe-title` 文案「项目看板」→「Vibe Studio」，与产品名 / 副标题一致；左栏入口仍「工作台」，子页标题不变                                   | R-8              | ✅ 已完成（v0.11.1，纯文案；host 48 / client 78 项断言不变（标题改精确断言）；实机看主页页头即见，见提案 0011 §8）                                          |
 | R-19 主页副标题改为 vibe coding 项目    | 主页 `p.vibe-subtitle` 文案「DSH 插件 / Obsidian 插件项目」→「vibe coding 项目」，页头不把能力窄化成两类模板；模板清单 / 子页文案不变               | R-8              | ✅ 已完成（v0.11.2，纯文案；host 48 / client 78 项断言不变；实机看主页副标题即见，见提案 0012 §8）                                                  |
 | R-20 入口合并 + 面板左下角设置占位       | 主页 / 空态只留「新建项目」；创建 / 纳管子页页头用模式切换互达；工作台面板内容区左下角加「设置」占位按钮（点击不打开内容、不占左栏座位）                                          | R-8 / R-9 / R-10 | ✅ 已完成（v0.14.0；host 零改动 / client 90 → 94 项断言；实机步骤见提案 0015 §8）                                                                  |
-| R-21 内核接缝（capability kernel）   | 能力注册表 / 路由命名空间 / operation 注册表 / job 命名空间 / 分域存储 / 事件 / 会话桥 / 配置聚合；现有代码机械搬入 `capabilities/projects`，行为零变化 | 无 | 执行中（[提案 0016](changes/0016-capability-kernel-p0.md) **approved**：用户选路径 B「一次性完整能力契约」；**P0 前置，已定**） |
+| R-21 内核接缝（capability kernel）   | 能力注册表 / 路由命名空间 / operation 注册表 / job 命名空间 / 分域存储 / 事件 / 会话桥 / 配置聚合；现有代码机械搬入 `capabilities/projects`，行为零变化 | 无 | ✅ 已完成（v0.15.0；[提案 0016](changes/0016-capability-kernel-p0.md) 路径 B：canonical 路由 + 旧 URL alias + operation 注册表 + 带前缀 jobId；host 61 / client 96 项断言） |
 | R-22 任务看板（第一个新能力）           | Task 领域模型（状态组与列解耦）/ 外部来源 upsert 字段 / 活动审计 / 看板 UI / 任务详情 / 与项目·会话·素材 id 关联 | R-21 | 未立项（待提案；**已定为第一个新能力**） |
 | R-23 外部监测 → 提案                | GitHub issues / PR 先行；连接器 / 去重 / 重试 / 投递审计 / 提案与人工确认 / agent 调研 | R-22 | 未立项（待提案） |
 | R-24 素材库与图片加工                | 内容寻址账本 / recipe 缓存 / 后台 job / 加工 seam（client Canvas → host subprocess → 可选 WASM）/ 安全限制 | R-21 | 未立项（待提案） |
@@ -149,7 +149,7 @@
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。
 > 2026-11-05 起 `R-21 ~ R-25` 已登记但均未立项；阶段划分与拆分阈值见 [capability-architecture.md](capability-architecture.md) §6，
-> 其中 `R-21` 是 `R-22 ~ R-25` 的前置（提案 [0016](changes/0016-capability-kernel-p0.md) approved，路径 B），`R-22` 已定为第一个新能力。
+> 其中 `R-21` 是 `R-22 ~ R-25` 的前置（提案 [0016](changes/0016-capability-kernel-p0.md) done，v0.15.0），`R-22` 已定为第一个新能力。
 > 2026-11-04 产品愿景确立后重排了需求池（三页结构 + 内容资产前置）：`R-1` 暂缓保留，
 > 新能力自 `R-2` 起编号；首个切片（R-2 / R-5 / R-6 / R-7）已按
 > [提案 0002](changes/0002-project-anchor-and-scaffold-engine.md) 路径 A 实施（v0.4.0），

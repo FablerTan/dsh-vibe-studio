@@ -95,26 +95,27 @@ function StudioPanel() {
 
   const templates = data === null || data.templates === undefined ? [] : data.templates
   const skills = data === null || data.skills === undefined ? [] : data.skills
-  // v0.14.0 入口合并：主页只剩「新建项目」，创建 / 纳管子页的页头模式切换里互相可达。
-  let content
-  if (page === PAGE_CREATE) {
-    content = h(CreatePanel, { wizard, onBack: goHome, onAdopt: goAdopt, templates, skills })
-  } else if (page === PAGE_ADOPT) {
-    content = h(AdoptPanel, {
-      wizard: adopt,
-      candidates: data === null || data.candidates === undefined ? [] : data.candidates,
-      templates,
-      skills,
-      configuredParent,
-      onRescan: reload,
-      onCreate: goCreate,
-      onBack: goHome,
-    })
-  } else if (page === PAGE_DETAIL) {
-    content = h(DetailPanel, { detail: projectDetail, templates, onBack: goHome, onAdopt: goAdoptFor })
-  } else {
-    content = h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openProject })
+  // v0.15.0（R-21）：页面渲染走 kernel 页面注册表——projects 能力在 pages.js 注册自己的四页，
+  // 这里只组装一次 props（hooks 必须在壳里调用），加能力不再改组合根的 if/else 链。
+  const pageProps = {
+    dashboard,
+    notice: homeNotice,
+    detail: projectDetail,
+    wizard,
+    adopt,
+    candidates: data === null || data.candidates === undefined ? [] : data.candidates,
+    templates,
+    skills,
+    configuredParent,
+    onOpen: openProject,
+    onCreate: goCreate,
+    onAdopt: goAdopt,
+    onBack: goHome,
+    onRescan: reload,
+    onAdoptFor: goAdoptFor,
   }
+  const content = renderPage(page, pageProps)
+    ?? h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openProject })
   return h(StudioFrame, null, content)
 }
 
@@ -306,6 +307,11 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     PAGE_CREATE,
     PAGE_ADOPT,
     PAGE_DETAIL,
+    // client kernel 页面注册表（R-21）：能力注册 / 渲染 / 默认页
+    registerPage,
+    setDefaultPage,
+    renderPage,
+    pageIds,
     panelLabel,
     stateMeta,
     apiUrl,

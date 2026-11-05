@@ -3,7 +3,8 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 版本基线：v0.14.0（2026-11-05，入口合并 + 面板左下角设置占位）；
+> 版本基线：v0.15.0（2026-11-05，R-21 内核接缝：host `kernel/` + `capabilities/projects`、client `kernel/` +
+> 页面注册表、canonical 路由与旧 URL alias）；
 > v0.8.0 起 `src/assets/templates/<id>/` 可带 `template.json` 元数据（引擎读取、不安装进项目，D18），
 > 已落地 `dsh-plugin` 与 `obsidian-plugin` 两个模板；v0.9.0 起 `src/assets/skills/` 提供可复制技能包与
 > `catalog.json`，引擎按模板落点复制并（Obsidian）建 `.dsh/skills` 相对链接（D19）；v0.10.0 起 host 导出
@@ -18,6 +19,11 @@
 > 只消费既有只读 `GET /project?path=`（host 零改动、路由仍 5 条、详情页不写盘，D24）；
 > v0.14.0 起主页 / 空态只留一个「新建项目」入口（`view/components.js` 的 `PageSwitch` 连接创建 / 纳管子页），
 > 工作台面板内容区左下角挂「设置」占位按钮（`StudioFrame` 外壳 + `PanelSettingsButton` 绝对定位，纯占位、不打开内容，D25）。
+> **v0.15.0（R-21 / 路径 B）把目录改成「kernel + capabilities」**：host 侧新增
+> `host/kernel/`（能力注册表 / operation 注册表 / 路由挂载 / 任务命名空间 / 分域路径 / 配置聚合 / 资产根 / 信封 / 错误）
+> 与 `host/capabilities/projects/{controller,model}`；client 侧新增 `client/kernel/`（身份常量 / 信封 / 页面注册表）
+> 与 `client/capabilities/projects/{model,viewmodel,view,pages}`；canonical 路由为 `/dsh-vibe-studio/projects/...`，
+> 旧 5 条插件级 URL 作为 alias 长期保留（§7 第 5 步）。
 > 2026-11-04：新增内容资产目录 `src/assets/`（模板与技能包随插件分发，D12）；
 > 同日 `src/host/{controller,model}` 从"预留"变为已建；v0.5.0 主页看板（R-8）曾以 `src/client.js`
 > 单文件过渡态落地；**v0.6.0（R-9 创建子页）触发 §7 第 2.1 条的拆分条件，已迁到 `src/client/**`
@@ -49,14 +55,15 @@ dsh-vibe-studio/
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
 │   │   │   └── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
 │   │   └── skills/       # v0.9.0 已落地：可复制技能包 <skill-id>/ + catalog.json（按模板落点复制）
-│   ├── host/             # 已建（v0.4.0）：数据面 + 脚手架引擎
-│   │   ├── controller/   # C：http.js（信封/请求体）· routes.js（5 条路由）· operations.js（operation 层）· session-handover（交接适配器）
-│   │   └── model/        # M：manifest · discover（含未纳管候选）· recent-store（最近项目缓存）· template（含元数据）· template-variables · skills（技能目录 / 展开）· handover（交接文案）· plan · apply · git · job-table · log-buffer · errors
-│   └── client/           # client 半身（v0.6.0 起，MVVM 分层；由 scripts/build-client.mjs 拼装）
-│       ├── model/        # M：常量 · 信封 / 错误 · 项目清单（含候选）· 计划预览 · 创建表单 · 纳管表单 · 项目详情（只读）· 插件配置表单 · 会话交接 · 任务
-│       ├── viewmodel/    # VM：job-tracker（任务轮询）· useDashboard（主页）· useProjectDetail（详情）· useCreateWizard · useAdoptWizard
-│       ├── view/         # V：theme（注入 DSH 令牌样式表 + vibe-* 类名）· components（含 PageSwitch / PanelSettingsButton）· dashboard-panel · detail-panel · create-panel · adopt-panel · settings-card（「插件」页配置卡片）
-│       └── app.js        # 组合根：页面切换 + 座位注册（main / sidebar.panellist）+ 面板外壳（StudioFrame）+ 契约导出
+│   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
+│   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors
+│   │   └── capabilities/
+│   │       └── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover）+ model（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git）
+│   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；由 scripts/build-client.mjs 拼装）
+│       ├── kernel/       # 插件身份常量（PANEL_KEY / ROUTE_BASE / 配置命名空间）· api（信封 / 请求）· pages（页面注册表）
+│       ├── capabilities/
+│       │   └── projects/ # 项目能力：constants（页面 id / canonical 路径）· model · viewmodel · view · pages（四页注册进 kernel）
+│       └── app.js        # 组合根：座位注册（main / sidebar.panellist）+ 面板外壳（StudioFrame）+ 页面注册表渲染 + 契约导出
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定（新增文档必须在此登记）
@@ -97,14 +104,17 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | View | React 组件、样式、可访问性 | 业务逻辑、网络请求、直接读写宿主服务 |
 | Controller（host） | 工具 schema、入参校验、错误信封、调用 Model | 把脚手架细节写进工具定义、把业务逻辑塞进 `execute` |
 | 组合根 | 插件契约（`name` / `apply`）、注册与销毁、依赖装配 | 承载任何业务逻辑 |
+| kernel（host / client） | 跨能力契约：能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表 | import 任何 `capabilities/**`；写业务规则 |
 
 - **落位四问**：与 UI 无关且可单测 → Model；描述界面呈现态 / 用户能做什么 → ViewModel；
   只负责画出来 → View；模型可见的工具入口 / 校验 / 错误信封 → host Controller；启动装配 → 组合根。
 - **依赖单向**，禁止逆向 import；层间只经显式导出通信，不 import 别人的内部私有模块。
+- **能力纵切（v0.15.0 起）**：`capabilities/<id>` 只依赖 `kernel` 与宿主服务；能力之间零 import，
+  跨能力只经 kernel 注册表 / 事件。加能力 = 新目录 + 向 kernel 注册一份描述符（不改其他能力、不改组合根的 if/else）。
 - **v0.6.0 起强制分层**：client 已有主页 + 创建子页（R-9）+ 纳管子页（R-10）+ 项目详情子页（R-12）四个界面
   （R-9 触发 §7 第 2.1 条的拆分条件），不再有单文件过渡态；新增视图 / 状态一律按上表落位到 `src/client/**`，并登记到
   `scripts/build-client.mjs` 的 `SOURCES`（漏登记会让新文件静默丢出产物，构建器会直接报错）。
-  Model 不碰 React（`grep -rn "react" src/client/model/` 应为空），View 不取数、不发请求。
+  Model 不碰 React（`grep -rn "react" src/client/capabilities/**/model/` 应为空），View 不取数、不发请求。
 
 ## 4. 目录职责约定（速查）
 
@@ -112,6 +122,8 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 |---|---|---|
 | `src/` | 全部手写源码 | 唯一源码位置；不生成产物；不出现构建中间物 |
 | `src/assets/` | 内容资产：模板 / 技能包 | **不是代码**：只放模板与技能文本，不放 JS；随源码提交并通过 `files` 分发；校验逻辑不写在这里（INV-1 单一源在引擎）。模板目录可带 `template.json` 元数据（引擎读取、**不安装**进项目，D18）；技能来源目录带 `catalog.json`（名称 / 说明从各 `SKILL.md` frontmatter 读，D19） |
+| `src/host/kernel/`、`src/client/kernel/` | 跨能力契约层 | 只放能力无关的机制（能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表）；不 import 任何 `capabilities/**` |
+| `src/host/capabilities/`、`src/client/capabilities/` | 能力纵切模块 | 一个能力一个目录（`<id>/`）；能力之间零 import、只经 kernel；新增能力 = 新目录 + 注册描述符 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
 | `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`，提案状态只写 `changes/` |
 | `.agents/skills/` | 项目技能 | 一技能一目录 + `SKILL.md`（frontmatter 含 `name` / `description` / `whenToUse`）；技能只放工作约定，不承载实现；新增技能同步 AGENTS.md 目录地图与 README 结构 |
@@ -153,12 +165,15 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 3. **client 需要 JSX / TS 时**：把 `src/client/**` 迁为 TSX，补 `vite.config.ts`、`tsconfig.json`、
    `scripts/wrap-client.mjs`；产物路径不变（`lib/client.js`），`exports` 与 `GENERATED` 无需再改。
 4. **host 需要构建时**（可选）：`main` 改指 `lib/index.js`，产物同样提交。
+5. **v0.15.0 已落地（R-21 / 路径 B，2026-11-05）**：host 从 `src/host/{controller,model}` 改为 `src/host/kernel` + `src/host/capabilities/projects/{controller,model}`；
+   client 从 `src/client/{model,viewmodel,view}` 改为 `src/client/kernel` + `src/client/capabilities/projects/{model,viewmodel,view}` + `pages.js`；
+   canonical 路由 `/dsh-vibe-studio/projects/...`（旧 5 条插件级 URL 作 alias 长期保留），operation 注册表替代 `action / kind` 联合，jobId 带能力前缀；
+   **后续新增能力照此加目录 + 注册描述符，不再搬目录。** P0 提案：[0016](changes/0016-capability-kernel-p0.md)（done）。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 
-> 多能力目标布局（`kernel` + `capabilities`）是 [capability-architecture.md](capability-architecture.md) 的规划稿；
-> P0 提案 = [0016](changes/0016-capability-kernel-p0.md)（**approved，路径 B**）；实施前**先回写本文件 §2 / §3 / §7**，
-> 再动代码，避免两份结构口径。
+> 多能力目标布局（`kernel` + `capabilities`）的结论来自 [capability-architecture.md](capability-architecture.md)；
+> P0 已按 [0016](changes/0016-capability-kernel-p0.md) 的路径 B 落地（v0.15.0），本文件 §2 即当前实际布局。
 
 ## 8. 自检
 
@@ -168,4 +183,9 @@ node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/cli
 node scripts/build-client.mjs --check   # 产物与源码必须一致
 node scripts/probe-client.mjs     # 只跑 client 探针（假 ModuleLoader / 假 React / 假 slots；不渲染真实 DOM、零联网）
 node scripts/check-docs.mjs --allow     # 确属纯代码微调时显式豁免（commit message 写理由）
+
+# 结构抽查（有输出即违反 §3 依赖方向 / 纵切纪律，需修）
+ls src/host                        # 只应有 kernel/ 与 capabilities/
+ls src/client                      # 只应有 kernel/、capabilities/ 与 app.js
+grep -rn "react" src/client/capabilities/*/model/    # 应为空：Model 不碰 React
 ```

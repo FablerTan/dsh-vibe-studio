@@ -58,12 +58,16 @@ function appendLines(current, incoming) {
   return merged.length > LOG_MAX_LINES ? merged.slice(merged.length - LOG_MAX_LINES) : merged
 }
 
-/** 起任务：POST /run { action, kind, input } → { jobId }（202）。 */
+/**
+ * 起任务：canonical 路径由 action 决定（POST /projects/operations/plan|apply → { jobId }，202）。
+ * 请求体不再带 action（由路径表达）；旧插件级 /run 只是 host 的 alias，client 不调。
+ */
 async function startRun(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}
-  const value = await requestEnvelope('/run', {
+  const path = asString(settings.action) === 'apply' ? PROJECTS_PATHS.apply : PROJECTS_PATHS.plan
+  const value = await requestEnvelope(path, {
     method: 'POST',
-    body: { action: settings.action, kind: settings.kind, input: settings.input },
+    body: { kind: settings.kind, input: settings.input },
     fetchImpl: settings.fetchImpl,
     signal: settings.signal,
     failureMessage: '无法启动任务。',
@@ -74,13 +78,13 @@ async function startRun(options) {
   return { jobId }
 }
 
-/** 轮询任务状态与增量日志：GET /state?job=&since=。 */
+/** 轮询任务状态与增量日志：GET /projects/jobs?job=&since=。 */
 async function fetchJobState(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}
   const jobId = asString(settings.jobId)
   if (jobId === '') throw apiErrorOf('缺少 jobId，无法查询任务状态。', 'INVALID_INPUT')
   const since = typeof settings.since === 'number' && settings.since > 0 ? settings.since : 0
-  const value = await requestEnvelope('/state?job=' + encodeURIComponent(jobId) + '&since=' + String(since), {
+  const value = await requestEnvelope(PROJECTS_PATHS.jobs + '?job=' + encodeURIComponent(jobId) + '&since=' + String(since), {
     method: 'GET',
     fetchImpl: settings.fetchImpl,
     signal: settings.signal,
@@ -94,7 +98,7 @@ async function requestCancel(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}
   const jobId = asString(settings.jobId)
   if (jobId === '') return { jobId: '', status: '' }
-  const value = await requestEnvelope('/cancel', {
+  const value = await requestEnvelope(PROJECTS_PATHS.cancel, {
     method: 'POST',
     body: { jobId },
     fetchImpl: settings.fetchImpl,

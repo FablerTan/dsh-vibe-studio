@@ -1,9 +1,8 @@
 # 多能力架构规划 — dsh-vibe-studio
 
 > 状态：**规划稿**（2026-11-05 用户确认：先落架构文档，**第一个新能力 = 任务看板**）。
-> P0 提案：[changes/0016-capability-kernel-p0.md](changes/0016-capability-kernel-p0.md)（**approved**，用户选路径 B：
-> 一次性落 canonical 命名空间 + operation 注册表 + 带前缀 jobId，旧 URL 作 alias）；实施前先回写
-> [structure.md](structure.md)，本文只作规划依据。
+> P0 已按 [changes/0016](changes/0016-capability-kernel-p0.md)（路径 B）落地为 **v0.15.0**：kernel + capabilities 纵切、
+> canonical 路由 + 旧 URL alias、operation 注册表、带前缀 jobId；当前实际布局以 [structure.md](structure.md) 为准。
 > 本文只回答「能力怎么切、内核给什么契约、什么时候拆包、按什么顺序推进」，不写实现细节；
 > **不改变** [mainline.md](mainline.md) 的 INV / 决策登记。目录布局的单一来源仍是 [structure.md](structure.md)——
 > 本文的目标结构是候选，P0 提案获批后**先回写 structure.md，再改代码**。需求状态只在 [roadmap.md](roadmap.md) 维护。
@@ -135,7 +134,7 @@ src/
 └── assets/                        # 模板 / 技能等内容资产
 ```
 
-> 这是**目标候选**，不是本轮改动的目录。P0 提案获批后先更新 [structure.md](structure.md)，再按提案机械迁移。
+> 这是**目标结构**；v0.15.0 已按提案 0016 落地，实际布局以 [structure.md](structure.md) 为准。
 
 ### 2.1 能力契约（CapabilityDescriptor）
 
@@ -252,7 +251,7 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 
 | 阶段 | 内容 | 验收 |
 |---|---|---|
-| **P0**（R-21） | 抽 `kernel/`，把现有代码机械包成 `capabilities/projects`；5 条路由 / URL / 数据形状 / client 行为全部不变；探针按能力重组。**提案：[0016](changes/0016-capability-kernel-p0.md)（approved，路径 B）** | 行为零变化、`pnpm check` 全绿、旧 URL 全部可用 |
+| **P0**（R-21） | 抽 `kernel/`，把现有代码机械包成 `capabilities/projects`；5 条路由 / URL / 数据形状 / client 行为全部不变；探针按能力重组。**提案：[0016](changes/0016-capability-kernel-p0.md)（done，v0.15.0）** | 已完成：canonical 6 条 + 旧 alias 4 条可用、`pnpm check` 全绿（host 61 / client 96 项断言） |
 | **P1**（R-22） | 任务看板（第一个新能力）：领域模型 / 存储 / API / UI / 活动审计 | 看板闭环 + 幂等 / 冲突 / 禁用态探针 |
 | **P2**（R-23） | 外部监测 → 提案 → 确认（GitHub 先行） | 去重 / 重试 / 审计 / 人工确认 / 失败降级 |
 | **P3**（R-24） | 素材库 + 图片加工（账本 / recipe / job / 子进程 adapter） | 原图保留、缓存正确、安全限制、能力探测降级 |

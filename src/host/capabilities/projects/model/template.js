@@ -12,18 +12,18 @@
  */
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { modelError } from './errors.js'
+import { assetsRootOf } from '../../../kernel/paths.js'
+import { modelError } from '../../../kernel/errors.js'
 
 /** 模板元数据文件名（只在模板根；不写进目标项目）。 */
 export const TEMPLATE_META_FILENAME = 'template.json'
 
 /**
- * 模板根目录。**始终相对本模块解析**（src/host/model 到 src/assets/templates），
- * 因此调用方传什么 URL 都不影响结果——避免 index.js 用自己的 URL 算出仓库外的路径。
+ * 模板根目录。**始终相对资产根解析**（kernel/paths 的 assetsRootOf），
+ * 能力目录挪动不影响结果，也避免 index.js 用自己的 URL 算出仓库外的路径。
  */
 export function templatesRootOf() {
-  return fileURLToPath(new URL('../../assets/templates/', import.meta.url))
+  return join(assetsRootOf(), 'templates')
 }
 
 /**

@@ -1,0 +1,40 @@
+/**
+ * dsh-vibe-studio — client kernel：插件身份与配置命名空间
+ *
+ * 这里只放**插件级**常量（面板 key / 排序 / 路由基址 / 配置命名空间）。
+ * 页面 id 与能力的 operation 路径属于具体能力，放在 capabilities/<id>/constants.js，
+ * 避免多个能力共用一份「页面 / 路由」大常量表。
+ */
+
+/** 主面板 key = 左栏入口 id（两处必须相等，宿主靠它把图标与面板连起来）。 */
+const PANEL_KEY = 'vibe-studio'
+
+/** 左栏入口排序（shipped 全局面板之间给一个靠前但留余量的位置）。 */
+const PANEL_ORDER = 30
+
+/** host 路由前缀 = 插件名（capability-architecture §3：canonical = <base>/<capability>/...）。 */
+const ROUTE_BASE = '/dsh-vibe-studio'
+
+/** 配置命名空间 = profile 里本插件的行 id（cordis.patch.yml 的 insert.id = 包名 = bundle 包名）。 */
+const CONFIG_NAMESPACE = 'dsh-vibe-studio'
+
+/** 「插件」页里本 bundle 的配置座位（keyed，key = bundle 包名）。 */
+const CONFIG_SLOT = 'plugins.bundle.config'
+
+/** 配置字段名（与 host Config schema 一一对应）。 */
+const CONFIG_FIELD = 'projectParent'
+
+/** 左栏入口显示名（宿主用它做可见文字 / 无障碍名 / 收起态提示）。 */
+function panelLabel() {
+  return '工作台'
+}
+
+/** 相对路由基址的地址（旧插件级 URL 也用这个拼，但新代码一律走 capabilityUrl）。 */
+function apiUrl(path) {
+  return ROUTE_BASE + path
+}
+
+/** 能力命名空间地址：<base>/<capabilityId><path>。 */
+function capabilityUrl(capabilityId, path) {
+  return ROUTE_BASE + '/' + capabilityId + (typeof path === 'string' ? path : '')
+}

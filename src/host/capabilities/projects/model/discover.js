@@ -7,7 +7,7 @@
  */
 import { readdir, stat } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
-import { modelError } from './errors.js'
+import { modelError } from '../../../kernel/errors.js'
 import { readManifest } from './manifest.js'
 
 /**

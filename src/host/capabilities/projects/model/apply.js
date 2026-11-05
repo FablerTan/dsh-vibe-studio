@@ -9,7 +9,7 @@
  */
 import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { modelError } from './errors.js'
+import { modelError } from '../../../kernel/errors.js'
 import { installPreCommitHook } from './git.js'
 import { writeManifest, writeManifestForce } from './manifest.js'
 
