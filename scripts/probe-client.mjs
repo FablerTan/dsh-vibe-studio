@@ -24,8 +24,9 @@
  * 18. 没配扫描目录时主页仍显示最近创建 / 纳管的项目（带说明，不落回空态）；
  * 19. 「插件」页配置入口（config.projectParent）；
  * 20. 会话交接（R-11）；
- * 21. 项目工作台（R-28，原 R-12 详情子页）：v0.19.1 起单页（状态 + 事实 + 待办 + 差异入口，无页内 tab）、
- *     差异改由按钮进只读子页、状态库空 / 坏降级、技能补齐预填、刷新 / 转纳管、失败与计划不可用降级。
+ * 21. 项目工作台（R-28，原 R-12 详情子页）：v0.19.1 起单页（状态 + 事实 + 待办，无页内 tab）、
+ *     v0.19.2 起补齐差异移入「设置」按钮打开的设置页、状态库空 / 坏降级、技能补齐预填、
+ *     刷新 / 转纳管、失败与计划不可用降级。
  * 22. 入口合并（R-20）：主页只剩「新建项目」，创建 / 纳管页头用模式切换互达；面板左下角「设置」占位。
  * 23. 能力导航与任务看板（R-22 / v0.16.0）：项目 / 任务导航切换、5 列分组、筛选、新建 / 移动 /
  *     冲突重拉 / 删除恢复、详情抽屉、错误码文案、model 纯函数与请求形状。
@@ -829,7 +830,7 @@ console.log('11. 渲染主页')
     const settingsButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined)
     assert.ok(settingsButton !== undefined, '主页缺少面板左下角的设置占位按钮')
     assert.equal(textOf(flatten(settingsButton.children)), '设置')
-    ok('面板左下角常驻「设置」占位按钮（内容区之外的定位层，不混进页头按钮）')
+    ok('面板左下角常驻「设置」入口（内容区之外的定位层，不混进页头按钮；v0.19.2 起打开设置页）')
 
     const createButton = buttonByLabel(nodes, '新建项目')
     assert.equal(typeof createButton.props.onClick, 'function')
@@ -1912,7 +1913,7 @@ console.log('20. 会话交接（R-11 / v0.12.0）')
   globalThis.fetch = originalFetch
 }
 
-console.log('21. 项目工作台（R-28 / v0.19.1 单页 + 差异子页）')
+console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入设置页）')
 {
   // —— Model：manifest / 状态库 / 待办 / 新鲜度 / 待办文案 / 技能声明判定 / 差异摘要 ——
   assert.equal(internals.PAGE_WORKSPACE, 'workspace')
