@@ -15,6 +15,7 @@
 | [structure.md](structure.md) | 项目结构：目录职责、分层与单向依赖（MVVM / MVC）、产物边界、迁移路线（**架构口径的唯一来源**） |
 | [product-vision.md](product-vision.md) | **产品愿景（初步设想，可删减）**：四页结构（主页 / 创建 / 纳管 / 详情）、执行模型、数据锚点、术语与限制 |
 | [capability-architecture.md](capability-architecture.md) | **多能力架构规划**：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿；第一个新能力 = 任务看板，落地前按 INV-9 写提案） |
+| [dev-loop-skills.md](dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的分工边界、功能台账 `schema: 1`、事实归属与退役、闸门升级清单；A 阶段已落地，B 阶段 = `R-29` |
 | [../AGENTS.md](../AGENTS.md) | 入口与硬性纪律：各目录用途、文档在哪、验收命令（动手前必读） |
 
 > 结构图：当前以 [structure.md](structure.md) §2 的目录树与 §3 的依赖方向为准，**不另维护图形文件**；
@@ -47,6 +48,8 @@
 | 想知道插件最终长什么样 | [product-vision.md](product-vision.md)（初步设想）→ [roadmap.md](roadmap.md) 看落到哪一步 |
 | 想知道后续能力怎么规划、什么时候拆包 | [capability-architecture.md](capability-architecture.md) → [roadmap.md](roadmap.md) |
 | 要改运行行为（功能 / BUG / 优化） | [roadmap.md](roadmap.md) 登记 → [changes/template.md](changes/template.md) 写提案 |
+| 要落一个功能（先判断能不能复用） | [dev-loop-skills.md](dev-loop-skills.md) §5 → [../.agents/skills/vibe-studio-modules/SKILL.md](../.agents/skills/vibe-studio-modules/SKILL.md) → [structure.md](structure.md) §3 落位 |
+| 提交前收尾（断言 / 闸门 / 文档归属） | [dev-loop-skills.md](dev-loop-skills.md) §4 / §6 → [../.agents/skills/vibe-studio-ship/SKILL.md](../.agents/skills/vibe-studio-ship/SKILL.md)、[../.agents/skills/vibe-studio-docs/SKILL.md](../.agents/skills/vibe-studio-docs/SKILL.md) |
 | 进入计划模式（只讨论 / 调研 / 写文档，不写实现） | [../.agents/skills/vibe-studio-plan/SKILL.md](../.agents/skills/vibe-studio-plan/SKILL.md) |
 | 验收 / 提交前 | [AGENTS.md](../AGENTS.md) §3（`pnpm check` 与结构抽查） |
 | 查版本变化 | 根 [README.md](../README.md)「版本历史」 |

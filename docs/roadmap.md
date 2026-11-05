@@ -14,7 +14,9 @@
 - **已完成（工程底座，无功能）**：v0.1.0 bundle 装配面 + host / client 空入口；
   v0.2.0 结构约束（`src/` / `lib/` 分离、`docs/structure.md`、`AGENTS.md`、`pnpm check`）；
   v0.2.1 文档体系（本目录）；v0.3.0 更名 `dsh-vibe-studio`（定位扩为 vibe coding 工作台，初始化是首个能力）；
-  v0.3.1 计划模式技能（`.agents/skills/vibe-studio-plan/`：只讨论 / 调研 / 写文档，不写实现）——工程底座，非需求。
+  v0.3.1 计划模式技能（`.agents/skills/vibe-studio-plan/`：只讨论 / 调研 / 写文档，不写实现）；
+  2026-11-05 开发循环三技能（`.agents/skills/vibe-studio-{modules,ship,docs}/`：复用判断 / 收尾 / 文档归属，
+  设计稿 [dev-loop-skills.md](dev-loop-skills.md)，D31）——工程底座，非需求，不占版本号。
 - **v0.4.0 地基（提案 0002，路径 A）**：host 5 条路由（`projects` / `project` / `run` / `state` /
   `cancel`）、项目锚点 `vibe-studio.json` 与发现、模板渲染与计划摘要、零覆盖执行与幂等、
   git init 与提交前 hook（缺 `subprocess` 降级）、DSH 插件模板；`scripts/probe-host.mjs`
@@ -165,6 +167,7 @@
 | R-26 任务自动派单与复核回流               | host 调度器（事件 + 轮询双通道）/ 就绪队列 / 并发上限（默认 3）/ 同项目互斥 / 自动转待复核 / 手动派单 / 看板派单条与暂停 / 会话桥提升到 kernel                  | R-22             | ✅ 已完成（v0.17.0；[0020](changes/0020-task-auto-dispatch.md) 路径 A + 默认值；host 73 → 88 / client 124 → 138 项断言；实机待重启 GUI 后按提案 §8.4 验收）                                                                                                                                 |
 | R-27 任务独立左栏入口 | 任务页从工作台壳内搬出：左栏两个 `sidebar.panellist` 入口（`vibe-studio` / `vibe-studio-tasks`）+ 两个 `main` 面板；工作台只保留项目页面、移除壳内能力导航；任务看板内容与 host 契约不变 | R-21 / R-22 | ✅ 已完成（v0.18.0；[提案 0021](changes/0021-task-panel-sidebar.md) 路径 A + 默认值；client 138 → 139 项断言；host 88 项不变；实机待重启 GUI 后按提案 §8 验收） |
 | R-28 项目工作台 | 项目详情升级为工作台：概览（AI 状态库 + 插件事实）/ 待办（任务 + 差异 + 决策）/ 差异子页；状态库 `.vibe-studio/status.json` + `project-status` 技能；任务看板不在该面板 | R-27 / R-12 / R-26 | ✅ 已完成（v0.19.0；[提案 0022](changes/0022-project-workspace.md) 路径 A + 默认值；v0.19.1 按 [0023](changes/0023-workspace-single-page.md) 改为单页 + 差异子页（去掉页内 tab）、v0.19.2 按 [0024](changes/0024-settings-page-diff.md) 把差异移入设置页；host 88 → 96 / client 139 → 145 项断言；实机待重启 GUI 后按提案 §8 验收） |
+| R-29 项目功能台账（B 阶段） | 把功能台账做成**随项目走的内容资产**：项目内 `.vibe-studio/modules.json`（`schema: 1`）+ 技能 `project-modules` 维护、**插件只读**；工作台新增页面渲染项目功能图；沿用 D30 的「AI 维护 / 插件只读」与 D16 / D20 / D24 的「读面增量、不新增路由」 | R-21 / R-28 | 未立项（待提案；A 阶段「本仓库自用」已落地，见 [dev-loop-skills.md](dev-loop-skills.md) §9） |
 
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。
