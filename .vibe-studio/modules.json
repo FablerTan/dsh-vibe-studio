@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 19,
-  "updatedAt": "2026-11-06T13:57:19+08:00",
+  "revision": 20,
+  "updatedAt": "2026-11-06T16:28:27+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -885,7 +885,7 @@
         "modulesSummaryOf",
         "modulesDependentsOf"
       ],
-      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能安装状态只看 host 的 skillsState 扫描结论，不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail；待办文案的去处提示必须指向当前实际页面（差异待办 → 设置页，v0.24.1），不写已删掉的 tab；待办展示口径随 host 增量字段走（backlog 徽标「待办」、`counts.todo` / `hidden` 白名单带出，v0.25.0 / R-33），不在 client 重算排序或截断；**mcp 字段同样是白名单**（v0.26.0 / R-34：host 的 `mcp` 增量字段必须在 `normalizeProjectDetail` 挑出来，否则设置页区块永远显示不可用）; **待办只收 `kind:'task'`（v0.27.0 / R-35：旧 host 多给的 decision / diff 条目直接丢弃），counts 收窄为 todo / review / ready**",
+      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能安装状态只看 host 的 skillsState 扫描结论，不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail；待办文案的去处提示必须指向当前实际页面（v0.24.1），不写已删掉的 tab；待办展示口径随 host 增量字段走（backlog 徽标「待办」、`counts.todo` / `hidden` 白名单带出，v0.25.0 / R-33），不在 client 重算排序或截断；**mcp 字段同样是白名单**（v0.26.0 / R-34：host 的 `mcp` 增量字段必须在 `normalizeProjectDetail` 挑出来，否则设置页区块永远显示不可用）；**待办只收 `kind:'task'`（v0.27.0 / R-35：旧 host 多给的 decision / diff 条目直接丢弃），counts 收窄为 todo / review / ready**",
       "constraints": [
         "INV-1",
         "INV-2"
