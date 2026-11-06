@@ -1,8 +1,8 @@
 # forge 套装接入调研 — dsh-vibe-studio
 
-> 状态：**调研稿**（2026-11-06，计划模式产出）。本文只回答「`@deepseek-ai/dsh-experimental-forge-bundle`
-> 是什么、接到本插件代价多大、三条路径怎么选」，**不登记需求、不写提案、不改任何实现**；
-> 方向选定后再按 INV-9 登记 `R-<n>` 与提案。
+> 状态：**调研稿**（2026-11-06，计划模式产出）。本文回答「`@deepseek-ai/dsh-experimental-forge-bundle`
+> 是什么、接到本插件代价多大、三条路径怎么选」；结论已转成 [提案 0032](changes/0032-forge-integration.md)
+> （`R-32`，状态 `draft`，用户 2026-11-06 明确「暂时还不做」）。本文只解释与取证，**不承载需求状态、不写实现**。
 > 事实来源：DSH 源码检出 `packages/experimental/**`（只读）+ 本机运行中的 desktop profile 实时服务目录
 > （`cordis_inspect_query` host/Service、`plugin_manager list_plugins`）。
 
@@ -178,6 +178,8 @@ INV-3（缺 `ctx.forge` / 缺 `subprocess` / 非 GitHub 项目 → 空态降级�
    在 `package.json` 里对 forge 包声明依赖（R-B / R-C / INV-4）、或在插件里另写一套 PR 状态判定（INV-1）。
 
 ## 6. 待决问题（需要你拍板）
+
+> 已同步进 [提案 0032](changes/0032-forge-integration.md) §9；两处任选其一回答即可，提案是唯一决策入口。
 
 1. **目标场景**：你想要的「接入」是「在工作台里看见 PR 进度」（→ A），还是「让任务在隔离检出里并行跑」（→ B）？
 2. **数据前提**：会被管理的项目是否大多在 GitHub 且有远端？若否，A 的收益会大幅缩水（本仓自己就没有 remote）。
