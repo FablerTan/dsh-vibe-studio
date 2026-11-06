@@ -47,7 +47,7 @@ issue: 工作台「待办」只能看、不能改任务内容，也不能把任�
 |---|---|---|
 | INV-1 单一实现源 | 是（守住） | 写操作复用 tasks 既有 operation 层（`update` / `move`）；client 不新写一套校验，只判「有没有改 / 有没有填」，长度与枚举仍由 host 判 |
 | INV-2 双半身单向契约 | 否 | 只调既有 canonical 路由（`POST /tasks/operations/update|move`），不新增路由与第二套通信 |
-| INV-3 永不 crash boot | 是（降级） | 缺注入 / 任务库不可用 / 409 / 404 都只给提示；行内编辑草稿保留，面板不白屏 |
+| INV-3 永不 crash boot | 是（降级） | 缺注入时行内动作按钮不渲染；读单条任务失败 / 409 收起编辑器并提示（草稿不合并）、保存失败保留草稿；任务库不可用只提示，面板不白屏 |
 | INV-4 零外部运行时依赖 | 否 | 无新增依赖 |
 | INV-5 副作用只在用户点击后 | 是 | 编辑要「保存」、转就绪要「确认」才发 POST；取消 / Escape 不发请求 |
 | INV-6 长任务不阻塞 | 否 | 都是同步短写，不进 job 表（D27 口径） |
@@ -107,7 +107,7 @@ issue: 工作台「待办」只能看、不能改任务内容，也不能把任�
 | `src/client/capabilities/projects/view/theme.js` | 行内表单 / 动作按钮样式（`vibe-*` + 令牌） |
 | `src/client/capabilities/projects/pages.js` | 透传 `onReadTodo / onSaveTodo / onMoveTodo`（漏传 = 点了没反应，v0.23.4 的老坑） |
 | `src/client/app.js` | 组合根注入三个回调（包 tasks 的 `fetchTaskItem` / `updateTask` / `moveTask`） |
-| `scripts/probe-host.mjs` | 待办条目带 `revision`；move 到 ready 后按调度器行为（可注入假会话桥断言「进了队 / 被暂停挡住」） |
+| `scripts/probe-host.mjs` | 待办条目带 `revision`，任务内容更新后 revision / 标题跟上（move→ready 的进队 / 暂停行为由 R-26 既有调度断言覆盖，不在本轮重复造调度夹具） |
 | `scripts/probe-client.mjs` | 工作台行内编辑（保存只带变化字段 / 空标题不发请求 / 409 重拉）、转就绪（确认 → move 入参 → 成功重拉 → 失败提示） |
 | 文档 | README 版本历史、mainline D30 增量（待办行可写）、roadmap R-36、本提案、台账单元 |
 
@@ -124,7 +124,7 @@ issue: 工作台「待办」只能看、不能改任务内容，也不能把任�
 
 ```bash
 pnpm check                                  # 全绿（含新增探针断言）
-node scripts/probe-host.mjs                 # 待办带 revision；move→ready 进队 / 暂停挡住
+node scripts/probe-host.mjs                 # 待办带 revision、任务更新后跟上（调度行为由 R-26 断言覆盖）
 node scripts/probe-client.mjs               # 行内编辑 / 转就绪 / 409 / 缺注入降级
 ```
 
@@ -152,6 +152,6 @@ node scripts/probe-client.mjs               # 行内编辑 / 转就绪 / 409 / �
   经 `pages.js` → `WorkspacePanel` → `WorkspaceTodos`；能力之间仍零 import。
 - client：`WorkspaceTodos` 行内「编辑」（标题 + 正文，只提交变化字段，无改动 / 空标题不发请求）与「转就绪」
   （二次确认 → move 到 ready）；409 / `STORE_STALE` 统一「已刷新且草稿不合并」；行内样式走 `vibe-*` + 令牌。
-- 探针：host 138（待办带 revision / 任务更新后 revision 与标题跟上）、client 188（model 白名单与草稿补丁、
+- 探针：host 138（待办带 revision / 任务更新后 revision 与标题跟上）、client 190（model 白名单与草稿补丁、
   读单条任务 → update 入参、无改动 / 空标题不发请求、409 已刷新、读失败、move 入参、取消 / 失败不白屏）。
 - `pnpm check` 全绿。**实机需重启该 profile 的 GUI**（host 读面增量）。

@@ -360,7 +360,7 @@
         "src/host/capabilities/projects/model/status.js",
         "src/host/capabilities/projects/model/todos.js"
       ],
-      "guard": "状态库插件只读、永不写；文件缺失 = 未初始化、损坏只给 statusError；缺任务读面时待办为空（不再拿决策 / 差异兜底）；待办排序与上限只在 `todos.js` 一处（backlog 最前、上限 20、hidden 交代剩余；v0.25.0 / R-33），且只收 `kind:'task'`（v0.27.0 / R-35），面板不重排；**条目只增量 `revision`（v0.28.0 / R-36）：正文不投影（编辑时按 taskId 取单条任务），revision 缺失按 0（视图据此禁用写入）**",
+      "guard": "状态库插件只读、永不写；文件缺失 = 未初始化、损坏只给 statusError；缺任务读面时待办为空（不再拿决策 / 差异兜底）；待办排序与上限只在 `todos.js` 一处（backlog 最前、上限 20、hidden 交代剩余；v0.25.0 / R-33），且只收 `kind:'task'`（v0.27.0 / R-35），面板不重排；**条目只增量 `revision`（v0.28.0 / R-36）：正文不投影（编辑时按 taskId 取单条任务）；revision 缺失按 0，转就绪前拦截（编辑不依赖条目 revision，读单条任务时取新值）**",
       "constraints": [
         "INV-1",
         "D30"
@@ -726,7 +726,7 @@
         "page-registry",
         "projects-client-views"
       ],
-      "guard": "页面 id 只在工作台面板内分页用，左栏仍是一个「工作台」入口；client 只走 canonical 路径，旧 alias 留给 host；组合根 pageProps 新增的字段必须在这一层显式中转——漏传不报错、按钮点了没反应（v0.23.4 onModules 即此）；v0.25.0 起还要中转 `onCreateTodo`（待办块新建，漏传 = 按钮点了没反应）；v0.28.0 起还要中转 `onReadTodo` / `onSaveTodo` / `onMoveTodo`（待办行内动作，漏传同样点了没反应）",
+      "guard": "页面 id 只在工作台面板内分页用，左栏仍是一个「工作台」入口；client 只走 canonical 路径，旧 alias 留给 host；组合根 pageProps 新增的字段必须在这一层显式中转——漏传不报错、按钮点了没反应（v0.23.4 onModules 即此）；v0.25.0 起还要中转 `onCreateTodo`（待办块新建，漏传 = 按钮点了没反应）；v0.28.0 起还要中转 `onReadTodo` / `onSaveTodo` / `onMoveTodo`（待办行内动作；缺注入时这些按钮直接不渲染，不是点了没反应）",
       "constraints": [
         "INV-2",
         "D16"

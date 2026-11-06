@@ -359,7 +359,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   tasks 既有 `move`（**不是** handoff：交给调度器按并发上限 / 同项目互斥 / 暂停排队，成功提示同时列出「没开跑」的常见原因）；
   ③冲突（409 `TASK_REVISION_CONFLICT` / `STORE_STALE`）统一「该任务已被修改，已刷新」+ 重拉，草稿不合并；
   ④host 只给待办条目增量 `revision`（读面增量，不新增路由 / 存储；正文不投影），三个写回调由组合根注入
-  （`readTodo` / `saveTodo` / `moveTodo`，能力之间零 import，与 R-33 同一纪律）。host 138 / client 188 项断言，
+  （`readTodo` / `saveTodo` / `moveTodo`，能力之间零 import，与 R-33 同一纪律）。host 138 / client 190 项断言，
   `pnpm check` 全绿；**实机需重启该 profile 的 GUI**（host 读面增量）。
 - **v0.27.0**（2026-11-06）：**工作台「待办」改为任务投影（`R-35` / [提案 0035](docs/changes/0035-todo-task-projection.md)）**。
   用户原话「工作台待办有多个事实源吗？我的想法是工作台的待办是任务工具的延伸，而不是并列」；拍板三项：①状态库未决决策与

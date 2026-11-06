@@ -2522,6 +2522,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   let todoItemOk = true
   let todoUpdateConflict = false
   let todoMoveOk = true
+  let todoMoveConflict = false
   const todoTaskRecord = { id: 't0', title: '补一版 README', body: '旧正文', statusGroup: 'backlog', revision: 3 }
   globalThis.fetch = async (url, init) => {
     calls.push({
@@ -2559,6 +2560,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
     if (url === TASK_MOVE_URL) {
       const body = init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : {}
       todoActionCalls.push({ kind: 'move', method: init?.method, body })
+      if (todoMoveConflict) return failureResponse('TASK_REVISION_CONFLICT', '任务已被其他窗口修改（当前 revision 9）；请刷新后重试。')
       if (!todoMoveOk) return failureResponse('STORE_UNAVAILABLE', '任务库暂时不可用。')
       todoTaskRecord.statusGroup = body.statusGroup
       return responseOf({ task: { ...todoTaskRecord, revision: body.revision + 1 } })
@@ -2743,6 +2745,32 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   todoMoveOk = true
   assert.ok(textOf(nodes).includes('任务库暂时不可用。'), 'move 失败原样展示 host 文案')
   ok('「转就绪」：二次确认说明派单后果 → move 到 ready（带 revision）→ 提示并重拉；取消 / 失败都不白屏（v0.28.0 / R-36）')
+
+  // f) revision 缺失（旧 host / 坏读面）：转就绪在确认时被拦，不发 move。
+  detailPayload.todos.items[0].revision = 0
+  buttonByLabel(nodes, '刷新').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  const movesBeforeMissingRevision = todoActionCalls.filter((call) => call.kind === 'move').length
+  todoActionNode('data-vibe-todo-ready').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  todoActionNode('data-vibe-todo-confirm-yes').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  assert.equal(todoActionCalls.filter((call) => call.kind === 'move').length, movesBeforeMissingRevision, 'revision 缺失不发 move')
+  assert.ok(textOf(nodes).includes('读不到任务版本'), 'revision 缺失给可执行提示')
+  detailPayload.todos.items[0].revision = 3
+  buttonByLabel(nodes, '刷新').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  // g) move 409：与编辑同口径——提示「已刷新」+ 重拉，不猜结果。
+  todoMoveConflict = true
+  todoActionNode('data-vibe-todo-ready').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  const beforeMoveConflictReload = itemCallCount()
+  todoActionNode('data-vibe-todo-confirm-yes').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  todoMoveConflict = false
+  assert.ok(textOf(nodes).includes('该任务已被修改，已刷新。'), 'move 409 同口径提示')
+  assert.equal(itemCallCount(), beforeMoveConflictReload + 1, 'move 409 后重拉详情')
+  ok('「转就绪」边界：revision 缺失时拦住不发请求；409 提示已刷新并重拉（v0.28.0 / R-36）')
 
   // v0.25.0（R-33）：待办块「＋ 新建待办」→ 就地录标题 → 建 backlog 任务（自动绑定当前项目）→ 重拉详情。
   let addButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-add'] !== undefined)
@@ -3228,7 +3256,10 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
   }
 
   // 1) 正常态：统计 / 覆盖率 / 新鲜度。
-  let nodes = await mountModules(detailOf())
+  // 新鲜度断言必须注入固定 nowMs：以前吃真实时钟，fixture 的 updatedAt 一旦被挂钟跨过 24h，
+  // 「今天更新」就变成「1 天前」——闸门在一天里的特定时刻无故变红（探针要可判定，不跟真实时间走）。
+  const MODULES_NOW = Date.parse('2026-11-05T12:00:00.000Z')
+  let nodes = await mountModules(detailOf(), { nowMs: MODULES_NOW })
   let text = textOf(nodes)
   assert.equal(titleOf(nodes), '功能图')
   assert.ok(text.includes('3 个单元'), text)
@@ -3425,6 +3456,58 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
   buttonByLabel(modulesPageNodes, '返回工作台').props.onClick()
   assert.equal(backFromRegistry, 1, 'pages.js 必须把 onBackWorkspace 传进 ModulesPanel 的 onBack')
   ok('页面注册表中转接线：工作台入口可点（onModules）、功能图可返回（onBackWorkspace）（v0.23.4 回归）')
+
+  // 12.5) v0.28.0（R-36）：缺注入时待办行不渲染「编辑 / 转就绪」（降级，不是点了没反应）；
+  //       注入后每行都能「编辑」，但已是「就绪」的行不再给「转就绪」。
+  const todoWorkspaceProps = (callbacks) => ({
+    detail: sourceOf(detailOf({
+      todos: {
+        items: [
+          { id: 'task:t0', kind: 'task', taskId: 't0', title: '一条待办', statusGroup: 'backlog', revision: 2 },
+          { id: 'task:t1', kind: 'task', taskId: 't1', title: '一条就绪任务', statusGroup: 'ready', revision: 1 },
+        ],
+        counts: { todo: 1, review: 0, ready: 1 },
+        hidden: 0,
+      },
+    })),
+    templates: [],
+    onBack: () => {},
+    onAdopt: () => {},
+    onModules: () => {},
+    ...callbacks,
+  })
+  const noInjectionNodes = flatten(
+    await settle(harness, () => harness.render(internals.renderPage(internals.PAGE_WORKSPACE, todoWorkspaceProps({})))),
+  )
+  assert.equal(
+    noInjectionNodes.some((node) => node.props !== undefined && node.props['data-vibe-todo-edit'] !== undefined),
+    false,
+    '缺注入时不渲染「编辑」',
+  )
+  assert.equal(
+    noInjectionNodes.some((node) => node.props !== undefined && node.props['data-vibe-todo-ready'] !== undefined),
+    false,
+    '缺注入时不渲染「转就绪」',
+  )
+  assert.ok(textOf(noInjectionNodes).includes('一条待办'), '任务本身仍然展示')
+  const injectedNodes = flatten(
+    await settle(harness, () => harness.render(internals.renderPage(internals.PAGE_WORKSPACE, todoWorkspaceProps({
+      onReadTodo: async () => ({}),
+      onSaveTodo: async () => ({}),
+      onMoveTodo: async () => ({}),
+    })))),
+  )
+  assert.deepEqual(
+    injectedNodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo-edit'] !== undefined).map((node) => node.props['data-vibe-todo-edit']),
+    ['t0', 't1'],
+    '注入后每行都能「编辑」',
+  )
+  assert.deepEqual(
+    injectedNodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo-ready'] !== undefined).map((node) => node.props['data-vibe-todo-ready']),
+    ['t0'],
+    '已是就绪的行不再给「转就绪」',
+  )
+  ok('待办行内动作渲染：缺注入不出按钮（降级）；注入后只有非就绪行才有「转就绪」（v0.28.0 / R-36）')
 
   // 13) v0.23.5 回归：功能图页 / 工作台的可滚内容必须落在 `.vibe-root`（外壳不滚）。
   //     v0.23.6 起功能图页根改为 `.vibe-mod-shell`（滚动层 + 底部固定详情卡两个兄弟节点），
