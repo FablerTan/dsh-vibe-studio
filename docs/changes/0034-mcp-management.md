@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: approved       # draft | approved | done | rejected
 created: 2026-11-06
-approved:
+approved: 2026-11-06
 scope: src/host/capabilities/projects, src/client/capabilities/projects, src/index.js, scripts
 requires: R-34
 issue: 每个被管理项目选择「本项目会话可见哪些 MCP server」，在工作台设置页配置、按会话 cwd 会话级生效
@@ -146,12 +146,12 @@ client 对缺字段已按「未配置」降级）。
 
 ## 9. 需要你拍板
 
-- [ ] 数据落位：**项目内 `.vibe-studio/mcp.json`**（推荐：随项目入库、团队可见、只存 serverName 引用）vs 插件本机库（不随项目走、跨机器不共享）。
-- [ ] 缺文件语义 = **不限制**（推荐，零行为变化）；`enabled: []` = 全部屏蔽。
-- [ ] UI 入口 = **工作台设置页「MCP」区块**（推荐，D38 功能级）vs 独立页。
-- [ ] 是否 v1 同时用 `guard` 限制 `mcp-resources` 三工具（推荐做，代价小）。
+- [x] 数据落位：**项目内 `.vibe-studio/mcp.json`**（随项目入库、团队可见、只存 serverName 引用；密钥不入库）——用户 2026-11-06「按推荐来」。
+- [x] 缺文件语义 = **不限制**（零行为变化）；`enabled: []` = 全部屏蔽——同上。
+- [x] UI 入口 = **工作台设置页「MCP」区块**（D38 功能级，不占左栏座位）——同上。
+- [x] v1 同时用 `guard` 限制 `mcp-resources` 三工具——同上。
 
-选路与默认值确认后把 frontmatter 置 `approved`，再开工。
+2026-11-06 用户「按推荐来」：路径 A + §9 四项推荐默认值全部确认，置 `approved` 并开工。
 
 ## 10. 实施记录
 
