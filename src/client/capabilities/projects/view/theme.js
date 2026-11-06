@@ -359,7 +359,8 @@ const PROJECTS_STYLES = `
   align-items: baseline;
   gap: 8px;
   padding: 10px 12px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
+  /* v0.25.1：边框加深一档（l1 → l2），避免待办条目和块背景糊在一起（用户反馈「太淡」）。 */
+  border: 0.5px solid var(--dsw-alias-border-l2, #ffffff24);
   border-radius: var(--dsw-radius-md, 12px);
   background: var(--dsw-alias-bg-layer-1, #232324);
   font-size: 13px;
