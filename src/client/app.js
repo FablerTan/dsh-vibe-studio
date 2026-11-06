@@ -187,6 +187,32 @@ function StudioPanel() {
     }, {})
   }, [])
 
+  // v0.28.0（R-36）：工作台待办行内动作 —— 复用 tasks 能力的 item / update / move（能力之间零 import，
+  // 只经组合根接线；与 R-33 的 createTodo 同一纪律）。写操作带 revision 做乐观并发，冲突交给面板提示「已刷新」。
+  // 编辑正文要先读单条任务：待办条目只投影标题与 revision（host 读面不为 64KB 正文变胖）。
+  const readTodo = useCallback((input) => {
+    const record = input !== null && typeof input === 'object' ? input : {}
+    return fetchTaskItem({ id: asString(record.taskId).trim() }).then((item) => (
+      item !== null && typeof item === 'object' ? item.task : null
+    ))
+  }, [])
+  const saveTodo = useCallback((input) => {
+    const record = input !== null && typeof input === 'object' ? input : {}
+    return updateTask({
+      id: asString(record.taskId).trim(),
+      revision: record.revision,
+      patch: record.patch !== null && typeof record.patch === 'object' ? record.patch : {},
+    })
+  }, [])
+  const moveTodo = useCallback((input) => {
+    const record = input !== null && typeof input === 'object' ? input : {}
+    return moveTask({
+      id: asString(record.taskId).trim(),
+      revision: record.revision,
+      statusGroup: asString(record.statusGroup).trim(),
+    })
+  }, [])
+
   // v0.15.0（R-21）：页面渲染走 kernel 页面注册表——projects 能力在 pages.js 注册自己的四页，
   // 这里只组装一次 props（hooks 必须在壳里调用），加能力不再改组合根的 if/else 链。
   const pageProps = {
@@ -208,6 +234,10 @@ function StudioPanel() {
     onBackWorkspace: backToWorkspace,
     onModules: goModules,
     onCreateTodo: createTodo,
+    // v0.28.0（R-36）：待办行内动作（编辑 / 转就绪）。
+    onReadTodo: readTodo,
+    onSaveTodo: saveTodo,
+    onMoveTodo: moveTodo,
     // R-34：设置页「MCP」区块（状态 + 动作；由 useProjectMcp 提供）。
     mcp: projectMcp,
   }
@@ -555,6 +585,10 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     // 项目工作台（R-28）：状态库 / 待办归一化与展示口径（待办口径本身在 host 一处实现）
     normalizeProjectStatus,
     normalizeProjectTodos,
+    todoDraftOf,
+    todoFormIssues,
+    todoPatchOf,
+    todoCanMoveReady,
     statusHealthMeta,
     statusUpdatedText,
     statusStaleOf,

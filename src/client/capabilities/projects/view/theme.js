@@ -367,8 +367,8 @@ const PROJECTS_STYLES = `
 .vibe-ws-todos { display: flex; flex-direction: column; gap: 6px; }
 .vibe-ws-todo {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   padding: 10px 12px;
   /* v0.25.1：边框加深一档（l1 → l2），避免待办条目和块背景糊在一起（用户反馈「太淡」）。 */
   border: 0.5px solid var(--dsw-alias-border-l2, #ffffff24);
@@ -389,6 +389,26 @@ const PROJECTS_STYLES = `
   line-height: 16px;
   white-space: nowrap;
 }
+/* v0.28.0（R-36）：待办行内动作（编辑 / 转就绪）与行内编辑表单。 */
+.vibe-ws-todo-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+.vibe-ws-todo-line { display: flex; align-items: baseline; gap: 8px; }
+.vibe-ws-todo-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0.5px dashed var(--dsw-alias-border-l3, #ffffff29);
+  border-radius: var(--dsw-radius-md, 12px);
+  color: var(--dsw-alias-label-secondary, #c2c6cc);
+  font-size: 12px;
+  line-height: 18px;
+}
+.vibe-ws-todo-editor { display: flex; flex-direction: column; gap: 8px; }
+.vibe-ws-todo-editor-fields { display: flex; flex-direction: column; gap: 6px; }
+.vibe-ws-todo-editor-fields .vibe-input { width: 100%; box-sizing: border-box; }
+.vibe-ws-todo-body { min-height: 56px; resize: vertical; font-family: inherit; }
+.vibe-ws-todo-editor-actions { display: flex; gap: 8px; }
 /* v0.25.0（R-33）：待办快捷录入 —— 块头按钮组 / 行内输入 / 超出上限提示。 */
 .vibe-ws-todos-head-actions { display: flex; align-items: center; gap: 8px; }
 .vibe-ws-todo-form {

@@ -2134,7 +2134,10 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.deepEqual(withTasks.body.value.todos.counts, { todo: 1, review: 1, ready: 1 })
   assert.equal(withTasks.body.value.todos.hidden, 0)
   assert.equal(withTasks.body.value.todosError, '')
-  ok('待办投影：backlog → review → ready 固定排序，只收本项目任务，counts / hidden 正确（无 decision / diff）')
+  // v0.28.0（R-36）：条目带 revision（工作台行内编辑 / 转就绪要带它做乐观并发；正文不投影）。
+  assert.ok(todoItems.every((entry) => typeof entry.revision === 'number' && entry.revision > 0), '待办条目应带 revision')
+  assert.equal(Object.prototype.hasOwnProperty.call(todoItems[0], 'body'), false, '读面不投影正文')
+  ok('待办投影：backlog → review → ready 固定排序，只收本项目任务，counts / hidden / revision 正确（无 decision / diff）')
 
   // 5.5) backlog 上限：只截断展示，不截断计数（counts.todo 真实数 + hidden 交代剩余）。
   const manyTodos = buildProjectTodos({
@@ -2178,6 +2181,25 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.equal(afterDone.body.value.todos.counts.todo, 1, 'backlog 待办不受其它任务状态变化影响')
   assert.ok(afterDone.body.value.todos.items.every((entry) => !(entry.kind === 'task' && entry.statusGroup === 'review')))
   ok('任务转「已完成」后从待办消失（工作台只读任务，不改任务状态）')
+
+  // 6.5) v0.28.0（R-36）：任务内容改过 → 待办条目 revision 跟着变（工作台行内写入的乐观并发依据）。
+  const updateRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/update')
+  const backlogId = backlogTask.body.value.task.id
+  const updatedTask = await call(updateRoute, {
+    method: 'POST',
+    body: {
+      id: backlogId,
+      revision: backlogTask.body.value.task.revision,
+      patch: { title: '自己记的待办（改过）', body: '正文' },
+    },
+  })
+  assert.equal(updatedTask.status, 200)
+  const afterUpdate = await call(itemRoute, { url: itemUrlOf(target) })
+  const backlogEntry = afterUpdate.body.value.todos.items.find((entry) => entry.taskId === backlogId)
+  assert.ok(backlogEntry !== undefined, '改过的 backlog 任务仍在待办里')
+  assert.equal(backlogEntry.revision, updatedTask.body.value.task.revision, '待办条目的 revision 跟上任务库')
+  assert.equal(backlogEntry.title, '自己记的待办（改过）', '待办标题跟上任务库')
+  ok('待办条目随任务更新刷新 revision / 标题（v0.28.0 / R-36）')
 
   // 7) 缺 tasks 能力（没有 readTasks）：待办降级为空，状态库照常返回，todosError 说明原因。
   const bareDeps = { routeBase: '/dsh-vibe-studio', config: {}, templatesRoot: templatesRootOf(), jobs: createJobRunner({ capabilityId: 'projects' }) }

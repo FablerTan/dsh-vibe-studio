@@ -51,6 +51,10 @@ const PROJECT_PAGES = [
       onModules: props.onModules,
       // v0.25.0（R-33）：待办块「＋ 新建待办」的写操作由组合根注入（同一纪律：漏传 = 按钮点了没反应）。
       onCreateTodo: props.onCreateTodo,
+      // v0.28.0（R-36）：待办行内动作（编辑 / 转就绪）同样只经组合根注入，漏传 = 按钮点了没反应。
+      onReadTodo: props.onReadTodo,
+      onSaveTodo: props.onSaveTodo,
+      onMoveTodo: props.onMoveTodo,
     }),
   },
   {

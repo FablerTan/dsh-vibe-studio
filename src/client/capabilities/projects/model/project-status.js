@@ -4,6 +4,8 @@
  * 数据来自 host 的只读 `GET /projects/item`（status / statusError / todos / todosError）；
  * 这里只做**展示口径**：健康度徽标、相对时间、新鲜度提示、待办文案。
  * 待办口径（哪些算待办、排序）由 host `model/todos.js` 一处算好，本文件**不重算**（INV-1）。
+ * v0.28.0（R-36）：待办条目带 `revision`（写入用）；行内编辑只做标题 / 正文的草稿与补丁
+ * （只判「有没有填 / 有没有改」，长度与枚举仍由 host 判定）。
  */
 
 /** 健康度 -> 徽标文案与色调（未知值不猜语义）。 */
@@ -150,6 +152,10 @@ function normalizeProjectTodos(payload) {
       taskId: asString(entry.taskId),
       title: asString(entry.title),
       statusGroup: asString(entry.statusGroup),
+      // v0.28.0（R-36）：写入要带 revision；旧 host 没这个字段 → 0（视图据此禁用动作）。
+      revision: typeof entry.revision === 'number' && Number.isFinite(entry.revision) && entry.revision > 0
+        ? Math.floor(entry.revision)
+        : 0,
     })
   }
   const counts = asRecord(record.counts) ?? {}
@@ -164,6 +170,41 @@ function normalizeProjectTodos(payload) {
     // v0.25.0（R-33）：backlog 超过上限时 host 只画前 N 条，hidden 是没画的条数（视图提示去任务面板）。
     hidden: typeof record.hidden === 'number' && record.hidden > 0 ? Math.floor(record.hidden) : 0,
   }
+}
+
+/**
+ * 行内编辑草稿（v0.28.0 / R-36）：工作台只改标题 + 正文，其余字段仍去任务面板。
+ * @param {any} task 单条任务（`fetchTaskItem` 的返回值）
+ */
+function todoDraftOf(task) {
+  const record = task !== null && typeof task === 'object' ? task : {}
+  return { title: asString(record.title), body: asString(record.body) }
+}
+
+/** 行内编辑必填提示（只判标题；长度等仍由 host 判定，INV-1）。 */
+function todoFormIssues(draft) {
+  const issues = []
+  if (asString(draft !== null && typeof draft === 'object' ? draft.title : '').trim() === '') {
+    issues.push({ field: 'title', message: '请填写任务标题。' })
+  }
+  return issues
+}
+
+/** 行内编辑补丁：只带发生变化的字段；无变化返回 null（不发空请求）。 */
+function todoPatchOf(draft, task) {
+  const record = task !== null && typeof task === 'object' ? task : {}
+  const patch = {}
+  const title = asString(draft !== null && typeof draft === 'object' ? draft.title : '').trim()
+  if (title !== asString(record.title)) patch.title = title
+  const body = asString(draft !== null && typeof draft === 'object' ? draft.body : '')
+  if (body !== asString(record.body)) patch.body = body
+  return Object.keys(patch).length === 0 ? null : patch
+}
+
+/** 这一行要不要给「转就绪」动作：就绪不用再转（同组 move 会因旧 revision 变成 409 噪音）。 */
+function todoCanMoveReady(item) {
+  const group = item !== null && typeof item === 'object' ? asString(item.statusGroup) : ''
+  return group === 'backlog' || group === 'review'
 }
 
 /**

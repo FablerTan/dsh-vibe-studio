@@ -182,6 +182,11 @@ function StatusBlock(props) {
  *
  * v0.27.0（R-35）：待办 = 任务面板的只读投影（backlog / review / ready）；块头加副标题
  * 交代事实源，状态库决策与补齐差异不再进清单（它们分别在左侧状态块与设置页，各有原位）。
+ *
+ * v0.28.0（R-36）：行内动作——「编辑」就地改标题 / 正文（只带变化字段，走 tasks update）；
+ * 「转就绪」二次确认后走 tasks move（就绪 = 派单队列：自动派单开启时约 0.5s 后可开跑）。
+ * 三个回调都由组合根注入（能力之间零 import）；revision 来自待办条目，编辑正文时再取单条任务。
+ * 只判「有没有填 / 有没有改」（INV-1）；长度与枚举仍由 host 判定；409 统一「已刷新」且草稿不合并。
  */
 function WorkspaceTodos(props) {
   const todos = props.todos
@@ -190,10 +195,35 @@ function WorkspaceTodos(props) {
     ? todos.hidden
     : 0
   const canAdd = typeof props.onCreateTodo === 'function'
+  const canEdit = typeof props.onReadTodo === 'function' && typeof props.onSaveTodo === 'function'
+  const canMove = typeof props.onMoveTodo === 'function'
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  // v0.28.0（R-36）：行内编辑 / 转就绪的本地状态（都不外抛，失败只提示 + 重拉）。
+  const [editingId, setEditingId] = useState('')
+  const [editingTask, setEditingTask] = useState(null)
+  const [draft, setDraft] = useState({ title: '', body: '' })
+  const [readingId, setReadingId] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [movingId, setMovingId] = useState('')
+  const [confirmingId, setConfirmingId] = useState('')
+  const [notice, setNotice] = useState('')
+  const [actionError, setActionError] = useState('')
+  const reload = () => {
+    if (typeof props.onCreated === 'function') props.onCreated()
+  }
+  const closeEditor = () => {
+    setEditingId('')
+    setEditingTask(null)
+    setDraft({ title: '', body: '' })
+  }
+  /** 409 / 磁盘被外部写：只提示「已刷新」，不合并草稿（与任务面板同口径）。 */
+  const conflictOf = (failure) => {
+    const code = failure !== null && typeof failure === 'object' && typeof failure.code === 'string' ? failure.code : ''
+    return code === 'TASK_REVISION_CONFLICT' || code === 'STORE_STALE'
+  }
   const reset = () => {
     setAdding(false)
     setTitle('')
@@ -212,28 +242,217 @@ function WorkspaceTodos(props) {
       .then(() => {
         setPending(false)
         reset()
-        if (typeof props.onCreated === 'function') props.onCreated()
+        reload()
       })
       .catch((failure) => {
         setPending(false)
         setError(errorMessageOf(failure))
       })
   }
+  const startEdit = (item) => {
+    if (canEdit !== true || readingId !== '' || saving) return
+    setActionError('')
+    setNotice('')
+    setConfirmingId('')
+    setReadingId(item.taskId)
+    setEditingId(item.taskId)
+    setEditingTask(null)
+    Promise.resolve(props.onReadTodo({ taskId: item.taskId }))
+      .then((task) => {
+        setEditingTask(task)
+        setDraft(todoDraftOf(task))
+      })
+      .catch((failure) => {
+        closeEditor()
+        setActionError(errorMessageOf(failure))
+      })
+      .then(() => setReadingId(''))
+  }
+  const saveEdit = () => {
+    if (saving || editingTask === null) return
+    const issues = todoFormIssues(draft)
+    if (issues.length > 0) {
+      setActionError(issues[0].message)
+      return
+    }
+    const patch = todoPatchOf(draft, editingTask)
+    if (patch === null) {
+      closeEditor()
+      setNotice('没有改动。')
+      return
+    }
+    setSaving(true)
+    setActionError('')
+    Promise.resolve(props.onSaveTodo({ taskId: editingTask.id, revision: editingTask.revision, patch }))
+      .then(() => {
+        setSaving(false)
+        closeEditor()
+        setNotice('已保存任务内容。')
+        reload()
+      })
+      .catch((failure) => {
+        setSaving(false)
+        if (conflictOf(failure)) {
+          closeEditor()
+          setNotice('该任务已被修改，已刷新。')
+          reload()
+          return
+        }
+        setActionError(errorMessageOf(failure))
+      })
+  }
+  const askReady = (item) => {
+    setActionError('')
+    setNotice('')
+    closeEditor()
+    setConfirmingId(item.taskId)
+  }
+  const confirmReady = (item) => {
+    if (canMove !== true || movingId !== '') return
+    if (!(typeof item.revision === 'number' && item.revision > 0)) {
+      setActionError('读不到任务版本（revision），请刷新工作台后重试。')
+      return
+    }
+    setMovingId(item.taskId)
+    setConfirmingId('')
+    setActionError('')
+    Promise.resolve(props.onMoveTodo({ taskId: item.taskId, revision: item.revision, statusGroup: 'ready' }))
+      .then(() => {
+        setMovingId('')
+        setNotice('已转就绪。就绪列是派单队列：若没开跑，可能是并发上限已满 / 同项目已有会话 / 派单已暂停 / 任务没关联项目。')
+        reload()
+      })
+      .catch((failure) => {
+        setMovingId('')
+        if (conflictOf(failure)) {
+          setNotice('该任务已被修改，已刷新。')
+          reload()
+          return
+        }
+        setActionError(errorMessageOf(failure))
+      })
+  }
+  const rowOf = (item) => {
+    const meta = todoMetaOf(item)
+    const editing = editingId === item.taskId
+    const confirming = confirmingId === item.taskId
+    const moving = movingId === item.taskId
+    const showActions = canEdit === true || canMove === true
+    return h('div', { key: item.id, className: 'vibe-ws-todo', 'data-vibe-todo': item.kind, 'data-vibe-todo-id': item.taskId },
+      h('div', { className: 'vibe-ws-todo-line' },
+        h(Badge, { tone: meta.tone }, meta.label),
+        h('span', { className: 'vibe-ws-todo-text' }, todoTextOf(item)),
+        meta.hint === '' ? null : h('span', { className: 'vibe-ws-todo-hint' }, meta.hint),
+        showActions !== true
+          ? null
+          : h('div', { className: 'vibe-ws-todo-actions' },
+            canEdit === true && editing !== true
+              ? h('button', {
+                type: 'button',
+                className: buttonClass('secondary'),
+                'data-vibe-todo-edit': item.taskId,
+                title: '就地改标题 / 正文（更多字段去「任务」面板）',
+                disabled: saving || readingId !== '',
+                onClick: () => startEdit(item),
+              }, '编辑')
+              : null,
+            canMove === true && todoCanMoveReady(item) && confirming !== true
+              ? h('button', {
+                type: 'button',
+                className: buttonClass('secondary'),
+                'data-vibe-todo-ready': item.taskId,
+                title: '转到「就绪」：就绪列是派单队列，自动派单开启时 DSH 会很快开始做',
+                disabled: movingId !== '',
+                onClick: () => askReady(item),
+              }, moving === true ? '转就绪中…' : '转就绪')
+              : null,
+          ),
+      ),
+      confirming !== true
+        ? null
+        : h('div', { className: 'vibe-ws-todo-confirm', 'data-vibe-todo-confirm': item.taskId },
+          h('span', null, '转到就绪？就绪列会被自动派单给 DSH（受并发上限 / 同项目互斥 / 暂停约束）。'),
+          h('button', {
+            type: 'button',
+            className: buttonClass('primary'),
+            'data-vibe-todo-confirm-yes': item.taskId,
+            disabled: movingId !== '',
+            onClick: () => confirmReady(item),
+          }, '确认转就绪'),
+          h('button', {
+            type: 'button',
+            className: buttonClass('secondary'),
+            'data-vibe-todo-confirm-cancel': item.taskId,
+            onClick: () => setConfirmingId(''),
+          }, '取消'),
+        ),
+      editing !== true
+        ? null
+        : h('div', { className: 'vibe-ws-todo-editor', 'data-vibe-todo-editor': item.taskId },
+          readingId === item.taskId
+            ? h('p', { className: 'vibe-field-hint', 'data-vibe-todo-editor-loading': '' }, '正在读取任务内容…')
+            : h('div', { className: 'vibe-ws-todo-editor-fields' },
+              h('input', {
+                type: 'text',
+                className: 'vibe-input',
+                value: draft.title,
+                placeholder: '任务标题',
+                'data-vibe-todo-edit-title': '',
+                disabled: saving,
+                onChange: (event) => {
+                  const value = asString(event === undefined ? '' : event.target === undefined ? '' : event.target.value)
+                  setDraft((current) => ({ title: value, body: current.body }))
+                },
+                onKeyDown: (event) => {
+                  if (event === undefined) return
+                  if (event.key === 'Escape') closeEditor()
+                },
+              }),
+              h('textarea', {
+                className: 'vibe-input vibe-ws-todo-body',
+                rows: 3,
+                value: draft.body,
+                placeholder: '任务正文（可留空）',
+                'data-vibe-todo-edit-body': '',
+                disabled: saving,
+                onChange: (event) => {
+                  const value = asString(event === undefined ? '' : event.target === undefined ? '' : event.target.value)
+                  setDraft((current) => ({ title: current.title, body: value }))
+                },
+              }),
+              h('p', { className: 'vibe-field-hint' },
+                '这里只改标题 / 正文；优先级、标签、项目关联去「任务」面板的详情抽屉改。'),
+              h('div', { className: 'vibe-ws-todo-editor-actions' },
+                h('button', {
+                  type: 'button',
+                  className: buttonClass('primary'),
+                  'data-vibe-todo-save': '',
+                  disabled: saving || readingId !== '',
+                  onClick: saveEdit,
+                }, saving === true ? '保存中…' : '保存'),
+                h('button', {
+                  type: 'button',
+                  className: buttonClass('secondary'),
+                  'data-vibe-todo-edit-cancel': '',
+                  disabled: saving,
+                  onClick: closeEditor,
+                }, '取消'),
+              ),
+            ),
+        ),
+    )
+  }
   const nodes = []
   if (asString(props.todosError) !== '') nodes.push(h(NoticeBar, null, props.todosError))
+  if (notice !== '') nodes.push(h(NoticeBar, { 'data-vibe-todo-notice': '' }, notice))
+  if (actionError !== '') {
+    nodes.push(h('p', { className: 'vibe-ws-todo-error', role: 'alert', 'data-vibe-todo-action-error': '' }, actionError))
+  }
   if (items.length === 0) {
     nodes.push(h('div', { className: 'vibe-ws-empty' },
       '这个项目还没有任务：点右上「＋ 新建待办」记一条自己的；「任务」面板里本项目的待办 / 待复核 / 就绪也会出现在这里。'))
   } else {
-    nodes.push(h('div', { className: 'vibe-ws-todos', 'data-vibe-workspace-todos': String(items.length) },
-      items.map((item) => {
-        const meta = todoMetaOf(item)
-        return h('div', { key: item.id, className: 'vibe-ws-todo', 'data-vibe-todo': item.kind },
-          h(Badge, { tone: meta.tone }, meta.label),
-          h('span', { className: 'vibe-ws-todo-text' }, todoTextOf(item)),
-          meta.hint === '' ? null : h('span', { className: 'vibe-ws-todo-hint' }, meta.hint),
-        )
-      })))
+    nodes.push(h('div', { className: 'vibe-ws-todos', 'data-vibe-workspace-todos': String(items.length) }, items.map(rowOf)))
   }
   if (hidden > 0) {
     nodes.push(h('p', { className: 'vibe-ws-todo-more', 'data-vibe-todo-hidden': String(hidden) },
@@ -303,7 +522,6 @@ function WorkspaceTodos(props) {
       : null,
     nodes)
 }
-
 /**
  * 插件事实块（manifest 元信息）：v0.24.1 起从工作台主页右栏整块移入「设置」页，
  * 放在补齐差异上方。仍是只读展示，缺字段用「—」而不是猜。
@@ -414,6 +632,10 @@ function WorkspacePanel(props) {
           todosError: detail.todosError,
           path: detail.path,
           onCreateTodo: props.onCreateTodo,
+          // v0.28.0（R-36）：行内编辑 / 转就绪的回调（组合根注入；缺注入时行上不出现动作按钮）。
+          onReadTodo: props.onReadTodo,
+          onSaveTodo: props.onSaveTodo,
+          onMoveTodo: props.onMoveTodo,
           onCreated: detailSource.reload,
         }),
       ),

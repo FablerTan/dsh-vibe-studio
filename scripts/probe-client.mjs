@@ -2385,6 +2385,28 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(todos.hidden, 2, 'backlog 超过上限没画出来的条数要透传')
   assert.deepEqual(internals.normalizeProjectTodos(null).counts, { todo: 0, review: 0, ready: 0 })
   assert.equal(internals.normalizeProjectTodos(null).hidden, 0)
+  // v0.28.0（R-36）：待办条目带 revision（写入用）；行内编辑只做标题 / 正文的草稿与补丁。
+  const todosWithRevision = internals.normalizeProjectTodos({
+    items: [{ id: 'task:t0', kind: 'task', taskId: 't0', title: 'T', statusGroup: 'backlog', revision: 4 }],
+    counts: { todo: 1, review: 0, ready: 0 },
+    hidden: 0,
+  })
+  assert.equal(todosWithRevision.items[0].revision, 4)
+  assert.equal(
+    internals.normalizeProjectTodos({ items: [{ kind: 'task', taskId: 't0', title: 'T', statusGroup: 'backlog' }] }).items[0].revision,
+    0,
+    '旧 host 没 revision → 0（视图据此禁用写入）',
+  )
+  const editTaskFixture = { id: 't0', title: 'T', body: 'B', revision: 3 }
+  assert.deepEqual(internals.todoDraftOf(editTaskFixture), { title: 'T', body: 'B' })
+  assert.equal(internals.todoPatchOf({ title: ' T ', body: 'B' }, editTaskFixture), null, '无实际变化 → null（不发空请求）')
+  assert.deepEqual(internals.todoPatchOf({ title: ' T2 ', body: 'B2' }, editTaskFixture), { title: 'T2', body: 'B2' })
+  assert.equal(internals.todoFormIssues({ title: '  ', body: '' }).length, 1, '空标题给必填提示')
+  assert.equal(internals.todoFormIssues({ title: 'T', body: '' }).length, 0)
+  assert.equal(internals.todoCanMoveReady({ statusGroup: 'backlog' }), true)
+  assert.equal(internals.todoCanMoveReady({ statusGroup: 'review' }), true)
+  assert.equal(internals.todoCanMoveReady({ statusGroup: 'ready' }), false, '已就绪不再给「转就绪」')
+  ok('待办行内动作 Model：revision 白名单 / 草稿 / 补丁只带变化字段 / 必填提示 / 转就绪条件（v0.28.0 / R-36）')
   // v0.23.7：技能「装没装」看 host 扫描的项目落点（skillsState），不看 manifest.skills 声明。
   const detailWithSkills = (installed) => ({
     manifest: { skills: ['project-guide'] },
@@ -2474,8 +2496,8 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
     statusError: '',
     todos: {
       items: [
-        { id: 'task:t0', kind: 'task', taskId: 't0', title: '补一版 README', statusGroup: 'backlog' },
-        { id: 'task:t1', kind: 'task', taskId: 't1', title: '验收工作台', statusGroup: 'review' },
+        { id: 'task:t0', kind: 'task', taskId: 't0', title: '补一版 README', statusGroup: 'backlog', revision: 3 },
+        { id: 'task:t1', kind: 'task', taskId: 't1', title: '验收工作台', statusGroup: 'review', revision: 2 },
         { id: 'decision:d1', kind: 'decision', decisionId: 'd1', text: '状态库是否进 git' },
         { id: 'diff', kind: 'diff', write: 1 },
       ],
@@ -2492,6 +2514,15 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   const TASK_CREATE_URL = '/dsh-vibe-studio/tasks/operations/create'
   const createdTodoCalls = []
   let todoCreateOk = true
+  // v0.28.0（R-36）：行内编辑 / 转就绪要用的 tasks 读面与写面（单条任务 / update / move）。
+  const TASK_ITEM_URL = '/dsh-vibe-studio/tasks/item'
+  const TASK_UPDATE_URL = '/dsh-vibe-studio/tasks/operations/update'
+  const TASK_MOVE_URL = '/dsh-vibe-studio/tasks/operations/move'
+  const todoActionCalls = []
+  let todoItemOk = true
+  let todoUpdateConflict = false
+  let todoMoveOk = true
+  const todoTaskRecord = { id: 't0', title: '补一版 README', body: '旧正文', statusGroup: 'backlog', revision: 3 }
   globalThis.fetch = async (url, init) => {
     calls.push({
       url,
@@ -2512,6 +2543,25 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
         },
         created: true,
       })
+    }
+    if (url.startsWith(TASK_ITEM_URL + '?')) {
+      todoActionCalls.push({ kind: 'read', method: init !== undefined && typeof init.method === 'string' ? init.method : 'GET', url })
+      if (!todoItemOk) return failureResponse('NOT_FOUND', '任务不存在；可能已被删除。')
+      return responseOf({ task: { ...todoTaskRecord }, activity: [] })
+    }
+    if (url === TASK_UPDATE_URL) {
+      const body = init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : {}
+      todoActionCalls.push({ kind: 'update', method: init?.method, body })
+      if (todoUpdateConflict) return failureResponse('TASK_REVISION_CONFLICT', '任务已被其他窗口修改（当前 revision 9）；请刷新后重试。')
+      Object.assign(todoTaskRecord, body.patch, { revision: body.revision + 1 })
+      return responseOf({ task: { ...todoTaskRecord } })
+    }
+    if (url === TASK_MOVE_URL) {
+      const body = init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : {}
+      todoActionCalls.push({ kind: 'move', method: init?.method, body })
+      if (!todoMoveOk) return failureResponse('STORE_UNAVAILABLE', '任务库暂时不可用。')
+      todoTaskRecord.statusGroup = body.statusGroup
+      return responseOf({ task: { ...todoTaskRecord, revision: body.revision + 1 } })
     }
     if (url === LIST_URL) {
       return responseOf({
@@ -2600,6 +2650,99 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(todoRows[0].props['data-vibe-todo'], 'task')
   assert.ok(text.indexOf('补一版 README') < text.indexOf('验收工作台'), '自己记的待办排在最前（v0.25.0）')
   ok('待办在右栏与状态同排：只画任务投影（待办 / 待复核 / 就绪）+ 副标题交代事实源（R-35）')
+
+  // v0.28.0（R-36）：待办行内动作「编辑 / 转就绪」——只经组合根注入的 tasks 回调，写操作都带待办条目里的 revision。
+  const todoActionNode = (key) => nodes.find((node) => node.props !== undefined && node.props[key] !== undefined)
+  // a) 编辑：先读单条任务（正文不在待办投影里）→ 表单回填 → 只提交变化字段 → 重拉详情。
+  let editButton = todoActionNode('data-vibe-todo-edit')
+  assert.ok(editButton !== undefined, 'backlog / review 行应有「编辑」按钮')
+  const readsBefore = todoActionCalls.filter((call) => call.kind === 'read').length
+  editButton.props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  assert.equal(todoActionCalls.filter((call) => call.kind === 'read').length, readsBefore + 1, '编辑先读单条任务拿正文与 revision')
+  assert.ok(todoActionCalls.some((call) => call.kind === 'read' && call.url.startsWith(TASK_ITEM_URL + '?id=t0')), '按 taskId 读单条任务')
+  assert.equal(todoActionNode('data-vibe-todo-edit-title').props.value, '补一版 README')
+  assert.equal(todoActionNode('data-vibe-todo-edit-body').props.value, '旧正文')
+  todoActionNode('data-vibe-todo-edit-title').props.onChange({ target: { value: '  补一版 README（改）  ' } })
+  nodes = flatten(await settle(harness, renderFn))
+  const itemsBeforeSave = itemCallCount()
+  todoActionNode('data-vibe-todo-save').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  const updateCalls = todoActionCalls.filter((call) => call.kind === 'update')
+  assert.equal(updateCalls.length, 1, '保存发一次 update')
+  assert.deepEqual(updateCalls[0].body, { id: 't0', revision: 3, patch: { title: '补一版 README（改）' } }, '只带变化字段 + 待办条目里的 revision（标题去首尾空格）')
+  assert.equal(itemCallCount(), itemsBeforeSave + 1, '保存成功后重拉工作台详情')
+  assert.ok(textOf(nodes).includes('已保存任务内容。'))
+  assert.equal(todoActionNode('data-vibe-todo-editor'), undefined, '保存成功后编辑器收起')
+  ok('待办行内编辑：读单条任务 → 只提交变化字段 + revision → 成功提示并重拉（v0.28.0 / R-36）')
+
+  // b) 无改动 / 空标题都不发写请求；c) 409 → 提示已刷新且草稿不合并；d) 读失败只提示。
+  todoActionNode('data-vibe-todo-edit').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  todoActionNode('data-vibe-todo-save').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  assert.equal(todoActionCalls.filter((call) => call.kind === 'update').length, 1, '无改动不发 update')
+  assert.ok(textOf(nodes).includes('没有改动。'))
+  assert.equal(todoActionNode('data-vibe-todo-editor'), undefined, '无改动直接收起')
+  todoActionNode('data-vibe-todo-edit').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  todoActionNode('data-vibe-todo-edit-title').props.onChange({ target: { value: '   ' } })
+  nodes = flatten(await settle(harness, renderFn))
+  todoActionNode('data-vibe-todo-save').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  assert.equal(todoActionCalls.filter((call) => call.kind === 'update').length, 1, '空标题不发 update')
+  assert.ok(textOf(nodes).includes('请填写任务标题。'))
+  assert.ok(todoActionNode('data-vibe-todo-editor') !== undefined, '空标题时编辑区保留')
+  todoActionNode('data-vibe-todo-edit-cancel').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  todoActionNode('data-vibe-todo-edit').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  todoActionNode('data-vibe-todo-edit-title').props.onChange({ target: { value: '被别处改过' } })
+  nodes = flatten(await settle(harness, renderFn))
+  todoUpdateConflict = true
+  const beforeConflictReload = itemCallCount()
+  todoActionNode('data-vibe-todo-save').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  todoUpdateConflict = false
+  assert.ok(textOf(nodes).includes('该任务已被修改，已刷新。'), '409 给「已刷新」提示')
+  assert.equal(itemCallCount(), beforeConflictReload + 1, '409 后重拉详情')
+  assert.equal(todoActionNode('data-vibe-todo-editor'), undefined, '409 后草稿不合并（编辑器收起）')
+  todoItemOk = false
+  todoActionNode('data-vibe-todo-edit').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  todoItemOk = true
+  assert.ok(textOf(nodes).includes('任务不存在；可能已被删除。'), '读失败原样展示 host 文案')
+  assert.equal(todoActionNode('data-vibe-todo-editor'), undefined, '读失败不出编辑器')
+  ok('待办行内编辑失败路径：无改动 / 空标题不发请求；409 提示已刷新且草稿不合并；读失败只提示（INV-3）')
+
+  // e) 转就绪：二次确认（说明派单后果）→ move 到 ready（带 revision）→ 提示并重拉；取消 / 失败都不白屏。
+  todoActionNode('data-vibe-todo-ready').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.ok(todoActionNode('data-vibe-todo-confirm') !== undefined, '点「转就绪」先出确认条')
+  assert.ok(textOf(nodes).includes('就绪列会被自动派单给 DSH'), '确认条说明派单后果')
+  assert.equal(todoActionCalls.filter((call) => call.kind === 'move').length, 0, '确认前不发 move')
+  const beforeMoveReload = itemCallCount()
+  todoActionNode('data-vibe-todo-confirm-yes').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  const moveCalls = todoActionCalls.filter((call) => call.kind === 'move')
+  assert.equal(moveCalls.length, 1)
+  assert.deepEqual(moveCalls[0].body, { id: 't0', revision: 3, statusGroup: 'ready' }, 'move 带 revision + 目标就绪（不是 handoff）')
+  assert.ok(textOf(nodes).includes('已转就绪。'), '成功后给提示')
+  assert.equal(itemCallCount(), beforeMoveReload + 1, '成功后重拉详情')
+  todoActionNode('data-vibe-todo-ready').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  todoActionNode('data-vibe-todo-confirm-cancel').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.equal(todoActionCalls.filter((call) => call.kind === 'move').length, 1, '取消不发 move')
+  assert.equal(todoActionNode('data-vibe-todo-confirm'), undefined)
+  todoMoveOk = false
+  todoActionNode('data-vibe-todo-ready').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  todoActionNode('data-vibe-todo-confirm-yes').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  todoMoveOk = true
+  assert.ok(textOf(nodes).includes('任务库暂时不可用。'), 'move 失败原样展示 host 文案')
+  ok('「转就绪」：二次确认说明派单后果 → move 到 ready（带 revision）→ 提示并重拉；取消 / 失败都不白屏（v0.28.0 / R-36）')
 
   // v0.25.0（R-33）：待办块「＋ 新建待办」→ 就地录标题 → 建 backlog 任务（自动绑定当前项目）→ 重拉详情。
   let addButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-add'] !== undefined)

@@ -9,6 +9,9 @@
  * 口径只在 host 这一处（INV-1），client 只展示、不重算；将来 agent 工具复用同一函数。
  * backlog 有数量上限（默认 20 条，超出记在 hidden 里由视图提示去任务面板）。
  *
+ * v0.28.0（R-36）：条目带 `revision`（读面增量，D16）——工作台行内编辑 / 转就绪要带它做乐观并发；
+ * 正文不投影（编辑时才按 taskId 取单条任务），避免读面被 64KB 正文撑大。
+ *
  * 输入已由调用方取好（任务读面由组合根注入，缺 / 读失败时 taskList 为 null）：
  * 本文件是纯函数，不读文件、不发请求、不判断项目是否被管理。
  */
@@ -30,7 +33,11 @@ function taskItemsOf(taskList) {
     const group = typeof item.statusGroup === 'string' ? item.statusGroup : ''
     if (group !== 'backlog' && group !== 'review' && group !== 'ready') continue
     const title = typeof item.title === 'string' && item.title.trim() !== '' ? item.title.trim() : id
-    const entry = { id: 'task:' + id, kind: 'task', taskId: id, title, statusGroup: group }
+    // v0.28.0（R-36）：revision 供工作台写入时做乐观并发（读不到按 0，视图据此禁用动作）。
+    const revision = typeof item.revision === 'number' && Number.isFinite(item.revision) && item.revision > 0
+      ? Math.floor(item.revision)
+      : 0
+    const entry = { id: 'task:' + id, kind: 'task', taskId: id, title, statusGroup: group, revision }
     if (group === 'backlog') backlog.push(entry)
     else if (group === 'review') review.push(entry)
     else ready.push(entry)
@@ -49,6 +56,7 @@ function backlogLimitOf(value) {
  * （先自己记的事项，再人工验收，最后派活）。
  * @param {{ taskList?: any, backlogLimit?: number }} [options]
  * @returns {{ items: Array<Record<string, unknown>>, counts: { todo: number, review: number, ready: number }, hidden: number }}
+ *   条目形状：`{ id, kind: 'task', taskId, title, statusGroup, revision }`（v0.28.0 / R-36 起带 revision）。
  */
 export function buildProjectTodos(options) {
   const record = options !== null && typeof options === 'object' ? options : {}

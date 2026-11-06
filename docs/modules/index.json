@@ -354,13 +354,13 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要改项目工作台读面（状态库只读解析 / 待办投影 / 技能副本扫描）时；待办 = 纯任务投影（v0.27.0 / R-35：只收任务库 backlog / 待复核 / 就绪，backlog 只展示前 20 条 + hidden；未决决策与补齐差异不进待办）",
+      "whenToUse": "要改项目工作台读面（状态库只读解析 / 待办投影 / 技能副本扫描）时；待办 = 纯任务投影（v0.27.0 / R-35：只收任务库 backlog / 待复核 / 就绪，backlog 只展示前 20 条 + hidden；未决决策与补齐差异不进待办）；v0.28.0 / R-36 起条目带 `revision`（行内编辑 / 转就绪做乐观并发），正文不投影",
       "entry": "src/host/capabilities/projects/model/status.js",
       "owns": [
         "src/host/capabilities/projects/model/status.js",
         "src/host/capabilities/projects/model/todos.js"
       ],
-      "guard": "状态库插件只读、永不写；文件缺失 = 未初始化、损坏只给 statusError；缺任务读面时待办为空（不再拿决策 / 差异兜底）；待办排序与上限只在 `todos.js` 一处（backlog 最前、上限 20、hidden 交代剩余；v0.25.0 / R-33），且只收 `kind:'task'`（v0.27.0 / R-35），面板不重排",
+      "guard": "状态库插件只读、永不写；文件缺失 = 未初始化、损坏只给 statusError；缺任务读面时待办为空（不再拿决策 / 差异兜底）；待办排序与上限只在 `todos.js` 一处（backlog 最前、上限 20、hidden 交代剩余；v0.25.0 / R-33），且只收 `kind:'task'`（v0.27.0 / R-35），面板不重排；**条目只增量 `revision`（v0.28.0 / R-36）：正文不投影（编辑时按 taskId 取单条任务），revision 缺失按 0（视图据此禁用写入）**",
       "constraints": [
         "INV-1",
         "D30"
@@ -374,7 +374,7 @@
         "风险",
         "决策"
       ],
-      "updatedIn": "0.27.0"
+      "updatedIn": "0.28.0"
     },
     {
       "id": "project-module-graph",
@@ -726,12 +726,12 @@
         "page-registry",
         "projects-client-views"
       ],
-      "guard": "页面 id 只在工作台面板内分页用，左栏仍是一个「工作台」入口；client 只走 canonical 路径，旧 alias 留给 host；组合根 pageProps 新增的字段必须在这一层显式中转——漏传不报错、按钮点了没反应（v0.23.4 onModules 即此）；v0.25.0 起还要中转 `onCreateTodo`（待办块新建，漏传 = 按钮点了没反应）",
+      "guard": "页面 id 只在工作台面板内分页用，左栏仍是一个「工作台」入口；client 只走 canonical 路径，旧 alias 留给 host；组合根 pageProps 新增的字段必须在这一层显式中转——漏传不报错、按钮点了没反应（v0.23.4 onModules 即此）；v0.25.0 起还要中转 `onCreateTodo`（待办块新建，漏传 = 按钮点了没反应）；v0.28.0 起还要中转 `onReadTodo` / `onSaveTodo` / `onMoveTodo`（待办行内动作，漏传同样点了没反应）",
       "constraints": [
         "INV-2",
         "D16"
       ],
-      "updatedIn": "0.25.0",
+      "updatedIn": "0.28.0",
       "keywords": [
         "页面",
         "页面 id",
@@ -839,7 +839,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要做项目详情 / 工作台（状态库健康度、待办清单（v0.27.0 起只认 `kind:'task'`，含 backlog 徽标与 counts.todo / hidden）、设置页只读差异、功能图分组与覆盖率展示口径）时",
+      "whenToUse": "要做项目详情 / 工作台（状态库健康度、待办清单（v0.27.0 起只认 `kind:'task'`，含 backlog 徽标与 counts.todo / hidden；v0.28.0 起带 revision 白名单与行内编辑草稿 / 补丁）、设置页只读差异、功能图分组与覆盖率展示口径）时",
       "entry": "src/client/capabilities/projects/model/project-detail.js",
       "owns": [
         "src/client/capabilities/projects/model/project-detail.js",
@@ -867,12 +867,12 @@
       "dependsOn": [
         "client-api"
       ],
-      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能安装状态只看 host 的 skillsState 扫描结论，不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail；待办文案的去处提示必须指向当前实际页面（v0.24.1），不写已删掉的 tab；待办展示口径随 host 增量字段走（backlog 徽标「待办」、`counts.todo` / `hidden` 白名单带出，v0.25.0 / R-33），不在 client 重算排序或截断；**mcp 字段同样是白名单**（v0.26.0 / R-34：host 的 `mcp` 增量字段必须在 `normalizeProjectDetail` 挑出来，否则设置页区块永远显示不可用）；**待办只收 `kind:'task'`（v0.27.0 / R-35：旧 host 多给的 decision / diff 条目直接丢弃），counts 收窄为 todo / review / ready**",
+      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能安装状态只看 host 的 skillsState 扫描结论，不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail；待办文案的去处提示必须指向当前实际页面（v0.24.1），不写已删掉的 tab；待办展示口径随 host 增量字段走（backlog 徽标「待办」、`counts.todo` / `hidden` 白名单带出，v0.25.0 / R-33），不在 client 重算排序或截断；**mcp 字段同样是白名单**（v0.26.0 / R-34：host 的 `mcp` 增量字段必须在 `normalizeProjectDetail` 挑出来，否则设置页区块永远显示不可用）；**待办只收 `kind:'task'`（v0.27.0 / R-35：旧 host 多给的 decision / diff 条目直接丢弃），counts 收窄为 todo / review / ready**；**行内编辑只做标题 / 正文（v0.28.0 / R-36）：草稿 / 补丁只判「有没有填 / 有没有改」，补丁只带变化字段（无变化返回 null 不发请求），长度与枚举仍由 host 判定（INV-1）**",
       "constraints": [
         "INV-1",
         "INV-2"
       ],
-      "updatedIn": "0.27.0",
+      "updatedIn": "0.28.0",
       "keywords": [
         "详情",
         "工作台",
@@ -919,7 +919,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改项目相关界面的布局 / 文案 / 交互呈现（含功能图页的分栏 / 卡片 / 底部固定详情卡与收起、工作台左状态 / 右待办两栏（含待办块副标题与「＋ 新建待办」行内录入，v0.27.0）与设置页「插件事实 + 只读差异 + MCP 分配（v0.26.0）」），或调本项目样式块时",
+      "whenToUse": "要改项目相关界面的布局 / 文案 / 交互呈现（含功能图页的分栏 / 卡片 / 底部固定详情卡与收起、工作台左状态 / 右待办两栏（含待办块副标题、行内编辑 / 转就绪（v0.28.0）与「＋ 新建待办」行内录入，v0.27.0）与设置页「插件事实 + 只读差异 + MCP 分配（v0.26.0）」），或调本项目样式块时",
       "entry": "src/client/capabilities/projects/view/workspace-panel.js",
       "owns": [
         "src/client/capabilities/projects/view/*.js"
@@ -928,13 +928,13 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色；**技能补齐提示只在 host 扫描到「确实没有副本」时出现（v0.23.7）**；**功能图页根是 `.vibe-mod-shell`（v0.23.6）：滚动层 `.vibe-root` + 底部固定详情卡（兄弟节点、滚动时不动）**，其他页根仍是 `.vibe-root`——外壳不滚，漏了滚动层内容超高就被裁掉、没有滚动条（v0.23.5）；冲突项在纳管预览里逐项勾选、设置页只读标注（R-31）；**工作台主页上排两栏 = 左「项目状态」+ 右「待办」（v0.24.1，待办不再整宽、内容 / 排序仍由 host 一处聚合），manifest「插件事实」块只在设置页（排在补齐差异上方）——别把它加回主页右栏**；待办块「＋ 新建待办」只判必填、写操作交组合根注入（v0.25.0 / R-33），新建的是 backlog 任务、不自动派单；待办条目边框用 `--dsw-alias-border-l2`（v0.25.1，避免和块背景糊在一起）；**待办块只画任务投影（v0.27.0 / R-35）：块头下副标题 `.vibe-ws-block-sub` 交代「全部来自『任务』面板」，决策 / 差异不回来（各有原位：状态块「决策」行 / 设置页补齐差异）**",
+      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色；**技能补齐提示只在 host 扫描到「确实没有副本」时出现（v0.23.7）**；**功能图页根是 `.vibe-mod-shell`（v0.23.6）：滚动层 `.vibe-root` + 底部固定详情卡（兄弟节点、滚动时不动）**，其他页根仍是 `.vibe-root`——外壳不滚，漏了滚动层内容超高就被裁掉、没有滚动条（v0.23.5）；冲突项在纳管预览里逐项勾选、设置页只读标注（R-31）；**工作台主页上排两栏 = 左「项目状态」+ 右「待办」（v0.24.1，待办不再整宽、内容 / 排序仍由 host 一处聚合），manifest「插件事实」块只在设置页（排在补齐差异上方）——别把它加回主页右栏**；待办块「＋ 新建待办」只判必填、写操作交组合根注入（v0.25.0 / R-33），新建的是 backlog 任务、不自动派单；待办条目边框用 `--dsw-alias-border-l2`（v0.25.1，避免和块背景糊在一起）；**待办块只画任务投影（v0.27.0 / R-35）：块头下副标题 `.vibe-ws-block-sub` 交代「全部来自『任务』面板」，决策 / 差异不回来（各有原位：状态块「决策」行 / 设置页补齐差异）**；**待办行内动作（v0.28.0 / R-36）：编辑 / 转就绪回调缺注入时不出按钮；「转就绪」必须二次确认并说明「就绪 = 派单队列」，409 统一「已刷新」且草稿不合并**",
       "constraints": [
         "INV-2",
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.27.0",
+      "updatedIn": "0.28.0",
       "keywords": [
         "界面",
         "页面",
@@ -1116,7 +1116,7 @@
         "client-capability-registry",
         "ui-components"
       ],
-      "guard": "双面板双注册；缺 slot / 缺服务静默降级；页面状态不进左栏座位；工作台「设置」入口只在看板页显示（v0.23.6，子页传 settings:false）；v0.25.0 起组合根注入 `onCreateTodo`（复用 tasks create 建 backlog 任务），能力之间仍零 import",
+      "guard": "双面板双注册；缺 slot / 缺服务静默降级；页面状态不进左栏座位；工作台「设置」入口只在看板页显示（v0.23.6，子页传 settings:false）；v0.25.0 起组合根注入 `onCreateTodo`（复用 tasks create 建 backlog 任务），能力之间仍零 import；v0.28.0 起还注入 `readTodo` / `saveTodo` / `moveTodo`（包 tasks 的 item / update / move，能力之间仍零 import）",
       "constraints": [
         "INV-3",
         "D29"
@@ -1130,7 +1130,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.25.0"
+      "updatedIn": "0.28.0"
     },
     {
       "id": "project-mcp",

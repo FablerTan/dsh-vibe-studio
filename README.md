@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.27.0**（工作台「待办」改为任务投影：只反映任务面板的 backlog / 待复核 / 就绪，未决决策与补齐差异回各自原位）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.28.0**（工作台待办行内动作：可就地改标题 / 正文，并二次确认把任务转成就绪；待办条目增量 `revision` 做乐观并发）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -135,6 +135,10 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
   自己记的「待办（backlog）」+ 任务「待复核 / 就绪」，固定排序（backlog 最前）、带来源徽标与去处提示（在「任务」面板
   继续编辑 / 验收 / 派单），块头副标题写明「全部来自『任务』面板」；空态有说明。
   未决决策与补齐差异**不进待办**（决策在左栏状态块、差异在设置页，各自原位展示，不复制一份）。
+- **待办行内动作（v0.28.0 起）**：每行「**编辑**」就地改标题 / 正文（编辑时才按任务 id 读单条任务拿正文与 revision；
+  只提交变化字段，无改动 / 空标题都不发请求）、「**转就绪**」二次确认后把任务推到就绪列（就绪 = 派单队列：自动派单开启时
+  约半秒后可能开跑，受并发上限 / 同项目互斥 / 暂停约束）；冲突（409）统一提示「该任务已被修改，已刷新」且草稿不合并。
+  优先级 / 标签 / 项目关联仍去「任务」面板的详情抽屉改。
 - **新建待办（v0.25.0 起）**：待办块右上角「**＋ 新建待办**」→ 就地录标题（回车或「保存」）→ 自动绑定当前项目、
   存为任务面板「待办」列的一张任务卡（**不会**自动派给 DSH；要派单仍拖到「就绪」或点「交给 DSH」）。写的是本机
   任务库，不写项目目录；backlog 超过 20 条只展示前 20 条，其余提示去任务面板看。
@@ -283,7 +287,7 @@ dsh-vibe-studio/
 │   ├── host/
 │   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
-│   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
+│   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影；v0.28.0 条目带 revision）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
 │   │       └── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker）+ model（task / task-brief / task-store / activity）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
@@ -348,6 +352,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.28.0**（2026-11-06）：**工作台待办行内动作：改任务内容 + 转就绪（`R-36` / [提案 0036](docs/changes/0036-workspace-task-actions.md)）**。
+  用户原话「我想在工作台的任务栏可以对任务内容进行修改，添加一个手动按钮将任务转成就绪」；计划模式给出 A / B / C / D 四条路径后，
+  用户回「A，按推荐来」。①待办行加「**编辑**」：就地改标题 / 正文——点开时才按 `taskId` 读单条任务拿正文与 revision，
+  保存只提交变化字段（无改动 / 空标题不发请求）；②待办行加「**转就绪**」：二次确认（明示「就绪列会被自动派单给 DSH」）后走
+  tasks 既有 `move`（**不是** handoff：交给调度器按并发上限 / 同项目互斥 / 暂停排队，成功提示同时列出「没开跑」的常见原因）；
+  ③冲突（409 `TASK_REVISION_CONFLICT` / `STORE_STALE`）统一「该任务已被修改，已刷新」+ 重拉，草稿不合并；
+  ④host 只给待办条目增量 `revision`（读面增量，不新增路由 / 存储；正文不投影），三个写回调由组合根注入
+  （`readTodo` / `saveTodo` / `moveTodo`，能力之间零 import，与 R-33 同一纪律）。host 138 / client 188 项断言，
+  `pnpm check` 全绿；**实机需重启该 profile 的 GUI**（host 读面增量）。
 - **v0.27.0**（2026-11-06）：**工作台「待办」改为任务投影（`R-35` / [提案 0035](docs/changes/0035-todo-task-projection.md)）**。
   用户原话「工作台待办有多个事实源吗？我的想法是工作台的待办是任务工具的延伸，而不是并列」；拍板三项：①状态库未决决策与
   补齐差异**不再进待办**（决策回「项目状态 → 决策」行、差异回设置页，各有原位）；②待办块加副标题交代事实源；③保留

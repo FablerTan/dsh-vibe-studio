@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-06
-approved:              # 用户选路后填写
+approved: 2026-11-06     # 用户「A，按推荐来」
 scope: src/client/capabilities/projects, src/client/app.js, src/host/capabilities/projects/model, scripts
 requires: R-36
 issue: 工作台「待办」只能看、不能改任务内容，也不能把任务推到「就绪」；用户要在工作台里直接编辑任务并手动转就绪
@@ -132,6 +132,26 @@ node scripts/probe-client.mjs               # 行内编辑 / 转就绪 / 409 / �
 「转就绪」→ 确认 → 徽标变「就绪」，约 1 秒内任务转到「进行中」并从待办消失（自动派单开启时）；
 在任务面板看同一张卡内容已同步。
 
-## 10. 需要你拍板
+## 10. 拍板与实施记录
 
-按 §5 选一条路径（建议 **A**），并确认 §6 的六项默认值（建议全按推荐）。
+**拍板（2026-11-06）**：用户回「A，按推荐来」= 路径 A + §6 六项默认值全部采纳：
+
+| 问题 | 拍板结果 |
+|---|---|
+| 编辑字段 | 标题 + 正文（其余字段仍去任务面板） |
+| 转就绪确认 | 要二次确认（明示「就绪列会被自动派单给 DSH」） |
+| 按钮出现条件 | 仅 `backlog` / `review` 行；已是就绪不显示 |
+| 成功反馈 | 顶栏提示 + 列出「没开跑」的常见原因（额度 / 互斥 / 暂停 / 未关联项目） |
+| 409 | 「该任务已被修改，已刷新」+ 重拉，草稿不合并 |
+| 已软删任务 | 不给动作（待办本就不投影已删任务） |
+
+**实施记录（2026-11-06，v0.28.0）**：
+
+- host：`projects/model/todos.js` 条目增量 `revision`（正文不投影）；读面其余不变。
+- 组合根：`app.js` 注入 `readTodo`（`fetchTaskItem`）/ `saveTodo`（`updateTask`）/ `moveTodo`（`moveTask`），
+  经 `pages.js` → `WorkspacePanel` → `WorkspaceTodos`；能力之间仍零 import。
+- client：`WorkspaceTodos` 行内「编辑」（标题 + 正文，只提交变化字段，无改动 / 空标题不发请求）与「转就绪」
+  （二次确认 → move 到 ready）；409 / `STORE_STALE` 统一「已刷新且草稿不合并」；行内样式走 `vibe-*` + 令牌。
+- 探针：host 138（待办带 revision / 任务更新后 revision 与标题跟上）、client 188（model 白名单与草稿补丁、
+  读单条任务 → update 入参、无改动 / 空标题不发请求、409 已刷新、读失败、move 入参、取消 / 失败不白屏）。
+- `pnpm check` 全绿。**实机需重启该 profile 的 GUI**（host 读面增量）。
