@@ -142,6 +142,12 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 写 [0025](0025-module-ledger-and-doc-gates.md)；用户「按你默认来，退出计划模式」→ 选段一 **C + C′**、段二 **B 级 1**，
 **实施为 v0.20.0**（功能台账 27 条 + `build-modules --check` 全覆盖 + 头部流水棘轮；偏差与遗留见提案 §10；级 2 暂缓）。
 
+2026-11-06 用户报告「纳入已有的 Obsidian 插件项目」在纳管子页失败（截图：`纳管失败` +`计划已过期` + `(暂无日志)`）→
+登记 `R-30` 并写 [0030](0030-adopt-preview-display-name.md)（路径 A 预览与执行同口径 / B apply 忽略显示名称 / C 摘要不覆盖 manifest 对比），
+用户「按A修复吧」→ **选路径 A 并实施 v0.23.8**：定位到预览 `GET /projects/item` 不带 `displayName`、`apply` 带，
+导致目标目录没有 manifest 时两次计划摘要必然不同（填了显示名称就 100% `PLAN_STALE`，且发生在起任务前的同步预检，所以日志区是空的）。
+修法：只读预览补 `displayName` 查询参数（D20 口径补漏），client `fetchProjectDetail` / 纳管 `runScan` 透传表单值，
+预览与执行入参逐项对齐；摘要算法与 `PLAN_STALE` 护栏不动。探针补「同参数可直接 apply」「预览不带而执行带仍 `PLAN_STALE`」。
 ## 命名与索引
 
 文件名 `NNNN-<kebab-slug>.md`，四位编号递增，不复用、不删除（被否也保留，状态改 `rejected`）。
@@ -180,6 +186,7 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0026](0026-doc-gate-level-2.md) | 文档闸门级 2 + 头部流水迁移（工程底座，不占 `R` 号） | **done**（2026-11-05 用户「你按顺序开始吧」指定本项，选路径 A 实施 **v0.21.0**：check-docs 新增提案状态一致 / 能力精确配对 / 易变计数禁令三检查（五件事 → 八件事）、`HEADER_FLOW_BUDGET` 四份统一到目标 5、AGENTS 头部 26 行诵读退役；build-modules 新增 `entry` 归属 / `constraints` 可解析 / `full` 完备性三条不变量；流水迁移净 -205 行；host / client / 路由 / 存储零改动，**无需重启 GUI**） |
 | [0025](0025-module-ledger-and-doc-gates.md) | 功能台账与文档闸门收紧（开发循环第二步，工程底座不占 `R` 号） | **done**（2026-11-05 用户「按你默认来」选段一 C + C′、段二 B 级 1，实施 **v0.20.0**：台账 27 条单元（8 full / 19 stub）+ `build-modules.mjs --check` 文件全覆盖 + 头部流水棘轮（偏差：上限改基线棘轮）；host / client / 路由 / 存储零改动，`pnpm check` 全绿，级 2 暂缓） |
 
+| [0030](0030-adopt-preview-display-name.md) | 纳管预览带上显示名称：修复填了「显示名称」必 `PLAN_STALE`（`R-30`，v0.23.8） | **approved**（2026-11-06 用户「按A修复吧」→ 路径 A：`GET /projects/item` 增加只读查询参数 `displayName`，client 预览带上表单值，预览与 apply 入参逐项对齐；摘要算法 / `PLAN_STALE` 护栏 / 路由集合（仍 5 条）不变；探针补同口径回归；`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 > 索引只登记提案，不登记 [模板](template.md)。
 
 ## 状态机
