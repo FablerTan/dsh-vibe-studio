@@ -2347,21 +2347,31 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
 
   const todos = internals.normalizeProjectTodos({
     items: [
+      { id: 'task:t0', kind: 'task', taskId: 't0', title: '补一版 README', statusGroup: 'backlog' },
       { id: 'task:t1', kind: 'task', taskId: 't1', title: '验收工作台', statusGroup: 'review' },
       { id: 'task:t2', kind: 'task', taskId: 't2', title: '派活', statusGroup: 'ready' },
       { id: 'decision:d1', kind: 'decision', decisionId: 'd1', text: '状态库是否进 git' },
       { id: 'diff', kind: 'diff', write: 3 },
       { id: 'weird', kind: 'nope' },
     ],
-    counts: { review: 1, ready: 1, decision: 1, diff: 1 },
+    counts: { todo: 1, review: 1, ready: 1, decision: 1, diff: 1 },
+    hidden: 2,
   })
-  assert.equal(todos.items.length, 4)
-  assert.equal(internals.todoMetaOf(todos.items[0]).label, '待复核')
-  assert.equal(internals.todoMetaOf(todos.items[1]).label, '就绪')
-  assert.equal(todos.items[0].title, '验收工作台')
-  assert.equal(internals.todoTextOf(todos.items[2]), '状态库是否进 git')
-  assert.equal(internals.todoTextOf(todos.items[3]), '补齐 3 个缺失文件')
-  assert.deepEqual(internals.normalizeProjectTodos(null).counts, { review: 0, ready: 0, decision: 0, diff: 0 })
+  assert.equal(todos.items.length, 5)
+  // v0.25.0（R-33）：backlog 任务（自己记的待办）与 review / ready 同属 kind task，徽标走「待办」。
+  assert.equal(internals.todoMetaOf(todos.items[0]).label, '待办')
+  assert.equal(internals.todoMetaOf(todos.items[0]).hint, '在「任务」面板继续编辑或派单')
+  assert.equal(todos.items[0].statusGroup, 'backlog')
+  assert.equal(internals.todoTextOf(todos.items[0]), '补一版 README')
+  assert.equal(internals.todoMetaOf(todos.items[1]).label, '待复核')
+  assert.equal(internals.todoMetaOf(todos.items[2]).label, '就绪')
+  assert.equal(todos.items[1].title, '验收工作台')
+  assert.equal(internals.todoTextOf(todos.items[3]), '状态库是否进 git')
+  assert.equal(internals.todoTextOf(todos.items[4]), '补齐 3 个缺失文件')
+  assert.equal(todos.counts.todo, 1)
+  assert.equal(todos.hidden, 2, 'backlog 超过上限没画出来的条数要透传')
+  assert.deepEqual(internals.normalizeProjectTodos(null).counts, { todo: 0, review: 0, ready: 0, decision: 0, diff: 0 })
+  assert.equal(internals.normalizeProjectTodos(null).hidden, 0)
   // v0.23.7：技能「装没装」看 host 扫描的项目落点（skillsState），不看 manifest.skills 声明。
   const detailWithSkills = (installed) => ({
     manifest: { skills: ['project-guide'] },
@@ -2451,11 +2461,13 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
     statusError: '',
     todos: {
       items: [
+        { id: 'task:t0', kind: 'task', taskId: 't0', title: '补一版 README', statusGroup: 'backlog' },
         { id: 'task:t1', kind: 'task', taskId: 't1', title: '验收工作台', statusGroup: 'review' },
         { id: 'decision:d1', kind: 'decision', decisionId: 'd1', text: '状态库是否进 git' },
         { id: 'diff', kind: 'diff', write: 1 },
       ],
-      counts: { review: 1, ready: 0, decision: 1, diff: 1 },
+      counts: { todo: 1, review: 1, ready: 0, decision: 1, diff: 1 },
+      hidden: 0,
     },
     todosError: '',
     // v0.23.7：技能副本由 host 扫描项目落点给出；manifest.skills 只是声明，不能当安装事实。
@@ -2463,12 +2475,31 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   }
   const calls = []
   let detailOk = true
+  // v0.25.0（R-33）：工作台「＋ 新建待办」→ POST tasks create（backlog + 当前项目），成功后重拉详情。
+  const TASK_CREATE_URL = '/dsh-vibe-studio/tasks/operations/create'
+  const createdTodoCalls = []
+  let todoCreateOk = true
   globalThis.fetch = async (url, init) => {
     calls.push({
       url,
       method: init !== undefined && typeof init.method === 'string' ? init.method : 'GET',
       body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null,
     })
+    if (url === TASK_CREATE_URL) {
+      const body = init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : {}
+      createdTodoCalls.push({ method: init?.method, body })
+      if (!todoCreateOk) return failureResponse('INVALID_INPUT', '标题不能为空。')
+      return responseOf({
+        task: {
+          id: 't9',
+          title: body.title,
+          statusGroup: 'backlog',
+          projectPath: body.projectPath,
+          revision: 1,
+        },
+        created: true,
+      })
+    }
     if (url === LIST_URL) {
       return responseOf({
         parent: '/tmp/vibe-projects',
@@ -2540,15 +2571,74 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   ok('点项目卡 → 工作台单页：状态块 + 待办块两栏同排（无 tab；插件事实与差异都不在主页），全程零写请求')
 
   const todoRows = nodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo'] !== undefined)
-  assert.equal(todoRows.length, 3)
-  assert.deepEqual(todoRows.map((node) => node.props['data-vibe-todo']), ['task', 'decision', 'diff'])
+  assert.equal(todoRows.length, 4)
+  assert.deepEqual(todoRows.map((node) => node.props['data-vibe-todo']), ['task', 'task', 'decision', 'diff'])
+  assert.ok(text.includes('补一版 README'))
+  assert.ok(text.includes('在「任务」面板继续编辑或派单'), 'backlog 待办的去处提示指向任务面板')
   assert.ok(text.includes('验收工作台'))
   assert.ok(text.includes('补齐 1 个缺失文件'))
   assert.ok(text.includes('在「任务」面板验收'))
   assert.ok(text.includes('让 DSH 决定后写回状态库'))
   assert.ok(text.includes('去「设置」页看补齐差异'), '差异待办的去处指向设置页（不是已删掉的「差异」tab）')
   assert.equal(todoRows[0].props['data-vibe-todo'], 'task')
-  ok('待办在右栏与状态同排：三条待办（任务 / 决策 / 差异）带来源徽标与去处提示（不点 tab 就能看见）')
+  assert.ok(text.indexOf('补一版 README') < text.indexOf('验收工作台'), '自己记的待办排在最前（v0.25.0）')
+  ok('待办在右栏与状态同排：四条待办（待办 / 待复核 / 决策 / 差异）带来源徽标与去处提示（不点 tab 就能看见）')
+
+  // v0.25.0（R-33）：待办块「＋ 新建待办」→ 就地录标题 → 建 backlog 任务（自动绑定当前项目）→ 重拉详情。
+  let addButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-add'] !== undefined)
+  assert.ok(addButton !== undefined, '待办块头应有「＋ 新建待办」按钮')
+  assert.ok(text.includes('＋ 新建待办'))
+  addButton.props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  let todoInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-input'] !== undefined)
+  assert.ok(todoInput !== undefined, '点「＋ 新建待办」后出现行内输入框')
+  assert.equal(todoInput.props.placeholder.includes('回车保存'), true)
+  const submitTodo = () => nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-submit'] !== undefined)
+  // 空标题：只提示，不发请求（INV-1：只判有没有填，长度 / 合法字符交给 host）。
+  submitTodo().props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.equal(createdTodoCalls.length, 0, '空标题不发创建请求')
+  assert.ok(textOf(nodes).includes('先填一句待办标题'))
+  // 填标题 → 回车提交：POST tasks create（backlog + 当前项目 + clientToken），成功后重拉详情并收起表单。
+  todoInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-input'] !== undefined)
+  todoInput.props.onChange({ target: { value: '  补一版 README  ' } })
+  nodes = flatten(await settle(harness, renderFn))
+  todoInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-input'] !== undefined)
+  const itemsBefore = itemCallCount()
+  todoInput.props.onKeyDown({ key: 'Enter', preventDefault() {} })
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  assert.equal(createdTodoCalls.length, 1, '回车应提交一次创建请求')
+  const createdTodo = createdTodoCalls[0]
+  assert.equal(createdTodo.method, 'POST')
+  assert.equal(createdTodo.body.title, '补一版 README', '标题去首尾空格')
+  assert.equal(createdTodo.body.statusGroup, 'backlog', '新建待办落在 backlog（不会自动派单）')
+  assert.equal(createdTodo.body.projectPath, project.path, '自动绑定当前项目绝对路径')
+  assert.equal(typeof createdTodo.body.clientToken, 'string', '带 clientToken（创建幂等）')
+  assert.equal(itemCallCount(), itemsBefore + 1, '创建成功后重拉详情')
+  assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-todo-form'] !== undefined), false, '保存成功后表单收起')
+  // host 拒绝：显示 host 文案、表单不收起、不白屏。
+  todoCreateOk = false
+  addButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-add'] !== undefined)
+  addButton.props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  todoInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-input'] !== undefined)
+  todoInput.props.onChange({ target: { value: '会失败的一条' } })
+  nodes = flatten(await settle(harness, renderFn))
+  submitTodo().props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  const errorText = textOf(nodes)
+  assert.ok(errorText.includes('标题不能为空。'), '失败时原样展示 host 文案')
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-todo-form'] !== undefined), '失败后表单保留，便于修改重试')
+  todoCreateOk = true
+  // 超出上限：host 只画前 N 条并给 hidden，视图必须把「还有 N 条」说出来（不静默丢）。
+  detailPayload.todos.hidden = 2
+  buttonByLabel(nodes, '刷新').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-todo-hidden'] === '2'))
+  assert.ok(textOf(nodes).includes('还有 2 条待办没展示'))
+  detailPayload.todos.hidden = 0
+  text = textOf(nodes)
+  ok('「＋ 新建待办」：行内录标题 → POST tasks create（backlog / 当前项目 / clientToken）→ 成功重拉并收起；空标题与失败都不白屏；超出上限给「还有 N 条」')
 
   // v0.19.2：补齐差异整个模块搬进「设置」页，主页不再展示。
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)

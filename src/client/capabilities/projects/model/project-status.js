@@ -114,7 +114,9 @@ function statusStaleOf(status, manifest, nowMs) {
 function todoMetaOf(item) {
   const kind = item !== null && typeof item === 'object' ? asString(item.kind) : ''
   if (kind === 'task') {
-    return asString(item.statusGroup) === 'review'
+    const group = asString(item.statusGroup)
+    if (group === 'backlog') return { label: '待办', tone: 'muted', hint: '在「任务」面板继续编辑或派单' }
+    return group === 'review'
       ? { label: '待复核', tone: 'warn', hint: '在「任务」面板验收' }
       : { label: '就绪', tone: 'ok', hint: '在「任务」面板派单' }
   }
@@ -135,7 +137,7 @@ function todoTextOf(item) {
 
 /** 待办归一化（host 已排序；本文件只过滤坏条目、不重排）。 */
 function normalizeProjectTodos(payload) {
-  const empty = { items: [], counts: { review: 0, ready: 0, decision: 0, diff: 0 } }
+  const empty = { items: [], counts: { todo: 0, review: 0, ready: 0, decision: 0, diff: 0 }, hidden: 0 }
   const record = asRecord(payload)
   if (record === undefined) return empty
   const items = []
@@ -161,7 +163,15 @@ function normalizeProjectTodos(payload) {
   const countOf = (key) => (typeof counts[key] === 'number' && counts[key] > 0 ? Math.floor(counts[key]) : 0)
   return {
     items,
-    counts: { review: countOf('review'), ready: countOf('ready'), decision: countOf('decision'), diff: countOf('diff') },
+    counts: {
+      todo: countOf('todo'),
+      review: countOf('review'),
+      ready: countOf('ready'),
+      decision: countOf('decision'),
+      diff: countOf('diff'),
+    },
+    // v0.25.0（R-33）：backlog 超过上限时 host 只画前 N 条，hidden 是没画的条数（视图提示去任务面板）。
+    hidden: typeof record.hidden === 'number' && record.hidden > 0 ? Math.floor(record.hidden) : 0,
   }
 }
 

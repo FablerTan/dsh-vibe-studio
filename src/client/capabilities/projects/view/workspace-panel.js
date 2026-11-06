@@ -175,15 +175,52 @@ function StatusBlock(props) {
 /**
  * 待办块（v0.24.1 起在右栏，与状态块同排）：host 算好的单一清单；
  * 这里只画，不重排、不增删。
+ *
+ * v0.25.0（R-33）：块头加「＋ 新建待办」——就地录标题 → 组合根注入的 onCreateTodo
+ * 建一张 **backlog** 任务并绑定当前项目（单一台账 D27，不新增存储 / 路由）→ 成功后重拉详情。
+ * 只判「有没有填」（INV-1）；标题长度等由 host 校验。backlog 不自动派单（D28 不变）。
  */
 function WorkspaceTodos(props) {
   const todos = props.todos
   const items = todos === null || todos === undefined ? [] : todos.items
+  const hidden = todos !== null && todos !== undefined && typeof todos.hidden === 'number' && todos.hidden > 0
+    ? todos.hidden
+    : 0
+  const canAdd = typeof props.onCreateTodo === 'function'
+  const [adding, setAdding] = useState(false)
+  const [title, setTitle] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const reset = () => {
+    setAdding(false)
+    setTitle('')
+    setError('')
+  }
+  const submit = () => {
+    const text = asString(title).trim()
+    if (text === '') {
+      setError('先填一句待办标题。')
+      return
+    }
+    if (pending) return
+    setPending(true)
+    setError('')
+    Promise.resolve(props.onCreateTodo({ title: text, path: asString(props.path) }))
+      .then(() => {
+        setPending(false)
+        reset()
+        if (typeof props.onCreated === 'function') props.onCreated()
+      })
+      .catch((failure) => {
+        setPending(false)
+        setError(errorMessageOf(failure))
+      })
+  }
   const nodes = []
   if (asString(props.todosError) !== '') nodes.push(h(NoticeBar, null, props.todosError))
   if (items.length === 0) {
     nodes.push(h('div', { className: 'vibe-ws-empty' },
-      '没有待办事项：任务面板里的「就绪 / 待复核」、状态库里的未决决策、以及补齐差异会自动出现在这里。'))
+      '没有待办事项：点右上「＋ 新建待办」记一条自己的，任务面板里的「就绪 / 待复核」、状态库里的未决决策、以及补齐差异也会自动出现在这里。'))
   } else {
     nodes.push(h('div', { className: 'vibe-ws-todos', 'data-vibe-workspace-todos': String(items.length) },
       items.map((item) => {
@@ -195,11 +232,69 @@ function WorkspaceTodos(props) {
         )
       })))
   }
+  if (hidden > 0) {
+    nodes.push(h('p', { className: 'vibe-ws-todo-more', 'data-vibe-todo-hidden': String(hidden) },
+      '还有 ' + String(hidden) + ' 条待办没展示，去「任务」面板看全部。'))
+  }
+  const total = items.length + hidden
   return h('div', { className: 'vibe-ws-block', 'data-vibe-workspace-panel': 'todos' },
     h('div', { className: 'vibe-ws-section-head' },
       h('h3', { className: 'vibe-section-title' }, '待办'),
-      h(Badge, { tone: items.length === 0 ? 'muted' : 'ok', title: '任务待复核 / 就绪 + 未决决策 + 补齐差异' }, String(items.length) + ' 项'),
+      h('div', { className: 'vibe-ws-todos-head-actions' },
+        h(Badge, {
+          tone: total === 0 ? 'muted' : 'ok',
+          title: '自己记的待办 + 任务待复核 / 就绪 + 未决决策 + 补齐差异',
+        }, String(total) + ' 项'),
+        canAdd !== true || adding === true
+          ? null
+          : h('button', {
+            type: 'button',
+            className: buttonClass('secondary'),
+            'data-vibe-todo-add': '',
+            title: '新建一条待办：自动绑定当前项目，存为任务面板「待办」列（不会自动派给 DSH）',
+            onClick: () => {
+              setError('')
+              setAdding(true)
+            },
+          }, '＋ 新建待办'),
+      ),
     ),
+    adding === true
+      ? h('div', { className: 'vibe-ws-todo-form', 'data-vibe-todo-form': '' },
+        h('input', {
+          type: 'text',
+          className: 'vibe-input',
+          value: title,
+          placeholder: '记一条待办…（回车保存）',
+          'data-vibe-todo-input': '',
+          disabled: pending,
+          onChange: (event) => setTitle(asString(event === undefined ? '' : event.target === undefined ? '' : event.target.value)),
+          onKeyDown: (event) => {
+            if (event === undefined) return
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              submit()
+            } else if (event.key === 'Escape') {
+              reset()
+            }
+          },
+        }),
+        h('button', {
+          type: 'button',
+          className: buttonClass('primary'),
+          disabled: pending,
+          'data-vibe-todo-submit': '',
+          onClick: submit,
+        }, pending === true ? '保存中…' : '保存'),
+        h('button', {
+          type: 'button',
+          className: buttonClass('secondary'),
+          disabled: pending,
+          onClick: reset,
+        }, '取消'),
+        error === '' ? null : h('p', { className: 'vibe-ws-todo-error', role: 'alert', 'data-vibe-todo-error': '' }, error),
+      )
+      : null,
     nodes)
 }
 
@@ -308,7 +403,13 @@ function WorkspacePanel(props) {
           skillState: statusSkillStateOf(detail),
           onAdopt: () => props.onAdopt(detail.path, [STATUS_SKILL_ID]),
         }),
-        h(WorkspaceTodos, { todos: detail.todos, todosError: detail.todosError }),
+        h(WorkspaceTodos, {
+          todos: detail.todos,
+          todosError: detail.todosError,
+          path: detail.path,
+          onCreateTodo: props.onCreateTodo,
+          onCreated: detailSource.reload,
+        }),
       ),
     )
   }

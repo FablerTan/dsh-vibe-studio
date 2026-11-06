@@ -166,6 +166,18 @@ function StudioPanel() {
     setPage(PAGE_ADOPT)
   }, [adopt.reset])
 
+  // v0.25.0（R-33）：工作台待办快捷录入 —— 复用 tasks 能力的 create（能力之间零 import，只经组合根接线）。
+  // 写的是本机任务库（D27），不写项目目录；只有用户点「保存」才发请求（INV-5）；backlog 不会被自动派单。
+  const createTodo = useCallback((input) => {
+    const record = input !== null && typeof input === 'object' ? input : {}
+    return createTask({
+      title: asString(record.title).trim(),
+      statusGroup: 'backlog',
+      projectPath: asString(record.path).trim(),
+      clientToken: newClientToken(),
+    }, {})
+  }, [])
+
   // v0.15.0（R-21）：页面渲染走 kernel 页面注册表——projects 能力在 pages.js 注册自己的四页，
   // 这里只组装一次 props（hooks 必须在壳里调用），加能力不再改组合根的 if/else 链。
   const pageProps = {
@@ -186,6 +198,7 @@ function StudioPanel() {
     onAdoptFor: goAdoptFor,
     onBackWorkspace: backToWorkspace,
     onModules: goModules,
+    onCreateTodo: createTodo,
   }
   const content = renderPage(page, pageProps)
     ?? h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openWorkspace })

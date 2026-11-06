@@ -23,6 +23,7 @@ import { readProjectModules, scanCoverage } from '../src/host/capabilities/proje
 import { assertSafeRelPath, targetRelOf } from '../src/host/capabilities/projects/model/template.js'
 import { isWithin, scanProjects } from '../src/host/capabilities/projects/model/discover.js'
 import { createProjectsCapability } from '../src/host/capabilities/projects/index.js'
+import { BACKLOG_TODO_LIMIT, buildProjectTodos } from '../src/host/capabilities/projects/model/todos.js'
 import { templatesRootOf } from '../src/host/capabilities/projects/model/template.js'
 import { createJobRunner } from '../src/host/kernel/jobs.js'
 
@@ -2083,6 +2084,11 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   // 5) 待办聚合：任务（review / ready）按项目过滤，排序 review -> ready -> decision -> diff。
   await writeFile(statusFile, JSON.stringify(statusPayloadOf()), 'utf8')
   const createRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/create')
+  const backlogTask = await call(createRoute, {
+    method: 'POST',
+    body: { title: '自己记的待办', projectPath: target, statusGroup: 'backlog' },
+  })
+  assert.equal(backlogTask.status, 200)
   const reviewTask = await call(createRoute, {
     method: 'POST',
     body: { title: '待复核任务', projectPath: target, statusGroup: 'review' },
@@ -2099,10 +2105,52 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   })
   const withTasks = await call(itemRoute, { url: itemUrlOf(target) })
   const todoItems = withTasks.body.value.todos.items
-  assert.deepEqual(todoItems.map((entry) => entry.kind), ['task', 'task', 'decision', 'diff'])
-  assert.deepEqual(withTasks.body.value.todos.counts, { review: 1, ready: 1, decision: 1, diff: 1 })
+  // v0.25.0（R-33）：backlog（自己记的待办）也进清单，排在最前；review / ready / decision / diff 相对次序不变。
+  assert.deepEqual(todoItems.map((entry) => entry.kind), ['task', 'task', 'task', 'decision', 'diff'])
+  assert.equal(todoItems[0].statusGroup, 'backlog')
+  assert.equal(todoItems[0].title, '自己记的待办')
+  assert.equal(todoItems[1].statusGroup, 'review')
+  assert.equal(todoItems[2].statusGroup, 'ready')
+  assert.deepEqual(withTasks.body.value.todos.counts, { todo: 1, review: 1, ready: 1, decision: 1, diff: 1 })
+  assert.equal(withTasks.body.value.todos.hidden, 0)
   assert.equal(withTasks.body.value.todosError, '')
-  ok('待办聚合：review → ready → decision → diff 固定排序，只收本项目任务，counts 正确')
+  ok('待办聚合：backlog → review → ready → decision → diff 固定排序，只收本项目任务，counts / hidden 正确')
+
+  // 5.5) backlog 上限：只截断展示，不截断计数（counts.todo 真实数 + hidden 交代剩余）。
+  const manyTodos = buildProjectTodos({
+    status: null,
+    plan: { files: [], links: [] },
+    taskList: Array.from({ length: 23 }, (_, index) => ({
+      id: 'bulk-' + String(index),
+      title: '待办 ' + String(index),
+      statusGroup: 'backlog',
+      deletedAt: null,
+    })),
+  })
+  assert.equal(manyTodos.counts.todo, 23)
+  assert.equal(manyTodos.items.length, BACKLOG_TODO_LIMIT)
+  assert.equal(manyTodos.items[0].title, '待办 0')
+  assert.equal(manyTodos.hidden, 23 - BACKLOG_TODO_LIMIT)
+  assert.deepEqual(manyTodos.counts, { todo: 23, review: 0, ready: 0, decision: 0, diff: 0 })
+  const noLimit = buildProjectTodos({
+    status: null,
+    plan: { files: [], links: [] },
+    taskList: [{ id: 'x', title: 'x', statusGroup: 'backlog', deletedAt: null }],
+    backlogLimit: 0,
+  })
+  assert.equal(noLimit.items.length, 1, '非法上限回落默认值，不丢条目')
+  const noisyTodos = buildProjectTodos({
+    status: null,
+    plan: { files: [], links: [] },
+    taskList: [
+      { id: 'a', title: 'A', statusGroup: 'backlog', deletedAt: null },
+      { id: 'b', title: 'B', statusGroup: 'backlog', deletedAt: '2026-11-05T00:00:00.000Z' },
+      { id: 'c', title: 'C', statusGroup: 'done', deletedAt: null },
+      { id: 'd', title: 'D', statusGroup: 'cancelled', deletedAt: null },
+    ],
+  })
+  assert.deepEqual(noisyTodos.items.map((entry) => entry.id), ['task:a'], '软删 / 已完成 / 已取消不进待办')
+  ok('待办 backlog 上限：默认 20 条只截断展示、counts.todo 是真实数、hidden 交代剩余；软删 / 完成 / 取消不进')
 
   // 6) 任务转「已完成」后从待办消失（工作台不写任务，只读）。
   const moveRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/move')
@@ -2113,6 +2161,7 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.equal(moved.status, 200)
   const afterDone = await call(itemRoute, { url: itemUrlOf(target) })
   assert.equal(afterDone.body.value.todos.counts.review, 0)
+  assert.equal(afterDone.body.value.todos.counts.todo, 1, 'backlog 待办不受其它任务状态变化影响')
   assert.ok(afterDone.body.value.todos.items.every((entry) => !(entry.kind === 'task' && entry.statusGroup === 'review')))
   ok('任务转「已完成」后从待办消失（工作台只读任务，不改任务状态）')
 

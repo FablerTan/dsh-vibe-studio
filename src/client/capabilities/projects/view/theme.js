@@ -377,6 +377,30 @@ const PROJECTS_STYLES = `
   line-height: 16px;
   white-space: nowrap;
 }
+/* v0.25.0（R-33）：待办快捷录入 —— 块头按钮组 / 行内输入 / 超出上限提示。 */
+.vibe-ws-todos-head-actions { display: flex; align-items: center; gap: 8px; }
+.vibe-ws-todo-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 8px;
+}
+.vibe-ws-todo-form .vibe-input { flex: 1 1 220px; min-width: 0; }
+.vibe-ws-todo-error {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary, #f25a5a);
+  font-size: 12px;
+  line-height: 18px;
+}
+.vibe-ws-todo-more {
+  margin: 8px 0 0;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 /* v0.23.0（R-29 段二）：功能图页 —— 分栏 / 能力分组 / 单元卡 / 选中详情。 */
 .vibe-ws-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .vibe-mod-summary {

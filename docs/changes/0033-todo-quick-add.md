@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-06
-approved:
+approved: 2026-11-06
 scope: src/host/capabilities/projects/model/todos.js, src/client/capabilities/projects, src/client/app.js, scripts/probe-host.mjs, scripts/probe-client.mjs, docs/
 requires: R-33
 issue: 工作台「待办」块加「新建待办」按钮，点开就地记一条待办并自动绑定当前项目——待办存哪里、清单口径怎么扩，需要先定路径
@@ -147,14 +147,29 @@ issue: 工作台「待办」块加「新建待办」按钮，点开就地记一�
 
 **验收标准**（可判定）：三条手动步骤全部符合；探针全绿；`git status` 无未同步文档。
 
-## 9. 需要你拍板
+## 9. 需要你拍板（已拍板）
 
-- [ ] **选哪条路径**（推荐 A；B / C / D 的取舍见 §4）
-- [ ] 新待办在清单里的位置：默认**最前**（推荐，自己刚记的最容易看到）；备选「最后」
-- [ ] 徽标文案：默认复用任务面板列名「待办」（推荐，两处一致）；备选「未开始」
-- [ ] 是否要上限：默认 20 条 + 「其余 N 条在任务面板」提示（推荐）；备选不设上限
-- [ ] 录入范围：默认只标题、回车即存（推荐）；备选同时给正文输入
+- [x] **选哪条路径**：2026-11-06 用户选 **A**（复用任务 backlog + 待办聚合增补 backlog）
+- [x] 新待办在清单里的位置：**最前**（按提案默认）
+- [x] 徽标文案：复用任务面板列名「**待办**」（按提案默认）
+- [x] 是否要上限：**20 条** + 「其余 N 条在任务面板」提示（按提案默认）
+- [x] 录入范围：**只标题、回车即存**（按提案默认）
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+**实际改动**（2026-11-06，v0.25.0）：
+
+| 文件 | 改动 |
+|---|---|
+| `src/host/capabilities/projects/model/todos.js` | `taskItemsOf` 增 backlog 桶；`buildProjectTodos` 增 `backlogLimit`（默认 20，非法值回落）、`counts.todo`、`hidden`；排序 backlog → review → ready → decision → diff |
+| `src/client/capabilities/projects/view/workspace-panel.js` | 待办块头「＋ 新建待办」+ 行内 composer（`useState` 四态；空标题只提示；成功后 `reload`）；超出上限时「还有 N 条待办没展示」提示 |
+| `src/client/capabilities/projects/model/project-status.js` | `normalizeProjectTodos` 带出 `counts.todo` / `hidden`；`todoMetaOf` 增 backlog 分支（徽标「待办」/ 去处提示「在「任务」面板继续编辑或派单」） |
+| `src/client/capabilities/projects/pages.js` | `onCreateTodo` 中转（接线纪律） |
+| `src/client/app.js` | 组合根实现 `onCreateTodo`：调 tasks `createTask`（`statusGroup:'backlog'` + `projectPath` + `clientToken`），能力之间仍零 import |
+| `src/client/capabilities/projects/view/theme.js` | composer / 按钮组 / 超出提示样式（`vibe-*` + DSH 令牌） |
+| `scripts/probe-host.mjs` | 第 16 节：backlog 进待办且排最前；上限只截断展示（`counts.todo` 真实数 + `hidden`）；软删 / 完成 / 取消不进 |
+| `scripts/probe-client.mjs` | 第 21 节：模型归一化（backlog 徽标 / `counts.todo` / `hidden`）；「＋ 新建待办」→ 空标题不发请求 → 回车 POST create（title / backlog / 当前项目 / clientToken）→ 成功重拉并收起 → 失败保留表单并显示 host 文案 → 超出上限提示 |
+| `README.md` / `docs/mainline.md`（D30 + 验收）/ `docs/roadmap.md` / `docs/changes/README.md` / `docs/modules/index.json` | 行为、口径、需求状态、台账 |
+
+**验证**：`pnpm check` 全绿（host 121 / client 170 项断言；文档 / 台账闸门通过）。**与提案的偏差**：无（范围、默认值、排序均按 §4 路径 A 与 §9 默认值）。
+**遗留**：实机验收待刷新该 profile 的 GUI 后按 §8 手动步骤走查（新建 → 任务面板同卡 → 拖到就绪才会进派单队列）。
