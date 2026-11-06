@@ -162,6 +162,12 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 （A 只读状态 / A + C 任务↔变更请求 / A + C + B 派单进 worktree 三档，B 需先改 INV-5 例外与 D28），
 **保持 `draft`，不开工**。
 
+2026-11-06 用户「为插件添加一个 mcp 管理的功能，方便为不同的项目配置不同的 mcp」→ 计划模式只读调研
+（DSH 的 MCP 配置 / 作用域机制 + GUI 现有 MCP 管理面）后登记 `R-34` 并写 [0034](0034-mcp-management.md)：
+路径 A（分配式：全局 MCP 行不变 + 项目内 `.vibe-studio/mcp.json` 白名单 + 会话级 `tools.restrict`/`guard` 过滤，
+**用户选定**）/ B（会话级动态挂载 `mcp-client`，真隔离但要破 INV-4）/ C（profile 级管理台，全局一次一套）对比；
+**保持 `draft`**（§9 默认值待确认），本轮只落文档、未动 `src/`。
+
 ## 命名与索引
 
 文件名 `NNNN-<kebab-slug>.md`，四位编号递增，不复用、不删除（被否也保留，状态改 `rejected`）。
@@ -204,6 +210,7 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0031](0031-conflict-overwrite.md) | 内容冲突提示与覆盖授权（`R-31`） | **done**（2026-11-06 用户「A，其余按默认」→ 路径 A + 默认值，实施 **v0.24.0**：host 只读比对 / `conflict` 事实 / `overwrite` 白名单 / 摘要护栏 / 符号链接不写穿；client「内容不一致（K）」逐项勾选 + 设置页只读标记；默认行为不变；host 120 / client 169 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 | [0032](0032-forge-integration.md) | forge 套装接入（变更请求状态 / worktree，`R-32`） | **draft**（2026-11-06 用户「暂时还不做，先写提案」→ 三条接入深度 A 只读状态 / A+C 任务↔变更请求 / A+C+B 派单进 worktree 待选路；本轮只出提案，未动 `src/`） |
 | [0033](0033-todo-quick-add.md) | 工作台「新建待办」快捷录入（绑定当前项目，`R-33`） | **done**（2026-11-06 用户选「A」→ 路径 A + 默认值，实施 **v0.25.0**：待办块「＋ 新建待办」行内录标题 → 组合根注入 `onCreateTodo` 复用 tasks create 建 backlog 任务（当前项目路径 + clientToken）→ 成功重拉；host 聚合增补 backlog 排序 / `counts.todo` / 上限 20 条 + `hidden`；不写项目目录、不新增路由、backlog 不进派单队列；host 121 / client 170 项断言，`pnpm check` 全绿；实机需重启该 profile 的 GUI（host 读面改了）） |
+| [0034](0034-mcp-management.md) | 按项目分配 MCP：项目白名单 + 会话级工具可见性过滤（`R-34`） | **draft**（2026-11-06 用户「为插件添加一个 mcp 管理的功能，方便为不同的项目配置不同的 mcp」→ 计划模式调研后选路径 A：项目内 `.vibe-studio/mcp.json` 白名单 + 工作台设置页 + `agent/created` 时 `tools.restrict`/`guard` 收窄 MCP 工具；路径 B 会话级动态挂载（需 INV-4 例外）/ C profile 级管理台 对比；§9 默认值待确认，本轮未动 `src/`） |
 > 索引只登记提案，不登记 [模板](template.md)。
 
 ## 状态机

@@ -1,6 +1,6 @@
 # 路线图（需求账本）
 
-> 当前版本 0.24.1（以 `package.json` 为准）· 最后更新 2026-11-06 ·
+> 当前版本 0.25.2（以 `package.json` 为准）· 最后更新 2026-11-06 ·
 > **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 项目工作台（R-28：左状态 / 右待办两栏 + 设置页（插件事实 / 只读差异）+ AI 状态库 + `project-status` 技能 + host 聚合待办）+ 会话交接 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 面板左下角设置占位 + R-21 内核接缝 + R-22 任务看板 + R-26 任务自动派单与复核回流 + R-27 任务独立左栏入口均已落地**
 > （目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 项目工作台（原详情子页）。
@@ -145,6 +145,12 @@
   **功能级**能力从一开始就进所属面板的二级页 / 设置页；统合时只改能力描述符的 `panel` 字段（`CapabilityNav` 已支持 >1 能力时自动出导航）。
   工具清单下一轮再定，本轮**不占 `R` 号**、不动 `src/`；判据与理由见 [mainline D38](mainline.md)。
 
+- **2026-11-06 新需求立项（R-34，MCP 管理）**：用户「为插件添加一个 mcp 管理的功能，方便为不同的项目配置不同的 mcp」→
+  计划模式只读调研（DSH 的 MCP 机制 / GUI 现有 MCP 面）后选定**路径 A「按项目分配 + 会话级工具可见性过滤」**：
+  项目内 `.vibe-studio/mcp.json` 只存 `serverName` 白名单、工作台设置页勾选、`agent/created` 时用
+  `ctx.tools.restrict` + `guard` 收窄该会话的 MCP 工具；全局 MCP 行与连接不变、缺文件 = 不限制（零行为变化）、
+  零新增依赖。提案 [0034](changes/0034-mcp-management.md) 保持 **`draft`**（§9 默认值待确认）；本轮只落文档、不动 `src/`。
+
 ## 需求池（未开工，按依赖顺序）
 
 | 能力                             | 说明                                                                                                         | 依赖               | 状态                                                                                                                                                                                                                                                              |
@@ -182,6 +188,7 @@
 | R-31 内容冲突提示与覆盖授权 | 纳管 / 补齐时同名文件不再只判「存在」：只读比对内容，区分「内容一致」「内容不一致（冲突）」「非普通文件（不可覆盖）」；冲突在预览里单独成区、可逐项勾选，确认后只覆盖勾选项；默认零覆盖不变，摘要覆盖冲突事实（预览后文件被改仍 `PLAN_STALE`） | R-10 / R-6 | ✅ 已完成（v0.24.0；[提案 0031](changes/0031-conflict-overwrite.md) done，路径 A + 默认值：host 只读比对 / `conflict` 事实 / `overwrite` 白名单 / 摘要护栏 / 符号链接不写穿，client「内容不一致（K）」逐项勾选 + 设置页只读标记；默认行为不变；host 120 / client 169 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 | R-32 forge 套装接入（变更请求状态 / worktree） | 把宿主实验性 forge 套装的事实用进本插件：**A 只读**——工作台看被管理项目的分支与打开中的变更请求 / 检查状态（`GET /projects/item` 增量字段，不新增路由）；**C 绑定**——任务卡显示关联变更请求（用 D27 预留的 `source` / `externalId`，不建第二份台账）；**B worktree**——任务派单进 `.agents/worktrees/` 隔离检出（会写用户仓库，须先改 INV-5 例外与 D28） | R-28 / R-22 / R-23 | 等你选路（[提案 0032](changes/0032-forge-integration.md) **draft**，2026-11-06 用户「暂时还不做，先写提案」；调研底稿 [forge-integration.md](forge-integration.md)） |
 | R-33 待办快捷录入（新建待办绑定当前项目） | 工作台「待办」块加「＋ 新建待办」按钮：就地录入标题 → 自动带当前项目路径 → 新待办出现在清单里；复用任务能力的 `backlog`（任务面板「待办」列）作单一台账（D27），不新增存储 / 路由；待办聚合口径增补 backlog 来源（D30 增量），新建的待办**不会自动派给 DSH**（backlog 不进派单队列，D28 不变） | R-28 / R-22 | ✅ 已完成（v0.25.0；[提案 0033](changes/0033-todo-quick-add.md) **done**，2026-11-06 用户选路径 A + 默认值：待办块头「＋ 新建待办」→ 行内录标题（回车 / 保存）→ 组合根注入 `onCreateTodo` 复用 tasks create 建 backlog 任务（当前项目路径 + clientToken）→ 重拉详情；host 待办聚合增补 backlog（排最前 / `counts.todo` / 上限 20 条 + `hidden` 提示），软删与完成态不进；不写项目目录、不新增路由，backlog 不进派单队列；host 120 → 121 / client 169 → 170 项断言，`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（host 读面改了）；**v0.25.1 视觉修订**：待办条目边框加深一档（`border-l1` → `border-l2`，纯样式，刷新页面即可）） |
+| R-34 按项目分配 MCP（会话级可见性过滤） | 工作台「设置」页给每个项目勾选「本项目会话可见哪些全局 MCP server」；项目内 `.vibe-studio/mcp.json`（schema 1）只存 `serverName` 白名单（不复制连接参数 / 密钥）；`agent/created` 时按 cwd 用 `ctx.tools.restrict` 收窄 `mcp__*` 工具、`guard` 限制 `mcp-resources` 参数；缺文件 = 不限制（现状），`enabled: []` = 全部屏蔽；`GET /projects/item` 增量 `mcp`（不新增读路由）+ 新增 canonical 写路由 `POST /projects/operations/mcp`；不写 profile、零新增依赖 | R-21 / R-28 | 已选路 A（[提案 0034](changes/0034-mcp-management.md) **draft**，默认值待确认后置 approved；待开工） |
 
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。
