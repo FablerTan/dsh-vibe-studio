@@ -2354,6 +2354,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(internals.statusStaleOf({ updatedAt: '2026-10-01T00:00:00.000Z' }, createdManifest, Date.parse('2026-11-05T00:00:00.000Z')), true)
   assert.equal(internals.statusStaleOf(null, createdManifest, t0), false)
 
+  // v0.27.0（R-35）：待办 = 任务投影，只认 kind task；旧 host 多给的 decision / diff / 未知 kind 一律丢掉。
   const todos = internals.normalizeProjectTodos({
     items: [
       { id: 'task:t0', kind: 'task', taskId: 't0', title: '补一版 README', statusGroup: 'backlog' },
@@ -2366,7 +2367,8 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
     counts: { todo: 1, review: 1, ready: 1, decision: 1, diff: 1 },
     hidden: 2,
   })
-  assert.equal(todos.items.length, 5)
+  assert.equal(todos.items.length, 3, 'decision / diff / 未知 kind 不进待办（R-35）')
+  assert.ok(todos.items.every((item) => item.kind === 'task'))
   // v0.25.0（R-33）：backlog 任务（自己记的待办）与 review / ready 同属 kind task，徽标走「待办」。
   assert.equal(internals.todoMetaOf(todos.items[0]).label, '待办')
   assert.equal(internals.todoMetaOf(todos.items[0]).hint, '在「任务」面板继续编辑或派单')
@@ -2375,11 +2377,13 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(internals.todoMetaOf(todos.items[1]).label, '待复核')
   assert.equal(internals.todoMetaOf(todos.items[2]).label, '就绪')
   assert.equal(todos.items[1].title, '验收工作台')
-  assert.equal(internals.todoTextOf(todos.items[3]), '状态库是否进 git')
-  assert.equal(internals.todoTextOf(todos.items[4]), '补齐 3 个缺失文件')
+  assert.equal(internals.todoTextOf({ kind: 'decision', text: '状态库是否进 git' }), '', '决策不再是待办文案来源')
+  assert.equal(internals.todoTextOf({ kind: 'diff', write: 3 }), '', '差异不再是待办文案来源')
   assert.equal(todos.counts.todo, 1)
+  assert.equal(todos.counts.decision, undefined, 'counts 不再有 decision 桶')
+  assert.equal(todos.counts.diff, undefined, 'counts 不再有 diff 桶')
   assert.equal(todos.hidden, 2, 'backlog 超过上限没画出来的条数要透传')
-  assert.deepEqual(internals.normalizeProjectTodos(null).counts, { todo: 0, review: 0, ready: 0, decision: 0, diff: 0 })
+  assert.deepEqual(internals.normalizeProjectTodos(null).counts, { todo: 0, review: 0, ready: 0 })
   assert.equal(internals.normalizeProjectTodos(null).hidden, 0)
   // v0.23.7：技能「装没装」看 host 扫描的项目落点（skillsState），不看 manifest.skills 声明。
   const detailWithSkills = (installed) => ({
@@ -2580,18 +2584,22 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   ok('点项目卡 → 工作台单页：状态块 + 待办块两栏同排（无 tab；插件事实与差异都不在主页），全程零写请求')
 
   const todoRows = nodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo'] !== undefined)
-  assert.equal(todoRows.length, 4)
-  assert.deepEqual(todoRows.map((node) => node.props['data-vibe-todo']), ['task', 'task', 'decision', 'diff'])
+  assert.equal(todoRows.length, 2, '旧 host 多给的 decision / diff 不再画成待办行（R-35）')
+  assert.deepEqual(todoRows.map((node) => node.props['data-vibe-todo']), ['task', 'task'])
   assert.ok(text.includes('补一版 README'))
   assert.ok(text.includes('在「任务」面板继续编辑或派单'), 'backlog 待办的去处提示指向任务面板')
   assert.ok(text.includes('验收工作台'))
-  assert.ok(text.includes('补齐 1 个缺失文件'))
   assert.ok(text.includes('在「任务」面板验收'))
-  assert.ok(text.includes('让 DSH 决定后写回状态库'))
-  assert.ok(text.includes('去「设置」页看补齐差异'), '差异待办的去处指向设置页（不是已删掉的「差异」tab）')
+  assert.equal(text.includes('让 DSH 决定后写回状态库'), false, '决策不再进待办（R-35）')
+  assert.equal(text.includes('补齐 1 个缺失文件'), false, '差异不再进待办（R-35）')
+  assert.equal(text.includes('去「设置」页看补齐差异'), false)
+  // v0.27.0（R-35）副标题：交代待办的事实源是任务面板。
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-todos-sub'] !== undefined), '待办块应有副标题')
+  assert.ok(text.includes('全部来自「任务」面板'))
+  assert.ok(text.includes('决策见左侧状态块，补齐差异在设置页'))
   assert.equal(todoRows[0].props['data-vibe-todo'], 'task')
   assert.ok(text.indexOf('补一版 README') < text.indexOf('验收工作台'), '自己记的待办排在最前（v0.25.0）')
-  ok('待办在右栏与状态同排：四条待办（待办 / 待复核 / 决策 / 差异）带来源徽标与去处提示（不点 tab 就能看见）')
+  ok('待办在右栏与状态同排：只画任务投影（待办 / 待复核 / 就绪）+ 副标题交代事实源（R-35）')
 
   // v0.25.0（R-33）：待办块「＋ 新建待办」→ 就地录标题 → 建 backlog 任务（自动绑定当前项目）→ 重拉详情。
   let addButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-add'] !== undefined)
@@ -2780,7 +2788,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
         warning: '',
         status: null,
         statusError: '',
-        todos: { items: [], counts: { review: 0, ready: 0, decision: 0, diff: 0 } },
+        todos: { items: [], counts: { todo: 0, review: 0, ready: 0 } },
         todosError: '',
         manifest: { ...detailPayload.manifest, skills: ['project-guide', 'project-status'] },
       })
@@ -2797,7 +2805,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   const textEmpty = textOf(nodesEmpty)
   assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'empty'))
   assert.ok(textEmpty.includes('状态库还没有初始化'))
-  assert.ok(textEmpty.includes('没有待办事项'))
+  assert.ok(textEmpty.includes('这个项目还没有任务'))
   assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-todos'] !== undefined), false)
   assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)
   assert.equal(
@@ -3058,7 +3066,7 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
     manifestError: '',
     status: null,
     statusError: '',
-    todos: { items: [], counts: { review: 0, ready: 0, decision: 0, diff: 0 } },
+    todos: { items: [], counts: { todo: 0, review: 0, ready: 0 } },
     todosError: '',
     modules: modulesPayloadOf(),
     modulesError: '',
@@ -3214,7 +3222,7 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
     warning: '',
     status: null,
     statusError: '',
-    todos: { items: [], counts: { review: 0, ready: 0, decision: 0, diff: 0 } },
+    todos: { items: [], counts: { todo: 0, review: 0, ready: 0 } },
     todosError: '',
     modules: modulesPayloadOf(),
     modulesError: '',

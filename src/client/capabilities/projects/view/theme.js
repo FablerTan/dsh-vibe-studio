@@ -294,6 +294,13 @@ const PROJECTS_STYLES = `
   gap: 12px;
   margin-bottom: 8px;
 }
+/* v0.27.0（R-35）：待办块副标题——交代清单只来自「任务」面板，决策 / 差异各有原位。 */
+.vibe-ws-block-sub {
+  margin: 0 0 10px;
+  color: var(--dsw-alias-label-tertiary, #adb2b8);
+  font-size: 12px;
+  line-height: 18px;
+}
 .vibe-ws-diff-line {
   margin: 0;
   color: var(--dsw-alias-label-tertiary, #adb2b8);

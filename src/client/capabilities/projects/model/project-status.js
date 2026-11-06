@@ -110,7 +110,7 @@ function statusStaleOf(status, manifest, nowMs) {
   return now - at > STATUS_STALE_DAYS * 24 * 60 * 60 * 1000
 }
 
-/** 待办条目 -> 徽标 / 色调 / 去处提示（kind 与 statusGroup 都由 host 判定）。 */
+/** 待办条目 -> 徽标 / 色调 / 去处提示（kind 与 statusGroup 都由 host 判定；v0.27.0 起只有任务）。 */
 function todoMetaOf(item) {
   const kind = item !== null && typeof item === 'object' ? asString(item.kind) : ''
   if (kind === 'task') {
@@ -120,44 +120,37 @@ function todoMetaOf(item) {
       ? { label: '待复核', tone: 'warn', hint: '在「任务」面板验收' }
       : { label: '就绪', tone: 'ok', hint: '在「任务」面板派单' }
   }
-  if (kind === 'decision') return { label: '待决策', tone: 'warn', hint: '让 DSH 决定后写回状态库' }
-  if (kind === 'diff') return { label: '差异', tone: 'muted', hint: '去「设置」页看补齐差异' }
   return { label: '待办', tone: 'muted', hint: '' }
 }
 
-/** 待办条目 -> 一句话（任务用标题；决策用文字；差异用数量）。 */
+/** 待办条目 -> 一句话（只有任务：用标题）。 */
 function todoTextOf(item) {
   if (item === null || item === undefined || typeof item !== 'object') return ''
-  const kind = asString(item.kind)
-  if (kind === 'task') return asString(item.title)
-  if (kind === 'decision') return asString(item.text)
-  if (kind === 'diff') return '补齐 ' + String(typeof item.write === 'number' ? item.write : 0) + ' 个缺失文件'
-  return ''
+  if (asString(item.kind) !== 'task') return ''
+  return asString(item.title)
 }
 
-/** 待办归一化（host 已排序；本文件只过滤坏条目、不重排）。 */
+/**
+ * 待办归一化（host 已排序；本文件只过滤坏条目、不重排）。
+ * v0.27.0（R-35）：待办 = 任务库投影，只认 `kind: 'task'`；决策 / 差异不再进清单
+ * （旧 host 多给的 decision / diff 条目在这里丢掉，面板不出现「待决策」行）。
+ */
 function normalizeProjectTodos(payload) {
-  const empty = { items: [], counts: { todo: 0, review: 0, ready: 0, decision: 0, diff: 0 }, hidden: 0 }
+  const empty = { items: [], counts: { todo: 0, review: 0, ready: 0 }, hidden: 0 }
   const record = asRecord(payload)
   if (record === undefined) return empty
   const items = []
   for (const raw of Array.isArray(record.items) ? record.items : []) {
     const entry = asRecord(raw)
     if (entry === undefined) continue
-    const kind = asString(entry.kind)
-    if (kind !== 'task' && kind !== 'diff' && kind !== 'decision') continue
-    const item = { id: asString(entry.id), kind }
-    if (kind === 'task') {
-      item.taskId = asString(entry.taskId)
-      item.title = asString(entry.title)
-      item.statusGroup = asString(entry.statusGroup)
-    } else if (kind === 'decision') {
-      item.decisionId = asString(entry.decisionId)
-      item.text = asString(entry.text)
-    } else {
-      item.write = typeof entry.write === 'number' && entry.write > 0 ? entry.write : 0
-    }
-    items.push(item)
+    if (asString(entry.kind) !== 'task') continue
+    items.push({
+      id: asString(entry.id),
+      kind: 'task',
+      taskId: asString(entry.taskId),
+      title: asString(entry.title),
+      statusGroup: asString(entry.statusGroup),
+    })
   }
   const counts = asRecord(record.counts) ?? {}
   const countOf = (key) => (typeof counts[key] === 'number' && counts[key] > 0 ? Math.floor(counts[key]) : 0)
@@ -167,8 +160,6 @@ function normalizeProjectTodos(payload) {
       todo: countOf('todo'),
       review: countOf('review'),
       ready: countOf('ready'),
-      decision: countOf('decision'),
-      diff: countOf('diff'),
     },
     // v0.25.0（R-33）：backlog 超过上限时 host 只画前 N 条，hidden 是没画的条数（视图提示去任务面板）。
     hidden: typeof record.hidden === 'number' && record.hidden > 0 ? Math.floor(record.hidden) : 0,

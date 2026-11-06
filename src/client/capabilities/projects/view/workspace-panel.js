@@ -179,6 +179,9 @@ function StatusBlock(props) {
  * v0.25.0（R-33）：块头加「＋ 新建待办」——就地录标题 → 组合根注入的 onCreateTodo
  * 建一张 **backlog** 任务并绑定当前项目（单一台账 D27，不新增存储 / 路由）→ 成功后重拉详情。
  * 只判「有没有填」（INV-1）；标题长度等由 host 校验。backlog 不自动派单（D28 不变）。
+ *
+ * v0.27.0（R-35）：待办 = 任务面板的只读投影（backlog / review / ready）；块头加副标题
+ * 交代事实源，状态库决策与补齐差异不再进清单（它们分别在左侧状态块与设置页，各有原位）。
  */
 function WorkspaceTodos(props) {
   const todos = props.todos
@@ -220,7 +223,7 @@ function WorkspaceTodos(props) {
   if (asString(props.todosError) !== '') nodes.push(h(NoticeBar, null, props.todosError))
   if (items.length === 0) {
     nodes.push(h('div', { className: 'vibe-ws-empty' },
-      '没有待办事项：点右上「＋ 新建待办」记一条自己的，任务面板里的「就绪 / 待复核」、状态库里的未决决策、以及补齐差异也会自动出现在这里。'))
+      '这个项目还没有任务：点右上「＋ 新建待办」记一条自己的；「任务」面板里本项目的待办 / 待复核 / 就绪也会出现在这里。'))
   } else {
     nodes.push(h('div', { className: 'vibe-ws-todos', 'data-vibe-workspace-todos': String(items.length) },
       items.map((item) => {
@@ -243,7 +246,7 @@ function WorkspaceTodos(props) {
       h('div', { className: 'vibe-ws-todos-head-actions' },
         h(Badge, {
           tone: total === 0 ? 'muted' : 'ok',
-          title: '自己记的待办 + 任务待复核 / 就绪 + 未决决策 + 补齐差异',
+          title: '本项目任务：自己记的待办 + 待复核 + 就绪（全部来自「任务」面板）',
         }, String(total) + ' 项'),
         canAdd !== true || adding === true
           ? null
@@ -259,6 +262,9 @@ function WorkspaceTodos(props) {
           }, '＋ 新建待办'),
       ),
     ),
+    // v0.27.0（R-35）：副标题交代事实源——待办是任务面板的投影，决策 / 差异不在这里（各有原位）。
+    h('p', { className: 'vibe-ws-block-sub', 'data-vibe-todos-sub': '' },
+      '本项目任务：待办 / 待复核 / 就绪，全部来自「任务」面板（决策见左侧状态块，补齐差异在设置页）。'),
     adding === true
       ? h('div', { className: 'vibe-ws-todo-form', 'data-vibe-todo-form': '' },
         h('input', {

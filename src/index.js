@@ -138,7 +138,7 @@ export function apply(ctx, config) {
             // 单个能力构造失败只 warn，其余能力照常注册（INV-3）。
             capabilities = []
             // R-28：先建 tasks，再把它的只读 list 作为 readTasks 注入 projects（项目工作台待办）；
-            // 反向依赖不存在（tasks 不认识 projects），缺 tasks 时待办降级为差异 + 决策。
+            // 反向依赖不存在（tasks 不认识 projects），缺 tasks 时待办降级为空清单（R-35）。
             let tasksCapability = null
             try {
               tasksCapability = createTasksCapability({

@@ -5,13 +5,13 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.26.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
+> 版本基线：v0.27.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
 > 走过的路（每次的用户原话、选路与偏差）记在各提案正文里，本文只保留**仍然生效的硬约束与决策**（§2 / §4）。
 
 ## 1. 当前状态与目标
 
 **当前状态**：v1 主线三页（主页看板 + 创建子页 + 纳管子页）与项目工作台、任务看板、会话交接、
-多模板 / skills 复制、配置入口、按项目分配 MCP（R-34，v0.26.0）均已落地；工程形态是 host / client 双半身、按能力纵切
+多模板 / skills 复制、配置入口、按项目分配 MCP（R-34，v0.26.0）、工作台待办改为任务投影（R-35，v0.27.0）均已落地；工程形态是 host / client 双半身、按能力纵切
 （`kernel` + `capabilities/{projects,tasks}`，见 [structure.md](structure.md)）。逐版本变化见
 [README 版本历史](../README.md#版本历史)，需求状态见 [roadmap.md](roadmap.md)。
 
@@ -122,6 +122,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
    任务自动派单与复核回流（R-26）✅ v0.17.0（[提案 0020](changes/0020-task-auto-dispatch.md) 路径 A；见 D28）；
    项目工作台（R-28）✅ v0.19.0（[提案 0022](changes/0022-project-workspace.md) 路径 A；见 D30）；
     按项目分配 MCP（R-34）✅ v0.26.0（[提案 0034](changes/0034-mcp-management.md) 路径 A；见 D39）；
+   待办改为任务投影（R-35）✅ v0.27.0（[提案 0035](changes/0035-todo-task-projection.md) 路径 A；见 D30 修订）；
    外部监测 → 提案（R-23）、素材库与图片加工（R-24）、局域网 / 手机网关（R-25）待提案。
 
 完成定义（每个能力都适用）：功能可用 + 缺服务可降级 + 自动化与实机验收通过 +
@@ -160,7 +161,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D27 | **任务数据归属工作台本机库，状态组与列解耦（R-22）**：任务 CRUD 落 `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json`（schema 1，**不可重建**，与本机缓存不同），不写项目 manifest；状态组 `backlog / ready / in_progress / review / done / cancelled` 是语义，默认 5 列只是视图（不建 `BoardView`、不存 `columnId`）；删除为软删可恢复；任务 CRUD 是同步短写，**不进 job 表**（D7 只约束脚手架写盘 job）；外部来源只预留 `source + externalId` 唯一键（R-23 启用）。 | 2026-11-05，R-22（[提案 0017](changes/0017-task-board-p1.md)）；理由：先定 Task 契约，R-23 / R-24 只加字段、不改形状 |
 | D28 | **任务自动派单 = host 调度器（R-26）**：「就绪」列即队列，`maxRunningSessions`（默认 3）为并发上限、只数本插件派单的会话；同项目同时最多 1 个；派单 = `kernel/session.js` 建会话（cwd = 任务 `projectPath`，目录必须已存在、不 mkdir）+ 投递任务简报，成功才把任务转「进行中」并追加 `sessionIds`；完成 = 该会话首个 `turn/end`（`api-session/status` 兜底、30s `list()` 对账），自动转「待复核」并记 `reason.kind`，「已完成」仍由人工确认；失败一律不改任务、按 30s→5min 退避；自动派单默认开启但只作用于「就绪」，可全局暂停。 | 2026-11-05，R-26（[提案 0020](changes/0020-task-auto-dispatch.md)），用户「按你默认的来」拍板；理由：用户要的是「有上限地连续把活交给 DSH」，host 侧才能面板关闭也生效，且复用 R-11 会话能力 |
 | D29 | **任务独立左栏入口（R-27）**：工作台 / 任务各注册一对 `sidebar.panellist` + `main` 座位（id / key 同名）；工作台只保留项目页面并移除壳内能力导航，任务看板成为独立面板；能力注册表加 `panel` 字段，单能力面板不渲染导航；`TasksPanel` 在装配层取 `useDashboard` 的项目清单，能力间仍零 import；host / 路由 / 存储零改动。 | 2026-11-05，R-27（[提案 0021](changes/0021-task-panel-sidebar.md)）；理由：用户要求任务页进左栏、工作台只留项目内容；`sidebar.panellist` 是 list 座、`main` 新 key 为纯增量，不替换任何 shipped 座位 |
-| D30 | **项目工作台 = 项目内状态库（AI 维护、插件只读）+ host 聚合读面**：`.vibe-studio/status.json`（schema 1：stage / health / summary / focus / next / risks / decisions）由内容资产技能 `project-status` 整份重写，插件**永不写**；读面在既有 `GET /projects/item` 上增量返回 `status` / `statusError` / `todos` / `todosError`（**不新增路由**）；待办口径只在 host `model/todos.js` 一处（任务待办 backlog / 待复核 / 就绪 + 差异 write>0 + 未决决策，固定排序；backlog 只展示前 20 条、`hidden` 交代剩余），任务读面由**组合根**注入 `readTasks`（projects 不 import tasks 目录）；状态库不参与「是否被管理」判定、不复制 manifest 字段（INV-10）。 | 2026-11-05，R-28（[提案 0022](changes/0022-project-workspace.md)）；理由：状态是项目自己的事实（随项目走、可进 git、团队可见），插件只读避免第二份写入口；读面加字段沿用 D16 / D20 / D24 取舍；单一聚合让面板与将来的工具共用一份口径（INV-1）；**v0.25.0 按 R-33 补 backlog 来源**（[提案 0033](changes/0033-todo-quick-add.md) 路径 A）：工作台「＋ 新建待办」复用 tasks create 建一张绑定当前项目的 backlog 任务（写本机任务库 D27，不写项目目录；backlog 不进派单队列，D28 不变） |
+| D30 | **项目工作台 = 项目内状态库（AI 维护、插件只读）+ host 聚合读面**：`.vibe-studio/status.json`（schema 1：stage / health / summary / focus / next / risks / decisions）由内容资产技能 `project-status` 整份重写，插件**永不写**；读面在既有 `GET /projects/item` 上增量返回 `status` / `statusError` / `todos` / `todosError`（**不新增路由**）；待办口径只在 host `model/todos.js` 一处（**v0.27.0 起 = 纯任务投影**：只收任务库 backlog / 待复核 / 就绪，固定排序；backlog 只展示前 20 条、`hidden` 交代剩余；未决决策与补齐差异不进待办，各在状态块 / 设置页原位展示），任务读面由**组合根**注入 `readTasks`（projects 不 import tasks 目录）；状态库不参与「是否被管理」判定、不复制 manifest 字段（INV-10）。 | 2026-11-05，R-28（[提案 0022](changes/0022-project-workspace.md)）；理由：状态是项目自己的事实（随项目走、可进 git、团队可见），插件只读避免第二份写入口；读面加字段沿用 D16 / D20 / D24 取舍；单一聚合让面板与将来的工具共用一份口径（INV-1）；**v0.25.0 按 R-33 补 backlog 来源**（[提案 0033](changes/0033-todo-quick-add.md) 路径 A）：工作台「＋ 新建待办」复用 tasks create 建一张绑定当前项目的 backlog 任务（写本机任务库 D27，不写项目目录；backlog 不进派单队列，D28 不变）；**v0.27.0 按 R-35 收敛为任务投影**（[提案 0035](changes/0035-todo-task-projection.md) 路径 A）：用户「工作台的待办是任务工具的延伸，而不是并列」，决策 / 差异退场回原位、待办块加副标题交代事实源、`counts` 收窄为 todo / review / ready |
 | D31 | **开发循环 = 4 个技能 + 功能台账 + 事实归属**：`vibe-studio-plan`（提案）/ `vibe-studio-modules`（复用 → 升级 → 新建，台账 `schema: 1`，`files[]` 由脚本派生、禁手写）/ `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/ `vibe-studio-docs`（每个事实只在一处、同变更删旧说法）；**技能只写步骤不复述规则**（复述 = 第二份实现源，同 R-K）；台账本体与闸门升级（头部行数上限 / 能力精确配对 / `build-modules --check`）留第二步提案；项目内台账 + 工作台渲染登记 `R-29` | 2026-11-05，用户「按你建议来」（[dev-loop-skills.md](dev-loop-skills.md)）；理由：现有闸门只证明"碰了文档"、不证明"写对了"，且文档只增不删已累积 268 KB、同一版本事实重复 4 处；**已实施 v0.20.0**（[提案 0025](changes/0025-module-ledger-and-doc-gates.md)：段一 = 台账 + 派生校验，段二级 1 = 头部流水棘轮；段二级 2 暂缓） |
 | D32 | **文档闸门的八件事 + 版本历史唯一归属**：配对（任一 docs）、索引覆盖、链接、版本一致、头部流水棘轮（AGENTS / mainline / structure / roadmap 各 ≤ 5 行）、提案状态一致（frontmatter ↔ 索引行）、**能力精确配对**（改 `src/{host,client}/capabilities/<能力>/**` → 台账该能力条目必须同变更变化）、**易变计数禁令**（断言条数 / 台账条数只属于脚本输出）。**带版本号 / 日期的记录是当时的快照，不参与退役** | 2026-11-05，按开发循环三技能审计后定（[提案 0026](changes/0026-doc-gate-level-2.md) / v0.21.0）；理由：级 1 的「碰任一 docs 即通过」与「只锁流水不迁移」被实测证明挡漏不挡错 |
 | D33 | **豁免要留痕、检索要有基线、详解要有棘轮**：`--allow` 必须带理由（`--allow=<为什么>`)；凡「只改源码没同步文档」的提交，message 必须含 `allow=<理由>`（回溯审计）；台账检索质量以`docs/modules/retrieval.json` 用例的 hit@1 / hit@3 为基线，**只许上升**；`detail`（详解 md）条数同样只许上升 | 2026-11-05，[提案 0027](changes/0027-doc-gate-level-3.md) / v0.22.0；理由：级 2 之后仍有三处只能靠自觉——豁免没人查、`whenToUse` 好坏没人测、详解删了没人发现 |
@@ -205,23 +206,23 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   当前主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）与项目工作台（原详情子页，R-12）的注册契约
   （`main` key = `sidebar.panellist` id）、信封解析 / 错误码、空态判定、计划 / 任务 Model、
   创建与纳管全流程（含预览零写请求、apply 带摘要、计划不可用 / 计划过期的失败态 / 「插件」页配置卡片）、
-  项目工作台（点卡进工作台、左状态 / 右待办两栏、状态库三态、待办清单与计数、待办块「＋ 新建待办」→
+  项目工作台（点卡进工作台、左状态 / 右待办两栏、状态库三态、待办只画任务投影（副标题 + 只出 kind task）、待办块「＋ 新建待办」→
   POST tasks create（backlog / 当前项目 / clientToken）→ 重拉、超出上限提示、技能补齐预填、
   设置页插件事实与只读差异预览、刷新 / 转纳管、plan=null 与读取失败的降级）与缺服务降级，
   以及 v0.18.0 起的左栏「工作台 / 任务」两个入口与任务面板独立（单能力面板隐藏导航、任务面板不带设置占位）
   由 `scripts/probe-client.mjs` 断言（含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力与派单调度、
-  项目工作台读面（状态库只读解析 / 坏文件降级 / 待办聚合（backlog 排序与上限 / hidden）与缺任务读面降级）由 `scripts/probe-host.mjs` 覆盖；
+  项目工作台读面（状态库只读解析 / 坏文件降级 / 待办任务投影（backlog 排序与上限 / hidden / 只收 kind task）与缺任务读面降级）由 `scripts/probe-host.mjs` 覆盖；
   client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
 - **任务看板**：9 条 canonical 任务路由可 curl 跑通；建 / 改 / 移动 / 软删 / 恢复与 `revision` 冲突（409）有稳定错误码；活动审计有上限；
   重启 GUI 后任务仍在；读接口零写入（坏文件只在下次写入前备份）；任务不写项目 manifest（INV-10）。
   由 `scripts/probe-host.mjs` / `scripts/probe-client.mjs` 断言覆盖；实机步骤见提案 0017 §8.4。
-- **项目工作台（R-28 / v0.19.0，v0.19.1 起单页，v0.19.2 起差异进设置页，v0.24.1 起布局调整）**：点项目卡进工作台，**没有页内 tab**——
-  上排两栏：左「项目状态（AI 维护）」+ 右「待办」（host 聚合的单一清单，与状态同排直接可见）；
+- **项目工作台（R-28 / v0.19.0，v0.19.1 起单页，v0.19.2 起差异进设置页，v0.24.1 起布局调整，v0.27.0 起待办 = 任务投影）**：点项目卡进工作台，**没有页内 tab**——
+  上排两栏：左「项目状态（AI 维护）」+ 右「待办」（任务面板的只读投影，与状态同排直接可见；决策与差异各在原位，v0.27.0）；
   **插件事实与补齐差异都在面板左下角「设置」打开的设置页里**（v0.24.1 起插件事实从主页右栏整块移入，排在差异上方；主页只留状态与待办）；
   设置页是全局入口，没打开过项目时给提示且不发详情请求；状态库来自项目内 `.vibe-studio/status.json`
   （缺失 = 未初始化、损坏 = 只给 `statusError`，都不影响待办与设置页内容）；
-  待办由 host 一处聚合（任务待办 backlog / 待复核 / 就绪 + 差异 + 未决决策，固定排序；backlog 只展示前 20 条并给「还有 N 条」提示），
-  待办块「＋ 新建待办」建的是一张绑定当前项目的 backlog 任务（不会自动派单），缺 tasks 读面时只降级任务项；
+  待办是任务面板的只读投影（只收 backlog / 待复核 / 就绪，固定排序；backlog 只展示前 20 条并给「还有 N 条」提示；决策 / 差异不进待办），
+  待办块「＋ 新建待办」建的是一张绑定当前项目的 backlog 任务（不会自动派单），缺 tasks 读面时待办为空（状态块与设置页照常）；
   设置页里的差异是只读的（刷新 / 返回工作台 / 转纳管，切页不重复请求）；工作台不写盘（写盘仍只在纳管子页确认后发生）。
   由 host 探针第 16 节与 client 探针第 21 节断言覆盖；实机步骤见提案 0022 §8、0023 §8 与 0024 §8。
 - **任务派单（R-26 / v0.17.0）**：就绪列 + 并发上限（默认 3）下自动派生会话；同项目同时只 1 个；

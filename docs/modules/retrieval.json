@@ -59,7 +59,7 @@
       ]
     },
     {
-      "query": "工作台那条待办清单的口径是什么、谁来聚合",
+      "query": "工作台那条待办清单的口径是什么、为什么里面只有任务、谁来聚合",
       "expect": [
         "projects-workspace",
         "workspace-read"

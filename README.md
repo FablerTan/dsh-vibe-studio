@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.26.0**（按项目分配 MCP：设置页勾选本项目可见的 MCP server，会话级只保留勾选的工具）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.27.0**（工作台「待办」改为任务投影：只反映任务面板的 backlog / 待复核 / 就绪，未决决策与补齐差异回各自原位）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -24,8 +24,9 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 - **纳管子页**：扫描既有项目 → 差异预览 → 非破坏补齐。
 - **项目工作台**（v0.19.0 已落地，R-28，[提案 0022](docs/changes/0022-project-workspace.md)；v0.19.1 起去掉页内 tab，
   v0.24.1 起待办进右栏、插件事实移入设置页）：
-  点卡片进**单页工作台**——上排两栏：左「项目状态（AI 维护的状态库）」+ 右「**host 聚合的待办清单**」
-  （任务待复核 / 就绪 + 差异待补 + 未决决策，带来源与去处提示，与状态同排直接可见）；
+  点卡片进**单页工作台**——上排两栏：左「项目状态（AI 维护的状态库）」+ 右「**待办（任务投影）**」
+  （只反映「任务」面板里本项目的待办 / 待复核 / 就绪，带来源与去处提示，副标题交代事实源；决策在左栏状态块、
+  补齐差异在设置页，不在这里重复出现）；
   待办块右上角有「**＋ 新建待办**」：就地记一条、自动绑定当前项目，存成任务面板「待办」列的一张卡（不会自动派给 DSH）；
   **插件事实（manifest）与补齐差异**都在**看板页**左下角「设置」打开的设置页里（事实在上、只读差异在下；
   设置入口只在看板页）。状态库是项目内 `.vibe-studio/status.json`，
@@ -129,11 +130,11 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 **点任意项目卡**进入**项目工作台**（R-28 / v0.19.0，v0.19.1 起单页；原项目详情子页 R-12；鼠标点击或键盘 Enter / 空格）：
 **只有一个主页**（没有页内 tab），页头显示项目名 / id / 路径 / 状态徽标。
 
-- **上排两栏（v0.24.1 起）**：左「**项目状态（AI 维护）**」——读取项目内 `.vibe-studio/status.json`（阶段 / 健康度 /
-  摘要 / 当前焦点 / 下一步 / 风险 / 待决决策 / 更新于 + 新鲜度提示）；右「**待办**」——host 聚合的**单一清单**：
-  自己记的「待办（backlog）」+ 任务「待复核 / 就绪」+ 未决决策 + 差异待补，固定排序（backlog 最前）并带来源徽标与
-  去处提示（在「任务」面板继续编辑 / 验收 / 派单、让 DSH 决定后写回状态库、去「设置」页看补齐差异）；空态有说明。
-  两块各自标来源，不混成一份真相。
+- **上排两栏（v0.24.1 起；待办口径 v0.27.0 起）**：左「**项目状态（AI 维护）**」——读取项目内 `.vibe-studio/status.json`（阶段 / 健康度 /
+  摘要 / 当前焦点 / 下一步 / 风险 / 待决决策 / 更新于 + 新鲜度提示）；右「**待办**」——**任务面板的只读投影**：
+  自己记的「待办（backlog）」+ 任务「待复核 / 就绪」，固定排序（backlog 最前）、带来源徽标与去处提示（在「任务」面板
+  继续编辑 / 验收 / 派单），块头副标题写明「全部来自『任务』面板」；空态有说明。
+  未决决策与补齐差异**不进待办**（决策在左栏状态块、差异在设置页，各自原位展示，不复制一份）。
 - **新建待办（v0.25.0 起）**：待办块右上角「**＋ 新建待办**」→ 就地录标题（回车或「保存」）→ 自动绑定当前项目、
   存为任务面板「待办」列的一张任务卡（**不会**自动派给 DSH；要派单仍拖到「就绪」或点「交给 DSH」）。写的是本机
   任务库，不写项目目录；backlog 超过 20 条只展示前 20 条，其余提示去任务面板看。
@@ -282,7 +283,7 @@ dsh-vibe-studio/
 │   ├── host/
 │   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
-│   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.19.0 待办聚合）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
+│   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
 │   │       └── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker）+ model（task / task-brief / task-store / activity）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
@@ -347,6 +348,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.27.0**（2026-11-06）：**工作台「待办」改为任务投影（`R-35` / [提案 0035](docs/changes/0035-todo-task-projection.md)）**。
+  用户原话「工作台待办有多个事实源吗？我的想法是工作台的待办是任务工具的延伸，而不是并列」；拍板三项：①状态库未决决策与
+  补齐差异**不再进待办**（决策回「项目状态 → 决策」行、差异回设置页，各有原位）；②待办块加副标题交代事实源；③保留
+  backlog / 待复核 / 就绪三组。host `model/todos.js` 只留任务投影（`buildProjectTodos({ taskList })`，`counts` 从 5 键收窄为
+  `todo` / `review` / `ready`，删 `planWriteCountOf` / `decisionItemsOf`），`todosOf(target)` 不再吃 status / plan，
+  `GET /projects/item` 的 `todos` 形状随之收窄（**不新增路由**）；client `normalizeProjectTodos` 只认 `kind: 'task'`（旧 host
+  多给的 decision / diff 条目直接丢弃）、空态与 badge title 改为「本项目任务」口径，theme 新增 `.vibe-ws-block-sub` 副标题样式。
+  缺 tasks 读面 / 读失败时待办为空（不再拿决策 / 差异兜底），状态块与设置页照常。host 137 / client 184 项断言，
+  `pnpm check` 全绿；**实机需重启该 profile 的 GUI**（host 读面形状变了）。
 - **v0.26.0**（2026-11-06）：**按项目分配 MCP（会话级工具可见性过滤，`R-34` / [提案 0034](docs/changes/0034-mcp-management.md)）**。
   工作台「设置」页新增「MCP（本项目）」区块：列出宿主 profile 里的全局 MCP 行（脱敏只给 serverName / transport / 目标），
   勾选本项目允许的 server → 保存到项目内 `.vibe-studio/mcp.json`（schema 1，只存 serverName 白名单，不含连接参数与密钥）。

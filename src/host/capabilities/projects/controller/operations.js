@@ -66,7 +66,7 @@ export function createOperations(options) {
   const recentStore = options.recentStore
   // 会话交接（R-11）：会话服务懒取（宿主可能晚于路由注册就绪），缺服务时任务照常收尾。
   const handover = createSessionHandover({ sessionControllerOf: options.sessionControllerOf })
-  // 项目工作台（R-28）：任务读面由组合根注入（projects 不 import tasks 目录）；缺省时待办只含差异与决策。
+  // 项目工作台（R-28 / R-35）：任务读面由组合根注入（projects 不 import tasks 目录）；缺省时待办为空。
   const readTasks = typeof options.readTasks === 'function' ? options.readTasks : null
   // 宿主配置加载器（可选服务）：读全局 MCP 行用（R-34）；拿不到时读面给空清单 + 错误，不影响其它字段。
   const loaderOf = typeof options.loaderOf === 'function' ? options.loaderOf : () => undefined
@@ -100,24 +100,25 @@ export function createOperations(options) {
   }
 
   /**
-   * 工作台待办（R-28）：任务读面缺失 / 读失败只降级任务项，差异与决策照常（INV-3）。
+   * 工作台待办（R-28 / R-35）：任务是唯一事实源，任务读面缺失 / 读失败只降级成空清单（INV-3）。
+   * 状态库决策与补齐差异不进待办（它们在状态块 / 设置页各有原位）。
    * 任务读面由组合根注入的 readTasks 提供，本能力不 import tasks 目录（D26 / D30）。
    */
-  async function todosOf(target, status, plan) {
+  async function todosOf(target) {
     let taskList = null
     let todosError = ''
     if (readTasks === null) {
-      todosError = '任务读面不可用（本部署缺 tasks 能力）：待办不含任务项。'
+      todosError = '任务读面不可用（本部署缺 tasks 能力）：待办为空。'
     } else {
       try {
         const listed = await readTasks({ project: target })
         taskList = Array.isArray(listed?.tasks) ? listed.tasks : []
       } catch {
         taskList = null
-        todosError = '任务库读取失败：待办不含任务项。'
+        todosError = '任务库读取失败：待办为空。'
       }
     }
-    return { todos: buildProjectTodos({ status, plan, taskList }), todosError }
+    return { todos: buildProjectTodos({ taskList }), todosError }
   }
 
   /**
@@ -167,11 +168,11 @@ export function createOperations(options) {
         ? error.message
         : '无法生成补齐计划。'
     }
-    // 项目工作台（R-28）：状态库只读 + 待办聚合 + 功能台账只读（R-29）；三者都降级，
+    // 项目工作台（R-28）：状态库只读 + 待办任务投影（R-35）+ 功能台账只读（R-29）；三者都降级，
     // 不影响元信息与差异预览（INV-3）。功能台账的覆盖率扫描也在 model 里，此处只取结果。
     const statusRead = await readProjectStatus(target)
     const modulesRead = await readProjectModules(target)
-    const workbench = await todosOf(target, statusRead.status, plan)
+    const workbench = await todosOf(target)
     // v0.23.7：技能副本状态是「安装事实」，与 manifest 的声明口径分开取（面板据此判断是否提示补齐）。
     const skillsState = await skillsStateOf(target, found)
     // R-34：项目 MCP 分配（全局 MCP 行脱敏清单 + 本项目白名单）；只读、坏文件只给 error（不限制）。

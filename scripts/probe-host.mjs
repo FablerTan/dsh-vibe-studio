@@ -2046,16 +2046,16 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   })
   await mkdir(join(target, '.vibe-studio'))
 
-  // 1) 没有状态库：status 为 null、不报错；差异计划仍有待办项。
+  // 1) 没有状态库：status 为 null、不报错；待办为空（v0.27.0：差异项不再混入待办）。
   const empty = await call(itemRoute, { url: itemUrlOf(target) })
   assert.equal(empty.status, 200)
   assert.equal(empty.body.value.status, null)
   assert.equal(empty.body.value.statusError, '')
-  assert.equal(empty.body.value.todos.counts.diff, 1)
-  assert.deepEqual(empty.body.value.todos.items.map((entry) => entry.kind), ['diff'])
-  ok('无状态库：status 为 null、statusError 为空；待办含差异项（不因缺文件报错）')
+  assert.deepEqual(empty.body.value.todos.items, [])
+  assert.deepEqual(empty.body.value.todos.counts, { todo: 0, review: 0, ready: 0 })
+  ok('无状态库：status 为 null、statusError 为空；待办为空（差异项不再混入待办）')
 
-  // 2) 合法状态库：字段归一化、未知字段丢弃、open 决策进待办。
+  // 2) 合法状态库：字段归一化、未知字段丢弃、open 决策留在状态块（不进待办）。
   await writeFile(statusFile, JSON.stringify(statusPayloadOf({ extraUnknown: 'drop me' })), 'utf8')
   const withStatus = await call(itemRoute, { url: itemUrlOf(target) })
   const status = withStatus.body.value.status
@@ -2069,9 +2069,9 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.equal(status.decisions.length, 2)
   assert.equal(status.extraUnknown, undefined)
   assert.equal(withStatus.body.value.statusError, '')
-  assert.equal(withStatus.body.value.todos.counts.decision, 1)
-  assert.ok(withStatus.body.value.todos.items.some((entry) => entry.kind === 'decision' && entry.text === '状态库是否进 git'))
-  ok('状态库只读解析：字段归一化 / 未知字段丢弃 / 只有 open 决策进待办')
+  assert.deepEqual(withStatus.body.value.todos.items, [], '状态库决策不进待办（v0.27.0：待办 = 任务投影）')
+  assert.equal(withStatus.body.value.todos.counts.decision, undefined, 'counts 不再有 decision 桶')
+  ok('状态库只读解析：字段归一化 / 未知字段丢弃；决策留状态块、不进待办')
 
   // 3) 超长列表截断到上限，不因超长整份失败。
   await writeFile(statusFile, JSON.stringify(statusPayloadOf({
@@ -2101,7 +2101,7 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.ok(badUpdatedAt.body.value.statusError.includes('updatedAt'))
   ok('坏 JSON / schema 不支持 / 缺 updatedAt → 只给 statusError，详情其余字段照常（INV-3）')
 
-  // 5) 待办聚合：任务（review / ready）按项目过滤，排序 review -> ready -> decision -> diff。
+  // 5) 待办 = 任务投影：任务（backlog / review / ready）按项目过滤，固定排序 backlog -> review -> ready。
   await writeFile(statusFile, JSON.stringify(statusPayloadOf()), 'utf8')
   const createRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/create')
   const backlogTask = await call(createRoute, {
@@ -2125,21 +2125,19 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   })
   const withTasks = await call(itemRoute, { url: itemUrlOf(target) })
   const todoItems = withTasks.body.value.todos.items
-  // v0.25.0（R-33）：backlog（自己记的待办）也进清单，排在最前；review / ready / decision / diff 相对次序不变。
-  assert.deepEqual(todoItems.map((entry) => entry.kind), ['task', 'task', 'task', 'decision', 'diff'])
+  // v0.27.0（R-35）：待办只有任务（backlog / review / ready），决策与差异已退场。
+  assert.deepEqual(todoItems.map((entry) => entry.kind), ['task', 'task', 'task'])
   assert.equal(todoItems[0].statusGroup, 'backlog')
   assert.equal(todoItems[0].title, '自己记的待办')
   assert.equal(todoItems[1].statusGroup, 'review')
   assert.equal(todoItems[2].statusGroup, 'ready')
-  assert.deepEqual(withTasks.body.value.todos.counts, { todo: 1, review: 1, ready: 1, decision: 1, diff: 1 })
+  assert.deepEqual(withTasks.body.value.todos.counts, { todo: 1, review: 1, ready: 1 })
   assert.equal(withTasks.body.value.todos.hidden, 0)
   assert.equal(withTasks.body.value.todosError, '')
-  ok('待办聚合：backlog → review → ready → decision → diff 固定排序，只收本项目任务，counts / hidden 正确')
+  ok('待办投影：backlog → review → ready 固定排序，只收本项目任务，counts / hidden 正确（无 decision / diff）')
 
   // 5.5) backlog 上限：只截断展示，不截断计数（counts.todo 真实数 + hidden 交代剩余）。
   const manyTodos = buildProjectTodos({
-    status: null,
-    plan: { files: [], links: [] },
     taskList: Array.from({ length: 23 }, (_, index) => ({
       id: 'bulk-' + String(index),
       title: '待办 ' + String(index),
@@ -2151,17 +2149,13 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.equal(manyTodos.items.length, BACKLOG_TODO_LIMIT)
   assert.equal(manyTodos.items[0].title, '待办 0')
   assert.equal(manyTodos.hidden, 23 - BACKLOG_TODO_LIMIT)
-  assert.deepEqual(manyTodos.counts, { todo: 23, review: 0, ready: 0, decision: 0, diff: 0 })
+  assert.deepEqual(manyTodos.counts, { todo: 23, review: 0, ready: 0 })
   const noLimit = buildProjectTodos({
-    status: null,
-    plan: { files: [], links: [] },
     taskList: [{ id: 'x', title: 'x', statusGroup: 'backlog', deletedAt: null }],
     backlogLimit: 0,
   })
   assert.equal(noLimit.items.length, 1, '非法上限回落默认值，不丢条目')
   const noisyTodos = buildProjectTodos({
-    status: null,
-    plan: { files: [], links: [] },
     taskList: [
       { id: 'a', title: 'A', statusGroup: 'backlog', deletedAt: null },
       { id: 'b', title: 'B', statusGroup: 'backlog', deletedAt: '2026-11-05T00:00:00.000Z' },
@@ -2185,17 +2179,17 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.ok(afterDone.body.value.todos.items.every((entry) => !(entry.kind === 'task' && entry.statusGroup === 'review')))
   ok('任务转「已完成」后从待办消失（工作台只读任务，不改任务状态）')
 
-  // 7) 缺 tasks 能力（没有 readTasks）：待办降级为决策 + 差异，todosError 说明原因。
+  // 7) 缺 tasks 能力（没有 readTasks）：待办降级为空，状态库照常返回，todosError 说明原因。
   const bareDeps = { routeBase: '/dsh-vibe-studio', config: {}, templatesRoot: templatesRootOf(), jobs: createJobRunner({ capabilityId: 'projects' }) }
   const bare = createProjectsCapability(bareDeps)
   const bareOut = await bare.operations.project(target, {})
   assert.ok(bareOut.todosError.includes('任务读面不可用'))
-  assert.equal(bareOut.todos.items.some((entry) => entry.kind === 'task'), false)
-  assert.equal(bareOut.todos.counts.decision, 1)
-  assert.equal(bareOut.todos.counts.diff, 1)
-  ok('缺 tasks 能力：待办只含决策 + 差异，todosError 说明原因（INV-3）')
+  assert.deepEqual(bareOut.todos.items, [], '缺任务读面时待办为空（不再拿决策 / 差异兜底）')
+  assert.deepEqual(bareOut.todos.counts, { todo: 0, review: 0, ready: 0 })
+  assert.equal(bareOut.status.summary, '数据面已完成，正在补项目工作台', '状态库不受待办降级影响')
+  ok('缺 tasks 能力：待办为空、状态库照常返回，todosError 说明原因（INV-3）')
 
-  // 8) 任务读面抛错：只降级任务项，状态库与差异照常。
+  // 8) 任务读面抛错：待办降级为空，状态库照常。
   const throwing = createProjectsCapability({
     ...bareDeps,
     readTasks: async () => {
@@ -2204,10 +2198,10 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   })
   const throwOut = await throwing.operations.project(target, {})
   assert.ok(throwOut.todosError.includes('任务库读取失败'))
-  assert.equal(throwOut.todos.items.some((entry) => entry.kind === 'task'), false)
+  assert.deepEqual(throwOut.todos.items, [])
   assert.equal(throwOut.status.summary, '数据面已完成，正在补项目工作台')
-  assert.equal(throwOut.todos.counts.diff, 1)
-  ok('任务读面抛错：只降级任务项，状态库与差异照常（INV-3）')
+  assert.deepEqual(throwOut.todos.counts, { todo: 0, review: 0, ready: 0 })
+  ok('任务读面抛错：待办为空、状态库照常（INV-3）')
 
   // 9) 技能副本状态（v0.23.7）：装没装以项目落点里的 SKILL.md 为准，与 manifest.skills 声明无关。
   const noSkills = await call(itemRoute, { url: itemUrlOf(target) })
