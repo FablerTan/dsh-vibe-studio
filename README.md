@@ -251,11 +251,14 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 ## 技能（计划模式）
 
 本项目技能在 [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md)，
-触发语：「进入计划模式 / 先讨论不要写代码 / 只调研写文档 / 先出方案再动手」。
+触发语：「进入计划模式 / 先讨论不要写代码 / 只调研写文档 / 先出方案再动手」；
+**要加新工具 / 新面板 / 左栏入口时也会进入**（先跑 §7 的落位判断）。
 
 进入后只做三件事：**讨论**（问题拆解、方案对比、ASCII 图）、**调研**（文档 → 源码只读）、
 **写文档**（README / `docs/` / 提案 / roadmap 登记）。**不写实现、不改 `src/` 与装配面**；
-需要动代码时先落提案、等用户选路 approved。若当前 profile 启用了宿主级
+需要动代码时先落提案、等用户选路 approved。**加新工具 / 新能力**时按该技能 §7 的三问走：
+模式级还是功能级（只有模式级占左栏座位）、开新 capability 还是升现有能力、契约先行 UI 后置（D38）。
+若当前 profile 启用了宿主级
 `@deepseek-ai/dsh-plan-mode`，`/plan` 可叠加使用，二者不冲突。
 
 ## 结构

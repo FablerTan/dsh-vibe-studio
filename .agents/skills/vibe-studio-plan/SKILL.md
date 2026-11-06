@@ -1,7 +1,7 @@
 ---
 name: vibe-studio-plan
-description: 进入 dsh-vibe-studio 的「计划模式」——只做讨论、调研与文档产出（README / docs / 提案 / roadmap 登记），不写任何实现代码、不改装配面与运行行为。当用户说「进入计划模式 / plan 模式 / 先讨论不要写代码 / 只调研写文档 / 先出方案再动手」时使用。
-whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码调研、影响面评估、写提案或 roadmap 登记。尤其适用于本插件 v1 功能尚未开工、必须遵守「先提案后代码」的场合。用户明确要求开始实现、或提案已 approved 后，退出本技能。
+description: 进入 dsh-vibe-studio 的「计划模式」——只做讨论、调研与文档产出（README / docs / 提案 / roadmap 登记），不写任何实现代码、不改装配面与运行行为；并负责「加新工具 / 新能力 / 新面板 / 新左栏入口」的落位判断（模式级 vs 功能级，D38）。当用户说「进入计划模式 / plan 模式 / 先讨论不要写代码 / 只调研写文档 / 先出方案再动手」，或说「我想加个工具 / 加个面板 / 加个入口」时使用。
+whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码调研、影响面评估、写提案或 roadmap 登记；讨论或准备加新工具 / 新能力 / 新左栏入口时，先按 §7 判模式级 / 功能级。必须遵守「先提案后代码」（INV-9）。用户明确要求开始实现、或提案已 approved 后，退出本技能。
 ---
 
 # 计划模式（Plan Mode）— 只讨论 / 只调研 / 只写文档
@@ -32,7 +32,7 @@ whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码
 
 补充红线（与 [docs/mainline.md](../../../docs/mainline.md) §5 一致）：
 
-- **不复制脚手架规则**（INV-1）：字段校验、id 推导、ASCII 描述、版本一致性都以外部脚手架为单一实现源。
+- **不复制脚手架规则**（INV-1）：字段校验、id 推导、ASCII 描述、版本一致性都以本插件（`src/assets/` + `src/host/model/`）为单一实现源。
 - **不自行 kill / 重启 DSH**（R-J）：需要重启才能验证的事，只写进交付说明，交用户执行。
 - **不把需求状态写进 README**（D9）：需求状态只进 [docs/roadmap.md](../../../docs/roadmap.md)，提案状态只进
   [docs/changes/README.md](../../../docs/changes/README.md) 与提案 frontmatter。
@@ -48,8 +48,8 @@ whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码
    [docs/README.md](../../../docs/README.md) → [docs/mainline.md](../../../docs/mainline.md) →
    [docs/roadmap.md](../../../docs/roadmap.md) → 相关 [docs/changes/](../../../docs/changes/README.md) 提案 →
    [docs/structure.md](../../../docs/structure.md) → 最后才读源码。
-3. **给现状摘要**：3–5 条，指明本次讨论相关的 INV / 红线 / 已拍板决策（D1–D10）。
-4. **定位单一实现源**：先确认规则到底由谁实现（外部脚手架 / host operation 层 / 文档约定），
+3. **给现状摘要**：3–5 条，指明本次讨论相关的 INV / 红线 / 已拍板决策（见 [mainline.md](../../../docs/mainline.md) §4）。
+4. **定位单一实现源**：先确认规则到底由谁实现（本插件引擎 / host operation 层 / 文档约定），
    再讨论改动，避免两套规则漂移。
 
 ## 3. 讨论与调研姿态
@@ -103,24 +103,24 @@ whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码
 退出后仍执行本仓库纪律：改运行行为 → 先有 **approved** 提案；实现按
 [docs/structure.md](../../../docs/structure.md) §3 落层，入口只做装配。
 
-## 7. 本插件速查（v0.4.0 现状）
+## 7. 加工具 / 新能力的落位判断（D38）
 
-- **状态**：host 数据面 + 脚手架引擎已落地（自动化验收通过，实机待验）；面板 UI 未做。
-  v1 目标 = 主页 + 创建闭环 + 纳管闭环（L2）。
-- **产品愿景**：[docs/product-vision.md](../../../docs/product-vision.md)（初步设想，可删减）：
-  主页项目看板 / 创建子页 / 纳管子页 / 详情子页；执行模型 B（程序打底 + 会话收尾）。
-- **主线与硬约束**：[docs/mainline.md](../../../docs/mainline.md) §2（INV-1…INV-10）、
-  §4 决策（D1…D14）、§5 红线（R-A…R-K）。
-- **首个能力**：主页看板 + 创建（填表 → 计划预览 → 执行日志）；数据面 5 端点
-  `projects` / `project` / `run`（action = `plan` | `apply`）/ `state` / `cancel`；
-  项目锚点 `vibe-studio.json`；agent 工具 `project_init`。
-- **当前提案**：[docs/changes/0002](../../../docs/changes/0002-project-anchor-and-scaffold-engine.md)
-  （`approved`，已实施 v0.4.0；实机待验）；[0001](../../../docs/changes/0001-host-endpoints-and-job-runner.md)
-  已 `rejected`，只作历史记录（进程层与数据面由 0002 取代）。
-- **下一步**：R-3（Obsidian 模板）/ R-4（skills catalog）补内容资产，R-8（主页看板）起做 UI；
-  每项都要新提案并选路（INV-9）。
-- **常见误区**：
-  - 「计划模式＝可以改一点点代码」→ 禁止；需要代码就先落提案、等 approved。
-  - 「只讨论不落文档」→ 结论要落 `docs/` 或提案，否则下一轮从零开始。
-  - 「设计里重写一遍脚手架校验 / 模板清单」→ 违反 INV-1 与红线 R-K，只引用插件的实现。
-  - 「新增文档不登记索引 / 不跑 `pnpm check`」→ 闸门必红，视为未完成。
+登记 `R-<n>` 与写提案前，先跑三问：
+
+1. **模式级 / 功能级**：有自己的数据与工作流（工作台 / 任务 / 素材库）= 模式级，可各占一个
+   `sidebar.panellist` 入口；服务于某个模式内的（待办 / 功能图 / forge 状态 / 检查结果）= 功能级，
+   从一开始就进所属面板的二级页或设置页，**不占座**。
+2. **新 capability / 升现有**：先按 [`vibe-studio-modules`](../vibe-studio-modules/SKILL.md) 查台账；
+   能加可选参数 / 新增导出就不开新能力面。
+3. **契约先行、UI 后置**：读面增量不新增路由（D16 / D20 / D24 / D30）、数据只落自己的 domain（D27 / D30）、
+   单一聚合口径（INV-1）。**统合**（两工具共享数据，或一个工作流里跳 >2 次）只改 `panel` 字段——
+   面板拥有 >1 能力时 `CapabilityNav` 自动出导航；**不要**先造统一面板再填工具。
+
+决策原文：[mainline.md](../../../docs/mainline.md) **D38**；能力 / 座位契约：
+[capability-architecture.md](../../../docs/capability-architecture.md) §3.7。
+
+**常见误区**：
+- 「计划模式＝可以改一点点代码」→ 禁止；要代码先落提案、等 approved。
+- 「只讨论不落文档 / 不登记索引 / 不跑 `pnpm check`」→ 结论要落 `docs/` 或提案，闸门必红视为未完成。
+- 「重写一遍脚手架校验 / 模板清单」→ 违反 INV-1 与红线 R-K，只引用插件的实现。
+- 「加工具先造统一面板」→ 违反 D38：先判模式级 / 功能级、先落 capability。

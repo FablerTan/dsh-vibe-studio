@@ -11,7 +11,7 @@
 > （内容冲突需显式授权覆盖，R-31） / git / hook 引擎、`Config`）与 client 半身（左栏「工作台」「任务」两个入口：主页看板 / 创建 / 纳管 /
 > 项目工作台 / 功能图 / 设置页 / 任务看板 / 「插件」页配置卡片）均已落地，分别由 `scripts/probe-host.mjs` /
 > `scripts/probe-client.mjs` 覆盖，client 源码在 `src/client/**` 由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
-> 项目技能 [`.agents/skills/`](./.agents/skills/vibe-studio-plan/SKILL.md)（6 个：计划模式 + 开发循环三件套 + 内容资产技能 `project-status` / `project-modules` 的项目内副本）继续有效。
+> 项目技能 [`.agents/skills/`](./.agents/skills/vibe-studio-plan/SKILL.md)（6 个：计划模式（含「加工具 / 新能力」的模式级 vs 功能级落位判断 D38）+ 开发循环三件套 + 内容资产技能 `project-status` / `project-modules` 的项目内副本）继续有效。
 
 ## 0. 各目录 / 文件用途（快速地图）
 
@@ -33,7 +33,7 @@
 | `docs/modules/` | **功能台账**：`index.json`（`schema: 1`：`whenToUse` / `role` / `constraints` / `owns` / `detail`）+ `retrieval.json`（检索质量用例）+ 高频条目详解 md | 落功能前先查这里（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `scripts/build-modules.mjs --check` 承重 |
 | `docs/product-vision.md` | 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点 / 术语 | 讨论范围、排阶段前 |
 | `docs/capability-architecture.md` | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿） | 新增能力、拆包、定接口前；P0 提案获批后先回写 `docs/structure.md` 再改代码 |
-| `.agents/skills/` | **项目技能（6 个）**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现）+ 开发循环三件套 `vibe-studio-modules`（复用 → 升级 → 新建）/ `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/ `vibe-studio-docs`（事实归属与退役）+ 内容资产技能 `project-status` / `project-modules` 的项目内副本（由初始化按所选技能补入，**事实源仍是 `src/assets/skills/`，改资产要同步这两份**） | 触发语 / 硬边界见各自 `SKILL.md`；技能只放工作约定，不承载实现；设计取舍与分工见 [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md)（D31） |
+| `.agents/skills/` | **项目技能（6 个）**：`vibe-studio-plan`（计划模式：只讨论 / 调研 / 写文档，不写实现；**加工具 / 新能力先按 §7 判模式级 vs 功能级**，D38）+ 开发循环三件套 `vibe-studio-modules`（复用 → 升级 → 新建）/ `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/ `vibe-studio-docs`（事实归属与退役）+ 内容资产技能 `project-status` / `project-modules` 的项目内副本（由初始化按所选技能补入，**事实源仍是 `src/assets/skills/`，改资产要同步这两份**） | 触发语 / 硬边界见各自 `SKILL.md`；技能只放工作约定，不承载实现；设计取舍与分工见 [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md)（D31）；技能数量守 `dev-loop-skills.md` §3 P3（≤ 4 个工作技能） |
 | `scripts/` | 自检 / 工具脚本 | `check-docs.mjs`（文档闸门九件事：配对 / 索引 / 链接 / 版本 / 头部流水棘轮 / 提案状态 / 能力精确配对 / 易变计数 / 豁免留痕）+ `build-modules.mjs`（功能台账校验：文件全覆盖 + 三条不变量 + 详解棘轮）+ `eval-modules.mjs`（台账检索自测：hit@1 基线棘轮）+ `build-client.mjs`（拼装 client）+ `probe-host.mjs` + `probe-client.mjs`（断言条数以探针输出为准，文档不复述）；新增 client 源文件必须同步 `build-client.mjs` 的清单 |
 | `package.json` | 包元数据与装配面 | `main` 指向 `src/`、`exports["./client"]` 指向 `lib/client.js`；`dsh.bundle.patch` + `dsh.client`；`peerDependencies` 声明宿主提供的 `@deepseek-ai/schemastery`（配置 schema，D21）；`scripts.check` 是闸门 |
 | `pnpm-workspace.yaml` | pnpm 安装行为开关（v0.10.0） | 只写 `autoInstallPeers: false` / `verifyDepsBeforeRun: false`：插件目录**不安装**依赖，配置 schema 由 profile 解析到宿主副本、探针走仓库根共享依赖农场 |
@@ -55,7 +55,7 @@
 | 改运行行为的提案流程与模板 | [`docs/changes/`](./docs/changes/README.md) | 动手改功能 / BUG 前 |
 | 目录布局 / 分层与依赖方向 / 迁移路线 | [`docs/structure.md`](./docs/structure.md) | 新增文件、拆目录、接构建链前 |
 | 多能力架构规划 / 拆分阈值 / 迁移阶段 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 新增能力、拆包、定接口前 |
-| 计划模式（只讨论 / 调研 / 写文档） | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 需求讨论、方案对比、写提案前 |
+| 计划模式（只讨论 / 调研 / 写文档） | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 需求讨论、方案对比、写提案前；**加工具 / 新能力先判模式级 vs 功能级**（D38） |
 | 开发循环（复用判断 / 收尾 / 文档归属） | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) + [`.agents/skills/`](./.agents/skills/vibe-studio-modules/SKILL.md) | 落功能前（modules）、提交前（ship / docs） |
 | 功能台账：有什么可复用的 / 能不能升级 / 用它的红线 | [`docs/modules/index.json`](./docs/modules/index.json) | 落功能前先查（复用优先，D31） |
 | 机制细节 / 设计取舍 / 已知问题 | `docs/`（一文档一主题，kebab-case） | 读写机制、改行为前 |

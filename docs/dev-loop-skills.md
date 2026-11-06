@@ -34,7 +34,7 @@
 
 | 技能 | 唯一触发时刻 | 输入 | 产出 | 出口（可判定） | 兜底 |
 |---|---|---|---|---|---|
-| [`vibe-studio-plan`](../.agents/skills/vibe-studio-plan/SKILL.md) | 需求讨论 / 方案对比 / 写提案 | 需求、现状文档 | 提案（≥ 2 路径）+ roadmap 登记 | 用户选路、提案 `approved` | 人 |
+| [`vibe-studio-plan`](../.agents/skills/vibe-studio-plan/SKILL.md) | 需求讨论 / 方案对比 / 写提案 / 加工具的落位判断（模式级 vs 功能级，D38） | 需求、现状文档 | 提案（≥ 2 路径）+ roadmap 登记 | 用户选路、提案 `approved` | 人 |
 | [`vibe-studio-modules`](../.agents/skills/vibe-studio-modules/SKILL.md) | 要落地一个功能，动笔前 | 台账（或目录枚举） | 复用 / 升级 / 新建的判定 + 台账更新 | 交付说明写明判定与影响面 | 人审交付说明 |
 | [`vibe-studio-ship`](../.agents/skills/vibe-studio-ship/SKILL.md) | 实现完成、准备提交 | diff、新行为 | 断言 + 全绿闸门 + 提交 + 交付说明 | `pnpm check` 全绿 + 断言计数更新 | 机器闸门 |
 | [`vibe-studio-docs`](../.agents/skills/vibe-studio-docs/SKILL.md) | 提交前（`ship` 第 4 步内部） | 本次变更 | 事实归类 + 落位 + 退役旧说法 | 归属表逐条对齐 + 交付说明列点 | 机器闸门 + 人审 |
