@@ -6,7 +6,8 @@
  * 模板、manifest、落盘的语义都在 ../model/。
  *
  * 契约纪律：**非法入参在 HTTP 层同步失败**（400/409/503），任务只承载长动作的进度与日志；
- * 只有执行期的意外才算任务 failed。
+ * 只有执行期的意外才算任务 failed。覆盖授权（0031 / D35）同样在这里收口：
+ * `overwrite` 的形状校验在 assertRequestShape，是否命中当前冲突集在重算计划之后校验。
  */
 import { join } from 'node:path'
 import { applyPlan } from '../model/apply.js'
@@ -212,6 +213,24 @@ export function createOperations(options) {
     if (input.mergeManifest !== undefined && typeof input.mergeManifest !== 'boolean') {
       throw modelError('INVALID_INPUT', 'mergeManifest 必须是布尔值。')
     }
+    // 覆盖白名单（0031 / D35）：形状与路径在这里统一校验（INV-7），去重保序后写回 input；
+    // 是否「命中当前冲突集」要等重算计划之后才知道（run 里校验），这里只做不读盘的形状校验。
+    if (input.overwrite !== undefined) {
+      if (!Array.isArray(input.overwrite) || input.overwrite.some((item) => typeof item !== 'string')) {
+        throw modelError('INVALID_INPUT', 'overwrite 必须是字符串数组（要覆盖的相对路径列表）。')
+      }
+      const normalized = []
+      for (const item of input.overwrite) {
+        let rel
+        try {
+          rel = assertSafeRelPath(item)
+        } catch {
+          throw modelError('INVALID_INPUT', 'overwrite 里的路径越界或非法：' + item)
+        }
+        if (!normalized.includes(rel)) normalized.push(rel)
+      }
+      input.overwrite = normalized
+    }
   }
 
   /**
@@ -249,6 +268,21 @@ export function createOperations(options) {
     if (action === 'apply' && plan.digest !== digestInput) {
       throw modelError('PLAN_STALE', '目标目录或模板已变化，计划已过期；请重新生成计划。')
     }
+    // 覆盖授权（0031 / D35）：白名单只在 apply 生效，且必须命中「当前计划里可覆盖的冲突项」。
+    // 计划动作忽略 overwrite（预览永远只读）；命中校验失败同步 400，不起任务。
+    const requestedOverwrite = action === 'apply' && Array.isArray(input.overwrite) ? input.overwrite : []
+    if (requestedOverwrite.length > 0) {
+      const overwritable = new Set(
+        plan.files
+          .filter((file) => file.action === 'conflict' && file.writable !== false)
+          .map((file) => file.rel),
+      )
+      for (const rel of requestedOverwrite) {
+        if (!overwritable.has(rel)) {
+          throw modelError('INVALID_INPUT', '只能覆盖内容不一致的普通文件：' + rel)
+        }
+      }
+    }
 
     return jobs.start({
       kind: action + '-' + kind,
@@ -263,13 +297,28 @@ export function createOperations(options) {
         }
         // 诊断（失败交接用）：与 applyPlan 共用同一个数组，抛错时也能拿到已发生的 stderr。
         const diagnostics = []
+        // 待写只数 action=write；冲突项的跳过量与其中被授权覆盖的量单独看（契约口径）。
         const pending = plan.files.filter((file) => file.action === 'write').length
-        logLine('计划就绪：待写 ' + pending + ' 个文件，跳过 ' + (plan.files.length - pending) + ' 个。')
+        const overwriteSet = new Set(requestedOverwrite)
+        const overwriteCount = plan.files.filter(
+          (file) => file.action === 'conflict' && file.writable !== false && overwriteSet.has(file.rel),
+        ).length
+        logLine(
+          '计划就绪：待写 ' + pending + ' 个文件（其中覆盖 ' + overwriteCount + ' 个），跳过 ' + (plan.files.length - pending) + ' 个。',
+        )
         for (const warning of plan.warnings) logLine('警告：' + warning)
         if (action === 'plan') return { result: { plan } }
         logLine('开始执行计划：' + plan.target)
         try {
-          const outcome = await applyPlan({ plan, contents: built.contents, log: logLine, signal, git, diagnostics })
+          const outcome = await applyPlan({
+            plan,
+            contents: built.contents,
+            overwrite: requestedOverwrite,
+            log: logLine,
+            signal,
+            git,
+            diagnostics,
+          })
           // 记入最近项目缓存（R-15）：落盘成功后才记，主页即使没配扫描目录也能看见它。
           if (recentStore !== undefined && recentStore !== null) {
             try {
@@ -278,7 +327,8 @@ export function createOperations(options) {
               /* 缓存失败不影响任务结果 */
             }
           }
-          logLine('完成：写入 ' + outcome.changed + '，跳过 ' + outcome.skipped + (outcome.degraded ? '，已降级' : '') + '。')
+          const overwrittenText = outcome.overwritten > 0 ? '（其中覆盖 ' + outcome.overwritten + ' 个）' : ''
+          logLine('完成：写入 ' + outcome.changed + ' 个文件' + overwrittenText + '，跳过 ' + outcome.skipped + (outcome.degraded ? '，已降级' : '') + '。')
           // 成功交接（R-11）：建绑定目标目录的会话并投递结构化交接；失败只降级，不改任务结果。
           const delivered = await handover.deliver({ plan, outcome, diagnostics, logTail: recent })
           // 诊断只给交接用（stderr 可能很大），不进 state 的结果载荷。

@@ -4,13 +4,15 @@
  * 三个阶段一块画：选目录 / 差异预览 / 补齐日志（含完成、失败、已取消的收尾态）。
  * 所有状态与动作来自 useAdoptWizard（ViewModel）；本文件不取数、不发请求、不做校验规则。
  * 与创建子页共用 LogPanel / PlanFileRows / Stepper / ErrorBox 与同一套任务轮询。
+ * R-31（v0.24.0）：预览里多一块「内容不一致」逐项勾选（默认不勾、不可覆盖项禁用）；
+ * 只有用户勾选并确认后，apply 才带 overwrite 白名单。
  * 排版 / 颜色走 theme.js 的 `vibe-` 类名（DSH 设计令牌），组件里不写颜色值与内联样式。
  */
 
 /** 归属一句话：目标目录是否已被管理（判定来自 host 的 inspectProject）。 */
 function ownershipTextOf(detail) {
   if (detail === null || detail === undefined) return ''
-  if (detail.managed === true) return '已纳管（只补齐缺失项，已有内容零覆盖）'
+  if (detail.managed === true) return '已纳管（默认只补缺失项，已有内容零覆盖）'
   return '未纳管（补齐后将写入 vibe-studio.json）'
 }
 
@@ -80,15 +82,94 @@ function AdoptFormSection(props) {
   )
 }
 
-/** 阶段二：差异预览（只读；确认后才会补齐，零覆盖）。 */
+/**
+ * 内容不一致（冲突）区块（R-31）：同名但内容不同的文件逐项勾选是否覆盖。
+ * 默认不勾（零覆盖）；不可覆盖项（host 给 writable === false：符号链接 / 目录等）禁用并说明原因。
+ * 这里只收集用户选择，是否真覆盖由 host 在 apply 时按白名单 + 摘要复核（INV-1 / INV-5）。
+ */
+function AdoptConflictSection(props) {
+  const conflicts = Array.isArray(props.conflicts) ? props.conflicts : []
+  if (conflicts.length === 0) return null
+  const selected = Array.isArray(props.selected) ? props.selected : []
+  const writable = conflicts.filter((item) => item.writable === true)
+  const selectedCount = writable.filter((item) => selected.includes(item.rel)).length
+  const allSelected = writable.length > 0 && selectedCount === writable.length
+  return h('div', {
+    className: 'vibe-section',
+    'data-vibe-conflicts': String(conflicts.length),
+  },
+    h('h3', { className: 'vibe-section-title' }, '内容不一致（' + String(conflicts.length) + '）'),
+    h('p', { className: 'vibe-field-hint' },
+      '这些同名文件已经存在且内容与模板不同；默认不覆盖。勾选后点「确认补齐」才会用模板内容替换（不可恢复，建议先提交或备份）。',
+    ),
+    h('label', { className: 'vibe-check-row' },
+      h('input', {
+        type: 'checkbox',
+        className: 'vibe-check',
+        checked: allSelected,
+        disabled: writable.length === 0,
+        'data-vibe-overwrite-all': '',
+        onChange(event) {
+          const target = event !== null && typeof event === 'object' ? event.target : undefined
+          if (typeof props.onToggleAll !== 'function') return
+          props.onToggleAll(target !== undefined && target !== null ? target.checked === true : event === true)
+        },
+      }),
+      h('span', null,
+        h('span', { className: 'vibe-check-label' }, '全选可覆盖的冲突项'),
+        h('div', { className: 'vibe-field-hint' },
+          writable.length === 0
+            ? '没有可覆盖的冲突项（都不是普通文件）；请手动处理。'
+            : '已选 ' + String(selectedCount) + ' / ' + String(writable.length) + ' 项',
+        ),
+      ),
+    ),
+    h('div', null, conflicts.map((item) => {
+      const writableItem = item.writable === true
+      return h('label', { key: item.rel, className: 'vibe-check-row' },
+        h('input', {
+          type: 'checkbox',
+          className: 'vibe-check',
+          checked: selected.includes(item.rel),
+          disabled: writableItem !== true,
+          title: writableItem
+            ? '勾选后确认补齐将用模板内容覆盖 ' + item.rel
+            : '不是普通文件（符号链接 / 目录等），不能覆盖；请手动处理',
+          'data-vibe-conflict': item.rel,
+          'data-vibe-conflict-writable': writableItem ? 'true' : 'false',
+          onChange() {
+            if (typeof props.onToggle === 'function') props.onToggle(item.rel)
+          },
+        }),
+        h('span', null,
+          h('span', { className: 'vibe-check-label' }, item.rel),
+          item.reason === '' ? null : h('div', { className: 'vibe-field-hint' }, item.reason),
+        ),
+      )
+    })),
+  )
+}
+
+/** 阶段二：差异预览（只读；默认零覆盖，冲突项需逐项勾选后才会被覆盖）。 */
 function AdoptPreviewSection(props) {
   const wizard = props.wizard
   const plan = wizard.plan
   if (plan === null || plan === undefined) return null
   const detail = wizard.detail
   const stats = wizard.planStats === null || wizard.planStats === undefined
-    ? { write: 0, skip: 0, total: 0 }
+    ? { write: 0, skip: 0, conflict: 0, total: 0 }
     : wizard.planStats
+  const conflicts = Array.isArray(wizard.conflicts) ? wizard.conflicts : []
+  const overwrite = Array.isArray(wizard.overwrite) ? wizard.overwrite : []
+  const conflictCount = stats.conflict > 0 ? stats.conflict : 0
+  const overwriteCount = conflicts.filter((item) => item.writable === true && overwrite.includes(item.rel)).length
+  const applyLabel = conflictCount === 0
+    ? '确认补齐'
+    : (overwriteCount > 0 ? '确认补齐并覆盖 ' + String(overwriteCount) + ' 个' : '确认补齐（不覆盖冲突）')
+  const statsText = '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个' +
+    (conflictCount > 0
+      ? '（其中 ' + String(conflictCount) + ' 个内容不一致，需你确认是否覆盖）'
+      : '（含技能与链接；零覆盖）')
   const manifestError = detail === null || detail === undefined ? '' : asString(detail.manifestError)
   return h('div', null,
     h('div', { className: 'vibe-panel', 'data-vibe-page': 'adopt-preview' },
@@ -104,7 +185,7 @@ function AdoptPreviewSection(props) {
         h('span', { className: 'vibe-summary-key' }, '模板'),
         h('span', { className: 'vibe-summary-value' }, plan.template),
         h('span', { className: 'vibe-summary-key' }, '文件'),
-        h('span', { className: 'vibe-summary-value' }, '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个（含技能与链接；零覆盖）'),
+        h('span', { className: 'vibe-summary-value' }, statsText),
         h('span', { className: 'vibe-summary-key' }, '技能'),
         h('span', { className: 'vibe-summary-value' }, plan.skills.length === 0 ? '未选择' : plan.skills.join(' / ')),
         h('span', { className: 'vibe-summary-key' }, 'manifest'),
@@ -124,6 +205,12 @@ function AdoptPreviewSection(props) {
         onChange: wizard.setMergeManifest,
       })
       : null,
+    h(AdoptConflictSection, {
+      conflicts,
+      selected: overwrite,
+      onToggle: wizard.toggleOverwrite,
+      onToggleAll: wizard.setAllOverwrite,
+    }),
     h('div', { className: 'vibe-section' },
       h('h3', { className: 'vibe-section-title' }, '补齐计划（只写缺失文件）'),
       h(PlanFileRows, { rows: wizard.planRows }),
@@ -131,7 +218,7 @@ function AdoptPreviewSection(props) {
     manifestError === '' ? null : h(WarningBar, { warnings: ['manifest 无法读取：' + manifestError] }),
     h(WarningBar, { warnings: plan.warnings }),
     h('div', { className: 'vibe-footer' },
-      h('button', { type: 'button', className: buttonClass('primary'), onClick: wizard.submitApply }, '确认补齐'),
+      h('button', { type: 'button', className: buttonClass('primary'), onClick: wizard.submitApply }, applyLabel),
       h('button', { type: 'button', className: buttonClass('secondary'), onClick: wizard.backToForm }, '返回重选'),
     ),
   )
@@ -156,13 +243,17 @@ function AdoptDoneSection(props) {
   const outcome = job === null || job === undefined ? null : job.outcome
   const changed = outcome === null ? 0 : outcome.changed
   const skipped = outcome === null ? 0 : outcome.skipped
+  // 覆盖数（R-31）：>0 时完成态写「其中覆盖 K 个」；否则保持原来的「（零覆盖）」文案。
+  const overwritten = outcome === null || typeof outcome.overwritten !== 'number' ? 0 : outcome.overwritten
   const degraded = job !== null && job !== undefined && job.degraded === true
   const target = targetPathOf(wizard.plan)
   const handover = wizard.handover
   const hasHandover = handover !== null && handover !== undefined && handover.delivered === true
   return h('div', null,
     h(NoticeBar, { tone: 'ok' },
-      '已纳管：写入 ' + String(changed) + ' 个文件，跳过 ' + String(skipped) + ' 个（零覆盖）' +
+      '已纳管：写入 ' + String(changed) + ' 个文件' +
+        (overwritten > 0 ? '（其中覆盖 ' + String(overwritten) + ' 个）' : '') +
+        '，跳过 ' + String(skipped) + ' 个' + (overwritten > 0 ? '' : '（零覆盖）') +
         (degraded ? '；git 步骤已降级（宿主没有 subprocess）' : '') + '。',
     ),
     h(HandoverNotice, { handover, opened: wizard.opened }),
@@ -241,7 +332,7 @@ function AdoptPanel(props) {
       h('div', { className: 'vibe-head' },
         h('div', { className: 'vibe-heading' },
           h('h2', { className: 'vibe-title' }, '纳管已有项目'),
-          h('p', { className: 'vibe-subtitle' }, '选既有目录 → 差异预览（只读）→ 确认后零覆盖补齐；只补缺失文件，不覆盖已有内容。'),
+          h('p', { className: 'vibe-subtitle' }, '选既有目录 → 差异预览（只读）→ 确认后补齐；默认只补缺失文件，冲突项需逐项勾选才会覆盖。'),
         ),
         h('div', { className: 'vibe-actions' },
           h(PageSwitch, { active: PAGE_ADOPT, onCreate: props.onCreate }),

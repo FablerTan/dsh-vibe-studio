@@ -203,9 +203,10 @@
       ],
       "constraints": [
         "INV-5",
-        "INV-7"
+        "INV-7",
+        "D35"
       ],
-      "updatedIn": "0.23.8",
+      "updatedIn": "0.24.0",
       "keywords": [
         "projects",
         "端点",
@@ -299,14 +300,16 @@
         "template-engine",
         "project-anchor"
       ],
-      "guard": "plan 零写入；apply 只在用户确认后发生且零覆盖既有文件；缺 subprocess 时 git 步骤降级跳过",
+      "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；缺 subprocess 时 git 步骤降级跳过",
       "constraints": [
         "INV-1",
         "INV-5",
         "D8",
         "D11",
-        "D14"
+        "D14",
+        "D35"
       ],
+      "updatedIn": "0.24.0",
       "keywords": [
         "计划",
         "plan",
@@ -808,13 +811,14 @@
       "dependsOn": [
         "client-api"
       ],
-      "guard": "只有用户点「生成计划 / 确认执行」才发写请求（INV-5）；预览与 apply 必须用同一份输入（模板 / 技能 / 合并标记 / 显示名称，D20 / R-30），否则摘要对不上必 PLAN_STALE；轮询统一走 trackJob，token 失效即丢结果；旧 host 不发 handover 就不显示",
+      "guard": "只有用户点「生成计划 / 确认执行」才发写请求（INV-5）；预览与 apply 必须用同一份输入（模板 / 技能 / 合并标记 / 显示名称，D20 / R-30），否则摘要对不上必 PLAN_STALE；预览区分「内容一致 / 内容不一致（冲突）」并允许逐项勾选，勾选项才作为 apply 的 overwrite 白名单（R-31，默认不勾 = 零覆盖）；轮询统一走 trackJob，token 失效即丢结果；旧 host 不发 handover 就不显示",
       "constraints": [
         "INV-1",
         "INV-5",
-        "INV-6"
+        "INV-6",
+        "D35"
       ],
-      "updatedIn": "0.23.8",
+      "updatedIn": "0.24.0",
       "keywords": [
         "创建向导",
         "纳管向导",
@@ -920,13 +924,13 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色；**技能补齐提示只在 host 扫描到「确实没有副本」时出现（v0.23.7）**；**功能图页根是 `.vibe-mod-shell`（v0.23.6）：滚动层 `.vibe-root` + 底部固定详情卡（兄弟节点、滚动时不动）**，其他页根仍是 `.vibe-root`——外壳不滚，漏了滚动层内容超高就被裁掉、没有滚动条（v0.23.5）",
+      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色；**技能补齐提示只在 host 扫描到「确实没有副本」时出现（v0.23.7）**；**功能图页根是 `.vibe-mod-shell`（v0.23.6）：滚动层 `.vibe-root` + 底部固定详情卡（兄弟节点、滚动时不动）**，其他页根仍是 `.vibe-root`——外壳不滚，漏了滚动层内容超高就被裁掉、没有滚动条（v0.23.5）；冲突项在纳管预览里逐项勾选、设置页只读标注（R-31）",
       "constraints": [
         "INV-2",
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.23.7",
+      "updatedIn": "0.24.0",
       "keywords": [
         "界面",
         "页面",

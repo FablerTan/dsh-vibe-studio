@@ -32,6 +32,8 @@
  *     冲突重拉 / 删除恢复、详情抽屉、错误码文案、model 纯函数与请求形状。
  * 24. 任务派单展示与交互（R-26 / v0.17.0）：页头 running/limit + 暂停、卡片「已派单」、
  *     抽屉会话 / 交给 DSH / 投递失败兜底、409 不重拉、未关联项目禁用、5s 轮询（可注入间隔）。
+ * 25. 内容冲突提示与覆盖授权（R-31 / v0.24.0）：预览冲突区与行数（不可覆盖项 disabled）、
+ *     默认不勾 / 全选切换、apply 入参 overwrite、未勾选不带字段、主按钮文案、设置页只读冲突提示。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -346,6 +348,8 @@ console.log('6. 计划预览 Model')
       { rel: 'package.json', action: 'write', sha256: 'a' },
       { rel: 'src/index.js', action: 'write', sha256: 'b' },
       { rel: 'README.md', action: 'skip', reason: '已存在，零覆盖' },
+      { rel: 'AGENTS.md', action: 'conflict', existingSha256: 'c', size: 12, writable: true, reason: '已存在，内容不一致' },
+      { rel: '.git/hooks/pre-commit', action: 'conflict', existingSha256: 'd', size: 0, writable: false, reason: '已存在，但不是普通文件，不能覆盖' },
       { nope: true },
     ],
     manifest: { action: 'write' },
@@ -355,10 +359,17 @@ console.log('6. 计划预览 Model')
   assert.equal(plan.target, '/tmp/vibe-projects/demo')
   assert.equal(plan.createdAt, '2026-11-04T00:00:00.000Z')
   assert.equal(plan.digest, 'abcdef1234567890')
-  assert.equal(plan.files.length, 3)
+  assert.equal(plan.files.length, 5)
   assert.equal(plan.files[2].label, '跳过')
-  assert.deepEqual(internals.planStats(plan), { write: 2, skip: 1, total: 3 })
-  ok('计划归一化：文件动作 / 统计 / createdAt / digest / 坏条目跳过')
+  assert.equal(plan.files[3].label, '冲突')
+  assert.equal(plan.files[3].tone, 'warn')
+  assert.equal(plan.files[3].writable, true)
+  assert.equal(plan.files[4].writable, false, 'writable=false 必须保留（不可覆盖项）')
+  assert.equal(plan.files[0].writable, true, '非冲突项 writable 默认 true')
+  assert.equal(internals.normalizePlan({ files: [{ rel: 'x', action: 'conflict' }] }).files[0].writable, true, '缺 writable 时默认可覆盖')
+  assert.deepEqual(internals.planStats(plan), { write: 2, skip: 1, conflict: 2, total: 5 })
+  assert.equal(internals.planStats(plan).skip, 1, 'skip 不再包含冲突项')
+  ok('计划归一化：文件动作 / 统计（write-skip-conflict 三分）/ createdAt / digest / writable 保留 / 坏条目跳过')
 
   const rows = internals.planRows(plan)
   assert.ok(rows.some((row) => row.isDir === true && row.path === 'src'))
@@ -478,7 +489,7 @@ console.log('8. 任务 Model 与请求')
   assert.equal(stateJob.next, 9)
   assert.deepEqual(stateJob.lines, ['计划就绪：待写 7 个文件，跳过 0 个。'])
   assert.equal(stateJob.plan.target, '/tmp/p/demo')
-  assert.deepEqual(stateJob.outcome, { changed: 7, skipped: 0 })
+  assert.deepEqual(stateJob.outcome, { changed: 7, skipped: 0, overwritten: 0 })
   ok('轮询 state：URL 带编码后的 job + since，坏日志行丢弃，计划与 outcome 解析')
 
   let cancelBody = null
@@ -1206,6 +1217,18 @@ console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
   assert.equal('skills' in internals.adoptApplyInputOf({ path: '/tmp/p/demo' }, { digest: 'digest-1' }), false)
   ok('纳管技能入参：skills 非空才传；mergeManifest 只在勾选时传（B 加强版默认不改 manifest）')
 
+  // R-31：覆盖白名单是可选第三参；空 / 缺省时不带字段（向后兼容），非空时去空、去重后原样传给 host。
+  const withOverwrite = internals.adoptApplyInputOf(
+    { path: '/tmp/p/demo' },
+    { digest: 'digest-1' },
+    ['README.md', 'README.md', '', ' package.json ', 42, null],
+  )
+  assert.deepEqual(withOverwrite.overwrite, ['README.md', 'package.json'])
+  assert.equal('overwrite' in internals.adoptApplyInputOf({ path: '/tmp/p/demo' }, { digest: 'digest-1' }, []), false)
+  assert.equal('overwrite' in internals.adoptApplyInputOf({ path: '/tmp/p/demo' }, { digest: 'digest-1' }, ['  ']), false)
+  assert.equal('overwrite' in internals.adoptApplyInputOf({ path: '/tmp/p/demo' }, { digest: 'digest-1' }), false)
+  ok('纳管 apply 入参 overwrite（R-31）：非空才带、去重去空；缺省 / 空数组不带字段（默认零覆盖）')
+
   let captured = null
   const detail = await internals.fetchProjectDetail({
     path: '/tmp/vibe projects/demo',
@@ -1235,7 +1258,7 @@ console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
   assert.equal(detail.managed, false)
   assert.equal(detail.plan.digest, 'digest-detail')
   assert.equal(detail.plan.createdAt, '2026-11-04T00:00:00.000Z')
-  assert.deepEqual(internals.planStats(detail.plan), { write: 0, skip: 1, total: 1 })
+  assert.deepEqual(internals.planStats(detail.plan), { write: 0, skip: 1, conflict: 0, total: 1 })
   ok('详情读取：GET /project?path= 编码路径，managed / 差异计划 / createdAt 归一化')
 
   const unavailable = await internals.fetchProjectDetail({
@@ -1537,6 +1560,261 @@ console.log('15.6 纳管预览带上显示名称（R-30）')
   assert.equal(applyCall.body.input.planDigest, 'digest-named-abcdef')
   assert.equal(applyCall.body.input.createdAt, '2026-11-06T00:00:00.000Z')
   ok('确认补齐的 apply 带同一个显示名称 + 预览的摘要与 createdAt（不再 PLAN_STALE）')
+
+  globalThis.fetch = originalFetch
+}
+
+console.log('15.7 纳管内容冲突与覆盖授权（R-31）')
+{
+  const originalFetch = globalThis.fetch
+  const CONFLICT_PATH = '/tmp/vibe-projects/conflict-plugin'
+  // host 给的冲突事实：同名的两个普通文件 + 一个非普通文件（writable=false，永不可覆盖）+ 一个内容一致的跳过。
+  const conflictPlan = {
+    kind: 'adopt',
+    id: 'conflict-plugin',
+    displayName: 'conflict-plugin',
+    template: 'dsh-plugin',
+    target: CONFLICT_PATH,
+    variables: { createdAt: '2026-11-06T00:00:00.000Z' },
+    digest: 'digest-conflict-123456',
+    files: [
+      { rel: 'package.json', action: 'conflict', existingSha256: 'aaa', size: 10, writable: true, reason: '已存在，内容不一致' },
+      { rel: 'README.md', action: 'conflict', existingSha256: 'bbb', size: 20, writable: true, reason: '已存在，内容不一致' },
+      { rel: '.git/hooks/pre-commit', action: 'conflict', existingSha256: 'ccc', size: 0, writable: false, reason: '已存在，但不是普通文件，不能覆盖' },
+      { rel: 'CHANGELOG.md', action: 'skip', reason: '已存在，内容一致' },
+      { rel: 'AGENTS.md', action: 'write', sha256: 'a' },
+    ],
+    links: [],
+    skills: [],
+    manifest: { action: 'write' },
+    git: { enabled: true, init: true, hook: true },
+    warnings: [],
+  }
+
+  /** 假 fetch + 渲染环境：纳管预览到冲突计划的完整链路。options.overwritten 用于模拟覆盖过的完成态。 */
+  function conflictHarness(options) {
+    const opts = options !== null && typeof options === 'object' ? options : {}
+    const calls = []
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+      if (url === LIST_URL) {
+        return responseOf({
+          parent: '/tmp/vibe-projects',
+          projects: [],
+          candidates: [{ dirName: 'conflict-plugin', path: CONFLICT_PATH }],
+          warnings: [],
+        })
+      }
+      if (url.startsWith(ITEM_URL + '?')) {
+        return responseOf({
+          path: CONFLICT_PATH,
+          dirName: 'conflict-plugin',
+          managed: false,
+          manifest: null,
+          manifestError: '',
+          plan: conflictPlan,
+          warning: '',
+        })
+      }
+      if (url === APPLY_URL) return responseOf({ jobId: 'job-conflict' })
+      if (url.startsWith(JOBS_URL)) {
+        return responseOf({
+          jobId: 'job-conflict',
+          status: 'done',
+          next: 1,
+          lines: ['完成：写入 1，跳过 1。'],
+          result: {
+            changed: 1,
+            skipped: 1,
+            ...(typeof opts.overwritten === 'number' ? { overwritten: opts.overwritten } : {}),
+            plan: conflictPlan,
+          },
+        })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h = harness.runtime.createElement
+    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+    return { calls, harness, view, h, renderFn }
+  }
+
+  /** 从主页进纳管子页，选冲突项目候选，生成差异预览（只读）。 */
+  async function openConflictPreview(env) {
+    let nodes = await openAdoptFromHome(env.harness, env.renderFn)
+    const candidate = nodes.find(
+      (node) => node.props !== undefined && node.props['data-vibe-candidate'] === CONFLICT_PATH,
+    )
+    assert.ok(candidate !== undefined, '缺少冲突项目的候选目录按钮')
+    candidate.props.onClick()
+    nodes = flatten(await settle(env.harness, env.renderFn))
+    buttonByLabel(nodes, '生成差异预览').props.onClick()
+    return flatten(await settleAfter(env.harness, env.renderFn, 150))
+  }
+
+  const conflictRowsOf = (nodes) => nodes.filter(
+    (node) => node.props !== undefined && typeof node.props['data-vibe-conflict'] === 'string',
+  )
+  const conflictRowOf = (nodes, rel) => conflictRowsOf(nodes).find((node) => node.props['data-vibe-conflict'] === rel)
+  const selectAllOf = (nodes) => nodes.find(
+    (node) => node.props !== undefined && Object.prototype.hasOwnProperty.call(node.props, 'data-vibe-overwrite-all'),
+  )
+
+  // —— A：预览渲染冲突区/行数（不可覆盖项 disabled）、默认不勾、统计行与主按钮文案 ——
+  {
+    const env = conflictHarness()
+    let nodes = await openConflictPreview(env)
+    const text = textOf(nodes)
+    assert.ok(text.includes('将写入 1 个，跳过 1 个（其中 3 个内容不一致，需你确认是否覆盖）'), '实际渲染：' + text)
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-conflicts'] === '3'))
+    assert.ok(text.includes('内容不一致（3）'))
+    assert.equal(conflictRowsOf(nodes).length, 3)
+    assert.deepEqual(
+      conflictRowsOf(nodes).map((node) => node.props['data-vibe-conflict']),
+      ['package.json', 'README.md', '.git/hooks/pre-commit'],
+    )
+    assert.deepEqual(
+      conflictRowsOf(nodes).map((node) => node.props['data-vibe-conflict-writable']),
+      ['true', 'true', 'false'],
+    )
+    assert.equal(conflictRowsOf(nodes).every((node) => node.props.checked === false), true, '默认全部不勾')
+    assert.equal(conflictRowOf(nodes, 'package.json').props.disabled, false)
+    const locked = conflictRowOf(nodes, '.git/hooks/pre-commit')
+    assert.equal(locked.props.disabled, true, '不可覆盖项必须 disabled')
+    assert.equal(typeof locked.props.title, 'string')
+    assert.ok(locked.props.title.includes('不能覆盖'), 'disabled 项应有 title 说明')
+    assert.equal(selectAllOf(nodes).props.checked, false)
+    assert.ok(text.includes('已存在，内容不一致'))
+    assert.ok(buttonByLabel(nodes, '确认补齐（不覆盖冲突）') !== undefined, '未勾选时主按钮文案')
+    ok('冲突预览：内容不一致（3）区块 + 3 行（不可覆盖项 disabled 且带说明），默认全不勾，统计行与主按钮文案正确')
+  }
+
+  // —— B：全选只勾可覆盖项；不可覆盖项即使触发 onChange 也不进白名单 ——
+  {
+    const env = conflictHarness()
+    let nodes = await openConflictPreview(env)
+    selectAllOf(nodes).props.onChange({ target: { checked: true } })
+    nodes = flatten(await settle(env.harness, env.renderFn))
+    assert.equal(conflictRowOf(nodes, 'package.json').props.checked, true)
+    assert.equal(conflictRowOf(nodes, 'README.md').props.checked, true)
+    assert.equal(conflictRowOf(nodes, '.git/hooks/pre-commit').props.checked, false, '不可覆盖项不进全选')
+    assert.ok(buttonByLabel(nodes, '确认补齐并覆盖 2 个') !== undefined)
+    // 再点不可覆盖项：toggleOverwrite 应直接忽略（host 的 writable=false 是硬事实）。
+    conflictRowOf(nodes, '.git/hooks/pre-commit').props.onChange({ target: { checked: true } })
+    nodes = flatten(await settle(env.harness, env.renderFn))
+    assert.equal(conflictRowOf(nodes, '.git/hooks/pre-commit').props.checked, false)
+    assert.ok(buttonByLabel(nodes, '确认补齐并覆盖 2 个') !== undefined)
+    // 取消全选 → 清空，按钮回到「不覆盖冲突」。
+    selectAllOf(nodes).props.onChange({ target: { checked: false } })
+    nodes = flatten(await settle(env.harness, env.renderFn))
+    assert.equal(conflictRowsOf(nodes).every((node) => node.props.checked === false), true)
+    assert.ok(buttonByLabel(nodes, '确认补齐（不覆盖冲突）') !== undefined)
+    ok('全选 / 取消全选：只勾可覆盖项（不可覆盖项 disabled 且点击被忽略），主按钮文案随选择变化')
+  }
+
+  // —— C：勾选后确认补齐 → apply 入参 overwrite 与勾选一致；完成态显示覆盖数 ——
+  {
+    const env = conflictHarness({ overwritten: 1 })
+    let nodes = await openConflictPreview(env)
+    conflictRowOf(nodes, 'package.json').props.onChange({ target: { checked: true } })
+    nodes = flatten(await settle(env.harness, env.renderFn))
+    assert.equal(conflictRowOf(nodes, 'package.json').props.checked, true)
+    assert.equal(conflictRowOf(nodes, 'README.md').props.checked, false)
+    assert.ok(buttonByLabel(nodes, '确认补齐并覆盖 1 个') !== undefined)
+    buttonByLabel(nodes, '确认补齐并覆盖 1 个').props.onClick()
+    nodes = flatten(await settleAfter(env.harness, env.renderFn, 800))
+    const applyCall = env.calls.filter((call) => call.url === APPLY_URL)[0]
+    assert.ok(applyCall !== undefined, '勾选后确认补齐应发 apply')
+    assert.deepEqual(applyCall.body.input.overwrite, ['package.json'], 'overwrite 必须与勾选一致')
+    assert.equal(applyCall.body.input.planDigest, 'digest-conflict-123456')
+    assert.equal(applyCall.body.input.createdAt, '2026-11-06T00:00:00.000Z')
+    assert.ok(
+      textOf(nodes).includes('已纳管：写入 1 个文件（其中覆盖 1 个），跳过 1 个'),
+      '实际渲染：' + textOf(nodes),
+    )
+    ok('勾选后确认补齐：apply 入参 overwrite 与勾选一致（同一次 preview 的摘要与 createdAt），完成态显示覆盖数')
+  }
+
+  // —— D：未勾选时确认补齐 → 入参不含 overwrite（默认零覆盖、向后兼容） ——
+  {
+    const env = conflictHarness()
+    const nodes = await openConflictPreview(env)
+    buttonByLabel(nodes, '确认补齐（不覆盖冲突）').props.onClick()
+    const doneNodes = flatten(await settleAfter(env.harness, env.renderFn, 800))
+    const applyCall = env.calls.filter((call) => call.url === APPLY_URL)[0]
+    assert.ok(applyCall !== undefined, '未勾选也能确认补齐（只补缺失项）')
+    assert.equal('overwrite' in applyCall.body.input, false, '没有勾选时不得带 overwrite 字段')
+    assert.ok(textOf(doneNodes).includes('（零覆盖）'), '实际渲染：' + textOf(doneNodes))
+    ok('未勾选时确认补齐：apply 入参不含 overwrite（与旧行为逐字一致，零覆盖）')
+  }
+
+  // —— E：工作台设置页只读差异标出冲突（仍无写入口） ——
+  {
+    const project = {
+      id: 'conflict-plugin',
+      path: CONFLICT_PATH,
+      dirName: 'conflict-plugin',
+      displayName: 'conflict-plugin',
+      template: 'dsh-plugin',
+      state: 'ready',
+    }
+    globalThis.fetch = async (url) => {
+      if (url === LIST_URL) {
+        return responseOf({
+          parent: '/tmp/vibe-projects',
+          projects: [project],
+          candidates: [],
+          templates: [{ id: 'dsh-plugin', label: 'DSH 插件', description: '' }],
+          skills: [],
+          warnings: [],
+        })
+      }
+      if (url.startsWith(ITEM_URL + '?')) {
+        return responseOf({
+          path: CONFLICT_PATH,
+          dirName: 'conflict-plugin',
+          managed: true,
+          manifest: {
+            schema: 1,
+            id: 'conflict-plugin',
+            displayName: 'conflict-plugin',
+            template: 'dsh-plugin',
+            skills: [],
+            git: { enabled: true, hooks: [] },
+            createdAt: '2026-11-06T00:00:00.000Z',
+          },
+          manifestError: '',
+          plan: conflictPlan,
+          warning: '',
+        })
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h = harness.runtime.createElement
+    const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+    let nodes = flatten(await settle(harness, renderFn))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === CONFLICT_PATH).props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 100))
+    // v0.23.6：设置入口只在看板页 —— 先返回看板再点「设置」。
+    buttonByLabel(nodes, '返回看板').props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 100))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 100))
+    const text = textOf(nodes)
+    assert.equal(titleOf(nodes), '设置')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-detail-conflicts'] === '3'))
+    assert.ok(text.includes('其中 3 个文件内容不一致；去纳管子页可逐项确认覆盖。'), '实际渲染：' + text)
+    const conflictTreeRow = nodes.find((node) => node.props !== undefined && node.props['data-vibe-row'] === 'package.json')
+    assert.ok(conflictTreeRow !== undefined, '设置页差异树应包含冲突文件行')
+    assert.ok(textOf(flatten(conflictTreeRow.children)).includes('冲突'), '冲突行带「冲突」标记')
+    assert.equal(buttonByLabel(nodes, '确认补齐') !== undefined, false, '设置页不得出现写按钮')
+    assert.equal(buttonByLabel(nodes, '确认补齐（不覆盖冲突）') !== undefined, false, '设置页不得出现写按钮')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === '1'))
+    ok('设置页只读差异：标出冲突数量与去处（树里带「冲突」标记），仍无任何写入口')
+  }
 
   globalThis.fetch = originalFetch
 }

@@ -57,6 +57,11 @@ function DetailDiffSection(props) {
     h('p', { className: 'vibe-meta' }, stats.write === 0
       ? '当前没有缺失文件（已有 ' + String(stats.skip) + ' 项会跳过；零覆盖）。'
       : '将补齐 ' + String(stats.write) + ' 项，已有 ' + String(stats.skip) + ' 项会跳过（零覆盖）。'),
+    // R-31：冲突只在这里标出数量与去处；写盘入口仍只在纳管子页（本页只读）。
+    stats.conflict === 0
+      ? null
+      : h('p', { className: 'vibe-meta', 'data-vibe-detail-conflicts': String(stats.conflict) },
+        '其中 ' + String(stats.conflict) + ' 个文件内容不一致；去纳管子页可逐项确认覆盖。'),
     h(PlanFileRows, { rows: planRows(plan) }),
     h('p', { className: 'vibe-field-hint' },
       'manifest：' + manifestSummaryOf(plan.manifestAction) + '；git：' + gitSummaryOf(plan.git) +

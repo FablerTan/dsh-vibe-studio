@@ -9,6 +9,7 @@
  * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
  */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, readFile, readdir, readlink, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -678,9 +679,11 @@ console.log('4. 纳管零覆盖')
   })
   const planJob = await waitJob(routes, planned.body.value.jobId)
   assert.equal(planJob.status, 'done')
-  const skipped = planJob.result.plan.files.filter((file) => file.action === 'skip').map((file) => file.rel)
-  assert.ok(skipped.includes('README.md'))
-  assert.ok(skipped.includes('package.json'))
+  // R-31 起同名内容不同的文件不再静默 skip，而是 conflict（覆盖授权见 4.6 节）。
+  const conflicts = planJob.result.plan.files.filter((file) => file.action === 'conflict').map((file) => file.rel)
+  assert.ok(conflicts.includes('README.md'))
+  assert.ok(conflicts.includes('package.json'))
+  assert.ok(planJob.result.plan.files.every((file) => file.action !== 'write' || typeof file.sha256 === 'string'))
 
   const applied = await call(run, {
     method: 'POST',
@@ -692,11 +695,12 @@ console.log('4. 纳管零覆盖')
   })
   const applyJob = await waitJob(routes, applied.body.value.jobId)
   assert.equal(applyJob.status, 'done')
+  assert.equal(applyJob.result.overwritten, 0)
   assert.equal(await readFile(join(target, 'README.md'), 'utf8'), 'CUSTOM README\n')
   assert.equal(await readFile(join(target, 'package.json'), 'utf8'), '{"name":"adopt-me"}\n')
   assert.equal(existsSync(join(target, MANIFEST_FILENAME)), true)
   assert.equal(existsSync(join(target, '.gitignore')), true)
-  ok('纳管对既有文件零覆盖，只补缺失项与 manifest')
+  ok('纳管默认对既有文件零覆盖（冲突项标 conflict、不带 overwrite 不写），只补缺失项与 manifest')
 
   const projects = await call(routeAt(routes, '/dsh-vibe-studio/projects'))
   assert.equal(projects.status, 200)
@@ -781,6 +785,198 @@ console.log('4.5 纳管预览与执行同口径（显示名称，R-30）')
   assert.equal(stale.status, 409)
   assert.equal(stale.body.error.code, 'PLAN_STALE')
   ok('显示名称不同 → 仍同步 409 PLAN_STALE（预览即执行的护栏不动）')
+}
+
+console.log('4.6 内容冲突与覆盖授权（R-31 / 提案 0031 / D35）')
+{
+  const { routes } = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const logsOf = (job) => (Array.isArray(job.lines) ? job.lines.map((entry) => entry.text).join('\n') : '')
+  const EMPTY_HASH = createHash('sha256').update('').digest('hex')
+  const shaOf = (text) => createHash('sha256').update(text, 'utf8').digest('hex')
+
+  /** 起一条 plan / apply 任务并等它结束（同步 202 + 任务 done，失败即断言）。 */
+  async function jobOf(action, kind, input) {
+    const res = await call(run, { method: 'POST', body: { action, kind, input } })
+    assert.equal(res.status, 202)
+    const job = await waitJob(routes, res.body.value.jobId)
+    assert.equal(job.status, 'done')
+    return job
+  }
+  const planOf = (input) => jobOf('plan', 'adopt', input)
+  const applyOf = (input) => jobOf('apply', 'adopt', input)
+  /** 把只读计划转成 apply 入参（预览即执行的同一份输入）。 */
+  const applyInputOf = (plan, extra) => ({
+    path: plan.target,
+    planDigest: plan.digest,
+    createdAt: plan.variables.createdAt,
+    ...(extra === undefined ? {} : extra),
+  })
+  /** 先用 create 落一份真实项目：文件内容就是模板渲染结果，便于构造字节级冲突。 */
+  async function createProject(input) {
+    const planned = await jobOf('plan', 'create', input)
+    const plan = planned.result.plan
+    return jobOf('apply', 'create', { ...input, planDigest: plan.digest, createdAt: plan.variables.createdAt })
+  }
+
+  const target = join(parent, 'conflict-proj')
+  await createProject({ id: 'conflict-proj', displayName: '冲突演示' })
+  const readmeText = await readFile(join(target, 'README.md'), 'utf8')
+  const pkgText = await readFile(join(target, 'package.json'), 'utf8')
+
+  // (a) 与模板内容相同的同名文件 → skip（内容一致），计划不产生冲突。
+  const baseline = (await planOf({ path: target })).result.plan
+  assert.equal(baseline.files.some((file) => file.action === 'conflict'), false)
+  assert.ok(baseline.files.every((file) => file.action === 'skip' && file.reason === '已存在，内容一致'))
+  ok('(a) 与模板内容相同的同名文件 → 计划标 skip、原因「内容一致」，不产生冲突')
+
+  // (b) 空文件 + 同大小但内容不同的文件 → conflict，带 existingSha256 / size / writable。
+  await writeFile(join(target, 'README.md'), '', 'utf8')
+  const mutatedPkg = pkgText.replace('conflict-proj', 'conflict-pr0j')
+  assert.equal(Buffer.byteLength(mutatedPkg, 'utf8'), Buffer.byteLength(pkgText, 'utf8'))
+  await writeFile(join(target, 'package.json'), mutatedPkg, 'utf8')
+  const conflictPlan = (await planOf({ path: target })).result.plan
+  const readmeEntry = conflictPlan.files.find((file) => file.rel === 'README.md')
+  const pkgEntry = conflictPlan.files.find((file) => file.rel === 'package.json')
+  assert.equal(readmeEntry.action, 'conflict')
+  assert.equal(readmeEntry.writable, true)
+  assert.equal(readmeEntry.size, 0)
+  assert.equal(readmeEntry.existingSha256, EMPTY_HASH)
+  assert.equal(pkgEntry.action, 'conflict')
+  assert.equal(pkgEntry.writable, true)
+  assert.equal(pkgEntry.size, Buffer.byteLength(mutatedPkg, 'utf8'))
+  assert.equal(pkgEntry.existingSha256, shaOf(mutatedPkg))
+  assert.ok(conflictPlan.warnings.some((warning) => warning.includes('2 个同名文件') && warning.includes('默认不覆盖') && warning.includes('逐项勾选')))
+  assert.notEqual(conflictPlan.digest, baseline.digest)
+  ok('(b) 空文件 / 内容不同（同大小）→ conflict，带 existingSha256 / size / writable；摘要随冲突事实变化')
+
+  // (c) 不带 overwrite：冲突文件逐字节不变、overwritten=0、跳过量正确（默认零覆盖）。
+  const noOverwriteJob = await applyOf(applyInputOf(conflictPlan))
+  assert.equal(noOverwriteJob.result.overwritten, 0)
+  assert.equal(noOverwriteJob.result.changed, 0)
+  assert.equal(await readFile(join(target, 'README.md'), 'utf8'), '')
+  assert.equal(await readFile(join(target, 'package.json'), 'utf8'), mutatedPkg)
+  const nonWriteFiles = conflictPlan.files.filter((file) => file.action !== 'write').length
+  assert.equal(noOverwriteJob.result.skipped, nonWriteFiles + 1) // +1 = manifest 跳过
+  assert.ok(noOverwriteJob.result.warnings.some((warning) => warning.includes('未覆盖')))
+  ok('(c) 不带 overwrite 执行 → 冲突文件逐字节不变、overwritten=0、跳过量正确（零覆盖默认不变）')
+
+  // (d) 带 overwrite：只覆盖白名单里的项，日志出现「覆盖」，预告日志带覆盖数。
+  const overwriteJob = await applyOf(applyInputOf(conflictPlan, { overwrite: ['README.md', 'package.json'] }))
+  assert.equal(overwriteJob.result.overwritten, 2)
+  assert.equal(overwriteJob.result.changed, 2)
+  assert.equal(await readFile(join(target, 'README.md'), 'utf8'), readmeText)
+  assert.equal(await readFile(join(target, 'package.json'), 'utf8'), pkgText)
+  const overwriteLogs = logsOf(overwriteJob)
+  assert.ok(overwriteLogs.includes('覆盖 README.md'))
+  assert.ok(overwriteLogs.includes('覆盖 package.json'))
+  assert.ok(overwriteLogs.includes('计划就绪：待写 0 个文件（其中覆盖 2 个），跳过 '))
+  ok('(d) 带 overwrite 执行 → 冲突文件被覆盖为模板内容、overwritten=2、日志含「覆盖」与覆盖数预告')
+
+  // (h) 覆盖后再纳管：全部 skip、changed=0（幂等）。
+  const afterOverwritePlan = (await planOf({ path: target })).result.plan
+  assert.ok(afterOverwritePlan.files.every((file) => file.action === 'skip'))
+  const idempotentJob = await applyOf(applyInputOf(afterOverwritePlan))
+  assert.equal(idempotentJob.result.changed, 0)
+  assert.equal(idempotentJob.result.overwritten, 0)
+  ok('(h) 覆盖后再纳管 → 全部 skip、changed=0（幂等）')
+
+  // (e) 非法白名单：非冲突 / 不存在 / 越界 / 非字符串 → 400 INVALID_INPUT（同步失败，不起任务）。
+  const cleanPlan = (await planOf({ path: target })).result.plan
+  const cleanInput = applyInputOf(cleanPlan)
+  for (const rel of ['README.md', 'nope-missing.md', '../escape.txt']) {
+    const bad = await call(run, { method: 'POST', body: { action: 'apply', kind: 'adopt', input: { ...cleanInput, overwrite: [rel] } } })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.body.error.code, 'INVALID_INPUT')
+    assert.equal(bad.body.value, undefined)
+  }
+  const badShape = await call(run, { method: 'POST', body: { action: 'apply', kind: 'adopt', input: { ...cleanInput, overwrite: ['README.md', 42] } } })
+  assert.equal(badShape.status, 400)
+  assert.equal(badShape.body.error.code, 'INVALID_INPUT')
+  ok('(e) overwrite 含非冲突 / 不存在 / 越界 / 非字符串项 → 400 INVALID_INPUT（不起任务）')
+
+  // plan 动作忽略 overwrite（预览永远只读）。
+  const planIgnores = await call(run, { method: 'POST', body: { action: 'plan', kind: 'adopt', input: { path: target, overwrite: ['README.md'] } } })
+  assert.equal(planIgnores.status, 202)
+  const planIgnoresJob = await waitJob(routes, planIgnores.body.value.jobId)
+  assert.equal(planIgnoresJob.status, 'done')
+  assert.equal(planIgnoresJob.result.plan.files.every((file) => file.action !== 'conflict'), true)
+  ok('(e2) plan 动作忽略 overwrite：只做形状校验，预览仍只读')
+
+  // (f) 预览后改冲突文件内容 → 409 PLAN_STALE（摘要含 existingSha256）。
+  await writeFile(join(target, 'package.json'), pkgText.replace('conflict-proj', 'conflict-pr0j'), 'utf8')
+  const stalePlan = (await planOf({ path: target })).result.plan
+  assert.equal(stalePlan.files.find((file) => file.rel === 'package.json').action, 'conflict')
+  await writeFile(join(target, 'package.json'), pkgText.replace('conflict-proj', 'conflict-pr0k'), 'utf8')
+  const stale = await call(run, {
+    method: 'POST',
+    body: { action: 'apply', kind: 'adopt', input: { ...applyInputOf(stalePlan), overwrite: ['package.json'] } },
+  })
+  assert.equal(stale.status, 409)
+  assert.equal(stale.body.error.code, 'PLAN_STALE')
+  ok('(f) 预览后改冲突文件内容 → apply 仍 409 PLAN_STALE（新护栏生效）')
+
+  // (g) 符号链接占位：writable=false，列入白名单被拒，不带白名单也不写穿。
+  const outside = join(root, 'outside-agents.md')
+  await writeFile(outside, 'OUTSIDE AGENTS\n', 'utf8')
+  await rm(join(target, 'AGENTS.md'))
+  await symlink(outside, join(target, 'AGENTS.md'))
+  const linkPlan = (await planOf({ path: target })).result.plan
+  const linkEntry = linkPlan.files.find((file) => file.rel === 'AGENTS.md')
+  assert.equal(linkEntry.action, 'conflict')
+  assert.equal(linkEntry.writable, false)
+  assert.ok(linkEntry.reason.includes('不是普通文件'))
+  const linkRejected = await call(run, {
+    method: 'POST',
+    body: { action: 'apply', kind: 'adopt', input: { ...applyInputOf(linkPlan), overwrite: ['AGENTS.md'] } },
+  })
+  assert.equal(linkRejected.status, 400)
+  assert.equal(linkRejected.body.error.code, 'INVALID_INPUT')
+  const linkJob = await applyOf(applyInputOf(linkPlan))
+  assert.equal(linkJob.result.overwritten, 0)
+  assert.equal(await readlink(join(target, 'AGENTS.md')), outside)
+  assert.equal(await readFile(outside, 'utf8'), 'OUTSIDE AGENTS\n')
+  ok('(g) 符号链接占位 → conflict + writable:false；列入 overwrite 被拒，执行后仍是链接（不写穿）')
+
+  // (i) 技能文件（skills/<id>/SKILL.md）走同一套判定与覆盖授权。
+  const skillTarget = join(parent, 'conflict-skills')
+  await createProject({ id: 'conflict-skills', displayName: '技能冲突', template: 'obsidian-plugin', skills: ['obsidian-cli'] })
+  const skillRel = 'skills/obsidian-cli/SKILL.md'
+  const skillFile = join(skillTarget, skillRel)
+  const skillText = await readFile(skillFile, 'utf8')
+  const mutatedSkill = skillText.replace(/^---/, '###')
+  assert.equal(Buffer.byteLength(mutatedSkill, 'utf8'), Buffer.byteLength(skillText, 'utf8'))
+  assert.notEqual(mutatedSkill, skillText)
+  await writeFile(skillFile, mutatedSkill, 'utf8')
+  const skillPlan = (await planOf({ path: skillTarget })).result.plan
+  const skillEntry = skillPlan.files.find((file) => file.rel === skillRel)
+  assert.equal(skillEntry.action, 'conflict')
+  assert.equal(skillEntry.writable, true)
+  assert.equal(skillEntry.existingSha256, shaOf(mutatedSkill))
+  const skillJob = await applyOf({ path: skillTarget, planDigest: skillPlan.digest, createdAt: skillPlan.variables.createdAt, overwrite: [skillRel] })
+  assert.equal(skillJob.result.overwritten, 1)
+  assert.equal(await readFile(skillFile, 'utf8'), skillText)
+  assert.ok(logsOf(skillJob).includes('覆盖 ' + skillRel))
+  ok('(i) 技能文件冲突（skills/<id>/SKILL.md）走同一套判定与覆盖授权')
+
+  // (j) 大小不同的冲突项也带 existingSha256：预览后改成同大小别的内容 → 仍 PLAN_STALE（D35 护栏）。
+  const sizeTarget = join(parent, 'conflict-size')
+  await createProject({ id: 'conflict-size', displayName: '大小不同' })
+  await writeFile(join(sizeTarget, 'README.md'), 'SHORT\n', 'utf8')
+  const sizePlan = (await planOf({ path: sizeTarget })).result.plan
+  const sizeEntry = sizePlan.files.find((file) => file.rel === 'README.md')
+  assert.equal(sizeEntry.action, 'conflict')
+  assert.equal(sizeEntry.writable, true)
+  assert.equal(sizeEntry.existingSha256, shaOf('SHORT\n'))
+  assert.equal(sizeEntry.size, Buffer.byteLength('SHORT\n', 'utf8'))
+  await writeFile(join(sizeTarget, 'README.md'), 'OTHER\n', 'utf8') // 与预览时同大小、内容不同
+  const sizeStale = await call(run, {
+    method: 'POST',
+    body: { action: 'apply', kind: 'adopt', input: { ...applyInputOf(sizePlan), overwrite: ['README.md'] } },
+  })
+  assert.equal(sizeStale.status, 409)
+  assert.equal(sizeStale.body.error.code, 'PLAN_STALE')
+  ok('(j) 大小不同的冲突项也带 existingSha256：预览后改成同大小别的内容仍 409 PLAN_STALE')
 }
 
 console.log('5. 非法入参与计划摘要')

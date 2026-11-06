@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.23.8**（纳管预览把「显示名称」也带上，修复填了显示名称就必然 `PLAN_STALE`；预览与执行终于用同一份输入）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.24.0**（纳管时同名但内容不同的文件会标成冲突，预览里逐项勾选后才覆盖；默认零覆盖不变）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -13,7 +13,8 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **定位：项目管理 + 初始化工作台。** 左栏「工作台」入口进入插件主页：主页用卡片看板列出
 「被插件管理的项目」（DSH 插件 / Obsidian 插件），右上角一个按钮——**新建项目**
 （v0.14.0 起把「新建项目 / 纳管已有项目」合并成一个入口：进入创建子页后在页头切到「纳管已有项目」，
-把已存在但没被管理的项目接进来，零覆盖补齐）。工作台**看板页**内容区左下角另有**设置**入口
+把已存在但没被管理的项目接进来，默认零覆盖补齐；v0.24.0 起同名但内容不同的文件会在预览里标成冲突，
+逐项勾选后才覆盖）。工作台**看板页**内容区左下角另有**设置**入口
 （v0.19.2 起打开设置页；v0.23.6 起只在看板页显示，创建 / 纳管 / 项目工作台 / 功能图等子页不再显示）。
 
 > **v0.18.0 起**左栏还有第二个入口「**任务**」，直接打开任务看板（独立 `main` 面板）；工作台面板只保留项目页面，不再有「项目 / 任务」能力导航。
@@ -76,8 +77,13 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
 - 统一信封 `{ ok:true, value }` / `{ ok:false, error:{ code, message } }`。
 - `plan` 只读、零写入；`apply` 必须带 `planDigest` 与 `createdAt`，服务端重算计划不一致
   即 `PLAN_STALE`（保证"用户看到的计划"就是"真正执行的动作"）。
+- **内容冲突（v0.24.0 / R-31 / D35）**：`plan` 对「同名且已存在」的文件做只读内容比对，
+  给出 `action: "conflict"`（`writable:false` = 不是普通文件、不可覆盖）；`apply` 可选带
+  `overwrite: string[]`（用户在预览里勾选的冲突 `rel`），服务端校验它必须命中当前冲突集、
+  写前再核对现有内容哈希，对不上即跳过并警告——默认零覆盖不变，未勾选的冲突一行不写。
 - `project?path=` 同时给出该目录的 **adopt 差异计划**（纳管预览，只读）；纳管补齐走 `run` 的
-  `kind: "adopt"`，同样要求 `planDigest` + `createdAt`，目标目录里已存在的文件一律零覆盖。
+  `kind: "adopt"`，同样要求 `planDigest` + `createdAt`，目标目录里已存在的文件默认零覆盖
+  （内容冲突项只有经 `overwrite` 白名单授权才覆盖）。
 - **候选目录** `candidates` = 扫描目录里「没有 `vibe-studio.json` 的既有目录」；它只是纳管子页的
   选择列表，不代表"被管理项目"（判定仍只看 manifest，INV-10），纳管成功后自动从候选移到 `projects`。
 - **模板清单** `templates` = `src/assets/templates/` 下的模板元数据（id / label / description，v0.8.0 起）：
@@ -85,7 +91,8 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
 - **技能目录** `skills` = `src/assets/skills/` 下的可复制技能（id / 名称 / 说明 / 适用模板，v0.9.0 起）：
   名称与说明来自各 `SKILL.md` frontmatter，`catalog.json` 只声明清单与适用模板（D19）。
 - **技能安装**：`plan` 把所选技能展开成文件计划（排除 `data/cache` / `node_modules`）；模板声明了链接的
-  （Obsidian）再生成 `.dsh/skills/<id> -> ../../skills/<id>` **相对**链接；文件一律零覆盖。
+  （Obsidian）再生成 `.dsh/skills/<id> -> ../../skills/<id>` **相对**链接；文件默认零覆盖
+  （技能文件与模板文件同一套冲突判定，冲突项需勾选授权才覆盖）。
 - **纳管合并（B 加强版）**：目标已有 `vibe-studio.json` 时计划默认 `manifest: skip`；只有勾选
   「同时合并 manifest.skills」才标 `update` 并合并 skills（摘要覆盖）。
 - `state` 的终态响应含 **`handover`**（v0.12.0 / R-11，增量字段）：`{ delivered, sessionId, target, outcome }`；
@@ -165,9 +172,10 @@ docs 骨架）→ **选技能**（可选；按模板过滤，勾选后复制进�
 「没有 `vibe-studio.json` 的既有目录」）点选或直接填绝对路径 → 选模板 / 技能（可选）→ **生成差异预览**
 （只读 `GET /project?path=&template=&skills=`：目标目录、是否已纳管、模板、将写入 / 跳过的文件树、
 技能文件与 `.dsh/skills` 链接、manifest 与 git 动作、计划摘要）→ 若已纳管，可勾选「同时合并
-manifest.skills」并**重新生成预览**（计划改标 `update`）→ **确认补齐**（`apply` + `kind: "adopt"`，带同一份
-摘要与 `createdAt`，已有文件零覆盖）→ 逐行日志 + 取消 → 完成态。没配 `config.projectParent` 时不能扫描候选，
-直接填绝对路径即可。
+manifest.skills」并**重新生成预览**（计划改标 `update`）→ 内容与模板不一致的同名文件列在
+「内容不一致（K）」区块，默认不勾；勾选后点「确认补齐并覆盖 K 个」才会覆盖 → **确认补齐**
+（`apply` + `kind: "adopt"`，带同一份摘要与 `createdAt`，未勾选的已有文件零覆盖）→ 逐行日志 + 取消 → 完成态。
+没配 `config.projectParent` 时不能扫描候选，直接填绝对路径即可。
 
 创建 / 纳管成功后，项目会记进**最近项目缓存**（`~/.dsh/storages/dsh-vibe-studio/recent.json`，本机缓存、
 不入库、可重建），回到主页即可看到卡片（带「最近」标记）与一句完成提示；**即使 profile 里没配
@@ -319,6 +327,16 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.24.0**（2026-11-06）：**纳管内容冲突提示与覆盖授权**（[0031](docs/changes/0031-conflict-overwrite.md)，R-31 / D35）。
+  此前计划只判「存在」不读内容：同名但内容不同（含空文件）一律显示「跳过」，用户看不到冲突、也没有覆盖入口。
+  ①`plan` 对同名且已存在的文件做只读比对——`lstat` 判类型，普通文件（≤1 MiB）读内容算 sha256，
+  符号链接 / 目录标 `writable:false` 永不覆盖；事实拆成「内容一致（skip）/ 内容不一致（conflict）/ 非普通文件」；
+  ②纳管预览新增「内容不一致（K）」区块：逐项勾选、默认不勾、不可覆盖项禁用，「确认补齐」文案随选择变化；
+  设置页只读差异同步标出冲突数量与去处；③`apply` 新增可选 `overwrite: string[]` 白名单——服务端校验必须命中
+  当前冲突集（否则 400 `INVALID_INPUT`），写前再核对现有内容哈希，对不上即跳过并警告（不覆盖用户没见过的内容）；
+  ④摘要纳入冲突文件现有内容哈希（预览后文件被改，哪怕改成同大小，仍 `PLAN_STALE`）；⑤默认零覆盖与既有行为
+  逐字一致（不传 `overwrite` = 现状），完成态与交接文案只在真的覆盖过时显示「（其中覆盖 K 个）」。
+  host 120 项 / client 169 项断言，`pnpm check` 全绿。
 - **v0.23.8**（2026-11-06）：**修复：纳管页填了「显示名称」就必然执行失败（`PLAN_STALE`）**（[0030](docs/changes/0030-adopt-preview-display-name.md)，R-30）。
   用户截图：对已有的 Obsidian 插件项目点「确认补齐」→「纳管失败：目标目录或模板已变化，计划已过期」，日志区 `(暂无日志)`。
   根因是预览与执行的入参本来就不一样：预览 `GET /projects/item` 只带 `path / template / skills / mergeManifest`，

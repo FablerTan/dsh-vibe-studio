@@ -29,6 +29,8 @@ function normalizeJob(payload) {
   const error = asRecord(record.error)
   const changed = result === undefined ? 0 : Number(result.changed)
   const skipped = result === undefined ? 0 : Number(result.skipped)
+  // 覆盖数（R-31 / D35）：host 的 apply 结果才有；旧 host / plan 任务按 0 处理。
+  const overwritten = result === undefined ? 0 : Number(result.overwritten)
   return {
     jobId: asString(record.jobId),
     status: asString(record.status) || 'running',
@@ -38,7 +40,11 @@ function normalizeJob(payload) {
     plan,
     outcome: result === undefined
       ? null
-      : { changed: Number.isFinite(changed) ? changed : 0, skipped: Number.isFinite(skipped) ? skipped : 0 },
+      : {
+        changed: Number.isFinite(changed) ? changed : 0,
+        skipped: Number.isFinite(skipped) ? skipped : 0,
+        overwritten: Number.isFinite(overwritten) ? overwritten : 0,
+      },
     error: error === undefined
       ? null
       : { code: asString(error.code) || 'JOB_FAILED', message: asString(error.message) || '任务失败。' },

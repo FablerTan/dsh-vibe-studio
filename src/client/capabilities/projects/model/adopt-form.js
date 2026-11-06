@@ -39,13 +39,31 @@ function adoptIssuesOf(form) {
 }
 
 /**
+ * 覆盖白名单归一化（R-31）：只要非空字符串 rel，去重；非数组 / 空数组合法地表示「不覆盖」。
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+function normalizeOverwriteList(value) {
+  const out = []
+  for (const item of Array.isArray(value) ? value : []) {
+    if (typeof item !== 'string') continue
+    const rel = item.trim()
+    if (rel === '' || out.includes(rel)) continue
+    out.push(rel)
+  }
+  return out
+}
+
+/**
  * 表单 + 已确认的差异计划 → apply 入参（带同一份摘要与 createdAt，INV-5）。
  * 显示名称只在「目标目录没有 manifest」时有意义（host 用它写新 manifest）；
  * 已纳管的目录以 manifest 为准，host 会忽略它。
+ * `overwrite`（R-31）是用户在预览里勾选的冲突 rel 白名单；为空时不带这个字段（默认零覆盖）。
  * @param {unknown} form
  * @param {{ digest?: string, createdAt?: string } | null} plan
+ * @param {unknown} [overwrite]
  */
-function adoptApplyInputOf(form, plan) {
+function adoptApplyInputOf(form, plan, overwrite) {
   const value = normalizeAdoptForm(form)
   const input = { path: value.path }
   if (value.displayName !== '') input.displayName = value.displayName
@@ -53,6 +71,8 @@ function adoptApplyInputOf(form, plan) {
   if (value.template !== '') input.template = value.template
   if (value.skills.length > 0) input.skills = value.skills
   if (value.mergeManifest === true) input.mergeManifest = true
+  const overwriteList = normalizeOverwriteList(overwrite)
+  if (overwriteList.length > 0) input.overwrite = overwriteList
   input.planDigest = plan !== null && plan !== undefined ? asString(plan.digest) : ''
   input.createdAt = plan !== null && plan !== undefined ? asString(plan.createdAt) : ''
   return input

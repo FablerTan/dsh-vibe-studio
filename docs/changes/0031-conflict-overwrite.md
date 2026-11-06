@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-06
-approved:
+approved: 2026-11-06
 scope: src/host/capabilities/projects/{model,controller}, src/client/capabilities/projects/{model,viewmodel,view}, scripts/probe-{host,client}.mjs, docs
 requires: R-31
 issue: 纳管时同名但内容不同的文件被静默当成「跳过」，用户既看不到冲突、也没有「确认后覆盖」的入口；需要在预览里给出冲突提示并让用户逐项决定是否覆盖。
@@ -70,7 +70,7 @@ issue: 纳管时同名但内容不同的文件被静默当成「跳过」，用�
 | INV-9 先提案后代码 | 是 | 本提案即为其产物 |
 | 红线 R-A ~ R-K | R-D 需澄清 | R-D =「后台静默写用户目录」。本改动不是静默写：执行前有预览清单 + 用户逐项勾选 + 主按钮确认，默认不勾 = 零覆盖；不新增后台写路径 |
 
-## 4. 实现路径（≥ 2 条，等你选路）
+## 4. 实现路径（≥ 2 条；2026-11-06 用户已选 A）
 
 先给事实流（三条路径共用左半边，差别在「覆盖授权放在哪一层」）：
 
@@ -208,15 +208,45 @@ issue: 纳管时同名但内容不同的文件被静默当成「跳过」，用�
 
 ## 9. 需要你拍板
 
-- [ ] **实现路径**：A（推荐，逐项勾选 + 白名单）/ B（勾选进计划重算）/ C（全量覆盖开关）
-- [ ] **默认勾选状态**：默认不勾（推荐，安全）/ 默认全勾
-- [ ] **比较口径**：字节精确（推荐，可解释）/ 忽略行尾 CRLF 与 BOM（少误报，但「一致」的判定变宽）
-- [ ] **二次确认**：勾选后点主按钮即执行（推荐）/ 再弹一次确认
-- [ ] **覆盖前备份**：不备份（推荐，靠 git 回退）/ 备份到 `.vibe-studio/backup/<时间>/`
-- [ ] **是否顺手给内容差异预览**：v1 不做（推荐）/ 做（会显著加大工作量，建议另立需求）
-- [ ] **非普通文件（符号链接 / 目录）**：一律不可覆盖（推荐）/ 允许覆盖符号链接
-- [ ] **manifest 是否纳入冲突检测**：不纳入（推荐，仍走 `mergeManifest`）/ 纳入
+**2026-11-06 用户「A，其余按默认」→ 路径 A + 以下默认值全部采纳：**
+
+- [x] **实现路径**：A（逐项勾选 + apply 白名单）
+- [x] **默认勾选状态**：默认不勾（安全）
+- [x] **比较口径**：字节精确（sha256）
+- [x] **二次确认**：勾选后点主按钮即执行（勾选即授权）
+- [x] **覆盖前备份**：不备份（靠 git 回退）
+- [x] **内容差异预览**：v1 不做（另立需求）
+- [x] **非普通文件（符号链接 / 目录）**：一律不可覆盖
+- [x] **manifest 冲突检测**：不纳入（仍走 `mergeManifest`）
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+**2026-11-06 实施（v0.24.0）**：按 §4 路径 A + §9 默认值落地。
+
+- **host**（`model/plan.js` / `model/apply.js` / `controller/operations.js` / `model/handover.js`）：
+  `describeExistingFile()` 做只读比对（模板文件与技能文件共用一份口径）；`plan.files[]` 新增 `conflict` 事实
+  与 `sha256 / existingSha256 / size / writable / reason`；`digestOfPlan` 纳入 `existingSha256`；
+  apply 按 `overwrite` 白名单覆盖、写前二次核对现有内容哈希、`writable:false` 永不覆盖、结果新增 `overwritten`；
+  operations 校验白名单形状 / 安全路径 / 必须命中当前冲突集（否则 400 `INVALID_INPUT`），plan 动作忽略白名单；
+  成功交接只在真的覆盖过时补「（其中覆盖 K 个）」。
+- **client**（`model/plan-preview.js` / `model/adopt-form.js` / `model/job.js` / `viewmodel/use-adopt-wizard.js` /
+  `view/adopt-panel.js` / `view/workspace-panel.js`）：`conflict` 展示口径与 `conflictsOf()`、`overwrite` 选择状态
+  （默认空、重扫 / 返回即清空）、`adoptApplyInputOf` 第三参、预览「内容不一致（K）」区块（全选 / 逐项勾选 /
+  不可覆盖项禁用）、主按钮与统计行文案、设置页只读冲突标记、完成态「（其中覆盖 K 个）」。
+- **探针**：host 新增「内容冲突与覆盖授权」一节（一致 / 冲突 / 空文件 / 摘要 / 零覆盖 / 白名单 / 越界 / `PLAN_STALE` /
+  符号链接 / 幂等 / 技能文件 / 大小不同的冲突项也带哈希）；client 新增冲突区渲染与勾选、`overwrite` 入参、
+  完成态覆盖数、设置页标记断言；条数以探针输出为准。
+- **文档**：README 版本历史与用法、mainline（D35 + INV-5 口径 + 验收门槛）、roadmap、提案索引、功能台账
+  `updatedIn`、AGENTS 探针覆盖描述同变更更新。
+
+**与提案的偏差**
+
+1. **比对策略**：§5 原写「先比字节大小，大小相同才读」。实施时改为「普通文件 ≤1 MiB 一律读内容算哈希」——
+   否则大小不同的冲突项没有 `existingSha256`，预览后被改成同大小内容时摘要不变，会绕过 `PLAN_STALE`。
+   >1 MiB / 读失败仍降级为「未比对内容」，apply 退化为比大小（已在计划里给 reason）。
+2. **完成态覆盖数**：需要 client `model/job.js` 保留 `outcome.overwritten`（§5 清单未列，属实现必需的最小改动）。
+3. **无冲突时文案**：统计行 / 主按钮在 K=0 时保留旧文案（不显示「其中 0 个…」），减少无冲突场景的噪声。
+
+**验证**：`pnpm check` 全绿（拼装 / 语法 / host + client 探针 / 文档九件事 / 台账 / 检索）；
+实机待用户重启该 profile 的 GUI 后按 §8 走查。
+**遗留**：内容差异（diff）预览、覆盖前备份仍按 §9 默认不做；>1 MiB 的冲突项只有大小兜底。

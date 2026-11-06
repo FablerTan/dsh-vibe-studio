@@ -7,8 +7,8 @@
 > 本插件是：DSH 的 **vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
 > **当前版本 / 能力状态 / 版本历史**：见 [README.md](./README.md)（版本历史）与
 > [docs/roadmap.md](./docs/roadmap.md)（需求状态）；硬约束与决策见 [docs/mainline.md](./docs/mainline.md)。
-> 一句话现状：host 半身（projects / tasks 两个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行 /
-> git / hook 引擎、`Config`）与 client 半身（左栏「工作台」「任务」两个入口：主页看板 / 创建 / 纳管 /
+> 一句话现状：host 半身（projects / tasks 两个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行
+> （内容冲突需显式授权覆盖，R-31） / git / hook 引擎、`Config`）与 client 半身（左栏「工作台」「任务」两个入口：主页看板 / 创建 / 纳管 /
 > 项目工作台 / 功能图 / 设置页 / 任务看板 / 「插件」页配置卡片）均已落地，分别由 `scripts/probe-host.mjs` /
 > `scripts/probe-client.mjs` 覆盖，client 源码在 `src/client/**` 由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
 > 项目技能 [`.agents/skills/`](./.agents/skills/vibe-studio-plan/SKILL.md)（6 个：计划模式 + 开发循环三件套 + 内容资产技能 `project-status` / `project-modules` 的项目内副本）继续有效。
@@ -79,13 +79,15 @@
 3. **提交前跑 `pnpm check`**：闸门 = `node --check src/index.js` + `node scripts/build-client.mjs`
    + `node --check lib/client.js` + `node scripts/probe-host.mjs` + `node scripts/probe-client.mjs`
    + `node scripts/check-docs.mjs` + `node scripts/build-modules.mjs --check`。
-   probe-host 覆盖 host 数据面与引擎（路由 / 计划 / 执行 / 幂等 / 取消 / 日志 / 路径安全 / 降级）、任务派单
-   （并发上限 / 同项目互斥 / 暂停 / 失败退避 / `turn/end` 回流 / 重启对账）与项目工作台读面
+   probe-host 覆盖 host 数据面与引擎（路由 / 计划 / 执行 / 幂等 / 取消 / 日志 / 路径安全 / 降级）、
+   内容冲突与覆盖授权（只读比对 / 冲突事实 / `overwrite` 白名单 / `PLAN_STALE` 护栏 / 符号链接不写穿 / 覆盖幂等）、
+   任务派单（并发上限 / 同项目互斥 / 暂停 / 失败退避 / `turn/end` 回流 / 重启对账）与项目工作台读面
    （状态库只读解析 / 坏文件降级 / 待办聚合与缺任务读面降级 / 功能台账只读解析与覆盖率扫描：通配匹配、台账 `exclude`、跳过依赖与产物目录、不跟随符号链接、上限截断）；
    probe-client 覆盖 client 注册契约（main.key = panellist.id）/ 信封解析与错误码 / 空态判定 / 缺服务降级，
    并用假 React + 极简 hook 运行器渲染面板，断言卡片 / 空态 / 错误态 / 最近项目标记与完成提示，
    以及创建子页 / 纳管子页 / 项目工作台全流程（工作台含点卡进工作台单页、状态库三态、待办清单、
    技能补齐预填、设置页「补齐差异」（刷新 / 返回 / 转纳管 / 无项目提示且不发请求）、plan=null 与读取失败降级、
+   纳管内容冲突（「内容不一致（K）」区块、逐项勾选与全选、不可覆盖项禁用、apply 带 `overwrite` 白名单、完成态覆盖数、设置页只读标记）、
    功能图页（分栏 / 能力分组 / role 排序 / 被依赖计数 / 点卡详情 / 底部固定详情卡在滚动层外且可收起 / 未覆盖清单 / 可能过期 / 未初始化 / 坏台账 / 返回），以及任务看板（工作台 / 任务双面板座位 / 单能力隐藏导航 / 5 列看板 / 列内新建 / 移动 / 409 冲突 / 软删除恢复 / 详情抽屉 / 读失败重试），
    以及派单展示与交互（派单条 / 暂停 / 已派单 / 交给 DSH / 会话打开 / 5s 轮询与 `document.hidden`）；check-docs 校验九件事：
    **文档↔源码配对**（改了源码 / 装配面却没同步 README 或 `docs/` 即失败）、**索引覆盖**

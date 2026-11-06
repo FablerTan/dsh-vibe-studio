@@ -106,9 +106,12 @@ export function successHandoverTextOf(input) {
   const template = asString(plan.templateLabel) !== '' ? asString(plan.templateLabel) : asString(plan.template)
   const changed = typeof outcome.changed === 'number' ? outcome.changed : 0
   const skipped = typeof outcome.skipped === 'number' ? outcome.skipped : 0
+  const overwritten = typeof outcome.overwritten === 'number' ? outcome.overwritten : 0
+  // 覆盖数只在真的覆盖过时出现（R-31 / D35）：默认零覆盖的交接文案保持原样。
+  const overwrittenText = overwritten > 0 ? '（其中覆盖 ' + String(overwritten) + ' 个）' : ''
   const lines = [
     '你已接手项目「' + displayNameOf(plan) + '」（id: ' + id + '，路径: ' + target + '）。',
-    '初始化已完成：模板 ' + template + '；技能 ' + skillTextOf(plan.skills) + '；写入 ' + String(changed) + ' 个文件，跳过 ' + String(skipped) + ' 个（零覆盖）；git：' + gitTextOf(plan, outcome) + '；manifest：' + manifestTextOf(plan) + '。',
+    '初始化已完成：模板 ' + template + '；技能 ' + skillTextOf(plan.skills) + '；写入 ' + String(changed) + ' 个文件' + overwrittenText + '，跳过 ' + String(skipped) + ' 个（零覆盖）；git：' + gitTextOf(plan, outcome) + '；manifest：' + manifestTextOf(plan) + '。',
     ...warningLinesOf(outcome),
     '',
     '请先确认项目现状（读 vibe-studio.json、AGENTS.md、README，必要时看 git status），用一两句话汇报你看到的项目状态与建议的下一步；在我明确确认前不要做大规模改动，也不要重写已存在的文件。',

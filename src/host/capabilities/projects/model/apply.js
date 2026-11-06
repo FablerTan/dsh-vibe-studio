@@ -5,9 +5,14 @@
  * 跳过项一律不动（零覆盖）。每写一项前检查 AbortSignal —— 取消后不再产生新文件。
  * 幂等：同一份计划重复执行，第二次全部命中"已存在"，changed 为 0。
  *
+ * 内容冲突（0031 / D35）：action=conflict 的文件默认不写；只有出现在调用方给的
+ * `overwrite` 白名单里才覆盖，且写前再核对一次现状（仍是普通文件 + 现有内容哈希未变），
+ * 对不上就跳过并警告——绝不覆盖用户没见过的内容。`writable === false`（符号链接 / 目录）永不覆盖。
+ *
  * 副作用边界：只在 plan.target 之内写；git 只做 init 与 hook（D14）；不碰父目录。
  */
-import { mkdir, symlink, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { lstat, mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { modelError } from '../../../kernel/errors.js'
 import { installPreCommitHook } from './git.js'
@@ -15,6 +20,10 @@ import { writeManifest, writeManifestForce } from './manifest.js'
 
 function cancelled() {
   return modelError('CANCELLED', '任务已取消。')
+}
+
+function hashOfBytes(bytes) {
+  return createHash('sha256').update(bytes).digest('hex')
 }
 
 function firstLine(text) {
@@ -27,6 +36,7 @@ function firstLine(text) {
  * @param {{
  *   plan: Record<string, any>,
  *   contents: Map<string, string>,
+ *   overwrite?: string[],
  *   log?: (line: string) => void,
  *   signal?: AbortSignal,
  *   git?: { available: boolean, run: (argv: string[], cwd: string, signal?: AbortSignal) => Promise<any> },
@@ -39,12 +49,17 @@ export async function applyPlan(options) {
   const signal = options.signal
   const git = options.git
   const target = plan.target
+  // 覆盖白名单（0031 / D35）：只由 operation 层校验后传入，这里只做「命中才写」。
+  const overwrite = new Set(
+    Array.isArray(options.overwrite) ? options.overwrite.filter((rel) => typeof rel === 'string' && rel !== '') : [],
+  )
   const warnings = Array.isArray(plan.warnings) ? [...plan.warnings] : []
   // 诊断（R-11 失败交接用）：git 等外部步骤的原始 stderr / 退出码，供会话定位；
   // 调用方传入同一个数组，即使后续抛错（任务失败）也能拿到已发生的诊断。
   const diagnostics = Array.isArray(options.diagnostics) ? options.diagnostics : []
   let changed = 0
   let skipped = 0
+  let overwritten = 0
   let degraded = false
 
   if (signal?.aborted === true) throw cancelled()
@@ -53,6 +68,68 @@ export async function applyPlan(options) {
 
   for (const entry of plan.files) {
     if (signal?.aborted === true) throw cancelled()
+    if (entry.action === 'conflict') {
+      // 非普通文件（符号链接 / 目录 / FIFO…）永不覆盖：即使被列进白名单也拒绝（防写穿）。
+      if (entry.writable === false) {
+        skipped += 1
+        warnings.push(entry.rel + ' 已存在但不是普通文件，不能覆盖')
+        log('跳过 ' + entry.rel + '（不是普通文件，不能覆盖）')
+        continue
+      }
+      if (!overwrite.has(entry.rel)) {
+        skipped += 1
+        warnings.push(entry.rel + ' 已存在且内容不一致，未覆盖')
+        log('跳过 ' + entry.rel + '（已存在且内容不一致，未覆盖）')
+        continue
+      }
+      const text = contents.get(entry.rel)
+      if (typeof text !== 'string') {
+        skipped += 1
+        warnings.push(entry.rel + ' 缺少模板内容，已跳过')
+        log('跳过 ' + entry.rel + '（缺少模板内容）')
+        continue
+      }
+      const path = join(target, entry.rel)
+      // 写前二次核对（D35）：用户看到的是预览时的现状，覆盖前必须仍是同一个普通文件。
+      // 计划里带了现有内容哈希就比哈希；「未比对内容」（大小不同 / 过大 / 不可读）退化为比大小。
+      let current = null
+      try {
+        current = await lstat(path)
+      } catch {
+        current = null
+      }
+      if (current === null || !current.isFile()) {
+        skipped += 1
+        warnings.push(entry.rel + ' 已不是普通文件，未覆盖')
+        log('跳过 ' + entry.rel + '（已不是普通文件，未覆盖）')
+        continue
+      }
+      let unchanged
+      if (typeof entry.existingSha256 === 'string' && entry.existingSha256 !== '') {
+        let existing = null
+        try {
+          existing = await readFile(path)
+        } catch {
+          existing = null
+        }
+        unchanged = existing !== null && hashOfBytes(existing) === entry.existingSha256
+      } else {
+        unchanged = typeof entry.size === 'number' && current.size === entry.size
+      }
+      if (!unchanged) {
+        skipped += 1
+        warnings.push(entry.rel + ' 内容已变化，未覆盖（请重新生成计划）')
+        log('跳过 ' + entry.rel + '（内容已变化，未覆盖）')
+        continue
+      }
+      await mkdir(dirname(path), { recursive: true })
+      // 默认 flag（'w'）覆盖写：类型与内容核对都已通过，才允许写。
+      await writeFile(path, text, { encoding: 'utf8' })
+      changed += 1
+      overwritten += 1
+      log('覆盖 ' + entry.rel)
+      continue
+    }
     if (entry.action === 'skip') {
       skipped += 1
       log('跳过 ' + entry.rel + '（' + (entry.reason ?? '已存在') + '）')
@@ -183,5 +260,6 @@ export async function applyPlan(options) {
   }
 
   for (const warning of warnings) log('警告：' + warning)
-  return { changed, skipped, warnings, degraded, diagnostics, git: { available: git?.available === true, initialized, hookWritten } }
+  // overwritten 是 changed 的子集（只数「覆盖既有文件」的那部分，新增写不算）。
+  return { changed, skipped, overwritten, warnings, degraded, diagnostics, git: { available: git?.available === true, initialized, hookWritten } }
 }

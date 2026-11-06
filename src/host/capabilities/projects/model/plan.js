@@ -4,16 +4,20 @@
  * 计划 = 只读的"将要发生什么"：目标目录、模板、将写 / 将跳过的文件、技能文件与链接、git 动作、警告。
  * **本模块零写入**（INV-5）：只读模板、技能资产与目标目录现状，产出计划与摘要。
  *
- * 摘要 digest 覆盖文件相对路径、动作、内容哈希、链接目标与 git 动作：
+ * 摘要 digest 覆盖文件相对路径、动作、内容哈希、现有内容哈希、链接目标与 git 动作：
  * apply 必须带上同一摘要，服务端重算计划后比对，不一致即 PLAN_STALE。
  * 这样"用户看到的计划"与"真正执行的动作"是同一份（也顺手挡住计划与执行之间的目录变化）。
+ *
+ * 内容冲突（0031 / D35）：同名且已存在的文件做只读比对，把「已存在」拆成三种事实——
+ * 内容一致（skip）/ 内容不一致（conflict，可授权覆盖）/ 不是普通文件（conflict，不可覆盖）。
+ * 默认仍零覆盖：计划只给事实，覆盖与否由用户在预览里逐项勾选、apply 带白名单决定。
  *
  * 技能（0008 / D19）：按模板声明的落点复制真实目录（排除缓存）；Obsidian 模板额外建
  * `.dsh/skills/<id> -> ../../skills/<id>` 相对链接。纳管已有 manifest 的项目默认不动 manifest
  * （skip），只有用户显式 `mergeManifest: true` 时才合并 skills（计划标 update）。
  */
 import { createHash } from 'node:crypto'
-import { lstat, readdir, stat } from 'node:fs/promises'
+import { lstat, readdir, readFile, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { modelError } from '../../../kernel/errors.js'
 import { assertAbsolutePath } from '../../../kernel/paths.js'
@@ -68,6 +72,68 @@ function hashOf(text) {
   return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
+function hashOfBytes(bytes) {
+  return createHash('sha256').update(bytes).digest('hex')
+}
+
+/** 内容比对读取上限：超过就只判「内容不一致」、不读内容（计划阶段不读大文件）。 */
+const MAX_COMPARE_BYTES = 1024 * 1024
+
+/**
+ * 同名文件判定（模板文件与技能文件共用这一份口径，INV-1）：
+ *  - 不存在 → write；
+ *  - 非普通文件（符号链接 / 目录 / FIFO…）→ conflict 且 writable=false，不读内容；
+ *  - 普通文件 → 读内容算 sha256（≤ 1 MiB）：一致 → skip；不一致 → conflict。
+ *    **不论大小是否相同都读**：`existingSha256` 进摘要，预览后内容被改（哪怕改成同大小）也会
+ *    PLAN_STALE，不会覆盖用户没见过的内容（D35）。
+ *  - 超过上限 / 读失败 → 只降级为「未比对内容」，绝不让计划失败（INV-3）；apply 退化为比大小。
+ * @param {string} path 目标文件绝对路径
+ * @param {string} rendered 计划要写入的渲染内容
+ * @returns {Promise<Record<string, any>>}
+ */
+async function describeExistingFile(path, rendered) {
+  let info = null
+  try {
+    info = await lstat(path)
+  } catch {
+    info = null
+  }
+  const sha256 = hashOf(rendered)
+  if (info === null) return { action: 'write', sha256 }
+  const size = typeof info.size === 'number' ? info.size : 0
+  if (!info.isFile()) {
+    return {
+      action: 'conflict',
+      sha256,
+      size,
+      writable: false,
+      reason: '已存在但不是普通文件，不能覆盖',
+    }
+  }
+  if (size > MAX_COMPARE_BYTES) {
+    return { action: 'conflict', sha256, size, writable: true, reason: '文件较大，未比对内容' }
+  }
+  let existing = null
+  try {
+    existing = await readFile(path)
+  } catch {
+    existing = null
+  }
+  if (existing === null) {
+    return { action: 'conflict', sha256, size, writable: true, reason: '文件不可读，未比对内容' }
+  }
+  const existingSha256 = hashOfBytes(existing)
+  if (existingSha256 === sha256) return { action: 'skip', reason: '已存在，内容一致' }
+  return {
+    action: 'conflict',
+    sha256,
+    existingSha256,
+    size,
+    writable: true,
+    reason: '已存在，内容不一致',
+  }
+}
+
 /** 去重并保持顺序。 */
 function uniqueStrings(values) {
   const out = []
@@ -89,8 +155,14 @@ export function digestOfPlan(plan) {
     kind: plan.kind,
     target: plan.target,
     template: plan.template,
-    // 只有会落盘的文件才把内容哈希计入摘要：skip 项不写盘，内容不构成事实。
-    files: plan.files.map((file) => ({ rel: file.rel, action: file.action, sha256: file.sha256 ?? null })),
+    // 只有会落盘的文件才把内容哈希计入摘要；skip 项不写盘，内容不构成事实。
+    // existingSha256 只对冲突项存在：冲突文件的内容一变，摘要就变 → apply 判 PLAN_STALE。
+    files: plan.files.map((file) => ({
+      rel: file.rel,
+      action: file.action,
+      sha256: file.sha256 ?? null,
+      existingSha256: file.existingSha256 ?? null,
+    })),
     links: (Array.isArray(plan.links) ? plan.links : []).map((link) => ({ rel: link.rel, target: link.target, action: link.action })),
     manifest: { action: plan.manifest.action, sha256: manifestWrites ? plan.manifest.sha256 : null },
     git: plan.git,
@@ -253,15 +325,10 @@ export async function buildPlan(options) {
   for (const file of loaded.files) {
     const rendered = renderTemplate(file.content, variables)
     contents.set(file.rel, rendered)
-    const fileExists = await exists(join(target, file.rel))
-    files.push({
-      rel: file.rel,
-      action: fileExists ? 'skip' : 'write',
-      ...(fileExists ? { reason: '已存在，零覆盖' } : { sha256: hashOf(rendered) }),
-    })
+    files.push({ rel: file.rel, ...(await describeExistingFile(join(target, file.rel), rendered)) })
   }
 
-  // —— 技能文件（真实目录拷贝，排除缓存；零覆盖）——
+  // —— 技能文件（真实目录拷贝，排除缓存；与模板文件同一套零覆盖 / 冲突判定）——
   for (const skillId of installSkills) {
     const expanded = await expandSkillFiles(skillsRoot, skillId)
     if (expanded.length === 0) {
@@ -270,14 +337,17 @@ export async function buildPlan(options) {
     }
     for (const skillFile of expanded) {
       const rel = skillTargetRelOf(skillsDir, skillId, skillFile.rel)
-      const fileExists = await exists(join(target, rel))
       contents.set(rel, skillFile.content)
-      files.push({
-        rel,
-        action: fileExists ? 'skip' : 'write',
-        ...(fileExists ? { reason: '已存在，零覆盖' } : { sha256: hashOf(skillFile.content) }),
-      })
+      files.push({ rel, ...(await describeExistingFile(join(target, rel), skillFile.content)) })
     }
+  }
+
+  // 冲突汇总（0031 / D35）：只给事实与默认口径，覆盖与否由用户在预览里逐项决定。
+  const conflictCount = files.filter((file) => file.action === 'conflict').length
+  if (conflictCount > 0) {
+    warnings.push(
+      '发现 ' + conflictCount + ' 个同名文件与模板内容不一致：默认不覆盖；如需覆盖，请在预览里逐项勾选。',
+    )
   }
 
   // —— 技能发现链接（模板声明 linkDir 时；相对链接，项目整体移动不悬空）——
