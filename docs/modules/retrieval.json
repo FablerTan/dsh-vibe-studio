@@ -184,6 +184,12 @@
       "expect": [
         "project-module-graph"
       ]
+    },
+    {
+      "query": "不同项目想看到不同的 MCP 工具，按项目分配 MCP server 怎么配",
+      "expect": [
+        "project-mcp"
+      ]
     }
   ]
 }

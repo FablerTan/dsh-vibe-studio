@@ -353,6 +353,10 @@ const PROJECTS_STYLES = `
   line-height: 18px;
 }
 .vibe-ws-section { margin-top: 16px; }
+/* R-34（提案 0034）：设置页「MCP」区块 —— server 勾选列表与动作行（复用 .vibe-check-row，不新增颜色）。 */
+.vibe-mcp-list { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
+.vibe-mcp-list .vibe-field-hint { margin-top: 2px; }
+.vibe-mcp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .vibe-ws-todos { display: flex; flex-direction: column; gap: 6px; }
 .vibe-ws-todo {
   display: flex;

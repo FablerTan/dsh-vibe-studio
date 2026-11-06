@@ -17,6 +17,13 @@ import { modelError } from '../../../kernel/errors.js'
 import { assertAbsolutePath } from '../../../kernel/paths.js'
 import { createGitRunner } from '../model/git.js'
 import { isValidId } from '../model/manifest.js'
+import {
+  assertEnabledServers,
+  listGlobalMcpServers,
+  normalizeEnabledInput,
+  readProjectMcpView,
+  writeProjectMcp,
+} from '../model/mcp.js'
 import { readProjectModules } from '../model/modules.js'
 import { DEFAULT_TEMPLATE, buildPlan } from '../model/plan.js'
 import { assertSafeRelPath, listTemplates, loadTemplateMeta } from '../model/template.js'
@@ -47,6 +54,7 @@ function optionalString(value) {
  *   subprocess?: unknown,
  *   recentStore?: { add: Function, list: Function, remove: Function },
  *   sessionControllerOf?: () => unknown,
+ *   loaderOf?: () => unknown,
  * }} options
  */
 export function createOperations(options) {
@@ -60,6 +68,8 @@ export function createOperations(options) {
   const handover = createSessionHandover({ sessionControllerOf: options.sessionControllerOf })
   // 项目工作台（R-28）：任务读面由组合根注入（projects 不 import tasks 目录）；缺省时待办只含差异与决策。
   const readTasks = typeof options.readTasks === 'function' ? options.readTasks : null
+  // 宿主配置加载器（可选服务）：读全局 MCP 行用（R-34）；拿不到时读面给空清单 + 错误，不影响其它字段。
+  const loaderOf = typeof options.loaderOf === 'function' ? options.loaderOf : () => undefined
 
   /**
    * 项目清单（只读）。
@@ -164,6 +174,8 @@ export function createOperations(options) {
     const workbench = await todosOf(target, statusRead.status, plan)
     // v0.23.7：技能副本状态是「安装事实」，与 manifest 的声明口径分开取（面板据此判断是否提示补齐）。
     const skillsState = await skillsStateOf(target, found)
+    // R-34：项目 MCP 分配（全局 MCP 行脱敏清单 + 本项目白名单）；只读、坏文件只给 error（不限制）。
+    const mcp = await readProjectMcpView(target, loaderOf())
     return {
       ...found,
       plan,
@@ -174,6 +186,7 @@ export function createOperations(options) {
       modules: modulesRead.modules,
       modulesError: modulesRead.modulesError,
       skillsState,
+      mcp,
     }
   }
 
@@ -231,6 +244,35 @@ export function createOperations(options) {
       }
       input.overwrite = normalized
     }
+  }
+
+  /**
+   * 项目 MCP 分配（写，R-34 / 提案 0034）：只有用户在工作台设置页点「保存」才走到这里（INV-5）。
+   *
+   * 只写项目内 `.vibe-studio/mcp.json`（插件唯一可写的项目内文件），不写 profile、不改 manifest、
+   * 不新增读路由（读面在 `GET /projects/item` 的 `mcp` 字段）。`enabled: null` = 删除文件、恢复「不限制」。
+   * 未知 serverName 一律 INVALID_INPUT：只允许引用宿主 profile 里已配置的 MCP 行（不复制连接参数）。
+   * @param {{ path?: unknown, enabled?: unknown }} request
+   * @returns {Promise<{ servers: Array<any>, enabled: string[] | null, stale: string[], updatedAt: string, error: string }>}
+   */
+  async function projectMcp(request) {
+    const input = asRecord(request)
+    const target = assertAbsolutePath(input.path, 'path')
+    if (!Object.prototype.hasOwnProperty.call(input, 'enabled')) {
+      throw modelError('INVALID_INPUT', '缺少 enabled：传 serverName 数组（白名单）或 null（恢复不限制）。')
+    }
+    const enabled = normalizeEnabledInput(input.enabled)
+    const found = await inspectProject({ target, parent: parentOf(config) })
+    if (found.manifest === null) {
+      throw modelError('NOT_A_PROJECT', '该目录不是被管理的项目（找不到合法的 vibe-studio.json）。')
+    }
+    if (enabled !== null) {
+      const listed = listGlobalMcpServers(loaderOf())
+      if (listed.error !== '') throw modelError('SERVICE_UNAVAILABLE', listed.error)
+      assertEnabledServers(enabled, listed.servers)
+    }
+    await writeProjectMcp(target, enabled)
+    return readProjectMcpView(target, loaderOf())
   }
 
   /**
@@ -366,5 +408,5 @@ export function createOperations(options) {
     return jobs.cancel(jobId)
   }
 
-  return { projects, project, run, jobState, cancelJob }
+  return { projects, project, projectMcp, run, jobState, cancelJob }
 }

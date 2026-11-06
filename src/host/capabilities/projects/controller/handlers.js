@@ -1,11 +1,12 @@
 /**
  * dsh-vibe-studio — 项目能力的 operation handlers（host Controller 层）
  *
- * canonical 6 条 operation（路径前缀由 kernel 拼：<routeBase>/projects）：
+ * canonical 7 条 operation（路径前缀由 kernel 拼：<routeBase>/projects）：
  *   list     GET  /projects                  项目清单（只读）
- *   item     GET  /projects/item?path=       单项目详情 + 差异计划（只读）
+ *   item     GET  /projects/item?path=       单项目详情 + 差异计划 + 工作台读面 + MCP 分配（只读）
  *   plan     POST /projects/operations/plan  起 plan 任务，返回 jobId
  *   apply    POST /projects/operations/apply 起 apply 任务，返回 jobId
+ *   mcp      POST /projects/operations/mcp   保存项目 MCP 分配（写项目内 .vibe-studio/mcp.json，R-34）
  *   jobState GET  /projects/jobs?job=&since= 任务状态 + 增量日志
  *   cancel   POST /projects/jobs/cancel      取消任务
  *
@@ -107,6 +108,22 @@ export function createHandlers(options) {
     return runAction('apply', req, res)
   }
 
+  /**
+   * 项目 MCP 分配（写，R-34 / 提案 0034）：`{ path, enabled: string[] | null }`。
+   * 只读的 `mcp` 字段随 `GET /projects/item` 返回（不新增读路由）；本路由只在用户点击保存时调用。
+   */
+  async function mcp(req, res) {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    const record = await readBody(req, res)
+    if (record === undefined) return undefined
+    try {
+      sendOk(res, await operations.projectMcp(record))
+    } catch (error) {
+      sendFailure(res, error)
+    }
+    return undefined
+  }
+
   /** 旧 /run：保留 action 字段，语义与搬迁前逐字一致。 */
   async function legacyRun(req, res) {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
@@ -150,5 +167,5 @@ export function createHandlers(options) {
     return undefined
   }
 
-  return { list, item, plan, apply, jobState, cancel, legacyRun }
+  return { list, item, plan, apply, mcp, jobState, cancel, legacyRun }
 }

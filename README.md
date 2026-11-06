@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.25.2**（左栏「工作台 / 任务」入口图标选中时不再加粗，笔触与 DSH 其他左栏图标一致）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.26.0**（按项目分配 MCP：设置页勾选本项目可见的 MCP server，会话级只保留勾选的工具）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -35,6 +35,10 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   按能力分组，卡片写「什么时候用 + 被依赖 N」，点开看降级边界 / 硬约束 / 依赖 / 导出；
   选中的单元详情**固定在页面底部**（看板上下滚动时卡片不动），右上角可**收起 / 展开**；
   顶部还有**覆盖率**（有多少代码文件还没归到任何功能单元）与新鲜度提示。没有台账时教你跑哪个技能。
+- **MCP 分配**（v0.26.0 / `R-34`，[提案 0034](docs/changes/0034-mcp-management.md)）：工作台「设置」页多一个「MCP（本项目）」区块——
+  列出宿主 profile 里已配置的全局 MCP 行（`@deepseek-ai/dsh-mcp-client`，一条连一台 server），勾选本项目会话里可见的 server →
+  保存到项目内 `.vibe-studio/mcp.json`（只存 serverName 白名单，不含连接参数与密钥）。之后在该项目里新建的会话只看到勾选的
+  `mcp__*` 工具；缺配置 = 不限制（与现状一致），全部取消勾选 = 屏蔽全部 MCP 工具。
 - **任务看板**（v0.16.0 已落地，R-22；v0.16.1 看板拉满高度、v0.16.2 卡片拖拽改状态；v0.18.0 起改为**独立左栏入口**）：
   5 默认列 / 整卡拖拽换列 / 页内抽屉 / 筛选 / 软删除与恢复 / 活动审计；任务落本机 `tasks.v1.json`，不写项目 manifest。
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
@@ -198,7 +202,7 @@ manifest 被删掉的项目会自动从清单与缓存里清掉。想让所有�
 原始 stderr + 日志尾**，面板停在失败态并给「打开交接会话」按钮。缺会话服务（或客户端缺 `uiWorkspace`）时
 任务照常收尾，面板显示「未交接：<原因>」，不影响任何现有功能；`plan` 与取消不交接。
 
-host 路由同样可直接调用（projects canonical 6 条 + 旧 alias 4 条；tasks canonical 9 条）：
+host 路由同样可直接调用（projects canonical 7 条 + 旧 alias 4 条；tasks canonical 9 条）：
 
 ```bash
 # 只读：项目清单 / 单项目详情（详情含差异计划）
@@ -226,6 +230,10 @@ curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/cancel -d '{"jobId":"<jo
 curl -s "http://127.0.0.1:<port>/dsh-vibe-studio/tasks"
 curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/tasks/operations/handoff -d '{"id":"t_<uuid>","revision":1}'
 curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/tasks/operations/dispatch -d '{"paused":true}'
+
+# 项目 MCP 分配（v0.26.0 / R-34）：读面随 item 返回（mcp 字段）；写 = 白名单数组，或 null 恢复「不限制」
+curl -s -X POST http://127.0.0.1:<port>/dsh-vibe-studio/projects/operations/mcp \
+  -d '{"path":"/abs/project","enabled":["devtools"]}'
 ```
 
 **父目录**：推荐在左栏「插件」页打开 `dsh-vibe-studio`，在「项目父目录（config.projectParent）」
@@ -268,18 +276,18 @@ dsh-vibe-studio/
 ├── package.json          # name + main（src/）+ exports.client（lib/client.js）+ dsh.bundle.patch + dsh.client
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── vibe-studio.json      # 项目锚点（v0.23.2 起）：本仓自己也被插件管理（演示项目，见 README「演示项目」）
-├── .vibe-studio/         # 项目内数据（v0.23.0 起）：status.json（AI 判断，project-status）+ modules.json（功能台账，project-modules；本仓由 build-modules --emit-project 派生）
+├── .vibe-studio/         # 项目内数据（v0.23.0 起）：status.json（AI 判断，project-status）+ modules.json（功能台账，project-modules；本仓由 build-modules --emit-project 派生）+ mcp.json（MCP 分配，v0.26.0 起；插件唯一可写的项目内文件）
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
 │   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
-│   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover）+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.19.0 待办聚合）/ modules（v0.23.0 功能台账 + 只读覆盖率））
+│   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.19.0 待办聚合）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
 │   │       └── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker）+ model（task / task-brief / task-store / activity）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
 │   │   ├── capabilities/
-│   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图）· pages（注册：home / create / adopt / workspace / modules / settings）
+│   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   └── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务两个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules）
@@ -339,6 +347,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.26.0**（2026-11-06）：**按项目分配 MCP（会话级工具可见性过滤，`R-34` / [提案 0034](docs/changes/0034-mcp-management.md)）**。
+  工作台「设置」页新增「MCP（本项目）」区块：列出宿主 profile 里的全局 MCP 行（脱敏只给 serverName / transport / 目标），
+  勾选本项目允许的 server → 保存到项目内 `.vibe-studio/mcp.json`（schema 1，只存 serverName 白名单，不含连接参数与密钥）。
+  会话侧：`agent/created` 时按 `cwd` 找到被管理项目（锚点 `vibe-studio.json`），用 `ctx.tools.restrict({ deny })` 把不在白名单里的
+  `mcp__*` 工具从该 agent 的可见性里摘掉，并用 `ctx.tools.guard()` 按 `server` 参数限制 `mcp-resources` 三个工具；缺文件 = 不限制
+  （零行为变化），`enabled: []` = 全部屏蔽，改动对之后新建的会话生效（进行中的会话保持创建时的快照）。host 新增 `model/mcp.js` /
+  `controller/agent-mcp.js` 与写路由 `POST /projects/operations/mcp`，`GET /projects/item` 增量返回 `mcp`（不新增读路由）；
+  零新增依赖、不写 profile、不接管连接（全局 MCP 仍全部连上，只收窄模型可见工具）。host 137 / client 184 项断言，`pnpm check` 全绿；
+  **实机需重启该 profile 的 GUI**（host 加了 `agent/created` 监听与写路由）。
 - **v0.25.2**（2026-11-06）：**左栏入口图标去掉选中加粗**（用户反馈「优化一下这个侧边栏 logo 的选中样式，当前选中的时候 logo 会加粗，把这个加粗去掉，和 dsh 其他的图标保持一致」）。
   左栏「工作台」「任务」两个入口的自绘图标原先按宿主传入的 `active` 把 `stroke-width` 从 1.3 提到 1.7——选中时反而比宿主自己的
   左栏图标（`dsw-icon-*-outline-regular`，16 viewBox / stroke 1）粗一档；现固定 `stroke-width: 1`（与宿主同 viewBox、同笔触），

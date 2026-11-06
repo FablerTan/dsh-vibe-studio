@@ -85,6 +85,15 @@ function StudioPanel() {
   // 项目详情子页（R-12）：只读拉取选中项目的详情；路径变化时由 ViewModel 自动重取。
   const [detailPath, setDetailPath] = useState('')
   const projectDetail = useProjectDetail({ path: detailPath })
+  // R-34（提案 0034）：项目 MCP 分配（设置页区块）。已保存值来自 detail.mcp；保存成功后重拉详情，
+  // 让区块显示宿主回包（同时把 stale / error 一起刷新）。
+  const projectMcp = useProjectMcp({
+    path: detailPath,
+    mcp: projectDetail.state.detail === null || projectDetail.state.detail === undefined
+      ? null
+      : projectDetail.state.detail.mcp ?? null,
+    onSaved: () => projectDetail.reload(),
+  })
   const data = dashboard.state.data
   const configuredParent = data === null || data.parent === null ? '' : data.parent
   const reload = dashboard.reload
@@ -199,6 +208,8 @@ function StudioPanel() {
     onBackWorkspace: backToWorkspace,
     onModules: goModules,
     onCreateTodo: createTodo,
+    // R-34：设置页「MCP」区块（状态 + 动作；由 useProjectMcp 提供）。
+    mcp: projectMcp,
   }
   const content = renderPage(page, pageProps)
     ?? h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openWorkspace })
@@ -558,6 +569,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     requestCancel,
     useDashboard,
     useProjectDetail,
+    useProjectMcp,
     useCreateWizard,
     useAdoptWizard,
     trackJob,
@@ -567,6 +579,13 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     WorkspacePanel,
     ModulesPanel,
     WorkspaceSettingsPanel,
+    McpSection,
+    normalizeProjectMcp,
+    mcpStateOf,
+    mcpDraftOf,
+    mcpServerLineOf,
+    mcpPayloadOf,
+    saveProjectMcp,
     CreatePanel,
     AdoptPanel,
     PanelIcon,

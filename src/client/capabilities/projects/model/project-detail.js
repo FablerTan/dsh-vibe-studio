@@ -5,7 +5,7 @@
  * 目录归属（managed）+ manifest + adopt 差异计划 + warning。**路由集合仍 5 条**，不新增端点。
  *
  * v0.19.0（R-28）起同一份详情还带项目工作台用的 `status` / `todos`（host 只读读面的增量字段）；
- * v0.23.0（R-29）起再带 `modules` / `modulesError`。
+ * v0.23.0（R-29）起再带 `modules` / `modulesError`；v0.26.0（R-34）起再带 `mcp`（项目 MCP 分配）。
  * **白名单纪律**：本函数挑字段，新增的读面字段必须在这里挑出来，否则视图永远拿不到
  * （v0.23.3 修的正是漏挑 `modules` 导致工作台一直显示「功能图（未登记）」）。
  * 这里只做「归一化 + 展示口径」：manifest 是否可读、模板 / 技能 / git 字段怎么展示；
@@ -85,6 +85,8 @@ function normalizeProjectDetail(payload) {
     modulesError: asString(record.modulesError),
     // 技能副本状态（v0.23.7）：同样是白名单字段——漏挑会让工作台退回「按 manifest 声明猜安装」的旧口径。
     skillsState: normalizeSkillsState(record.skillsState),
+    // 项目 MCP 分配（R-34）：同样是增量字段；**必须在这里挑出来**，否则设置页的「MCP」区块永远显示不可用。
+    mcp: normalizeProjectMcp(record.mcp),
   }
 }
 

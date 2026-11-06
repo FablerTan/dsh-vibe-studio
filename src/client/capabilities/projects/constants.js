@@ -26,6 +26,8 @@ const PROJECTS_PATHS = {
   item: '/projects/item',
   plan: '/projects/operations/plan',
   apply: '/projects/operations/apply',
+  // R-34（提案 0034）：保存项目 MCP 分配的写路由（读面在 item 的 mcp 字段，不新增读路由）。
+  mcp: '/projects/operations/mcp',
   jobs: '/projects/jobs',
   cancel: '/projects/jobs/cancel',
 }

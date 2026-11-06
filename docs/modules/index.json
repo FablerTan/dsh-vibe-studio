@@ -192,7 +192,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时",
+      "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时（v0.26.0 起含 agent-mcp：agent/created 按项目 cwd 收窄 MCP 工具）",
       "entry": "src/host/capabilities/projects/index.js",
       "owns": [
         "src/host/capabilities/projects/index.js",
@@ -204,15 +204,17 @@
       "constraints": [
         "INV-5",
         "INV-7",
-        "D35"
+        "D35",
+        "D39"
       ],
-      "updatedIn": "0.24.0",
+      "updatedIn": "0.26.0",
       "keywords": [
         "projects",
         "端点",
         "operations",
         "handlers",
-        "描述符"
+        "描述符",
+        "mcp"
       ]
     },
     {
@@ -865,12 +867,12 @@
       "dependsOn": [
         "client-api"
       ],
-      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能安装状态只看 host 的 skillsState 扫描结论，不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail；待办文案的去处提示必须指向当前实际页面（差异待办 → 设置页，v0.24.1），不写已删掉的 tab；待办展示口径随 host 增量字段走（backlog 徽标「待办」、`counts.todo` / `hidden` 白名单带出，v0.25.0 / R-33），不在 client 重算排序或截断",
+      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能安装状态只看 host 的 skillsState 扫描结论，不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail；待办文案的去处提示必须指向当前实际页面（差异待办 → 设置页，v0.24.1），不写已删掉的 tab；待办展示口径随 host 增量字段走（backlog 徽标「待办」、`counts.todo` / `hidden` 白名单带出，v0.25.0 / R-33），不在 client 重算排序或截断；**mcp 字段同样是白名单**（v0.26.0 / R-34：host 的 `mcp` 增量字段必须在 `normalizeProjectDetail` 挑出来，否则设置页区块永远显示不可用）",
       "constraints": [
         "INV-1",
         "INV-2"
       ],
-      "updatedIn": "0.25.0",
+      "updatedIn": "0.26.0",
       "keywords": [
         "详情",
         "工作台",
@@ -881,7 +883,8 @@
         "差异",
         "功能图",
         "覆盖率",
-        "模块分组"
+        "模块分组",
+        "mcp"
       ]
     },
     {
@@ -916,7 +919,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改项目相关界面的布局 / 文案 / 交互呈现（含功能图页的分栏 / 卡片 / 底部固定详情卡与收起、工作台左状态 / 右待办两栏（含「＋ 新建待办」行内录入）与设置页「插件事实 + 只读差异」），或调本项目样式块时",
+      "whenToUse": "要改项目相关界面的布局 / 文案 / 交互呈现（含功能图页的分栏 / 卡片 / 底部固定详情卡与收起、工作台左状态 / 右待办两栏（含「＋ 新建待办」行内录入）与设置页「插件事实 + 只读差异 + MCP 分配（v0.26.0）」），或调本项目样式块时",
       "entry": "src/client/capabilities/projects/view/workspace-panel.js",
       "owns": [
         "src/client/capabilities/projects/view/*.js"
@@ -931,7 +934,7 @@
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.25.1",
+      "updatedIn": "0.26.0",
       "keywords": [
         "界面",
         "页面",
@@ -942,7 +945,8 @@
         "css",
         "vibe-",
         "详情卡",
-        "收起"
+        "收起",
+        "mcp"
       ]
     },
     {
@@ -1127,6 +1131,59 @@
         "设置入口"
       ],
       "updatedIn": "0.25.0"
+    },
+    {
+      "id": "project-mcp",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要做「按项目分配 MCP」时：项目内 .vibe-studio/mcp.json 白名单读写、全局 MCP 行（@deepseek-ai/dsh-mcp-client）脱敏枚举、工具名到 serverName 的归属解析、restrict / guard 过滤计划；会话级收窄在 controller/agent-mcp",
+      "entry": "src/host/capabilities/projects/model/mcp.js",
+      "owns": [
+        "src/host/capabilities/projects/model/mcp.js"
+      ],
+      "guard": "插件只写 .vibe-studio/mcp.json（用户点击保存才写，INV-5 例外）；缺文件 = 不限制、坏文件只给 error；不 import 宿主 mcp-client（零依赖、不接管连接）；收窄只在 agent/created 按 cwd 做",
+      "constraints": [
+        "INV-1",
+        "INV-5",
+        "D39"
+      ],
+      "keywords": [
+        "MCP",
+        "mcp.json",
+        "白名单",
+        "serverName",
+        "工具可见性"
+      ]
+    },
+    {
+      "id": "project-mcp-ui",
+      "side": "client",
+      "capability": "projects",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要在工作台设置页改「MCP（本项目）」区块时：服务器清单勾选、开始分配 / 保存 / 恢复不限制、错误与保存提示、写请求形状（POST /projects/operations/mcp）；model / viewmodel / view 三个文件",
+      "entry": "src/client/capabilities/projects/model/mcp.js",
+      "owns": [
+        "src/client/capabilities/projects/model/mcp.js",
+        "src/client/capabilities/projects/viewmodel/use-project-mcp.js"
+      ],
+      "guard": "只展示 host 的读面结论、不重算白名单规则（INV-1）；只有用户点击才发写请求（INV-5）；stale server 不进草稿",
+      "constraints": [
+        "INV-1",
+        "INV-5",
+        "D38"
+      ],
+      "keywords": [
+        "MCP",
+        "设置页",
+        "勾选",
+        "白名单",
+        "项目"
+      ]
     }
   ]
 }

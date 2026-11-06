@@ -34,6 +34,8 @@
  *     抽屉会话 / 交给 DSH / 投递失败兜底、409 不重拉、未关联项目禁用、5s 轮询（可注入间隔）。
  * 25. 内容冲突提示与覆盖授权（R-31 / v0.24.0）：预览冲突区与行数（不可覆盖项 disabled）、
  *     默认不勾 / 全选切换、apply 入参 overwrite、未勾选不带字段、主按钮文案、设置页只读冲突提示。
+ * 26. 项目 MCP 分配（R-34 / v0.26.0）：读面归一化 / 状态与草稿口径 / 保存请求形状 / 设置页「MCP」区块
+ *     四种形态与勾选 / 保存 / 恢复不限制 / stale 与失败提示 / 页面注册表接线。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -49,6 +51,8 @@ const LIST_URL = '/dsh-vibe-studio/projects'
 const ITEM_URL = '/dsh-vibe-studio/projects/item'
 const PLAN_URL = '/dsh-vibe-studio/projects/operations/plan'
 const APPLY_URL = '/dsh-vibe-studio/projects/operations/apply'
+// R-34（提案 0034）：项目 MCP 分配的写路由（读面走 ITEM_URL 的 mcp 字段，不新增读路由）。
+const MCP_URL = '/dsh-vibe-studio/projects/operations/mcp'
 const JOBS_URL = '/dsh-vibe-studio/projects/jobs'
 const CANCEL_URL = '/dsh-vibe-studio/projects/jobs/cancel'
 
@@ -4299,6 +4303,228 @@ console.log('24. 任务派单展示与交互（R-26 / v0.17.0）')
       globalThis.fetch = originalFetch
     }
   }
+}
+
+console.log('26. 项目 MCP 分配（R-34 / 提案 0034）')
+{
+  // 1) Model：读面归一化（坏条目跳过 / 坏形状按不限制 / stale 去重）。
+  const full = internals.normalizeProjectMcp({
+    servers: [
+      { serverName: 'devtools', transport: 'stdio', target: 'npx' },
+      { serverName: 'db', transport: 'streamable-http', target: 'db.example' },
+      { serverName: '', transport: 'stdio' },
+      'not-an-object',
+    ],
+    enabled: ['devtools', 'devtools'],
+    stale: ['gone', 'gone'],
+    updatedAt: '2026-11-06T00:00:00.000Z',
+    error: '',
+  })
+  assert.deepEqual(full.servers.map((server) => server.serverName), ['devtools', 'db'])
+  assert.deepEqual(full.enabled, ['devtools'])
+  assert.deepEqual(full.stale, ['gone'])
+  assert.equal(full.error, '')
+  assert.equal(full.updatedAt, '2026-11-06T00:00:00.000Z')
+  assert.equal(internals.normalizeProjectMcp({ servers: [], enabled: {} }).enabled, null)
+  assert.equal(internals.normalizeProjectMcp(undefined), null)
+  ok('normalizeProjectMcp：坏条目跳过 / enabled 坏形状按不限制 / stale 去重 / 缺字段返回 null')
+
+  // 2) Model：状态文案与草稿口径。
+  const three = internals.normalizeProjectMcp({
+    servers: [
+      { serverName: 'devtools', transport: 'stdio', target: 'npx' },
+      { serverName: 'db', transport: 'streamable-http', target: 'db.example' },
+    ],
+    enabled: ['devtools', 'gone'],
+    stale: ['gone'],
+    error: '',
+  })
+  assert.equal(internals.mcpStateOf(null).id, 'unavailable')
+  assert.equal(internals.mcpStateOf({ servers: [], enabled: null, stale: [], error: '读取失败' }).id, 'unreadable')
+  assert.equal(internals.mcpStateOf(internals.normalizeProjectMcp({ servers: [], enabled: null })).id, 'unrestricted')
+  assert.equal(internals.mcpStateOf(internals.normalizeProjectMcp({ servers: [], enabled: [] })).id, 'blocked')
+  assert.equal(internals.mcpStateOf(three).id, 'assigned')
+  assert.deepEqual(internals.mcpDraftOf(three), ['devtools'])
+  const allServers = internals.normalizeProjectMcp({
+    servers: [{ serverName: 'a' }, { serverName: 'b' }],
+    enabled: null,
+  })
+  assert.deepEqual(internals.mcpDraftOf(allServers), ['a', 'b'])
+  ok('mcpStateOf / mcpDraftOf：不限制 / 全部屏蔽 / 已分配；stale 不进草稿')
+
+  // 3) Model：请求体与保存（POST canonical 写路由；enabled null = 恢复不限制）。
+  assert.deepEqual(internals.mcpPayloadOf('/tmp/p', null), { path: '/tmp/p', enabled: null })
+  assert.deepEqual(internals.mcpPayloadOf('/tmp/p', ['a', 'a', '']), { path: '/tmp/p', enabled: ['a'] })
+  assert.throws(() => internals.mcpPayloadOf('', null), (error) => error.code === 'INVALID_INPUT')
+  let captured = null
+  const savedMcp = await internals.saveProjectMcp({
+    path: '/tmp/p',
+    enabled: ['devtools'],
+    fetchImpl: async (url, init) => {
+      captured = { url, init }
+      return {
+        json: async () => ({
+          ok: true,
+          value: { servers: [{ serverName: 'devtools', transport: 'stdio', target: 'npx' }], enabled: ['devtools'], stale: [], updatedAt: 'x', error: '' },
+        }),
+      }
+    },
+  })
+  assert.equal(captured.url, MCP_URL)
+  assert.equal(captured.init.method, 'POST')
+  assert.deepEqual(JSON.parse(captured.init.body), { path: '/tmp/p', enabled: ['devtools'] })
+  assert.deepEqual(savedMcp.enabled, ['devtools'])
+  await assert.rejects(
+    () => internals.saveProjectMcp({ path: '/tmp/p', enabled: [], fetchImpl: async () => ({ json: async () => ({ ok: true, value: null }) }) }),
+    (error) => error.code === 'INVALID_RESPONSE',
+  )
+  ok('saveProjectMcp：POST /projects/operations/mcp（{ path, enabled }），坏回包 INVALID_RESPONSE')
+
+  // 4) 详情白名单：GET /projects/item 的 mcp 字段必须被挑出来。
+  const detail = internals.normalizeProjectDetail({
+    path: '/tmp/mcp-demo',
+    dirName: 'mcp-demo',
+    managed: true,
+    manifest: { schema: 1, id: 'mcp-demo', displayName: 'MCP 演示', template: 'dsh-plugin', skills: [], git: { enabled: false, hooks: [] }, createdAt: 'x' },
+    plan: null,
+    mcp: { servers: [{ serverName: 'devtools', transport: 'stdio', target: 'npx' }], enabled: ['devtools'], stale: [], updatedAt: 'x', error: '' },
+  })
+  assert.ok(detail.mcp !== null)
+  assert.deepEqual(detail.mcp.enabled, ['devtools'])
+  ok('normalizeProjectDetail 挑出 mcp（漏挑会让设置页区块永远显示不可用）')
+
+  // 5) View：四种形态 + 勾选 / 保存 / 恢复 / 状态提示。
+  const serverRows = [
+    { serverName: 'devtools', transport: 'stdio', target: 'npx' },
+    { serverName: 'db', transport: 'streamable-http', target: 'db.example' },
+  ]
+  const mcpOf = (overrides) => internals.normalizeProjectMcp({
+    servers: serverRows,
+    enabled: null,
+    stale: [],
+    updatedAt: 'x',
+    error: '',
+    ...(overrides === undefined ? {} : overrides),
+  })
+  const panelOf = (overrides) => ({
+    mcp: mcpOf(),
+    draft: null,
+    busy: false,
+    error: null,
+    notice: '',
+    start() {},
+    cancel() {},
+    toggle() {},
+    save() {},
+    restore() {},
+    ...(overrides === undefined ? {} : overrides),
+  })
+  // 直接调用组件（不走 harness）时，子组件（McpServerRow / Badge / WarningBar…）是函数元素：
+  // 先展开成原生元素再拍平，断言才能看到真正的 input / button。
+  const expand = (node) => {
+    if (node === null || node === undefined) return []
+    if (Array.isArray(node)) return node.flatMap(expand)
+    if (typeof node === 'object' && typeof node.type === 'function') {
+      const children = node.children.length === 1 ? node.children[0] : node.children
+      return expand(node.type({ ...(node.props ?? {}), children }))
+    }
+    if (typeof node === 'object') return [{ ...node, children: expand(node.children) }]
+    return [node]
+  }
+  const render = (panel) => flatten(expand(internals.McpSection({ panel })))
+  const attr = (nodes, key, value) => nodes.find((node) => node.props !== undefined && node.props[key] === value)
+
+  const unavailable = render(panelOf({ mcp: null }))
+  assert.ok(attr(unavailable, 'data-vibe-mcp', 'unavailable') !== undefined)
+  ok('MCP 区块：旧 host 没有 mcp 字段 → 「不可用」降级（不报错）')
+
+  const empty = render(panelOf({ mcp: mcpOf({ servers: [] }) }))
+  assert.ok(attr(empty, 'data-vibe-mcp', 'empty') !== undefined)
+  assert.ok(textOf(empty).includes('没有配置 MCP server'))
+  ok('MCP 区块：profile 没有全局 MCP 行 → 空态说明，不给勾选')
+
+  const unrestricted = render(panelOf())
+  assert.ok(attr(unrestricted, 'data-vibe-mcp', 'unrestricted') !== undefined)
+  const unrestrictedChecks = unrestricted.filter((node) => node.props !== undefined && node.props['data-vibe-mcp-check'] !== undefined)
+  assert.equal(unrestrictedChecks.length, 2)
+  assert.ok(unrestrictedChecks.every((node) => node.props.checked === true && node.props.disabled === true))
+  assert.ok(buttonByLabel(unrestricted, '为本项目分配') !== undefined)
+  ok('MCP 区块：未配置 = 不限制（全部勾选且只读）+ 「为本项目分配」')
+
+  const calls = []
+  const assigned = render(panelOf({
+    mcp: mcpOf({ enabled: ['devtools'] }),
+    start: () => calls.push('start'),
+    restore: () => calls.push('restore'),
+  }))
+  assert.ok(attr(assigned, 'data-vibe-mcp', 'assigned') !== undefined)
+  const assignedChecks = assigned.filter((node) => node.props !== undefined && node.props['data-vibe-mcp-check'] !== undefined)
+  assert.deepEqual(assignedChecks.map((node) => [node.props['data-vibe-mcp-check'], node.props.checked, node.props.disabled]), [
+    ['devtools', true, true],
+    ['db', false, true],
+  ])
+  buttonByLabel(assigned, '调整分配').props.onClick()
+  buttonByLabel(assigned, '恢复不限制').props.onClick()
+  assert.deepEqual(calls, ['start', 'restore'])
+  ok('MCP 区块：已配置 → 按白名单勾选（只读）+ 「调整分配 / 恢复不限制」')
+
+  const toggled = []
+  const editing = render(panelOf({
+    mcp: mcpOf({ enabled: ['devtools'] }),
+    draft: ['devtools'],
+    toggle: (name, checked) => toggled.push([name, checked]),
+    save: () => toggled.push(['save']),
+    cancel: () => toggled.push(['cancel']),
+  }))
+  const editableChecks = editing.filter((node) => node.props !== undefined && node.props['data-vibe-mcp-check'] !== undefined)
+  assert.ok(editableChecks.every((node) => node.props.disabled === false))
+  editableChecks.find((node) => node.props['data-vibe-mcp-check'] === 'db').props.onChange({ target: { checked: true } })
+  buttonByLabel(editing, '保存分配').props.onClick()
+  buttonByLabel(editing, '取消').props.onClick()
+  assert.deepEqual(toggled, [['db', true], ['save'], ['cancel']])
+  ok('MCP 区块：编辑态 → 勾选框可点、保存 / 取消回调组合根状态')
+
+  const blocked = render(panelOf({ mcp: mcpOf({ enabled: [] }) }))
+  assert.ok(attr(blocked, 'data-vibe-mcp', 'blocked') !== undefined)
+  const blockedChecks = blocked.filter((node) => node.props !== undefined && node.props['data-vibe-mcp-check'] !== undefined)
+  assert.ok(blockedChecks.every((node) => node.props.checked === false))
+  ok('MCP 区块：enabled=[] → 「全部屏蔽」且全部不勾选')
+
+  const withStale = render(panelOf({ mcp: mcpOf({ enabled: ['devtools'], stale: ['gone'] }) }))
+  assert.ok(textOf(withStale).includes('gone'))
+  assert.ok(textOf(withStale).includes('已不存在'))
+  ok('MCP 区块：白名单里有已不存在的 server → 警告列出（保存时丢弃）')
+
+  const failed = render(panelOf({ error: { message: '保存失败：网络不可达', hint: '确认插件 host 半身已激活。' } }))
+  const failedBar = attr(failed, 'data-vibe-mcp-error', '')
+  assert.ok(failedBar !== undefined)
+  assert.ok(textOf(failed).includes('保存失败：网络不可达'))
+  const savedNotice = render(panelOf({ notice: '已保存：改动对之后新建的会话生效。' }))
+  assert.ok(attr(savedNotice, 'data-vibe-mcp-notice', '') !== undefined)
+  ok('MCP 区块：保存失败显示错误与下一步提示；成功显示提示')
+
+  const busy = render(panelOf({ mcp: mcpOf({ enabled: ['devtools'] }), draft: ['devtools'], busy: true }))
+  const savingButton = buttonByLabel(busy, '保存中…')
+  assert.ok(savingButton !== undefined)
+  assert.equal(savingButton.props.disabled, true)
+  ok('MCP 区块：保存中按钮置灰并显示「保存中…」')
+
+  // 6) 设置页接线：pages.js 必须把 mcp 透传给 WorkspaceSettingsPanel（漏传 = 区块不出现）。
+  const detailSource = {
+    state: { path: detail.path, phase: 'ready', detail, error: null },
+    path: detail.path,
+    reload() {},
+  }
+  const pageNodes = flatten(expand(internals.renderPage(internals.PAGE_SETTINGS, {
+    detail: detailSource,
+    templates: [],
+    mcp: panelOf({ mcp: mcpOf({ enabled: ['devtools'] }) }),
+    onAdopt() {},
+    onBack() {},
+    onBackWorkspace() {},
+  })))
+  assert.ok(attr(pageNodes, 'data-vibe-mcp', 'assigned') !== undefined, '设置页没有渲染 MCP 区块：pages.js 漏传 props.mcp')
+  ok('设置页接线：pages.js 透传 props.mcp，MCP 区块随设置页渲染')
 }
 
 console.log('')

@@ -4,7 +4,8 @@
  * 用假 ctx / 假 webServer / 假 subprocess 把 apply() 拉起来，断言数据面与引擎的行为：
  * 路由注册与降级、计划零写入、执行落盘与幂等、纳管零覆盖与候选清单、非法入参、
  * 任务并发、日志增量与截断、取消、路径安全、git 降级、manifest 校验、计划摘要过期、
- * 最近创建 / 纳管项目的回退发现（R-15：没配扫描目录也能在主页看到、落盘可重建）。
+ * 最近创建 / 纳管项目的回退发现（R-15：没配扫描目录也能在主页看到、落盘可重建）、
+ * 项目 MCP 分配（R-34：白名单读写 / 全局行脱敏 / 过滤计划 / agent/created 收窄 / 缺 loader 降级）。
  *
  * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
  */
@@ -23,6 +24,17 @@ import { readProjectModules, scanCoverage } from '../src/host/capabilities/proje
 import { assertSafeRelPath, targetRelOf } from '../src/host/capabilities/projects/model/template.js'
 import { isWithin, scanProjects } from '../src/host/capabilities/projects/model/discover.js'
 import { createProjectsCapability } from '../src/host/capabilities/projects/index.js'
+import { installAgentMcp } from '../src/host/capabilities/projects/controller/agent-mcp.js'
+import {
+  listGlobalMcpServers,
+  mcpPathOf,
+  mcpServerOfTool,
+  normalizeEnabledInput,
+  readProjectMcp,
+  resourceGuardOf,
+  restrictionPlanOf,
+  writeProjectMcp,
+} from '../src/host/capabilities/projects/model/mcp.js'
 import { BACKLOG_TODO_LIMIT, buildProjectTodos } from '../src/host/capabilities/projects/model/todos.js'
 import { templatesRootOf } from '../src/host/capabilities/projects/model/template.js'
 import { createJobRunner } from '../src/host/kernel/jobs.js'
@@ -70,7 +82,13 @@ function fakeCtx(services) {
     },
     inject(names, callback) {
       if (!names.includes('webServer') || services.webServer === undefined) return { dispose() {} }
-      callback({ webServer: services.webServer, on, ...(services.subprocess === undefined ? {} : { subprocess: services.subprocess }) })
+      callback({
+        webServer: services.webServer,
+        on,
+        ...(services.subprocess === undefined ? {} : { subprocess: services.subprocess }),
+        ...(services.loader === undefined ? {} : { loader: services.loader }),
+        ...(services.workingDirectory === undefined ? {} : { workingDirectory: services.workingDirectory }),
+      })
       return { dispose() {} }
     },
   }
@@ -98,9 +116,9 @@ function fakeSubprocess() {
 }
 
 /** 起一个装配好的 host（返回路由表与 ctx）。config 用来模拟 volatile 配置引用。 */
-function boot({ projectParent, subprocess, config, sessionController } = {}) {
+function boot({ projectParent, subprocess, config, sessionController, loader } = {}) {
   const webServer = fakeWebServer()
-  const ctx = fakeCtx({ webServer, subprocess, sessionController })
+  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader })
   apply(ctx, config === undefined ? (projectParent === undefined ? {} : { projectParent }) : config)
   return { ctx, routes: webServer.routes }
 }
@@ -183,9 +201,9 @@ console.log('1. 路由注册与降级')
 {
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
-  // projects canonical 6 条（能力命名空间）+ 旧插件级 alias 4 条（projects 本身就是能力前缀根，无需别名）
-  // + tasks canonical 9 条（v0.16.0 / R-22 的 7 条 + v0.17.0 / R-26 的 handoff / dispatch）= 19 条。
-  assert.equal(routes.length, 19)
+  // projects canonical 7 条（能力命名空间；R-34 的 /operations/mcp 是写路由）+ 旧插件级 alias 4 条
+  // + tasks canonical 9 条 = 20 条。
+  assert.equal(routes.length, 20)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -196,6 +214,7 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/projects/jobs',
       '/dsh-vibe-studio/projects/jobs/cancel',
       '/dsh-vibe-studio/projects/operations/apply',
+      '/dsh-vibe-studio/projects/operations/mcp',
       '/dsh-vibe-studio/projects/operations/plan',
       '/dsh-vibe-studio/run',
       '/dsh-vibe-studio/state',
@@ -210,10 +229,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/operations/update',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 19)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 20)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 6 + alias 4 + tasks 9 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 7 + alias 4 + tasks 9 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -244,7 +263,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 19)
+  assert.equal(strictRoutes.length, 20)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -274,7 +293,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 19)
+  assert.equal(proxyRoutes.length, 20)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -289,7 +308,7 @@ console.log('1.5 canonical 与 alias 双入口（R-21 / 路径 B）')
   await mkdir(isoParent, { recursive: true })
   const { routes } = boot({ projectParent: isoParent })
 
-  // 1) canonical 命名空间：/projects 下 6 条 operation
+  // 1) canonical 命名空间：/projects 下 7 条 operation
   const canonical = routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/projects'))
   assert.deepEqual(
     canonical.map((route) => route.path).sort(),
@@ -299,14 +318,15 @@ console.log('1.5 canonical 与 alias 双入口（R-21 / 路径 B）')
       '/dsh-vibe-studio/projects/jobs',
       '/dsh-vibe-studio/projects/jobs/cancel',
       '/dsh-vibe-studio/projects/operations/apply',
+      '/dsh-vibe-studio/projects/operations/mcp',
       '/dsh-vibe-studio/projects/operations/plan',
     ],
   )
   assert.deepEqual(
     canonical.map((route) => route.method).sort(),
-    ['GET', 'GET', 'GET', 'POST', 'POST', 'POST'],
+    ['GET', 'GET', 'GET', 'POST', 'POST', 'POST', 'POST'],
   )
-  ok('canonical 6 条 operation 挂在 /dsh-vibe-studio/projects 下（方法齐全）')
+  ok('canonical 7 条 operation 挂在 /dsh-vibe-studio/projects 下（方法齐全）')
 
   // 2) 详情 parity：canonical /projects/item 与旧 /project 是同一 handler，响应逐字段一致
   const parityTarget = join(isoParent, 'parity-demo')
@@ -1515,7 +1535,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
   const listTasks = (query = '') => call(listRoute, { url: '/dsh-vibe-studio/tasks' + query })
   const itemOf = (id) => call(itemRoute, { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(id) })
 
-  // 1) 路由表：tasks 9 条 canonical 存在、无 alias；projects 仍 6 canonical + 4 alias。
+  // 1) 路由表：tasks 9 条 canonical 存在、无 alias；projects 7 canonical（R-34 加 /operations/mcp）+ 4 alias。
   const taskRoutes = board.routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/tasks'))
   assert.deepEqual(
     taskRoutes.map((route) => route.path).sort(),
@@ -1532,9 +1552,9 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     ],
   )
   assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 9)
-  assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 6)
+  assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 7)
   assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias === true).length, 4)
-  ok('tasks 9 条 canonical 路由存在且无 alias；projects 仍 6 canonical + 4 alias')
+  ok('tasks 9 条 canonical 路由存在且无 alias；projects 7 canonical + 4 alias')
 
   // 2) 建任务：最小入参 → 200、revision=1、backlog、活动 1 条。
   const createdTask = await createTask({ title: '  第一张任务卡  ' })
@@ -1689,7 +1709,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
   assert.equal(afterStat.size, beforeStat.size)
   ok('读接口零写入：连续 list / item 前后文件 mtime / size 不变')
 
-  // 12) 缺 webServer：boot 不崩；tasks 路由注册失败不影响 projects 的 10 条路由与读面。
+  // 12) 缺 webServer：boot 不崩；tasks 路由注册失败不影响 projects 的 11 条路由与读面。
   const guardedRoutes = []
   const guardedCtx = {
     logger: () => ({ warn() {} }),
@@ -1708,14 +1728,14 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 10)
+  assert.equal(guardedRoutes.length, 11)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
   assert.equal(guardedList.status, 200)
   const bareTasks = fakeCtx({})
   apply(bareTasks, {})
-  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 的 10 条路由与读面照常')
+  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 的 11 条路由与读面照常')
 }
 
 console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
@@ -2369,6 +2389,253 @@ console.log('17. 项目功能台账（R-29 / v0.23.0 / 提案 0028）')
     absent.body.value.plan === null ? null : absent.body.value.plan.summary,
   )
   ok('功能台账不参与「是否被管理」与差异计划（只展示，不判定）')
+}
+
+console.log('18. 项目 MCP 分配（R-34 / 提案 0034）')
+{
+  /** 假配置加载器：`entries()` 返回宿主插件条目（一条 MCP 行连一台 server）。 */
+  const fakeLoader = (rows) => ({ entries: () => rows.map((options) => ({ options })) })
+  const loader = fakeLoader([
+    {
+      name: '@deepseek-ai/dsh-mcp-client',
+      config: {
+        serverName: 'devtools',
+        transport: 'stdio',
+        command: '/opt/homebrew/bin/npx',
+        args: ['-y', 'chrome-devtools-mcp'],
+        env: { GITHUB_TOKEN: 'super-secret-token' },
+      },
+    },
+    {
+      name: '@deepseek-ai/dsh-mcp-client',
+      config: {
+        serverName: 'db',
+        transport: 'streamable-http',
+        url: 'https://db.example/mcp',
+        headers: { Authorization: 'Bearer secret' },
+      },
+    },
+    // 无关行：必须被忽略。
+    { name: 'dsh-vibe-studio', config: { projectParent: '/tmp' } },
+  ])
+
+  // 1) 纯函数：全局清单脱敏 + 归属解析 + 过滤计划 + 资源守卫 + 入参形状。
+  const listed = listGlobalMcpServers(loader)
+  assert.equal(listed.error, '')
+  assert.deepEqual(listed.servers.map((server) => server.serverName), ['db', 'devtools'])
+  assert.equal(listed.servers.find((server) => server.serverName === 'devtools').target, 'npx')
+  assert.equal(listed.servers.find((server) => server.serverName === 'db').target, 'db.example')
+  const listedText = JSON.stringify(listed.servers)
+  assert.equal(listedText.includes('secret'), false)
+  assert.equal(listedText.includes('GITHUB_TOKEN'), false)
+  assert.deepEqual(listGlobalMcpServers(undefined), { servers: [], error: '宿主没有提供配置加载器（loader）：无法读取全局 MCP 清单。' })
+  ok('全局 MCP 清单来自 loader 行且脱敏（只给 serverName / transport / 目标，不含 env / headers / args）')
+
+  assert.equal(mcpServerOfTool('mcp__devtools__list_pages', ['devtools', 'db']), 'devtools')
+  assert.equal(mcpServerOfTool('mcp__my-server__x', ['my-server']), 'my-server')
+  assert.equal(mcpServerOfTool('read_file', ['devtools']), '')
+  assert.equal(mcpServerOfTool('mcp__unknown__x', ['devtools']), '')
+  ok('工具名 → serverName 归属：按已知清单最长前缀匹配，非 MCP / 未知 server 不归属')
+
+  const plan = restrictionPlanOf({
+    toolNames: ['mcp__devtools__list_pages', 'mcp__db__query', 'read_file', 'mcp__unknown__x'],
+    serverNames: ['devtools', 'db'],
+    enabled: ['devtools'],
+  })
+  assert.deepEqual(plan.deny, ['mcp__db__query'])
+  assert.deepEqual(restrictionPlanOf({ toolNames: ['mcp__devtools__list_pages'], serverNames: ['devtools'], enabled: [] }).deny, ['mcp__devtools__list_pages'])
+  assert.equal(restrictionPlanOf({ toolNames: ['mcp__devtools__list_pages'], serverNames: ['devtools'], enabled: null }), null)
+  ok('过滤计划：只拒绝「能归属且不在白名单」的 MCP 工具；enabled=[] 拒绝全部，null 不限制')
+
+  const guard = resourceGuardOf(['devtools'])
+  assert.equal(guard({ name: 'read_file', arguments: {} }), undefined)
+  assert.equal(guard({ name: 'read_mcp_resource', arguments: { server: 'devtools' } }), undefined)
+  assert.ok(typeof guard({ name: 'read_mcp_resource', arguments: { server: 'db' } }) === 'string')
+  assert.ok(typeof guard({ name: 'list_mcp_resources', arguments: {} }) === 'string')
+  ok('资源三工具守卫：白名单外的 server（含缺省 server）被拒绝，非资源工具不受影响')
+
+  assert.deepEqual(normalizeEnabledInput(null), null)
+  assert.deepEqual(normalizeEnabledInput(['devtools', 'devtools', ' db ']), ['devtools', 'db'])
+  assert.throws(() => normalizeEnabledInput('devtools'), (error) => error.code === 'INVALID_INPUT')
+  assert.throws(() => normalizeEnabledInput(['bad name']), (error) => error.code === 'INVALID_INPUT')
+  ok('enabled 入参归一化：null / 去重去空 / 非法形状与非法 serverName → INVALID_INPUT')
+
+  // 2) 读面：未配置 = 不限制；坏文件 = 不限制 + error；写盘只写 .vibe-studio/mcp.json。
+  const mcpParent = join(root, 'mcp-projects')
+  await mkdir(mcpParent, { recursive: true })
+  const board = boot({ projectParent: mcpParent, loader })
+  const itemRoute = routeAt(board.routes, '/dsh-vibe-studio/projects/item')
+  const mcpRoute = routeAt(board.routes, '/dsh-vibe-studio/projects/operations/mcp')
+  const itemUrlOf = (target) => '/dsh-vibe-studio/projects/item?path=' + encodeURIComponent(target)
+  const target = join(mcpParent, 'mcp-demo')
+  await mkdir(join(target, '.vibe-studio'), { recursive: true })
+  await writeFile(join(target, 'vibe-studio.json'), JSON.stringify({
+    schema: 1,
+    id: 'mcp-demo',
+    displayName: 'MCP 演示',
+    template: 'dsh-plugin',
+    skills: [],
+    git: { enabled: false, hooks: [] },
+    createdAt: '2026-11-06T00:00:00.000Z',
+  }, null, 2) + '\n', 'utf8')
+
+  const initial = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(initial.status, 200)
+  assert.equal(initial.body.value.mcp.enabled, null)
+  assert.equal(initial.body.value.mcp.error, '')
+  assert.deepEqual(initial.body.value.mcp.servers.map((server) => server.serverName), ['db', 'devtools'])
+  ok('item 读面：未配置项目 = enabled null（不限制）且带脱敏的全局 MCP 清单')
+
+  await writeFile(mcpPathOf(target), '{ not json', 'utf8')
+  const corrupted = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.equal(corrupted.status, 200)
+  assert.equal(corrupted.body.value.mcp.enabled, null)
+  assert.ok(corrupted.body.value.mcp.error.includes('JSON'))
+  ok('坏 MCP 配置：只给 mcp.error、按「不限制」降级，详情其余字段照常（INV-3）')
+
+  // 3) 写路由：合法白名单 → 200 + 原子落盘（schema 1）；未知 serverName / 未纳管目录 / 相对路径都被拒。
+  const saved = await call(mcpRoute, { method: 'POST', body: { path: target, enabled: ['devtools'] } })
+  assert.equal(saved.status, 200)
+  assert.deepEqual(saved.body.value.enabled, ['devtools'])
+  const file = JSON.parse(await readFile(mcpPathOf(target), 'utf8'))
+  assert.equal(file.schema, 1)
+  assert.deepEqual(file.enabled, ['devtools'])
+  assert.ok(typeof file.updatedAt === 'string' && file.updatedAt.includes('T'))
+  const after = await call(itemRoute, { url: itemUrlOf(target) })
+  assert.deepEqual(after.body.value.mcp.enabled, ['devtools'])
+  ok('保存分配：POST /projects/operations/mcp 落盘 .vibe-studio/mcp.json（schema 1）并回显生效值')
+
+  const unknown = await call(mcpRoute, { method: 'POST', body: { path: target, enabled: ['nope'] } })
+  assert.equal(unknown.status, 400)
+  assert.equal(unknown.body.error.code, 'INVALID_INPUT')
+  assert.deepEqual(JSON.parse(await readFile(mcpPathOf(target), 'utf8')).enabled, ['devtools'])
+  ok('未知 serverName → 400 INVALID_INPUT 且不写盘（只允许引用 host 已配置的 MCP 行）')
+
+  const unmanaged = join(mcpParent, 'plain-dir')
+  await mkdir(unmanaged, { recursive: true })
+  const notManaged = await call(mcpRoute, { method: 'POST', body: { path: unmanaged, enabled: [] } })
+  assert.equal(notManaged.status, 404)
+  assert.equal(notManaged.body.error.code, 'NOT_A_PROJECT')
+  const relative = await call(mcpRoute, { method: 'POST', body: { path: 'relative/dir', enabled: [] } })
+  assert.equal(relative.status, 400)
+  const missingEnabled = await call(mcpRoute, { method: 'POST', body: { path: target } })
+  assert.equal(missingEnabled.status, 400)
+  ok('非法写请求：未纳管目录 404 / 相对路径 400 / 缺 enabled 400')
+
+  // 4) enabled=[] 全部屏蔽；enabled=null 恢复不限制（删除文件）。
+  const blocked = await call(mcpRoute, { method: 'POST', body: { path: target, enabled: [] } })
+  assert.equal(blocked.status, 200)
+  assert.deepEqual(blocked.body.value.enabled, [])
+  assert.deepEqual(JSON.parse(await readFile(mcpPathOf(target), 'utf8')).enabled, [])
+  const restored = await call(mcpRoute, { method: 'POST', body: { path: target, enabled: null } })
+  assert.equal(restored.status, 200)
+  assert.equal(restored.body.value.enabled, null)
+  assert.equal(existsSync(mcpPathOf(target)), false)
+  ok('enabled=[] 全部屏蔽；enabled=null 恢复不限制并删除配置文件')
+
+  // 5) 符号链接配置不写穿：目标是链接时拒绝，链接目标字节不变。
+  const outside = join(root, 'outside-mcp-config.json')
+  await writeFile(outside, '{"schema":1,"enabled":[],"updatedAt":"x"}\n', 'utf8')
+  await symlink(outside, mcpPathOf(target))
+  const linked = await call(mcpRoute, { method: 'POST', body: { path: target, enabled: ['devtools'] } })
+  assert.equal(linked.status, 400)
+  assert.equal(JSON.parse(await readFile(outside, 'utf8')).schema, 1)
+  await rm(mcpPathOf(target))
+  ok('配置文件是符号链接 → 拒绝写入（不写穿）')
+
+  // 6) 纯函数落在 model 上（写盘 / 读盘同口径）：writeProjectMcp + readProjectMcp。
+  await writeProjectMcp(target, ['db'])
+  const readBack = await readProjectMcp(target)
+  assert.deepEqual(readBack.enabled, ['db'])
+  assert.equal(readBack.error, '')
+  await writeProjectMcp(target, null)
+  assert.equal((await readProjectMcp(target)).enabled, null)
+  ok('model 写 / 读同口径：白名单落盘后可读回；删除文件 = 不限制')
+
+  // 7) agent 创建时按 cwd 收窄：restrict 只 deny 非白名单 server 的工具；资源守卫按 server 拦。
+  /** agent/created 监听是 async（读文件 + 读 loader），等它落定。 */
+  const waitFor = async (predicate) => {
+    for (let index = 0; index < 200; index += 1) {
+      if (predicate()) return
+      await sleep(5)
+    }
+  }
+  const agentCtx = fakeCtx({})
+  const liftCalls = []
+  const restrictCalls = []
+  const guardCalls = []
+  const fakeAgent = {
+    ctx: {
+      tools: {
+        schemas: () => [
+          { name: 'mcp__devtools__list_pages' },
+          { name: 'mcp__db__query' },
+          { name: 'read_file' },
+        ],
+        restrict(filter) {
+          restrictCalls.push(filter)
+          return () => liftCalls.push(filter)
+        },
+        guard(guardFn) {
+          guardCalls.push(guardFn)
+          return () => {}
+        },
+      },
+      on() {
+        return () => {}
+      },
+      effect(callback) {
+        const dispose = callback()
+        return dispose
+      },
+    },
+    session: { header: { cwd: target } },
+  }
+  await writeProjectMcp(target, ['devtools'])
+  const disposeAgentMcp = installAgentMcp(agentCtx, {
+    loaderOf: () => loader,
+    // 真实宿主里 ensure 返回该 agent 的当前目录；用它让不同 agent 走不同项目。
+    workingDirectoryOf: () => ({ ensure: async (agent) => agent.session.header.cwd }),
+    warn: () => {},
+  })
+  agentCtx.emit('agent/created', { agent: fakeAgent })
+  await waitFor(() => restrictCalls.length > 0)
+  assert.equal(restrictCalls.length, 1)
+  assert.deepEqual(restrictCalls[0], { deny: ['mcp__db__query'] })
+  assert.equal(guardCalls.length, 1)
+  assert.ok(typeof guardCalls[0]({ name: 'read_mcp_resource', arguments: { server: 'db' } }) === 'string')
+  assert.equal(guardCalls[0]({ name: 'read_mcp_resource', arguments: { server: 'devtools' } }), undefined)
+  ok('agent/created：按项目白名单 restrict 掉非白名单 MCP 工具，并装资源守卫')
+
+  // 8) 没有 MCP 配置的项目 / 非被管理目录 / 缺 loader：不安装任何限制（现状不变）。
+  const plainAgent = {
+    ctx: fakeAgent.ctx,
+    session: { header: { cwd: unmanaged } },
+  }
+  const restrictBefore = restrictCalls.length
+  agentCtx.emit('agent/created', { agent: plainAgent })
+  await sleep(50)
+  assert.equal(restrictCalls.length, restrictBefore)
+  await writeProjectMcp(target, null)
+  agentCtx.emit('agent/created', { agent: fakeAgent })
+  await sleep(50)
+  assert.equal(restrictCalls.length, restrictBefore)
+  disposeAgentMcp()
+  ok('无配置 / 未纳管目录：不安装限制（缺文件 = 不限制，零行为变化）')
+
+  // 9) 缺 loader：设置页拿到空清单 + 错误，写操作拒绝（不猜 serverName）。
+  const noLoader = boot({ projectParent: mcpParent })
+  const noLoaderItem = await call(routeAt(noLoader.routes, '/dsh-vibe-studio/projects/item'), { url: itemUrlOf(target) })
+  assert.equal(noLoaderItem.status, 200)
+  assert.deepEqual(noLoaderItem.body.value.mcp.servers, [])
+  assert.ok(noLoaderItem.body.value.mcp.error.includes('loader'))
+  const noLoaderSave = await call(routeAt(noLoader.routes, '/dsh-vibe-studio/projects/operations/mcp'), {
+    method: 'POST',
+    body: { path: target, enabled: ['devtools'] },
+  })
+  assert.equal(noLoaderSave.status, 503)
+  assert.equal(noLoaderSave.body.error.code, 'SERVICE_UNAVAILABLE')
+  ok('缺 loader：读面给空清单 + 错误、写操作 503（不猜 serverName）')
 }
 
 console.log('')

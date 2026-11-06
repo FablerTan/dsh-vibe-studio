@@ -483,6 +483,8 @@ function WorkspaceSettingsPanel(props) {
       h('div', { className: 'vibe-ws-section', 'data-vibe-settings-facts-section': '' },
         h(WorkspaceFacts, { detail, stateMeta: detailStateOf(detail), templates: props.templates }),
       ),
+      // R-34（提案 0034）：项目 MCP 分配（全局 MCP 行按项目白名单收窄；只写 .vibe-studio/mcp.json）。
+      h(McpSection, { panel: props.mcp }),
       h(DetailDiffSection, { detail }),
       h('div', { className: 'vibe-footer' },
         canAdopt

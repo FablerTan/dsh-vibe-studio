@@ -9,7 +9,7 @@
 > [docs/roadmap.md](./docs/roadmap.md)（需求状态）；硬约束与决策见 [docs/mainline.md](./docs/mainline.md)。
 > 一句话现状：host 半身（projects / tasks 两个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行
 > （内容冲突需显式授权覆盖，R-31） / git / hook 引擎、`Config`）与 client 半身（左栏「工作台」「任务」两个入口：主页看板 / 创建 / 纳管 /
-> 项目工作台 / 功能图 / 设置页 / 任务看板 / 「插件」页配置卡片）均已落地，分别由 `scripts/probe-host.mjs` /
+> 项目工作台 / 功能图 / 设置页 / 任务看板 / 「插件」页配置卡片 / 按项目 MCP 分配（R-34））均已落地，分别由 `scripts/probe-host.mjs` /
 > `scripts/probe-client.mjs` 覆盖，client 源码在 `src/client/**` 由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
 > 项目技能 [`.agents/skills/`](./.agents/skills/vibe-studio-plan/SKILL.md)（6 个：计划模式（含「加工具 / 新能力」的模式级 vs 功能级落位判断 D38）+ 开发循环三件套 + 内容资产技能 `project-status` / `project-modules` 的项目内副本）继续有效。
 
@@ -19,12 +19,12 @@
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config`（`projectParent` v0.10.0；`autoDispatch` / `maxRunningSessions` v0.17.0） | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter；teardown 逐个 `capability.dispose?.()` |
-| `src/client/` | client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层）：`kernel/`（身份常量 · HTTP 信封 · 页面注册表 · 能力注册表 `capabilities`（含面板归属 `panel`）· 样式注入与基础块 `theme` · 通用组件 `ui`）+ `capabilities/projects/`（`constants` · `model`（含 v0.19.0 `project-status` 展示口径）· `viewmodel` · `view`（v0.19.0 `workspace-panel`：`WorkspacePanel` 单页 + v0.19.2 `WorkspaceSettingsPanel` 设置页 + v0.23.1 `modules-panel`：功能图页）· `pages` 注册：home / create / adopt / workspace / modules / settings）+ `capabilities/tasks/`（`constants` · `model` · `viewmodel` · `view` 看板 / 卡片 / 抽屉 / 筛选 / 派单条 · `pages` 注册任务页）+ `app.js` 组合根（工作台 / 任务两块座位的双注册 · 面板外壳 · 能力过滤 · 渲染分派 / `openSession` 注入） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
-| `src/host/` | v0.15.0 起按能力纵切；v0.16.0 起第二个能力 `tasks`：`kernel/`（capability 注册表 · operations 注册表 · routes 挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` + `domainPathOf`）· config · paths · http · errors · session（会话桥：create + prompt + list + 事件订阅，v0.17.0 起由 R-11 交接泛化））+ `capabilities/projects/`（`index.js` 描述符（canonical 路由 + 旧 URL alias）· `controller/`（handlers · operations · session-handover（薄封装，投递走 kernel 会话桥））· `model/`（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git · status（v0.19.0 状态库只读）· todos（v0.19.0 待办聚合）· modules（v0.23.0 项目功能台账 + 只读覆盖率）））+ `capabilities/tasks/`（`index.js` 9 条 canonical 路由 + 调度器装配 · `controller/`（handlers · operations · dispatcher · tracker）· `model/`（task · task-brief · task-store · activity）） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配（[`docs/structure.md`](./docs/structure.md) §3） |
+| `src/client/` | client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.26.0 起设置页含 MCP 区块）：`kernel/`（身份常量 · HTTP 信封 · 页面注册表 · 能力注册表 `capabilities`（含面板归属 `panel`）· 样式注入与基础块 `theme` · 通用组件 `ui`）+ `capabilities/projects/`（`constants` · `model`（含 v0.19.0 `project-status` 展示口径）· `viewmodel` · `view`（v0.19.0 `workspace-panel`：`WorkspacePanel` 单页 + v0.19.2 `WorkspaceSettingsPanel` 设置页 + v0.23.1 `modules-panel`：功能图页 + v0.26.0 `mcp-section`：MCP 区块）· `pages` 注册：home / create / adopt / workspace / modules / settings）+ `capabilities/tasks/`（`constants` · `model` · `viewmodel` · `view` 看板 / 卡片 / 抽屉 / 筛选 / 派单条 · `pages` 注册任务页）+ `app.js` 组合根（工作台 / 任务两块座位的双注册 · 面板外壳 · 能力过滤 · 渲染分派 / `openSession` 注入） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（structure.md §3）；**新增文件必须登记到 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
+| `src/host/` | v0.15.0 起按能力纵切；v0.16.0 起第二个能力 `tasks`；v0.26.0 起 projects 带按项目 MCP 收窄：`kernel/`（capability 注册表 · operations 注册表 · routes 挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` + `domainPathOf`）· config · paths · http · errors · session（会话桥：create + prompt + list + 事件订阅，v0.17.0 起由 R-11 交接泛化））+ `capabilities/projects/`（`index.js` 描述符（canonical 路由 + 旧 URL alias）· `controller/`（handlers · operations · session-handover（薄封装，投递走 kernel 会话桥）· agent-mcp（v0.26.0：`agent/created` 按 cwd 收窄 MCP 工具可见性））· `model/`（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git · status（v0.19.0 状态库只读）· todos（v0.19.0 待办聚合）· modules（v0.23.0 项目功能台账 + 只读覆盖率）· mcp（v0.26.0：项目 MCP 白名单读写 + 全局 MCP 行脱敏 + 过滤计划）））+ `capabilities/tasks/`（`index.js` 9 条 canonical 路由 + 调度器装配 · `controller/`（handlers · operations · dispatcher · tracker）· `model/`（task · task-brief · task-store · activity）） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配（[`docs/structure.md`](./docs/structure.md) §3） |
 | `src/assets/` | 内容资产：`templates/dsh-plugin/` + `templates/obsidian-plugin/`（v0.8.0，均带 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（v0.9.0；v0.19.0 起含内置 `project-status`：维护 `.vibe-studio/status.json`；v0.23.0 起含 `project-modules`：维护 `.vibe-studio/modules.json`——两个技能都适用两个模板） | **非代码**：只放模板与技能文本；随插件分发（`files` 已含 `src/assets/**`）；校验逻辑在引擎，不写在这里（INV-1） |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 从 `src/client/**` 零依赖拼装（v0.6.0 起）；**不手写**，产物随源码提交 |
 | `vibe-studio.json` | 项目锚点（本仓**自己**作为演示项目被插件管理，v0.23.2 起） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |
-| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（功能台账） | **插件只读**；本仓的 `modules.json` 由 `node scripts/build-modules.mjs --emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |
+| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（功能台账）+ `mcp.json`（MCP 分配，v0.26.0 起） | **只有 `mcp.json` 可写**（用户在工作台设置页点保存才写，D39）；`status.json` / `modules.json` **插件只读**；本仓的 `modules.json` 由 `node scripts/build-modules.mjs --emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [`docs/README.md`](./docs/README.md)；新增文档必须在索引登记 |
 | `docs/mainline.md` | **主线与硬约束**：当前状态 / 目标 / INV / 推进顺序 / 决策登记 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由 |
 | `docs/roadmap.md` | **需求账本**：当前状态 / 需求池 / 非目标 / 维护规则 | **需求状态只在这里写**；开工时按顺序登记 `R-<n>` |
@@ -82,13 +82,15 @@
    probe-host 覆盖 host 数据面与引擎（路由 / 计划 / 执行 / 幂等 / 取消 / 日志 / 路径安全 / 降级）、
    内容冲突与覆盖授权（只读比对 / 冲突事实 / `overwrite` 白名单 / `PLAN_STALE` 护栏 / 符号链接不写穿 / 覆盖幂等）、
    任务派单（并发上限 / 同项目互斥 / 暂停 / 失败退避 / `turn/end` 回流 / 重启对账）与项目工作台读面
-   （状态库只读解析 / 坏文件降级 / 待办聚合（backlog 排序与上限 / hidden）与缺任务读面降级 / 功能台账只读解析与覆盖率扫描：通配匹配、台账 `exclude`、跳过依赖与产物目录、不跟随符号链接、上限截断）；
+   （状态库只读解析 / 坏文件降级 / 待办聚合（backlog 排序与上限 / hidden）与缺任务读面降级 / 功能台账只读解析与覆盖率扫描：通配匹配、台账 `exclude`、跳过依赖与产物目录、不跟随符号链接、上限截断）
+   以及按项目 MCP 分配（`mcp.json` 读写 / 全局行脱敏 / 未知 serverName 拒写 / 符号链接不写穿 / 过滤计划 / `agent/created` 收窄与资源守卫 / 缺 loader 降级）；
    probe-client 覆盖 client 注册契约（main.key = panellist.id）/ 信封解析与错误码 / 空态判定 / 缺服务降级，
    并用假 React + 极简 hook 运行器渲染面板，断言卡片 / 空态 / 错误态 / 最近项目标记与完成提示，
    以及创建子页 / 纳管子页 / 项目工作台全流程（工作台含点卡进工作台单页、状态库三态、待办清单与「＋ 新建待办」
    （backlog 落库 / 重拉 / 失败保留表单 / 超出上限提示）、技能补齐预填、设置页「补齐差异」（刷新 / 返回 / 转纳管 / 无项目提示且不发请求）、plan=null 与读取失败降级、
    纳管内容冲突（「内容不一致（K）」区块、逐项勾选与全选、不可覆盖项禁用、apply 带 `overwrite` 白名单、完成态覆盖数、设置页只读标记）、
-   功能图页（分栏 / 能力分组 / role 排序 / 被依赖计数 / 点卡详情 / 底部固定详情卡在滚动层外且可收起 / 未覆盖清单 / 可能过期 / 未初始化 / 坏台账 / 返回），以及任务看板（工作台 / 任务双面板座位 / 单能力隐藏导航 / 5 列看板 / 列内新建 / 移动 / 409 冲突 / 软删除恢复 / 详情抽屉 / 读失败重试），
+   功能图页（分栏 / 能力分组 / role 排序 / 被依赖计数 / 点卡详情 / 底部固定详情卡在滚动层外且可收起 / 未覆盖清单 / 可能过期 / 未初始化 / 坏台账 / 返回）、
+   设置页「MCP」区块（未配置 / 已配置 / 全部屏蔽 / 旧 host 无法用 / 空清单 / 坏文件提示 / 勾选与保存 / 恢复不限制 / stale 提示），以及任务看板（工作台 / 任务双面板座位 / 单能力隐藏导航 / 5 列看板 / 列内新建 / 移动 / 409 冲突 / 软删除恢复 / 详情抽屉 / 读失败重试），
    以及派单展示与交互（派单条 / 暂停 / 已派单 / 交给 DSH / 会话打开 / 5s 轮询与 `document.hidden`）；check-docs 校验九件事：
    **文档↔源码配对**（改了源码 / 装配面却没同步 README 或 `docs/` 即失败）、**索引覆盖**
    （`docs/*.md` 必须登记在 `docs/README.md` 索引里）、**相对链接不悬空**（索引与顶层文档里的

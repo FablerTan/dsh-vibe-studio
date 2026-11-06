@@ -71,6 +71,8 @@ const PROJECT_PAGES = [
       onAdopt: props.onAdoptFor,
       onBackHome: props.onBack,
       onBackWorkspace: props.onBackWorkspace,
+      // R-34：MCP 区块的状态与动作由组合根注入（漏传 = 区块不出现 / 按钮点了没反应）。
+      mcp: props.mcp,
     }),
   },
 ]

@@ -14,6 +14,7 @@
  * 永不 crash boot（INV-3）：取不到服务就静默返回；注册失败只记 warn；dispose 幂等。
  */
 import { createProjectsCapability } from './host/capabilities/projects/index.js'
+import { installAgentMcp } from './host/capabilities/projects/controller/agent-mcp.js'
 import { createTasksCapability } from './host/capabilities/tasks/index.js'
 import { createRecentStore } from './host/capabilities/projects/model/recent-store.js'
 import { templatesRootOf } from './host/capabilities/projects/model/template.js'
@@ -116,6 +117,13 @@ export function apply(ctx, config) {
   ctx.effect(() => {
     const warn = warnOf(ctx)
     const disposers = []
+    // R-34（提案 0034）：按项目 cwd 收窄 MCP 工具可见性。不依赖 webServer（缺 webServer 时过滤仍可用），
+    // loader / workingDirectory / tools 任一缺失都静默空转（INV-3）；agent/created 监听在 teardown 时释放。
+    const disposeAgentMcp = installAgentMcp(ctx, {
+      loaderOf: () => optionalService(ctx, 'loader'),
+      workingDirectoryOf: () => optionalService(ctx, 'workingDirectory'),
+      warn,
+    })
     /** 能力实例（teardown 时逐个 dispose：停调度器 / 退订事件）。 */
     let capabilities = []
     let child = null
@@ -152,6 +160,8 @@ export function apply(ctx, config) {
                 subprocess,
                 recentStore,
                 sessionControllerOf,
+                // R-34：全局 MCP 行读面（项目设置页的「MCP」区块用）；缺 loader 时只给空清单 + 错误。
+                loaderOf: () => optionalService(routeCtx, 'loader'),
                 readTasks: tasksCapability === null ? undefined : (query) => tasksCapability.operations.list(query),
               }))
             } catch (error) {
@@ -171,6 +181,11 @@ export function apply(ctx, config) {
       }
     }
     return () => {
+      try {
+        disposeAgentMcp()
+      } catch {
+        /* 幂等清理 */
+      }
       for (const capability of capabilities.splice(0)) {
         try {
           capability.dispose?.()

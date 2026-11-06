@@ -21,7 +21,7 @@ dsh-vibe-studio/
 ├── package.json          # 包元数据；main / exports 指向 src/（接构建后改指 lib/）
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── vibe-studio.json      # 项目锚点：本仓自己也被插件管理（演示项目，v0.23.2 起）
-├── .vibe-studio/         # 项目内数据（插件只读）：status.json（AI 判断）+ modules.json（功能台账，派生）
+├── .vibe-studio/         # 项目内数据：status.json（AI 判断，只读）+ modules.json（功能台账，派生，只读）+ mcp.json（MCP 分配，v0.26.0 起唯一可写）
 ├── src/                  # 手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx) + Config（projectParent / autoDispatch / maxRunningSessions，D21 / D28）
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
@@ -32,13 +32,13 @@ dsh-vibe-studio/
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
 │   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
-│   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover）+ model（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git）
+│   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover · agent-mcp（v0.26.0））+ model（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git · status · todos · modules · mcp（v0.26.0））
 │   │       └── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker）+ model（task · task-brief · task-store · activity）
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.18.0 起工作台 / 任务双面板；由 scripts/build-client.mjs 拼装）
 │       ├── kernel/       # 插件身份常量（PANEL_KEY / ROUTE_BASE / 配置命名空间）· api（信封 / 请求）· pages（页面注册表）
 │       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
 │       ├── capabilities/
-│       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model · viewmodel · view · pages（四页注册进 kernel）
+│       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（含 v0.26.0 mcp 归一化）· viewmodel（含 v0.26.0 use-project-mcp）· view（含 v0.26.0 mcp-section）· pages（四页注册进 kernel）
 │       │   └── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选 / 派单条）· pages（注册任务页）
 │       └── app.js        # 组合根：两块面板的双座位注册（main / sidebar.panellist）+ 面板外壳（PanelShell / StudioFrame）+ TasksPanel + 页面注册表渲染 + 契约导出
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
@@ -170,6 +170,10 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 10. **v0.19.2 已落地（R-28 修正 2，2026-11-05）**：补齐差异从工作台主页移入「设置」按钮打开的
     `settings` 设置页（`WorkspaceSettingsPanel`）；`kernel/ui.js` 的设置按钮接 `onClick`（组合根注入切页，缺省空实现）；
     host / 契约 / 存储零改动。提案：[0024](changes/0024-settings-page-diff.md)。
+11. **v0.26.0 已落地（R-34 / 路径 A，2026-11-06）**：projects 能力新增 `model/mcp.js`（`.vibe-studio/mcp.json` 读写 /
+    全局 MCP 行脱敏 / 工具名归属 / 过滤计划）与 `controller/agent-mcp.js`（`agent/created` 按 cwd 收窄 MCP 工具可见性）；
+    `GET /projects/item` 增量 `mcp`、新增写路由 `POST /projects/operations/mcp`；client 设置页新增「MCP」区块
+    （`model/mcp.js` + `viewmodel/use-project-mcp.js` + `view/mcp-section.js`）。提案：[0034](changes/0034-mcp-management.md)。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 

@@ -7,6 +7,7 @@
  *   - aliases：搬迁前的插件级 URL（/project、/run、/state、/cancel），与 canonical 同一 handler。
  * 能力的 controller / model 全在本目录内，互相只经相对路径引用；跨能力一律经 kernel。
  */
+import { installAgentMcp } from './controller/agent-mcp.js'
 import { createHandlers } from './controller/handlers.js'
 import { createOperations } from './controller/operations.js'
 
@@ -25,6 +26,8 @@ export function createProjectsCapability(deps) {
   return {
     operations,
     handlers,
+    // R-34：按项目 cwd 收窄 MCP 工具（agent/created 监听；组合根负责装配与释放）。
+    installAgentMcp,
     descriptor: {
       id: CAPABILITY_ID,
       label: '项目',
@@ -35,6 +38,8 @@ export function createProjectsCapability(deps) {
         { id: 'item', method: 'GET', path: '/item', handler: handlers.item },
         { id: 'plan', method: 'POST', path: '/operations/plan', handler: handlers.plan },
         { id: 'apply', method: 'POST', path: '/operations/apply', handler: handlers.apply },
+        // R-34（提案 0034）：保存项目 MCP 分配（写项目内 .vibe-studio/mcp.json；只读面在 item 的 mcp 字段）。
+        { id: 'mcp', method: 'POST', path: '/operations/mcp', handler: handlers.mcp },
         { id: 'jobState', method: 'GET', path: '/jobs', handler: handlers.jobState },
         { id: 'cancel', method: 'POST', path: '/jobs/cancel', handler: handlers.cancel },
       ],

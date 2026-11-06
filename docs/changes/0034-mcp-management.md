@@ -1,5 +1,5 @@
 ---
-status: approved       # draft | approved | done | rejected
+status: done           # draft | approved | done | rejected
 created: 2026-11-06
 approved: 2026-11-06
 scope: src/host/capabilities/projects, src/client/capabilities/projects, src/index.js, scripts
@@ -155,7 +155,20 @@ client 对缺字段已按「未配置」降级）。
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+2026-11-06 用户「按推荐来」→ 路径 A + §9 四项默认值，实施 **v0.26.0**。
+
+- **host**：新增 `model/mcp.js`（`mcp.json` 读写 / 全局 MCP 行脱敏 / 工具名归属 / 过滤计划 / 资源守卫 / 入参归一化）与
+  `controller/agent-mcp.js`（`agent/created` 按 cwd 收窄 + `tools/change` 重算 + 资源守卫 + scope 释放）；
+  `operations.projectMcp`（写）+ `handlers.mcp` + 第 7 条 canonical 路由 `POST /projects/operations/mcp`；
+  `GET /projects/item` 增量字段 `mcp`（`servers` 脱敏清单 / `enabled` / `stale` / `updatedAt` / `error`）；
+  组合根在独立 effect 里装配 `installAgentMcp`（不依赖 webServer），teardown 释放。
+- **client**：新增 `model/mcp.js`、`viewmodel/use-project-mcp.js`、`view/mcp-section.js`；`constants.js` 加写路由；
+  `project-detail.js` 挑出 `mcp`（白名单字段）；`pages.js` / `app.js` 接线；`theme.js` 加区块样式；`build-client.mjs` 登记 3 个新文件。
+- **验证**：host 探针新增第 18 节（清单脱敏 / 读写 / 未知 serverName / 符号链接 / 过滤计划 / 资源守卫 / `agent/created` 收窄 / 缺 loader 降级）；
+  client 探针新增第 26 节（读面归一化 / 状态 / 草稿 / 请求形状 / 四种区块形态 / 勾选与动作 / 设置页接线）；
+  **host 137 / client 184 项断言，`pnpm check` 全绿**（含台账与检索基线）。
+- **偏差**：无（与 §5 清单一致；`operations.js` 与 `pages.js` / `app.js` 改动按 §5 预期）。
+- **遗留**：实机验收待用户重启该 profile 的 GUI 后按 §8 走一遍；路径 B（项目独立连接）未做，另立提案。
 
 ## 11. 调研证据（DSH 仓库 `/Users/fabler/dsh/deepseek-harness`）
 
