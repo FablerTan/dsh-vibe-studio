@@ -93,13 +93,16 @@ async function fetchProjectDetail(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}
   const path = asString(settings.path).trim()
   if (path === '') throw apiErrorOf('缺少目标目录路径，无法生成差异计划。', 'INVALID_INPUT')
-  // 预览必须带上「模板 / 技能 / 是否合并 manifest」，否则预览与执行会算出不同摘要（PLAN_STALE）。
+  // 预览必须带上「模板 / 技能 / 是否合并 manifest / 显示名称」，否则预览与执行会算出不同摘要（PLAN_STALE）。
+  // displayName 是 R-30 补上的：apply 一直带它，预览此前漏传 → 目标目录没有 manifest 时填了显示名称必过期。
   const query = ['path=' + encodeURIComponent(path)]
   const template = asString(settings.template).trim()
   if (template !== '') query.push('template=' + encodeURIComponent(template))
   const skills = Array.isArray(settings.skills) ? settings.skills.filter((item) => typeof item === 'string' && item !== '') : []
   if (skills.length > 0) query.push('skills=' + encodeURIComponent(skills.join(',')))
   if (settings.mergeManifest === true) query.push('mergeManifest=1')
+  const displayName = asString(settings.displayName).trim()
+  if (displayName !== '') query.push('displayName=' + encodeURIComponent(displayName))
   const value = await requestEnvelope(PROJECTS_PATHS.item + '?' + query.join('&'), {
     method: 'GET',
     fetchImpl: settings.fetchImpl,

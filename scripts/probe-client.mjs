@@ -1257,6 +1257,7 @@ console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
     template: 'obsidian-plugin',
     skills: ['obsidian-cli', 'project-guide'],
     mergeManifest: true,
+    displayName: ' 我的插件 ',
     fetchImpl: async (url) => {
       previewUrl = url
       return responseOf({ managed: true, plan: { digest: 'digest-preview', files: [] }, warning: '' })
@@ -1265,7 +1266,8 @@ console.log('14. 纳管 Model（必填 / apply 入参 / 详情读取）')
   assert.ok(previewUrl.includes('template=obsidian-plugin'))
   assert.ok(previewUrl.includes('skills=obsidian-cli%2Cproject-guide'))
   assert.ok(previewUrl.includes('mergeManifest=1'))
-  ok('纳管预览 URL 带模板 / 技能 / 合并标记（预览与执行必须同一摘要口径）')
+  assert.ok(previewUrl.includes('displayName=' + encodeURIComponent('我的插件')))
+  ok('纳管预览 URL 带模板 / 技能 / 合并标记 / 显示名称（预览与执行必须同一摘要口径）')
 }
 
 console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐）')
@@ -1447,6 +1449,94 @@ console.log('15.5 纳管预览的技能组与合并开关（R-4）')
   assert.ok(previewCalls.length >= 2, '切换合并开关应重新生成预览')
   assert.ok(previewCalls[previewCalls.length - 1].url.includes('mergeManifest=1'))
   ok('勾选合并 → 重新请求预览并带 mergeManifest=1（摘要随口径变化）')
+
+  globalThis.fetch = originalFetch
+}
+
+console.log('15.6 纳管预览带上显示名称（R-30）')
+{
+  const originalFetch = globalThis.fetch
+  const calls = []
+  const plan = {
+    kind: 'adopt',
+    id: 'named-plugin',
+    displayName: '我的插件',
+    template: 'dsh-plugin',
+    target: '/tmp/vibe-projects/named-plugin',
+    variables: { createdAt: '2026-11-06T00:00:00.000Z' },
+    digest: 'digest-named-abcdef',
+    files: [{ rel: 'README.md', action: 'write', sha256: 'a' }],
+    links: [],
+    skills: [],
+    manifest: { action: 'write' },
+    git: { enabled: true, init: true, hook: true },
+    warnings: [],
+  }
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+    if (url === LIST_URL) {
+      return responseOf({
+        parent: '/tmp/vibe-projects',
+        projects: [],
+        candidates: [{ dirName: 'named-plugin', path: '/tmp/vibe-projects/named-plugin' }],
+        templates: [{ id: 'dsh-plugin', label: 'DSH 插件', description: '' }],
+        skills: [],
+        warnings: [],
+      })
+    }
+    if (url.startsWith(ITEM_URL + '?')) {
+      return responseOf({
+        path: '/tmp/vibe-projects/named-plugin',
+        dirName: 'named-plugin',
+        managed: false,
+        manifest: null,
+        manifestError: '',
+        plan,
+        warning: '',
+      })
+    }
+    if (url === APPLY_URL) return responseOf({ jobId: 'job-named' })
+    if (url.startsWith(JOBS_URL)) {
+      return responseOf({
+        jobId: 'job-named',
+        status: 'done',
+        next: 1,
+        lines: ['完成：写入 1，跳过 0。'],
+        result: { changed: 1, skipped: 0, plan },
+      })
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const renderFn = () => harness.render(h(view.__internals.StudioPanel))
+  let nodes = await openAdoptFromHome(harness, renderFn)
+  const candidate = nodes.find(
+    (node) => node.props !== undefined && node.props['data-vibe-candidate'] === '/tmp/vibe-projects/named-plugin',
+  )
+  assert.ok(candidate !== undefined, '缺少候选目录按钮')
+  candidate.props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  fieldByKey(nodes, 'displayName').props.onChange({ target: { value: '我的插件' } })
+  nodes = flatten(await settle(harness, renderFn))
+
+  buttonByLabel(nodes, '生成差异预览').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 150))
+  const previewCall = calls.filter((call) => call.url.startsWith(ITEM_URL + '?'))[0]
+  assert.ok(previewCall !== undefined, '预览阶段应请求 GET /projects/item')
+  assert.ok(previewCall.url.includes('displayName=' + encodeURIComponent('我的插件')), '预览 URL：' + previewCall.url)
+  ok('填显示名称 → 预览请求带 displayName（预览与执行同一份输入，R-30）')
+
+  buttonByLabel(nodes, '确认补齐').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 800))
+  const applyCall = calls.filter((call) => call.url === APPLY_URL)[0]
+  assert.ok(applyCall !== undefined, '确认补齐应发 apply')
+  assert.equal(applyCall.body.input.displayName, '我的插件')
+  assert.equal(applyCall.body.input.planDigest, 'digest-named-abcdef')
+  assert.equal(applyCall.body.input.createdAt, '2026-11-06T00:00:00.000Z')
+  ok('确认补齐的 apply 带同一个显示名称 + 预览的摘要与 createdAt（不再 PLAN_STALE）')
 
   globalThis.fetch = originalFetch
 }

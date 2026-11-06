@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.23.7**（项目工作台按项目里实际的技能副本判断「装没装」，不再拿 manifest 声明当安装事实）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.23.8**（纳管预览把「显示名称」也带上，修复填了显示名称就必然 `PLAN_STALE`；预览与执行终于用同一份输入）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -318,6 +318,17 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 ```
 
 ## 版本历史
+
+- **v0.23.8**（2026-11-06）：**修复：纳管页填了「显示名称」就必然执行失败（`PLAN_STALE`）**（[0030](docs/changes/0030-adopt-preview-display-name.md)，R-30）。
+  用户截图：对已有的 Obsidian 插件项目点「确认补齐」→「纳管失败：目标目录或模板已变化，计划已过期」，日志区 `(暂无日志)`。
+  根因是预览与执行的入参本来就不一样：预览 `GET /projects/item` 只带 `path / template / skills / mergeManifest`，
+  `apply` 还带 `displayName`；目标目录没有 `vibe-studio.json` 时显示名称会进模板渲染与 manifest 内容哈希 → 计入计划摘要，
+  于是预览摘要（显示名称 = 目录名）与执行重算的摘要（= 用户填的名字）必然不同，**填了就 100% `PLAN_STALE`**；
+  校验发生在起任务前的同步预检里，所以没有任务、日志区也是空的。不填显示名称则一切正常——这也是探针一直没抓到的原因。
+  ①`GET /projects/item` 增加只读查询参数 `displayName`（D20「预览与执行同一份输入」的口径补漏，路由仍 5 条）；
+  ②client `fetchProjectDetail` 与纳管 `runScan` 透传表单值，预览与执行入参逐项对齐；
+  ③预览里的「显示名称」终于等于用户填的内容；④摘要算法与 `PLAN_STALE` 护栏**不动**（目录 / 模板真的变了仍会拦）。
+  探针补「同参数可直接 apply」与「预览不带而执行带仍 409」。**实机需重启该 profile 的 GUI**（host 改了读面）。
 
 - **v0.23.7**（2026-11-05）：**修复：工作台把「manifest 未声明」误报成「技能没安装」**（[0029](docs/changes/0029-project-skill-install-state.md)，R-28 修正）。
   用户截图指出：项目里 `.agents/skills/project-status` 明明已经装好、状态库也一直由它维护，

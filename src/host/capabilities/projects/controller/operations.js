@@ -143,6 +143,9 @@ export function createOperations(options) {
     if (typeof extra.template === 'string' && extra.template.trim() !== '') input.template = extra.template.trim()
     if (Array.isArray(extra.skills) && extra.skills.length > 0) input.skills = extra.skills
     if (extra.mergeManifest === true) input.mergeManifest = true
+    // 显示名称与 apply 同口径（R-30）：目标目录没有 manifest 时它进计划与摘要；
+    // 已有 manifest 时 buildPlan 仍以 manifest 为准，这里只负责把输入透传过去。
+    if (typeof extra.displayName === 'string' && extra.displayName.trim() !== '') input.displayName = extra.displayName.trim()
     let plan = null
     let warning = ''
     try {

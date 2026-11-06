@@ -186,7 +186,7 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0026](0026-doc-gate-level-2.md) | 文档闸门级 2 + 头部流水迁移（工程底座，不占 `R` 号） | **done**（2026-11-05 用户「你按顺序开始吧」指定本项，选路径 A 实施 **v0.21.0**：check-docs 新增提案状态一致 / 能力精确配对 / 易变计数禁令三检查（五件事 → 八件事）、`HEADER_FLOW_BUDGET` 四份统一到目标 5、AGENTS 头部 26 行诵读退役；build-modules 新增 `entry` 归属 / `constraints` 可解析 / `full` 完备性三条不变量；流水迁移净 -205 行；host / client / 路由 / 存储零改动，**无需重启 GUI**） |
 | [0025](0025-module-ledger-and-doc-gates.md) | 功能台账与文档闸门收紧（开发循环第二步，工程底座不占 `R` 号） | **done**（2026-11-05 用户「按你默认来」选段一 C + C′、段二 B 级 1，实施 **v0.20.0**：台账 27 条单元（8 full / 19 stub）+ `build-modules.mjs --check` 文件全覆盖 + 头部流水棘轮（偏差：上限改基线棘轮）；host / client / 路由 / 存储零改动，`pnpm check` 全绿，级 2 暂缓） |
 
-| [0030](0030-adopt-preview-display-name.md) | 纳管预览带上显示名称：修复填了「显示名称」必 `PLAN_STALE`（`R-30`，v0.23.8） | **approved**（2026-11-06 用户「按A修复吧」→ 路径 A：`GET /projects/item` 增加只读查询参数 `displayName`，client 预览带上表单值，预览与 apply 入参逐项对齐；摘要算法 / `PLAN_STALE` 护栏 / 路由集合（仍 5 条）不变；探针补同口径回归；`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
+| [0030](0030-adopt-preview-display-name.md) | 纳管预览带上显示名称：修复填了「显示名称」必 `PLAN_STALE`（`R-30`，v0.23.8） | **done**（2026-11-06 用户「按A修复吧」→ 路径 A：`GET /projects/item` 增加只读查询参数 `displayName`，client 预览带上表单值，预览与 apply 入参逐项对齐；摘要算法 / `PLAN_STALE` 护栏 / 路由集合（仍 5 条）不变；探针补同口径回归；`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 > 索引只登记提案，不登记 [模板](template.md)。
 
 ## 状态机

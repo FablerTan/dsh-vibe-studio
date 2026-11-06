@@ -69,10 +69,13 @@ export function createHandlers(options) {
     const raw = params.get('path')
     if (raw === null || raw.trim() === '') return badInput(res, '缺少 path 参数（目标项目目录的绝对路径）。')
     const skillsRaw = params.get('skills')
+    // 预览与执行必须用同一份输入（D20 / R-30）：apply 会带 displayName，预览也必须能带，
+    // 否则目标目录没有 manifest 时两次计划摘要永远对不上（填了显示名称必 PLAN_STALE）。
     const options = {
       template: params.get('template') ?? '',
       skills: skillsRaw === null ? [] : skillsRaw.split(',').map((item) => item.trim()).filter((item) => item !== ''),
       mergeManifest: params.get('mergeManifest') === '1',
+      displayName: params.get('displayName') ?? '',
     }
     try {
       sendOk(res, await operations.project(raw, options))

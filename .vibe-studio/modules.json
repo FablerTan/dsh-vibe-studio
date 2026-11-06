@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 11,
-  "updatedAt": "2026-11-05T19:14:34+08:00",
+  "revision": 12,
+  "updatedAt": "2026-11-05T23:24:09+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -222,7 +222,7 @@
         "handlers",
         "描述符"
       ],
-      "updatedIn": "0.23.7"
+      "updatedIn": "0.23.8"
     },
     {
       "id": "project-anchor",
@@ -826,7 +826,7 @@
         "normalizeHandover",
         "wizardStepOf"
       ],
-      "guard": "只有用户点「生成计划 / 确认执行」才发写请求（INV-5）；轮询统一走 trackJob，token 失效即丢结果；旧 host 不发 handover 就不显示",
+      "guard": "只有用户点「生成计划 / 确认执行」才发写请求（INV-5）；预览与 apply 必须用同一份输入（模板 / 技能 / 合并标记 / 显示名称，D20 / R-30），否则摘要对不上必 PLAN_STALE；轮询统一走 trackJob，token 失效即丢结果；旧 host 不发 handover 就不显示",
       "constraints": [
         "INV-1",
         "INV-5",
@@ -841,7 +841,7 @@
         "job 轮询",
         "交接"
       ],
-      "updatedIn": "0.19.0"
+      "updatedIn": "0.23.8"
     },
     {
       "id": "projects-workspace",
@@ -895,7 +895,7 @@
         "覆盖率",
         "模块分组"
       ],
-      "updatedIn": "0.23.7"
+      "updatedIn": "0.23.8"
     },
     {
       "id": "projects-config-card",

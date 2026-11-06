@@ -205,7 +205,7 @@
         "INV-5",
         "INV-7"
       ],
-      "updatedIn": "0.23.7",
+      "updatedIn": "0.23.8",
       "keywords": [
         "projects",
         "端点",
@@ -808,13 +808,13 @@
       "dependsOn": [
         "client-api"
       ],
-      "guard": "只有用户点「生成计划 / 确认执行」才发写请求（INV-5）；轮询统一走 trackJob，token 失效即丢结果；旧 host 不发 handover 就不显示",
+      "guard": "只有用户点「生成计划 / 确认执行」才发写请求（INV-5）；预览与 apply 必须用同一份输入（模板 / 技能 / 合并标记 / 显示名称，D20 / R-30），否则摘要对不上必 PLAN_STALE；轮询统一走 trackJob，token 失效即丢结果；旧 host 不发 handover 就不显示",
       "constraints": [
         "INV-1",
         "INV-5",
         "INV-6"
       ],
-      "updatedIn": "0.19.0",
+      "updatedIn": "0.23.8",
       "keywords": [
         "创建向导",
         "纳管向导",
@@ -865,7 +865,7 @@
         "INV-1",
         "INV-2"
       ],
-      "updatedIn": "0.23.7",
+      "updatedIn": "0.23.8",
       "keywords": [
         "详情",
         "工作台",

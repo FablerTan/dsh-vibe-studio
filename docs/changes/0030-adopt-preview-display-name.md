@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-06
 approved: 2026-11-06
 scope: src/host/capabilities/projects/controller, src/client/capabilities/projects/{model,viewmodel}, scripts/probe-{host,client}.mjs, docs

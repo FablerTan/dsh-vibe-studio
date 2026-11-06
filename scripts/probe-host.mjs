@@ -719,6 +719,70 @@ console.log('4. 纳管零覆盖')
   ok('不存在的路径 → 404 NOT_FOUND')
 }
 
+console.log('4.5 纳管预览与执行同口径（显示名称，R-30）')
+{
+  // 回归：目标目录没有 manifest 时，displayName 参与模板渲染与 manifest 内容哈希 → 进摘要。
+  // 预览（GET /projects/item）与执行（apply）必须是同一份输入，否则填了显示名称必 PLAN_STALE。
+  const { routes } = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const item = routeAt(routes, '/dsh-vibe-studio/projects/item')
+  const run = routeAt(routes, '/dsh-vibe-studio/run')
+  const target = join(parent, 'adopt-named')
+  await mkdir(target)
+  await writeFile(join(target, 'README.md'), 'CUSTOM NAMED\n', 'utf8')
+
+  const plain = await call(item, {
+    url: '/dsh-vibe-studio/projects/item?path=' + encodeURIComponent(target),
+  })
+  assert.equal(plain.status, 200)
+  assert.equal(plain.body.value.plan.displayName, 'adopt-named')
+
+  const named = await call(item, {
+    url: '/dsh-vibe-studio/projects/item?path=' + encodeURIComponent(target) + '&displayName=' + encodeURIComponent('我的插件'),
+  })
+  assert.equal(named.status, 200)
+  assert.equal(named.body.value.plan.displayName, '我的插件')
+  assert.notEqual(named.body.value.plan.digest, plain.body.value.plan.digest)
+  ok('纳管预览（GET /projects/item）带 displayName：显示名称进计划，摘要随口径变化')
+
+  const namedApply = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'adopt',
+      input: {
+        path: target,
+        displayName: '我的插件',
+        planDigest: named.body.value.plan.digest,
+        createdAt: named.body.value.plan.variables.createdAt,
+      },
+    },
+  })
+  assert.equal(namedApply.status, 202)
+  const namedJob = await waitJob(routes, namedApply.body.value.jobId)
+  assert.equal(namedJob.status, 'done')
+  const namedManifest = await readManifest(target)
+  assert.equal(namedManifest.manifest.displayName, '我的插件')
+  ok('预览带同一份 displayName → apply 不再 PLAN_STALE，manifest 写入所选显示名称')
+
+  // 护栏保留：预览没带、执行带了 → 摘要仍不一致（该拦的还是要拦）。
+  const stale = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'adopt',
+      input: {
+        path: target,
+        displayName: '另一个名字',
+        planDigest: named.body.value.plan.digest,
+        createdAt: named.body.value.plan.variables.createdAt,
+      },
+    },
+  })
+  assert.equal(stale.status, 409)
+  assert.equal(stale.body.error.code, 'PLAN_STALE')
+  ok('显示名称不同 → 仍同步 409 PLAN_STALE（预览即执行的护栏不动）')
+}
+
 console.log('5. 非法入参与计划摘要')
 {
   const { routes } = boot({ projectParent: parent })

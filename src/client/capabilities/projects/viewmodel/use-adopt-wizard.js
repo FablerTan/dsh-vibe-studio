@@ -130,6 +130,9 @@ function useAdoptWizard(options) {
         template: value.template,
         skills: value.skills,
         mergeManifest: value.mergeManifest,
+        // 显示名称也要进预览（R-30）：它在「目录没有 manifest」时参与计划与摘要，
+        // 漏传会让预览摘要与 apply 摘要对不上（填了显示名称必 PLAN_STALE）。
+        displayName: value.displayName,
         fetchImpl: settings.fetchImpl,
       })
     } catch (failure) {
