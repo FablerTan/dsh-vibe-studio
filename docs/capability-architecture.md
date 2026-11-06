@@ -44,7 +44,7 @@ job 注册表 / 分域存储 / 事件 / 会话桥 / 配置聚合），每个能�
 | `ctx.webhookRuntime` | 外部投递 → 规则 → 建会话 | **不存投递状态、不去重、202 不代表成功**；去重 / 回执 / 超时必须自建 |
 | `ctx.schedule` | 与会话绑定的持久提醒 | 适合提醒，不适合当插件级轮询器 |
 | `ctx.attachments` / `ctx.fileUploads` | 内容寻址附件、上传暂存 | 素材库可复用其字节接收与引用模型 |
-| client modules + `ctx.slots` | 一个 client 壳 + list / keyed 座位 | **一个包只能有一个 client bundle**；多能力=壳内页面注册，不是多包抢座 |
+| client modules + `ctx.slots` | 一个 client 壳 + list / keyed 座位 | **一个包只能有一个 client bundle**；多能力默认壳内页面注册；只有**模式级**能力才单独占左栏座位（R-27 / D29 破例，判据见 mainline D38） |
 
 - 组合与配置约束：client modules 扫描 `dsh.client`，entry id = 包名，`exports["./client"]` 只导出一个产物
   （[client-modules](https://deepseek-harness.github.io/deepseek-harness/reference/subsystems/client-modules)）；
@@ -184,6 +184,10 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 7. **UI 按面板归属**（v0.18.0 起）：每个左栏入口 = 一个 `main` 面板 + 该面板拥有的能力；工作台（projects）与任务（tasks）各自独立入口，单能力面板不渲染壳内导航；不抢 single 座；任务详情这类放右栏 `sidebar.right.pane.tab`（open keyed，纯增量）。
    **v0.19.0 补充**：能力内部可以有页内 tab（项目工作台的 概览 / 待办 / 差异），那是页面内分区、不是新面板；
    能力之间的只读数据（如工作台读任务待办）经**组合根注入**，能力目录之间仍零 import。
+   **2026-11-06 补充（D38，先散后统）**：左栏座位只给**模式级**能力（有自己的数据与工作流，如工作台 / 任务 / 素材库）；
+   **功能级**能力（待办 / 功能图 / forge 状态 / 检查结果…）从一开始就做所属面板的二级页或设置页，不占座。
+   新工具先落成 capability 再谈 UI 归属：统合只改描述符的 `panel` 字段——`capabilitiesForPanel()` 按 `panel` 过滤、
+   `CapabilityNav` 在面板拥有 >1 能力时自动渲染导航，组件零重写；**契约不后置**（读面增量 / 数据分域 / 单一聚合口径）。
 8. **外部输入不可信**：入站事件带幂等键、重试、审计；外部内容当数据不当指令；确认前不执行写操作。
 9. **能力可禁用**：禁用某能力时 boot 不崩、其余能力照常；每个能力有「禁用态」探针用例。
 10. **拆分阈值 ≥2 条才拆包**（见 §4）；拆包前先有契约与迁移方案，不做「先拆再补契约」。

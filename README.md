@@ -47,7 +47,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > 素材库与图片加工（R-24）、局域网 / 手机网关（R-25）的边界与解耦方案见
 > [`docs/capability-architecture.md`](./docs/capability-architecture.md)；内核接缝（R-21）已落地，不预防性拆包。
 
-**为什么叫 studio**：工作台是容器，初始化只是其中一项能力，后续能力在同一入口扩展，
+**为什么叫 studio**：工作台是容器，初始化只是其中一项能力，后续能力在同一插件里扩展（**模式级**工具可各占左栏入口、**功能级**工具进所属面板的二级页，见 [mainline D38](docs/mainline.md)），
 不再改插件名 / 包名 / 路由前缀；agent 工具保持 `project_init`。
 
 原则：**脚手架规则只有一个实现源 = 本插件**——模板、字段校验、id 推导、版本一致性由插件内的

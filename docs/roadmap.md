@@ -140,6 +140,11 @@
   一次性落 kernel + canonical 路由 + operation 注册表 + 带前缀 jobId，旧 5 条 URL 长期 alias；
   存储迁移 / 配置嵌套 / events·session 按默认不做。**已按路径 B 实施为 v0.15.0**（canonical 6 条 + 旧 alias 4 条、operation 注册表、`jobId = projects:<action>-<uuid>`；host 61 / client 96 项断言，`pnpm check` 全绿；实机待用户重启 GUI 后验收）。
 
+- **2026-11-06 路线确认（D38，先散后统）**：用户「先加需要在 vibe coding 时使用的工具，并列的放上去，等工具完善了再想办法统合做统一管理面板」；
+  结论：**UI 聚合后置、契约统一前置**——新工具先落成一个 capability，左栏座位只给**模式级**能力（工作台 / 任务 / 素材库），
+  **功能级**能力从一开始就进所属面板的二级页 / 设置页；统合时只改能力描述符的 `panel` 字段（`CapabilityNav` 已支持 >1 能力时自动出导航）。
+  工具清单下一轮再定，本轮**不占 `R` 号**、不动 `src/`；判据与理由见 [mainline D38](mainline.md)。
+
 ## 需求池（未开工，按依赖顺序）
 
 | 能力                             | 说明                                                                                                         | 依赖               | 状态                                                                                                                                                                                                                                                              |
@@ -215,3 +220,4 @@
 - 提案编号按 [changes/README.md](changes/README.md) 的 `NNNN` 递增，与 `R-<n>` 互相引用。
 - 新需求先对照 mainline 的硬约束（INV）与走偏红线自检，再登记 / 写提案（流程见 mainline §7）。
 - 未登记的能力不占编号；登记后必须先有提案且用户选路，才能开始改代码。
+- 新工具 / 新能力先按 [mainline D38](mainline.md) 判定**模式级 / 功能级**：模式级才占左栏座位，功能级进所属面板的二级页或设置页；UI 归属可后置，host 读面 / 存储 / 口径必须在落地时按既有决策长好（D16 / D20 / D24 / D27 / D30）。
