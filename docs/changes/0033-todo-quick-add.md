@@ -172,4 +172,4 @@ issue: 工作台「待办」块加「新建待办」按钮，点开就地记一�
 | `README.md` / `docs/mainline.md`（D30 + 验收）/ `docs/roadmap.md` / `docs/changes/README.md` / `docs/modules/index.json` | 行为、口径、需求状态、台账 |
 
 **验证**：`pnpm check` 全绿（host 121 / client 170 项断言；文档 / 台账闸门通过）。**与提案的偏差**：无（范围、默认值、排序均按 §4 路径 A 与 §9 默认值）。
-**遗留**：实机验收待刷新该 profile 的 GUI 后按 §8 手动步骤走查（新建 → 任务面板同卡 → 拖到就绪才会进派单队列）。
+**遗留**：实机验收待**重启该 profile 的 GUI** 后按 §8 手动步骤走查（新建 → 任务面板同卡 → 拖到就绪才会进派单队列）。host 的待办聚合读面变了，只刷新页面会拿到旧口径（新建的 backlog 不会出现在工作台清单里）。

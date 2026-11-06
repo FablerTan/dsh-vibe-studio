@@ -203,7 +203,7 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0030](0030-adopt-preview-display-name.md) | 纳管预览带上显示名称：修复填了「显示名称」必 `PLAN_STALE`（`R-30`，v0.23.8） | **done**（2026-11-06 用户「按A修复吧」→ 路径 A：`GET /projects/item` 增加只读查询参数 `displayName`，client 预览带上表单值，预览与 apply 入参逐项对齐；摘要算法 / `PLAN_STALE` 护栏 / 路由集合（仍 5 条）不变；探针补同口径回归；`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 | [0031](0031-conflict-overwrite.md) | 内容冲突提示与覆盖授权（`R-31`） | **done**（2026-11-06 用户「A，其余按默认」→ 路径 A + 默认值，实施 **v0.24.0**：host 只读比对 / `conflict` 事实 / `overwrite` 白名单 / 摘要护栏 / 符号链接不写穿；client「内容不一致（K）」逐项勾选 + 设置页只读标记；默认行为不变；host 120 / client 169 项断言，`pnpm check` 全绿；实机待重启 GUI 后按提案 §8 验收） |
 | [0032](0032-forge-integration.md) | forge 套装接入（变更请求状态 / worktree，`R-32`） | **draft**（2026-11-06 用户「暂时还不做，先写提案」→ 三条接入深度 A 只读状态 / A+C 任务↔变更请求 / A+C+B 派单进 worktree 待选路；本轮只出提案，未动 `src/`） |
-| [0033](0033-todo-quick-add.md) | 工作台「新建待办」快捷录入（绑定当前项目，`R-33`） | **done**（2026-11-06 用户选「A」→ 路径 A + 默认值，实施 **v0.25.0**：待办块「＋ 新建待办」行内录标题 → 组合根注入 `onCreateTodo` 复用 tasks create 建 backlog 任务（当前项目路径 + clientToken）→ 成功重拉；host 聚合增补 backlog 排序 / `counts.todo` / 上限 20 条 + `hidden`；不写项目目录、不新增路由、backlog 不进派单队列；host 121 / client 170 项断言，`pnpm check` 全绿；刷新页面即可） |
+| [0033](0033-todo-quick-add.md) | 工作台「新建待办」快捷录入（绑定当前项目，`R-33`） | **done**（2026-11-06 用户选「A」→ 路径 A + 默认值，实施 **v0.25.0**：待办块「＋ 新建待办」行内录标题 → 组合根注入 `onCreateTodo` 复用 tasks create 建 backlog 任务（当前项目路径 + clientToken）→ 成功重拉；host 聚合增补 backlog 排序 / `counts.todo` / 上限 20 条 + `hidden`；不写项目目录、不新增路由、backlog 不进派单队列；host 121 / client 170 项断言，`pnpm check` 全绿；实机需重启该 profile 的 GUI（host 读面改了）） |
 > 索引只登记提案，不登记 [模板](template.md)。
 
 ## 状态机
