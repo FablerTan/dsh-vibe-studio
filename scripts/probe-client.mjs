@@ -24,9 +24,9 @@
  * 18. 没配扫描目录时主页仍显示最近创建 / 纳管的项目（带说明，不落回空态）；
  * 19. 「插件」页配置入口（config.projectParent）；
  * 20. 会话交接（R-11）；
- * 21. 项目工作台（R-28，原 R-12 详情子页）：v0.19.1 起单页（状态 + 事实 + 待办，无页内 tab）、
- *     v0.19.2 起补齐差异移入「设置」按钮打开的设置页、状态库空 / 坏降级、技能补齐预填、
- *     刷新 / 转纳管、失败与计划不可用降级。
+ * 21. 项目工作台（R-28，原 R-12 详情子页）：v0.19.1 起单页（无页内 tab）、v0.24.1 起上排两栏 =
+ *     状态 + 待办（插件事实整块移入「设置」页，v0.19.2 起补齐差异也在那里）、状态库空 / 坏降级、
+ *     技能补齐预填、刷新 / 转纳管、失败与计划不可用降级。
  * 22. 入口合并（R-20）：主页只剩「新建项目」，创建 / 纳管页头用模式切换互达；面板左下角「设置」占位。
  * 23. 能力导航与任务看板（R-22 / v0.16.0）：项目 / 任务导航切换、5 列分组、筛选、新建 / 移动 /
  *     冲突重拉 / 删除恢复、详情抽屉、错误码文案、model 纯函数与请求形状。
@@ -2505,25 +2505,39 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   let text = textOf(nodes)
   assert.equal(titleOf(nodes), '项目工作台')
   assert.ok(text.includes('演示插件'))
-  assert.ok(text.includes('/tmp/vibe-projects/demo-plugin'))
-  // 单页：没有任何页内 tab，状态 / 事实 / 待办同时可见。
+  assert.equal(text.includes('/tmp/vibe-projects/demo-plugin'), false, '绝对路径属于插件事实，v0.24.1 起只在设置页展示')
+  // 单页：没有任何页内 tab；v0.24.1 起上排两栏 = 状态 + 待办，插件事实整块移入设置页。
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-tabs'] !== undefined), false)
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-tab'] !== undefined), false)
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'ready'), true)
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'project-workspace'), true)
+  const todoBlock = nodes.find((node) => node.props !== undefined && node.props['data-vibe-workspace-panel'] === 'todos')
+  assert.ok(todoBlock !== undefined, '待办应是右栏的区块')
+  const todoBlockClass = todoBlock.props !== undefined && typeof todoBlock.props.className === 'string' ? todoBlock.props.className : ''
+  assert.ok(todoBlockClass.includes('vibe-ws-block'), '待办块应与状态块同排（网格里的 vibe-ws-block），实际：' + todoBlockClass)
+  assert.equal(
+    nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-todos-section'] !== undefined),
+    false,
+    '待办不再是页面底部的整宽 section（v0.24.1）',
+  )
+  assert.equal(
+    nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] !== undefined),
+    false,
+    '插件事实不在主页（v0.24.1 起移入设置页）',
+  )
   assert.ok(text.includes('数据面已完成，正在补项目工作台'))
   assert.ok(text.includes('把工作台收尾'))
   assert.ok(text.includes('跑 pnpm check'))
   assert.ok(text.includes('宿主会话服务可能不可用'))
   assert.ok(text.includes('状态库是否进 git'))
   assert.ok(text.includes('2026-11-05T09:30:00.000Z'))
-  assert.ok(text.includes('DSH 插件（dsh-plugin）'))
-  assert.ok(text.includes('project-guide'))
-  assert.ok(text.includes('启用（hooks: pre-commit）'))
+  assert.equal(text.includes('插件事实'), false, '主页不再有「插件事实」区块')
+  assert.equal(text.includes('DSH 插件（dsh-plugin）'), false, '主页不再展示 manifest 模板事实')
+  assert.equal(text.includes('启用（hooks: pre-commit）'), false, '主页不再展示 manifest git 事实')
   assert.ok(text.includes('项目里还没有 project-status 技能'))
   assert.equal(calls.some((call) => call.url === PLAN_URL || call.url === APPLY_URL), false)
   assert.ok(calls.every((call) => call.method === 'GET' && call.body === null), '工作台只允许无 body 的 GET')
-  ok('点项目卡 → 工作台单页：状态块 + 插件事实 + 待办同屏（无 tab；差异不在主页），全程零写请求')
+  ok('点项目卡 → 工作台单页：状态块 + 待办块两栏同排（无 tab；插件事实与差异都不在主页），全程零写请求')
 
   const todoRows = nodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo'] !== undefined)
   assert.equal(todoRows.length, 3)
@@ -2532,13 +2546,14 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.ok(text.includes('补齐 1 个缺失文件'))
   assert.ok(text.includes('在「任务」面板验收'))
   assert.ok(text.includes('让 DSH 决定后写回状态库'))
+  assert.ok(text.includes('去「设置」页看补齐差异'), '差异待办的去处指向设置页（不是已删掉的「差异」tab）')
   assert.equal(todoRows[0].props['data-vibe-todo'], 'task')
-  ok('待办直接显示在主页：三条待办（任务 / 决策 / 差异）带来源徽标与去处提示（不点 tab 就能看见）')
+  ok('待办在右栏与状态同排：三条待办（任务 / 决策 / 差异）带来源徽标与去处提示（不点 tab 就能看见）')
 
   // v0.19.2：补齐差异整个模块搬进「设置」页，主页不再展示。
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined), false)
-  assert.equal(text.includes('补齐差异'), false, '主页不应再出现补齐差异模块')
+  assert.equal(text.includes('补齐差异（只读预览'), false, '主页不应再出现补齐差异模块（待办文案里的去处提示除外）')
   assert.equal(
     nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
     false,
@@ -2580,6 +2595,16 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(titleOf(nodes), '设置')
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-studio-settings'] !== undefined))
   assert.equal(itemCallCount(), beforeSettings, '进设置页复用已有 detail，不重新请求')
+  // v0.24.1：插件事实整块从工作台主页移到设置页，排在「补齐差异」上方。
+  const settingsFacts = nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] !== undefined)
+  assert.ok(settingsFacts !== undefined, '设置页应展示插件事实块')
+  assert.equal(settingsFacts.props['data-vibe-settings-facts'], 'ready')
+  assert.ok(text.includes('插件事实'))
+  assert.ok(text.includes('DSH 插件（dsh-plugin）'))
+  assert.ok(text.includes('/tmp/vibe-projects/demo-plugin'))
+  assert.ok(text.includes('project-guide'))
+  assert.ok(text.includes('2026-11-04T00:00:00.000Z'))
+  assert.ok(text.includes('启用（hooks: pre-commit）'))
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === '1'))
   assert.ok(text.includes('将补齐 1 项，已有 1 项会跳过（零覆盖）'))
   assert.ok(text.includes('AGENTS.md'))
@@ -2587,7 +2612,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.ok(text.includes('已存在，跳过（零覆盖）'))
   assert.ok(text.includes('已有 .git + 已有 hook'))
   assert.ok(text.includes('计划摘要：digest-detai'))
-  ok('「设置」→ 设置页：项目级只读补齐差异（统计 / 文件树 / manifest 与 git 动作），切页不重复请求')
+  ok('「设置」→ 设置页：插件事实（v0.24.1 移入）+ 项目级只读补齐差异（统计 / 文件树 / manifest 与 git 动作），切页不重复请求')
 
   buttonByLabel(nodes, '刷新').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
@@ -2686,6 +2711,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   nodesEmpty.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
   nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
   assert.equal(titleOf(nodesEmpty), '设置')
+  assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] === 'ready'), '状态库未初始化不影响设置页的插件事实')
   assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
   assert.ok(textOf(nodesEmpty).includes('host 暂时无法生成补齐计划'))
   ok('状态库未初始化：主页给「未初始化」空态、待办空态；设置页给「无法生成补齐计划」（不报错）')
@@ -2718,9 +2744,21 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.ok(nodesBroken.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'error'))
   assert.ok(textBroken.includes('状态库无法读取'))
   assert.ok(textBroken.includes('状态库不是合法 JSON。'))
-  assert.ok(textBroken.includes('DSH 插件（dsh-plugin）'), '状态库坏了也不影响插件事实')
+  assert.equal(
+    nodesBroken.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] !== undefined),
+    false,
+    '插件事实块不在主页（v0.24.1）',
+  )
   assert.ok(textBroken.includes('验收工作台'), '状态库坏了也不影响待办')
-  ok('状态库损坏：主页只显示 statusError + 重建提示，插件事实与待办照常（INV-3）')
+  // 插件事实虽不在主页，但在设置页照常读得出（状态库坏了不牵连 manifest 读面）。
+  buttonByLabel(nodesBroken, '返回看板').props.onClick()
+  nodesBroken = flatten(await settleAfter(harnessBroken, renderBroken, 100))
+  nodesBroken.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
+  nodesBroken = flatten(await settleAfter(harnessBroken, renderBroken, 100))
+  const textBrokenSettings = textOf(nodesBroken)
+  assert.ok(textBrokenSettings.includes('插件事实'))
+  assert.ok(textBrokenSettings.includes('DSH 插件（dsh-plugin）'), '状态库坏了也不影响插件事实')
+  ok('状态库损坏：主页只显示 statusError + 重建提示，待办照常；插件事实在设置页照常（INV-3）')
 
   // —— 渲染 D：计划不可用（plan=null）→ 差异子页原样展示 host warning ——
   globalThis.fetch = async (url) => {
@@ -2754,7 +2792,9 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(titleOf(nodesNoPlan), '设置')
   assert.ok(textNoPlan.includes('目标位置必须在配置的项目父目录内。'))
   assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
-  ok('计划不可用（plan=null）：主页不展示差异模块，设置页原样展示 host warning')
+  assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] === 'ready'), '计划不可用不影响设置页的插件事实')
+  assert.ok(textNoPlan.includes('插件事实'))
+  ok('计划不可用（plan=null）：主页不展示差异模块，设置页原样展示插件事实与 host warning')
 
   // —— 渲染 E：切换项目时读取失败 → 错误态 + 刷新 / 重试；重试成功后显示新项目（P1 回归）——
   const otherProject = {

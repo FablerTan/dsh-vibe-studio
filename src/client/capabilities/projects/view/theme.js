@@ -285,7 +285,8 @@ const PROJECTS_STYLES = `
 .vibe-tree::-webkit-scrollbar-track,
 .vibe-log::-webkit-scrollbar-track { background: transparent; }
 
-/* ---------- 项目工作台（R-28；v0.19.1 起单页 + 差异子页：状态块 / 区块标题 / 待办清单） ---------- */
+/* ---------- 项目工作台（R-28；v0.19.1 起单页 + 差异子页：状态块 / 区块标题 / 待办清单） ----------
+ * v0.24.1：上排两栏 = 状态块 + 待办块（待办不再整宽），插件事实块移到「设置」页。 */
 .vibe-ws-section-head {
   display: flex;
   align-items: center;
@@ -315,6 +316,8 @@ const PROJECTS_STYLES = `
   background: var(--dsw-alias-bg-layer-1, #232324);
 }
 .vibe-ws-block-head { display: flex; align-items: center; gap: 8px; }
+/* v0.24.1：事实块（设置页）里「标题 + 摘要行」的间距；待办块沿用 .vibe-ws-section-head 的头。 */
+.vibe-ws-block .vibe-summary { margin-top: 8px; }
 .vibe-ws-rows { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .vibe-ws-row {
   display: grid;

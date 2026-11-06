@@ -64,6 +64,8 @@ const PROJECT_PAGES = [
     id: PAGE_SETTINGS,
     render: (props) => h(WorkspaceSettingsPanel, {
       detail: props.detail,
+      // v0.24.1：插件事实移入设置页，模板行的展示名要用清单里的 templates（漏传只会退化成 id）。
+      templates: props.templates,
       onAdopt: props.onAdoptFor,
       onBackHome: props.onBack,
       onBackWorkspace: props.onBackWorkspace,

@@ -1,9 +1,10 @@
 /**
  * dsh-vibe-studio — client View：项目工作台（R-28；v0.19.1 起单页 + 差异子页）
  *
- * 工作台**只有一个主页**（没有页内 tab）：页头 → 项目状态（AI 维护）/ 插件事实（manifest）两栏 →
- * 待办清单（直接显示）。**补齐差异不在主页**：面板左下角「设置」按钮打开**设置页**（v0.19.2 起；
- * 只读补齐预览 + 去纳管子页补齐）。两页共用同一个 useProjectDetail 状态，切页不重新请求。
+ * 工作台**只有一个主页**（没有页内 tab）：页头 → 项目状态（AI 维护）/ 待办（v0.24.1 起同排两栏；
+ * 待办由 host 一处聚合，直接显示）。**插件事实与补齐差异都不在主页**：面板左下角「设置」按钮打开
+ * **设置页**（v0.19.2 起放补齐差异、v0.24.1 起插件事实也从主页移入；只读）。两页共用同一个
+ * useProjectDetail 状态，切页不重新请求。
  *
  * 全部是展示：数据来自 host 只读路由 GET /projects/item，状态库只读；写盘仍在纳管子页（INV-5 / D24）。
  * 不重算待办口径、不重新实现技能落点（INV-1）；排版 / 颜色走 theme.js 的 vibe- 类名（D22 令牌）。
@@ -148,7 +149,7 @@ function StatusBlock(props) {
   } else if (statusError !== '') {
     nodes.push(h(WarningBar, { warnings: ['状态库无法读取：' + statusError] }))
     nodes.push(h('p', { className: 'vibe-field-hint' },
-      '让 DSH 用 project-status 技能按契约整份重建；不影响右边的插件事实与「补齐差异」。'))
+      '让 DSH 用 project-status 技能按契约整份重建；不影响设置页里的插件事实与「补齐差异」。'))
   } else {
     nodes.push(h('div', { className: 'vibe-ws-empty' },
       '状态库还没有初始化：让 DSH 用 project-status 技能写一份（阶段 / 摘要 / 当前焦点 / 下一步 / 风险 / 待决决策）。'))
@@ -171,7 +172,10 @@ function StatusBlock(props) {
   }, nodes)
 }
 
-/** 待办清单（host 算好的单一清单；这里只画，不重排、不增删）。 */
+/**
+ * 待办块（v0.24.1 起在右栏，与状态块同排）：host 算好的单一清单；
+ * 这里只画，不重排、不增删。
+ */
 function WorkspaceTodos(props) {
   const todos = props.todos
   const items = todos === null || todos === undefined ? [] : todos.items
@@ -191,7 +195,31 @@ function WorkspaceTodos(props) {
         )
       })))
   }
-  return h('div', { className: 'vibe-ws-section', 'data-vibe-workspace-panel': 'todos' }, nodes)
+  return h('div', { className: 'vibe-ws-block', 'data-vibe-workspace-panel': 'todos' },
+    h('div', { className: 'vibe-ws-section-head' },
+      h('h3', { className: 'vibe-section-title' }, '待办'),
+      h(Badge, { tone: items.length === 0 ? 'muted' : 'ok', title: '任务待复核 / 就绪 + 未决决策 + 补齐差异' }, String(items.length) + ' 项'),
+    ),
+    nodes)
+}
+
+/**
+ * 插件事实块（manifest 元信息）：v0.24.1 起从工作台主页右栏整块移入「设置」页，
+ * 放在补齐差异上方。仍是只读展示，缺字段用「—」而不是猜。
+ */
+function WorkspaceFacts(props) {
+  const detail = props.detail
+  const manifest = detail.manifest
+  return h('div', {
+    className: 'vibe-ws-block',
+    'data-vibe-settings-facts': manifest === null ? 'no-manifest' : 'ready',
+  },
+  h('div', { className: 'vibe-ws-block-head' },
+    h('h3', { className: 'vibe-section-title' }, '插件事实'),
+    h(Badge, { tone: 'muted', title: '来自项目里的 vibe-studio.json（插件只读）' }, 'manifest'),
+  ),
+  h(DetailSummaryRows, { rows: detailRowsOf(detail, manifest, props.stateMeta, props.templates) }),
+  )
 }
 
 /** 未纳管 / manifest 坏 / 刷新失败的提示条（工作台与设置页共用）。 */
@@ -222,7 +250,7 @@ function WorkspaceFailure(props) {
 }
 
 /**
- * 项目工作台主页（单页）：状态 / 事实两栏 → 待办（直接显示）；补齐差异在「设置」页。
+ * 项目工作台主页（单页）：状态 / 待办两栏（v0.24.1 起）；插件事实与补齐差异都在「设置」页。
  * 加载 / 失败态与详情页一致（可刷新 / 重试），数据全部来自同一个 useProjectDetail。
  */
 function WorkspacePanel(props) {
@@ -237,7 +265,6 @@ function WorkspacePanel(props) {
   const loading = pendingPath || state.phase === 'loading' || state.phase === 'idle'
   const refreshing = state.phase === 'refreshing'
   const manifest = detail === null || detail === undefined ? null : detail.manifest
-  const stateMeta = detailStateOf(detail)
   const subtitle = detail === null || detail === undefined
     ? '读取项目状态与待办…'
     : (manifest !== null && manifest.displayName !== '' ? manifest.displayName : detail.dirName) +
@@ -260,7 +287,6 @@ function WorkspacePanel(props) {
   } else if (detail === null) {
     body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取项目工作台…')
   } else {
-    const todoCount = detail.todos.items.length
     const modules = modulesOfDetail(detail)
     const modulesSummary = modulesSummaryOf(modules)
     body = h('div', null,
@@ -273,6 +299,7 @@ function WorkspacePanel(props) {
           'data-vibe-open-modules': modules === null ? 'empty' : 'ready',
         }, h(Icon, { name: 'graph' }), modulesSummary === '' ? '功能图（未登记）' : '功能图 · ' + modulesSummary),
       ),
+      // v0.24.1：上排两栏 = 左「项目状态」+ 右「待办」；插件事实整块移入「设置」页。
       h('div', { className: 'vibe-workspace-grid', 'data-vibe-workspace-panel': 'overview' },
         h(StatusBlock, {
           status: detail.status,
@@ -281,34 +308,26 @@ function WorkspacePanel(props) {
           skillState: statusSkillStateOf(detail),
           onAdopt: () => props.onAdopt(detail.path, [STATUS_SKILL_ID]),
         }),
-        h('div', { className: 'vibe-ws-block', 'data-vibe-page': 'project-workspace' },
-          h('div', { className: 'vibe-ws-block-head' },
-            h('h3', { className: 'vibe-section-title' }, '插件事实'),
-            h(Badge, { tone: 'muted', title: '来自项目里的 vibe-studio.json（插件只读）' }, 'manifest'),
-          ),
-          h(DetailSummaryRows, { rows: detailRowsOf(detail, manifest, stateMeta, props.templates) }),
-        ),
-      ),
-      h('div', { className: 'vibe-ws-section', 'data-vibe-workspace-todos-section': '' },
-        h('div', { className: 'vibe-ws-section-head' },
-          h('h3', { className: 'vibe-section-title' }, '待办'),
-          h(Badge, { tone: todoCount === 0 ? 'muted' : 'ok', title: '任务待复核 / 就绪 + 未决决策 + 补齐差异' }, String(todoCount) + ' 项'),
-        ),
         h(WorkspaceTodos, { todos: detail.todos, todosError: detail.todosError }),
       ),
     )
   }
 
-  return h('div', { className: 'vibe-root', 'data-vibe-studio-workspace': '' },
-    h('div', { className: 'vibe-page' }, header, h('div', { className: 'vibe-body' }, body)),
+  return h('div', {
+    className: 'vibe-root',
+    'data-vibe-studio-workspace': '',
+    'data-vibe-page': 'project-workspace',
+  },
+  h('div', { className: 'vibe-page' }, header, h('div', { className: 'vibe-body' }, body)),
   )
 }
 
 /**
  * 工作台的设置页（v0.19.2）：面板左下角「设置」按钮打开。
  *
- * 低频 / 项目级内容放这里：目前是**只读补齐差异**（统计 / 文件树 / manifest 与 git 动作 / 警告）
- * + 「去纳管子页补齐」。设置页是全局入口，没选中项目时给「先在项目卡打开项目」的提示。
+ * 低频 / 项目级内容放这里：**插件事实**（manifest 元信息，v0.24.1 起从主页移入）+
+ * **只读补齐差异**（统计 / 文件树 / manifest 与 git 动作 / 警告）+ 「去纳管子页补齐」。
+ * 设置页是全局入口，没选中项目时给「先在项目卡打开项目」的提示。
  * 复用工作台同一份 detail（不额外请求）；设置页不写盘（写盘仍在纳管子页确认后）。
  */
 function WorkspaceSettingsPanel(props) {
@@ -341,24 +360,28 @@ function WorkspaceSettingsPanel(props) {
   let body
   if (!hasProject) {
     body = h('div', null,
-      h(NoticeBar, null, '还没有选中项目：回工作台主页点一张项目卡打开项目，设置里会显示它的补齐差异预览。'),
+      h(NoticeBar, null, '还没有选中项目：回工作台主页点一张项目卡打开项目，设置里会显示它的插件事实与补齐差异预览。'),
       h('div', { className: 'vibe-ws-section', 'data-vibe-settings-project': '0' },
         h('div', { className: 'vibe-ws-section-head' },
           h('h3', { className: 'vibe-section-title' }, '项目级工具'),
           h(Badge, { tone: 'muted' }, '需要先打开项目'),
         ),
         h('p', { className: 'vibe-ws-diff-line' },
-          '补齐差异（只读预览）、技能补齐等按项目生效的内容都放在这里，不会写盘。'),
+          '插件事实（manifest 元信息）、补齐差异（只读预览）、技能补齐等按项目生效的内容都放在这里，不会写盘。'),
       ),
     )
   } else if (detail === null && failure !== null) {
     body = h(WorkspaceFailure, { failure, onRetry: detailSource.reload, onBack: props.onBackWorkspace, backLabel: '返回工作台' })
   } else if (detail === null) {
-    body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取补齐差异…')
+    body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取项目详情…')
   } else {
     const canAdopt = detail.plan !== null && detail.plan !== undefined
     body = h('div', null,
       workspaceBarsOf(detail, failure),
+      // v0.24.1：插件事实整块从工作台主页移到这里（补齐差异上方）。
+      h('div', { className: 'vibe-ws-section', 'data-vibe-settings-facts-section': '' },
+        h(WorkspaceFacts, { detail, stateMeta: detailStateOf(detail), templates: props.templates }),
+      ),
       h(DetailDiffSection, { detail }),
       h('div', { className: 'vibe-footer' },
         canAdopt

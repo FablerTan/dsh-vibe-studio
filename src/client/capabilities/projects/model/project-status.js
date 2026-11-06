@@ -119,7 +119,7 @@ function todoMetaOf(item) {
       : { label: '就绪', tone: 'ok', hint: '在「任务」面板派单' }
   }
   if (kind === 'decision') return { label: '待决策', tone: 'warn', hint: '让 DSH 决定后写回状态库' }
-  if (kind === 'diff') return { label: '差异', tone: 'muted', hint: '去「差异」tab 补齐' }
+  if (kind === 'diff') return { label: '差异', tone: 'muted', hint: '去「设置」页看补齐差异' }
   return { label: '待办', tone: 'muted', hint: '' }
 }
 
