@@ -664,6 +664,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     SKETCHES_CAPABILITY_ID,
     SKETCHES_LABEL,
     SKETCH_TEXT,
+    SKETCH_GROUP_LABELS,
     SKETCH_STORE_DIR,
     SKETCH_LIMITS,
     SKETCH_SIZE_RATIO,
@@ -745,6 +746,9 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     SketchPalette,
     SketchScreenRail,
     SketchInspector,
+    SKETCH_ROLE_HELP,
+    sketchHelpGroups,
+    SketchHelpDialog,
     SKETCHES_STYLES,
   }
 }

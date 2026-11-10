@@ -127,6 +127,9 @@
 
 新增 role 必须同时改 `model/sketch-contract.js` 的词表与 `view/sketch-canvas.js` 的渲染映射（单一实现源，INV-1）。
 
+> v0.31.0 起，示意图页右上角有「帮助」：弹窗按上面 7 组列出 51 个 role 的中文名与一句用处（只读展示）。
+> 帮助文案在 `view/sketch-help.js`，role 词表仍以 `model/sketch-contract.js` 为唯一实现源（INV-1）。
+
 ## 6. 错误码（编辑器提示 / 探针断言）
 
 | code | 含义 | 用户下一步 |

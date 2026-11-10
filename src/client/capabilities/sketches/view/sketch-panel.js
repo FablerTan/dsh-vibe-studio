@@ -108,6 +108,9 @@ function sketchCatalogVNode(editor, options) {
       h('button', { key: 'import', type: 'button', className: buttonClass('primary'), 'data-vibe-sk-import': '', title: '粘贴 AI 产出的 ui-sketch JSON', onClick: options.onImport }, '导入 JSON'),
     )
   }
+  actions.push(
+    h('button', { key: 'help', type: 'button', className: buttonClass(), 'data-vibe-sk-help': '', title: '组件帮助：每个组件的中文名与用处', onClick: options.onHelp }, '帮助'),
+  )
 
   const header = h('div', { className: 'vibe-head' },
     h('div', { className: 'vibe-heading' },
@@ -179,8 +182,8 @@ function sketchCatalogVNode(editor, options) {
   )
 }
 
-/** 顶栏：返回清单 / 标题 + format + 未保存 / 模式切换 / 撤销重做 / 检查更新 / 保存 / 导出 / 复制树。 */
-function sketchTopBarVNode(editor) {
+/** 顶栏：返回清单 / 标题 + format + 未保存 / 模式切换 / 撤销重做 / 检查更新 / 保存 / 导出 / 复制树 / 帮助。 */
+function sketchTopBarVNode(editor, onHelp) {
   const doc = editor.document
   const screens = doc !== null && Array.isArray(doc.screens) ? doc.screens.length : 0
   const title = doc === null ? '' : (asString(doc.title) || asString(doc.name) || '未命名示意图')
@@ -255,6 +258,14 @@ function sketchTopBarVNode(editor) {
       title: '把整份文档压成「贴给 AI 就能读懂」的文本树',
       onClick: () => editor.copyTree(),
     }, '复制压缩树'),
+    h('button', {
+      key: 'help',
+      type: 'button',
+      className: 'vibe-sk-btn',
+      'data-vibe-sk-help': '',
+      title: '组件帮助：每个组件的中文名与用处',
+      onClick: onHelp,
+    }, '帮助'),
   ]
 
   return h('div', { className: 'vibe-sk-topbar', 'data-vibe-sk-topbar': '' },
@@ -445,7 +456,7 @@ function sketchIssuesVNode(editor) {
 /** 编辑器：顶栏 + 横幅 + 三栏（画面栏 / 画布 / 检查器）+ 问题面板。 */
 function sketchEditorVNode(editor, ui) {
   return h('div', { className: 'vibe-sk-editor', 'data-vibe-sk-view': 'editor' },
-    sketchTopBarVNode(editor),
+    sketchTopBarVNode(editor, ui.onHelp),
     sketchBannersVNode(editor),
     h('div', { className: 'vibe-sk-main' },
       h('aside', { className: 'vibe-sk-col vibe-sk-col--left', 'data-vibe-sk-col': 'left' },
@@ -481,6 +492,9 @@ function SketchPanel(props) {
   const [importOpen, setImportOpen] = useState(false)
   const [importValue, setImportValue] = useState('')
   const [importError, setImportError] = useState('')
+  const [helpOpen, setHelpOpen] = useState(false)
+  const helpOpenRef = useRef(false)
+  helpOpenRef.current = helpOpen
 
   // 快捷键：Ctrl / Cmd + Z 撤销、Shift 变体重做、Esc 关预览层（只在挂载期间监听，卸载时清理）
   useEffect(() => {
@@ -490,6 +504,10 @@ function SketchPanel(props) {
       if (current === null || current === undefined) return
       if (event === null || event === undefined || typeof event !== 'object') return
       if (event.key === 'Escape') {
+        if (helpOpenRef.current === true) {
+          setHelpOpen(false)
+          return
+        }
         if (current.mode === SKETCH_MODE_PREVIEW && current.layers.length > 1) current.trimLayers(current.layers.length - 1)
         return
       }
@@ -505,9 +523,16 @@ function SketchPanel(props) {
   }, [])
 
   const openImport = () => {
+    setHelpOpen(false)
     setImportError('')
     setImportOpen(true)
   }
+  const openHelp = () => {
+    setImportOpen(false)
+    setImportError('')
+    setHelpOpen(true)
+  }
+  const closeHelp = () => setHelpOpen(false)
   const closeImport = () => {
     setImportOpen(false)
     setImportValue('')
@@ -540,6 +565,7 @@ function SketchPanel(props) {
         ),
         h('div', { className: 'vibe-actions' },
           h('button', { type: 'button', className: buttonClass(), 'data-vibe-sk-back': '', onClick: onBack }, '返回项目工作台'),
+          h('button', { type: 'button', className: buttonClass(), 'data-vibe-sk-help': '', title: '组件帮助：每个组件的中文名与用处', onClick: openHelp }, '帮助'),
         ),
       ),
       h('div', { className: 'vibe-error', 'data-vibe-sk-degraded': '' },
@@ -549,12 +575,15 @@ function SketchPanel(props) {
       ),
     )
   } else if (view === 'catalog') {
-    content = sketchCatalogVNode(editor, { projectName, onBack, onImport: openImport })
+    content = sketchCatalogVNode(editor, { projectName, onBack, onImport: openImport, onHelp: openHelp })
   } else {
-    content = sketchEditorVNode(editor, { dragRef })
+    content = sketchEditorVNode(editor, { dragRef, onHelp: openHelp })
   }
 
   const nodes = [h(Fragment, { key: 'view' }, content)]
+  if (helpOpen) {
+    nodes.push(h(SketchHelpDialog, { key: 'help-dialog', onClose: closeHelp }))
+  }
   if (importOpen && hasEditor) {
     nodes.push(h(SketchImportDialog, {
       key: 'import-dialog',

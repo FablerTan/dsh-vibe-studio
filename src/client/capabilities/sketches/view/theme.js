@@ -2,7 +2,7 @@
  * dsh-vibe-studio — client View：sketches 能力专属样式块
  *
  * 只放「示意图」能力自己的分节（清单 / 编辑器三栏 / 投影画布 / 六型画面外壳 / role 视觉 /
- * 拖拽指示线 / 预览弹层 / 检查器表单 / 问题面板 / 导入对话框），经
+ * 拖拽指示线 / 预览弹层 / 检查器表单 / 问题面板 / 导入对话框 / 帮助弹窗），经
  * `registerStyleBlock('sketches', …)` 追加进 kernel 那个唯一的样式标签。
  *
  * 纪律（INV-4 / D22 / D27）：
@@ -116,6 +116,49 @@ const SKETCHES_STYLES = `
 .vibe-sk-dialog-title { margin: 0; font-size: 15px; font-weight: 500; line-height: 22px; }
 .vibe-sk-dialog-body { color: var(--dsw-alias-label-secondary, #cfd3d6); font-size: 12px; line-height: 18px; }
 .vibe-sk-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+
+/* ---------- 帮助弹窗（51 个组件的中文名 + 用处） ---------- */
+.vibe-sk-help { width: min(900px, 100%); }
+.vibe-sk-help-body {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+.vibe-sk-help-group { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.vibe-sk-help-group-title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.vibe-sk-help-table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 18px; }
+.vibe-sk-help-table th {
+  padding: 4px 8px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+.vibe-sk-help-table td {
+  padding: 5px 8px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
+  vertical-align: top;
+}
+.vibe-sk-help-role {
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-family: var(--dsh-font-family-code-default, "SF Mono", "JetBrains Mono", Menlo, monospace);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.vibe-sk-help-name { color: var(--dsw-alias-label-primary, #f9fafb); white-space: nowrap; }
+.vibe-sk-help-use { color: var(--dsw-alias-label-secondary, #cfd3d6); }
 
 /* ================= 编辑器页壳 ================= */
 .vibe-sk-editor {

@@ -9,16 +9,7 @@
  * 不在这里做 DOM 测量、不写坐标：落点 / 插入线全由画布负责。
  */
 
-/** 词表分组的中文名（仅展示；分组键仍取契约 SKETCH_ROLES 的键）。 */
-const SKETCH_PALETTE_GROUP_LABELS = {
-  layout: '布局',
-  nav: '导航',
-  text: '文本',
-  data: '数据',
-  form: '表单',
-  action: '操作',
-  feedback: '反馈',
-}
+/** 分组中文名由 constants 的 SKETCH_GROUP_LABELS 提供（与帮助弹窗共用同一份展示文案）。 */
 
 /**
  * 兜底新增的宿主：选中元素能装 children → 它；否则它的父容器；都没有 → 画面 root。
@@ -100,7 +91,7 @@ function SketchPalette(props) {
   return h('div', { className: 'vibe-sk-palette', 'data-vibe-sk-palette': '' },
     disabled ? h('div', { className: 'vibe-sk-sec-hint' }, '预览模式 / 未打开草图：切回「编辑」才能拖组件。') : null,
     groups.map((group) => h('div', { key: asString(group.group), className: 'vibe-sk-pal-group' },
-      h('div', { className: 'vibe-sk-pal-group-title' }, (SKETCH_PALETTE_GROUP_LABELS[group.group] || asString(group.group)) + ' · ' + asString(group.group)),
+      h('div', { className: 'vibe-sk-pal-group-title' }, (SKETCH_GROUP_LABELS[group.group] || asString(group.group)) + ' · ' + asString(group.group)),
       h('div', { className: 'vibe-sk-chips' }, (Array.isArray(group.roles) ? group.roles : []).map((role) => h('span', {
         key: asString(role),
         className: 'vibe-sk-chip',

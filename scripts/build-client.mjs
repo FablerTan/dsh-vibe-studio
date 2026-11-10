@@ -89,6 +89,7 @@ export const SOURCES = [
   'capabilities/sketches/view/sketch-palette.js',
   'capabilities/sketches/view/sketch-screens.js',
   'capabilities/sketches/view/sketch-inspector.js',
+  'capabilities/sketches/view/sketch-help.js',
   'capabilities/sketches/view/sketch-panel.js',
   'capabilities/sketches/pages.js',
   // 组合根：座位注册 + 面板外壳（能力导航 + 页面渲染交给注册表）
