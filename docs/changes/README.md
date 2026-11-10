@@ -12,7 +12,7 @@
 
 ## 当前状态
 
-当前 **v0.28.0：补齐差异移入设置页（R-28 修正 2）、工作台去掉页内 tab（R-28 修正）、项目工作台（R-28）、任务独立左栏入口（R-27）、主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）、最近项目回退发现（R-15）、
+当前 **v0.29.0：界面示意图（R-37，v0.29.0）、补齐差异移入设置页（R-28 修正 2）、工作台去掉页内 tab（R-28 修正）、项目工作台（R-28）、任务独立左栏入口（R-27）、主页看板（R-8）、创建子页（R-9）、纳管子页（R-10）、最近项目回退发现（R-15）、
 多模板与 Obsidian 模板（R-3）、skills 选择 / 复制（R-4）、projectParent 配置入口（R-16）、
 面板 UI 统一为 DSH 风格（R-17）、主页标题改为 Vibe Studio（R-18）、主页副标题改为 vibe coding 项目（R-19）、
 会话交接（R-11）、项目详情子页（R-12）、入口合并与面板左下角设置占位（R-20）、多能力内核接缝（R-21）、任务看板 P1（R-22）、任务看板布局修正（v0.16.1）、任务卡拖拽改状态（v0.16.2）与任务自动派单 / 复核回流（R-26）、按项目分配 MCP（R-34）、待办改为任务投影（R-35，v0.27.0）、待办行内动作（R-36，v0.28.0）均已落地**；
@@ -217,6 +217,7 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0035](0035-todo-task-projection.md) | 工作台「待办」改为任务投影（单一事实源 = 任务库，`R-35`） | **done**（2026-11-06 用户原话「工作台的待办是任务工具的延伸，而不是并列」→ 计划模式给出 A / B / C 三条路径，用户拍板 A + 三项：①决策 / 差异不进待办 ②加副标题 ③保留 review / ready；实施 **v0.27.0**：host `buildProjectTodos({ taskList })` 只产任务、`counts` 收窄为 todo / review / ready、`todosOf(target)` 不再吃 status / plan；client `normalizeProjectTodos` 只认 `kind:'task'`（旧 host 多给的 decision / diff 丢弃）、空态与 badge 改「本项目任务」口径、新增 `.vibe-ws-block-sub` 副标题；host 137 / client 184 项断言，`pnpm check` 全绿；实机需重启该 profile 的 GUI（host 读面形状收窄）） |
 | [0036](0036-workspace-task-actions.md) | 工作台待办行内动作：改任务内容 + 转就绪（`R-36`） | **done**（2026-11-06 用户「A，按推荐来」→ 路径 A + §6 六项默认值：待办条目增量 `revision` + 组合根注入 readTodo / saveTodo / moveTodo；行内编辑标题 / 正文（只提交变化字段）+ 转就绪二次确认后走 tasks move；409 统一「已刷新且草稿不合并」；实施 **v0.28.0**，host 138 / client 190 项断言，`pnpm check` 全绿；实机需重启该 profile 的 GUI） |
 | [0037](0037-ui-sketch-editor.md) | 界面示意图（ui-sketch 编辑器 + 只读渲染，`R-37`） | **done**（2026-11-10 用户「A」→ 路径 A 两段式：A1 抽 `sketch-core` + standalone 编辑器验手感（不碰 `src/`，验收后删除）；用户「其余按默认」批准 INV-5 新例外 + D40 与 §9 八项默认值；随后「可以，暂时没什么问题，先按当前的方案开工」→ A2 落 **v0.29.0**：`sketches` capability（host 3 条 canonical 路由 + 项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限；client 契约 + 投影 + 编辑 + 差异 + 编辑会话 + 画布 / 调色板 / 画面栏 / 检查器 / 页壳）、D38 功能级工作台二级页、拖动期间屏蔽文字选中；host 151 / client 204 项断言，`pnpm check` 全绿；格式文档见 [sketches.md](../sketches.md)） |
+| [0038](0038-project-sketch-skill.md) | 界面示意图技能 `project-sketch`（内容资产，`R-38`） | **draft**（2026-11-10 用户提出「为界面示意图加一个技能，介绍 JSON 内容与如何与用户协作」；待选路：A 资产技能（推荐）/ B 单文件技能 / C 资产技能 + 校验工具 / D 仅本仓工作技能） |
 > 索引只登记提案，不登记 [模板](template.md)。
 
 ## 状态机
