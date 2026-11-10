@@ -4,8 +4,9 @@
 > 数据是主体（一份结构化 JSON + 一个压缩树文本），渲染只是其中一种只读视图；**不生成 CSS / 前端代码**。
 >
 > 本目录是计划模式（[`vibe-studio-plan`](../../../.agents/skills/vibe-studio-plan/SKILL.md)）下的一次性验证物：
-> 没有改动 `src/` / `lib/` / 装配面。验收通过后再登记 `R-<n>` + 提案，决定是否落成插件能力；
-> 未通过就直接删掉本目录。
+> 没有改动 `src/` / `lib/` / 装配面。格式验证已完成 → 已登记 [R-37](../../roadmap.md) 与
+> [提案 0037](../../changes/0037-ui-sketch-editor.md)（**approved**，路径 A）；现在处于 **A1**
+> （抽契约内核 + standalone 编辑器验拖拽手感），A2 落 `sketches` capability 待开工；A1 验收后本目录删除。
 
 ## 1. 文件清单
 
@@ -13,9 +14,11 @@
 |---|---|
 | [`workbench.sketch.json`](workbench.sketch.json) | 手写样例：工作台 + 下拉菜单，覆盖 6 种画面类型（window / popover / panel / modal / page / state） |
 | [`workbench.sketch.tree.txt`](workbench.sketch.tree.txt) | 同一份数据的**压缩树**（贴给任意前端 AI 的文本版，由校验器 `--tree` 生成） |
-| [`validate.mjs`](validate.mjs) | 校验器：受控词表 / 嵌套 / kebab id / 动作目标 / 孤立画面报警 + 压缩树输出 + `--self-test` 自测 |
-| [`render.html`](render.html) | 只读渲染器：把布局意图换算成坐标，支持点击弹层 / 跳转 / 状态变体 / 元素说明 |
-| [`screens/`](screens/) | 渲染结果截图（工作台 / 下拉浮层 / 设置面板 / 确认框 / 空态 / 创建页 / 压缩树视图） |
+| [`sketch-core.mjs`](sketch-core.mjs) | **契约内核**（纯函数、零依赖、无 DOM）：受控词表 / 校验规则 / 压缩树 / 布局投影 / 尺寸档位；`validate.mjs` 与 `editor.html` 共用这一份（A2 迁移进 `sketches` capability 的 model 层） |
+| [`validate.mjs`](validate.mjs) | 校验器 CLI：`validate` / `--tree` / `--self-test`（规则全部来自 `sketch-core.mjs`） |
+| [`editor.html`](editor.html) | **A1 编辑器**：打开 AI 产出的 JSON → 意图受限画布（拖拽重排 / 换容器 / 尺寸档位 / 字段编辑）→ 导出 JSON + 压缩树；含预览模式 |
+| [`render.html`](render.html) | v0 只读渲染器（保留作对照；A1 起编辑器内含预览，A2 统一用 `sketch-core` 投影） |
+| [`screens/`](screens/) | 截图：工作台 / 下拉浮层 / 设置面板 / 确认框 / 空态 / 创建页 / 压缩树视图 / A1 编辑器（编辑 / 拖拽 / 预览） |
 | [`cold-read/`](cold-read/) | **冷读实验**：把 JSON + 压缩树交给一个不了解本项目的 AI，让它自己写页面；`index.html` 是它的产物（一次性快照，生成于样例最后两处数据修正前，只作证据用，不是数据源） |
 
 ## 2. 怎么跑
@@ -33,15 +36,50 @@ node validate.mjs --tree
 #    动作目标不存在 / state 缺 target / popover 锚点不存在 / 元素缺 hint」都会报警
 node validate.mjs --self-test
 
-# 4) 只读视图（file:// 下也可用文件选择框载入 JSON；建议起静态服务）
+# 4) 起静态服务，打开两个页面（editor.html 是 ES module，必须走 HTTP，file:// 不行）
 python3 -m http.server 8731
-# http://127.0.0.1:8731/render.html
+# 只读视图（v0 对照）： http://127.0.0.1:8731/render.html
+# A1 编辑器（验手感）：   http://127.0.0.1:8731/editor.html
 ```
 
-渲染器只有「示意图 / 压缩树 / JSON」三个视图，没有任何写操作；左上角是画面列表，右上角是风格锚点，
-悬停任一元素会在右栏显示它的 `id` / `role` / `label` / `hint` / 布局意图 / 数据 / 状态 / 动作。
+渲染器只有「示意图 / 压缩树 / JSON」三个视图，没有任何写操作；悬停任一元素在右栏看 `id / role / label /
+hint / 布局意图 / 数据 / 状态 / 动作`。编辑器的用法见 §3。
 
-## 3. 格式契约（v0）
+## 3. A1 编辑器（意图受限画布）
+
+> 2026-11-10 用户「A」+「其余按默认」= 路径 A 的 A1 阶段。**仍不碰 `src/`**；保存到项目目录 / host 路由属于 A2。
+
+```
+┌ 顶栏：编辑 / 预览 ┬ 撤销 / 重做 ┬ 校验徽标 ┬ 打开 JSON ┬ 保存(A2，禁用) ┬ 复制压缩树 ┬ 导出 JSON ┐
+├ 左栏：画面（六型 / entry）· 元素树 · 组件库（拖进画布）
+├ 中间：投影画布（选中 → 右边缘尺寸手柄；拖放 → 插入线）· 底部问题面板（错误 / 警告 / 孤立画面）
+└ 右栏：元素语义 id / role / label / hint / emphasis / size / flow / align / place /
+        data(fields + sample) / states(empty…disabled) / actions(trigger→do→target)；未选中时是画面字段
+```
+
+**拖拽写入的只有意图，没有坐标**（无头浏览器断言结果）：
+
+| 手势 | 落库的意图 | 断言（在样例上实测） |
+|---|---|---|
+| 同容器拖到兄弟之间 | `children` 顺序变化 | 设置按钮拖到刷新前 → `[btn-settings, btn-refresh, btn-new]` |
+| 拖到另一容器 | `reparent` | 删除项目… → 待办区：`sidebar` 少一个、`content` 末尾多一个 |
+| 拖组件库 chip 进容器 | 新建元素 + 插入位置 | `list` chip → `content` 新增 `list-01`（自带默认 data） |
+| 拖元素右边缘 | 吸附 `layout.size` 档位 | 拖宽 → `{size:'xl'}`；撤销回 `null`，重做再回 `{size:'xl'}` |
+
+导出 JSON 里**没有任何 `x/y/left/top` 坐标键**（脚本断言 0 个）。预览模式点「全部项目 ▾」→ 浮层按
+`anchor + placement` 贴在按钮右下角（Esc 关闭）；`trigger:submit` 动作同样生效。
+
+![编辑态：选中设置按钮，右栏改语义，右边缘出现尺寸手柄](screens/editor-edit.png)
+![拖拽中：ghost + 蓝色插入线（落点是待办主区）](screens/editor-drag.png)
+![预览态：筛选浮层按 anchor 贴住按钮](screens/editor-preview.png)
+
+**A1 已知限制（原型内，A2 处理）**
+
+- 不能保存到项目目录（「保存（A2）」按钮置灰）；导出 = 下载 JSON / 复制压缩树。
+- 新建画面用 `prompt()`（占位交互）；state 画面显示 target 的树但不能直接拖（改 target 或在右栏改 applyTo）。
+- 拖拽只作用于当前画面；跨画面移动 = 手动复制。没有 diff 审阅（A2 才接 `baseDigest` / `SKETCH_STALE`）。
+
+## 4. 格式契约（v0）
 
 ### 3.1 顶层
 
@@ -136,7 +174,7 @@ python3 -m http.server 8731
 | feedback | empty-state, alert, toast, tooltip, skeleton |
 
 词表是**封闭**的：未知 role = 错误。样例只用了其中一个最小集，正式工具冻结词表前需要收敛
-（见 §6）。注意 `caption` 是「小标题 / 字段名文本」，不要和元素的 `label` 字段混淆。
+（见 §7）。注意 `caption` 是「小标题 / 字段名文本」，不要和元素的 `label` 字段混淆。
 
 ### 3.5 压缩树怎么读
 
@@ -149,7 +187,7 @@ hint=一句人话；act=触发→动作(目标画面，close 的目标 = 关闭�
 每行 = 一个元素；画面行 = `[type] id "title" size=…`（popover 带 `anchor/placement`，state 带
 `target/state/applyTo`）；`data=…` 带字段名与一条样例；`states={…}` 列出该元素预留的状态文案。
 
-## 4. 校验规则（`validate.mjs`）
+## 5. 校验规则（`validate.mjs`）
 
 - 顶层：`format` 必须是 `ui-sketch/v0`；`name` kebab-case；`entry` 必填且存在；`style` 四件套齐全（reference 缺省报警）。
 - 画面：id kebab-case 且唯一；type 六选一；`title` 必填；`intent` 建议填写；
@@ -165,7 +203,7 @@ hint=一句人话；act=触发→动作(目标画面，close 的目标 = 关闭�
 
 自测 `--self-test` 会在 baseline 上定向破坏上述规则，逐条确认告警真的触发（8 项全绿）。
 
-## 5. 验收对照
+## 6. 验收对照
 
 | 验收项 | 怎么验 | 结果 |
 |---|---|---|
@@ -179,6 +217,9 @@ hint=一句人话；act=触发→动作(目标画面，close 的目标 = 关闭�
 | 约束：不做像素级还原 | 档位 ≠ 像素；相同 JSON 用两套渲染实现也能得到结构一致的页面 | 通过 |
 | 约束：嵌套 / kebab / 孤立报警 | `node validate.mjs --self-test` | 8/8 通过 |
 | 「贴给任意前端 AI」 | 冷读实验：只给 `workbench.sketch.json` + `workbench.sketch.tree.txt`，让独立 AI 写单文件页面 → [`cold-read/index.html`](cold-read/index.html)（截图 [`cold-read/cold-read-render.png`](cold-read/cold-read-render.png)） | 结构基本一致 |
+| **A1 打开 AI 产出的 JSON 改** | `editor.html` → 打开 JSON（文件 / 粘贴 / 拖入）→ 画布还原同结构；左栏树可点选，右栏可改语义 | 通过 |
+| **A1 拖拽 → 意图（无坐标）** | 四类手势（重排 / 换容器 / 拖组件 / 改档位）+ 导出 JSON 断言 0 个坐标键 | 通过（脚本断言 + 截图） |
+| **A1 预览闭环** | 切「预览」→ 点筛选弹层 → Esc 关闭；`submit` 动作照常 | 通过 |
 
 ### 冷读实验结论（最有价值的部分）
 
@@ -195,7 +236,7 @@ Esc 关闭、设置面板、删除确认）。它同时暴露了这些**真实�
 它自己提出的两点（`style.sizes` 像素映射、`align` 改名 `justify`）**没有采纳**：前者违背「不做像素级还原」，
 后者是命名口味问题，图例已足够消除歧义。
 
-## 6. 已知取舍 / 待决问题（交给验收拍板）
+## 7. 已知取舍 / 待决问题（交给验收拍板）
 
 1. **词表收敛**：51 个 role 里样例只用了 26 个；正式版建议区分「v0 必用最小集」与「扩展集」。
 2. **角色化 caption 与 label**：`caption` 词条与 `label` 字段仍然容易混，是否改名为 `field-label` 待定。
@@ -204,5 +245,11 @@ Esc 关闭、设置面板、删除确认）。它同时暴露了这些**真实�
 4. **默认值表达**：开关默认开/关、输入框默认值、当前项高亮的数据来源（`list` 首行默认高亮）还没有字段。
 5. **分组 / 栅格**：`flow` 只有 row / column，`between` 之外没有网格；三栏以上布局会退化成嵌套 row。
 6. **压缩树的信息量**：`note`（动作的人话说明）与 `states.hint` 只在 JSON 里，树不打印；要不要补，看 AI 复现质量。
-7. **渲染器 vs 正式工具**：本目录的 `render.html` 只是验证「意图→坐标」可行，不是交付物；正式落地必须走
-   `R-<n>` + 提案（至少 2 条路径），不能把本原型直接搬进 `src/`。
+7. **渲染器 vs 正式工具**：`render.html` 只是 v0 对照，不是交付物；A1 编辑器也只是验手感的一次性原型。
+   正式落地走 [R-37](../../roadmap.md) / [提案 0037](../../changes/0037-ui-sketch-editor.md)（路径 A 已批准），
+   A2 才把 `sketch-core` + 投影搬进 `sketches` capability。
+8. **A1 手感问题（请你验收时重点看）**：拖拽跨两个 `column` 容器的判定是否符合直觉？右边缘尺寸吸附的阈值
+   （16% / 30% / 48% / 72%）是否太粗？组件库拖入后默认 `label/hint` 是否够用？没有键盘替代路径是否可接受？
+9. **新建画面 / 重命名仍用 `prompt()`**：A2 会换成面板内表单；A1 只验证「拖放 + 改字段 + 导出」这条主线。
+10. **A2 才有的东西**：保存到 `.vibe-studio/sketch/`（`baseDigest` + `SKETCH_STALE`）、AI 改文件后的
+    diff 审阅、跨画面复制、`sketches` capability 与工作台入口。

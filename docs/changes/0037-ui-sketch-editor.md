@@ -1,7 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-11-10
-approved:              # 用户选路后填写
+approved: 2026-11-10     # 用户「A」→ 路径 A（两段式：A1 原型验手感 → A2 落能力）
 scope: src/host/capabilities/sketches, src/client/capabilities/sketches, src/client/app.js, scripts
 requires: R-37
 issue: 需要一个「界面示意图」工具：把用户意图结构化成 ui-sketch 文档，交给 AI 生成前端；编辑器作为用户与 AI 之间的桥，先打开 AI 产出的 JSON 再改
@@ -225,9 +225,18 @@ src/client/capabilities/sketches/
 
 ## 13. 拍板与实施记录
 
-- [ ] 选哪条实现路径（建议 **A**：先 A1 原型验手感，再 A2 落能力；B 一步到位 / C 先只读核对）
-- [ ] 是否批准 **INV-5 新例外**（仅 `.vibe-studio/sketch/**`，仅用户点保存时写）与 **D40** 决策
-- [ ] §9 八项默认值是否照单接受（尤其 1 / 3 / 5）
-- [ ] A1 原型放 `docs/prototypes/ui-sketch/` 并在验收后删除，是否同意
+- [x] 选哪条实现路径（建议 **A**：先 A1 原型验手感，再 A2 落能力；B 一步到位 / C 先只读核对）—— 2026-11-10 用户「A」，**只批 A1**
+- [x] 是否批准 **INV-5 新例外**（仅 `.vibe-studio/sketch/**`，仅用户点保存时写）与 **D40** 决策 —— 2026-11-10 用户「其余按默认」，已在 mainline 落 INV-5 例外 + D40
+- [x] §9 八项默认值是否照单接受（尤其 1 / 3 / 5）—— 2026-11-10 用户「其余按默认」，八项全部接受
+- [x] A1 原型放 `docs/prototypes/ui-sketch/` 并在验收后删除 —— 同意（2026-11-10「其余按默认」）
 
-**实施记录**：（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**实施记录**：
+
+- **A1（2026-11-10，已交付 / 待用户验手感）**：抽 `docs/prototypes/ui-sketch/sketch-core.mjs`（受控词表 / 校验 /
+  压缩树 / 布局投影 / 尺寸档位，纯函数零依赖），`validate.mjs` 改为薄 CLI（119 行，仍 0 error / 0 warning、自测 8/8）；
+  新增 standalone 编辑器 `editor.html`（打开 JSON → 意图受限画布 → 导出 + 预览）。无头浏览器断言：同容器重排
+  （btn-settings → refresh 前）、换容器（删除项目… → 待办区）、组件库拖入（list → content，新增 `list-01`）、
+  右边缘尺寸吸附（`{size:'xl'}`，撤销回 `null`、重做回原值）、预览点筛选弹层 + Esc 关闭；导出 JSON 0 个坐标键。
+  与提案的偏差：尺寸改为「选中后右边缘手柄」（不是任意边缘）；`align` 不做拖拽吸附、改为右栏下拉（A1 简化，A2 评估）。
+  仍不碰 `src/`、不占版本号。
+- **A2（待批）**：需用户批准 INV-5 新例外（仅 `.vibe-studio/sketch/**`）+ D40，才落 `sketches` capability。
