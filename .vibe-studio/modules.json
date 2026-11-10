@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 22,
-  "updatedAt": "2026-11-06T17:32:57+08:00",
+  "revision": 23,
+  "updatedAt": "2026-11-10T15:38:47+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1151,7 +1151,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.31.0"
     },
     {
       "id": "project-mcp",
@@ -1594,7 +1594,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改界面示意图的页面外观 / 拖拽手感 / 检查器字段 / 预览弹层 / 问题面板时",
+      "whenToUse": "要改界面示意图的页面外观 / 拖拽手感 / 检查器字段 / 预览弹层 / 问题面板 / 帮助弹窗时",
       "entry": "src/client/capabilities/sketches/view/sketch-panel.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -1610,9 +1610,10 @@
         "SketchCanvas",
         "SketchPalette",
         "SketchScreenRail",
-        "SketchInspector"
+        "SketchInspector",
+        "SketchHelpDialog"
       ],
-      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none",
+      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none；帮助弹窗只读展示 51 个 role 的中文名 / 用处（role 词表仍在 sketch-contract，不复制规则）",
       "constraints": [
         "INV-4",
         "D22",
@@ -1623,9 +1624,11 @@
         "画布",
         "拖拽",
         "检查器",
-        "预览"
+        "预览",
+        "组件帮助",
+        "中文名"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.31.0"
     },
     {
       "id": "sketches-client-pages",
@@ -1645,7 +1648,7 @@
         "client-capability-registry",
         "sketch-editor-views"
       ],
-      "guard": "页面壳只做 page id → 渲染映射；能力 id 与 host 同名，panel = vibe-studio（不占左栏座位）",
+      "guard": "页面壳只做 page id → 渲染映射；能力 id 与 host 同名，panel = vibe-studio（不占左栏座位）；v0.31.0 起 7 组中文名（SKETCH_GROUP_LABELS）在 constants，组件库与帮助弹窗共用",
       "constraints": [
         "D38"
       ],
@@ -1654,7 +1657,7 @@
         "能力注册",
         "二级页"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.31.0"
     }
   ]
 }
