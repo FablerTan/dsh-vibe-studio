@@ -5,24 +5,18 @@
  * patch 只含意图（op + 目标 + 顺序 / 档位 / 字段名），**不含任何坐标 / 像素字段**；
  * ViewModel 把 patch 压进撤销栈，探针据此断言「拖拽只产生意图」。
  *
- * 允许的写入（提案 0037 §8.2）：
- *   - 同容器重排：children 数组下标变化；
- *   - 换容器：改父元素（不允许把节点拖进自己的子树、不允许拖到非容器 role 上）；
- *   - 尺寸档位：layout.size（xs/sm/md/lg/xl/fit/grow）；
- *   - 对齐：layout.align（start/center/end/between）；
- *   - 语义字段：label / hint / emphasis / selected / role / data / states / actions。
+ * v2（R-40）允许的写入：
+ *   - 同容器重排 / 换容器（只能落到 hstack / vstack / zstack）；
+ *   - 插入元素：`{ type, variant, role }`，默认文案 / 默认数据来自 model/sketch-elements.js；
+ *   - 插入常用组合：`{ preset }`，一次插入一棵小树（id 统一换成本屏唯一 id）；
+ *   - 尺寸档位：layout.size（xs / sm / md / lg / fit）；
+ *   - 语义字段：label / hint / emphasis / selected / role / variant / layout / data / states / actions。
  * 纯函数：不碰 React / DOM / 网络。
  */
 
-/** 可以作为容器接收子元素的 role（其余 role 的 children 不参与渲染，禁止落子）。 */
-const SKETCH_CONTAINER_ROLES = new Set([
-  'frame', 'sidebar', 'main', 'header', 'footer', 'toolbar', 'section',
-  'menu', 'nav', 'tabs', 'form', 'cards', 'card',
-])
-
-/** 角色是否允许 children。 */
-function sketchCanContain(role) {
-  return SKETCH_CONTAINER_ROLES.has(role)
+/** 原语是否允许 children（注册表是唯一来源）。 */
+function sketchCanContain(type) {
+  return sketchCanContainType(type)
 }
 
 /** 按 id 取画面。 */
@@ -36,13 +30,6 @@ function editSketchDoc(doc, mutate) {
   const next = cloneSketchDoc(doc)
   mutate(next)
   return next
-}
-
-/** 某画面里是否存在该元素。 */
-function sketchHasElement(doc, screenId, elId) {
-  const screen = sketchScreenOf(doc, screenId)
-  if (!screen || !screen.root) return false
-  return findElementById(screen.root, elId) !== null
 }
 
 /**
@@ -63,7 +50,7 @@ function moveSketchNode(doc, input) {
   if (!from || !el) return { document: doc, patch: null, reason: 'ELEMENT_NOT_FOUND' }
   const hostEl = hostElId === '' || hostElId === screen.root.id ? screen.root : findElementById(screen.root, hostElId)
   if (!hostEl) return { document: doc, patch: null, reason: 'HOST_NOT_FOUND' }
-  if (!sketchCanContain(hostEl.role)) return { document: doc, patch: null, reason: 'HOST_NOT_CONTAINER' }
+  if (!sketchCanContain(hostEl.type)) return { document: doc, patch: null, reason: 'HOST_NOT_CONTAINER' }
   // 不允许把节点拖进自己的子树（否则整棵子树从文档里消失）。
   if (hostEl.id === el.id || findElementById(el, hostEl.id) !== null) {
     return { document: doc, patch: null, reason: 'DROP_INTO_SELF' }
@@ -90,24 +77,56 @@ function moveSketchNode(doc, input) {
   }
 }
 
+/** 插入时的 id 前缀：有变体用变体脸（button-01），否则用原语（vstack-01）。 */
+function sketchIdPrefixOf(element) {
+  const face = sketchFaceOf(element)
+  return face !== null && face !== '' ? face : String(element.type || 'element')
+}
+
+/**
+ * 把模板小树物化进屏幕：给每个节点分配本屏唯一 id（模板里的 id 只是占位）。
+ * @returns {object} 分配好 id 的新树
+ */
+function materializeSketchTree(screen, template, taken) {
+  const used = taken instanceof Set ? taken : new Set(screen && screen.root ? flattenElements(screen.root).map((el) => el.id) : [])
+  const walk = (source) => {
+    const node = JSON.parse(JSON.stringify(source))
+    const prefix = sketchIdPrefixOf(node)
+    let n = 1
+    let id = prefix + '-' + String(n).padStart(2, '0')
+    while (used.has(id)) {
+      n += 1
+      id = prefix + '-' + String(n).padStart(2, '0')
+    }
+    used.add(id)
+    node.id = id
+    if (Array.isArray(node.children)) node.children = node.children.map((child) => walk(child))
+    return node
+  }
+  return walk(template)
+}
+
 /**
  * 往容器里插入一个新元素（组件库拖入 / 点选新增）。
+ * @param {{ screenId: string, hostElId?: string, index?: number, type: string, variant?: string, role?: string }} input
  * @returns {{ document: object, patch: object | null, element: object | null, reason: string }}
  */
 function insertSketchNode(doc, input) {
   const settings = isSketchObject(input) ? input : {}
   const screenId = String(settings.screenId || '')
   const hostElId = String(settings.hostElId || '')
-  const role = String(settings.role || '')
+  const type = String(settings.type || '')
+  const variant = typeof settings.variant === 'string' ? settings.variant : ''
   const index = Number.isInteger(settings.index) ? settings.index : 0
   const screen = sketchScreenOf(doc, screenId)
   if (!screen || !screen.root) return { document: doc, patch: null, element: null, reason: 'SCREEN_NOT_FOUND' }
-  if (!SKETCH_ROLE_SET.has(role)) return { document: doc, patch: null, element: null, reason: 'ROLE_NOT_ALLOWED' }
+  if (sketchPrimitiveOf(type) === null) return { document: doc, patch: null, element: null, reason: 'TYPE_NOT_ALLOWED' }
   const hostEl = hostElId === '' || hostElId === screen.root.id ? screen.root : findElementById(screen.root, hostElId)
   if (!hostEl) return { document: doc, patch: null, element: null, reason: 'HOST_NOT_FOUND' }
-  if (!sketchCanContain(hostEl.role)) return { document: doc, patch: null, element: null, reason: 'HOST_NOT_CONTAINER' }
-  const id = uniqueElementId(screen, role)
-  const element = defaultElement(role, id)
+  if (!sketchCanContain(hostEl.type)) return { document: doc, patch: null, element: null, reason: 'HOST_NOT_CONTAINER' }
+  const id = uniqueElementId(screen, patchPrefixOf(type, variant))
+  const element = sketchDefaultElement(type, variant, id, settings.role)
+  if (element === null) return { document: doc, patch: null, element: null, reason: 'TYPE_NOT_ALLOWED' }
   const document = editSketchDoc(doc, (draft) => {
     const draftScreen = sketchScreenOf(draft, screenId)
     const draftHost = hostElId === '' || hostElId === draftScreen.root.id
@@ -119,7 +138,51 @@ function insertSketchNode(doc, input) {
   })
   return {
     document,
-    patch: { op: 'insert', screenId, elId: id, role, hostElId: hostEl.id === screen.root.id ? '' : hostEl.id, index },
+    patch: { op: 'insert', screenId, elId: id, type, variant: element.variant === undefined ? '' : element.variant, role: element.role === undefined ? '' : element.role, hostElId: hostEl.id === screen.root.id ? '' : hostEl.id, index },
+    element,
+    reason: '',
+  }
+}
+
+/** 插入时的默认 id 前缀（与 uniqueElementId 的清理口径一致）。 */
+function patchPrefixOf(type, variant) {
+  const primitive = sketchPrimitiveOf(type)
+  const variants = primitive !== null ? primitive.variants : {}
+  const descriptor = variant !== '' && Object.prototype.hasOwnProperty.call(variants, variant) ? variants[variant] : null
+  return descriptor !== null && typeof descriptor.face === 'string' ? descriptor.face : String(type || 'element')
+}
+
+/**
+ * 插入一棵常用组合（预设）：整棵小树一次落进容器，id 全部分配为本屏唯一。
+ * @param {{ screenId: string, hostElId?: string, index?: number, preset: string }} input
+ * @returns {{ document: object, patch: object | null, element: object | null, reason: string }}
+ */
+function insertSketchPreset(doc, input) {
+  const settings = isSketchObject(input) ? input : {}
+  const screenId = String(settings.screenId || '')
+  const hostElId = String(settings.hostElId || '')
+  const preset = String(settings.preset || '')
+  const index = Number.isInteger(settings.index) ? settings.index : 0
+  const screen = sketchScreenOf(doc, screenId)
+  if (!screen || !screen.root) return { document: doc, patch: null, element: null, reason: 'SCREEN_NOT_FOUND' }
+  const template = sketchPresetTemplate(preset)
+  if (template === null) return { document: doc, patch: null, element: null, reason: 'PRESET_NOT_ALLOWED' }
+  const hostEl = hostElId === '' || hostElId === screen.root.id ? screen.root : findElementById(screen.root, hostElId)
+  if (!hostEl) return { document: doc, patch: null, element: null, reason: 'HOST_NOT_FOUND' }
+  if (!sketchCanContain(hostEl.type)) return { document: doc, patch: null, element: null, reason: 'HOST_NOT_CONTAINER' }
+  const element = materializeSketchTree(screen, template)
+  const document = editSketchDoc(doc, (draft) => {
+    const draftScreen = sketchScreenOf(draft, screenId)
+    const draftHost = hostElId === '' || hostElId === draftScreen.root.id
+      ? draftScreen.root
+      : findElementById(draftScreen.root, hostElId)
+    draftHost.children = Array.isArray(draftHost.children) ? draftHost.children : []
+    const at = Math.max(0, Math.min(index, draftHost.children.length))
+    draftHost.children.splice(at, 0, element)
+  })
+  return {
+    document,
+    patch: { op: 'insert-preset', screenId, preset, elId: element.id, hostElId: hostEl.id === screen.root.id ? '' : hostEl.id, index },
     element,
     reason: '',
   }
@@ -144,7 +207,7 @@ function removeSketchNode(doc, input) {
 
 /**
  * 批量改元素字段（右栏 inspector 的唯一写入口）。
- * fields 只允许语义字段：label / hint / emphasis / selected / role / data / states / actions / layout。
+ * fields 只允许语义字段：label / hint / emphasis / selected / type / variant / role / layout / data / states / actions。
  * @returns {{ document: object, patch: object | null, reason: string }}
  */
 function setSketchNodeFields(doc, input) {
@@ -175,7 +238,7 @@ function setSketchSizeTier(doc, input) {
   const screenId = String(settings.screenId || '')
   const elId = String(settings.elId || '')
   const size = String(settings.size || '')
-  if (!SKETCH_SIZES.includes(size)) return { document: doc, patch: null, reason: 'SIZE_NOT_ALLOWED' }
+  if (!SKETCH_ELEMENT_SIZES.includes(size)) return { document: doc, patch: null, reason: 'SIZE_NOT_ALLOWED' }
   const screen = sketchScreenOf(doc, screenId)
   if (!screen || !screen.root) return { document: doc, patch: null, reason: 'SCREEN_NOT_FOUND' }
   const el = findElementById(screen.root, elId)
@@ -186,25 +249,6 @@ function setSketchSizeTier(doc, input) {
     target.layout.size = size
   })
   return { document, patch: { op: 'size', screenId, elId, size }, reason: '' }
-}
-
-/** 改对齐（主轴）：右栏下拉 / 后续拖拽吸附共用。 */
-function setSketchAlign(doc, input) {
-  const settings = isSketchObject(input) ? input : {}
-  const screenId = String(settings.screenId || '')
-  const elId = String(settings.elId || '')
-  const align = String(settings.align || '')
-  if (!SKETCH_ALIGNS.includes(align)) return { document: doc, patch: null, reason: 'ALIGN_NOT_ALLOWED' }
-  const screen = sketchScreenOf(doc, screenId)
-  if (!screen || !screen.root) return { document: doc, patch: null, reason: 'SCREEN_NOT_FOUND' }
-  const el = findElementById(screen.root, elId)
-  if (!el) return { document: doc, patch: null, reason: 'ELEMENT_NOT_FOUND' }
-  const document = editSketchDoc(doc, (draft) => {
-    const target = findElementById(sketchScreenOf(draft, screenId).root, elId)
-    target.layout = isSketchObject(target.layout) ? target.layout : {}
-    target.layout.align = align
-  })
-  return { document, patch: { op: 'align', screenId, elId, align }, reason: '' }
 }
 
 /** 改元素 id（kebab 校验由调用方给提示，这里只拒绝非法值）。 */
@@ -274,7 +318,7 @@ function addSketchScreen(doc, input) {
     screen.state = 'empty'
     screen.applyTo = []
   } else {
-    screen.root = { id: 'root', role: 'frame', label: '', hint: '画面根容器：子元素按纵向排列' }
+    screen.root = { id: 'root', type: 'vstack', role: 'region', label: '', hint: '画面根容器：子元素按纵向排列' }
     if (type === 'popover') {
       screen.anchor = ''
       screen.placement = 'bottom-start'
@@ -308,7 +352,7 @@ function setSketchEntry(doc, screenId) {
   return { document, patch: { op: 'entry', screenId }, reason: '' }
 }
 
-/** 改顶层风格锚点（title / style.density / radius / accent / reference）。 */
+/** 改顶层风格锚点（title / name / style.density / radius / accent / reference）。 */
 function setSketchMeta(doc, fields) {
   const patchFields = isSketchObject(fields) ? fields : {}
   const names = Object.keys(patchFields)

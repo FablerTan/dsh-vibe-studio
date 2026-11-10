@@ -1,10 +1,10 @@
 ---
 name: project-sketch
-description: 维护项目内 .vibe-studio/sketch/<kebab>.json（ui-sketch/v1 界面示意图）：把界面意图写成结构化 JSON（受控角色 / 层级 / 真实文案 / 一句用途 / 动作 / 数据样例 / 状态），并与用 GUI 拖拽修正的用户协作——AI 改文件、用户点「检查更新」看差异；只写意图，不写坐标 / 像素 / 颜色 / CSS，也不生成前端代码。
+description: 维护项目内 .vibe-studio/sketch/<kebab>.json（ui-sketch/v2 界面示意图）：把界面意图写成结构化 JSON（11 个原语 type + variant、语义标签 role、层级、真实文案、一句用途、布局意图、动作、数据样例、状态），并与用 GUI 拖拽修正的用户协作——AI 改文件、用户点「检查更新」看差异；只写意图，不写坐标 / 像素 / 颜色 / CSS，也不生成前端代码。
 whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下这个界面 / 这里长什么样 / 把这屏交给 AI 实现」，或需要先读懂项目里既有 .vibe-studio/sketch/*.json 再做前端实现时。
 ---
 
-# 界面示意图（ui-sketch/v1）
+# 界面示意图（ui-sketch/v2）
 
 项目里的 `.vibe-studio/sketch/*.json` 是一份「给 AI 的前端意图文档」：用户和你在同一份 JSON 上协作，
 插件（dsh-vibe-studio 工作台 →「界面示意图」）把它渲染成可读的示意图，并提供一个只允许「意图」的编辑器。
@@ -13,6 +13,9 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 ```
 用户意图 --> sketch JSON（本技能维护） --> 只读示意图 / 拖拽编辑器 --> 压缩树贴进会话 --> 前端实现
 ```
+
+> **v2 硬切（v0.32.0 起）**：`format` 是 `ui-sketch/v2`，元素用 `type`（11 个原语）+ `variant`；
+> v1 文档不再被读取（编辑器会直接报「旧格式不再支持」）。不要按旧版的 51 个 role / flow / place 写。
 
 ## 1. 先找、再读、再动手
 
@@ -37,32 +40,66 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 
 ## 3. 硬规则（破一条，编辑器就会报错）
 
-- `format` 必须是 `ui-sketch/v1`；`name` 是 kebab-case 且等于文件名；`entry` 必须指向真实画面。
+- `format` 必须是 `ui-sketch/v2`；`name` 是 kebab-case 且等于文件名；`entry` 必须指向真实画面。
 - 画面 `type` 只能是 `window | panel | modal | popover | page | state`；画面 id 全文档唯一，元素 id 画面内唯一。
-- `role` 只能取受控词表（7 组 51 项，见 format.md §4）；词表外一律报错。
-- 层级只能用 `children` 嵌套；**不写 x / y / 宽高 / 颜色 / 样式**（这些字段不存在）。
-- `layout` 只写 `flow`（row | column）、`align`（start | center | end | between）、`size`（档位：xs…xl / fit / grow）、`place`（header / footer / left / right / main / aside / center / overlay）；**画面 root 不写 `size`**。
+- 元素必须写 **`type`**（11 个原语之一，见 §4）；`variant` 可选但必须是该原语的变体；未知 `type` 只给警告并按占位块渲染。
+- `role` 是**可选的语义标签**（24 项，见 §5），只回答「这个元素是干什么的」；不参与渲染，写错词表外会报错。
+- 层级只能用 `children` 嵌套；只有 `hstack / vstack / zstack` 能装 children（叶子写了 children = 错误）。
+- **不写 x / y / 宽高 / 颜色 / 样式**（这些字段不存在）。
+- `layout` 只写：`size`（xs / sm / md / lg / fit 固定档位）、`fill`（none / main / cross / both 占满空位）、
+  容器再加 `gap`（none / xs / sm / md / lg）、`justify`（主轴：start / center / end / between / around）、
+  `align`（交叉轴：start / center / end / stretch）、`wrap`（仅 hstack）；**画面 root 不写 `size`**。
 - 每个元素都要 `hint`（一句人话：它是干什么的）；有文字的元素 `label` 写**用户看到的真实文案**，
-  纯容器（frame / sidebar / main / header / footer / toolbar / section / divider / menu / nav / tabs / form / cards）
-  的 `label` 可以是空串。
-- `data.sample` 的键必须出现在 `data.fields` 里；`data.kind` 取 list | table | cards | form | kv | tree | chart | text。
+  纯容器 / 空白 / 占位（hstack / vstack / zstack / spacer / divider / icon / image / block）的 `label` 可以是空串。
+- `data` 只给 `type: "data"` 用；`data.fields` 是列名数组，`data.sample` 的键必须出现在 `fields` 里
+  （不要写 `data.kind`：数据形状由 `variant` 表达：list / table / kv / tree / chart）。
 - `states` 的键只能是 `default | empty | loading | error | disabled`；`state` 画面必须写
   `target` + `state` + `applyTo[]`，且 `applyTo` 指向的元素声明了 `states.<state>`。
 - `popover` 画面的 `anchor` 必须形如 `<画面 id>/<元素 id>` 且真实存在；`placement` 取六个枚举之一。
 - `open` / `navigate` / `replace` 动作必须给存在的 `target` 画面（`close` 的 `target` 可省略）。
 
-## 4. 写完自检（30 秒）
+## 4. 11 个原语（type）
+
+| type | 用途 | 变体（variant） |
+|---|---|---|
+| `hstack` | 横着排（HStack） | — |
+| `vstack` | 竖着排（VStack），画面根 / 侧栏 / 卡片容器 | — |
+| `zstack` | 叠在同一格（ZStack），角标 / 遮罩 | — |
+| `spacer` | 弹性空白，把相邻元素推开（Spacer） | — |
+| `text` | 文字 | title / body / caption / code / link / badge |
+| `icon` | 单个图标（label 写图标名或字形） | — |
+| `image` | 图片 / 头像占位 | image / avatar |
+| `control` | 可交互控件 | button / icon-button / input / textarea / select / search / checkbox / radio / switch / slider / dropdown |
+| `data` | 数据结构 | list / table / kv / tree / chart |
+| `block` | 占位 / 反馈块 | placeholder / skeleton / progress / alert / toast / empty |
+| `divider` | 分隔线 | — |
+
+需要新形态时：先看有没有现成变体；都没有才考虑请求插件加原语（不要自造 `type`，会变成占位块）。
+
+## 5. 语义标签（role，可空）
+
+| 组 | role |
+|---|---|
+| 布局 | `region` · `sidebar` · `header` · `footer` · `toolbar` · `section` · `card` · `form` |
+| 导航 | `nav` · `nav-item` · `tab` · `breadcrumb` |
+| 文字 | `heading` · `text` · `caption` · `link` · `code` · `badge` |
+| 操作 | `button` · `field` · `menu` · `menu-item` |
+| 反馈 | `empty` · `alert` |
+
+`role` 只给 AI 和识别角标用；不确定语义时可以省略，但「导航项 / 页签 / 卡片 / 工具条」这类信息最好写上。
+
+## 6. 写完自检（30 秒）
 
 1. `JSON.parse` 能过；`format` / `name` / `entry` / `style` / `screens` 都在。
-2. 每个元素：role 在词表、hint 非空、非容器 label 非空、id 本屏唯一。
-3. 所有 `sample` 的键都在 `fields` 里；state 画面与元素 `states` 对得上；`anchor` / 动作 `target` 都指向真实对象。
-4. 用户打开后问题面板 **0 error**（warning 可以留：没写 title / intent / reference 之类）。
+2. 每个元素：`type` 在原语表、`variant` 属于该原语、`hint` 非空、非容器 label 非空、id 本屏唯一、叶子没有 children。
+3. 每个 `sample` 的键都在 `fields` 里；state 画面与元素 `states` 对得上；`anchor` / 动作 `target` 都指向真实对象。
+4. 用户打开后问题面板 **0 error**（warning 可以留：没写 title / intent / reference / 未知 type 之类）。
 
-## 5. 最小骨架
+## 7. 最小骨架
 
 ```json
 {
-  "format": "ui-sketch/v1",
+  "format": "ui-sketch/v2",
   "name": "settings-panel",
   "title": "设置面板",
   "entry": "settings",
@@ -75,13 +112,17 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
       "size": "md",
       "intent": "用户改一处设置并保存",
       "root": {
-        "id": "root", "role": "frame", "label": "", "hint": "纵向排布：表单 + 底部按钮",
-        "layout": { "flow": "column" },
+        "id": "root", "type": "vstack", "role": "region", "label": "", "hint": "纵向排布：表单 + 底部按钮",
+        "layout": { "gap": "sm", "justify": "start", "align": "stretch" },
         "children": [
-          { "id": "form-main", "role": "form", "label": "", "hint": "设置项列表", "layout": { "flow": "column" }, "children": [
-            { "id": "field-theme", "role": "select", "label": "主题", "hint": "下拉选亮色 / 暗色", "data": { "kind": "form", "fields": ["主题"], "sample": [{ "主题": "暗色" }] } }
-          ] },
-          { "id": "btn-save", "role": "button", "label": "保存", "hint": "写入设置并提示成功", "emphasis": "primary", "actions": [{ "trigger": "click", "do": "close" }] }
+          {
+            "id": "form-main", "type": "vstack", "role": "form", "label": "", "hint": "设置项列表",
+            "layout": { "gap": "sm" },
+            "children": [
+              { "id": "field-theme", "type": "control", "variant": "select", "role": "field", "label": "主题", "hint": "下拉选亮色 / 暗色" }
+            ]
+          },
+          { "id": "btn-save", "type": "control", "variant": "button", "role": "button", "label": "保存", "hint": "写入设置并提示成功", "emphasis": "primary", "layout": { "fill": "main" }, "actions": [{ "trigger": "click", "do": "close" }] }
         ]
       }
     }
@@ -89,12 +130,13 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 }
 ```
 
-## 6. 不写什么
+## 8. 不写什么
 
 - 不写 CSS / 组件名 / 框架细节 / 像素值（要的是意图）；不写密钥 / token / 真实用户数据（随项目进 git）。
 - 不手写 `digest` / `baseDigest`；它们由编辑器在打开 / 保存时计算。
 - 不用截图替代草图；截图只用来对齐「用户看到的」，落盘仍用 JSON。
 
-## 7. 完整契约
+## 9. 完整契约
 
-字段表、六型画面、51 个 role、动作与状态语义、校验清单与完整样例：[references/format.md](references/format.md)。
+字段表、六型画面、11 个原语与变体、24 个语义标签、布局意图（含「让元素占满空位」的两种写法）、
+数据 / 状态 / 动作语义、校验清单与完整样例：[references/format.md](references/format.md)。

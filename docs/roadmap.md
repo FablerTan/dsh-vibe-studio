@@ -1,7 +1,7 @@
 # 路线图（需求账本）
 
 > 当前版本 0.31.0（以 `package.json` 为准）· 最后更新 2026-11-10 ·
-> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 项目工作台（R-28：左状态 / 右待办两栏 + 设置页（插件事实 / 只读差异）+ AI 状态库 + `project-status` 技能 + host 聚合待办）+ 会话交接 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 面板左下角设置占位 + R-21 内核接缝 + R-22 任务看板 + R-26 任务自动派单与复核回流 + R-27 任务独立左栏入口 + R-35 待办改为任务投影（单一事实源 = 任务库）+ R-36 待办行内动作（改内容 / 转就绪）+ R-37 界面示意图（`sketches` 能力 + 工作台二级页）+ R-38 界面示意图技能（`project-sketch` 内容资产）+ R-39 界面示意图组件帮助（帮助弹窗：51 个组件的中文名 / 用处）均已落地**
+> **状态：地基可用、主页看板 + 创建子页 + 纳管子页 + 项目工作台（R-28：左状态 / 右待办两栏 + 设置页（插件事实 / 只读差异）+ AI 状态库 + `project-status` 技能 + host 聚合待办）+ 会话交接 + 最近项目回退发现 + 多模板 / skills + 配置入口 + DSH 风格 UI + 主页标题 / 副标题文案 + 入口合并 / 面板左下角设置占位 + R-21 内核接缝 + R-22 任务看板 + R-26 任务自动派单与复核回流 + R-27 任务独立左栏入口 + R-35 待办改为任务投影（单一事实源 = 任务库）+ R-36 待办行内动作（改内容 / 转就绪）+ R-37 界面示意图（`sketches` 能力 + 工作台二级页）+ R-38 界面示意图技能（`project-sketch` 内容资产）+ R-39 界面示意图组件帮助（帮助弹窗：51 个组件的中文名 / 用处）+ R-40 界面示意图元素模型重构（ui-sketch/v2：11 个原语 + 变体 + 24 个语义标签 + justify/align/gap/fill 布局意图）均已落地**
 > （目标 v1.0.0 = 主页 + 创建闭环 + 纳管闭环，三项代码工作已齐，待实机验收后确认版本号）
 > 产品愿景见 [product-vision.md](product-vision.md)：主页项目看板 / 创建子页 / 纳管子页 / 项目工作台（原详情子页）。
 
@@ -159,6 +159,15 @@
   A1 一次性原型已删除，格式文档见 [sketches.md](sketches.md)；host 151 / client 204 项断言，`pnpm check` 全绿；
   实机需重启该 profile 的 GUI。
 
+- **v0.32.0 界面示意图元素模型重构（R-40）**：`ui-sketch/v2` 把「组件」从 51 项 role 收敛为
+  **11 个布局 / 内容原语 + 变体 + 可选语义标签**（HStack / VStack / ZStack / Spacer / Text / Icon / Image /
+  Control / Data / Block / Divider）；布局补 `justify`（主轴）/ `align`（交叉轴）/ `gap` / `fill`
+  （`fill: main|cross|both` = 元素自己请求占满，等价 SwiftUI `frame(maxWidth:.infinity)`；容器 `justify:between`
+  或显式 `spacer` = Spacer 的两种写法）；调色板 / 检查器 / 帮助弹窗 / 图层树全部按原语组织，组件定义改为
+  描述符注册表（新增组件 = 一条描述符 + 一个视觉脸）；**v1 文档不做兼容**（打开即报旧格式，仓库演示草图一次性迁移）。
+  host 零改动；格式文档见 [sketches.md](sketches.md)，提案 [0039](changes/0039-sketch-element-model.md)；
+  `pnpm check` 全绿；**实机需重启该 profile 的 GUI**。
+
 ## 需求池（未开工，按依赖顺序）
 
 | 能力                             | 说明                                                                                                         | 依赖               | 状态                                                                                                                                                                                                                                                              |
@@ -202,7 +211,7 @@
 | R-37 界面示意图（ui-sketch 编辑器 + 只读渲染） | 给 AI 一份比截图更准确的界面意图：项目内 `.vibe-studio/sketch/<kebab>.json`（`ui-sketch/v1` 文档）+ 只读示意图渲染 + **意图受限画布**编辑器（打开 AI 产出的 JSON 改：拖拽重排 / 换容器 / 尺寸档位 / 对齐吸附，只写意图不写坐标）；导出 JSON + 压缩树给 AI，AI 改完回吐 JSON 用 digest 发现并查看差异；D38 判**功能级**（工作台二级页「界面示意图」，不占左栏座位）；写盘需 INV-5 新例外（仅 `.vibe-studio/sketch/**`，仅点击保存） | R-21 / R-28 | ✅ 已完成（v0.29.0；[提案 0037](changes/0037-ui-sketch-editor.md) **done**，2026-11-10 用户「A」+「其余按默认」（§9 八项默认值全接受）；A1 一次性原型验过拖拽手感后按 §9.8 删除，A2 落 `sketches` capability：host 3 条 canonical 路由 + 项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝 + `baseDigest` 过期 409 `SKETCH_STALE`；client 契约 / 投影 / 历史 / 编辑 / 差异 / HTTP + `use-sketch-editor` 编辑会话 + 画布 / 调色板 / 画面栏 / 检查器 / 页壳；D38 功能级入口（工作台「界面示意图 · N 份」二级页）；host 151 / client 204 项断言，`pnpm check` 全绿；**实机需重启该 profile 的 GUI**） |
 | R-38 界面示意图技能（`project-sketch` 内容资产） | 给被管理项目里的 agent 一份**随项目分发**的技能：找到并读懂 `.vibe-studio/sketch/*.json`（`ui-sketch/v1`），按契约写 / 改（只写意图、role 用受控词表、`id` 稳定、状态画面带 `applyTo`），并走对「用户拖 GUI / AI 改 JSON」的协作回路（AI 改文件 → 用户「检查更新」→ 差异 → 重新载入 / 用我的覆盖；用户正在编辑时先保存）；复用 `src/assets/skills/` + `catalog.json` 内容资产机制（与 `project-status` / `project-modules` 同族），D38 判**功能级**，不新增能力 / 路由 / 工具 | R-37 / R-4 | ✅ 已完成（v0.30.0；[提案 0038](changes/0038-project-sketch-skill.md) **draft → done**，2026-11-10 用户「A」+「按默认」= 路径 A + 五项默认值：id `project-sketch` / 两模板都适用 / 本仓同源副本 / v0.30.0 / 不做 agent 校验工具（留后续候选）；`src/assets/skills/project-sketch/`（`SKILL.md` + `references/format.md`）+ catalog 一行 + 本仓副本 + host 探针；格式样例与真实契约对跑 0 error；零 host / client 代码改动，`pnpm check` 全绿；**实机无需重启**（技能目录每次请求实时读取，刷新页面即可）） |
 | R-39 界面示意图组件帮助 | 示意图页面右上角加「帮助」按钮 → 弹窗按 7 组列出 51 个受控组件的中文名与用处（只读展示）；不新增能力 / 路由 / 存储，role 词表仍以 `sketch-contract.js` 为唯一实现源 | R-37 | ✅ 已完成（v0.31.0；用户当轮明确指定具体项，按 AGENTS §2.9 豁免未走提案；新增 `view/sketch-help.js` + 清单 / 编辑器顶栏 / 降级三处入口 + `SKETCH_GROUP_LABELS` 组件库 / 帮助共用；client 204 → 206 项断言，host 153 项不变，`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（client 产物变化）） |
-| R-40 界面示意图元素模型重构（原语 + 变体 + 布局意图） | 把 51 项 role 的「组件」收敛为 11 个布局 / 内容原语（HStack / VStack / ZStack / Spacer / Text / Icon / Image / Control / Data / Block / Divider）+ 变体 + 语义标签；调色板 / 检查器 / 帮助 / 图层树按原语组织；布局补 `justify` / `align` / `gap` 与 `fill`（Spacer 与 `frame(maxWidth:.infinity)` 两种「占满空位」语义）；组件定义改为描述符注册表（新增组件 = 一条描述符）；ui-sketch 升 `v2`（**旧版本不做兼容**：删 v1 归一化、旧 v1 文件打开报错、仓库演示草图一次性迁移）；host 零改动 | R-37 / R-39 | 🚧 已选路（[提案 0039](changes/0039-sketch-element-model.md) **approved**，2026-11-10 用户「A」= 路径 A；§9 其余五项按推荐默认值待确认，未开工） |
+| R-40 界面示意图元素模型重构（原语 + 变体 + 布局意图） | 把 51 项 role 的「组件」收敛为 11 个布局 / 内容原语（HStack / VStack / ZStack / Spacer / Text / Icon / Image / Control / Data / Block / Divider）+ 变体 + 语义标签；调色板 / 检查器 / 帮助 / 图层树按原语组织；布局补 `justify` / `align` / `gap` 与 `fill`（Spacer 与 `frame(maxWidth:.infinity)` 两种「占满空位」语义）；组件定义改为描述符注册表（新增组件 = 一条描述符）；ui-sketch 升 `v2`（**旧版本不做兼容**：删 v1 归一化、旧 v1 文件打开报错、仓库演示草图一次性迁移）；host 零改动 | R-37 / R-39 | ✅ 已完成（v0.32.0；[提案 0039](changes/0039-sketch-element-model.md) **approved → done**，2026-11-10 用户「A」+「按默认，开工」= 路径 A + §9 五项默认值；`ui-sketch/v2` 硬切：11 原语 + 变体 + 24 语义标签 + `size/fill/gap/justify/align`，新增 `model/sketch-elements.js` 注册表（契约 / 调色板 / 检查器 / 帮助 / 常用组合都从它派生），调色板 51 chip → 11 原语 + 6 组合，v1 文档不再兼容；仓库演示草图迁移 v2；client 探针 v2 契约 / 未知 type 降级 / 布局投影 / 插入组合 / 帮助派生；host 零改动；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**） |
 
 > 状态取值：未立项 → 待调研 → 等你选路 → 执行中 → ✅ 已完成 / ⏸ 暂缓。
 > 开工时：先在此表登记 `R-<n>`（编号连续、不删旧行），再写提案并让用户选路（mainline INV-9）。

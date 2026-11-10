@@ -2,8 +2,8 @@
  * dsh-vibe-studio — sketches 能力 View：投影画布（编辑 / 预览两态）
  *
  * 职责（提案 0037 §8.1 / §8.2）：
- * - 把文档里的「意图字段」投影成画布：六型画面外壳 + role → 视觉 + 子元素按 layout.flow 排布；
- *   像素只来自 model/projection.js（`sketchSelfSizeStyle` / `sketchFlowStyle` / `sketchScreenWidth`），
+ * - 把文档里的「意图字段」投影成画布：六型画面外壳 + type/variant → 视觉脸 + 子元素按 layout 排布；
+ *   像素只来自 model/projection.js（`sketchSelfSizeStyle` / `sketchStackStyle` / `sketchScreenWidth`），
  *   本文件不往文档里写任何坐标；
  * - 编辑态：点选（`editor.selectElement`）、拖拽（只产 `moveNode` / `insertNode` 意图）、
  *   右边缘尺寸手柄（松手按 SKETCH_SIZE_RATIO 吸附 → `editor.setSize`）；
@@ -23,7 +23,7 @@ const SKETCH_EDITOR_ACTIONS = [
   'reloadList', 'openSketch', 'closeSketch', 'importText', 'newSketch',
   'selectScreen', 'selectElement', 'switchMode', 'enterPreviewScreen', 'runPreviewAction', 'trimLayers',
   'undo', 'redo',
-  'moveNode', 'insertNode', 'removeNode', 'setFields', 'setSize', 'setAlign', 'renameNode',
+  'moveNode', 'insertNode', 'insertPreset', 'removeNode', 'setFields', 'setSize', 'renameNode',
   'setScreenFields', 'addScreen', 'removeScreen', 'setEntry', 'setMeta',
   'save', 'checkExternal', 'loadExternal', 'keepLocal', 'rebaseDigest', 'exportJson', 'copyTree', 'flash',
 ]
@@ -200,7 +200,7 @@ function sketchTierOf(width, parentWidth) {
   for (const step of SKETCH_SIZE_RATIO) {
     if (ratio <= step.max) return step.size
   }
-  return 'xl'
+  return 'lg'
 }
 
 /** popover 的 anchor 元素在文档里是否存在（不存在时预览画一个 anchor 占位）。 */
@@ -280,10 +280,10 @@ function sketchChartFace() {
   })))
 }
 
-/** role → 内容 vnode（容器类 role 不渲染自己的内容，只排 children）。 */
-function sketchRoleContent(el) {
+/** 视觉脸（face）→ 内容 vnode（容器不渲染自己的内容，只排 children）。 */
+function sketchElementContent(el) {
   const label = el.label === undefined || el.label === null ? '' : String(el.label)
-  switch (asString(el.role)) {
+  switch (asString(sketchFaceOf(el) || '')) {
     case 'heading': return h('div', { className: 'vibe-sk-face-heading' }, label)
     case 'text': return h('div', { className: 'vibe-sk-face-text' }, label)
     case 'caption': return h('span', { className: 'vibe-sk-face-caption' }, label)
@@ -296,7 +296,6 @@ function sketchRoleContent(el) {
     case 'button': return h('span', { className: 'vibe-sk-face-btn' }, label === '' ? '按钮' : label)
     case 'icon-button': return h('span', { className: 'vibe-sk-face-btn vibe-sk-face-btn--icon' }, label === '' ? '×' : label)
     case 'dropdown': return h('span', { className: 'vibe-sk-face-btn' }, label === '' ? '下拉' : label)
-    case 'menu-item': return h('span', { className: 'vibe-sk-face-menu-item' }, label)
     case 'divider': return h('div', { className: 'vibe-sk-face-hr' })
     case 'input': return h('div', { className: 'vibe-sk-face-input' }, label)
     case 'textarea': return h('div', { className: 'vibe-sk-face-input vibe-sk-face-input--area' }, label)
@@ -320,12 +319,8 @@ function sketchRoleContent(el) {
     case 'kv': return sketchKvFace(el)
     case 'tree': return sketchTreeFace(el)
     case 'chart': return sketchChartFace()
-    case 'stat': return h('div', { className: 'vibe-sk-face-stat' }, h('strong', null, label === '' ? '—' : label), h('span', null, asString(el.hint)))
-    case 'tab': return h('span', { className: 'vibe-sk-face-tab', 'data-active': el.selected === true ? 'true' : 'false' }, label)
-    case 'nav-item': return h('span', { className: 'vibe-sk-face-list-row', 'data-current': el.selected === true ? 'true' : 'false' }, h('span', null, label))
-    case 'breadcrumb': return h('div', { className: 'vibe-sk-face-text' }, label)
-    case 'field': return h('span', { className: 'vibe-sk-face-caption' }, label)
-    case 'card': return label === '' ? null : h('div', { className: 'vibe-sk-face-heading' }, label)
+    case 'placeholder': return h('div', { className: 'vibe-sk-face-placeholder' }, label === '' ? '占位' : label)
+    case 'spacer': return h('div', { className: 'vibe-sk-face-spacer' })
     default: return null
   }
 }
@@ -347,18 +342,34 @@ function sketchStateCard(stateKey, state, el) {
  * 单个元素 wrapper：`data-vibe-sk-path` 是拖拽 / 选中 / 弹层锚定的唯一坐标（语义路径，不是像素坐标）。
  * @param {object} ctx 渲染上下文（见 SketchCanvas 里组装）
  */
-function sketchElementVNode(ctx, el, depth) {
+function sketchElementVNode(ctx, el, depth, parentType) {
   if (!isSketchObject(el)) return null
   const path = String(ctx.treeId) + '/' + asString(el.id)
   const selected = ctx.mode === SKETCH_MODE_EDIT && ctx.selectedPath === path
-  const classes = ['vibe-sk-el', 'vibe-sk-el--' + asString(el.role)]
+  const type = asString(el.type)
+  const primitive = sketchPrimitiveOf(type)
+  const variantId = sketchVariantIdOf(el)
+  const variant = sketchVariantOf(el)
+  const classes = ['vibe-sk-el', 'vibe-sk-el--' + (type || 'unknown')]
   if (el.emphasis === 'primary' || el.emphasis === 'muted') classes.push('vibe-sk-el--em-' + el.emphasis)
   if (el.selected === true) classes.push('vibe-sk-el--selected')
+  if (primitive !== null && primitive.canContain === true) classes.push('vibe-sk-el--container')
   const props = {
     key: path,
     className: classes.join(' '),
     'data-vibe-sk-path': path,
     'data-selected': selected ? 'true' : 'false',
+    'data-vibe-sk-type': type,
+    'data-vibe-sk-variant': variantId,
+    'data-vibe-sk-role': asString(el.role),
+    'data-vibe-sk-type-label': primitive === null
+      ? '未知原语'
+      : primitive.name + (variant !== null ? ' · ' + variant.name : ''),
+  }
+  if (primitive !== null && primitive.canContain === true) props['data-vibe-sk-container'] = 'true'
+  // 识别辅助：编辑态每个元素带「类型 / 变体 · 语义标签」，CSS 只在 hover / 选中时显示（画布不常驻标签）。
+  if (ctx.mode === SKETCH_MODE_EDIT && depth > 0) {
+    props['data-vibe-sk-badge'] = (variantId === '' ? type : type + '/' + variantId) + (el.role ? ' · ' + sketchTagNameOf(el.role) : '')
   }
   const mark = ctx.marks !== undefined && ctx.marks !== null ? ctx.marks.get(path) : undefined
   if (mark === 'error' || mark === 'warning') props['data-vibe-sk-el-issue'] = mark
@@ -381,7 +392,7 @@ function sketchElementVNode(ctx, el, depth) {
     }
   }
   if (depth > 0) {
-    const style = sketchSelfSizeStyle(el.layout)
+    const style = sketchSelfSizeStyle(el, parentType)
     if (ctx.resizePath === path && typeof ctx.resizeWidth === 'number' && ctx.resizeWidth > 0) {
       style.width = String(Math.round(ctx.resizeWidth)) + 'px'
       style.flex = '0 0 auto'
@@ -394,12 +405,12 @@ function sketchElementVNode(ctx, el, depth) {
   if (ctx.stateKey !== '' && ctx.stateKey !== 'default' && stateValue !== undefined && inApplyTo) {
     children.push(h(Fragment, { key: 'state' }, sketchStateCard(ctx.stateKey, stateValue, el)))
   } else {
-    const content = sketchRoleContent(el)
+    const content = sketchElementContent(el)
     if (content !== null && content !== undefined) children.push(h(Fragment, { key: 'content' }, content))
   }
   if (Array.isArray(el.children) && el.children.length > 0) {
-    children.push(h('div', { key: 'kids', className: 'vibe-sk-kids', style: sketchFlowStyle(el.layout) },
-      el.children.map((child) => sketchElementVNode(ctx, child, depth + 1)),
+    children.push(h('div', { key: 'kids', className: 'vibe-sk-kids', style: sketchStackStyle(el) },
+      el.children.map((child) => sketchElementVNode(ctx, child, depth + 1, type)),
     ))
   }
   if (selected && depth > 0 && typeof ctx.onHandlePointerDown === 'function') {
@@ -407,7 +418,7 @@ function sketchElementVNode(ctx, el, depth) {
       key: 'handle',
       className: 'vibe-sk-handle',
       'data-vibe-sk-handle': '',
-      title: '拖动改宽度，松手吸附到尺寸档位（xs / sm / md / lg / xl，只落意图）',
+      title: '拖动改宽度，松手吸附到尺寸档位（xs / sm / md / lg，只落意图）',
       onPointerDown: (event) => ctx.onHandlePointerDown(event, path),
     }))
   }
@@ -577,7 +588,7 @@ function sketchDragLabelOf(doc, screenId, elId) {
   const el = findElementById(treeInfo.tree, asString(elId))
   if (el === null) return asString(elId)
   const label = asString(el.label)
-  return (label === '' ? asString(el.id) : label) + ' · ' + asString(el.role)
+  return (label === '' ? asString(el.id) : label) + ' · ' + sketchTypeLabelOf(el)
 }
 
 /** 父容器里直接子元素的 wrapper 节点（`.vibe-sk-kids` 是唯一的子元素容器）。 */
@@ -645,7 +656,7 @@ function sketchDropOf(canvas, world, clientX, clientY, input) {
     const inDragged = draggedPath !== '' && chain.slice(index).some((node) => pathOfNode(node) === draggedPath)
     if (inDragged) continue
     const el = findElementById(tree, at.elId)
-    if (el === null || !sketchCanContain(el.role)) continue
+    if (el === null || !sketchCanContain(el.type)) continue
     hostEl = el
     hostNode = candidate
     break
@@ -660,7 +671,7 @@ function sketchDropOf(canvas, world, clientX, clientY, input) {
   }
   const kidsNode = sketchKidsNodeOf(hostNode)
   const childNodes = sketchElementNodesOf(kidsNode)
-  const flow = isSketchObject(hostEl.layout) && hostEl.layout.flow === 'row' ? 'row' : 'column'
+  const flow = asString(hostEl.type) === 'hstack' ? 'row' : 'column'
   let index = childNodes.length
   for (let cursor = 0; cursor < childNodes.length; cursor += 1) {
     const rect = childNodes[cursor].getBoundingClientRect()
@@ -747,7 +758,7 @@ function sketchPointerMove(ctx, dragRef, event, ui) {
     x: clientX + 12,
     y: clientY + 10,
     text: session.kind === 'palette'
-      ? '＋ ' + asString(session.role)
+      ? '＋ ' + (asString(session.name) || asString(session.type))
       : '↕ ' + sketchDragLabelOf(editor.document, session.screenId, session.elId),
   })
   const drop = treeInfo !== null && treeInfo.tree !== null && canvas !== null
@@ -809,9 +820,9 @@ function sketchPointerUp(ctx, dragRef, ui) {
   }
   if (session.kind === 'palette') {
     dragRef.current = { kind: 'palette', done: true }
-    const changed = editor.insertNode({ screenId: drop.screenId, hostElId: drop.hostElId, index: drop.index, role: asString(session.role) })
+    const changed = editor.insertNode({ screenId: drop.screenId, hostElId: drop.hostElId, index: drop.index, type: asString(session.type), variant: asString(session.variant) })
     if (changed === true) {
-      editor.flash('新增 ' + asString(session.role) + ' → ' + (drop.hostElId === '' ? '画面根' : drop.hostElId) + ' 第 ' + String(drop.index + 1) + ' 位')
+      editor.flash('新增 ' + (asString(session.name) || asString(session.type)) + ' → ' + (drop.hostElId === '' ? '画面根' : drop.hostElId) + ' 第 ' + String(drop.index + 1) + ' 位')
     }
     return
   }

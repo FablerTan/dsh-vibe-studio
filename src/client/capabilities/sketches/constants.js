@@ -58,17 +58,6 @@ const SKETCH_TEXT = {
   saveHint: '保存只写项目内 ' + SKETCH_STORE_DIR + '/<id>.json（用户点保存才写盘）。',
 }
 
-/** 受控 role 的 7 个分组中文名（组件库与帮助页共用；分组键仍取契约 SKETCH_ROLES 的键）。 */
-const SKETCH_GROUP_LABELS = {
-  layout: '布局',
-  nav: '导航',
-  text: '文本',
-  data: '数据',
-  form: '表单',
-  action: '操作',
-  feedback: '反馈',
-}
-
 /** state 画面的状态中文名（与契约的 STATE_KEYS 对应）。 */
 const SKETCH_STATE_LABELS = {
   default: '默认',

@@ -13,7 +13,7 @@
 | [roadmap.md](roadmap.md) | 需求账本：当前状态、需求池（未开工）、非目标与维护规则 |
 | [changes/](changes/README.md) | **变更提案**：改运行行为前先写（含 ≥ 2 条实现路径对比），用户选路后再执行；含模板与编号索引 |
 | [structure.md](structure.md) | 项目结构：目录职责、分层与单向依赖（MVVM / MVC）、产物边界、迁移路线（**架构口径的唯一来源**） |
-| [sketches.md](sketches.md) | **界面示意图（ui-sketch/v1）**：给 AI 的前端意图文档长什么样（六型画面 / 元素 / 布局意图 / 动作 / 数据 / 状态 / 风格锚点）、存哪怎么存、编辑器手势与错误码；实现与验收口径以它 + 提案 0038 为准；随项目分发的 `project-sketch` 技能（v0.30.0）把同一份契约与「AI 改文件 / 用户检查更新」协作回路讲给项目内 AI |
+| [sketches.md](sketches.md) | **界面示意图（ui-sketch/v2）**：给 AI 的前端意图文档长什么样（六型画面 / 11 个原语与变体 / 24 个语义标签 / 布局意图 / 动作 / 数据 / 状态 / 风格锚点）、存哪怎么存、编辑器手势与错误码；实现与验收口径以它 + 提案 0039 为准；随项目分发的 `project-sketch` 技能（v0.32.0 起讲 v2）把同一份契约与「AI 改文件 / 用户检查更新」协作回路讲给项目内 AI |
 | [product-vision.md](product-vision.md) | **产品愿景（初步设想，可删减）**：四页结构（主页 / 创建 / 纳管 / 详情）、执行模型、数据锚点、术语与限制 |
 | [capability-architecture.md](capability-architecture.md) | **多能力架构规划**：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿；第一个新能力 = 任务看板，落地前按 INV-9 写提案） |
 | [forge-integration.md](forge-integration.md) | **forge 套装接入调研（2026-11-06，调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 是什么、本机现状、三条接入路径（只读状态 / 派单进 worktree / 任务↔变更请求绑定）的落点与代价对比；只出方案，不登记需求 |

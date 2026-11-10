@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.31.0**（界面示意图：项目内 `ui-sketch/v1` 草图 JSON + 只读预览 + 意图受限画布编辑器，拖拽只写「所属容器 / 顺序 / 尺寸档位 / 对齐」意图、不写坐标；v0.30.0 起随项目分发 `project-sketch` 技能，给项目内 AI 讲 JSON 契约与「AI 改文件 / 用户检查更新」协作回路；v0.31.0 起示意图页右上角「帮助」弹窗按 7 组列出 51 个组件的中文名与用处）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.32.0**（界面示意图元素模型重构：`ui-sketch/v2` 把 51 个 role 收敛为 **11 个原语 + 变体 + 可选语义标签**，调色板 / 检查器 / 帮助按原语组织；布局补 `justify / align / gap / fill`（Spacer 与 `frame(maxWidth:.infinity)` 两种「占满空位」）；组件定义改为描述符注册表，加组件 = 一条描述符；**v1 文档不再兼容**）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -42,12 +42,14 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   `mcp__*` 工具；缺配置 = 不限制（与现状一致），全部取消勾选 = 屏蔽全部 MCP 工具。
 - **界面示意图**（v0.29.0 已落地，R-37；[提案 0037](docs/changes/0037-ui-sketch-editor.md)；契约见 [docs/sketches.md](docs/sketches.md)）：
   项目工作台 →「界面示意图 · N 份」二级页（D38 **功能级**，不占左栏座位）。数据是主体：项目内
-  `.vibe-studio/sketch/<kebab>.json` 存 `ui-sketch/v1` 文档（六型画面 / 51 个受控 role / 真实文案 + 一句 hint /
-  意图布局 / 动作 / 数据示例 / 状态 / 风格锚点），渲染只是其中一种视图。编辑器**打开 AI 产出的 JSON 改**：
-  拖拽只产生「换容器 / 重排 / 尺寸档位吸附 / 对齐」四种意图（不产生任何坐标与像素），可切预览点按钮弹层 / 跳屏；
+  `.vibe-studio/sketch/<kebab>.json` 存 `ui-sketch/v2` 文档（六型画面 / **11 个原语 + 变体 + 可选语义标签** /
+  真实文案 + 一句 hint / 布局意图 / 动作 / 数据示例 / 状态 / 风格锚点），渲染只是其中一种视图。编辑器**打开 AI 产出的 JSON 改**：
+  拖拽只产生「换容器 / 重排 / 尺寸档位吸附 / 对齐」意图（不产生任何坐标与像素），可切预览点按钮弹层 / 跳屏；
   导出 JSON 与压缩树贴给 AI，AI 改完文件后按 `digest` 发现变化并给只读差异；保存只在用户点「保存」时写盘
   （INV-5 例外，带 `baseDigest`，过期 409 `SKETCH_STALE`，不自动覆盖）。**不生成 CSS / 前端代码。**
-  v0.31.0 起清单 / 编辑器顶栏右上角有「帮助」：弹窗按 7 组列出 51 个组件的中文名与用处，只读展示。
+  v0.32.0 起元素模型 = `type`（hstack / vstack / zstack / spacer / text / icon / image / control / data / block / divider）
+  + `variant` + 可选 `role`；布局用 `size / fill / gap / justify / align`，调色板只有 11 个原语 + 常用组合，
+  帮助弹窗由注册表派生；**v1 文档不再兼容**。
 - **任务看板**（v0.16.0 已落地，R-22；v0.16.1 看板拉满高度、v0.16.2 卡片拖拽改状态；v0.18.0 起改为**独立左栏入口**）：
   5 默认列 / 整卡拖拽换列 / 页内抽屉 / 筛选 / 软删除与恢复 / 活动审计；任务落本机 `tasks.v1.json`，不写项目 manifest。
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
@@ -348,7 +350,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/roadmap.md`](./docs/roadmap.md) | 需求账本：当前状态、需求池（未开工）、候选、非目标 |
 | [`docs/changes/`](./docs/changes/README.md) | 变更提案流程：改运行行为前先写（≥ 2 条路径对比）+ 模板 + 状态机 |
 | [`docs/structure.md`](./docs/structure.md) | 目录布局、分层与依赖方向（MVVM / MVC）、产物边界、迁移路线、自检 |
-| [`docs/sketches.md`](./docs/sketches.md) | **界面示意图（ui-sketch/v1）**：给 AI 的前端意图文档（六型画面 / 元素 / 布局意图 / 动作 / 数据 / 状态 / 风格锚点）、存放与保存、编辑器手势与错误码 |
+| [`docs/sketches.md`](./docs/sketches.md) | **界面示意图（ui-sketch/v2）**：给 AI 的前端意图文档（六型画面 / 11 个原语与变体 / 24 个语义标签 / 布局意图 / 动作 / 数据 / 状态 / 风格锚点）、存放与保存、编辑器手势与错误码 |
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
 | [`docs/forge-integration.md`](./docs/forge-integration.md) | **forge 套装接入调研（调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 的功能 / 本机现状 / 三条接入路径（只读状态、派单进 worktree、任务↔变更请求绑定）的落点与代价对比 |
@@ -356,7 +358,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
 | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能：只讨论 / 调研 / 写文档，不写实现 |
 | [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
-| [`src/assets/skills/project-sketch/`](./src/assets/skills/project-sketch/SKILL.md) | **界面示意图技能（`project-sketch`，v0.30.0）**：随项目分发，给项目内 AI 讲 `ui-sketch/v1` 契约（细则 `references/format.md`）与「AI 改文件 / 用户点检查更新看差异」的协作回路 |
+| [`src/assets/skills/project-sketch/`](./src/assets/skills/project-sketch/SKILL.md) | **界面示意图技能（`project-sketch`，v0.32.0 起讲 `ui-sketch/v2`）**：随项目分发，给项目内 AI 讲 v2 契约（11 原语 / 变体 / 24 个语义标签，细则 `references/format.md`）与「AI 改文件 / 用户点检查更新看差异」的协作回路 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |
 | [`../../docs/dsh-ui-render-tree.md`](../../docs/dsh-ui-render-tree.md) | 渲染树 / UI 选座速查（面板占座时先读） |
@@ -371,6 +373,14 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 ```
 
 ## 版本历史
+
+- **v0.32.0**（2026-11-10）：**界面示意图元素模型重构：原语 + 变体 + 布局意图（`R-40` / [提案 0039](docs/changes/0039-sketch-element-model.md) / [契约文档](docs/sketches.md)）**。
+  用户原话「重新优化一下示意图图功能的编辑功能……现在的组件太多太繁杂了」「要不做成可拓展的形式吧」「参考 SwiftUI 做一个 HStack、VStack」→ 计划模式调研后用户选路径 A，并追加「直接升级，旧版本不做兼容」。
+  ①契约升 `ui-sketch/v2`：元素 = `type`（11 原语：hstack / vstack / zstack / spacer / text / icon / image / control / data / block / divider）+ `variant` + 可选 `role`（24 个语义标签）；数据形状用 `variant`（不再有 `data.kind`）；布局改为 `size / fill / gap / justify / align / wrap`（不再有 `flow` / `place`）；v1 文档打开直接报「旧格式不再支持」，仓库演示草图一次性迁移为 v2。
+  ②调色板 51 个 chip → 11 个原语 + 6 个常用组合；检查器按原语只显示相关字段（Text 不出现 data），容器才出现 gap / justify / align / wrap；识别辅助 = 图层树中文类型名 + 画布 hover / 选中角标（type/variant + 语义标签）+ hint；帮助弹窗由注册表派生（原语与变体 + 语义标签两张表）。
+  ③新增 `model/sketch-elements.js` 作为原语 / 变体 / 标签 / 默认文案 / 常用组合的唯一来源：新增组件 = 加一条描述符 + 一个视觉脸，契约 / 调色板 / 检查器 / 帮助自动派生（INV-1）。
+  ④布局语义落地：`fill: main/cross/both` 对应元素自己请求占满（等价 SwiftUI `frame(maxWidth:.infinity)`），容器 `justify: between` / 显式 `spacer` 对应 Spacer；`zstack` 用 grid 同格叠放；尺寸档位收敛为 xs…lg / fit。
+  ⑤client 探针 206 → 207 项断言（v2 契约 / 未知 type 降级 / 布局投影 / 插入组合 / 帮助派生）；host 零改动；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（client 产物变化）。
 
 - **v0.31.0**（2026-11-10）：**界面示意图组件帮助（`R-39`）**。
   用户原话「在示意图页面的右上角加上一个帮助按钮，点击后弹出一个窗口显示一个帮助页面，写上各个组件的中文名和用处」。

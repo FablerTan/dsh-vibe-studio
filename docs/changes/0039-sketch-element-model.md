@@ -1,7 +1,7 @@
 ---
-status: approved
+status: done
 created: 2026-11-10
-approved: 2026-11-10     # 用户「A」→ 路径 A；同日追加「直接升级、旧版本不做兼容」→ 格式升 ui-sketch/v2、删归一化；§9 其余五项待确认
+approved: 2026-11-10     # 用户「A」→ 路径 A；同日追加「直接升级、旧版本不做兼容」；随后「按默认，开工」→ §9 五项默认值确认
 scope: src/client/capabilities/sketches/model, src/client/capabilities/sketches/view, src/client/capabilities/sketches/viewmodel, src/assets/skills/project-sketch, docs/sketches.md, scripts/build-client.mjs, scripts/probe-client.mjs
 requires: R-40
 issue: 示意图元素模型把一个 role 同时当布局 / 容器 / 内容 / 控件 / 业务语义用（51 项、7 组），加一个组件要同步 6 处，调色板与检查器不可读、布局表达力又不够（没有 gap / 交叉轴 / 填充语义）；需要收敛为「少量原语 + 变体 + 语义标签 + 布局意图」的可扩展注册表
@@ -225,7 +225,29 @@ issue: 示意图元素模型把一个 role 同时当布局 / 容器 / 内容 / �
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+2026-11-10 实施 **v0.32.0**（路径 A + §9 五项默认值，`ui-sketch/v2` 硬切）：
+
+- **新增注册表** `model/sketch-elements.js`：11 原语 / 变体 / 24 个语义标签 / 默认文案 / 常用组合（6 个）/
+  默认数据样例 / 视觉脸映射；契约、调色板、检查器、帮助、图层树、编辑插入全部从它派生（INV-1）。
+- **契约** `sketch-contract.js` 重写为 v2：`type` 必填、`variant`/`role` 可选、`layout` = size/fill/gap/justify/align/wrap、
+  `data` 只给 data 原语、v1 文档单条错误「旧格式不再支持」、未知 type → warning + 占位渲染、压缩树改 `[type/variant#id]`。
+- **投影** `projection.js`：`sketchStackStyle`（hstack/vstack flex、zstack grid、gap/justify/align）、
+  `sketchSelfSizeStyle`（size 档位 + fill 的 main/cross/both + spacer + zstack 落格）；`place` 投影删除。
+- **编辑** `sketch-edit.js`：canContain 读原语、插入原语（type/variant/role + 默认文案）、插入常用组合（整棵小树分配唯一 id）、
+  尺寸档位收敛为 xs…lg/fit；删除 `setSketchAlign`。
+- **视图**：画布按 face 分发（新增 placeholder / spacer / zstack 叠放），hover / 选中显示 type·variant·标签角标；
+  调色板 11 原语 + 6 组合；检查器 type/variant/role + size/fill（容器再给 gap/justify/align/wrap），data 只在 data 原语出现；
+  帮助弹窗由注册表派生（原语与变体 + 语义标签两张表）；图层树显示 type/variant。
+- **演示草图**：`.vibe-studio/sketch/vibe-studio-workbench.json` 一次性迁移为 v2（0 error；1 warning = 用户先前编辑
+  遗留的孤立画面 `screen-1`）。
+- **技能与文档**：`project-sketch` 的 `SKILL.md` + `references/format.md` 重写为 v2（两个模板同源副本已同步）；
+  `docs/sketches.md` 升 v2；README 版本历史 / 版本号 0.32.0；功能台账新增 `sketch-elements` 单元并 bump sketches 各单元。
+- **验证**：`pnpm check` 全绿；client 探针扩到 v2 契约 / 未知 type 降级 / 布局投影 / 组合插入 / 帮助派生 / 检查器按原语；
+  host 零改动（探针数量不变）。
+- **与提案的偏差**：帮助弹窗分组从「7 → 3 组」落成 **5 个原语组 + 5 个标签组**（按注册表实际分组，信息更清楚）；
+  其余按 §9 默认值执行。
+- **遗留**：演示草图的 `page-title` 在用户先前未提交的编辑里从 `heading` 变成了 `control/select`（迁移按原样保留，
+  现在可在检查器里一键改回 `text/title`）；`screen-1` 是孤立画面，可由用户删除或补入口。
 
 ## 11. 变更记录
 

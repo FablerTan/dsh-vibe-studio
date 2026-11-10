@@ -4765,9 +4765,9 @@ console.log('26. 项目 MCP 分配（R-34 / 提案 0034）')
   ok('设置页接线：pages.js 透传 props.mcp，MCP 区块随设置页渲染')
 }
 
-console.log('27. 界面示意图（R-37 / v0.29.0）')
+console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意图）')
 {
-  /** 递归断言「文档里没有坐标 / 像素字段」（验收标准：导出的 JSON 不存在任何坐标 / 像素字段）。 */
+  /** 递归断言「文档里没有坐标 / 像素字段」（导出的 JSON 不存在任何坐标 / 像素字段）。 */
   function coordinatesIn(value, path, out) {
     if (value === null || typeof value !== 'object') return out
     if (Array.isArray(value)) {
@@ -4788,77 +4788,104 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
     assert.deepEqual(found, [], label + ' 里出现了坐标 / 像素字段：' + found.join(', '))
   }
 
-  // 1) 契约：空白草图是合法 v1 文档；受控词表 / 结构名 / 尺寸档位都在 model 一处。
+  // 1) 契约：空白草图是合法 v2 文档；11 个原语 / 5 个分组 / 24 个语义标签都在 model 一处。
   const empty = internals.createEmptySketch('demo-sketch', '演示草图')
-  assert.equal(empty.format, 'ui-sketch/v1')
+  assert.equal(empty.format, 'ui-sketch/v2')
   assert.equal(empty.name, 'demo-sketch')
   assert.equal(empty.entry, 'main-window')
   assert.equal(empty.screens.length, 1)
-  assert.equal(empty.screens[0].root.role, 'frame')
+  assert.equal(empty.screens[0].root.type, 'vstack')
+  assert.equal(empty.screens[0].root.role, 'region')
   const emptyResult = internals.validateSketch(empty)
-  // 空白草图只差「风格参考」一句人话（warning，导向上手补；不阻断保存）。
   assert.deepEqual([emptyResult.errors.length, emptyResult.warnings.length], [0, 1])
   assert.equal(emptyResult.warnings[0].where, 'style.reference')
-  assert.equal(internals.SKETCH_ROLES.layout.length, 8)
-  assert.equal(Object.values(internals.SKETCH_ROLES).flat().length, 51)
-  assert.equal(internals.sketchPaletteGroups().length, 7)
-  assert.equal(internals.defaultElement('button', 'btn-01').label, '按钮')
-  assert.ok(internals.defaultElement('list', 'list-01').data.sample.length >= 1)
+  assert.equal(internals.sketchPrimitiveIds().length, 11, 'v2 只有 11 个原语')
+  assert.equal(internals.sketchPaletteGroups().length, 5, '调色板按 5 个原语分组')
+  assert.equal(internals.sketchTagOptions().flatMap((group) => group.tags).length, 24, '语义标签 24 项')
+  assert.ok(internals.sketchPresetList().length >= 5, '常用组合至少 5 个')
+  const defaultBtn = internals.sketchDefaultElement('control', 'button', 'btn-01')
+  assert.equal(defaultBtn.label, '按钮')
+  assert.equal(defaultBtn.role, 'button')
+  assert.equal(defaultBtn.type, 'control')
+  assert.equal(defaultBtn.variant, 'button')
+  const defaultList = internals.sketchDefaultElement('data', 'list', 'list-01')
+  assert.ok(defaultList.data.sample.length >= 1)
+  assert.equal(internals.sketchDefaultElement('nope', '', 'x-01'), null)
   noCoordinates(empty, '空白草图')
-  ok('契约：空白草图合法（v1 / 51 个 role / 7 组词表），文档里没有坐标字段')
+  ok('契约：空白草图合法（v2 / 11 个原语 / 5 组 / 24 个语义标签），文档里没有坐标字段')
 
-  // 2) 校验收紧与稳定错误：v0 格式 / root 尺寸 / 平铺 children / sample 键 / 孤立画面 / anchor。
+  // 2) 校验：v1 直接报「不再支持」；未知 type / 缺 type / 叶子装 children / role 词表 / root 尺寸 / sample 键 / 孤立画面。
+  const legacy = internals.createEmptySketch('legacy-sketch', '旧例子')
+  legacy.format = 'ui-sketch/v1'
+  const legacyResult = internals.validateSketch(legacy)
+  assert.equal(legacyResult.errors.length, 1, 'v1 文档只给一条能照做的错误')
+  assert.ok(legacyResult.errors[0].message.includes('v1'), '错误要说明 v1 不再支持')
   const bad = internals.createEmptySketch('bad-sketch', '坏例子')
-  bad.format = 'ui-sketch/v0'
   bad.screens[0].root.layout = { size: 'md' }
-  bad.screens[0].root.children = [{ id: 'btn-a', role: 'nope', label: '', hint: '', elements: [] }]
-  bad.screens[0].root.children[0].data = { kind: 'list', fields: ['列'], sample: [{ 别的列: 'x' }] }
+  bad.screens[0].root.children = [
+    { id: 'leaf-a', type: 'control', variant: 'button', label: '', hint: '', children: [{ id: 'kid-a', type: 'text', label: 'x', hint: 'x' }] },
+    { id: 'unknown-a', type: 'nope', label: '', hint: '未知原语' },
+    { id: 'no-type-a', label: 'x', hint: 'x' },
+    { id: 'tag-a', type: 'text', label: 'x', hint: 'x', role: 'nope' },
+    { id: 'data-a', type: 'data', variant: 'list', label: '列表', hint: 'x', data: { fields: ['列'], sample: [{ 别的列: 'x' }] } },
+  ]
   const badResult = internals.validateSketch(bad)
   const whereSet = badResult.errors.map((error) => error.where)
-  assert.ok(whereSet.includes('format'), 'v0 格式必须报错（v1 契约）')
-  assert.ok(whereSet.some((where) => where.endsWith('.root.layout.size')), 'root 带 layout.size 必须报错（v1 收紧）')
-  assert.ok(whereSet.includes('screens[0].root.children[btn-a].elements'), '平铺 elements 必须报错')
-  assert.ok(whereSet.some((where) => where.includes('.role')), '受控词表外的 role 必须报错')
-  assert.ok(whereSet.some((where) => where.includes('.label')), 'button 空 label 必须报错')
-  assert.ok(whereSet.some((where) => where.includes('.data.sample')), 'sample 键不在 fields 里必须报错')
+  assert.ok(whereSet.some((where) => where.endsWith('.root.layout.size')), 'root 带 layout.size 必须报错')
+  assert.ok(whereSet.includes('screens[0].root.children[leaf-a].children'), '叶子装 children 必须报错')
+  assert.ok(whereSet.includes('screens[0].root.children[leaf-a].label'), 'control 空 label 必须报错')
+  assert.ok(whereSet.some((where) => where.includes('no-type-a') && where.endsWith('.type')), '缺 type 必须报错')
+  assert.ok(whereSet.some((where) => where.includes('tag-a') && where.endsWith('.role')), 'role 不在词表必须报错')
+  assert.ok(whereSet.some((where) => where.includes('data-a') && where.includes('.data.sample')), 'sample 键不在 fields 里必须报错')
+  assert.ok(badResult.warnings.some((warning) => warning.where.includes('unknown-a') && warning.where.endsWith('.type')), '未知 type 只给 warning + 占位渲染')
   const orphanDoc = internals.createEmptySketch('orphan-sketch', '孤立画面')
-  orphanDoc.screens.push({ id: 'lonely-screen', type: 'page', title: '没人能到', intent: '', root: { id: 'root', role: 'frame', label: '', hint: '根' } })
+  orphanDoc.screens.push({ id: 'lonely-screen', type: 'page', title: '没人能到', intent: '', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
   const orphanResult = internals.validateSketch(orphanDoc)
   assert.ok(orphanResult.warnings.some((warning) => warning.where === 'screens(lonely-screen)'), '固定画面没有入口必须给孤立警告')
-  assert.deepEqual(internals.validateSketch({}).errors[0].where, 'format')
+  assert.equal(internals.validateSketch({}).errors[0].where, 'format')
   assert.equal(internals.validateSketch(null).errors.length, 1)
-  ok('校验：v0 格式 / root 尺寸 / 平铺 children / 空 label / sample 键 / 孤立画面都有稳定 where')
+  ok('校验：v1 不再支持 / 未知 type / 缺 type / 叶子装 children / role 词表 / root 尺寸 / sample 键 / 孤立画面都有稳定 where')
 
-  // 3) 压缩树：结构名用 name=，非结构 role 用真实文案；行尾有 hint；不出现坐标。
+  // 3) 压缩树：type/variant 标识、容器用 name=、role / 布局意图 / 动作 / hint；不出现坐标。
   const treeDoc = internals.createEmptySketch('tree-sketch', '树的例子')
   treeDoc.screens[0].root.children = [
-    { id: 'head', role: 'header', label: '页头', hint: '页头容器' },
-    { id: 'btn-ok', role: 'button', label: '保存', hint: '写回文档', emphasis: 'primary', layout: { flow: 'row', align: 'end', size: 'grow' }, actions: [{ trigger: 'click', do: 'open', target: 'detail-modal' }] },
+    {
+      id: 'head', type: 'hstack', role: 'header', label: '页头', hint: '页头容器',
+      layout: { gap: 'sm', justify: 'between', align: 'center' },
+      children: [
+        { id: 'btn-ok', type: 'control', variant: 'button', role: 'button', label: '保存', hint: '写回文档', emphasis: 'primary', layout: { fill: 'main' }, actions: [{ trigger: 'click', do: 'open', target: 'detail-modal' }] },
+      ],
+    },
   ]
-  treeDoc.screens.push({ id: 'detail-modal', type: 'modal', title: '细节', intent: '', size: 'md', root: { id: 'root', role: 'frame', label: '', hint: '根' } })
+  treeDoc.screens.push({ id: 'detail-modal', type: 'modal', title: '细节', intent: '', size: 'md', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
   const treeText = internals.sketchTreeText(treeDoc)
-  assert.ok(treeText.startsWith('# ui-sketch/v1 · 树的例子'))
-  assert.ok(treeText.includes('name="页头"'), '结构名 role 必须输出 name=')
-  assert.ok(treeText.includes('"保存"'), '非结构 role 必须输出真实文案')
-  assert.ok(treeText.includes('align=end') && treeText.includes('size=grow'))
+  assert.ok(treeText.startsWith('# ui-sketch/v2 · 树的例子'))
+  assert.ok(treeText.includes('[hstack#head]') && treeText.includes('name="页头"'), '容器输出 name=')
+  assert.ok(treeText.includes('[control/button#btn-ok]') && treeText.includes('"保存"'), '叶子输出 type/variant 与真实文案')
+  assert.ok(treeText.includes('role=header') && treeText.includes('role=button'))
+  assert.ok(treeText.includes('justify=between') && treeText.includes('fill=main'))
   assert.ok(treeText.includes('act=click→open(detail-modal)'))
   assert.ok(treeText.includes('hint="写回文档"'))
   assert.ok(!treeText.includes('px'), '压缩树不允许出现像素')
   assert.equal(internals.parseSketchText('not json').document, null)
   assert.equal(internals.parseSketchText('[1]').document, null)
   assert.equal(internals.parseSketchText('{}').document.id, undefined)
-  ok('压缩树：结构名 name= / 真实文案 / 意图字段 / 动作 / hint，且没有像素')
+  ok('压缩树：type/variant / name= / role / 布局意图 / 动作 / hint，且没有像素')
 
-  // 4) 编辑操作：重排 / 换父 / 尺寸档位 / 对齐 / 字段 / 重命名 / 画面增删，patch 只含意图。
+  // 4) 编辑操作：重排 / 换父 / 插入原语 / 插入组合 / 尺寸档位 / 字段 / 重命名 / 画面增删，patch 只含意图。
   const editBase = internals.createEmptySketch('edit-sketch', '编辑例子')
   editBase.screens[0].root.children = [
-    { id: 'toolbar', role: 'toolbar', label: '工具条', hint: '一排操作', children: [
-      { id: 'btn-a', role: 'button', label: 'A', hint: '甲' },
-      { id: 'btn-b', role: 'button', label: 'B', hint: '乙' },
-    ] },
-    { id: 'body', role: 'main', label: '主区', hint: '内容', children: [
-      { id: 'text-a', role: 'text', label: '一段说明', hint: '说明' },
-    ] },
+    {
+      id: 'toolbar', type: 'hstack', role: 'toolbar', label: '工具条', hint: '一排操作',
+      children: [
+        { id: 'btn-a', type: 'control', variant: 'button', role: 'button', label: 'A', hint: '甲' },
+        { id: 'btn-b', type: 'control', variant: 'button', role: 'button', label: 'B', hint: '乙' },
+      ],
+    },
+    {
+      id: 'body', type: 'vstack', role: 'region', label: '主区', hint: '内容',
+      children: [{ id: 'text-a', type: 'text', label: '一段说明', hint: '说明' }],
+    },
   ]
   const reordered = internals.moveSketchNode(editBase, { screenId: 'main-window', elId: 'btn-a', hostElId: 'toolbar', index: 2 })
   assert.equal(reordered.patch.op, 'move')
@@ -4869,20 +4896,25 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
   assert.deepEqual(reparented.document.screens[0].root.children[1].children.map((el) => el.id), ['btn-b', 'text-a'])
   assert.equal(internals.moveSketchNode(editBase, { screenId: 'main-window', elId: 'toolbar', hostElId: 'btn-a', index: 0 }).reason, 'HOST_NOT_CONTAINER')
   assert.equal(internals.moveSketchNode(editBase, { screenId: 'main-window', elId: 'body', hostElId: 'body', index: 0 }).reason, 'DROP_ON_SELF')
-  const inserted = internals.insertSketchNode(editBase, { screenId: 'main-window', hostElId: 'toolbar', index: 1, role: 'icon-button' })
+  const inserted = internals.insertSketchNode(editBase, { screenId: 'main-window', hostElId: 'toolbar', index: 1, type: 'control', variant: 'icon-button' })
   assert.equal(inserted.patch.op, 'insert')
   assert.equal(inserted.patch.elId, 'icon-button-01')
   assert.equal(inserted.document.screens[0].root.children[0].children.length, 3)
-  const insertedAgain = internals.insertSketchNode(inserted.document, { screenId: 'main-window', hostElId: 'toolbar', index: 1, role: 'icon-button' })
-  assert.notEqual(insertedAgain.patch.elId, inserted.patch.elId, '同 role 连续插入必须生成不同 id')
-  assert.equal(internals.insertSketchNode(editBase, { screenId: 'main-window', hostElId: 'body', index: 0, role: 'nope' }).reason, 'ROLE_NOT_ALLOWED')
+  const insertedAgain = internals.insertSketchNode(inserted.document, { screenId: 'main-window', hostElId: 'toolbar', index: 1, type: 'control', variant: 'icon-button' })
+  assert.notEqual(insertedAgain.patch.elId, inserted.patch.elId, '同 type/variant 连续插入必须生成不同 id')
+  assert.equal(internals.insertSketchNode(editBase, { screenId: 'main-window', hostElId: 'body', index: 0, type: 'nope' }).reason, 'TYPE_NOT_ALLOWED')
+  const preset = internals.insertSketchPreset(editBase, { screenId: 'main-window', hostElId: 'body', index: 0, preset: 'toolbar' })
+  assert.equal(preset.patch.op, 'insert-preset')
+  assert.equal(preset.element.type, 'hstack')
+  assert.equal(preset.document.screens[0].root.children[1].children.length, 2)
+  const presetIds = internals.flattenElements(preset.element).map((el) => el.id)
+  assert.equal(new Set(presetIds).size, presetIds.length, '组合里的 id 必须唯一')
+  assert.equal(internals.insertSketchPreset(editBase, { screenId: 'main-window', hostElId: 'body', index: 0, preset: 'nope' }).reason, 'PRESET_NOT_ALLOWED')
   const removed = internals.removeSketchNode(editBase, { screenId: 'main-window', elId: 'text-a' })
   assert.deepEqual(removed.document.screens[0].root.children[1].children, [])
-  const resized = internals.setSketchSizeTier(editBase, { screenId: 'main-window', elId: 'btn-a', size: 'xl' })
-  assert.equal(resized.document.screens[0].root.children[0].children[0].layout.size, 'xl')
+  const resized = internals.setSketchSizeTier(editBase, { screenId: 'main-window', elId: 'btn-a', size: 'lg' })
+  assert.equal(resized.document.screens[0].root.children[0].children[0].layout.size, 'lg')
   assert.equal(internals.setSketchSizeTier(editBase, { screenId: 'main-window', elId: 'btn-a', size: '999px' }).reason, 'SIZE_NOT_ALLOWED')
-  const aligned = internals.setSketchAlign(editBase, { screenId: 'main-window', elId: 'toolbar', align: 'between' })
-  assert.equal(aligned.document.screens[0].root.children[0].layout.align, 'between')
   const relabeled = internals.setSketchNodeFields(editBase, { screenId: 'main-window', elId: 'text-a', fields: { label: '改过的说明', emphasis: 'muted' } })
   assert.deepEqual(relabeled.patch.fields.sort(), ['emphasis', 'label'])
   assert.equal(relabeled.document.screens[0].root.children[1].children[0].label, '改过的说明')
@@ -4900,7 +4932,32 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
   assert.equal(meta.document.style.density, 'compact')
   assert.equal(meta.document.style.reference, '参考 Linear')
   noCoordinates(meta.document, '改 meta 后的文档')
-  ok('编辑操作：重排 / 换父 / 组件库插入 / 尺寸档位 / 对齐 / 字段 / 重命名 / 画面增删，patch 只含意图')
+  ok('编辑操作：重排 / 换父 / 插入原语 / 插入组合 / 尺寸档位 / 字段 / 重命名 / 画面增删，patch 只含意图')
+
+  // 4.5) 布局投影：HStack/VStack/ZStack、gap 档位、justify/align、fill 两种「占满空位」语义。
+  const hstackStyle = internals.sketchStackStyle({ type: 'hstack', layout: { gap: 'sm', justify: 'between', align: 'center' } })
+  assert.equal(hstackStyle.flexDirection, 'row')
+  assert.equal(hstackStyle.justifyContent, 'space-between')
+  assert.equal(hstackStyle.alignItems, 'center')
+  assert.equal(hstackStyle.gap, '8px')
+  const vstackStyle = internals.sketchStackStyle({ type: 'vstack', layout: { gap: 'lg', justify: 'end', align: 'start' } })
+  assert.equal(vstackStyle.flexDirection, 'column')
+  assert.equal(vstackStyle.justifyContent, 'flex-end')
+  assert.equal(vstackStyle.alignItems, 'flex-start')
+  assert.equal(vstackStyle.gap, '16px')
+  const zstackStyle = internals.sketchStackStyle({ type: 'zstack', layout: { gap: 'none' } })
+  assert.equal(zstackStyle.display, 'grid')
+  assert.equal(zstackStyle.gridTemplateAreas, '"stack"')
+  const fillMain = internals.sketchSelfSizeStyle({ type: 'control', layout: { fill: 'main' } })
+  assert.equal(fillMain.flex, '1 1 auto')
+  const fillBoth = internals.sketchSelfSizeStyle({ type: 'control', layout: { fill: 'both' } })
+  assert.equal(fillBoth.flex, '1 1 auto')
+  assert.equal(fillBoth.alignSelf, 'stretch')
+  assert.equal(internals.sketchSelfSizeStyle({ type: 'control', layout: { size: 'md' } }).width, '240px')
+  assert.equal(internals.sketchSelfSizeStyle({ type: 'spacer' }).flex, '1 1 auto')
+  const zChild = internals.sketchSelfSizeStyle({ type: 'text' }, 'zstack')
+  assert.equal(zChild.gridArea, 'stack')
+  ok('布局投影：HStack/VStack/ZStack / gap 档位 / justify·align / fill 的占满语义')
 
   // 5) 撤销栈：快照压栈、撤销 / 重做、上限、撤销后压栈截断重做分支。
   let history = internals.createSketchHistory({ doc: 'v0', screenId: 'main-window', selection: null })
@@ -4927,21 +4984,20 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
   afterDoc.title = '另一版'
   afterDoc.screens[0].root.children[1].children[0].label = '改过了'
   afterDoc.screens[0].root.children[0].children.splice(1, 1)
-  afterDoc.screens[0].root.children[0].children.push({ id: 'btn-c', role: 'button', label: 'C', hint: '丙' })
-  afterDoc.screens.push({ id: 'extra-modal', type: 'modal', title: '新增', intent: '', size: 'md', root: { id: 'root', role: 'frame', label: '', hint: '根' } })
+  afterDoc.screens[0].root.children[0].children.push({ id: 'btn-c', type: 'control', variant: 'button', role: 'button', label: 'C', hint: '丙' })
+  afterDoc.screens.push({ id: 'extra-modal', type: 'modal', title: '新增', intent: '', size: 'md', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
   const diff = internals.diffSketchDocuments(beforeDoc, afterDoc)
   assert.deepEqual(diff.meta, ['title'])
   assert.ok(diff.screens.some((row) => row.id === 'extra-modal' && row.change === 'added'))
-  assert.ok(diff.elements.some((row) => row.elId === 'btn-c' && row.change === 'added'))
+  assert.ok(diff.elements.some((row) => row.elId === 'btn-c' && row.change === 'added' && row.variant === 'button'))
   assert.ok(diff.elements.some((row) => row.elId === 'btn-b' && row.change === 'removed'))
   assert.ok(diff.elements.some((row) => row.elId === 'text-a' && row.change === 'changed'))
   assert.ok(internals.sketchDiffSummary(diff).startsWith('差异：'))
-  assert.ok(internals.sketchDiffRows(diff).some((row) => row.text.includes('btn-c')))
+  assert.ok(internals.sketchDiffRows(diff).some((row) => row.text.includes('btn-c') && row.text.includes('control/button')))
   assert.equal(internals.sketchDiffRows(internals.diffSketchDocuments(beforeDoc, beforeDoc)).length, 0)
-  ok('差异：文档字段 / 画面 / 元素的新增·修改·删除都进只读差异行')
+  ok('差异：文档字段 / 画面 / 元素的新增·修改·删除都进只读差异行（含 type/variant）')
 
   // 7) HTTP 适配：3 条 canonical 路由的地址与请求形状（保存带 baseDigest）。
-  // 相对 ROUTE_BASE 的路径（requestEnvelope → apiUrl 补 /dsh-vibe-studio 前缀）。
   assert.equal(internals.sketchApiPath('list'), '/sketches')
   assert.equal(internals.sketchApiPath('item'), '/sketches/item')
   assert.equal(internals.sketchApiPath('save'), '/sketches/operations/save')
@@ -4995,15 +5051,14 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
 
   const viewDoc = internals.createEmptySketch('view-sketch', '视图例子')
   viewDoc.screens[0].root.children = [
-    { id: 'head-01', role: 'header', label: '页头', hint: '页头', children: [{ id: 'text-01', role: 'text', label: '一句话', hint: '说明' }] },
-    { id: 'btn-01', role: 'button', label: '保存', hint: '写回', emphasis: 'primary' },
+    { id: 'head-01', type: 'hstack', role: 'header', label: '页头', hint: '页头', children: [{ id: 'text-01', type: 'text', label: '一句话', hint: '说明' }] },
+    { id: 'btn-01', type: 'control', variant: 'button', role: 'button', label: '保存', hint: '写回', emphasis: 'primary' },
   ]
-  viewDoc.screens.push({ id: 'detail-modal', type: 'modal', title: '确认保存', intent: '二次确认', size: 'sm', root: { id: 'root', role: 'frame', label: '', hint: '根' } })
+  viewDoc.screens.push({ id: 'detail-modal', type: 'modal', title: '确认保存', intent: '二次确认', size: 'sm', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
   viewDoc.screens.push({ id: 'view-sketch-empty', type: 'state', title: '空态', target: 'main-window', state: 'empty', applyTo: [] })
   const viewIssues = internals.validateSketch(viewDoc)
 
   const actions = []
-  const noop = () => {}
   function fakeEditor(overrides) {
     const base = {
       projectPath: '/tmp/vibe-projects/demo',
@@ -5041,10 +5096,10 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
       redo: () => actions.push(['redo']),
       moveNode: (input) => actions.push(['moveNode', input]),
       insertNode: (input) => actions.push(['insertNode', input]),
+      insertPreset: (input) => actions.push(['insertPreset', input]),
       removeNode: (input) => actions.push(['removeNode', input]),
       setFields: (input) => actions.push(['setFields', input]),
       setSize: (input) => actions.push(['setSize', input]),
-      setAlign: (input) => actions.push(['setAlign', input]),
       renameNode: (input) => actions.push(['renameNode', input]),
       setScreenFields: (input) => actions.push(['setScreenFields', input]),
       addScreen: (input) => actions.push(['addScreen', input]),
@@ -5066,8 +5121,7 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
 
   // 8.1 清单视图：标题 / 行 / 动作。
   const catalogNodes = panelOfEditor(fakeEditor({ document: null, activeScreen: null, selected: null, selection: null }))
-  const catalogRoot = attrOf(catalogNodes.concat([catalogNodes[0]]), 'data-vibe-sketches-panel', '')
-  assert.ok(catalogRoot !== undefined || catalogNodes.some((node) => node.props !== undefined && node.props['data-vibe-sketches-panel'] !== undefined), '页壳根要有 data-vibe-sketches-panel')
+  assert.ok(catalogNodes.some((node) => node.props !== undefined && node.props['data-vibe-sketches-panel'] !== undefined), '页壳根要有 data-vibe-sketches-panel')
   assert.ok(textOf(catalogNodes).includes('界面示意图'), '清单视图要有标题「界面示意图」')
   const row = attrOf(catalogNodes, 'data-vibe-sk-list-id', 'view-sketch')
   assert.ok(row !== undefined, '清单要有 data-vibe-sk-list-id 行')
@@ -5088,13 +5142,15 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
   assert.ok(textOf(failedCatalog).includes('读取失败：host 不可达'), '清单读失败要显示错误')
   ok('清单视图：空态 / 未选项目 / 坏文件 / 读失败都有就地提示')
 
-  // 8.2 编辑器：三栏骨架 + 画布元素 + 调色板 + 检查器。
+  // 8.2 编辑器：三栏骨架 + 画布元素 + 11 个原语 chip + 组合 + 检查器。
   const editorNodes = panelOfEditor(fakeEditor())
   assert.equal(attrOf(editorNodes, 'data-vibe-sk-view', 'editor') === undefined, false, '有文档时进编辑器视图')
   const editorRoot = editorNodes.find((node) => node.props !== undefined && node.props['data-vibe-sketches-panel'] !== undefined)
   assert.equal(editorRoot.props['data-vibe-sk-dirty'], 'false')
-  const paletteChips = attrsOf(editorNodes, 'data-vibe-sk-role')
-  assert.equal(paletteChips.length, 51, '组件库要有 51 个 role chip')
+  const paletteChips = attrsOf(editorNodes, 'data-vibe-sk-chip')
+  assert.equal(paletteChips.length, 11, '组件库要有 11 个原语 chip')
+  assert.deepEqual(paletteChips.map((node) => node.props['data-vibe-sk-chip']), internals.sketchPaletteGroups().flatMap((group) => group.types))
+  assert.ok(attrsOf(editorNodes, 'data-vibe-sk-preset').length >= 5, '组件库要有常用组合')
   const screenButtons = attrsOf(editorNodes, 'data-vibe-sk-screen')
   assert.deepEqual(screenButtons.map((node) => node.props['data-vibe-sk-screen']), viewDoc.screens.map((screen) => screen.id))
   screenButtons.find((node) => node.props['data-vibe-sk-screen'] === 'detail-modal').props.onClick()
@@ -5119,17 +5175,24 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
   attrOf(editorNodes, 'data-vibe-sk-copy-tree', '').props.onClick()
   assert.deepEqual(actions.pop(), ['copyTree'])
   assert.ok(attrOf(editorNodes, 'data-vibe-sk-issues', '') !== undefined, '编辑器底部要有问题面板')
-  ok('编辑器：三栏骨架 / 51 个 role chip / 画面列表 / 画布元素与契约树一致 / 顶栏动作接线')
+  // 画布元素带识别信息：type / variant / 语义标签（角标 CSS 只在 hover / 选中显示）
+  const btnCanvasNode = attrOf(editorNodes, 'data-vibe-sk-path', 'main-window/btn-01')
+  assert.equal(btnCanvasNode.props['data-vibe-sk-type'], 'control')
+  assert.equal(btnCanvasNode.props['data-vibe-sk-variant'], 'button')
+  assert.equal(btnCanvasNode.props['data-vibe-sk-role'], 'button')
+  assert.ok(String(btnCanvasNode.props['data-vibe-sk-badge']).includes('control/button'))
+  ok('编辑器：三栏骨架 / 11 个原语 chip / 常用组合 / 画面列表 / 画布元素与契约树一致 / 顶栏动作接线')
 
-  // 8.3 选中元素：点画布元素 = selectElement；检查器切到元素字段。
+  // 8.3 选中元素：点画布元素 = selectElement；检查器切到元素字段（type/variant/role/layout）。
   const selectedEditor = fakeEditor({ selection: { screenId: 'main-window', elId: 'btn-01' }, selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'btn-01') } })
   const selectedNodes = panelOfEditor(selectedEditor)
   const btnWrapper = attrOf(selectedNodes, 'data-vibe-sk-path', 'main-window/btn-01')
   assert.ok(btnWrapper !== undefined)
   btnWrapper.props.onClick({ stopPropagation() {}, preventDefault() {} })
   assert.deepEqual(actions.pop(), ['selectElement', 'main-window', 'btn-01'])
-  // 画布根要有 pointerdown（真实浏览器里的选中 + 拖拽会话入口；探针无 DOM 只断言接线存在）。
   assert.equal(typeof attrOf(selectedNodes, 'data-vibe-sk-canvas', '').props.onPointerDown, 'function')
+  const fields = attrsOf(selectedNodes, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
+  for (const name of ['type', 'role', 'label', 'size', 'fill']) assert.ok(fields.includes(name), '元素检查器要有 ' + name + ' 字段')
   const fieldLabel = attrsOf(selectedNodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'label')
   assert.ok(fieldLabel !== undefined, '选中元素时检查器要有 label 字段')
   assert.equal(fieldLabel.props.defaultValue, '保存')
@@ -5139,7 +5202,12 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
   assert.equal(fieldCall[1].screenId, 'main-window')
   assert.equal(fieldCall[1].elId, 'btn-01')
   assert.equal(fieldCall[1].fields.label, '保存草稿')
-  ok('选中元素：画布 pointerdown 调 selectElement；检查器 label 失焦提交 setFields（只写语义字段）')
+  // Text 不出现数据字段；data 才出现
+  const textSelected = fakeEditor({ selection: { screenId: 'main-window', elId: 'text-01' }, selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'text-01') } })
+  const textNodes = panelOfEditor(textSelected)
+  const textFields = attrsOf(textNodes, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
+  assert.ok(!textFields.includes('variant-data'), 'Text 检查器不出现数据形状字段')
+  ok('选中元素：画布 pointerdown 调 selectElement；检查器按原语给字段（Text 不出现 data）')
 
   // 8.4 预览：层栈 + 遮罩 + 动作分发（不请求 DOM）。
   const previewDoc = JSON.parse(JSON.stringify(viewDoc))
@@ -5162,7 +5230,6 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
   const externalNodes = panelOfEditor(fakeEditor({ external: { digest: 'd2', updatedAt: 't2', diff: viewDiff, incoming: null, invalid: null } }))
   assert.ok(externalNodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-external'] !== undefined), 'AI 外部更新要有横幅')
   assert.ok(internals.sketchDiffRows(viewDiff).length > 0)
-  assert.ok(attrsOf(externalNodes, 'data-vibe-sk-diff').length >= 0)
   const invalidNodes = panelOfEditor(fakeEditor({ item: { status: 'error', id: 'broken', digest: 'd0', updatedAt: '', invalid: { message: '坏 JSON' }, error: null } }))
   assert.ok(invalidNodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-invalid'] !== undefined), '坏文件要有 invalid 横幅')
   const noticeNodes = panelOfEditor(fakeEditor({ notice: '已保存 view-sketch.json' }))
@@ -5177,18 +5244,21 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
   assert.ok(sketchStyles.includes('-webkit-user-select: none !important'), '拖动期间必须屏蔽文字选中（-webkit 前缀）')
   assert.ok(/data-sketch-drag="1"[\s\S]{0,120}cursor:\s*grabbing/.test(sketchStyles), '拖动期间光标为 grabbing')
   assert.ok(sketchStyles.includes('vibe-sk-canvas'), '样式块类名前缀是 vibe-sk-*')
+  // v2 识别辅助的样式：角标 + 层叠 + 容器虚线
+  assert.ok(sketchStyles.includes('data-vibe-sk-badge'), 'hover / 选中角标要有样式')
+  assert.ok(sketchStyles.includes('grid-template-areas'), 'ZStack 用 grid 叠放')
   ok('拖动时屏蔽文字选中：data-sketch-drag="1" 子树 user-select:none !important + grabbing 光标')
 
   // 8.7 帮助按钮：示意图页（清单 / 编辑器 / 降级）右上角都有，点开是组件帮助弹窗。
   const helpGroups = internals.sketchHelpGroups()
-  assert.equal(helpGroups.length, 7, '组件帮助必须按受控词表的 7 组组织')
+  assert.equal(helpGroups.length, 5, '帮助按 5 个原语组组织')
   const helpEntries = helpGroups.flatMap((group) => group.entries)
-  assert.equal(helpEntries.length, 51, '组件帮助必须覆盖 51 个受控 role')
-  assert.deepEqual(helpEntries.map((entry) => entry.role), Object.values(internals.SKETCH_ROLES).flat(), '帮助条目顺序 = 受控词表顺序')
-  assert.ok(helpEntries.every((entry) => entry.name !== '' && entry.use !== ''), '每个组件都要有中文名与用处')
-  assert.equal(helpEntries.find((entry) => entry.role === 'button').name, '按钮')
-  assert.equal(helpEntries.find((entry) => entry.role === 'kv').name, '键值')
-  assert.equal(helpGroups[0].label, '布局')
+  assert.equal(helpEntries.length, 11, '帮助必须覆盖 11 个原语')
+  assert.deepEqual(helpEntries.map((entry) => entry.type), internals.sketchPaletteGroups().flatMap((group) => group.types), '帮助条目顺序 = 调色板分组顺序')
+  assert.ok(helpEntries.every((entry) => entry.name !== '' && entry.use !== ''), '每个原语都要有中文名与用处')
+  assert.deepEqual(helpEntries.find((entry) => entry.type === 'control').variants.map((variant) => variant.id), Object.keys(internals.SKETCH_PRIMITIVES.control.variants))
+  const tagGroups = internals.sketchHelpTags()
+  assert.equal(tagGroups.flatMap((group) => group.entries).length, 24, '帮助必须覆盖 24 个语义标签')
   const helpButtonOf = (nodes) => attrOf(nodes, 'data-vibe-sk-help', '')
   const catalogHelp = helpButtonOf(catalogNodes)
   assert.ok(catalogHelp !== undefined, '清单视图右上角要有「帮助」按钮')
@@ -5199,26 +5269,25 @@ console.log('27. 界面示意图（R-37 / v0.29.0）')
   assert.ok(helpButtonOf(degradedNodes) !== undefined, '降级提示页也要保留「帮助」入口')
   ok('帮助按钮：清单 / 编辑器 / 降级三处右上角都渲染「帮助」按钮')
 
-  // 8.8 帮助弹窗：中文名 + 用处表格、7 组 / 51 行、关闭按钮与遮罩都能关。
+  // 8.8 帮助弹窗：原语表 + 语义标签表、关闭按钮与遮罩都能关。
   const helpActions = []
   const helpNodes = viewNodes(internals.SketchHelpDialog({ onClose: () => helpActions.push(['close']) }))
   assert.ok(attrOf(helpNodes, 'data-vibe-sk-help-dialog', '') !== undefined, '帮助弹窗要有遮罩根（data-vibe-sk-help-dialog）')
   assert.ok(attrOf(helpNodes, 'data-vibe-sk-help-body', '') !== undefined, '帮助弹窗内容要可滚动（vibe-sk-help-body）')
-  assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-group').length, 7, '帮助弹窗按 7 组渲染')
-  assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-role').length, 51, '帮助弹窗列出 51 个组件')
+  assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-group').length, 10, '帮助弹窗按 5 组原语 + 5 组标签渲染')
+  assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-type').length, 11, '帮助弹窗列出 11 个原语')
+  assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-role').length, 24, '帮助弹窗列出 24 个语义标签')
   const helpText = textOf(helpNodes)
   assert.ok(helpText.includes('组件帮助'), '弹窗标题要写「组件帮助」')
-  assert.ok(helpText.includes('中文名') && helpText.includes('用处'), '表格列要有「中文名」「用处」')
+  assert.ok(helpText.includes('原语与变体') && helpText.includes('语义标签'), '弹窗要分原语与标签两段')
+  assert.ok(helpText.includes('横向排列') && helpText.includes('vstack'), '中文名与英文 type 要同时出现')
   assert.ok(helpText.includes('按钮') && helpText.includes('触发一个主要或次要操作'), '中文名 + 用处要进表格')
-  assert.ok(helpText.includes('frame') && helpText.includes('框架容器'), '英文 role 与中文名要同时出现')
   buttonByLabel(helpNodes, '关闭').props.onClick()
   assert.deepEqual(helpActions.pop(), ['close'], '点「关闭」要回调 onClose')
   attrOf(helpNodes, 'data-vibe-sk-help-dialog', '').props.onClick()
   assert.deepEqual(helpActions.pop(), ['close'], '点遮罩要回调 onClose')
   assert.ok(sketchStyles.includes('vibe-sk-help'), '帮助弹窗样式走 sketches 样式块（vibe-sk-help-*）')
-  ok('帮助弹窗：7 组 / 51 行中文名与用处、「关闭」与遮罩都回调 onClose，样式走 DSH 令牌')
+  ok('帮助弹窗：原语与变体 + 语义标签两张表、「关闭」与遮罩都回调 onClose，样式走 DSH 令牌')
 }
-
-
 console.log('')
 console.log('✔ client probe 通过：' + passed + ' 项断言')

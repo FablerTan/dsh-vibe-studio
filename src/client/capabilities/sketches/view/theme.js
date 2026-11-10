@@ -129,6 +129,7 @@ const SKETCHES_STYLES = `
   overflow: auto;
   padding-right: 4px;
 }
+.vibe-sk-help-section-title { margin: 10px 0 2px; color: var(--dsw-alias-label-primary, #f9fafb); font-size: 12px; font-weight: 600; }
 .vibe-sk-help-group { display: flex; flex-direction: column; gap: 6px; margin: 0; }
 .vibe-sk-help-group-title {
   margin: 0;
@@ -613,6 +614,48 @@ const SKETCHES_STYLES = `
 
 /* ================= 元素（role → 视觉） ================= */
 .vibe-sk-el { position: relative; min-width: 0; }
+.vibe-sk-el--container { min-height: 28px; }
+.vibe-sk-el--container[data-vibe-sk-container="true"]:hover {
+  outline: 1px dashed color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 58%, transparent);
+  outline-offset: 1px;
+}
+.vibe-sk-el--zstack > .vibe-sk-kids { display: grid; grid-template-areas: "stack"; }
+.vibe-sk-el--zstack > .vibe-sk-kids > .vibe-sk-el { grid-area: stack; }
+.vibe-sk-el[data-vibe-sk-badge]::after {
+  content: attr(data-vibe-sk-badge);
+  position: absolute;
+  top: -15px;
+  left: 0;
+  z-index: 3;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-3, #353638) 88%, transparent);
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-size: 9px;
+  line-height: 14px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.vibe-sk-el[data-vibe-sk-badge]:hover::after,
+.vibe-sk-el[data-vibe-sk-badge][data-selected="true"]::after { opacity: 1; }
+.vibe-sk-face-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px;
+  border: 0.5px dashed var(--dsw-alias-border-l4, #fff3);
+  border-radius: var(--dsw-radius-sm, 8px);
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 10px;
+}
+.vibe-sk-face-spacer {
+  min-width: 10px;
+  min-height: 10px;
+  border: 0.5px dashed color-mix(in srgb, var(--dsw-alias-border-l4, #fff3) 70%, transparent);
+  border-radius: var(--dsw-radius-xs, 4px);
+}
 .vibe-sk-el:hover { outline: 1px dashed color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 58%, transparent); outline-offset: 1px; }
 .vibe-sk-el[data-selected="true"] { outline: 2px solid var(--dsw-alias-state-business-primary, #7aaaff); outline-offset: 1px; }
 .vibe-sk-el[data-vibe-sk-el-issue="error"] { outline: 1px solid var(--dsw-alias-state-error-primary, #f25a5a); outline-offset: 2px; }
@@ -696,7 +739,7 @@ const SKETCHES_STYLES = `
   font-weight: 600;
 }
 .vibe-sk-el--em-muted > .vibe-sk-face-btn { color: var(--dsw-alias-label-tertiary, #adb2b8); }
-.vibe-sk-el--dropdown > .vibe-sk-face-btn::after { content: "▾"; font-size: 9px; opacity: 0.65; margin-left: 2px; }
+[data-vibe-sk-variant="dropdown"] > .vibe-sk-face-btn::after { content: "▾"; font-size: 9px; opacity: 0.65; margin-left: 2px; }
 .vibe-sk-face-btn--icon { width: 26px; height: 26px; padding: 0; }
 .vibe-sk-face-hr { height: 1px; margin: 3px 0; background: var(--dsw-alias-border-l1, #ffffff0f); }
 .vibe-sk-face-alert {
@@ -716,10 +759,10 @@ const SKETCHES_STYLES = `
 }
 .vibe-sk-face-empty strong { display: block; margin-bottom: 4px; color: var(--dsw-alias-label-primary, #f9fafb); font-size: 11px; }
 .vibe-sk-face-empty span { color: var(--dsw-alias-label-caption, #81858c); font-size: 10px; }
-.vibe-sk-el--sidebar { background: var(--dsw-alias-bg-layer-2, #2c2c2e); border-radius: var(--dsw-radius-sm, 8px); padding: 8px; }
-.vibe-sk-el--header { padding-bottom: 6px; border-bottom: 1px solid var(--dsw-alias-border-l1, #ffffff0f); }
-.vibe-sk-el--footer { padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l1, #ffffff0f); }
-.vibe-sk-el--menu {
+[data-vibe-sk-role="sidebar"] { background: var(--dsw-alias-bg-layer-2, #2c2c2e); border-radius: var(--dsw-radius-sm, 8px); padding: 8px; }
+[data-vibe-sk-role="header"] { padding-bottom: 6px; border-bottom: 1px solid var(--dsw-alias-border-l1, #ffffff0f); }
+[data-vibe-sk-role="footer"] { padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l1, #ffffff0f); }
+[data-vibe-sk-role="menu"] {
   min-width: 160px;
   padding: 4px;
   border: 1px solid var(--dsw-alias-border-l4, #fff3);

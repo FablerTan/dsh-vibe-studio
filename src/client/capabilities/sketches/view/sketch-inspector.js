@@ -5,8 +5,9 @@
  * - 未选中元素 → 草图字段（`setMeta`：title / name / style.density / radius / accent / reference）
  *   + 当前画面字段（`setScreenFields`：title / intent / size / popover anchor·placement / state target·state·applyTo）
  *   + 画面动作（设为 entry / 删除画面 / 新增画面）；
- * - 选中元素 → id（kebab 校验，非法就地提示）、role（受控词表全量）、label / hint / emphasis / selected、
- *   layout（flow / align / size / place）、data（kind / fields / sample JSON）、states（default 之外四个）、
+ * - 选中元素 → id（kebab 校验，非法就地提示）、type（11 原语）、variant（原语内变体）、role（可选语义标签）、
+ *   label / hint / emphasis / selected、layout（size / fill；容器另有 gap / justify / align / wrap）、
+ *   data（仅 type=data：fields / sample JSON）、states（default 之外四个）、
  *   actions（trigger / do / target / note，可增删）、上移下移、删除元素；
  * - 预览模式 → 只给一句「这里不编辑」。
  *
@@ -15,14 +16,22 @@
  * select / checkbox 立即提交。
  */
 
-/** role 受控词表（全量，按分组顺序平铺；新增 role 先改 model/sketch-contract.js）。 */
-const SKETCH_INSPECTOR_ROLES = Object.values(SKETCH_ROLES).flat()
+/** 原语 id（检查器下拉；词表只在 model/sketch-elements.js 一份）。 */
+const SKETCH_INSPECTOR_TYPES = sketchPrimitiveIds()
 
 /** 下拉选项：字符串数组 → {value,label}[]（必要时加一个空值「不设置」）。 */
 function sketchSelectOptions(values, noneLabel) {
   const out = []
   if (typeof noneLabel === 'string') out.push({ value: '', label: noneLabel })
   for (const value of Array.isArray(values) ? values : []) out.push({ value: asString(value), label: asString(value) })
+  return out
+}
+
+/** 具名下拉选项：[{value,name}] → {value,label}[]（可加一个空值）。 */
+function sketchNamedOptions(entries, noneLabel) {
+  const out = []
+  if (typeof noneLabel === 'string') out.push({ value: '', label: noneLabel })
+  for (const entry of Array.isArray(entries) ? entries : []) out.push({ value: asString(entry.value), label: asString(entry.name) })
   return out
 }
 
@@ -177,19 +186,6 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     ui.setters.setIdError('')
     editor.renameNode({ screenId, elId, nextId })
   }
-  const commitDataKind = (value) => {
-    if (value === '') {
-      write({ data: undefined })
-      return
-    }
-    const fields = Array.isArray(data.fields) && data.fields.length > 0
-      ? data.fields
-      : (value === 'kv' ? ['项', '值'] : value === 'tree' ? ['路径'] : ['列 1', '列 2'])
-    const sample = Array.isArray(data.sample) && data.sample.length > 0
-      ? data.sample
-      : [Object.fromEntries(fields.map((field) => [asString(field), '示例']))]
-    write({ data: { kind: value, fields, sample } })
-  }
   const commitDataFields = (value) => {
     const fields = String(value).split(',').map((entry) => entry.trim()).filter((entry) => entry !== '')
     if (fields.length === 0) {
@@ -259,9 +255,15 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     editor.moveNode({ screenId, elId, hostElId: hostId, index })
   }
 
+  const primitive = sketchPrimitiveOf(el.type)
+  const variantId = sketchVariantIdOf(el)
+  const variant = sketchVariantOf(el)
+  const canContain = primitive !== null && primitive.canContain === true
   const nodes = []
   nodes.push(h('div', { key: 'head', className: 'vibe-sk-item-head' },
-    h('span', { className: 'vibe-sk-role-tag' }, asString(el.role)),
+    h('span', { className: 'vibe-sk-role-tag' }, sketchTypeLabelOf(el)),
+    primitive !== null ? h('span', { className: 'vibe-sk-item-id' }, primitive.name + (variant !== null ? ' · ' + variant.name : '')) : null,
+    asString(el.role) === '' ? null : h('span', { className: 'vibe-sk-item-id' }, 'role=' + asString(el.role) + '（' + sketchTagNameOf(el.role) + '）'),
     h('span', { className: 'vibe-sk-item-id' }, elId),
     h('span', { className: 'vibe-sk-item-id' }, asString(screen.id)),
   ))
@@ -282,12 +284,44 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     onCommit: commitId,
   }))
   nodes.push(h(SketchFieldSelect, {
+    key: 'f-type',
+    field: 'type',
+    label: 'type（11 个原语之一）',
+    value: asString(el.type),
+    options: sketchNamedOptions(SKETCH_INSPECTOR_TYPES.map((type) => ({ value: type, name: sketchPrimitiveOf(type).name + ' · ' + type }))),
+    onCommit: (value) => {
+      const nextPrimitive = sketchPrimitiveOf(value)
+      if (nextPrimitive === null) return
+      if (nextPrimitive.canContain !== true && Array.isArray(el.children) && el.children.length > 0) {
+        editor.flash('type=' + value + ' 不能装子元素：先把 children 移走，或留成 hstack / vstack / zstack。')
+        return
+      }
+      const nextVariant = typeof nextPrimitive.defaultVariant === 'string' ? nextPrimitive.defaultVariant : ''
+      const defaultTag = sketchDefaultTagOf(value, nextVariant)
+      write({
+        type: value,
+        variant: nextVariant === '' ? undefined : nextVariant,
+        role: defaultTag === '' ? undefined : defaultTag,
+      })
+    },
+  }))
+  if (primitive !== null && sketchVariantOptions(el.type).length > 0) {
+    nodes.push(h(SketchFieldSelect, {
+      key: 'f-variant',
+      field: 'variant',
+      label: 'variant（原语内的形态）',
+      value: variantId,
+      options: sketchNamedOptions(sketchVariantOptions(el.type)),
+      onCommit: (value) => write({ variant: value === '' ? undefined : value }),
+    }))
+  }
+  nodes.push(h(SketchFieldSelect, {
     key: 'f-role',
     field: 'role',
-    label: 'role（受控词表）',
+    label: 'role（语义标签，可空）',
     value: asString(el.role),
-    options: sketchSelectOptions(SKETCH_INSPECTOR_ROLES),
-    onCommit: (value) => write({ role: value }),
+    options: sketchNamedOptions(sketchTagOptions().flatMap((group) => group.tags), '（不设置）'),
+    onCommit: (value) => write({ role: value === '' ? undefined : value }),
   }))
   nodes.push(h(SketchFieldText, {
     key: 'f-label',
@@ -324,55 +358,84 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     ),
   ))
 
-  nodes.push(h('div', { key: 'row-flow', className: 'vibe-sk-row2' },
-    h(SketchFieldSelect, {
-      key: 'f-flow',
-      field: 'flow',
-      label: 'layout.flow',
-      value: asString(layout.flow) || 'column',
-      options: sketchSelectOptions(SKETCH_FLOWS),
-      onCommit: (value) => patchLayout({ flow: value }),
-    }),
-    h(SketchFieldSelect, {
-      key: 'f-align',
-      field: 'align',
-      label: 'layout.align（主轴）',
-      value: asString(layout.align) || 'start',
-      options: sketchSelectOptions(SKETCH_ALIGNS),
-      onCommit: (value) => patchLayout({ align: value }),
-    }),
-  ))
   nodes.push(h('div', { key: 'row-size', className: 'vibe-sk-row2' },
     h(SketchFieldSelect, {
       key: 'f-size',
       field: 'size',
-      label: 'layout.size（尺寸档位）',
+      label: 'layout.size（固定档位）',
       value: asString(layout.size) || 'fit',
-      options: sketchSelectOptions(SKETCH_SIZES),
+      options: sketchSelectOptions(SKETCH_ELEMENT_SIZES),
       disabled: isRoot,
       onCommit: (value) => editor.setSize({ screenId, elId, size: value }),
       hint: isRoot ? 'root 不带 layout.size（档位由画面 size 声明，去改画面 size）' : '',
     }),
     h(SketchFieldSelect, {
-      key: 'f-place',
-      field: 'place',
-      label: 'layout.place（方位注记）',
-      value: asString(layout.place),
-      options: sketchSelectOptions(SKETCH_PLACES, '（不设置）'),
-      onCommit: (value) => patchLayout({ place: value === '' ? undefined : value }),
+      key: 'f-fill',
+      field: 'fill',
+      label: 'layout.fill（占满空位）',
+      value: asString(layout.fill) || 'none',
+      options: sketchSelectOptions(SKETCH_FILLS),
+      hint: 'main = 沿父容器主轴撑满；cross = 交叉轴撑满；both = 两轴（等价 frame(maxWidth/maxHeight: .infinity)）',
+      onCommit: (value) => patchLayout({ fill: value === 'none' ? undefined : value }),
     }),
   ))
+  if (canContain) {
+    nodes.push(h('div', { key: 'row-gap', className: 'vibe-sk-row2' },
+      h(SketchFieldSelect, {
+        key: 'f-gap',
+        field: 'gap',
+        label: 'layout.gap（间距档位）',
+        value: asString(layout.gap) || 'sm',
+        options: sketchSelectOptions(SKETCH_GAPS),
+        onCommit: (value) => patchLayout({ gap: value }),
+      }),
+      h(SketchFieldSelect, {
+        key: 'f-justify',
+        field: 'justify',
+        label: 'layout.justify（主轴）',
+        value: asString(layout.justify) || 'start',
+        options: sketchSelectOptions(SKETCH_JUSTIFIES),
+        hint: 'between = 一组贴两端（不用插 Spacer）',
+        onCommit: (value) => patchLayout({ justify: value }),
+      }),
+    ))
+    nodes.push(h('div', { key: 'row-cross', className: 'vibe-sk-row2' },
+      h(SketchFieldSelect, {
+        key: 'f-align',
+        field: 'align',
+        label: 'layout.align（交叉轴）',
+        value: asString(layout.align) || 'stretch',
+        options: sketchSelectOptions(SKETCH_CROSS_ALIGNS),
+        onCommit: (value) => patchLayout({ align: value }),
+      }),
+      h('div', { key: 'f-wrap', style: { display: 'flex', alignItems: 'flex-end', paddingBottom: '4px' } },
+        h(SketchFieldCheck, {
+          field: 'wrap',
+          label: 'wrap（仅 hstack：放不下换行）',
+          checked: layout.wrap === true,
+          onCommit: (value) => {
+            if (asString(el.type) !== 'hstack') return
+            patchLayout({ wrap: value === true ? true : undefined })
+          },
+        }),
+      ),
+    ))
+  }
 
-  nodes.push(sketchSubHead('数据形状', asString(data.kind), 'sub-data'))
-  nodes.push(h(SketchFieldSelect, {
-    key: 'f-data-kind',
-    field: 'data-kind',
-    label: 'data.kind',
-    value: asString(data.kind),
-    options: sketchSelectOptions(SKETCH_DATA_KINDS, '（无数据）'),
-    onCommit: commitDataKind,
-  }))
-  if (asString(data.kind) !== '') {
+  if (asString(el.type) === 'data') {
+    nodes.push(sketchSubHead('数据形状', variantId, 'sub-data'))
+    nodes.push(h(SketchFieldSelect, {
+      key: 'f-data-shape',
+      field: 'variant-data',
+      label: 'variant（数据形状）',
+      value: variantId,
+      options: sketchNamedOptions(sketchVariantOptions('data')),
+      onCommit: (value) => {
+        const next = { variant: value }
+        if (!isSketchObject(el.data)) next.data = JSON.parse(JSON.stringify(SKETCH_DATA_PRESETS[value] || SKETCH_DATA_PRESETS.list))
+        write(next)
+      },
+    }))
     nodes.push(h(SketchFieldText, {
       key: 'f-data-fields',
       field: 'data-fields',
@@ -617,7 +680,7 @@ function sketchScreenInspectorVNode(editor, ui) {
       field: 'screen-size',
       label: 'size（画布档位）',
       value: asString(activeScreen.size) || 'md',
-      options: sketchSelectOptions(SKETCH_SIZES),
+      options: sketchSelectOptions(SKETCH_SCREEN_SIZES),
       onCommit: (value) => writeScreen({ size: value }),
     }))
     if (activeScreen.type === 'popover') {

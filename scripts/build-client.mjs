@@ -74,9 +74,10 @@ export const SOURCES = [
   'capabilities/tasks/view/task-detail.js',
   'capabilities/tasks/view/task-board-panel.js',
   'capabilities/tasks/pages.js',
-  // sketches 能力（R-37 / v0.29.0）：常量 → Model（契约 → 投影 → 历史 → 编辑 → 差异 → HTTP）
+  // sketches 能力（R-40 / v0.32.0）：常量 → 原语注册表 → 契约 → 投影 → 历史 → 编辑 → 差异 → HTTP
   // → ViewModel（编辑会话）→ View（theme 先于组件）→ 页面注册
   'capabilities/sketches/constants.js',
+  'capabilities/sketches/model/sketch-elements.js',
   'capabilities/sketches/model/sketch-contract.js',
   'capabilities/sketches/model/projection.js',
   'capabilities/sketches/model/history.js',

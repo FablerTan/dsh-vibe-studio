@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 23,
-  "updatedAt": "2026-11-10T15:38:47+08:00",
+  "revision": 24,
+  "updatedAt": "2026-11-10T16:36:38+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1347,13 +1347,61 @@
       "updatedIn": "0.29.0"
     },
     {
+      "id": "sketch-elements",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要查 / 加界面示意图的元素原语与变体（11 个原语：HStack/VStack/ZStack/Spacer/Text/Icon/Image/Control/Data/Block/Divider）、语义标签词表（24 项）、默认文案、常用组合预设，或改调色板 / 检查器 / 帮助的数据来源时（唯一实现源）",
+      "entry": "src/client/capabilities/sketches/model/sketch-elements.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/sketch-elements.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "SKETCH_PRIMITIVES",
+        "SKETCH_TAG_GROUPS",
+        "SKETCH_ELEMENT_SIZES",
+        "SKETCH_FILLS",
+        "SKETCH_GAPS",
+        "SKETCH_JUSTIFIES",
+        "SKETCH_CROSS_ALIGNS",
+        "SKETCH_PRESETS",
+        "sketchPrimitiveOf",
+        "sketchVariantOf",
+        "sketchVariantIdOf",
+        "sketchFaceOf",
+        "sketchCanContainType",
+        "sketchDefaultElement",
+        "sketchPaletteGroups",
+        "sketchPresetList",
+        "sketchTagOptions",
+        "sketchTypeLabelOf"
+      ],
+      "guard": "纯数据 + 纯函数，不碰 React / DOM / 网络；像素只出现在 projection 的档位表；新增原语 = 加一条描述符 + 一个视觉脸（契约 / 调色板 / 检查器 / 帮助自动派生）",
+      "constraints": [
+        "INV-1",
+        "D40"
+      ],
+      "keywords": [
+        "元素原语",
+        "变体",
+        "语义标签",
+        "调色板",
+        "常用组合",
+        "注册表"
+      ],
+      "updatedIn": "0.32.0"
+    },
+    {
       "id": "sketch-contract",
       "side": "client",
       "capability": "sketches",
       "kind": "model",
       "role": "pure",
       "level": "full",
-      "whenToUse": "要校验 / 生成 / 压缩界面示意图文档（ui-sketch/v1：六型画面、51 个受控 role、布局意图、动作、数据、状态），或改契约规则时（唯一实现源）",
+      "whenToUse": "要校验 / 生成 / 压缩界面示意图文档（ui-sketch/v2：六型画面、11 个原语 type + variant、role 语义标签、布局意图 size/fill/gap/justify/align、动作、数据、状态），或改契约规则时（唯一实现源）",
       "entry": "src/client/capabilities/sketches/model/sketch-contract.js",
       "owns": [
         "src/client/capabilities/sketches/model/sketch-contract.js"
@@ -1361,11 +1409,16 @@
       "dependsOn": [],
       "exports": [
         "SKETCH_FORMAT",
-        "SKETCH_ROLES",
+        "SKETCH_SCREEN_TYPES",
+        "SKETCH_SCREEN_SIZES",
+        "SKETCH_STATE_KEYS",
+        "SKETCH_TRIGGERS",
+        "SKETCH_DOINGS",
+        "SKETCH_EMPHASIS",
+        "SKETCH_PLACEMENTS",
         "validateSketch",
         "sketchTreeText",
-        "defaultElement",
-        "sketchPaletteGroups",
+        "sketchTypeLabelOf",
         "findElementById",
         "findParentOf",
         "flattenElements",
@@ -1373,7 +1426,10 @@
         "elementIssuePaths",
         "parseSketchText",
         "createEmptySketch",
-        "cloneSketchDoc"
+        "cloneSketchDoc",
+        "isSketchObject",
+        "isSketchKebab",
+        "sketchElementIds"
       ],
       "guard": "纯函数、零依赖、不碰 React / DOM / 网络；像素与坐标不进文档；校验错误不阻断保存（草稿可存）",
       "constraints": [
@@ -1388,7 +1444,7 @@
         "校验",
         "压缩树"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.32.0"
     },
     {
       "id": "sketch-projection",
@@ -1397,13 +1453,24 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要把布局意图（flow / align / size 档位 / 画面档位）投影成只读渲染样式，或取示例数据行 / 列名时",
+      "whenToUse": "要把布局意图（type 的 flex / grid 方向、gap 档位、justify/align、fill 的占满语义、size 档位、画面档位）投影成只读渲染样式，或取示例数据行 / 列名时",
       "entry": "src/client/capabilities/sketches/model/projection.js",
       "owns": [
         "src/client/capabilities/sketches/model/projection.js"
       ],
       "dependsOn": [
         "sketch-contract"
+      ],
+      "exports": [
+        "SKETCH_SIZE_TIERS",
+        "sketchSelfSizeStyle",
+        "sketchStackStyle",
+        "sketchScreenWidth",
+        "sketchSampleRows",
+        "sketchDataFields",
+        "sketchActionText",
+        "sketchDataSummary",
+        "sketchScreenTypeText"
       ],
       "guard": "SIZE_TIERS 之外不出现像素；编辑器画布与只读预览共用这一份，禁止各写一套",
       "constraints": [
@@ -1416,7 +1483,7 @@
         "flex 投影",
         "示例数据"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.32.0"
     },
     {
       "id": "sketch-history",
@@ -1449,7 +1516,7 @@
       "kind": "model",
       "role": "pure",
       "level": "full",
-      "whenToUse": "要改示意图文档（重排 / 换容器 / 尺寸档位 / 对齐 / 语义字段 / 画面增删 / meta），需要「只产生意图 patch」时",
+      "whenToUse": "要改示意图文档（重排 / 换容器 / 插入原语或常用组合 / 尺寸档位 / 语义字段 / 画面增删 / meta），需要「只产生意图 patch」时",
       "entry": "src/client/capabilities/sketches/model/sketch-edit.js",
       "owns": [
         "src/client/capabilities/sketches/model/sketch-edit.js"
@@ -1458,10 +1525,10 @@
       "exports": [
         "moveSketchNode",
         "insertSketchNode",
+        "insertSketchPreset",
         "removeSketchNode",
         "setSketchNodeFields",
         "setSketchSizeTier",
-        "setSketchAlign",
         "renameSketchNode",
         "setSketchScreenFields",
         "addSketchScreen",
@@ -1470,7 +1537,7 @@
         "setSketchMeta",
         "sketchCanContain"
       ],
-      "guard": "唯一写入路径：深拷贝后改，返回 { document, patch }；patch 只含意图（不允许 x / y / 像素）；拒绝拖进自己子树、拖到非容器 role",
+      "guard": "唯一写入路径：深拷贝后改，返回 { document, patch }；patch 只含意图（不允许 x / y / 像素）；拒绝拖进自己子树、拖到非容器原语；插入组合时整棵小树的 id 都换成本屏唯一",
       "constraints": [
         "D40",
         "INV-1"
@@ -1481,7 +1548,7 @@
         "拖动落库",
         "reparent"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.32.0"
     },
     {
       "id": "sketch-diff",
@@ -1498,7 +1565,7 @@
       "dependsOn": [
         "sketch-contract"
       ],
-      "guard": "只读：不生成 patch、不回写；v1 不做逐条接受 / 合并",
+      "guard": "只读：不生成 patch、不回写；差异行用 type/variant 标识元素",
       "constraints": [
         "D40"
       ],
@@ -1508,7 +1575,7 @@
         "AI 更新",
         "对比"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.32.0"
     },
     {
       "id": "sketch-api",
@@ -1585,7 +1652,7 @@
         "预览层栈",
         "AI 闭环"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.32.0"
     },
     {
       "id": "sketch-editor-views",
@@ -1594,7 +1661,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改界面示意图的页面外观 / 拖拽手感 / 检查器字段 / 预览弹层 / 问题面板 / 帮助弹窗时",
+      "whenToUse": "要改界面示意图的页面外观 / 拖拽手感 / 检查器字段（type/variant/role/layout）/ 预览弹层 / 问题面板 / 帮助弹窗时",
       "entry": "src/client/capabilities/sketches/view/sketch-panel.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -1613,7 +1680,7 @@
         "SketchInspector",
         "SketchHelpDialog"
       ],
-      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none；帮助弹窗只读展示 51 个 role 的中文名 / 用处（role 词表仍在 sketch-contract，不复制规则）",
+      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none；帮助弹窗由原语注册表派生（11 原语 + 24 语义标签），不复制规则",
       "constraints": [
         "INV-4",
         "D22",
@@ -1626,9 +1693,10 @@
         "检查器",
         "预览",
         "组件帮助",
-        "中文名"
+        "原语",
+        "变体"
       ],
-      "updatedIn": "0.31.0"
+      "updatedIn": "0.32.0"
     },
     {
       "id": "sketches-client-pages",
@@ -1657,7 +1725,7 @@
         "能力注册",
         "二级页"
       ],
-      "updatedIn": "0.31.0"
+      "updatedIn": "0.32.0"
     }
   ]
 }

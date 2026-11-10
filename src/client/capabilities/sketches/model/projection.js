@@ -2,9 +2,12 @@
  * dsh-vibe-studio — sketches 能力 Model：布局投影（唯一实现源）
  *
  * 把文档里的「意图字段」翻译成只读渲染用的样式对象 / 数据占位行：
- *   layout.flow  → flex-direction（row | column）
- *   layout.align → justify-content（**主轴**对齐，不是 CSS align-items）
- *   layout.size  → 尺寸档位像素（SIZE_TIERS 只在这里出现；文档里永远没有像素）
+ *   type（hstack / vstack / zstack）→ flex 方向 / 网格叠放
+ *   layout.justify  → justify-content（主轴，**不是** CSS align-items）
+ *   layout.align    → align-items（交叉轴）
+ *   layout.gap      → gap（档位 → 像素，SKETCH_GAP_PX）
+ *   layout.fill     → flex-grow（main）/ align-self: stretch（cross）
+ *   layout.size     → 尺寸档位像素（SKETCH_SIZE_TIERS 只在这里出现；文档里永远没有像素）
  *   screen.size / type → 画布档位宽度
  *
  * 编辑器画布与只读预览共用这一份（提案 0037 §11 风险：两套投影漂移即缺陷）。
@@ -20,22 +23,73 @@ const SKETCH_SIZE_TIERS = {
   xl: { el: null, screen: 1100 },
 }
 
-/** 元素自身在父容器里的尺寸档位 → 内联样式（不含像素坐标）。 */
-function sketchSelfSizeStyle(layout) {
-  const size = (layout && layout.size) || 'fit'
-  const tier = SKETCH_SIZE_TIERS[size]
-  if (tier && tier.el) return { width: tier.el + 'px' }
-  if (size === 'xl') return { width: '100%' }
-  if (size === 'grow') return { flex: '1 1 auto' }
-  return { flex: '0 0 auto' }
+/** 主轴对齐档位 → flex 值。 */
+const SKETCH_JUSTIFY_CSS = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  between: 'space-between',
+  around: 'space-around',
 }
 
-/** 容器的排布意图 → flex 样式。align = 主轴对齐（等价 justify-content）。 */
-function sketchFlowStyle(layout) {
-  const flow = (layout && layout.flow) || 'column'
-  const align = (layout && layout.align) || 'start'
-  const justify = { start: 'flex-start', center: 'center', end: 'flex-end', between: 'space-between' }[align] || 'flex-start'
-  return { display: 'flex', flexDirection: flow, justifyContent: justify, alignItems: 'stretch' }
+/** 交叉轴对齐档位 → flex 值（拉伸是默认意图：让容器里的子元素自然铺满宽度）。 */
+const SKETCH_ALIGN_CSS = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  stretch: 'stretch',
+}
+
+/**
+ * 元素自身的样式（尺寸档位 + 填充意图 + 层叠落格）。
+ * @param {object} el 元素（读 layout / type）
+ * @param {string} [parentType] 父容器原语（zstack 子元素要落到同一格）
+ */
+function sketchSelfSizeStyle(el, parentType) {
+  const layout = el !== null && el !== undefined && el !== null && typeof el === 'object' && el.layout !== null && typeof el.layout === 'object' ? el.layout : {}
+  const type = el !== null && typeof el === 'object' ? String(el.type || '') : ''
+  const style = {}
+  if (type === 'spacer') {
+    style.flex = '1 1 auto'
+    style.minWidth = '0px'
+    style.minHeight = '0px'
+  } else {
+    const size = typeof layout.size === 'string' ? layout.size : 'fit'
+    const tier = SKETCH_SIZE_TIERS[size]
+    if (tier && tier.el) style.width = String(tier.el) + 'px'
+    style.flex = '0 0 auto'
+  }
+  const fill = typeof layout.fill === 'string' ? layout.fill : 'none'
+  if (fill === 'main' || fill === 'both') style.flex = '1 1 auto'
+  if (fill === 'cross' || fill === 'both') style.alignSelf = 'stretch'
+  if (String(parentType || '') === 'zstack') style.gridArea = 'stack'
+  return style
+}
+
+/** 容器的排布意图 → flex / grid 样式（justify = 主轴；align = 交叉轴）。 */
+function sketchStackStyle(el) {
+  const type = el !== null && typeof el === 'object' ? String(el.type || '') : ''
+  const layout = el !== null && typeof el === 'object' && el.layout !== null && typeof el.layout === 'object' ? el.layout : {}
+  const gap = typeof layout.gap === 'string' && Object.prototype.hasOwnProperty.call(SKETCH_GAP_PX, layout.gap) ? SKETCH_GAP_PX[layout.gap] : SKETCH_GAP_PX.sm
+  const justify = typeof layout.justify === 'string' ? layout.justify : 'start'
+  const align = typeof layout.align === 'string' ? layout.align : 'stretch'
+  if (type === 'zstack') {
+    return {
+      display: 'grid',
+      gridTemplateAreas: '"stack"',
+      gap: String(gap) + 'px',
+      justifyItems: SKETCH_ALIGN_CSS[justify] || 'stretch',
+      alignItems: SKETCH_ALIGN_CSS[align] || 'stretch',
+    }
+  }
+  return {
+    display: 'flex',
+    flexDirection: type === 'hstack' ? 'row' : 'column',
+    flexWrap: layout.wrap === true && type === 'hstack' ? 'wrap' : 'nowrap',
+    gap: String(gap) + 'px',
+    justifyContent: SKETCH_JUSTIFY_CSS[justify] || 'flex-start',
+    alignItems: SKETCH_ALIGN_CSS[align] || 'stretch',
+  }
 }
 
 /** 画面档位 → 画布宽度像素（0 = 自适应，交给锚点定位）。 */
@@ -74,7 +128,7 @@ function sketchActionText(action) {
 function sketchDataSummary(el) {
   const data = el && el.data
   if (!data) return ''
-  let text = String(data.kind)
+  let text = sketchVariantIdOf(el)
   if (Array.isArray(data.fields) && data.fields.length) text += '[' + data.fields.join(',') + ']'
   if (Array.isArray(data.sample) && data.sample.length) text += ' ×' + String(data.sample.length) + ' 条示例'
   return text

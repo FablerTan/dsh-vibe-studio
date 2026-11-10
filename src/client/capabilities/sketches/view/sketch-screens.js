@@ -25,10 +25,11 @@ function sketchTreeRowVNode(props) {
     'data-vibe-sk-tree-el': asString(row.el.id),
     'data-active': selected ? 'true' : 'false',
     style: { paddingLeft: String(2 + props.depth * 10) + 'px' },
-    title: props.path + ' · ' + asString(row.el.role),
+    title: props.path + ' · ' + sketchTypeLabelOf(row.el) + (asString(row.el.role) === '' ? '' : ' · role=' + asString(row.el.role)),
+    'data-vibe-sk-tree-type': sketchTypeLabelOf(row.el),
     onClick: () => props.onSelect(props.path),
   },
-    h('span', { className: 'vibe-sk-tree-role' }, asString(row.el.role)),
+    h('span', { className: 'vibe-sk-tree-role' }, sketchTypeLabelOf(row.el)),
     h('span', { className: 'vibe-sk-tree-label' }, asString(row.el.label) === '' ? asString(row.el.id) : asString(row.el.label)),
   )
 }

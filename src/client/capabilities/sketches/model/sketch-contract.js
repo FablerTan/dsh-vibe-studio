@@ -1,61 +1,26 @@
 /**
  * dsh-vibe-studio — sketches 能力 Model：ui-sketch 契约（唯一实现源）
  *
- * v1（提案 0037 §6.1）冻结自 A1 原型 `docs/prototypes/ui-sketch/sketch-core.mjs`，三处收紧：
- *   1. root 不带 layout.size（画布档位由画面 size 声明）—— 从警告升级为错误；
- *   2. state 画面必须给 applyTo，且 applyTo 指向的元素必须声明 states.<state>（原型已有）；
- *   3. data.sample 的键必须命中 data.fields（原型已有）。
+ * v2（R-40 / 提案 0039）冻结：元素 = `type`（11 原语，见 model/sketch-elements.js）+ `variant`
+ * + `role`（语义标签，可空）；布局 = `size` / `fill` / `gap` / `justify` / `align`；
+ * 数据形状用 `variant`（不再有 data.kind），**不再兼容 v1**（v1 文档直接报「旧格式不再支持」）。
  *
  * 纪律：受控词表 / 校验规则 / 压缩树语法只在这里一份（INV-1）；编辑器、只读预览、导出、
  * host 与 client 探针都调这里。**不碰 React / DOM / 网络 / node: 内置模块**（纯函数，可单测）。
- * 像素只出现在 model/projection.js 的 SIZE_TIERS，文档里永远不出现坐标；
- * 本文件只产出「意图」字段（重新排序 / 换容器 / 尺寸档位 / 对齐 / 语义）。
+ * 像素只出现在 model/projection.js 的档位表，文档里永远不出现坐标 / 像素。
  */
 
-/** 文档格式标识（v1 = 插件落地版本）。 */
-const SKETCH_FORMAT = 'ui-sketch/v1'
+/** 文档格式标识（v2 = 原语 + 变体 + 布局意图）。 */
+const SKETCH_FORMAT = 'ui-sketch/v2'
 
-// ---------------------------------------------------------------- 受控词表
-
-/** role 受控词表（7 组 51 项；新增 role 先改这里，再改渲染映射）。 */
-const SKETCH_ROLES = {
-  layout: ['frame', 'sidebar', 'main', 'header', 'footer', 'toolbar', 'section', 'divider'],
-  nav: ['nav', 'nav-item', 'tabs', 'tab', 'breadcrumb'],
-  text: ['heading', 'text', 'caption', 'code', 'link', 'icon', 'badge', 'avatar', 'stat', 'progress', 'image'],
-  data: ['list', 'table', 'card', 'cards', 'tree', 'kv', 'chart'],
-  form: ['form', 'field', 'input', 'textarea', 'select', 'checkbox', 'radio', 'switch', 'search', 'slider'],
-  action: ['button', 'icon-button', 'menu', 'menu-item', 'dropdown'],
-  feedback: ['empty-state', 'alert', 'toast', 'tooltip', 'skeleton'],
-}
-const SKETCH_ROLE_SET = new Set(Object.values(SKETCH_ROLES).flat())
-
-/** 结构名类 role：label 是区域名（不渲染成文字）；其余 role 的 label 是真实文案。 */
-const SKETCH_STRUCTURAL_ROLES = new Set([
-  'frame', 'sidebar', 'main', 'header', 'footer', 'toolbar', 'section', 'divider',
-  'menu', 'nav', 'tabs', 'form', 'cards', 'list', 'table', 'kv', 'tree', 'chart',
-  'progress', 'skeleton',
-])
-
-/** 数据型 role：建议声明 data（字段名或 1~2 条示例）。 */
-const SKETCH_DATA_ROLES = new Set(['list', 'table', 'cards', 'kv', 'tree', 'chart'])
-
-/** 允许 label 为空串的 role（纯容器 / 分隔线）。 */
-const SKETCH_EMPTY_LABEL_OK = new Set([
-  'frame', 'sidebar', 'main', 'header', 'footer', 'toolbar', 'section', 'divider',
-  'menu', 'nav', 'tabs', 'form', 'cards',
-])
+// ---------------------------------------------------------------- 画面 / 状态 / 动作枚举
 
 const SKETCH_SCREEN_TYPES = ['window', 'panel', 'modal', 'popover', 'page', 'state']
 const SKETCH_EMPHASIS = ['primary', 'normal', 'muted']
-const SKETCH_SIZES = ['xs', 'sm', 'md', 'lg', 'xl', 'fit', 'grow']
-const SKETCH_FLOWS = ['row', 'column']
-const SKETCH_ALIGNS = ['start', 'center', 'end', 'between']
-const SKETCH_PLACES = ['header', 'footer', 'left', 'right', 'main', 'aside', 'center', 'overlay']
 const SKETCH_PLACEMENTS = ['bottom-start', 'bottom-end', 'top-start', 'top-end', 'right-start', 'left-start']
 const SKETCH_STATE_KEYS = ['default', 'empty', 'loading', 'error', 'disabled']
 const SKETCH_TRIGGERS = ['click', 'hover', 'submit', 'change', 'escape', 'auto']
 const SKETCH_DOINGS = ['open', 'navigate', 'close', 'replace']
-const SKETCH_DATA_KINDS = ['list', 'table', 'cards', 'form', 'kv', 'tree', 'chart', 'text']
 
 /** 文档 / 画面 / 元素 id：kebab-case 语义 id。 */
 const SKETCH_KEBAB = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -78,7 +43,7 @@ function cloneSketchDoc(doc) {
 // ---------------------------------------------------------------- 默认内容
 
 /**
- * 空白草图：一个 window 画面 + 根 frame。
+ * 空白草图：一个 window 画面 + 根 vstack。
  * 编辑器「新建空白草图」用它；保存前用户要补 title / intent。
  * @param {string} name kebab-case（同时是文件名）
  * @param {string} [title] 人读标题
@@ -103,55 +68,10 @@ function createEmptySketch(name, title) {
         title: '主窗口',
         size: 'lg',
         intent: '这个画面解决什么（一句话）',
-        root: { id: 'root', role: 'frame', label: '', hint: '画面根容器：子元素按纵向排列' },
+        root: { id: 'root', type: 'vstack', role: 'region', label: '', hint: '画面根容器：子元素按纵向排列' },
       },
     ],
   }
-}
-
-/** 调色板默认元素：拖进画布时先给一份可读的默认语义，用户再改。 */
-function defaultElement(role, id) {
-  const defaults = {
-    frame: { label: '', hint: '容器：把子元素分组' },
-    sidebar: { label: '侧栏', hint: '侧栏容器' },
-    main: { label: '主区', hint: '主内容容器' },
-    header: { label: '页头', hint: '页头容器' },
-    footer: { label: '页脚', hint: '页脚容器' },
-    toolbar: { label: '工具条', hint: '一排操作' },
-    section: { label: '区块', hint: '内容分组' },
-    divider: { label: '', hint: '分隔线' },
-    heading: { label: '标题', hint: '标题文案' },
-    text: { label: '说明文字', hint: '一段说明' },
-    caption: { label: '字段名', hint: '小标题 / 字段名' },
-    button: { label: '按钮', hint: '点击后做什么' },
-    'icon-button': { label: '×', hint: '图标按钮' },
-    dropdown: { label: '下拉', hint: '点开后出现菜单' },
-    'menu-item': { label: '菜单项', hint: '一项操作' },
-    input: { label: '占位示例', hint: '文本输入' },
-    textarea: { label: '多行文本', hint: '多行输入' },
-    checkbox: { label: '启用', hint: '勾选框' },
-    switch: { label: '开关', hint: '开关项' },
-    badge: { label: '3', hint: '计数徽标' },
-    list: { label: '列表', hint: '逐行数据', data: { kind: 'list', fields: ['列表', '状态'], sample: [{ 列表: '示例 A', 状态: '正常' }, { 列表: '示例 B', 状态: '暂停' }] } },
-    table: { label: '表格', hint: '带列名的表格', data: { kind: 'table', fields: ['列 1', '列 2'], sample: [{ '列 1': '示例', '列 2': '值' }] } },
-    kv: { label: '键值', hint: '键值对', data: { kind: 'kv', fields: ['项', '值'], sample: [{ 项: '键', 值: '值' }] } },
-    tree: { label: '树', hint: '文件树 / 层级', data: { kind: 'tree', fields: ['路径'], sample: [{ 路径: 'src/index.js' }] } },
-    alert: { label: '提示说明', hint: '警示 / 说明条' },
-    'empty-state': { label: '还没有内容', hint: '空态说明' },
-    tab: { label: '标签', hint: '一个页签' },
-    'nav-item': { label: '导航项', hint: '侧栏一项' },
-    link: { label: '链接 →', hint: '跳转入口' },
-    image: { label: '图片', hint: '图片占位' },
-  }
-  const base = defaults[role] || { label: role, hint: '一个 ' + role + ' 元素' }
-  const element = { id, role, label: base.label, hint: base.hint }
-  if (base.data) element.data = JSON.parse(JSON.stringify(base.data))
-  return element
-}
-
-/** 调色板分组（直接取受控词表；拖拽时展示）。 */
-function sketchPaletteGroups() {
-  return Object.entries(SKETCH_ROLES).map(([group, roles]) => ({ group, roles }))
 }
 
 // ---------------------------------------------------------------- 元素树工具
@@ -194,9 +114,9 @@ function elementIdTaken(screen, id) {
   return findElementById(screen.root, id) !== null
 }
 
-/** 生成画面内唯一的元素 id：role-<两位序号>（不拿中文 label 猜 slug）。 */
-function uniqueElementId(screen, role) {
-  const base = String(role || 'element').replace(/[^a-z0-9-]/g, '') || 'element'
+/** 生成画面内唯一的元素 id：`<前缀>-<两位序号>`（前缀 = 变体脸 / 原语，不拿中文 label 猜 slug）。 */
+function uniqueElementId(screen, prefix) {
+  const base = String(prefix || 'element').replace(/[^a-z0-9-]/g, '') || 'element'
   let n = 1
   let id = base + '-' + String(n).padStart(2, '0')
   while (elementIdTaken(screen, id)) {
@@ -243,7 +163,7 @@ function elementIssuePaths(doc) {
 // ---------------------------------------------------------------- 校验
 
 /**
- * 校验一份 ui-sketch v1 文档。
+ * 校验一份 ui-sketch/v2 文档。
  * @returns {{ errors: Array<{where: string, message: string}>, warnings: Array<{where: string, message: string}>, stats: object }}
  */
 function validateSketch(doc) {
@@ -253,7 +173,21 @@ function validateSketch(doc) {
   const warn = (where, message) => warnings.push({ where, message })
 
   if (!isSketchObject(doc)) {
-    return { errors: [{ where: 'doc', message: '顶层必须是对象（ui-sketch/v1 文档）' }], warnings, stats: {} }
+    return { errors: [{ where: 'doc', message: '顶层必须是对象（ui-sketch/v2 文档）' }], warnings, stats: {} }
+  }
+  if (doc.format !== SKETCH_FORMAT) {
+    // v1 文档不做运行时兼容（R-40）：给一条能直接照做的错误，别刷一屏 type 缺失。
+    const legacy = doc.format === 'ui-sketch/v1'
+    return {
+      errors: [{
+        where: 'format',
+        message: legacy
+          ? '旧格式 ui-sketch/v1 已不再支持（v0.32.0 起为 ui-sketch/v2）：按新契约重写，或新建空白草图重新描一遍'
+          : 'format 必须是 "' + SKETCH_FORMAT + '"（当前 ' + JSON.stringify(doc.format) + '）',
+      }],
+      warnings,
+      stats: {},
+    }
   }
 
   const screens = new Map()
@@ -263,9 +197,6 @@ function validateSketch(doc) {
   let maxDepth = 0
 
   // ---- 顶层
-  if (doc.format !== SKETCH_FORMAT) {
-    err('format', 'format 必须是 "' + SKETCH_FORMAT + '"（当前 ' + JSON.stringify(doc.format) + '）；v0 原型文档需要手动升级')
-  }
   if (!doc.name || !isSketchKebab(doc.name)) err('name', 'name 必须是 kebab-case 语义 id（同时是文件名）')
   if (!doc.title || !String(doc.title).trim()) warn('title', '建议给草图一个 title（人读的名字）')
   if (!isSketchObject(doc.style)) {
@@ -312,7 +243,7 @@ function validateSketch(doc) {
     }
     if (!screen.title || !String(screen.title).trim()) err(at + '.title', '画面标题不能为空')
     if (!screen.intent || !String(screen.intent).trim()) warn(at + '.intent', '建议写一句画面意图（这个画面解决什么）')
-    if (screen.size != null && !SKETCH_SIZES.includes(screen.size)) err(at + '.size', 'size 必须是 ' + SKETCH_SIZES.join(' | '))
+    if (screen.size != null && !SKETCH_SCREEN_SIZES.includes(screen.size)) err(at + '.size', 'size 必须是 ' + SKETCH_SCREEN_SIZES.join(' | '))
 
     if (screen.type === 'state') {
       if (!screen.target) err(at + '.target', 'state 画面必须用 target 指向被变体的画面')
@@ -383,12 +314,29 @@ function validateSketch(doc) {
       inScreen.set(eid, el)
       elIndex.set(screenId, inScreen)
     }
-    if (!SKETCH_ROLE_SET.has(el.role)) {
-      err(at + '.role', 'role 不在受控词表内：' + JSON.stringify(el.role) + '（词表见 model/sketch-contract.js 顶部 SKETCH_ROLES）')
+
+    // type / variant：v2 的必填判据（未知 type 给 warning + 占位渲染，不刷错误——向前兼容）
+    const primitive = typeof el.type === 'string' ? sketchPrimitiveOf(el.type) : null
+    if (typeof el.type !== 'string' || el.type === '') {
+      err(at + '.type', '元素必须声明 type（11 个原语之一：' + sketchPrimitiveIds().join(' | ') + '）')
+    } else if (primitive === null) {
+      warn(at + '.type', '未知原语 type=' + JSON.stringify(el.type) + '（按占位块渲染；新原语需在 model/sketch-elements.js 注册）')
+    } else if (el.variant != null) {
+      if (typeof el.variant !== 'string' || !Object.prototype.hasOwnProperty.call(primitive.variants, el.variant)) {
+        warn(at + '.variant', 'type=' + el.type + ' 没有变体 ' + JSON.stringify(el.variant) + '（可用：' + Object.keys(primitive.variants).join(' | ') + '；缺省用默认变体）')
+      }
     }
-    if (typeof el.label !== 'string') err(at + '.label', 'label 必须是字符串（真实文案；容器可为空串）')
-    else if (!el.label.trim() && !SKETCH_EMPTY_LABEL_OK.has(el.role)) {
-      err(at + '.label', 'role=' + String(el.role) + ' 的 label 不能为空（写用户看到的真实文案）')
+
+    // role 是可选语义标签（受控词表 24 项）；不参与渲染，不写也合法。
+    if (el.role != null) {
+      if (typeof el.role !== 'string' || !SKETCH_TAG_SET.has(el.role)) {
+        err(at + '.role', 'role 不在受控词表内：' + JSON.stringify(el.role) + '（语义标签见 model/sketch-elements.js 顶部 SKETCH_TAG_GROUPS）')
+      }
+    }
+
+    if (typeof el.label !== 'string') err(at + '.label', 'label 必须是字符串（真实文案；容器 / 占位可为空串）')
+    else if (!el.label.trim() && primitive !== null && !sketchLabelOptional(el.type)) {
+      err(at + '.label', 'type=' + String(el.type) + ' 的 label 不能为空（写用户看到的真实文案）')
     }
     if (!el.hint || !String(el.hint).trim()) err(at + '.hint', '每个元素都要有一句人话 hint（这个元素是干什么的）')
     if (el.emphasis != null && !SKETCH_EMPHASIS.includes(el.emphasis)) {
@@ -397,23 +345,33 @@ function validateSketch(doc) {
     if (el.selected != null && typeof el.selected !== 'boolean') warn(at + '.selected', 'selected 建议用布尔值')
     if (el.elements) err(at + '.elements', '元素层级必须用 children 嵌套表达，禁止平铺数组')
     if (el.children != null && !Array.isArray(el.children)) err(at + '.children', 'children 必须是数组')
+    if (primitive !== null && primitive.canContain !== true && Array.isArray(el.children) && el.children.length > 0) {
+      err(at + '.children', 'type=' + el.type + ' 不能装 children（只有 hstack / vstack / zstack 能装）')
+    }
 
     if (el.layout != null) {
       if (!isSketchObject(el.layout)) err(at + '.layout', 'layout 必须是对象')
       else {
         const layout = el.layout
-        if (layout.flow != null && !SKETCH_FLOWS.includes(layout.flow)) err(at + '.layout.flow', 'flow 必须是 ' + SKETCH_FLOWS.join(' | '))
-        if (layout.align != null && !SKETCH_ALIGNS.includes(layout.align)) err(at + '.layout.align', 'align 必须是 ' + SKETCH_ALIGNS.join(' | '))
-        if (layout.size != null && !SKETCH_SIZES.includes(layout.size)) err(at + '.layout.size', 'size 必须是 ' + SKETCH_SIZES.join(' | '))
-        if (layout.place != null && !SKETCH_PLACES.includes(layout.place)) err(at + '.layout.place', 'place 必须是 ' + SKETCH_PLACES.join(' | '))
+        if (layout.size != null && !SKETCH_ELEMENT_SIZES.includes(layout.size)) err(at + '.layout.size', 'size 必须是 ' + SKETCH_ELEMENT_SIZES.join(' | '))
+        if (layout.fill != null && !SKETCH_FILLS.includes(layout.fill)) err(at + '.layout.fill', 'fill 必须是 ' + SKETCH_FILLS.join(' | ') + '（元素在父容器里的填充意图）')
+        if (layout.gap != null && !SKETCH_GAPS.includes(layout.gap)) err(at + '.layout.gap', 'gap 必须是 ' + SKETCH_GAPS.join(' | ') + '（容器间距档位）')
+        if (layout.justify != null && !SKETCH_JUSTIFIES.includes(layout.justify)) err(at + '.layout.justify', 'justify 必须是 ' + SKETCH_JUSTIFIES.join(' | ') + '（主轴对齐）')
+        if (layout.align != null && !SKETCH_CROSS_ALIGNS.includes(layout.align)) err(at + '.layout.align', 'align 必须是 ' + SKETCH_CROSS_ALIGNS.join(' | ') + '（交叉轴对齐）')
+        if (layout.wrap != null && typeof layout.wrap !== 'boolean') err(at + '.layout.wrap', 'wrap 必须是布尔值（只有 hstack 有意义）')
+        if (layout.flow != null) warn(at + '.layout.flow', 'v2 不再使用 layout.flow：容器方向由 type（hstack / vstack / zstack）决定')
+        if (layout.place != null) warn(at + '.layout.place', 'v2 已退役 layout.place：方位由容器 + 顺序 + justify/align 表达')
       }
     }
 
     if (el.data != null) {
+      if (primitive !== null && el.type !== 'data') {
+        warn(at + '.data', '只有 type=data 的元素使用 data 字段（当前 type=' + String(el.type) + '，该字段会被忽略）')
+      }
       if (!isSketchObject(el.data)) err(at + '.data', 'data 必须是对象')
       else {
         const data = el.data
-        if (!SKETCH_DATA_KINDS.includes(data.kind)) err(at + '.data.kind', 'data.kind 必须是 ' + SKETCH_DATA_KINDS.join(' | '))
+        if (data.kind != null) warn(at + '.data.kind', 'v2 用 variant 表达数据形状（list / table / kv / tree / chart），data.kind 已不再使用')
         if (data.fields != null && (!Array.isArray(data.fields) || data.fields.some((f) => typeof f !== 'string' || !f))) {
           err(at + '.data.fields', 'data.fields 必须是非空字符串数组（列名 / 字段名）')
         }
@@ -471,8 +429,8 @@ function validateSketch(doc) {
       }
     }
 
-    if (SKETCH_DATA_ROLES.has(el.role) && !el.data) {
-      warn(at + '.data', 'role=' + String(el.role) + ' 是数据型元素，建议声明 data（字段名或 1~2 条示例）')
+    if (primitive !== null && el.type === 'data' && el.data == null) {
+      warn(at + '.data', 'type=data 的元素建议声明 data（字段名 + 1~2 条真实示例）')
     }
     if (depth === 1 && el.layout && el.layout.size) {
       err(at + '.layout.size', 'root 不带 layout.size（画布档位由画面的 size 声明）')
@@ -538,32 +496,43 @@ function quoteSketchText(value) {
   return '"' + String(value ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'
 }
 
+/** 元素的短标识：`type/variant`（没有变体只写 type）。 */
+function sketchTypeLabelOf(el) {
+  const variantId = sketchVariantIdOf(el)
+  return variantId === '' ? String(el.type || '?') : String(el.type) + '/' + variantId
+}
+
 function sketchElementLine(el, depth) {
-  const labelKey = SKETCH_STRUCTURAL_ROLES.has(el.role) ? 'name' : null
-  const bits = ['  '.repeat(depth) + '- [' + el.role + '#' + el.id + ']', labelKey ? labelKey + '=' + quoteSketchText(el.label) : quoteSketchText(el.label)]
+  const primitive = sketchPrimitiveOf(el.type)
+  const structural = primitive !== null && primitive.canContain === true
+  const bits = ['  '.repeat(depth) + '- [' + sketchTypeLabelOf(el) + '#' + String(el.id) + ']']
+  bits.push(structural ? 'name=' + quoteSketchText(el.label) : quoteSketchText(el.label))
+  if (el.role) bits.push('role=' + String(el.role))
   if (el.selected) bits.push('selected')
   if (el.emphasis && el.emphasis !== 'normal') bits.push('emphasis=' + el.emphasis)
-  if (el.layout) {
+  if (isSketchObject(el.layout)) {
     const layout = el.layout
     const kv = []
-    if (layout.flow) kv.push('flow=' + layout.flow)
-    if (layout.align) kv.push('align=' + layout.align)
     if (layout.size) kv.push('size=' + layout.size)
-    if (layout.place) kv.push('place=' + layout.place)
-    if (kv.length) bits.push(kv.join(' '))
+    if (layout.fill) kv.push('fill=' + layout.fill)
+    if (layout.gap) kv.push('gap=' + layout.gap)
+    if (layout.justify) kv.push('justify=' + layout.justify)
+    if (layout.align) kv.push('align=' + layout.align)
+    if (layout.wrap === true) kv.push('wrap=true')
+    if (kv.length) bits.push('layout=' + kv.join(','))
   }
-  if (el.data) {
+  if (isSketchObject(el.data)) {
     const data = el.data
-    let text = 'data=' + data.kind
-    if (data.fields && data.fields.length) text += '[' + data.fields.join(',') + ']'
-    if (data.sample && data.sample.length) text += 'x' + String(data.sample.length) + ' 例:' + Object.values(data.sample[0]).join('|')
+    let text = 'data=' + sketchVariantIdOf(el)
+    if (Array.isArray(data.fields) && data.fields.length) text += '[' + data.fields.join(',') + ']'
+    if (Array.isArray(data.sample) && data.sample.length) text += 'x' + String(data.sample.length) + ' 例:' + Object.values(data.sample[0]).join('|')
     bits.push(text)
   }
-  if (el.states) {
+  if (isSketchObject(el.states)) {
     const parts = Object.entries(el.states).map(([key, value]) => key + ':' + quoteSketchText(value && value.label))
     bits.push('states={' + parts.join(', ') + '}')
   }
-  if (el.actions && el.actions.length) {
+  if (Array.isArray(el.actions) && el.actions.length) {
     bits.push('act=' + el.actions.map((action) => action.trigger + '→' + action.do + (action.target ? '(' + action.target + ')' : '')).join('; '))
   }
   bits.push('hint=' + quoteSketchText(el.hint))
@@ -594,7 +563,7 @@ function sketchTreeText(doc) {
   const out = []
   out.push('# ' + SKETCH_FORMAT + ' · ' + (doc.title || doc.name) + ' · screens=' + String(screens.length) + ' · entry=' + String(doc.entry || ''))
   out.push('# style: density=' + (style.density || '未声明') + ' radius=' + (style.radius || '未声明') + ' accent=' + accent + ' ref=' + quoteSketchText(style.reference || '未声明'))
-  out.push('# read: 2 空格缩进 = 父子嵌套；"文案" = 屏幕上可见的真实文案，name="…" = 结构名（不渲染成文字）；flow=row|column；align=start|center|end|between（主轴对齐，等价 CSS justify-content）；size=xs|sm|md|lg|xl|fit|grow（尺寸档位）；place=大致方位注记；emphasis=primary|muted；hint=一句人话；act=触发→动作(目标画面，close 的目标 = 关闭后落到哪一屏)')
+  out.push('# read: 2 空格缩进 = 父子嵌套；[type/variant#id] 是元素原语与变体；"文案" = 屏幕上可见的真实文案，name="…" = 容器名（不渲染成文字）；role=语义标签（可空）；layout：size=xs|sm|md|lg|fit（固定档位） fill=none|main|cross|both（元素在父容器里的填充意图） gap=none|xs|sm|md|lg justify=start|center|end|between|around（主轴） align=start|center|end|stretch（交叉轴）；emphasis=primary|muted；hint=一句人话；act=触发→动作(目标画面，close 的目标 = 关闭后落到哪一屏)')
   out.push('# screen: [type] id "title" size=… | intent="…"；popover 额外带 anchor/placement；state 带 target/state/applyTo（root 继承 target）')
   out.push('')
   for (const screen of screens) {

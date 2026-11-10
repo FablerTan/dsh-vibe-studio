@@ -1,14 +1,18 @@
-# ui-sketch/v1 完整契约（project-sketch 细则）
+# ui-sketch/v2 完整契约（project-sketch 细则）
 
 > 本文件是技能 `project-sketch` 的按需加载细则：只描述「你能写什么、什么会被判错」。
-> 格式的唯一实现源是插件 `src/client/capabilities/sketches/model/sketch-contract.js`；两边冲突以代码为准。
-> 编辑器打开 / 保存时会跑同一份校验，问题面板把错误定位到字段路径（如 `screens[0].root.children[2].role`）。
+> 格式的唯一实现源是插件 `src/client/capabilities/sketches/model/sketch-elements.js`（原语 / 变体 / 标签注册表）
+> 与 `model/sketch-contract.js`（校验 / 压缩树）；两边冲突以代码为准。
+> 编辑器打开 / 保存时会跑同一份校验，问题面板把错误定位到字段路径（如 `screens[0].root.children[2].type`）。
+>
+> **v2 硬切**：`format` 固定 `ui-sketch/v2`；v1 文档不再被读取（直接报「旧格式不再支持」）。
+> 元素 = `type`（11 原语）+ `variant`（原语内变体）+ `role`（可选语义标签）；没有 `flow` / `place` / `data.kind`。
 
 ## 1. 顶层文档
 
 ```jsonc
 {
-  "format": "ui-sketch/v1",   // 必填，固定值
+  "format": "ui-sketch/v2",   // 必填，固定值
   "name": "settings-panel",   // 必填，kebab-case，同时是文件名（.vibe-studio/sketch/<name>.json）
   "title": "设置面板",         // 人读标题（建议写）
   "entry": "settings",        // 必填，从哪一屏开始（动作可达集合也由它起算）
@@ -66,65 +70,94 @@
 | 字段 | 必填 | 约定 |
 |---|---|---|
 | `id` | 是 | kebab-case，**同一画面内唯一** |
-| `role` | 是 | 受控词表（§4），词表外报错 |
-| `label` | 是 | 字符串：**用户看到的真实文案**；纯容器可为空串（§4 标注） |
+| `type` | 是 | 11 个原语之一（§4）；缺失报错，未知值只给警告并按占位块渲染 |
+| `variant` | 否 | 该原语的变体（§4）；缺省用原语默认变体；不在该原语变体里给警告 |
+| `role` | 否 | 语义标签（§5，24 项）；只回答「干什么用」，不参与渲染；词表外报错 |
+| `label` | 是 | 字符串：**用户看到的真实文案**；纯容器 / 空白 / 占位可为空串（§4 标注） |
 | `hint` | 是 | 一句人话：这个元素干什么（给 AI 的语义，不渲染） |
 | `emphasis` | 否 | `primary / normal / muted`（缺省 normal） |
 | `selected` | 否 | 布尔：列表 / 页签的当前项 |
-| `layout` | 否 | 只写意图（§5）；root 不写 `size` |
-| `data` | 否 | 数据形状（§6） |
-| `states` | 否 | 状态声明（§7） |
-| `actions` | 否 | 动作（§8） |
-| `children` | 否 | 下一层元素数组；**层级只能这样嵌套**，禁止 `elements` 平铺 |
+| `layout` | 否 | 只写意图（§6）；root 不写 `size` |
+| `data` | 否 | 仅 `type: "data"`：字段名 + 示例（§7）；其它 type 写了会被忽略并给警告 |
+| `states` | 否 | 状态声明（§8） |
+| `actions` | 否 | 动作（§9） |
+| `children` | 否 | 下一层元素数组；**只有 hstack / vstack / zstack 能装**；层级只能这样嵌套，禁止 `elements` 平铺 |
 
-- 数据型 role（list / table / cards / kv / tree / chart）不带 `data` 会给警告。
-- 每个元素都会被校验，包括深层 children。
+## 4. 11 个原语与变体
 
-## 4. role 受控词表（7 组 51 项）
+| type | 中文名 | 能装 children | label 可空 | 变体（variant） |
+|---|---|---|---|---|
+| `hstack` | 横向排列 | 是 | 是 | —— |
+| `vstack` | 纵向排列 | 是 | 是 | —— |
+| `zstack` | 层叠 | 是 | 是 | —— |
+| `spacer` | 弹性空白 | 否 | 是 | —— |
+| `text` | 文字 | 否 | 否 | `title` / `body` / `caption` / `code` / `link` / `badge` |
+| `icon` | 图标 | 否 | 是 | —— |
+| `image` | 图片 | 否 | 是 | `image` / `avatar` |
+| `control` | 控件 | 否 | 否 | `button` / `icon-button` / `input` / `textarea` / `select` / `search` / `checkbox` / `radio` / `switch` / `slider` / `dropdown` |
+| `data` | 数据块 | 否 | 否 | `list` / `table` / `kv` / `tree` / `chart` |
+| `block` | 占位块 | 否 | 是 | `placeholder` / `skeleton` / `progress` / `alert` / `toast` / `empty` |
+| `divider` | 分隔线 | 否 | 是 | —— |
 
-| 组 | role | 说明 |
-|---|---|---|
-| layout | `frame` · `sidebar` · `main` · `header` · `footer` · `toolbar` · `section` · `divider` | 容器 / 分区；label 只作结构名 |
-| nav | `nav` · `nav-item` · `tabs` · `tab` · `breadcrumb` | 导航；`nav` / `tabs` 可为容器 |
-| text | `heading` · `text` · `caption` · `code` · `link` · `icon` · `badge` · `avatar` · `stat` · `progress` · `image` | 文字与展示；`progress` / `icon` 可作容器 |
-| data | `list` · `table` · `card` · `cards` · `tree` · `kv` · `chart` | 数据型；建议配 `data` |
-| form | `form` · `field` · `input` · `textarea` · `select` · `checkbox` · `radio` · `switch` · `search` · `slider` | 表单 |
-| action | `button` · `icon-button` · `menu` · `menu-item` · `dropdown` | 动作；`menu` 可作容器 |
-| feedback | `empty-state` · `alert` · `toast` · `tooltip` · `skeleton` | 反馈 |
+- 缺省变体：`text → body`、`image → image`、`control → button`、`data → list`、`block → placeholder`。
+- `data` 的形状由 `variant` 决定（列表 / 表格 / 键值 / 树 / 图表），**不要再写 `data.kind`**。
 
-**label 允许空串的纯容器**：`frame` `sidebar` `main` `header` `footer` `toolbar` `section` `divider`
-`menu` `nav` `tabs` `form` `cards`。其余 role 的 `label` 必须写用户看到的真实文案。
+## 5. 语义标签（role，可空）
 
-## 5. 布局意图（不写像素）
+| 组 | role（中文名） |
+|---|---|
+| layout | `region` 区域 · `sidebar` 侧栏 · `header` 页头 · `footer` 页脚 · `toolbar` 工具条 · `section` 区块 · `card` 卡片 · `form` 表单 |
+| nav | `nav` 导航 · `nav-item` 导航项 · `tab` 页签 · `breadcrumb` 面包屑 |
+| text | `heading` 标题 · `text` 正文 · `caption` 小字 · `link` 链接 · `code` 代码 · `badge` 徽标 |
+| action | `button` 按钮 · `field` 字段 · `menu` 菜单 · `menu-item` 菜单项 |
+| feedback | `empty` 空态 · `alert` 提示 |
+
+`role` 可省略；需要让 AI 分清「这是一项导航 / 一个页签 / 一张卡片」时写上。
+
+## 6. 布局意图（不写像素）
 
 | 字段 | 取值 | 含义 |
 |---|---|---|
-| `flow` | `row` / `column` | 子元素排列方向（主轴） |
-| `align` | `start` / `center` / `end` / `between` | 主轴对齐 |
-| `size` | `xs / sm / md / lg / xl / fit / grow` | 本元素在父容器里的尺寸**档位** |
-| `place` | `header / footer / left / right / main / aside / center / overlay` | 大致方位注记（只帮助理解，不产生定位） |
+| `size` | `xs / sm / md / lg / fit` | 本元素在父容器里的**固定宽度档位**（fit = 按内容） |
+| `fill` | `none / main / cross / both` | 本元素在父容器里的**填充意图**（见下） |
+| `gap` | `none / xs / sm / md / lg` | 容器子元素间距档位（容器才写） |
+| `justify` | `start / center / end / between / around` | 容器**主轴**对齐（等价 CSS justify-content） |
+| `align` | `start / center / end / stretch` | 容器**交叉轴**对齐（等价 CSS align-items） |
+| `wrap` | 布尔 | 仅 `hstack`：放不下是否换行 |
+
+**「让元素占满空位」有两种写法，别混用**：
+
+1. **元素自己请求占满**：`layout.fill`。`main` = 沿父容器主轴撑满；`cross` = 交叉轴撑满；
+   `both` = 两轴（等价 SwiftUI `frame(maxWidth/maxHeight: .infinity)`）。
+2. **容器把剩余空间分给弹性空白**：容器 `justify: "between"`（一组贴两端，不用插节点），
+   或插一个 `type: "spacer"` 元素（两组内容以上、需要多个空白时）。
 
 - 尺寸是档位不是像素；像素只存在于渲染器内部，**文档里永远不出现**。
 - `root` 不带 `layout.size`（错误）：画面宽度由 `screens[].size` 决定。
 - 没有 `x / y / width / height / color / style` 字段；写了也没人读，属于无效信息，别写。
 
-## 6. 数据形状
+## 7. 数据形状（只给 type=data）
 
 ```jsonc
 {
-  "kind": "list",                         // list | table | cards | form | kv | tree | chart | text
-  "fields": ["项目", "状态"],              // 列名 / 字段名，非空字符串数组
-  "sample": [                             // 1~2 条真实示例行（>3 条会稀释意图，给警告）
-    { "项目": "dsh-vibe-studio", "状态": "正常" }
-  ],
-  "rows": 8                               // 可选：预期行数（正整数）
+  "type": "data",
+  "variant": "list",                     // list | table | kv | tree | chart
+  "label": "项目清单",
+  "hint": "每个项目一行，点行进工作台",
+  "data": {
+    "fields": ["项目", "状态"],           // 列名 / 字段名，非空字符串数组
+    "sample": [                          // 1~2 条真实示例行（>3 条会稀释意图，给警告）
+      { "项目": "dsh-vibe-studio", "状态": "正常" }
+    ],
+    "rows": 8                            // 可选：预期行数（正整数）
+  }
 }
 ```
 
 - `sample` 每一行的键必须出现在 `fields` 里；多一个或少一个都报错。
 - 示例用**真实感的文案**，不要 `foo / bar / item1`。
 
-## 7. 元素状态与 state 画面
+## 8. 元素状态与 state 画面
 
 元素可声明：
 
@@ -141,7 +174,7 @@
 - 想要「状态变体画面」时：`type: "state"` + `target`（被变体的画面）+ `state` + `applyTo`（哪些元素变）。
   被 `applyTo` 指到的元素必须已经声明了同名 `states.<state>`，否则报错。
 
-## 8. 动作（交互意图）
+## 9. 动作（交互意图）
 
 ```jsonc
 "actions": [
@@ -158,42 +191,44 @@
 
 编辑器「预览」按这个语义走：能弹层、能跳屏、Esc / 点遮罩退栈。
 
-## 9. 校验清单（编辑器问题面板）
+## 10. 校验清单（编辑器问题面板）
 
 **错误（不修好打开就报红）**
 
-1. `format` 不是 `ui-sketch/v1`；`name` 不是 kebab-case；`entry` 缺失或指向不存在的画面。
+1. `format` 不是 `ui-sketch/v2`（v1 直接报「旧格式不再支持」）；`name` 不是 kebab-case；`entry` 缺失或指向不存在的画面。
 2. `style` 缺失；`density` / `radius` 不在枚举；`accent.hue` 缺失。
 3. `screens` 为空；画面 `id` 非 kebab / 重复；`type` 不在六型；`title` 为空。
 4. 非 state 画面缺 `root`；`state` 画面缺 `target` / `state` / `applyTo`，或 `applyTo` 元素不存在 / 未声明对应 `states`。
 5. `popover` 缺 `anchor`、格式不对或指向不存在；`placement` 不在枚举。
-6. 元素 `id` 非 kebab / 本屏重复；`role` 不在词表；`label` 非字符串或该非空却为空；`hint` 为空。
+6. 元素 `id` 非 kebab / 本屏重复；缺 `type`；`type` 是叶子却写了 children；`role` 不在词表；
+   `label` 非字符串或该非空却为空；`hint` 为空。
 7. `layout` 字段取值不在枚举；`root` 带 `layout.size`；用了 `elements` 平铺。
-8. `data.kind` 不在枚举；`fields` 不是非空字符串数组；`sample` 键不在 `fields` 里。
+8. `data.fields` 不是非空字符串数组；`sample` 键不在 `fields` 里。
 9. `states` 键不在枚举；状态值不是 `{label}` 对象。
 10. `actions` 不是数组；`trigger` / `do` 不在枚举；`open` / `navigate` / `replace` 缺 `target` 或目标不存在。
 
 **警告（可以留，但尽量消掉）**
 
 - 缺 `title` / 画面缺 `intent` / `accent.usage` / `style.reference`。
-- `sample` 超过 3 条；数据型 role 没写 `data`；`selected` 不是布尔。
+- 未知 `type`（按占位块渲染）；`variant` 不属于该原语；叶子写了 `data` / `flow` / `place` / `data.kind`。
+- `sample` 超过 3 条；`data` 元素没写 `data`；`selected` 不是布尔。
 - 孤立画面（没有入口、没有动作指向、也不是 state 变体）。
 
-## 10. 存储、保存与错误码
+## 11. 存储、保存与错误码
 
 - 位置：`<项目根>/.vibe-studio/sketch/<name>.json`，每份一个文件，随项目走、可 diff。
 - **只有用户在编辑器里点「保存」才由插件写盘**；你直接写文件也行（普通文件写），写完提醒用户点「检查更新」。
 - 写入是原子的（临时文件 + rename），拒绝符号链接；保存带 `baseDigest`（打开时的内容摘要），磁盘变了 →
   409 `SKETCH_STALE`，编辑器给「只读差异 / 重新载入 / 保留本地 / 用我的覆盖」，**不自动覆盖**。
 - 上限：单文件 512 KB、项目内 50 份、单图 500 元素；超出报 `SKETCH_TOO_LARGE`，不静默截断。
-- 其他错误码：`SKETCH_INVALID`（结构不合法 / 不是合法 JSON）、`NOT_FOUND` / `NOT_A_PROJECT`（项目路径不对）。
+- 其他错误码：`SKETCH_INVALID`（结构不合法 / 不是合法 JSON / v1 旧格式）、`NOT_FOUND` / `NOT_A_PROJECT`（项目路径不对）。
 - 导出面：编辑器「导出 JSON」（下载）与「复制压缩树」（贴进会话），都不写盘。
 
-## 11. 完整样例（window + modal + state）
+## 12. 完整样例（window + modal + state）
 
 ```jsonc
 {
-  "format": "ui-sketch/v1",
+  "format": "ui-sketch/v2",
   "name": "projects-home",
   "title": "项目主页",
   "entry": "home",
@@ -211,32 +246,24 @@
       "size": "lg",
       "intent": "看项目清单，从这里新建或进入某个项目",
       "root": {
-        "id": "root",
-        "role": "frame",
-        "label": "",
-        "hint": "纵向：页头 + 项目列表",
-        "layout": { "flow": "column" },
+        "id": "root", "type": "vstack", "role": "region", "label": "", "hint": "纵向：页头 + 项目列表",
+        "layout": { "gap": "sm", "justify": "start", "align": "stretch" },
         "children": [
           {
-            "id": "header",
-            "role": "header",
-            "label": "",
-            "hint": "标题 + 新建按钮",
-            "layout": { "flow": "row", "align": "between" },
+            "id": "header", "type": "hstack", "role": "header", "label": "", "hint": "标题 + 新建按钮",
+            "layout": { "gap": "sm", "justify": "between", "align": "center" },
             "children": [
-              { "id": "title", "role": "heading", "label": "项目", "hint": "页面标题" },
-              { "id": "btn-new", "role": "button", "label": "新建项目", "hint": "打开创建弹窗", "emphasis": "primary",
+              { "id": "title", "type": "text", "variant": "title", "role": "heading", "label": "项目", "hint": "页面标题" },
+              { "id": "btn-new", "type": "control", "variant": "button", "role": "button", "label": "新建项目", "hint": "打开创建弹窗", "emphasis": "primary",
                 "actions": [{ "trigger": "click", "do": "open", "target": "create-modal" }] }
             ]
           },
           {
-            "id": "project-list",
-            "role": "list",
-            "label": "项目清单",
-            "hint": "每个项目一张卡，点卡进工作台",
+            "id": "project-list", "type": "data", "variant": "list", "label": "项目清单",
+            "hint": "每个项目一行，点行进工作台",
+            "layout": { "fill": "main" },
             "states": { "empty": { "label": "还没有项目", "hint": "给「新建项目」按钮" } },
             "data": {
-              "kind": "list",
               "fields": ["项目", "状态"],
               "sample": [
                 { "项目": "dsh-vibe-studio", "状态": "正常" },
@@ -254,18 +281,17 @@
       "size": "md",
       "intent": "填项目名并生成计划",
       "root": {
-        "id": "modal-root",
-        "role": "frame",
-        "label": "",
-        "hint": "标题 + 表单 + 底部按钮",
-        "layout": { "flow": "column" },
+        "id": "modal-root", "type": "vstack", "label": "", "hint": "标题 + 表单 + 底部按钮",
+        "layout": { "gap": "sm" },
         "children": [
-          { "id": "modal-title", "role": "heading", "label": "新建项目", "hint": "弹窗标题" },
-          { "id": "form", "role": "form", "label": "", "hint": "项目基础信息", "layout": { "flow": "column" },
+          { "id": "modal-title", "type": "text", "variant": "title", "role": "heading", "label": "新建项目", "hint": "弹窗标题" },
+          {
+            "id": "form", "type": "vstack", "role": "form", "label": "", "hint": "项目基础信息", "layout": { "gap": "sm" },
             "children": [
-              { "id": "field-name", "role": "input", "label": "项目名称", "hint": "kebab-case，同时是目录名" }
-            ] },
-          { "id": "btn-create", "role": "button", "label": "生成计划", "hint": "只读计划，确认后才写盘", "emphasis": "primary" }
+              { "id": "field-name", "type": "control", "variant": "input", "role": "field", "label": "项目名称", "hint": "kebab-case，同时是目录名" }
+            ]
+          },
+          { "id": "btn-create", "type": "control", "variant": "button", "role": "button", "label": "生成计划", "hint": "只读计划，确认后才写盘", "emphasis": "primary" }
         ]
       }
     },
@@ -277,10 +303,8 @@
       "title": "项目 · 空态",
       "applyTo": ["project-list"],
       "root": {
-        "id": "empty-root",
-        "role": "empty-state",
-        "label": "还没有项目",
-        "hint": "给「新建项目」按钮"
+        "id": "empty-root", "type": "block", "variant": "empty", "role": "empty",
+        "label": "还没有项目", "hint": "给「新建项目」按钮"
       }
     }
   ]

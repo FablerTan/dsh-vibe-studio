@@ -34,9 +34,20 @@ function sketchScreenShapeOf(screen) {
   return JSON.stringify(copy)
 }
 
+/** 差异行的元素标识：type/variant（v2 的唯一判别字段）。 */
+function sketchDiffElementRow(screenId, elId, el, change) {
+  return {
+    screenId,
+    elId,
+    type: String((el && el.type) || ''),
+    variant: sketchVariantIdOf(el),
+    change,
+  }
+}
+
 /**
  * 比较两份文档。
- * @returns {{ meta: string[], screens: Array<{id: string, change: string}>, elements: Array<{screenId: string, elId: string, role: string, change: string}>, counts: {screens: number, elements: number} }}
+ * @returns {{ meta: string[], screens: Array<{id: string, change: string}>, elements: Array<{screenId: string, elId: string, type: string, variant: string, change: string}>, counts: {screens: number, elements: number} }}
  */
 function diffSketchDocuments(previous, next) {
   const before = sketchIndexDoc(previous)
@@ -50,19 +61,19 @@ function diffSketchDocuments(previous, next) {
   for (const [id, entry] of after) {
     if (!before.has(id)) {
       screens.push({ id, change: 'added' })
-      for (const elId of entry.elements.keys()) elements.push({ screenId: id, elId, role: entry.elements.get(elId).role, change: 'added' })
+      for (const elId of entry.elements.keys()) elements.push(sketchDiffElementRow(id, elId, entry.elements.get(elId), 'added'))
       continue
     }
     const old = before.get(id)
     if (sketchScreenShapeOf(old.screen) !== sketchScreenShapeOf(entry.screen)) screens.push({ id, change: 'changed' })
     for (const [elId, el] of entry.elements) {
       const oldEl = old.elements.get(elId)
-      if (!oldEl) elements.push({ screenId: id, elId, role: el.role, change: 'added' })
-      else if (JSON.stringify(oldEl) !== JSON.stringify(el)) elements.push({ screenId: id, elId, role: el.role, change: 'changed' })
+      if (!oldEl) elements.push(sketchDiffElementRow(id, elId, el, 'added'))
+      else if (JSON.stringify(oldEl) !== JSON.stringify(el)) elements.push(sketchDiffElementRow(id, elId, el, 'changed'))
     }
     for (const [elId, el] of old.elements) {
       if (entry.elements.has(elId)) continue
-      elements.push({ screenId: id, elId, role: el.role, change: 'removed' })
+      elements.push(sketchDiffElementRow(id, elId, el, 'removed'))
     }
   }
   for (const [id] of before) {
@@ -93,7 +104,7 @@ function sketchDiffRows(diff) {
     rows.push({ kind: 'screen', text: '画面 ' + screen.id + '：' + ({ added: '新增', removed: '删除', changed: '修改' }[screen.change] || screen.change) })
   }
   for (const el of Array.isArray(safe.elements) ? safe.elements : []) {
-    rows.push({ kind: 'element', text: '元素 ' + el.screenId + '/' + el.elId + '（' + el.role + '）：' + ({ added: '新增', removed: '删除', changed: '修改' }[el.change] || el.change) })
+    rows.push({ kind: 'element', text: '元素 ' + el.screenId + '/' + el.elId + '（' + (el.variant === '' ? el.type : el.type + '/' + el.variant) + '）：' + ({ added: '新增', removed: '删除', changed: '修改' }[el.change] || el.change) })
   }
   return rows
 }

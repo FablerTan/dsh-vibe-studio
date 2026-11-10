@@ -1,9 +1,9 @@
-# 界面示意图（ui-sketch/v1）
+# 界面示意图（ui-sketch/v2）
 
-> 需求：R-37 · 提案：[0037](changes/0037-ui-sketch-editor.md)（approved，路径 A）· 约束：mainline D40 / INV-5 例外
+> 需求：R-37（能力）/ R-40（元素模型重构）· 提案：[0037](changes/0037-ui-sketch-editor.md)（能力）、[0039](changes/0039-sketch-element-model.md)（v2 原语模型）· 约束：mainline D40 / INV-5 例外
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
 > 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.json`（自身工作台的草图，可直接在 GUI 里打开）
-> 技能：`project-sketch`（`src/assets/skills/project-sketch/`，创建 / 纳管时按勾选随项目复制；本仓副本在 `.agents/skills/project-sketch/`）——把本契约与协作回路讲给项目内 AI（R-38 / 提案 0038）
+> 技能：`project-sketch`（`src/assets/skills/project-sketch/`，创建 / 纳管时按勾选随项目复制；本仓副本在 `.agents/skills/project-sketch/`）——把本契约与协作回路讲给项目内 AI
 
 **一句话**：界面示意图是「给 AI 的前端意图文档」——用户 / AI 写同一份 JSON，插件把它渲染成可读的示意图，
 并提供一个**意图受限画布**让用户拖动修正；**不生成 CSS、不生成前端代码**，数据才是主体，渲染只是其中一种视图。
@@ -12,21 +12,21 @@
 
 截图只能表达「现在长这样」，不能表达「这里是什么、点了会怎样、数据长什么样」。ui-sketch 用结构化字段把这些写清楚：
 
-- 每个元素有 `role`（受控词表，51 项）、`label`（屏幕上的真实文案）、`hint`（一句人话：这个元素干什么）；
-- 布局只记**意图**（所属容器 / 顺序 / 尺寸档位 / 主轴对齐 / 大致方位），**不记像素与坐标**；
+- 每个元素有 `type`（11 个原语之一）+ `variant`（形态）+ `role`（可选语义标签）、`label`（屏幕上的真实文案）、`hint`（一句人话：这个元素干什么）；
+- 布局只记**意图**（容器 / 顺序 / 填充 / 间距 / 主轴与交叉轴对齐），**不记像素与坐标**；
 - 动作记 `trigger → do → target`（点按钮发生什么、关掉弹层回到哪一屏）；
 - 数据只给字段名 + 1~2 条真实示例行（不写假数据表）；
 - 状态（空 / 加载中 / 错误 / 禁用）用 `state` 画面 + 元素 `states` 声明，不靠文字描述；
 - 风格用锚点（密度 / 圆角 / 主色语义 / 一句人话参考），不写具体色值。
 
 给 AI 时贴**压缩树**（`sketchTreeText`，编辑器「复制压缩树」按钮）就够：2 空格缩进表达层级，
-`"文案"` 是真实可见文案，`name="…"` 是结构名（不渲染成文字），`hint` 一句话。
+`[type/variant#id]` 是原语与变体，`"文案"` 是真实可见文案，`name="…"` 是容器名（不渲染成文字），`hint` 一句话。
 
-## 2. 文档形状（v1）
+## 2. 文档形状（v2）
 
 ```jsonc
 {
-  "format": "ui-sketch/v1",
+  "format": "ui-sketch/v2",
   "name": "vibe-studio-workbench",      // kebab-case，同时是文件名（.vibe-studio/sketch/<name>.json）
   "title": "Vibe Studio · 工作台",      // 人读标题
   "entry": "workbench",                 // 从哪个画面开始（孤立画面会给警告）
@@ -58,27 +58,29 @@
 ```jsonc
 {
   "id": "btn-new-project",              // 画面内唯一 kebab
-  "role": "button",                     // 受控词表（见 §5）
-  "label": "新建项目",                   // 屏幕上看到的真实文案（结构名容器可为空串）
+  "type": "control",                    // 11 个原语之一（见 §5）
+  "variant": "button",                  // 原语内形态（缺省用默认变体）
+  "role": "button",                     // 可选语义标签（见 §6）
+  "label": "新建项目",                   // 屏幕上看到的真实文案（容器 / 占位可为空串）
   "hint": "点了进创建子页，填表后生成计划",  // 一句人话，必填
   "emphasis": "primary",                // primary | normal | muted（可选）
   "selected": true,                     // 列表 / 页签的当前项（可选）
   "layout": {                           // 只写意图，不写像素
-    "flow": "row",                      // row | column（容器子元素的排列方向）
-    "align": "between",                 // start | center | end | between（主轴对齐）
-    "size": "grow",                     // xs | sm | md | lg | xl | fit | grow
-    "place": "header"                   // 大致方位注记：header/footer/left/right/main/aside/center/overlay
+    "size": "fit",                      // xs | sm | md | lg | fit（固定宽度档位）
+    "fill": "none"                      // none | main | cross | both（填充意图）
   },
-  "data": { "kind": "list", "fields": ["项目", "状态"], "sample": [{ "项目": "dsh-vibe-studio", "状态": "正常" }] },
+  "data": { "fields": ["项目", "状态"], "sample": [{ "项目": "dsh-vibe-studio", "状态": "正常" }] },  // 仅 type=data
   "states": { "empty": { "label": "还没有项目", "hint": "给「新建项目」按钮" } },
   "actions": [{ "trigger": "click", "do": "open", "target": "create-project", "note": "打开创建页" }],
-  "children": [ /* 下一层元素；层级只能用 children 嵌套，禁止平铺数组 */ ]
+  "children": [ /* 下一层元素；只有 hstack / vstack / zstack 能装 */ ]
 }
 ```
 
 规则要点：
 
-- `layout.size` 只给**父容器里的自身**；`root` 不写 `size`（画布档位由画面 `size` 决定）。
+- 容器（`hstack` / `vstack` / `zstack`）另有 `layout.gap`（none/xs/sm/md/lg）、`justify`（主轴：start/center/end/between/around）、`align`（交叉轴：start/center/end/stretch）、`wrap`（仅 hstack）。
+- `layout.size` 只给**容器里的自身**；`root` 不写 `size`（画布档位由画面 `size` 决定）。
+- 「让元素占满空位」有两种写法：元素自己的 `layout.fill`（main / cross / both，等价 SwiftUI `frame(maxWidth:.infinity)`），或容器 `justify: between` / 显式 `spacer` 元素（等价 SwiftUI `Spacer`）。
 - `data.sample` 的键必须命中 `data.fields`（拼错列名 = 错误）。
 - `state` 画面的 `applyTo` 必须指向 target 里真实存在、且声明了 `states.<state>` 的元素。
 - `popover` 的 `anchor` 必须指向真实存在的 `<画面>/<元素>`。
@@ -106,47 +108,65 @@
 |---|---|---|
 | 同容器内拖到兄弟之间 | `children` 顺序变化 | 不记录 x / y |
 | 拖进另一个容器 | 改父元素（reparent） | 不产生绝对定位 |
-| 拖选中元素右边缘 | `layout.size` 档位（xs→xl 吸附） | 不产生像素宽高 |
-| 右栏下拉 | `layout.align` / `flow` / `place` | 不产生 CSS |
-| 右栏字段 | `label` / `hint` / `emphasis` / `data` / `states` / `actions` | 不改画面类型与文档格式 |
+| 拖选中元素右边缘 | `layout.size` 档位（xs→lg 吸附） | 不产生像素宽高 |
+| 右栏下拉 | `layout.size/fill`、容器的 `gap/justify/align/wrap` | 不产生 CSS |
+| 右栏字段 | `type/variant/role`、`label` / `hint` / `emphasis` / `data` / `states` / `actions` | 不改画面类型与文档格式 |
 
 编辑过程只改 DOM 预览（插入线 / 高亮），**drop 才落库**；每次落库进撤销栈（快照栈，上限 60 步），
 并跑一次契约校验（问题面板 + 行内标红，不阻断保存——草稿可以先存）。
 
-## 5. 受控 role 词表（51 项 / 7 组）
+## 5. 11 个原语与变体
+
+| type | 中文名 | 能装 children | label 可空 | 变体 |
+|---|---|---|---|---|
+| `hstack` | 横向排列 | 是 | 是 | — |
+| `vstack` | 纵向排列 | 是 | 是 | — |
+| `zstack` | 层叠 | 是 | 是 | — |
+| `spacer` | 弹性空白 | 否 | 是 | — |
+| `text` | 文字 | 否 | 否 | title / body / caption / code / link / badge |
+| `icon` | 图标 | 否 | 是 | — |
+| `image` | 图片 | 否 | 是 | image / avatar |
+| `control` | 控件 | 否 | 否 | button / icon-button / input / textarea / select / search / checkbox / radio / switch / slider / dropdown |
+| `data` | 数据块 | 否 | 否 | list / table / kv / tree / chart |
+| `block` | 占位块 | 否 | 是 | placeholder / skeleton / progress / alert / toast / empty |
+| `divider` | 分隔线 | 否 | 是 | — |
+
+新增原语 / 变体只改 `model/sketch-elements.js` 注册表 + 一个渲染脸（契约 / 调色板 / 检查器 / 帮助自动派生，INV-1）。
+未知 `type` 按占位块渲染并给 warning（不阻断打开，不丢字段）。
+
+## 6. 语义标签词表（role，24 项 / 5 组）
 
 | 组 | role |
 |---|---|
-| layout | frame · sidebar · main · header · footer · toolbar · section · divider |
-| nav | nav · nav-item · tabs · tab · breadcrumb |
-| text | heading · text · caption · code · link · icon · badge · avatar · stat · progress · image |
-| data | list · table · card · cards · tree · kv · chart |
-| form | form · field · input · textarea · select · checkbox · radio · switch · search · slider |
-| action | button · icon-button · menu · menu-item · dropdown |
-| feedback | empty-state · alert · toast · tooltip · skeleton |
+| layout | region · sidebar · header · footer · toolbar · section · card · form |
+| nav | nav · nav-item · tab · breadcrumb |
+| text | heading · text · caption · link · code · badge |
+| action | button · field · menu · menu-item |
+| feedback | empty · alert |
 
-新增 role 必须同时改 `model/sketch-contract.js` 的词表与 `view/sketch-canvas.js` 的渲染映射（单一实现源，INV-1）。
+`role` 是**可选**的：它只回答「这个元素是干什么的」，给 AI 与识别角标用，不参与渲染；省略不影响打开。
+新增 `role` 只改注册表的 `SKETCH_TAG_GROUPS`。
 
-> v0.31.0 起，示意图页右上角有「帮助」：弹窗按上面 7 组列出 51 个 role 的中文名与一句用处（只读展示）。
-> 帮助文案在 `view/sketch-help.js`，role 词表仍以 `model/sketch-contract.js` 为唯一实现源（INV-1）。
+> v0.31.0 起，示意图页右上角有「帮助」：弹窗由原语注册表派生——上半是 11 个原语 + 变体，下半是 24 个语义标签。
+> 帮助文案不再手写第二份词表（INV-1）。
 
-## 6. 错误码（编辑器提示 / 探针断言）
+## 7. 错误码（编辑器提示 / 探针断言）
 
 | code | 含义 | 用户下一步 |
 |---|---|---|
-| `SKETCH_INVALID` | 文档结构不合法 / 文件不是合法 JSON | 按问题面板指出的字段修；或从清单里删掉重来 |
+| `SKETCH_INVALID` | 文档结构不合法 / 文件不是合法 JSON / **v1 旧格式** | 按问题面板指出的字段修；v1 文档按 v2 重写或新建空白草图 |
 | `SKETCH_STALE` | 磁盘内容在你打开后被改过 | 看差异 → 重新载入，或显式「用我的覆盖」 |
 | `SKETCH_TOO_LARGE` | 超过单文件 / 条数 / 元素上限 | 拆小或删掉不用的草图 |
 | `NOT_A_PROJECT` / `NOT_FOUND` | 项目目录不存在 / 不是目录 | 回工作台确认项目路径 |
 
-## 7. 非目标
+## 8. 非目标
 
 - 不做像素级设计工具 / Figma 替代：没有自由坐标、绝对定位、图层、组件实例、变量、自动布局引擎。
 - 不生成 CSS / JSX / 前端代码；导出物只有 JSON + 压缩树（+ 人读摘要）。
 - 不做多人协作 / 版本历史 / 云同步；v1 的差异只读，逐条接受后置。
 - 不改 `status.json` / `modules.json` 的只读口径，不动 MCP 分配（D39）与任务库（D27）。
 
-## 8. 与 AI 协作（`project-sketch` 技能）
+## 9. 与 AI 协作（`project-sketch` 技能）
 
 契约在插件里，但写 / 读草图的 AI 运行在被管理项目里，看不见本文件。所以 v0.30.0 起随项目分发内容资产技能
 [`project-sketch`](../src/assets/skills/project-sketch/SKILL.md)（`SKILL.md` 讲协作与硬规则 + `references/format.md` 讲完整契约），
@@ -160,5 +180,5 @@ AI 改 JSON 文件 --> 用户回「界面示意图」点「检查更新」 --> �
 
 - AI 直接写文件是普通文件写（不经插件）；写完要告诉用户「回哪一页、点检查更新、看差异」。
 - 用户正在编辑器里编辑时，AI 先别写盘：让用户保存或重新载入，否则用户保存会撞 `SKETCH_STALE`。
-- 改契约（§2 / §3 / §5）时必须同变更同步技能的 `references/format.md`——单一实现源仍是
-  `sketch-contract.js`，技能文本只是它的项目内投影。
+- 改契约（§2 / §3 / §5 / §6）时必须同变更同步技能的 `references/format.md`——单一实现源仍是
+  `sketch-elements.js` + `sketch-contract.js`，技能文本只是它的项目内投影。

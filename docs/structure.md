@@ -184,6 +184,12 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
     [docs/sketches.md](sketches.md)。提案：[0037](changes/0037-ui-sketch-editor.md)。
 13. **v0.30.0 已落地（R-38，2026-11-10）**：内容资产新增 `src/assets/skills/project-sketch/`（`SKILL.md` 讲协作回路与硬规则 + `references/format.md` 讲完整 `ui-sketch/v1` 契约）+ `catalog.json` 一行（两个模板都适用）；本仓 `.agents/skills/project-sketch/` 加同源副本。无能力 / 路由 / 代码改动；提案：[0038](changes/0038-project-sketch-skill.md)。
 
+14. **v0.32.0 已落地（R-40，2026-11-10）**：`sketches` client 能力新增
+    `model/sketch-elements.js`（原语 / 变体 / 语义标签 / 默认文案 / 常用组合的唯一来源）；
+    契约升 `ui-sketch/v2`（元素 `type` + `variant` + 可选 `role`，布局 `size/fill/gap/justify/align`）；
+    调色板 / 检查器 / 帮助 / 图层树改为按原语组织。host 零改动；提案：[0039](changes/0039-sketch-element-model.md)，
+    格式文档：[sketches.md](sketches.md)。
+
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 
 > 多能力目标布局（`kernel` + `capabilities`）的结论来自 [capability-architecture.md](capability-architecture.md)；

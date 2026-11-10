@@ -93,6 +93,8 @@ function useSketchEditor(options) {
         ID_TAKEN: '这个 id 在本画面里已被占用。',
         LAST_SCREEN: '至少要保留一个画面。',
         NO_FIELDS: '没有要改的字段。',
+        TYPE_NOT_ALLOWED: '这个原语不在注册表里（先在 model/sketch-elements.js 注册）。',
+        PRESET_NOT_ALLOWED: '这个常用组合不存在。',
       }
       flash(reasons[result.reason] || '这次操作没有产生变化。')
       return false
@@ -313,7 +315,12 @@ function useSketchEditor(options) {
   }, [applyResult])
   const setFields = useCallback((input) => applyResult(setSketchNodeFields(docRef.current, input)), [applyResult])
   const setSize = useCallback((input) => applyResult(setSketchSizeTier(docRef.current, input)), [applyResult])
-  const setAlign = useCallback((input) => applyResult(setSketchAlign(docRef.current, input)), [applyResult])
+  const insertPreset = useCallback((input) => {
+    const result = insertSketchPreset(docRef.current, input)
+    const changed = applyResult(result)
+    if (changed && result.element !== null) setSelection({ screenId: String(input && input.screenId), elId: result.element.id })
+    return changed
+  }, [applyResult])
   const renameNode = useCallback((input) => {
     const result = renameSketchNode(docRef.current, input)
     const changed = applyResult(result)
@@ -500,7 +507,7 @@ function useSketchEditor(options) {
     removeNode,
     setFields,
     setSize,
-    setAlign,
+    insertPreset,
     renameNode,
     setScreenFields,
     addScreen,
