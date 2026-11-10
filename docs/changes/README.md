@@ -216,6 +216,7 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0034](0034-mcp-management.md) | 按项目分配 MCP：项目白名单 + 会话级工具可见性过滤（`R-34`） | **done**（2026-11-06 用户「为插件添加一个 mcp 管理的功能，方便为不同的项目配置不同的 mcp」→ 计划模式调研后选路径 A：项目内 `.vibe-studio/mcp.json` 白名单 + 工作台设置页 + `agent/created` 时 `tools.restrict`/`guard` 收窄 MCP 工具；路径 B 会话级动态挂载（需 INV-4 例外）/ C profile 级管理台 对比；用户「按推荐来」→ §9 四项默认值确认并实施 **v0.26.0**；host 137 / client 184 项断言，`pnpm check` 全绿；实机待重启 GUI 后验收） |
 | [0035](0035-todo-task-projection.md) | 工作台「待办」改为任务投影（单一事实源 = 任务库，`R-35`） | **done**（2026-11-06 用户原话「工作台的待办是任务工具的延伸，而不是并列」→ 计划模式给出 A / B / C 三条路径，用户拍板 A + 三项：①决策 / 差异不进待办 ②加副标题 ③保留 review / ready；实施 **v0.27.0**：host `buildProjectTodos({ taskList })` 只产任务、`counts` 收窄为 todo / review / ready、`todosOf(target)` 不再吃 status / plan；client `normalizeProjectTodos` 只认 `kind:'task'`（旧 host 多给的 decision / diff 丢弃）、空态与 badge 改「本项目任务」口径、新增 `.vibe-ws-block-sub` 副标题；host 137 / client 184 项断言，`pnpm check` 全绿；实机需重启该 profile 的 GUI（host 读面形状收窄）） |
 | [0036](0036-workspace-task-actions.md) | 工作台待办行内动作：改任务内容 + 转就绪（`R-36`） | **done**（2026-11-06 用户「A，按推荐来」→ 路径 A + §6 六项默认值：待办条目增量 `revision` + 组合根注入 readTodo / saveTodo / moveTodo；行内编辑标题 / 正文（只提交变化字段）+ 转就绪二次确认后走 tasks move；409 统一「已刷新且草稿不合并」；实施 **v0.28.0**，host 138 / client 190 项断言，`pnpm check` 全绿；实机需重启该 profile 的 GUI） |
+| [0037](0037-ui-sketch-editor.md) | 界面示意图（ui-sketch 编辑器 + 只读渲染，`R-37`） | **draft**（2026-11-10 用户三项拍板：打开 AI 产出的 JSON 改 / 意图受限画布 / 存项目目录；提案给出 A 两段式（推荐）/ B 直接模式级 / C 只读核对三条路径，等你选路 + INV-5 新例外与 D40 拍板） |
 > 索引只登记提案，不登记 [模板](template.md)。
 
 ## 状态机
