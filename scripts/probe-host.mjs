@@ -202,8 +202,8 @@ console.log('1. 路由注册与降级')
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
   // projects canonical 7 条（能力命名空间；R-34 的 /operations/mcp 是写路由）+ 旧插件级 alias 4 条
-  // + tasks canonical 9 条 = 20 条。
-  assert.equal(routes.length, 20)
+  // + tasks canonical 9 条 + sketches canonical 3 条（R-37）= 23 条。
+  assert.equal(routes.length, 23)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -217,6 +217,9 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/projects/operations/mcp',
       '/dsh-vibe-studio/projects/operations/plan',
       '/dsh-vibe-studio/run',
+      '/dsh-vibe-studio/sketches',
+      '/dsh-vibe-studio/sketches/item',
+      '/dsh-vibe-studio/sketches/operations/save',
       '/dsh-vibe-studio/state',
       '/dsh-vibe-studio/tasks',
       '/dsh-vibe-studio/tasks/item',
@@ -229,10 +232,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/operations/update',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 20)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 23)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 7 + alias 4 + tasks 9 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 7 + alias 4 + tasks 9 + sketches 3 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -263,7 +266,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 20)
+  assert.equal(strictRoutes.length, 23)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -293,7 +296,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 20)
+  assert.equal(proxyRoutes.length, 23)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -1709,7 +1712,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
   assert.equal(afterStat.size, beforeStat.size)
   ok('读接口零写入：连续 list / item 前后文件 mtime / size 不变')
 
-  // 12) 缺 webServer：boot 不崩；tasks 路由注册失败不影响 projects 的 11 条路由与读面。
+  // 12) 缺 webServer：boot 不崩；tasks 路由注册失败不影响 projects（11 条）+ sketches（3 条）路由与读面。
   const guardedRoutes = []
   const guardedCtx = {
     logger: () => ({ warn() {} }),
@@ -1728,14 +1731,14 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 11)
+  assert.equal(guardedRoutes.length, 14)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
   assert.equal(guardedList.status, 200)
   const bareTasks = fakeCtx({})
   apply(bareTasks, {})
-  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 的 11 条路由与读面照常')
+  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 11 条 + sketches 3 条路由与读面照常')
 }
 
 console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
@@ -2652,6 +2655,240 @@ console.log('18. 项目 MCP 分配（R-34 / 提案 0034）')
   assert.equal(noLoaderSave.status, 503)
   assert.equal(noLoaderSave.body.error.code, 'SERVICE_UNAVAILABLE')
   ok('缺 loader：读面给空清单 + 错误、写操作 503（不猜 serverName）')
+}
+
+console.log('19. 界面示意图（R-37 / 提案 0037 A2）')
+{
+  const sketchesParent = join(root, 'sketch-projects')
+  await mkdir(sketchesParent, { recursive: true })
+  const board = boot({})
+  const listRoute = routeAt(board.routes, '/dsh-vibe-studio/sketches')
+  const itemRoute = routeAt(board.routes, '/dsh-vibe-studio/sketches/item')
+  const saveRoute = routeAt(board.routes, '/dsh-vibe-studio/sketches/operations/save')
+  const listUrl = (target) => '/dsh-vibe-studio/sketches?projectPath=' + encodeURIComponent(target)
+  const itemUrl = (target, id) => '/dsh-vibe-studio/sketches/item?projectPath=' + encodeURIComponent(target) + '&id=' + encodeURIComponent(id)
+  const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+  const sketchDir = (target) => join(target, '.vibe-studio', 'sketch')
+  const sketchFile = (target, id) => join(sketchDir(target), id + '.json')
+  const validDoc = (id, extra = {}) => ({
+    format: 'ui-sketch/v1',
+    name: id,
+    title: id,
+    screens: [{ id: 'main', size: 'desktop', root: { role: 'page', children: [{ role: 'panel' }, { role: 'button', label: '新建' }] } }],
+    ...extra,
+  })
+  const save = (target, id, document, baseDigest = '') => call(saveRoute, {
+    method: 'POST',
+    body: { projectPath: target, id, document, baseDigest },
+  })
+
+  // 1) 路由形状：3 条 exact 路由 + 方法正确（canonical 前缀由 kernel 拼）。
+  const sketchRoutes = board.routes.filter((route) => route.capability === 'sketches')
+  assert.deepEqual(
+    sketchRoutes.map((route) => route.method + ' ' + route.path).sort(),
+    [
+      'GET /dsh-vibe-studio/sketches',
+      'GET /dsh-vibe-studio/sketches/item',
+      'POST /dsh-vibe-studio/sketches/operations/save',
+    ],
+  )
+  assert.ok(sketchRoutes.every((route) => route.kind === 'exact' && route.operation !== undefined))
+  ok('routes 表：sketches 3 条 exact 路由（GET list / GET item / POST save），前缀与 operation 正确')
+
+  // 2) 读面缺目录：空清单且零写入（绝不 mkdir）。
+  const demo = join(sketchesParent, 'sketch-demo')
+  await mkdir(demo, { recursive: true })
+  const emptyList = await call(listRoute, { url: listUrl(demo) })
+  assert.equal(emptyList.status, 200)
+  assert.deepEqual(emptyList.body.value, { sketches: [] })
+  assert.equal(existsSync(join(demo, '.vibe-studio')), false)
+  // 项目已有 .vibe-studio（如 status.json）但缺 sketch 子目录：同样空清单、同样不建子目录。
+  const statusOnly = join(sketchesParent, 'sketch-status-only')
+  await mkdir(join(statusOnly, '.vibe-studio'), { recursive: true })
+  await writeFile(join(statusOnly, '.vibe-studio', 'status.json'), '{}\n', 'utf8')
+  const emptyList2 = await call(listRoute, { url: listUrl(statusOnly) })
+  assert.deepEqual(emptyList2.body.value, { sketches: [] })
+  assert.equal(existsSync(sketchDir(statusOnly)), false)
+  ok('缺 .vibe-studio / 缺 sketch 子目录：list 返回空清单，调用后目录仍不存在（读面零写入）')
+
+  // 3) save 新建：原子落盘 + digest = sha256(文件字节) + list 摘要正确。
+  const doc = validDoc('project-list', { title: '项目列表' })
+  const created = await save(demo, 'project-list', doc)
+  assert.equal(created.status, 200)
+  const digest = created.body.value.digest
+  assert.match(digest, /^[a-f0-9]{64}$/)
+  assert.ok(typeof created.body.value.updatedAt === 'string' && created.body.value.updatedAt.includes('T'))
+  const file = sketchFile(demo, 'project-list')
+  const bytes = await readFile(file)
+  assert.equal(bytes.toString('utf8'), JSON.stringify(doc, null, 2) + '\n')
+  assert.equal(digest, sha256(bytes))
+  const listed = await call(listRoute, { url: listUrl(demo) })
+  assert.equal(listed.status, 200)
+  const entry = listed.body.value.sketches[0]
+  assert.deepEqual(
+    { id: entry.id, title: entry.title, screens: entry.screens, digest: entry.digest, invalid: entry.invalid },
+    { id: 'project-list', title: '项目列表', screens: 1, digest, invalid: false },
+  )
+  ok('save 新建：落盘内容逐字节 = JSON.stringify(document, null, 2)+换行，digest = sha256(文件字节)，list 摘要正确')
+
+  // 4) item：文档与入参同构、digest 与保存回包一致。
+  const readBack = await call(itemRoute, { url: itemUrl(demo, 'project-list') })
+  assert.equal(readBack.status, 200)
+  assert.deepEqual(readBack.body.value.document, doc)
+  assert.equal(readBack.body.value.digest, digest)
+  ok('item 返回与入参同构的 document + 同一 digest')
+
+  // 5) 读面零写入：list / item 前后文件 mtimeMs 与 size 不变。
+  const beforeRead = await stat(file)
+  await call(listRoute, { url: listUrl(demo) })
+  await call(itemRoute, { url: itemUrl(demo, 'project-list') })
+  const afterRead = await stat(file)
+  assert.equal(afterRead.mtimeMs, beforeRead.mtimeMs)
+  assert.equal(afterRead.size, beforeRead.size)
+  ok('读面零写入：list / item 前后文件 mtimeMs 与 size 不变')
+
+  // 6) baseDigest 命中可保存；外部改文件后旧 digest → 409 SKETCH_STALE 且不覆盖。
+  const doc2 = validDoc('project-list', { title: '项目列表（改）' })
+  const updated = await save(demo, 'project-list', doc2, digest)
+  assert.equal(updated.status, 200)
+  const digest2 = updated.body.value.digest
+  assert.notEqual(digest2, digest)
+  const externalBytes = Buffer.from(JSON.stringify({ ...doc2, title: 'AI 改名' }, null, 2) + '\n', 'utf8')
+  await writeFile(file, externalBytes)
+  const stale = await save(demo, 'project-list', validDoc('project-list', { title: '冲突写入' }), digest2)
+  assert.equal(stale.status, 409)
+  assert.equal(stale.body.error.code, 'SKETCH_STALE')
+  assert.equal((await readFile(file)).equals(externalBytes), true)
+  ok('baseDigest 命中保存成功；外部改文件后旧 baseDigest → 409 SKETCH_STALE，磁盘内容未被覆盖')
+
+  // 7) 非法 envelope：400 SKETCH_INVALID 且不落盘。
+  const invalidCases = [
+    ['format 错', { ...validDoc('bad-envelope'), format: 'ui-sketch/v0' }],
+    ['name 与 id 不符', { ...validDoc('bad-envelope'), name: 'other-name' }],
+    ['screens 空数组', { ...validDoc('bad-envelope'), screens: [] }],
+    ['document 非对象', []],
+  ]
+  for (const [label, badDocument] of invalidCases) {
+    const response = await save(demo, 'bad-envelope', badDocument)
+    assert.equal(response.status, 400, label)
+    assert.equal(response.body.error.code, 'SKETCH_INVALID', label)
+  }
+  const notObjectBody = await call(saveRoute, { method: 'POST', body: ['not-an-object'] })
+  assert.equal(notObjectBody.status, 400)
+  assert.equal(notObjectBody.body.error.code, 'SKETCH_INVALID')
+  assert.equal(existsSync(sketchFile(demo, 'bad-envelope')), false)
+  ok('非法 envelope（format / name / screens / document 非对象 / body 非对象）→ 400 SKETCH_INVALID 且无新文件')
+
+  // 8) 上限：>512KB / 元素数 >500 / 第 51 份（覆盖已存在份不受条数限制）。
+  const quota = join(sketchesParent, 'sketch-quota')
+  await mkdir(quota, { recursive: true })
+  const hugeDoc = {
+    format: 'ui-sketch/v1',
+    name: 'huge',
+    screens: [{ id: 'main', root: { role: 'panel', label: 'x'.repeat(520 * 1024) } }],
+  }
+  const huge = await save(quota, 'huge', hugeDoc)
+  assert.equal(huge.status, 400)
+  assert.equal(huge.body.error.code, 'SKETCH_TOO_LARGE')
+  assert.equal(existsSync(join(quota, '.vibe-studio')), false)
+  const tallDoc = {
+    format: 'ui-sketch/v1',
+    name: 'tall',
+    screens: [{ id: 'main', root: { role: 'panel', children: Array.from({ length: 501 }, () => ({ role: 'button' })) } }],
+  }
+  const tall = await save(quota, 'tall', tallDoc)
+  assert.equal(tall.status, 400)
+  assert.equal(tall.body.error.code, 'SKETCH_TOO_LARGE')
+  assert.equal(existsSync(join(quota, '.vibe-studio')), false)
+  await mkdir(sketchDir(quota), { recursive: true })
+  for (let index = 0; index < 50; index += 1) {
+    const id = 'sheet-' + String(index).padStart(2, '0')
+    await writeFile(sketchFile(quota, id), JSON.stringify(validDoc(id), null, 2) + '\n', 'utf8')
+  }
+  const overflow = await save(quota, 'sheet-50', validDoc('sheet-50'))
+  assert.equal(overflow.status, 400)
+  assert.equal(overflow.body.error.code, 'SKETCH_TOO_LARGE')
+  assert.equal(existsSync(sketchFile(quota, 'sheet-50')), false)
+  const firstBytes = await readFile(sketchFile(quota, 'sheet-00'))
+  const overwrite = await save(quota, 'sheet-00', validDoc('sheet-00', { title: '覆盖第 1 份' }), sha256(firstBytes))
+  assert.equal(overwrite.status, 200)
+  ok('上限：>512KB 或元素数 >500 → SKETCH_TOO_LARGE；已有 50 份时新建第 51 份 → SKETCH_TOO_LARGE，覆盖已有份仍成功')
+
+  // 9) id 非法：拒绝且项目内 / 项目外都不产生文件。
+  const idDemo = join(sketchesParent, 'sketch-ids')
+  await mkdir(idDemo, { recursive: true })
+  for (const badId of ['../escape', 'Bad_Id', '']) {
+    const response = await save(idDemo, badId, validDoc('whatever'))
+    assert.equal(response.status, 400, '非法 id 应拒绝：' + JSON.stringify(badId))
+  }
+  assert.deepEqual(await readdir(idDemo), [])
+  assert.equal(existsSync(join(sketchesParent, 'escape.json')), false)
+  assert.equal(existsSync(join(root, 'escape.json')), false)
+  ok('id 非法（../escape / Bad_Id / 空）→ 400，项目内与外均没有任何新文件')
+
+  // 10) 符号链接：目录链接 / 目标文件链接都不写穿。
+  const outsideDir = join(root, 'sketch-outside-dir')
+  await mkdir(outsideDir)
+  const linkDirProject = join(sketchesParent, 'sketch-link-dir')
+  await mkdir(join(linkDirProject, '.vibe-studio'), { recursive: true })
+  await symlink(outsideDir, join(linkDirProject, '.vibe-studio', 'sketch'), 'dir')
+  const linkDirSave = await save(linkDirProject, 'linked', validDoc('linked'))
+  assert.equal(linkDirSave.status, 400)
+  assert.deepEqual(await readdir(outsideDir), [])
+  const linkFileProject = join(sketchesParent, 'sketch-link-file')
+  await mkdir(sketchDir(linkFileProject), { recursive: true })
+  const outsideFile = join(root, 'sketch-outside.json')
+  await writeFile(outsideFile, '{"format":"ui-sketch/v1","name":"linked-file","screens":[]}\n', 'utf8')
+  const outsideBefore = await readFile(outsideFile)
+  await symlink(outsideFile, sketchFile(linkFileProject, 'linked-file'))
+  const linkFileSave = await save(linkFileProject, 'linked-file', validDoc('linked-file'))
+  assert.equal(linkFileSave.status, 400)
+  assert.equal((await readFile(outsideFile)).equals(outsideBefore), true)
+  ok('符号链接：sketch 目录或目标 .json 是链接 → 拒绝写入，链接目标内容不变')
+
+  // 11) 坏 JSON / 坏结构：item 200 + invalid；list 标 invalid 且不整页失败。
+  const brokenBytes = Buffer.from('{ not json', 'utf8')
+  await writeFile(sketchFile(demo, 'broken'), brokenBytes)
+  await writeFile(sketchFile(demo, 'no-format'), JSON.stringify({ title: '缺 format', screens: [] }, null, 2) + '\n', 'utf8')
+  const brokenItem = await call(itemRoute, { url: itemUrl(demo, 'broken') })
+  assert.equal(brokenItem.status, 200)
+  assert.equal(brokenItem.body.value.document, null)
+  assert.equal(brokenItem.body.value.invalid.code, 'SKETCH_INVALID')
+  assert.equal(brokenItem.body.value.digest, sha256(brokenBytes))
+  const noFormatItem = await call(itemRoute, { url: itemUrl(demo, 'no-format') })
+  assert.equal(noFormatItem.status, 200)
+  assert.equal(noFormatItem.body.value.invalid.code, 'SKETCH_INVALID')
+  const mixedList = await call(listRoute, { url: listUrl(demo) })
+  assert.equal(mixedList.status, 200)
+  const brokenEntry = mixedList.body.value.sketches.find((item) => item.id === 'broken')
+  assert.equal(brokenEntry.invalid, true)
+  assert.ok(mixedList.body.value.sketches.some((item) => item.id === 'project-list' && item.invalid === false))
+  ok('坏 JSON / 结构不符：item 仍 200 + invalid（不抛），list 条目标 invalid 且正常条目照常返回')
+
+  // 12) projectPath 非法：404 码与既有 projects 口径一致，且不创建任何目录。
+  const missingProject = join(sketchesParent, 'sketch-missing')
+  const missing = await call(listRoute, { url: listUrl(missingProject) })
+  assert.equal(missing.status, 404)
+  assert.equal(missing.body.error.code, 'NOT_FOUND')
+  const plainFile = join(sketchesParent, 'sketch-plain.txt')
+  await writeFile(plainFile, 'not a directory', 'utf8')
+  const notDir = await call(listRoute, { url: listUrl(plainFile) })
+  assert.equal(notDir.status, 404)
+  assert.equal(notDir.body.error.code, 'NOT_A_PROJECT')
+  const relative = await call(listRoute, { url: listUrl('relative/sketch-project') })
+  assert.equal(relative.status, 400)
+  assert.equal(relative.body.error.code, 'INVALID_INPUT')
+  assert.equal(existsSync(join(missingProject, '.vibe-studio')), false)
+  ok('projectPath 不存在 → 404 NOT_FOUND；不是目录 → 404 NOT_A_PROJECT；相对路径 → 400，且不创建目录')
+
+  // 13) item 不存在 → 404；缺参 → 400（读面不自造空文档）。
+  const noItem = await call(itemRoute, { url: itemUrl(demo, 'not-created') })
+  assert.equal(noItem.status, 404)
+  assert.equal(noItem.body.error.code, 'NOT_FOUND')
+  const noId = await call(itemRoute, { url: '/dsh-vibe-studio/sketches/item?projectPath=' + encodeURIComponent(demo) })
+  assert.equal(noId.status, 400)
+  assert.equal(noId.body.error.code, 'INVALID_INPUT')
+  ok('item 目标不存在 → 404 NOT_FOUND；缺 id 参数 → 400 INVALID_INPUT')
 }
 
 console.log('')

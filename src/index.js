@@ -1,13 +1,14 @@
 /**
  * dsh-vibe-studio — host 半身组合根
  *
- * 只做装配：kernel（配置 / 任务 / 存储 / 资产根）+ 注册能力列表（projects / tasks）+ 由 kernel 挂路由。
+ * 只做装配：kernel（配置 / 任务 / 存储 / 资产根）+ 注册能力列表（projects / tasks / sketches）+ 由 kernel 挂路由。
  * 业务语义在 capabilities/<id>/**（能力纵切），跨能力契约在 host/kernel/**；
  * 本文件不承载任何业务规则（structure.md §3 组合根一行）。
  *
  * 一个子 fiber，按服务门控：
- *  - ctx.inject(['webServer']) → 注册能力路由：projects canonical 6 条 + 旧插件级 alias 4 条，
- *    tasks canonical 7 条（无 alias）；缺 webServer 时不注册，插件照常加载。
+ *  - ctx.inject(['webServer']) → 注册能力路由：projects canonical 7 条 + 旧插件级 alias 4 条，
+ *    tasks canonical 9 条（无 alias），sketches canonical 3 条（无 alias）；缺 webServer 时不注册，
+ *    插件照常加载。
  *  - subprocess 是**可选**服务（只有 git 步骤需要）：拿不到就降级（任务标 degraded），
  *    不因此不注册路由，也不等待一个可能永远不出现的服务。
  *
@@ -15,6 +16,7 @@
  */
 import { createProjectsCapability } from './host/capabilities/projects/index.js'
 import { installAgentMcp } from './host/capabilities/projects/controller/agent-mcp.js'
+import { createSketchesCapability } from './host/capabilities/sketches/index.js'
 import { createTasksCapability } from './host/capabilities/tasks/index.js'
 import { createRecentStore } from './host/capabilities/projects/model/recent-store.js'
 import { templatesRootOf } from './host/capabilities/projects/model/template.js'
@@ -168,6 +170,13 @@ export function apply(ctx, config) {
               warn('create projects capability failed', error)
             }
             if (tasksCapability !== null) capabilities.push(tasksCapability)
+            // R-37（提案 0037 A2）：界面示意图能力（项目内 .vibe-studio/sketch/** 存储 + 只读读面 + 显式保存）。
+            // 无外部依赖，构造失败只 warn，其余能力照常注册（INV-3）。
+            try {
+              capabilities.push(createSketchesCapability({}))
+            } catch (error) {
+              warn('create sketches capability failed', error)
+            }
             // 能力只声明描述符；canonical / alias 路由统一由 kernel 生成并挂载（只挂一次）。
             const registry = createCapabilityRegistry({ warn })
             for (const capability of capabilities) registry.register(capability.descriptor)

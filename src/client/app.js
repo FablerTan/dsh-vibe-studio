@@ -18,6 +18,16 @@ function projectLabelOf(plan) {
   return name === '' ? '项目' : name
 }
 
+/** 工作台详情里的项目展示名（界面示意图页标题用；缺 manifest 时退回目录名）。 */
+function projectNameOfDetail(detail) {
+  if (detail === null || detail === undefined) return ''
+  const manifest = detail.manifest
+  const fromManifest = manifest === null || manifest === undefined
+    ? ''
+    : (asString(manifest.displayName) !== '' ? asString(manifest.displayName) : asString(manifest.id))
+  return fromManifest !== '' ? fromManifest : asString(detail.dirName)
+}
+
 /**
  * 面板内能力导航（v0.16.0；v0.18.0 起按面板过滤）：只列当前面板拥有的能力，
  * 当前页属于哪个能力就点亮哪个；单能力面板（工作台 / 任务）不出导航，
@@ -94,6 +104,9 @@ function StudioPanel() {
       : projectDetail.state.detail.mcp ?? null,
     onSaved: () => projectDetail.reload(),
   })
+  // R-37（v0.29.0）：界面示意图编辑会话（D38 功能级，工作台二级页）。
+  // 清单随项目切换自动重读（只读路由 /sketches）；编辑器自己的状态在 hook 内，页壳只渲染。
+  const sketches = useSketchEditor({ projectPath: detailPath })
   const data = dashboard.state.data
   const configuredParent = data === null || data.parent === null ? '' : data.parent
   const reload = dashboard.reload
@@ -151,6 +164,12 @@ function StudioPanel() {
   const goModules = useCallback(() => {
     setPage(PAGE_MODULES)
   }, [])
+  // R-37（v0.29.0）：工作台 →「界面示意图」页（进入时重读清单，拿到 AI / 别处刚写的文件）。
+  const goSketches = useCallback(() => {
+    setHomeNotice('')
+    setPage(PAGE_SKETCHES)
+    sketches.reloadList()
+  }, [sketches.reloadList])
 
   // 工作台「去纳管子页补齐 / 补齐技能」：只预填路径（与技能）并切页，真正的预览 / 写盘仍由纳管子页承担（INV-5）。
   const goAdoptFor = useCallback((path, skillIds) => {
@@ -233,6 +252,11 @@ function StudioPanel() {
     onAdoptFor: goAdoptFor,
     onBackWorkspace: backToWorkspace,
     onModules: goModules,
+    // R-37（v0.29.0）：界面示意图二级页（编辑会话 + 工作台入口计数）。
+    onSketches: goSketches,
+    sketches,
+    sketchesCount: Array.isArray(sketches.list.sketches) ? sketches.list.sketches.length : 0,
+    sketchesProjectName: projectNameOfDetail(projectDetail.state.detail),
     onCreateTodo: createTodo,
     // v0.28.0（R-36）：待办行内动作（编辑 / 转就绪）。
     onReadTodo: readTodo,
@@ -635,6 +659,93 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     manifestSummaryOf,
     filterSkillsForTemplate,
     CandidateList,
+    // sketches 能力（R-37 / v0.29.0）：契约 / 投影 / 历史 / 编辑 / 差异 / HTTP / 编辑会话 / 视图
+    PAGE_SKETCHES,
+    SKETCHES_CAPABILITY_ID,
+    SKETCHES_LABEL,
+    SKETCH_TEXT,
+    SKETCH_STORE_DIR,
+    SKETCH_LIMITS,
+    SKETCH_SIZE_RATIO,
+    SKETCH_MODE_EDIT,
+    SKETCH_MODE_PREVIEW,
+    SKETCH_FORMAT,
+    SKETCH_ROLES,
+    SKETCH_ROLE_SET,
+    SKETCH_SCREEN_TYPES,
+    SKETCH_STATE_KEYS,
+    SKETCH_STATE_LABELS,
+    SKETCH_DATA_KINDS,
+    SKETCH_TRIGGERS,
+    SKETCH_DOINGS,
+    SKETCH_SIZES,
+    SKETCH_FLOWS,
+    SKETCH_ALIGNS,
+    SKETCH_PLACES,
+    SKETCH_EMPHASIS,
+    isSketchObject,
+    isSketchKebab,
+    cloneSketchDoc,
+    createEmptySketch,
+    defaultElement,
+    sketchPaletteGroups,
+    findElementById,
+    findParentOf,
+    flattenElements,
+    uniqueElementId,
+    sketchElementIds,
+    elementIssuePaths,
+    validateSketch,
+    sketchTreeText,
+    parseSketchText,
+    SKETCH_SIZE_TIERS,
+    sketchSelfSizeStyle,
+    sketchFlowStyle,
+    sketchScreenWidth,
+    sketchSampleRows,
+    sketchDataFields,
+    sketchActionText,
+    sketchDataSummary,
+    sketchScreenTypeText,
+    createSketchHistory,
+    pushSketchSnapshot,
+    undoSketch,
+    redoSketch,
+    sketchHistoryState,
+    SKETCH_CONTAINER_ROLES,
+    sketchCanContain,
+    sketchScreenOf,
+    moveSketchNode,
+    insertSketchNode,
+    removeSketchNode,
+    setSketchNodeFields,
+    setSketchSizeTier,
+    setSketchAlign,
+    renameSketchNode,
+    setSketchScreenFields,
+    addSketchScreen,
+    removeSketchScreen,
+    setSketchEntry,
+    setSketchMeta,
+    diffSketchDocuments,
+    sketchDiffSummary,
+    sketchDiffRows,
+    sketchApiPath,
+    sketchListPath,
+    sketchItemPath,
+    normalizeSketchSummary,
+    normalizeSketchList,
+    normalizeSketchItem,
+    fetchSketchList,
+    fetchSketchItem,
+    saveSketch,
+    useSketchEditor,
+    SketchPanel,
+    SketchCanvas,
+    SketchPalette,
+    SketchScreenRail,
+    SketchInspector,
+    SKETCHES_STYLES,
   }
 }
 

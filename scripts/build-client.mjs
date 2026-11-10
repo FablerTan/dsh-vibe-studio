@@ -74,6 +74,23 @@ export const SOURCES = [
   'capabilities/tasks/view/task-detail.js',
   'capabilities/tasks/view/task-board-panel.js',
   'capabilities/tasks/pages.js',
+  // sketches 能力（R-37 / v0.29.0）：常量 → Model（契约 → 投影 → 历史 → 编辑 → 差异 → HTTP）
+  // → ViewModel（编辑会话）→ View（theme 先于组件）→ 页面注册
+  'capabilities/sketches/constants.js',
+  'capabilities/sketches/model/sketch-contract.js',
+  'capabilities/sketches/model/projection.js',
+  'capabilities/sketches/model/history.js',
+  'capabilities/sketches/model/sketch-edit.js',
+  'capabilities/sketches/model/sketch-diff.js',
+  'capabilities/sketches/model/sketch-api.js',
+  'capabilities/sketches/viewmodel/use-sketch-editor.js',
+  'capabilities/sketches/view/theme.js',
+  'capabilities/sketches/view/sketch-canvas.js',
+  'capabilities/sketches/view/sketch-palette.js',
+  'capabilities/sketches/view/sketch-screens.js',
+  'capabilities/sketches/view/sketch-inspector.js',
+  'capabilities/sketches/view/sketch-panel.js',
+  'capabilities/sketches/pages.js',
   // 组合根：座位注册 + 面板外壳（能力导航 + 页面渲染交给注册表）
   'app.js',
 ]

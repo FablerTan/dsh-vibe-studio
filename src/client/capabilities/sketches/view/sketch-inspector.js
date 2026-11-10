@@ -1,0 +1,768 @@
+/**
+ * dsh-vibe-studio — sketches 能力 View：右栏检查器
+ *
+ * 三种形态：
+ * - 未选中元素 → 草图字段（`setMeta`：title / name / style.density / radius / accent / reference）
+ *   + 当前画面字段（`setScreenFields`：title / intent / size / popover anchor·placement / state target·state·applyTo）
+ *   + 画面动作（设为 entry / 删除画面 / 新增画面）；
+ * - 选中元素 → id（kebab 校验，非法就地提示）、role（受控词表全量）、label / hint / emphasis / selected、
+ *   layout（flow / align / size / place）、data（kind / fields / sample JSON）、states（default 之外四个）、
+ *   actions（trigger / do / target / note，可增删）、上移下移、删除元素；
+ * - 预览模式 → 只给一句「这里不编辑」。
+ *
+ * 写入只经 editor 的动作（`setFields` / `setSize` / `renameNode` / `setScreenFields` / `setMeta` / …），
+ * View 从不直接改 document 对象。文本类字段用 defaultValue + onBlur / Enter 提交（避免每敲一个字压一次撤销栈），
+ * select / checkbox 立即提交。
+ */
+
+/** role 受控词表（全量，按分组顺序平铺；新增 role 先改 model/sketch-contract.js）。 */
+const SKETCH_INSPECTOR_ROLES = Object.values(SKETCH_ROLES).flat()
+
+/** 下拉选项：字符串数组 → {value,label}[]（必要时加一个空值「不设置」）。 */
+function sketchSelectOptions(values, noneLabel) {
+  const out = []
+  if (typeof noneLabel === 'string') out.push({ value: '', label: noneLabel })
+  for (const value of Array.isArray(values) ? values : []) out.push({ value: asString(value), label: asString(value) })
+  return out
+}
+
+/** 文本输入（非受控：defaultValue + blur / Enter 提交；值变了就重挂载，撤销 / 重做能刷新）。 */
+function SketchFieldText(props) {
+  const value = props.value === undefined || props.value === null ? '' : String(props.value)
+  const commit = (event) => {
+    const target = event !== null && event !== undefined ? event.target : null
+    if (target === null || target === undefined) return
+    const next = typeof target.value === 'string' ? target.value : ''
+    if (next !== value) props.onCommit(next)
+  }
+  return h('label', { className: 'vibe-sk-field' },
+    h('span', { className: 'vibe-sk-field-label' }, props.label),
+    h('input', {
+      key: 'text-' + asString(props.field) + '-' + value,
+      type: 'text',
+      className: 'vibe-sk-input',
+      'data-vibe-sk-field': asString(props.field),
+      defaultValue: value,
+      placeholder: props.placeholder === undefined ? '' : props.placeholder,
+      spellCheck: false,
+      autoComplete: 'off',
+      onBlur: commit,
+      onKeyDown: (event) => {
+        if (event === null || event === undefined || event.key !== 'Enter') return
+        const node = event.currentTarget
+        if (node !== null && node !== undefined && typeof node.blur === 'function') node.blur()
+      },
+    }),
+    props.error === undefined || props.error === '' || props.error === null
+      ? (props.hint === undefined || props.hint === '' ? null : h('span', { className: 'vibe-sk-field-hint' }, props.hint))
+      : h('span', { className: 'vibe-sk-field-error' }, props.error),
+  )
+}
+
+/** 多行文本（hint / intent / sample JSON 用；同样 blur 提交）。 */
+function SketchFieldArea(props) {
+  const value = props.value === undefined || props.value === null ? '' : String(props.value)
+  const commit = (event) => {
+    const target = event !== null && event !== undefined ? event.target : null
+    if (target === null || target === undefined) return
+    const next = typeof target.value === 'string' ? target.value : ''
+    if (next !== value) props.onCommit(next)
+  }
+  return h('label', { className: 'vibe-sk-field' },
+    h('span', { className: 'vibe-sk-field-label' }, props.label),
+    h('textarea', {
+      key: 'area-' + asString(props.field) + '-' + value,
+      className: 'vibe-sk-textarea',
+      'data-vibe-sk-field': asString(props.field),
+      defaultValue: value,
+      placeholder: props.placeholder === undefined ? '' : props.placeholder,
+      spellCheck: false,
+      style: props.rows === undefined ? null : { minHeight: String(18 + Number(props.rows) * 16) + 'px' },
+      onBlur: commit,
+    }),
+    props.error === undefined || props.error === '' || props.error === null
+      ? (props.hint === undefined || props.hint === '' ? null : h('span', { className: 'vibe-sk-field-hint' }, props.hint))
+      : h('span', { className: 'vibe-sk-field-error' }, props.error),
+  )
+}
+
+/** 下拉选择（受控；立即提交）。 */
+function SketchFieldSelect(props) {
+  const options = Array.isArray(props.options) ? props.options : []
+  const value = props.value === undefined || props.value === null ? '' : String(props.value)
+  const known = options.some((option) => asString(option.value) === value)
+  const list = known || value === '' ? options : options.concat([{ value, label: value + '（当前值不在词表里）' }])
+  return h('label', { className: 'vibe-sk-field' },
+    h('span', { className: 'vibe-sk-field-label' }, props.label),
+    h('select', {
+      className: 'vibe-sk-select',
+      'data-vibe-sk-field': asString(props.field),
+      disabled: props.disabled === true,
+      value,
+      onChange: (event) => {
+        const target = event !== null && event !== undefined ? event.target : null
+        if (target !== null && target !== undefined) props.onCommit(String(target.value))
+      },
+    }, list.map((option) => h('option', { key: asString(option.value), value: asString(option.value) }, asString(option.label)))),
+    props.hint === undefined || props.hint === '' ? null : h('span', { className: 'vibe-sk-field-hint' }, props.hint),
+  )
+}
+
+/** 勾选（受控；立即提交）。 */
+function SketchFieldCheck(props) {
+  return h('label', { className: 'vibe-sk-check' },
+    h('input', {
+      type: 'checkbox',
+      'data-vibe-sk-field': asString(props.field),
+      checked: props.checked === true,
+      onChange: (event) => {
+        const target = event !== null && event !== undefined ? event.target : null
+        if (target !== null && target !== undefined) props.onCommit(target.checked === true)
+      },
+    }),
+    h('span', null, props.label),
+  )
+}
+
+/** 小节标题（带右侧说明；第三参数是 React key，便于作为数组子元素渲染）。 */
+function sketchSubHead(text, extra, keyName) {
+  return h('div', { key: keyName, className: 'vibe-sk-sub' }, h('span', null, text), extra === undefined || extra === null ? null : h('span', null, extra))
+}
+
+/** 元素的检查器（选中态）。 */
+function sketchElementInspectorVNode(editor, selected, ui) {
+  const doc = editor.document
+  const screen = selected.screen
+  const el = selected.el
+  const screenId = asString(screen.id)
+  const elId = asString(el.id)
+  const issues = sketchElementIssuesOf(doc, editor.issues, screenId, elId)
+  const layout = isSketchObject(el.layout) ? el.layout : {}
+  const data = isSketchObject(el.data) ? el.data : {}
+  const states = isSketchObject(el.states) ? el.states : {}
+  const actions = Array.isArray(el.actions) ? el.actions.filter((entry) => isSketchObject(entry)) : []
+  const screenIds = (Array.isArray(doc.screens) ? doc.screens : []).map((entry) => asString(entry !== null && entry !== undefined ? entry.id : '')).filter((id) => id !== '')
+  const parent = screen.root ? findParentOf(screen.root, elId) : null
+  const isRoot = screen.root !== null && screen.root !== undefined && asString(screen.root.id) === elId
+
+  const write = (fields) => editor.setFields({ screenId, elId, fields })
+  const patchLayout = (patch) => {
+    const next = {}
+    for (const key of Object.keys(layout)) next[key] = layout[key]
+    for (const key of Object.keys(patch)) {
+      if (patch[key] === undefined) delete next[key]
+      else next[key] = patch[key]
+    }
+    write({ layout: Object.keys(next).length > 0 ? next : undefined })
+  }
+  const patchData = (patch) => {
+    const next = {}
+    for (const key of Object.keys(data)) next[key] = data[key]
+    for (const key of Object.keys(patch)) {
+      if (patch[key] === undefined) delete next[key]
+      else next[key] = patch[key]
+    }
+    write({ data: Object.keys(next).length > 0 ? next : undefined })
+  }
+  const commitId = (value) => {
+    const nextId = String(value).trim()
+    if (nextId === elId) {
+      ui.setters.setIdError('')
+      return
+    }
+    if (!isSketchKebab(nextId)) {
+      ui.setters.setIdError('id 必须是 kebab-case（小写字母 / 数字 / 短横线，字母开头）')
+      return
+    }
+    ui.setters.setIdError('')
+    editor.renameNode({ screenId, elId, nextId })
+  }
+  const commitDataKind = (value) => {
+    if (value === '') {
+      write({ data: undefined })
+      return
+    }
+    const fields = Array.isArray(data.fields) && data.fields.length > 0
+      ? data.fields
+      : (value === 'kv' ? ['项', '值'] : value === 'tree' ? ['路径'] : ['列 1', '列 2'])
+    const sample = Array.isArray(data.sample) && data.sample.length > 0
+      ? data.sample
+      : [Object.fromEntries(fields.map((field) => [asString(field), '示例']))]
+    write({ data: { kind: value, fields, sample } })
+  }
+  const commitDataFields = (value) => {
+    const fields = String(value).split(',').map((entry) => entry.trim()).filter((entry) => entry !== '')
+    if (fields.length === 0) {
+      ui.setters.setDataFieldsError('至少写一个列名 / 字段名（逗号分隔）')
+      return
+    }
+    ui.setters.setDataFieldsError('')
+    patchData({ fields })
+  }
+  const commitDataSample = (value) => {
+    let parsed
+    try {
+      parsed = JSON.parse(String(value))
+    } catch (error) {
+      ui.setters.setDataSampleError('sample 不是合法 JSON：' + (error !== null && typeof error === 'object' && error.message ? error.message : String(error)))
+      return
+    }
+    if (!Array.isArray(parsed) || parsed.length === 0 || parsed.some((row) => !isSketchObject(row))) {
+      ui.setters.setDataSampleError('sample 必须是非空的对象数组（键 = fields 里的字段名）')
+      return
+    }
+    ui.setters.setDataSampleError('')
+    patchData({ sample: parsed })
+  }
+  const commitState = (key, on) => {
+    const next = {}
+    for (const name of Object.keys(states)) next[name] = states[name]
+    if (on) {
+      const current = isSketchObject(next[key]) ? next[key] : {}
+      next[key] = { label: asString(current.label) || asString(SKETCH_STATE_LABELS[key]) || key }
+    } else {
+      delete next[key]
+    }
+    write({ states: Object.keys(next).length > 0 ? next : undefined })
+  }
+  const commitStateLabel = (key, value) => {
+    if (!isSketchObject(states[key])) return
+    const next = {}
+    for (const name of Object.keys(states)) next[name] = states[name]
+    next[key] = { ...next[key], label: String(value) }
+    write({ states: next })
+  }
+  const commitAction = (index, patch) => {
+    const next = actions.map((entry) => ({ ...entry }))
+    next[index] = { ...next[index], ...patch }
+    if (next[index].do === 'close') delete next[index].target
+    write({ actions: next })
+  }
+  const removeAction = (index) => {
+    const next = actions.filter((entry, cursor) => cursor !== index).map((entry) => ({ ...entry }))
+    write({ actions: next.length > 0 ? next : undefined })
+  }
+  const addAction = () => {
+    const next = actions.map((entry) => ({ ...entry }))
+    const target = screenIds.find((id) => id !== screenId) || screenIds[0] || ''
+    next.push({ trigger: 'click', do: 'open', target })
+    write({ actions: next })
+  }
+  const moveBy = (delta) => {
+    if (parent === null || isRoot) return
+    const host = parent.parent
+    const hostId = asString(host.id) === asString(screen.root.id) ? '' : asString(host.id)
+    const total = Array.isArray(host.children) ? host.children.length : 0
+    if (delta < 0 && parent.index <= 0) return
+    if (delta > 0 && parent.index >= total - 1) return
+    const index = delta > 0 ? parent.index + 2 : parent.index - 1
+    editor.moveNode({ screenId, elId, hostElId: hostId, index })
+  }
+
+  const nodes = []
+  nodes.push(h('div', { key: 'head', className: 'vibe-sk-item-head' },
+    h('span', { className: 'vibe-sk-role-tag' }, asString(el.role)),
+    h('span', { className: 'vibe-sk-item-id' }, elId),
+    h('span', { className: 'vibe-sk-item-id' }, asString(screen.id)),
+  ))
+
+  if (issues.errors.length > 0 || issues.warnings.length > 0) {
+    const issueNodes = []
+    issues.errors.slice(0, 2).forEach((entry, index) => issueNodes.push(h('span', { key: 'ie-' + String(index), className: 'vibe-sk-field-error' }, '✘ ' + asString(entry.message))))
+    issues.warnings.slice(0, 2).forEach((entry, index) => issueNodes.push(h('span', { key: 'iw-' + String(index), className: 'vibe-sk-field-hint' }, '⚠ ' + asString(entry.message))))
+    nodes.push(h('div', { key: 'issues', className: 'vibe-sk-field', 'data-vibe-sk-el-issues': '' }, issueNodes))
+  }
+
+  nodes.push(h(SketchFieldText, {
+    key: 'f-id',
+    field: 'id',
+    label: 'id（kebab-case，画面内唯一）',
+    value: elId,
+    error: ui.state.idError,
+    onCommit: commitId,
+  }))
+  nodes.push(h(SketchFieldSelect, {
+    key: 'f-role',
+    field: 'role',
+    label: 'role（受控词表）',
+    value: asString(el.role),
+    options: sketchSelectOptions(SKETCH_INSPECTOR_ROLES),
+    onCommit: (value) => write({ role: value }),
+  }))
+  nodes.push(h(SketchFieldText, {
+    key: 'f-label',
+    field: 'label',
+    label: 'label（屏幕上看到的真实文案；容器可为空）',
+    value: asString(el.label),
+    onCommit: (value) => write({ label: value }),
+  }))
+  nodes.push(h(SketchFieldArea, {
+    key: 'f-hint',
+    field: 'hint',
+    label: 'hint（一句人话：这个元素是干什么的）',
+    value: asString(el.hint),
+    rows: 2,
+    onCommit: (value) => write({ hint: value }),
+  }))
+
+  nodes.push(h('div', { key: 'row-em', className: 'vibe-sk-row2' },
+    h(SketchFieldSelect, {
+      key: 'f-emphasis',
+      field: 'emphasis',
+      label: 'emphasis',
+      value: asString(el.emphasis) || 'normal',
+      options: sketchSelectOptions(SKETCH_EMPHASIS),
+      onCommit: (value) => write({ emphasis: value }),
+    }),
+    h('div', { key: 'f-selected', style: { display: 'flex', alignItems: 'flex-end', paddingBottom: '4px' } },
+      h(SketchFieldCheck, {
+        field: 'selected',
+        label: 'selected（当前项）',
+        checked: el.selected === true,
+        onCommit: (value) => write({ selected: value === true ? true : undefined }),
+      }),
+    ),
+  ))
+
+  nodes.push(h('div', { key: 'row-flow', className: 'vibe-sk-row2' },
+    h(SketchFieldSelect, {
+      key: 'f-flow',
+      field: 'flow',
+      label: 'layout.flow',
+      value: asString(layout.flow) || 'column',
+      options: sketchSelectOptions(SKETCH_FLOWS),
+      onCommit: (value) => patchLayout({ flow: value }),
+    }),
+    h(SketchFieldSelect, {
+      key: 'f-align',
+      field: 'align',
+      label: 'layout.align（主轴）',
+      value: asString(layout.align) || 'start',
+      options: sketchSelectOptions(SKETCH_ALIGNS),
+      onCommit: (value) => patchLayout({ align: value }),
+    }),
+  ))
+  nodes.push(h('div', { key: 'row-size', className: 'vibe-sk-row2' },
+    h(SketchFieldSelect, {
+      key: 'f-size',
+      field: 'size',
+      label: 'layout.size（尺寸档位）',
+      value: asString(layout.size) || 'fit',
+      options: sketchSelectOptions(SKETCH_SIZES),
+      disabled: isRoot,
+      onCommit: (value) => editor.setSize({ screenId, elId, size: value }),
+      hint: isRoot ? 'root 不带 layout.size（档位由画面 size 声明，去改画面 size）' : '',
+    }),
+    h(SketchFieldSelect, {
+      key: 'f-place',
+      field: 'place',
+      label: 'layout.place（方位注记）',
+      value: asString(layout.place),
+      options: sketchSelectOptions(SKETCH_PLACES, '（不设置）'),
+      onCommit: (value) => patchLayout({ place: value === '' ? undefined : value }),
+    }),
+  ))
+
+  nodes.push(sketchSubHead('数据形状', asString(data.kind), 'sub-data'))
+  nodes.push(h(SketchFieldSelect, {
+    key: 'f-data-kind',
+    field: 'data-kind',
+    label: 'data.kind',
+    value: asString(data.kind),
+    options: sketchSelectOptions(SKETCH_DATA_KINDS, '（无数据）'),
+    onCommit: commitDataKind,
+  }))
+  if (asString(data.kind) !== '') {
+    nodes.push(h(SketchFieldText, {
+      key: 'f-data-fields',
+      field: 'data-fields',
+      label: 'data.fields（逗号分隔）',
+      value: (Array.isArray(data.fields) ? data.fields : []).map((field) => asString(field)).join(', '),
+      error: ui.state.dataFieldsError,
+      onCommit: commitDataFields,
+    }))
+    nodes.push(h(SketchFieldArea, {
+      key: 'f-data-sample',
+      field: 'data-sample',
+      label: 'data.sample（1~2 条真实示例，JSON 对象数组）',
+      value: JSON.stringify(Array.isArray(data.sample) ? data.sample : [], null, 1),
+      rows: 5,
+      error: ui.state.dataSampleError,
+      onCommit: commitDataSample,
+    }))
+  }
+
+  nodes.push(sketchSubHead('预留状态', 'states.<key> = { label }', 'sub-states'))
+  for (const key of SKETCH_STATE_KEYS) {
+    if (key === 'default') continue
+    const stateValue = isSketchObject(states[key]) ? states[key] : null
+    nodes.push(h('div', { key: 'state-' + key, className: 'vibe-sk-state-row' },
+      h('input', {
+        type: 'checkbox',
+        className: 'vibe-sk-check',
+        'data-vibe-sk-field': 'states-' + key,
+        checked: stateValue !== null,
+        onChange: (event) => {
+          const target = event !== null && event !== undefined ? event.target : null
+          commitState(key, target !== null && target !== undefined && target.checked === true)
+        },
+      }),
+      h('span', { className: 'vibe-sk-state-key' }, key),
+      h('input', {
+        key: 'state-label-' + key + '-' + (stateValue === null ? '' : asString(stateValue.label)),
+        type: 'text',
+        className: 'vibe-sk-input',
+        'data-vibe-sk-field': 'states-' + key + '-label',
+        defaultValue: stateValue === null ? '' : asString(stateValue.label),
+        placeholder: SKETCH_STATE_LABELS[key],
+        disabled: stateValue === null,
+        onBlur: (event) => {
+          const target = event !== null && event !== undefined ? event.target : null
+          if (target !== null && target !== undefined) commitStateLabel(key, target.value)
+        },
+      }),
+    ))
+  }
+
+  nodes.push(sketchSubHead('动作（trigger → do → target）', String(actions.length) + ' 条', 'sub-actions'))
+  actions.forEach((action, index) => {
+    const targetSelect = action.do !== 'close'
+      ? h(SketchFieldSelect, {
+        key: 'act-target-' + String(index),
+        field: 'action-target-' + String(index),
+        label: 'target',
+        value: asString(action.target),
+        options: sketchSelectOptions(screenIds, '（选画面）'),
+        onCommit: (value) => commitAction(index, { target: value }),
+      })
+      : null
+    nodes.push(h('div', { key: 'act-' + String(index), className: 'vibe-sk-act-row' },
+      h('div', { className: 'vibe-sk-act-top' },
+        h(SketchFieldSelect, {
+          key: 'act-trigger-' + String(index),
+          field: 'action-trigger-' + String(index),
+          label: 'trigger',
+          value: asString(action.trigger),
+          options: sketchSelectOptions(SKETCH_TRIGGERS),
+          onCommit: (value) => commitAction(index, { trigger: value }),
+        }),
+        h(SketchFieldSelect, {
+          key: 'act-do-' + String(index),
+          field: 'action-do-' + String(index),
+          label: 'do',
+          value: asString(action.do),
+          options: sketchSelectOptions(SKETCH_DOINGS),
+          onCommit: (value) => commitAction(index, { do: value }),
+        }),
+      ),
+      targetSelect,
+      h(SketchFieldText, {
+        key: 'act-note-' + String(index),
+        field: 'action-note-' + String(index),
+        label: 'note（可选）',
+        value: asString(action.note),
+        onCommit: (value) => commitAction(index, { note: value === '' ? undefined : value }),
+      }),
+      h('button', {
+        type: 'button',
+        className: 'vibe-sk-btn vibe-sk-btn--danger',
+        'data-vibe-sk-action-remove': String(index),
+        onClick: () => removeAction(index),
+      }, '删除动作'),
+    ))
+  })
+  nodes.push(h('div', { key: 'act-add', className: 'vibe-sk-actions' },
+    h('button', { type: 'button', className: 'vibe-sk-btn', 'data-vibe-sk-action-add': '', onClick: addAction }, '＋ 加动作'),
+  ))
+
+  nodes.push(h('div', { key: 'move', className: 'vibe-sk-actions' },
+    h('button', {
+      type: 'button',
+      className: 'vibe-sk-btn',
+      'data-vibe-sk-move-up': '',
+      disabled: parent === null || isRoot || parent.index <= 0,
+      title: '在同容器里上移一位（拖拽的键盘替代路径）',
+      onClick: () => moveBy(-1),
+    }, '↑ 上移'),
+    h('button', {
+      type: 'button',
+      className: 'vibe-sk-btn',
+      'data-vibe-sk-move-down': '',
+      disabled: parent === null || isRoot || parent.index >= (Array.isArray(parent.parent.children) ? parent.parent.children.length : 0) - 1,
+      title: '在同容器里下移一位（拖拽的键盘替代路径）',
+      onClick: () => moveBy(1),
+    }, '↓ 下移'),
+    h('button', {
+      type: 'button',
+      className: 'vibe-sk-btn vibe-sk-btn--danger',
+      'data-vibe-sk-remove-el': '',
+      disabled: isRoot,
+      title: isRoot ? '画面 root 不能删' : '删除这个元素（可从撤销里恢复）',
+      onClick: () => editor.removeNode({ screenId, elId }),
+    }, '删除元素'),
+  ))
+
+  return h('div', { className: 'vibe-sk-inspector', 'data-vibe-sk-inspector': 'element' }, nodes)
+}
+
+/** 画面 / 草图的检查器（未选中元素时）。 */
+function sketchScreenInspectorVNode(editor, ui) {
+  const doc = editor.document
+  const activeScreen = sketchActiveScreenOf(editor)
+  const style = isSketchObject(doc.style) ? doc.style : {}
+  const accent = isSketchObject(style.accent) ? style.accent : {}
+  const screens = Array.isArray(doc.screens) ? doc.screens.filter((entry) => isSketchObject(entry)) : []
+  const nodes = []
+
+  const commitDocName = (value) => {
+    const next = String(value).trim()
+    if (!isSketchKebab(next)) {
+      ui.setters.setDocNameError('name 必须是 kebab-case（同时是文件名）')
+      return
+    }
+    ui.setters.setDocNameError('')
+    editor.setMeta({ name: next })
+  }
+  const commitMeta = (fields) => editor.setMeta(fields)
+  const commitAccent = (patch) => {
+    const next = { ...accent, ...patch }
+    for (const key of Object.keys(next)) {
+      if (next[key] === undefined) delete next[key]
+    }
+    commitMeta({ accent: Object.keys(next).length > 0 ? next : undefined })
+  }
+
+  nodes.push(sketchSubHead('草图（顶层字段）', asString(doc.name), 'sub-doc'))
+  nodes.push(h(SketchFieldText, {
+    key: 'd-title',
+    field: 'doc-title',
+    label: 'title（人读的名字）',
+    value: asString(doc.title),
+    onCommit: (value) => commitMeta({ title: value }),
+  }))
+  nodes.push(h(SketchFieldText, {
+    key: 'd-name',
+    field: 'doc-name',
+    label: 'name（kebab-case，同时是文件名）',
+    value: asString(doc.name),
+    error: ui.state.docNameError,
+    onCommit: commitDocName,
+  }))
+  nodes.push(h('div', { key: 'd-style', className: 'vibe-sk-row2' },
+    h(SketchFieldSelect, {
+      key: 'd-density',
+      field: 'doc-density',
+      label: 'style.density',
+      value: asString(style.density),
+      options: sketchSelectOptions(['compact', 'comfortable', 'spacious']),
+      onCommit: (value) => commitMeta({ density: value }),
+    }),
+    h(SketchFieldSelect, {
+      key: 'd-radius',
+      field: 'doc-radius',
+      label: 'style.radius',
+      value: asString(style.radius),
+      options: sketchSelectOptions(['sharp', 'soft', 'round']),
+      onCommit: (value) => commitMeta({ radius: value }),
+    }),
+  ))
+  nodes.push(h(SketchFieldText, {
+    key: 'd-accent',
+    field: 'doc-accent',
+    label: 'style.accent.hue（主色语义，如「蓝」）',
+    value: asString(accent.hue),
+    onCommit: (value) => commitAccent({ hue: value === '' ? undefined : value }),
+  }))
+  nodes.push(h(SketchFieldText, {
+    key: 'd-accent-usage',
+    field: 'doc-accent-usage',
+    label: 'style.accent.usage（主色用在哪）',
+    value: asString(accent.usage),
+    onCommit: (value) => commitAccent({ usage: value === '' ? undefined : value }),
+  }))
+  nodes.push(h(SketchFieldArea, {
+    key: 'd-reference',
+    field: 'doc-reference',
+    label: 'style.reference（一句风格参考）',
+    value: asString(style.reference),
+    rows: 2,
+    onCommit: (value) => commitMeta({ reference: value }),
+  }))
+
+  if (activeScreen === null) {
+    nodes.push(sketchSubHead('当前画面', null, 'sub-screen-none'))
+    nodes.push(h('div', { key: 'no-screen', className: 'vibe-sk-inspector-hint' }, '没有当前画面：在左栏画面列表里选一屏，或用下面「新增画面」。'))
+  } else {
+    const screenId = asString(activeScreen.id)
+    const writeScreen = (fields) => editor.setScreenFields({ screenId, fields })
+    const stateTargets = screens.filter((entry) => asString(entry.type) !== 'state').map((entry) => asString(entry.id))
+    nodes.push(sketchSubHead('当前画面', asString(activeScreen.type) + ' · ' + screenId, 'sub-screen'))
+    nodes.push(h(SketchFieldText, {
+      key: 's-title',
+      field: 'screen-title',
+      label: 'title',
+      value: asString(activeScreen.title),
+      onCommit: (value) => writeScreen({ title: value }),
+    }))
+    nodes.push(h(SketchFieldArea, {
+      key: 's-intent',
+      field: 'screen-intent',
+      label: 'intent（一句话：这个画面解决什么）',
+      value: asString(activeScreen.intent),
+      rows: 2,
+      onCommit: (value) => writeScreen({ intent: value }),
+    }))
+    nodes.push(h(SketchFieldSelect, {
+      key: 's-size',
+      field: 'screen-size',
+      label: 'size（画布档位）',
+      value: asString(activeScreen.size) || 'md',
+      options: sketchSelectOptions(SKETCH_SIZES),
+      onCommit: (value) => writeScreen({ size: value }),
+    }))
+    if (activeScreen.type === 'popover') {
+      nodes.push(h(SketchFieldText, {
+        key: 's-anchor',
+        field: 'screen-anchor',
+        label: 'anchor（"画面id/元素id"）',
+        value: asString(activeScreen.anchor),
+        hint: '预览时按这个元素的实际位置 + placement 定位弹层',
+        onCommit: (value) => writeScreen({ anchor: String(value).trim() }),
+      }))
+      nodes.push(h(SketchFieldSelect, {
+        key: 's-placement',
+        field: 'screen-placement',
+        label: 'placement',
+        value: asString(activeScreen.placement) || 'bottom-start',
+        options: sketchSelectOptions(SKETCH_PLACEMENTS),
+        onCommit: (value) => writeScreen({ placement: value }),
+      }))
+    }
+    if (activeScreen.type === 'state') {
+      nodes.push(h(SketchFieldSelect, {
+        key: 's-target',
+        field: 'screen-target',
+        label: 'target（被变体的画面）',
+        value: asString(activeScreen.target),
+        options: sketchSelectOptions(stateTargets, '（选画面）'),
+        onCommit: (value) => writeScreen({ target: value }),
+      }))
+      nodes.push(h(SketchFieldSelect, {
+        key: 's-state',
+        field: 'screen-state',
+        label: 'state',
+        value: asString(activeScreen.state) || 'empty',
+        options: sketchSelectOptions(SKETCH_STATE_KEYS),
+        onCommit: (value) => writeScreen({ state: value }),
+      }))
+      nodes.push(h(SketchFieldText, {
+        key: 's-applyto',
+        field: 'screen-applyto',
+        label: 'applyTo（元素 id，逗号分隔）',
+        value: (Array.isArray(activeScreen.applyTo) ? activeScreen.applyTo : []).map((id) => asString(id)).join(', '),
+        error: ui.state.applyToError,
+        hint: '这些元素必须在 target 画面里声明了同名 states.<state>',
+        onCommit: (value) => {
+          const list = String(value).split(',').map((entry) => entry.trim()).filter((entry) => entry !== '')
+          ui.setters.setApplyToError(list.length === 0 ? 'state 画面至少要声明一个 applyTo 元素 id' : '')
+          writeScreen({ applyTo: list })
+        },
+      }))
+    }
+    nodes.push(h('div', { key: 's-actions', className: 'vibe-sk-actions' },
+      h('button', {
+        type: 'button',
+        className: 'vibe-sk-btn',
+        'data-vibe-sk-set-entry': '',
+        disabled: asString(doc.entry) === screenId,
+        title: '预览从这个画面开始',
+        onClick: () => editor.setEntry(screenId),
+      }, asString(doc.entry) === screenId ? '★ 当前 entry' : '设为 entry'),
+      h('button', {
+        type: 'button',
+        className: 'vibe-sk-btn vibe-sk-btn--danger',
+        'data-vibe-sk-remove-screen': '',
+        disabled: screens.length <= 1,
+        title: screens.length <= 1 ? '至少保留一个画面' : '删除这个画面（可从撤销里恢复）',
+        onClick: () => editor.removeScreen(screenId),
+      }, '删除画面'),
+    ))
+  }
+
+  nodes.push(sketchSubHead('新增画面', '六型', 'sub-add-screen'))
+  nodes.push(h('div', { key: 'add-row', className: 'vibe-sk-row2' },
+    h(SketchFieldSelect, {
+      key: 'add-type',
+      field: 'screen-new-type',
+      label: 'type',
+      value: ui.state.newScreenType,
+      options: sketchSelectOptions(SKETCH_SCREEN_TYPES),
+      onCommit: (value) => ui.setters.setNewScreenType(value),
+    }),
+    h(SketchFieldText, {
+      key: 'add-title',
+      field: 'screen-new-title',
+      label: 'title（可留空）',
+      value: ui.state.newScreenTitle,
+      onCommit: (value) => ui.setters.setNewScreenTitle(value),
+    }),
+  ))
+  nodes.push(h('div', { key: 'add-btn', className: 'vibe-sk-actions' },
+    h('button', {
+      type: 'button',
+      className: 'vibe-sk-btn',
+      'data-vibe-sk-add-screen-confirm': '',
+      onClick: () => {
+        const changed = editor.addScreen({
+          type: ui.state.newScreenType,
+          title: ui.state.newScreenTitle,
+          target: asString(doc.entry),
+        })
+        if (changed === true) ui.setters.setNewScreenTitle('')
+      },
+    }, '＋ 新增画面'),
+    h('span', { className: 'vibe-sk-field-hint' }, '新增画面不会自动改 entry；state 画面会自动指向当前 entry。'),
+  ))
+
+  return h('div', { className: 'vibe-sk-inspector', 'data-vibe-sk-inspector': 'screen' }, nodes)
+}
+
+/** 右栏检查器：没有打开草图 / 预览模式 / 选中元素 / 未选中（画面 + 草图字段）四态。 */
+function SketchInspector(props) {
+  const editor = sketchSafeEditor(props.editor)
+  const [idError, setIdError] = useState('')
+  const [docNameError, setDocNameError] = useState('')
+  const [dataFieldsError, setDataFieldsError] = useState('')
+  const [dataSampleError, setDataSampleError] = useState('')
+  const [applyToError, setApplyToError] = useState('')
+  const [newScreenType, setNewScreenType] = useState('window')
+  const [newScreenTitle, setNewScreenTitle] = useState('')
+
+  const ui = {
+    state: { idError, docNameError, dataFieldsError, dataSampleError, applyToError, newScreenType, newScreenTitle },
+    setters: {
+      setIdError,
+      setDocNameError,
+      setDataFieldsError,
+      setDataSampleError,
+      setApplyToError,
+      setNewScreenType,
+      setNewScreenTitle,
+    },
+  }
+
+  if (editor.document === null) {
+    return h('div', { className: 'vibe-sk-inspector', 'data-vibe-sk-inspector': 'empty' },
+      h('div', { className: 'vibe-sk-inspector-hint' }, '没有打开草图：先在清单里选一份，或新建 / 导入 JSON。'),
+    )
+  }
+  if (editor.mode === SKETCH_MODE_PREVIEW) {
+    return h('div', { className: 'vibe-sk-inspector', 'data-vibe-sk-inspector': 'preview' },
+      h('div', { className: 'vibe-sk-inspector-hint' }, '预览模式：这里不编辑。切回「编辑」可以改元素语义 / 数据 / 状态 / 动作。'),
+      h('div', { className: 'vibe-sk-inspector-hint' }, '预览里点带 click / submit 动作的元素会弹层或跳转；Esc 或点遮罩关层。'),
+    )
+  }
+  const selected = sketchSelectedOf(editor)
+  if (selected !== null) return sketchElementInspectorVNode(editor, selected, ui)
+  return sketchScreenInspectorVNode(editor, ui)
+}
