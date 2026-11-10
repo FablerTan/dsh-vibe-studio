@@ -1,0 +1,866 @@
+{
+  "format": "ui-sketch/v0",
+  "name": "vibe-studio-workbench",
+  "title": "Vibe Studio · 工作台",
+  "entry": "workbench",
+  "style": {
+    "density": "comfortable",
+    "radius": "soft",
+    "accent": {
+      "hue": "blue",
+      "usage": "主按钮、选中项、计数徽标"
+    },
+    "reference": "参考 VS Code 侧栏：窄行高、低饱和、单色主色；用 1px 分隔线而不是阴影来分层"
+  },
+  "screens": [
+    {
+      "id": "workbench",
+      "type": "window",
+      "title": "工作台",
+      "size": "xl",
+      "intent": "工作台主界面：顶部标题与全局操作，下面左项目列表、右当前项目待办",
+      "root": {
+        "id": "workbench-frame",
+        "role": "frame",
+        "label": "工作台窗口",
+        "hint": "整个窗口的容器：上页头、下双栏",
+        "layout": {
+          "flow": "column",
+          "align": "start"
+        },
+        "children": [
+          {
+            "id": "header",
+            "role": "header",
+            "label": "页头",
+            "hint": "页面标题和全局操作在同一行",
+            "layout": {
+              "flow": "row",
+              "align": "between",
+              "size": "xl"
+            },
+            "children": [
+              {
+                "id": "page-title",
+                "role": "heading",
+                "label": "项目工作台",
+                "hint": "一级标题，说明当前在看什么",
+                "emphasis": "primary"
+              },
+              {
+                "id": "header-actions",
+                "role": "toolbar",
+                "label": "全局操作",
+                "hint": "刷新、新建、设置三个动作，靠右排列",
+                "layout": {
+                  "flow": "row",
+                  "align": "end",
+                  "size": "fit"
+                },
+                "children": [
+                  {
+                    "id": "btn-refresh",
+                    "role": "button",
+                    "label": "刷新",
+                    "hint": "重新读取项目清单；读取期间整屏进入加载态",
+                    "emphasis": "muted",
+                    "actions": [
+                      {
+                        "trigger": "click",
+                        "do": "replace",
+                        "target": "workbench-loading",
+                        "note": "用加载态画面替换工作台"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "btn-new",
+                    "role": "button",
+                    "label": "新建项目",
+                    "hint": "进入创建流程（整页表单）",
+                    "emphasis": "primary",
+                    "actions": [
+                      {
+                        "trigger": "click",
+                        "do": "navigate",
+                        "target": "create-project"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "btn-settings",
+                    "role": "button",
+                    "label": "设置",
+                    "hint": "从右侧打开设置面板",
+                    "actions": [
+                      {
+                        "trigger": "click",
+                        "do": "open",
+                        "target": "settings-panel",
+                        "note": "面板叠在工作台之上，可关闭"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "body",
+            "role": "main",
+            "label": "主体两栏",
+            "hint": "左边项目列表，右边当前项目待办",
+            "layout": {
+              "flow": "row",
+              "align": "start",
+              "size": "grow"
+            },
+            "children": [
+              {
+                "id": "sidebar",
+                "role": "sidebar",
+                "label": "项目",
+                "hint": "窄栏：项目数量、筛选入口、项目列表、移除入口",
+                "layout": {
+                  "flow": "column",
+                  "align": "start",
+                  "size": "md",
+                  "place": "left"
+                },
+                "children": [
+                  {
+                    "id": "sidebar-head",
+                    "role": "section",
+                    "label": "筛选条",
+                    "hint": "小标题、数量与筛选下拉在同一行",
+                    "layout": {
+                      "flow": "row",
+                      "align": "between",
+                      "size": "xl"
+                    },
+                    "children": [
+                      {
+                        "id": "project-count",
+                        "role": "text",
+                        "label": "共 3 个",
+                        "hint": "当前被管理项目数量",
+                        "emphasis": "muted"
+                      },
+                      {
+                        "id": "btn-filter",
+                        "role": "dropdown",
+                        "label": "全部项目",
+                        "hint": "点开按状态筛选项目，浮层锚定在这个按钮下方",
+                        "actions": [
+                          {
+                            "trigger": "click",
+                            "do": "open",
+                            "target": "project-filter",
+                            "note": "浮层贴着按钮右下角弹出"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "project-list",
+                    "role": "list",
+                    "label": "项目列表",
+                    "hint": "每行一个项目（名称 + 状态），当前项目高亮",
+                    "data": {
+                      "kind": "list",
+                      "fields": [
+                        "项目",
+                        "状态"
+                      ],
+                      "sample": [
+                        {
+                          "项目": "dsh-image-studio",
+                          "状态": "运行中"
+                        },
+                        {
+                          "项目": "dsh-live-preview",
+                          "状态": "已暂停"
+                        },
+                        {
+                          "项目": "dsh-web-client",
+                          "状态": "运行中"
+                        }
+                      ]
+                    },
+                    "states": {
+                      "empty": {
+                        "label": "还没有项目",
+                        "hint": "新建或纳管后会出现在这里"
+                      },
+                      "loading": {
+                        "label": "读取中…",
+                        "hint": "正在读取项目清单"
+                      },
+                      "error": {
+                        "label": "项目清单读取失败",
+                        "hint": "检查宿主是否在运行，然后点刷新"
+                      },
+                      "disabled": {
+                        "label": "未连接工作台服务",
+                        "hint": "插件未加载时只显示空壳"
+                      }
+                    }
+                  },
+                  {
+                    "id": "btn-delete",
+                    "role": "button",
+                    "label": "删除项目…",
+                    "hint": "从工作台移除当前项目，会先弹确认框",
+                    "emphasis": "muted",
+                    "actions": [
+                      {
+                        "trigger": "click",
+                        "do": "open",
+                        "target": "delete-project",
+                        "note": "危险动作必须二次确认"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "content",
+                "role": "main",
+                "label": "待办",
+                "hint": "右侧主区：待办标题行、任务表、只读说明",
+                "layout": {
+                  "flow": "column",
+                  "align": "start",
+                  "size": "grow",
+                  "place": "main"
+                },
+                "children": [
+                  {
+                    "id": "content-head",
+                    "role": "section",
+                    "label": "待办标题行",
+                    "hint": "标题 + 未完成计数",
+                    "layout": {
+                      "flow": "row",
+                      "align": "between",
+                      "size": "xl"
+                    },
+                    "children": [
+                      {
+                        "id": "todo-title",
+                        "role": "heading",
+                        "label": "待办",
+                        "hint": "二级标题"
+                      },
+                      {
+                        "id": "todo-count",
+                        "role": "badge",
+                        "label": "2",
+                        "hint": "未完成任务数"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "todo-table",
+                    "role": "table",
+                    "label": "待办列表",
+                    "hint": "三列：任务、状态、来源；当前两条都来自任务库",
+                    "data": {
+                      "kind": "table",
+                      "fields": [
+                        "任务",
+                        "状态",
+                        "来源"
+                      ],
+                      "sample": [
+                        {
+                          "任务": "修工作台待办编辑",
+                          "状态": "进行中",
+                          "来源": "任务库"
+                        },
+                        {
+                          "任务": "补 MCP 设置页探针",
+                          "状态": "就绪",
+                          "来源": "任务库"
+                        }
+                      ]
+                    },
+                    "states": {
+                      "empty": {
+                        "label": "这个项目还没有待办",
+                        "hint": "去任务看板新建，或让 AI 用 project-status 技能补"
+                      },
+                      "loading": {
+                        "label": "读取中…",
+                        "hint": "正在读取任务库"
+                      },
+                      "error": {
+                        "label": "待办读取失败",
+                        "hint": "任务库暂时不可用"
+                      },
+                      "disabled": {
+                        "label": "未连接任务库",
+                        "hint": "首次打开时自动连接"
+                      }
+                    }
+                  },
+                  {
+                    "id": "todo-note",
+                    "role": "text",
+                    "label": "只读视图：待办来自任务库投影，改动请去任务看板",
+                    "hint": "说明数据来源与可写边界",
+                    "emphasis": "muted"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "project-filter",
+      "type": "popover",
+      "title": "项目筛选",
+      "size": "fit",
+      "intent": "锚定在筛选按钮下的下拉菜单：选一个状态，选中项打勾",
+      "anchor": "workbench/btn-filter",
+      "placement": "bottom-end",
+      "root": {
+        "id": "filter-menu",
+        "role": "menu",
+        "label": "筛选菜单",
+        "hint": "三个选项 + 一条分隔线 + 重置项；点任意项后关闭并回到工作台",
+        "layout": {
+          "flow": "column",
+          "align": "start"
+        },
+        "children": [
+          {
+            "id": "filter-all",
+            "role": "menu-item",
+            "label": "全部项目",
+            "hint": "当前选中项",
+            "emphasis": "primary",
+            "selected": true,
+            "actions": [
+              {
+                "trigger": "click",
+                "do": "close",
+                "target": "workbench"
+              }
+            ]
+          },
+          {
+            "id": "filter-running",
+            "role": "menu-item",
+            "label": "运行中",
+            "hint": "只看正在运行的项目",
+            "actions": [
+              {
+                "trigger": "click",
+                "do": "close",
+                "target": "workbench"
+              }
+            ]
+          },
+          {
+            "id": "filter-paused",
+            "role": "menu-item",
+            "label": "已暂停",
+            "hint": "只看暂停的项目",
+            "actions": [
+              {
+                "trigger": "click",
+                "do": "close",
+                "target": "workbench"
+              }
+            ]
+          },
+          {
+            "id": "filter-divider",
+            "role": "divider",
+            "label": "",
+            "hint": "分隔筛选与重置"
+          },
+          {
+            "id": "filter-reset",
+            "role": "menu-item",
+            "label": "重置筛选",
+            "hint": "清空条件，回到全部项目",
+            "emphasis": "muted",
+            "actions": [
+              {
+                "trigger": "click",
+                "do": "close",
+                "target": "workbench"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "settings-panel",
+      "type": "panel",
+      "title": "设置",
+      "size": "sm",
+      "intent": "右侧设置面板：插件事实 + 一个开关 + 可写边界说明，除 MCP 保存外都是只读",
+      "root": {
+        "id": "settings-frame",
+        "role": "frame",
+        "label": "设置面板",
+        "hint": "标题、关键事实、一个开关、一行说明",
+        "layout": {
+          "flow": "column",
+          "align": "start"
+        },
+        "children": [
+          {
+            "id": "settings-head",
+            "role": "header",
+            "label": "面板标题",
+            "hint": "标题 + 关闭按钮",
+            "layout": {
+              "flow": "row",
+              "align": "between",
+              "size": "xl"
+            },
+            "children": [
+              {
+                "id": "settings-title",
+                "role": "heading",
+                "label": "设置",
+                "hint": "面板标题"
+              },
+              {
+                "id": "btn-close-settings",
+                "role": "icon-button",
+                "label": "×",
+                "hint": "关闭面板回到工作台",
+                "emphasis": "muted",
+                "actions": [
+                  {
+                    "trigger": "click",
+                    "do": "close",
+                    "target": "workbench"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "settings-facts",
+            "role": "kv",
+            "label": "插件事实",
+            "hint": "版本、模板数、技能数三行只读事实",
+            "data": {
+              "kind": "kv",
+              "fields": [
+                "项",
+                "值"
+              ],
+              "sample": [
+                {
+                  "项": "版本",
+                  "值": "v0.28.0"
+                },
+                {
+                  "项": "模板",
+                  "值": "2 个"
+                },
+                {
+                  "项": "技能",
+                  "值": "6 个"
+                }
+              ]
+            }
+          },
+          {
+            "id": "auto-dispatch",
+            "role": "switch",
+            "label": "自动派单",
+            "hint": "打开后「就绪」列任务会自动开新会话",
+            "states": {
+              "disabled": {
+                "label": "未连接任务库",
+                "hint": "任务服务不可用时开关置灰"
+              }
+            }
+          },
+          {
+            "id": "settings-note",
+            "role": "text",
+            "label": "只有 MCP 分配可保存，其余只读",
+            "hint": "说明当前可写边界",
+            "emphasis": "muted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "delete-project",
+      "type": "modal",
+      "title": "删除项目",
+      "size": "sm",
+      "intent": "删除项目前的二次确认：说清后果、给取消、危险动作放右侧",
+      "root": {
+        "id": "delete-dialog",
+        "role": "frame",
+        "label": "确认框",
+        "hint": "居中确认框：标题、后果说明、底部两个按钮",
+        "layout": {
+          "flow": "column",
+          "align": "start"
+        },
+        "children": [
+          {
+            "id": "delete-title",
+            "role": "heading",
+            "label": "删除项目「dsh-image-studio」？",
+            "hint": "明确删的是哪个项目",
+            "emphasis": "primary"
+          },
+          {
+            "id": "delete-warning",
+            "role": "alert",
+            "label": "项目会从工作台移除，磁盘上的文件不会删除。",
+            "hint": "说明后果与边界，避免误删误解",
+            "emphasis": "muted"
+          },
+          {
+            "id": "delete-actions",
+            "role": "toolbar",
+            "label": "确认操作",
+            "hint": "取消在左、删除在右",
+            "layout": {
+              "flow": "row",
+              "align": "end",
+              "size": "xl"
+            },
+            "children": [
+              {
+                "id": "btn-cancel-delete",
+                "role": "button",
+                "label": "取消",
+                "hint": "关闭弹窗，不做任何改动",
+                "emphasis": "muted",
+                "actions": [
+                  {
+                    "trigger": "click",
+                    "do": "close",
+                    "target": "workbench"
+                  }
+                ]
+              },
+              {
+                "id": "btn-confirm-delete",
+                "role": "button",
+                "label": "删除",
+                "hint": "确认移除；当前是最后一个项目时会进入空态",
+                "emphasis": "primary",
+                "actions": [
+                  {
+                    "trigger": "click",
+                    "do": "replace",
+                    "target": "workbench-empty",
+                    "note": "删掉最后一个项目后进入空态"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "create-project",
+      "type": "page",
+      "title": "新建项目",
+      "size": "lg",
+      "intent": "创建流程第一步：填表 → 生成计划；只有用户点确认才写盘",
+      "root": {
+        "id": "create-frame",
+        "role": "frame",
+        "label": "创建页",
+        "hint": "标题、表单、底部操作三段",
+        "layout": {
+          "flow": "column",
+          "align": "start"
+        },
+        "children": [
+          {
+            "id": "create-head",
+            "role": "header",
+            "label": "页头",
+            "hint": "标题 + 返回工作台",
+            "layout": {
+              "flow": "row",
+              "align": "between",
+              "size": "xl"
+            },
+            "children": [
+              {
+                "id": "create-title",
+                "role": "heading",
+                "label": "新建项目",
+                "hint": "页面标题",
+                "emphasis": "primary"
+              },
+              {
+                "id": "btn-back",
+                "role": "button",
+                "label": "返回",
+                "hint": "放弃并回到工作台",
+                "emphasis": "muted",
+                "actions": [
+                  {
+                    "trigger": "click",
+                    "do": "navigate",
+                    "target": "workbench"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "create-form",
+            "role": "form",
+            "label": "创建表单",
+            "hint": "四个字段：名称必填，其余有默认值",
+            "layout": {
+              "flow": "column",
+              "align": "start",
+              "size": "xl"
+            },
+            "children": [
+              {
+                "id": "field-name",
+                "role": "field",
+                "label": "项目名称",
+                "hint": "小写 kebab-case，决定目录名",
+                "children": [
+                  {
+                    "id": "input-name",
+                    "role": "input",
+                    "label": "vibe-studio-demo",
+                    "hint": "占位示例，真实输入由用户填"
+                  }
+                ]
+              },
+              {
+                "id": "field-display",
+                "role": "field",
+                "label": "显示名称",
+                "hint": "工作台卡片上显示的名字",
+                "children": [
+                  {
+                    "id": "input-display",
+                    "role": "input",
+                    "label": "Vibe Studio Demo",
+                    "hint": "默认由项目名派生"
+                  }
+                ]
+              },
+              {
+                "id": "field-path",
+                "role": "field",
+                "label": "目标位置",
+                "hint": "项目会创建在这个目录下",
+                "children": [
+                  {
+                    "id": "input-path",
+                    "role": "input",
+                    "label": "~/dsh-plugin/self-made/",
+                    "hint": "可改，路径校验交给引擎"
+                  }
+                ]
+              },
+              {
+                "id": "field-git",
+                "role": "field",
+                "label": "初始化 git",
+                "hint": "创建后 git init 并装提交前 hook",
+                "children": [
+                  {
+                    "id": "check-git",
+                    "role": "checkbox",
+                    "label": "启用",
+                    "hint": "默认选中"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "create-foot",
+            "role": "footer",
+            "label": "底部操作",
+            "hint": "取消或生成计划，生成计划不写盘",
+            "layout": {
+              "flow": "row",
+              "align": "end",
+              "size": "xl"
+            },
+            "children": [
+              {
+                "id": "btn-cancel-create",
+                "role": "button",
+                "label": "取消",
+                "hint": "放弃创建回工作台",
+                "emphasis": "muted",
+                "actions": [
+                  {
+                    "trigger": "click",
+                    "do": "navigate",
+                    "target": "workbench"
+                  }
+                ]
+              },
+              {
+                "id": "btn-plan",
+                "role": "button",
+                "label": "生成计划",
+                "hint": "只读预览：生成文件树与写入清单，不写盘",
+                "emphasis": "primary",
+                "actions": [
+                  {
+                    "trigger": "submit",
+                    "do": "open",
+                    "target": "plan-preview",
+                    "note": "表单提交触发计划预览弹窗"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "plan-preview",
+      "type": "modal",
+      "title": "执行计划预览",
+      "size": "md",
+      "intent": "执行前确认：将要写入的文件树 + git 动作，确认后才写盘",
+      "root": {
+        "id": "plan-dialog",
+        "role": "frame",
+        "label": "计划确认框",
+        "hint": "标题、文件树、动作摘要、底部按钮",
+        "layout": {
+          "flow": "column",
+          "align": "start"
+        },
+        "children": [
+          {
+            "id": "plan-title",
+            "role": "heading",
+            "label": "即将创建 vibe-studio-demo",
+            "hint": "明确项目名与动作",
+            "emphasis": "primary"
+          },
+          {
+            "id": "plan-tree",
+            "role": "tree",
+            "label": "文件树",
+            "hint": "7 个文件全部新建，没有覆盖",
+            "data": {
+              "kind": "tree",
+              "fields": [
+                "路径"
+              ],
+              "sample": [
+                {
+                  "路径": "vibe-studio.json"
+                },
+                {
+                  "路径": "src/index.js"
+                },
+                {
+                  "路径": "README.md"
+                }
+              ]
+            }
+          },
+          {
+            "id": "plan-actions",
+            "role": "text",
+            "label": "git init + 安装提交前 hook；取消则零写入",
+            "hint": "两条 git 动作与取消语义",
+            "emphasis": "muted"
+          },
+          {
+            "id": "plan-foot",
+            "role": "toolbar",
+            "label": "确认操作",
+            "hint": "取消关闭弹窗，确认后开始执行",
+            "layout": {
+              "flow": "row",
+              "align": "end",
+              "size": "xl"
+            },
+            "children": [
+              {
+                "id": "btn-plan-cancel",
+                "role": "button",
+                "label": "取消",
+                "hint": "关闭弹窗，什么都不写",
+                "emphasis": "muted",
+                "actions": [
+                  {
+                    "trigger": "click",
+                    "do": "close",
+                    "target": "create-project"
+                  }
+                ]
+              },
+              {
+                "id": "btn-plan-confirm",
+                "role": "button",
+                "label": "确认执行",
+                "hint": "开始写盘并展示逐行日志",
+                "emphasis": "primary",
+                "actions": [
+                  {
+                    "trigger": "click",
+                    "do": "replace",
+                    "target": "workbench",
+                    "note": "执行完毕后回工作台（日志页本轮未画）"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "workbench-empty",
+      "type": "state",
+      "title": "工作台 · 空态",
+      "size": "xl",
+      "target": "workbench",
+      "state": "empty",
+      "intent": "还没有任何项目时的空态：左栏与待办换成空态提示，主操作仍然是新建项目",
+      "applyTo": [
+        "project-list",
+        "todo-table"
+      ]
+    },
+    {
+      "id": "workbench-loading",
+      "type": "state",
+      "title": "工作台 · 加载态",
+      "size": "xl",
+      "target": "workbench",
+      "state": "loading",
+      "intent": "刷新后的加载态：数据区显示读取中，页头操作保持可用",
+      "applyTo": [
+        "project-list",
+        "todo-table"
+      ]
+    }
+  ]
+}

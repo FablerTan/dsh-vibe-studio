@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibe Studio · 工作台</title>
+<style>
+  /* ------------------------------------------------------------------
+     Layout is mapped from workbench.sketch.json.
+     - workbench-frame: flow=column, align=start, size=xl -> full-height flex column
+     - header:          flow=row, align=between, size=xl
+     - body:            flow=row, align=start, size=grow
+     - sidebar:         flow=column, align=start, size=md, place=left
+     - content:         flow=column, align=start, size=grow, place=main
+     - section rows:    flow=row, size=xl
+     The sketch's size scale is kept as tokens; only control internals
+     (button heights, paddings, type sizes) use local pixel values.
+     ------------------------------------------------------------------ */
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+
+    /* size scale from the sketch */
+    --size-sm: 372px;   /* settings-panel / delete-project */
+    --size-md: 272px;   /* sidebar */
+    --size-lg: 880px;
+    --size-xl: 100%;
+    --size-fit: max-content;
+
+    --canvas: #eef1f4;
+    --surface: #ffffff;
+    --surface-sunken: #f7f8fa;
+    --surface-soft: #f1f3f6;
+    --hover: #f2f4f7;
+
+    --text: #1d232b;
+    --text-secondary: #545e6b;
+    --muted: #79828e;
+
+    --border: #e4e7eb;
+    --border-strong: #d8dde3;
+
+    --accent: #2f6fed;
+    --accent-strong: #1f5bd5;
+    --accent-soft: #eef4ff;
+    --accent-line: #c9dbfb;
+
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  button { font: inherit; color: inherit; }
+  h1, h2, h3, p, dl, dd { margin: 0; }
+  [hidden] { display: none !important; }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---------- workbench-frame: column / start / xl ---------- */
+  .app {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    width: var(--size-xl);
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  /* ---------- header: row / between / xl ---------- */
+  .header {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    width: var(--size-xl);
+    flex: 0 0 auto;
+    padding: 16px 28px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .page-title {
+    font-size: 19px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  /* toolbar: row / end / fit */
+  .header-actions {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    width: var(--size-fit);
+    flex: 0 0 auto;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 550;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+  .btn-primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+  .btn-outline {
+    background: var(--surface);
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+  .btn-outline:hover { background: var(--surface-sunken); }
+  .btn-muted {
+    color: var(--muted);
+    background: transparent;
+  }
+  .btn-muted:hover { color: var(--text); background: var(--hover); }
+
+  /* ---------- body: row / start / grow ---------- */
+  .body {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* ---------- sidebar: column / start / md / left ---------- */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    flex: 0 0 var(--size-md);
+    width: var(--size-md);
+    min-height: 0;
+    padding: 18px 14px 14px;
+    background: var(--surface-sunken);
+    border-right: 1px solid var(--border);
+  }
+
+  /* sidebar-head: row / between / xl */
+  .sidebar-head {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: var(--size-xl);
+    flex: 0 0 auto;
+    padding: 0 4px 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .project-count {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .filter-anchor {
+    position: relative;
+    flex: 0 0 auto;
+  }
+  .filter-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 7px;
+    min-width: 92px;
+    height: 30px;
+    padding: 0 9px;
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+  .filter-btn:hover { border-color: #c8ced6; background: #fbfcfd; }
+  .filter-btn[aria-expanded="true"] {
+    border-color: var(--accent-line);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .chevron {
+    display: inline-block;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1;
+    transform: translateY(-1px);
+    transition: transform 140ms ease;
+  }
+  .filter-btn[aria-expanded="true"] .chevron { transform: rotate(180deg) translateY(1px); }
+
+  /* popover: anchor=btn-filter, placement=bottom-end */
+  .popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 40;
+    width: 196px;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: 0 12px 28px rgba(23, 32, 45, 0.13), 0 2px 6px rgba(23, 32, 45, 0.05);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-4px) scale(0.985);
+    transform-origin: top right;
+    transition: opacity 140ms ease, transform 140ms ease, visibility 140ms ease;
+  }
+  .popover.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
+
+  /* menu: column / start / fit */
+  .menu {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    height: 34px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+  }
+  .menu-item:hover { background: var(--hover); }
+  .menu-item.is-selected {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-weight: 600;
+  }
+  .menu-item.is-selected:hover { background: #e6efff; }
+  .menu-item .check {
+    width: 14px;
+    flex: 0 0 14px;
+    color: var(--accent-strong);
+    font-size: 12px;
+    line-height: 1;
+    opacity: 0;
+  }
+  .menu-item.is-selected .check { opacity: 1; }
+  .menu-item.menu-item-muted { color: var(--muted); font-weight: 500; }
+  .menu-item.menu-item-muted:hover { color: var(--text-secondary); }
+  .divider {
+    height: 1px;
+    flex: 0 0 1px;
+    margin: 4px 2px;
+    background: var(--border);
+  }
+
+  /* project-list */
+  .project-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+  .project-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 40px;
+    padding: 8px 10px;
+    border-left: 2px solid transparent;
+    border-radius: 8px;
+    cursor: default;
+    transition: background-color 120ms ease;
+  }
+  .project-item:hover { background: var(--hover); }
+  .project-item.is-current {
+    background: var(--accent-soft);
+    border-left-color: var(--accent);
+  }
+  .project-item.is-current:hover { background: #e9f1ff; }
+  .project-name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .project-item.is-current .project-name { font-weight: 600; color: var(--accent-strong); }
+  .project-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .status-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #aeb5bf;
+  }
+  .project-item[data-status="running"] .status-dot { background: var(--accent); }
+
+  .sidebar-foot {
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .delete-btn {
+    width: 100%;
+    justify-content: flex-start;
+    height: 34px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  /* ---------- content: column / start / grow / main ---------- */
+  .content {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    padding: 24px 32px 22px;
+    background: var(--surface);
+    overflow-y: auto;
+  }
+
+  /* content-head: row / between / xl */
+  .content-head {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: var(--size-xl);
+    flex: 0 0 auto;
+    padding-bottom: 13px;
+    border-bottom: 1px solid var(--border);
+  }
+  .content-title {
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.005em;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .table-wrap {
+    width: 100%;
+    flex: 0 0 auto;
+    margin-top: 4px;
+  }
+  .todo-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 13px;
+  }
+  .todo-table th,
+  .todo-table td { text-align: left; }
+  .todo-table th {
+    padding: 11px 10px;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .todo-table th:nth-child(1) { width: 52%; }
+  .todo-table th:nth-child(2) { width: 22%; }
+  .todo-table th:nth-child(3) { width: 26%; }
+  .todo-table td {
+    padding: 13px 10px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  .todo-table tbody tr:hover td { background: var(--surface-sunken); }
+  .todo-table th:first-child,
+  .todo-table td:first-child { padding-left: 2px; }
+  .todo-table th:last-child,
+  .todo-table td:last-child { padding-right: 2px; }
+  .task-name { font-weight: 500; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 550;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .pill-progress {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+  }
+  .pill-ready {
+    background: var(--surface-soft);
+    color: var(--text-secondary);
+  }
+  .source {
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .todo-note {
+    width: 100%;
+    flex: 0 0 auto;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  /* ---------- settings-panel: right drawer, size=sm ---------- */
+  .drawer-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(23, 32, 45, 0.22);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 200ms ease, visibility 200ms ease;
+  }
+  .drawer-scrim.is-open { opacity: 1; visibility: visible; }
+
+  .settings-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    width: min(var(--size-sm), calc(100vw - 28px));
+    background: var(--surface);
+    border-left: 1px solid var(--border-strong);
+    box-shadow: -18px 0 42px rgba(23, 32, 45, 0.11);
+    visibility: hidden;
+    transform: translateX(100%);
+    transition: transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1), visibility 240ms;
+  }
+  .settings-panel.is-open {
+    visibility: visible;
+    transform: translateX(0);
+  }
+
+  /* settings-head: row / between / xl */
+  .settings-head {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: var(--size-xl);
+    flex: 0 0 auto;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-title {
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -0.005em;
+  }
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 19px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .icon-btn:hover { background: var(--hover); color: var(--text); }
+
+  .facts {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex: 0 0 auto;
+    padding: 6px 20px 4px;
+  }
+  .fact-row {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .fact-row:last-child { border-bottom: 0; }
+  .fact-row dt {
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 450;
+  }
+  .fact-row dd {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .switch-row {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex: 0 0 auto;
+    padding: 18px 20px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .switch-label {
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--text);
+  }
+  .switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: #d6dbe2;
+    cursor: pointer;
+    transition: background-color 160ms ease;
+  }
+  .switch .knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(23, 32, 45, 0.25);
+    transition: transform 160ms ease;
+  }
+  .switch[aria-checked="true"] { background: var(--accent); }
+  .switch[aria-checked="true"] .knob { transform: translateX(18px); }
+
+  .settings-note {
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding: 16px 20px 20px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  /* ---------- delete-project modal: size=sm ---------- */
+  .modal-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 160ms ease, visibility 160ms ease;
+  }
+  .modal-layer.is-open { opacity: 1; visibility: visible; }
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(23, 32, 45, 0.32);
+  }
+  .modal {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    width: min(430px, var(--size-sm), 100%);
+    padding: 22px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 24px 64px rgba(23, 32, 45, 0.24), 0 2px 8px rgba(23, 32, 45, 0.07);
+    transform: translateY(6px) scale(0.985);
+    transition: transform 160ms ease;
+  }
+  .modal-layer.is-open .modal { transform: translateY(0) scale(1); }
+  .modal-title {
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: -0.005em;
+    line-height: 1.45;
+  }
+  .modal-alert {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  /* delete-actions: row / end / xl */
+  .modal-actions {
+    display: flex;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    width: var(--size-xl);
+    padding-top: 8px;
+  }
+  .modal-actions .btn { min-width: 64px; }
+
+  @media (max-width: 760px) {
+    .header { padding: 14px 16px; gap: 12px; }
+    .page-title { font-size: 17px; }
+    .header-actions { gap: 4px; }
+    .btn { padding: 0 9px; }
+    .sidebar { flex-basis: 210px; width: 210px; padding: 14px 10px 10px; }
+    .content { padding: 20px 18px 18px; }
+    .todo-table th:nth-child(1) { width: 46%; }
+    .todo-table th:nth-child(2) { width: 25%; }
+    .todo-table th:nth-child(3) { width: 29%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <!-- workbench-frame: column / start / xl -->
+  <div class="app" id="workbench" role="region" aria-label="工作台窗口">
+
+    <!-- header: row / between / xl -->
+    <header class="header" id="header">
+      <h1 class="page-title" id="page-title">项目工作台</h1>
+
+      <!-- header-actions: row / end / fit -->
+      <div class="header-actions" id="header-actions" role="toolbar" aria-label="全局操作">
+        <button class="btn btn-muted" id="btn-refresh" type="button">刷新</button>
+        <button class="btn btn-primary" id="btn-new" type="button">新建项目</button>
+        <button class="btn btn-outline" id="btn-settings" type="button"
+                aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-panel">设置</button>
+      </div>
+    </header>
+
+    <!-- body: row / start / grow -->
+    <div class="body" id="body">
+
+      <!-- sidebar: column / start / md / place=left -->
+      <aside class="sidebar" id="sidebar" aria-label="项目">
+
+        <!-- sidebar-head: row / between / xl -->
+        <div class="sidebar-head" id="sidebar-head">
+          <span class="project-count" id="project-count">共 3 个</span>
+
+          <div class="filter-anchor">
+            <button class="filter-btn" id="btn-filter" type="button"
+                    aria-haspopup="menu" aria-expanded="false" aria-controls="project-filter">
+              <span id="filter-label">全部项目</span>
+              <span class="chevron" aria-hidden="true">▾</span>
+            </button>
+
+            <!-- project-filter: popover, bottom-end, size=fit -->
+            <div class="popover" id="project-filter" aria-hidden="true">
+              <div class="menu" id="filter-menu" role="menu" aria-label="筛选菜单">
+                <button class="menu-item is-selected" id="filter-all" type="button"
+                        role="menuitemradio" aria-checked="true" data-filter="all">
+                  <span>全部项目</span>
+                  <span class="check" aria-hidden="true">✓</span>
+                </button>
+                <button class="menu-item" id="filter-running" type="button"
+                        role="menuitemradio" aria-checked="false" data-filter="running">
+                  <span>运行中</span>
+                  <span class="check" aria-hidden="true">✓</span>
+                </button>
+                <button class="menu-item" id="filter-paused" type="button"
+                        role="menuitemradio" aria-checked="false" data-filter="paused">
+                  <span>已暂停</span>
+                  <span class="check" aria-hidden="true">✓</span>
+                </button>
+                <div class="divider" id="filter-divider" role="separator"></div>
+                <button class="menu-item menu-item-muted" id="filter-reset" type="button"
+                        role="menuitem" data-filter="reset">
+                  <span>重置筛选</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- project-list: data=list[项目,状态] -->
+        <ul class="project-list" id="project-list" aria-label="项目列表">
+          <li class="project-item is-current" data-status="running" aria-current="true">
+            <span class="project-name">dsh-image-studio</span>
+            <span class="project-status"><span class="status-dot" aria-hidden="true"></span>运行中</span>
+          </li>
+          <li class="project-item" data-status="paused">
+            <span class="project-name">dsh-live-preview</span>
+            <span class="project-status"><span class="status-dot" aria-hidden="true"></span>已暂停</span>
+          </li>
+          <li class="project-item" data-status="running">
+            <span class="project-name">dsh-web-client</span>
+            <span class="project-status"><span class="status-dot" aria-hidden="true"></span>运行中</span>
+          </li>
+        </ul>
+
+        <div class="sidebar-foot">
+          <button class="btn btn-muted delete-btn" id="btn-delete" type="button"
+                  aria-haspopup="dialog" aria-expanded="false" aria-controls="delete-project">删除项目…</button>
+        </div>
+      </aside>
+
+      <!-- content: column / start / grow / place=main -->
+      <main class="content" id="content" aria-label="待办">
+
+        <!-- content-head: row / between / xl -->
+        <div class="content-head" id="content-head">
+          <h2 class="content-title" id="todo-title">待办</h2>
+          <span class="badge" id="todo-count">3</span>
+        </div>
+
+        <!-- todo-table: data=table[任务,状态,来源] -->
+        <div class="table-wrap">
+          <table class="todo-table" id="todo-table">
+            <colgroup>
+              <col style="width: 52%">
+              <col style="width: 22%">
+              <col style="width: 26%">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">任务</th>
+                <th scope="col">状态</th>
+                <th scope="col">来源</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="task-name">修工作台待办编辑</td>
+                <td><span class="pill pill-progress">进行中</span></td>
+                <td class="source">任务库</td>
+              </tr>
+              <tr>
+                <td class="task-name">补 MCP 设置页探针</td>
+                <td><span class="pill pill-ready">就绪</span></td>
+                <td class="source">任务库</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="todo-note" id="todo-note">只读视图：待办来自任务库投影，改动请去任务看板</p>
+      </main>
+    </div>
+  </div>
+
+  <!-- settings-panel: right drawer, size=sm -->
+  <div class="drawer-scrim" id="settings-scrim" aria-hidden="true"></div>
+  <div class="settings-panel" id="settings-panel" role="dialog" aria-modal="true"
+       aria-labelledby="settings-title" aria-hidden="true">
+
+    <!-- settings-head: row / between / xl -->
+    <div class="settings-head" id="settings-head">
+      <h2 class="settings-title" id="settings-title">设置</h2>
+      <button class="icon-btn" id="btn-close-settings" type="button" aria-label="关闭设置">×</button>
+    </div>
+
+    <!-- settings-facts: data=kv[项,值] -->
+    <dl class="facts" id="settings-facts">
+      <div class="fact-row"><dt>版本</dt><dd>v0.28.0</dd></div>
+      <div class="fact-row"><dt>模板</dt><dd>2 个</dd></div>
+      <div class="fact-row"><dt>技能</dt><dd>6 个</dd></div>
+    </dl>
+
+    <!-- auto-dispatch: switch -->
+    <div class="switch-row">
+      <span class="switch-label" id="auto-dispatch-label">自动派单</span>
+      <button class="switch" id="auto-dispatch" type="button" role="switch"
+              aria-checked="false" aria-labelledby="auto-dispatch-label">
+        <span class="knob" aria-hidden="true"></span>
+      </button>
+    </div>
+
+    <p class="settings-note" id="settings-note">只有 MCP 分配可保存，其余只读</p>
+  </div>
+
+  <!-- delete-project: modal, size=sm -->
+  <div class="modal-layer" id="delete-project" aria-hidden="true">
+    <div class="modal-backdrop" id="delete-backdrop"></div>
+    <div class="modal" id="delete-dialog" role="dialog" aria-modal="true"
+         aria-labelledby="delete-title" aria-describedby="delete-warning">
+      <h2 class="modal-title" id="delete-title">删除项目「dsh-image-studio」？</h2>
+      <p class="modal-alert" id="delete-warning">项目会从工作台移除，磁盘上的文件不会删除。</p>
+
+      <!-- delete-actions: row / end / xl -->
+      <div class="modal-actions" id="delete-actions">
+        <button class="btn btn-muted" id="btn-cancel-delete" type="button">取消</button>
+        <button class="btn btn-primary" id="btn-confirm-delete" type="button">删除</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  (function () {
+    'use strict';
+
+    var $ = function (id) { return document.getElementById(id); };
+
+    /* ---------------- project filter popover ---------------- */
+    var filterButton = $('btn-filter');
+    var filterPopover = $('project-filter');
+    var filterMenu = $('filter-menu');
+    var filterLabel = $('filter-label');
+    var filterItems = Array.prototype.slice.call(filterMenu.querySelectorAll('[data-filter]'));
+    var projectRows = Array.prototype.slice.call(document.querySelectorAll('#project-list .project-item'));
+    var filterOpen = false;
+    var filterTriggerFocus = null;
+    var filterLabels = { all: '全部项目', running: '运行中', paused: '已暂停' };
+
+    function setFilterOpen(open, restoreFocus) {
+      filterOpen = open;
+      filterPopover.classList.toggle('is-open', open);
+      filterPopover.setAttribute('aria-hidden', String(!open));
+      filterButton.setAttribute('aria-expanded', String(open));
+      if (open) {
+        filterTriggerFocus = document.activeElement;
+      } else if (restoreFocus && filterTriggerFocus) {
+        filterTriggerFocus.focus();
+      }
+    }
+
+    function applyFilter(filter) {
+      filterLabel.textContent = filterLabels[filter] || filterLabels.all;
+
+      filterItems.forEach(function (item) {
+        if (item.getAttribute('data-filter') === 'reset') return;
+        var selected = item.getAttribute('data-filter') === filter;
+        item.classList.toggle('is-selected', selected);
+        item.setAttribute('aria-checked', String(selected));
+      });
+
+      projectRows.forEach(function (row) {
+        row.hidden = filter !== 'all' && row.getAttribute('data-status') !== filter;
+      });
+    }
+
+    filterButton.addEventListener('click', function () {
+      setFilterOpen(!filterOpen, false);
+    });
+
+    filterMenu.addEventListener('click', function (event) {
+      var item = event.target.closest('[data-filter]');
+      if (!item) return;
+      var filter = item.getAttribute('data-filter');
+      applyFilter(filter === 'reset' ? 'all' : filter);
+      setFilterOpen(false, true);
+    });
+
+    /* ---------------- settings drawer ---------------- */
+    var settingsButton = $('btn-settings');
+    var settingsPanel = $('settings-panel');
+    var settingsScrim = $('settings-scrim');
+    var closeSettingsButton = $('btn-close-settings');
+    var settingsOpen = false;
+    var settingsReturnFocus = null;
+
+    function setSettingsOpen(open) {
+      settingsOpen = open;
+      settingsPanel.classList.toggle('is-open', open);
+      settingsScrim.classList.toggle('is-open', open);
+      settingsPanel.setAttribute('aria-hidden', String(!open));
+      settingsButton.setAttribute('aria-expanded', String(open));
+      if (open) {
+        settingsReturnFocus = document.activeElement;
+        window.setTimeout(function () { closeSettingsButton.focus(); }, 40);
+      } else if (settingsReturnFocus) {
+        settingsReturnFocus.focus();
+      }
+    }
+
+    settingsButton.addEventListener('click', function () { setSettingsOpen(true); });
+    closeSettingsButton.addEventListener('click', function () { setSettingsOpen(false); });
+    settingsScrim.addEventListener('click', function () { setSettingsOpen(false); });
+
+    var autoDispatch = $('auto-dispatch');
+    autoDispatch.addEventListener('click', function () {
+      var checked = autoDispatch.getAttribute('aria-checked') === 'true';
+      autoDispatch.setAttribute('aria-checked', String(!checked));
+    });
+
+    /* ---------------- delete confirmation ---------------- */
+    var deleteButton = $('btn-delete');
+    var deleteLayer = $('delete-project');
+    var deleteBackdrop = $('delete-backdrop');
+    var cancelDeleteButton = $('btn-cancel-delete');
+    var confirmDeleteButton = $('btn-confirm-delete');
+    var deleteOpen = false;
+    var deleteReturnFocus = null;
+
+    function setDeleteOpen(open) {
+      deleteOpen = open;
+      deleteLayer.classList.toggle('is-open', open);
+      deleteLayer.setAttribute('aria-hidden', String(!open));
+      deleteButton.setAttribute('aria-expanded', String(open));
+      if (open) {
+        deleteReturnFocus = document.activeElement;
+        window.setTimeout(function () { cancelDeleteButton.focus(); }, 40);
+      } else if (deleteReturnFocus) {
+        deleteReturnFocus.focus();
+      }
+    }
+
+    deleteButton.addEventListener('click', function () { setDeleteOpen(true); });
+    cancelDeleteButton.addEventListener('click', function () { setDeleteOpen(false); });
+    deleteBackdrop.addEventListener('click', function () { setDeleteOpen(false); });
+    /* The sketch's confirm action targets the (out-of-scope) empty state.
+       In this default-state reproduction it simply dismisses the dialog. */
+    confirmDeleteButton.addEventListener('click', function () { setDeleteOpen(false); });
+
+    /* ---------------- shared dismissal / focus handling ---------------- */
+    document.addEventListener('click', function (event) {
+      if (!filterOpen) return;
+      if (filterMenu.contains(event.target) || filterButton.contains(event.target)) return;
+      setFilterOpen(false, false);
+    });
+
+    function keepFocusInside(event, container) {
+      if (event.key !== 'Tab') return;
+      var nodes = Array.prototype.slice.call(container.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )).filter(function (el) { return el.getClientRects().length > 0; });
+      if (!nodes.length) return;
+      var first = nodes[0];
+      var last = nodes[nodes.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        if (filterOpen) {
+          event.preventDefault();
+          setFilterOpen(false, true);
+          return;
+        }
+        if (deleteOpen) {
+          event.preventDefault();
+          setDeleteOpen(false);
+          return;
+        }
+        if (settingsOpen) {
+          event.preventDefault();
+          setSettingsOpen(false);
+          return;
+        }
+      }
+      if (deleteOpen) keepFocusInside(event, deleteLayer.querySelector('.modal'));
+      else if (settingsOpen) keepFocusInside(event, settingsPanel);
+    });
+  })();
+</script>
+</body>
+</html>
