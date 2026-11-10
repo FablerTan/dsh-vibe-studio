@@ -568,6 +568,24 @@ console.log('3.6 技能目录与复制（R-4）')
   assert.ok(catalog.every((skill) => typeof skill.name === 'string' && skill.description !== ''))
   ok('GET /projects 返回技能目录（名称 / 说明来自各 SKILL.md frontmatter）')
 
+  const sketchSkill = catalog.find((skill) => skill.id === 'project-sketch')
+  assert.ok(sketchSkill !== undefined, '技能目录应含 project-sketch（R-38 内容资产）')
+  assert.ok(sketchSkill.name !== '' && sketchSkill.description !== '' && sketchSkill.whenToUse !== '')
+  assert.deepEqual([...sketchSkill.templates].sort(), ['dsh-plugin', 'obsidian-plugin'])
+  ok('技能目录含 project-sketch（界面示意图）：名称 / 说明 / whenToUse 来自 frontmatter，两个模板都适用')
+
+  const sketchPlan = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-sketch-skill', displayName: '示意技能演示', template: 'dsh-plugin', skills: ['project-sketch'] } },
+  })
+  const sketchPlanJob = await waitJob(routes, sketchPlan.body.value.jobId)
+  assert.equal(sketchPlanJob.status, 'done')
+  const sketchRels = sketchPlanJob.result.plan.files.map((file) => file.rel)
+  assert.ok(sketchRels.includes('.agents/skills/project-sketch/SKILL.md'))
+  assert.ok(sketchRels.includes('.agents/skills/project-sketch/references/format.md'))
+  assert.equal(sketchRels.some((rel) => rel.includes('data/cache')), false)
+  ok('计划复制 project-sketch 技能：SKILL.md + references/format.md 落到 .agents/skills（排除缓存）')
+
   const target = join(parent, 'demo-skills')
   const planned = await call(run, {
     method: 'POST',

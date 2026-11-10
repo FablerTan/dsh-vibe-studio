@@ -3,6 +3,7 @@
 > 需求：R-37 · 提案：[0037](changes/0037-ui-sketch-editor.md)（approved，路径 A）· 约束：mainline D40 / INV-5 例外
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
 > 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.json`（自身工作台的草图，可直接在 GUI 里打开）
+> 技能：`project-sketch`（`src/assets/skills/project-sketch/`，创建 / 纳管时按勾选随项目复制；本仓副本在 `.agents/skills/project-sketch/`）——把本契约与协作回路讲给项目内 AI（R-38 / 提案 0038）
 
 **一句话**：界面示意图是「给 AI 的前端意图文档」——用户 / AI 写同一份 JSON，插件把它渲染成可读的示意图，
 并提供一个**意图受限画布**让用户拖动修正；**不生成 CSS、不生成前端代码**，数据才是主体，渲染只是其中一种视图。
@@ -141,3 +142,20 @@
 - 不生成 CSS / JSX / 前端代码；导出物只有 JSON + 压缩树（+ 人读摘要）。
 - 不做多人协作 / 版本历史 / 云同步；v1 的差异只读，逐条接受后置。
 - 不改 `status.json` / `modules.json` 的只读口径，不动 MCP 分配（D39）与任务库（D27）。
+
+## 8. 与 AI 协作（`project-sketch` 技能）
+
+契约在插件里，但写 / 读草图的 AI 运行在被管理项目里，看不见本文件。所以 v0.30.0 起随项目分发内容资产技能
+[`project-sketch`](../src/assets/skills/project-sketch/SKILL.md)（`SKILL.md` 讲协作与硬规则 + `references/format.md` 讲完整契约），
+创建 / 纳管时按勾选复制进项目；本仓的副本在 [`.agents/skills/project-sketch/`](../.agents/skills/project-sketch/SKILL.md)。
+
+协作回路固定为：
+
+```
+AI 改 JSON 文件 --> 用户回「界面示意图」点「检查更新」 --> 只看差异 --> 重新载入（或用户显式「用我的覆盖」）
+```
+
+- AI 直接写文件是普通文件写（不经插件）；写完要告诉用户「回哪一页、点检查更新、看差异」。
+- 用户正在编辑器里编辑时，AI 先别写盘：让用户保存或重新载入，否则用户保存会撞 `SKETCH_STALE`。
+- 改契约（§2 / §3 / §5）时必须同变更同步技能的 `references/format.md`——单一实现源仍是
+  `sketch-contract.js`，技能文本只是它的项目内投影。

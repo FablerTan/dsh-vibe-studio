@@ -28,7 +28,7 @@ dsh-vibe-studio/
 │   │   ├── templates/    # 项目模板：<template-id>/（占位符变量 + template.json 元数据，由引擎渲染）
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
 │   │   │   └── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
-│   │   └── skills/       # v0.9.0 已落地：可复制技能包 <skill-id>/ + catalog.json（按模板落点复制）
+│   │   └── skills/       # v0.9.0 已落地：可复制技能包 <skill-id>/ + catalog.json（按模板落点复制）；v0.30.0 起含 project-sketch（界面示意图技能：SKILL.md + references/format.md）
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
 │   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
@@ -182,6 +182,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
     `view/{theme,sketch-canvas,sketch-palette,sketch-screens,sketch-inspector,sketch-panel}` + `pages`）。D38 **功能级**：`page: sketches`，
     `panel: 'vibe-studio'`（工作台二级页，不占左栏座位）。A1 一次性原型（`docs/prototypes/ui-sketch/`）验收后删除，契约文档保留为
     [docs/sketches.md](sketches.md)。提案：[0037](changes/0037-ui-sketch-editor.md)。
+13. **v0.30.0 已落地（R-38，2026-11-10）**：内容资产新增 `src/assets/skills/project-sketch/`（`SKILL.md` 讲协作回路与硬规则 + `references/format.md` 讲完整 `ui-sketch/v1` 契约）+ `catalog.json` 一行（两个模板都适用）；本仓 `.agents/skills/project-sketch/` 加同源副本。无能力 / 路由 / 代码改动；提案：[0038](changes/0038-project-sketch-skill.md)。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 

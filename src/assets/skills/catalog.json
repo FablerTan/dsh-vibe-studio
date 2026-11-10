@@ -33,6 +33,13 @@
       ]
     },
     {
+      "id": "project-sketch",
+      "templates": [
+        "dsh-plugin",
+        "obsidian-plugin"
+      ]
+    },
+    {
       "id": "project-status",
       "templates": [
         "dsh-plugin",

@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.29.0**（界面示意图：项目内 `ui-sketch/v1` 草图 JSON + 只读预览 + 意图受限画布编辑器，拖拽只写「所属容器 / 顺序 / 尺寸档位 / 对齐」意图、不写坐标）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.30.0**（界面示意图：项目内 `ui-sketch/v1` 草图 JSON + 只读预览 + 意图受限画布编辑器，拖拽只写「所属容器 / 顺序 / 尺寸档位 / 对齐」意图、不写坐标；v0.30.0 起随项目分发 `project-sketch` 技能，给项目内 AI 讲 JSON 契约与「AI 改文件 / 用户检查更新」协作回路）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -312,7 +312,7 @@ dsh-vibe-studio/
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
 │   │   │   └── sketches/ # 界面示意图能力（v0.29.0）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话）· view（画布 / 调色板 / 画面栏 / 检查器 / 页壳）· pages（注册 sketches 页 + 能力）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务两个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
-│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules）
+│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.30.0 起含 project-sketch（界面示意图技能））
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -355,6 +355,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
 | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能：只讨论 / 调研 / 写文档，不写实现 |
 | [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
+| [`src/assets/skills/project-sketch/`](./src/assets/skills/project-sketch/SKILL.md) | **界面示意图技能（`project-sketch`，v0.30.0）**：随项目分发，给项目内 AI 讲 `ui-sketch/v1` 契约（细则 `references/format.md`）与「AI 改文件 / 用户点检查更新看差异」的协作回路 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |
 | [`../../docs/dsh-ui-render-tree.md`](../../docs/dsh-ui-render-tree.md) | 渲染树 / UI 选座速查（面板占座时先读） |
@@ -370,6 +371,13 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 ## 版本历史
 
+- **v0.30.0**（2026-11-10）：**界面示意图技能（`R-38` / [提案 0038](docs/changes/0038-project-sketch-skill.md)）**。
+  用户原话「感觉需要为这个功能添加一个 skills，用于给 agent 介绍 json 内容和如何与用户协作」→ 复用内容资产通道
+  （`src/assets/skills/` + `catalog.json`，与 `project-status` / `project-modules` 同族）：新增 `project-sketch`
+  （`SKILL.md` ≤ 100 行讲「何时用 / 协作回路 / 硬规则 / 最小样例」+ `references/format.md` 讲完整 `ui-sketch/v1` 契约），
+  创建 / 纳管时按勾选复制进项目；本仓 `.agents/skills/project-sketch/` 加同源副本。零 host / client 代码改动，
+  host 探针补「技能目录含 project-sketch」与「复制计划含 SKILL.md + references/format.md」断言；`pnpm check` 全绿。
+  **实机需重启该 profile 的 GUI**（技能目录变了）。
 - **v0.29.0**（2026-11-10）：**界面示意图（`R-37` / [提案 0037](docs/changes/0037-ui-sketch-editor.md) / [契约文档](docs/sketches.md)）**。
   用户原话「做一个『界面示意图』工具，目的是给 AI 一份比截图更准确的前端样式参考——输出结构化 UI 描述（JSON）+ 只读渲染视图；
   数据是主体，不生成 CSS / 前端代码」→ 计划模式做 A1 一次性验证原型（`docs/prototypes/ui-sketch/`：契约内核 + 校验器 + 只读渲染器 +

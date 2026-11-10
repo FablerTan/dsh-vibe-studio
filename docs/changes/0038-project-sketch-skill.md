@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-10
-approved:
+approved: 2026-11-10     # 用户「A」+「按默认」（路径 A + 五项默认值）
 scope: src/assets/skills/project-sketch, src/assets/skills/catalog.json, .agents/skills/project-sketch, scripts/probe-host.mjs, docs
 requires: R-38
 issue: 界面示意图有格式文档与编辑器，但被管理项目里的 agent 拿不到 ui-sketch/v1 契约，也不知道「用户拖 GUI / AI 改 JSON」的协作回路；需要一份随项目分发、按需加载的内容资产技能
@@ -150,4 +150,31 @@ pnpm check    # 语法 + 产物 + host / client 探针 + 文档闸门 + 台账 +
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+2026-11-10 按路径 A + 五项默认值实施为 **v0.30.0**，**零 host / client 代码改动**。
+
+**实际改动**
+
+| 文件 | 结果 |
+|---|---|
+| `src/assets/skills/project-sketch/SKILL.md` | 新建（约 100 行）：何时用 / 找-读-动手 / 协作回路 / 硬规则 / 自检 / 最小样例 / 不写什么 / 指向 `references/format.md` |
+| `src/assets/skills/project-sketch/references/format.md` | 新建：顶层文档、六型画面、元素字段、51 role 词表、布局意图、数据、状态、动作、校验清单、错误码、完整样例 |
+| `src/assets/skills/catalog.json` | 加 `project-sketch`（`templates: ['dsh-plugin','obsidian-plugin']`，排在 `project-review` 与 `project-status` 之间） |
+| `.agents/skills/project-sketch/**` | 与资产同源副本（`diff -r` 一致）；本仓技能目录 6 → 7 |
+| `scripts/probe-host.mjs` | §3.6 新增 2 条断言：catalog 含 `project-sketch`（名称 / 说明 / `whenToUse` / 模板）；`dsh-plugin` 创建计划复制 `SKILL.md` + `references/format.md`（排除缓存） |
+| `docs/sketches.md` | 头部加技能指针 + 新 §8「与 AI 协作」：回路图、写盘时机、`SKETCH_STALE` 提醒、改契约同变更同步技能 |
+| `README.md` | 头部当前版本、结构树、技能索引、版本历史 v0.30.0 |
+| `AGENTS.md` | 技能数量 6 → 7、`src/assets/` 与 `.agents/skills/` 地图行补 `project-sketch` |
+| `docs/README.md` / `docs/roadmap.md` / `docs/mainline.md` / `docs/structure.md` | 索引描述、R-38 状态、版本基线 0.30.0、资产目录与迁移项 13 |
+| `package.json` | `version` 0.30.0 + description 首句补本版本 |
+
+**验证**
+
+- 技能内 2 个完整 JSON 样例用真实校验器（`sketch-contract.js` 经 `new Function` 注入）跑过：`errors=0`；
+  `format.md` 的完整样例 1 条 warning（孤立画面之外的预期项无 error）。
+- host 探针新增 2 条断言通过（技能目录 / 复制计划）；`pnpm check` 全绿。
+- 契约未改，`build-modules --check` 与 `eval-modules` 不受影响（`src/assets/**` 是内容资产，不进代码台账）。
+
+**与提案的偏差**：无（路径 A + 五项默认值全部照做；未新增 agent 工具）。
+
+**遗留项**：`sketch_validate` 类校验工具保留为 `R-39` 候选（提案 §4 路径 C）；技能文本与 `docs/sketches.md`
+是同一契约的两处投影，后续改契约须同变更同步（已在两处互相写明）。
