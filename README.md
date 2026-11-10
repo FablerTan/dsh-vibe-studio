@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.28.0**（工作台待办行内动作：可就地改标题 / 正文，并二次确认把任务转成就绪；待办条目增量 `revision` 做乐观并发）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.29.0**（界面示意图：项目内 `ui-sketch/v1` 草图 JSON + 只读预览 + 意图受限画布编辑器，拖拽只写「所属容器 / 顺序 / 尺寸档位 / 对齐」意图、不写坐标）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -40,6 +40,13 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   列出宿主 profile 里已配置的全局 MCP 行（`@deepseek-ai/dsh-mcp-client`，一条连一台 server），勾选本项目会话里可见的 server →
   保存到项目内 `.vibe-studio/mcp.json`（只存 serverName 白名单，不含连接参数与密钥）。之后在该项目里新建的会话只看到勾选的
   `mcp__*` 工具；缺配置 = 不限制（与现状一致），全部取消勾选 = 屏蔽全部 MCP 工具。
+- **界面示意图**（v0.29.0 已落地，R-37；[提案 0037](docs/changes/0037-ui-sketch-editor.md)；契约见 [docs/sketches.md](docs/sketches.md)）：
+  项目工作台 →「界面示意图 · N 份」二级页（D38 **功能级**，不占左栏座位）。数据是主体：项目内
+  `.vibe-studio/sketch/<kebab>.json` 存 `ui-sketch/v1` 文档（六型画面 / 51 个受控 role / 真实文案 + 一句 hint /
+  意图布局 / 动作 / 数据示例 / 状态 / 风格锚点），渲染只是其中一种视图。编辑器**打开 AI 产出的 JSON 改**：
+  拖拽只产生「换容器 / 重排 / 尺寸档位吸附 / 对齐」四种意图（不产生任何坐标与像素），可切预览点按钮弹层 / 跳屏；
+  导出 JSON 与压缩树贴给 AI，AI 改完文件后按 `digest` 发现变化并给只读差异；保存只在用户点「保存」时写盘
+  （INV-5 例外，带 `baseDigest`，过期 409 `SKETCH_STALE`，不自动覆盖）。**不生成 CSS / 前端代码。**
 - **任务看板**（v0.16.0 已落地，R-22；v0.16.1 看板拉满高度、v0.16.2 卡片拖拽改状态；v0.18.0 起改为**独立左栏入口**）：
   5 默认列 / 整卡拖拽换列 / 页内抽屉 / 筛选 / 软删除与恢复 / 活动审计；任务落本机 `tasks.v1.json`，不写项目 manifest。
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
@@ -81,6 +88,14 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
 | POST | `/dsh-vibe-studio/tasks/operations/move` | 改状态组（带 `revision`） |
 | POST | `/dsh-vibe-studio/tasks/operations/delete` | 软删除（带 `revision`） |
 | POST | `/dsh-vibe-studio/tasks/operations/restore` | 恢复（带 `revision`） |
+
+界面示意图能力（v0.29.0 / R-37，canonical，无 alias；写面只在用户点保存时调用）：
+
+| 方法 | 路径 | 作用 |
+| --- | --- | --- |
+| GET | `/dsh-vibe-studio/sketches?projectPath=` | 草图清单（只读；id / title / 画面数 / updatedAt / digest，不返回全文） |
+| GET | `/dsh-vibe-studio/sketches/item?projectPath=&id=` | 单份草图（只读；坏 JSON 给 `invalid`，不整页失败） |
+| POST | `/dsh-vibe-studio/sketches/operations/save` | 保存（`{ projectPath, id, document, baseDigest }`；过期 409 `SKETCH_STALE`） |
 
 - 统一信封 `{ ok:true, value }` / `{ ok:false, error:{ code, message } }`。
 - `plan` 只读、零写入；`apply` 必须带 `planDigest` 与 `createdAt`，服务端重算计划不一致
@@ -281,19 +296,21 @@ dsh-vibe-studio/
 ├── package.json          # name + main（src/）+ exports.client（lib/client.js）+ dsh.bundle.patch + dsh.client
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── vibe-studio.json      # 项目锚点（v0.23.2 起）：本仓自己也被插件管理（演示项目，见 README「演示项目」）
-├── .vibe-studio/         # 项目内数据（v0.23.0 起）：status.json（AI 判断，project-status）+ modules.json（功能台账，project-modules；本仓由 build-modules --emit-project 派生）+ mcp.json（MCP 分配，v0.26.0 起；插件唯一可写的项目内文件）
+├── .vibe-studio/         # 项目内数据（v0.23.0 起）：status.json（AI 判断，project-status）+ modules.json（功能台账，project-modules；本仓由 build-modules --emit-project 派生，插件只读）+ mcp.json（MCP 分配，v0.26.0；可写，D39）+ sketch/<kebab>.json（界面示意图，v0.29.0；可写，D40 / INV-5 例外）
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
 │   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影；v0.28.0 条目带 revision）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
-│   │       └── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker）+ model（task / task-brief / task-store / activity）
+│   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker）+ model（task / task-brief / task-store / activity）
+│   │       └── sketches/ # 界面示意图能力（v0.29.0 / R-37）：index.js（3 条 canonical 路由）+ controller（handlers / operations）+ model（sketch：项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝；host 只存不解释文档语义）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
 │   │   ├── capabilities/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
-│   │   │   └── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
+│   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
+│   │   │   └── sketches/ # 界面示意图能力（v0.29.0）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话）· view（画布 / 调色板 / 画面栏 / 检查器 / 页壳）· pages（注册 sketches 页 + 能力）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务两个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
@@ -330,6 +347,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/roadmap.md`](./docs/roadmap.md) | 需求账本：当前状态、需求池（未开工）、候选、非目标 |
 | [`docs/changes/`](./docs/changes/README.md) | 变更提案流程：改运行行为前先写（≥ 2 条路径对比）+ 模板 + 状态机 |
 | [`docs/structure.md`](./docs/structure.md) | 目录布局、分层与依赖方向（MVVM / MVC）、产物边界、迁移路线、自检 |
+| [`docs/sketches.md`](./docs/sketches.md) | **界面示意图（ui-sketch/v1）**：给 AI 的前端意图文档（六型画面 / 元素 / 布局意图 / 动作 / 数据 / 状态 / 风格锚点）、存放与保存、编辑器手势与错误码 |
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
 | [`docs/forge-integration.md`](./docs/forge-integration.md) | **forge 套装接入调研（调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 的功能 / 本机现状 / 三条接入路径（只读状态、派单进 worktree、任务↔变更请求绑定）的落点与代价对比 |
@@ -351,6 +369,24 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 ```
 
 ## 版本历史
+
+- **v0.29.0**（2026-11-10）：**界面示意图（`R-37` / [提案 0037](docs/changes/0037-ui-sketch-editor.md) / [契约文档](docs/sketches.md)）**。
+  用户原话「做一个『界面示意图』工具，目的是给 AI 一份比截图更准确的前端样式参考——输出结构化 UI 描述（JSON）+ 只读渲染视图；
+  数据是主体，不生成 CSS / 前端代码」→ 计划模式做 A1 一次性验证原型（`docs/prototypes/ui-sketch/`：契约内核 + 校验器 + 只读渲染器 +
+  standalone 编辑器，用户验过拖拽手感后按 §9.8 删除）→ 用户「A」+「其余按默认」后落 A2。
+  ①新增第三个能力 `sketches`：host 3 条 canonical 路由（清单 / 单份 / 保存），项目内 `.vibe-studio/sketch/<kebab>.json`
+  原子写（临时文件 + rename）、`lstat` 拒绝符号链接、sha256 `digest`、512 KB / 50 份 / 500 元素上限、坏 JSON 给 `invalid`
+  不整页失败、读面零写入、`baseDigest` 过期 409 `SKETCH_STALE`；host 只存不解释文档语义。
+  ②`ui-sketch/v1` 契约（校验 / 压缩树 / 默认元素）只在 `model/sketch-contract.js` 一份（INV-1），三处收紧：root 不带 `layout.size`、
+  `state` 必须 `applyTo` 且元素声明对应 `states.<state>`、`data.sample` 键必须命中 `fields`；布局投影只在 `model/projection.js`
+  出现像素（`SIZE_TIERS`），文档里永远没有坐标。
+  ③client 编辑器 = **打开 AI 产出的 JSON 改**：意图受限画布（拖拽重排 / 换容器 / 组件库插入 / 右边缘尺寸档位吸附）、六型画面预览
+  （`open / navigate / close / replace` + 弹层锚定 + Esc）、检查器（label / hint / role / emphasis / data / states / actions / 布局）、
+  元素树、撤销栈（快照，60 步）、问题面板（行内标红不阻断保存）、**拖动期间屏蔽文字选中**。
+  ④AI 闭环：导出 JSON + 复制压缩树；`检查更新` 按 digest 发现磁盘变化 → 只读差异（画面 / 元素新增·修改·删除）→
+  重新载入 / 保留本地 / 用我的覆盖。
+  ⑤入口是 D38 **功能级**：项目工作台「界面示意图 · N 份」→ 二级页（`panel: 'vibe-studio'`，不占左栏座位；能力 id 与 host 同名）。
+  host 138 → 151 项断言、client 190 → 204 项断言，`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（新能力 + client 产物变化）。
 
 - **v0.28.0**（2026-11-06）：**工作台待办行内动作：改任务内容 + 转就绪（`R-36` / [提案 0036](docs/changes/0036-workspace-task-actions.md)）**。
   用户原话「我想在工作台的任务栏可以对任务内容进行修改，添加一个手动按钮将任务转成就绪」；计划模式给出 A / B / C / D 四条路径后，

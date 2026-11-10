@@ -606,7 +606,7 @@
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.25.2",
+      "updatedIn": "0.29.0",
       "keywords": [
         "组件",
         "按钮",
@@ -934,7 +934,7 @@
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.28.0",
+      "updatedIn": "0.29.0",
       "keywords": [
         "界面",
         "页面",
@@ -1077,7 +1077,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要装配 host 插件（apply / Config / teardown）或改 host 侧启动流程时",
+      "whenToUse": "要改 host 组合根：能力装配顺序（projects / tasks / sketches）、kernel 构造、路由挂载、可选服务解析、teardown 时",
       "entry": "src/index.js",
       "owns": [
         "src/index.js"
@@ -1097,7 +1097,8 @@
         "入口",
         "装配",
         "index"
-      ]
+      ],
+      "updatedIn": "0.29.0"
     },
     {
       "id": "client-composition-root",
@@ -1106,7 +1107,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要注册面板座位（main / sidebar.panellist）、装配页面渲染或注入 openSession 时",
+      "whenToUse": "要改面板座位 / 页面渲染 / 能力接线 / 会话交接 / 工作台与任务两个面板的装配，或接新能力的页面与回调时（如 R-37 的界面示意图）",
       "entry": "src/client/app.js",
       "owns": [
         "src/client/app.js"
@@ -1130,7 +1131,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.28.0"
+      "updatedIn": "0.29.0"
     },
     {
       "id": "project-mcp",
@@ -1184,6 +1185,451 @@
         "白名单",
         "项目"
       ]
+    },
+    {
+      "id": "sketches-host-model",
+      "side": "host",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要读写项目内界面草图（.vibe-studio/sketch/*.json）时：清单 / 单条 / 原子保存、digest 冲突、体积与元素数上限、坏 JSON 归一、符号链接拒绝",
+      "entry": "src/host/capabilities/sketches/model/sketch.js",
+      "owns": [
+        "src/host/capabilities/sketches/model/sketch.js"
+      ],
+      "exports": [
+        "digestOf",
+        "sketchPathOf",
+        "assertSketchId",
+        "assertProjectRoot",
+        "listSketches",
+        "readSketch",
+        "saveSketch",
+        "serializeSavableDocument",
+        "countElements"
+      ],
+      "dependsOn": [
+        "kernel-contract",
+        "store-paths"
+      ],
+      "guard": "host 只存不解释文档语义（role / 布局 / 动作契约在 client 的 sketch-contract）；读面零写入、缺目录为空；写面仅 .vibe-studio/sketch/**、符号链接拒绝、baseDigest 过期不覆盖",
+      "constraints": [
+        "INV-1",
+        "INV-2",
+        "INV-3",
+        "INV-5",
+        "D40"
+      ],
+      "keywords": [
+        "界面示意图",
+        "草图存储",
+        "ui-sketch",
+        "digest",
+        "原子写"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketches-operations",
+      "side": "host",
+      "capability": "sketches",
+      "kind": "controller",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要给草图加读写操作，或让未来的 sketch_* agent 工具复用面板同一层（参数形状 / 错误码 / 路径解析只此一份）",
+      "entry": "src/host/capabilities/sketches/controller/operations.js",
+      "owns": [
+        "src/host/capabilities/sketches/controller/operations.js"
+      ],
+      "exports": [
+        "createOperations"
+      ],
+      "dependsOn": [
+        "sketches-host-model",
+        "kernel-contract"
+      ],
+      "guard": "参数形状与错误码在这里收口（INV-7）；projectRootOf 可注入，不硬编码项目发现",
+      "constraints": [
+        "INV-3",
+        "INV-7"
+      ],
+      "keywords": [
+        "草图操作",
+        "operation 层",
+        "路径解析"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketches-handlers",
+      "side": "host",
+      "capability": "sketches",
+      "kind": "controller",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要改草图 3 条路由的 HTTP 信封 / 参数校验 / 请求体上限时",
+      "entry": "src/host/capabilities/sketches/controller/handlers.js",
+      "owns": [
+        "src/host/capabilities/sketches/controller/handlers.js"
+      ],
+      "exports": [
+        "createHandlers"
+      ],
+      "dependsOn": [
+        "sketches-operations",
+        "kernel-contract"
+      ],
+      "guard": "handler 只做信封与参数；可预期失败 400 / 404 / 409，未知异常一律 500 INTERNAL，绝不抛穿",
+      "constraints": [
+        "INV-3"
+      ],
+      "keywords": [
+        "草图路由",
+        "HTTP 信封",
+        "状态码映射"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketches-controller",
+      "side": "host",
+      "capability": "sketches",
+      "kind": "controller",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要装配 / 改 sketches 能力描述符（3 条 canonical 路由、无 alias）时",
+      "entry": "src/host/capabilities/sketches/index.js",
+      "owns": [
+        "src/host/capabilities/sketches/index.js"
+      ],
+      "exports": [
+        "CAPABILITY_ID",
+        "createSketchesCapability"
+      ],
+      "dependsOn": [
+        "sketches-operations",
+        "sketches-handlers",
+        "kernel-contract"
+      ],
+      "guard": "只注册描述符，构造失败由组合根 warn 兜住（INV-3）；与 projects / tasks 零 import",
+      "constraints": [
+        "INV-3",
+        "D38"
+      ],
+      "keywords": [
+        "草图能力",
+        "能力描述符",
+        "canonical 路由"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketch-contract",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要校验 / 生成 / 压缩界面示意图文档（ui-sketch/v1：六型画面、51 个受控 role、布局意图、动作、数据、状态），或改契约规则时（唯一实现源）",
+      "entry": "src/client/capabilities/sketches/model/sketch-contract.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/sketch-contract.js"
+      ],
+      "exports": [
+        "SKETCH_FORMAT",
+        "SKETCH_ROLES",
+        "validateSketch",
+        "sketchTreeText",
+        "defaultElement",
+        "sketchPaletteGroups",
+        "findElementById",
+        "findParentOf",
+        "flattenElements",
+        "uniqueElementId",
+        "elementIssuePaths",
+        "parseSketchText",
+        "createEmptySketch",
+        "cloneSketchDoc"
+      ],
+      "guard": "纯函数、零依赖、不碰 React / DOM / 网络；像素与坐标不进文档；校验错误不阻断保存（草稿可存）",
+      "constraints": [
+        "INV-1",
+        "D40",
+        "D22"
+      ],
+      "keywords": [
+        "界面示意图",
+        "ui-sketch",
+        "契约",
+        "校验",
+        "压缩树"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketch-projection",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "要把布局意图（flow / align / size 档位 / 画面档位）投影成只读渲染样式，或取示例数据行 / 列名时",
+      "entry": "src/client/capabilities/sketches/model/projection.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/projection.js"
+      ],
+      "dependsOn": [
+        "sketch-contract"
+      ],
+      "guard": "SIZE_TIERS 之外不出现像素；编辑器画布与只读预览共用这一份，禁止各写一套",
+      "constraints": [
+        "INV-1",
+        "D22"
+      ],
+      "keywords": [
+        "布局投影",
+        "尺寸档位",
+        "flex 投影",
+        "示例数据"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketch-history",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "要给示意图编辑会话做撤销 / 重做（快照栈，60 步上限）时",
+      "entry": "src/client/capabilities/sketches/model/history.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/history.js"
+      ],
+      "guard": "快照栈而非命令日志（提案偏差，快照上限 60）；只换引用，不原地改历史条目",
+      "constraints": [
+        "D40"
+      ],
+      "keywords": [
+        "撤销栈",
+        "history",
+        "快照"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketch-edit",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要改示意图文档（重排 / 换容器 / 尺寸档位 / 对齐 / 语义字段 / 画面增删 / meta），需要「只产生意图 patch」时",
+      "entry": "src/client/capabilities/sketches/model/sketch-edit.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/sketch-edit.js"
+      ],
+      "exports": [
+        "moveSketchNode",
+        "insertSketchNode",
+        "removeSketchNode",
+        "setSketchNodeFields",
+        "setSketchSizeTier",
+        "setSketchAlign",
+        "renameSketchNode",
+        "setSketchScreenFields",
+        "addSketchScreen",
+        "removeSketchScreen",
+        "setSketchEntry",
+        "setSketchMeta",
+        "sketchCanContain"
+      ],
+      "guard": "唯一写入路径：深拷贝后改，返回 { document, patch }；patch 只含意图（不允许 x / y / 像素）；拒绝拖进自己子树、拖到非容器 role",
+      "constraints": [
+        "D40",
+        "INV-1"
+      ],
+      "keywords": [
+        "编辑操作",
+        "意图 patch",
+        "拖动落库",
+        "reparent"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketch-diff",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "AI 改了磁盘上的草图后，要生成只读差异（画面 / 元素的新增·修改·删除）时",
+      "entry": "src/client/capabilities/sketches/model/sketch-diff.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/sketch-diff.js"
+      ],
+      "dependsOn": [
+        "sketch-contract"
+      ],
+      "guard": "只读：不生成 patch、不回写；v1 不做逐条接受 / 合并",
+      "constraints": [
+        "D40"
+      ],
+      "keywords": [
+        "差异",
+        "diff",
+        "AI 更新",
+        "对比"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketch-api",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "adapter",
+      "level": "full",
+      "whenToUse": "要经 host 读草图清单 / 读单份 / 保存（带 baseDigest、409 SKETCH_STALE）时",
+      "entry": "src/client/capabilities/sketches/model/sketch-api.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/sketch-api.js"
+      ],
+      "exports": [
+        "fetchSketchList",
+        "fetchSketchItem",
+        "saveSketch",
+        "normalizeSketchList",
+        "normalizeSketchItem",
+        "sketchApiPath",
+        "sketchListPath",
+        "sketchItemPath"
+      ],
+      "dependsOn": [
+        "client-api",
+        "kernel-contract"
+      ],
+      "guard": "只走 canonical 路由 /sketches、/sketches/item、/sketches/operations/save；坏回包归一化不抛；不碰文件系统",
+      "constraints": [
+        "INV-2",
+        "D38"
+      ],
+      "keywords": [
+        "草图接口",
+        "HTTP 适配",
+        "保存",
+        "digest"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketch-editor-session",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "viewmodel",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要做 / 改界面示意图的编辑会话：清单加载、打开单份、选中、撤销、脏标记、保存冲突、AI 外部更新、预览层栈、导出",
+      "entry": "src/client/capabilities/sketches/viewmodel/use-sketch-editor.js",
+      "owns": [
+        "src/client/capabilities/sketches/viewmodel/use-sketch-editor.js"
+      ],
+      "exports": [
+        "useSketchEditor"
+      ],
+      "dependsOn": [
+        "sketch-contract",
+        "sketch-projection",
+        "sketch-history",
+        "sketch-edit",
+        "sketch-diff",
+        "sketch-api"
+      ],
+      "guard": "缺 projectPath / 缺 fetch / 坏文档只置错误态不抛（INV-3）；写盘只经 save()（用户点击）",
+      "constraints": [
+        "INV-3",
+        "INV-5",
+        "D40"
+      ],
+      "keywords": [
+        "编辑会话",
+        "viewmodel",
+        "保存冲突",
+        "预览层栈",
+        "AI 闭环"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketch-editor-views",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "view",
+      "role": "ui",
+      "level": "full",
+      "whenToUse": "要改界面示意图的页面外观 / 拖拽手感 / 检查器字段 / 预览弹层 / 问题面板时",
+      "entry": "src/client/capabilities/sketches/view/sketch-panel.js",
+      "owns": [
+        "src/client/capabilities/sketches/view/*.js"
+      ],
+      "exports": [
+        "SketchPanel",
+        "SketchCanvas",
+        "SketchPalette",
+        "SketchScreenRail",
+        "SketchInspector"
+      ],
+      "dependsOn": [
+        "sketch-editor-session",
+        "sketch-projection",
+        "theme-tokens",
+        "ui-components"
+      ],
+      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none",
+      "constraints": [
+        "INV-4",
+        "D22",
+        "D40"
+      ],
+      "keywords": [
+        "示意图编辑器",
+        "画布",
+        "拖拽",
+        "检查器",
+        "预览"
+      ],
+      "updatedIn": "0.29.0"
+    },
+    {
+      "id": "sketches-client-pages",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "view",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要改示意图二级页 / 能力导航注册（panel = 工作台，D38 功能级）时",
+      "entry": "src/client/capabilities/sketches/pages.js",
+      "owns": [
+        "src/client/capabilities/sketches/constants.js",
+        "src/client/capabilities/sketches/pages.js"
+      ],
+      "dependsOn": [
+        "page-registry",
+        "client-capability-registry",
+        "sketch-editor-views"
+      ],
+      "guard": "页面壳只做 page id → 渲染映射；能力 id 与 host 同名，panel = vibe-studio（不占左栏座位）",
+      "constraints": [
+        "D38"
+      ],
+      "keywords": [
+        "示意图页面",
+        "能力注册",
+        "二级页"
+      ],
+      "updatedIn": "0.29.0"
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "format": "ui-sketch/v0",
+  "format": "ui-sketch/v1",
   "name": "vibe-studio-workbench",
   "title": "Vibe Studio · 工作台",
   "entry": "workbench",

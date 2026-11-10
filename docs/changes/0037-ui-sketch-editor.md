@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-10
 approved: 2026-11-10     # 用户「A」→ 路径 A（两段式：A1 原型验手感 → A2 落能力）
 scope: src/host/capabilities/sketches, src/client/capabilities/sketches, src/client/app.js, scripts
@@ -10,14 +10,14 @@ issue: 需要一个「界面示意图」工具：把用户意图结构化成 ui-
 # 0037 界面示意图（ui-sketch 编辑器 + 只读渲染）
 
 > 关联需求：[R-37](../roadmap.md) · 约束基线：[mainline.md](../mainline.md)（D16 / D20 / D24 / D27 / D30 / D38 / INV-1 / INV-5）· 结构基线：[structure.md](../structure.md) · 能力契约：[capability-architecture.md](../capability-architecture.md) §2.1 / §3
-> 验证原型（一次性，未进 `src/`）：[docs/prototypes/ui-sketch/](../prototypes/ui-sketch/README.md)
+> 验证原型：`docs/prototypes/ui-sketch/`（A1 一次性验证物，**A2 落地后已按 §9.8 删除**）；格式与用法文档见 [docs/sketches.md](../sketches.md)
 
 ## 1. 背景与问题
 
 用户原话与拍板（2026-11-10，三轮）：
 
 1. 「做一个『界面示意图』工具，目的是给 AI 一份比截图更准确的前端样式参考」——输出结构化 UI 描述（JSON）+ 只读渲染视图；**数据是主体**，不生成 CSS / 前端代码。
-2. 验证阶段结论：JSON 契约可行（`docs/prototypes/ui-sketch/`：校验器 0 error / 0 warning、自测 8/8、无头浏览器点击验收通过；冷读实验里独立 AI 只读 JSON + 压缩树就复现出结构一致的页面）。
+2. 验证阶段结论：JSON 契约可行（A1 一次性原型 `docs/prototypes/ui-sketch/`：校验器 0 error / 0 warning、自测 8/8、无头浏览器点击验收通过；冷读实验里独立 AI 只读 JSON + 压缩树就复现出结构一致的页面；原型已按 §9.8 删除）。
 3. 方向确认（三问三答）：
 
    - 「之后渲染器会做成一个由用户手动拖放组件的编辑器，作为用户和 ai 之间的桥梁，将用户的意图更准确的描述给 ai」；
@@ -90,7 +90,7 @@ issue: 需要一个「界面示意图」工具：把用户意图结构化成 ui-
   2. `state` 画面必须给 `applyTo`，且元素必须声明对应 `states.<state>`；
   3. `data.sample` 的键必须命中 `fields`（拼错列名 = 错误，不再静默通过）。
 - 较大增量字段（是否要 `layout.gap`、控件默认值、列表当前项指针）**不在 v1 加**，等编辑器真实手感暴露需求再走增量提案，避免先造抽象。
-- 校验规则与压缩树语法沿用原型（`docs/prototypes/ui-sketch/validate.mjs` 的 `ROLES` / 规则 / `treeText`），迁移为共享模块 `sketch-contract.js`，**原型文件随提案落地后删除**。
+- 校验规则与压缩树语法沿用原型（`docs/prototypes/ui-sketch/validate.mjs` 的 `ROLES` / 规则 / `treeText`），迁移为共享模块 `sketch-contract.js`（A2 已落在 `src/client/capabilities/sketches/model/sketch-contract.js`），**原型文件已随落地删除**。
 
 ### 6.2 存储
 
@@ -232,11 +232,26 @@ src/client/capabilities/sketches/
 
 **实施记录**：
 
-- **A1（2026-11-10，已交付 / 待用户验手感）**：抽 `docs/prototypes/ui-sketch/sketch-core.mjs`（受控词表 / 校验 /
+- **A1（2026-11-10，已交付；用户验收「可以，暂时没什么问题」后随 A2 落地删除）**：抽 `docs/prototypes/ui-sketch/sketch-core.mjs`（受控词表 / 校验 /
   压缩树 / 布局投影 / 尺寸档位，纯函数零依赖），`validate.mjs` 改为薄 CLI（119 行，仍 0 error / 0 warning、自测 8/8）；
   新增 standalone 编辑器 `editor.html`（打开 JSON → 意图受限画布 → 导出 + 预览）。无头浏览器断言：同容器重排
   （btn-settings → refresh 前）、换容器（删除项目… → 待办区）、组件库拖入（list → content，新增 `list-01`）、
   右边缘尺寸吸附（`{size:'xl'}`，撤销回 `null`、重做回原值）、预览点筛选弹层 + Esc 关闭；导出 JSON 0 个坐标键。
   与提案的偏差：尺寸改为「选中后右边缘手柄」（不是任意边缘）；`align` 不做拖拽吸附、改为右栏下拉（A1 简化，A2 评估）。
   仍不碰 `src/`、不占版本号。
-- **A2（待批）**：需用户批准 INV-5 新例外（仅 `.vibe-studio/sketch/**`）+ D40，才落 `sketches` capability。
+- **A2（2026-11-10，已完成 / v0.29.0）**：用户 A1 验手感后回「可以，暂时没什么问题。先按当前的方案开工吧，记得屏蔽一下拖动时的文字选中」→ 落 `sketches` capability。
+  - host：`src/host/capabilities/sketches/{index,controller/handlers,controller/operations,model/sketch}.js` —— 3 条 canonical 路由
+    （`GET /sketches`、`GET /sketches/item`、`POST /sketches/operations/save`）；`.vibe-studio/sketch/<kebab>.json` 原子写（tmp + rename）、
+    `lstat` 拒绝符号链接（含 `.vibe-studio` 父级）、sha256 `digest`、512 KB / 50 份 / 500 元素上限、坏 JSON 归一为 `invalid`、
+    读面零写入、`baseDigest` 过期 409 `SKETCH_STALE`；host 只做 envelope（不解释 role / 布局 / 动作语义）。
+  - client：`model/{sketch-contract,projection,history,sketch-edit,sketch-diff,sketch-api}.js` + `viewmodel/use-sketch-editor.js` +
+    `view/{theme,sketch-canvas,sketch-palette,sketch-screens,sketch-inspector,sketch-panel}.js` + `pages.js`；组合根接线
+    （`useSketchEditor({ projectPath })`、工作台「界面示意图 · N 份」入口、能力导航）。
+  - 与提案的偏差（已在实现中记录）：①撤销栈由「命令日志」改为**快照栈**（上限 60；命令日志的逆操作在拖拽 + 字段混用时更易丢状态）；
+    ②尺寸吸附用「选中后右边缘手柄」而不是任意边缘；`align` 用右栏下拉而不是拖拽吸附（A1 原型已验证够用，A2 沿用）；
+    ③差异 v1 = 只读差异清单 + 重新载入 / 保留本地 / 用我的覆盖，不做逐条接受与合并；④`GET /projects/item` 未加 sketches 摘要
+    （工作台计数改用 sketches 自己的 list 读面，避免给既有读面加字段）；⑤入口计数不从 projects 读面塞，而是组合根用 sketches 清单算好传入。
+  - 断言：host 138 → 151、client 190 → 204；`pnpm check` 全绿；拖动期间通过 `data-sketch-drag="1"` + `user-select: none !important` 屏蔽文字选中
+    （用户明确要求）。
+
+**结论**：提案已实施（v0.29.0）；格式文档 [docs/sketches.md](../sketches.md) 取代一次性原型 README。

@@ -5,14 +5,14 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.28.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
+> 版本基线：v0.29.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
 > 走过的路（每次的用户原话、选路与偏差）记在各提案正文里，本文只保留**仍然生效的硬约束与决策**（§2 / §4）。
 
 ## 1. 当前状态与目标
 
 **当前状态**：v1 主线三页（主页看板 + 创建子页 + 纳管子页）与项目工作台、任务看板、会话交接、
-多模板 / skills 复制、配置入口、按项目分配 MCP（R-34，v0.26.0）、工作台待办改为任务投影（R-35，v0.27.0）、工作台待办行内动作（R-36，v0.28.0）均已落地；工程形态是 host / client 双半身、按能力纵切
-（`kernel` + `capabilities/{projects,tasks}`，见 [structure.md](structure.md)）。逐版本变化见
+多模板 / skills 复制、配置入口、按项目分配 MCP（R-34，v0.26.0）、工作台待办改为任务投影（R-35，v0.27.0）、工作台待办行内动作（R-36，v0.28.0）、界面示意图（R-37，v0.29.0）均已落地；工程形态是 host / client 双半身、按能力纵切
+（`kernel` + `capabilities/{projects,tasks,sketches}`，见 [structure.md](structure.md)）。逐版本变化见
 [README 版本历史](../README.md#版本历史)，需求状态见 [roadmap.md](roadmap.md)。
 
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
