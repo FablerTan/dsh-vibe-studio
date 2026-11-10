@@ -377,7 +377,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   （`SKILL.md` ≤ 100 行讲「何时用 / 协作回路 / 硬规则 / 最小样例」+ `references/format.md` 讲完整 `ui-sketch/v1` 契约），
   创建 / 纳管时按勾选复制进项目；本仓 `.agents/skills/project-sketch/` 加同源副本。零 host / client 代码改动，
   host 探针补「技能目录含 project-sketch」与「复制计划含 SKILL.md + references/format.md」断言；`pnpm check` 全绿。
-  **实机需重启该 profile 的 GUI**（技能目录变了）。
+  **实机无需重启**：技能目录由 host 每次请求实时读取，刷新页面即可（新项目勾选后自动落副本；已有项目走纳管子页「补齐技能」）。
 - **v0.29.0**（2026-11-10）：**界面示意图（`R-37` / [提案 0037](docs/changes/0037-ui-sketch-editor.md) / [契约文档](docs/sketches.md)）**。
   用户原话「做一个『界面示意图』工具，目的是给 AI 一份比截图更准确的前端样式参考——输出结构化 UI 描述（JSON）+ 只读渲染视图；
   数据是主体，不生成 CSS / 前端代码」→ 计划模式做 A1 一次性验证原型（`docs/prototypes/ui-sketch/`：契约内核 + 校验器 + 只读渲染器 +

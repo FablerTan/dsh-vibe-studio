@@ -173,6 +173,7 @@ pnpm check    # 语法 + 产物 + host / client 探针 + 文档闸门 + 台账 +
   `format.md` 的完整样例 1 条 warning（孤立画面之外的预期项无 error）。
 - host 探针新增 2 条断言通过（技能目录 / 复制计划）；`pnpm check` 全绿。
 - 契约未改，`build-modules --check` 与 `eval-modules` 不受影响（`src/assets/**` 是内容资产，不进代码台账）。
+- 技能目录由 host 每次请求实时读取（`operations.project` 里 `loadSkillCatalog`），所以新技能**刷新页面即可出现**，无需重启 GUI；已有项目要装进项目内，走纳管子页勾选「补齐技能」（零覆盖语义不变）。
 
 **与提案的偏差**：无（路径 A + 五项默认值全部照做；未新增 agent 工具）。
 
