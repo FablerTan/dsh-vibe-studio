@@ -218,6 +218,7 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0036](0036-workspace-task-actions.md) | 工作台待办行内动作：改任务内容 + 转就绪（`R-36`） | **done**（2026-11-06 用户「A，按推荐来」→ 路径 A + §6 六项默认值：待办条目增量 `revision` + 组合根注入 readTodo / saveTodo / moveTodo；行内编辑标题 / 正文（只提交变化字段）+ 转就绪二次确认后走 tasks move；409 统一「已刷新且草稿不合并」；实施 **v0.28.0**，host 138 / client 190 项断言，`pnpm check` 全绿；实机需重启该 profile 的 GUI） |
 | [0037](0037-ui-sketch-editor.md) | 界面示意图（ui-sketch 编辑器 + 只读渲染，`R-37`） | **done**（2026-11-10 用户「A」→ 路径 A 两段式：A1 抽 `sketch-core` + standalone 编辑器验手感（不碰 `src/`，验收后删除）；用户「其余按默认」批准 INV-5 新例外 + D40 与 §9 八项默认值；随后「可以，暂时没什么问题，先按当前的方案开工」→ A2 落 **v0.29.0**：`sketches` capability（host 3 条 canonical 路由 + 项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限；client 契约 + 投影 + 编辑 + 差异 + 编辑会话 + 画布 / 调色板 / 画面栏 / 检查器 / 页壳）、D38 功能级工作台二级页、拖动期间屏蔽文字选中；host 151 / client 204 项断言，`pnpm check` 全绿；格式文档见 [sketches.md](../sketches.md)） |
 | [0038](0038-project-sketch-skill.md) | 界面示意图技能 `project-sketch`（内容资产，`R-38`） | **done**（2026-11-10 用户「A」+「按默认」→ 路径 A + 五项默认值；资产 `src/assets/skills/project-sketch/`（`SKILL.md` + `references/format.md`）+ catalog 一行 + 本仓同源副本 + host 探针 2 条断言；实施 **v0.30.0**，零 host / client 代码改动，`pnpm check` 全绿；实机无需重启（刷新页面即可）） |
+| [0039](0039-sketch-element-model.md) | 界面示意图元素模型重构：原语 + 变体 + 语义标签 + 布局意图（`R-40`） | **approved**（2026-11-10 用户「A」→ 路径 A：11 个布局 / 内容原语 + 变体 + `role` 语义标签 + `justify/align/gap/fill` 布局意图 + 描述符注册表；旧 `ui-sketch/v1` 读时归一化；§9 其余六项默认值待确认；本轮计划模式只落文档，未动 `src/`） |
 > 索引只登记提案，不登记 [模板](template.md)。
 
 ## 状态机

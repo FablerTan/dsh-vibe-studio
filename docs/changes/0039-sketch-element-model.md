@@ -1,0 +1,321 @@
+---
+status: approved
+created: 2026-11-10
+approved: 2026-11-10     # 用户「A」→ 路径 A（原语 + 变体 + 语义 tag + 布局意图）；§9 其余六项按推荐默认值待确认
+scope: src/client/capabilities/sketches/model, src/client/capabilities/sketches/view, src/client/capabilities/sketches/viewmodel, src/assets/skills/project-sketch, docs/sketches.md, scripts/build-client.mjs, scripts/probe-client.mjs
+requires: R-40
+issue: 示意图元素模型把一个 role 同时当布局 / 容器 / 内容 / 控件 / 业务语义用（51 项、7 组），加一个组件要同步 6 处，调色板与检查器不可读、布局表达力又不够（没有 gap / 交叉轴 / 填充语义）；需要收敛为「少量原语 + 变体 + 语义标签 + 布局意图」的可扩展注册表
+---
+
+# 0039 界面示意图元素模型重构（原语 + 变体 + 布局意图）
+
+> 关联需求：[R-40](../roadmap.md) · 前置能力：[0037](0037-ui-sketch-editor.md)（done，v0.29.0）、[0038](0038-project-sketch-skill.md)（done，v0.30.0）、R-39（组件帮助，v0.31.0）· 格式文档：[sketches.md](../sketches.md) · 约束基线：[mainline.md](../mainline.md)（INV-1 / INV-5 / INV-8 / INV-9）· 结构基线：[structure.md](../structure.md) §3 · 落位判断：mainline **D38**（功能级：属 `sketches` 能力，不新增能力 / 路由 / 服务）
+>
+> 用户原话（2026-11-10）：「重新优化一下示意图图功能的编辑功能。当前的操作逻辑太繁杂了……现在的组件太多太繁杂了；有什么好的方法好识别元素是干啥用的，还不用像当前这么复杂吗；要不做成可拓展的形式吧，我们先做几个最基本的元素组件……我记得有一个是让元素自动占据填充全部空位……感觉可以参考 SwiftUI 做一个 HStack、VStack 等」
+>
+> 选路：2026-11-10 用户「A」→ 路径 A（双轴重构）。本轮只落文档，**未动 `src/`**。
+
+## 1. 背景与问题
+
+现状不是「组件名字起得不好」，是**一个 `role` 字段承担了 5 件事**：
+
+| 承担的语义 | 例子 |
+|---|---|
+| 布局位置 | `header` / `footer` / `sidebar` / `main` |
+| 布局容器 | `frame` / `section` / `form` / `nav` / `tabs` / `menu` / `cards` |
+| 内容类型 | `heading` / `text` / `caption` / `code` / `link` / `icon` / `image` |
+| 交互控件 | `button` / `input` / `select` / `checkbox` / `switch` / `slider` |
+| 业务语义 / 数据形状 | `nav-item` / `tab` / `menu-item` / `breadcrumb` / `empty-state` / `list` / `table` / `kv` / `tree` / `chart` |
+
+后果是三个用户直接感受到的问题，外加一个扩展成本问题：
+
+**P1 组件太多太杂（扩展成本高）**。51 个受控 role / 7 组（`model/sketch-contract.js:21-29`），加一个 role 要同步：
+
+| # | 要同步的位置 | 出处 |
+|---|---|---|
+| 1 | `SKETCH_ROLES` 词表 | `model/sketch-contract.js:21` |
+| 2 | 三个语义集合（structural / data / empty-label） | `model/sketch-contract.js:33-46` |
+| 3 | 调色板默认文案 `defaultElement` | `model/sketch-contract.js:113-150` |
+| 4 | 渲染 `switch`（38 支） | `view/sketch-canvas.js:286-329` |
+| 5 | role 脸部样式的 `.vibe-sk-face-*` CSS（38 类） | `view/theme.js` |
+| 6 | 帮助弹窗文案 | `view/sketch-help.js:16` |
+| 7 | 人读文档 / 项目内技能 | `docs/sketches.md` §5、`src/assets/skills/project-sketch/references/format.md` |
+
+**P2 认不出元素是干什么的**。调色板是 51 个英文 chip（`view/sketch-palette.js:95`），检查器里 role 是 51 项下拉（`view/sketch-inspector.js:284-291`）；v0.31.0 新增的 51 行帮助弹窗本身就是「词表太大」的症状。旗舰示例 `vibe-studio-workbench.json` 的 68 个元素只用到 **27 个 role**，另外 24 个从未出现。
+
+**P3 布局表达力不够，role 只好兼任位置语义**。`layout` 只有 `flow` / `align` / `size` / `place` 四个字段（`model/projection.js:24-39`）：
+
+- `align` 名为对齐、实际映射 `justify-content`（主轴），交叉轴在 `sketchFlowStyle` 里写死 `stretch`；
+- 没有 `gap` / `wrap` / `zstack` / 填充语义；
+- `layout.place` 只被校验与展示，画布**完全不消费**（`model/sketch-contract.js:408`、`view/sketch-inspector.js:359`，`sketch-canvas.js` 无引用）；
+- 填充语义已经重叠：`xl` = `width:100%`、`grow` = `flex:1 1 auto`、`fit` = `flex:0 0 auto`（`model/projection.js:26-31`）；示例草图里 `size:"xl"` 用了 10 次——用户在拿 `xl` 当「撑满」。
+
+**P4 可扩展性**。上述 7 处同步是**手工复制**，没有单一描述符；加组件 = 改 7 个文件，这正是用户说的「做成可拓展的形式」要解决的问题。
+
+## 2. 目标与非目标
+
+**目标**
+
+1. **元素模型分层**：`type`（布局 / 内容原语，首版 11 个）+ `variant`（原语内变体）+ `role`（语义标签，保留给 AI 与识别）+ `layout`（布局意图）。
+2. **调色板收敛**：从 51 个 chip 收敛到 11 个原语 + 折叠的「常用组合」预设；检查器按原语只显示相关字段（`text` 不显示 `data`，`data` 不显示 `states`），高级字段折叠。
+3. **识别**：画布选中 / hover 显示「原语 + 变体 + 语义标签」角标与 `hint` 首行；左栏图层树显示中文类型名；帮助弹窗由注册表生成，不再手写 7 组 51 行。
+4. **布局意图补齐**：容器 `justify`（主轴）/ `align`（交叉轴）/ `gap` / `wrap`；元素 `fill`（`none|main|cross|both`）；`spacer` 作为显式原语；`flow` 由 `type` 取代，`place` 退役，`size` 收敛为固定档位。
+5. **可扩展注册表**：一个组件 = 一条描述符（词表 / 变体 / 默认文案 / 渲染 / 校验 / 检查器字段 / 帮助 / 是否可装子元素），上述 7 处全部派生。
+6. **兼容**：`ui-sketch/v1` 旧文档照读（缺 `type` 时按附录 A 归一化），保存写规范形状；未知 `type` 降级为占位 + warning，不阻断打开、不丢字段（向前兼容）。
+
+**非目标**
+
+- 不做像素 / 自由坐标 / 绝对定位 / 响应式布局引擎（`GeometryReader` / `ViewThatFits` / `AnyLayout` 不映射）；示意图仍是「意图文档」。
+- 不开放「项目内自定义组件」：`type` 与 `role` 仍是受控词表，AI 契约与校验口径不变。
+- 不动 host：存储路径 / 原子写 / digest / 上限 / 3 条路由 / `SKETCH_STALE` 全部零改动。
+- 不重画六型画面外壳、不改保存时机与 INV-5 例外。
+- 不顺手做主题 / 密度 / 视觉风格大改；不做 `grid`（留二期，正好用来验证注册表扩展成本）。
+
+## 3. 约束自检（对照 mainline）
+
+| 约束 / 红线 | 是否触及 | 说明 |
+|---|---|---|
+| INV-1 脚手架规则单一实现源 | **是** | 契约仍只在 `sketches/model/sketch-contract.js`；新增注册表 `model/sketch-elements.js` 成为「类型 / 变体 / 默认文案 / 是否可装子元素」的单一来源，帮助、调色板、检查器、校验只派生、不复制 |
+| INV-2 双半身单向契约 | 否 | 只动 client 与文档；host 零改动，不新增路由，不走文件系统 |
+| INV-3 永不 crash boot | 是（低） | 未知 `type` / 未知 `variant` / 坏 `layout` 一律 warning + 占位渲染；归一化与投影是纯函数，异常不外抛 |
+| INV-4 零外部运行时依赖 | 否 | 不新增依赖；`lib/client.js` 仍由 `build-client.mjs` 从 `src/client/**` 拼装 |
+| INV-5 副作用只在用户点击后 | 否 | 保存路径与时机不变；本次不新增任何写盘入口 |
+| INV-6 长任务不阻塞 | 否 | 无异步任务 / 轮询变化 |
+| INV-7 面板与工具共用 operation 层 | 否 | 无 agent 工具，不涉 operation 层 |
+| INV-8 文档与代码同变更 | **是** | 实现段同变更更新 `docs/sketches.md` §2.2 / §5、`src/assets/skills/project-sketch/references/format.md`、`.agents/skills/project-sketch/` 副本、`README.md` 版本历史、探针；本提案先落文档 |
+| INV-9 先提案后代码 | 是 | 本提案即产物；用户选路 A 后才开工 |
+| 红线 R-I（跳过提案做大重构） | **是（已被本提案覆盖）** | 本次是数据形状 + 渲染分发的大重构，必须先有 approved 提案；本提案即其载体 |
+| 其余红线 R-A ~ R-J | 否 | 不复制脚手架规则、不在 client 跑子进程、不引依赖、不静默写盘、不堆入口、不双套校验、不绕过闸门、不 kill DSH |
+
+## 4. 实现路径调研（已选 A）
+
+| 路径 | 做法 / 关键位置 | 改动面 | 代价与风险 | 结论 |
+|---|---|---|---|---|
+| **A（推荐，已选）** | 双轴模型：新增 `model/sketch-elements.js` 注册表（11 原语 + 变体 + role 映射）；`type`/`variant` 进契约与校验；渲染改为「按 `type` 分发 + 变体表」；`layout` 补 `justify/align/gap/fill`；调色板 / 检查器 / 帮助 / 图层树全部从注册表派生；旧 role 读时归一化（附录 A），保存写规范形状；`ui-sketch/v1` 格式标识不变 | client `sketches` 能力 + 技能文档 + 探针 + 文档；host 零改动 | 中：契约、渲染、检查器、帮助、探针一次改到位；旧文档归一化后可能出现轻微视觉漂移；需要用「旧示例 0 error + 探针 + 实机走查」兜住 | **选它**：既解决 P1/P2/P4，也补 P3；一次性把「组件数」与「布局表达力」两个问题收敛到同一个模型 |
+| B 只改 UI | 调色板折叠 / 中文名 / 搜索 / 最近使用，检查器 role 下拉分组；模型与渲染不动 | 只动 `sketch-palette.js` / `sketch-inspector.js` / `sketch-help.js` | 低：1 个版本可上 | 治标：仍 51 个 role、7 处同步、`place` 死字段、填充语义重叠；用户说的「太繁杂」只缓解一半，故不选 |
+| C 全面 v2 | 废弃 `role` 词表，纯 SwiftUI 原语重写文档；技能 / 示例 / 探针全量迁移 | 契约 + 渲染 + 技能 + 示例 + 文档全部重写 | 高：破坏 AI 已写文档与既有示例，且丢失「给 AI 的意图粒度」；需要一次大迁移与长兼容期 | 不选：收益与 A 接近，代价与风险远高；「语义标签」恰恰是示意图相对截图的价值 |
+| D A+B 组合 | 先 B 再 A | 同 A | 中 | 若想分两次发布可选；当前用户已按 A 选路，直接按 A 分三段实施 |
+
+### 4.1 SwiftUI 调研对照（映射依据）
+
+| SwiftUI | 语义（父提议尺寸 → 子返回尺寸） | 本模型映射 |
+|---|---|---|
+| `VStack` / `HStack` / `ZStack` | 纵 / 横 / 层叠容器，参数 `alignment` + `spacing` | 原语 `vstack` / `hstack` / `zstack`；`gap` = `spacing`，`justify` + `align` = 容器分配与摆位 |
+| `Spacer(minLength:)` | 一个**无内容的弹性兄弟**吃剩余空间，把相邻视图推开；元素自身不变 | 原语 `spacer`（显式插入），或容器 `justify: between`（无需节点） |
+| `.frame(maxWidth: .infinity)` | 元素**自己的框变贪婪**，真的吃掉父提议；内容按 `alignment` 摆 | 元素 `fill: main / cross / both` |
+| `layoutPriority` | 空间不足时谁先缩，是分配顺序、不创造空间 | 不映射（示意图不做空间争抢） |
+| `fixedSize` / 容器 `alignment` | 保持理想尺寸 / 剩余空间里靠哪边 | 默认 `fill: none`；容器 `align` |
+| `Group` | 只做逻辑分组、不参与布局 | 用 `role` 语义标签表达，不生成容器 |
+| `Grid` / `Section` / `Divider` | 二维网格 / 分组 / 分隔 | `Divider` 直接映射；`Grid` 二期；`Section` 用 `vstack` + `role` |
+| 语义字号（`.largeTitle/.body/.caption`） | 字号是语义角色，不是数值 | `text.variant` = `title / body / caption / code / link / badge / stat` |
+| 语义色（`.primary/.secondary/.tint`） | 颜色是角色，不是 hex | 沿用 `emphasis` + `doc.style.accent`，不新增色值 |
+| `modifier` 链 | 每个 modifier 包一层新 View，能力正交、组合爆炸靠组合解决 | 注册表：原语 × 变体 × 布局意图，不为组合起类型名 |
+| `GeometryReader` / `offset` / `alignmentGuide` / `Lazy*` / `ViewThatFits` / `AnyLayout` | 读坐标、画偏移、自定义对齐、按需创建、响应式降级、运行时换布局 | 不映射（像素禁令 / 示意图不做布局引擎） |
+
+出处：`developer.apple.com/documentation/swiftui/` 下 [Spacer](https://developer.apple.com/documentation/swiftui/spacer)、[VStack](https://developer.apple.com/documentation/swiftui/vstack)、[HStack](https://developer.apple.com/documentation/swiftui/hstack)、[ZStack](https://developer.apple.com/documentation/swiftui/zstack)、[frame(width:height:alignment:)](https://developer.apple.com/documentation/swiftui/view/frame%28width%3Aheight%3Aalignment%3A%29)、[frame(minWidth…maxWidth…)](https://developer.apple.com/documentation/swiftui/view/frame%28minwidth%3Amaxwidth%3Aminheight%3Amaxheight%3Aalignment%3A%29)、[Group](https://developer.apple.com/documentation/swiftui/group)、[Grid](https://developer.apple.com/documentation/swiftui/grid)。
+
+**关键结论（写进契约文档时保留）**：SwiftUI 没有 `flex-grow` 数值、也没有百分比宽度，多个贪婪兄弟无法按权重分配；所以示意图只给**档位**（`fill` / `gap` / `size`），不给数值。
+
+## 5. 改动清单
+
+| 文件 | 改动 |
+|---|---|
+| `src/client/capabilities/sketches/model/sketch-elements.js`（**新增**） | 原语注册表：`type` / 中文名 / 分组 / 图标 / 变体表 / `canContain` / 默认文案 / 检查器字段 / 渲染函数引用 / 帮助文案 / 旧 role 映射 |
+| `src/client/capabilities/sketches/model/sketch-contract.js` | `type` / `variant` 校验；`layout` 新字段（`justify/align/gap/fill`）；旧文档归一化（缺 `type` 时按附录 A + `flow` 推导，`align` 旧值 → `justify`，`xl`/`grow` → `fill`，`place` 丢弃）；压缩树输出新形状；`SKETCH_ROLES` 保留为语义标签词表 |
+| `src/client/capabilities/sketches/model/projection.js` | `stack` / `gap` / `justify` / `align` / `fill` → flex 样式；`size` 收敛到 `xs..lg|fit`；`place` 投影删除 |
+| `src/client/capabilities/sketches/model/sketch-edit.js` | `sketchCanContain` 改读注册表；插入默认元素由注册表给 `type`/`variant`/`label`/`hint` |
+| `src/client/capabilities/sketches/view/sketch-canvas.js` | 渲染分发从 38 支 role `switch` 改为「按 `type` 分发 + 变体表」；选中 / hover 角标（原语 + 变体 + role + `hint` 首行）；容器虚线框 |
+| `src/client/capabilities/sketches/view/sketch-palette.js` | 11 个原语 chip + 折叠「常用组合」预设；拖拽 / 单击兜底行为不变 |
+| `src/client/capabilities/sketches/view/sketch-inspector.js` | 顶部「原语 · 变体 · 用途（role）」；字段按注册表过滤 + 高级字段折叠；`place` 移除；`size` 选项收敛 |
+| `src/client/capabilities/sketches/view/sketch-help.js` | 由注册表生成（分组从 7 → 3：布局 / 内容 / 交互），不再手写 51 行 |
+| `src/client/capabilities/sketches/view/theme.js` | 脸部样式按原语 + 变体重整（容器 / 内容 / 控件 / 数据 / 占位五类），删除按 role 的 38 类 |
+| `src/client/capabilities/sketches/viewmodel/use-sketch-editor.js` | 布局字段写入（`setAlign` → `setJustify` / `setAlign` / `setGap` / `setFill`）；插入元素走注册表默认值 |
+| `src/client/capabilities/sketches/view/sketch-panel.js` | 图层树中文类型名（若有）；帮助入口文案不变 |
+| `scripts/build-client.mjs` | `SOURCES` 登记新文件（顺序在契约之前） |
+| `scripts/probe-client.mjs` | 新增断言：11 原语注册表 / 旧示例归一化 / 未知 type 降级 / `fill` 投影 / 预设插入 / 检查器字段过滤 / 帮助派生 |
+| `src/assets/skills/project-sketch/references/format.md` + `.agents/skills/project-sketch/` 副本 | 按新契约重写「元素」一节（原语 / 变体 / 布局意图 / 兼容口径） |
+| `docs/sketches.md` | §2.2 元素、§4 手势表、§5 词表（51 role → 语义标签 + 11 原语）同步 |
+| `docs/roadmap.md` | R-40 状态从「已选路」推进到「已完成」 |
+| `README.md` | 版本历史（实现段） |
+
+**host 零改动**：`src/host/capabilities/sketches/**` 不碰；`lib/client.js` 随源码重新拼装。
+
+## 6. 行为变化
+
+**用户可见**
+
+- 调色板：51 个英文 chip → 11 个原语（HStack / VStack / ZStack / Spacer / Text / Icon / Image / Control / Data / Block / Divider）+ 折叠的「常用组合」（如按钮组、表单行、卡片、空态）。
+- 检查器：顶部显示「原语 · 变体 · 用途」，只显示该原语相关字段；`place` 字段消失；`size` 少两个档位（`xl`/`grow` 由 `fill` 表达）。
+- 画布：选中 / hover 出现原语角标 + `hint` 首行；容器用虚线框；元素仍不出现像素坐标。
+- 布局：能表达「撑满剩余空间」（`fill`）、「一组贴两端」（`justify:between`）、「显式空白」（`spacer`）、交叉轴对齐（`align`）、间距档位（`gap`）。
+- 帮助弹窗：从 51 行表格变为按原语 + 变体的三层说明（部件少、每条更短）。
+
+**AI 可见（契约）**
+
+- 元素新增 `type`（必填，新写入）+ `variant`（可选）；`role` 保留为语义标签（受控词表不变）。
+- `layout` 新增 `justify` / `align`（语义改为交叉轴）/ `gap` / `fill`；`flow` 与 `place` 不再写入；压缩树行格式随之变化。
+- 旧文档仍可被 AI 照读：缺 `type` 时按附录 A 归一化；保存后文件变为规范形状（diff 可见）。
+
+**数据**
+
+- 保存仍是「用户点保存才写盘」，`baseDigest` / 409 `SKETCH_STALE` / 上限 / 符号链接拒绝全部不变（INV-5 / D40）。
+- 旧文档保存后：补 `type`/`variant`、清理 `flow`/`place`、`size` 收敛；未识别字段原样保留。
+
+**明确无变化**
+
+- 六型画面、`style` 锚点、`data` / `states` / `actions` 语义、预览动作、导出 JSON / 压缩树、错误码。
+
+## 7. 风险与回滚
+
+| 风险 | 影响 | 回滚方式 |
+|---|---|---|
+| 旧 role 归一化后视觉漂移（如 `nav-item` 从行样式变纯文本） | 旧草图打开后「看起来不一样」 | 附录 A 逐条对齐 + 实机对旧示例走查；漂移不可接受的原语补变体；真出问题按 commit 回滚 |
+| 旧文档被保存成新形状后 diff 很大 | 用户 / AI 看到大段变化，误以为内容被改 | 保存前在差异面板如实展示；归一化只动布局/类型字段，不动文案与层级 |
+| 探针大面积重写导致回归 | 闸门红或断言失真 | 分三段提交（契约 → 渲染/UI → 文档/技能），每段 `pnpm check` |
+| 技能文档与契约漂移（技能是项目内副本） | 项目内 AI 按旧口径写文档 | 同一变更同步 `references/format.md` 与本仓副本；实现段把「旧 role 自动归一化」写进技能，降低对旧口径的依赖 |
+| `role` 与 `type` 双轨长期存在 | 认知负担回升 | 二期把 `role` 收缩为「可推导标签」：默认由 `type`+`variant` 推导，只在需要精确语义时手写 |
+| 旧版本插件读新文档 | 老 GUI 打开新草图 | 未知字段被旧校验忽略（旧校验不做 additionalProperties 拒绝）、`role` 仍在 → 旧版本仍能渲染；本次不删 `role` 即为此 |
+
+**回滚**：实现按段提交，任一段出问题 `git revert` 对应 commit；文档归一化是「读时兼容」，回滚后新字段被旧代码忽略，不产生不可读文件。
+
+## 8. 验证
+
+**自动化（`pnpm check`，全绿为通过）**
+
+1. `node scripts/build-client.mjs --check`：产物与源码一致（新增文件已登记 `SOURCES`）。
+2. `node scripts/probe-client.mjs`，至少覆盖：
+   - 注册表 11 原语、变体表、`canContain`、默认文案齐全；
+   - 旧示例 `.vibe-studio/sketch/vibe-studio-workbench.json` 归一化后 `validateSketch` 0 error（warning 允许）；
+   - 每个旧 role 都能映射到 `type`/`variant`（附录 A 全覆盖，无未命中）；
+   - 未知 `type` → 占位渲染 + warning，不抛错、不丢字段；
+   - `fill: main/cross/both` 与 `justify/align/gap` 的投影样式正确；
+   - 调色板只出 11 个原语 + 预设；检查器只挂该原语字段；帮助条目与注册表一一对应。
+3. `node scripts/check-docs.mjs`、`node scripts/build-modules.mjs --check`：文档配对 / 索引 / 链接 / 状态一致 / 台账全覆盖（`sketch-elements.js` 必须在台账登记）。
+4. `node --check lib/client.js`。
+
+**手动（需重启该 profile 的 GUI）**
+
+1. 打开工作台 →「界面示意图」→ 打开 `vibe-studio-workbench`：旧草图应正常打开，问题面板 0 error（允许 warning），画布结构与改前基本一致（漂移项记录在实施记录）。
+2. 调色板只看到 11 个原语 + 预设；拖 `Spacer` 到两个按钮之间，保存后 JSON 出现 `spacer` 元素，无坐标 / 像素。
+3. 选中 Text：检查器只有文案 / 样式 / 布局字段，不出现 `data`；选中 Data：只出现数据形状字段。
+4. 把某元素 `fill` 设为 `main`：画布上该元素撑满主轴剩余空间；改容器 `justify: between`：子元素贴两端。
+5. 帮助弹窗分层显示原语与变体，条数与注册表一致。
+6. 保存 → 差异面板显示新形状；「检查更新」与 409 `SKETCH_STALE` 行为不变。
+
+**验收标准**：以上 1~6 全部通过；`pnpm check` 全绿；旧示例归一化 0 error；注册表新增一个「实验原语」只需改 1 个文件 + 1 条探针（用最小改动验证可扩展性，验证后删除）。
+
+## 9. 需要你拍板
+
+- [x] **选哪条实现路径**：已选 **A**（2026-11-10 用户「A」）。
+- [ ] **兼容策略**：`ui-sketch/v1` 不升版本，旧文档读时归一化、保存写规范形状（推荐）；备选：升 `ui-sketch/v1.1` 并区分读写口径。
+- [ ] **首版原语清单**：HStack / VStack / ZStack / Spacer / Text / Icon / Image / Control / Data / Block / Divider（11 个，推荐）；`Grid` 二期。
+- [ ] **填充字段形状**：`fill: none|main|cross|both`（推荐，按父容器轴向表达）vs 拆 `width/height: hug|fill`（更贴 SwiftUI，但字段翻倍）。
+- [ ] **识别方案**：图层树中文名 + 选中角标 + `hint` 浮层（推荐，画布保持干净）vs 画布常驻类型标签。
+- [ ] **`place` 字段**：退役（推荐，当前是死字段）vs 保留为纯注释。
+- [ ] **语义标签词表**：先保留 51 项映射（推荐，AI 与旧文档零感知），二期再收缩；或本次直接收缩到 ~20 项（省认知、但要改旧文档与技能）。
+- [ ] **实施方式**：直接改 client 并按探针 + 实机验收（推荐）vs 先做 A1 式 standalone 原型验手感再落。
+- [ ] **发布**：一段（一个版本）vs 三段（契约 → 渲染/UI → 文档/技能，每段可独立验收）。
+
+## 10. 实施记录
+
+（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+
+## 附录 A：旧 role → 原语 / 变体映射（草案，实现时以注册表为准）
+
+| 组 | 旧 role | `type` | `variant` | 备注 |
+|---|---|---|---|---|
+| layout | `frame` | `vstack` | — | 画面根 / 分组；`role` 保留 `frame` |
+| layout | `sidebar` | `vstack` | — | 侧栏区域；宽度用 `size` / `fill` |
+| layout | `main` | `vstack` | — | 主区 |
+| layout | `header` | `hstack` | — | 页头 |
+| layout | `footer` | `hstack` | — | 页脚 |
+| layout | `toolbar` | `hstack` | — | 一排操作 |
+| layout | `section` | `vstack` | — | 带小标题的区块 |
+| layout | `divider` | `divider` | — | 分隔线 |
+| nav | `nav` | `vstack` | — | 装导航项的容器 |
+| nav | `nav-item` | `text` | `body` | 旧文档无子元素；`selected` 保留 |
+| nav | `tabs` | `hstack` | — | 页签容器 |
+| nav | `tab` | `text` | `caption` | `selected` 保留 |
+| nav | `breadcrumb` | `text` | `caption` | 一行路径文字 |
+| text | `heading` | `text` | `title` | |
+| text | `text` | `text` | `body` | |
+| text | `caption` | `text` | `caption` | |
+| text | `code` | `text` | `code` | 等宽 |
+| text | `link` | `text` | `link` | |
+| text | `icon` | `icon` | — | `label` 是字形 / 图标名 |
+| text | `badge` | `text` | `badge` | 数字 / 状态小标签 |
+| text | `avatar` | `image` | `avatar` | 圆形占位 |
+| text | `stat` | `text` | `stat` | 关键数字 + 说明 |
+| text | `progress` | `block` | `progress` | 进度条占位 |
+| text | `image` | `image` | `image` | 图片占位 |
+| data | `list` | `data` | — | `data.kind: list` |
+| data | `table` | `data` | — | `data.kind: table` |
+| data | `card` | `vstack` | — | 旧文档无子元素时渲染为占位容器；`role` 保留 `card` |
+| data | `cards` | `hstack` | — | 卡片组容器（二期可换 `grid`） |
+| data | `tree` | `data` | — | `data.kind: tree` |
+| data | `kv` | `data` | — | `data.kind: kv` |
+| data | `chart` | `data` | — | `data.kind: chart` |
+| form | `form` | `vstack` | — | 字段容器 |
+| form | `field` | `text` | `caption` | 纯标签；组合「标签 + 控件」走预设 |
+| form | `input` | `control` | `input` | |
+| form | `textarea` | `control` | `textarea` | |
+| form | `select` | `control` | `select` | |
+| form | `checkbox` | `control` | `checkbox` | |
+| form | `radio` | `control` | `radio` | |
+| form | `switch` | `control` | `switch` | |
+| form | `search` | `control` | `search` | |
+| form | `slider` | `control` | `slider` | |
+| action | `button` | `control` | `button` | |
+| action | `icon-button` | `control` | `icon-button` | |
+| action | `menu` | `vstack` | — | 菜单容器 |
+| action | `menu-item` | `text` | `body` | `role` 保留 `menu-item` |
+| action | `dropdown` | `control` | `dropdown` | |
+| feedback | `empty-state` | `block` | `empty` | 空态说明（`label` + `hint`） |
+| feedback | `alert` | `block` | `alert` | 警示 / 说明条 |
+| feedback | `toast` | `block` | `toast` | 轻提示 |
+| feedback | `tooltip` | `block` | `toast` | 复用 toast 视觉；`role` 保留 `tooltip` |
+| feedback | `skeleton` | `block` | `skeleton` | 骨架占位 |
+
+## 附录 B：新契约形状（示例，非最终字段名）
+
+```jsonc
+{
+  "id": "btn-save",
+  "type": "control",          // 11 原语之一
+  "variant": "button",        // 原语内变体；缺省按注册表默认
+  "role": "button",           // 语义标签（受控词表，保留）
+  "label": "保存",
+  "hint": "点一下写盘并退出编辑",
+  "emphasis": "primary",
+  "layout": {
+    "size": "fit",            // xs|sm|md|lg|fit（xl/grow 退役）
+    "fill": "none"            // none|main|cross|both（元素自身诉求）
+  },
+  "actions": [{ "trigger": "click", "do": "close", "target": "workbench" }]
+}
+```
+
+```jsonc
+// 容器：布局意图长在容器自己身上
+{
+  "id": "row-actions",
+  "type": "hstack",
+  "role": "toolbar",
+  "label": "",
+  "hint": "页头右侧的一排操作",
+  "layout": {
+    "gap": "sm",              // none|xs|sm|md|lg
+    "justify": "between",     // start|center|end|between|around（主轴）
+    "align": "center",        // start|center|end|stretch（交叉轴）
+    "fill": "main"
+  },
+  "children": [ /* … */ ]
+}
+```
+
+**归一化规则（实现口径）**
+
+1. 元素有 `type` → 新形状，原样校验；无 `type` → 按附录 A 推导 `type`/`variant`。
+2. 旧 `layout.flow` → 容器 `type`（`row` → `hstack`，`column` → `vstack`）；旧 `align` → 新 `justify`；旧 `size: xl` → `fill: both`，`size: grow` → `fill: main`，`fit` 保留；`place` 丢弃。
+3. 新旧字段同时出现时以 `type` 为准（新形状），旧字段仅作兜底。
+4. 未知 `type` / 未知 `variant` → 保留字段、占位渲染、warning，不阻断保存。
