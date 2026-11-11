@@ -1693,7 +1693,8 @@
       "whenToUse": "要改界面示意图的页面外观 / 顶栏（切换器 + 四个动作 + 「⋯」菜单）/ 左栏三页签 / 拖拽手感 / 检查器字段（type/variant/role/layout）/ 预览弹层 / 问题面板 / 帮助弹窗时",
       "entry": "src/client/capabilities/sketches/view/sketch-panel.js",
       "owns": [
-        "src/client/capabilities/sketches/view/*.js"
+        "src/client/capabilities/sketches/view/*.js",
+        "src/client/capabilities/sketches/view/theme/*.js"
       ],
       "exports": [
         "SketchPanel",
@@ -1713,7 +1714,7 @@
         "theme-tokens",
         "ui-components"
       ],
-      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none；帮助弹窗由原语注册表派生（12 原语 + 24 语义标签），不复制规则",
+      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none；帮助弹窗由原语注册表派生（12 原语 + 24 语义标签），不复制规则；v0.42.0 起按职责拆文件（canvas / faces / screens / drag · inspector fields / element / screen · panel catalog / topbar / chrome · theme 五段），拆分不改样式串与投影结果",
       "constraints": [
         "INV-4",
         "D22",
@@ -1734,7 +1735,7 @@
         "草图切换",
         "画布缩放"
       ],
-      "updatedIn": "0.37.0"
+      "updatedIn": "0.42.0"
     },
     {
       "id": "sketches-client-pages",
