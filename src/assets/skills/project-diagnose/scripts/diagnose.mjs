@@ -563,8 +563,8 @@ function checkFileLayer(root, top) {
 /**
  * 文档事实对账的扫描范围：
  * - `README.md`（**去掉「版本历史」段**：带版本号 / 日期的记录是当时的快照，不参与退役）
- * - `AGENTS.md`、`docs/*.md`（`docs/changes/**` 与 `docs/roadmap.md` 是历史 / 账本，只在行内没有 `R-\d` 时看；
- *   账本行的数字是快照）
+ * - `AGENTS.md`、`docs/*.md`（`docs/changes/**` 是历史；需求账本有两份——活文档 `docs/roadmap.md`
+ *   与历史快照 `docs/roadmap-archive.md`——账本行里的数字是快照，快照文档整份跳过）
  * - `src/assets/skills/` 下的 md（事实源；`.agents/skills/` 是副本，不重复扫）
  */
 function docTargets(root) {
@@ -655,11 +655,16 @@ function countTags(root) {
 }
 
 
+/** 已交付的 R 号：活跃账本 + 历史快照两份都要读（只读活跃账本会漏掉搬进存档的老需求）。 */
+const ROADMAP_LEDGERS = ['docs/roadmap.md', 'docs/roadmap-archive.md']
+
 function roadmapDoneIds(root) {
-  const text = readText(root, 'docs/roadmap.md')
-  if (text === null) return new Set()
   const done = new Set()
-  for (const match of matchAll(text, /R-(\d+)[^\n]*✅/g)) done.add(match[1])
+  for (const rel of ROADMAP_LEDGERS) {
+    const text = readText(root, rel)
+    if (text === null) continue
+    for (const match of matchAll(text, /R-(\d+)[^\n]*✅/g)) done.add(match[1])
+  }
   return done
 }
 
@@ -693,8 +698,8 @@ function checkDocClaim(root) {
       const line = lineOf(live, index)
       return mask[line - 1] === true
     }
-    // 账本是快照（roadmap 只看头部版本号；需求状态行里的数字不参与对账）
-    const ledgerDoc = rel === 'docs/roadmap.md'
+    // 账本是快照（只看头部版本号；需求状态行里的数字不参与对账）
+    const ledgerDoc = ROADMAP_LEDGERS.includes(rel)
     if (recordDoc) continue
 
     // (a) 格式版本
@@ -780,7 +785,7 @@ function checkDocClaim(root) {
   // (e) 状态词滞后：文档说「待提案 / 未立项」，但同一文件引用的 R 号在 roadmap 已 ✅
   const doneIds = roadmapDoneIds(root)
   for (const rel of targets) {
-    if (rel === 'docs/roadmap.md') continue
+    if (ROADMAP_LEDGERS.includes(rel)) continue
     const text = readText(root, rel)
     if (text === null) continue
     const live = rel === 'README.md' ? liveText(text) : text

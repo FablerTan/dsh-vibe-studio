@@ -37,7 +37,7 @@ whenToUse: 功能代码已写完、准备验证与提交时；改了 host / clie
 ## 3. 第 2 步 · 跑闸门
 
 ```bash
-pnpm check        # 拼装 + 语法 + host 探针 + client 探针 + 文档配对 / 索引 / 链接 / 版本一致
+pnpm check        # 拼装 + 语法 + host / client 探针 + 文档闸门（配对 / 索引 / 链接 / 版本 / 体量棘轮 / 技能副本…）
 ```
 
 定位与结构抽查（报红 / 有输出 = 必须修）：
@@ -50,8 +50,11 @@ grep -rn "react" src/client/capabilities/*/model/   # 应为空：Model 不碰 R
 ls src/host                                         # 只应有 kernel/ capabilities/
 ```
 
+文档闸门的完整判据在 `scripts/check-docs.mjs` 头部注释（**含活文档体量棘轮、技能副本逐字节一致**），
+文档里不抄第二份；超体量预算 = 该把历史段落搬进 `docs/roadmap-archive.md` / README 版本历史 / 提案正文。
+
 **`--allow` 的边界**：只豁免"源码改了但没碰文档"这一类配对错误，且必须在 commit message 写明理由；
-索引覆盖 / 链接悬空 / 版本不一致**不接受豁免**。用 `--allow` 绕过结构性错误 = 未完成。
+索引覆盖 / 链接悬空 / 版本不一致 / 体量棘轮 / 技能副本漂移**不接受豁免**。用 `--allow` 绕过结构性错误 = 未完成。
 
 ## 4. 第 3 步 · 提交
 

@@ -34,7 +34,8 @@ whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码
 
 - **不复制脚手架规则**（INV-1）：字段校验、id 推导、ASCII 描述、版本一致性都以本插件（`src/assets/` + `src/host/model/`）为单一实现源。
 - **不自行 kill / 重启 DSH**（R-J）：需要重启才能验证的事，只写进交付说明，交用户执行。
-- **不把需求状态写进 README**（D9）：需求状态只进 [docs/roadmap.md](../../../docs/roadmap.md)，提案状态只进
+- **不把需求状态写进 README**（D9）：需求状态只进 [docs/roadmap.md](../../../docs/roadmap.md)（活）与
+  [roadmap-archive.md](../../../docs/roadmap-archive.md)（存档），提案状态只进
   [docs/changes/README.md](../../../docs/changes/README.md) 与提案 frontmatter。
 
 **用户在本模式下要求「直接实现」时**：不照做。先说明边界，给出两条出路——
@@ -70,7 +71,7 @@ whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码
 | 产出 | 位置 | 要求 |
 |---|---|---|
 | 讨论记录 / 调研笔记 | `docs/<kebab-case>.md` | 一文档一主题；同变更登记 [docs/README.md](../../../docs/README.md) 索引与根 README「文档索引」 |
-| 新需求 | [docs/roadmap.md](../../../docs/roadmap.md) | 登记 `R-<n>`，编号连续、不删旧行；状态只写在该文件 |
+| 新需求 | [docs/roadmap.md](../../../docs/roadmap.md) | 登记 `R-<n>`，编号连续、不删号；状态只写在该文件（已完成行随「最近六项」窗口移入 [roadmap-archive.md](../../../docs/roadmap-archive.md)） |
 | 会改运行行为的方案 | `docs/changes/NNNN-<slug>.md` | 按 [template.md](../../../docs/changes/template.md)：≥ 2 条路径、约束自检、验证、回滚；并在 changes 索引登记 |
 | 版本 / 结构说明 | README / docs 对应文件 | 行为、交互、schema、版本号、装配面变化才需同步版本历史；纯文档修正一般不动版本号，新增技能 / 目录 / 工程约定按项目惯例记一条 |
 

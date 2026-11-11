@@ -37,7 +37,8 @@ whenToUse: 用户说「体检 / 诊断 / 结构乱不乱 / 文档准不准 / 耦
 
 1. `AGENTS.md`：硬规则、目录约定、验收命令；
 2. `docs/README.md`：文档索引（决定下面哪几份真的存在）；
-3. `docs/roadmap.md` 前 60 行 + 需求池：哪些已落地、哪些未开工（状态词过期是常见腐化）；
+3. `docs/roadmap.md`：§1 当前阶段 + §2 活跃窗口 + §3 未开工（哪些已落地、哪些没开工；
+   **已交付的老需求在 `docs/roadmap-archive.md`，只在需要回查某条 `R-<n>` 时翻**——状态词过期是常见腐化）；
 4. `docs/mainline.md`：不变量（INV）与已拍板决策（D）；
 5. `docs/structure.md`：目录 / 分层 / 依赖方向（诊断结构时以它为准）；
 6. `docs/changes/`：最近 `approved` / `done` 的提案（有没有落了代码没回写文档的）。
