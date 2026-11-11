@@ -2,7 +2,7 @@
   "format": "ui-sketch/v3",
   "name": "sketch-1",
   "title": "UI/UX 工作台 · 示意图编辑器改版",
-  "entry": "main-window",
+  "entry": "dsh-sidebar",
   "style": {
     "density": "comfortable",
     "radius": "soft",
@@ -14,11 +14,85 @@
   },
   "screens": [
     {
+      "id": "dsh-sidebar",
+      "type": "panel",
+      "title": "DSH 左栏",
+      "size": "sm",
+      "intent": "插件在 DSH 左栏的门牌：一个面板一个入口，UI/UX 与工作台 / 任务并列；点 UI/UX 直接进示意图编辑器。",
+      "root": {
+        "id": "sidebar-root",
+        "type": "vstack",
+        "role": "nav",
+        "label": "",
+        "hint": "DSH 左栏：插件入口竖排，当前是 UI/UX",
+        "layout": {
+          "gap": "xs"
+        },
+        "children": [
+          {
+            "id": "sidebar-caption",
+            "type": "text",
+            "variant": "caption",
+            "role": "caption",
+            "label": "插件面板",
+            "hint": "左栏门牌：一个面板一个入口，本插件现在有三个"
+          },
+          {
+            "id": "entry-workbench",
+            "type": "control",
+            "variant": "button",
+            "role": "menu-item",
+            "label": "工作台",
+            "hint": "项目看板 / 创建 / 纳管 / 项目工作台：管项目本身"
+          },
+          {
+            "id": "entry-tasks",
+            "type": "control",
+            "variant": "button",
+            "role": "menu-item",
+            "label": "任务",
+            "hint": "任务看板：派单 / 复核 / 会话回流"
+          },
+          {
+            "id": "entry-ux",
+            "type": "control",
+            "variant": "button",
+            "role": "menu-item",
+            "label": "UI/UX",
+            "selected": true,
+            "hint": "当前入口：原来的「工作台 → 项目工作台 → 界面示意图」两级入口搬到这里，点一下直接进编辑器",
+            "actions": [
+              {
+                "trigger": "click",
+                "do": "open",
+                "target": "main-window",
+                "note": "打开 UI/UX 面板"
+              }
+            ]
+          },
+          {
+            "id": "sidebar-divider",
+            "type": "divider",
+            "label": "",
+            "hint": "分隔：上面是入口，下面是这个入口自己的内容（这里没有）"
+          },
+          {
+            "id": "sidebar-foot",
+            "type": "text",
+            "variant": "caption",
+            "role": "caption",
+            "label": "入口管「在哪个面板」，选中器管「看哪个项目的哪份草图」",
+            "hint": "两块职责分开：左栏换面板，面板内换项目 / 换草图"
+          }
+        ]
+      }
+    },
+    {
       "id": "main-window",
       "type": "window",
       "title": "主窗口",
-      "size": "xl",
-      "intent": "一屏看完编辑器：顶栏换草稿与整页操作，左栏三个页签，中间画布，右栏以 hint 为主入口的检查器。",
+      "size": "lg",
+      "intent": "一屏看完编辑器：顶栏选中器换项目 / 换草图，左栏三个页签，中间画布，右栏以 hint 为主入口的检查器。入口是 DSH 左栏的「UI/UX」。",
       "root": {
         "id": "root",
         "type": "vstack",
@@ -47,7 +121,7 @@
                 "variant": "dropdown",
                 "role": "button",
                 "label": "dsh-vibe-studio · 主窗口",
-                "hint": "当前项目 · 当前示意图：点开下拉能直接换本项目其他草图，不必退回清单页再进一次",
+                "hint": "当前项目 · 当前示意图：点开下拉能直接换其他草图，不必退回清单页再进一次；下拉上半还能换项目，打开即重读清单",
                 "actions": [
                   {
                     "trigger": "click",
@@ -738,24 +812,55 @@
       "size": "sm",
       "anchor": "main-window/sketch-switcher",
       "placement": "bottom-start",
-      "intent": "顶栏切换器的下拉：在本项目的示意图之间直接换，或新建一份，不用退回清单。",
+      "intent": "顶栏切换器的下拉：先换项目、再换本项目的草图，或新建一份 / 回清单；打开即重读清单，AI 刚写的草图不用回清单刷新。",
       "root": {
         "id": "menu-root",
         "type": "vstack",
         "role": "menu",
         "label": "",
-        "hint": "下拉菜单：当前项目的其他示意图 + 新建 + 定位文件",
+        "hint": "下拉菜单：项目区 + 本项目草图区 + 新建 / 回清单",
         "layout": {
           "gap": "xs"
         },
         "children": [
+          {
+            "id": "menu-project-caption",
+            "type": "text",
+            "variant": "caption",
+            "role": "caption",
+            "label": "项目",
+            "hint": "第一层：先选项目——示意图文件存在 <项目>/.vibe-studio/sketch/ 下"
+          },
+          {
+            "id": "menu-project-current",
+            "type": "control",
+            "variant": "button",
+            "role": "menu-item",
+            "label": "dsh-vibe-studio · 当前",
+            "selected": true,
+            "hint": "当前项目：下半部分就是这个项目里的草图文件"
+          },
+          {
+            "id": "menu-project-other",
+            "type": "control",
+            "variant": "button",
+            "role": "menu-item",
+            "label": "dsh-all-in-one",
+            "hint": "换项目：切过去会先重读那个项目的草图清单；当前这份未保存会先问一句"
+          },
+          {
+            "id": "menu-divider-projects",
+            "type": "divider",
+            "label": "",
+            "hint": "分隔：项目 / 本项目草图 / 动作"
+          },
           {
             "id": "menu-caption",
             "type": "text",
             "variant": "caption",
             "role": "caption",
             "label": "本项目 · 示意图",
-            "hint": "表明下拉里的都是同一项目下的草图文件"
+            "hint": "第二层：这个项目下已有的草图文件"
           },
           {
             "id": "menu-current",
@@ -786,7 +891,7 @@
             "id": "menu-divider",
             "type": "divider",
             "label": "",
-            "hint": "分隔：上面是已有草图，下面是新建与文件操作"
+            "hint": "分隔：上面是已有草图，下面是新建与回清单"
           },
           {
             "id": "menu-new",
@@ -797,12 +902,12 @@
             "hint": "建一份空白草图，命名后 AI 或你从零画"
           },
           {
-            "id": "menu-reveal",
+            "id": "menu-catalog",
             "type": "control",
             "variant": "button",
             "role": "menu-item",
-            "label": "打开所在文件夹",
-            "hint": "定位 .vibe-studio/sketch/ 并复制目录路径，方便交给 DSH 或编辑器"
+            "label": "全部示意图（回清单）",
+            "hint": "回清单页：新建 / 导入 / 刷新 / 看更新时间都在那里；只是换草图的话不必退回去"
           }
         ]
       }
