@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 38,
-  "updatedAt": "2026-11-11T18:08:45+08:00",
+  "revision": 39,
+  "updatedAt": "2026-11-11T19:29:06+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -175,9 +175,12 @@
         "mountRoutes",
         "sendOk",
         "sendError",
-        "modelError"
+        "modelError",
+        "statusOfCode",
+        "registerErrorStatus",
+        "GENERIC_STATUS_BY_CODE"
       ],
-      "guard": "异常一律走 { ok:false, error:{ code, message, detail? } }；kernel 不 import 任何 capabilities/**",
+      "guard": "异常一律走 { ok:false, error:{ code, message, detail? } }；kernel 不 import 任何 capabilities/**；v0.39.0 起 kernel 不再持有能力专属错误码（通用码 + 能力 registerErrorStatus 自述 + 未注册 500 兜底）",
       "constraints": [
         "INV-3",
         "INV-7",
@@ -193,7 +196,7 @@
         "别名",
         "挂载"
       ],
-      "updatedIn": "0.15.0"
+      "updatedIn": "0.39.0"
     },
     {
       "id": "projects-controller",
@@ -225,7 +228,7 @@
         "描述符",
         "mcp"
       ],
-      "updatedIn": "0.27.0"
+      "updatedIn": "0.39.0"
     },
     {
       "id": "project-anchor",
@@ -555,7 +558,8 @@
         "handlers",
         "operations",
         "canonical"
-      ]
+      ],
+      "updatedIn": "0.39.0"
     },
     {
       "id": "page-registry",

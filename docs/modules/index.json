@@ -158,7 +158,7 @@
         "src/host/kernel/http.js",
         "src/host/kernel/errors.js"
       ],
-      "guard": "异常一律走 { ok:false, error:{ code, message, detail? } }；kernel 不 import 任何 capabilities/**",
+      "guard": "异常一律走 { ok:false, error:{ code, message, detail? } }；kernel 不 import 任何 capabilities/**；v0.39.0 起 kernel 不再持有能力专属错误码（通用码 + 能力 registerErrorStatus 自述 + 未注册 500 兜底）",
       "constraints": [
         "INV-3",
         "INV-7",
@@ -181,9 +181,12 @@
         "mountRoutes",
         "sendOk",
         "sendError",
-        "modelError"
+        "modelError",
+        "statusOfCode",
+        "registerErrorStatus",
+        "GENERIC_STATUS_BY_CODE"
       ],
-      "updatedIn": "0.15.0"
+      "updatedIn": "0.39.0"
     },
     {
       "id": "projects-controller",
@@ -207,7 +210,7 @@
         "D35",
         "D39"
       ],
-      "updatedIn": "0.27.0",
+      "updatedIn": "0.39.0",
       "keywords": [
         "projects",
         "端点",
@@ -541,7 +544,8 @@
         "handlers",
         "operations",
         "canonical"
-      ]
+      ],
+      "updatedIn": "0.39.0"
     },
     {
       "id": "page-registry",

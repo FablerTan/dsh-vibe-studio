@@ -12,29 +12,19 @@ export const JSON_HEADERS = {
   'cache-control': 'no-store',
 }
 
-/** 稳定错误码 → HTTP 状态码。未知码按 500 兜底。 */
-const STATUS_BY_CODE = {
+/**
+ * 通用错误码 → HTTP 状态码：只含跨能力机制（信封 / 请求体 / job / 会话桥）自己产生的码。
+ * 能力专属码由能力在装配时用 `registerErrorStatus` 自述（R-54 / 提案 0050）——kernel 不写业务词表，
+ * 加能力不再改这里。
+ */
+export const GENERIC_STATUS_BY_CODE = {
   INVALID_INPUT: 400,
   BODY_TOO_LARGE: 413,
   JOB_BUSY: 409,
   JOB_NOT_FOUND: 404,
   NOT_FOUND: 404,
-  NOT_A_PROJECT: 404,
-  TARGET_EXISTS: 409,
-  PLAN_STALE: 409,
   CANCELLED: 409,
-  TEMPLATE_NOT_FOUND: 503,
-  TEMPLATE_INVALID: 500,
-  MANIFEST_INVALID: 409,
-  MANIFEST_UNREADABLE: 500,
   SERVICE_UNAVAILABLE: 503,
-  TASK_REVISION_CONFLICT: 409,
-  STORE_STALE: 409,
-  STORE_UNAVAILABLE: 503,
-  // R-26 任务派单（提案 0020）：前置失败 4xx，会话服务失败 5xx。
-  TASK_PROJECT_REQUIRED: 400,
-  TASK_PROJECT_UNAVAILABLE: 409,
-  TASK_ALREADY_RUNNING: 409,
   SESSION_UNAVAILABLE: 503,
   SESSION_CREATE_FAILED: 502,
   SESSION_PROMPT_FAILED: 502,
@@ -42,8 +32,24 @@ const STATUS_BY_CODE = {
   INTERNAL: 500,
 }
 
+/** 能力自述的「错误码 → 状态码」表（装配时注册；kernel 只负责合并与兜底）。 */
+const capabilityStatusByCode = new Map()
+
+/**
+ * 注册一个能力的错误码表（幂等；非法项跳过）。能力在自己的 index.js 里声明并调用，kernel 不感知语义。
+ * @param {Record<string, number>} codes
+ */
+export function registerErrorStatus(codes) {
+  if (codes === null || typeof codes !== 'object') return
+  for (const [code, status] of Object.entries(codes)) {
+    if (code === '' || !Number.isInteger(status)) continue
+    capabilityStatusByCode.set(code, status)
+  }
+}
+
+/** 错误码 → 状态码：先查能力表，再回通用表；未注册的码 500 兜底。 */
 export function statusOfCode(code) {
-  return STATUS_BY_CODE[code] ?? 500
+  return capabilityStatusByCode.get(code) ?? GENERIC_STATUS_BY_CODE[code] ?? 500
 }
 
 export function asRecord(value) {

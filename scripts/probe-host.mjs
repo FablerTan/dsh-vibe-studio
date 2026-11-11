@@ -23,7 +23,7 @@ import { MANIFEST_FILENAME, readManifest } from '../src/host/capabilities/projec
 import { readProjectModules, scanCoverage } from '../src/host/capabilities/projects/model/modules.js'
 import { assertSafeRelPath, targetRelOf } from '../src/host/capabilities/projects/model/template.js'
 import { isWithin, scanProjects } from '../src/host/capabilities/projects/model/discover.js'
-import { createProjectsCapability } from '../src/host/capabilities/projects/index.js'
+import { PROJECT_ERROR_STATUS, createProjectsCapability } from '../src/host/capabilities/projects/index.js'
 import { installAgentMcp } from '../src/host/capabilities/projects/controller/agent-mcp.js'
 import {
   listGlobalMcpServers,
@@ -38,7 +38,8 @@ import {
 import { BACKLOG_TODO_LIMIT, buildProjectTodos } from '../src/host/capabilities/projects/model/todos.js'
 import { templatesRootOf } from '../src/host/capabilities/projects/model/template.js'
 import { createJobRunner } from '../src/host/kernel/jobs.js'
-import { statusOfCode } from '../src/host/kernel/http.js'
+import { TASK_ERROR_STATUS } from '../src/host/capabilities/tasks/index.js'
+import { GENERIC_STATUS_BY_CODE, statusOfCode } from '../src/host/kernel/http.js'
 
 let passed = 0
 function ok(label) {
@@ -2955,6 +2956,17 @@ console.log('20. 错误码状态表（A3 先行安全网，R-54 / 提案 0050）
   assert.equal(statusOfCode('INVALID_INPUT'), 400)
   assert.equal(statusOfCode('NOT_A_REAL_CODE'), 500)
   ok('能力错误码 → 稳定状态码（解耦前后必须一致）')
+
+  // A1（R-54）：词表已交还给能力自述 —— kernel 通用表不再含任何能力专属码，能力表逐条可解析。
+  const CAPABILITY_CODE = /^(TASK_|STORE_|PLAN_|TEMPLATE_|MANIFEST_|NOT_A_PROJECT$|TARGET_EXISTS$)/
+  for (const code of Object.keys(GENERIC_STATUS_BY_CODE)) {
+    assert.equal(CAPABILITY_CODE.test(code), false, code + ' 属能力词表，不应留在 kernel 通用表')
+  }
+  for (const [code, status] of Object.entries({ ...PROJECT_ERROR_STATUS, ...TASK_ERROR_STATUS })) {
+    assert.equal(GENERIC_STATUS_BY_CODE[code], undefined, code + ' 只应出现在能力自述表里')
+    assert.equal(statusOfCode(code), status, code + ' 由能力注册后应可解析')
+  }
+  ok('kernel 通用表零能力词表；projects / tasks 自述的错误码在装配后可解析（A1）')
 }
 
 console.log('')

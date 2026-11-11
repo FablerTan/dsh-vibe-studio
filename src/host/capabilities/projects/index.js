@@ -7,6 +7,7 @@
  *   - aliases：搬迁前的插件级 URL（/project、/run、/state、/cancel），与 canonical 同一 handler。
  * 能力的 controller / model 全在本目录内，互相只经相对路径引用；跨能力一律经 kernel。
  */
+import { registerErrorStatus } from '../../kernel/http.js'
 import { installAgentMcp } from './controller/agent-mcp.js'
 import { createHandlers } from './controller/handlers.js'
 import { createOperations } from './controller/operations.js'
@@ -14,11 +15,26 @@ import { createOperations } from './controller/operations.js'
 export const CAPABILITY_ID = 'projects'
 
 /**
+ * 本能力的「错误码 → HTTP 状态码」表（R-54 / 提案 0050）：词表随能力走，kernel 只合并与兜底。
+ * 加项目侧错误码只改这里，不再动 kernel。
+ */
+export const PROJECT_ERROR_STATUS = {
+  NOT_A_PROJECT: 404,
+  TARGET_EXISTS: 409,
+  PLAN_STALE: 409,
+  TEMPLATE_NOT_FOUND: 503,
+  TEMPLATE_INVALID: 500,
+  MANIFEST_INVALID: 409,
+  MANIFEST_UNREADABLE: 500,
+}
+
+/**
  * @param {{ routeBase: string, config: any, templatesRoot: string, jobs: any, subprocess?: unknown, recentStore?: unknown, sessionControllerOf?: () => unknown, readTasks?: (query: object) => Promise<any> }} deps
  *   readTasks：任务读面（R-28 项目工作台待办用），由组合根注入；缺省时待办为空（v0.27.0 / R-35）。
  */
 export function createProjectsCapability(deps) {
   const record = deps !== null && typeof deps === 'object' ? deps : {}
+  registerErrorStatus(PROJECT_ERROR_STATUS)
   const routeBase = typeof record.routeBase === 'string' && record.routeBase !== '' ? record.routeBase : '/dsh-vibe-studio'
   const operations = createOperations(record)
   const handlers = createHandlers({ operations })

@@ -12,6 +12,7 @@
  *  - now / timers / intervalMs：可选时钟与定时器注入（探针用，默认真实全局）；
  *  - warn：可选日志钩子；缺 storage 时降级为自建一份默认路径（不 crash boot）。
  */
+import { registerErrorStatus } from '../../kernel/http.js'
 import { createSessionBridge } from '../../kernel/session.js'
 import { createStoragePaths } from '../../kernel/store.js'
 import { createDispatcher } from './controller/dispatcher.js'
@@ -20,6 +21,19 @@ import { createOperations } from './controller/operations.js'
 import { createDispatchTracker } from './controller/tracker.js'
 
 export const CAPABILITY_ID = 'tasks'
+
+/**
+ * 本能力的「错误码 → HTTP 状态码」表（R-54 / 提案 0050）：词表随能力走，kernel 只合并与兜底。
+ * 任务 CRUD / 存储 / 派单的错误码都在这里，加码不再动 kernel。
+ */
+export const TASK_ERROR_STATUS = {
+  TASK_REVISION_CONFLICT: 409,
+  STORE_STALE: 409,
+  STORE_UNAVAILABLE: 503,
+  TASK_PROJECT_REQUIRED: 400,
+  TASK_PROJECT_UNAVAILABLE: 409,
+  TASK_ALREADY_RUNNING: 409,
+}
 
 /** 缺 storage 时的兜底（正常组合根总会传入；这里只保证能力构造不抛到 boot）。 */
 function fallbackStorage() {
@@ -31,6 +45,7 @@ function fallbackStorage() {
  */
 export function createTasksCapability(deps) {
   const record = deps !== null && typeof deps === 'object' ? deps : {}
+  registerErrorStatus(TASK_ERROR_STATUS)
   const storage = record.storage !== undefined && record.storage !== null ? record.storage : fallbackStorage()
   const config = record.config !== null && typeof record.config === 'object' ? record.config : {}
   // R-26：派单共享件（跟踪表 / 运行时暂停状态 / 会话桥）先建，再交给 operations 与调度器。
