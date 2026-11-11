@@ -77,3 +77,18 @@ const PRIORITY_LABELS = {
   high: '高',
   urgent: '紧急',
 }
+
+
+/**
+ * 任务能力的「错误码 → 用户提示」表（R-54 / 提案 0050）：词表随能力走，kernel 只放通用兜底。
+ * 任务 CRUD / 存储 / 派单的错误码都在这里，加码不再动 kernel。
+ */
+const TASK_ERROR_HINTS = {
+  TASK_REVISION_CONFLICT: '该任务已被修改：已自动刷新，请确认最新内容后重试。',
+  STORE_STALE: '任务库刚被写入过：已自动刷新，请重试。',
+  STORE_UNAVAILABLE: '任务库暂时不可读写：检查 DSH 主目录权限后重试。',
+  TASK_PROJECT_REQUIRED: '任务还没有关联项目目录：在抽屉的项目下拉里选一个项目，再点「交给 DSH」。',
+  TASK_PROJECT_UNAVAILABLE: '项目目录不存在或不是目录：检查路径后重试（派单不会创建目录）。',
+  TASK_ALREADY_RUNNING: '该任务已有在跑的派单会话：等它结束（会自动转「待复核」），或先暂停派单。',
+}
+registerErrorHints('tasks', TASK_ERROR_HINTS)

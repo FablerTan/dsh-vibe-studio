@@ -31,3 +31,17 @@ const PROJECTS_PATHS = {
   jobs: '/projects/jobs',
   cancel: '/projects/jobs/cancel',
 }
+
+
+/**
+ * 项目能力的「错误码 → 用户提示」表（R-54 / 提案 0050）：词表随能力走，kernel 只放通用兜底。
+ * 加项目侧错误码只改这里 + host 的 PROJECT_ERROR_STATUS。
+ */
+const PROJECT_ERROR_HINTS = {
+  PLAN_STALE: '目录或模板在预览后发生变化：请重新生成计划再执行。',
+  PLAN_UNAVAILABLE: '目标目录暂时无法生成补齐计划：看上面的警告（常见原因是目录名不是合法 id，或模板缺失）。',
+  TARGET_EXISTS: '目标目录已存在且非空：换一个项目名称，或改用「纳管已有项目」。',
+  NOT_A_PROJECT: '该路径不是目录：请填写项目目录的绝对路径。',
+  TEMPLATE_NOT_FOUND: '宿主暂不可用或模板缺失；请稍后重试，或重新生成计划。',
+}
+registerErrorHints('projects', PROJECT_ERROR_HINTS)

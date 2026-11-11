@@ -50,6 +50,9 @@ import { buildClient } from './build-client.mjs'
 // 跨半身一致性（v0.32.1）：host 的写面信封校验值与 client 契约的 `format` 必须同值，
 // 漂移 = 编辑器每次「保存」都被 host 拒绝（400 SKETCH_INVALID），这里直接断言两个常量相等。
 import { SKETCH_FORMAT as HOST_SKETCH_FORMAT } from '../src/host/capabilities/sketches/model/sketch.js'
+import { PROJECT_ERROR_STATUS } from '../src/host/capabilities/projects/index.js'
+import { TASK_ERROR_STATUS } from '../src/host/capabilities/tasks/index.js'
+import { GENERIC_STATUS_BY_CODE } from '../src/host/kernel/http.js'
 
 const built = buildClient()
 console.log('（产物已与源码对齐：lib/client.js ' + built.bytes + ' 字节）')
@@ -5929,6 +5932,24 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
     assert.ok(hint.includes(needle), code + ' 的用户提示应包含「' + needle + '」，实际：' + hint)
   }
   ok('能力错误码 → 稳定用户提示（解耦前后必须一致）')
+
+  // A3（R-54）：跨半身同值断言 —— client 能力自述的提示码集必须与 host 能力自述的状态码集对得上，
+  // 且任何能力码都不许再出现在 kernel 通用表里。加码只改一侧 → 这里直接红。
+  const snapshot = internals.errorHintsSnapshot()
+  assert.deepEqual(Object.keys(snapshot).sort(), ['projects', 'tasks'], '能力提示表按能力分组注册')
+  // client 独有的合成码（host 不产出）：目标目录无法生成补齐计划时由 ViewModel 造。
+  const CLIENT_ONLY_PROJECT_CODES = ['PLAN_UNAVAILABLE']
+  // host 有状态码、但不需要专门用户提示（走通用兜底）的项目码。
+  const PROJECT_CODES_WITHOUT_HINT = ['TEMPLATE_INVALID', 'MANIFEST_INVALID', 'MANIFEST_UNREADABLE']
+  const clientProjectCodes = Object.keys(snapshot.projects).filter((code) => !CLIENT_ONLY_PROJECT_CODES.includes(code)).sort()
+  const hostProjectCodes = Object.keys(PROJECT_ERROR_STATUS).filter((code) => !PROJECT_CODES_WITHOUT_HINT.includes(code)).sort()
+  assert.deepEqual(clientProjectCodes, hostProjectCodes, 'projects 的 client 提示码集 == host 状态码集（除白名单）')
+  assert.deepEqual(Object.keys(snapshot.tasks).sort(), Object.keys(TASK_ERROR_STATUS).sort(), 'tasks 的 client 提示码集 == host 状态码集')
+  const capabilityCodes = [...Object.keys(snapshot.projects), ...Object.keys(snapshot.tasks)].filter((code) => !CLIENT_ONLY_PROJECT_CODES.includes(code))
+  for (const code of capabilityCodes) {
+    assert.equal(GENERIC_STATUS_BY_CODE[code], undefined, code + ' 属能力词表，不应留在 kernel 通用表')
+  }
+  ok('跨半身同值断言：能力码只在能力自述表里，client 提示码集与 host 状态码集对齐（A3）')
 }
 
 console.log('')

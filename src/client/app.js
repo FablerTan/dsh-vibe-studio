@@ -661,6 +661,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     StudioApiError,
     errorMessageOf,
     errorHintOf,
+    errorHintsSnapshot,
     requestEnvelope,
     normalizePlan,
     planStats,
