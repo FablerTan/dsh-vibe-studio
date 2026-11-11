@@ -1,0 +1,66 @@
+# 需求存档（历史快照）
+
+> 本文件是**历史快照**，不是活文档：只回答「某个已交付需求的编号 / 名称 / 落地版本 / 对应提案是哪份」。
+> 需求**状态**只在 [roadmap.md](roadmap.md)（活跃窗口）与这里（存档区）维护，别处不写。
+> **平时不必读它**——只在「查某个老 `R-<n>` 当初怎么落地的」时来查一行，然后点它链的提案看细节。
+>
+> 读法：`R-<n>` → 落地版本 → 提案号（提案里有路径对比、用户原话与选路记录）。
+> 落地路径、断言条数、实机验收步骤**只在提案 + [README 版本历史](../README.md#版本历史)**，本表不复述。
+
+## 不占 `R` 号的工程底座
+
+这些版本是纪律 / 工具链本身，没有需求编号，只记在 [README 版本历史](../README.md#版本历史)：
+v0.1.0 骨架 · v0.2.0 结构约束 · v0.2.1 文档体系 · v0.3.0 更名 · v0.3.1 计划模式技能 ·
+v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[提案 0051](changes/0051-doc-structure.md)）。
+
+## 已交付需求（R-1 ~ R-49）
+
+| 编号 | 需求 | 落地（版本 · 提案） |
+|---|---|---|
+| R-1 | host 四端点 + 任务运行器（旧数据面） | ⏸ 暂缓 · [0001](changes/0001-host-endpoints-and-job-runner.md) `rejected`（数据面由 0002 取代） |
+| R-2 | 内容资产：DSH 插件模板 | v0.4.0 · [0002](changes/0002-project-anchor-and-scaffold-engine.md) |
+| R-3 | 内容资产：Obsidian 插件模板 + 模板元数据 | v0.8.0 · [0007](changes/0007-multi-template-engine.md) |
+| R-4 | 内容资产：skills catalog（创建 / 纳管多选） | v0.9.0 · [0008](changes/0008-skills-catalog.md) |
+| R-5 | 项目锚点与发现（`vibe-studio.json` 扫描与判定） | v0.4.0 · [0002](changes/0002-project-anchor-and-scaffold-engine.md) |
+| R-6 | 脚手架引擎（渲染 / 计划 / 零覆盖 apply / 幂等 / git / hook） | v0.4.0 · [0002](changes/0002-project-anchor-and-scaffold-engine.md) |
+| R-7 | 数据面（jobs + 端点：发现 / 计划 / 执行 / 状态 / 取消） | v0.4.0 · [0002](changes/0002-project-anchor-and-scaffold-engine.md) |
+| R-8 | 主页看板 + 两个入口 | v0.5.0 · [0003](changes/0003-home-dashboard.md) |
+| R-9 | 创建子页（填表 → 计划预览 → 执行日志） | v0.6.0 · [0004](changes/0004-create-page.md) |
+| R-10 | 纳管子页（扫描 → 差异预览 → 非破坏补齐） | v0.7.0 · [0005](changes/0005-adopt-page.md) |
+| R-11 | 会话交接（独立会话 + 结构化交接 + 客户端跳转） | v0.12.0 · [0013](changes/0013-session-handover.md) |
+| R-12 | 项目详情子页（元信息 + 只读差异预览） | v0.13.0 · [0014](changes/0014-project-detail-page.md) |
+| R-15 | 最近项目回退发现（本机缓存 + `recent` 标记） | v0.7.1 · [0006](changes/0006-recent-projects.md) |
+| R-16 | `projectParent` 配置入口（「插件」页配置卡片） | v0.10.0 · [0009](changes/0009-project-parent-entry.md) |
+| R-17 | 面板 UI 统一为 DSH 风格（设计令牌 + 私有样式表） | v0.11.0 · [0010](changes/0010-dsh-ui-style.md) |
+| R-18 | 主页页标题改为 Vibe Studio | v0.11.1 · [0011](changes/0011-vibe-studio-title.md) |
+| R-19 | 主页副标题改为 vibe coding 项目 | v0.11.2 · [0012](changes/0012-subtitle-vibe-coding.md) |
+| R-20 | 入口合并 + 面板左下角设置占位 | v0.14.0 · [0015](changes/0015-merged-entry-and-settings-placeholder.md) |
+| R-21 | 内核接缝（capability kernel，P0） | v0.15.0 · [0016](changes/0016-capability-kernel-p0.md) |
+| R-22 | 任务看板（第一个新能力） | v0.16.0 · [0017](changes/0017-task-board-p1.md)；布局修正 [0018](changes/0018-task-board-fill-height.md) / 拖拽改状态 [0019](changes/0019-task-drag-and-drop.md) |
+| R-26 | 任务自动派单与复核回流 | v0.17.0 · [0020](changes/0020-task-auto-dispatch.md) |
+| R-27 | 任务独立左栏入口 | v0.18.0 · [0021](changes/0021-task-panel-sidebar.md) |
+| R-28 | 项目工作台（概览 / 待办 / 差异 + 状态库） | v0.19.0 · [0022](changes/0022-project-workspace.md)；单页 [0023](changes/0023-workspace-single-page.md) / 设置页 [0024](changes/0024-settings-page-diff.md) / 技能安装判定 [0029](changes/0029-project-skill-install-state.md) |
+| R-29 | 项目功能台账（B 阶段：项目内台账 + 功能图） | v0.23.0 / v0.23.1 · [0028](changes/0028-project-module-graph.md) |
+| R-30 | 纳管预览与执行同口径（显示名称） | v0.23.8 · [0030](changes/0030-adopt-preview-display-name.md) |
+| R-31 | 内容冲突提示与覆盖授权 | v0.24.0 · [0031](changes/0031-conflict-overwrite.md) |
+| R-33 | 待办快捷录入（绑定当前项目） | v0.25.0 · [0033](changes/0033-todo-quick-add.md) |
+| R-34 | 按项目分配 MCP（会话级可见性过滤） | v0.26.0 · [0034](changes/0034-mcp-management.md) |
+| R-35 | 工作台待办改为任务投影（单一事实源） | v0.27.0 · [0035](changes/0035-todo-task-projection.md) |
+| R-36 | 待办行内动作（改内容 + 转就绪） | v0.28.0 · [0036](changes/0036-workspace-task-actions.md) |
+| R-37 | 界面示意图（`sketches` 能力 + 编辑器） | v0.29.0 · [0037](changes/0037-ui-sketch-editor.md) |
+| R-38 | 界面示意图技能 `project-sketch`（内容资产） | v0.30.0 · [0038](changes/0038-project-sketch-skill.md) |
+| R-39 | 界面示意图组件帮助（帮助弹窗） | v0.31.0 · 无提案（用户当轮指定项，AGENTS §2.9 豁免） |
+| R-40 | 元素模型重构（原语 + 变体 + 布局意图，`ui-sketch/v2`） | v0.32.0 / v0.32.1 · [0039](changes/0039-sketch-element-model.md) |
+| R-41 | 画面插槽（第 12 个原语 `screen` + `switch` 动作） | v0.33.0 · [0040](changes/0040-screen-slot-element.md) |
+| R-42 | 示意图操作提示改为浮动 toast | v0.33.1 · 无提案（用户当轮指定项，豁免） |
+| R-43 | 弹性空白补齐纵向占位 | v0.33.2 · 无提案（用户当轮指定项，豁免） |
+| R-44 | 弹性文案按父容器方向说清楚 | v0.33.3 · 无提案（用户当轮指定项，豁免） |
+| R-45 | `size` 与 `fill` 交叉轴冲突（fill 优先） | v0.33.4 · 无提案（现有语义缺陷，同 v0.32.1 口径） |
+| R-46 | 检查器以 hint 为主入口 | v0.34.2 · [0041](changes/0041-inspector-hint-first.md) |
+| R-47 | 尺寸与弹性合并为 `layout.sizing`（`ui-sketch/v3`） | v0.34.1 · [0042](changes/0042-merge-size-and-fill.md) |
+| R-48 | 示意图左栏改为三页签 | v0.34.0 · [0043](changes/0043-sketch-left-tabs.md) |
+| R-49 | 示意图顶栏收敛（草图切换 / 复制位置 / 更多） | v0.35.0 · [0044](changes/0044-sketch-topbar-consolidation.md) |
+
+> 编号连续、不删号：R-13 / R-14 / R-23 / R-24 / R-25 / R-32 仍未开工，不在这里，见
+> [roadmap.md](roadmap.md) §3。更早的逐版本叙事（用户原话、选路、偏差）在各提案正文与
+> [README 版本历史](../README.md#版本历史) 里。
