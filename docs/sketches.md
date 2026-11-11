@@ -1,6 +1,6 @@
 # 界面示意图（ui-sketch/v3）
 
-> 需求：R-37（能力）/ R-40（元素模型重构）/ R-41（画面插槽）/ R-47（尺寸与弹性合并）/ R-51（独立左栏入口 + 面板级选中器）· 提案：[0037](changes/0037-ui-sketch-editor.md)（能力）、[0039](changes/0039-sketch-element-model.md)（v2 原语模型）、[0040](changes/0040-screen-slot-element.md)（插槽）、[0042](changes/0042-merge-size-and-fill.md)（v3 单字段 `sizing`）、[0046](changes/0046-sketch-panel-seat.md)（独立入口）· 约束：mainline D40 / INV-5 例外
+> 需求：R-37（能力）/ R-40（元素模型重构）/ R-41（画面插槽）/ R-47（尺寸与弹性合并）/ R-51（独立左栏入口 + 面板级选中器）· 提案：[0037](changes/0037-ui-sketch-editor.md)（能力）、[0039](changes/0039-sketch-element-model.md)（v2 原语模型）、[0040](changes/0040-screen-slot-element.md)（插槽）、[0042](changes/0042-merge-size-and-fill.md)（v3 单字段 `sizing`）、[0046](changes/0046-sketch-panel-seat.md)（独立入口）· 约束：decisions.md D40 / INV-5 例外
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
 > 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.json`（自身工作台的草图，可直接在 GUI 里打开）
 > 技能：`project-sketch`（`src/assets/skills/project-sketch/`，创建 / 纳管时按勾选随项目复制；本仓副本在 `.agents/skills/project-sketch/`）——把本契约与协作回路讲给项目内 AI

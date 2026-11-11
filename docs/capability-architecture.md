@@ -9,7 +9,7 @@
 > 按 D38 模式级判据落位；组件零重写，只改 `panel` 字段 + 装配层新增面板（[提案 0046](changes/0046-sketch-panel-seat.md)）。
 > **v0.19.0（R-28）**：projects 能力把「详情页」升级为**项目工作台**（页内 概览 / 待办 / 差异 三 tab），
 > **不新增能力、不新增面板、不新增路由**：状态库（`.vibe-studio/status.json`，AI 维护、插件只读）与待办聚合
-> 落在 projects 的 model 层，任务读面经组合根注入（[提案 0022](changes/0022-project-workspace.md)，见 mainline D30）。
+> 落在 projects 的 model 层，任务读面经组合根注入（[提案 0022](changes/0022-project-workspace.md)，见 decisions.md D30）。
 > 这说明**能力内部的页面可以长成工作台，而「能力 = 面板」的边界不变**：页内 tab 不是新的左栏入口。
 > **v0.19.1（R-28 修正）**：工作台进一步收敛为**单页**（状态 / 事实 / 待办同屏），差异改为按钮进入的只读子页
 > `workspace-diff`（同一能力内的第二个页面 id）；能力边界与面板归属不变（[提案 0023](changes/0023-workspace-single-page.md)）。
@@ -46,7 +46,7 @@ job 注册表 / 分域存储 / 事件 / 会话桥 / 配置聚合），每个能�
 | `ctx.webhookRuntime` | 外部投递 → 规则 → 建会话 | **不存投递状态、不去重、202 不代表成功**；去重 / 回执 / 超时必须自建 |
 | `ctx.schedule` | 与会话绑定的持久提醒 | 适合提醒，不适合当插件级轮询器 |
 | `ctx.attachments` / `ctx.fileUploads` | 内容寻址附件、上传暂存 | 素材库可复用其字节接收与引用模型 |
-| client modules + `ctx.slots` | 一个 client 壳 + list / keyed 座位 | **一个包只能有一个 client bundle**；多能力默认壳内页面注册；只有**模式级**能力才单独占左栏座位（R-27 / D29 破例，判据见 mainline D38） |
+| client modules + `ctx.slots` | 一个 client 壳 + list / keyed 座位 | **一个包只能有一个 client bundle**；多能力默认壳内页面注册；只有**模式级**能力才单独占左栏座位（R-27 / D29 破例，判据见 decisions.md D38） |
 
 - 组合与配置约束：client modules 扫描 `dsh.client`，entry id = 包名，`exports["./client"]` 只导出一个产物
   （[client-modules](https://deepseek-harness.github.io/deepseek-harness/reference/subsystems/client-modules)）；

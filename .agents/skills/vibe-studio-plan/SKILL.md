@@ -49,7 +49,8 @@ whenToUse: 需要先想清楚再动手时：需求讨论、方案对比、代码
    [docs/README.md](../../../docs/README.md) → [docs/mainline.md](../../../docs/mainline.md) →
    [docs/roadmap.md](../../../docs/roadmap.md) → 相关 [docs/changes/](../../../docs/changes/README.md) 提案 →
    [docs/structure.md](../../../docs/structure.md) → 最后才读源码。
-3. **给现状摘要**：3–5 条，指明本次讨论相关的 INV / 红线 / 已拍板决策（见 [mainline.md](../../../docs/mainline.md) §4）。
+3. **给现状摘要**：3–5 条，指明本次讨论相关的 INV / 红线（[mainline.md](../../../docs/mainline.md) §2 / §5）与已拍板决策
+   （[decisions.md](../../../docs/decisions.md)，**按编号 grep 一条**，别整份读）。
 4. **定位单一实现源**：先确认规则到底由谁实现（本插件引擎 / host operation 层 / 文档约定），
    再讨论改动，避免两套规则漂移。
 

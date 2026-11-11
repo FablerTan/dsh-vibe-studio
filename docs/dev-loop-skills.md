@@ -59,19 +59,21 @@
 
 | 事实 | 唯一归属 | 禁止出现在 |
 |---|---|---|
-| 当前版本号 / 当前状态一句话 | [roadmap.md](roadmap.md) 头部（**只留最新**） | mainline / structure / AGENTS 头部 |
-| 版本历史流水 | `README.md`「版本历史」**一处** | 其余任何文件 |
-| 硬约束 INV / 决策 D / 红线 R | [mainline.md](mainline.md) | 技能、提案正文（只引用不复制） |
+| 当前版本号 | `README.md` 顶部横幅（`mainline` / `roadmap` 头部只留一行版本基线） | structure / AGENTS 头部 |
+| 当前阶段 / 焦点一句话 | [roadmap.md](roadmap.md) §1 | README / mainline 正文 |
+| 版本历史流水 | `README.md`「版本历史」（**最近十条**）+ [changelog.md](changelog.md)（完整档案，只追加） | 其余任何文件 |
+| 硬约束 INV / 红线 R | [mainline.md](mainline.md) §2 / §5 | 技能、提案正文（只引用不复制） |
+| 已拍板决策 D | [decisions.md](decisions.md)（一条一行，只追加、不改旧行） | mainline（§4 只留指针）/ 技能正文 |
 | 目录 / 分层 / 产物边界 | [structure.md](structure.md) | AGENTS.md 地图只留「去哪看」 |
 | 提案状态 | 提案 frontmatter + [changes/README.md](changes/README.md) | roadmap |
-| 需求状态 | [roadmap.md](roadmap.md) 需求池 | README |
+| 需求状态（活跃 / 已交付） | [roadmap.md](roadmap.md) §2 §3 / [roadmap-archive.md](roadmap-archive.md) | README |
 | 断言计数 / 台账条数 | `scripts/probe-*.mjs` / `build-modules.mjs --check` 的**实际输出**为唯一事实；文档只在版本历史处引用 | 描述「现在的系统」的结构性文档（AGENTS / structure / mainline / README 结构树 / 索引行） |
 
 ### 4.2 退役规则（比"新增"更重要）
 
 同一次变更里，**删掉被取代的旧说法**，而不是在后面追加一句：
 
-1. 头部版本流水 ≤ 5 行；超出时把旧行搬进 `README.md` 版本历史（唯一流水处）。
+1. 头部版本流水 ≤ 5 行；超出时把旧行搬进 [changelog.md](changelog.md)（`README.md` 只留最近十条）。
 2. 一个事实换了归属地 → 旧位置删干净，不留「（已迁移）」占位。
 3. 同一句话不在两处出现；需要引用时用相对链接。
 4. **历史 ≠ 重复**：带版本号 / 日期的记录（README 版本历史、roadmap 已完成行、提案正文与索引）是**当时的快照**，
@@ -263,6 +265,8 @@
 | 4 | **文档体量棘轮**（活文档字节预算，只许持平或下降；超了把历史内容移入存档 / 版本历史 / 提案正文） | ✅ v0.40.0（[提案 0051](changes/0051-doc-structure.md)） |
 | 4 | **技能副本逐字节一致**（`src/assets/skills/<id>/**` ⇄ `.agents/skills/<id>/**`，副本不许有独有内容） | ✅ v0.40.0 |
 | 4 | 易变计数禁令扩容（原盲区：`docs/roadmap.md` / `docs/roadmap-archive.md` / `docs/changes/README.md`） | ✅ v0.40.0 |
+| 5 | **版本历史 / 决策表外移成只追加档案**（`docs/changelog.md` / `docs/decisions.md`）；体量预算只锁活文档 | ✅ v0.41.0（[提案 0052](changes/0052-archive-split.md)） |
+| 5 | `constraints` 的 `Dn` 改从 `decisions.md` 解析（`INV-n` 仍在 mainline），缺该文件时向后兼容 | ✅ v0.41.0 |
 
 ## 9. B 阶段（R-29，[提案 0028](../docs/changes/0028-project-module-graph.md) **done** / v0.23.0–0.23.1）：项目内台账 + 工作台渲染
 

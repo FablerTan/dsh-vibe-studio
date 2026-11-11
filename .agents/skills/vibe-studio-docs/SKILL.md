@@ -39,8 +39,9 @@ whenToUse: 一次变更的实现已完成、准备 commit 时；改了行为 / �
 |---|---|---|
 | 当前版本号 | `README.md` 顶部横幅 + 「版本历史」；`mainline` / `roadmap` 头部只留一行版本基线 | structure / AGENTS 头部 |
 | 当前阶段 / 焦点一句话 | `docs/roadmap.md` §1（活文档，只写现在） | README / mainline 正文 |
-| 版本历史流水 | `README.md`「版本历史」**一处** | 其余任何文件 |
-| 硬约束 INV / 决策 D / 红线 R | `docs/mainline.md` | 技能、提案正文（只链接不复制） |
+| 版本历史流水 | `README.md`「版本历史」（**最近十条**）+ `docs/changelog.md`（完整档案，只追加） | 其余任何文件 |
+| 硬约束 INV / 红线 R | `docs/mainline.md` §2 / §5 | 技能、提案正文（只链接不复制） |
+| 已拍板决策 D | `docs/decisions.md`（一条一行，只追加；`mainline` §4 只留指针） | mainline 正文（除指针句）/ 技能正文 |
 | 目录 / 分层 / 产物边界 | `docs/structure.md` | AGENTS.md 只留「去哪看」 |
 | 提案状态 | 提案 frontmatter + `docs/changes/README.md` | roadmap |
 | 需求状态（活跃：最近六项 + 未开工） | `docs/roadmap.md` §2 / §3 | README |
@@ -49,7 +50,7 @@ whenToUse: 一次变更的实现已完成、准备 commit 时；改了行为 / �
 
 ## 4. 退役规则
 
-1. **头部版本流水 ≤ 5 行**；超了就把旧行搬进 `README.md` 版本历史——那里是唯一允许累积的地方。
+1. **头部版本流水 ≤ 5 行**；超了就把旧行搬进 `docs/changelog.md`——`README.md` 只留最近十条。
 2. 事实换了归属地 → 旧位置**删干净**，不留「（已迁移）」占位。
 3. 同一句话不在两处出现；要引用就写相对链接。
 4. **历史 ≠ 重复**：带版本号 / 日期的记录（README 版本历史、`roadmap-archive.md` 归档行、提案正文与索引）

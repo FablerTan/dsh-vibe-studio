@@ -9,7 +9,9 @@
 
 | 文档 | 内容 |
 |---|---|
-| [mainline.md](mainline.md) | **主线与硬约束**：当前状态与目标、不变量（INV）、推进顺序、走偏红线、决策登记；新需求先对照这里 |
+| [mainline.md](mainline.md) | **主线与硬约束（活文档）**：当前状态与目标、不变量（INV）、推进顺序、走偏红线、验收门槛；§4 只指向决策表；新需求先对照这里 |
+| [decisions.md](decisions.md) | **决策登记（档案，D1…）**：一条一行 = 结论 + 理由 + 日期；**按编号 grep 一条**，别整份读；旧文档里的「mainline D38」就是这里 |
+| [changelog.md](changelog.md) | **完整版本历史（档案）**：README 只留最近十条，其余 59 条在这里；只追加、需要时按版本号查 |
 | [roadmap.md](roadmap.md) | **需求账本（活文档）**：当前阶段、最近六项已完成（滚动窗口）、未开工、非目标与维护规则；**只写「到哪一步」**，细节在提案与版本历史 |
 | [roadmap-archive.md](roadmap-archive.md) | **需求存档（历史快照）**：已交付 `R-<n>` 的编号 / 名称 / 落地版本 / 提案链接，一行一条；**平时不必读**，查老需求时才翻 |
 | [changes/](changes/README.md) | **变更提案**：改运行行为前先写（含 ≥ 2 条实现路径对比），用户选路后再执行；含模板与编号索引 |
@@ -52,7 +54,7 @@
 | 场景 | 先读 |
 |---|---|
 | 第一次接手 / 决定「往哪写代码」 | [structure.md](structure.md) → [mainline.md](mainline.md) |
-| 要加功能 / 改交互 | [mainline.md](mainline.md) §2（INV）+ §3（推进顺序）→ [roadmap.md](roadmap.md) |
+| 要加功能 / 改交互 | [mainline.md](mainline.md) §2（INV）+ §3（推进顺序）→ [roadmap.md](roadmap.md)，查已定结论用 [decisions.md](decisions.md) |
 | 想知道插件最终长什么样 | [product-vision.md](product-vision.md)（初步设想）→ [roadmap.md](roadmap.md) 看落到哪一步 |
 | 想知道后续能力怎么规划、什么时候拆包 | [capability-architecture.md](capability-architecture.md) → [roadmap.md](roadmap.md) |
 | 要改运行行为（功能 / BUG / 优化） | [roadmap.md](roadmap.md) 登记 → [changes/template.md](changes/template.md) 写提案 |
@@ -60,4 +62,4 @@
 | 提交前收尾（断言 / 闸门 / 文档归属） | [dev-loop-skills.md](dev-loop-skills.md) §4 / §6 → [../.agents/skills/vibe-studio-ship/SKILL.md](../.agents/skills/vibe-studio-ship/SKILL.md)、[../.agents/skills/vibe-studio-docs/SKILL.md](../.agents/skills/vibe-studio-docs/SKILL.md) |
 | 进入计划模式（只讨论 / 调研 / 写文档，不写实现） | [../.agents/skills/vibe-studio-plan/SKILL.md](../.agents/skills/vibe-studio-plan/SKILL.md) |
 | 验收 / 提交前 | [AGENTS.md](../AGENTS.md) §3（`pnpm check` 与结构抽查） |
-| 查版本变化 | 根 [README.md](../README.md)「版本历史」 |
+| 查版本变化 | 根 [README.md](../README.md)「版本历史」（最近十条）→ [changelog.md](changelog.md)（完整档案） |

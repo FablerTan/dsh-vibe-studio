@@ -135,7 +135,7 @@
 |---|---|
 | `pnpm check` / `build-modules --check` / `build-client --check` / `eval-modules` | **只引用输出**，不重写检查；报告里登退出码与摘要 |
 | `project-review`（内容资产，`obsidian-plugin` 模板） | **按模板分工**：Obsidian 项目用它，DSH 插件项目用本技能；两者**互不 import**，各自维护 checks，避免一份清单漂成两份 |
-| `.agents/skills/vibe-studio-*`（本仓开发循环 4 技能） | 本技能是**内容资产**，不占工作技能名额（守 [dev-loop-skills.md](dev-loop-skills.md) §3 P3 与 mainline D38）；不接它们的触发时刻 |
+| `.agents/skills/vibe-studio-*`（本仓开发循环 4 技能） | 本技能是**内容资产**，不占工作技能名额（守 [dev-loop-skills.md](dev-loop-skills.md) §3 P3 与 decisions.md D38）；不接它们的触发时刻 |
 | `project-status` / `project-modules` | 报告可以**建议**更新状态库 / 台账，但**不写**（AI 判断与台账维护仍是各自技能的职责） |
 | 本仓的「严格模式」（`docs/modules/`、闸门九件事、提案流程） | 本仓是 dsh-plugin 项目，可直接用本技能体检；被管理项目若无这些机制，对应检查标 `n-a` 而不报错 |
 

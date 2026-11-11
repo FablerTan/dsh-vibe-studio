@@ -46,7 +46,9 @@ dsh-vibe-studio/
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定（新增文档必须在此登记）
-│   ├── mainline.md       # 主线与硬约束：当前状态 / INV / 推进顺序 / 决策 / 红线 / 验收 / 流程
+│   ├── mainline.md       # 主线与硬约束（活文档）：当前状态 / INV / 推进顺序 / 红线 / 验收 / 流程
+│   ├── decisions.md      # 决策登记（档案）：D1… 一条一行，只追加；INV 仍只在 mainline §2
+│   ├── changelog.md      # 完整版本历史（档案）：README 只留最近十条
 │   ├── roadmap.md        # 需求账本（活文档）：当前阶段 / 最近六项已完成滚动窗口 / 未开工 / 非目标
 │   ├── roadmap-archive.md # 需求存档（历史快照）：已交付 R-<n> 一行一条，平时不必读
 │   ├── structure.md      # 本文件：目录布局与分层纪律的单一来源
@@ -115,7 +117,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | `src/host/kernel/`、`src/client/kernel/` | 跨能力契约层 | 只放能力无关的机制（能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表；client 另含能力注册表 / 样式注入 / 通用组件）；不 import 任何 `capabilities/**` |
 | `src/host/capabilities/`、`src/client/capabilities/` | 能力纵切模块 | 一个能力一个目录（`<id>/`）；能力之间零 import、只经 kernel；新增能力 = 新目录 + 注册描述符 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
-| `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`（活跃）与 `roadmap-archive.md`（已交付存档），提案状态只写 `changes/`；两份账本受 `check-docs` 体量棘轮约束（只许持平或下降） |
+| `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`（活跃）与 `roadmap-archive.md`（已交付存档），提案状态只写 `changes/`；**活文档**（README / AGENTS / roadmap / changes 索引 / mainline / structure）受 `check-docs` 体量棘轮约束（只许持平或下降），**只追加档案**（`changelog.md` / `decisions.md` / `roadmap-archive.md`）不设预算 |
 | `.vibe-studio/` | 项目内数据（随项目进 git；`mcp.json` / `sketch/**` 两处可写，其余只读） | `status.json`（AI 判断，技能 `project-status`）+ `modules.json`（功能台账，技能 `project-modules`；**本仓这份由 `build-modules.mjs --emit-project` 派生**，事实源仍是 `docs/modules/index.json`）+ `mcp.json`（MCP 分配，D39 可写）+ `sketch/<kebab>.json`（界面示意图，D40 可写）；缺文件 = 未初始化，坏文件只给 `*Error`（v0.23.0 起） |
 | `vibe-studio.json` | 项目锚点（`schema: 1`：id / displayName / template / skills / git / createdAt） | 「被插件管理」的**唯一**判定依据（INV-10）；本仓这份是**演示用**，让工作台能打开自己（v0.23.2 起） |
 | `docs/modules/` | 功能台账与条目详解 | `index.json`（`schema: 1`）是**唯一语义源**，`owns` 覆盖由 `scripts/build-modules.mjs --check` 校验；`retrieval.json` 的用例由 `scripts/eval-modules.mjs` 跑分（hit@1 基线棘轮）；不落第二份生成物；详解只写"怎么用 / 红线"，规则链接回 mainline / 本文件 |

@@ -33,12 +33,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
+| R-56 | 档案外移：版本历史 → `docs/changelog.md`、决策表 → `docs/decisions.md` | ✅ v0.41.0 · [0052](changes/0052-archive-split.md) |
 | R-55 | 文档结构重整：需求池移档 + 混合文件瘦身 + 文档体量棘轮 | ✅ v0.40.0 · [0051](changes/0051-doc-structure.md) |
 | R-54 | 解耦两个热点（kernel 词表外置 + 组合根业务下沉） | ✅ v0.39.0 · [0050](changes/0050-decoupling.md) |
 | R-53 | 项目诊断技能 `project-diagnose`（只读体检 + 计分总评） | ✅ v0.38.0 · [0048](changes/0048-project-diagnose-skill.md) |
 | R-52 | macOS 桌面端窗口顶带避让（主面板顶部不压原生按钮） | ✅ v0.37.1 · [0047](changes/0047-window-top-clearance.md) |
 | R-51 | 示意图独立左栏入口「UI/UX」+ 面板级选中器 | ✅ v0.37.0 · [0046](changes/0046-sketch-panel-seat.md) |
-| R-50 | 示意图画布按可用宽度缩放（zoom-to-fit） | ✅ v0.36.0 · [0045](changes/0045-sketch-canvas-fit.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
@@ -56,7 +56,7 @@
 **仓库级技能 `.agents/skills/dsh-plugin-project-init` 降为入口说明**（上级仓变更，需用户同意后再做）。
 
 > 阶段划分与拆分阈值见 [capability-architecture.md](capability-architecture.md) §6；
-> 「先散后统」的工具扩展顺序见 [mainline D38](mainline.md) §4。
+> 「先散后统」的工具扩展顺序见 [decisions.md D38](decisions.md)。
 
 ## 4. 非目标（v1 明确不做）
 
@@ -85,7 +85,7 @@
 - 新需求先对照 mainline 的硬约束（INV）与走偏红线自检，再登记 / 写提案（流程见 mainline §7）。
 - **本文只写「到哪一步」**：落地路径、用户原话、选路记录 → 提案正文；逐版本变化 → README 版本历史；
   断言条数 / 台账条数 → 只以脚本输出为准（**本文件禁止出现**，文档闸门会拦）。
-- 新工具 / 新能力先按 [mainline D38](mainline.md) 判定**模式级 / 功能级**：模式级才占左栏座位，
+- 新工具 / 新能力先按 [decisions.md D38](decisions.md) 判定**模式级 / 功能级**：模式级才占左栏座位，
   功能级进所属面板的二级页或设置页；host 读面 / 存储 / 口径必须在落地时按既有决策长好
   （D16 / D20 / D24 / D27 / D30）。
 - **体量**：本文件受 `scripts/check-docs.mjs` 的体量棘轮约束（只许持平或下降）。加内容前先问一句

@@ -6,8 +6,8 @@
 >
 > 本插件是：DSH 的 **vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
 > **当前版本 / 版本历史** 见 [README.md](./README.md)；**需求状态** 见 [docs/roadmap.md](./docs/roadmap.md)
-> （已完成的老需求在 [docs/roadmap-archive.md](./docs/roadmap-archive.md)，不必读）；硬约束与决策见
-> [docs/mainline.md](./docs/mainline.md)。
+> （已完成的老需求在 [docs/roadmap-archive.md](./docs/roadmap-archive.md)，不必读）；硬约束见
+> [docs/mainline.md](./docs/mainline.md)，已拍板决策按编号查 [docs/decisions.md](./docs/decisions.md)。
 > 一句话现状：host（projects / tasks / sketches 三个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行
 > （内容冲突需显式授权覆盖） / git / hook 引擎、`Config`）与 client（左栏「工作台」「任务」「UI/UX」三个入口、
 > 「插件」页配置卡片、按项目 MCP 分配）两半身均已落地，分别由 `scripts/probe-host.mjs` /
@@ -32,7 +32,8 @@
 | `vibe-studio.json` | 项目锚点（本仓**自己**也被插件管理，作演示项目） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |
 | `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（功能台账）+ `mcp.json`（MCP 分配）+ `sketch/<kebab>.json`（界面示意图） | **可写两处**：`mcp.json`（用户在设置页点保存，D39）与 `sketch/**`（用户在编辑器点保存，D40 / INV-5 例外）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由 `build-modules.mjs --emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [docs/README.md](./docs/README.md)；新增文档必须在索引登记；**活文档与历史快照分开**（见下三行） |
-| `docs/mainline.md` | **主线与硬约束**：状态 / 目标 / INV / 推进顺序 / 决策登记 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由 |
+| `docs/mainline.md` | **主线与硬约束（活文档）**：状态 / 目标 / INV / 推进顺序 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由；**§4 只指向决策表** |
+| `docs/decisions.md` · `docs/changelog.md` | **只追加档案**：决策登记 `D1…`（一条一行）/ 完整版本历史（README 只留最近十条） | 按编号 `grep` 一行，**别整份读**；只追加、不改旧行；不设体量预算 |
 | `docs/roadmap.md` | **需求账本（活文档）**：当前阶段 / 最近六项滚动窗口 / 未开工 / 非目标 / 维护规则 | **只写「到哪一步」**；需求状态只在这里与存档里维护；体量受 `check-docs` 棘轮约束 |
 | `docs/roadmap-archive.md` | **需求存档（历史快照）**：已交付 `R-<n>` 一行一条（名称 / 落地版本 / 提案） | 只追加、不重编；**平时不必读**；不参与「描述现在」的对账 |
 | `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施；索引行只写状态，不写实施叙事 |
@@ -53,7 +54,8 @@
 | 用途 | 位置 | 何时看 |
 |---|---|---|
 | 本插件总览 / 用法 / 激活 / 结构 / 版本历史 | [`README.md`](./README.md) | 任何任务第一步 |
-| 当前状态 / 目标 / 硬约束（INV）/ 推进顺序 / 决策 / 红线 / 验收 | [`docs/mainline.md`](./docs/mainline.md) | 立项、选型、评审前 |
+| 当前状态 / 目标 / 硬约束（INV）/ 推进顺序 / 红线 / 验收 | [`docs/mainline.md`](./docs/mainline.md) | 立项、选型、评审前 |
+| 某条已拍板决策的结论与理由 | [`docs/decisions.md`](./docs/decisions.md)（按 `Dn` 查一行） | 选型、评审、查「当初为什么这么定」 |
 | 有哪些能力要做、到哪一步 | [`docs/roadmap.md`](./docs/roadmap.md)（活文档：当前阶段 / 最近六项 / 未开工） | 接需求、排顺序时 |
 | 某个老需求当初怎么落地 | [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)（历史快照，一行一条） | 查老 `R-<n>` 时；平时不必读 |
 | 改运行行为的提案流程与模板 | [`docs/changes/`](./docs/changes/README.md) | 动手改功能 / BUG 前 |
@@ -81,7 +83,7 @@
 2. **文档同步**：改了行为 / 交互 / 工具 schema / 版本号 / 装配面 → 在**同一次变更**里同步
    `README.md`（版本历史）与 `docs/` 对应文档（含 `docs/roadmap.md` 的活跃窗口与
    `docs/roadmap-archive.md` 的存档行），不留「先写代码、文档后补」的债。
-   **活文档只写「现在」，历史段落进存档 / 版本历史**——三份混合文件就是这么长成 70KB 的。
+   **活文档只写「现在」，历史段落进档案（`roadmap-archive` / `changelog` / `decisions`）**——混装是它们长到几十 KB 的唯一原因。
 3. **提交前跑 `pnpm check`**：闸门 = `node --check src/index.js` + `node scripts/build-client.mjs`
    + `node --check lib/client.js` + `node scripts/probe-host.mjs` + `node scripts/probe-client.mjs`
    + `node scripts/check-docs.mjs` + `node scripts/build-modules.mjs --check`（+ `eval-modules.mjs`）。
@@ -93,13 +95,13 @@
      判据写在脚本头部注释里（不在文档里抄第二份），设计与升级历史见
      [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) §8。
    - **`build-modules.mjs --check` 校验台账**：`src/**/*.js`（排除 `src/assets/**`）每文件恰好一条单元覆盖、
-     `entry` ∈ `owns`、`constraints` 只引用 mainline 真实存在的 `INV-n` / `Dn`、`level: full` 完备性、
+     `entry` ∈ `owns`、`constraints` 只引用真实存在的 `INV-n`（mainline）/ `Dn`（decisions）、`level: full` 完备性、
      `detail` 棘轮；`eval-modules.mjs` 守检索质量基线（hit@1 / hit@3）。
    - 任一环红 = 未完成。确属纯代码微调要豁免配对，用 `node scripts/check-docs.mjs --allow=<理由>`，
      并在 commit message 带一行 `allow=<理由>`——豁免要留痕，回溯审计会查。
 4. **零外部依赖 / 永不 crash boot**：`lib/` 必须自包含；host 只用 `node:` 内置模块
    （唯一例外：配置 schema 用宿主自带的 `@deepseek-ai/schemastery`，在 `peerDependencies` 声明、
-   由 profile 解析到宿主副本，**不打包、不安装第三方依赖**；取不到时降级为无 `Config`，见 mainline D21 / 提案 0009）；
+   由 profile 解析到宿主副本，**不打包、不安装第三方依赖**；取不到时降级为无 `Config`，见 `decisions.md` D21 / 提案 0009）；
    `apply(ctx)` 取不到服务 / slot 时**静默返回**，绝不抛错。
 5. **提交纪律**：Conventional Commits、中文 subject（`<主题>: <一句话描述>`）；
    每完成一个操作就在**本插件自己的 git 仓**提交（`git add -A && git commit`），不要攒大提交。
@@ -115,7 +117,7 @@
 10. **View 样式统一走 DSH 设计令牌**：v0.16.0 起样式注入器与基础块在 `src/client/kernel/theme.js`，
     各能力只 `registerStyleBlock('<id>', css)` 注册自己的片段（projects / tasks 各一块，单 `<style data-dsh-vibe-studio-style>` 标签）；
     类名统一 `vibe-*`，颜色 / 圆角 / 字体消费宿主 `--dsw-*` / `--dsh-*` 变量并带 fallback；
-    **不写死颜色值与内联主题色**，不引第三方 CSS / 图标包 / UI 组件包（INV-4 / mainline D22 / D27）。
+    **不写死颜色值与内联主题色**，不引第三方 CSS / 图标包 / UI 组件包（INV-4 / `decisions.md` D22 / D27）。
 
 ## 3. 自检 / 验收（改完跑一遍）
 
