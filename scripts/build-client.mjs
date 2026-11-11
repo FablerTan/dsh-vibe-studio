@@ -94,7 +94,8 @@ export const SOURCES = [
   'capabilities/sketches/view/sketch-help.js',
   'capabilities/sketches/view/sketch-panel.js',
   'capabilities/sketches/pages.js',
-  // 组合根：座位注册 + 面板外壳（能力导航 + 页面渲染交给注册表）
+  // 探针契约面（测试面，非运行行为）→ 组合根：座位注册 + 面板外壳（能力导航 + 页面渲染交给注册表）
+  'app-probe.js',
   'app.js',
 ]
 

@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 41,
-  "updatedAt": "2026-11-12T00:15:00+08:00",
+  "revision": 42,
+  "updatedAt": "2026-11-12T00:16:41+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1143,17 +1143,18 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要改面板座位 / 页面渲染 / 能力接线 / 会话交接 / 工作台与任务两个面板的装配，或接新能力的页面与回调时（如 R-37 的界面示意图）",
+      "whenToUse": "要改面板座位 / 页面渲染 / 能力接线 / 会话交接 / 工作台与任务两个面板的装配，接新能力的页面与回调，或调整探针契约面时",
       "entry": "src/client/app.js",
       "owns": [
-        "src/client/app.js"
+        "src/client/app.js",
+        "src/client/app-probe.js"
       ],
       "dependsOn": [
         "page-registry",
         "client-capability-registry",
         "ui-components"
       ],
-      "guard": "双面板双注册；缺 slot / 缺服务静默降级；页面状态不进左栏座位；工作台「设置」入口只在看板页显示（v0.23.6，子页传 settings:false）；v0.25.0 起组合根注入 `onCreateTodo`（复用 tasks create 建 backlog 任务），能力之间仍零 import；v0.28.0 起还注入 `readTodo` / `saveTodo` / `moveTodo`（包 tasks 的 item / update / move，能力之间仍零 import）",
+      "guard": "双面板双注册；缺 slot / 缺服务静默降级；页面状态不进左栏座位；工作台「设置」入口只在看板页显示（v0.23.6，子页传 settings:false）；v0.25.0 起组合根注入 `onCreateTodo`（复用 tasks create 建 backlog 任务），能力之间仍零 import；v0.28.0 起还注入 `readTodo` / `saveTodo` / `moveTodo`（包 tasks 的 item / update / move，能力之间仍零 import）；v0.37.0 起含示意图面板的项目记忆（v0.39.0 / R-54 已下沉到 sketches 能力的 useSketchPanelSelection / useSketchPanelAutoOpen）；v0.39.0 起 __internals 探针导出块搬到 app-probe.js（测试面与装配分离）",
       "constraints": [
         "INV-3",
         "D29"
@@ -1167,7 +1168,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.37.1"
+      "updatedIn": "0.39.0"
     },
     {
       "id": "project-mcp",
