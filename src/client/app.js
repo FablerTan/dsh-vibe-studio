@@ -728,6 +728,8 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     sketchSelfSizeStyle,
     sketchStackStyle,
     sketchScreenWidth,
+    sketchCanvasFit,
+    SKETCH_CANVAS_PAD,
     sketchScreenTitleOf,
     sketchSlotLabelOf,
     sketchSlotStateOf,

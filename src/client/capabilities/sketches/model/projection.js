@@ -113,6 +113,30 @@ function sketchScreenWidth(screen) {
   return (SKETCH_SIZE_TIERS[screen.size] && SKETCH_SIZE_TIERS[screen.size].screen) || 0
 }
 
+/** 画布内边距（世界层 padding）：算「放下这张图需要多宽」时两侧各算一份。 */
+const SKETCH_CANVAS_PAD = 24
+
+/**
+ * 画布适配（R-50 / 提案 0045）：把设计宽度装进可用宽度。
+ *
+ * - 画面有档位宽度（window / page / panel / modal）→ 需要「设计宽 + 左右内边距」；
+ *   画布比它窄时整体等比缩小（`scale < 1`），宽了就 1:1（`scale = 1`，绝不放大）。
+ * - 自适应画面（popover / 未声明档位）或还没量到画布宽度（首帧 / 旧宿主 / 探针）→ `scale = 1`，
+ *   与改动前完全一致。
+ *
+ * 纯函数（不碰 DOM），视图与探针共用同一份口径。
+ * @param {number} canvasWidth 画布可用宽度（视觉 px）
+ * @param {number} screenWidth 画面设计宽度（0 = 自适应）
+ */
+function sketchCanvasFit(canvasWidth, screenWidth) {
+  const canvas = typeof canvasWidth === 'number' && Number.isFinite(canvasWidth) && canvasWidth > 0 ? canvasWidth : 0
+  const design = typeof screenWidth === 'number' && Number.isFinite(screenWidth) && screenWidth > 0 ? screenWidth : 0
+  const neededWidth = design > 0 ? design + SKETCH_CANVAS_PAD * 2 : 0
+  if (neededWidth === 0 || canvas === 0) return { designWidth: design, neededWidth, scale: 1 }
+  const scale = canvas < neededWidth ? canvas / neededWidth : 1
+  return { designWidth: design, neededWidth, scale: scale > 0 ? scale : 1 }
+}
+
 /** 数据元素的占位行：没有 sample 时按 fields / rows 生成（保证画得出来）。 */
 function sketchSampleRows(data) {
   const value = data || {}

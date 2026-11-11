@@ -33,6 +33,19 @@ const SKETCH_EDITOR_ACTIONS = [
 function sketchNoop() {}
 
 /**
+ * 世界层「视觉 → 布局」系数（R-50 / 提案 0045）：画布按可用宽度缩放（`zoom` / `transform`）时，
+ * `getBoundingClientRect()` 拿到的是视觉尺寸，而写回 `style.left / width` 用的是布局尺寸，两者差一个系数。
+ * 用 `rect.width / offsetWidth` 实测，浏览器把缩放算进哪一边都不影响结论；未缩放时恒为 1。
+ */
+function sketchLayoutScaleOf(node, rect) {
+  const visual = rect !== null && rect !== undefined && typeof rect.width === 'number' ? rect.width : 0
+  const layout = node !== null && node !== undefined && typeof node.offsetWidth === 'number' ? node.offsetWidth : 0
+  if (visual <= 0 || layout <= 0) return 1
+  const scale = visual / layout
+  return Number.isFinite(scale) && scale > 0 ? scale : 1
+}
+
+/**
  * 优先 useLayoutEffect：弹层锚定要在浏览器绘制前量宽 / 定位，否则会闪一下 (0,0)。
  * 宿主没给（探针的假 React / 旧宿主）就退 `useEffect`——两条路径的清理语义一致。
  */
@@ -587,25 +600,33 @@ function SketchPopoverBox(props) {
         anchorRect = found.getBoundingClientRect()
       }
     }
+    // 画布缩放（R-50）：实测矩形是视觉尺寸，写回样式要换成布局尺寸（未缩放时系数 = 1）
+    const layoutScale = sketchLayoutScaleOf(world, worldRect)
     const width = typeof node.offsetWidth === 'number' && node.offsetWidth > 0 ? node.offsetWidth : 220
     const height = typeof node.offsetHeight === 'number' && node.offsetHeight > 0 ? node.offsetHeight : 0
+    const anchorLeft = anchorRect === null ? 0 : (anchorRect.left - worldRect.left) / layoutScale
+    const anchorRight = anchorRect === null ? 0 : (anchorRect.right - worldRect.left) / layoutScale
+    const anchorTop = anchorRect === null ? 0 : (anchorRect.top - worldRect.top) / layoutScale
+    const anchorBottom = anchorRect === null ? 0 : (anchorRect.bottom - worldRect.top) / layoutScale
     let left = 24
     let top = 24
     if (anchorRect !== null) {
-      left = anchorRect.left - worldRect.left
-      top = anchorRect.bottom - worldRect.top + 6
-      if (placement.slice(-4) === '-end') left = anchorRect.right - worldRect.left - width
-      if (placement.indexOf('top') === 0) top = anchorRect.top - worldRect.top - height - 6
+      left = anchorLeft
+      top = anchorBottom + 6
+      if (placement.slice(-4) === '-end') left = anchorRight - width
+      if (placement.indexOf('top') === 0) top = anchorTop - height - 6
       if (placement.indexOf('right') === 0) {
-        left = anchorRect.right - worldRect.left + 6
-        top = anchorRect.top - worldRect.top
+        left = anchorRight + 6
+        top = anchorTop
       }
       if (placement.indexOf('left') === 0) {
-        left = anchorRect.left - worldRect.left - width - 6
-        top = anchorRect.top - worldRect.top
+        left = anchorLeft - width - 6
+        top = anchorTop
       }
     }
-    const worldWidth = typeof world.clientWidth === 'number' && world.clientWidth > 0 ? world.clientWidth : width + 16
+    const worldWidth = typeof worldRect.width === 'number' && worldRect.width > 0
+      ? worldRect.width / layoutScale
+      : width + 16
     left = Math.min(Math.max(8, left), Math.max(8, worldWidth - width - 8))
     top = Math.max(8, top)
     node.style.left = String(Math.round(left)) + 'px'
@@ -752,6 +773,8 @@ function sketchDropOf(canvas, world, clientX, clientY, input) {
   const worldRect = world !== null && world !== undefined && typeof world.getBoundingClientRect === 'function'
     ? world.getBoundingClientRect()
     : { left: 0, top: 0 }
+  // 画布缩放（R-50）：下面的坐标都来自实测矩形（视觉），写进世界层要换成布局尺寸
+  const layoutScale = sketchLayoutScaleOf(world, worldRect)
   let line = null
   const refNode = childNodes.length > 0 ? (childNodes[index] === undefined ? childNodes[childNodes.length - 1] : childNodes[index]) : null
   if (refNode !== null && refNode !== undefined && typeof refNode.getBoundingClientRect === 'function') {
@@ -777,6 +800,14 @@ function sketchDropOf(canvas, world, clientX, clientY, input) {
       ? { left: rect.left - worldRect.left, top: rect.top - worldRect.top, width: 3, height: Math.max(20, rect.height) }
       : { left: rect.left - worldRect.left, top: rect.top - worldRect.top, width: Math.max(20, rect.width), height: 3 }
   }
+  if (line !== null && line !== undefined && layoutScale !== 1) {
+    line = {
+      left: line.left / layoutScale,
+      top: line.top / layoutScale,
+      width: line.width / layoutScale,
+      height: line.height / layoutScale,
+    }
+  }
   return {
     screenId,
     hostElId: asString(hostEl.id) === asString(tree.id) ? '' : asString(hostEl.id),
@@ -799,13 +830,16 @@ function sketchPointerMove(ctx, dragRef, event, ui) {
     const width = Math.min(Math.max(40, session.startW + (clientX - session.x)), maxWidth)
     session.width = width
     if (Math.abs(width - session.startW) >= 1) session.moved = true
+    // 画布缩放（R-50）：宽度是视觉值，写回 DOM / 渲染层要换成布局值；吸附仍按视觉比例算
+    const layoutScale = typeof session.layoutScale === 'number' && session.layoutScale > 0 ? session.layoutScale : 1
+    const layoutWidth = width / layoutScale
     const node = session.node
     if (node !== null && node !== undefined && node.style !== undefined) {
-      node.style.width = String(Math.round(width)) + 'px'
+      node.style.width = String(Math.round(layoutWidth)) + 'px'
       node.style.flex = '0 0 auto'
     }
-    ui.setResizeState({ path: asString(session.screenId) + '/' + asString(session.elId), width })
-    ui.setDragHint({ x: clientX + 14, y: clientY + 16, text: '宽度 ' + String(Math.round(width)) + 'px → 松手吸附到档位（' + sketchTierOf(width, session.parentW) + '）' })
+    ui.setResizeState({ path: asString(session.screenId) + '/' + asString(session.elId), width: layoutWidth })
+    ui.setDragHint({ x: clientX + 14, y: clientY + 16, text: '宽度 ' + String(Math.round(layoutWidth)) + 'px → 松手吸附到档位（' + sketchTierOf(width, session.parentW) + '）' })
     if (typeof event.preventDefault === 'function') event.preventDefault()
     return
   }
@@ -913,6 +947,8 @@ function SketchCanvas(props) {
   const [dragHint, setDragHint] = useState(null)
   const [dragging, setDragging] = useState(false)
   const [resizeState, setResizeState] = useState(null)
+  // 画布可用宽度（R-50 / 提案 0045）：量到之前一律 0 = 不缩放（首帧 / 旧宿主 / 探针都走这条降级）
+  const [canvasWidth, setCanvasWidth] = useState(0)
 
   const mode = editor.mode
   const doc = editor.document
@@ -927,6 +963,28 @@ function SketchCanvas(props) {
     () => sketchIssueMarksOf(doc, editor.issues),
     [doc, editor.issues.errors, editor.issues.warnings],
   )
+
+  // 量画布宽度（首帧 + 尺寸变化）：缺 DOM / 缺 ResizeObserver 时保持 0，行为与改动前一致。
+  sketchLayoutEffect(() => {
+    const node = canvasRef.current
+    if (typeof document === 'undefined' || node === null || node === undefined) return undefined
+    if (typeof node.getBoundingClientRect !== 'function') return undefined
+    const measure = () => {
+      const width = typeof node.clientWidth === 'number' ? node.clientWidth : 0
+      if (width > 0) setCanvasWidth(width)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  // 适配缩放（R-50）：按「当前画面」的设计宽度算 —— 画布窄就整体缩小，够宽就保持 1:1。
+  const fitScreen = mode === SKETCH_MODE_PREVIEW
+    ? (doc === null ? null : sketchScreenOf(doc, layers.length > 0 ? layers[0] : editor.screenId))
+    : sketchActiveScreenOf(editor)
+  const fit = sketchCanvasFit(canvasWidth, fitScreen === null || fitScreen === undefined ? 0 : sketchScreenWidth(fitScreen))
 
   // window 级 pointer 监听只在挂载时装一次；内部一律读 ctxRef / dragRef，避免闭包过期。
   useEffect(() => {
@@ -984,6 +1042,8 @@ function SketchCanvas(props) {
     const container = wrapper !== null && wrapper !== undefined ? wrapper.parentElement : null
     const startW = wrapper !== null && wrapper !== undefined && typeof wrapper.getBoundingClientRect === 'function' ? wrapper.getBoundingClientRect().width : 0
     const parentW = container !== null && container !== undefined && typeof container.getBoundingClientRect === 'function' ? container.getBoundingClientRect().width : 0
+    // 画布缩放（R-50）：拖动中的宽度是视觉 px，写进 DOM 前要换成布局 px（未缩放时 = 1）
+    const layoutScale = sketchLayoutScaleOf(wrapper, wrapper !== null && wrapper !== undefined && typeof wrapper.getBoundingClientRect === 'function' ? wrapper.getBoundingClientRect() : null)
     dragRef.current = {
       kind: 'resize',
       screenId: at.screenId,
@@ -991,6 +1051,7 @@ function SketchCanvas(props) {
       x: typeof event.clientX === 'number' ? event.clientX : 0,
       startW,
       parentW,
+      layoutScale,
       width: startW,
       node: wrapper,
     }
@@ -1142,8 +1203,16 @@ function SketchCanvas(props) {
     }, dragHint.text))
   }
 
+  if (fit.scale !== 1) canvasProps['data-vibe-sk-fit'] = 'true'
+  const worldProps = { className: 'vibe-sk-world', ref: worldRef }
+  if (fit.scale !== 1) {
+    // 内容按设计宽度排版，再整体缩到画布宽度：视觉宽度 = 画布宽度，所以不会出横向滚动条
+    worldProps.style = { width: String(fit.neededWidth) + 'px', zoom: fit.scale }
+    worldProps['data-vibe-sk-fit'] = 'true'
+  }
+
   return h('div', canvasProps,
-    h('div', { className: 'vibe-sk-world', ref: worldRef }, worldChildren),
+    h('div', worldProps, worldChildren),
     overlay,
   )
 }

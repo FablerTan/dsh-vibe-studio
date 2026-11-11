@@ -691,6 +691,9 @@ const SKETCHES_STYLES = `
   line-height: 18px;
 }
 .vibe-sk-canvas[data-mode="preview"] { overflow: hidden; }
+/* 适配缩放（R-50 / 提案 0045）：内容按设计宽度排版再整体缩小，视觉宽度 = 画布宽度，
+   这里只做兜底——万一还差 1px 也不要冒横向滚动条。 */
+.vibe-sk-canvas[data-vibe-sk-fit="true"] { overflow-x: hidden; }
 /* 拖动期间屏蔽文字选中（用户明确要求；松手 / 卸载 / 切预览时由 View 清掉属性） */
 .vibe-sk-canvas[data-sketch-drag="1"],
 .vibe-sk-canvas[data-sketch-drag="1"] * {

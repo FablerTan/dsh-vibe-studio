@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 34,
-  "updatedAt": "2026-11-11T15:30:17+08:00",
+  "revision": 35,
+  "updatedAt": "2026-11-11T15:54:28+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1484,9 +1484,11 @@
         "布局投影",
         "尺寸档位",
         "flex 投影",
-        "示例数据"
+        "示例数据",
+        "画布适配",
+        "zoom-to-fit"
       ],
-      "updatedIn": "0.34.1"
+      "updatedIn": "0.36.0"
     },
     {
       "id": "sketch-history",
@@ -1704,9 +1706,10 @@
         "浮动提示",
         "弹性空白",
         "顶栏",
-        "草图切换"
+        "草图切换",
+        "画布缩放"
       ],
-      "updatedIn": "0.35.0"
+      "updatedIn": "0.36.0"
     },
     {
       "id": "sketches-client-pages",
