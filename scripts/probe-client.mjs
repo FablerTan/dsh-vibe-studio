@@ -5908,5 +5908,28 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   }
 }
 
+console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050）')
+{
+  // A1 把「码 → 用户文案」从 kernel 交还给能力后，这些提示必须原样保留（行为零变化）。
+  const expected = {
+    PLAN_STALE: '预览后发生变化',
+    TARGET_EXISTS: '已存在且非空',
+    NOT_A_PROJECT: '不是目录',
+    TEMPLATE_NOT_FOUND: '模板缺失',
+    PLAN_UNAVAILABLE: '无法生成补齐计划',
+    TASK_REVISION_CONFLICT: '已被修改',
+    STORE_STALE: '已自动刷新',
+    STORE_UNAVAILABLE: '任务库',
+    TASK_PROJECT_REQUIRED: '关联项目',
+    TASK_PROJECT_UNAVAILABLE: '项目目录',
+    TASK_ALREADY_RUNNING: '已有',
+  }
+  for (const [code, needle] of Object.entries(expected)) {
+    const hint = internals.errorHintOf({ code })
+    assert.ok(hint.includes(needle), code + ' 的用户提示应包含「' + needle + '」，实际：' + hint)
+  }
+  ok('能力错误码 → 稳定用户提示（解耦前后必须一致）')
+}
+
 console.log('')
 console.log('✔ client probe 通过：' + passed + ' 项断言')

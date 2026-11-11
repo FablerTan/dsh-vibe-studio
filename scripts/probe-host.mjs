@@ -38,6 +38,7 @@ import {
 import { BACKLOG_TODO_LIMIT, buildProjectTodos } from '../src/host/capabilities/projects/model/todos.js'
 import { templatesRootOf } from '../src/host/capabilities/projects/model/template.js'
 import { createJobRunner } from '../src/host/kernel/jobs.js'
+import { statusOfCode } from '../src/host/kernel/http.js'
 
 let passed = 0
 function ok(label) {
@@ -2928,6 +2929,32 @@ console.log('19. 界面示意图（R-37 / 提案 0037 A2）')
   assert.equal(noId.status, 400)
   assert.equal(noId.body.error.code, 'INVALID_INPUT')
   ok('item 目标不存在 → 404 NOT_FOUND；缺 id 参数 → 400 INVALID_INPUT')
+}
+
+console.log('20. 错误码状态表（A3 先行安全网，R-54 / 提案 0050）')
+{
+  // 解耦前先钉住「错误码 → HTTP 状态」的稳定行为：A1 把词表从 kernel 交还给能力自述后，这张表必须一字不动。
+  const expected = {
+    NOT_A_PROJECT: 404,
+    TARGET_EXISTS: 409,
+    PLAN_STALE: 409,
+    TEMPLATE_NOT_FOUND: 503,
+    TEMPLATE_INVALID: 500,
+    MANIFEST_INVALID: 409,
+    MANIFEST_UNREADABLE: 500,
+    TASK_REVISION_CONFLICT: 409,
+    STORE_STALE: 409,
+    STORE_UNAVAILABLE: 503,
+    TASK_PROJECT_REQUIRED: 400,
+    TASK_PROJECT_UNAVAILABLE: 409,
+    TASK_ALREADY_RUNNING: 409,
+  }
+  for (const [code, status] of Object.entries(expected)) {
+    assert.equal(statusOfCode(code), status, code + ' 的状态码必须稳定')
+  }
+  assert.equal(statusOfCode('INVALID_INPUT'), 400)
+  assert.equal(statusOfCode('NOT_A_REAL_CODE'), 500)
+  ok('能力错误码 → 稳定状态码（解耦前后必须一致）')
 }
 
 console.log('')
