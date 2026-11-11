@@ -1,7 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-11-11
-approved:
+approved: 2026-11-11  # 用户「按推荐实施吧」= 路径 A + 全部建议默认值
 scope: src/client/capabilities/sketches/model, src/client/capabilities/sketches/view, src/host/capabilities/sketches/model, scripts, src/assets/skills/project-sketch, docs
 requires: R-47
 issue: 把 layout.size 与 layout.fill 合并成一个「尺寸 / 弹性」单值属性：一个元素只选一个，冲突从结构上消失；ui-sketch 升 v3，两份仓内草图一次性迁移
@@ -174,12 +174,12 @@ host 只改「信封格式常量」一行（写面校验 `format`），不解释
 
 ## 9. 需要你拍板
 
-- [ ] **实现路径**：A（v3 单字段，推荐）/ B（v2 内加新字段 + 读时兼容）/ C（只改 UI）/ D（不做）
-- [ ] **字段名与枚举**：`layout.sizing` = `auto | xs | sm | md | lg | grow | stretch | fill`（建议）
-- [ ] **`grow/stretch/fill` 的中文名**：占满纵向（主轴）/ 占满横向（交叉轴）/ 两轴占满（建议沿用 R-44 文案）
-- [ ] **冲突元素映射**：按 R-45 现行口径取 `fill`（建议）/ 取 `size`
-- [ ] **迁移方式**：仓内 2 份手工迁移 + 文档映射表（建议）；是否另写一次性脚本（不写，避免新增工具面）
-- [ ] **版本号**：v0.34.0（建议，格式变更单独占一次提交）
+- [x] **实现路径**：A（v3 单字段）
+- [x] **字段名与枚举**：`layout.sizing` = `auto | xs | sm | md | lg | grow | stretch | fill`
+- [x] **`grow/stretch/fill` 的中文名**：按父容器方向叫「占满纵向（主轴）/ 占满横向（交叉轴）」/「两轴占满」（沿用 R-44 文案）
+- [x] **冲突元素映射**：按 R-45 现行口径取 `fill`
+- [x] **迁移方式**：仓内 2 份手工迁移 + 文档映射表；不写一次性脚本
+- [x] **版本号**：v0.34.1（与 0043 分开发布：0043 在前）
 
 ## 10. 实施记录
 

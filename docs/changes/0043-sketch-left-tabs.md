@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-11
-approved:
+approved: 2026-11-11  # 用户「按推荐实施吧」= 路径 A + 全部建议默认值
 scope: src/client/capabilities/sketches/view, src/client/capabilities/sketches/viewmodel, scripts/probe-client.mjs
 requires: R-48
 issue: 编辑器左栏「画面 / 元素树 / 组件库」三段纵向堆叠，每段都被压缩得只剩几行；改成一条页签 + 一块内容区，同一时刻只显示一组
@@ -136,14 +136,31 @@ issue: 编辑器左栏「画面 / 元素树 / 组件库」三段纵向堆叠，�
 
 ## 9. 需要你拍板
 
-- [ ] **实现路径**：A（条件渲染，推荐）/ B（CSS 显隐保状态）/ C（竖向图标活动栏）
-- [ ] **默认页签**：画面（建议）/ 元素树
-- [ ] **点画布元素是否自动切到元素树**：不自动（建议，靠徽标）/ 自动
-- [ ] **元素树搜索词切页签是否保留**：不保留（建议，最简单）/ 提升 state 保留
-- [ ] **页签显示计数徽标**：显示（建议）/ 不显示
-- [ ] **画布宽度问题**（草图里三栏吃 1100 里的 480）：本提案不做折叠；是否另登记「两栏可折叠 / 图标栏」候选
-- [ ] **版本号**：v0.34.x（建议，与 0041 / 0042 分开提交）
+- [x] **实现路径**：A（条件渲染）
+- [x] **默认页签**：画面
+- [x] **点画布元素是否自动切到元素树**：不自动（靠徽标）
+- [x] **元素树搜索词切页签是否保留**：不保留
+- [x] **页签显示计数徽标**：显示
+- [x] **画布宽度问题**：本提案不做折叠（另记候选，不占号）
+- [x] **版本号**：v0.34.0
 
 ## 10. 实施记录
 
-（批准后填写）
+2026-11-11 实施 **v0.34.0**（路径 A + §9 六项默认值）：
+
+- **左侧内容拆分** `view/sketch-screens.js`：新增 `sketchLeftRailData()`（画面 / 元素树共用的取数）；
+  `SketchScreenRail` 拆成 `SketchScreenList`（画面小标题 + 「＋ 新画面」+ 列表）与 `SketchLayerTree`（元素树 + 行）。
+- **页签壳** `view/sketch-panel.js`：新增 `sketchLeftRailVNode(editor, dragRef)` —— 页签条（`data-vibe-sk-left-tab`、
+  `role=tab`、`aria-selected`、计数徽标 `data-vibe-sk-tab-count`）+ `.vibe-sk-tabbody` 条件渲染当前页签内容；
+  组件库页签保留原说明行（拖放只落容器 + 顺序意图）。
+- **页签状态** `viewmodel/use-sketch-editor.js` + `constants.js`：`SKETCH_LEFT_TABS`（screens / tree / library）+
+  `leftTab` 会话状态与 `setLeftTab`；`addScreen` 成功后切回「画面」；`sketch-canvas.js` 的 `SKETCH_EDITOR_ACTIONS`
+  与 `sketchSafeEditor` 归一化（未知值回落「画面」，缺 action 补 noop）。
+- **样式** `view/theme.js`：`.vibe-sk-tabwrap` / `.vibe-sk-tabs` / `.vibe-sk-tab`（选中态）/ `.vibe-sk-tab-count` /
+  `.vibe-sk-tabbody`；页签条固定高、内容区独立滚动；沿用 DSH 令牌。
+- **探针**：原「三栏同屏」断言改为三页签 + 条件渲染断言（默认画面、点页签发 `setLeftTab`、library / tree 两组下
+  各自只渲染该组；插槽图层树断言改在 `leftTab:'tree'` 下渲染）。断言总数不变（单向替换 + 新增组）。
+- **与提案的偏差**：页签状态从「SketchPanel 局部 state」改为**编辑会话状态**——探针的假 React `useState` 无状态，
+  放会话里才能断言切换；同时满足「同一编辑会话内记住」。
+- **遗留**：两栏折叠（画布宽度）未做，按 §9 记为候选。
+

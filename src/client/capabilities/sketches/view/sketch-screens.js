@@ -51,9 +51,8 @@ function sketchTreeRowsOf(root, depth, out) {
   return rows
 }
 
-/** 画面列表 + 元素树（左栏上半）。 */
-function SketchScreenRail(props) {
-  const editor = sketchSafeEditor(props.editor)
+/** 左栏两个页签共用的取数（当前文档 / 画面 / 元素树 / 选中路径）。 */
+function sketchLeftRailData(editor) {
   const doc = editor.document
   const screens = doc !== null && Array.isArray(doc.screens) ? doc.screens.filter((screen) => isSketchObject(screen)) : []
   const activeId = doc === null ? '' : asString(editor.screenId)
@@ -61,24 +60,57 @@ function SketchScreenRail(props) {
   const selectedPath = selection === null ? '' : asString(selection.screenId) + '/' + asString(selection.elId)
   const treeInfo = doc === null ? null : sketchTreeOf(doc, activeId)
   const treeRows = treeInfo !== null && treeInfo.tree !== null ? sketchTreeRowsOf(treeInfo.tree, 0) : []
+  return { doc, screens, activeId, selectedPath, treeInfo, treeRows }
+}
 
-  const screenList = screens.length === 0
-    ? h('div', { className: 'vibe-sk-sec-hint' }, doc === null ? '还没有打开草图。' : '这份草图没有画面：在右栏「新增画面」里加一屏。')
-    : h('div', { className: 'vibe-sk-screens' }, screens.map((screen) => h('button', {
+/**
+ * 左栏「画面」页签的内容（R-48 / 提案 0043）：画面列表 + 「＋ 新画面」。
+ * 页签条在 sketch-panel，本组件只画内容区；新建画面后由会话把页签切回这里。
+ */
+function SketchScreenList(props) {
+  const editor = sketchSafeEditor(props.editor)
+  const data = sketchLeftRailData(editor)
+  const screenList = data.screens.length === 0
+    ? h('div', { className: 'vibe-sk-sec-hint' }, data.doc === null ? '还没有打开草图。' : '这份草图没有画面：在右栏「新增画面」里加一屏。')
+    : h('div', { className: 'vibe-sk-screens' }, data.screens.map((screen) => h('button', {
       key: asString(screen.id),
       type: 'button',
       className: 'vibe-sk-screen-btn',
       'data-vibe-sk-screen': asString(screen.id),
-      'data-active': asString(screen.id) === activeId ? 'true' : 'false',
+      'data-active': asString(screen.id) === data.activeId ? 'true' : 'false',
       title: sketchScreenHintOf(screen),
       onClick: () => editor.selectScreen(asString(screen.id)),
     },
       h('span', { className: 'vibe-sk-screen-type' }, asString(screen.type)),
       h('span', { className: 'vibe-sk-screen-title' }, asString(screen.title) || asString(screen.id)),
-      doc !== null && asString(doc.entry) === asString(screen.id)
+      data.doc !== null && asString(data.doc.entry) === asString(screen.id)
         ? h('span', { className: 'vibe-sk-screen-star', title: 'entry 画面（预览从这里开始）' }, '★')
         : h('span', { className: 'vibe-sk-screen-id' }, asString(screen.id)),
     )))
+
+  return h('div', { className: 'vibe-sk-sec', 'data-vibe-sk-screens-section': '' },
+    h('div', { className: 'vibe-sk-sec-head' },
+      h('span', null, '画面（' + String(data.screens.length) + '）'),
+      h('button', {
+        type: 'button',
+        className: 'vibe-sk-mini',
+        'data-vibe-sk-add-screen': '',
+        title: '新增一个 window 画面（类型可在右栏改）',
+        onClick: () => editor.addScreen({ type: 'window', title: '' }),
+      }, '＋ 新画面'),
+    ),
+    screenList,
+  )
+}
+
+/**
+ * 左栏「元素树」页签的内容（R-48）：当前画面的层级树（state 画面画它继承的 target 的树）。
+ * 点一行 = 选中画布上那个元素；搜索词不跨页签保留（条件渲染的已知取舍）。
+ */
+function SketchLayerTree(props) {
+  const editor = sketchSafeEditor(props.editor)
+  const data = sketchLeftRailData(editor)
+  const treeInfo = data.treeInfo
 
   let treeBody
   if (treeInfo === null) {
@@ -89,12 +121,12 @@ function SketchScreenRail(props) {
         ? 'state 画面没有自己的 root：它继承「' + (asString(treeInfo.treeId) || '未设置 target') + '」的元素树；先给它选一个 target。'
         : '这屏没有元素树（root 缺失）。')
   } else {
-    treeBody = h('div', { className: 'vibe-sk-tree' }, treeRows.map((row) => sketchTreeRowVNode({
+    treeBody = h('div', { className: 'vibe-sk-tree' }, data.treeRows.map((row) => sketchTreeRowVNode({
       key: asString(row.el.id),
       row,
       depth: row.depth,
       path: String(treeInfo.treeId) + '/' + asString(row.el.id),
-      selectedPath,
+      selectedPath: data.selectedPath,
       onSelect: (path) => {
         const at = sketchPathOf(path)
         if (at === null) return
@@ -103,26 +135,11 @@ function SketchScreenRail(props) {
     })))
   }
 
-  return h(Fragment, null,
-    h('div', { className: 'vibe-sk-sec', 'data-vibe-sk-screens-section': '' },
-      h('div', { className: 'vibe-sk-sec-head' },
-        h('span', null, '画面（' + String(screens.length) + '）'),
-        h('button', {
-          type: 'button',
-          className: 'vibe-sk-mini',
-          'data-vibe-sk-add-screen': '',
-          title: '新增一个 window 画面（类型可在右栏改）',
-          onClick: () => editor.addScreen({ type: 'window', title: '' }),
-        }, '＋ 新画面'),
-      ),
-      screenList,
+  return h('div', { className: 'vibe-sk-sec', 'data-vibe-sk-tree-section': '' },
+    h('div', { className: 'vibe-sk-sec-head' },
+      h('span', null, '元素树'),
+      h('span', { className: 'vibe-sk-sec-hint' }, treeInfo !== null && treeInfo.tree !== null ? String(data.treeRows.length) + ' 个元素' : ''),
     ),
-    h('div', { className: 'vibe-sk-sec', 'data-vibe-sk-tree-section': '' },
-      h('div', { className: 'vibe-sk-sec-head' },
-        h('span', null, '元素树'),
-        h('span', { className: 'vibe-sk-sec-hint' }, treeInfo !== null && treeInfo.tree !== null ? String(treeRows.length) + ' 个元素' : ''),
-      ),
-      treeBody,
-    ),
+    treeBody,
   )
 }

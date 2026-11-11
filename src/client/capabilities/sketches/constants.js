@@ -36,6 +36,16 @@ const SKETCH_LIMITS = {
 const SKETCH_MODE_EDIT = 'edit'
 const SKETCH_MODE_PREVIEW = 'preview'
 
+/** 编辑器左栏的三个页签（画面 / 元素树 / 组件库）：同一时刻只渲染一个（R-48 / 提案 0043）。 */
+const SKETCH_LEFT_TAB_SCREENS = 'screens'
+const SKETCH_LEFT_TAB_TREE = 'tree'
+const SKETCH_LEFT_TAB_LIBRARY = 'library'
+const SKETCH_LEFT_TABS = [
+  { id: SKETCH_LEFT_TAB_SCREENS, name: '画面' },
+  { id: SKETCH_LEFT_TAB_TREE, name: '元素树' },
+  { id: SKETCH_LEFT_TAB_LIBRARY, name: '组件库' },
+]
+
 /** 撤销栈上限（快照栈，超过后丢最早的）。 */
 const SKETCH_HISTORY_LIMIT = 60
 

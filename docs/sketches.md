@@ -134,6 +134,7 @@
 | 拖选中元素右边缘 | `layout.size` 档位（xs→lg 吸附） | 不产生像素宽高 |
 | 右栏下拉 | `layout.size/fill`、容器的 `gap/justify/align/wrap` | 不产生 CSS |
 | 右栏字段 | `type/variant/role`、`label` / `hint` / `emphasis` / `data` / `states` / `actions` | 不改画面类型与文档格式 |
+| 左栏页签 | 画面 / 元素树 / 组件库三选一（同一时刻只显示一组，带计数徽标） | 不改三栏宽度、不改数据 |
 
 编辑过程只改 DOM 预览（插入线 / 高亮），**drop 才落库**；每次落库进撤销栈（快照栈，上限 60 步），
 并跑一次契约校验（问题面板 + 行内标红，不阻断保存——草稿可以先存）。

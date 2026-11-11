@@ -328,6 +328,54 @@ const SKETCHES_STYLES = `
 }
 .vibe-sk-col--left { gap: 10px; }
 .vibe-sk-col--right { padding: 10px; }
+/* 左栏页签（R-48 / 提案 0043）：画面 / 元素树 / 组件库三选一，同一时刻只渲染一组内容。
+   页签条固定高、内容区独立滚动，避免三段互相挤压。 */
+.vibe-sk-tabwrap { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; }
+.vibe-sk-tabs {
+  display: flex;
+  gap: 2px;
+  flex: 0 0 auto;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2, #2c2c2e);
+}
+.vibe-sk-tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #c7c9cd);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vibe-sk-tab[data-active="true"] {
+  background: var(--dsw-alias-bg-layer-1, #232324);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  box-shadow: 0 1px 2px var(--dsw-alias-bg-mask, #0f111580);
+}
+.vibe-sk-tab-count {
+  flex: 0 0 auto;
+  min-width: 14px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 20%, transparent);
+  color: var(--dsw-alias-label-secondary, #c7c9cd);
+  font-size: 9px;
+  line-height: 14px;
+  text-align: center;
+}
+.vibe-sk-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.vibe-sk-tabbody { flex: 1 1 auto; min-height: 0; overflow: hidden auto; }
 .vibe-sk-sec { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .vibe-sk-sec-head {
   display: flex;

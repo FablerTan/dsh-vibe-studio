@@ -26,6 +26,7 @@ const SKETCH_EDITOR_ACTIONS = [
   'moveNode', 'insertNode', 'insertPreset', 'removeNode', 'setFields', 'setSize', 'renameNode',
   'setScreenFields', 'addScreen', 'removeScreen', 'setEntry', 'setMeta',
   'save', 'checkExternal', 'loadExternal', 'keepLocal', 'rebaseDigest', 'exportJson', 'copyTree', 'flash',
+  'setLeftTab',
 ]
 
 /** 空实现（降级宿主 / 探针只给半个 editor 时用）。 */
@@ -74,6 +75,9 @@ function sketchSafeEditor(editor) {
   safe.document = isSketchObject(safe.document) ? safe.document : null
   safe.screenId = asString(safe.screenId)
   safe.selection = isSketchObject(safe.selection) ? safe.selection : null
+  // 左栏页签（R-48）：未知值回落「画面」，保证降级时也有内容
+  safe.leftTab = SKETCH_LEFT_TABS.some((tab) => tab.id === asString(safe.leftTab)) ? asString(safe.leftTab) : SKETCH_LEFT_TAB_SCREENS
+  safe.activeLeftTab = safe.leftTab
   safe.mode = safe.mode === SKETCH_MODE_PREVIEW ? SKETCH_MODE_PREVIEW : SKETCH_MODE_EDIT
   safe.layers = Array.isArray(safe.layers) ? safe.layers.map((id) => asString(id)).filter((id) => id !== '') : []
   const rawIssues = isSketchObject(safe.issues) ? safe.issues : {}

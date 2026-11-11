@@ -450,6 +450,50 @@ function sketchIssuesVNode(editor) {
   return h('div', { className: 'vibe-sk-issues', 'data-vibe-sk-issues': '' }, nodes)
 }
 
+/**
+ * 左栏：页签条（画面 / 元素树 / 组件库）+ 当前页签的内容（R-48 / 提案 0043）。
+ * 同一时刻只渲染一组（条件渲染，不做 CSS 显隐——隐藏面板会让拖拽测量读到 0 尺寸）；
+ * 页签带计数徽标，降低「内容藏在页签后」的迷失感；页签状态在编辑会话里（use-sketch-editor）。
+ */
+function sketchLeftRailVNode(editor, dragRef) {
+  const data = sketchLeftRailData(editor)
+  const active = asString(editor.activeLeftTab) || SKETCH_LEFT_TAB_SCREENS
+  const counts = { screens: data.screens.length, tree: data.treeRows.length }
+  const tabs = h('div', { className: 'vibe-sk-tabs', 'data-vibe-sk-left-tabs': '', role: 'tablist' },
+    SKETCH_LEFT_TABS.map((tab) => h('button', {
+      key: tab.id,
+      type: 'button',
+      role: 'tab',
+      className: 'vibe-sk-tab',
+      'data-vibe-sk-left-tab': tab.id,
+      'data-active': tab.id === active ? 'true' : 'false',
+      'aria-selected': tab.id === active ? 'true' : 'false',
+      onClick: () => editor.setLeftTab(tab.id),
+    },
+      h('span', { className: 'vibe-sk-tab-name' }, tab.name),
+      Object.prototype.hasOwnProperty.call(counts, tab.id) && counts[tab.id] > 0
+        ? h('span', { className: 'vibe-sk-tab-count', 'data-vibe-sk-tab-count': tab.id }, String(counts[tab.id]))
+        : null,
+    )))
+
+  let body
+  if (active === SKETCH_LEFT_TAB_TREE) {
+    body = h(SketchLayerTree, { editor })
+  } else if (active === SKETCH_LEFT_TAB_LIBRARY) {
+    body = h('div', { className: 'vibe-sk-sec', 'data-vibe-sk-palette-section': '' },
+      h(SketchPalette, { editor, dragRef }),
+      h('div', { className: 'vibe-sk-sec-hint' }, '拖放只生成「所属容器 + 顺序」意图，不产生坐标；单击 = 加到选中容器末尾。'),
+    )
+  } else {
+    body = h(SketchScreenList, { editor })
+  }
+
+  return h('div', { className: 'vibe-sk-tabwrap', 'data-vibe-sk-left': active },
+    tabs,
+    h('div', { className: 'vibe-sk-tabbody', 'data-vibe-sk-left-body': active }, body),
+  )
+}
+
 /** 编辑器：顶栏 + 横幅 + 三栏（画面栏 / 画布 / 检查器）+ 问题面板；操作提示浮在底部（不占排版）。 */
 function sketchEditorVNode(editor, ui) {
   const nodes = [
@@ -457,12 +501,7 @@ function sketchEditorVNode(editor, ui) {
     sketchBannersVNode(editor),
     h('div', { className: 'vibe-sk-main' },
       h('aside', { className: 'vibe-sk-col vibe-sk-col--left', 'data-vibe-sk-col': 'left' },
-        h(SketchScreenRail, { editor }),
-        h('div', { className: 'vibe-sk-sec' },
-          h('div', { className: 'vibe-sk-sec-head' }, h('span', null, '组件库（拖进画布）')),
-          h(SketchPalette, { editor, dragRef: ui.dragRef }),
-          h('div', { className: 'vibe-sk-sec-hint' }, '拖放只生成「所属容器 + 顺序」意图，不产生坐标；单击 = 加到选中容器末尾。'),
-        ),
+        sketchLeftRailVNode(editor, ui.dragRef),
       ),
       h('section', { className: 'vibe-sk-work', 'data-vibe-sk-col': 'work' },
         sketchWorkbarVNode(editor),

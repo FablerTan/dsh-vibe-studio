@@ -5096,6 +5096,8 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
       selection: null,
       selected: null,
       mode: 'edit',
+      leftTab: 'screens',
+      setLeftTab: (tab) => actions.push(['setLeftTab', tab]),
       layers: [],
       slotOverrides: {},
       issues: viewIssues,
@@ -5172,10 +5174,25 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.equal(attrOf(editorNodes, 'data-vibe-sk-view', 'editor') === undefined, false, '有文档时进编辑器视图')
   const editorRoot = editorNodes.find((node) => node.props !== undefined && node.props['data-vibe-sketches-panel'] !== undefined)
   assert.equal(editorRoot.props['data-vibe-sk-dirty'], 'false')
-  const paletteChips = attrsOf(editorNodes, 'data-vibe-sk-chip')
+  // 左栏三页签（R-48）：同一时刻只渲染一组；默认「画面」，页签带计数徽标。
+  const leftTabs = attrsOf(editorNodes, 'data-vibe-sk-left-tab')
+  assert.deepEqual(leftTabs.map((node) => node.props['data-vibe-sk-left-tab']), ['screens', 'tree', 'library'], '左栏要有三个页签')
+  assert.equal(leftTabs[0].props['data-active'], 'true', '默认选中「画面」页签')
+  assert.equal(attrOf(editorNodes, 'data-vibe-sk-left-body', 'screens') === undefined, false, '内容区要标当前页签')
+  assert.equal(attrOf(editorNodes, 'data-vibe-sk-tab-count', 'screens').children[0], String(viewDoc.screens.length), '画面页签显示屏数徽标')
+  leftTabs[2].props.onClick()
+  assert.deepEqual(actions.pop(), ['setLeftTab', 'library'])
+  assert.equal(attrsOf(editorNodes, 'data-vibe-sk-chip').length, 0, '「画面」页签下不渲染组件库（条件渲染）')
+  const libraryNodes = panelOfEditor(fakeEditor({ leftTab: 'library' }))
+  const paletteChips = attrsOf(libraryNodes, 'data-vibe-sk-chip')
   assert.equal(paletteChips.length, 12, '组件库要有 12 个原语 chip')
   assert.deepEqual(paletteChips.map((node) => node.props['data-vibe-sk-chip']), internals.sketchPaletteGroups().flatMap((group) => group.types))
-  assert.ok(attrsOf(editorNodes, 'data-vibe-sk-preset').length >= 5, '组件库要有常用组合')
+  assert.ok(attrsOf(libraryNodes, 'data-vibe-sk-preset').length >= 5, '组件库要有常用组合')
+  assert.equal(attrsOf(libraryNodes, 'data-vibe-sk-screen').length, 0, '「组件库」页签下不渲染画面列表')
+  const treeNodes = panelOfEditor(fakeEditor({ leftTab: 'tree' }))
+  assert.ok(attrsOf(treeNodes, 'data-vibe-sk-tree-el').length >= 3, '「元素树」页签要列出元素')
+  assert.equal(attrsOf(treeNodes, 'data-vibe-sk-screen').length, 0, '「元素树」页签下不渲染画面列表')
+  assert.equal(attrsOf(treeNodes, 'data-vibe-sk-chip').length, 0, '「元素树」页签下不渲染组件库')
   const screenButtons = attrsOf(editorNodes, 'data-vibe-sk-screen')
   assert.deepEqual(screenButtons.map((node) => node.props['data-vibe-sk-screen']), viewDoc.screens.map((screen) => screen.id))
   screenButtons.find((node) => node.props['data-vibe-sk-screen'] === 'detail-modal').props.onClick()
@@ -5185,7 +5202,6 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   const expectedPaths = new Set(['main-window/' + viewDoc.screens[0].root.id])
   for (const el of internals.flattenElements(viewDoc.screens[0].root)) expectedPaths.add('main-window/' + el.id)
   assert.deepEqual([...expectedPaths].sort(), canvasPaths.map((node) => node.props['data-vibe-sk-path']).sort(), '画布元素与契约树一致')
-  assert.ok(attrsOf(editorNodes, 'data-vibe-sk-tree-el').length >= 3, '元素树要列出元素')
   assert.ok(attrOf(editorNodes, 'data-vibe-sk-inspector', '') !== undefined || editorNodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-field'] === 'doc-title'), '未选中时检查器显示草图字段')
   assert.equal(attrsOf(editorNodes, 'data-vibe-sk-mode').length, 2)
   attrsOf(editorNodes, 'data-vibe-sk-mode').find((node) => node.props['data-vibe-sk-mode'] === 'preview').props.onClick()
@@ -5451,7 +5467,8 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(nestedNodes.every((node) => node.props['data-vibe-sk-path'] === undefined), '内嵌元素不可选中（不生成 path）')
   assert.ok(nestedNodes.every((node) => node.props['data-vibe-sk-badge'] === undefined), '内嵌元素不显示识别角标')
   assert.ok(textOf(flatten(slotShell.children)).includes('显示 任务'), '插槽角标要写「显示 <画面名>」')
-  const slotTreeRow = attrOf(slotNodes, 'data-vibe-sk-tree-el', 'slot-main')
+  const slotTreeNodes = panelOfEditor(fakeEditor({ leftTab: 'tree' }))
+  const slotTreeRow = attrOf(slotTreeNodes, 'data-vibe-sk-tree-el', 'slot-main')
   assert.equal(slotTreeRow.props['data-vibe-sk-tree-slot'], 'tasks-page', '图层树要标出插槽显示哪一屏')
   const cycleNodes = panelOfEditor(fakeEditor({ slotOverrides: { 'slot-main': 'main-window' } }))
   assert.equal(attrOf(cycleNodes, 'data-vibe-sk-slot', 'main-window').props['data-vibe-sk-slot-state'], 'cycle', '自引用画占位而不是递归')

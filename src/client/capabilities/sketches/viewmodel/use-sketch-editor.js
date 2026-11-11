@@ -22,6 +22,8 @@ function useSketchEditor(options) {
   const [screenId, setScreenId] = useState('')
   const [selection, setSelection] = useState(null)
   const [mode, setMode] = useState(SKETCH_MODE_EDIT)
+  // 左栏页签（画面 / 元素树 / 组件库）：同一编辑会话内记住，换草图 / 重开回到默认「画面」（R-48）。
+  const [leftTab, setLeftTab] = useState(SKETCH_LEFT_TAB_SCREENS)
   const [layers, setLayers] = useState([])
   // 预览里的插槽切换（screenId → { 插槽元素 id → 画面 id }）：只活在内存里，从不落盘（INV-5）。
   const [previewSlots, setPreviewSlots] = useState({})
@@ -366,6 +368,7 @@ function useSketchEditor(options) {
       setScreenId(result.screen.id)
       setSelection(null)
       setMode(SKETCH_MODE_EDIT)
+      setLeftTab(SKETCH_LEFT_TAB_SCREENS)
     }
     return changed
   }, [applyResult])
@@ -511,6 +514,9 @@ function useSketchEditor(options) {
     selection,
     selected,
     mode,
+    leftTab,
+    activeLeftTab: SKETCH_LEFT_TABS.some((tab) => tab.id === leftTab) ? leftTab : SKETCH_LEFT_TAB_SCREENS,
+    setLeftTab,
     layers,
     slotOverrides,
     issues,
