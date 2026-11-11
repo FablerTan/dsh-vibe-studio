@@ -5857,8 +5857,10 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
     const renderFn = () => harness.render(h2(internals2.SketchesPanel))
     const paint = async () => { const tree = await settle(harness, renderFn); return flatten(tree) }
 
+    // 记住的项目已经不在清单里（被移走 / 删掉）→ 回落到最近项目，而不是卡在 404
+    internals2.sketchPanelMemory.projectPath = '/tmp/vibe-projects/gone'
     let nodes = await paint()
-    assert.equal(internals2.sketchPanelMemory.projectPath, '/tmp/vibe-projects/other', '首次进入落到最近项目（recent 优先）')
+    assert.equal(internals2.sketchPanelMemory.projectPath, '/tmp/vibe-projects/other', '记住的项目失效时回落到最近项目（recent 优先）')
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-sketches-panel'] !== undefined), '第三对座位的主面板渲染示意图页壳')
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-list-id'] === 'view-sketch'), '默认项目要读到清单')
 

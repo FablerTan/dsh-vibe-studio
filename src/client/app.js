@@ -305,12 +305,15 @@ function SketchesPanel() {
   const [projectPath, setProjectPath] = useState(() => asString(sketchPanelMemory.projectPath))
   const editor = useSketchEditor({ projectPath })
 
-  // 首次进入 / 还没记住项目：落到最近创建 / 纳管的项目（与主页卡片同口径），其次清单第一个。
+  // 首次进入 / 没记住项目 / 记住的项目已经不在清单里（被移走 / 删掉）：
+  // 落到最近创建 / 纳管的项目（与主页卡片同口径），其次清单第一个。
   useEffect(() => {
-    if (projectPath !== '' || projects.length === 0) return
+    if (projects.length === 0) return
+    const known = projectPath !== '' && projects.some((project) => asString(project.path) === projectPath)
+    if (known) return
     const fallback = projects.find((project) => project.recent === true) || projects[0]
     const target = fallback === undefined || fallback === null ? '' : asString(fallback.path)
-    if (target === '') return
+    if (target === '' || target === projectPath) return
     sketchPanelMemory.projectPath = target
     setProjectPath(target)
   }, [projectPath, projects])
