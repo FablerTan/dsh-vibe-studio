@@ -175,6 +175,12 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 `GET /projects/item` 增量 `mcp` + 写路由 `POST /projects/operations/mcp`；host 137 / client 184 项断言，`pnpm check` 全绿；
 实机待重启该 profile 的 GUI 后按提案 §8 验收。
 
+2026-11-11 首次实跑诊断技能 `project-diagnose`（v0.38.0 落地后）：只读扫描 + 逐条复核，总评**解耦热点（4 分）**
+（M3 kernel 词表 2 + M4 组合根 2），依赖方向 0 违规；复现 8 处文档腐化（`README.md` ×4、`docs/README.md` ×1、
+`structure.md` ×2、`dev-loop-skills.md` ×1，按用户口径「腐化另记」本轮只登记不修）。产出
+[0049](0049-project-audit.md)（体检报告，`done`，纯文档）并登记 `R-54` + [0050](0050-decoupling.md)
+（解耦提案，`draft`，待用户选路）。
+
 ## 命名与索引
 
 文件名 `NNNN-<kebab-slug>.md`，四位编号递增，不复用、不删除（被否也保留，状态改 `rejected`）。
@@ -233,6 +239,8 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0046](0046-sketch-panel-seat.md) | 示意图独立左栏入口「UI/UX」+ 面板级文件选中器（`R-51`） | **done**（v0.37.0：第三对 `sidebar.panellist` / `main` 座位；`sketches` 能力升模式级；`app.js` 新增 `SketchesPanel`（模块级项目记忆 + 自动打开上次草图）；顶栏 / 清单页头共用两级选中器（项目 / 本项目草图，打开即重读清单）；未保存切换就地确认 + 跨面板草稿缓存恢复；移除工作台旧按钮；契约 / host / 路由零改动）（2026-11-11 计划模式：用户在 GUI 里批注「入口改独立左栏 + 选中器直接换草图」→ 三条路径 A 共享当前项目 / **B 项目独立记忆（用户选）** / C 不拆座位；同轮拍板入口叫「UI/UX」、未保存二次确认 + 跨面板恢复、同步更新设计草图 `sketch-1.json`；随后用户「开始实现」→ 按路径 B 落地） |
 | [0047](0047-window-top-clearance.md) | macOS 桌面端窗口顶带避让：插件主面板顶部不再压红绿灯 / 原生按钮（`R-52`） | **done**（v0.37.1：`.vibe-shell` 在 `html[data-platform='darwin']` 下 `box-sizing: border-box` + `padding-top: var(--dsh-frame-top-clearance, 0px)`；Web / Windows 不变；探针补变量 / 不写死像素 / 外壳类名断言）（2026-11-11 实机反馈「左栏收起时插件面板会和 dsh 原生按钮重叠」→ 三条路径 A 外壳统一顶带内边距 / B 只给顶栏做 leading 避让 + 拖拽行 / C 改宿主；用户当轮指定修 BUG、按 AGENTS §2.9 豁免，直接取 A；DSH 契约 `--dsh-frame-top-clearance` 48px、全屏不收回，`--dsh-frame-leading-clearance` 只在内容抵达左上角时才需要，本方案让内容离开该角） |
 | [0048](0048-project-diagnose-skill.md) | 项目诊断技能 `project-diagnose`（内容资产，挂 `dsh-plugin`）：结构 / 源码与文档一致性 / 功能耦合三维体检，耦合偏高时产出解耦提案（`R-53`） | **done**（v0.38.0：`SKILL.md` + `references/checks.md` + `references/report-template.md` + 零依赖只读扫描器 `scripts/diagnose.mjs`；catalog 一行 + 本仓同源副本 + host 探针 2 组断言；计分总评 M1/M2 各 3 分、M3 每条 1、M4 2 分，≥ 3 分强制解耦提案，`file-layer` / 文档不一致 / 涟漪半径不计分；首跑校准：依赖方向 0 违规、复现 5 类文档腐化、耦合 4 分（kernel 词表 2 + 组合根 2）；`pnpm check` 全绿；**实机无需重启**）（2026-11-11 计划模式：三路只读审计 → 用户选路径 A「内容资产技能 + 本仓副本」+ 只带只读扫描器补闸门盲区 + 腐化另记；同日「开始实现吧」） |
+| [0049](0049-project-audit.md) | 首次实跑项目诊断：结构 / 源码与文档一致性 / 功能耦合分级报告（`R-53`） | **done**（2026-11-11 体检：总评**解耦热点 4 分**（M3 kernel 词表 2 + M4 组合根 2）；依赖方向 0 违规；复现 8 处文档腐化（另记未修）；既有闸门全绿；纯文档、零源码改动） |
+| [0050](0050-decoupling.md) | 解耦两个热点：kernel 词表外置 + 组合根业务下沉（`R-54`） | **draft**（2026-11-11 诊断后登记：两个热点各自 ≥ 2 条路径——A 能力自述注册表 + 会话状态下沉 / B 跨半身共享契约模块 + 面板描述符 / C 仅补断言 + 探针导出外移；行为零变化、分提交可回滚；待用户选路） |
 
 ## 状态机
 
