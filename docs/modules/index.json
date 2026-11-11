@@ -1213,7 +1213,7 @@
         "kernel-contract",
         "store-paths"
       ],
-      "guard": "host 只存不解释文档语义（role / 布局 / 动作契约在 client 的 sketch-contract）；读面零写入、缺目录为空；写面仅 .vibe-studio/sketch/**、符号链接拒绝、baseDigest 过期不覆盖",
+      "guard": "host 只存不解释文档语义（role / 布局 / 动作契约在 client 的 sketch-contract）；信封常量 SKETCH_FORMAT 必须与 client 契约同值（漂移 = 保存全 400，client 探针有同值断言）；读面零写入、缺目录为空；写面仅 .vibe-studio/sketch/**、符号链接拒绝、baseDigest 过期不覆盖",
       "constraints": [
         "INV-1",
         "INV-2",
@@ -1226,9 +1226,10 @@
         "草图存储",
         "ui-sketch",
         "digest",
-        "原子写"
+        "原子写",
+        "信封格式"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.32.1"
     },
     {
       "id": "sketches-operations",

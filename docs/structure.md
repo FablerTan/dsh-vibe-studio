@@ -187,8 +187,13 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 14. **v0.32.0 已落地（R-40，2026-11-10）**：`sketches` client 能力新增
     `model/sketch-elements.js`（原语 / 变体 / 语义标签 / 默认文案 / 常用组合的唯一来源）；
     契约升 `ui-sketch/v2`（元素 `type` + `variant` + 可选 `role`，布局 `size/fill/gap/justify/align`）；
-    调色板 / 检查器 / 帮助 / 图层树改为按原语组织。host 零改动；提案：[0039](changes/0039-sketch-element-model.md)，
+    调色板 / 检查器 / 帮助 / 图层树改为按原语组织；host 语义零改动。提案：[0039](changes/0039-sketch-element-model.md)，
     格式文档：[sketches.md](sketches.md)。
+15. **v0.32.1 已落地（R-40 收尾缺陷，2026-11-11）**：host `sketches/model/sketch.js` 的信封常量
+    `SKETCH_FORMAT` 从 `ui-sketch/v1` 升到 `ui-sketch/v2`（v0.32.0 只升了 client，导致每次保存都被 400 拒掉）；
+    两侧常量同值是一条**跨半身不变量**（`src/host/capabilities/sketches/model/sketch.js` ↔
+    `src/client/capabilities/sketches/model/sketch-contract.js`），由 `scripts/probe-client.mjs` 直接断言，
+    改任一侧忘了另一侧即红。存储流程 / 路由 / 错误码零变化。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 

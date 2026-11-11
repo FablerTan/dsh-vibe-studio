@@ -97,6 +97,10 @@
 - 位置：`<项目根>/.vibe-studio/sketch/<name>.json`（每份一个文件；随项目走、可进 git、可 diff）。
 - **只有用户在编辑器里点「保存」才写盘**（INV-5 / D40 例外；只覆盖这个子目录）。
 - 写入是原子的（临时文件 + rename），拒绝符号链接，先校验再写；坏文件读面返回 `invalid` 而不是整页失败。
+- 写面分两段校验：**host 只看信封**（`format` 必须 `ui-sketch/v2`、`name` 与文件名一致、`screens` 非空），
+  **client 看语义**（元素 / 布局 / 动作，编辑器实时跑问题面板）。两侧的 `format` 常量是
+  **跨半身不变量**（host `model/sketch.js` ↔ client `model/sketch-contract.js`），由 client 探针断言相等；
+  只升一侧 = 每次保存都 400（v0.32.1 修过一次，就是这个问题）。
 - 上限：单文件 512 KB、项目内 50 份、单图 500 元素（超出报 `SKETCH_TOO_LARGE`，不静默截断）。
 - 冲突：保存带 `baseDigest`（打开时读到的内容 sha256）。磁盘已变 → 409 `SKETCH_STALE`：
   编辑器提示「AI 已更新」，给「只读差异 / 重新载入 / 保留本地 / 用我的覆盖」，**不自动覆盖**。

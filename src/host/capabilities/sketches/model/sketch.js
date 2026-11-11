@@ -27,8 +27,12 @@ export const SKETCH_DIR = '.vibe-studio'
 /** 草图子目录（唯一允许写入的项目内路径，INV-5 例外）。 */
 export const SKETCH_SUBDIR = 'sketch'
 
-/** 冻结的文档格式标识；只做 envelope 校验，不校验语义字段。 */
-export const SKETCH_FORMAT = 'ui-sketch/v1'
+/**
+ * 冻结的文档格式标识（v0.32.1 起 `ui-sketch/v2`，与 client 的 model/sketch-contract.js 同值）；
+ * 只做 envelope 校验，不校验语义字段。旧 `ui-sketch/v1` 文档写面直接拒绝（2026-11-10 用户「直接升级、
+ * 旧版本不做兼容」），读面仍原样返回、由 client 报「旧格式不再支持」。
+ */
+export const SKETCH_FORMAT = 'ui-sketch/v2'
 
 /** 单文件上限：512 KB（序列化后的字节数）。 */
 export const MAX_BYTES = 512 * 1024

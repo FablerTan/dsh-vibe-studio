@@ -133,6 +133,7 @@ issue: 示意图元素模型把一个 role 同时当布局 / 容器 / 内容 / �
 | `src/client/capabilities/sketches/view/theme.js` | 脸部样式按原语 + 变体重整（容器 / 内容 / 控件 / 数据 / 占位五类），删除按 role 的 38 类 |
 | `src/client/capabilities/sketches/viewmodel/use-sketch-editor.js` | 布局字段写入（`setAlign` → `setJustify` / `setAlign` / `setGap` / `setFill`）；插入元素走注册表默认值 |
 | `src/client/capabilities/sketches/view/sketch-panel.js` | 图层树中文类型名（若有）；帮助入口文案不变 |
+| `src/host/capabilities/sketches/model/sketch.js` | **v0.32.1 补**：信封常量 `SKETCH_FORMAT` 升 `ui-sketch/v2`（v0.32.0 只升了 client，见 §10 修补记录） |
 | `scripts/build-client.mjs` | `SOURCES` 登记新文件（顺序在契约之前） |
 | `scripts/probe-client.mjs` | 新增断言：11 原语注册表 / v2 演示草图 0 error / 旧 v1 文件报 `SKETCH_INVALID` / 未知 type 降级 / `fill` 投影 / 预设插入 / 检查器字段过滤 / 帮助派生 |
 | `src/assets/skills/project-sketch/references/format.md` + `.agents/skills/project-sketch/` 副本 | 按 v2 契约重写（原语 / 变体 / 布局意图；删掉 v1 的 role 词表与 flow/place 说明，改为语义标签 + 11 原语） |
@@ -140,7 +141,7 @@ issue: 示意图元素模型把一个 role 同时当布局 / 容器 / 内容 / �
 | `docs/roadmap.md` | R-40 状态从「已选路」推进到「已完成」 |
 | `README.md` | 版本历史（实现段） |
 
-**host 零改动**：`src/host/capabilities/sketches/**` 不碰；`lib/client.js` 随源码重新拼装。
+**host 语义零改动**：`src/host/capabilities/sketches/**` 不解释文档语义（role / 布局 / 动作契约都在 client）；唯一的例外是**信封常量** `SKETCH_FORMAT` —— 它必须与 client 契约同值，v0.32.0 漏改导致保存全 400，已在 v0.32.1 修补（§10）。`lib/client.js` 随源码重新拼装。
 
 ## 6. 行为变化
 
@@ -199,6 +200,9 @@ issue: 示意图元素模型把一个 role 同时当布局 / 容器 / 内容 / �
    - 调色板只出 11 个原语 + 预设；检查器只挂该原语字段；帮助条目与注册表一一对应。
 3. `node scripts/check-docs.mjs`、`node scripts/build-modules.mjs --check`：文档配对 / 索引 / 链接 / 状态一致 / 台账全覆盖（`sketch-elements.js` 必须在台账登记）。
 4. `node --check lib/client.js`。
+5. **跨半身一致性（v0.32.1 补）**：client 探针直接 import `src/host/capabilities/sketches/model/sketch.js` 的
+   `SKETCH_FORMAT`，断言它等于 client 契约的值（漂移 = 保存全 400）；host 探针断言旧 `ui-sketch/v1` 文档写面
+   返回 400 `SKETCH_INVALID`。这类「两侧各有一套夹具、谁也不看谁」的盲区只靠跨半身断言能堵住。
 
 **手动（需重启该 profile 的 GUI）**
 
@@ -246,6 +250,14 @@ issue: 示意图元素模型把一个 role 同时当布局 / 容器 / 内容 / �
   host 零改动（探针数量不变）。
 - **与提案的偏差**：帮助弹窗分组从「7 → 3 组」落成 **5 个原语组 + 5 个标签组**（按注册表实际分组，信息更清楚）；
   其余按 §9 默认值执行。
+- **v0.32.1 修补（2026-11-11，实机反馈）**：用户报「一直显示保存失败，我创建新的也是这样」，报错原文
+  「草图 format 必须是 ui-sketch/v1。」。根因：host 写面信封 `serializeSavableDocument` 的 `SKETCH_FORMAT`
+  仍是 `ui-sketch/v1`，而 v0.32.0 的 client 已产出 v2 → **每次保存（含新建草图）都 400 `SKETCH_INVALID`**。
+  v0.32.0 的「host 零改动」判断漏掉了这处**跨半身常量**；两侧探针各自用本地夹具（client 假 HTTP / host 用 v1 夹具），
+  没有一条断言「两个 `format` 常量相等」，所以全绿却不能用。
+  修：host 常量升 `ui-sketch/v2`（只改常量与注释，不变量守恒）；host 探针夹具改 v2 并新增「旧 v1 文档写面 →
+  400 `SKETCH_INVALID`」用例；client 探针直接 import host 常量断言 `HOST_SKETCH_FORMAT === internals.SKETCH_FORMAT`，
+  以后任一侧改格式忘了另一侧即红。验证：host 153 项、client 207 项断言均通过，`pnpm check` 全绿。
 - **遗留**：演示草图的 `page-title` 在用户先前未提交的编辑里从 `heading` 变成了 `control/select`（迁移按原样保留，
   现在可在检查器里一键改回 `text/title`）；`screen-1` 是孤立画面，可由用户删除或补入口。
 
@@ -254,6 +266,7 @@ issue: 示意图元素模型把一个 role 同时当布局 / 容器 / 内容 / �
 | 日期 | 变更 | 触发 | 影响 |
 |---|---|---|---|
 | 2026-11-10 | 从「`ui-sketch/v1` 增量兼容（读时归一化）」改为「升 `ui-sketch/v2`、硬切、不做旧格式兼容」 | 用户原话「直接升级，旧版本不做兼容」 | §2 目标 6 / 非目标、§4 路径 A、§5 改动清单（新增演示草图迁移）、§6 行为变化、§7 风险与回滚、§8 验证、§9 拍板项、附录 A/B 口径；状态仍 `approved`（路径 A 未变，变的是兼容子决策） |
+| 2026-11-11 | v0.32.1 修补：host 信封 `format` 未随契约升级，保存全被 400 拒 | 用户实机报「一直显示保存失败」 | §5 改动清单（新增 host 文件行）、§8 验证（跨半身一致性断言）、§10 实施记录；行为变化只有「保存恢复可用」，存储 / 路由 / 错误码不变 |
 
 ## 附录 A：旧 role → 原语 / 变体映射（仅作 v1 → v2 一次性迁移参考；运行时不再读取）
 

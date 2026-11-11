@@ -42,6 +42,9 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { buildClient } from './build-client.mjs'
+// 跨半身一致性（v0.32.1）：host 的写面信封校验值与 client 契约的 `format` 必须同值，
+// 漂移 = 编辑器每次「保存」都被 host 拒绝（400 SKETCH_INVALID），这里直接断言两个常量相等。
+import { SKETCH_FORMAT as HOST_SKETCH_FORMAT } from '../src/host/capabilities/sketches/model/sketch.js'
 
 const built = buildClient()
 console.log('（产物已与源码对齐：lib/client.js ' + built.bytes + ' 字节）')
@@ -4791,6 +4794,9 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   // 1) 契约：空白草图是合法 v2 文档；11 个原语 / 5 个分组 / 24 个语义标签都在 model 一处。
   const empty = internals.createEmptySketch('demo-sketch', '演示草图')
   assert.equal(empty.format, 'ui-sketch/v2')
+  // 跨半身一致性：host 写面认的 format 必须就是 client 产出的这个值（否则保存永远 400）。
+  assert.equal(HOST_SKETCH_FORMAT, internals.SKETCH_FORMAT, 'host / client 的 format 漂移：保存会被 host 拒绝')
+  assert.equal(HOST_SKETCH_FORMAT, empty.format)
   assert.equal(empty.name, 'demo-sketch')
   assert.equal(empty.entry, 'main-window')
   assert.equal(empty.screens.length, 1)

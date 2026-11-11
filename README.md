@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.32.0**（界面示意图元素模型重构：`ui-sketch/v2` 把 51 个 role 收敛为 **11 个原语 + 变体 + 可选语义标签**，调色板 / 检查器 / 帮助按原语组织；布局补 `justify / align / gap / fill`（Spacer 与 `frame(maxWidth:.infinity)` 两种「占满空位」）；组件定义改为描述符注册表，加组件 = 一条描述符；**v1 文档不再兼容**）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.32.1**（修补界面示意图「保存失败」：host 写面信封还把 `format` 锁在 `ui-sketch/v1`，v2 文档一律被拒；现两侧同值 v2，探针加跨半身一致性断言。v0.32.0 的模型重构本身不变：`ui-sketch/v2` 把 51 个 role 收敛为 **11 个原语 + 变体 + 可选语义标签**，调色板 / 检查器 / 帮助按原语组织；布局补 `justify / align / gap / fill`（Spacer 与 `frame(maxWidth:.infinity)` 两种「占满空位」）；组件定义改为描述符注册表，加组件 = 一条描述符；**v1 文档不再兼容**）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -373,6 +373,16 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 ```
 
 ## 版本历史
+
+- **v0.32.1**（2026-11-11）：**修复界面示意图「保存失败」（`R-40` 收尾缺陷）**。
+  用户实机反馈「一直显示保存失败，我创建新的也是这样」，报错原文「草图 format 必须是 ui-sketch/v1。」
+  ①根因：v0.32.0 把 client 契约升到 `ui-sketch/v2`，但 host 写面信封 `serializeSavableDocument` 仍写死
+  `SKETCH_FORMAT = 'ui-sketch/v1'`，于是**每一次保存**都会被 host 以 400 `SKETCH_INVALID` 拒掉（新建草图同样中招）；
+  client 探针用假 HTTP、host 探针用 v1 夹具，两侧各自绿、没人断言「两个 format 常量相等」。
+  ②修：host `src/host/capabilities/sketches/model/sketch.js` 的 `SKETCH_FORMAT` 升 `ui-sketch/v2`（只改常量与注释，存储 / 校验流程零变化）。
+  ③防回归：host 探针夹具改 v2，并把「旧 `ui-sketch/v1` 文档写面 → 400 `SKETCH_INVALID`」钉成用例；
+  client 探针直接 import host 常量断言 `HOST_SKETCH_FORMAT === internals.SKETCH_FORMAT`（漂移即红）。
+  ④host 探针 153 项、client 探针 207 项断言均通过；**实机需重启该 profile 的 GUI**。
 
 - **v0.32.0**（2026-11-10）：**界面示意图元素模型重构：原语 + 变体 + 布局意图（`R-40` / [提案 0039](docs/changes/0039-sketch-element-model.md) / [契约文档](docs/sketches.md)）**。
   用户原话「重新优化一下示意图图功能的编辑功能……现在的组件太多太繁杂了」「要不做成可拓展的形式吧」「参考 SwiftUI 做一个 HStack、VStack」→ 计划模式调研后用户选路径 A，并追加「直接升级，旧版本不做兼容」。
