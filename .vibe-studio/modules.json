@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 40,
-  "updatedAt": "2026-11-12T00:12:57+08:00",
+  "revision": 41,
+  "updatedAt": "2026-11-12T00:15:00+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1678,6 +1678,35 @@
         "顶栏下拉"
       ],
       "updatedIn": "0.37.0"
+    },
+    {
+      "id": "sketch-panel-memory",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "viewmodel",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要改示意图面板的「当前项目 / 上次打开草图」记忆、记住的项目失效时的回落，或每次挂载自动打开上次草图的规则时",
+      "entry": "src/client/capabilities/sketches/viewmodel/use-sketch-panel.js",
+      "owns": [
+        "src/client/capabilities/sketches/viewmodel/use-sketch-panel.js"
+      ],
+      "dependsOn": [
+        "sketch-editor-session",
+        "client-api"
+      ],
+      "guard": "面板记忆只在 GUI 会话内（模块级、不落浏览器存储）；记住的项目失效回落最近项目 / 清单第一个；每个项目每次挂载只自动打开一次；不读写项目文件（INV-2 / INV-5）",
+      "constraints": [
+        "INV-3",
+        "D38"
+      ],
+      "keywords": [
+        "面板记忆",
+        "项目选中",
+        "自动打开",
+        "示意图面板"
+      ],
+      "updatedIn": "0.39.0"
     },
     {
       "id": "sketch-editor-views",

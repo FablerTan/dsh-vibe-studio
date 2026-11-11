@@ -271,89 +271,27 @@ function TasksPanel() {
 }
 
 /**
- * 示意图面板记忆（v0.37.0 / R-51 / 提案 0046）：模块级、只在 GUI 会话内有效，不落浏览器存储。
- * 面板之间切换会重挂组件（提案 0021 §4.1），记忆放在模块里才能「切走再回来还是同一个项目 / 同一份草图」。
- * 项目上下文归面板自己（路径 B）：不与工作台互相联动，两处各记各的。
- */
-const sketchPanelMemory = { projectPath: '', lastSketch: Object.create(null) }
-
-/** 取项目展示名（清单里没有时退回路径尾段；空路径返回空串）。 */
-function sketchProjectNameOf(projects, projectPath) {
-  const target = asString(projectPath)
-  if (target === '') return ''
-  for (const project of Array.isArray(projects) ? projects : []) {
-    if (asString(project.path) === target) {
-      const displayName = asString(project.displayName)
-      return displayName !== '' ? displayName : asString(project.dirName)
-    }
-  }
-  const parts = target.split('/').filter((part) => part !== '')
-  return parts.length > 0 ? parts[parts.length - 1] : target
-}
-
-/**
- * 示意图面板（v0.37.0 / R-51）：第三对座位的 main 面板，壳内只有「清单 ↔ 编辑器」两态。
+ * 示意图面板（v0.37.0 / R-51；v0.39.0 / R-54 把面板级项目记忆与自动打开下沉到能力 ViewModel）：
+ * 第三对座位的 main 面板，壳内只有「清单 ↔ 编辑器」两态。
  *
  * 只做接线：项目清单复用 `useDashboard()`（只读 GET /projects，能力之间零 import），
- * 编辑会话复用 `useSketchEditor({ projectPath })`；项目与上次草图记在模块级内存里，
- * 没记住时落到最近项目 / 清单第一个。真正的读写仍由 sketches 能力的 ViewModel / HTTP 承担。
+ * 项目选中 / 记忆复用 sketches 能力的 `useSketchPanelSelection`，编辑会话复用 `useSketchEditor`；
+ * 真正的读写仍由 sketches 能力的 ViewModel / HTTP 承担。
  */
 function SketchesPanel() {
   const dashboard = useDashboard()
   const data = dashboard.state.data
   const projects = data === null || data.projects === undefined ? [] : data.projects
-  const [projectPath, setProjectPath] = useState(() => asString(sketchPanelMemory.projectPath))
-  const editor = useSketchEditor({ projectPath })
-
-  // 首次进入 / 没记住项目 / 记住的项目已经不在清单里（被移走 / 删掉）：
-  // 落到最近创建 / 纳管的项目（与主页卡片同口径），其次清单第一个。
-  useEffect(() => {
-    if (projects.length === 0) return
-    const known = projectPath !== '' && projects.some((project) => asString(project.path) === projectPath)
-    if (known) return
-    const fallback = projects.find((project) => project.recent === true) || projects[0]
-    const target = fallback === undefined || fallback === null ? '' : asString(fallback.path)
-    if (target === '' || target === projectPath) return
-    sketchPanelMemory.projectPath = target
-    setProjectPath(target)
-  }, [projectPath, projects])
-
-  // 记住当前项目与最近打开的那份草图（跨面板重挂 / 换项目后自动回到同一份）。
-  useEffect(() => {
-    if (projectPath !== '') sketchPanelMemory.projectPath = projectPath
-  }, [projectPath])
-  useEffect(() => {
-    const item = editor.item
-    if (projectPath === '' || item === null || item === undefined) return
-    if (item.status !== 'ready' || asString(item.id) === '') return
-    sketchPanelMemory.lastSketch[projectPath] = asString(item.id)
-  }, [editor.item, projectPath])
-
-  // 自动打开「这个项目上次看的那份」：每个项目每次挂载只尝试一次；用户主动回清单不会被打断。
-  const autoOpenedRef = useRef('')
-  useEffect(() => {
-    if (projectPath === '' || editor.list.status !== 'ready') return
-    if (editor.document !== null) return
-    if (autoOpenedRef.current === projectPath) return
-    autoOpenedRef.current = projectPath
-    const last = asString(sketchPanelMemory.lastSketch[projectPath])
-    if (last === '') return
-    const exists = (Array.isArray(editor.list.sketches) ? editor.list.sketches : []).some((entry) => asString(entry.id) === last)
-    if (exists) editor.openSketch(last)
-  }, [projectPath, editor.list, editor.document, editor.openSketch])
-
-  const onSelectProject = useCallback((path) => {
-    const target = asString(path)
-    if (target === '' || target === projectPath) return
-    setProjectPath(target)
-  }, [projectPath])
+  const panel = useSketchPanelSelection(projects)
+  const editor = useSketchEditor({ projectPath: panel.projectPath })
+  useSketchPanelAutoOpen(panel.projectPath, editor)
 
   const pageProps = {
     sketches: editor,
-    sketchesProjectName: sketchProjectNameOf(projects, projectPath),
-    projectPath,
+    sketchesProjectName: sketchProjectNameOf(projects, panel.projectPath),
+    projectPath: panel.projectPath,
     projects,
-    onSelectProject,
+    onSelectProject: panel.selectProject,
     onRefreshProjects: dashboard.reload,
   }
   return h(PanelShell, { settings: false }, renderPage(PAGE_SKETCHES, pageProps))

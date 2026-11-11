@@ -85,6 +85,7 @@ export const SOURCES = [
   'capabilities/sketches/model/sketch-diff.js',
   'capabilities/sketches/model/sketch-api.js',
   'capabilities/sketches/viewmodel/use-sketch-editor.js',
+  'capabilities/sketches/viewmodel/use-sketch-panel.js',
   'capabilities/sketches/view/theme.js',
   'capabilities/sketches/view/sketch-canvas.js',
   'capabilities/sketches/view/sketch-palette.js',
