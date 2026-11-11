@@ -5,7 +5,8 @@
  * - 未选中元素 → 草图字段（`setMeta`：title / name / style.density / radius / accent / reference）
  *   + 当前画面字段（`setScreenFields`：title / intent / size / popover anchor·placement / state target·state·applyTo）
  *   + 画面动作（设为 entry / 删除画面 / 新增画面）；
- * - 选中元素 → id（kebab 校验，非法就地提示）、type（11 原语）、variant（原语内变体）、role（可选语义标签）、
+ * - 选中元素 → id（kebab 校验，非法就地提示）、type（原语）、variant（原语内变体）、role（可选语义标签）、
+ *   screen（仅画面插槽：显示哪一屏）、
  *   label / hint / emphasis / selected、layout（size / fill；容器另有 gap / justify / align / wrap）、
  *   data（仅 type=data：fields / sample JSON）、states（default 之外四个）、
  *   actions（trigger / do / target / note，可增删）、上移下移、删除元素；
@@ -138,6 +139,18 @@ function sketchSubHead(text, extra, keyName) {
   return h('div', { key: keyName, className: 'vibe-sk-sub' }, h('span', null, text), extra === undefined || extra === null ? null : h('span', null, extra))
 }
 
+/** 画面里所有画面插槽的 id（switch 动作的 into 候选）。 */
+function sketchSlotIdsInScreen(screen) {
+  const out = []
+  const walk = (node) => {
+    if (node === null || node === undefined || typeof node !== 'object') return
+    if (String(node.type) === 'screen' && node.id) out.push(String(node.id))
+    for (const child of Array.isArray(node.children) ? node.children : []) walk(child)
+  }
+  if (screen !== null && screen !== undefined) walk(screen.root)
+  return out
+}
+
 /** 元素的检查器（选中态）。 */
 function sketchElementInspectorVNode(editor, selected, ui) {
   const doc = editor.document
@@ -232,6 +245,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     const next = actions.map((entry) => ({ ...entry }))
     next[index] = { ...next[index], ...patch }
     if (next[index].do === 'close') delete next[index].target
+    if (next[index].do !== 'switch') delete next[index].into
     write({ actions: next })
   }
   const removeAction = (index) => {
@@ -286,7 +300,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
   nodes.push(h(SketchFieldSelect, {
     key: 'f-type',
     field: 'type',
-    label: 'type（11 个原语之一）',
+    label: 'type（原语）',
     value: asString(el.type),
     options: sketchNamedOptions(SKETCH_INSPECTOR_TYPES.map((type) => ({ value: type, name: sketchPrimitiveOf(type).name + ' · ' + type }))),
     onCommit: (value) => {
@@ -323,6 +337,19 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     options: sketchNamedOptions(sketchTagOptions().flatMap((group) => group.tags), '（不设置）'),
     onCommit: (value) => write({ role: value === '' ? undefined : value }),
   }))
+  if (asString(el.type) === 'screen') {
+    const slotCandidates = sketchSlotScreensOf(doc)
+    nodes.push(h(SketchFieldSelect, {
+      key: 'f-screen',
+      field: 'screen',
+      label: 'screen（这块区域显示哪一屏）',
+      value: asString(el.screen),
+      options: sketchNamedOptions(slotCandidates.map((entry) => ({ value: entry.id, name: entry.title + ' · ' + entry.id })), '（未选择）'),
+      hint: '可选：' + (slotCandidates.length > 0 ? slotCandidates.map((entry) => entry.id).join(' / ') : '还没有可引用的画面（先加 window / panel / page 画面）')
+        + '；点别的组件用 do=switch + into 指向这个插槽即可切换',
+      onCommit: (value) => write({ screen: value === '' ? undefined : value }),
+    }))
+  }
   nodes.push(h(SketchFieldText, {
     key: 'f-label',
     field: 'label',
@@ -487,6 +514,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     ))
   }
 
+  const slotIds = sketchSlotIdsInScreen(screen)
   nodes.push(sketchSubHead('动作（trigger → do → target）', String(actions.length) + ' 条', 'sub-actions'))
   actions.forEach((action, index) => {
     const targetSelect = action.do !== 'close'
@@ -519,6 +547,16 @@ function sketchElementInspectorVNode(editor, selected, ui) {
         }),
       ),
       targetSelect,
+      action.do === 'switch'
+        ? h(SketchFieldSelect, {
+          key: 'act-into-' + String(index),
+          field: 'action-into-' + String(index),
+          label: 'into（被切换的插槽）',
+          value: asString(action.into),
+          options: sketchNamedOptions(slotIds.map((id) => ({ value: id, name: id })), slotIds.length > 0 ? '（选插槽）' : '（本画面还没有画面插槽）'),
+          onCommit: (value) => commitAction(index, { into: value === '' ? undefined : value }),
+        })
+        : null,
       h(SketchFieldText, {
         key: 'act-note-' + String(index),
         field: 'action-note-' + String(index),

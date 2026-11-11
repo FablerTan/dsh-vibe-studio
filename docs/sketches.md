@@ -1,6 +1,6 @@
 # 界面示意图（ui-sketch/v2）
 
-> 需求：R-37（能力）/ R-40（元素模型重构）· 提案：[0037](changes/0037-ui-sketch-editor.md)（能力）、[0039](changes/0039-sketch-element-model.md)（v2 原语模型）· 约束：mainline D40 / INV-5 例外
+> 需求：R-37（能力）/ R-40（元素模型重构）/ R-41（画面插槽）· 提案：[0037](changes/0037-ui-sketch-editor.md)（能力）、[0039](changes/0039-sketch-element-model.md)（v2 原语模型）、[0040](changes/0040-screen-slot-element.md)（插槽）· 约束：mainline D40 / INV-5 例外
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
 > 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.json`（自身工作台的草图，可直接在 GUI 里打开）
 > 技能：`project-sketch`（`src/assets/skills/project-sketch/`，创建 / 纳管时按勾选随项目复制；本仓副本在 `.agents/skills/project-sketch/`）——把本契约与协作回路讲给项目内 AI
@@ -12,7 +12,7 @@
 
 截图只能表达「现在长这样」，不能表达「这里是什么、点了会怎样、数据长什么样」。ui-sketch 用结构化字段把这些写清楚：
 
-- 每个元素有 `type`（11 个原语之一）+ `variant`（形态）+ `role`（可选语义标签）、`label`（屏幕上的真实文案）、`hint`（一句人话：这个元素干什么）；
+- 每个元素有 `type`（12 个原语之一）+ `variant`（形态）+ `role`（可选语义标签）、`label`（屏幕上的真实文案）、`hint`（一句人话：这个元素干什么）；
 - 布局只记**意图**（容器 / 顺序 / 填充 / 间距 / 主轴与交叉轴对齐），**不记像素与坐标**；
 - 动作记 `trigger → do → target`（点按钮发生什么、关掉弹层回到哪一屏）；
 - 数据只给字段名 + 1~2 条真实示例行（不写假数据表）；
@@ -69,6 +69,7 @@
     "size": "fit",                      // xs | sm | md | lg | fit（固定宽度档位）
     "fill": "none"                      // none | main | cross | both（填充意图）
   },
+  "screen": "tasks",                    // 仅 type=screen（画面插槽）：这块区域显示哪一屏
   "data": { "fields": ["项目", "状态"], "sample": [{ "项目": "dsh-vibe-studio", "状态": "正常" }] },  // 仅 type=data
   "states": { "empty": { "label": "还没有项目", "hint": "给「新建项目」按钮" } },
   "actions": [{ "trigger": "click", "do": "open", "target": "create-project", "note": "打开创建页" }],
@@ -82,6 +83,8 @@
 - `layout.size` 只给**容器里的自身**；`root` 不写 `size`（画布档位由画面 `size` 决定）。
 - 「让元素占满空位」有两种写法：元素自己的 `layout.fill`（main / cross / both，等价 SwiftUI `frame(maxWidth:.infinity)`），或容器 `justify: between` / 显式 `spacer` 元素（等价 SwiftUI `Spacer`）。
 - `data.sample` 的键必须命中 `data.fields`（拼错列名 = 错误）。
+- `type: "screen"`（画面插槽）用 `screen` 指向另一屏：**画布把它只读内嵌进来**（最多一层，内嵌内容点不动），
+  用 `do: "switch"` 动作让页签 / 导航项 / 按钮切换它。被插槽引用的画面不会被报「孤立画面」。
 - `state` 画面的 `applyTo` 必须指向 target 里真实存在、且声明了 `states.<state>` 的元素。
 - `popover` 的 `anchor` 必须指向真实存在的 `<画面>/<元素>`。
 - 没有入口的画面会给「孤立画面」警告（`entry` + 所有动作可达集合之外，且不是 state 变体）。
@@ -89,8 +92,21 @@
 ### 2.3 动作与预览
 
 `trigger`：`click` / `hover` / `submit` / `change` / `escape` / `auto`；
-`do`：`open`（压一层）/ `navigate`（换栈）/ `replace`（换掉当前层）/ `close`（退一层；`target` = 关闭后落到哪一屏）。
-编辑器「预览」按这个语义点按钮：能弹层、能跳屏、Esc / 点遮罩退栈。
+`do`：`open`（压一层）/ `navigate`（换栈）/ `replace`（换掉当前层）/ `close`（退一层；`target` = 关闭后落到哪一屏）/
+`switch`（**只换插槽内容**：`target` = 要显示的画面，`into` = 同一画面里的 `type: "screen"` 元素 id）。
+编辑器「预览」按这个语义点按钮：能弹层、能跳屏、Esc / 点遮罩退栈、`switch` 换区域内容（窗口本身不变）。
+
+```jsonc
+// 「左导航 + 右主区」的标准写法：导航项负责切，插槽负责显示
+{ "id": "slot-main", "type": "screen", "variant": "outlet", "role": "region",
+  "label": "主内容区", "hint": "右区显示当前导航对应的页", "screen": "tasks" },
+{ "id": "nav-tasks", "type": "control", "variant": "button", "role": "button",
+  "label": "任务", "hint": "点了把右区换成任务页",
+  "actions": [{ "trigger": "click", "do": "switch", "target": "tasks", "into": "slot-main" }] }
+```
+
+插槽能显示的只有 `window` / `panel` / `page`（浮层用 `open` 动作，`state` 变体没有自己的树）。
+引用成环、第 2 层插槽、悬空引用、没选画面 → 画布一律画占位卡 + 问题面板提示，绝不递归爆栈。
 
 ## 3. 存放与保存
 
@@ -119,7 +135,7 @@
 编辑过程只改 DOM 预览（插入线 / 高亮），**drop 才落库**；每次落库进撤销栈（快照栈，上限 60 步），
 并跑一次契约校验（问题面板 + 行内标红，不阻断保存——草稿可以先存）。
 
-## 5. 11 个原语与变体
+## 5. 12 个原语与变体
 
 | type | 中文名 | 能装 children | label 可空 | 变体 |
 |---|---|---|---|---|
@@ -133,6 +149,7 @@
 | `control` | 控件 | 否 | 否 | button / icon-button / input / textarea / select / search / checkbox / radio / switch / slider / dropdown |
 | `data` | 数据块 | 否 | 否 | list / table / kv / tree / chart |
 | `block` | 占位块 | 否 | 是 | placeholder / skeleton / progress / alert / toast / empty |
+| `screen` | 画面插槽 | 否 | 是 | outlet / tabs / card |
 | `divider` | 分隔线 | 否 | 是 | — |
 
 新增原语 / 变体只改 `model/sketch-elements.js` 注册表 + 一个渲染脸（契约 / 调色板 / 检查器 / 帮助自动派生，INV-1）。
@@ -151,7 +168,7 @@
 `role` 是**可选**的：它只回答「这个元素是干什么的」，给 AI 与识别角标用，不参与渲染；省略不影响打开。
 新增 `role` 只改注册表的 `SKETCH_TAG_GROUPS`。
 
-> v0.31.0 起，示意图页右上角有「帮助」：弹窗由原语注册表派生——上半是 11 个原语 + 变体，下半是 24 个语义标签。
+> v0.31.0 起，示意图页右上角有「帮助」：弹窗由原语注册表派生——上半是 12 个原语 + 变体，下半是 24 个语义标签。
 > 帮助文案不再手写第二份词表（INV-1）。
 
 ## 7. 错误码（编辑器提示 / 探针断言）

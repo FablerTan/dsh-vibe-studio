@@ -36,6 +36,9 @@
  *     默认不勾 / 全选切换、apply 入参 overwrite、未勾选不带字段、主按钮文案、设置页只读冲突提示。
  * 26. 项目 MCP 分配（R-34 / v0.26.0）：读面归一化 / 状态与草稿口径 / 保存请求形状 / 设置页「MCP」区块
  *     四种形态与勾选 / 保存 / 恢复不限制 / stale 与失败提示 / 页面注册表接线。
+ * 27. 界面示意图（R-40 / v0.32.0 原语 + 变体 + 布局意图；R-41 / v0.33.0 画面插槽）：契约 / 校验 / 压缩树 /
+ *     编辑 / 投影 / 撤销 / 差异 / HTTP / 清单 / 编辑器 / 选中 / 预览 / 横幅 / 拖动 / 帮助；插槽另有注册表 /
+ *     校验（悬空 / 浮层 / switch 缺 into）/ 可达性 / 内嵌只读渲染与占位降级 / 预览切换 / 检查器。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -4768,7 +4771,7 @@ console.log('26. 项目 MCP 分配（R-34 / 提案 0034）')
   ok('设置页接线：pages.js 透传 props.mcp，MCP 区块随设置页渲染')
 }
 
-console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意图）')
+console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意图；R-41 / v0.33.0：画面插槽）')
 {
   /** 递归断言「文档里没有坐标 / 像素字段」（导出的 JSON 不存在任何坐标 / 像素字段）。 */
   function coordinatesIn(value, path, out) {
@@ -4791,7 +4794,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
     assert.deepEqual(found, [], label + ' 里出现了坐标 / 像素字段：' + found.join(', '))
   }
 
-  // 1) 契约：空白草图是合法 v2 文档；11 个原语 / 5 个分组 / 24 个语义标签都在 model 一处。
+  // 1) 契约：空白草图是合法 v2 文档；12 个原语 / 5 个分组 / 24 个语义标签都在 model 一处。
   const empty = internals.createEmptySketch('demo-sketch', '演示草图')
   assert.equal(empty.format, 'ui-sketch/v2')
   // 跨半身一致性：host 写面认的 format 必须就是 client 产出的这个值（否则保存永远 400）。
@@ -4805,7 +4808,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   const emptyResult = internals.validateSketch(empty)
   assert.deepEqual([emptyResult.errors.length, emptyResult.warnings.length], [0, 1])
   assert.equal(emptyResult.warnings[0].where, 'style.reference')
-  assert.equal(internals.sketchPrimitiveIds().length, 11, 'v2 只有 11 个原语')
+  assert.equal(internals.sketchPrimitiveIds().length, 12, 'v2 有 12 个原语（v0.33.0 加 screen 插槽）')
   assert.equal(internals.sketchPaletteGroups().length, 5, '调色板按 5 个原语分组')
   assert.equal(internals.sketchTagOptions().flatMap((group) => group.tags).length, 24, '语义标签 24 项')
   assert.ok(internals.sketchPresetList().length >= 5, '常用组合至少 5 个')
@@ -4818,7 +4821,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(defaultList.data.sample.length >= 1)
   assert.equal(internals.sketchDefaultElement('nope', '', 'x-01'), null)
   noCoordinates(empty, '空白草图')
-  ok('契约：空白草图合法（v2 / 11 个原语 / 5 组 / 24 个语义标签），文档里没有坐标字段')
+  ok('契约：空白草图合法（v2 / 12 个原语 / 5 组 / 24 个语义标签），文档里没有坐标字段')
 
   // 2) 校验：v1 直接报「不再支持」；未知 type / 缺 type / 叶子装 children / role 词表 / root 尺寸 / sample 键 / 孤立画面。
   const legacy = internals.createEmptySketch('legacy-sketch', '旧例子')
@@ -5060,6 +5063,9 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
     { id: 'head-01', type: 'hstack', role: 'header', label: '页头', hint: '页头', children: [{ id: 'text-01', type: 'text', label: '一句话', hint: '说明' }] },
     { id: 'btn-01', type: 'control', variant: 'button', role: 'button', label: '保存', hint: '写回', emphasis: 'primary' },
   ]
+  viewDoc.screens[0].root.children.push({ id: 'slot-main', type: 'screen', variant: 'outlet', role: 'region', label: '主内容区', hint: '右区显示任务页', screen: 'tasks-page' })
+  viewDoc.screens[0].root.children.push({ id: 'nav-tasks', type: 'control', variant: 'button', role: 'button', label: '任务', hint: '切右区', actions: [{ trigger: 'click', do: 'switch', target: 'tasks-page', into: 'slot-main' }] })
+  viewDoc.screens.push({ id: 'tasks-page', type: 'page', title: '任务', intent: '任务列表', root: { id: 'root', type: 'vstack', label: '', hint: '根', children: [{ id: 'tasks-title', type: 'text', variant: 'title', role: 'heading', label: '任务', hint: '标题' }] } })
   viewDoc.screens.push({ id: 'detail-modal', type: 'modal', title: '确认保存', intent: '二次确认', size: 'sm', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
   viewDoc.screens.push({ id: 'view-sketch-empty', type: 'state', title: '空态', target: 'main-window', state: 'empty', applyTo: [] })
   const viewIssues = internals.validateSketch(viewDoc)
@@ -5079,6 +5085,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
       selected: null,
       mode: 'edit',
       layers: [],
+      slotOverrides: {},
       issues: viewIssues,
       canUndo: false,
       canRedo: false,
@@ -5096,7 +5103,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
       selectElement: (screenId, elId) => actions.push(['selectElement', screenId, elId]),
       switchMode: (nextMode) => actions.push(['switchMode', nextMode]),
       enterPreviewScreen: (id) => actions.push(['enterPreviewScreen', id]),
-      runPreviewAction: (action) => actions.push(['runPreviewAction', action]),
+      runPreviewAction: (action, screenId) => actions.push(['runPreviewAction', action, screenId]),
       trimLayers: (length) => actions.push(['trimLayers', length]),
       undo: () => actions.push(['undo']),
       redo: () => actions.push(['redo']),
@@ -5148,13 +5155,13 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(textOf(failedCatalog).includes('读取失败：host 不可达'), '清单读失败要显示错误')
   ok('清单视图：空态 / 未选项目 / 坏文件 / 读失败都有就地提示')
 
-  // 8.2 编辑器：三栏骨架 + 画布元素 + 11 个原语 chip + 组合 + 检查器。
+  // 8.2 编辑器：三栏骨架 + 画布元素 + 12 个原语 chip + 组合 + 检查器。
   const editorNodes = panelOfEditor(fakeEditor())
   assert.equal(attrOf(editorNodes, 'data-vibe-sk-view', 'editor') === undefined, false, '有文档时进编辑器视图')
   const editorRoot = editorNodes.find((node) => node.props !== undefined && node.props['data-vibe-sketches-panel'] !== undefined)
   assert.equal(editorRoot.props['data-vibe-sk-dirty'], 'false')
   const paletteChips = attrsOf(editorNodes, 'data-vibe-sk-chip')
-  assert.equal(paletteChips.length, 11, '组件库要有 11 个原语 chip')
+  assert.equal(paletteChips.length, 12, '组件库要有 12 个原语 chip')
   assert.deepEqual(paletteChips.map((node) => node.props['data-vibe-sk-chip']), internals.sketchPaletteGroups().flatMap((group) => group.types))
   assert.ok(attrsOf(editorNodes, 'data-vibe-sk-preset').length >= 5, '组件库要有常用组合')
   const screenButtons = attrsOf(editorNodes, 'data-vibe-sk-screen')
@@ -5187,7 +5194,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.equal(btnCanvasNode.props['data-vibe-sk-variant'], 'button')
   assert.equal(btnCanvasNode.props['data-vibe-sk-role'], 'button')
   assert.ok(String(btnCanvasNode.props['data-vibe-sk-badge']).includes('control/button'))
-  ok('编辑器：三栏骨架 / 11 个原语 chip / 常用组合 / 画面列表 / 画布元素与契约树一致 / 顶栏动作接线')
+  ok('编辑器：三栏骨架 / 12 个原语 chip / 常用组合 / 画面列表 / 画布元素与契约树一致 / 顶栏动作接线')
 
   // 8.3 选中元素：点画布元素 = selectElement；检查器切到元素字段（type/variant/role/layout）。
   const selectedEditor = fakeEditor({ selection: { screenId: 'main-window', elId: 'btn-01' }, selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'btn-01') } })
@@ -5259,7 +5266,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   const helpGroups = internals.sketchHelpGroups()
   assert.equal(helpGroups.length, 5, '帮助按 5 个原语组组织')
   const helpEntries = helpGroups.flatMap((group) => group.entries)
-  assert.equal(helpEntries.length, 11, '帮助必须覆盖 11 个原语')
+  assert.equal(helpEntries.length, 12, '帮助必须覆盖 12 个原语')
   assert.deepEqual(helpEntries.map((entry) => entry.type), internals.sketchPaletteGroups().flatMap((group) => group.types), '帮助条目顺序 = 调色板分组顺序')
   assert.ok(helpEntries.every((entry) => entry.name !== '' && entry.use !== ''), '每个原语都要有中文名与用处')
   assert.deepEqual(helpEntries.find((entry) => entry.type === 'control').variants.map((variant) => variant.id), Object.keys(internals.SKETCH_PRIMITIVES.control.variants))
@@ -5281,7 +5288,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(attrOf(helpNodes, 'data-vibe-sk-help-dialog', '') !== undefined, '帮助弹窗要有遮罩根（data-vibe-sk-help-dialog）')
   assert.ok(attrOf(helpNodes, 'data-vibe-sk-help-body', '') !== undefined, '帮助弹窗内容要可滚动（vibe-sk-help-body）')
   assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-group').length, 10, '帮助弹窗按 5 组原语 + 5 组标签渲染')
-  assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-type').length, 11, '帮助弹窗列出 11 个原语')
+  assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-type').length, 12, '帮助弹窗列出 12 个原语')
   assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-role').length, 24, '帮助弹窗列出 24 个语义标签')
   const helpText = textOf(helpNodes)
   assert.ok(helpText.includes('组件帮助'), '弹窗标题要写「组件帮助」')
@@ -5294,6 +5301,123 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.deepEqual(helpActions.pop(), ['close'], '点遮罩要回调 onClose')
   assert.ok(sketchStyles.includes('vibe-sk-help'), '帮助弹窗样式走 sketches 样式块（vibe-sk-help-*）')
   ok('帮助弹窗：原语与变体 + 语义标签两张表、「关闭」与遮罩都回调 onClose，样式走 DSH 令牌')
+
+  // 8.9 画面插槽（R-41 / 提案 0040）：注册表 / 校验 / 可达性 / 压缩树 / 内嵌渲染 / 预览切换。
+  const slotPrimitive = internals.sketchPrimitiveOf('screen')
+  assert.equal(slotPrimitive.name, '画面插槽')
+  assert.equal(slotPrimitive.canContain, false)
+  assert.deepEqual(Object.keys(slotPrimitive.variants), ['outlet', 'tabs', 'card'])
+  assert.deepEqual(internals.SKETCH_SLOT_SCREEN_TYPES, ['window', 'panel', 'page'])
+  assert.equal(internals.sketchSlotScreenAllowed('page'), true)
+  assert.equal(internals.sketchSlotScreenAllowed('modal'), false)
+  assert.equal(internals.sketchSlotScreensOf(viewDoc).map((entry) => entry.id).join(','), 'main-window,tasks-page', '候选画面排除 state / modal')
+  assert.ok(internals.sketchPaletteGroups().flatMap((group) => group.types).includes('screen'), '调色板要有画面插槽')
+  const appShell = internals.sketchPresetTemplate('app-shell')
+  assert.ok(appShell !== null, '要有「应用外壳」常用组合')
+  assert.equal(appShell.children.filter((child) => child.type === 'screen').length, 1, '应用外壳里要有一个插槽')
+  assert.equal(appShell.children.find((child) => child.type === 'screen').screen, undefined, '预设插入时插槽留空待选')
+  assert.equal(internals.sketchPresetList().length, 7, '常用组合 6 → 7（加应用外壳）')
+  ok('插槽注册表：第 12 个原语（outlet / tabs / card）、候选只含 window/panel/page、调色板与「应用外壳」组合')
+
+  const slotDoc = internals.createEmptySketch('slot-sketch', '插槽例子')
+  slotDoc.screens.push({ id: 'tasks', type: 'page', title: '任务', intent: '任务页', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
+  slotDoc.screens[0].root.children = [{ id: 'slot-main', type: 'screen', variant: 'outlet', label: '主区', hint: '右区', screen: 'tasks' }]
+  const slotBase = internals.validateSketch(slotDoc)
+  assert.equal(slotBase.errors.length, 0, '合法插槽不报错：' + JSON.stringify(slotBase.errors))
+  assert.equal(slotBase.stats.slots, 1, 'stats 单列插槽数')
+  assert.deepEqual(slotBase.stats.orphan, [], '被插槽引用的画面不算孤立')
+
+  const missingSlotDoc = internals.cloneSketchDoc(slotDoc)
+  delete missingSlotDoc.screens[0].root.children[0].screen
+  const missingSlotResult = internals.validateSketch(missingSlotDoc)
+  assert.equal(missingSlotResult.errors.length, 0, '未选画面不刷错误')
+  assert.ok(missingSlotResult.warnings.some((entry) => entry.where.endsWith('.screen')), '未选画面给「插槽还没选画面」警告')
+  const danglingSlotDoc = internals.cloneSketchDoc(slotDoc)
+  danglingSlotDoc.screens[0].root.children[0].screen = 'nope'
+  assert.ok(internals.validateSketch(danglingSlotDoc).errors.some((entry) => entry.message.includes('不存在')), '悬空引用报错')
+  const modalSlotDoc = internals.cloneSketchDoc(slotDoc)
+  modalSlotDoc.screens.push({ id: 'confirm', type: 'modal', title: '确认', intent: 'x', size: 'sm', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
+  modalSlotDoc.screens[0].root.children[0].screen = 'confirm'
+  assert.ok(internals.validateSketch(modalSlotDoc).errors.some((entry) => entry.message.includes('只支持')), '插槽不能显示浮层画面')
+  ok('插槽校验：缺 screen 只警告 / 悬空引用报错 / modal 目标报错（浮层改用 open 动作）/ stats.slots')
+
+  const switchDoc = internals.cloneSketchDoc(slotDoc)
+  switchDoc.screens[0].root.children.push({ id: 'nav-tasks', type: 'control', variant: 'button', label: '任务', hint: '切右区', actions: [{ trigger: 'click', do: 'switch', target: 'tasks', into: 'slot-main' }] })
+  assert.equal(internals.validateSketch(switchDoc).errors.length, 0, '合法 switch 动作')
+  const noIntoDoc = internals.cloneSketchDoc(switchDoc)
+  delete noIntoDoc.screens[0].root.children[1].actions[0].into
+  assert.ok(internals.validateSketch(noIntoDoc).errors.some((entry) => entry.where.endsWith('.actions[0].into')), 'switch 缺 into 报错')
+  const badIntoDoc = internals.cloneSketchDoc(switchDoc)
+  badIntoDoc.screens[0].root.children[1].actions[0].into = 'nav-tasks'
+  assert.ok(internals.validateSketch(badIntoDoc).errors.some((entry) => entry.message.includes('插槽')), 'into 必须指向插槽元素')
+  const ghostIntoDoc = internals.cloneSketchDoc(switchDoc)
+  ghostIntoDoc.screens[0].root.children[1].actions[0].into = 'nope'
+  assert.ok(internals.validateSketch(ghostIntoDoc).errors.some((entry) => entry.message.includes('没有的元素')), 'into 悬空报错')
+  const noTargetDoc = internals.cloneSketchDoc(switchDoc)
+  delete noTargetDoc.screens[0].root.children[1].actions[0].target
+  assert.ok(internals.validateSketch(noTargetDoc).errors.some((entry) => entry.where.endsWith('.actions[0].target')), 'switch 缺 target 报错')
+  const intoNoiseDoc = internals.cloneSketchDoc(switchDoc)
+  intoNoiseDoc.screens[0].root.children[1].actions[0] = { trigger: 'click', do: 'open', target: 'tasks', into: 'slot-main' }
+  assert.ok(internals.validateSketch(intoNoiseDoc).warnings.some((entry) => entry.message.includes('into')), '非 switch 动作的 into 只给警告')
+  ok('switch 校验：缺 into / into 不是插槽 / into 悬空 / 缺 target 都报稳定错误，非 switch 的 into 只警告')
+
+  const switchTree = internals.sketchTreeText(switchDoc)
+  assert.ok(switchTree.includes('screen=tasks'), '压缩树要标插槽显示哪一屏')
+  assert.ok(switchTree.includes('click→switch(tasks, into=slot-main)'), '压缩树要标 switch 的 into')
+  const noSlotDoc = internals.cloneSketchDoc(slotDoc)
+  noSlotDoc.screens[0].root.children = []
+  assert.ok(internals.validateSketch(noSlotDoc).stats.orphan.includes('tasks'), '没有引用时该画面重新变成孤立')
+  ok('压缩树：screen=<画面 id> 与 switch(…, into=…) 都写进树；去掉插槽后孤立判定恢复')
+
+  const slotNodes = panelOfEditor(fakeEditor())
+  const slotShell = attrOf(slotNodes, 'data-vibe-sk-slot', 'tasks-page')
+  assert.ok(slotShell !== undefined, '画布要把目标画面的布局内嵌进插槽')
+  assert.equal(slotShell.props['data-vibe-sk-slot-state'], 'ok')
+  const nestedNodes = attrsOf(slotNodes, 'data-vibe-sk-nested')
+  assert.ok(nestedNodes.length >= 3, '插槽里要有内嵌子树（容器 + 标题 + 包装层）')
+  assert.ok(nestedNodes.every((node) => node.props['data-vibe-sk-path'] === undefined), '内嵌元素不可选中（不生成 path）')
+  assert.ok(nestedNodes.every((node) => node.props['data-vibe-sk-badge'] === undefined), '内嵌元素不显示识别角标')
+  assert.ok(textOf(flatten(slotShell.children)).includes('显示 任务'), '插槽角标要写「显示 <画面名>」')
+  const slotTreeRow = attrOf(slotNodes, 'data-vibe-sk-tree-el', 'slot-main')
+  assert.equal(slotTreeRow.props['data-vibe-sk-tree-slot'], 'tasks-page', '图层树要标出插槽显示哪一屏')
+  const cycleNodes = panelOfEditor(fakeEditor({ slotOverrides: { 'slot-main': 'main-window' } }))
+  assert.equal(attrOf(cycleNodes, 'data-vibe-sk-slot', 'main-window').props['data-vibe-sk-slot-state'], 'cycle', '自引用画占位而不是递归')
+  const deepDoc = internals.cloneSketchDoc(viewDoc)
+  deepDoc.screens.push({ id: 'settings-page', type: 'page', title: '设置', intent: '设置页', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
+  deepDoc.screens.find((screen) => screen.id === 'tasks-page').root.children.push({ id: 'slot-inner', type: 'screen', variant: 'outlet', label: '内层', hint: '内层插槽', screen: 'settings-page' })
+  const deepNodes = panelOfEditor(fakeEditor({ document: deepDoc, activeScreen: deepDoc.screens[0], issues: internals.validateSketch(deepDoc) }))
+  assert.ok(attrsOf(deepNodes, 'data-vibe-sk-slot').some((node) => node.props['data-vibe-sk-slot-state'] === 'deep'), '第 2 层插槽只画占位（A1）')
+  const missingNodes = panelOfEditor(fakeEditor({ document: missingSlotDoc, issues: missingSlotResult }))
+  assert.ok(attrsOf(missingNodes, 'data-vibe-sk-slot').some((node) => node.props['data-vibe-sk-slot-state'] === 'missing'), '未选画面画占位卡')
+  ok('插槽渲染：内嵌子树只读（无 path / 无角标）、角标写显示哪一屏；成环 / 第 2 层 / 未选画面都降级为占位卡')
+
+  const folded = internals.applySketchSlotSwitch(viewDoc, {}, 'main-window', { do: 'switch', target: 'tasks-page', into: 'slot-main' })
+  assert.deepEqual(folded, { 'main-window': { 'slot-main': 'tasks-page' } })
+  assert.deepEqual(internals.applySketchSlotSwitch(viewDoc, folded, 'main-window', { do: 'switch', target: 'nope', into: 'slot-main' }), folded, '目标画面不存在时不改预览状态')
+  assert.equal(internals.sketchSlotStateOf(viewDoc, internals.findElementById(viewDoc.screens[0].root, 'slot-main'), { overrides: { 'slot-main': 'detail-modal' } }).state, 'unsupported')
+  const previewEditorNodes = panelOfEditor(fakeEditor({ mode: 'preview', layers: ['main-window'], previewScreenId: 'main-window' }))
+  attrOf(previewEditorNodes, 'data-vibe-sk-path', 'main-window/nav-tasks').props.onClick({ stopPropagation() {}, preventDefault() {} })
+  const switchCall = actions.pop()
+  assert.equal(switchCall[0], 'runPreviewAction')
+  assert.equal(switchCall[1].do, 'switch')
+  assert.equal(switchCall[2], 'main-window', 'switch 动作要带上插槽所在画面（预览按画面存覆盖）')
+  ok('插槽切换：纯函数 applySketchSlotSwitch 只改插槽、不碰层栈；画布点 switch 带上所在画面')
+
+  const slotSelected = panelOfEditor(fakeEditor({
+    selection: { screenId: 'main-window', elId: 'slot-main' },
+    selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'slot-main') },
+  }))
+  assert.ok(attrOf(slotSelected, 'data-vibe-sk-field', 'screen') !== undefined, '插槽检查器要有 screen 下拉')
+  const slotFieldNames = attrsOf(slotSelected, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
+  assert.ok(!slotFieldNames.includes('gap') && !slotFieldNames.includes('justify'), '插槽不是容器：不出 gap / justify')
+  const navSelected = panelOfEditor(fakeEditor({
+    selection: { screenId: 'main-window', elId: 'nav-tasks' },
+    selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'nav-tasks') },
+  }))
+  assert.ok(attrOf(navSelected, 'data-vibe-sk-field', 'action-into-0') !== undefined, 'switch 动作要有 into 下拉')
+  assert.deepEqual(internals.sketchSlotIdsInScreen(viewDoc.screens[0]), ['slot-main'], 'into 候选 = 本画面的插槽')
+  ok('插槽检查器：screen 下拉 + 只出插槽该有的字段；switch 动作出 into 下拉（候选为本画面插槽）')
 }
+
 console.log('')
 console.log('✔ client probe 通过：' + passed + ' 项断言')

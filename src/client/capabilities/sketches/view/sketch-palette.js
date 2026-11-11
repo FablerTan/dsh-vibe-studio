@@ -1,5 +1,5 @@
 /**
- * dsh-vibe-studio — sketches 能力 View：组件库调色板（11 个原语 + 常用组合）
+ * dsh-vibe-studio — sketches 能力 View：组件库调色板（原语 chips + 常用组合）
  *
  * 两件事，都只落「意图」：
  * 1. 按下 chip 即把 `{kind:'palette', type, variant, name}` 写进 SketchPanel 创建的共享 drag ref ——

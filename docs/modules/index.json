@@ -1131,7 +1131,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.31.0"
+      "updatedIn": "0.33.0"
     },
     {
       "id": "project-mcp",
@@ -1332,7 +1332,7 @@
       "kind": "model",
       "role": "pure",
       "level": "full",
-      "whenToUse": "要查 / 加界面示意图的元素原语与变体（11 个原语：HStack/VStack/ZStack/Spacer/Text/Icon/Image/Control/Data/Block/Divider）、语义标签词表（24 项）、默认文案、常用组合预设，或改调色板 / 检查器 / 帮助的数据来源时（唯一实现源）",
+      "whenToUse": "要查 / 加界面示意图的元素原语与变体（12 个原语：HStack/VStack/ZStack/Spacer/Text/Icon/Image/Control/Data/Block/Divider/Screen）、语义标签词表（24 项）、默认文案 / 数据样例 / 常用组合（含「应用外壳」左导航+右插槽）、插槽候选画面（sketchSlotScreensOf）时",
       "entry": "src/client/capabilities/sketches/model/sketch-elements.js",
       "owns": [
         "src/client/capabilities/sketches/model/sketch-elements.js"
@@ -1365,12 +1365,13 @@
       "keywords": [
         "元素原语",
         "变体",
-        "语义标签",
-        "调色板",
         "常用组合",
-        "注册表"
+        "注册表",
+        "画面插槽",
+        "语义标签",
+        "调色板"
       ],
-      "updatedIn": "0.32.0"
+      "updatedIn": "0.33.0"
     },
     {
       "id": "sketch-contract",
@@ -1379,7 +1380,7 @@
       "kind": "model",
       "role": "pure",
       "level": "full",
-      "whenToUse": "要校验 / 生成 / 压缩界面示意图文档（ui-sketch/v2：六型画面、11 个原语 type + variant、role 语义标签、布局意图 size/fill/gap/justify/align、动作、数据、状态），或改契约规则时（唯一实现源）",
+      "whenToUse": "要校验 / 生成 / 压缩界面示意图文档（ui-sketch/v2：六型画面、12 个原语 type + variant、role 语义标签、布局意图 size/fill/gap/justify/align、动作（含 switch + into 插槽切换）、数据样例、states）时",
       "entry": "src/client/capabilities/sketches/model/sketch-contract.js",
       "owns": [
         "src/client/capabilities/sketches/model/sketch-contract.js"
@@ -1415,13 +1416,14 @@
         "D22"
       ],
       "keywords": [
-        "界面示意图",
+        "switch 动作",
         "ui-sketch",
+        "压缩树",
         "契约",
         "校验",
-        "压缩树"
+        "界面示意图"
       ],
-      "updatedIn": "0.32.0"
+      "updatedIn": "0.33.0"
     },
     {
       "id": "sketch-projection",
@@ -1449,7 +1451,7 @@
         "flex 投影",
         "示例数据"
       ],
-      "updatedIn": "0.32.0",
+      "updatedIn": "0.33.0",
       "exports": [
         "SKETCH_SIZE_TIERS",
         "sketchSelfSizeStyle",
@@ -1627,7 +1629,7 @@
         "预览层栈",
         "AI 闭环"
       ],
-      "updatedIn": "0.32.0"
+      "updatedIn": "0.33.0"
     },
     {
       "id": "sketch-editor-views",
@@ -1671,7 +1673,7 @@
         "原语",
         "变体"
       ],
-      "updatedIn": "0.32.0"
+      "updatedIn": "0.33.0"
     },
     {
       "id": "sketches-client-pages",

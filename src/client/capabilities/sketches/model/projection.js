@@ -9,6 +9,7 @@
  *   layout.fill     → flex-grow（main）/ align-self: stretch（cross）
  *   layout.size     → 尺寸档位像素（SKETCH_SIZE_TIERS 只在这里出现；文档里永远没有像素）
  *   screen.size / type → 画布档位宽度
+ *   插槽（type=screen）→ 角标文字（显示哪一屏 / 未选择 / 第几层）
  *
  * 编辑器画布与只读预览共用这一份（提案 0037 §11 风险：两套投影漂移即缺陷）。
  * 纯函数：不碰 React / DOM / 网络。
@@ -118,10 +119,33 @@ function sketchDataFields(el) {
   return rows.length && rows[0] !== null && typeof rows[0] === 'object' ? Object.keys(rows[0]) : []
 }
 
-/** 动作的一行文字（给问题面板 / 画布角标用）。 */
+/** 动作的一行文字（给问题面板 / 画布角标 / 预览提示用）。 */
 function sketchActionText(action) {
   if (!action || typeof action !== 'object') return ''
-  return String(action.trigger) + ' → ' + String(action.do) + (action.target ? '(' + action.target + ')' : '')
+  const into = action.do === 'switch' && action.into ? ', into=' + String(action.into) : ''
+  return String(action.trigger) + ' → ' + String(action.do) + (action.target ? '(' + action.target + into + ')' : '')
+}
+
+/** 画面标题（插槽角标用；未知画面回落 id）。 */
+function sketchScreenTitleOf(doc, screenId) {
+  const id = String(screenId || '')
+  if (id === '') return ''
+  const screen = sketchScreenOf(doc, id)
+  const title = screen !== null && typeof screen === 'object' ? String(screen.title || '') : ''
+  return title === '' ? id : title
+}
+
+/**
+ * 插槽的角标文字：`<label> · 显示 <画面标题>`；未选择画面给明确的下一步提示。
+ * 纯展示（画布 / 图层树 / 预览提示共用），不做校验。
+ */
+function sketchSlotLabelOf(doc, el, overrideId) {
+  const override = String(overrideId || '')
+  const wanted = override !== '' ? override : String((el && el.screen) || '')
+  const label = el && typeof el.label === 'string' ? el.label : ''
+  if (wanted === '') return (label !== '' ? label + ' · ' : '') + '未选择画面'
+  const title = sketchScreenTitleOf(doc, wanted)
+  return (label !== '' ? label + ' · ' : '') + '显示 ' + title
 }
 
 /** 数据形状的一行摘要（贴给 AI 前的人读检查）。 */
@@ -132,6 +156,61 @@ function sketchDataSummary(el) {
   if (Array.isArray(data.fields) && data.fields.length) text += '[' + data.fields.join(',') + ']'
   if (Array.isArray(data.sample) && data.sample.length) text += ' ×' + String(data.sample.length) + ' 条示例'
   return text
+}
+
+/**
+ * 插槽解析（画布 / 探针 / 预览共用的唯一口径，INV-1）。
+ * 状态：ok / missing（未选画面）/ dangling（画面不存在或没有 root）/ unsupported（浮层画面）/
+ * cycle（引用成环）/ deep（A1 只内嵌一层，第 2 层只画占位）。
+ * @param {object} doc 文档
+ * @param {object} el 插槽元素
+ * @param {{ overrides?: object, slotDepth?: number, chain?: string[] }} [options]
+ *   预览里 `overrides` 覆盖元素自己的 `screen`（点 switch 换的那一屏）；`chain` 是外层已展开的画面 id。
+ */
+function sketchSlotStateOf(doc, el, options) {
+  const settings = options !== null && options !== undefined && typeof options === 'object' ? options : {}
+  const overrides = settings.overrides !== null && settings.overrides !== undefined && typeof settings.overrides === 'object' ? settings.overrides : {}
+  const slotDepth = typeof settings.slotDepth === 'number' ? settings.slotDepth : 0
+  const chain = Array.isArray(settings.chain) ? settings.chain : []
+  const overrideId = typeof overrides[String(el && el.id)] === 'string' ? overrides[String(el && el.id)] : ''
+  const wanted = overrideId !== '' ? overrideId : String((el && el.screen) || '')
+  const screen = wanted === '' ? null : sketchScreenOf(doc, wanted)
+  const base = { wanted, screen, overrideId }
+  if (wanted === '') {
+    return { ...base, state: 'missing', note: '还没选画面：右栏给它选一张，或用 switch 动作指定点谁切到哪屏' }
+  }
+  if (screen === null) return { ...base, state: 'dangling', note: '指向的画面不存在：' + wanted }
+  if (!sketchSlotScreenAllowed(screen.type)) {
+    return { ...base, state: 'unsupported', note: '插槽只能显示 window / panel / page（' + wanted + ' 是 ' + String(screen.type) + '）' }
+  }
+  if (!isSketchObject(screen.root)) return { ...base, state: 'dangling', note: '这屏没有元素树（root 缺失）：' + wanted }
+  if (chain.indexOf(wanted) >= 0) {
+    return { ...base, state: 'cycle', note: '画面引用成环：' + chain.concat([wanted]).join(' → ') }
+  }
+  if (slotDepth >= 1) {
+    return { ...base, state: 'deep', note: '第 2 层插槽：只画占位（A1 只内嵌一层），要细看就单独切到「' + wanted + '」' }
+  }
+  return { ...base, state: 'ok', note: '' }
+}
+
+/**
+ * 预览里的插槽切换（纯函数）：返回新的 `screenId → { 插槽元素 id → 画面 id }` 映射。
+ * 无效动作（缺 into / 缺 target / 目标画面不存在）原样返回入参，不改状态。
+ */
+function applySketchSlotSwitch(doc, previewSlots, screenId, action) {
+  const current = previewSlots !== null && previewSlots !== undefined && typeof previewSlots === 'object' ? previewSlots : {}
+  const sid = String(screenId || '')
+  const into = action !== null && action !== undefined && typeof action === 'object' ? String(action.into || '') : ''
+  const target = action !== null && action !== undefined && typeof action === 'object' ? String(action.target || '') : ''
+  if (sid === '' || into === '' || target === '' || sketchScreenOf(doc, target) === null) return current
+  const out = {}
+  for (const key of Object.keys(current)) out[key] = current[key]
+  const layer = current[sid] !== null && current[sid] !== undefined && typeof current[sid] === 'object' ? current[sid] : {}
+  const next = {}
+  for (const key of Object.keys(layer)) next[key] = layer[key]
+  next[into] = target
+  out[sid] = next
+  return out
 }
 
 /** 画面类型的短标签（画面列表 / 预览横幅用）。 */

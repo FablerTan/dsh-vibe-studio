@@ -339,13 +339,62 @@ function sketchStateCard(stateKey, state, el) {
 // ---------------------------------------------------------------- 元素 / 画面 vnode
 
 /**
+ * 画面插槽（type=screen）：把目标画面的 root **只读内嵌**进来。
+ * A1（提案 0040）：最多两层、内嵌内容不可交互；未选 / 悬空 / 浮层画面 / 成环 / 超深都画占位卡，绝不递归爆栈。
+ * 状态走 `data-vibe-sk-slot-state`（ok / missing / dangling / unsupported / cycle / deep），探针据此断言。
+ */
+function sketchSlotVNode(ctx, el, variantId, depth) {
+  const slotDepth = typeof ctx.slotDepth === 'number' ? ctx.slotDepth : 0
+  const chain = Array.isArray(ctx.slotChain) ? ctx.slotChain : []
+  const overrides = isSketchObject(ctx.slotOverrides) ? ctx.slotOverrides : {}
+  const resolved = sketchSlotStateOf(ctx.doc, el, { overrides, slotDepth, chain })
+  const label = sketchSlotLabelOf(ctx.doc, el, resolved.overrideId)
+  const classes = ['vibe-sk-slot', 'vibe-sk-slot--' + variantId]
+  if (resolved.state !== 'ok') classes.push('vibe-sk-slot--' + resolved.state)
+  const head = h('div', { key: 'head', className: 'vibe-sk-slot-head' },
+    h('span', { key: 'kind', className: 'vibe-sk-slot-kind' }, '▷ ' + (resolved.screen !== null ? sketchScreenTitleOf(ctx.doc, resolved.wanted) : '画面插槽')),
+    h('span', { key: 'sub', className: 'vibe-sk-slot-sub' }, label),
+  )
+  const body = []
+  if (resolved.state !== 'ok') {
+    body.push(h('div', { key: 'note', className: 'vibe-sk-slot-note', 'data-vibe-sk-slot-note': resolved.state }, resolved.note))
+  } else {
+    body.push(h('div', { key: 'nested', className: 'vibe-sk-slot-body', 'data-vibe-sk-nested': '1' },
+      sketchElementVNode({
+        mode: ctx.mode,
+        doc: ctx.doc,
+        treeId: String(ctx.treeId) + '⊃' + resolved.wanted,
+        stateKey: '',
+        applyTo: null,
+        marks: ctx.marks,
+        selectedPath: '',
+        resizePath: '',
+        resizeWidth: 0,
+        nested: true,
+        slotDepth: slotDepth + 1,
+        slotChain: chain.concat([resolved.wanted]),
+        slotOverrides: overrides,
+      }, resolved.screen.root, 0),
+    ))
+  }
+  return h('div', {
+    key: 'slot',
+    className: classes.join(' '),
+    'data-vibe-sk-slot': resolved.wanted,
+    'data-vibe-sk-slot-state': resolved.state,
+    'data-vibe-sk-slot-label': label,
+  }, [head].concat(body))
+}
+
+/**
  * 单个元素 wrapper：`data-vibe-sk-path` 是拖拽 / 选中 / 弹层锚定的唯一坐标（语义路径，不是像素坐标）。
  * @param {object} ctx 渲染上下文（见 SketchCanvas 里组装）
  */
 function sketchElementVNode(ctx, el, depth, parentType) {
   if (!isSketchObject(el)) return null
+  const nested = ctx.nested === true
   const path = String(ctx.treeId) + '/' + asString(el.id)
-  const selected = ctx.mode === SKETCH_MODE_EDIT && ctx.selectedPath === path
+  const selected = nested !== true && ctx.mode === SKETCH_MODE_EDIT && ctx.selectedPath === path
   const type = asString(el.type)
   const primitive = sketchPrimitiveOf(type)
   const variantId = sketchVariantIdOf(el)
@@ -354,10 +403,10 @@ function sketchElementVNode(ctx, el, depth, parentType) {
   if (el.emphasis === 'primary' || el.emphasis === 'muted') classes.push('vibe-sk-el--em-' + el.emphasis)
   if (el.selected === true) classes.push('vibe-sk-el--selected')
   if (primitive !== null && primitive.canContain === true) classes.push('vibe-sk-el--container')
+  if (nested) classes.push('vibe-sk-el--nested')
   const props = {
     key: path,
     className: classes.join(' '),
-    'data-vibe-sk-path': path,
     'data-selected': selected ? 'true' : 'false',
     'data-vibe-sk-type': type,
     'data-vibe-sk-variant': variantId,
@@ -366,25 +415,28 @@ function sketchElementVNode(ctx, el, depth, parentType) {
       ? '未知原语'
       : primitive.name + (variant !== null ? ' · ' + variant.name : ''),
   }
+  // 内嵌子树的元素不可选中 / 不可拖拽 / 不可点（A1）：不给 data-vibe-sk-path，交互查询自然跳过它们。
+  if (!nested) props['data-vibe-sk-path'] = path
+  if (nested) props['data-vibe-sk-nested'] = '1'
   if (primitive !== null && primitive.canContain === true) props['data-vibe-sk-container'] = 'true'
   // 识别辅助：编辑态每个元素带「类型 / 变体 · 语义标签」，CSS 只在 hover / 选中时显示（画布不常驻标签）。
-  if (ctx.mode === SKETCH_MODE_EDIT && depth > 0) {
+  if (!nested && ctx.mode === SKETCH_MODE_EDIT && depth > 0) {
     props['data-vibe-sk-badge'] = (variantId === '' ? type : type + '/' + variantId) + (el.role ? ' · ' + sketchTagNameOf(el.role) : '')
   }
   const mark = ctx.marks !== undefined && ctx.marks !== null ? ctx.marks.get(path) : undefined
   if (mark === 'error' || mark === 'warning') props['data-vibe-sk-el-issue'] = mark
   const actions = Array.isArray(el.actions) ? el.actions.filter((entry) => isSketchObject(entry)) : []
-  if (ctx.mode === SKETCH_MODE_PREVIEW) {
+  if (!nested && ctx.mode === SKETCH_MODE_PREVIEW) {
     // 预览：带 click / submit 动作的元素自己接管点击（不用等冒泡到画布根，探针也更好点）
     const trigger = actions.find((entry) => entry.trigger === 'click' || entry.trigger === 'submit')
     if (trigger !== undefined && typeof ctx.onPreviewAction === 'function') {
       props['data-vibe-sk-action'] = asString(trigger.trigger)
       props.onClick = (event) => {
         if (event !== null && event !== undefined && typeof event.stopPropagation === 'function') event.stopPropagation()
-        ctx.onPreviewAction(trigger)
+        ctx.onPreviewAction(trigger, String(ctx.treeId))
       }
     }
-  } else if (typeof ctx.onSelect === 'function') {
+  } else if (!nested && typeof ctx.onSelect === 'function') {
     // 编辑：点选（pointerdown 里也选一次；click 作为无障碍 / 探针的等价路径，幂等）
     props.onClick = (event) => {
       if (event !== null && event !== undefined && typeof event.stopPropagation === 'function') event.stopPropagation()
@@ -400,10 +452,14 @@ function sketchElementVNode(ctx, el, depth, parentType) {
     props.style = style
   }
   const children = []
+  const face = asString(sketchFaceOf(el) || '')
+  const isSlot = face === 'screen-outlet' || face === 'screen-tabs' || face === 'screen-card'
   const stateValue = ctx.stateKey !== '' && isSketchObject(el.states) ? el.states[ctx.stateKey] : undefined
   const inApplyTo = ctx.applyTo === null || ctx.applyTo === undefined || ctx.applyTo.has(asString(el.id))
   if (ctx.stateKey !== '' && ctx.stateKey !== 'default' && stateValue !== undefined && inApplyTo) {
     children.push(h(Fragment, { key: 'state' }, sketchStateCard(ctx.stateKey, stateValue, el)))
+  } else if (isSlot) {
+    children.push(sketchSlotVNode(ctx, el, asString(sketchVariantIdOf(el)) || 'outlet', depth))
   } else {
     const content = sketchElementContent(el)
     if (content !== null && content !== undefined) children.push(h(Fragment, { key: 'content' }, content))
@@ -413,7 +469,7 @@ function sketchElementVNode(ctx, el, depth, parentType) {
       el.children.map((child) => sketchElementVNode(ctx, child, depth + 1, type)),
     ))
   }
-  if (selected && depth > 0 && typeof ctx.onHandlePointerDown === 'function') {
+  if (!nested && selected && depth > 0 && typeof ctx.onHandlePointerDown === 'function') {
     children.push(h('div', {
       key: 'handle',
       className: 'vibe-sk-handle',
@@ -478,6 +534,11 @@ function sketchScreenShellVNode(ctx, screen) {
       onHandlePointerDown: ctx.onHandlePointerDown,
       onSelect: ctx.onSelect,
       onPreviewAction: ctx.onPreviewAction,
+      // 插槽上下文：屏幕根 = 第 0 层；预览里点 switch 用 slotOverrides 覆盖显示的画面
+      slotDepth: 0,
+      // 链从「当前画面」开始：插槽显示自己所在的这一屏 → 第一层就判成环
+      slotChain: [asString(screen.id)],
+      slotOverrides: ctx.slotOverrides,
     }, treeInfo.tree, 0)))
   } else if (type === 'state') {
     body.push(h('div', { key: 'no-target', className: 'vibe-sk-face-empty' },
@@ -975,7 +1036,7 @@ function SketchCanvas(props) {
         if (action !== undefined && action !== null) {
           if (typeof event.preventDefault === 'function') event.preventDefault()
           if (typeof event.stopPropagation === 'function') event.stopPropagation()
-          current.runPreviewAction(action)
+          current.runPreviewAction(action, at.screenId)
           return
         }
       }
@@ -989,6 +1050,7 @@ function SketchCanvas(props) {
     mode,
     doc,
     marks,
+    slotOverrides: editor.slotOverrides !== null && editor.slotOverrides !== undefined && typeof editor.slotOverrides === 'object' ? editor.slotOverrides : {},
     selectedPath,
     resizePath: resizeState === null || resizeState === undefined ? '' : resizeState.path,
     resizeWidth: resizeState === null || resizeState === undefined ? 0 : resizeState.width,
@@ -999,7 +1061,7 @@ function SketchCanvas(props) {
       const at = sketchPathOf(path)
       if (at !== null) editor.selectElement(at.screenId, at.elId)
     },
-    onPreviewAction: (action) => editor.runPreviewAction(action),
+    onPreviewAction: (action, screenId) => editor.runPreviewAction(action, screenId),
     onBackdrop: () => editor.trimLayers(editor.layers.length - 1),
   }
 

@@ -6,7 +6,7 @@
 > 编辑器打开 / 保存时会跑同一份校验，问题面板把错误定位到字段路径（如 `screens[0].root.children[2].type`）。
 >
 > **v2 硬切**：`format` 固定 `ui-sketch/v2`；v1 文档不再被读取（直接报「旧格式不再支持」）。
-> 元素 = `type`（11 原语）+ `variant`（原语内变体）+ `role`（可选语义标签）；没有 `flow` / `place` / `data.kind`。
+> 元素 = `type`（12 原语）+ `variant`（原语内变体）+ `role`（可选语义标签）；没有 `flow` / `place` / `data.kind`。
 
 ## 1. 顶层文档
 
@@ -62,15 +62,15 @@
 - `anchor` 形如 `<画面 id>/<元素 id>`，画面与元素都必须真实存在；
 - `placement`：`bottom-start | bottom-end | top-start | top-end | right-start | left-start`。
 
-**孤立画面**：不在 `entry`、也不被任何动作指向、又不是 state 变体的画面会给警告。想让一屏可达，
-从某处给它一个动作，或把它设为 `entry`。
+**孤立画面**：不在 `entry`、也不被任何动作指向、又不是 state 变体、也**没有被任何插槽引用**的画面会给警告。
+想让一屏可达，从某处给它一个动作、把它设为 `entry`，或用插槽（§4.1）把它嵌进某屏。
 
 ## 3. 元素字段
 
 | 字段 | 必填 | 约定 |
 |---|---|---|
 | `id` | 是 | kebab-case，**同一画面内唯一** |
-| `type` | 是 | 11 个原语之一（§4）；缺失报错，未知值只给警告并按占位块渲染 |
+| `type` | 是 | 12 个原语之一（§4）；缺失报错，未知值只给警告并按占位块渲染 |
 | `variant` | 否 | 该原语的变体（§4）；缺省用原语默认变体；不在该原语变体里给警告 |
 | `role` | 否 | 语义标签（§5，24 项）；只回答「干什么用」，不参与渲染；词表外报错 |
 | `label` | 是 | 字符串：**用户看到的真实文案**；纯容器 / 空白 / 占位可为空串（§4 标注） |
@@ -78,12 +78,13 @@
 | `emphasis` | 否 | `primary / normal / muted`（缺省 normal） |
 | `selected` | 否 | 布尔：列表 / 页签的当前项 |
 | `layout` | 否 | 只写意图（§6）；root 不写 `size` |
+| `screen` | 否 | 仅 `type: "screen"`：要显示的画面 id（§4.1）；缺省只给警告，指向不存在 / 浮层画面报错 |
 | `data` | 否 | 仅 `type: "data"`：字段名 + 示例（§7）；其它 type 写了会被忽略并给警告 |
 | `states` | 否 | 状态声明（§8） |
 | `actions` | 否 | 动作（§9） |
 | `children` | 否 | 下一层元素数组；**只有 hstack / vstack / zstack 能装**；层级只能这样嵌套，禁止 `elements` 平铺 |
 
-## 4. 11 个原语与变体
+## 4. 12 个原语与变体
 
 | type | 中文名 | 能装 children | label 可空 | 变体（variant） |
 |---|---|---|---|---|
@@ -97,10 +98,33 @@
 | `control` | 控件 | 否 | 否 | `button` / `icon-button` / `input` / `textarea` / `select` / `search` / `checkbox` / `radio` / `switch` / `slider` / `dropdown` |
 | `data` | 数据块 | 否 | 否 | `list` / `table` / `kv` / `tree` / `chart` |
 | `block` | 占位块 | 否 | 是 | `placeholder` / `skeleton` / `progress` / `alert` / `toast` / `empty` |
+| `screen` | 画面插槽 | 否 | 是 | `outlet` / `tabs` / `card` |
 | `divider` | 分隔线 | 否 | 是 | —— |
 
 - 缺省变体：`text → body`、`image → image`、`control → button`、`data → list`、`block → placeholder`。
 - `data` 的形状由 `variant` 决定（列表 / 表格 / 键值 / 树 / 图表），**不要再写 `data.kind`**。
+
+### 4.1 画面插槽（`type: "screen"`）
+
+「一个窗口里左边导航、右边主区」这种结构**不要把主区内容复制一遍**：主区放一个插槽指向另一屏，
+导航项用 `switch` 动作切换它。
+
+```jsonc
+// 主窗口 main-window 里
+{ "id": "slot-main", "type": "screen", "variant": "outlet", "role": "region",
+  "label": "主内容区", "hint": "右区显示当前导航对应的页", "screen": "tasks" },
+{ "id": "nav-tasks", "type": "control", "variant": "button", "role": "button",
+  "label": "任务", "hint": "点了把右区换成任务页",
+  "actions": [{ "trigger": "click", "do": "switch", "target": "tasks", "into": "slot-main" }] }
+```
+
+| 规则 | 说明 |
+|---|---|
+| 可显示的画面 | 只有 `window` / `panel` / `page`；`modal` / `popover` 用 `open` 动作，`state` 变体没有自己的树 |
+| 内嵌深度 | 编辑器最多内嵌一层（插槽里再放插槽只画占位卡）；引用成环同样画占位卡 |
+| 引用写法 | 文档只存 `screen`（默认显示哪屏）+ `switch`（点谁换成哪屏），**不展开**被引用画面 |
+| 孤立画面 | 被插槽引用的画面不算孤立（它被看到了）；`stats.slots` 单列插槽数 |
+| 语义 | 插槽只是「这块区域显示哪一屏」，不写像素、不写路由、不做状态恢复 |
 
 ## 5. 语义标签（role，可空）
 
@@ -185,8 +209,9 @@
 | 字段 | 取值 | 含义 |
 |---|---|---|
 | `trigger` | `click` / `hover` / `submit` / `change` / `escape` / `auto` | 什么触发 |
-| `do` | `open` / `navigate` / `close` / `replace` | 压一层 / 换栈 / 退一层 / 换掉当前层 |
-| `target` | 画面 id | `open` / `navigate` / `replace` 必填且必须存在；`close` 可省略（省略 = 回上一层） |
+| `do` | `open` / `navigate` / `close` / `replace` / `switch` | 压一层 / 换栈 / 退一层 / 换掉当前层 / **只换插槽内容** |
+| `into` | 元素 id | 仅 `do: "switch"`：同一画面里 `type: "screen"` 的插槽元素；指向别处报错 |
+| `target` | 画面 id | `open` / `navigate` / `replace` / `switch` 必填且必须存在；`close` 可省略（省略 = 回上一层） |
 | `note` | 字符串 | 可选，一句人话补充 |
 
 编辑器「预览」按这个语义走：能弹层、能跳屏、Esc / 点遮罩退栈。

@@ -1,7 +1,7 @@
 /**
  * dsh-vibe-studio — sketches 能力 Model：元素原语注册表（唯一实现源，R-40 / 提案 0039）
  *
- * 一个元素 = `type`（11 个原语之一）+ `variant`（原语内变体）+ `role`（语义标签，可空）。
+ * 一个元素 = `type`（12 个原语之一）+ `variant`（原语内变体）+ `role`（语义标签，可空）。
  * 本文件是「有哪些原语 / 每个原语有哪些变体 / 默认文案 / 能不能装子元素 / 对应哪张视觉脸 /
  * 语义标签词表 / 调色板与常用组合」的唯一来源；契约校验、投影、画布、调色板、检查器、帮助
  * 全部从这里派生（INV-1），新增一个原语 = 在这里加一条描述符 + 一个渲染脸，不再改 6 处。
@@ -23,7 +23,7 @@ const SKETCH_PRIMITIVE_GROUPS = {
 }
 
 /**
- * 11 个原语。
+ * 12 个原语。
  * - `face`：该原语（或变体）在画布上对应的「视觉脸」，与 view/theme.js 的 `.vibe-sk-face-*` 对齐；
  *   容器类没有 face（只排 children），由投影给布局样式。
  * - `canContain`：能否装 children（拖拽落点 / 插入默认宿主都读它）。
@@ -164,6 +164,20 @@ const SKETCH_PRIMITIVES = {
       empty: { name: '空态', face: 'empty', defaultLabel: '还没有内容', defaultHint: '空态说明（label + hint）', tag: 'empty' },
     },
   },
+  screen: {
+    name: '画面插槽',
+    group: 'layout',
+    icon: '⧉',
+    canContain: false,
+    labelOptional: true,
+    defaultHint: '用另一屏的布局填这块区域；由别的组件（页签 / 导航项 / 按钮）切换显示哪一屏',
+    defaultVariant: 'outlet',
+    variants: {
+      outlet: { name: '插槽', face: 'screen-outlet', defaultLabel: '', defaultHint: '常见于「左导航 + 右主区」的右半：内容随导航切换', tag: 'region' },
+      tabs: { name: '页签区', face: 'screen-tabs', defaultLabel: '', defaultHint: '带一排页签头的内容区，页签负责切换', tag: 'region' },
+      card: { name: '卡片区', face: 'screen-card', defaultLabel: '', defaultHint: '嵌在卡片里的子画面（详情 / 预览）', tag: 'card' },
+    },
+  },
   divider: {
     name: '分隔线',
     group: 'content',
@@ -250,6 +264,26 @@ const SKETCH_GAPS = ['none', 'xs', 'sm', 'md', 'lg']
 const SKETCH_JUSTIFIES = ['start', 'center', 'end', 'between', 'around']
 /** 容器交叉轴对齐（等价 CSS align-items）。 */
 const SKETCH_CROSS_ALIGNS = ['start', 'center', 'end', 'stretch']
+
+/** 能被插槽引用的画面类型（modal / popover 是浮层，用 open 动作；state 没有 root）。 */
+const SKETCH_SLOT_SCREEN_TYPES = ['window', 'panel', 'page']
+
+/** 该画面类型能否作为插槽内容（校验 / 检查器候选共用）。 */
+function sketchSlotScreenAllowed(type) {
+  return SKETCH_SLOT_SCREEN_TYPES.includes(String(type || ''))
+}
+
+/**
+ * 可作为插槽内容的画面清单（检查器下拉 / 动作 into 候选的公共口径）。
+ * @param {object} doc 文档（读 screens）
+ * @returns {Array<{id: string, title: string, type: string}>}
+ */
+function sketchSlotScreensOf(doc) {
+  const screens = doc !== null && doc !== undefined && Array.isArray(doc.screens) ? doc.screens : []
+  return screens
+    .filter((screen) => screen !== null && typeof screen === 'object' && sketchSlotScreenAllowed(screen.type))
+    .map((screen) => ({ id: String(screen.id || ''), title: String(screen.title || screen.id || ''), type: String(screen.type || '') }))
+}
 
 /** 间距档位 → 像素（唯一出现间距像素的地方；画布 / 文档都不写数值）。 */
 const SKETCH_GAP_PX = { none: 0, xs: 4, sm: 8, md: 12, lg: 16 }
@@ -455,6 +489,33 @@ const SKETCH_PRESETS = [
       return {
         type: 'block', variant: 'empty', role: 'empty', label: '还没有内容', hint: '给一个新建入口或说明为什么是空的',
         layout: { fill: 'both' },
+      }
+    },
+  },
+  {
+    id: 'app-shell',
+    name: '应用外壳',
+    use: '左导航 + 右主区插槽（内容随导航切换）',
+    build() {
+      return {
+        type: 'hstack', role: 'region', label: '', hint: '左导航 + 右主区的两栏外壳',
+        layout: { gap: 'none', justify: 'start', align: 'stretch', fill: 'both' },
+        children: [
+          {
+            type: 'vstack', role: 'sidebar', label: '', hint: '左侧导航栏', layout: { gap: 'xs', justify: 'start', align: 'stretch', size: 'sm' },
+            children: [
+              { type: 'hstack', role: 'nav-item', label: '', hint: '导航项：点了切右区内容', selected: true, layout: { gap: 'sm', justify: 'start', align: 'center' }, children: [
+                { type: 'icon', label: '▤', hint: '导航图标' },
+                { type: 'text', variant: 'body', role: 'text', label: '导航项 1', hint: '导航名称' },
+              ] },
+              { type: 'hstack', role: 'nav-item', label: '', hint: '导航项：点了切右区内容', layout: { gap: 'sm', justify: 'start', align: 'center' }, children: [
+                { type: 'icon', label: '▥', hint: '导航图标' },
+                { type: 'text', variant: 'body', role: 'text', label: '导航项 2', hint: '导航名称' },
+              ] },
+            ],
+          },
+          { type: 'screen', variant: 'outlet', role: 'region', label: '主内容区', hint: '右区显示哪一屏（插入后在右栏选画面）', layout: { fill: 'both' } },
+        ],
       }
     },
   },

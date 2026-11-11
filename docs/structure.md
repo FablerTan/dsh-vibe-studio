@@ -189,6 +189,11 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
     契约升 `ui-sketch/v2`（元素 `type` + `variant` + 可选 `role`，布局 `size/fill/gap/justify/align`）；
     调色板 / 检查器 / 帮助 / 图层树改为按原语组织；host 语义零改动。提案：[0039](changes/0039-sketch-element-model.md)，
     格式文档：[sketches.md](sketches.md)。
+16. **v0.33.0 已落地（R-41，2026-11-11）**：`sketches` client 能力新增第 12 个原语 `screen`（画面插槽：
+    `outlet` / `tabs` / `card`）——元素字段 `screen` 指向另一屏，画布只读内嵌（≤ 2 层、内嵌元素不进
+    path / 交互 / 角标），动作新增 `do: "switch"`（`target` = 画面、`into` = 同画面插槽）由别的组件切换；
+    插槽解析与预览切换是两份纯函数（`model/projection.js` 的 `sketchSlotStateOf` / `applySketchSlotSwitch`），
+    画布只渲染。host 零改动；提案：[0040](changes/0040-screen-slot-element.md)，格式文档：[sketches.md](sketches.md)。
 15. **v0.32.1 已落地（R-40 收尾缺陷，2026-11-11）**：host `sketches/model/sketch.js` 的信封常量
     `SKETCH_FORMAT` 从 `ui-sketch/v1` 升到 `ui-sketch/v2`（v0.32.0 只升了 client，导致每次保存都被 400 拒掉）；
     两侧常量同值是一条**跨半身不变量**（`src/host/capabilities/sketches/model/sketch.js` ↔

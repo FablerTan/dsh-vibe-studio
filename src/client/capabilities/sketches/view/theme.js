@@ -656,6 +656,53 @@ const SKETCHES_STYLES = `
   border: 0.5px dashed color-mix(in srgb, var(--dsw-alias-border-l4, #fff3) 70%, transparent);
   border-radius: var(--dsw-radius-xs, 4px);
 }
+
+/* ================= 画面插槽（R-41 / 提案 0040）：内嵌另一屏 ================= */
+.vibe-sk-slot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+  padding: 6px;
+  border: 1px dashed color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 48%, transparent);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 4%, transparent);
+}
+.vibe-sk-slot--tabs { border-style: solid; border-top-width: 3px; }
+.vibe-sk-slot--card { background: var(--dsw-alias-bg-layer-2, #2c2c2e); }
+.vibe-sk-slot--missing,
+.vibe-sk-slot--dangling,
+.vibe-sk-slot--unsupported,
+.vibe-sk-slot--cycle,
+.vibe-sk-slot--deep {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 55%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 6%, transparent);
+}
+.vibe-sk-slot-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 9px;
+  line-height: 14px;
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+}
+.vibe-sk-slot-kind { font-weight: 600; white-space: nowrap; }
+.vibe-sk-slot-sub { color: var(--dsw-alias-label-caption, #81858c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vibe-sk-slot-body { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.vibe-sk-slot-note {
+  padding: 8px 6px;
+  border-radius: var(--dsw-radius-xs, 4px);
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 10px;
+  line-height: 15px;
+}
+/* 内嵌子树只读：不吃 hover 外框、不显示角标、不响应指针（A1） */
+.vibe-sk-el--nested,
+.vibe-sk-el--nested:hover {
+  outline: none;
+  cursor: default;
+  pointer-events: none;
+}
 .vibe-sk-el:hover { outline: 1px dashed color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 58%, transparent); outline-offset: 1px; }
 .vibe-sk-el[data-selected="true"] { outline: 2px solid var(--dsw-alias-state-business-primary, #7aaaff); outline-offset: 1px; }
 .vibe-sk-el[data-vibe-sk-el-issue="error"] { outline: 1px solid var(--dsw-alias-state-error-primary, #f25a5a); outline-offset: 2px; }

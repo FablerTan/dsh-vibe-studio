@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-11
-approved:
+approved: 2026-11-11  # 用户「就A1吧」选路径 A1，随后「按默认，开工」确认 §9 默认值
 scope: src/client/capabilities/sketches/**, src/assets/skills/project-sketch/**
 requires: R-41
 issue: 示意图只能整窗跳屏，没有「一块区域显示另一屏、由别的组件切换」的表达；新增第 12 个原语 `screen`（画面插槽）+ `do: "switch"` 动作，A1 = 只读内嵌、最多 2 层、预览可切换
@@ -163,14 +163,39 @@ issue: 示意图只能整窗跳屏，没有「一块区域显示另一屏、由�
 
 **待确认（建议默认值，实施前可一次性回「按默认」）**
 
-- [ ] **字段名**：元素 `screen` 单值（默认显示哪屏）+ 动作 `target` / `into`（默认 ✓）
-- [ ] **原语与变体**：`type:'screen'`，中文名「画面插槽」，变体 `outlet`（默认）/ `tabs`（页签区）/ `card`（卡片区）（默认 ✓）
-- [ ] **可被插槽引用的画面类型**：`window` / `panel` / `page`；`modal` / `popover` / `state` 报错并提示改用 `open` 动作（默认 ✓）
-- [ ] **缺失引用**：插槽没选画面 = **warning**（不是 error），画布画「未选择画面」占位（默认 ✓）
-- [ ] **可达性口径**：被插槽引用的画面算可达（不报孤立），`stats` 单列 `slots`；问题面板区分「只被插槽引用」（默认 ✓）
-- [ ] **常用组合**：新增「应用外壳（左导航 + 右插槽）」，插槽 `screen` 留空待选（默认 ✓）
-- [ ] **版本与格式**：`v0.33.0`，格式仍 `ui-sketch/v2`（新增原语 / 动作值不升 v3）（默认 ✓）
+- [x] **字段名**：元素 `screen` 单值（默认显示哪屏）+ 动作 `target` / `into`（默认 ✓，用户「按默认，开工」）
+- [x] **原语与变体**：`type:'screen'`，中文名「画面插槽」，变体 `outlet`（默认）/ `tabs`（页签区）/ `card`（卡片区）（默认 ✓）
+- [x] **可被插槽引用的画面类型**：`window` / `panel` / `page`；`modal` / `popover` / `state` 报错并提示改用 `open` 动作（默认 ✓）
+- [x] **缺失引用**：插槽没选画面 = **warning**（不是 error），画布画「未选择画面」占位（默认 ✓）
+- [x] **可达性口径**：被插槽引用的画面算可达（不报孤立），`stats` 单列 `slots`（默认 ✓）
+- [x] **常用组合**：新增「应用外壳（左导航 + 右插槽）」，插槽 `screen` 留空待选（默认 ✓）
+- [x] **版本与格式**：`v0.33.0`，格式仍 `ui-sketch/v2`（新增原语 / 动作值不升 v3）（默认 ✓）
 
 ## 10. 实施记录
 
-（批准并开工后填写：实际改动、验证结果、与提案的偏差、遗留项）
+2026-11-11 实施 **v0.33.0**（路径 A + A1 + §9 七项默认值）：
+
+- **注册表** `model/sketch-elements.js`：新增第 12 个原语 `screen`（中文名「画面插槽」，group `layout`，icon `⧉`，
+  `canContain:false`，变体 `outlet` / `tabs` / `card`，默认 tag `region`）；新增 `SKETCH_SLOT_SCREEN_TYPES`
+  = `['window','panel','page']`、`sketchSlotScreenAllowed`、`sketchSlotScreensOf(doc)`；常用组合新增
+  `app-shell`（左导航 + 右插槽，插槽 `screen` 留空待选）。
+- **契约** `model/sketch-contract.js`：`SKETCH_DOINGS` 加 `switch`；元素级 `screen` 校验（缺失 → warning；
+  悬空 / 浮层目标 → error）；`switch` 动作要求 `target` + `into`，`into` 延迟复查（必须指向同画面的 `screen` 元素）；
+  非 `switch` 的 `into` 只给 warning；可达 BFS 把插槽引用当一条边；`stats.slots`；压缩树加 `screen="…"` 与
+  `switch(…, into=…)`；`type` 缺失文案去掉硬编码数量（改「可用原语：…」）。
+- **投影** `model/projection.js`：`sketchScreenTitleOf` / `sketchSlotLabelOf`（角标文案）、
+  `sketchSlotStateOf`（唯一插槽解析口径：`ok / missing / dangling / unsupported / cycle / deep`）、
+  `applySketchSlotSwitch`（预览切换的纯函数折叠）；`sketchActionText` 支持 `into`。
+- **视图**：画布 `sketchSlotVNode` 渲染插槽外壳 + 只读内嵌子树（内嵌 ctx 打 `nested`，不生成 path / 角标 /
+  拖拽柄 / 点击；`slotChain` 从当前画面起始，自引用第一层即成环）；主题新增 `.vibe-sk-slot*` 与
+  `.vibe-sk-el--nested`；检查器加 `screen` 下拉与动作 `into` 下拉（`commitAction` 在 `do≠switch` 时清 `into`）；
+  图层树行尾标「→ 画面 id / ？」。
+- **会话** `viewmodel/use-sketch-editor.js`：新增 `previewSlots`（内存态）+ 暴露 `slotOverrides`；
+  `runPreviewAction(action, screenId)` 的 `switch` 分支只走 `applySketchSlotSwitch`，不动层栈；
+  打开 / 关闭 / 进出预览均清空。
+- **探针**：client 补 8.9 七组断言（注册表 / 插槽校验 / `switch` 校验 / 压缩树与孤立口径 / 内嵌渲染降级 /
+  切换纯函数与画布连线 / 检查器与 `into` 候选）；host 探针无变化（信封不看语义）。
+- **与提案的偏差**：①「只被插槽引用」的独立提示未做——插槽引用直接并入可达集，不产生额外警告（少一类噪声）；
+  ②成环判定排在「第 2 层」之前，并把 `slotChain` 从当前画面 id 起始，自引用在第一层即报成环（信息更具体）。
+- **遗留**：`into` 仍限同画面元素（跨画面 `<画面>/<元素>` 属非目标）；插槽内交互（A2）未做；演示草图未加插槽示例
+  （实机按 §8 手动验收）。

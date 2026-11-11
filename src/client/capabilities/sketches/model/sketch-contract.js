@@ -1,8 +1,8 @@
 /**
  * dsh-vibe-studio — sketches 能力 Model：ui-sketch 契约（唯一实现源）
  *
- * v2（R-40 / 提案 0039）冻结：元素 = `type`（11 原语，见 model/sketch-elements.js）+ `variant`
- * + `role`（语义标签，可空）；布局 = `size` / `fill` / `gap` / `justify` / `align`；
+ * v2（R-40 / 提案 0039）冻结、v0.33.0（R-41 / 提案 0040）扩 `screen` 插槽：元素 = `type`（原语，
+ * 见 model/sketch-elements.js）+ `variant` + `role`（语义标签，可空）；布局 = `size` / `fill` / `gap` / `justify` / `align`；
  * 数据形状用 `variant`（不再有 data.kind），**不再兼容 v1**（v1 文档直接报「旧格式不再支持」）。
  *
  * 纪律：受控词表 / 校验规则 / 压缩树语法只在这里一份（INV-1）；编辑器、只读预览、导出、
@@ -20,7 +20,7 @@ const SKETCH_EMPHASIS = ['primary', 'normal', 'muted']
 const SKETCH_PLACEMENTS = ['bottom-start', 'bottom-end', 'top-start', 'top-end', 'right-start', 'left-start']
 const SKETCH_STATE_KEYS = ['default', 'empty', 'loading', 'error', 'disabled']
 const SKETCH_TRIGGERS = ['click', 'hover', 'submit', 'change', 'escape', 'auto']
-const SKETCH_DOINGS = ['open', 'navigate', 'close', 'replace']
+const SKETCH_DOINGS = ['open', 'navigate', 'close', 'replace', 'switch']
 
 /** 文档 / 画面 / 元素 id：kebab-case 语义 id。 */
 const SKETCH_KEBAB = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -233,6 +233,8 @@ function validateSketch(doc) {
 
   const anchorChecks = []
   const stateChecks = []
+  // 插槽相关的延迟校验（元素登记完才能判「into 指向的确实是插槽」）
+  const slotChecks = []
 
   for (const [i, screen] of screenList.entries()) {
     const at = 'screens[' + String(i) + ']'
@@ -290,6 +292,14 @@ function validateSketch(doc) {
     }
   }
 
+  // 元素都登记完之后，复查 switch 的 into 是不是同画面里的插槽元素
+  for (const check of slotChecks) {
+    const inScreen = elIndex.get(check.sid) || new Map()
+    const targetEl = inScreen.get(check.eid)
+    if (!targetEl) err(check.at, 'switch 的 into 指向本画面里没有的元素：' + check.sid + '/' + check.eid)
+    else if (String(targetEl.type) !== 'screen') err(check.at, 'switch 的 into 必须指向 type=screen 的插槽元素（' + check.eid + ' 是 ' + String(targetEl.type) + '）')
+  }
+
   // 元素都登记完之后，复查 state 画面的 applyTo 是否落在真实元素上、且元素声明了对应状态
   for (const check of stateChecks) {
     const targetEl = elIndex.get(check.sid) && elIndex.get(check.sid).get(check.eid)
@@ -318,7 +328,7 @@ function validateSketch(doc) {
     // type / variant：v2 的必填判据（未知 type 给 warning + 占位渲染，不刷错误——向前兼容）
     const primitive = typeof el.type === 'string' ? sketchPrimitiveOf(el.type) : null
     if (typeof el.type !== 'string' || el.type === '') {
-      err(at + '.type', '元素必须声明 type（11 个原语之一：' + sketchPrimitiveIds().join(' | ') + '）')
+      err(at + '.type', '元素必须声明 type（可用原语：' + sketchPrimitiveIds().join(' | ') + '）')
     } else if (primitive === null) {
       warn(at + '.type', '未知原语 type=' + JSON.stringify(el.type) + '（按占位块渲染；新原语需在 model/sketch-elements.js 注册）')
     } else if (el.variant != null) {
@@ -347,6 +357,24 @@ function validateSketch(doc) {
     if (el.children != null && !Array.isArray(el.children)) err(at + '.children', 'children 必须是数组')
     if (primitive !== null && primitive.canContain !== true && Array.isArray(el.children) && el.children.length > 0) {
       err(at + '.children', 'type=' + el.type + ' 不能装 children（只有 hstack / vstack / zstack 能装）')
+    }
+
+    // 画面插槽（type=screen）：`screen` 指向另一屏；缺失只给警告（允许先放插槽再选画面）
+    if (el.screen !== undefined && el.screen !== null) {
+      if (typeof el.screen !== 'string' || el.screen.trim() === '') {
+        err(at + '.screen', 'screen 必须是画面 id 字符串（插槽要显示哪一屏）')
+      } else if (primitive !== null && el.type !== 'screen') {
+        warn(at + '.screen', '只有 type=screen 的元素使用 screen 字段（当前 type=' + String(el.type) + '，该字段会被忽略）')
+      } else if (!screens.has(el.screen)) {
+        err(at + '.screen', '插槽指向的画面不存在：' + el.screen)
+      } else {
+        const target = screens.get(el.screen)
+        if (isSketchObject(target) && !sketchSlotScreenAllowed(target.type)) {
+          err(at + '.screen', '插槽不能显示 ' + String(target.type) + ' 画面：只支持 ' + SKETCH_SLOT_SCREEN_TYPES.join(' | ') + '（浮层请用 open 动作）')
+        }
+      }
+    } else if (primitive !== null && el.type === 'screen') {
+      warn(at + '.screen', '插槽还没选画面：右栏选一张画面，或用 switch 动作指定切到哪屏')
     }
 
     if (el.layout != null) {
@@ -425,6 +453,20 @@ function validateSketch(doc) {
           } else if (action.target && !screens.has(action.target)) {
             err(aa + '.target', 'close 的目标画面不存在：' + action.target)
           }
+          if (action.do === 'switch') {
+            if (!action.into) err(aa + '.into', 'switch 动作必须用 into 指定被切换的插槽元素（同一画面里的 type=screen 元素 id）')
+            else {
+              if (action.target && screens.has(action.target)) {
+                const target = screens.get(action.target)
+                if (isSketchObject(target) && !sketchSlotScreenAllowed(target.type)) {
+                  err(aa + '.target', 'switch 只能切到 ' + SKETCH_SLOT_SCREEN_TYPES.join(' | ') + ' 画面（当前 ' + String(target.type) + '）')
+                }
+              }
+              slotChecks.push({ at: aa + '.into', eid: String(action.into), sid: screenId })
+            }
+          } else if (action.into != null) {
+            warn(aa + '.into', 'into 只对 do=switch 有意义（其他动作会忽略它）')
+          }
         })
       }
     }
@@ -459,6 +501,12 @@ function validateSketch(doc) {
     if (!screen) continue
     const inScreen = elIndex.get(sid) || new Map()
     for (const el of inScreen.values()) {
+      // 插槽引用：被嵌进本画面的那屏同样是「看得到的」
+      const embedded = String(el.screen || '')
+      if (embedded !== '' && screens.has(embedded) && !reachable.has(embedded)) {
+        reachable.add(embedded)
+        queue.push(embedded)
+      }
       for (const action of Array.isArray(el.actions) ? el.actions : []) {
         const target = action.target
         if (target && screens.has(target) && !reachable.has(target)) {
@@ -482,6 +530,10 @@ function validateSketch(doc) {
     maxDepth,
     actions: [...elIndex.values()].reduce(
       (sum, inScreen) => sum + [...inScreen.values()].reduce((k, el) => k + (Array.isArray(el.actions) ? el.actions.length : 0), 0),
+      0,
+    ),
+    slots: [...elIndex.values()].reduce(
+      (sum, inScreen) => sum + [...inScreen.values()].filter((el) => String(el.type) === 'screen').length,
       0,
     ),
     reachable: [...reachable],
@@ -532,8 +584,12 @@ function sketchElementLine(el, depth) {
     const parts = Object.entries(el.states).map(([key, value]) => key + ':' + quoteSketchText(value && value.label))
     bits.push('states={' + parts.join(', ') + '}')
   }
+  if (typeof el.screen === 'string' && el.screen !== '') bits.push('screen=' + el.screen)
   if (Array.isArray(el.actions) && el.actions.length) {
-    bits.push('act=' + el.actions.map((action) => action.trigger + '→' + action.do + (action.target ? '(' + action.target + ')' : '')).join('; '))
+    bits.push('act=' + el.actions.map((action) => {
+      const into = action.do === 'switch' && action.into ? ', into=' + String(action.into) : ''
+      return action.trigger + '→' + action.do + (action.target ? '(' + action.target + into + ')' : '')
+    }).join('; '))
   }
   bits.push('hint=' + quoteSketchText(el.hint))
   return bits.join(' ')
@@ -563,7 +619,7 @@ function sketchTreeText(doc) {
   const out = []
   out.push('# ' + SKETCH_FORMAT + ' · ' + (doc.title || doc.name) + ' · screens=' + String(screens.length) + ' · entry=' + String(doc.entry || ''))
   out.push('# style: density=' + (style.density || '未声明') + ' radius=' + (style.radius || '未声明') + ' accent=' + accent + ' ref=' + quoteSketchText(style.reference || '未声明'))
-  out.push('# read: 2 空格缩进 = 父子嵌套；[type/variant#id] 是元素原语与变体；"文案" = 屏幕上可见的真实文案，name="…" = 容器名（不渲染成文字）；role=语义标签（可空）；layout：size=xs|sm|md|lg|fit（固定档位） fill=none|main|cross|both（元素在父容器里的填充意图） gap=none|xs|sm|md|lg justify=start|center|end|between|around（主轴） align=start|center|end|stretch（交叉轴）；emphasis=primary|muted；hint=一句人话；act=触发→动作(目标画面，close 的目标 = 关闭后落到哪一屏)')
+  out.push('# read: 2 空格缩进 = 父子嵌套；[type/variant#id] 是元素原语与变体；"文案" = 屏幕上可见的真实文案，name="…" = 容器名（不渲染成文字）；role=语义标签（可空）；layout：size=xs|sm|md|lg|fit（固定档位） fill=none|main|cross|both（元素在父容器里的填充意图） gap=none|xs|sm|md|lg justify=start|center|end|between|around（主轴） align=start|center|end|stretch（交叉轴）；emphasis=primary|muted；hint=一句人话；act=触发→动作(目标画面；close 的目标 = 关闭后落到哪一屏；switch 额外带 into=插槽元素)；screen=<画面 id> = 该插槽显示哪一屏')
   out.push('# screen: [type] id "title" size=… | intent="…"；popover 额外带 anchor/placement；state 带 target/state/applyTo（root 继承 target）')
   out.push('')
   for (const screen of screens) {

@@ -23,6 +23,8 @@ function useSketchEditor(options) {
   const [selection, setSelection] = useState(null)
   const [mode, setMode] = useState(SKETCH_MODE_EDIT)
   const [layers, setLayers] = useState([])
+  // 预览里的插槽切换（screenId → { 插槽元素 id → 画面 id }）：只活在内存里，从不落盘（INV-5）。
+  const [previewSlots, setPreviewSlots] = useState({})
   const [history, setHistory] = useState(createSketchHistory())
   const [notice, setNotice] = useState('')
   const [saveState, setSaveState] = useState({ busy: false, error: null, stale: null })
@@ -117,6 +119,7 @@ function useSketchEditor(options) {
     setSelection(null)
     setMode(SKETCH_MODE_EDIT)
     setLayers([])
+    setPreviewSlots({})
     setHistory(createSketchHistory({ doc: cloneSketchDoc(nextDoc), screenId: screenIdOfEntry, selection: null }))
     setSaveState({ busy: false, error: null, stale: null })
     setExternal(null)
@@ -188,6 +191,7 @@ function useSketchEditor(options) {
     setSelection(null)
     setMode(SKETCH_MODE_EDIT)
     setLayers([])
+    setPreviewSlots({})
     setExternal(null)
     setSaveState({ busy: false, error: null, stale: null })
     setItem({ status: 'closed', id: '', digest: '', updatedAt: '', invalid: null, error: null })
@@ -236,22 +240,49 @@ function useSketchEditor(options) {
     setSelection({ screenId: sid, elId: id })
   }, [])
 
+  /** 当前画面里被预览切换过的插槽（画布渲染取它；编辑态永远为空）。 */
+  const slotOverrides = useMemo(() => {
+    if (mode !== SKETCH_MODE_PREVIEW || previewScreenId === '') return {}
+    const layer = previewSlots[previewScreenId]
+    return layer !== null && layer !== undefined && typeof layer === 'object' ? layer : {}
+  }, [mode, previewScreenId, previewSlots])
+
   const switchMode = useCallback((nextMode) => {
     const target = nextMode === SKETCH_MODE_PREVIEW ? SKETCH_MODE_PREVIEW : SKETCH_MODE_EDIT
     setMode(target)
+    setPreviewSlots({})
     if (target === SKETCH_MODE_PREVIEW) setLayers([screenRef.current])
   }, [])
 
   const enterPreviewScreen = useCallback((nextScreenId) => {
     const id = asString(nextScreenId)
     setMode(SKETCH_MODE_PREVIEW)
+    setPreviewSlots({})
     setLayers(id === '' ? [screenRef.current] : [id])
   }, [])
 
-  /** 预览里点带动作的元素：open 压栈；navigate / replace 换栈；close 退栈（或落到 target / entry）。 */
-  const runPreviewAction = useCallback((action) => {
+  /**
+   * 预览里点带动作的元素：open 压栈；navigate / replace 换栈；close 退栈（或落到 target / entry）；
+   * switch 只换「本画面里某个插槽」显示的画面（不动层栈，窗口外观不变）。
+   * @param {object} action 动作
+   * @param {string} [screenId] 动作所在画面（插槽覆盖按画面存；缺省回落层栈顶）
+   */
+  const runPreviewAction = useCallback((action, screenId) => {
     if (!action || typeof action !== 'object' || !doc) return
     const target = asString(action.target)
+    const host = asString(screenId)
+    if (action.do === 'switch') {
+      const into = asString(action.into)
+      if (into === '' || target === '' || !sketchScreenOf(doc, target)) {
+        flash('switch 动作缺 into / target，或目标画面不存在。')
+        return
+      }
+      const sid = host !== '' ? host : asString(layers.length > 0 ? layers[layers.length - 1] : asString(doc.entry))
+      if (sid === '') return
+      setPreviewSlots((current) => applySketchSlotSwitch(doc, current, sid, action))
+      flash(sketchActionText(action))
+      return
+    }
     if (action.do === 'open') {
       if (sketchScreenOf(doc, target)) setLayers((current) => (target === '' ? current : current.concat([target])))
     } else if (action.do === 'navigate' || action.do === 'replace') {
@@ -481,6 +512,7 @@ function useSketchEditor(options) {
     selected,
     mode,
     layers,
+    slotOverrides,
     issues,
     canUndo: historyState.canUndo,
     canRedo: historyState.canRedo,

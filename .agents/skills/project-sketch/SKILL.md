@@ -1,6 +1,6 @@
 ---
 name: project-sketch
-description: 维护项目内 .vibe-studio/sketch/<kebab>.json（ui-sketch/v2 界面示意图）：把界面意图写成结构化 JSON（11 个原语 type + variant、语义标签 role、层级、真实文案、一句用途、布局意图、动作、数据样例、状态），并与用 GUI 拖拽修正的用户协作——AI 改文件、用户点「检查更新」看差异；只写意图，不写坐标 / 像素 / 颜色 / CSS，也不生成前端代码。
+description: 维护项目内 .vibe-studio/sketch/<kebab>.json（ui-sketch/v2 界面示意图）：把界面意图写成结构化 JSON（12 个原语 type + variant、语义标签 role、层级、真实文案、一句用途、布局意图、动作、数据样例、状态），并与用 GUI 拖拽修正的用户协作——AI 改文件、用户点「检查更新」看差异；只写意图，不写坐标 / 像素 / 颜色 / CSS，也不生成前端代码。
 whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下这个界面 / 这里长什么样 / 把这屏交给 AI 实现」，或需要先读懂项目里既有 .vibe-studio/sketch/*.json 再做前端实现时。
 ---
 
@@ -14,7 +14,7 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 用户意图 --> sketch JSON（本技能维护） --> 只读示意图 / 拖拽编辑器 --> 压缩树贴进会话 --> 前端实现
 ```
 
-> **v2 硬切（v0.32.0 起）**：`format` 是 `ui-sketch/v2`，元素用 `type`（11 个原语）+ `variant`；
+> **v2 硬切（v0.32.0 起）**：`format` 是 `ui-sketch/v2`，元素用 `type`（12 个原语）+ `variant`；
 > v1 文档不再被读取（编辑器会直接报「旧格式不再支持」）。不要按旧版的 51 个 role / flow / place 写。
 
 ## 1. 先找、再读、再动手
@@ -42,7 +42,7 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 
 - `format` 必须是 `ui-sketch/v2`；`name` 是 kebab-case 且等于文件名；`entry` 必须指向真实画面。
 - 画面 `type` 只能是 `window | panel | modal | popover | page | state`；画面 id 全文档唯一，元素 id 画面内唯一。
-- 元素必须写 **`type`**（11 个原语之一，见 §4）；`variant` 可选但必须是该原语的变体；未知 `type` 只给警告并按占位块渲染。
+- 元素必须写 **`type`**（12 个原语之一，见 §4）；`variant` 可选但必须是该原语的变体；未知 `type` 只给警告并按占位块渲染。
 - `role` 是**可选的语义标签**（24 项，见 §5），只回答「这个元素是干什么的」；不参与渲染，写错词表外会报错。
 - 层级只能用 `children` 嵌套；只有 `hstack / vstack / zstack` 能装 children（叶子写了 children = 错误）。
 - **不写 x / y / 宽高 / 颜色 / 样式**（这些字段不存在）。
@@ -57,8 +57,10 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
   `target` + `state` + `applyTo[]`，且 `applyTo` 指向的元素声明了 `states.<state>`。
 - `popover` 画面的 `anchor` 必须形如 `<画面 id>/<元素 id>` 且真实存在；`placement` 取六个枚举之一。
 - `open` / `navigate` / `replace` 动作必须给存在的 `target` 画面（`close` 的 `target` 可省略）。
+- `switch` 动作必须同时给 `target`（要显示的画面）与 `into`（**同一画面里**的 `type: "screen"` 插槽元素 id）；
+  `into` 指向别的画面或非插槽元素都会报错。
 
-## 4. 11 个原语（type）
+## 4. 12 个原语（type）
 
 | type | 用途 | 变体（variant） |
 |---|---|---|
@@ -72,9 +74,26 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 | `control` | 可交互控件 | button / icon-button / input / textarea / select / search / checkbox / radio / switch / slider / dropdown |
 | `data` | 数据结构 | list / table / kv / tree / chart |
 | `block` | 占位 / 反馈块 | placeholder / skeleton / progress / alert / toast / empty |
+| `screen` | 画面插槽：这块区域显示另一屏（最多内嵌一层） | outlet / tabs / card |
 | `divider` | 分隔线 | — |
 
 需要新形态时：先看有没有现成变体；都没有才考虑请求插件加原语（不要自造 `type`，会变成占位块）。
+
+**画面插槽（`screen`）怎么写**：一个窗口里「左边导航、右边主区」时，右区放一个插槽指向另一屏，
+导航项用 `switch` 切换它 —— 不要把那屏的内容复制一遍：
+
+```jsonc
+// 主窗口里
+{ "id": "slot-main", "type": "screen", "variant": "outlet", "role": "region",
+  "label": "主内容区", "hint": "右区显示当前导航对应的页", "screen": "tasks" },
+{ "id": "nav-tasks", "type": "control", "variant": "button", "role": "button",
+  "label": "任务", "hint": "点了把右区换成任务页",
+  "actions": [{ "trigger": "click", "do": "switch", "target": "tasks", "into": "slot-main" }] }
+```
+
+- 插槽只能显示 `window` / `panel` / `page` 画面；浮层用 `open` 动作，`state` 变体没有自己的树。
+- 被插槽引用的画面**不会**被报「孤立画面」（它被看到了，只是没有独立入口）。
+- 引用成环（A 里嵌 A）、插槽里再放插槽、指向不存在的画面：画布画占位卡 + 问题面板提示，文档别这么写。
 
 ## 5. 语义标签（role，可空）
 
@@ -138,5 +157,5 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 
 ## 9. 完整契约
 
-字段表、六型画面、11 个原语与变体、24 个语义标签、布局意图（含「让元素占满空位」的两种写法）、
+字段表、六型画面、12 个原语与变体、24 个语义标签、布局意图（含「让元素占满空位」的两种写法）、
 数据 / 状态 / 动作语义、校验清单与完整样例：[references/format.md](references/format.md)。

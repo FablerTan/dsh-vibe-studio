@@ -27,10 +27,15 @@ function sketchTreeRowVNode(props) {
     style: { paddingLeft: String(2 + props.depth * 10) + 'px' },
     title: props.path + ' · ' + sketchTypeLabelOf(row.el) + (asString(row.el.role) === '' ? '' : ' · role=' + asString(row.el.role)),
     'data-vibe-sk-tree-type': sketchTypeLabelOf(row.el),
+    ...(asString(row.el.type) === 'screen' ? { 'data-vibe-sk-tree-slot': asString(row.el.screen) || '?' } : {}),
     onClick: () => props.onSelect(props.path),
   },
     h('span', { className: 'vibe-sk-tree-role' }, sketchTypeLabelOf(row.el)),
     h('span', { className: 'vibe-sk-tree-label' }, asString(row.el.label) === '' ? asString(row.el.id) : asString(row.el.label)),
+    // 插槽：树里直接标出「显示哪一屏」，不用点开检查器也知道（悬空显示「？」）
+    asString(row.el.type) === 'screen'
+      ? h('span', { className: 'vibe-sk-tree-slot' }, '→ ' + (asString(row.el.screen) || '？'))
+      : null,
   )
 }
 
