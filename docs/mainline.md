@@ -5,15 +5,16 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.39.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
+> 版本基线：v0.40.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
 > 走过的路（每次的用户原话、选路与偏差）记在各提案正文里，本文只保留**仍然生效的硬约束与决策**（§2 / §4）。
 
 ## 1. 当前状态与目标
 
-**当前状态**：v1 主线三页（主页看板 + 创建子页 + 纳管子页）与项目工作台、任务看板、会话交接、
-多模板 / skills 复制、配置入口、按项目分配 MCP（R-34，v0.26.0）、工作台待办改为任务投影（R-35，v0.27.0）、工作台待办行内动作（R-36，v0.28.0）、界面示意图（R-37，v0.29.0）均已落地；工程形态是 host / client 双半身、按能力纵切
-（`kernel` + `capabilities/{projects,tasks,sketches}`，见 [structure.md](structure.md)）。逐版本变化见
-[README 版本历史](../README.md#版本历史)，需求状态见 [roadmap.md](roadmap.md)。
+**当前状态**：v1 三项闭环（主页看板 / 创建 / 纳管）与项目工作台、任务看板、界面示意图三个模式级入口均已落地；
+工程形态是 host / client 双半身、按能力纵切（`kernel` + `capabilities/{projects,tasks,sketches}`，
+见 [structure.md](structure.md)）。**逐版本变化见 [README 版本历史](../README.md#版本历史)，
+需求状态见 [roadmap.md](roadmap.md)（已完成的老需求在 [roadmap-archive.md](roadmap-archive.md)）**——
+本文不复述这两者。
 
 产品愿景（[product-vision.md](product-vision.md)）：工作台 = 主页项目看板 + 创建子页 +
 纳管子页 + 项目工作台；任务看板是独立左栏入口。
@@ -177,8 +178,9 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 | D40 | **界面示意图 = 项目内 ui-sketch 文档（用户编辑、插件按点击保存写）**：数据落 `<项目>/.vibe-studio/sketch/<kebab>.json`（`ui-sketch/v3`；v0.32.0 / R-40 起元素 = 原语 + 变体 + 可选语义标签，**v0.34.1 / R-47 起布局收敛为单值 `sizing`（auto / xs~lg / grow / stretch / fill）+ `gap/justify/align`，旧 v1 / v2 都不再兼容**；v0.33.0 / R-41 起第 12 个原语 `screen` 可只读内嵌另一屏，`switch` 动作由别的组件切换它，最多两层），与 status / modules 同层但**可写**（INV-5 R-37 例外，只在用户点击保存时写，原子写 + 拒绝符号链接 + 上限）；能力 = **模式级**（**2026-11-11 / R-51 / [提案 0046](changes/0046-sketch-panel-seat.md) 起**：左栏独立入口「UI/UX」，`panel: 'vibe-studio-ux'`，第三对 `sidebar.panellist` / `main` 座位，D38 允许；此前是工作台二级页 / 功能级，因用户要求「入口改成独立的 dsh 左栏入口」而升模式级——有自己的数据与工作流，符合 D38 模式级判据）；面板自记「当前项目 + 上次草图」（GUI 会话内存，不落浏览器存储），顶栏「项目 · 草图」两级选中器（打开下拉即重读清单）+ 未保存切换二次确认 + 跨面板草稿恢复；契约（受控词表 / 校验 / 压缩树 / 布局投影）在 `sketches` 能力里一份（INV-1），编辑器、只读视图、导出、探针共用；读走新能力 canonical 路由（2 读 + 1 写，D38「必要时 canonical 路由」），`GET /projects/item` 只增量摘要（不塞全文）；保存带 `baseDigest`，过期 409 `SKETCH_STALE`（对齐 PLAN_STALE / TASK_REVISION_CONFLICT）；像素 / 坐标不进数据，只进渲染层。 | 2026-11-10，R-37（[提案 0037](changes/0037-ui-sketch-editor.md)），用户「A」+「其余按默认」；理由：草图是项目自己的意图资产（随项目走、可进 git），AI 直接读写同一份文件是最短的桥；「意图受限画布」保证导出的 JSON 不退化成像素快照，AI 复现只依赖意图 |
 | D38 | **工具扩展顺序 = 先散后统，且只对模式级开左栏座位**：新工具一律先落成一个 capability（host 读面增量 / 必要时 canonical 路由 + client 页面 + `panel` 归属），**UI 归属后置**——模式级工具（有自己的数据与工作流：工作台 / 任务 / 素材库）可先各占一个 `sidebar.panellist` 入口并列；功能级工具（待办 / 功能图 / forge 状态 / 检查结果这类服务于某个模式内的）从一开始就进所属面板的二级页或设置页，不占座位。统合时只改能力描述符的 `panel` 字段（`capabilitiesForPanel()` 按 `panel` 过滤、`CapabilityNav` 在面板拥有 >1 能力时自动渲染导航），组件零重写；**统合判据** = 两个工具共享同一份数据，或一个工作流里需要来回跳 >2 次。**契约不后置**：读面增量不新增路由（D16 / D20 / D24 / D30）、数据只落自己的 domain（D27 / D30）、同一事实只有一个聚合口径（INV-1）。 | 2026-11-06，用户「先加需要在 vibe coding 时使用的工具，并列的放上去，等工具完善了再想办法统合做统一管理面板」（计划模式讨论，本轮只落文档不占 `R` 号）；理由：入口 / 布局已按使用体验返工 7 次（v0.14.0 → v0.24.1，含 v0.16.0 壳内能力导航 → v0.18.0 拆成独立左栏的回头路），工具未定型前先造统一面板会再造一个要被改掉的抽象；而 kernel + `panel` 字段让「后统合」只是改归属，成本最低。落位步骤固化于 [`.agents/skills/vibe-studio-plan`](../.agents/skills/vibe-studio-plan/SKILL.md) §7（不新开技能，守 `dev-loop-skills.md` §3 P3「工作技能 ≤ 4」） |
 | D41 | **项目诊断 = 内容资产技能 + 只读扫描器（只补闸门盲区）+ 计分总评**：诊断技能 `project-diagnose` 作为**内容资产**（`src/assets/skills/` + catalog，仅 `dsh-plugin`）与本仓副本分发，**不新开工作技能**（守 P3 ≤ 4 / D38）；扫描器零依赖只读，只覆盖既有闸门看不到的四类（依赖方向 / 契约双写 / 组合根 / 涟漪半径）与文档事实对账，`pnpm check`、`build-modules --check`、`build-client --check` **只引用输出、不重写**（INV-1 / R-K）；总评按 M1 跨能力 import、M2 kernel → 能力各 3 分，M3 无断言契约双写每条 1 分（上限 3），M4 组合根体量 + 改动频次 2 分计分，**≥ 3 分强制出解耦提案**，1–2 分只出报告；体量（`file-layer`）/ 文档不一致 / 涟漪半径**不计分**（分别进拆分批次 / 单点修正 / 记录，避免把政策耦合误判成设计缺陷）；与 vendor 的 `project-review`（Obsidian）按模板分工、互不 import | 2026-11-11，R-53（[提案 0048](changes/0048-project-diagnose-skill.md) / v0.38.0）；理由：耦合判定要可判定（分数 + 阈值）而不是印象，且必须先分清「仓库纪律要求的同改」与「改 A 被迫动 B 的设计耦合」 |
-
 | D42 | **错误码 / 文案词表外置 = 能力自述 + kernel 通用兜底 + 跨半身同值断言**：host `kernel/http.js` 只保留跨能力机制自己产生的码（信封 / 请求体 / job / 会话桥），能力在装配时用 `registerErrorStatus` 注册自己的「码 → 状态码」；client `kernel/api.js` 同理（`registerErrorHints`，码表写在能力 `constants.js`）。探针断言「能力码不得出现在 kernel 通用表 + client 提示码集与 host 状态码集对齐」（v0.32.1 格式常量漂移的教训）。**组合根只做装配**：能力会话内状态下沉到所属能力 ViewModel，`__internals` 探针导出块（测试面）不留在 `app.js` | 2026-11-12，R-54（[提案 0050](changes/0050-decoupling.md)）路径 A1 + B1；理由：诊断 0049 的两个热点——加能力不再改 kernel、组合根不再被测试面撑大（app.js 869 → 497 行），且用同值断言守跨半身漂移 |
+
+| D43 | **活文档 vs 历史快照 + 活文档体量棘轮**：`docs/roadmap.md` 只留「当前阶段 + 最近六项已完成（滚动窗口）+ 未开工」，已完成的老行搬进 `docs/roadmap-archive.md`（历史快照，一行一条，平时不读）；`docs/changes/README.md` 只做提案索引（实施叙事只在提案正文与 README「版本历史」）；`AGENTS.md` 目录地图不写版本流水、不复述探针清单。`check-docs` 加两条棘轮：**活文档字节预算**（只许持平或下降）与**内容资产技能副本逐字节一致**；易变计数禁令扩到两份账本与提案索引 | 2026-11-12，R-55（[提案 0051](changes/0051-doc-structure.md)）路径 B；理由：三份高频文档各自混装四种生命周期内容（逐版本流水 / 需求池 / 提案叙事 / 活规则），每次整份读，且各自都在违反「只写现在」的既有规则；滚动窗口 + 棘轮把「长回来」变成闸门失败而不是自觉 |
 
 ## 5. 走偏红线（做了就要退回）
 

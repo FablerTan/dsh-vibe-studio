@@ -2,7 +2,7 @@
 /**
  * dsh-vibe-studio — 文档 ↔ 源码同步校验
  *
- * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，八件事：
+ * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，十一件事：
  *   1. 配对：在**本次变更集合**（默认 = 相对 HEAD 的工作区 + 暂存区 + 未跟踪文件）里，
  *      若改了源码 / 装配面却没有同步触碰对应的面向读者的文档，则失败退出。
  *   2. 索引覆盖：`docs/*.md` 必须登记在 `docs/README.md` 的索引表里（新增文档不在索引 = 失败）。
@@ -16,6 +16,10 @@
  *   8. 易变计数禁令：断言条数 / 台账条数不属于任何文档，只属于脚本输出；`README` 的「版本历史」是唯一例外。
  *   9. `--allow` 留痕：豁免必须带理由（`--allow=<理由>`），且历史上每个「改了源码却没同步文档」的提交
  *      都必须在 commit message 里留下 `allow=<理由>` —— 豁免可以被查，才算豁免，否则就是绕过。
+ *  10. **文档体量棘轮**：活文档有字节预算，只许持平或下降——超了就是把「已经发生的事」留在了活文档里，
+ *      该搬进 `docs/roadmap-archive.md` / README「版本历史」/ 提案正文。
+ *  11. **技能副本一致**：内容资产技能的事实源是 `src/assets/skills/<id>/**`，`.agents/skills/<id>/**`
+ *      是它的项目内副本，必须逐字节一致（INV-1：第二份手抄 = 必然漂移）。
  *
  * 用法：
  *   node scripts/check-docs.mjs                  # 相对 HEAD 检查（工作区 + 暂存区 + 未跟踪）
@@ -77,6 +81,22 @@ const HEADER_FLOW_BUDGET = {
   'docs/roadmap.md': 5,
 }
 const HEADER_FLOW_TARGET = 5
+
+/**
+ * 文档体量预算（棘轮，单位字节）：**只许持平或下降**。
+ * 判据不是「文档不该长」，而是「活文档不该装历史」——超预算先问「这段属于存档 / 版本历史 / 提案吗」。
+ * 2026-11-12（v0.40.0 / 提案 0051）建立基线：需求池移档 + 混合文件瘦身（roadmap 70KB → 9KB 量级）。
+ * 调整预算只允许「换更小的数」；确需扩容，先证明内容不是历史（并在提案里写明）。
+ */
+const DOC_SIZE_BUDGET = {
+  'AGENTS.md': 20 * 1024,
+  'README.md': 132 * 1024,
+  'docs/roadmap.md': 12 * 1024,
+  'docs/roadmap-archive.md': 14 * 1024,
+  'docs/changes/README.md': 26 * 1024,
+  'docs/mainline.md': 50 * 1024,
+  'docs/structure.md': 28 * 1024,
+}
 
 /** 版本 / 日期流水行：以 `>` 开头，且含 semver 或以日期开头。 */
 function isFlowLine(line) {
@@ -262,6 +282,10 @@ const VOLATILE_COUNT_FILES = [
   'docs/mainline.md',
   'docs/dev-loop-skills.md',
   'docs/README.md',
+  // 2026-11-12（v0.40.0）：账本与提案索引也纳入——它们曾是这条禁令的盲区（roadmap 里躺着几十处「N 项断言」）
+  'docs/roadmap.md',
+  'docs/roadmap-archive.md',
+  'docs/changes/README.md',
 ]
 const README_HISTORY_HEADING = '## 版本历史'
 
@@ -307,6 +331,91 @@ function checkVolatileCounts() {
   return problems
 }
 
+/** ---------- 文档体量棘轮（活文档只装「现在」，历史搬进存档 / 版本历史） ---------- */
+
+function kb(bytes) {
+  return `${(bytes / 1024).toFixed(1)}KB`
+}
+
+function checkDocSize() {
+  const problems = []
+  const notes = []
+  for (const [rel, budget] of Object.entries(DOC_SIZE_BUDGET)) {
+    const text = readOrNull(rel)
+    if (text == null) {
+      problems.push(`${rel} 不存在（体量预算检查的必读文件）`)
+      continue
+    }
+    const size = Buffer.byteLength(text, 'utf8')
+    if (size > budget) {
+      problems.push(
+        `${rel} 体量 ${kb(size)} > 预算 ${kb(budget)} —— 活文档不该装历史：把「已经发生的事」搬进 ` +
+          `docs/roadmap-archive.md / README「版本历史」/ 提案正文`,
+      )
+      continue
+    }
+    if (size > budget * 0.9) {
+      notes.push(`${rel} 体量 ${kb(size)}/${kb(budget)}（已到预算 90%，下次该移档了）`)
+    }
+  }
+  return { problems, notes }
+}
+
+/** ---------- 技能副本一致（src/assets/skills ⇄ .agents/skills 逐字节） ---------- */
+
+const SKILL_SOURCE = 'src/assets/skills'
+const SKILL_COPY = '.agents/skills'
+
+/** 递归列出目录下全部文件的相对路径（字典序）。 */
+function walkFiles(rel) {
+  const out = []
+  const abs = resolve(ROOT, rel)
+  if (!existsSync(abs)) return out
+  const stack = [rel]
+  while (stack.length > 0) {
+    const dir = stack.pop()
+    for (const name of readdirSync(resolve(ROOT, dir))) {
+      const child = `${dir}/${name}`
+      if (statSync(resolve(ROOT, child)).isDirectory()) stack.push(child)
+      else out.push(child)
+    }
+  }
+  return out.sort()
+}
+
+function checkSkillCopies() {
+  const problems = []
+  const sourceAbs = resolve(ROOT, SKILL_SOURCE)
+  if (!existsSync(sourceAbs)) return { problems, compared: 0 }
+  const ids = readdirSync(sourceAbs).filter((name) => statSync(resolve(sourceAbs, name)).isDirectory())
+  let compared = 0
+  for (const id of ids) {
+    if (!existsSync(resolve(ROOT, `${SKILL_COPY}/${id}`))) continue // 本仓没装这个技能：不强制
+    const sourceFiles = walkFiles(`${SKILL_SOURCE}/${id}`)
+    const copyFiles = walkFiles(`${SKILL_COPY}/${id}`)
+    for (const file of copyFiles) {
+      const sourceRel = `${SKILL_SOURCE}/${id}/${file.slice(`${SKILL_COPY}/${id}/`.length)}`
+      if (!sourceFiles.includes(sourceRel)) {
+        problems.push(
+          `${file} 在副本里有、事实源没有 —— 副本不许有独有内容（事实源 ${SKILL_SOURCE}/${id}）`,
+        )
+      }
+    }
+    for (const file of sourceFiles) {
+      const copyRel = `${SKILL_COPY}/${id}/${file.slice(`${SKILL_SOURCE}/${id}/`.length)}`
+      if (!copyFiles.includes(copyRel)) {
+        problems.push(`${file} 没同步到 ${copyRel} —— 改内容资产技能必须同步本仓副本`)
+        continue
+      }
+      compared += 1
+      if (!readFileSync(resolve(ROOT, file)).equals(readFileSync(resolve(ROOT, copyRel)))) {
+        problems.push(`${copyRel} 与事实源 ${file} 内容不一致 —— 副本漂移（INV-1 单一源）`)
+      }
+    }
+  }
+  return { problems, compared }
+}
+
 /** 索引与顶层文档：相对链接必须不悬空（提案正文 `changes/NNNN-*.md` 不查）。 */
 const LINK_CHECK_FILES = [
   'README.md',
@@ -314,6 +423,7 @@ const LINK_CHECK_FILES = [
   INDEX_FILE,
   'docs/mainline.md',
   'docs/roadmap.md',
+  'docs/roadmap-archive.md',
   'docs/structure.md',
   'docs/changes/README.md',
 ]
@@ -481,8 +591,14 @@ function main() {
   hardErrors.push(...checkVolatileCounts())
   hardErrors.push(...checkAllowAudit())
 
+  // 文档体量棘轮 / 技能副本一致（结构性问题，不接受 --allow 豁免）。
+  const docSize = checkDocSize()
+  hardErrors.push(...docSize.problems)
+  const skillCopies = checkSkillCopies()
+  hardErrors.push(...skillCopies.problems)
+
   for (const message of hardErrors) console.error(`✖ ${message}`)
-  for (const note of headerFlow.notes) console.log(`· ${note}`)
+  for (const note of [...headerFlow.notes, ...docSize.notes]) console.log(`· ${note}`)
 
   const failed = hardErrors.length > 0 || warnings > 0 || (pairingErrors > 0 && opts.allow == null)
   if (!failed) {
@@ -490,7 +606,9 @@ function main() {
       console.warn(`⚠ --allow 豁免 ${pairingErrors} 条文档配对错误；理由：${opts.allow}`)
       console.warn(`  commit message 必须带一行 「allow=${opts.allow}」，否则下次运行 check-docs 会报这条提交`)
     }
-    console.log(`✔ 文档校验通过（变更 ${changed.length} 个文件，版本 ${pkg.version}）`)
+    console.log(
+      `✔ 文档校验通过（变更 ${changed.length} 个文件，版本 ${pkg.version}；技能副本 ${skillCopies.compared} 个文件逐字节一致）`,
+    )
     return
   }
 

@@ -260,6 +260,9 @@
 | 3 | `--allow` 留痕（`--allow=<理由>` + 提交回溯审计） | ✅ v0.22.0 |
 | 3 | **台账检索自测**（`retrieval.json` 用例 + hit@1 基线棘轮，`eval-modules.mjs`） | ✅ v0.22.0 |
 | 3 | 详解 md 覆盖棘轮（`detail` 存在性 + 条数只许上升） | ✅ v0.22.0 |
+| 4 | **文档体量棘轮**（活文档字节预算，只许持平或下降；超了把历史内容移入存档 / 版本历史 / 提案正文） | ✅ v0.40.0（[提案 0051](changes/0051-doc-structure.md)） |
+| 4 | **技能副本逐字节一致**（`src/assets/skills/<id>/**` ⇄ `.agents/skills/<id>/**`，副本不许有独有内容） | ✅ v0.40.0 |
+| 4 | 易变计数禁令扩容（原盲区：`docs/roadmap.md` / `docs/roadmap-archive.md` / `docs/changes/README.md`） | ✅ v0.40.0 |
 
 ## 9. B 阶段（R-29，[提案 0028](../docs/changes/0028-project-module-graph.md) **done** / v0.23.0–0.23.1）：项目内台账 + 工作台渲染
 
