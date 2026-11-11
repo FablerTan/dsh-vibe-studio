@@ -41,7 +41,7 @@ dsh-vibe-studio/
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（含 v0.26.0 mcp 归一化）· viewmodel（含 v0.26.0 use-project-mcp）· view（含 v0.26.0 mcp-section）· pages（四页注册进 kernel）
 │       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选 / 派单条）· pages（注册任务页）
-│       │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级独立入口）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话：切换确认 / 未保存草稿缓存；v0.39.0 起 use-sketch-panel：面板记忆 / 自动打开）· view（画布 / 调色板 / 画面栏 / 检查器 / 两级选中器 / 页壳）· pages（注册 sketches 页 + 能力）
+│       │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级独立入口）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话：切换确认 / 未保存草稿缓存；use-sketch-panel：面板记忆 / 自动打开）· view（v0.42.0 起按职责拆：sketch-canvas{,-context,-faces,-screens,-drag} / sketch-inspector{,-fields,-element,-screen} / sketch-panel{,-catalog,-topbar,-chrome} / theme + theme/{shell,editor,canvas,slots,controls} / 调色板 / 画面栏 / 帮助）· pages（注册 sketches 页 + 能力）
 │       └── app.js        # 组合根：三块面板的座位注册（main / sidebar.panellist：工作台 / 任务 / UI/UX）+ 面板外壳（PanelShell / StudioFrame）+ TasksPanel / SketchesPanel（v0.39.0 起项目记忆 / 自动打开已下沉到 sketches 能力）+ 页面注册表渲染 + 契约导出；`app-probe.js`（v0.39.0）= 探针导出面（测试面与装配分离）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
@@ -160,66 +160,15 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 3. **client 需要 JSX / TS 时**：把 `src/client/**` 迁为 TSX，补 `vite.config.ts`、`tsconfig.json`、
    `scripts/wrap-client.mjs`；产物路径不变（`lib/client.js`），`exports` 与 `GENERATED` 无需再改。
 4. **host 需要构建时**（可选）：`main` 改指 `lib/index.js`，产物同样提交。
-5. **v0.15.0 已落地（R-21 / 路径 B，2026-11-05）**：host 从 `src/host/{controller,model}` 改为 `src/host/kernel` + `src/host/capabilities/projects/{controller,model}`；
-   client 从 `src/client/{model,viewmodel,view}` 改为 `src/client/kernel` + `src/client/capabilities/projects/{model,viewmodel,view}` + `pages.js`；
-   canonical 路由 `/dsh-vibe-studio/projects/...`（旧 5 条插件级 URL 作 alias 长期保留），operation 注册表替代 `action / kind` 联合，jobId 带能力前缀；
-   **后续新增能力照此加目录 + 注册描述符，不再搬目录。** P0 提案：[0016](changes/0016-capability-kernel-p0.md)（done）。
-6. **v0.16.0 已落地（R-22 / 路径 A，2026-11-05）**：第二个能力 `capabilities/tasks` 按同一纵切加目录；
-   client 把样式注入 / 基础样式块 / 通用组件 / 能力注册表提到 kernel（`kernel/theme.js`、`kernel/ui.js`、`kernel/capabilities.js`），
-   能力之间仍零 import；P1 提案：[0017](changes/0017-task-board-p1.md)。
-7. **v0.18.0 已落地（R-27 / 路径 A，2026-11-05）**：任务页从工作台壳内搬出，左栏新增第二个
-   `sidebar.panellist` 入口（`vibe-studio-tasks`）与同名 `main` 面板；`app.js` 双注册 + `PanelShell` / `TasksPanel`；
-   `kernel/capabilities.js` 加 `panel` 归属，单能力面板不渲染导航；host / 路由 / 存储零改动。提案：[0021](changes/0021-task-panel-sidebar.md)。
-8. **v0.19.0 已落地（R-28 / 路径 A，2026-11-05）**：project 能力的详情页升级为项目工作台——
-   host `model/status.js` + `model/todos.js`，`GET /projects/item` 增量返回状态库与待办（不新增路由）；
-   任务读面经**组合根**注入（能力之间仍零 import）；assets 新增内置技能 `project-status`；
-   client `view/workspace-panel.js` + `model/project-status.js`，页面 id `detail` → `workspace`。
-   提案：[0022](changes/0022-project-workspace.md)。
-9. **v0.19.1 已落地（R-28 修正，2026-11-05）**：工作台去掉页内 tab（单页 + 待办同屏），差异改为按钮进入的
-   `workspace-diff` 只读子页（`WorkspaceDiffPanel`）；两页共用同一份 detail，切页不重复请求；
-   页面注册 5 → 6（projects 五页：home / create / adopt / workspace / workspace-diff；tasks 一页）。
-   提案：[0023](changes/0023-workspace-single-page.md)。
-10. **v0.19.2 已落地（R-28 修正 2，2026-11-05）**：补齐差异从工作台主页移入「设置」按钮打开的
-    `settings` 设置页（`WorkspaceSettingsPanel`）；`kernel/ui.js` 的设置按钮接 `onClick`（组合根注入切页，缺省空实现）；
-    host / 契约 / 存储零改动。提案：[0024](changes/0024-settings-page-diff.md)。
-11. **v0.26.0 已落地（R-34 / 路径 A，2026-11-06）**：projects 能力新增 `model/mcp.js`（`.vibe-studio/mcp.json` 读写 /
-    全局 MCP 行脱敏 / 工具名归属 / 过滤计划）与 `controller/agent-mcp.js`（`agent/created` 按 cwd 收窄 MCP 工具可见性）；
-    `GET /projects/item` 增量 `mcp`、新增写路由 `POST /projects/operations/mcp`；client 设置页新增「MCP」区块
-    （`model/mcp.js` + `viewmodel/use-project-mcp.js` + `view/mcp-section.js`）。提案：[0034](changes/0034-mcp-management.md)。
-12. **v0.29.0 已落地（R-37 / 路径 A2，2026-11-10）**：第三个能力 `capabilities/sketches`（host：`index.js` 3 条 canonical 路由 +
-    `controller/{handlers,operations}` + `model/sketch`（`.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝）；
-    client：`model/{sketch-contract,projection,history,sketch-edit,sketch-diff,sketch-api}` + `viewmodel/use-sketch-editor` +
-    `view/{theme,sketch-canvas,sketch-palette,sketch-screens,sketch-inspector,sketch-panel}` + `pages`）。D38 **功能级**：`page: sketches`，
-    `panel: 'vibe-studio'`（工作台二级页，不占左栏座位）。A1 一次性原型（`docs/prototypes/ui-sketch/`）验收后删除，契约文档保留为
-    [docs/sketches.md](sketches.md)。提案：[0037](changes/0037-ui-sketch-editor.md)。
-13. **v0.30.0 已落地（R-38，2026-11-10）**：内容资产新增 `src/assets/skills/project-sketch/`（`SKILL.md` 讲协作回路与硬规则 + `references/format.md` 讲完整 `ui-sketch/v1` 契约）+ `catalog.json` 一行（两个模板都适用）；本仓 `.agents/skills/project-sketch/` 加同源副本。无能力 / 路由 / 代码改动；提案：[0038](changes/0038-project-sketch-skill.md)。
-
-14. **v0.32.0 已落地（R-40，2026-11-10）**：`sketches` client 能力新增
-    `model/sketch-elements.js`（原语 / 变体 / 语义标签 / 默认文案 / 常用组合的唯一来源）；
-    契约升 `ui-sketch/v2`（元素 `type` + `variant` + 可选 `role`，布局 `size/fill/gap/justify/align`）；
-    调色板 / 检查器 / 帮助 / 图层树改为按原语组织；host 语义零改动。提案：[0039](changes/0039-sketch-element-model.md)，
-    格式文档：[sketches.md](sketches.md)。
-16. **v0.33.0 已落地（R-41，2026-11-11）**：`sketches` client 能力新增第 12 个原语 `screen`（画面插槽：
-    `outlet` / `tabs` / `card`）——元素字段 `screen` 指向另一屏，画布只读内嵌（≤ 2 层、内嵌元素不进
-    path / 交互 / 角标），动作新增 `do: "switch"`（`target` = 画面、`into` = 同画面插槽）由别的组件切换；
-    插槽解析与预览切换是两份纯函数（`model/projection.js` 的 `sketchSlotStateOf` / `applySketchSlotSwitch`），
-    画布只渲染。host 零改动；提案：[0040](changes/0040-screen-slot-element.md)，格式文档：[sketches.md](sketches.md)。
-15. **v0.32.1 已落地（R-40 收尾缺陷，2026-11-11）**：host `sketches/model/sketch.js` 的信封常量
-    `SKETCH_FORMAT` 从 `ui-sketch/v1` 升到 `ui-sketch/v2`（v0.32.0 只升了 client，导致每次保存都被 400 拒掉）；
-    两侧常量同值是一条**跨半身不变量**（`src/host/capabilities/sketches/model/sketch.js` ↔
-    `src/client/capabilities/sketches/model/sketch-contract.js`），由 `scripts/probe-client.mjs` 直接断言，
-    改任一侧忘了另一侧即红。存储流程 / 路由 / 错误码零变化。
-17. **v0.38.0 已落地（R-53，2026-11-11）**：内容资产新增 `src/assets/skills/project-diagnose/`（只读诊断技能：
-    结构 / 源码与文档一致性 / 功能耦合，含零依赖扫描器 `scripts/diagnose.mjs`）+ `catalog.json` 一行（仅 `dsh-plugin`）
-    + 本仓 `.agents/skills/` 同源副本。**无源码结构变化**（不动 `src/{host,client}/`、`lib/`、路由、存储、座位）；
-    提案：[0048](changes/0048-project-diagnose-skill.md)，设计稿：[project-diagnose.md](project-diagnose.md)。
-
-18. **v0.39.0 已落地（R-54 / [提案 0050](changes/0050-decoupling.md)，2026-11-12）**：解耦诊断出的两个耦合热点（[0049](changes/0049-project-audit.md) 首跑 4 分）——
-    host `kernel/http.js` 收窄为通用码 + 能力 `registerErrorStatus` 自述（projects / tasks 的码表移入各自 `index.js`）；
-    client `kernel/api.js` 同理（`registerErrorHints`，码表在能力 `constants.js`），两个探针补跨半身同值断言；
-    `sketches` 的面板记忆 / 自动打开下沉到 `viewmodel/use-sketch-panel.js`，`app.js` 的 `__internals` 外移到 `app-probe.js`。
-    行为零变化；`diagnose.mjs` 复跑 0 分（结构健康）。
-
+5. **v0.15.0 ~ v0.42.0 的结构迁移（已落地，细节见各提案与 [changelog.md](changelog.md)）**：
+   - v0.15.0 内核接缝（[0016](changes/0016-capability-kernel-p0.md)）：host `kernel` + `capabilities/projects`，client `kernel` +
+     `capabilities/projects/{model,viewmodel,view}` + `pages.js`；canonical 路由 + 旧 URL alias，operation 注册表替代 `action/kind`
+     联合，jobId 带能力前缀。**后续新增能力照此加目录 + 注册描述符，不再搬目录。**
+   - v0.16.0 第二个能力 `tasks`；v0.18.0 任务独立左栏入口；v0.29.0 第三个能力 `sketches`；v0.37.0 第三对座位「UI/UX」。
+   - v0.26.0 项目 MCP（[0034](changes/0034-mcp-management.md)）、v0.34.x / v0.36.0 示意图契约与画布（[0039](changes/0039-sketch-element-model.md) /
+     [0042](changes/0042-merge-size-and-fill.md) / [0045](changes/0045-sketch-canvas-fit.md)）、v0.39.0 解耦（[0050](changes/0050-decoupling.md)）、
+     v0.42.0 `sketches` 的 View 按职责拆段（[0053](changes/0053-sketches-view-split.md)：段文件在前、入口文件只做装配）。
+   - **仍然生效的口径**：目录布局以 §2 为准（不再逐版本重述）；新页面 / 新能力的落层规则见 §3；产物边界见 §6。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 

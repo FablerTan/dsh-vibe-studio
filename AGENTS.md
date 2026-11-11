@@ -25,7 +25,7 @@
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config`（`projectParent` / `autoDispatch` / `maxRunningSessions`） | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter；teardown 逐个 `capability.dispose?.()` |
-| `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件）+ `capabilities/{projects,tasks,sketches}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`）+ `app.js` 组合根（三块座位注册 · 面板外壳 · 能力过滤 · 渲染分派 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
+| `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件）+ `capabilities/{projects,tasks,sketches}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`；`sketches` 的 view 按职责拆成 canvas / inspector / panel / theme 多段）+ `app.js` 组合根（三块座位注册 · 面板外壳 · 能力过滤 · 渲染分派 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
 | `src/host/` | host 半身，按能力纵切：`kernel/`（能力注册表 · operations 注册表 · 路由挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` / `domainPathOf`）· config · paths · http（信封 / 通用错误码 + 能力自述码表）· errors · session 会话桥）+ `capabilities/{projects,tasks,sketches}/`（描述符 `index.js`（canonical 路由 + 旧 alias + 错误码表）· `controller/`（handlers · operations · 各能力专属）· `model/`） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配；`sketches` 与 client 共享的唯一事实是信封常量 `SKETCH_FORMAT`，**必须两侧同值**（漂移 = 保存全 400，client 探针有同值断言） |
 | `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（含 `project-status` / `project-modules` / `project-sketch` / `project-diagnose`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**改内容资产技能要同步 `.agents/skills/` 的副本——闸门逐字节比对** |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 零依赖拼装；**不手写**，产物随源码提交 |
@@ -37,7 +37,7 @@
 | `docs/roadmap.md` | **需求账本（活文档）**：当前阶段 / 最近六项滚动窗口 / 未开工 / 非目标 / 维护规则 | **只写「到哪一步」**；需求状态只在这里与存档里维护；体量受 `check-docs` 棘轮约束 |
 | `docs/roadmap-archive.md` | **需求存档（历史快照）**：已交付 `R-<n>` 一行一条（名称 / 落地版本 / 提案） | 只追加、不重编；**平时不必读**；不参与「描述现在」的对账 |
 | `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施；索引行只写状态，不写实施叙事 |
-| `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码 |
+| `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码；§7 只留**生效口径 + 一句话迁移史**，逐版本细节进提案与 changelog |
 | `docs/modules/` | **功能台账**：`index.json`（`schema: 1`）+ `retrieval.json` + 高频条目详解 | 落功能前先查（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `build-modules.mjs --check` 承重 |
 | `docs/product-vision.md` · `docs/capability-architecture.md` · `docs/dev-loop-skills.md` · `docs/sketches.md` · `docs/project-diagnose.md` | 产品愿景 / 多能力架构规划 / 开发循环与闸门设计 / 界面示意图格式 / 诊断技能设计 | 排阶段、新增能力、定闸门、改格式、做体检前读；都是「机制说明」，不承载当前状态 |
 | `.agents/skills/` | **项目技能**：`vibe-studio-plan`（计划模式）+ 开发循环三件套 `vibe-studio-modules`（复用 → 升级 → 新建）/ `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/ `vibe-studio-docs`（事实归属与退役）+ 内容资产技能的本仓副本 | 触发语 / 硬边界见各自 `SKILL.md`；技能只放工作约定，不承载实现；副本与 `src/assets/skills/` 必须逐字节一致 |

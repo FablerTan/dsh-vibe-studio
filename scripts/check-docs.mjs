@@ -87,7 +87,8 @@ const HEADER_FLOW_TARGET = 5
  * 判据不是「文档不该长」，而是「活文档不该装历史」——超预算先问「这段属于档案 / 版本历史 / 提案吗」。
  * 只追加的档案**不进本表**（`docs/changelog.md` / `docs/decisions.md` / `docs/roadmap-archive.md`）：
  * 它们本来就是用来积累的，需要时 grep 一行，不参与「每次整份读」的成本。
- * 基线：2026-11-12 v0.40.0（提案 0051，需求池移档）与 v0.41.0（提案 0052，版本历史 / 决策表外移）。
+ * 基线：2026-11-12 v0.40.0（提案 0051，需求池移档）、v0.41.0（提案 0052，版本历史 / 决策表外移）、
+ * v0.42.0（提案 0053，structure §7 的逐版本迁移记录退役到提案 + changelog，27.4KB → 21.6KB，预算随之下调）。
  * 调整预算只允许「换更小的数」；确需扩容，先证明内容不是历史（并在提案里写明）。
  */
 const DOC_SIZE_BUDGET = {
@@ -96,7 +97,7 @@ const DOC_SIZE_BUDGET = {
   'docs/roadmap.md': 12 * 1024,
   'docs/changes/README.md': 26 * 1024,
   'docs/mainline.md': 26 * 1024,
-  'docs/structure.md': 28 * 1024,
+  'docs/structure.md': 23 * 1024,
 }
 
 /** 只追加的档案：不设体量预算（但仍受索引 / 链接 / 计数禁令约束）。 */
