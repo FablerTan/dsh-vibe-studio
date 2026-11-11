@@ -157,6 +157,8 @@
    或插一个 `type: "spacer"` 元素（两组内容以上、需要多个空白时）。
 
 - 尺寸是档位不是像素；像素只存在于渲染器内部，**文档里永远不出现**。
+- **`size` 与 `fill` 冲突时 `fill` 优先**：父容器是纵向排列（`vstack`）时交叉轴是横向，
+  `fill: "cross"` / `"both"` 会接管宽度，`layout.size` 的固定宽度不再生效（横向排列时 `size` 仍是主轴基准宽度）。
 - `root` 不带 `layout.size`（错误）：画面宽度由 `screens[].size` 决定。
 - 没有 `x / y / width / height / color / style` 字段；写了也没人读，属于无效信息，别写。
 

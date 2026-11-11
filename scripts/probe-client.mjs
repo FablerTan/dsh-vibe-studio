@@ -4966,7 +4966,19 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.equal(internals.sketchSelfSizeStyle({ type: 'spacer' }).flex, '1 1 auto')
   const zChild = internals.sketchSelfSizeStyle({ type: 'text' }, 'zstack')
   assert.equal(zChild.gridArea, 'stack')
-  ok('布局投影：HStack/VStack/ZStack / gap 档位 / justify·align / fill 的占满语义')
+  // size 与交叉轴 fill 的优先级（v0.33.4 / R-45）：纵向父容器里 fill=cross/both 接管宽度，
+  // 固定宽度档位不再写 width，否则 align-self:stretch 拉不长（用户实机报「选了两个方向都占满，左右还是没满」）。
+  const vBothWithSize = internals.sketchSelfSizeStyle({ type: 'hstack', layout: { size: 'lg', fill: 'both' } }, 'vstack')
+  assert.equal(vBothWithSize.width, undefined, '纵向父容器 + fill=both：宽度交给 stretch，不再写固定 width')
+  assert.equal(vBothWithSize.alignSelf, 'stretch')
+  assert.equal(vBothWithSize.flex, '1 1 auto')
+  const vCrossWithSize = internals.sketchSelfSizeStyle({ type: 'block', layout: { size: 'sm', fill: 'cross' } }, 'vstack')
+  assert.equal(vCrossWithSize.width, undefined, '纵向父容器 + fill=cross：同样由 fill 接管宽度')
+  const vMainWithSize = internals.sketchSelfSizeStyle({ type: 'block', layout: { size: 'sm', fill: 'main' } }, 'vstack')
+  assert.equal(vMainWithSize.width, '160px', '纵向父容器 + fill=main：宽度是交叉轴，固定档位照常生效')
+  const hBothWithSize = internals.sketchSelfSizeStyle({ type: 'text', layout: { size: 'lg', fill: 'both' } }, 'hstack')
+  assert.equal(hBothWithSize.width, '360px', '横向父容器：交叉轴是纵向，size 作为主轴基准宽度保留')
+  ok('布局投影：HStack/VStack/ZStack / gap 档位 / justify·align / fill 与 size 的优先级')
 
   // 5) 撤销栈：快照压栈、撤销 / 重做、上限、撤销后压栈截断重做分支。
   let history = internals.createSketchHistory({ doc: 'v0', screenId: 'main-window', selection: null })
@@ -5233,7 +5245,19 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(hstackFill !== undefined, '嵌套元素的检查器也要有 layout.fill 下拉')
   assert.deepEqual(optionLabelsOf(hstackFill).slice(1, 3), ['占满横向（主轴）', '占满纵向（交叉轴）'], 'hstack 父容器：main = 横向、cross = 纵向')
   assert.ok(textOf(textNodes).includes('沿父容器横向撑满'), 'fill 提示按父容器方向解释（hstack = 横向）')
-  ok('选中元素：画布 pointerdown 调 selectElement；检查器按原语给字段（Text 不出现 data；fill 文案按父容器方向）')
+  // size 被交叉轴 fill 接管时，检查器要灰掉档位并说明（v0.33.4 / R-45）。
+  const conflictDoc = JSON.parse(JSON.stringify(viewDoc))
+  conflictDoc.screens[0].root.children[1].layout = { size: 'lg', fill: 'both' }
+  const conflictNodes = panelOfEditor(fakeEditor({
+    document: conflictDoc,
+    selection: { screenId: 'main-window', elId: 'btn-01' },
+    selected: { screen: conflictDoc.screens[0], el: internals.findElementById(conflictDoc.screens[0].root, 'btn-01') },
+  }))
+  const conflictSize = attrsOf(conflictNodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'size')
+  assert.ok(conflictSize !== undefined, '冲突元素仍有 layout.size 下拉')
+  assert.equal(conflictSize.props.disabled, true, '纵向父容器 + fill=both：size 下拉禁用（宽度已被 fill 接管）')
+  assert.ok(textOf(conflictNodes).includes('宽度交给 fill'), '冲突时 size 字段要说明为什么不再生效')
+  ok('选中元素：画布 pointerdown 调 selectElement；检查器按原语给字段（Text 不出现 data；fill 文案按父容器方向；size 与 fill 冲突时灰掉）')
 
   // 8.4 预览：层栈 + 遮罩 + 动作分发（不请求 DOM）。
   const previewDoc = JSON.parse(JSON.stringify(viewDoc))

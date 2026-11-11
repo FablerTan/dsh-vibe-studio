@@ -50,6 +50,12 @@ function sketchSelfSizeStyle(el, parentType) {
   const layout = el !== null && el !== undefined && el !== null && typeof el === 'object' && el.layout !== null && typeof el.layout === 'object' ? el.layout : {}
   const type = el !== null && typeof el === 'object' ? String(el.type || '') : ''
   const style = {}
+  const fill = typeof layout.fill === 'string' ? layout.fill : 'none'
+  const fillsCross = fill === 'cross' || fill === 'both'
+  // 父容器是纵向排列（vstack）时交叉轴就是横向：`size` 的固定宽度会和「交叉轴占满」打架
+  // （width 已定 → align-self:stretch 拉不长）。交叉轴 fill 优先，宽度交给 stretch；
+  // 横向排列（hstack）时交叉轴是纵向，size 仍是主轴宽度，不冲突。
+  const crossIsHorizontal = String(parentType || '') === 'vstack'
   if (type === 'spacer') {
     style.flex = '1 1 auto'
     style.minWidth = '0px'
@@ -57,12 +63,11 @@ function sketchSelfSizeStyle(el, parentType) {
   } else {
     const size = typeof layout.size === 'string' ? layout.size : 'fit'
     const tier = SKETCH_SIZE_TIERS[size]
-    if (tier && tier.el) style.width = String(tier.el) + 'px'
+    if (tier && tier.el && !(fillsCross && crossIsHorizontal)) style.width = String(tier.el) + 'px'
     style.flex = '0 0 auto'
   }
-  const fill = typeof layout.fill === 'string' ? layout.fill : 'none'
   if (fill === 'main' || fill === 'both') style.flex = '1 1 auto'
-  if (fill === 'cross' || fill === 'both') style.alignSelf = 'stretch'
+  if (fillsCross) style.alignSelf = 'stretch'
   if (String(parentType || '') === 'zstack') style.gridArea = 'stack'
   return style
 }

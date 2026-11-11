@@ -1451,7 +1451,7 @@
         "flex 投影",
         "示例数据"
       ],
-      "updatedIn": "0.33.0",
+      "updatedIn": "0.33.4",
       "exports": [
         "SKETCH_SIZE_TIERS",
         "sketchSelfSizeStyle",
@@ -1675,7 +1675,7 @@
         "浮动提示",
         "弹性空白"
       ],
-      "updatedIn": "0.33.3"
+      "updatedIn": "0.33.4"
     },
     {
       "id": "sketches-client-pages",

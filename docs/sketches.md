@@ -84,6 +84,7 @@
 - 「让元素占满空位」有两种写法：元素自己的 `layout.fill`（main / cross / both，等价 SwiftUI `frame(maxWidth:.infinity)`），或容器 `justify: between` / 显式 `spacer` 元素（等价 SwiftUI `Spacer`）。
   `spacer` 在**横向与纵向容器里都吃剩余空间**（v0.33.2 / R-43 修：容器子层之前不填满容器，纵向 spacer 只挤一行；现在容器 wrapper 纵向 flex、子层填满，虚线占位块两个方向都填满）。
   右栏 `layout.fill` 的下拉文案按父容器方向命名（v0.33.3 / R-44：vstack → 「占满纵向（主轴）」、hstack → 「占满横向（主轴）」；zstack 子元素的 fill 不生效，用 zstack 的 justify / align；root 禁用并指向画面 `size`），选项值仍是 `none / main / cross / both` 四档。
+- **`size` 与 `fill` 冲突时 `fill` 优先**（v0.33.4 / R-45）：父容器是纵向排列（`vstack`）时交叉轴是横向，`fill: cross / both` 会接管宽度，`layout.size` 的固定宽度不再生效（此时右栏 size 档位灰掉并说明）；横向排列时 `size` 仍是主轴基准宽度。
 - `data.sample` 的键必须命中 `data.fields`（拼错列名 = 错误）。
 - `type: "screen"`（画面插槽）用 `screen` 指向另一屏：**画布把它只读内嵌进来**（最多一层，内嵌内容点不动），
   用 `do: "switch"` 动作让页签 / 导航项 / 按钮切换它。被插槽引用的画面不会被报「孤立画面」。

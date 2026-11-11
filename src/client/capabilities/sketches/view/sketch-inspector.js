@@ -191,8 +191,13 @@ function sketchElementInspectorVNode(editor, selected, ui) {
   const screenIds = (Array.isArray(doc.screens) ? doc.screens : []).map((entry) => asString(entry !== null && entry !== undefined ? entry.id : '')).filter((id) => id !== '')
   const parent = screen.root ? findParentOf(screen.root, elId) : null
   const isRoot = screen.root !== null && screen.root !== undefined && asString(screen.root.id) === elId
+  const parentType = parent !== null && parent !== undefined && parent.parent !== undefined && parent.parent !== null ? asString(parent.parent.type) : ''
+  const fill = asString(layout.fill) || 'none'
+  // 父容器纵向排列 + fill 占交叉轴（横向）时，宽度由 fill 接管（projection 里不再写 width）：
+  // 固定宽度档位这时不生效，下拉灰掉并说明，免得分不清是哪个属性在起作用。
+  const sizeTakenByFill = isRoot !== true && parentType === 'vstack' && (fill === 'cross' || fill === 'both')
   // fill 的朝向文案按父容器方向命名（vstack 纵向 / hstack 横向）；root / zstack 子元素说清下一步。
-  const fillCopy = sketchFillCopy(parent !== null && parent !== undefined && parent.parent !== undefined && parent.parent !== null ? parent.parent.type : '', isRoot)
+  const fillCopy = sketchFillCopy(parentType, isRoot)
 
   const write = (fields) => editor.setFields({ screenId, elId, fields })
   const patchLayout = (patch) => {
@@ -419,9 +424,11 @@ function sketchElementInspectorVNode(editor, selected, ui) {
       label: 'layout.size（固定档位）',
       value: asString(layout.size) || 'fit',
       options: sketchSelectOptions(SKETCH_ELEMENT_SIZES),
-      disabled: isRoot,
+      disabled: isRoot || sizeTakenByFill,
       onCommit: (value) => editor.setSize({ screenId, elId, size: value }),
-      hint: isRoot ? 'root 不带 layout.size（档位由画面 size 声明，去改画面 size）' : '',
+      hint: isRoot
+        ? 'root 不带 layout.size（档位由画面 size 声明，去改画面 size）'
+        : (sizeTakenByFill ? '父容器纵向排列 + fill 占横向（交叉轴）：宽度交给 fill，固定宽度档位不再生效' : ''),
     }),
     h(SketchFieldSelect, {
       key: 'f-fill',
