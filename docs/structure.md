@@ -21,14 +21,14 @@ dsh-vibe-studio/
 ├── package.json          # 包元数据；main / exports 指向 src/（接构建后改指 lib/）
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── vibe-studio.json      # 项目锚点：本仓自己也被插件管理（演示项目，v0.23.2 起）
-├── .vibe-studio/         # 项目内数据：status.json（AI 判断，只读）+ modules.json（功能台账，派生，只读）+ mcp.json（MCP 分配，v0.26.0 起唯一可写）
+├── .vibe-studio/         # 项目内数据：status.json（AI 判断，只读）+ modules.json（功能台账，派生，只读）+ mcp.json（MCP 分配，v0.26.0 起可写）+ sketch/<kebab>.json（界面示意图，v0.29.0 起可写，D40）
 ├── src/                  # 手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx) + Config（projectParent / autoDispatch / maxRunningSessions，D21 / D28）
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
 │   │   ├── templates/    # 项目模板：<template-id>/（占位符变量 + template.json 元数据，由引擎渲染）
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
 │   │   │   └── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
-│   │   └── skills/       # v0.9.0 已落地：可复制技能包 <skill-id>/ + catalog.json（按模板落点复制）；v0.30.0 起含 project-sketch（界面示意图技能：SKILL.md + references/format.md）
+│   │   └── skills/       # v0.9.0 已落地：可复制技能包 <skill-id>/ + catalog.json（按模板落点复制）；v0.30.0 起含 project-sketch（界面示意图技能：SKILL.md + references/format.md）；v0.38.0 起含 project-diagnose（只读诊断技能：SKILL.md + references/checks.md + report-template.md + scripts/diagnose.mjs）
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
 │   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
@@ -49,11 +49,18 @@ dsh-vibe-studio/
 │   ├── mainline.md       # 主线与硬约束：当前状态 / INV / 推进顺序 / 决策 / 红线 / 验收 / 流程
 │   ├── roadmap.md        # 需求账本：当前状态 / 需求池 / 非目标
 │   ├── structure.md      # 本文件：目录布局与分层纪律的单一来源
+│   ├── sketches.md       # 界面示意图格式（ui-sketch/v3：原语 / 变体 / 语义标签 / 布局意图 / 动作）
+│   ├── dev-loop-skills.md # 开发循环技能体系（4 个工作技能 + 台账 + 闸门清单）
+│   ├── capability-architecture.md # 多能力架构规划（纵切 / 内核契约 / 拆分阈值）
+│   ├── forge-integration.md # forge 套装接入调研（2026-11-06，调研稿）
+│   ├── project-diagnose.md # 项目诊断技能设计（R-53 / v0.38.0）
 │   ├── modules/          # 功能台账：index.json（schema 1）+ retrieval.json（检索用例）+ 高频条目详解
 │   ├── product-vision.md # 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
-├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起）
-│   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
+├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起；v0.39.0 起 8 个）
+│   ├── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档（含 D38 落位判断）
+│   ├── vibe-studio-modules/ · ship/ · docs/  # 开发循环三件套
+│   └── project-status/ · modules/ · sketch/ · diagnose/  # 内容资产技能的本仓副本（事实源 src/assets/skills/）
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档闸门九件事：配对 / 索引 / 链接 / 版本 / 流水棘轮 / 提案状态 / 能力配对 / 计数 / 豁免留痕
 │   ├── build-modules.mjs # 功能台账校验：文件全覆盖 + entry / constraints / detail / full 完备性（--json 展开）
@@ -108,7 +115,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | `src/host/capabilities/`、`src/client/capabilities/` | 能力纵切模块 | 一个能力一个目录（`<id>/`）；能力之间零 import、只经 kernel；新增能力 = 新目录 + 注册描述符 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
 | `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`，提案状态只写 `changes/` |
-| `.vibe-studio/` | 项目内数据（随项目进 git、**插件只读**） | `status.json`（AI 判断，技能 `project-status`）+ `modules.json`（功能台账，技能 `project-modules`；**本仓这份由 `build-modules.mjs --emit-project` 派生**，事实源仍是 `docs/modules/index.json`）；缺文件 = 未初始化，坏文件只给 `*Error`（v0.23.0 起） |
+| `.vibe-studio/` | 项目内数据（随项目进 git；`mcp.json` / `sketch/**` 两处可写，其余只读） | `status.json`（AI 判断，技能 `project-status`）+ `modules.json`（功能台账，技能 `project-modules`；**本仓这份由 `build-modules.mjs --emit-project` 派生**，事实源仍是 `docs/modules/index.json`）+ `mcp.json`（MCP 分配，D39 可写）+ `sketch/<kebab>.json`（界面示意图，D40 可写）；缺文件 = 未初始化，坏文件只给 `*Error`（v0.23.0 起） |
 | `vibe-studio.json` | 项目锚点（`schema: 1`：id / displayName / template / skills / git / createdAt） | 「被插件管理」的**唯一**判定依据（INV-10）；本仓这份是**演示用**，让工作台能打开自己（v0.23.2 起） |
 | `docs/modules/` | 功能台账与条目详解 | `index.json`（`schema: 1`）是**唯一语义源**，`owns` 覆盖由 `scripts/build-modules.mjs --check` 校验；`retrieval.json` 的用例由 `scripts/eval-modules.mjs` 跑分（hit@1 基线棘轮）；不落第二份生成物；详解只写"怎么用 / 红线"，规则链接回 mainline / 本文件 |
 | `.agents/skills/` | 项目技能 | 一技能一目录 + `SKILL.md`（frontmatter 含 `name` / `description` / `whenToUse`）；技能只放工作约定，不承载实现；新增技能同步 AGENTS.md 目录地图与 README 结构 |

@@ -44,13 +44,13 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   `mcp__*` 工具；缺配置 = 不限制（与现状一致），全部取消勾选 = 屏蔽全部 MCP 工具。
 - **界面示意图**（v0.29.0 已落地，R-37；[提案 0037](docs/changes/0037-ui-sketch-editor.md)；契约见 [docs/sketches.md](docs/sketches.md)）：
   左栏**独立入口「UI/UX」**（v0.37.0 / R-51 起；此前是工作台二级页，D38 由**功能级**升**模式级**）。数据是主体：项目内
-  `.vibe-studio/sketch/<kebab>.json` 存 `ui-sketch/v2` 文档（六型画面 / **11 个原语 + 变体 + 可选语义标签** /
+  `.vibe-studio/sketch/<kebab>.json` 存 `ui-sketch/v3` 文档（六型画面 / **12 个原语 + 变体 + 可选语义标签** /
   真实文案 + 一句 hint / 布局意图 / 动作 / 数据示例 / 状态 / 风格锚点），渲染只是其中一种视图。编辑器**打开 AI 产出的 JSON 改**：
   拖拽只产生「换容器 / 重排 / 尺寸档位吸附 / 对齐」意图（不产生任何坐标与像素），可切预览点按钮弹层 / 跳屏；
   导出 JSON 与压缩树贴给 AI，AI 改完文件后按 `digest` 发现变化并给只读差异；保存只在用户点「保存」时写盘
   （INV-5 例外，带 `baseDigest`，过期 409 `SKETCH_STALE`，不自动覆盖）。**不生成 CSS / 前端代码。**
   v0.32.0 起元素模型 = `type`（hstack / vstack / zstack / spacer / text / icon / image / control / data / block / divider）
-  + `variant` + 可选 `role`；布局用 `size / fill / gap / justify / align`，调色板只有 11 个原语 + 常用组合，
+  + `variant` + 可选 `role`；布局用 `size / fill / gap / justify / align`，调色板 12 个原语（v0.33.0 起加画面插槽 `screen`）+ 常用组合，
   帮助弹窗由注册表派生；**v1 文档不再兼容**。
   v0.33.1 起**操作提示（保存 / 拖动 / 校验原因）改为编辑器底部浮动的 toast**，不占排版、不挡鼠标；
   v0.33.2 起**弹性空白（`spacer`）在横向 / 纵向容器里都占满剩余空间**（容器子层填满容器 wrapper，纵向 spacer 也能把内容推开）。
@@ -334,7 +334,8 @@ dsh-vibe-studio/
 │   │   ├── capabilities/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
-│   │   │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话：切换确认 / 未保存草稿缓存）· view（画布 / 调色板 / 画面栏 / 检查器 / 两级选中器 / 页壳）· pages（注册 sketches 页 + 能力）
+│   │   │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话 + v0.39.0 use-sketch-panel 面板记忆 / 自动打开）· view（画布 / 调色板 / 画面栏 / 检查器 / 两级选中器 / 页壳）· pages（注册 sketches 页 + 能力）
+│   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.30.0 起含 project-sketch（界面示意图技能）、v0.38.0 起含 project-diagnose（项目诊断技能：只读体检结构 / 文档一致性 / 耦合））
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
@@ -343,6 +344,7 @@ dsh-vibe-studio/
 │   ├── mainline.md       # 主线与硬约束（当前状态 / INV / 推进顺序 / 决策 / 红线）
 │   ├── roadmap.md        # 需求账本（当前状态 / 需求池 / 非目标）
 │   ├── structure.md      # 结构约束单一来源（目录 / 分层 / 产物边界 / 迁移）
+│   ├── sketches.md       # 界面示意图格式（ui-sketch/v3：原语 / 变体 / 语义标签 / 布局意图 / 动作）
 │   ├── dev-loop-skills.md # 开发循环技能体系（4 个技能边界 + 台账 schema + 闸门清单）
 │   ├── modules/          # 功能台账：index.json（schema 1）+ 高频条目详解（v0.20.0）
 │   ├── product-vision.md # 产品愿景（初步设想）：四页结构 / 执行模型 / 数据锚点
@@ -350,9 +352,10 @@ dsh-vibe-studio/
 │   ├── forge-integration.md # forge 套装接入调研：是什么 / 本机现状 / 三条接入路径对比（2026-11-06）
 │   ├── project-diagnose.md # 项目诊断技能设计：结构 / 文档一致性 / 耦合三维检查与阈值（设计稿，R-53）
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
-├── .agents/skills/       # 项目技能（v0.3.1 起）
-│   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
-│       └── SKILL.md
+├── .agents/skills/       # 项目技能（v0.3.1 起；v0.39.0 起 8 个）
+│   ├── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现（含模式级 vs 功能级落位判断）
+│   ├── vibe-studio-modules/·ship/·docs/  # 开发循环三件套：复用 → 升级 → 新建 / 收尾 / 文档归属
+│   └── project-status/·modules/·sketch/·diagnose/  # 内容资产技能的本仓副本（事实源在 src/assets/skills/）
 ├── scripts/              # check-docs.mjs（文档闸门）+ build-modules.mjs（台账校验）+ build-client.mjs（拼装 client）+ 两个探针
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
@@ -372,7 +375,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/roadmap.md`](./docs/roadmap.md) | 需求账本：当前状态、需求池（未开工）、候选、非目标 |
 | [`docs/changes/`](./docs/changes/README.md) | 变更提案流程：改运行行为前先写（≥ 2 条路径对比）+ 模板 + 状态机 |
 | [`docs/structure.md`](./docs/structure.md) | 目录布局、分层与依赖方向（MVVM / MVC）、产物边界、迁移路线、自检 |
-| [`docs/sketches.md`](./docs/sketches.md) | **界面示意图（ui-sketch/v2）**：给 AI 的前端意图文档（六型画面 / 11 个原语与变体 / 24 个语义标签 / 布局意图 / 动作 / 数据 / 状态 / 风格锚点）、存放与保存、编辑器手势与错误码 |
+| [`docs/sketches.md`](./docs/sketches.md) | **界面示意图（ui-sketch/v3）**：给 AI 的前端意图文档（六型画面 / 12 个原语与变体（含画面插槽 `screen`）/ 24 个语义标签 / 布局意图 / 动作 / 数据 / 状态 / 风格锚点）、存放与保存、编辑器手势与错误码 |
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
 | [`docs/forge-integration.md`](./docs/forge-integration.md) | **forge 套装接入调研（调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 的功能 / 本机现状 / 三条接入路径（只读状态、派单进 worktree、任务↔变更请求绑定）的落点与代价对比 |
@@ -381,7 +384,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
 | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能：只讨论 / 调研 / 写文档，不写实现 |
 | [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
-| [`src/assets/skills/project-sketch/`](./src/assets/skills/project-sketch/SKILL.md) | **界面示意图技能（`project-sketch`，v0.32.0 起讲 `ui-sketch/v2`）**：随项目分发，给项目内 AI 讲 v2 契约（11 原语 / 变体 / 24 个语义标签，细则 `references/format.md`）与「AI 改文件 / 用户点检查更新看差异」的协作回路 |
+| [`src/assets/skills/project-sketch/`](./src/assets/skills/project-sketch/SKILL.md) | **界面示意图技能（`project-sketch`，v0.34.1 起讲 `ui-sketch/v3`）**：随项目分发，给项目内 AI 讲 v3 契约（12 原语 / 变体 / 24 个语义标签，细则 `references/format.md`）与「AI 改文件 / 用户点检查更新看差异」的协作回路 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |
 | [`../../docs/dsh-ui-render-tree.md`](../../docs/dsh-ui-render-tree.md) | 渲染树 / UI 选座速查（面板占座时先读） |
