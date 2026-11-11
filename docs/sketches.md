@@ -1,6 +1,6 @@
 # 界面示意图（ui-sketch/v3）
 
-> 需求：R-37（能力）/ R-40（元素模型重构）/ R-41（画面插槽）/ R-47（尺寸与弹性合并）· 提案：[0037](changes/0037-ui-sketch-editor.md)（能力）、[0039](changes/0039-sketch-element-model.md)（v2 原语模型）、[0040](changes/0040-screen-slot-element.md)（插槽）、[0042](changes/0042-merge-size-and-fill.md)（v3 单字段 `sizing`）· 约束：mainline D40 / INV-5 例外
+> 需求：R-37（能力）/ R-40（元素模型重构）/ R-41（画面插槽）/ R-47（尺寸与弹性合并）/ R-51（独立左栏入口 + 面板级选中器）· 提案：[0037](changes/0037-ui-sketch-editor.md)（能力）、[0039](changes/0039-sketch-element-model.md)（v2 原语模型）、[0040](changes/0040-screen-slot-element.md)（插槽）、[0042](changes/0042-merge-size-and-fill.md)（v3 单字段 `sizing`）、[0046](changes/0046-sketch-panel-seat.md)（独立入口）· 约束：mainline D40 / INV-5 例外
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
 > 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.json`（自身工作台的草图，可直接在 GUI 里打开）
 > 技能：`project-sketch`（`src/assets/skills/project-sketch/`，创建 / 纳管时按勾选随项目复制；本仓副本在 `.agents/skills/project-sketch/`）——把本契约与协作回路讲给项目内 AI
@@ -127,6 +127,18 @@
 
 ## 3. 存放与保存
 
+**入口与文件选中器（v0.37.0 / R-51 / [提案 0046](changes/0046-sketch-panel-seat.md)）**
+
+- 入口是左栏独立面板「**UI/UX**」（`sidebar.panellist` id / `main` key = `vibe-studio-ux`，order 32），
+  不再挂在工作台的面板导航里；项目工作台里的「界面示意图 · N 份」按钮已移除（面板之间没有跳转服务）。
+- 面板自己记「**当前项目 + 上次打开的那份草图**」：模块级内存、只在 GUI 会话内有效（不落浏览器存储）；
+  首次进入落到「最近」项目 / 清单第一个，清单 ready 后自动打开上次那份。
+- 顶栏与清单页头共用「**项目 · 草图 ▾**」两级选中器：上半「项目」、下半「本项目 · 示意图」，
+  底部「＋ 新建示意图 / 全部示意图（回清单）」；**打开下拉即重读清单**（AI 刚写进 `.vibe-studio/sketch/` 的文件立刻可见）。
+- 未保存保护：换草图 / 换项目前若编辑器有改动，下拉里先出就地确认块；确认后才丢草稿。
+  面板被卸载（切去别的左栏入口）时把当前草稿按「项目 + 草图 id」暂存进内存缓存，
+  下次打开同一份时恢复并标脏（撤销栈重置 + 提示）；保存成功或明确放弃即清掉缓存。换项目时清上一项目的编辑会话。
+
 - 位置：`<项目根>/.vibe-studio/sketch/<name>.json`（每份一个文件；随项目走、可进 git、可 diff）。
 - **只有用户在编辑器里点「保存」才写盘**（INV-5 / D40 例外；只覆盖这个子目录）。
 - 写入是原子的（临时文件 + rename），拒绝符号链接，先校验再写；坏文件读面返回 `invalid` 而不是整页失败。
@@ -150,7 +162,7 @@
 | 右栏字段 | `type/variant/role`、`label` / `hint` / `emphasis` / `data` / `states` / `actions` | 不改画面类型与文档格式 |
 | 左栏页签 | 画面 / 元素树 / 组件库三选一（同一时刻只显示一组，带计数徽标） | 不改三栏宽度、不改数据 |
 | 右栏主入口 | hint 放第一块（4 行 + 「复制这条给 AI」）；尺寸紧随；其余字段在默认收起的五个分组里 | 不改字段集合与校验 |
-| 顶栏切换器 | 在本项目其他草图 / ＋新建 / 全部示意图（回清单）之间切换 | 不移动文件、不改草稿内容 |
+| 顶栏切换器 | 换项目 / 换本项目草图 / ＋新建 / 全部示意图（回清单）；打开即重读清单；有未保存修改时先确认 | 不移动文件、不改草稿内容；确认前不切 |
 | 画布适配 | 画布比设计宽度窄时整张图等比缩小（`scale ≤ 1`，宽了不放大）；拖拽 / 尺寸吸附按缩放系数换算 | 不改文档里的宽度档位、不写像素 |
 | 顶栏「复制」 | 把 `.vibe-studio/sketch/<id>.json` 的绝对路径复制到剪贴板（贴进会话 AI 直接打开） | 不读盘、不写盘 |
 

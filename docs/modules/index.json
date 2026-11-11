@@ -599,14 +599,15 @@
         "WarningBar",
         "ErrorBox",
         "Toggle",
-        "PanelSettingsButton"
+        "PanelSettingsButton",
+        "SketchesPanelIcon"
       ],
       "guard": "只负责画出来：不取数、不发请求、不读宿主服务；颜色走 theme 的 vibe-* 类名",
       "constraints": [
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.29.0",
+      "updatedIn": "0.37.0",
       "keywords": [
         "组件",
         "按钮",
@@ -681,7 +682,8 @@
         "fetch",
         "路由前缀",
         "常量"
-      ]
+      ],
+      "updatedIn": "0.37.0"
     },
     {
       "id": "client-capability-registry",
@@ -934,7 +936,7 @@
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.29.0",
+      "updatedIn": "0.37.0",
       "keywords": [
         "界面",
         "页面",
@@ -1131,7 +1133,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.33.0"
+      "updatedIn": "0.37.0"
     },
     {
       "id": "project-mcp",
@@ -1608,7 +1610,10 @@
         "src/client/capabilities/sketches/viewmodel/use-sketch-editor.js"
       ],
       "exports": [
-        "useSketchEditor"
+        "useSketchEditor",
+        "readSketchDraft",
+        "writeSketchDraft",
+        "dropSketchDraft"
       ],
       "dependsOn": [
         "sketch-contract",
@@ -1632,7 +1637,7 @@
         "AI 闭环",
         "顶栏下拉"
       ],
-      "updatedIn": "0.35.0"
+      "updatedIn": "0.37.0"
     },
     {
       "id": "sketch-editor-views",
@@ -1654,7 +1659,9 @@
         "SketchLayerTree",
         "sketchLeftRailVNode",
         "SketchInspector",
-        "SketchHelpDialog"
+        "SketchHelpDialog",
+        "sketchSwitcherVNode",
+        "sketchProjectRowVNode"
       ],
       "dependsOn": [
         "sketch-editor-session",
@@ -1683,7 +1690,7 @@
         "草图切换",
         "画布缩放"
       ],
-      "updatedIn": "0.36.1"
+      "updatedIn": "0.37.0"
     },
     {
       "id": "sketches-client-pages",
@@ -1712,7 +1719,7 @@
         "能力注册",
         "二级页"
       ],
-      "updatedIn": "0.35.0"
+      "updatedIn": "0.37.0"
     }
   ]
 }

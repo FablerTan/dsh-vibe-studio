@@ -296,6 +296,55 @@ const SKETCHES_STYLES = `
   font-size: 10px;
 }
 .vibe-sk-menu-sep { height: 0.5px; margin: 4px 2px; background: var(--dsw-alias-border-l1, #ffffff0f); }
+/* 未保存时的就地确认块（R-51 / 提案 0046）：换草图 / 换项目前先问一句 */
+.vibe-sk-menu-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 2px 6px;
+  padding: 8px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-secondary, #f7ad31) 42%, transparent);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: var(--dsw-alias-bg-layer-1, #232324);
+}
+.vibe-sk-menu-confirm-title { color: var(--dsw-alias-label-primary, #f9fafb); font-size: 12px; font-weight: 500; line-height: 18px; }
+.vibe-sk-menu-confirm-body { color: var(--dsw-alias-label-caption, #81858c); font-size: 11px; line-height: 16px; }
+.vibe-sk-menu-confirm-actions { display: flex; justify-content: flex-end; gap: 6px; padding-top: 2px; }
+
+/* 还没选项目时的项目选择列表（清单页） */
+.vibe-sk-projects { display: flex; flex-direction: column; gap: 6px; }
+.vibe-sk-project-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-bg-layer-1, #232324);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
+}
+@media (hover: hover) {
+  .vibe-sk-project-row:hover { border-color: var(--dsw-alias-border-l4, #fff3); }
+}
+.vibe-sk-project-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.vibe-sk-project-name { overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.vibe-sk-project-path {
+  overflow: hidden;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-family: var(--dsh-font-family-code-default, "SF Mono", "JetBrains Mono", Menlo, monospace);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-sk-project-meta { flex: 0 0 auto; color: var(--dsw-alias-label-caption, #81858c); font-size: 11px; }
 
 /* 横幅 */
 .vibe-sk-banners { display: flex; flex-direction: column; gap: 8px; }

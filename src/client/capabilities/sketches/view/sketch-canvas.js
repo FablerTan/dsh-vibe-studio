@@ -27,6 +27,7 @@ const SKETCH_EDITOR_ACTIONS = [
   'setScreenFields', 'addScreen', 'removeScreen', 'setEntry', 'setMeta',
   'save', 'checkExternal', 'loadExternal', 'keepLocal', 'rebaseDigest', 'exportJson', 'copyTree', 'copyLocation', 'flash',
   'setLeftTab', 'setTopMenu',
+  'requestSwitch', 'clearPendingSwitch', 'discardDraft',
 ]
 
 /** 空实现（降级宿主 / 探针只给半个 editor 时用）。 */
@@ -93,6 +94,13 @@ function sketchSafeEditor(editor) {
   safe.activeLeftTab = safe.leftTab
   // 顶栏下拉（R-49）：未知值回落「都关着」
   safe.topMenu = SKETCH_TOP_MENUS.includes(asString(safe.topMenu)) ? asString(safe.topMenu) : ''
+  // 切草稿 / 切项目前的二次确认（R-51）：只认 sketch / project 两种，其余按「没有」处理
+  const rawPending = isSketchObject(safe.pendingSwitch) ? safe.pendingSwitch : null
+  safe.pendingSwitch = rawPending !== null
+    && (asString(rawPending.kind) === SKETCH_SWITCH_KIND_SKETCH || asString(rawPending.kind) === SKETCH_SWITCH_KIND_PROJECT)
+    && asString(rawPending.id) !== ''
+    ? { kind: asString(rawPending.kind), id: asString(rawPending.id) }
+    : null
   safe.mode = safe.mode === SKETCH_MODE_PREVIEW ? SKETCH_MODE_PREVIEW : SKETCH_MODE_EDIT
   safe.layers = Array.isArray(safe.layers) ? safe.layers.map((id) => asString(id)).filter((id) => id !== '') : []
   const rawIssues = isSketchObject(safe.issues) ? safe.issues : {}

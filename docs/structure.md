@@ -41,8 +41,8 @@ dsh-vibe-studio/
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（含 v0.26.0 mcp 归一化）· viewmodel（含 v0.26.0 use-project-mcp）· view（含 v0.26.0 mcp-section）· pages（四页注册进 kernel）
 │       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选 / 派单条）· pages（注册任务页）
-│       │   └── sketches/ # 界面示意图能力（v0.29.0）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor）· view（画布 / 调色板 / 画面栏 / 检查器 / 页壳）· pages（注册 sketches 页 + 能力）
-│       └── app.js        # 组合根：两块面板的双座位注册（main / sidebar.panellist）+ 面板外壳（PanelShell / StudioFrame）+ TasksPanel + 页面注册表渲染 + 契约导出
+│       │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级独立入口）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor：切换确认 / 未保存草稿缓存）· view（画布 / 调色板 / 画面栏 / 检查器 / 两级选中器 / 页壳）· pages（注册 sketches 页 + 能力）
+│       └── app.js        # 组合根：三块面板的座位注册（main / sidebar.panellist：工作台 / 任务 / UI/UX）+ 面板外壳（PanelShell / StudioFrame）+ TasksPanel / SketchesPanel（项目记忆 + 自动打开上次草图）+ 页面注册表渲染 + 契约导出
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定（新增文档必须在此登记）

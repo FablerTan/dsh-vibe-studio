@@ -1,9 +1,9 @@
 /**
  * dsh-vibe-studio — sketches 能力：页面注册（client）+ 能力元数据
  *
- * 一页：工作台面板的二级页「界面示意图」（D38 功能级落位）。页面壳自己处理
+ * 一页：独立左栏入口「UI/UX」的唯一页面（v0.37.0 / R-51 / 提案 0046）。页面壳自己处理
  * 「清单 ↔ 编辑 ↔ 预览」三种视图，本文件只做 page id → 渲染 的映射，不取数。
- * 能力 id 与 host 同名（sketches）；panel = 工作台，与 projects 并列出现在壳内导航。
+ * 能力 id 与 host 同名（sketches）；panel = 示意图面板（v0.37.0 起由 D38 功能级升模式级）。
  */
 const SKETCHES_PAGES = [
   {
@@ -11,7 +11,10 @@ const SKETCHES_PAGES = [
     render: (props) => h(SketchPanel, {
       editor: props.sketches,
       projectName: props.sketchesProjectName,
-      onBack: props.onBackWorkspace,
+      projectPath: props.projectPath,
+      projects: props.projects,
+      onSelectProject: props.onSelectProject,
+      onRefreshProjects: props.onRefreshProjects,
     }),
   },
 ]
@@ -21,7 +24,7 @@ registerCapability({
   id: SKETCHES_CAPABILITY_ID,
   label: SKETCHES_LABEL,
   order: 30,
-  panel: PANEL_KEY,
+  panel: SKETCHES_PANEL_KEY,
   home: PAGE_SKETCHES,
   pages: [PAGE_SKETCHES],
 })

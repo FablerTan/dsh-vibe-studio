@@ -9,6 +9,42 @@
  */
 
 /**
+ * 未保存草稿缓存（v0.37.0 / R-51 / 提案 0046）：只活在 GUI 会话内存里，**从不落盘**。
+ *
+ * 面板之间切换会重挂组件（提案 0021 §4.1）：把当前草稿按「项目 + 草图 id」暂存，
+ * 下次打开同一份时恢复并标脏，避免点一下左栏就丢掉改了一半的意图。
+ * 只缓存「当前文档 / 当前屏 / 选中 / 编辑模式 / 左栏页签 / item」；撤销栈不缓存（恢复后重置并提示）。
+ * 导出 / 保存 / 明确放弃（切换前二次确认）都会清掉对应条目，缓存不会无限长。
+ */
+const SKETCH_DRAFT_CACHE = new Map()
+
+/** 缓存键：项目路径 + 草图 id；空值返回空串（调用方据此跳过）。 */
+function sketchDraftKey(projectPath, id) {
+  const base = asString(projectPath)
+  const sketchId = asString(id)
+  if (base === '' || sketchId === '') return ''
+  return base + '\u0000' + sketchId
+}
+
+function readSketchDraft(projectPath, id) {
+  const key = sketchDraftKey(projectPath, id)
+  return key === '' ? null : (SKETCH_DRAFT_CACHE.get(key) ?? null)
+}
+
+function writeSketchDraft(projectPath, id, entry) {
+  const key = sketchDraftKey(projectPath, id)
+  if (key === '' || entry === null || entry === undefined || !isSketchObject(entry.doc)) return false
+  SKETCH_DRAFT_CACHE.set(key, entry)
+  return true
+}
+
+function dropSketchDraft(projectPath, id) {
+  const key = sketchDraftKey(projectPath, id)
+  if (key === '') return false
+  return SKETCH_DRAFT_CACHE.delete(key)
+}
+
+/**
  * @param {{ projectPath?: string, fetchImpl?: Function }} [options]
  */
 function useSketchEditor(options) {
@@ -26,6 +62,8 @@ function useSketchEditor(options) {
   const [leftTab, setLeftTab] = useState(SKETCH_LEFT_TAB_SCREENS)
   // 顶栏下拉（草图切换器 / 「⋯」）：同一时刻最多开一个，换草图 / 关草图时收起（R-49 / 提案 0044）。
   const [topMenu, setTopMenuState] = useState('')
+  // 切草稿 / 切项目前的二次确认（R-51 / 提案 0046）：null = 没有待确认的切换。
+  const [pendingSwitch, setPendingSwitch] = useState(null)
   const [layers, setLayers] = useState([])
   // 预览里的插槽切换（screenId → { 插槽元素 id → 画面 id }）：只活在内存里，从不落盘（INV-5）。
   const [previewSlots, setPreviewSlots] = useState({})
@@ -40,13 +78,47 @@ function useSketchEditor(options) {
   const selectionRef = useRef(null)
   const screenRef = useRef('')
   const itemRef = useRef(null)
+  // 卸载时暂存草稿要用到的最新值（R-51）：mode / 左栏页签 / 撤销栈 / 项目路径。
+  const modeRef = useRef(SKETCH_MODE_EDIT)
+  const leftTabRef = useRef(SKETCH_LEFT_TAB_SCREENS)
+  const historyRef = useRef(createSketchHistory())
+  const projectRef = useRef(projectPath)
+  // 换项目检测单独一份 ref：只在 effect 里推进（render 期不能改，否则 effect 永远看不到变化）。
+  const projectSwitchRef = useRef(projectPath)
 
   docRef.current = doc
   selectionRef.current = selection
   screenRef.current = screenId
   itemRef.current = item
+  modeRef.current = mode
+  leftTabRef.current = leftTab
+  historyRef.current = history
+  projectRef.current = projectPath
 
   useEffect(() => () => { aliveRef.current = false }, [])
+
+  // 面板卸载（切左栏入口）时把未保存草稿暂存进内存缓存，回来能恢复（R-51 / 提案 0046）。
+  useEffect(() => () => {
+    const current = docRef.current
+    const record = itemRef.current
+    if (!isSketchObject(current) || !isSketchObject(record) || record.status !== 'ready') return
+    if (sketchHistoryState(historyRef.current).index === 0) return
+    writeSketchDraft(projectRef.current, asString(record.id), {
+      doc: current,
+      screenId: screenRef.current,
+      selection: selectionRef.current === null ? null : selectionRef.current,
+      mode: modeRef.current,
+      leftTab: leftTabRef.current,
+      item: {
+        status: 'ready',
+        id: asString(record.id),
+        digest: asString(record.digest),
+        updatedAt: asString(record.updatedAt),
+        invalid: null,
+        error: null,
+      },
+    })
+  }, [])
 
   // 提示 2.6s 后自动消失（与原型一致；不打断编辑）。
   useEffect(() => {
@@ -119,32 +191,50 @@ function useSketchEditor(options) {
     return true
   }, [flash, snapshotOf])
 
-  /** 打开一份文档（读面 / 导入 / 新建共用）。 */
+  /**
+   * 打开一份文档（读面 / 导入 / 新建共用）。
+   * 磁盘版本若命中上次未保存的草稿，恢复草稿并标脏（R-51 / 提案 0046）：撤销栈重置并提示。
+   * 导入 / 新建（无 digest）永远用传入的文档，不会覆盖成缓存内容。
+   */
   const openDocument = useCallback((nextDoc, meta) => {
     const record = meta !== null && typeof meta === 'object' ? meta : {}
-    const screenIdOfEntry = nextDoc && nextDoc.entry && Array.isArray(nextDoc.screens)
-      && nextDoc.screens.some((screen) => screen.id === nextDoc.entry)
-      ? nextDoc.entry
-      : (nextDoc && Array.isArray(nextDoc.screens) && nextDoc.screens[0] ? nextDoc.screens[0].id : '')
-    setDoc(nextDoc)
-    setScreenId(screenIdOfEntry)
-    setSelection(null)
+    const id = asString(record.id) !== '' ? asString(record.id) : asString(nextDoc && nextDoc.name)
+    const restored = asString(record.digest) !== '' ? readSketchDraft(projectPath, id) : null
+    const restoredDoc = restored !== null && isSketchObject(restored.doc) ? restored.doc : null
+    const targetDoc = restoredDoc === null ? nextDoc : restoredDoc
+    const screens = targetDoc !== null && Array.isArray(targetDoc.screens) ? targetDoc.screens : []
+    const screenIdOfEntry = targetDoc && targetDoc.entry && screens.some((screen) => screen.id === targetDoc.entry)
+      ? targetDoc.entry
+      : (screens[0] === undefined ? '' : screens[0].id)
+    const restoredScreen = restoredDoc !== null && screens.some((screen) => screen.id === asString(restored.screenId))
+      ? asString(restored.screenId)
+      : screenIdOfEntry
+    const restoredSelection = restoredDoc !== null && isSketchObject(restored.selection) ? restored.selection : null
+    const baseHistory = createSketchHistory({ doc: cloneSketchDoc(targetDoc), screenId: restoredScreen, selection: restoredSelection })
+    setDoc(targetDoc)
+    setScreenId(restoredScreen)
+    setSelection(restoredSelection)
     setMode(SKETCH_MODE_EDIT)
     setLayers([])
     setPreviewSlots({})
-    setHistory(createSketchHistory({ doc: cloneSketchDoc(nextDoc), screenId: screenIdOfEntry, selection: null }))
+    setHistory(restoredDoc === null
+      ? baseHistory
+      : pushSketchSnapshot(baseHistory, { doc: cloneSketchDoc(targetDoc), screenId: restoredScreen, selection: restoredSelection }))
+    if (restoredDoc !== null && SKETCH_LEFT_TABS.some((tab) => tab.id === asString(restored.leftTab))) setLeftTab(asString(restored.leftTab))
     setSaveState({ busy: false, error: null, stale: null })
     setExternal(null)
     setTopMenuState('')
+    setPendingSwitch(null)
     setItem({
       status: 'ready',
-      id: asString(record.id) !== '' ? asString(record.id) : asString(nextDoc && nextDoc.name),
+      id,
       digest: asString(record.digest),
       updatedAt: asString(record.updatedAt),
       invalid: null,
       error: null,
     })
-  }, [])
+    if (restoredDoc !== null) flash('已恢复未保存的草稿（撤销栈已重置）')
+  }, [flash, projectPath])
 
   const reloadList = useCallback(() => {
     if (projectPath === '') {
@@ -168,6 +258,26 @@ function useSketchEditor(options) {
   useEffect(() => {
     reloadList()
   }, [reloadList])
+
+  // 换项目（R-51 / 提案 0046）：清掉上一项目的编辑会话，避免把 A 项目的文档挂在 B 项目的清单上。
+  // 新项目的清单由上面的 reloadList 读；上次那份草图的自动打开由装配层（app.js SketchesPanel）负责。
+  useEffect(() => {
+    if (projectSwitchRef.current === projectPath) return
+    projectSwitchRef.current = projectPath
+    setDoc(null)
+    setItem({ status: 'closed', id: '', digest: '', updatedAt: '', invalid: null, error: null })
+    setHistory(createSketchHistory())
+    setSelection(null)
+    setScreenId('')
+    setMode(SKETCH_MODE_EDIT)
+    setLeftTab(SKETCH_LEFT_TAB_SCREENS)
+    setLayers([])
+    setPreviewSlots({})
+    setExternal(null)
+    setSaveState({ busy: false, error: null, stale: null })
+    setTopMenuState('')
+    setPendingSwitch(null)
+  }, [projectPath])
 
   /** 打开项目内某份草图（读全文 + digest）。坏 JSON → 保留清单，编辑区给提示。 */
   const openSketch = useCallback((id) => {
@@ -197,7 +307,7 @@ function useSketchEditor(options) {
       })
   }, [fetchImpl, openDocument, projectPath])
 
-  /** 关闭当前草图（回清单）。 */
+  /** 关闭当前草图（回清单）。未保存草稿留在内存缓存里（切左栏回来还能恢复）。 */
   const closeSketch = useCallback(() => {
     setDoc(null)
     setHistory(createSketchHistory())
@@ -208,8 +318,38 @@ function useSketchEditor(options) {
     setExternal(null)
     setSaveState({ busy: false, error: null, stale: null })
     setTopMenuState('')
+    setPendingSwitch(null)
     setItem({ status: 'closed', id: '', digest: '', updatedAt: '', invalid: null, error: null })
   }, [])
+
+  /**
+   * 请求切换（换草图 / 换项目）前的脏检查（R-51 / 提案 0046）：
+   * 有未保存修改 → 置 `pendingSwitch` 并返回 true，由 View 渲染就地确认块；
+   * 没有修改 / 目标非法 → 返回 false，View 直接执行切换。
+   * @param {{ kind: string, id: string }} target
+   * @returns {boolean} 是否进入了「等用户确认」的状态
+   */
+  const requestSwitch = useCallback((target) => {
+    const record = isSketchObject(target) ? target : null
+    const kind = record === null ? '' : asString(record.kind)
+    const id = record === null ? '' : asString(record.id)
+    if (id === '' || (kind !== SKETCH_SWITCH_KIND_SKETCH && kind !== SKETCH_SWITCH_KIND_PROJECT)) return false
+    if (sketchHistoryState(historyRef.current).index === 0) return false
+    setPendingSwitch({ kind, id })
+    return true
+  }, [])
+
+  /** 取消待确认的切换（留在当前草稿）。 */
+  const clearPendingSwitch = useCallback(() => {
+    setPendingSwitch(null)
+  }, [])
+
+  /** 用户确认「仍然切换」后调用：清掉当前草稿的内存缓存，避免下次打开又被恢复。 */
+  const discardDraft = useCallback(() => {
+    const record = itemRef.current
+    if (!isSketchObject(record)) return false
+    return dropSketchDraft(projectPath, asString(record.id))
+  }, [projectPath])
 
   /** 粘贴 / 文件导入：不落盘，digest 按「期望不存在」处理（保存时才写）。 */
   const importText = useCallback((text) => {
@@ -415,6 +555,7 @@ function useSketchEditor(options) {
         setHistory((previous) => createSketchHistory(snapshotOf(current)))
         setSaveState({ busy: false, error: null, stale: null })
         setExternal(null)
+        dropSketchDraft(projectPath, saved.id || id)
         flash('已保存 ' + (saved.id || id) + '.json（只写了项目内 ' + SKETCH_STORE_DIR + '/）')
         reloadList()
         return saved
@@ -477,10 +618,12 @@ function useSketchEditor(options) {
       }
       return false
     }
+    // 用户明确要磁盘版本：顺手清掉未保存草稿缓存，避免下次打开又被恢复（R-51）
+    dropSketchDraft(projectPath, asString(item.id))
     openDocument(incoming, { id: item.id, digest: external.digest, updatedAt: external.updatedAt })
     flash('已重新载入磁盘版本')
     return true
-  }, [external, flash, item.id, openDocument])
+  }, [external, flash, item.id, openDocument, projectPath])
 
   /** 保留本地版本（清掉横幅；保存时仍会因 baseDigest 过期被 host 挡住，不会静默覆盖）。 */
   const keepLocal = useCallback(() => {
@@ -552,6 +695,10 @@ function useSketchEditor(options) {
     setLeftTab,
     topMenu,
     setTopMenu,
+    pendingSwitch,
+    requestSwitch,
+    clearPendingSwitch,
+    discardDraft,
     layers,
     slotOverrides,
     issues,

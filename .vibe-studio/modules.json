@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 36,
-  "updatedAt": "2026-11-11T16:39:05+08:00",
+  "revision": 37,
+  "updatedAt": "2026-11-11T16:47:50+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -615,7 +615,8 @@
         "WarningBar",
         "ErrorBox",
         "Toggle",
-        "PanelSettingsButton"
+        "PanelSettingsButton",
+        "SketchesPanelIcon"
       ],
       "guard": "只负责画出来：不取数、不发请求、不读宿主服务；颜色走 theme 的 vibe-* 类名",
       "constraints": [
@@ -635,7 +636,7 @@
         "收起",
         "chevron"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.37.0"
     },
     {
       "id": "theme-tokens",
@@ -698,7 +699,8 @@
         "fetch",
         "路由前缀",
         "常量"
-      ]
+      ],
+      "updatedIn": "0.37.0"
     },
     {
       "id": "client-capability-registry",
@@ -966,7 +968,7 @@
         "收起",
         "mcp"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.37.0"
     },
     {
       "id": "tasks-client-pages",
@@ -1151,7 +1153,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.33.0"
+      "updatedIn": "0.37.0"
     },
     {
       "id": "project-mcp",
@@ -1642,7 +1644,10 @@
         "sketch-api"
       ],
       "exports": [
-        "useSketchEditor"
+        "useSketchEditor",
+        "readSketchDraft",
+        "writeSketchDraft",
+        "dropSketchDraft"
       ],
       "guard": "缺 projectPath / 缺 fetch / 坏文档只置错误态不抛（INV-3）；写盘只经 save()（用户点击）",
       "constraints": [
@@ -1658,7 +1663,7 @@
         "AI 闭环",
         "顶栏下拉"
       ],
-      "updatedIn": "0.35.0"
+      "updatedIn": "0.37.0"
     },
     {
       "id": "sketch-editor-views",
@@ -1686,7 +1691,9 @@
         "SketchLayerTree",
         "sketchLeftRailVNode",
         "SketchInspector",
-        "SketchHelpDialog"
+        "SketchHelpDialog",
+        "sketchSwitcherVNode",
+        "sketchProjectRowVNode"
       ],
       "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none；帮助弹窗由原语注册表派生（12 原语 + 24 语义标签），不复制规则",
       "constraints": [
@@ -1709,7 +1716,7 @@
         "草图切换",
         "画布缩放"
       ],
-      "updatedIn": "0.36.1"
+      "updatedIn": "0.37.0"
     },
     {
       "id": "sketches-client-pages",
@@ -1738,7 +1745,7 @@
         "能力注册",
         "二级页"
       ],
-      "updatedIn": "0.35.0"
+      "updatedIn": "0.37.0"
     }
   ]
 }

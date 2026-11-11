@@ -39,6 +39,8 @@
  * 27. 界面示意图（R-40 / v0.32.0 原语 + 变体 + 布局意图；R-41 / v0.33.0 画面插槽）：契约 / 校验 / 压缩树 /
  *     编辑 / 投影 / 撤销 / 差异 / HTTP / 清单 / 编辑器 / 选中 / 预览 / 横幅 / 拖动 / 帮助；插槽另有注册表 /
  *     校验（悬空 / 浮层 / switch 缺 into）/ 可达性 / 内嵌只读渲染与占位降级 / 预览切换 / 检查器。
+ *      v0.37.0 / R-51（提案 0046）：示意图独立左栏入口——第三对座位 / 能力 panel / 面板装配（默认最近项目 /
+ *      记住上次草图 / 打开切换器重读清单 / 下拉换项目）/ 未保存切换二次确认 / 跨面板草稿恢复 / 工作台无旧入口。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -169,35 +171,43 @@ console.log('2. 座位注册（main + sidebar.panellist）')
 
   const mains = registered.filter((item) => item.options.name === 'main')
   const entries = registered.filter((item) => item.options.name === 'sidebar.panellist')
-  assert.equal(mains.length, 2, '应注册「工作台 + 任务」两个 main 面板')
-  assert.equal(entries.length, 2, '应注册「工作台 + 任务」两个左栏入口')
+  assert.equal(mains.length, 3, '应注册「工作台 + 任务 + UI/UX」三个 main 面板')
+  assert.equal(entries.length, 3, '应注册「工作台 + 任务 + UI/UX」三个左栏入口')
   const mainByKey = new Map(mains.map((item) => [item.options.key, item]))
   const entryById = new Map(entries.map((item) => [item.options.id, item]))
-  for (const key of [internals.PANEL_KEY, internals.TASKS_PANEL_KEY]) {
+  for (const key of [internals.PANEL_KEY, internals.TASKS_PANEL_KEY, internals.SKETCHES_PANEL_KEY]) {
     assert.ok(mainByKey.has(key), '缺少 main 面板：' + key)
     assert.ok(entryById.has(key), '缺少左栏入口：' + key)
     assert.equal(entryById.get(key).options.id, mainByKey.get(key).options.key)
   }
-  ok('两个面板的 main.key 与 sidebar.panellist.id 一一相等（工作台 / 任务）')
+  ok('三个面板的 main.key 与 sidebar.panellist.id 一一相等（工作台 / 任务 / UI/UX）')
 
   const workbench = entryById.get(internals.PANEL_KEY)
   const tasksEntry = entryById.get(internals.TASKS_PANEL_KEY)
+  const uxEntry = entryById.get(internals.SKETCHES_PANEL_KEY)
   assert.equal(typeof workbench.options.order, 'number')
   assert.equal(typeof tasksEntry.options.order, 'number')
+  assert.equal(typeof uxEntry.options.order, 'number')
   assert.ok(tasksEntry.options.order > workbench.options.order, '任务入口应排在工作台之后')
+  assert.ok(uxEntry.options.order > tasksEntry.options.order, 'UI/UX 入口应排在任务之后')
   assert.equal(typeof workbench.options.label, 'function')
   assert.equal(typeof tasksEntry.options.label, 'function')
+  assert.equal(typeof uxEntry.options.label, 'function')
   assert.equal(workbench.options.label(), '工作台')
   assert.equal(tasksEntry.options.label(), '任务')
-  ok('左栏「工作台 / 任务」两个入口：order 递增、label 是可调用 thunk')
+  assert.equal(uxEntry.options.label(), 'UI/UX')
+  ok('左栏「工作台 / 任务 / UI/UX」三个入口：order 递增、label 是可调用 thunk')
 
   assert.equal(mainByKey.get(internals.PANEL_KEY).component, internals.StudioPanel)
   assert.equal(mainByKey.get(internals.TASKS_PANEL_KEY).component, internals.TasksPanel)
+  assert.equal(mainByKey.get(internals.SKETCHES_PANEL_KEY).component, internals.SketchesPanel)
   assert.equal(workbench.component, internals.PanelIcon)
   assert.equal(tasksEntry.component, internals.TasksPanelIcon)
+  assert.equal(uxEntry.component, internals.SketchesPanelIcon)
   assert.equal(typeof mainByKey.get(internals.PANEL_KEY).component, 'function')
   assert.equal(typeof mainByKey.get(internals.TASKS_PANEL_KEY).component, 'function')
-  ok('两个 main 面板分别渲染 StudioPanel / TasksPanel，两个入口分别用工作台 / 任务图标')
+  assert.equal(typeof mainByKey.get(internals.SKETCHES_PANEL_KEY).component, 'function')
+  ok('三个 main 面板分别渲染 StudioPanel / TasksPanel / SketchesPanel，三个入口各用自己的图标')
 
   const fallback = []
   client.apply({
@@ -206,8 +216,8 @@ console.log('2. 座位注册（main + sidebar.panellist）')
       return { register: (options, component) => fallback.push({ options, component }) }
     },
   })
-  assert.equal(fallback.length, 4)
-  ok('没有 slots.inject 时退化为直接 register（两个面板各两处仍注册）')
+  assert.equal(fallback.length, 6)
+  ok('没有 slots.inject 时退化为直接 register（三个面板各两处仍注册）')
 
   const hostile = new Proxy({}, {
     get() {
@@ -3376,6 +3386,12 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
   readyButton.props.onClick()
   assert.equal(opened, 1, '点「功能图」应切到功能图页')
   assert.ok(textOf(wsReady).includes('功能图 · 3 个单元'))
+  // v0.37.0（R-51 / 提案 0046）：界面示意图搬成左栏独立入口，工作台不再有二级页按钮。
+  assert.equal(
+    wsReady.some((node) => node.props !== undefined && node.props['data-vibe-open-sketches'] !== undefined),
+    false,
+    '工作台不再渲染「界面示意图」按钮（左栏已有 UI/UX 入口）',
+  )
   const wsEmpty = flatten(await settle(harness, () => harness.render(h(internals.WorkspacePanel, wsProps(null)))))
   const emptyButton = wsEmpty.find((node) => node.props !== undefined && node.props['data-vibe-open-modules'] === 'empty')
   assert.ok(emptyButton !== undefined)
@@ -3702,9 +3718,10 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     assert.equal(model.capabilityOfPage('tasks').id, 'tasks')
     assert.equal(model.capabilityOfPage('sketches').id, 'sketches')
     assert.equal(model.capabilityOfPage('nope'), null)
-    assert.deepEqual(caps.map((cap) => cap.panel), [model.PANEL_KEY, model.TASKS_PANEL_KEY, model.PANEL_KEY])
-    assert.deepEqual(model.capabilitiesForPanel(model.PANEL_KEY).map((cap) => cap.id), ['projects', 'sketches'])
+    assert.deepEqual(caps.map((cap) => cap.panel), [model.PANEL_KEY, model.TASKS_PANEL_KEY, model.SKETCHES_PANEL_KEY])
+    assert.deepEqual(model.capabilitiesForPanel(model.PANEL_KEY).map((cap) => cap.id), ['projects'])
     assert.deepEqual(model.capabilitiesForPanel(model.TASKS_PANEL_KEY).map((cap) => cap.id), ['tasks'])
+    assert.deepEqual(model.capabilitiesForPanel(model.SKETCHES_PANEL_KEY).map((cap) => cap.id), ['sketches'])
     assert.deepEqual(model.capabilitiesForPanel('nope'), [])
     ok('能力注册表：项目 / 任务 / 示意图按 order 排序，page → 能力归属 / panel 过滤正确')
 
@@ -3839,19 +3856,23 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
       }
       throw new Error('未预期的请求：' + url)
     }
-    // 工作台面板：projects + sketches 两个能力 → 渲染壳内能力导航（任务仍是独立面板）；没有任务卡。
+    // 工作台面板：v0.37.0（R-51）起只挂 projects（示意图搬成独立入口）→ 单能力面板不渲染壳内导航。
     const shell = createRuntime()
     const shellView = definition.factory(() => shell.runtime)
     const shellH = shell.runtime.createElement
     const shellRender = () => shell.render(shellH(shellView.__internals.StudioPanel))
     const shellNodes = flatten(await settle(shell, shellRender))
     const shellNav = shellNodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-cap'] === 'string')
-    assert.deepEqual(shellNav.map((node) => node.props['data-vibe-cap']), ['projects', 'sketches'])
-    assert.equal(shellNav[0].props['data-active'], 'true')
+    assert.deepEqual(shellNav.map((node) => node.props['data-vibe-cap']), [], '单能力面板不再渲染壳内能力导航')
     assert.equal(titleOf(shellNodes), 'Vibe Studio')
     assert.equal(shellNodes.some((node) => node.props !== undefined && node.props['data-vibe-task'] !== undefined), false)
     assert.equal(shellNodes.some((node) => node.props !== undefined && node.props['data-vibe-studio-tasks'] !== undefined), false)
-    ok('工作台面板挂 projects + sketches：渲染壳内能力导航（项目 / 示意图），不出现任务页 / 任务卡')
+    assert.equal(
+      shellNodes.some((node) => node.props !== undefined && node.props['data-vibe-open-sketches'] !== undefined),
+      false,
+      '工作台不再有「界面示意图」二级页按钮',
+    )
+    ok('工作台面板只挂 projects：不渲染壳内能力导航、不出现任务页 / 示意图入口（v0.37.0 / R-51）')
 
     // 加载态：任务面板首屏只渲染一次（不跑 effect），看到初始 loading。
     const loadingRuntime = tasksHarness()
@@ -5138,6 +5159,10 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
       setLeftTab: (tab) => actions.push(['setLeftTab', tab]),
       topMenu: '',
       setTopMenu: (name) => actions.push(['setTopMenu', name]),
+      pendingSwitch: null,
+      requestSwitch: (target) => { actions.push(['requestSwitch', target]); return false },
+      clearPendingSwitch: () => actions.push(['clearPendingSwitch']),
+      discardDraft: () => actions.push(['discardDraft']),
       layers: [],
       slotOverrides: {},
       issues: viewIssues,
@@ -5185,7 +5210,20 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
     }
     return { ...base, ...(overrides === undefined ? {} : overrides) }
   }
-  const panelOfEditor = (editor) => viewNodes(internals.SketchPanel({ editor, projectName: '演示项目', onBack: () => actions.push(['back']) }))
+  // 面板级项目上下文（v0.37.0 / R-51 / 提案 0046）：切换器两级、清单页先选项目。
+  const demoProjects = [
+    { path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示项目', stateLabel: '就绪' },
+    { path: '/tmp/vibe-projects/other', dirName: 'other', displayName: '另一个项目', stateLabel: '就绪' },
+  ]
+  const panelOfEditor = (editor, extra) => viewNodes(internals.SketchPanel({
+    editor,
+    projectName: '演示项目',
+    projectPath: '/tmp/vibe-projects/demo',
+    projects: demoProjects,
+    onSelectProject: (path) => actions.push(['selectProject', path]),
+    onRefreshProjects: () => actions.push(['refreshProjects']),
+    ...(extra === undefined ? {} : extra),
+  }))
 
   // 8.1 清单视图：标题 / 行 / 动作。
   const catalogNodes = panelOfEditor(fakeEditor({ document: null, activeScreen: null, selected: null, selection: null }))
@@ -5202,8 +5240,15 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
 
   const emptyCatalog = panelOfEditor(fakeEditor({ document: null, list: { status: 'ready', sketches: [], error: null }, activeScreen: null }))
   assert.ok(emptyCatalog.some((node) => node.props !== undefined && node.props['data-vibe-sk-empty'] !== undefined), '空清单要有空态')
-  const noProject = panelOfEditor(fakeEditor({ projectPath: '', document: null, activeScreen: null }))
-  assert.ok(noProject.some((node) => node.props !== undefined && node.props['data-vibe-sk-no-project'] !== undefined), '没选项目要有引导')
+  const noProject = panelOfEditor(fakeEditor({ projectPath: '', document: null, activeScreen: null }), { projectPath: '', projects: [] })
+  assert.ok(noProject.some((node) => node.props !== undefined && node.props['data-vibe-sk-no-project'] !== undefined), '没有可选项目时要有引导')
+  attrOf(noProject, 'data-vibe-sk-refresh-projects', '').props.onClick()
+  assert.deepEqual(actions.pop(), ['refreshProjects'], '空态「刷新项目清单」接到 onRefreshProjects')
+  const pickProject = panelOfEditor(fakeEditor({ projectPath: '', document: null, activeScreen: null }), { projectPath: '' })
+  const projectRows = attrsOf(pickProject, 'data-vibe-sk-project')
+  assert.deepEqual(projectRows.map((node) => node.props['data-vibe-sk-project']), ['/tmp/vibe-projects/demo', '/tmp/vibe-projects/other'], '没选项目时列出项目清单')
+  projectRows[1].props.onClick()
+  assert.deepEqual(actions.pop(), ['selectProject', '/tmp/vibe-projects/other'], '点项目行 = 切到那个项目')
   const brokenCatalog = panelOfEditor(fakeEditor({ document: null, list: { status: 'ready', sketches: [{ id: 'broken', title: '', screens: 0, updatedAt: '', digest: 'd0', invalid: true, invalidMessage: '坏 JSON' }], error: null }, activeScreen: null }))
   assert.ok(textOf(brokenCatalog).includes('无法解析') || textOf(brokenCatalog).includes('坏 JSON'), '坏文件行要标「无法解析」')
   const failedCatalog = panelOfEditor(fakeEditor({ document: null, activeScreen: null, list: { status: 'error', sketches: [], error: { message: '读取失败：host 不可达', code: 'NETWORK' } } }))
@@ -5259,7 +5304,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(switcherText.includes(String(viewDoc.screens.length) + ' 屏'), '切换器副标题要有屏数')
   assert.equal(switcher.props['aria-expanded'], 'false', '下拉收起时 aria-expanded=false')
   switcher.props.onClick()
-  assert.deepEqual(actions.pop(), ['setTopMenu', 'sketch'], '点切换器要开草图下拉')
+  assert.deepEqual(actions.splice(-2), [['setTopMenu', 'sketch'], ['reloadList']], '点切换器要开下拉并重读清单（AI 刚写的文件立刻可见）')
   for (const attr of ['data-vibe-sk-copy-location', 'data-vibe-sk-save', 'data-vibe-sk-mode-toggle', 'data-vibe-sk-more']) {
     assert.ok(attrOf(editorNodes, attr, '') !== undefined, '顶栏四个动作要有 ' + attr)
   }
@@ -5303,11 +5348,48 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   const otherRow = attrOf(twoNodes, 'data-vibe-sk-menu-item', 'sketch:other-sketch')
   assert.ok(otherRow !== undefined, '同项目其他草图要出现在下拉里')
   otherRow.props.onClick()
-  assert.deepEqual(actions.pop(), ['openSketch', 'other-sketch'], '点别的草图直接换过去（不用退清单）')
+  assert.deepEqual(actions.splice(-4), [
+    ['discardDraft'],
+    ['clearPendingSwitch'],
+    ['setTopMenu', ''],
+    ['openSketch', 'other-sketch'],
+  ], '点别的草图直接换过去（不用退清单；先清草稿缓存与确认态）')
   attrOf(twoNodes, 'data-vibe-sk-menu-item', 'new').props.onClick()
-  assert.deepEqual(actions.pop(), ['newSketch'])
+  assert.deepEqual(actions.splice(-2), [['setTopMenu', ''], ['newSketch']])
   attrOf(twoNodes, 'data-vibe-sk-menu-item', 'catalog').props.onClick()
-  assert.deepEqual(actions.pop(), ['closeSketch'], '「全部示意图」= 原来的「← 清单」')
+  assert.deepEqual(actions.splice(-2), [['setTopMenu', ''], ['closeSketch']], '「全部示意图」= 原来的「← 清单」')
+
+  // 8.2b 切换器两级（R-51）：项目区 + 本项目草图区；换项目走装配层的 onSelectProject。
+  const projectItem = attrOf(twoNodes, 'data-vibe-sk-menu-item', 'project:/tmp/vibe-projects/other')
+  assert.ok(projectItem !== undefined, '下拉上半要列出其他项目')
+  assert.equal(attrOf(twoNodes, 'data-vibe-sk-menu-item', 'project:/tmp/vibe-projects/demo').props['data-active'], 'true', '当前项目标「当前」')
+  projectItem.props.onClick()
+  assert.equal(actions[actions.length - 1][0], 'selectProject', '点其他项目 = 交给装配层切项目')
+  assert.equal(actions[actions.length - 1][1], '/tmp/vibe-projects/other')
+  actions.length = 0
+  // 未保存时：先 requestSwitch，进入确认态后不直接换
+  const blockedEditor = fakeEditor({ topMenu: 'sketch', dirty: true, list: twoList, requestSwitch: (target) => { actions.push(['requestSwitch', target]); return true } })
+  const blockedNodes = panelOfEditor(blockedEditor)
+  attrOf(blockedNodes, 'data-vibe-sk-menu-item', 'sketch:other-sketch').props.onClick()
+  assert.deepEqual(actions, [['requestSwitch', { kind: 'sketch', id: 'other-sketch' }]], '有未保存修改时只进确认态，不直接切')
+  // 确认态渲染：取消 / 仍然切换
+  const confirmEditor = fakeEditor({ topMenu: 'sketch', dirty: true, list: twoList, pendingSwitch: { kind: 'sketch', id: 'other-sketch' } })
+  const confirmNodes = panelOfEditor(confirmEditor)
+  assert.ok(attrOf(confirmNodes, 'data-vibe-sk-switch-confirm', '') !== undefined, '确认态要渲染就地确认块')
+  attrOf(confirmNodes, 'data-vibe-sk-switch-cancel', '').props.onClick()
+  assert.deepEqual(actions.pop(), ['clearPendingSwitch'], '取消 = 清掉确认态')
+  attrOf(confirmNodes, 'data-vibe-sk-switch-accept', '').props.onClick()
+  assert.deepEqual(actions.splice(-4), [
+    ['discardDraft'],
+    ['clearPendingSwitch'],
+    ['setTopMenu', ''],
+    ['openSketch', 'other-sketch'],
+  ], '仍然切换 = 丢草稿缓存 + 换过去')
+  // 切项目确认态文案
+  const confirmProjectNodes = panelOfEditor(fakeEditor({ topMenu: 'sketch', dirty: true, list: twoList, pendingSwitch: { kind: 'project', id: '/tmp/vibe-projects/other' } }))
+  assert.ok(textOf(confirmProjectNodes).includes('换项目会丢掉'), '切项目的确认文案要说清换项目')
+  attrOf(confirmProjectNodes, 'data-vibe-sk-switch-accept', '').props.onClick()
+  assert.equal(actions[actions.length - 1][0], 'selectProject', '确认后切项目交给装配层')
   // 「⋯」菜单：六个低频动作 + 禁用态跟 canUndo / canRedo 走
   const moreNodes = panelOfEditor(fakeEditor({ topMenu: 'more' }))
   assert.ok(attrOf(moreNodes, 'data-vibe-sk-menu', 'more') !== undefined, 'topMenu=more 时渲染「⋯」菜单')
@@ -5675,6 +5757,134 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(attrOf(navSelected, 'data-vibe-sk-field', 'action-into-0') !== undefined, 'switch 动作要有 into 下拉')
   assert.deepEqual(internals.sketchSlotIdsInScreen(viewDoc.screens[0]), ['slot-main'], 'into 候选 = 本画面的插槽')
   ok('插槽检查器：screen 下拉 + 只出插槽该有的字段；switch 动作出 into 下拉（候选为本画面插槽）')
+
+  // 8.4 编辑会话：切换确认与未保存草稿恢复（v0.37.0 / R-51 / 提案 0046）
+  {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = async (url) => {
+      if (url.startsWith('/dsh-vibe-studio/sketches/item')) {
+        return { json: async () => ({ ok: true, value: { document: viewDoc, digest: 'd1', updatedAt: '' } }) }
+      }
+      if (url.startsWith('/dsh-vibe-studio/sketches')) {
+        return { json: async () => ({ ok: true, value: { sketches: [{ id: 'view-sketch', title: '视图例子', screens: 3, updatedAt: '', digest: 'd1', invalid: false }] } }) }
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h2 = harness.runtime.createElement
+    const internals2 = view.__internals
+    let latest = null
+    let projectPath = '/tmp/vibe-projects/demo'
+    const Holder = () => {
+      latest = internals2.useSketchEditor({ projectPath })
+      return null
+    }
+    const paint = async () => { await settle(harness, () => harness.render(h2(Holder))) }
+
+    await paint()
+    await latest.openSketch('view-sketch')
+    await paint()
+    assert.equal(latest.document.name, viewDoc.name)
+    assert.equal(latest.dirty, false, '刚打开不脏')
+
+    latest.setMeta({ title: '改过的标题' })
+    await paint()
+    assert.equal(latest.dirty, true, '改过之后标脏')
+    assert.equal(latest.requestSwitch({ kind: 'sketch', id: 'other-sketch' }), true, '有未保存修改时切换要先确认')
+    await paint()
+    assert.deepEqual(latest.pendingSwitch, { kind: 'sketch', id: 'other-sketch' })
+    latest.clearPendingSwitch()
+    await paint()
+    assert.equal(latest.pendingSwitch, null, '取消确认 = 清掉待切换态')
+    assert.equal(latest.requestSwitch({ kind: 'nope', id: '' }), false, '非法目标不拦（走直切）')
+
+    // 草稿缓存：同一项目同一份再打开 → 恢复草稿、标脏、给提示
+    internals2.writeSketchDraft('/tmp/vibe-projects/demo', 'view-sketch', {
+      doc: latest.document,
+      screenId: latest.screenId,
+      selection: null,
+      mode: 'edit',
+      leftTab: 'screens',
+    })
+    latest.closeSketch()
+    await paint()
+    await latest.openSketch('view-sketch')
+    await paint()
+    assert.equal(latest.document.title, '改过的标题', '再次打开同一份要恢复未保存草稿')
+    assert.equal(latest.dirty, true, '恢复的草稿要标脏')
+    assert.ok(latest.notice.includes('已恢复未保存的草稿'), '恢复草稿要给一句提示')
+    internals2.dropSketchDraft('/tmp/vibe-projects/demo', 'view-sketch')
+    assert.equal(internals2.readSketchDraft('/tmp/vibe-projects/demo', 'view-sketch'), null, '放弃草稿 = 清缓存')
+
+    // 换项目：清掉上一项目的文档与会话（新项目的清单由 hook 重读）
+    projectPath = '/tmp/vibe-projects/other'
+    await paint()
+    assert.equal(latest.document, null, '换项目要清掉上一项目的文档')
+    assert.equal(latest.item.status, 'closed')
+    globalThis.fetch = originalFetch
+    ok('编辑会话：未保存切换二次确认 / 草稿跨面板恢复 / 换项目清会话（v0.37.0 / R-51）')
+  }
+
+  // 8.5 面板装配（v0.37.0 / R-51 / 提案 0046）：默认最近项目 + 记住上次草图 + 打开切换器重读清单
+  {
+    const originalFetch = globalThis.fetch
+    const calls = []
+    globalThis.fetch = async (url) => {
+      calls.push(url)
+      if (url === '/dsh-vibe-studio/projects') {
+        return { json: async () => ({ ok: true, value: {
+          parent: '/tmp/vibe-projects',
+          projects: [
+            { id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示项目', state: 'ready' },
+            { id: 'other', path: '/tmp/vibe-projects/other', dirName: 'other', displayName: '另一个项目', state: 'ready', recent: true },
+          ],
+          candidates: [], templates: [], skills: [], warnings: [],
+        } }) }
+      }
+      if (url.startsWith('/dsh-vibe-studio/sketches/item')) {
+        return { json: async () => ({ ok: true, value: { document: viewDoc, digest: 'd1', updatedAt: '' } }) }
+      }
+      if (url.startsWith('/dsh-vibe-studio/sketches')) {
+        return { json: async () => ({ ok: true, value: { sketches: [{ id: 'view-sketch', title: '视图例子', screens: 3, updatedAt: '', digest: 'd1', invalid: false }] } }) }
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h2 = harness.runtime.createElement
+    const internals2 = view.__internals
+    const renderFn = () => harness.render(h2(internals2.SketchesPanel))
+    const paint = async () => { const tree = await settle(harness, renderFn); return flatten(tree) }
+
+    let nodes = await paint()
+    assert.equal(internals2.sketchPanelMemory.projectPath, '/tmp/vibe-projects/other', '首次进入落到最近项目（recent 优先）')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-sketches-panel'] !== undefined), '第三对座位的主面板渲染示意图页壳')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-list-id'] === 'view-sketch'), '默认项目要读到清单')
+
+    // 清单 → 编辑器：记住「上次打开的那份」
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-sk-list-id'] === 'view-sketch').props.onClick()
+    nodes = await paint()
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-view'] === 'editor'), '点清单行进入编辑器')
+    assert.equal(internals2.sketchPanelMemory.lastSketch['/tmp/vibe-projects/other'], 'view-sketch', '记住上次打开的草图')
+
+    // 打开切换器 = 重读清单（AI 刚写的文件立刻可见）
+    const listCallsOf = () => calls.filter((url) => url.startsWith('/dsh-vibe-studio/sketches?')).length
+    const before = listCallsOf()
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-sk-switcher'] !== undefined).props.onClick()
+    nodes = await paint()
+    assert.ok(listCallsOf() > before, '打开切换器要重读清单')
+
+    // 换项目：下拉里的项目行 → 装配层切项目并记住
+    const projectRow = nodes.find((node) => node.props !== undefined && node.props['data-vibe-sk-menu-item'] === 'project:/tmp/vibe-projects/demo')
+    assert.ok(projectRow !== undefined, '下拉里要能直接换项目')
+    projectRow.props.onClick()
+    nodes = await paint()
+    assert.equal(internals2.sketchPanelMemory.projectPath, '/tmp/vibe-projects/demo', '切项目后记住新项目')
+
+    globalThis.fetch = originalFetch
+    ok('示意图面板装配：默认最近项目 / 记住上次草图 / 打开切换器重读清单 / 下拉换项目（v0.37.0 / R-51）')
+  }
 }
 
 console.log('')

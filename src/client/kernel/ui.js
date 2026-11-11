@@ -80,6 +80,35 @@ function TasksPanelIcon(props) {
   )
 }
 
+/**
+ * 左栏「UI/UX」入口图标（v0.37.0 / R-51 / 提案 0046）：画框 + 三个图元笔触（示意图 / 画布语义）。
+ * 与 PanelIcon / TasksPanelIcon 同尺寸 / 同笔触（固定 1，选中态不加粗），只用 currentColor。
+ */
+function SketchesPanelIcon(props) {
+  const size = typeof props.size === 'number' && props.size > 0 ? props.size : 18
+  const active = props.active === true
+  return h('svg', {
+    'data-vibe-studio-sketches-icon': '',
+    'data-active': active ? 'true' : 'false',
+    width: size,
+    height: size,
+    viewBox: '0 0 16 16',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  },
+    h('rect', { x: 2, y: 2.4, width: 12, height: 11.2, rx: 1.6 }),
+    h('path', { d: 'M4.4 5.6h3.2' }),
+    h('path', { d: 'M4.4 8h5.6' }),
+    h('rect', { x: 4.4, y: 10.2, width: 3.2, height: 2.2, rx: 0.6, opacity: 0.65 }),
+    h('rect', { x: 9.2, y: 10.2, width: 2.4, height: 2.2, rx: 0.6, opacity: 0.65 }),
+  )
+}
+
 /** 小图标：加号 / 刷新 / 文件夹 / 齿轮 / 功能图 / 收起展开（与 DSH 工具栏按钮同一笔触，避免引图标包）。 */
 function Icon(props) {
   const name = asString(props.name)

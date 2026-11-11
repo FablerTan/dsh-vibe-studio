@@ -3,17 +3,25 @@
  *
  * 只放「页面 / 路由 / 存储约定 / 交互阈值」这类取值，不放规则：
  * 契约词表与校验在 model/sketch-contract.js（唯一实现源），布局投影在 model/projection.js。
- * 本能力是 D38 的**功能级**入口：panel = 工作台面板（vibe-studio），不占左栏座位。
+ * v0.37.0（R-51 / 提案 0046）起本能力是 D38 的**模式级**入口：panel = 独立左栏面板
+ * （`SKETCHES_PANEL_KEY` / 入口「UI/UX」），有自己的数据与工作流，不再挂在工作台二级页。
  */
 
 /** 能力 id（与 host 能力 id / 路由前缀同名）。 */
 const SKETCHES_CAPABILITY_ID = 'sketches'
 
-/** 能力导航文案（工作台壳内导航）。 */
+/** 能力导航文案（单能力面板不渲染壳内导航；保留给能力注册表与探针）。 */
 const SKETCHES_LABEL = '示意图'
 
-/** 工作台二级页 id（项目工作台 → 界面示意图；也是能力 home）。 */
+/** 能力 home 页 id（示意图面板唯一页面：清单 ↔ 编辑 ↔ 预览）。 */
 const PAGE_SKETCHES = 'sketches'
+
+/**
+ * 切草稿 / 切项目前的二次确认目标种类（v0.37.0 / R-51 / 提案 0046）：
+ * 有未保存修改时先问一句，确认后才丢草稿；同在编辑会话里（`pendingSwitch`）。
+ */
+const SKETCH_SWITCH_KIND_SKETCH = 'sketch'
+const SKETCH_SWITCH_KIND_PROJECT = 'project'
 
 /** canonical 路由（相对 <base>/sketches）：读面两条 + 写面一条。 */
 const SKETCH_API_SUFFIX = {

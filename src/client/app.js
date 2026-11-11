@@ -1,8 +1,8 @@
 /**
  * dsh-vibe-studio — client 组合根（装配层）
  *
- * 只做四件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目工作台 ↔ 任务看板）、
- * 壳内能力导航（v0.16.0，来自 kernel 能力注册表）、座位注册、契约导出；
+ * 只做四件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目工作台 ↔ 任务看板 ↔ 示意图清单 / 编辑器）、
+ * 壳内能力导航（v0.16.0，来自 kernel 能力注册表）、座位注册（v0.37.0 起工作台 / 任务 / UI/UX 三块面板）、契约导出；
  * 另外给面板套一层外壳（`.vibe-shell`），在**面板内容区左下角**挂「设置」占位按钮（v0.14.0）。
  * 业务逻辑在 model/（纯函数）、viewmodel/（hooks）、view/（组件），本文件不写业务规则
  * （structure.md §3「组合根」一行）。
@@ -16,16 +16,6 @@ function projectLabelOf(plan) {
   if (plan === null || plan === undefined) return '项目'
   const name = asString(plan.displayName) !== '' ? asString(plan.displayName) : asString(plan.id)
   return name === '' ? '项目' : name
-}
-
-/** 工作台详情里的项目展示名（界面示意图页标题用；缺 manifest 时退回目录名）。 */
-function projectNameOfDetail(detail) {
-  if (detail === null || detail === undefined) return ''
-  const manifest = detail.manifest
-  const fromManifest = manifest === null || manifest === undefined
-    ? ''
-    : (asString(manifest.displayName) !== '' ? asString(manifest.displayName) : asString(manifest.id))
-  return fromManifest !== '' ? fromManifest : asString(detail.dirName)
 }
 
 /**
@@ -104,9 +94,6 @@ function StudioPanel() {
       : projectDetail.state.detail.mcp ?? null,
     onSaved: () => projectDetail.reload(),
   })
-  // R-37（v0.29.0）：界面示意图编辑会话（D38 功能级，工作台二级页）。
-  // 清单随项目切换自动重读（只读路由 /sketches）；编辑器自己的状态在 hook 内，页壳只渲染。
-  const sketches = useSketchEditor({ projectPath: detailPath })
   const data = dashboard.state.data
   const configuredParent = data === null || data.parent === null ? '' : data.parent
   const reload = dashboard.reload
@@ -164,13 +151,6 @@ function StudioPanel() {
   const goModules = useCallback(() => {
     setPage(PAGE_MODULES)
   }, [])
-  // R-37（v0.29.0）：工作台 →「界面示意图」页（进入时重读清单，拿到 AI / 别处刚写的文件）。
-  const goSketches = useCallback(() => {
-    setHomeNotice('')
-    setPage(PAGE_SKETCHES)
-    sketches.reloadList()
-  }, [sketches.reloadList])
-
   // 工作台「去纳管子页补齐 / 补齐技能」：只预填路径（与技能）并切页，真正的预览 / 写盘仍由纳管子页承担（INV-5）。
   const goAdoptFor = useCallback((path, skillIds) => {
     const target = asString(path)
@@ -252,11 +232,6 @@ function StudioPanel() {
     onAdoptFor: goAdoptFor,
     onBackWorkspace: backToWorkspace,
     onModules: goModules,
-    // R-37（v0.29.0）：界面示意图二级页（编辑会话 + 工作台入口计数）。
-    onSketches: goSketches,
-    sketches,
-    sketchesCount: Array.isArray(sketches.list.sketches) ? sketches.list.sketches.length : 0,
-    sketchesProjectName: projectNameOfDetail(projectDetail.state.detail),
     onCreateTodo: createTodo,
     // v0.28.0（R-36）：待办行内动作（编辑 / 转就绪）。
     onReadTodo: readTodo,
@@ -293,6 +268,92 @@ function TasksPanel() {
     tasks: { openSession: openSessionNow },
   }
   return h(PanelShell, { settings: false }, renderPage(PAGE_TASKS, pageProps))
+}
+
+/**
+ * 示意图面板记忆（v0.37.0 / R-51 / 提案 0046）：模块级、只在 GUI 会话内有效，不落浏览器存储。
+ * 面板之间切换会重挂组件（提案 0021 §4.1），记忆放在模块里才能「切走再回来还是同一个项目 / 同一份草图」。
+ * 项目上下文归面板自己（路径 B）：不与工作台互相联动，两处各记各的。
+ */
+const sketchPanelMemory = { projectPath: '', lastSketch: Object.create(null) }
+
+/** 取项目展示名（清单里没有时退回路径尾段；空路径返回空串）。 */
+function sketchProjectNameOf(projects, projectPath) {
+  const target = asString(projectPath)
+  if (target === '') return ''
+  for (const project of Array.isArray(projects) ? projects : []) {
+    if (asString(project.path) === target) {
+      const displayName = asString(project.displayName)
+      return displayName !== '' ? displayName : asString(project.dirName)
+    }
+  }
+  const parts = target.split('/').filter((part) => part !== '')
+  return parts.length > 0 ? parts[parts.length - 1] : target
+}
+
+/**
+ * 示意图面板（v0.37.0 / R-51）：第三对座位的 main 面板，壳内只有「清单 ↔ 编辑器」两态。
+ *
+ * 只做接线：项目清单复用 `useDashboard()`（只读 GET /projects，能力之间零 import），
+ * 编辑会话复用 `useSketchEditor({ projectPath })`；项目与上次草图记在模块级内存里，
+ * 没记住时落到最近项目 / 清单第一个。真正的读写仍由 sketches 能力的 ViewModel / HTTP 承担。
+ */
+function SketchesPanel() {
+  const dashboard = useDashboard()
+  const data = dashboard.state.data
+  const projects = data === null || data.projects === undefined ? [] : data.projects
+  const [projectPath, setProjectPath] = useState(() => asString(sketchPanelMemory.projectPath))
+  const editor = useSketchEditor({ projectPath })
+
+  // 首次进入 / 还没记住项目：落到最近创建 / 纳管的项目（与主页卡片同口径），其次清单第一个。
+  useEffect(() => {
+    if (projectPath !== '' || projects.length === 0) return
+    const fallback = projects.find((project) => project.recent === true) || projects[0]
+    const target = fallback === undefined || fallback === null ? '' : asString(fallback.path)
+    if (target === '') return
+    sketchPanelMemory.projectPath = target
+    setProjectPath(target)
+  }, [projectPath, projects])
+
+  // 记住当前项目与最近打开的那份草图（跨面板重挂 / 换项目后自动回到同一份）。
+  useEffect(() => {
+    if (projectPath !== '') sketchPanelMemory.projectPath = projectPath
+  }, [projectPath])
+  useEffect(() => {
+    const item = editor.item
+    if (projectPath === '' || item === null || item === undefined) return
+    if (item.status !== 'ready' || asString(item.id) === '') return
+    sketchPanelMemory.lastSketch[projectPath] = asString(item.id)
+  }, [editor.item, projectPath])
+
+  // 自动打开「这个项目上次看的那份」：每个项目每次挂载只尝试一次；用户主动回清单不会被打断。
+  const autoOpenedRef = useRef('')
+  useEffect(() => {
+    if (projectPath === '' || editor.list.status !== 'ready') return
+    if (editor.document !== null) return
+    if (autoOpenedRef.current === projectPath) return
+    autoOpenedRef.current = projectPath
+    const last = asString(sketchPanelMemory.lastSketch[projectPath])
+    if (last === '') return
+    const exists = (Array.isArray(editor.list.sketches) ? editor.list.sketches : []).some((entry) => asString(entry.id) === last)
+    if (exists) editor.openSketch(last)
+  }, [projectPath, editor.list, editor.document, editor.openSketch])
+
+  const onSelectProject = useCallback((path) => {
+    const target = asString(path)
+    if (target === '' || target === projectPath) return
+    setProjectPath(target)
+  }, [projectPath])
+
+  const pageProps = {
+    sketches: editor,
+    sketchesProjectName: sketchProjectNameOf(projects, projectPath),
+    projectPath,
+    projects,
+    onSelectProject,
+    onRefreshProjects: dashboard.reload,
+  }
+  return h(PanelShell, { settings: false }, renderPage(PAGE_SKETCHES, pageProps))
 }
 
 function warnOf(ctx, ...parts) {
@@ -433,13 +494,15 @@ function registerSeat(slots, seat) {
 }
 
 /**
- * 注册工作台与任务两个面板（v0.18.0 / R-27）：逐对降级——某个面板注册失败只 warn，
- * 不影响另一个面板（INV-3：永不 crash boot）。设置占位在面板外壳里，不占左栏座位。
+ * 注册三个面板（v0.18.0 / R-27 起工作台 / 任务；v0.37.0 / R-51 起加「UI/UX」）：
+ * 逐对降级——某个面板注册失败只 warn，不影响其他面板（INV-3：永不 crash boot）。
+ * 设置占位在面板外壳里，不占左栏座位。
  */
 function registerPanel(slots, ctx) {
   const seats = [
     { key: PANEL_KEY, order: PANEL_ORDER, label: panelLabel, component: StudioPanel, icon: PanelIcon },
     { key: TASKS_PANEL_KEY, order: TASKS_PANEL_ORDER, label: tasksPanelLabel, component: TasksPanel, icon: TasksPanelIcon },
+    { key: SKETCHES_PANEL_KEY, order: SKETCHES_PANEL_ORDER, label: sketchesPanelLabel, component: SketchesPanel, icon: SketchesPanelIcon },
   ]
   for (const seat of seats) {
     try {
@@ -480,10 +543,17 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     PANEL_ORDER,
     TASKS_PANEL_KEY,
     TASKS_PANEL_ORDER,
+    SKETCHES_PANEL_KEY,
+    SKETCHES_PANEL_ORDER,
     tasksPanelLabel,
+    sketchesPanelLabel,
     capabilitiesForPanel,
     TasksPanel,
     TasksPanelIcon,
+    SketchesPanel,
+    SketchesPanelIcon,
+    sketchPanelMemory,
+    sketchProjectNameOf,
     PanelShell,
     ROUTE_BASE,
     CONFIG_NAMESPACE,
@@ -771,6 +841,10 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     fetchSketchItem,
     saveSketch,
     useSketchEditor,
+    // 未保存草稿缓存（R-51 / 提案 0046）：探针用（不落盘，只在内存）
+    readSketchDraft,
+    writeSketchDraft,
+    dropSketchDraft,
     SketchPanel,
     SketchCanvas,
     SketchPalette,

@@ -617,14 +617,8 @@ function WorkspacePanel(props) {
           onClick: props.onModules,
           'data-vibe-open-modules': modules === null ? 'empty' : 'ready',
         }, h(Icon, { name: 'graph' }), modulesSummary === '' ? '功能图（未登记）' : '功能图 · ' + modulesSummary),
-        // R-37（v0.29.0）：工作台 →「界面示意图」二级页（D38 功能级；不占左栏座位）。
-        // 计数由组合根用 sketches 能力的 list 读面算好传进来；缺注入时按钮不出现（降级，不报错）。
-        typeof props.onSketches !== 'function' ? null : h('button', {
-          type: 'button',
-          className: buttonClass('secondary'),
-          onClick: props.onSketches,
-          'data-vibe-open-sketches': props.sketchesCount > 0 ? String(props.sketchesCount) : 'empty',
-        }, h(Icon, { name: 'image' }), props.sketchesCount > 0 ? '界面示意图 · ' + String(props.sketchesCount) + ' 份' : '界面示意图（未登记）'),
+        // v0.37.0（R-51 / 提案 0046）：界面示意图搬成左栏独立入口「UI/UX」，工作台不再有二级页按钮
+        // （面板之间没有跳转服务，留着就是死入口）。
       ),
       // v0.24.1：上排两栏 = 左「项目状态」+ 右「待办」；插件事实整块移入「设置」页。
       h('div', { className: 'vibe-workspace-grid', 'data-vibe-workspace-panel': 'overview' },

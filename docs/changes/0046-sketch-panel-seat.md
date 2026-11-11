@@ -1,5 +1,5 @@
 ---
-status: approved        # draft | approved | done | rejected
+status: done            # draft | approved | done | rejected
 created: 2026-11-11
 approved: 2026-11-11     # 用户选路径 B + 三项默认值（入口「UI/UX」并移除工作台旧按钮 / 未保存二次确认 + 跨面板恢复 / 同步更新设计草图）
 scope: src/client/kernel, src/client/app.js, src/client/capabilities/{projects,sketches}/**, scripts/probe-client.mjs, .vibe-studio/sketch/sketch-1.json, docs
@@ -161,9 +161,38 @@ issue: 界面示意图编辑器藏在「工作台 → 项目工作台 → 界面
 - [x] **入口文案与旧入口**：「UI/UX」；移除项目工作台里的「界面示意图 · N 份」按钮
 - [x] **未保存草稿**：切换前二次确认 + 跨面板恢复编辑会话（不写盘）
 - [x] **设计草图**：同步更新 `sketch-1.json`（新增 `dsh-sidebar` 入口屏 + `sketch-menu` 项目区）
-- [ ] 开始实施（等用户说「开始实现」；本轮只写文档，未动 `src/`）
-- [ ] **版本号**：v0.37.0（默认）
+- [x] 开始实施（2026-11-11 用户「开始实现」）
+- [x] **版本号**：v0.37.0
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+2026-11-11 实施 **v0.37.0**（路径 B + 三项默认值）：
+
+- **座位与能力归属**：`kernel/constants.js` 加 `SKETCHES_PANEL_KEY = 'vibe-studio-ux'` / `SKETCHES_PANEL_ORDER = 32` /
+  `sketchesPanelLabel()` → 「UI/UX」；`kernel/ui.js` 加 `SketchesPanelIcon`（画框 + 图元笔触，`currentColor`）；
+  `sketches/pages.js` 的 `panel` 改指新 key（D38 功能级 → 模式级）；`app.js` 的 `registerPanel` 注册第三对座位（逐对 try/catch）。
+- **面板装配**：`app.js` 新增模块级 `sketchPanelMemory = { projectPath, lastSketch }` 与 `SketchesPanel`——
+  复用 `useDashboard()` 取项目清单、`useSketchEditor({ projectPath })` 取编辑会话；首次落到「最近」项目 / 清单第一个，
+  清单 ready 后自动打开 `lastSketch`（每个项目每次挂载只尝试一次，主动回清单不被打断）；`onSelectProject` 切项目。
+  `StudioPanel` 删掉 `useSketchEditor` / `goSketches` / `onSketches` / `sketchesCount` / `sketchesProjectName` 接线，
+  项目工作台的「界面示意图 · N 份」按钮移除（测试断言工作台不再出现该按钮）。
+- **两级选中器**：`sketch-panel.js` 抽出 `sketchSwitcherVNode`（顶栏与清单页头共用）+ `sketchSwitcherMenuVNode`
+  （上半「项目」、下半「本项目 · 示意图」、底部新建 / 回清单）；点开即 `reloadList()`；清单页在未选项目时给项目列表
+  （`data-vibe-sk-project`）与「刷新项目清单」。
+- **未保存保护**：`use-sketch-editor` 加 `pendingSwitch` / `requestSwitch` / `clearPendingSwitch` / `discardDraft`，
+  切换前有改动就出就地确认块（取消 / 仍然切换）；新增模块级未保存草稿缓存（按 `项目 + 草稿 id`），
+  卸载时暂存、`openDocument` 命中时恢复并标脏（撤销栈重置 + 提示），保存成功 / 明确放弃即清掉；
+  换项目时清上一项目的文档与会话（独立 `projectSwitchRef` 检测，避免 render 期写 ref 导致 effect 看不到变化）。
+  `sketch-canvas.js` 的 `SKETCH_EDITOR_ACTIONS` / `sketchSafeEditor` 同步新动作与 `pendingSwitch` 归一化。
+- **样式**：`theme.js` 加确认块、项目选择列表、下拉分区标题 / 项目行样式（全部消费 `--dsw-*` 令牌并带 fallback）。
+- **文档**：README（版本历史 / 用法 / 结构 / 入口说明）、AGENTS、mainline D40（功能级 → 模式级，记日期与理由）、
+  structure、capability-architecture、product-vision、sketches.md（入口与选中器）、roadmap R-51、changes 索引；
+  设计草图 `sketch-1.json` 已在上一轮同步（`dsh-sidebar` 入口屏 + 两级下拉）。
+- **探针**：座位断言扩到三对（key/id 相等、order 30/31/32、label、图标）、能力 `panel` 数组、
+  `SketchesPanel` 装配（默认最近项目 / 记住上次草图 / 打开切换器重读清单 / 下拉换项目）、
+  `useSketchEditor` 的切换确认 / 草稿恢复 / 换项目清会话、工作台无 `data-vibe-open-sketches`；
+  台账 `ui-components` / `client-api` / `client-composition-root` / `projects-client-views` /
+  `sketches-client-pages` / `sketch-editor-session` / `sketch-editor-views` bump `updatedIn`。
+- **偏差**：无。已实现路径 B（项目独立记忆，不与工作台联动）。
+- **遗留（记候选，不占号）**：项目与上次草图只记在 GUI 会话内存（刷新页面回默认项目）；
+  撤销栈不跨面板恢复（恢复草稿后重置）；`⋯` 菜单未加键盘方向键导航。
