@@ -23,7 +23,7 @@
   均已落地并经实机验收；当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
 - **刚完成**：文档结构重整（需求池滚动窗口 + 混合文件瘦身 + 只追加档案外移 + 文档体量棘轮，
   [提案 0051](changes/0051-doc-structure.md) / [0052](changes/0052-archive-split.md)；「必读集合」相对 v0.39.0 −59%）。
-- **下一步**：迁移路线批次 3（`sketches` 的纯体量拆分，见 [structure.md](structure.md) §7）；
+- **下一步**：`use-sketch-editor` / `sketch-contract` 是否继续拆（先诊断再决定）；
   `R-32`（forge 接入）等你选路。
 
 ## 2. 最近需求（滚动窗口：最近六项已完成）
@@ -33,12 +33,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
+| R-57 | `sketches` 的 View 按职责拆分（结构迁移批次 3） | ✅ v0.42.0 · [0053](changes/0053-sketches-view-split.md) |
 | R-56 | 档案外移：版本历史 → `docs/changelog.md`、决策表 → `docs/decisions.md` | ✅ v0.41.0 · [0052](changes/0052-archive-split.md) |
 | R-55 | 文档结构重整：需求池移档 + 混合文件瘦身 + 文档体量棘轮 | ✅ v0.40.0 · [0051](changes/0051-doc-structure.md) |
 | R-54 | 解耦两个热点（kernel 词表外置 + 组合根业务下沉） | ✅ v0.39.0 · [0050](changes/0050-decoupling.md) |
 | R-53 | 项目诊断技能 `project-diagnose`（只读体检 + 计分总评） | ✅ v0.38.0 · [0048](changes/0048-project-diagnose-skill.md) |
 | R-52 | macOS 桌面端窗口顶带避让（主面板顶部不压原生按钮） | ✅ v0.37.1 · [0047](changes/0047-window-top-clearance.md) |
-| R-51 | 示意图独立左栏入口「UI/UX」+ 面板级选中器 | ✅ v0.37.0 · [0046](changes/0046-sketch-panel-seat.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
