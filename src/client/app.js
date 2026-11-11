@@ -596,6 +596,8 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     listCapabilities,
     capabilityOfPage,
     registerStyleBlock,
+    // kernel 基础样式块原文（v0.37.1 / R-52：探针据此断言「桌面端顶带避让」规则）。
+    BASE_STYLES,
     buttonClass,
     Badge,
     Icon,

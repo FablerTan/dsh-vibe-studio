@@ -5887,6 +5887,25 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
     globalThis.fetch = originalFetch
     ok('示意图面板装配：默认最近项目 / 记住上次草图 / 打开切换器重读清单 / 下拉换项目（v0.37.0 / R-51）')
   }
+
+  // 8.6 桌面端窗口顶带避让（v0.37.1 / R-52）：macOS 桌面主面板顶部让出 DSH 发布的窗口顶带。
+  //     左栏收起时红绿灯与「重新打开 / 新建会话」原生按钮就在这条带里，标题行不能压上去。
+  {
+    const baseStyles = typeof internals.BASE_STYLES === 'string' ? internals.BASE_STYLES : ''
+    assert.ok(baseStyles.length > 0, 'kernel 基础样式块必须经 BASE_STYLES 暴露给探针')
+    const shellRule = /html\[data-platform='darwin'\]\s+\.vibe-shell\s*\{([^}]*)\}/.exec(baseStyles)
+    assert.ok(shellRule !== null, 'macOS 桌面端要有 .vibe-shell 的顶带规则（html[data-platform=\'darwin\'] 限定）')
+    assert.ok(/padding-top:\s*var\(--dsh-frame-top-clearance,\s*0px\)/.test(shellRule[1]), '顶带高度取宿主发布的 --dsh-frame-top-clearance，且带 0px fallback（Web / 探针不变）')
+    assert.ok(/box-sizing:\s*border-box/.test(shellRule[1]), '顶带算进外壳高度（border-box），面板不会溢出窗口')
+    assert.ok(/padding-top:\s*\d+px/.test(shellRule[1]) === false, '顶带高度跟宿主变量走，不写死像素（宿主改值时不漂移）')
+    const shellTree = flatten(internals.PanelShell({
+      settings: false,
+      children: REACT.createElement('div', { className: 'vibe-page' }, '内容'),
+    }))
+    const shellRoot = shellTree.find((node) => node.props !== undefined && typeof node.props.className === 'string' && node.props.className.split(' ').includes('vibe-shell'))
+    assert.ok(shellRoot !== undefined, 'PanelShell 根必须有 .vibe-shell 类（避让规则挂在三个入口共用的外壳上）')
+    ok('macOS 桌面端顶带避让：.vibe-shell 按 --dsh-frame-top-clearance 整体下移（v0.37.1 / R-52）')
+  }
 }
 
 console.log('')

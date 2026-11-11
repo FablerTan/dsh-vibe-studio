@@ -32,6 +32,16 @@ const BASE_STYLES = `
   height: 100%;
   min-height: 0;
 }
+/* macOS 桌面端（DSH 桌面 preload 在 html 上设 data-platform='darwin'，窗口用 hiddenInset
+   标题栏）：主面板顶部要让出窗口 chrome 的顶带——DSH 在根元素发布
+   --dsh-frame-top-clearance（48px，全屏也不收回），左栏收起时这条带左边还有红绿灯与
+   「重新打开 / 新建会话」原生按钮。入口型主面板（插件管理器等）都按它做顶部内边距；
+   本插件三个入口（工作台 / 任务 / UI/UX）同样整体下移，标题行不再压到原生按钮下面。
+   变量只在桌面端存在：Web / Windows 不生效（Windows 由框架的 caption 行让位），探针里也没有。 */
+html[data-platform='darwin'] .vibe-shell {
+  box-sizing: border-box;
+  padding-top: var(--dsh-frame-top-clearance, 0px);
+}
 .vibe-root {
   box-sizing: border-box;
   flex: 1 1 auto;
