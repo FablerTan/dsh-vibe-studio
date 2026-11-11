@@ -4,10 +4,11 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.41.0**（**档案外移**：README 的版本历史只留最近十条、其余进 [`docs/changelog.md`](./docs/changelog.md)，
-> mainline §4 的决策表整体进 [`docs/decisions.md`](./docs/decisions.md)——两份都是只追加档案，按编号查一行即可；
-> 活文档体量预算随之下调（README 130KB → 61KB、mainline 50KB → 21KB）。运行行为零变化，无需重启 GUI。
-> [提案 0052](./docs/changes/0052-archive-split.md)）。**历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
+> **当前版本 v0.42.0**（**结构迁移批次 3**：`sketches` 的四个 View 大文件按职责拆开——
+> 样式串拆五段、画布拆四段、检查器拆三段、页壳拆三段；`theme` 拼接后逐字节等于原串，
+> client 探针断言一条没改，`>800 行` 文件 4 → 0。运行行为零变化；`lib/client.js` 变了，
+> **实机需重启该 profile 的 GUI**。[提案 0053](./docs/changes/0053-sketches-view-split.md)）。
+> **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -337,7 +338,7 @@ dsh-vibe-studio/
 │   │   ├── capabilities/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
-│   │   │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话 + v0.39.0 use-sketch-panel 面板记忆 / 自动打开）· view（画布 / 调色板 / 画面栏 / 检查器 / 两级选中器 / 页壳）· pages（注册 sketches 页 + 能力）
+│   │   │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话 + use-sketch-panel 面板记忆 / 自动打开）· view（v0.42.0 起按职责拆：sketch-canvas{,-context,-faces,-screens,-drag} · sketch-inspector{,-fields,-element,-screen} · sketch-panel{,-catalog,-topbar,-chrome} · theme + theme/ 五段）· pages（注册 sketches 页 + 能力）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.30.0 起含 project-sketch（界面示意图技能）、v0.38.0 起含 project-diagnose（项目诊断技能：只读体检结构 / 文档一致性 / 耦合））
@@ -411,6 +412,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
+
+- **v0.42.0**（2026-11-12）：**`sketches` 的 View 按职责拆分（结构迁移批次 3，`R-57` / [提案 0053](./docs/changes/0053-sketches-view-split.md)）**——纯搬运，行为零变化。
+  ①`view/theme.js` 1581 → 30 行：样式串拆成 `theme/{shell,editor,canvas,slots,controls}.js` 五段，`join('')` 后**逐字节等于原串**。
+  ②`sketch-canvas.js` 1226 → 307：拆出 context（上下文 / 几何 / 选择 / 行数据）、faces（元素内容脸）、screens（窗栏 / 画面外壳 / 弹层）、drag（拖拽与放置）。
+  ③`sketch-inspector.js` 954 → 64：拆出 fields（字段控件 + 选项文案 + 折叠分组）、element（元素检查器）、screen（画面与草图检查器）。
+  ④`sketch-panel.js` 901 → 200：拆出 catalog（清单 / 导入 / 项目行）、topbar（菜单 / 切换器 / 顶栏 / 横幅）、chrome（工作条 / 问题面板 / 左栏 / 编辑器 vnode）。
+  ⑤**验证**：client 探针 **221 → 221**（断言一条没改）；台账 111 → 126 文件全覆盖；`diagnose.mjs` 复跑 0 分，`file-layer` 的 `>800 行 4 → 0`、`>500 行 10 → 7`。
+  ⑥**遗留**：`use-sketch-editor.js`（777 行）与 `model/sketch-contract.js`（675 行）不在本批；下一批先诊断再决定要不要拆。
+  ⑦**实机需重启该 profile 的 GUI**（`lib/client.js` 变了）。
 
 - **v0.41.0**（2026-11-12）：**档案外移：版本历史 → `docs/changelog.md`、决策表 → `docs/decisions.md`（`R-56` / [提案 0052](./docs/changes/0052-archive-split.md)）**——运行行为零变化，不碰 `src/`、不重启 GUI。
   ①**版本历史**：README 只留最近十条，其余 59 条进新建的 [`docs/changelog.md`](./docs/changelog.md)（只追加档案，按版本号查）；README 130.3KB → 60.7KB（−53%）。
@@ -506,17 +516,6 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ③「⋯」收 撤销 / 重做 / 检查更新 / 导出 JSON / 复制压缩树 / 组件帮助，禁用态仍跟 `canUndo` / `canRedo` / `busy` 走。
   ④下拉开启态 `topMenu` 放进编辑会话（与 `leftTab` 同一条先例），`Esc` 与「点外面」都收起；点菜单项先收菜单再执行。
   ⑤契约 / host / 路由 / 文档格式**零改动**，只动 client 视图与会话；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**。
-
-- **v0.34.2**（2026-11-11）：**检查器以 hint 为主入口 + 可折叠分组（`R-46`）**。
-  用户实机反馈右栏「参考 Godot 的属性栏，不过更加简单一点，现在这个太复杂了」，并指出「hint 这个栏做主要位置，
-  作为和 AI 交流的主入口」——而此前 hint 只是一个 2 行高的小字段，被夹在 label 与外观之间，一屏平铺二十多个控件。
-  ①选中元素后，右栏第一块就是 hint：标题 + 4 行输入 + 「这段话会随压缩树一起给 AI」+ **「复制这条给 AI」**
-  （复制 `画面/元素 · 文案 · hint` 一行，格式由 `sketchElementBrief` 一处实现；剪贴板不可用时退化为提示）。
-  ②尺寸 / 弹性紧随其后；其余字段收进五个**默认收起**的分组（内容 / 布局（仅容器）/ 数据（仅数据块）/ 状态 / 动作），
-  用原生 `<details>`：标题常驻 + 字段数徽标，浏览器自带展开状态与键盘可达性，不需要额外状态。
-  ③字段集合、校验、契约、数据形状**零变化**（只是重新编排）；顺序操作（上移 / 下移 / 删除）常驻不折叠。
-  ④主题补 `.vibe-sk-hint-block*` 与 `.vibe-sk-fold*`；client 探针补「hint 是第一个可编辑字段 / 复制按钮 / 简报格式 /
-  折叠组默认收起且字段仍挂在组里 / 容器多一组布局」断言；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**。
 
 ---
 

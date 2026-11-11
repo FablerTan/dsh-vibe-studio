@@ -1,28 +1,28 @@
 {
   "schema": 1,
-  "revision": 6,
-  "updatedAt": "2026-11-11T17:35:00.000Z",
+  "revision": 7,
+  "updatedAt": "2026-11-12T01:30:00.000Z",
   "stage": "维护",
   "health": "ok",
-  "summary": "v0.41.0：档案外移（提案 0052 / R-56）——README 版本历史只留最近十条、其余 59 条进 docs/changelog.md（README 130.3KB → 60.7KB），mainline §4 决策表 D1…D44 整体进 docs/decisions.md（mainline 50.1KB → 20.9KB）；体量预算改为只锁活文档，build-modules 的 constraints 改为「INV 查 mainline、D 查 decisions」。运行行为零变化，pnpm check 全绿，诊断复跑 0 分；必读集合相对 v0.39.0 累计 −59%。",
-  "focus": "维持三档分工：活文档只写「现在」、只追加档案（changelog / decisions / roadmap-archive）按编号查一行、版本流水只进两处",
+  "summary": "v0.42.0：结构迁移批次 3（提案 0053 / R-57）——sketches 的四个 View 大文件按职责拆分、行为零变化：theme.js 1581 → 30（+5 段样式，拼接后逐字节等于原串）、sketch-canvas.js 1226 → 307（+4 段）、sketch-inspector.js 954 → 64（+3 段）、sketch-panel.js 901 → 200（+3 段）。client 探针 221 项断言一条没改，台账 126 文件全覆盖，诊断复跑 0 分，file-layer 的 >800 行 4 → 0。",
+  "focus": "实机验收 v0.42.0：重启该 profile 的 GUI，走一遍 UI/UX 三栏（清单 → 打开草图 → 画布拖拽 → 检查器改字段 → 预览切换 → 保存），确认与 v0.41.0 手感一致",
   "next": [
-    "迁移路线批次 3（代码）：file-layer 拆分（sketches 的 canvas / inspector / panel / theme 按职责搬）",
-    "R-23 外部监测 / R-24 素材库 / R-25 局域网网关：待提案；R-32 forge 接入等你选路（提案 0032 draft）",
-    "文档侧的下一步只剩可选优化：docs/modules/index.json（58KB，机器检索用，不算通读成本），不立项"
+    "实机验收 v0.42.0（重启 GUI 后走一遍示意图编辑器全流程）",
+    "下一批是否继续拆 use-sketch-editor（777 行）/ sketch-contract（675 行）：先跑诊断再决定",
+    "R-23 外部监测 / R-24 素材库 / R-25 局域网网关：待提案；R-32 forge 接入等你选路（提案 0032 draft）"
   ],
   "risks": [
     {
-      "text": "README 60.9KB 贴着 62KB 预算：下一次补版本历史时记得先把最老的一条移进 changelog（棘轮会提醒）",
+      "text": "拆分后 SOURCES 顺序成为隐式依赖（段文件必须在入口文件之前）；renderBundle 的清单校验只兜漏登记，兜不住顺序 → 新增段文件时按「段 → 入口」放",
       "level": "low"
     },
     {
-      "text": "旧文档 / 旧提案正文里仍可能写着「mainline Dxx」；decisions.md 头部已声明旧写法指的就是它，活跃文档已逐条改正",
-      "level": "low"
-    },
-    {
-      "text": "只追加档案不设预算，若不慎往 changelog / decisions 里塞「描述现在」的内容，诊断会当成历史快照跳过——靠 review 兜底",
+      "text": "入口文件（30~307 行）只做装配；若以后往入口里堆纯函数，体量会再次回到 900 行（诊断 file-layer 只记录不计分，靠 review）",
       "level": "medium"
+    },
+    {
+      "text": "lib/client.js 有变化，未重启 GUI 的用户看到的仍是旧产物",
+      "level": "low"
     }
   ],
   "decisions": [
@@ -49,6 +49,11 @@
     {
       "id": "d5",
       "text": "活文档 vs 只追加档案：roadmap / README 版本历史 / 决策表都拆成「活窗口 + 档案」，档案按编号查一行、不设体量预算（D43 / D44 / R-55 / R-56）",
+      "status": "decided"
+    },
+    {
+      "id": "d6",
+      "text": "View 层按职责拆文件（段文件在前、入口在后），入口只做装配；拆分必须「行为零变化 + 探针条数不变」（R-57）",
       "status": "decided"
     }
   ]
