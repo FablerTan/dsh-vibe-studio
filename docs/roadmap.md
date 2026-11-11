@@ -21,8 +21,8 @@
 
 - **已完成**：v1 三项闭环（主页看板 / 创建 / 纳管）+ 项目工作台 / 任务看板 / 界面示意图三个模式级入口，
   均已落地并经实机验收；当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **当前在做**：**文档结构重整**（需求池滚动窗口 + 混合文件瘦身 + 文档体量棘轮，
-  [提案 0051](changes/0051-doc-structure.md)）。
+- **刚完成**：文档结构重整（需求池滚动窗口 + 混合文件瘦身 + 只追加档案外移 + 文档体量棘轮，
+  [提案 0051](changes/0051-doc-structure.md) / [0052](changes/0052-archive-split.md)；「必读集合」相对 v0.39.0 −59%）。
 - **下一步**：迁移路线批次 3（`sketches` 的纯体量拆分，见 [structure.md](structure.md) §7）；
   `R-32`（forge 接入）等你选路。
 

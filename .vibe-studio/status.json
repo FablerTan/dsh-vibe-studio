@@ -1,28 +1,28 @@
 {
   "schema": 1,
-  "revision": 5,
-  "updatedAt": "2026-11-11T17:10:00.000Z",
+  "revision": 6,
+  "updatedAt": "2026-11-11T17:35:00.000Z",
   "stage": "维护",
   "health": "ok",
-  "summary": "v0.40.0：文档结构重整（提案 0051 / R-55）——需求池从 roadmap 移入 docs/roadmap-archive.md、roadmap 只留当前阶段 + 最近六项滚动窗口 + 未开工（70.0KB → 7.0KB），提案索引去叙事化（51.2KB → 9.9KB），AGENTS 目录地图去版本流水（26.2KB → 18.5KB）；check-docs 新增活文档体量棘轮与内容资产技能副本逐字节一致，易变计数禁令扩到两份账本与提案索引。运行行为零变化，pnpm check 全绿，诊断复跑 0 分。",
-  "focus": "把这个结构维持住：新的已完成需求先登记进 roadmap §2 窗口，滑出的那行搬进存档；活文档要加内容时先问「是不是已经发生的事」",
+  "summary": "v0.41.0：档案外移（提案 0052 / R-56）——README 版本历史只留最近十条、其余 59 条进 docs/changelog.md（README 130.3KB → 60.7KB），mainline §4 决策表 D1…D44 整体进 docs/decisions.md（mainline 50.1KB → 20.9KB）；体量预算改为只锁活文档，build-modules 的 constraints 改为「INV 查 mainline、D 查 decisions」。运行行为零变化，pnpm check 全绿，诊断复跑 0 分；必读集合相对 v0.39.0 累计 −59%。",
+  "focus": "维持三档分工：活文档只写「现在」、只追加档案（changelog / decisions / roadmap-archive）按编号查一行、版本流水只进两处",
   "next": [
-    "批次 3（文档，未立项）：README 版本历史外移 docs/changelog.md、mainline §4 决策外移 docs/decisions.md（都要改闸门判据）",
-    "批次 3（代码）：file-layer 拆分（sketches 的 canvas / inspector / panel / theme 按职责搬）",
-    "R-23 外部监测 / R-24 素材库 / R-25 局域网网关：待提案；R-32 forge 接入等你选路（提案 0032 draft）"
+    "迁移路线批次 3（代码）：file-layer 拆分（sketches 的 canvas / inspector / panel / theme 按职责搬）",
+    "R-23 外部监测 / R-24 素材库 / R-25 局域网网关：待提案；R-32 forge 接入等你选路（提案 0032 draft）",
+    "文档侧的下一步只剩可选优化：docs/modules/index.json（58KB，机器检索用，不算通读成本），不立项"
   ],
   "risks": [
     {
-      "text": "体量棘轮只锁已有 7 份活文档；新增活文档要同时加预算，否则它会无声长大（加预算时只许从当前体积起算）",
+      "text": "README 60.9KB 贴着 62KB 预算：下一次补版本历史时记得先把最老的一条移进 changelog（棘轮会提醒）",
       "level": "low"
     },
     {
-      "text": "README 127KB / mainline 48.9KB 仍贴着预算（90% 告警），Batch 3 外移前再加内容会直接撞红",
+      "text": "旧文档 / 旧提案正文里仍可能写着「mainline Dxx」；decisions.md 头部已声明旧写法指的就是它，活跃文档已逐条改正",
+      "level": "low"
+    },
+    {
+      "text": "只追加档案不设预算，若不慎往 changelog / decisions 里塞「描述现在」的内容，诊断会当成历史快照跳过——靠 review 兜底",
       "level": "medium"
-    },
-    {
-      "text": "技能副本现在有闸门（逐字节），但「本仓副本要本地化」的场景需要先改判据并说明理由，不能静默跳过",
-      "level": "low"
     }
   ],
   "decisions": [
@@ -48,7 +48,7 @@
     },
     {
       "id": "d5",
-      "text": "活文档 vs 历史快照：roadmap 只留滚动窗口、老行入 archive；活文档有体量棘轮、技能副本逐字节一致（D43 / R-55）",
+      "text": "活文档 vs 只追加档案：roadmap / README 版本历史 / 决策表都拆成「活窗口 + 档案」，档案按编号查一行、不设体量预算（D43 / D44 / R-55 / R-56）",
       "status": "decided"
     }
   ]
