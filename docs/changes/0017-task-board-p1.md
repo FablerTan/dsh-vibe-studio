@@ -1,5 +1,5 @@
 ---
-status: done            # draft | approved | done | rejected
+status: done
 created: 2026-11-05
 approved: 2026-11-05    # 用户「开始实施」，选路径 A + A1 + §9 默认值
 scope: src/host/capabilities/tasks, src/host/kernel, src/index.js, src/client/kernel, src/client/capabilities/tasks, src/client/capabilities/projects/view, scripts/*.mjs, docs/*

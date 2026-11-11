@@ -1,5 +1,5 @@
 ---
-status: done            # draft | approved | done | rejected
+status: done
 created: 2026-11-05
 approved: 2026-11-05    # 用户当轮指定「合并两个按钮 + 左下角加一个设置占位」，按 AGENTS.md §2 第 9 条豁免项直接实施
 scope: src/client/model/constants.js, src/client/view/components.js, src/client/view/theme.js, src/client/view/dashboard-panel.js, src/client/view/create-panel.js, src/client/view/adopt-panel.js, src/client/app.js, scripts/probe-client.mjs

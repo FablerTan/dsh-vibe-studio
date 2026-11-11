@@ -1,5 +1,5 @@
 ---
-status: done               # 2026-11-05 实施为 v0.12.0（路径 A + §9 默认值）
+status: done  # 2026-11-05 实施为 v0.12.0（路径 A + §9 默认值）
 created: 2026-11-05
 approved: 2026-11-05
 scope: src/index.js, src/host/{controller,model}, src/client/{model,viewmodel,view}, scripts, package.json, lib/client.js, docs

@@ -1,5 +1,5 @@
 ---
-status: done            # draft | approved | done | rejected
+status: done
 created: 2026-11-05
 approved: 2026-11-05    # 用户当轮指定「接着做项目详情页吧」，按 AGENTS.md §2 第 9 条豁免项直接实施
 scope: src/client/model, src/client/viewmodel, src/client/view, src/client/app.js, scripts/probe-client.mjs

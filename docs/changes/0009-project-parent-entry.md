@@ -1,5 +1,5 @@
 ---
-status: done             # 用户当轮明确指定「入口放在插件启用页面」，按 AGENTS.md §2 第 9 条豁免项直接实施
+status: done  # 用户当轮明确指定「入口放在插件启用页面」，按 AGENTS.md §2 第 9 条豁免项直接实施
 created: 2026-11-04
 approved: 2026-11-04     # 路径 A（DSH 原生设置表单写 profile 的 config.projectParent）
 scope: src/index.js, src/client/model, src/client/view, src/client/app.js, scripts, package.json, cordis.patch.yml, docs

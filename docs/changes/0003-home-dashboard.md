@@ -1,5 +1,5 @@
 ---
-status: done            # 用户当轮指定「继续做主页看板」→ 视为已批准并直接实施，实施记录见 §10
+status: done  # 用户当轮指定「继续做主页看板」→ 视为已批准并直接实施，实施记录见 §10
 created: 2026-11-04
 approved: 2026-11-04
 scope: src/client.js, scripts/probe-client.mjs, README.md, docs/*

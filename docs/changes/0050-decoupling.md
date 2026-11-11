@@ -1,5 +1,5 @@
 ---
-status: done           # draft | approved | done | rejected
+status: done
 created: 2026-11-11
 approved: 2026-11-12    # 用户「按你推荐的来」= 路径 A1 + B1 + A3 先行安全网 + 批次 2 文档修正
 scope: src/host/kernel/http.js, src/client/kernel/api.js, src/host/capabilities/*/index.js, src/client/capabilities/*, src/client/app.js, scripts/build-client.mjs, scripts/probe-host.mjs, scripts/probe-client.mjs, docs

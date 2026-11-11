@@ -1,5 +1,5 @@
 ---
-status: done           # draft | approved | done | rejected
+status: done
 created: 2026-11-06
 approved: 2026-11-06
 scope: src/host/capabilities/projects, src/client/capabilities/projects, src/index.js, scripts

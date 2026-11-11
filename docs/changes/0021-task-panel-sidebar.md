@@ -1,5 +1,5 @@
 ---
-status: done             # draft | approved | done | rejected
+status: done
 created: 2026-11-05
 approved: 2026-11-05     # 用户 2026-11-05「按默认」：选路径 A + §9 默认值
 scope: src/client/kernel, src/client/app.js, src/client/capabilities/{projects,tasks}/pages.js, scripts/probe-client.mjs, docs

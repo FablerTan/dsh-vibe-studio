@@ -1,5 +1,5 @@
 ---
-status: done            # draft | approved | done | rejected
+status: done
 created: 2026-11-05
 approved: 2026-11-05    # 用户当轮截图指定，按豁免项直接实施
 scope: src/client/capabilities/tasks/view, scripts/probe-client.mjs

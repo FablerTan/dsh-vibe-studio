@@ -1,5 +1,5 @@
 ---
-status: rejected       # draft | approved | done | rejected（rejected = 用户 2026-11-04 暂缓，内容保留）
+status: rejected  # rejected = 用户 2026-11-04 暂缓，内容保留
 created: 2026-11-04
 approved:              # 用户批准后填写（日期）
 scope: src/index.js, src/host/controller, src/host/model, scripts/probe-host.mjs

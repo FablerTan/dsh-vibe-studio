@@ -1,5 +1,5 @@
 ---
-status: done             # 用户当轮明确指定「参考 DSH 的 UI，把插件前端改成 DSH 风格一致」，按 AGENTS.md §2 第 9 条豁免项直接实施
+status: done  # 用户当轮明确指定「参考 DSH 的 UI，把插件前端改成 DSH 风格一致」，按 AGENTS.md §2 第 9 条豁免项直接实施
 created: 2026-11-04
 approved: 2026-11-04     # 路径 A（DSH 设计令牌 + 插件私有样式表 + className）
 scope: src/client/view, src/client/app.js, package.json, docs

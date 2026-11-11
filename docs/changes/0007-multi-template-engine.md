@@ -1,5 +1,5 @@
 ---
-status: done             # draft | approved | done | rejected
+status: done
 created: 2026-11-04
 approved: 2026-11-04     # 用户选定路径 A + 默认值
 scope: src/assets/templates, src/host/model, src/host/controller, src/client, scripts, package.json, docs

@@ -1,5 +1,5 @@
 ---
-status: done            # draft | approved | done | rejected
+status: done
 created: 2026-11-11
 approved: 2026-11-11     # 用户选路径 B + 三项默认值（入口「UI/UX」并移除工作台旧按钮 / 未保存二次确认 + 跨面板恢复 / 同步更新设计草图）
 scope: src/client/kernel, src/client/app.js, src/client/capabilities/{projects,sketches}/**, scripts/probe-client.mjs, .vibe-studio/sketch/sketch-1.json, docs

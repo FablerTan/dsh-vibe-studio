@@ -1,5 +1,5 @@
 ---
-status: done            # 用户当轮指定「把下面的 DSH 插件 / Obsidian 插件项目 这些字改成 vibe coding 项目」→ 视为已批准并直接实施，路径 A 记录在案
+status: done  # 用户当轮指定「把下面的 DSH 插件 / Obsidian 插件项目 这些字改成 vibe coding 项目」→ 视为已批准并直接实施，路径 A 记录在案
 created: 2026-11-04
 approved: 2026-11-04
 scope: src/client, package.json, docs

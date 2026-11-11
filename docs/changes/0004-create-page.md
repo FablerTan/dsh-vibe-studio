@@ -1,5 +1,5 @@
 ---
-status: done            # 用户当轮指定实施，路径 B 记录在案；可回退
+status: done  # 用户当轮指定实施，路径 B 记录在案；可回退
 created: 2026-11-04
 approved: 2026-11-04
 scope: src/client, scripts, package.json, docs

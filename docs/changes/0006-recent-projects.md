@@ -1,5 +1,5 @@
 ---
-status: done            # 用户当轮指定「给创建的项目显示在工作台主页里面」→ 视为已批准并直接实施，路径 B 记录在案
+status: done  # 用户当轮指定「给创建的项目显示在工作台主页里面」→ 视为已批准并直接实施，路径 B 记录在案
 created: 2026-11-04
 approved: 2026-11-04
 scope: src/host, src/client, scripts, package.json, docs

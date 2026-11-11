@@ -1,5 +1,5 @@
 ---
-status: done             # draft | approved | done | rejected
+status: done
 created: 2026-11-05
 approved: 2026-11-05     # 用户「直接B，其他的按默认」→ 选路径 B；按默认值收窄三处范围（见 §4.2.5）
 scope: src/index.js, src/host/kernel/**, src/host/capabilities/projects/**, src/client/kernel/**, src/client/capabilities/projects/**, src/client/app.js, scripts/build-client.mjs, scripts/probe-host.mjs, scripts/probe-client.mjs

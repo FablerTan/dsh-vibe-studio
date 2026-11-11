@@ -1,5 +1,5 @@
 ---
-status: done           # draft | approved | done | rejected（2026-11-04 实施并实机验收通过）
+status: done  # 2026-11-04 实施并实机验收通过
 created: 2026-11-04
 approved: 2026-11-04   # 用户「按你推荐的来」→ 路径 A + §9 全部建议默认值
 scope: src/host/**, src/assets/templates/dsh-plugin/, scripts/probe-host.mjs, package.json

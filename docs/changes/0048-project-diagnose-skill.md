@@ -1,5 +1,5 @@
 ---
-status: done           # draft | approved | done | rejected
+status: done
 created: 2026-11-11
 approved: 2026-11-11    # 用户「开始实现吧」
 scope: src/assets/skills/project-diagnose, src/assets/skills/catalog.json, .agents/skills/project-diagnose, scripts/probe-host.mjs, docs
