@@ -20,6 +20,8 @@ agent 工具（R-13）与 locale / 错误分级（R-14）尚未开工。第一�
 （host 四端点契约 + 任务运行器，对应 `R-1`）内容已写好，但用户 2026-11-04 决定**暂时不做**
 （`rejected`，文件保留）；同日调研发现其进程层 API 与现状不符，数据面设计已由
 [0002](0002-project-anchor-and-scaffold-engine.md) 取代，0001 只作历史记录。
+2026-11-11 计划模式（界面示意图编辑器改版讨论）：用户画了一份新的工作台界面草图（`.vibe-studio/sketch/sketch-1.json`：三栏结构 + 左栏三页签 + 右栏 hint 主入口 + 单一尺寸控件），认可结构、只指出渲染溢出（已按宽度档位修正）。据此登记 `R-46` / `R-47` / `R-48` 并写 [0041](0041-inspector-hint-first.md) / [0042](0042-merge-size-and-fill.md) / [0043](0043-sketch-left-tabs.md)（均 `draft` 待选路），另登记 `R-49`（顶栏收敛）为未立项候选；本轮只写文档，未动 `src/`。
+
 产品愿景确立（2026-11-04 用户口述，见 [product-vision.md](../product-vision.md)）后，
 首个切片 [0002](0002-project-anchor-and-scaffold-engine.md)（项目锚点 + 脚手架引擎 + 数据面，
 对应 `R-2` / `R-5` / `R-6` / `R-7`）当日选路 **A** 并实施为 v0.4.0：
@@ -220,7 +222,10 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0038](0038-project-sketch-skill.md) | 界面示意图技能 `project-sketch`（内容资产，`R-38`） | **done**（2026-11-10 用户「A」+「按默认」→ 路径 A + 五项默认值；资产 `src/assets/skills/project-sketch/`（`SKILL.md` + `references/format.md`）+ catalog 一行 + 本仓同源副本 + host 探针 2 条断言；实施 **v0.30.0**，零 host / client 代码改动，`pnpm check` 全绿；实机无需重启（刷新页面即可）） |
 | [0039](0039-sketch-element-model.md) | 界面示意图元素模型重构：原语 + 变体 + 语义标签 + 布局意图（`R-40`） | **done**（2026-11-10 用户「A」+「按默认，开工」→ 路径 A + §9 五项默认值，实施 **v0.32.0**：新增 `model/sketch-elements.js` 注册表（11 原语 / 变体 / 24 个语义标签 / 6 个常用组合），`ui-sketch/v2` 硬切（v1 文档报旧格式、演示草图一次性迁移），调色板 51 chip → 11 原语 + 组合，检查器按原语给字段，布局补 `align/gap/justify/fill`（fill = 元素占满、spacer / justify:between = Spacer），帮助弹窗由注册表派生；host 零改动；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**；**v0.32.1 修补**：host 信封 `format` 未随契约升 v2 导致保存全 400，已改 host 常量 + 补跨半身同值断言与「v1 写面 400」用例） |
 | [0040](0040-screen-slot-element.md) | 界面示意图画面插槽：`screen` 原语 + `switch` 动作（元素内嵌另一屏、由其他组件切换，`R-41`） | **done**（2026-11-11 用户「我还想添加一个组件，用来显示其他的画面，可以通过其他组件切换显示的画面」→ 计划模式给出 A / B / C 三条路径，用户「就A1吧」= 路径 A + A1 范围（只读内嵌、最多 2 层、预览可切换、内嵌内容不可交互），「按默认，开工」确认 §9 七项默认值；实施 **v0.33.0**：第 12 个原语 `screen`（outlet / tabs / card）+ `do:"switch"`（`target` 画面 + `into` 插槽）、渲染内嵌只读子树（成环 / 第 2 层 / 悬空 / 未选一律占位卡）、预览切换走纯函数 `applySketchSlotSwitch`、检查器 screen/into 下拉、图层树标目标屏、压缩树 `screen=` 与 `switch(…, into=…)`；host 零改动；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**） |
-> 索引只登记提案，不登记 [模板](template.md)。
+
+| [0041](0041-inspector-hint-first.md) | 检查器以 hint 为主入口 + 可折叠分组（`R-46`） | **draft**（2026-11-11 计划模式：用户画了新的工作台界面草图并认可结构 → 按右栏批注登记；三条路径 A 重排 + 折叠 / B 两段式弹窗 / C 只挪 hint 待选路；字段与契约零改动） |
+| [0042](0042-merge-size-and-fill.md) | 尺寸与弹性合并为单值 `layout.sizing`，格式升 `ui-sketch/v3`（`R-47`） | **draft**（2026-11-11 计划模式：用户批注「size 和 fill 改成一个元素只选一个」→ 四条路径 A v3 单字段 / B v2 内兼容 / C 只改 UI / D 不做待选路；含旧→新映射表、两份草图迁移口径与 v0.32.1 常量同变更教训） |
+| [0043](0043-sketch-left-tabs.md) | 示意图左栏改为「画面 / 元素树 / 组件库」三页签（`R-48`） | **draft**（2026-11-11 计划模式：用户批注「三个并行用 tab 栏切换」→ 三条路径 A 条件渲染 / B CSS 显隐 / C 竖向图标栏待选路；契约与 host 零改动） |> 索引只登记提案，不登记 [模板](template.md)。
 
 ## 状态机
 
