@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: approved       # draft | approved | done | rejected
 created: 2026-11-11
-approved:
+approved: 2026-11-12    # 用户「按你推荐的来」= 路径 A1 + B1 + A3 先行安全网 + 批次 2 文档修正
 scope: src/host/kernel/http.js, src/client/kernel/api.js, src/host/capabilities/*/index.js, src/client/capabilities/*, src/client/app.js, scripts/build-client.mjs, scripts/probe-host.mjs, scripts/probe-client.mjs, docs
 requires: R-54
 issue: 按诊断报告 0049 的两个耦合热点（kernel 持有能力词表、组合根在长业务）出解耦方案，行为零变化，分批可回滚
