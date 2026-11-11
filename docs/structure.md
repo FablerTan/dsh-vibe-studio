@@ -36,13 +36,13 @@ dsh-vibe-studio/
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker）+ model（task · task-brief · task-store · activity）
 │   │       └── sketches/ # 界面示意图能力（v0.29.0 / R-37）：index.js（3 条 canonical 路由）+ controller（handlers · operations）+ model（sketch：`.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝；host 只存不解释文档语义）
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.18.0 起工作台 / 任务双面板；由 scripts/build-client.mjs 拼装）
-│       ├── kernel/       # 插件身份常量（PANEL_KEY / ROUTE_BASE / 配置命名空间）· api（信封 / 请求）· pages（页面注册表）
+│       ├── kernel/       # 插件身份常量（PANEL_KEY / ROUTE_BASE / 配置命名空间）· api（信封 / 请求 / 通用错误提示 + 能力自述提示表，v0.39.0）· pages（页面注册表）
 │       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（含 v0.26.0 mcp 归一化）· viewmodel（含 v0.26.0 use-project-mcp）· view（含 v0.26.0 mcp-section）· pages（四页注册进 kernel）
 │       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选 / 派单条）· pages（注册任务页）
-│       │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级独立入口）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor：切换确认 / 未保存草稿缓存）· view（画布 / 调色板 / 画面栏 / 检查器 / 两级选中器 / 页壳）· pages（注册 sketches 页 + 能力）
-│       └── app.js        # 组合根：三块面板的座位注册（main / sidebar.panellist：工作台 / 任务 / UI/UX）+ 面板外壳（PanelShell / StudioFrame）+ TasksPanel / SketchesPanel（项目记忆 + 自动打开上次草图）+ 页面注册表渲染 + 契约导出
+│       │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级独立入口）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话：切换确认 / 未保存草稿缓存；v0.39.0 起 use-sketch-panel：面板记忆 / 自动打开）· view（画布 / 调色板 / 画面栏 / 检查器 / 两级选中器 / 页壳）· pages（注册 sketches 页 + 能力）
+│       └── app.js        # 组合根：三块面板的座位注册（main / sidebar.panellist：工作台 / 任务 / UI/UX）+ 面板外壳（PanelShell / StudioFrame）+ TasksPanel / SketchesPanel（v0.39.0 起项目记忆 / 自动打开已下沉到 sketches 能力）+ 页面注册表渲染 + 契约导出；`app-probe.js`（v0.39.0）= 探针导出面（测试面与装配分离）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定（新增文档必须在此登记）
@@ -86,7 +86,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | View | React 组件、样式、可访问性 | 业务逻辑、网络请求、直接读写宿主服务 |
 | Controller（host） | 工具 schema、入参校验、错误信封、调用 Model | 把脚手架细节写进工具定义、把业务逻辑塞进 `execute` |
 | 组合根 | 插件契约（`name` / `apply`）、注册与销毁、依赖装配 | 承载任何业务逻辑 |
-| kernel（host / client） | 跨能力契约：能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表；client kernel 另含能力注册表（`capabilities`，含 panel 归属）、样式注入与基础样式块（`theme`）、通用组件（`ui`） | import 任何 `capabilities/**`；写业务规则 |
+| kernel（host / client） | 跨能力契约：能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表；client kernel 另含能力注册表（`capabilities`，含 panel 归属）、样式注入与基础样式块（`theme`）、通用组件（`ui`） | import 任何 `capabilities/**`；写业务规则；错误码 / 用户文案词表由能力自述、kernel 只留通用码与兜底（v0.39.0 / D42） |
 
 - **落位四问**：与 UI 无关且可单测 → Model；描述界面呈现态 / 用户能做什么 → ViewModel；
   只负责画出来 → View；模型可见的工具入口 / 校验 / 错误信封 → host Controller；启动装配 → 组合根。
@@ -203,6 +203,13 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
     结构 / 源码与文档一致性 / 功能耦合，含零依赖扫描器 `scripts/diagnose.mjs`）+ `catalog.json` 一行（仅 `dsh-plugin`）
     + 本仓 `.agents/skills/` 同源副本。**无源码结构变化**（不动 `src/{host,client}/`、`lib/`、路由、存储、座位）；
     提案：[0048](changes/0048-project-diagnose-skill.md)，设计稿：[project-diagnose.md](project-diagnose.md)。
+
+18. **v0.39.0 已落地（R-54 / [提案 0050](changes/0050-decoupling.md)，2026-11-12）**：解耦诊断出的两个耦合热点（[0049](changes/0049-project-audit.md) 首跑 4 分）——
+    host `kernel/http.js` 收窄为通用码 + 能力 `registerErrorStatus` 自述（projects / tasks 的码表移入各自 `index.js`）；
+    client `kernel/api.js` 同理（`registerErrorHints`，码表在能力 `constants.js`），两个探针补跨半身同值断言；
+    `sketches` 的面板记忆 / 自动打开下沉到 `viewmodel/use-sketch-panel.js`，`app.js` 的 `__internals` 外移到 `app-probe.js`。
+    行为零变化；`diagnose.mjs` 复跑 0 分（结构健康）。
+
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 

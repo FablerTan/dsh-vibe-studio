@@ -1,5 +1,5 @@
 ---
-status: approved       # draft | approved | done | rejected
+status: done           # draft | approved | done | rejected
 created: 2026-11-11
 approved: 2026-11-12    # 用户「按你推荐的来」= 路径 A1 + B1 + A3 先行安全网 + 批次 2 文档修正
 scope: src/host/kernel/http.js, src/client/kernel/api.js, src/host/capabilities/*/index.js, src/client/capabilities/*, src/client/app.js, scripts/build-client.mjs, scripts/probe-host.mjs, scripts/probe-client.mjs, docs
@@ -150,4 +150,24 @@ wc -l src/client/app.js                       # 预期：明显低于 869，且�
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项；完成后回填 `R-54` 状态与 `0049` 复跑结论。）
+**2026-11-12 实施完成（v0.39.0，用户「按你推荐的来」= 路径 A1 + B1 + A3 先行）。**
+
+按「先钉行为、再搬词表、最后搬组合根」的顺序分了 4 个提交，每步 `pnpm check` 全绿：
+
+1. **A3 先行安全网**（探针，无运行代码改动）：`probe-host` 钉住 13 个能力错误码 → HTTP 状态；
+   `probe-client` 钉住 11 个能力错误码 → 用户提示子串。解耦前后一字未动。
+2. **A1 host**：`kernel/http.js` 收窄为 `GENERIC_STATUS_BY_CODE`（信封 / 请求体 / job / 会话桥）+ `registerErrorStatus()` 合并表 + 未注册码 500 兜底；
+   `PROJECT_ERROR_STATUS` / `TASK_ERROR_STATUS` 移到能力 `index.js` 并在构造时注册；探针补「kernel 通用表零能力码 + 能力码可解析」。
+3. **A1 client**：`kernel/api.js` 收窄为 `GENERIC_ERROR_HINTS` + `registerErrorHints(owner, 表)` + `errorHintsSnapshot()`；
+   项目 / 任务的提示表写进各自 `constants.js` 并在模块加载时注册；探针补**跨半身同值断言**（能力码不得出现在 kernel 通用表；
+   client 提示码集与 host 状态码集对齐，白名单 `PLAN_UNAVAILABLE`（client 合成码）/ `TEMPLATE_INVALID`、`MANIFEST_*`（走通用兜底）显式登记）。
+4. **B1 组合根**：`sketches` 的面板记忆 / 自动打开 / 项目名回落下沉到 `viewmodel/use-sketch-panel.js`
+   （`useSketchPanelSelection` / `useSketchPanelAutoOpen`，行为与 v0.37.0 逐条对齐）；`__internals` 探针导出面移到 `app-probe.js`。
+   `app.js` 869 → 497 行。
+
+**验证结果**：`pnpm check` 全绿（双探针 + 产物一致 + 文档闸门 + 台账 / 检索自测）；`diagnose.mjs --json` 由 **4 分 → 0 分（结构健康）**，
+M3（契约双写）与 M4（组合根）归零；路由 / 存储 / 信封 / 页面 / 用户文案零变化。
+
+**与提案的偏差**：无。A3 按建议作为独立提交先行合入；两个热点各自独立提交、可独立回滚。
+
+**遗留**：批次 2（8 处文档腐化）与批次 3（file-layer 拆分）仍待做，不属本提案范围。
