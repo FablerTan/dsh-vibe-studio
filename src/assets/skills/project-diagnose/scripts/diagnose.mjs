@@ -520,7 +520,7 @@ function checkEntryFat(root, since) {
   return {
     id: 'entry-fat',
     title: '入口与组合根',
-    status: findings.some((item) => item.severity === 'high' || item.severity === 'medium') ? 'fail' : 'pass',
+    status: detail.length === 0 ? 'n-a' : findings.some((item) => item.severity === 'high' || item.severity === 'medium') ? 'fail' : 'pass',
     note: detail.map((item) => `${item.file} ${item.lines} 行 / 近 ${since} 次提交改 ${item.changed} 次`).join('；'),
     findings,
     metrics: { entries: detail, highCount: findings.filter((item) => item.severity === 'high').length },
@@ -551,7 +551,7 @@ function checkFileLayer(root, top) {
   return {
     id: 'file-layer',
     title: '文件体量',
-    status: 'pass',
+    status: sized.length === 0 ? 'n-a' : 'pass',
     note: `扫描 ${sized.length} 个源码文件；>500 行 ${sized.filter((item) => item.lines > 500).length} 个、>800 行 ${sized.filter((item) => item.lines > 800).length} 个（不参与耦合总评，进「拆分批次」）`,
     findings: findingsSorted,
     metrics: { scanned: sized.length, over500: sized.filter((item) => item.lines > 500).length, over800: sized.filter((item) => item.lines > 800).length, top: sized.slice(0, 5) },
@@ -809,7 +809,7 @@ function checkDocClaim(root) {
   return {
     id: 'doc-claim',
     title: '源码与文档一致性',
-    status: counted.length > 0 ? 'fail' : 'pass',
+    status: targets.length === 0 ? 'n-a' : counted.length > 0 ? 'fail' : 'pass',
     note: `${deduped.length} 条候选（medium / high ${counted.length} 条；info 需人工复核）；口径：格式常量 / 版本基线 / 枚举计数 / 绝对化措辞 / 状态词；扫描 ${targets.length} 份文档（跳过提案正文、记录类文档 ${recordDocs} 份、版本历史与迁移路线章节）`,
     findings: deduped,
     metrics: { total: deduped.length, counted: counted.length, docsScanned: targets.length, recordDocs },

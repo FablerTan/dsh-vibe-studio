@@ -180,6 +180,9 @@ issue: 给 dsh-plugin 项目一份「只读诊断」技能：结构 / 源码与�
 - 涟漪半径：近 20 提交文件数中位数 10 / 最大 29，必备同改类别 = 文档 / 生成物 / 台账 / 探针 / 版本号（政策耦合，不计分）；
 - 总评：**4 分 → 解耦热点**（kernel 词表 2 + 组合根 2）；按本提案口径，下一步该出解耦提案（不在本轮范围）。
 
-验证：`pnpm check` 全绿（拼装 + 语法 + host 153 / client 219 项断言 + 文档闸门 + 台账 + 检索自测）；
+补充修正（同日收尾）：缺 `docs/` / 组合根的极简项目里，`doc-claim` / `entry-fat` / `file-layer` 原先返回 `pass`，
+与 `references/checks.md` §10「降级为 n-a」不一致；已改为 `n-a` 并在 `--root` 极简项目上验证 exit 0、不抛错。
+
+验证：`pnpm check` 全绿（拼装 + 语法 + host 155 / client 219 项断言 + 文档闸门 + 台账 + 检索自测）；
 `node src/assets/skills/project-diagnose/scripts/diagnose.mjs --json` 连跑两次除 `generatedAt` 外一致；
 本仓副本与资产 `diff -r` 为空；**实机无需重启该 profile 的 GUI**（纯内容资产，技能目录按请求实时读取，刷新页面即可）。
