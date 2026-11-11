@@ -17,7 +17,7 @@
       "id": "main-window",
       "type": "window",
       "title": "主窗口",
-      "size": "lg",
+      "size": "xl",
       "intent": "一屏看完编辑器：顶栏换草稿与整页操作，左栏三个页签，中间画布，右栏以 hint 为主入口的检查器。",
       "root": {
         "id": "root",
@@ -122,7 +122,7 @@
                 "label": "",
                 "hint": "左栏：画面 / 元素树 / 组件库三个页签共用同一块内容区，不再把三段纵向堆在一起",
                 "layout": {
-                  "size": "xs",
+                  "size": "md",
                   "gap": "sm"
                 },
                 "children": [
@@ -219,7 +219,7 @@
                 "label": "",
                 "hint": "右栏检查器：hint 放最上面当主入口，只留一个尺寸选择，其余属性默认折叠",
                 "layout": {
-                  "size": "xs",
+                  "size": "md",
                   "gap": "sm"
                 },
                 "children": [
@@ -301,7 +301,7 @@
                     "type": "control",
                     "variant": "select",
                     "role": "field",
-                    "label": "尺寸 / 弹性（一个元素只选一个）",
+                    "label": "尺寸 / 弹性（二选一）",
                     "hint": "合并原来的 size 与 fill：自动 / 小 / 中 / 大，或占满（纵向 · 横向 · 双向）。一个元素只选一个，不再出现两个下拉互相打架、也不再有 size 压过 fill 的冲突",
                     "layout": {
                       "fill": "main"
