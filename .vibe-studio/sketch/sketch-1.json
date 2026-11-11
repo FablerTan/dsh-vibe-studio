@@ -1,0 +1,802 @@
+{
+  "format": "ui-sketch/v2",
+  "name": "sketch-1",
+  "title": "UI/UX 工作台 · 示意图编辑器改版",
+  "entry": "main-window",
+  "style": {
+    "density": "comfortable",
+    "radius": "soft",
+    "accent": {
+      "hue": "蓝",
+      "usage": "主按钮（保存）/ 选中的页签 / hint 主入口的小标题"
+    },
+    "reference": "检查器参考 Godot 的属性栏，但只留一层：hint 主入口 + 一个尺寸选择 + 折叠起来的其余属性；左栏参考 VS Code 侧栏的页签"
+  },
+  "screens": [
+    {
+      "id": "main-window",
+      "type": "window",
+      "title": "主窗口",
+      "size": "lg",
+      "intent": "一屏看完编辑器：顶栏换草稿与整页操作，左栏三个页签，中间画布，右栏以 hint 为主入口的检查器。",
+      "root": {
+        "id": "root",
+        "type": "vstack",
+        "role": "region",
+        "label": "",
+        "hint": "画面根容器：顶栏在上，下面是左栏 / 画布 / 右栏三栏并排",
+        "layout": {
+          "gap": "md"
+        },
+        "children": [
+          {
+            "id": "topbar",
+            "type": "hstack",
+            "role": "toolbar",
+            "label": "",
+            "hint": "顶栏：左边是草稿切换器，右边是整页操作（复制 / 保存 / 预览 / 更多）",
+            "layout": {
+              "gap": "sm",
+              "justify": "between",
+              "align": "center"
+            },
+            "children": [
+              {
+                "id": "sketch-switcher",
+                "type": "control",
+                "variant": "dropdown",
+                "role": "button",
+                "label": "dsh-vibe-studio · 主窗口",
+                "hint": "当前项目 · 当前示意图：点开下拉能直接换本项目其他草图，不必退回清单页再进一次",
+                "actions": [
+                  {
+                    "trigger": "click",
+                    "do": "open",
+                    "target": "sketch-menu",
+                    "note": "打开草图下拉"
+                  }
+                ]
+              },
+              {
+                "id": "topbar-actions",
+                "type": "hstack",
+                "role": "toolbar",
+                "label": "",
+                "hint": "整页操作按使用频率排：复制 → 保存 → 预览 → 更多；低频操作收进「更多」，顶栏只留四个",
+                "layout": {
+                  "gap": "xs",
+                  "align": "center"
+                },
+                "children": [
+                  {
+                    "id": "copy-location",
+                    "type": "control",
+                    "variant": "button",
+                    "role": "button",
+                    "label": "复制",
+                    "hint": "复制这份示意图的位置（.vibe-studio/sketch/sketch-1.json）：贴进 DSH 会话，AI 就能直接打开 / 修改这份图，不用你口述界面"
+                  },
+                  {
+                    "id": "save",
+                    "type": "control",
+                    "variant": "button",
+                    "role": "button",
+                    "label": "保存",
+                    "emphasis": "primary",
+                    "hint": "只有点它才写盘（带 baseDigest）；磁盘被 AI 改过会给冲突提示，不自动覆盖"
+                  },
+                  {
+                    "id": "preview-toggle",
+                    "type": "control",
+                    "variant": "button",
+                    "role": "button",
+                    "label": "预览",
+                    "hint": "在编辑 / 预览之间切换：预览下点按钮真的会跳屏、会切插槽内容，Esc 退回上一层"
+                  },
+                  {
+                    "id": "more",
+                    "type": "control",
+                    "variant": "dropdown",
+                    "role": "button",
+                    "label": "⋯",
+                    "hint": "更多：撤销 / 重做 / 检查更新 / 导出 JSON / 复制压缩树 / 帮助——低频操作全收在这里"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "main",
+            "type": "hstack",
+            "label": "",
+            "hint": "顶栏以下的三栏：左栏页签 / 中间画布 / 右栏检查器",
+            "layout": {
+              "fill": "both",
+              "gap": "md"
+            },
+            "children": [
+              {
+                "id": "left-rail",
+                "type": "vstack",
+                "role": "sidebar",
+                "label": "",
+                "hint": "左栏：画面 / 元素树 / 组件库三个页签共用同一块内容区，不再把三段纵向堆在一起",
+                "layout": {
+                  "size": "xs",
+                  "gap": "sm"
+                },
+                "children": [
+                  {
+                    "id": "left-tabs",
+                    "type": "hstack",
+                    "role": "nav",
+                    "label": "",
+                    "hint": "三个页签：点哪个，下面的内容区就换成哪个（互斥、常驻、只有一块内容区）",
+                    "layout": {
+                      "gap": "xs"
+                    },
+                    "children": [
+                      {
+                        "id": "tab-screens",
+                        "type": "control",
+                        "variant": "button",
+                        "role": "tab",
+                        "label": "画面",
+                        "selected": true,
+                        "hint": "画面页签：列出这份草图的所有屏幕，点一行切到那屏",
+                        "actions": [
+                          {
+                            "trigger": "click",
+                            "do": "switch",
+                            "target": "panel-screens",
+                            "into": "left-slot"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "tab-tree",
+                        "type": "control",
+                        "variant": "button",
+                        "role": "tab",
+                        "label": "元素树",
+                        "hint": "元素树页签：当前画面的层级，点一行就在画布上选中对应元素",
+                        "actions": [
+                          {
+                            "trigger": "click",
+                            "do": "switch",
+                            "target": "panel-tree",
+                            "into": "left-slot"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "tab-library",
+                        "type": "control",
+                        "variant": "button",
+                        "role": "tab",
+                        "label": "组件库",
+                        "hint": "组件库页签：12 个原语 + 常用组合，拖进画布或单击插入",
+                        "actions": [
+                          {
+                            "trigger": "click",
+                            "do": "switch",
+                            "target": "panel-library",
+                            "into": "left-slot"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "left-slot",
+                    "type": "screen",
+                    "variant": "outlet",
+                    "role": "region",
+                    "label": "画面",
+                    "hint": "页签内容区：现在显示「画面」页签的内容；点上面任意页签就换成那一页（预览里能点）",
+                    "screen": "panel-screens",
+                    "layout": {
+                      "fill": "main"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "canvas",
+                "type": "block",
+                "variant": "placeholder",
+                "role": "region",
+                "label": "画布",
+                "hint": "UI 渲染与编辑的位置：这份示意图的界面就画在这里（点阵底；拖元素改层级 / 顺序 / 尺寸档位）",
+                "layout": {
+                  "fill": "both"
+                }
+              },
+              {
+                "id": "right-rail",
+                "type": "vstack",
+                "role": "sidebar",
+                "label": "",
+                "hint": "右栏检查器：hint 放最上面当主入口，只留一个尺寸选择，其余属性默认折叠",
+                "layout": {
+                  "size": "xs",
+                  "gap": "sm"
+                },
+                "children": [
+                  {
+                    "id": "insp-head",
+                    "type": "hstack",
+                    "label": "",
+                    "hint": "选中的元素是谁：原语 · 变体 + 元素 id",
+                    "layout": {
+                      "gap": "sm",
+                      "justify": "between",
+                      "align": "center"
+                    },
+                    "children": [
+                      {
+                        "id": "insp-primitive",
+                        "type": "text",
+                        "variant": "body",
+                        "role": "caption",
+                        "label": "控件 · 按钮",
+                        "hint": "当前选中的是哪个原语、哪个变体（只读）"
+                      },
+                      {
+                        "id": "insp-id",
+                        "type": "text",
+                        "variant": "code",
+                        "role": "code",
+                        "label": "button-01",
+                        "hint": "元素 id：AI 改 JSON 时靠它定位这一个元素（只读）"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "hint-block",
+                    "type": "vstack",
+                    "role": "section",
+                    "label": "",
+                    "hint": "主入口：先在这里把「这里要什么」说清楚，其余属性都可以先不管",
+                    "layout": {
+                      "gap": "xs"
+                    },
+                    "children": [
+                      {
+                        "id": "hint-title",
+                        "type": "text",
+                        "variant": "title",
+                        "role": "heading",
+                        "label": "这里要什么（hint）",
+                        "hint": "把 hint 提到第一屏：它是给人和 AI 读的意图，比任何布局属性都重要"
+                      },
+                      {
+                        "id": "hint-input",
+                        "type": "control",
+                        "variant": "textarea",
+                        "role": "field",
+                        "label": "写清楚：谁在用、他要做什么、点了会怎样",
+                        "hint": "多行写：这个元素为谁解决什么问题、点了发生什么、有什么限制；会随压缩树一起贴给 AI"
+                      },
+                      {
+                        "id": "copy-hint",
+                        "type": "control",
+                        "variant": "button",
+                        "role": "button",
+                        "label": "复制这条给 AI",
+                        "hint": "只复制「元素路径 + label + hint」这一条，贴进会话就能让 AI 只改这一处，不重画整屏"
+                      },
+                      {
+                        "id": "hint-note",
+                        "type": "text",
+                        "variant": "caption",
+                        "role": "caption",
+                        "label": "这段话会跟着元素一起进压缩树",
+                        "hint": "给用户的预期管理：hint 不是注释，是 AI 的唯一硬语义字段"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "sizing",
+                    "type": "control",
+                    "variant": "select",
+                    "role": "field",
+                    "label": "尺寸 / 弹性（一个元素只选一个）",
+                    "hint": "合并原来的 size 与 fill：自动 / 小 / 中 / 大，或占满（纵向 · 横向 · 双向）。一个元素只选一个，不再出现两个下拉互相打架、也不再有 size 压过 fill 的冲突",
+                    "layout": {
+                      "fill": "main"
+                    }
+                  },
+                  {
+                    "id": "insp-divider",
+                    "type": "divider",
+                    "label": "",
+                    "hint": "分隔：上面是常用（hint + 尺寸），下面是折叠起来的低频属性"
+                  },
+                  {
+                    "id": "more-title",
+                    "type": "text",
+                    "variant": "caption",
+                    "role": "caption",
+                    "label": "更多属性（默认收起）",
+                    "hint": "说明下面五行是折叠区：需要时才展开，不占常用视野"
+                  },
+                  {
+                    "id": "fold-content",
+                    "type": "control",
+                    "variant": "button",
+                    "role": "button",
+                    "label": "▸ 内容",
+                    "hint": "折叠：屏幕上看到的 label 文案、语义标签 role、强调程度；点开展开"
+                  },
+                  {
+                    "id": "fold-layout",
+                    "type": "control",
+                    "variant": "button",
+                    "role": "button",
+                    "label": "▸ 布局",
+                    "hint": "折叠：容器的 gap / justify / align / wrap。尺寸已经合并到上面的「尺寸 / 弹性」，这里不再重复"
+                  },
+                  {
+                    "id": "fold-data",
+                    "type": "control",
+                    "variant": "button",
+                    "role": "button",
+                    "label": "▸ 数据",
+                    "hint": "折叠：字段名 + 1~2 条真实示例行（只有数据块需要）"
+                  },
+                  {
+                    "id": "fold-states",
+                    "type": "control",
+                    "variant": "button",
+                    "role": "button",
+                    "label": "▸ 状态",
+                    "hint": "折叠：空 / 加载中 / 错误 / 禁用，各写一句真实文案"
+                  },
+                  {
+                    "id": "fold-actions",
+                    "type": "control",
+                    "variant": "button",
+                    "role": "button",
+                    "label": "▸ 动作",
+                    "hint": "折叠：trigger → do → target——点了去哪、关掉回哪、切哪块区域"
+                  },
+                  {
+                    "id": "insp-foot",
+                    "type": "text",
+                    "variant": "caption",
+                    "role": "caption",
+                    "label": "只写意图，不写像素 / 坐标 / 颜色",
+                    "hint": "检查器的边界：任何需要像素的地方都不在这里输入，避免文档退化成截图"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "panel-screens",
+      "type": "panel",
+      "title": "左栏 · 画面",
+      "size": "sm",
+      "intent": "左栏「画面」页签的内容：列出这份草图的所有屏幕，点一行切到那屏。",
+      "root": {
+        "id": "screens-root",
+        "type": "vstack",
+        "role": "region",
+        "label": "",
+        "hint": "画面页签：小标题 + 新建，下面是屏幕列表",
+        "layout": {
+          "gap": "sm"
+        },
+        "children": [
+          {
+            "id": "screens-head",
+            "type": "hstack",
+            "label": "",
+            "hint": "页签头：数量 + 新建入口",
+            "layout": {
+              "gap": "sm",
+              "justify": "between",
+              "align": "center"
+            },
+            "children": [
+              {
+                "id": "screens-title",
+                "type": "text",
+                "variant": "title",
+                "role": "heading",
+                "label": "画面（5）",
+                "hint": "这份草图一共几屏；数字跟着实际屏幕数变"
+              },
+              {
+                "id": "screens-add",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "＋ 新画面",
+                "hint": "新增一屏：六型画面（窗口 / 面板 / 对话框 / 浮层 / 整页 / 状态）里选一种"
+              }
+            ]
+          },
+          {
+            "id": "screens-list",
+            "type": "vstack",
+            "role": "nav",
+            "label": "",
+            "hint": "屏幕列表：点一行切到那屏；★ 是入口屏；这也正是「之前只能退回清单再进来」被替掉的地方",
+            "layout": {
+              "gap": "xs"
+            },
+            "children": [
+              {
+                "id": "row-main-window",
+                "type": "control",
+                "variant": "button",
+                "role": "nav-item",
+                "label": "主窗口 ★",
+                "selected": true,
+                "hint": "当前正在编辑的这一屏，★ 表示它是草图入口"
+              },
+              {
+                "id": "row-panel-screens",
+                "type": "control",
+                "variant": "button",
+                "role": "nav-item",
+                "label": "左栏 · 画面",
+                "hint": "就是你现在看到的这一屏：被主窗口的左栏插槽内嵌显示"
+              },
+              {
+                "id": "row-panel-tree",
+                "type": "control",
+                "variant": "button",
+                "role": "nav-item",
+                "label": "左栏 · 元素树",
+                "hint": "左栏第二个页签的内容屏，同样被插槽内嵌"
+              },
+              {
+                "id": "row-panel-library",
+                "type": "control",
+                "variant": "button",
+                "role": "nav-item",
+                "label": "左栏 · 组件库",
+                "hint": "左栏第三个页签的内容屏：原语与常用组合"
+              },
+              {
+                "id": "row-sketch-menu",
+                "type": "control",
+                "variant": "button",
+                "role": "nav-item",
+                "label": "草图下拉（浮层）",
+                "hint": "顶栏切换器的下拉：浮层画面，用 open 动作弹出，不占左栏列表位置"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "panel-tree",
+      "type": "panel",
+      "title": "左栏 · 元素树",
+      "size": "sm",
+      "intent": "左栏「元素树」页签的内容：当前画面的层级树，点一行选中画布上的元素。",
+      "root": {
+        "id": "tree-root",
+        "type": "vstack",
+        "role": "region",
+        "label": "",
+        "hint": "元素树页签：搜索 + 层级树",
+        "layout": {
+          "gap": "sm"
+        },
+        "children": [
+          {
+            "id": "tree-search",
+            "type": "control",
+            "variant": "search",
+            "role": "field",
+            "label": "搜索 id / 文案",
+            "hint": "按元素 id 或屏上文案筛层级树；元素多的屏靠它定位"
+          },
+          {
+            "id": "tree-view",
+            "type": "data",
+            "variant": "tree",
+            "role": "region",
+            "label": "当前画面的层级",
+            "hint": "点一行就在画布上选中对应元素；层级与画布上的嵌套完全一致",
+            "data": {
+              "fields": ["层级", "元素"],
+              "sample": [
+                { "层级": "主窗口 / 顶栏", "元素": "草图切换 · 复制 · 保存 · 预览 · 更多" },
+                { "层级": "主窗口 / 主区", "元素": "左栏页签 · 画布 · 检查器" }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "panel-library",
+      "type": "panel",
+      "title": "左栏 · 组件库",
+      "size": "sm",
+      "intent": "左栏「组件库」页签的内容：12 个原语按组列出，加几个常用组合，拖进画布即可。",
+      "root": {
+        "id": "library-root",
+        "type": "vstack",
+        "role": "region",
+        "label": "",
+        "hint": "组件库页签：按原语分组，最后是常用组合",
+        "layout": {
+          "gap": "sm"
+        },
+        "children": [
+          {
+            "id": "library-layout-group",
+            "type": "hstack",
+            "label": "",
+            "hint": "布局组：换容器 / 占位 / 插槽",
+            "layout": {
+              "gap": "xs",
+              "wrap": true
+            },
+            "children": [
+              {
+                "id": "chip-vstack",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "纵向排列",
+                "hint": "拖进画布：把元素竖着排（画面根、侧栏、卡片内层常用）"
+              },
+              {
+                "id": "chip-hstack",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "横向排列",
+                "hint": "拖进画布：把元素横着排（顶栏、按钮组、字段行）"
+              },
+              {
+                "id": "chip-zstack",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "层叠",
+                "hint": "拖进画布：子元素叠在同一格里（角标、遮罩、浮层内容）"
+              },
+              {
+                "id": "chip-spacer",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "弹性空白",
+                "hint": "拖进画布：吃掉剩余空间，把相邻元素推开"
+              },
+              {
+                "id": "chip-screen",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "画面插槽",
+                "hint": "拖进画布：一块区域只读显示另一屏，由页签 / 导航项切换（本图左栏就是用它在做页签）"
+              }
+            ]
+          },
+          {
+            "id": "library-content-group",
+            "type": "hstack",
+            "label": "",
+            "hint": "内容组：文字 / 图标 / 图片 / 分隔线",
+            "layout": {
+              "gap": "xs",
+              "wrap": true
+            },
+            "children": [
+              {
+                "id": "chip-text",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "文字",
+                "hint": "拖进画布：标题 / 正文 / 小字 / 代码 / 链接 / 徽标，六种变体"
+              },
+              {
+                "id": "chip-icon",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "图标",
+                "hint": "拖进画布：一个图标位（不写具体图标库，只写意图）"
+              },
+              {
+                "id": "chip-image",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "图片",
+                "hint": "拖进画布：图片位 / 头像，只写用途不写像素"
+              },
+              {
+                "id": "chip-divider",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "分隔线",
+                "hint": "拖进画布：分组之间的分隔"
+              }
+            ]
+          },
+          {
+            "id": "library-other-group",
+            "type": "hstack",
+            "label": "",
+            "hint": "交互 / 数据 / 反馈三组各一个入口",
+            "layout": {
+              "gap": "xs",
+              "wrap": true
+            },
+            "children": [
+              {
+                "id": "chip-control",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "控件",
+                "hint": "拖进画布：按钮 / 输入框 / 下拉 / 开关 …共 11 种形态"
+              },
+              {
+                "id": "chip-data",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "数据块",
+                "hint": "拖进画布：列表 / 表格 / 键值 / 树 / 图表；要塞 1~2 条真实示例行"
+              },
+              {
+                "id": "chip-block",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "占位块",
+                "hint": "拖进画布：占位 / 骨架 / 进度 / 提示 / toast / 空态"
+              }
+            ]
+          },
+          {
+            "id": "library-presets-title",
+            "type": "text",
+            "variant": "caption",
+            "role": "caption",
+            "label": "常用组合",
+            "hint": "整棵小树一次插入，省掉重复搭骨架"
+          },
+          {
+            "id": "library-presets",
+            "type": "hstack",
+            "label": "",
+            "hint": "常用组合：页头工具条 / 表单行 / 卡片 / 应用外壳",
+            "layout": {
+              "gap": "xs",
+              "wrap": true
+            },
+            "children": [
+              {
+                "id": "preset-topbar",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "页头工具条",
+                "hint": "一键插入：标题 + 右侧操作按钮的一条页头"
+              },
+              {
+                "id": "preset-form-row",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "表单行",
+                "hint": "一键插入：字段名 + 输入框 + 错误提示的一行"
+              },
+              {
+                "id": "preset-card",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "卡片",
+                "hint": "一键插入：标题 + 正文 + 操作的一块卡片"
+              },
+              {
+                "id": "preset-shell",
+                "type": "control",
+                "variant": "button",
+                "role": "button",
+                "label": "应用外壳",
+                "hint": "一键插入：左边导航 + 右边插槽的窗口骨架"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "sketch-menu",
+      "type": "popover",
+      "title": "草图下拉",
+      "size": "sm",
+      "anchor": "main-window/sketch-switcher",
+      "placement": "bottom-start",
+      "intent": "顶栏切换器的下拉：在本项目的示意图之间直接换，或新建一份，不用退回清单。",
+      "root": {
+        "id": "menu-root",
+        "type": "vstack",
+        "role": "menu",
+        "label": "",
+        "hint": "下拉菜单：当前项目的其他示意图 + 新建 + 定位文件",
+        "layout": {
+          "gap": "xs"
+        },
+        "children": [
+          {
+            "id": "menu-caption",
+            "type": "text",
+            "variant": "caption",
+            "role": "caption",
+            "label": "本项目 · 示意图",
+            "hint": "表明下拉里的都是同一项目下的草图文件"
+          },
+          {
+            "id": "menu-current",
+            "type": "control",
+            "variant": "button",
+            "role": "menu-item",
+            "label": "主窗口 · 当前",
+            "selected": true,
+            "hint": "正在编辑的这份（sketch-1），点它没有变化，只表示当前选中"
+          },
+          {
+            "id": "menu-settings",
+            "type": "control",
+            "variant": "button",
+            "role": "menu-item",
+            "label": "设置页",
+            "hint": "同一项目的另一份示意图：点它直接换过去，省掉「退回清单 → 再点进来」两步"
+          },
+          {
+            "id": "menu-empty-state",
+            "type": "control",
+            "variant": "button",
+            "role": "menu-item",
+            "label": "空态",
+            "hint": "状态类草图的入口：同一份文档里也可以只画空 / 错误等状态画面"
+          },
+          {
+            "id": "menu-divider",
+            "type": "divider",
+            "label": "",
+            "hint": "分隔：上面是已有草图，下面是新建与文件操作"
+          },
+          {
+            "id": "menu-new",
+            "type": "control",
+            "variant": "button",
+            "role": "menu-item",
+            "label": "＋ 新建示意图",
+            "hint": "建一份空白草图，命名后 AI 或你从零画"
+          },
+          {
+            "id": "menu-reveal",
+            "type": "control",
+            "variant": "button",
+            "role": "menu-item",
+            "label": "打开所在文件夹",
+            "hint": "定位 .vibe-studio/sketch/ 并复制目录路径，方便交给 DSH 或编辑器"
+          }
+        ]
+      }
+    }
+  ]
+}
