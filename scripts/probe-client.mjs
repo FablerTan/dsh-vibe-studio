@@ -5487,6 +5487,11 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(sketchStyles.includes('vibe-sk-canvas'), '样式块类名前缀是 vibe-sk-*')
   // v2 识别辅助的样式：角标 + 层叠 + 容器虚线
   assert.ok(sketchStyles.includes('data-vibe-sk-badge'), 'hover / 选中角标要有样式')
+  // R-50 补丁：横向滚动条根因 —— 装饰层 / 内容超过画面宽度时不该长滚动条
+  assert.ok(/\.vibe-sk-screen-body\s*\{[^}]*overflow:\s*hidden auto/.test(sketchStyles), '画面内容层只纵向滚动（横向不外溢成滚动条）')
+  assert.ok(/\.vibe-sk-canvas\s*\{[^}]*overflow:\s*hidden auto/.test(sketchStyles), '画布只纵向滚动（世界层自己缩放 / 铺满）')
+  assert.ok(/\.vibe-sk-el\[data-vibe-sk-badge\]::after\s*\{[^}]*right:\s*0/.test(sketchStyles), '角标贴右边缘（不再向右侧扩出滚动区）')
+  assert.ok(/\.vibe-sk-el\[data-vibe-sk-badge\]::after\s*\{[^}]*max-width:\s*100%/.test(sketchStyles), '角标不超出元素宽度')
   assert.ok(sketchStyles.includes('grid-template-areas'), 'ZStack 用 grid 叠放')
   ok('拖动时屏蔽文字选中：data-sketch-drag="1" 子树 user-select:none !important + grabbing 光标')
 

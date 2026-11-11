@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 35,
-  "updatedAt": "2026-11-11T15:54:28+08:00",
+  "revision": 36,
+  "updatedAt": "2026-11-11T16:39:05+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1709,7 +1709,7 @@
         "草图切换",
         "画布缩放"
       ],
-      "updatedIn": "0.36.0"
+      "updatedIn": "0.36.1"
     },
     {
       "id": "sketches-client-pages",
