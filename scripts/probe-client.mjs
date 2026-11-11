@@ -4796,7 +4796,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
 
   // 1) 契约：空白草图是合法 v2 文档；12 个原语 / 5 个分组 / 24 个语义标签都在 model 一处。
   const empty = internals.createEmptySketch('demo-sketch', '演示草图')
-  assert.equal(empty.format, 'ui-sketch/v2')
+  assert.equal(empty.format, 'ui-sketch/v3')
   // 跨半身一致性：host 写面认的 format 必须就是 client 产出的这个值（否则保存永远 400）。
   assert.equal(HOST_SKETCH_FORMAT, internals.SKETCH_FORMAT, 'host / client 的 format 漂移：保存会被 host 拒绝')
   assert.equal(HOST_SKETCH_FORMAT, empty.format)
@@ -4808,7 +4808,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   const emptyResult = internals.validateSketch(empty)
   assert.deepEqual([emptyResult.errors.length, emptyResult.warnings.length], [0, 1])
   assert.equal(emptyResult.warnings[0].where, 'style.reference')
-  assert.equal(internals.sketchPrimitiveIds().length, 12, 'v2 有 12 个原语（v0.33.0 加 screen 插槽）')
+  assert.equal(internals.sketchPrimitiveIds().length, 12, 'v3 有 12 个原语（v0.33.0 加 screen 插槽）')
   assert.equal(internals.sketchPaletteGroups().length, 5, '调色板按 5 个原语分组')
   assert.equal(internals.sketchTagOptions().flatMap((group) => group.tags).length, 24, '语义标签 24 项')
   assert.ok(internals.sketchPresetList().length >= 5, '常用组合至少 5 个')
@@ -4821,16 +4821,22 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(defaultList.data.sample.length >= 1)
   assert.equal(internals.sketchDefaultElement('nope', '', 'x-01'), null)
   noCoordinates(empty, '空白草图')
-  ok('契约：空白草图合法（v2 / 12 个原语 / 5 组 / 24 个语义标签），文档里没有坐标字段')
+  ok('契约：空白草图合法（v3 / 12 个原语 / 5 组 / 24 个语义标签 / single sizing），文档里没有坐标字段')
 
   // 2) 校验：v1 直接报「不再支持」；未知 type / 缺 type / 叶子装 children / role 词表 / root 尺寸 / sample 键 / 孤立画面。
   const legacy = internals.createEmptySketch('legacy-sketch', '旧例子')
   legacy.format = 'ui-sketch/v1'
   const legacyResult = internals.validateSketch(legacy)
   assert.equal(legacyResult.errors.length, 1, 'v1 文档只给一条能照做的错误')
-  assert.ok(legacyResult.errors[0].message.includes('v1'), '错误要说明 v1 不再支持')
+  assert.ok(legacyResult.errors[0].message.includes('ui-sketch/v1'), '错误要说明 v1 不再支持')
+  const legacyV2 = internals.createEmptySketch('legacy-v2', '上一版例子')
+  legacyV2.format = 'ui-sketch/v2'
+  legacyV2.screens[0].root.children = [{ id: 'btn-old', type: 'control', variant: 'button', label: '保存', hint: '写回', layout: { size: 'lg', fill: 'both' } }]
+  const legacyV2Result = internals.validateSketch(legacyV2)
+  assert.equal(legacyV2Result.errors.length, 1, 'v2 文档同样只给一条旧格式错误')
+  assert.ok(legacyV2Result.errors[0].message.includes('v2') && legacyV2Result.errors[0].message.includes('layout.sizing'), 'v2 错误要指向单值 sizing 与映射')
   const bad = internals.createEmptySketch('bad-sketch', '坏例子')
-  bad.screens[0].root.layout = { size: 'md' }
+  bad.screens[0].root.layout = { sizing: 'md' }
   bad.screens[0].root.children = [
     { id: 'leaf-a', type: 'control', variant: 'button', label: '', hint: '', children: [{ id: 'kid-a', type: 'text', label: 'x', hint: 'x' }] },
     { id: 'unknown-a', type: 'nope', label: '', hint: '未知原语' },
@@ -4840,7 +4846,24 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   ]
   const badResult = internals.validateSketch(bad)
   const whereSet = badResult.errors.map((error) => error.where)
-  assert.ok(whereSet.some((where) => where.endsWith('.root.layout.size')), 'root 带 layout.size 必须报错')
+  assert.ok(whereSet.some((where) => where.endsWith('.root.layout.sizing')), 'root 带 layout.sizing 必须报错')
+  // v3：旧 size / fill 两个键明确报错，并指向 sizing
+  const oldKeys = internals.createEmptySketch('old-keys', '旧键')
+  oldKeys.screens[0].root.children = [
+    { id: 'old-size', type: 'control', variant: 'button', label: 'x', hint: 'x', layout: { size: 'lg' } },
+    { id: 'old-fill', type: 'control', variant: 'button', label: 'x', hint: 'x', layout: { fill: 'both' } },
+    { id: 'bad-sizing', type: 'control', variant: 'button', label: 'x', hint: 'x', layout: { sizing: '999px' } },
+  ]
+  const oldKeysWhere = internals.validateSketch(oldKeys).errors.map((error) => error.where)
+  assert.ok(oldKeysWhere.some((where) => where.includes('old-size') && where.endsWith('.layout.size')), 'v3 里 layout.size 必须报错并指向 sizing')
+  assert.ok(oldKeysWhere.some((where) => where.includes('old-fill') && where.endsWith('.layout.fill')), 'v3 里 layout.fill 必须报错并指向 sizing')
+  assert.ok(oldKeysWhere.some((where) => where.includes('bad-sizing') && where.endsWith('.layout.sizing')), 'sizing 非法值必须报错')
+  // zstack 子元素的沿轴占满不生效：warning，不阻断
+  const zChildDoc = internals.createEmptySketch('z-child', '层叠子元素')
+  zChildDoc.screens[0].root.children = [{ id: 'z-box', type: 'zstack', label: '', hint: '层叠', children: [{ id: 'z-fill', type: 'text', label: '浮层字', hint: '浮层', layout: { sizing: 'fill' } }] }]
+  const zChildResult = internals.validateSketch(zChildDoc)
+  assert.deepEqual(zChildResult.errors, [], '层叠子元素 sizing=fill 不报错')
+  assert.ok(zChildResult.warnings.some((warning) => warning.where.includes('z-fill') && warning.where.endsWith('.layout.sizing')), '层叠子元素沿轴占满给 warning')
   assert.ok(whereSet.includes('screens[0].root.children[leaf-a].children'), '叶子装 children 必须报错')
   assert.ok(whereSet.includes('screens[0].root.children[leaf-a].label'), 'control 空 label 必须报错')
   assert.ok(whereSet.some((where) => where.includes('no-type-a') && where.endsWith('.type')), '缺 type 必须报错')
@@ -4862,17 +4885,18 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
       id: 'head', type: 'hstack', role: 'header', label: '页头', hint: '页头容器',
       layout: { gap: 'sm', justify: 'between', align: 'center' },
       children: [
-        { id: 'btn-ok', type: 'control', variant: 'button', role: 'button', label: '保存', hint: '写回文档', emphasis: 'primary', layout: { fill: 'main' }, actions: [{ trigger: 'click', do: 'open', target: 'detail-modal' }] },
+        { id: 'btn-ok', type: 'control', variant: 'button', role: 'button', label: '保存', hint: '写回文档', emphasis: 'primary', layout: { sizing: 'grow' }, actions: [{ trigger: 'click', do: 'open', target: 'detail-modal' }] },
       ],
     },
   ]
   treeDoc.screens.push({ id: 'detail-modal', type: 'modal', title: '细节', intent: '', size: 'md', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
   const treeText = internals.sketchTreeText(treeDoc)
-  assert.ok(treeText.startsWith('# ui-sketch/v2 · 树的例子'))
+  assert.ok(treeText.startsWith('# ui-sketch/v3 · 树的例子'))
   assert.ok(treeText.includes('[hstack#head]') && treeText.includes('name="页头"'), '容器输出 name=')
   assert.ok(treeText.includes('[control/button#btn-ok]') && treeText.includes('"保存"'), '叶子输出 type/variant 与真实文案')
   assert.ok(treeText.includes('role=header') && treeText.includes('role=button'))
-  assert.ok(treeText.includes('justify=between') && treeText.includes('fill=main'))
+  assert.ok(treeText.includes('justify=between') && treeText.includes('sizing=grow'))
+  assert.ok(!treeText.includes('fill=') && !treeText.includes('size=xs'), '压缩树只出 sizing，不再出 size= / fill=')
   assert.ok(treeText.includes('act=click→open(detail-modal)'))
   assert.ok(treeText.includes('hint="写回文档"'))
   assert.ok(!treeText.includes('px'), '压缩树不允许出现像素')
@@ -4921,9 +4945,11 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.equal(internals.insertSketchPreset(editBase, { screenId: 'main-window', hostElId: 'body', index: 0, preset: 'nope' }).reason, 'PRESET_NOT_ALLOWED')
   const removed = internals.removeSketchNode(editBase, { screenId: 'main-window', elId: 'text-a' })
   assert.deepEqual(removed.document.screens[0].root.children[1].children, [])
-  const resized = internals.setSketchSizeTier(editBase, { screenId: 'main-window', elId: 'btn-a', size: 'lg' })
-  assert.equal(resized.document.screens[0].root.children[0].children[0].layout.size, 'lg')
-  assert.equal(internals.setSketchSizeTier(editBase, { screenId: 'main-window', elId: 'btn-a', size: '999px' }).reason, 'SIZE_NOT_ALLOWED')
+  const resized = internals.setSketchSizing(editBase, { screenId: 'main-window', elId: 'btn-a', sizing: 'lg' })
+  assert.equal(resized.document.screens[0].root.children[0].children[0].layout.sizing, 'lg')
+  assert.equal(internals.setSketchSizing(editBase, { screenId: 'main-window', elId: 'btn-a', sizing: '999px' }).reason, 'SIZE_NOT_ALLOWED')
+  const autoSizing = internals.setSketchSizing(editBase, { screenId: 'main-window', elId: 'btn-a', sizing: 'auto' })
+  assert.equal(autoSizing.document.screens[0].root.children[0].children[0].layout, undefined, 'sizing=auto 不落键（等同缺省）')
   const relabeled = internals.setSketchNodeFields(editBase, { screenId: 'main-window', elId: 'text-a', fields: { label: '改过的说明', emphasis: 'muted' } })
   assert.deepEqual(relabeled.patch.fields.sort(), ['emphasis', 'label'])
   assert.equal(relabeled.document.screens[0].root.children[1].children[0].label, '改过的说明')
@@ -4957,28 +4983,24 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   const zstackStyle = internals.sketchStackStyle({ type: 'zstack', layout: { gap: 'none' } })
   assert.equal(zstackStyle.display, 'grid')
   assert.equal(zstackStyle.gridTemplateAreas, '"stack"')
-  const fillMain = internals.sketchSelfSizeStyle({ type: 'control', layout: { fill: 'main' } })
-  assert.equal(fillMain.flex, '1 1 auto')
-  const fillBoth = internals.sketchSelfSizeStyle({ type: 'control', layout: { fill: 'both' } })
-  assert.equal(fillBoth.flex, '1 1 auto')
-  assert.equal(fillBoth.alignSelf, 'stretch')
-  assert.equal(internals.sketchSelfSizeStyle({ type: 'control', layout: { size: 'md' } }).width, '240px')
+  // 单值 sizing（v3 / R-47）：档位写 width、grow 吃主轴、stretch 拉交叉轴、fill 两者都要。
+  const autoStyle = internals.sketchSelfSizeStyle({ type: 'control', layout: {} })
+  assert.equal(autoStyle.width, undefined, 'auto：不写固定宽度')
+  assert.equal(autoStyle.flex, '0 0 auto')
+  assert.equal(internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'md' } }).width, '240px', '固定档位写 width')
+  assert.equal(internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'xl' } }).width, undefined, 'xl 不是元素档位，回落 auto')
+  assert.equal(internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'fill' } }).flex, '1 1 auto')
+  assert.equal(internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'fill' } }).alignSelf, 'stretch')
+  const growStyle = internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'grow' } })
+  assert.equal(growStyle.flex, '1 1 auto', 'grow：沿主轴占满')
+  assert.equal(growStyle.alignSelf, undefined, 'grow 不拉交叉轴')
+  const stretchStyle = internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'stretch' } })
+  assert.equal(stretchStyle.alignSelf, 'stretch', 'stretch：沿交叉轴拉满')
+  assert.equal(stretchStyle.width, undefined, 'stretch 不写固定宽度（否则拉不动）')
   assert.equal(internals.sketchSelfSizeStyle({ type: 'spacer' }).flex, '1 1 auto')
   const zChild = internals.sketchSelfSizeStyle({ type: 'text' }, 'zstack')
   assert.equal(zChild.gridArea, 'stack')
-  // size 与交叉轴 fill 的优先级（v0.33.4 / R-45）：纵向父容器里 fill=cross/both 接管宽度，
-  // 固定宽度档位不再写 width，否则 align-self:stretch 拉不长（用户实机报「选了两个方向都占满，左右还是没满」）。
-  const vBothWithSize = internals.sketchSelfSizeStyle({ type: 'hstack', layout: { size: 'lg', fill: 'both' } }, 'vstack')
-  assert.equal(vBothWithSize.width, undefined, '纵向父容器 + fill=both：宽度交给 stretch，不再写固定 width')
-  assert.equal(vBothWithSize.alignSelf, 'stretch')
-  assert.equal(vBothWithSize.flex, '1 1 auto')
-  const vCrossWithSize = internals.sketchSelfSizeStyle({ type: 'block', layout: { size: 'sm', fill: 'cross' } }, 'vstack')
-  assert.equal(vCrossWithSize.width, undefined, '纵向父容器 + fill=cross：同样由 fill 接管宽度')
-  const vMainWithSize = internals.sketchSelfSizeStyle({ type: 'block', layout: { size: 'sm', fill: 'main' } }, 'vstack')
-  assert.equal(vMainWithSize.width, '160px', '纵向父容器 + fill=main：宽度是交叉轴，固定档位照常生效')
-  const hBothWithSize = internals.sketchSelfSizeStyle({ type: 'text', layout: { size: 'lg', fill: 'both' } }, 'hstack')
-  assert.equal(hBothWithSize.width, '360px', '横向父容器：交叉轴是纵向，size 作为主轴基准宽度保留')
-  ok('布局投影：HStack/VStack/ZStack / gap 档位 / justify·align / fill 与 size 的优先级')
+  ok('布局投影：HStack/VStack/ZStack / gap 档位 / justify·align / 单值 sizing 八档')
 
   // 5) 撤销栈：快照压栈、撤销 / 重做、上限、撤销后压栈截断重做分支。
   let history = internals.createSketchHistory({ doc: 'v0', screenId: 'main-window', selection: null })
@@ -5126,7 +5148,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
       insertPreset: (input) => actions.push(['insertPreset', input]),
       removeNode: (input) => actions.push(['removeNode', input]),
       setFields: (input) => actions.push(['setFields', input]),
-      setSize: (input) => actions.push(['setSize', input]),
+      setSizing: (input) => actions.push(['setSizing', input]),
       renameNode: (input) => actions.push(['renameNode', input]),
       setScreenFields: (input) => actions.push(['setScreenFields', input]),
       addScreen: (input) => actions.push(['addScreen', input]),
@@ -5233,7 +5255,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.deepEqual(actions.pop(), ['selectElement', 'main-window', 'btn-01'])
   assert.equal(typeof attrOf(selectedNodes, 'data-vibe-sk-canvas', '').props.onPointerDown, 'function')
   const fields = attrsOf(selectedNodes, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
-  for (const name of ['type', 'role', 'label', 'size', 'fill']) assert.ok(fields.includes(name), '元素检查器要有 ' + name + ' 字段')
+  for (const name of ['type', 'role', 'label', 'sizing']) assert.ok(fields.includes(name), '元素检查器要有 ' + name + ' 字段')
   const fieldLabel = attrsOf(selectedNodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'label')
   assert.ok(fieldLabel !== undefined, '选中元素时检查器要有 label 字段')
   assert.equal(fieldLabel.props.defaultValue, '保存')
@@ -5248,32 +5270,45 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   const textNodes = panelOfEditor(textSelected)
   const textFields = attrsOf(textNodes, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
   assert.ok(!textFields.includes('variant-data'), 'Text 检查器不出现数据形状字段')
-  // layout.fill 的文案按父容器方向叫名字（v0.33.3 / R-44：只改说明，选项值仍是 model 的 SKETCH_FILLS 四档）。
-  const fillSelectOf = (nodes) => attrsOf(nodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'fill')
+  // 尺寸 / 弹性是单值下拉（v3）：选项文案按父容器方向命名，root 禁用，层叠子元素说明不生效。
+  const sizingSelectOf = (nodes) => attrsOf(nodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'sizing')
   const optionLabelsOf = (select) => flatten(select.children)
     .filter((node) => node !== null && typeof node === 'object' && node.type === 'option')
     .map((node) => textOf(flatten(node.children)))
-  const vstackFill = fillSelectOf(selectedNodes)
-  assert.ok(vstackFill !== undefined, '元素检查器要有 layout.fill 下拉')
-  assert.deepEqual(optionLabelsOf(vstackFill), ['不占（按内容大小）', '占满纵向（主轴）', '占满横向（交叉轴）', '两个方向都占满'], 'vstack 父容器：main = 纵向、cross = 横向')
-  assert.ok(textOf(selectedNodes).includes('沿父容器纵向撑满'), 'fill 提示按父容器方向解释（vstack = 纵向）')
-  const hstackFill = fillSelectOf(textNodes)
-  assert.ok(hstackFill !== undefined, '嵌套元素的检查器也要有 layout.fill 下拉')
-  assert.deepEqual(optionLabelsOf(hstackFill).slice(1, 3), ['占满横向（主轴）', '占满纵向（交叉轴）'], 'hstack 父容器：main = 横向、cross = 纵向')
-  assert.ok(textOf(textNodes).includes('沿父容器横向撑满'), 'fill 提示按父容器方向解释（hstack = 横向）')
-  // size 被交叉轴 fill 接管时，检查器要灰掉档位并说明（v0.33.4 / R-45）。
-  const conflictDoc = JSON.parse(JSON.stringify(viewDoc))
-  conflictDoc.screens[0].root.children[1].layout = { size: 'lg', fill: 'both' }
-  const conflictNodes = panelOfEditor(fakeEditor({
-    document: conflictDoc,
-    selection: { screenId: 'main-window', elId: 'btn-01' },
-    selected: { screen: conflictDoc.screens[0], el: internals.findElementById(conflictDoc.screens[0].root, 'btn-01') },
+  const vstackSizing = sizingSelectOf(selectedNodes)
+  assert.ok(vstackSizing !== undefined, '元素检查器要有 sizing 下拉')
+  const vstackLabels = optionLabelsOf(vstackSizing)
+  assert.deepEqual(vstackLabels.slice(0, 5), ['自动（按内容宽）', '固定 xs（小）', '固定 sm（较小）', '固定 md（中）', '固定 lg（大）'], 'sizing 前五档是 auto + 四个固定档位')
+  assert.deepEqual(vstackLabels.slice(5), ['占满纵向（主轴）', '占满横向（交叉轴）', '两个方向都占满'], 'vstack 父容器：grow = 纵向、stretch = 横向')
+  assert.ok(textOf(selectedNodes).includes('沿父容器纵向撑满'), 'sizing 提示按父容器方向解释（vstack = 纵向）')
+  assert.equal(attrsOf(selectedNodes, 'data-vibe-sk-field').filter((node) => node.props['data-vibe-sk-field'] === 'size' || node.props['data-vibe-sk-field'] === 'fill').length, 0, 'v3 检查器不再有 size / fill 两个下拉')
+  const hstackSizing = sizingSelectOf(textNodes)
+  assert.ok(hstackSizing !== undefined, '嵌套元素的检查器也要有 sizing 下拉')
+  assert.deepEqual(optionLabelsOf(hstackSizing).slice(5), ['占满横向（主轴）', '占满纵向（交叉轴）', '两个方向都占满'], 'hstack 父容器：grow = 横向、stretch = 纵向')
+  assert.ok(textOf(textNodes).includes('沿父容器横向撑满'), 'sizing 提示按父容器方向解释（hstack = 横向）')
+  // root 的 sizing 下拉禁用并指向画面 size
+  const rootNodes = panelOfEditor(fakeEditor({
+    document: viewDoc,
+    selection: { screenId: 'main-window', elId: viewDoc.screens[0].root.id },
+    selected: { screen: viewDoc.screens[0], el: viewDoc.screens[0].root },
   }))
-  const conflictSize = attrsOf(conflictNodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'size')
-  assert.ok(conflictSize !== undefined, '冲突元素仍有 layout.size 下拉')
-  assert.equal(conflictSize.props.disabled, true, '纵向父容器 + fill=both：size 下拉禁用（宽度已被 fill 接管）')
-  assert.ok(textOf(conflictNodes).includes('宽度交给 fill'), '冲突时 size 字段要说明为什么不再生效')
-  ok('选中元素：画布 pointerdown 调 selectElement；检查器按原语给字段（Text 不出现 data；fill 文案按父容器方向；size 与 fill 冲突时灰掉）')
+  const rootSizing = sizingSelectOf(rootNodes)
+  assert.equal(rootSizing.props.disabled, true, 'root 的 sizing 下拉禁用')
+  assert.ok(textOf(rootNodes).includes('去改画面 size'), 'root 的说明指向画面档位')
+  // 层叠子元素：选项文案说清不生效
+  const zDoc = JSON.parse(JSON.stringify(viewDoc))
+  zDoc.screens[0].root.children[1] = {
+    id: 'z-box', type: 'zstack', label: '', hint: '层叠容器',
+    children: [{ id: 'z-text', type: 'text', variant: 'body', label: '浮层字', hint: '浮层文字' }],
+  }
+  const zNodes = panelOfEditor(fakeEditor({
+    document: zDoc,
+    selection: { screenId: 'main-window', elId: 'z-text' },
+    selected: { screen: zDoc.screens[0], el: internals.findElementById(zDoc.screens[0].root, 'z-text') },
+  }))
+  assert.deepEqual(optionLabelsOf(sizingSelectOf(zNodes)).slice(5), ['占满主轴（层叠里不生效）', '占满交叉轴（层叠里不生效）', '两个方向都占满（层叠里不生效）'], '层叠子元素：选项文案说明不生效')
+  assert.ok(textOf(zNodes).includes('只有 auto 与固定档位有效'), '层叠子元素：提示只认 auto 与档位')
+  ok('选中元素：画布 pointerdown 调 selectElement；检查器按原语给字段（Text 不出现 data；sizing 单值下拉按父容器方向命名；root 禁用、层叠子元素说明不生效）')
 
   // 8.4 预览：层栈 + 遮罩 + 动作分发（不请求 DOM）。
   const previewDoc = JSON.parse(JSON.stringify(viewDoc))

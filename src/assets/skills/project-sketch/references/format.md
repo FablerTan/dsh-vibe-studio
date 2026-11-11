@@ -1,18 +1,19 @@
-# ui-sketch/v2 完整契约（project-sketch 细则）
+# ui-sketch/v3 完整契约（project-sketch 细则）
 
 > 本文件是技能 `project-sketch` 的按需加载细则：只描述「你能写什么、什么会被判错」。
 > 格式的唯一实现源是插件 `src/client/capabilities/sketches/model/sketch-elements.js`（原语 / 变体 / 标签注册表）
 > 与 `model/sketch-contract.js`（校验 / 压缩树）；两边冲突以代码为准。
 > 编辑器打开 / 保存时会跑同一份校验，问题面板把错误定位到字段路径（如 `screens[0].root.children[2].type`）。
 >
-> **v2 硬切**：`format` 固定 `ui-sketch/v2`；v1 文档不再被读取（直接报「旧格式不再支持」）。
-> 元素 = `type`（12 原语）+ `variant`（原语内变体）+ `role`（可选语义标签）；没有 `flow` / `place` / `data.kind`。
+> **v3 硬切**：`format` 固定 `ui-sketch/v3`；v1 / v2 文档都不再被读取（直接报「旧格式不再支持」）。
+> 元素 = `type`（12 原语）+ `variant`（原语内变体）+ `role`（可选语义标签）；元素布局只有单值 `layout.sizing`（§6），
+> v2 的 `layout.size` / `layout.fill` 已不存在（迁移表见 §6.1）；没有 `flow` / `place` / `data.kind`。
 
 ## 1. 顶层文档
 
 ```jsonc
 {
-  "format": "ui-sketch/v2",   // 必填，固定值
+  "format": "ui-sketch/v3",   // 必填，固定值
   "name": "settings-panel",   // 必填，kebab-case，同时是文件名（.vibe-studio/sketch/<name>.json）
   "title": "设置面板",         // 人读标题（建议写）
   "entry": "settings",        // 必填，从哪一屏开始（动作可达集合也由它起算）
@@ -77,7 +78,7 @@
 | `hint` | 是 | 一句人话：这个元素干什么（给 AI 的语义，不渲染） |
 | `emphasis` | 否 | `primary / normal / muted`（缺省 normal） |
 | `selected` | 否 | 布尔：列表 / 页签的当前项 |
-| `layout` | 否 | 只写意图（§6）；root 不写 `size` |
+| `layout` | 否 | 只写意图（§6）；root 不写 `sizing` |
 | `screen` | 否 | 仅 `type: "screen"`：要显示的画面 id（§4.1）；缺省只给警告，指向不存在 / 浮层画面报错 |
 | `data` | 否 | 仅 `type: "data"`：字段名 + 示例（§7）；其它 type 写了会被忽略并给警告 |
 | `states` | 否 | 状态声明（§8） |
@@ -142,25 +143,48 @@
 
 | 字段 | 取值 | 含义 |
 |---|---|---|
-| `size` | `xs / sm / md / lg / fit` | 本元素在父容器里的**固定宽度档位**（fit = 按内容） |
-| `fill` | `none / main / cross / both` | 本元素在父容器里的**填充意图**（见下） |
+| `sizing` | `auto / xs / sm / md / lg / grow / stretch / fill` | 本元素的**尺寸 / 弹性**（单值）：`auto` 按内容、`xs~lg` 固定宽度、`grow` 沿主轴占满、`stretch` 沿交叉轴占满、`fill` 两轴占满（见下） |
 | `gap` | `none / xs / sm / md / lg` | 容器子元素间距档位（容器才写） |
 | `justify` | `start / center / end / between / around` | 容器**主轴**对齐（等价 CSS justify-content） |
 | `align` | `start / center / end / stretch` | 容器**交叉轴**对齐（等价 CSS align-items） |
 | `wrap` | 布尔 | 仅 `hstack`：放不下是否换行 |
 
-**「让元素占满空位」有两种写法，别混用**：
+`layout.sizing` 是**单值八档**，一个元素只能写一个：
 
-1. **元素自己请求占满**：`layout.fill`。`main` = 沿父容器主轴撑满；`cross` = 交叉轴撑满；
-   `both` = 两轴（等价 SwiftUI `frame(maxWidth/maxHeight: .infinity)`）。
-2. **容器把剩余空间分给弹性空白**：容器 `justify: "between"`（一组贴两端，不用插节点），
-   或插一个 `type: "spacer"` 元素（两组内容以上、需要多个空白时）。
+| 值 | 含义 |
+|---|---|
+| `auto` | 宽度按内容（默认值；不写 `sizing` 等价 `auto`） |
+| `xs` / `sm` / `md` / `lg` | 固定宽度档位（小 → 大） |
+| `grow` | 沿父容器**主轴**占满（旧 `fill: main`） |
+| `stretch` | 沿**交叉轴**占满（旧 `fill: cross`） |
+| `fill` | 两轴都占满（旧 `fill: both`，等价 SwiftUI `frame(maxWidth/maxHeight: .infinity)`） |
 
+- 检查器的下拉文案按**父容器方向**解释：父容器 `vstack` → 主轴是纵向、交叉轴是横向；父容器 `hstack` 反过来。
+- 容器元素本身也是元素：它作为**子元素**时同样写 `sizing`（例如侧栏 `sm`、主区 `fill`）；`gap` / `justify` /
+  `align` / `wrap` 是它**作为容器**时的字段，两者不冲突。
+- **三个例外**：`root` 不写 `sizing`（错误；画面宽度由 `screens[].size` 决定）；`spacer` 忽略 `sizing`
+  （它两轴都吃剩余空间）；`zstack` 子元素写 `grow / stretch / fill` 不生效（契约给 warning，
+  改用 zstack 的 `justify` / `align`）。
+- 想让容器把剩余空间分给弹性空白时，另一条路是容器 `justify: "between"`（一组贴两端，不用插节点）
+  或插一个 `type: "spacer"` 元素（两组内容以上、需要多个空白时）；别和 `sizing` 混着表达同一件事。
 - 尺寸是档位不是像素；像素只存在于渲染器内部，**文档里永远不出现**。
-- **`size` 与 `fill` 冲突时 `fill` 优先**：父容器是纵向排列（`vstack`）时交叉轴是横向，
-  `fill: "cross"` / `"both"` 会接管宽度，`layout.size` 的固定宽度不再生效（横向排列时 `size` 仍是主轴基准宽度）。
-- `root` 不带 `layout.size`（错误）：画面宽度由 `screens[].size` 决定。
 - 没有 `x / y / width / height / color / style` 字段；写了也没人读，属于无效信息，别写。
+
+### 6.1 从 v2 迁移（v2 文档不再被读）
+
+`ui-sketch/v2` 文档里的 `layout.size` / `layout.fill` 在 v3 已不存在：旧 v2 文件打开即报旧格式，
+插件**不做读时迁移**。拿到 v2 文件时按这张表逐元素改写（两字段同时存在时按 v0.33.4 / R-45 口径取 `fill` 的映射）：
+
+| 旧 v2 写法 | v3 写法 |
+|---|---|
+| `layout.size: xs / sm / md / lg` | `layout.sizing: xs / sm / md / lg` |
+| `layout.size: fit` 或未写 | `layout.sizing: auto`（或省略，默认 `auto`） |
+| `layout.fill: main` | `layout.sizing: grow` |
+| `layout.fill: cross` | `layout.sizing: stretch` |
+| `layout.fill: both` | `layout.sizing: fill` |
+| `layout.fill: none` | 去掉（等同 `auto`） |
+
+改完把 `format` 一并改为 `ui-sketch/v3`；压缩树的布局段也随之从 `size=… fill=…` 变为 `sizing=…`。
 
 ## 7. 数据形状（只给 type=data）
 
@@ -222,14 +246,14 @@
 
 **错误（不修好打开就报红）**
 
-1. `format` 不是 `ui-sketch/v2`（v1 直接报「旧格式不再支持」）；`name` 不是 kebab-case；`entry` 缺失或指向不存在的画面。
+1. `format` 不是 `ui-sketch/v3`（v1 / v2 直接报「旧格式不再支持」，v2 按 §6.1 迁移）；`name` 不是 kebab-case；`entry` 缺失或指向不存在的画面。
 2. `style` 缺失；`density` / `radius` 不在枚举；`accent.hue` 缺失。
 3. `screens` 为空；画面 `id` 非 kebab / 重复；`type` 不在六型；`title` 为空。
 4. 非 state 画面缺 `root`；`state` 画面缺 `target` / `state` / `applyTo`，或 `applyTo` 元素不存在 / 未声明对应 `states`。
 5. `popover` 缺 `anchor`、格式不对或指向不存在；`placement` 不在枚举。
 6. 元素 `id` 非 kebab / 本屏重复；缺 `type`；`type` 是叶子却写了 children；`role` 不在词表；
    `label` 非字符串或该非空却为空；`hint` 为空。
-7. `layout` 字段取值不在枚举；`root` 带 `layout.size`；用了 `elements` 平铺。
+7. `layout.sizing` 取值不在枚举；`root` 带 `layout.sizing`；用了 `elements` 平铺。
 8. `data.fields` 不是非空字符串数组；`sample` 键不在 `fields` 里。
 9. `states` 键不在枚举；状态值不是 `{label}` 对象。
 10. `actions` 不是数组；`trigger` / `do` 不在枚举；`open` / `navigate` / `replace` 缺 `target` 或目标不存在。
@@ -238,6 +262,7 @@
 
 - 缺 `title` / 画面缺 `intent` / `accent.usage` / `style.reference`。
 - 未知 `type`（按占位块渲染）；`variant` 不属于该原语；叶子写了 `data` / `flow` / `place` / `data.kind`。
+- `zstack` 子元素写 `grow / stretch / fill`（不生效：渲染按 `auto`，改用 zstack 的 `justify` / `align`）。
 - `sample` 超过 3 条；`data` 元素没写 `data`；`selected` 不是布尔。
 - 孤立画面（没有入口、没有动作指向、也不是 state 变体）。
 
@@ -248,14 +273,14 @@
 - 写入是原子的（临时文件 + rename），拒绝符号链接；保存带 `baseDigest`（打开时的内容摘要），磁盘变了 →
   409 `SKETCH_STALE`，编辑器给「只读差异 / 重新载入 / 保留本地 / 用我的覆盖」，**不自动覆盖**。
 - 上限：单文件 512 KB、项目内 50 份、单图 500 元素；超出报 `SKETCH_TOO_LARGE`，不静默截断。
-- 其他错误码：`SKETCH_INVALID`（结构不合法 / 不是合法 JSON / v1 旧格式）、`NOT_FOUND` / `NOT_A_PROJECT`（项目路径不对）。
+- 其他错误码：`SKETCH_INVALID`（结构不合法 / 不是合法 JSON / v1、v2 旧格式；v2 按 §6.1 迁移）、`NOT_FOUND` / `NOT_A_PROJECT`（项目路径不对）。
 - 导出面：编辑器「导出 JSON」（下载）与「复制压缩树」（贴进会话），都不写盘。
 
 ## 12. 完整样例（window + modal + state）
 
 ```jsonc
 {
-  "format": "ui-sketch/v2",
+  "format": "ui-sketch/v3",
   "name": "projects-home",
   "title": "项目主页",
   "entry": "home",
@@ -288,7 +313,7 @@
           {
             "id": "project-list", "type": "data", "variant": "list", "label": "项目清单",
             "hint": "每个项目一行，点行进工作台",
-            "layout": { "fill": "main" },
+            "layout": { "sizing": "grow" },
             "states": { "empty": { "label": "还没有项目", "hint": "给「新建项目」按钮" } },
             "data": {
               "fields": ["项目", "状态"],

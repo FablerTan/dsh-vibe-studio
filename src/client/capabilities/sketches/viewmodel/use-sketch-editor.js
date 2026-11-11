@@ -347,7 +347,7 @@ function useSketchEditor(options) {
     return changed
   }, [applyResult])
   const setFields = useCallback((input) => applyResult(setSketchNodeFields(docRef.current, input)), [applyResult])
-  const setSize = useCallback((input) => applyResult(setSketchSizeTier(docRef.current, input)), [applyResult])
+  const setSizing = useCallback((input) => applyResult(setSketchSizing(docRef.current, input)), [applyResult])
   const insertPreset = useCallback((input) => {
     const result = insertSketchPreset(docRef.current, input)
     const changed = applyResult(result)
@@ -544,7 +544,7 @@ function useSketchEditor(options) {
     insertNode,
     removeNode,
     setFields,
-    setSize,
+    setSizing,
     insertPreset,
     renameNode,
     setScreenFields,

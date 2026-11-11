@@ -1,6 +1,6 @@
-# 界面示意图（ui-sketch/v2）
+# 界面示意图（ui-sketch/v3）
 
-> 需求：R-37（能力）/ R-40（元素模型重构）/ R-41（画面插槽）· 提案：[0037](changes/0037-ui-sketch-editor.md)（能力）、[0039](changes/0039-sketch-element-model.md)（v2 原语模型）、[0040](changes/0040-screen-slot-element.md)（插槽）· 约束：mainline D40 / INV-5 例外
+> 需求：R-37（能力）/ R-40（元素模型重构）/ R-41（画面插槽）/ R-47（尺寸与弹性合并）· 提案：[0037](changes/0037-ui-sketch-editor.md)（能力）、[0039](changes/0039-sketch-element-model.md)（v2 原语模型）、[0040](changes/0040-screen-slot-element.md)（插槽）、[0042](changes/0042-merge-size-and-fill.md)（v3 单字段 `sizing`）· 约束：mainline D40 / INV-5 例外
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
 > 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.json`（自身工作台的草图，可直接在 GUI 里打开）
 > 技能：`project-sketch`（`src/assets/skills/project-sketch/`，创建 / 纳管时按勾选随项目复制；本仓副本在 `.agents/skills/project-sketch/`）——把本契约与协作回路讲给项目内 AI
@@ -13,7 +13,7 @@
 截图只能表达「现在长这样」，不能表达「这里是什么、点了会怎样、数据长什么样」。ui-sketch 用结构化字段把这些写清楚：
 
 - 每个元素有 `type`（12 个原语之一）+ `variant`（形态）+ `role`（可选语义标签）、`label`（屏幕上的真实文案）、`hint`（一句人话：这个元素干什么）；
-- 布局只记**意图**（容器 / 顺序 / 填充 / 间距 / 主轴与交叉轴对齐），**不记像素与坐标**；
+- 布局只记**意图**（容器 / 顺序 / 尺寸与弹性 / 间距 / 主轴与交叉轴对齐），**不记像素与坐标**；
 - 动作记 `trigger → do → target`（点按钮发生什么、关掉弹层回到哪一屏）；
 - 数据只给字段名 + 1~2 条真实示例行（不写假数据表）；
 - 状态（空 / 加载中 / 错误 / 禁用）用 `state` 画面 + 元素 `states` 声明，不靠文字描述；
@@ -22,11 +22,11 @@
 给 AI 时贴**压缩树**（`sketchTreeText`，编辑器「复制压缩树」按钮）就够：2 空格缩进表达层级，
 `[type/variant#id]` 是原语与变体，`"文案"` 是真实可见文案，`name="…"` 是容器名（不渲染成文字），`hint` 一句话。
 
-## 2. 文档形状（v2）
+## 2. 文档形状（v3）
 
 ```jsonc
 {
-  "format": "ui-sketch/v2",
+  "format": "ui-sketch/v3",
   "name": "vibe-studio-workbench",      // kebab-case，同时是文件名（.vibe-studio/sketch/<name>.json）
   "title": "Vibe Studio · 工作台",      // 人读标题
   "entry": "workbench",                 // 从哪个画面开始（孤立画面会给警告）
@@ -58,7 +58,7 @@
 ```jsonc
 {
   "id": "btn-new-project",              // 画面内唯一 kebab
-  "type": "control",                    // 11 个原语之一（见 §5）
+  "type": "control",                    // 12 个原语之一（见 §5）
   "variant": "button",                  // 原语内形态（缺省用默认变体）
   "role": "button",                     // 可选语义标签（见 §6）
   "label": "新建项目",                   // 屏幕上看到的真实文案（容器 / 占位可为空串）
@@ -66,8 +66,8 @@
   "emphasis": "primary",                // primary | normal | muted（可选）
   "selected": true,                     // 列表 / 页签的当前项（可选）
   "layout": {                           // 只写意图，不写像素
-    "size": "fit",                      // xs | sm | md | lg | fit（固定宽度档位）
-    "fill": "none"                      // none | main | cross | both（填充意图）
+    // sizing 单值八档：auto=按内容；xs/sm/md/lg=固定宽度档位；grow=沿主轴占满；stretch=沿交叉轴占满；fill=两轴占满
+    "sizing": "auto"
   },
   "screen": "tasks",                    // 仅 type=screen（画面插槽）：这块区域显示哪一屏
   "data": { "fields": ["项目", "状态"], "sample": [{ "项目": "dsh-vibe-studio", "状态": "正常" }] },  // 仅 type=data
@@ -80,11 +80,7 @@
 规则要点：
 
 - 容器（`hstack` / `vstack` / `zstack`）另有 `layout.gap`（none/xs/sm/md/lg）、`justify`（主轴：start/center/end/between/around）、`align`（交叉轴：start/center/end/stretch）、`wrap`（仅 hstack）。
-- `layout.size` 只给**容器里的自身**；`root` 不写 `size`（画布档位由画面 `size` 决定）。
-- 「让元素占满空位」有两种写法：元素自己的 `layout.fill`（main / cross / both，等价 SwiftUI `frame(maxWidth:.infinity)`），或容器 `justify: between` / 显式 `spacer` 元素（等价 SwiftUI `Spacer`）。
-  `spacer` 在**横向与纵向容器里都吃剩余空间**（v0.33.2 / R-43 修：容器子层之前不填满容器，纵向 spacer 只挤一行；现在容器 wrapper 纵向 flex、子层填满，虚线占位块两个方向都填满）。
-  右栏 `layout.fill` 的下拉文案按父容器方向命名（v0.33.3 / R-44：vstack → 「占满纵向（主轴）」、hstack → 「占满横向（主轴）」；zstack 子元素的 fill 不生效，用 zstack 的 justify / align；root 禁用并指向画面 `size`），选项值仍是 `none / main / cross / both` 四档。
-- **`size` 与 `fill` 冲突时 `fill` 优先**（v0.33.4 / R-45）：父容器是纵向排列（`vstack`）时交叉轴是横向，`fill: cross / both` 会接管宽度，`layout.size` 的固定宽度不再生效（此时右栏 size 档位灰掉并说明）；横向排列时 `size` 仍是主轴基准宽度。
+- `layout.sizing` 是**单值八档**：`auto`（按内容）、`xs / sm / md / lg`（固定宽度档位）、`grow`（沿父容器**主轴**占满）、`stretch`（沿**交叉轴**占满）、`fill`（两轴都占满）；一个元素只写一个值（容器作为**子元素**时同样写 `sizing`，它作为容器另有 `gap` / `justify` / `align`），检查器只有一个下拉，选项文案按父容器方向解释（`vstack` → 主轴纵向、交叉轴横向；`hstack` 反过来）。三个例外：`root` 不写 `sizing`（画布档位由画面 `size` 决定）、`spacer` 忽略 `sizing`（两轴都吃剩余空间）、`zstack` 子元素写 `grow / stretch / fill` 不生效（契约给 warning，用 zstack 的 `justify` / `align`）。「让元素占满空位」的另一条路仍是容器 `justify: between` 或显式 `spacer`。旧 **v2** 文档不再兼容（打开即报旧格式），映射表见 §2.4。
 - `data.sample` 的键必须命中 `data.fields`（拼错列名 = 错误）。
 - `type: "screen"`（画面插槽）用 `screen` 指向另一屏：**画布把它只读内嵌进来**（最多一层，内嵌内容点不动），
   用 `do: "switch"` 动作让页签 / 导航项 / 按钮切换它。被插槽引用的画面不会被报「孤立画面」。
@@ -111,12 +107,30 @@
 插槽能显示的只有 `window` / `panel` / `page`（浮层用 `open` 动作，`state` 变体没有自己的树）。
 引用成环、第 2 层插槽、悬空引用、没选画面 → 画布一律画占位卡 + 问题面板提示，绝不递归爆栈。
 
+### 2.4 从 v2 迁移（格式 v3）
+
+`ui-sketch/v3` 把 v2 的 `layout.size` 与 `layout.fill` 合并为单值 `layout.sizing`。**v2 文档不再兼容**：
+打开即报 `SKETCH_INVALID`（旧格式），插件不做读时迁移，需要按下面这张表逐元素手工改写。
+
+| 旧 v2 写法 | v3 写法 |
+|---|---|
+| `layout.size: xs / sm / md / lg` | `layout.sizing: xs / sm / md / lg` |
+| `layout.size: fit` 或未写 | `layout.sizing: auto`（或省略，默认 `auto`） |
+| `layout.fill: main` | `layout.sizing: grow` |
+| `layout.fill: cross` | `layout.sizing: stretch` |
+| `layout.fill: both` | `layout.sizing: fill` |
+| `layout.fill: none` | 去掉（等同 `auto`） |
+| 两字段同时存在 | 按 v0.33.4 / R-45 口径取 `fill` 的映射（`fill` 覆盖 `size`） |
+
+仓内两份演示草图（`.vibe-studio/sketch/vibe-studio-workbench.json` / `sketch-1.json`）已随格式升级一次性迁移；
+项目里的旧草图要由用户 / AI 按上表改写后重新载入。压缩树的布局段也随之从 `size=… fill=…` 变为 `sizing=…`。
+
 ## 3. 存放与保存
 
 - 位置：`<项目根>/.vibe-studio/sketch/<name>.json`（每份一个文件；随项目走、可进 git、可 diff）。
 - **只有用户在编辑器里点「保存」才写盘**（INV-5 / D40 例外；只覆盖这个子目录）。
 - 写入是原子的（临时文件 + rename），拒绝符号链接，先校验再写；坏文件读面返回 `invalid` 而不是整页失败。
-- 写面分两段校验：**host 只看信封**（`format` 必须 `ui-sketch/v2`、`name` 与文件名一致、`screens` 非空），
+- 写面分两段校验：**host 只看信封**（`format` 必须 `ui-sketch/v3`、`name` 与文件名一致、`screens` 非空），
   **client 看语义**（元素 / 布局 / 动作，编辑器实时跑问题面板）。两侧的 `format` 常量是
   **跨半身不变量**（host `model/sketch.js` ↔ client `model/sketch-contract.js`），由 client 探针断言相等；
   只升一侧 = 每次保存都 400（v0.32.1 修过一次，就是这个问题）。
@@ -131,8 +145,8 @@
 |---|---|---|
 | 同容器内拖到兄弟之间 | `children` 顺序变化 | 不记录 x / y |
 | 拖进另一个容器 | 改父元素（reparent） | 不产生绝对定位 |
-| 拖选中元素右边缘 | `layout.size` 档位（xs→lg 吸附） | 不产生像素宽高 |
-| 右栏下拉 | `layout.size/fill`、容器的 `gap/justify/align/wrap` | 不产生 CSS |
+| 拖选中元素右边缘 | `layout.sizing` 档位（xs→lg 吸附） | 不产生像素宽高 |
+| 右栏下拉 | `layout.sizing`、容器的 `gap/justify/align/wrap` | 不产生 CSS |
 | 右栏字段 | `type/variant/role`、`label` / `hint` / `emphasis` / `data` / `states` / `actions` | 不改画面类型与文档格式 |
 | 左栏页签 | 画面 / 元素树 / 组件库三选一（同一时刻只显示一组，带计数徽标） | 不改三栏宽度、不改数据 |
 
@@ -183,7 +197,7 @@ AI 外部更新 / 坏文件）仍是顶部横幅，必须手动处理（v0.33.1 
 
 | code | 含义 | 用户下一步 |
 |---|---|---|
-| `SKETCH_INVALID` | 文档结构不合法 / 文件不是合法 JSON / **v1 旧格式** | 按问题面板指出的字段修；v1 文档按 v2 重写或新建空白草图 |
+| `SKETCH_INVALID` | 文档结构不合法 / 文件不是合法 JSON / **v1、v2 旧格式** | 按问题面板指出的字段修；v1 / v2 文档都按 v3 重写（v3 = 单字段 `layout.sizing`，映射表见 §2.4）或新建空白草图 |
 | `SKETCH_STALE` | 磁盘内容在你打开后被改过 | 看差异 → 重新载入，或显式「用我的覆盖」 |
 | `SKETCH_TOO_LARGE` | 超过单文件 / 条数 / 元素上限 | 拆小或删掉不用的草图 |
 | `NOT_A_PROJECT` / `NOT_FOUND` | 项目目录不存在 / 不是目录 | 回工作台确认项目路径 |
@@ -192,7 +206,7 @@ AI 外部更新 / 坏文件）仍是顶部横幅，必须手动处理（v0.33.1 
 
 - 不做像素级设计工具 / Figma 替代：没有自由坐标、绝对定位、图层、组件实例、变量、自动布局引擎。
 - 不生成 CSS / JSX / 前端代码；导出物只有 JSON + 压缩树（+ 人读摘要）。
-- 不做多人协作 / 版本历史 / 云同步；v1 的差异只读，逐条接受后置。
+- 不做多人协作 / 版本历史 / 云同步；草图的差异只读，逐条接受后置。
 - 不改 `status.json` / `modules.json` 的只读口径，不动 MCP 分配（D39）与任务库（D27）。
 
 ## 9. 与 AI 协作（`project-sketch` 技能）

@@ -28,11 +28,12 @@ export const SKETCH_DIR = '.vibe-studio'
 export const SKETCH_SUBDIR = 'sketch'
 
 /**
- * 冻结的文档格式标识（v0.32.1 起 `ui-sketch/v2`，与 client 的 model/sketch-contract.js 同值）；
- * 只做 envelope 校验，不校验语义字段。旧 `ui-sketch/v1` 文档写面直接拒绝（2026-11-10 用户「直接升级、
+ * 冻结的文档格式标识（v0.34.1 起 `ui-sketch/v3`，与 client 的 model/sketch-contract.js 同值）；
+ * 只做 envelope 校验，不校验语义字段。旧 `ui-sketch/v1` / `v2` 文档写面直接拒绝（「直接升级、
  * 旧版本不做兼容」），读面仍原样返回、由 client 报「旧格式不再支持」。
+ * 两侧常量必须同变更：只升一侧 = 每次保存都 400（v0.32.1 就是这么坏的）。
  */
-export const SKETCH_FORMAT = 'ui-sketch/v2'
+export const SKETCH_FORMAT = 'ui-sketch/v3'
 
 /** 单文件上限：512 KB（序列化后的字节数）。 */
 export const MAX_BYTES = 512 * 1024

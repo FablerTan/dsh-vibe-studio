@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-11
 approved: 2026-11-11  # 用户「按推荐实施吧」= 路径 A + 全部建议默认值
 scope: src/client/capabilities/sketches/model, src/client/capabilities/sketches/view, src/host/capabilities/sketches/model, scripts, src/assets/skills/project-sketch, docs
@@ -183,4 +183,29 @@ host 只改「信封格式常量」一行（写面校验 `format`），不解释
 
 ## 10. 实施记录
 
-（批准后填写）
+2026-11-11 实施 **v0.34.1**（路径 A + §9 七项默认值）：
+
+- **注册表** `model/sketch-elements.js`：删 `SKETCH_ELEMENT_SIZES` / `SKETCH_FILLS`，新增 `SKETCH_SIZINGS`
+  （8 档）、`SKETCH_SIZING_TIERS`、`SKETCH_SIZING_FILLS` 与 `sketchSizingOf(el)`（缺省 / 坏值回落 `auto`）；
+  常用组合 4 处 `size` / `fill` 改成单值（`app-shell` 的 `fill:'both'` → `sizing:'fill'`、侧栏 `size:'sm'` → `sizing:'sm'`）。
+- **契约** `model/sketch-contract.js`：`SKETCH_FORMAT` → `ui-sketch/v3`；v1 / v2 都给一条可照做的旧格式错误
+  （含映射）；`layout.sizing` 枚举校验；旧 `layout.size` / `layout.fill` 明确报错并指向新字段；`root` 禁 `sizing`；
+  `zstack` 子元素 `grow/stretch/fill` → warning；压缩树布局段合并为 `sizing=…`，顶部读法行同步。
+- **投影** `model/projection.js`：`sketchSelfSizeStyle` 改为「单值 → { width / flex / align-self }」，
+  删除 R-45 的「父容器方向 + fill」选边分支；`spacer` / `zstack` 特例不变。
+- **编辑 / 会话 / 画布**：`setSketchSizeTier` → `setSketchSizing`（写 `layout.sizing`，`auto` 不落键）；
+  `use-sketch-editor` 的 `setSize` → `setSizing`；画布右边缘拖拽吸附只产生 `xs~lg`（不再有 `fit`）。
+- **检查器**：`layout.size` + `layout.fill` 两个下拉合并为一个 `sizing` 下拉；`sketchFillCopy` 换成 `sketchSizingCopy`
+  （8 档、按父容器方向命名、root 禁用、zstack 说明不生效）；删掉「冲突灰化」逻辑。
+- **host** `src/host/capabilities/sketches/model/sketch.js`：`SKETCH_FORMAT` → `ui-sketch/v3`（写面 400 文案同步）。
+- **数据迁移**：`.vibe-studio/sketch/vibe-studio-workbench.json` 与 `sketch-1.json` 按 §4 映射迁移
+  （`sketch-1` 原来的 `size:lg + fill:both` 那个元素 → `sizing:fill`）；两份迁移后 `validateSketch` → 0 error。
+- **文档 / 技能**：`docs/sketches.md`（§2.2 字段、§2.4 迁移表、§4 手势表、§7 错误码、§3 信封 format）、
+  `project-sketch` 技能的 `SKILL.md` + `references/format.md`（含本仓同源副本）、README 版本历史、mainline D40、
+  roadmap、台账同步。
+- **探针**：client 契约（v3 / 旧格式 / 旧键报错 / zstack warning / 压缩树 `sizing=`）、编辑动作、投影 8 档、
+  检查器单值下拉；host 夹具改 v3 并补「v2 文档写面 → 400」；两侧 format 同值断言照旧。
+- **与提案的偏差**：`setSketchSizeTier` 一并改名为 `setSketchSizing`（语义已变，留旧名会误导）；`sizing:'auto'`
+  不落键（避免文档里堆默认值）。
+- **遗留**：外部项目里的旧 v2 草图打开即报旧格式、需按映射表重写（与 v1 → v2 的硬切口径一致，未做自动迁移）。
+

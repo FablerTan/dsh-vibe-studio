@@ -6,7 +6,7 @@
  *   像素只来自 model/projection.js（`sketchSelfSizeStyle` / `sketchStackStyle` / `sketchScreenWidth`），
  *   本文件不往文档里写任何坐标；
  * - 编辑态：点选（`editor.selectElement`）、拖拽（只产 `moveNode` / `insertNode` 意图）、
- *   右边缘尺寸手柄（松手按 SKETCH_SIZE_RATIO 吸附 → `editor.setSize`）；
+ *   右边缘尺寸手柄（松手按 SKETCH_SIZE_RATIO 吸附 → `editor.setSizing`，落单值档位）；
  * - 预览态：按 `editor.layers` 渲染层栈（底图 + overlay），点遮罩 = `trimLayers`，
  *   点带 click/submit 动作的最近祖先 = `runPreviewAction`；弹层按 anchor 元素实测矩形 + placement 定位。
  *
@@ -23,7 +23,7 @@ const SKETCH_EDITOR_ACTIONS = [
   'reloadList', 'openSketch', 'closeSketch', 'importText', 'newSketch',
   'selectScreen', 'selectElement', 'switchMode', 'enterPreviewScreen', 'runPreviewAction', 'trimLayers',
   'undo', 'redo',
-  'moveNode', 'insertNode', 'insertPreset', 'removeNode', 'setFields', 'setSize', 'renameNode',
+  'moveNode', 'insertNode', 'insertPreset', 'removeNode', 'setFields', 'setSizing', 'renameNode',
   'setScreenFields', 'addScreen', 'removeScreen', 'setEntry', 'setMeta',
   'save', 'checkExternal', 'loadExternal', 'keepLocal', 'rebaseDigest', 'exportJson', 'copyTree', 'flash',
   'setLeftTab',
@@ -866,10 +866,10 @@ function sketchPointerUp(ctx, dragRef, ui) {
     const tier = sketchTierOf(session.width, session.parentW)
     const treeInfo = sketchTreeOf(editor.document, asString(session.screenId))
     const target = treeInfo !== null && treeInfo.tree !== null ? findElementById(treeInfo.tree, asString(session.elId)) : null
-    const currentSize = target !== null && isSketchObject(target.layout) ? asString(target.layout.size) : ''
-    if (currentSize === tier) return
-    const changed = editor.setSize({ screenId: asString(session.screenId), elId: asString(session.elId), size: tier })
-    if (changed === true) editor.flash('layout.size = ' + tier + '（意图档位，不是像素）')
+    const currentSizing = target !== null ? sketchSizingOf(target) : ''
+    if (currentSizing === tier) return
+    const changed = editor.setSizing({ screenId: asString(session.screenId), elId: asString(session.elId), sizing: tier })
+    if (changed === true) editor.flash('layout.sizing = ' + tier + '（意图档位，不是像素）')
     return
   }
   dragRef.current = null

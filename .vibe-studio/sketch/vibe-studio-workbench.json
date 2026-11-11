@@ -1,5 +1,5 @@
 {
-  "format": "ui-sketch/v2",
+  "format": "ui-sketch/v3",
   "name": "vibe-studio-workbench",
   "title": "Vibe Studio · 工作台",
   "entry": "workbench",
@@ -38,7 +38,7 @@
             "hint": "页面标题和全局操作在同一行",
             "layout": {
               "justify": "between",
-              "fill": "both"
+              "sizing": "fill"
             },
             "children": [
               {
@@ -57,7 +57,7 @@
                   }
                 ],
                 "layout": {
-                  "size": "sm"
+                  "sizing": "sm"
                 }
               },
               {
@@ -67,7 +67,6 @@
                 "label": "全局操作",
                 "hint": "刷新、新建、设置三个动作，靠右排列",
                 "layout": {
-                  "size": "fit",
                   "align": "end",
                   "justify": "end"
                 },
@@ -134,7 +133,7 @@
             "layout": {
               "align": "start",
               "justify": "start",
-              "fill": "main"
+              "sizing": "grow"
             },
             "children": [
               {
@@ -144,9 +143,9 @@
                 "label": "项目",
                 "hint": "窄栏：项目数量、筛选入口、项目列表、移除入口",
                 "layout": {
-                  "size": "md",
                   "align": "start",
-                  "justify": "start"
+                  "justify": "start",
+                  "sizing": "md"
                 },
                 "children": [
                   {
@@ -157,7 +156,7 @@
                     "hint": "小标题、数量与筛选下拉在同一行",
                     "layout": {
                       "justify": "between",
-                      "fill": "both"
+                      "sizing": "fill"
                     },
                     "children": [
                       {
@@ -260,7 +259,7 @@
                 "layout": {
                   "align": "start",
                   "justify": "start",
-                  "fill": "main"
+                  "sizing": "grow"
                 },
                 "children": [
                   {
@@ -271,7 +270,7 @@
                     "hint": "标题 + 未完成计数",
                     "layout": {
                       "justify": "between",
-                      "fill": "both"
+                      "sizing": "fill"
                     },
                     "children": [
                       {
@@ -371,7 +370,7 @@
               }
             ],
             "layout": {
-              "fill": "both"
+              "sizing": "fill"
             }
           }
         ]
@@ -493,7 +492,7 @@
             "hint": "标题 + 关闭按钮",
             "layout": {
               "justify": "between",
-              "fill": "both"
+              "sizing": "fill"
             },
             "children": [
               {
@@ -619,7 +618,7 @@
             "layout": {
               "align": "end",
               "justify": "end",
-              "fill": "both"
+              "sizing": "fill"
             },
             "children": [
               {
@@ -685,7 +684,7 @@
             "hint": "标题 + 返回工作台",
             "layout": {
               "justify": "between",
-              "fill": "both"
+              "sizing": "fill"
             },
             "children": [
               {
@@ -724,7 +723,7 @@
             "layout": {
               "align": "start",
               "justify": "start",
-              "fill": "both"
+              "sizing": "fill"
             },
             "children": [
               {
@@ -770,7 +769,7 @@
             "layout": {
               "align": "end",
               "justify": "end",
-              "fill": "both"
+              "sizing": "fill"
             },
             "children": [
               {
@@ -878,7 +877,7 @@
             "layout": {
               "align": "end",
               "justify": "end",
-              "fill": "both"
+              "sizing": "fill"
             },
             "children": [
               {
@@ -972,7 +971,7 @@
                 "label": "menu",
                 "hint": "一个 menu 元素",
                 "layout": {
-                  "size": "xs"
+                  "sizing": "xs"
                 },
                 "children": [
                   {

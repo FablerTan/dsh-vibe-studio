@@ -252,12 +252,17 @@ const SKETCH_TAG_SET = new Set(Object.keys(SKETCH_TAGS))
 
 // ---------------------------------------------------------------- 布局意图枚举
 
-/** 元素自身尺寸档位（固定宽度；弹性用 fill）。 */
-const SKETCH_ELEMENT_SIZES = ['xs', 'sm', 'md', 'lg', 'fit']
 /** 画面档位（画布宽度；xl / fit / grow 只对画面有意义）。 */
 const SKETCH_SCREEN_SIZES = ['xs', 'sm', 'md', 'lg', 'xl', 'fit', 'grow']
-/** 元素在父容器里的填充意图（Spacer 是显式空白兄弟，fill 是元素自己请求占满）。 */
-const SKETCH_FILLS = ['none', 'main', 'cross', 'both']
+/**
+ * 元素布局的**单一属性**（v3 / R-47）：一个元素只选一个值，size 与 fill 的冲突从结构上消失。
+ * auto = 按内容；xs~lg = 固定宽度档位；grow / stretch / fill = 沿父容器主轴 / 交叉轴 / 两轴占满。
+ */
+const SKETCH_SIZINGS = ['auto', 'xs', 'sm', 'md', 'lg', 'grow', 'stretch', 'fill']
+/** 固定宽度档位（有像素档位表的那四档）。 */
+const SKETCH_SIZING_TIERS = ['xs', 'sm', 'md', 'lg']
+/** 沿轴占满的三档（依赖父容器方向；zstack 子元素不生效）。 */
+const SKETCH_SIZING_FILLS = ['grow', 'stretch', 'fill']
 /** 容器的间距档位（像素只在投影层换算）。 */
 const SKETCH_GAPS = ['none', 'xs', 'sm', 'md', 'lg']
 /** 容器主轴对齐（等价 CSS justify-content；between 用来「一组贴两端」）。 */
@@ -380,6 +385,13 @@ function sketchTagNameOf(tag) {
   return SKETCH_TAGS[id] ? SKETCH_TAGS[id].name : id
 }
 
+/** 元素的 sizing（缺省 auto；未知值回落 auto，坏值不炸渲染）。 */
+function sketchSizingOf(el) {
+  const layout = el !== null && el !== undefined && typeof el === 'object' && el.layout !== null && el.layout !== undefined && typeof el.layout === 'object' ? el.layout : {}
+  const value = typeof layout.sizing === 'string' ? layout.sizing : ''
+  return SKETCH_SIZINGS.includes(value) ? value : 'auto'
+}
+
 /**
  * 插入一个元素时的默认对象（调色板 / 拖拽落库共用）。
  * @param {string} type 原语 id（未知返回 null）
@@ -488,7 +500,7 @@ const SKETCH_PRESETS = [
     build() {
       return {
         type: 'block', variant: 'empty', role: 'empty', label: '还没有内容', hint: '给一个新建入口或说明为什么是空的',
-        layout: { fill: 'both' },
+        layout: { sizing: 'fill' },
       }
     },
   },
@@ -499,10 +511,10 @@ const SKETCH_PRESETS = [
     build() {
       return {
         type: 'hstack', role: 'region', label: '', hint: '左导航 + 右主区的两栏外壳',
-        layout: { gap: 'none', justify: 'start', align: 'stretch', fill: 'both' },
+        layout: { gap: 'none', justify: 'start', align: 'stretch', sizing: 'fill' },
         children: [
           {
-            type: 'vstack', role: 'sidebar', label: '', hint: '左侧导航栏', layout: { gap: 'xs', justify: 'start', align: 'stretch', size: 'sm' },
+            type: 'vstack', role: 'sidebar', label: '', hint: '左侧导航栏', layout: { gap: 'xs', justify: 'start', align: 'stretch', sizing: 'sm' },
             children: [
               { type: 'hstack', role: 'nav-item', label: '', hint: '导航项：点了切右区内容', selected: true, layout: { gap: 'sm', justify: 'start', align: 'center' }, children: [
                 { type: 'icon', label: '▤', hint: '导航图标' },
@@ -514,7 +526,7 @@ const SKETCH_PRESETS = [
               ] },
             ],
           },
-          { type: 'screen', variant: 'outlet', role: 'region', label: '主内容区', hint: '右区显示哪一屏（插入后在右栏选画面）', layout: { fill: 'both' } },
+          { type: 'screen', variant: 'outlet', role: 'region', label: '主内容区', hint: '右区显示哪一屏（插入后在右栏选画面）', layout: { sizing: 'fill' } },
         ],
       }
     },

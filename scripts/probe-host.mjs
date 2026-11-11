@@ -2689,7 +2689,7 @@ console.log('19. 界面示意图（R-37 / 提案 0037 A2）')
   const sketchDir = (target) => join(target, '.vibe-studio', 'sketch')
   const sketchFile = (target, id) => join(sketchDir(target), id + '.json')
   const validDoc = (id, extra = {}) => ({
-    format: 'ui-sketch/v2',
+    format: 'ui-sketch/v3',
     name: id,
     title: id,
     screens: [{ id: 'main', size: 'desktop', root: { id: 'root', type: 'vstack', children: [{ id: 'section-01', type: 'block' }, { id: 'button-01', type: 'control', variant: 'button', label: '新建' }] } }],
@@ -2783,6 +2783,7 @@ console.log('19. 界面示意图（R-37 / 提案 0037 A2）')
   const invalidCases = [
     ['format 错', { ...validDoc('bad-envelope'), format: 'ui-sketch/v0' }],
     ['旧格式 v1 硬拒绝', { ...validDoc('bad-envelope'), format: 'ui-sketch/v1' }],
+    ['旧格式 v2 硬拒绝（v3 起 size/fill 已合并）', { ...validDoc('bad-envelope'), format: 'ui-sketch/v2' }],
     ['name 与 id 不符', { ...validDoc('bad-envelope'), name: 'other-name' }],
     ['screens 空数组', { ...validDoc('bad-envelope'), screens: [] }],
     ['document 非对象', []],
@@ -2802,7 +2803,7 @@ console.log('19. 界面示意图（R-37 / 提案 0037 A2）')
   const quota = join(sketchesParent, 'sketch-quota')
   await mkdir(quota, { recursive: true })
   const hugeDoc = {
-    format: 'ui-sketch/v2',
+    format: 'ui-sketch/v3',
     name: 'huge',
     screens: [{ id: 'main', root: { id: 'root', type: 'text', label: 'x'.repeat(520 * 1024) } }],
   }
@@ -2811,7 +2812,7 @@ console.log('19. 界面示意图（R-37 / 提案 0037 A2）')
   assert.equal(huge.body.error.code, 'SKETCH_TOO_LARGE')
   assert.equal(existsSync(join(quota, '.vibe-studio')), false)
   const tallDoc = {
-    format: 'ui-sketch/v2',
+    format: 'ui-sketch/v3',
     name: 'tall',
     screens: [{ id: 'main', root: { id: 'root', type: 'vstack', children: Array.from({ length: 501 }, (_, index) => ({ id: 'button-' + String(index), type: 'control', variant: 'button' })) } }],
   }
@@ -2857,7 +2858,7 @@ console.log('19. 界面示意图（R-37 / 提案 0037 A2）')
   const linkFileProject = join(sketchesParent, 'sketch-link-file')
   await mkdir(sketchDir(linkFileProject), { recursive: true })
   const outsideFile = join(root, 'sketch-outside.json')
-  await writeFile(outsideFile, '{"format":"ui-sketch/v2","name":"linked-file","screens":[]}\n', 'utf8')
+  await writeFile(outsideFile, '{"format":"ui-sketch/v3","name":"linked-file","screens":[]}\n', 'utf8')
   const outsideBefore = await readFile(outsideFile)
   await symlink(outsideFile, sketchFile(linkFileProject, 'linked-file'))
   const linkFileSave = await save(linkFileProject, 'linked-file', validDoc('linked-file'))

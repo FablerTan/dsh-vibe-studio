@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 30,
-  "updatedAt": "2026-11-11T14:08:52+08:00",
+  "revision": 32,
+  "updatedAt": "2026-11-11T15:15:27+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1251,7 +1251,7 @@
         "原子写",
         "信封格式"
       ],
-      "updatedIn": "0.32.1"
+      "updatedIn": "0.34.1"
     },
     {
       "id": "sketches-operations",
@@ -1394,7 +1394,7 @@
         "语义标签",
         "调色板"
       ],
-      "updatedIn": "0.33.0"
+      "updatedIn": "0.34.1"
     },
     {
       "id": "sketch-contract",
@@ -1447,7 +1447,7 @@
         "校验",
         "界面示意图"
       ],
-      "updatedIn": "0.33.0"
+      "updatedIn": "0.34.1"
     },
     {
       "id": "sketch-projection",
@@ -1486,7 +1486,7 @@
         "flex 投影",
         "示例数据"
       ],
-      "updatedIn": "0.33.4"
+      "updatedIn": "0.34.1"
     },
     {
       "id": "sketch-history",
@@ -1551,7 +1551,7 @@
         "拖动落库",
         "reparent"
       ],
-      "updatedIn": "0.32.0"
+      "updatedIn": "0.34.1"
     },
     {
       "id": "sketch-diff",
@@ -1655,7 +1655,7 @@
         "预览层栈",
         "AI 闭环"
       ],
-      "updatedIn": "0.33.0"
+      "updatedIn": "0.34.1"
     },
     {
       "id": "sketch-editor-views",
@@ -1701,7 +1701,7 @@
         "浮动提示",
         "弹性空白"
       ],
-      "updatedIn": "0.33.4"
+      "updatedIn": "0.34.1"
     },
     {
       "id": "sketches-client-pages",

@@ -232,13 +232,13 @@ function setSketchNodeFields(doc, input) {
   return { document, patch: { op: 'set', screenId, elId, fields: names }, reason: '' }
 }
 
-/** 改尺寸档位（拖右边缘松手后的唯一落库形态）。 */
-function setSketchSizeTier(doc, input) {
+/** 改「尺寸 / 弹性」单值（拖右边缘松手与右栏下拉的唯一落库形态，v3 / R-47）。 */
+function setSketchSizing(doc, input) {
   const settings = isSketchObject(input) ? input : {}
   const screenId = String(settings.screenId || '')
   const elId = String(settings.elId || '')
-  const size = String(settings.size || '')
-  if (!SKETCH_ELEMENT_SIZES.includes(size)) return { document: doc, patch: null, reason: 'SIZE_NOT_ALLOWED' }
+  const sizing = String(settings.sizing || '')
+  if (!SKETCH_SIZINGS.includes(sizing)) return { document: doc, patch: null, reason: 'SIZE_NOT_ALLOWED' }
   const screen = sketchScreenOf(doc, screenId)
   if (!screen || !screen.root) return { document: doc, patch: null, reason: 'SCREEN_NOT_FOUND' }
   const el = findElementById(screen.root, elId)
@@ -246,9 +246,13 @@ function setSketchSizeTier(doc, input) {
   const document = editSketchDoc(doc, (draft) => {
     const target = findElementById(sketchScreenOf(draft, screenId).root, elId)
     target.layout = isSketchObject(target.layout) ? target.layout : {}
-    target.layout.size = size
+    target.layout.sizing = sizing
+    if (sizing !== 'auto') return
+    // auto = 缺省：不落键，避免文档里堆一堆无意义的默认值
+    delete target.layout.sizing
+    if (Object.keys(target.layout).length === 0) delete target.layout
   })
-  return { document, patch: { op: 'size', screenId, elId, size }, reason: '' }
+  return { document, patch: { op: 'sizing', screenId, elId, sizing }, reason: '' }
 }
 
 /** 改元素 id（kebab 校验由调用方给提示，这里只拒绝非法值）。 */

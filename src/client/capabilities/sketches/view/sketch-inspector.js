@@ -12,7 +12,7 @@
  *   actions（trigger / do / target / note，可增删）、上移下移、删除元素；
  * - 预览模式 → 只给一句「这里不编辑」。
  *
- * 写入只经 editor 的动作（`setFields` / `setSize` / `renameNode` / `setScreenFields` / `setMeta` / …），
+ * 写入只经 editor 的动作（`setFields` / `setSizing` / `renameNode` / `setScreenFields` / `setMeta` / …），
  * View 从不直接改 document 对象。文本类字段用 defaultValue + onBlur / Enter 提交（避免每敲一个字压一次撤销栈），
  * select / checkbox 立即提交。
  */
@@ -37,28 +37,39 @@ function sketchNamedOptions(entries, noneLabel) {
 }
 
 /**
- * `layout.fill` 的朝向文案：主轴 / 交叉轴按父容器方向叫名字（vstack = 纵向、hstack = 横向），
- * 免得用户对着 main / cross 猜。选项值仍从 model 的 SKETCH_FILLS 派生（词表只有一份）。
- * 根元素 / 层叠子元素的 fill 不生效，文案直接说清楚下一步该用什么。
+ * `layout.sizing` 的选项文案（v3 / R-47）：一个元素只有一个占位意图。
+ * 主轴 / 交叉轴按父容器方向叫名字（vstack = 纵向、hstack = 横向），免得用户对着 grow / stretch 猜；
+ * 选项值仍从 model 的 SKETCH_SIZINGS 派生（词表只有一份）。root / zstack 子元素说清下一步该用什么。
  */
-function sketchFillCopy(parentType, isRoot) {
+function sketchSizingCopy(parentType, isRoot) {
   const type = asString(parentType)
-  const labels = { none: '不占（按内容大小）', main: '占满主轴', cross: '占满交叉轴', both: '两个方向都占满' }
-  let hint = 'main = 沿父容器主轴撑满；cross = 交叉轴撑满；both = 两轴（等价 frame(maxWidth/maxHeight: .infinity)）'
+  const labels = {
+    auto: '自动（按内容宽）',
+    xs: '固定 xs（小）',
+    sm: '固定 sm（较小）',
+    md: '固定 md（中）',
+    lg: '固定 lg（大）',
+    grow: '占满主轴',
+    stretch: '占满交叉轴',
+    fill: '两个方向都占满',
+  }
+  let hint = '一个元素只选一个：auto = 按内容宽；xs~lg = 固定宽度档位；grow / stretch / fill = 沿父容器主轴 / 交叉轴 / 两轴占满'
   if (isRoot === true) {
-    hint = 'root 本来就占满画面：不用 fill；画布档位去改画面 size'
+    hint = 'root 本来就占满画面：不用 sizing；画布档位去改画面 size'
   } else if (type === 'vstack' || type === 'hstack') {
     const main = type === 'hstack' ? '横向' : '纵向'
     const cross = type === 'hstack' ? '纵向' : '横向'
-    labels.main = '占满' + main + '（主轴）'
-    labels.cross = '占满' + cross + '（交叉轴）'
-    hint = 'main = 沿父容器' + main + '撑满剩余空间；cross = 沿' + cross + '撑满；只改布局占位，元素视觉大小不变（要透明空白用 spacer / justify:between）'
+    labels.grow = '占满' + main + '（主轴）'
+    labels.stretch = '占满' + cross + '（交叉轴）'
+    hint = 'grow = 沿父容器' + main + '撑满剩余空间；stretch = 沿' + cross + '撑满；只改布局占位，元素视觉大小不变'
+      + '（要透明空白用 spacer / justify:between）'
   } else if (type === 'zstack') {
-    labels.main = '占满主轴（层叠里不生效）'
-    labels.cross = '占满交叉轴（层叠里不生效）'
-    hint = '父容器是层叠（zstack）：fill 不生效；用 zstack 的 layout.justify / layout.align 控制位置'
+    labels.grow = '占满主轴（层叠里不生效）'
+    labels.stretch = '占满交叉轴（层叠里不生效）'
+    labels.fill = '两个方向都占满（层叠里不生效）'
+    hint = '父容器是层叠（zstack）：只有 auto 与固定档位有效；位置用 zstack 的 layout.justify / layout.align 控制'
   }
-  return { options: SKETCH_FILLS.map((value) => ({ value, label: labels[value] || value })), hint }
+  return { options: SKETCH_SIZINGS.map((value) => ({ value, label: labels[value] || value })), hint }
 }
 
 /** 文本输入（非受控：defaultValue + blur / Enter 提交；值变了就重挂载，撤销 / 重做能刷新）。 */
@@ -192,12 +203,8 @@ function sketchElementInspectorVNode(editor, selected, ui) {
   const parent = screen.root ? findParentOf(screen.root, elId) : null
   const isRoot = screen.root !== null && screen.root !== undefined && asString(screen.root.id) === elId
   const parentType = parent !== null && parent !== undefined && parent.parent !== undefined && parent.parent !== null ? asString(parent.parent.type) : ''
-  const fill = asString(layout.fill) || 'none'
-  // 父容器纵向排列 + fill 占交叉轴（横向）时，宽度由 fill 接管（projection 里不再写 width）：
-  // 固定宽度档位这时不生效，下拉灰掉并说明，免得分不清是哪个属性在起作用。
-  const sizeTakenByFill = isRoot !== true && parentType === 'vstack' && (fill === 'cross' || fill === 'both')
-  // fill 的朝向文案按父容器方向命名（vstack 纵向 / hstack 横向）；root / zstack 子元素说清下一步。
-  const fillCopy = sketchFillCopy(parentType, isRoot)
+  // 尺寸 / 弹性是单值（v3）：文案按父容器方向命名（vstack 纵向 / hstack 横向）；root / zstack 说清下一步。
+  const sizingCopy = sketchSizingCopy(parentType, isRoot)
 
   const write = (fields) => editor.setFields({ screenId, elId, fields })
   const patchLayout = (patch) => {
@@ -417,28 +424,16 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     ),
   ))
 
-  nodes.push(h('div', { key: 'row-size', className: 'vibe-sk-row2' },
+  nodes.push(h('div', { key: 'row-sizing', className: 'vibe-sk-row2' },
     h(SketchFieldSelect, {
-      key: 'f-size',
-      field: 'size',
-      label: 'layout.size（固定档位）',
-      value: asString(layout.size) || 'fit',
-      options: sketchSelectOptions(SKETCH_ELEMENT_SIZES),
-      disabled: isRoot || sizeTakenByFill,
-      onCommit: (value) => editor.setSize({ screenId, elId, size: value }),
-      hint: isRoot
-        ? 'root 不带 layout.size（档位由画面 size 声明，去改画面 size）'
-        : (sizeTakenByFill ? '父容器纵向排列 + fill 占横向（交叉轴）：宽度交给 fill，固定宽度档位不再生效' : ''),
-    }),
-    h(SketchFieldSelect, {
-      key: 'f-fill',
-      field: 'fill',
-      label: 'layout.fill（弹性 / 占满空位）',
-      value: asString(layout.fill) || 'none',
-      options: fillCopy.options,
+      key: 'f-sizing',
+      field: 'sizing',
+      label: '尺寸 / 弹性（一个元素只选一个）',
+      value: sketchSizingOf(el),
+      options: sizingCopy.options,
       disabled: isRoot,
-      hint: fillCopy.hint,
-      onCommit: (value) => patchLayout({ fill: value === 'none' ? undefined : value }),
+      onCommit: (value) => editor.setSizing({ screenId, elId, sizing: value }),
+      hint: sizingCopy.hint,
     }),
   ))
   if (canContain) {

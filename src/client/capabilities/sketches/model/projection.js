@@ -7,7 +7,8 @@
  *   layout.align    → align-items（交叉轴）
  *   layout.gap      → gap（档位 → 像素，SKETCH_GAP_PX）
  *   layout.fill     → flex-grow（main）/ align-self: stretch（cross）
- *   layout.size     → 尺寸档位像素（SKETCH_SIZE_TIERS 只在这里出现；文档里永远没有像素）
+ *   layout.sizing   → 单值：auto / xs~lg（档位像素）/ grow（主轴）/ stretch（交叉轴）/ fill（两轴）
+ *                     （SKETCH_SIZE_TIERS 只在这里出现；文档里永远没有像素）
  *   screen.size / type → 画布档位宽度
  *   插槽（type=screen）→ 角标文字（显示哪一屏 / 未选择 / 第几层）
  *
@@ -47,27 +48,32 @@ const SKETCH_ALIGN_CSS = {
  * @param {string} [parentType] 父容器原语（zstack 子元素要落到同一格）
  */
 function sketchSelfSizeStyle(el, parentType) {
-  const layout = el !== null && el !== undefined && el !== null && typeof el === 'object' && el.layout !== null && typeof el.layout === 'object' ? el.layout : {}
   const type = el !== null && typeof el === 'object' ? String(el.type || '') : ''
   const style = {}
-  const fill = typeof layout.fill === 'string' ? layout.fill : 'none'
-  const fillsCross = fill === 'cross' || fill === 'both'
-  // 父容器是纵向排列（vstack）时交叉轴就是横向：`size` 的固定宽度会和「交叉轴占满」打架
-  // （width 已定 → align-self:stretch 拉不长）。交叉轴 fill 优先，宽度交给 stretch；
-  // 横向排列（hstack）时交叉轴是纵向，size 仍是主轴宽度，不冲突。
-  const crossIsHorizontal = String(parentType || '') === 'vstack'
   if (type === 'spacer') {
+    // 显式空白兄弟：两轴都吃剩余空间（与 sizing 无关）
     style.flex = '1 1 auto'
     style.minWidth = '0px'
     style.minHeight = '0px'
   } else {
-    const size = typeof layout.size === 'string' ? layout.size : 'fit'
-    const tier = SKETCH_SIZE_TIERS[size]
-    if (tier && tier.el && !(fillsCross && crossIsHorizontal)) style.width = String(tier.el) + 'px'
-    style.flex = '0 0 auto'
+    // 单值 sizing（v3 / R-47）：一个元素只有一种占位意图，两字段的冲突不再可能出现。
+    const sizing = sketchSizingOf(el)
+    if (SKETCH_SIZING_TIERS.includes(sizing)) {
+      const tier = SKETCH_SIZE_TIERS[sizing]
+      if (tier && tier.el) style.width = String(tier.el) + 'px'
+      style.flex = '0 0 auto'
+    } else if (sizing === 'grow') {
+      style.flex = '1 1 auto'
+    } else if (sizing === 'stretch') {
+      style.flex = '0 0 auto'
+      style.alignSelf = 'stretch'
+    } else if (sizing === 'fill') {
+      style.flex = '1 1 auto'
+      style.alignSelf = 'stretch'
+    } else {
+      style.flex = '0 0 auto'
+    }
   }
-  if (fill === 'main' || fill === 'both') style.flex = '1 1 auto'
-  if (fillsCross) style.alignSelf = 'stretch'
   if (String(parentType || '') === 'zstack') style.gridArea = 'stack'
   return style
 }

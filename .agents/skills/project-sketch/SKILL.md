@@ -1,10 +1,10 @@
 ---
 name: project-sketch
-description: 维护项目内 .vibe-studio/sketch/<kebab>.json（ui-sketch/v2 界面示意图）：把界面意图写成结构化 JSON（12 个原语 type + variant、语义标签 role、层级、真实文案、一句用途、布局意图、动作、数据样例、状态），并与用 GUI 拖拽修正的用户协作——AI 改文件、用户点「检查更新」看差异；只写意图，不写坐标 / 像素 / 颜色 / CSS，也不生成前端代码。
+description: 维护项目内 .vibe-studio/sketch/<kebab>.json（ui-sketch/v3 界面示意图）：把界面意图写成结构化 JSON（12 个原语 type + variant、语义标签 role、层级、真实文案、一句用途、布局意图、动作、数据样例、状态），并与用 GUI 拖拽修正的用户协作——AI 改文件、用户点「检查更新」看差异；只写意图，不写坐标 / 像素 / 颜色 / CSS，也不生成前端代码。
 whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下这个界面 / 这里长什么样 / 把这屏交给 AI 实现」，或需要先读懂项目里既有 .vibe-studio/sketch/*.json 再做前端实现时。
 ---
 
-# 界面示意图（ui-sketch/v2）
+# 界面示意图（ui-sketch/v3）
 
 项目里的 `.vibe-studio/sketch/*.json` 是一份「给 AI 的前端意图文档」：用户和你在同一份 JSON 上协作，
 插件（dsh-vibe-studio 工作台 →「界面示意图」）把它渲染成可读的示意图，并提供一个只允许「意图」的编辑器。
@@ -14,8 +14,9 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 用户意图 --> sketch JSON（本技能维护） --> 只读示意图 / 拖拽编辑器 --> 压缩树贴进会话 --> 前端实现
 ```
 
-> **v2 硬切（v0.32.0 起）**：`format` 是 `ui-sketch/v2`，元素用 `type`（12 个原语）+ `variant`；
-> v1 文档不再被读取（编辑器会直接报「旧格式不再支持」）。不要按旧版的 51 个 role / flow / place 写。
+> **v3 硬切**：`format` 是 `ui-sketch/v3`，元素用 `type`（12 个原语）+ `variant`，元素布局只有单值
+> **`layout.sizing`**（`auto | xs | sm | md | lg | grow | stretch | fill`）；v2 的 `layout.size` / `layout.fill` 已不存在。
+> v1 / v2 文档都不再被读取（编辑器直接报「旧格式不再支持」），迁移表见 [references/format.md](references/format.md) §6.1。
 
 ## 1. 先找、再读、再动手
 
@@ -40,15 +41,17 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 
 ## 3. 硬规则（破一条，编辑器就会报错）
 
-- `format` 必须是 `ui-sketch/v2`；`name` 是 kebab-case 且等于文件名；`entry` 必须指向真实画面。
+- `format` 必须是 `ui-sketch/v3`；`name` 是 kebab-case 且等于文件名；`entry` 必须指向真实画面。
 - 画面 `type` 只能是 `window | panel | modal | popover | page | state`；画面 id 全文档唯一，元素 id 画面内唯一。
 - 元素必须写 **`type`**（12 个原语之一，见 §4）；`variant` 可选但必须是该原语的变体；未知 `type` 只给警告并按占位块渲染。
 - `role` 是**可选的语义标签**（24 项，见 §5），只回答「这个元素是干什么的」；不参与渲染，写错词表外会报错。
 - 层级只能用 `children` 嵌套；只有 `hstack / vstack / zstack` 能装 children（叶子写了 children = 错误）。
 - **不写 x / y / 宽高 / 颜色 / 样式**（这些字段不存在）。
-- `layout` 只写：`size`（xs / sm / md / lg / fit 固定档位）、`fill`（none / main / cross / both 占满空位）、
+- `layout` 的尺寸意图只写 `sizing` 一个字段（`auto | xs | sm | md | lg | grow | stretch | fill` 八档：`auto` 按内容、
+  `xs~lg` 固定宽度档位、`grow` 沿父容器主轴占满、`stretch` 沿交叉轴占满、`fill` 两轴都占满），
   容器再加 `gap`（none / xs / sm / md / lg）、`justify`（主轴：start / center / end / between / around）、
-  `align`（交叉轴：start / center / end / stretch）、`wrap`（仅 hstack）；**画面 root 不写 `size`**。
+  `align`（交叉轴：start / center / end / stretch）、`wrap`（仅 hstack）；**画面 root 不写 `sizing`**；
+  `spacer` 忽略 `sizing`，`zstack` 子元素写 `grow / stretch / fill` 不生效（会 warning，改用 zstack 的 justify / align）。
 - 每个元素都要 `hint`（一句人话：它是干什么的）；有文字的元素 `label` 写**用户看到的真实文案**，
   纯容器 / 空白 / 占位（hstack / vstack / zstack / spacer / divider / icon / image / block）的 `label` 可以是空串。
 - `data` 只给 `type: "data"` 用；`data.fields` 是列名数组，`data.sample` 的键必须出现在 `fields` 里
@@ -118,7 +121,7 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 
 ```json
 {
-  "format": "ui-sketch/v2",
+  "format": "ui-sketch/v3",
   "name": "settings-panel",
   "title": "设置面板",
   "entry": "settings",
@@ -141,7 +144,7 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
               { "id": "field-theme", "type": "control", "variant": "select", "role": "field", "label": "主题", "hint": "下拉选亮色 / 暗色" }
             ]
           },
-          { "id": "btn-save", "type": "control", "variant": "button", "role": "button", "label": "保存", "hint": "写入设置并提示成功", "emphasis": "primary", "layout": { "fill": "main" }, "actions": [{ "trigger": "click", "do": "close" }] }
+          { "id": "btn-save", "type": "control", "variant": "button", "role": "button", "label": "保存", "hint": "写入设置并提示成功", "emphasis": "primary", "layout": { "sizing": "grow" }, "actions": [{ "trigger": "click", "do": "close" }] }
         ]
       }
     }
@@ -157,5 +160,5 @@ whenToUse: 用户说「画个界面示意图 / 照截图生成草图 / 改一下
 
 ## 9. 完整契约
 
-字段表、六型画面、12 个原语与变体、24 个语义标签、布局意图（含「让元素占满空位」的两种写法）、
-数据 / 状态 / 动作语义、校验清单与完整样例：[references/format.md](references/format.md)。
+字段表、六型画面、12 个原语与变体、24 个语义标签、布局意图（`layout.sizing` 八档 + root / spacer / zstack 例外）、
+数据 / 状态 / 动作语义、校验清单、**旧 v2 → v3 迁移表**与完整样例：[references/format.md](references/format.md)。

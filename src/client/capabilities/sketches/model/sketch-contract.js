@@ -1,17 +1,17 @@
 /**
  * dsh-vibe-studio — sketches 能力 Model：ui-sketch 契约（唯一实现源）
  *
- * v2（R-40 / 提案 0039）冻结、v0.33.0（R-41 / 提案 0040）扩 `screen` 插槽：元素 = `type`（原语，
- * 见 model/sketch-elements.js）+ `variant` + `role`（语义标签，可空）；布局 = `size` / `fill` / `gap` / `justify` / `align`；
- * 数据形状用 `variant`（不再有 data.kind），**不再兼容 v1**（v1 文档直接报「旧格式不再支持」）。
+ * v3（R-47 / 提案 0042）：元素 = `type`（原语，见 model/sketch-elements.js）+ `variant` + `role`（语义标签，可空）；
+ * 布局 = `sizing`（单值） / `gap` / `justify` / `align`；数据形状用 `variant`（不再有 data.kind）。
+ * **不再兼容 v1 / v2**：旧格式文档直接报「旧格式」，v2 = 本文件上一版的 size + fill 双字段。
  *
  * 纪律：受控词表 / 校验规则 / 压缩树语法只在这里一份（INV-1）；编辑器、只读预览、导出、
  * host 与 client 探针都调这里。**不碰 React / DOM / 网络 / node: 内置模块**（纯函数，可单测）。
  * 像素只出现在 model/projection.js 的档位表，文档里永远不出现坐标 / 像素。
  */
 
-/** 文档格式标识（v2 = 原语 + 变体 + 布局意图）。 */
-const SKETCH_FORMAT = 'ui-sketch/v2'
+/** 文档格式标识（v3 = 原语 + 变体 + 布局意图 + 单一 sizing 属性）。 */
+const SKETCH_FORMAT = 'ui-sketch/v3'
 
 // ---------------------------------------------------------------- 画面 / 状态 / 动作枚举
 
@@ -176,13 +176,15 @@ function validateSketch(doc) {
     return { errors: [{ where: 'doc', message: '顶层必须是对象（ui-sketch/v2 文档）' }], warnings, stats: {} }
   }
   if (doc.format !== SKETCH_FORMAT) {
-    // v1 文档不做运行时兼容（R-40）：给一条能直接照做的错误，别刷一屏 type 缺失。
-    const legacy = doc.format === 'ui-sketch/v1'
+    // 旧格式不做运行时兼容（v0.32.0 起硬切，v0.34.1 再硬切一次）：给一条能直接照做的错误。
+    const legacy = doc.format === 'ui-sketch/v1' || doc.format === 'ui-sketch/v2'
     return {
       errors: [{
         where: 'format',
         message: legacy
-          ? '旧格式 ui-sketch/v1 已不再支持（v0.32.0 起为 ui-sketch/v2）：按新契约重写，或新建空白草图重新描一遍'
+          ? '旧格式 ' + String(doc.format) + ' 已不再支持（v0.34.1 起为 ui-sketch/v3：布局用单值 layout.sizing，'
+            + '旧 layout.size / layout.fill 按映射表合并：size 档位原样、size:fit → auto、fill:main → grow、'
+            + 'fill:cross → stretch、fill:both → fill）'
           : 'format 必须是 "' + SKETCH_FORMAT + '"（当前 ' + JSON.stringify(doc.format) + '）',
       }],
       warnings,
@@ -280,7 +282,7 @@ function validateSketch(doc) {
         return
       }
       if (!elIndex.has(sid)) elIndex.set(sid, new Map())
-      walkElement(root, prefix + '.root', 1, sid)
+      walkElement(root, prefix + '.root', 1, sid, '')
     }
   }
 
@@ -309,7 +311,7 @@ function validateSketch(doc) {
     }
   }
 
-  function walkElement(el, at, depth, screenId) {
+  function walkElement(el, at, depth, screenId, parentType) {
     if (!isSketchObject(el)) {
       err(at, '元素必须是对象')
       return
@@ -381,8 +383,12 @@ function validateSketch(doc) {
       if (!isSketchObject(el.layout)) err(at + '.layout', 'layout 必须是对象')
       else {
         const layout = el.layout
-        if (layout.size != null && !SKETCH_ELEMENT_SIZES.includes(layout.size)) err(at + '.layout.size', 'size 必须是 ' + SKETCH_ELEMENT_SIZES.join(' | '))
-        if (layout.fill != null && !SKETCH_FILLS.includes(layout.fill)) err(at + '.layout.fill', 'fill 必须是 ' + SKETCH_FILLS.join(' | ') + '（元素在父容器里的填充意图）')
+        if (layout.size != null) err(at + '.layout.size', 'v3 已把 layout.size 合并进 layout.sizing（' + SKETCH_SIZINGS.join(' | ') + '）：size: xs|sm|md|lg 原样、fit → auto')
+        if (layout.fill != null) err(at + '.layout.fill', 'v3 已把 layout.fill 合并进 layout.sizing（' + SKETCH_SIZINGS.join(' | ') + '）：main → grow、cross → stretch、both → fill、none → auto')
+        if (layout.sizing != null && !SKETCH_SIZINGS.includes(layout.sizing)) err(at + '.layout.sizing', 'sizing 必须是 ' + SKETCH_SIZINGS.join(' | ') + '（元素在父容器里的尺寸 / 填充意图）')
+        if (layout.sizing != null && SKETCH_SIZING_FILLS.includes(layout.sizing) && String(parentType || '') === 'zstack') {
+          warn(at + '.layout.sizing', '层叠（zstack）子元素的 sizing=' + String(layout.sizing) + ' 不生效：用 zstack 的 layout.justify / align 控制位置')
+        }
         if (layout.gap != null && !SKETCH_GAPS.includes(layout.gap)) err(at + '.layout.gap', 'gap 必须是 ' + SKETCH_GAPS.join(' | ') + '（容器间距档位）')
         if (layout.justify != null && !SKETCH_JUSTIFIES.includes(layout.justify)) err(at + '.layout.justify', 'justify 必须是 ' + SKETCH_JUSTIFIES.join(' | ') + '（主轴对齐）')
         if (layout.align != null && !SKETCH_CROSS_ALIGNS.includes(layout.align)) err(at + '.layout.align', 'align 必须是 ' + SKETCH_CROSS_ALIGNS.join(' | ') + '（交叉轴对齐）')
@@ -474,12 +480,12 @@ function validateSketch(doc) {
     if (primitive !== null && el.type === 'data' && el.data == null) {
       warn(at + '.data', 'type=data 的元素建议声明 data（字段名 + 1~2 条真实示例）')
     }
-    if (depth === 1 && el.layout && el.layout.size) {
-      err(at + '.layout.size', 'root 不带 layout.size（画布档位由画面的 size 声明）')
+    if (depth === 1 && el.layout && el.layout.sizing) {
+      err(at + '.layout.sizing', 'root 不带 layout.sizing（画布档位由画面的 size 声明）')
     }
 
     for (const child of Array.isArray(el.children) ? el.children : []) {
-      walkElement(child, at + '.children[' + String(child && child.id ? child.id : depth) + ']', depth + 1, screenId)
+      walkElement(child, at + '.children[' + String(child && child.id ? child.id : depth) + ']', depth + 1, screenId, String(el.type || ''))
     }
   }
 
@@ -565,8 +571,7 @@ function sketchElementLine(el, depth) {
   if (isSketchObject(el.layout)) {
     const layout = el.layout
     const kv = []
-    if (layout.size) kv.push('size=' + layout.size)
-    if (layout.fill) kv.push('fill=' + layout.fill)
+    if (layout.sizing) kv.push('sizing=' + layout.sizing)
     if (layout.gap) kv.push('gap=' + layout.gap)
     if (layout.justify) kv.push('justify=' + layout.justify)
     if (layout.align) kv.push('align=' + layout.align)
@@ -619,7 +624,7 @@ function sketchTreeText(doc) {
   const out = []
   out.push('# ' + SKETCH_FORMAT + ' · ' + (doc.title || doc.name) + ' · screens=' + String(screens.length) + ' · entry=' + String(doc.entry || ''))
   out.push('# style: density=' + (style.density || '未声明') + ' radius=' + (style.radius || '未声明') + ' accent=' + accent + ' ref=' + quoteSketchText(style.reference || '未声明'))
-  out.push('# read: 2 空格缩进 = 父子嵌套；[type/variant#id] 是元素原语与变体；"文案" = 屏幕上可见的真实文案，name="…" = 容器名（不渲染成文字）；role=语义标签（可空）；layout：size=xs|sm|md|lg|fit（固定档位） fill=none|main|cross|both（元素在父容器里的填充意图） gap=none|xs|sm|md|lg justify=start|center|end|between|around（主轴） align=start|center|end|stretch（交叉轴）；emphasis=primary|muted；hint=一句人话；act=触发→动作(目标画面；close 的目标 = 关闭后落到哪一屏；switch 额外带 into=插槽元素)；screen=<画面 id> = 该插槽显示哪一屏')
+  out.push('# read: 2 空格缩进 = 父子嵌套；[type/variant#id] 是元素原语与变体；"文案" = 屏幕上可见的真实文案，name="…" = 容器名（不渲染成文字）；role=语义标签（可空）；layout：sizing=auto|xs|sm|md|lg|grow|stretch|fill（单值：auto 按内容、xs~lg 固定宽、grow/stretch/fill 沿父容器主轴 / 交叉轴 / 两轴占满） gap=none|xs|sm|md|lg justify=start|center|end|between|around（主轴） align=start|center|end|stretch（交叉轴）；emphasis=primary|muted；hint=一句人话；act=触发→动作(目标画面；close 的目标 = 关闭后落到哪一屏；switch 额外带 into=插槽元素)；screen=<画面 id> = 该插槽显示哪一屏')
   out.push('# screen: [type] id "title" size=… | intent="…"；popover 额外带 anchor/placement；state 带 target/state/applyTo（root 继承 target）')
   out.push('')
   for (const screen of screens) {
