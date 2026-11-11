@@ -5275,6 +5275,29 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(sketchStyles.includes('grid-template-areas'), 'ZStack 用 grid 叠放')
   ok('拖动时屏蔽文字选中：data-sketch-drag="1" 子树 user-select:none !important + grabbing 光标')
 
+  // 8.6b 弹性空白：横向 / 纵向都占满剩余空间（v0.33.2 修 —— 容器子层之前不填满容器，纵向 spacer 长不大）。
+  assert.ok(/\.vibe-sk-el--container\s*\{[^}]*display:\s*flex/.test(sketchStyles) && /\.vibe-sk-el--container\s*\{[^}]*flex-direction:\s*column/.test(sketchStyles), '容器 wrapper 要纵向 flex（剩余高度才能传进子层）')
+  assert.ok(/\.vibe-sk-el--container\s*>\s*\.vibe-sk-kids\s*\{[^}]*flex:\s*1 1 auto/.test(sketchStyles), '容器子层要填满容器（否则纵向 spacer 长不大）')
+  assert.ok(/\.vibe-sk-el--container\s*>\s*\.vibe-sk-kids\s*\{[^}]*min-height:\s*0/.test(sketchStyles), '容器子层 min-height:0（不撑破父级）')
+  assert.ok(/\.vibe-sk-el--spacer\s*\{[^}]*display:\s*flex/.test(sketchStyles), 'spacer wrapper 用 flex 让占位块两个方向都填满')
+  assert.ok(/\.vibe-sk-face-spacer\s*\{[^}]*flex:\s*1 1 auto/.test(sketchStyles) && /\.vibe-sk-face-spacer\s*\{[^}]*align-self:\s*stretch/.test(sketchStyles), '弹性空白虚线块横向 / 纵向都填满')
+  assert.ok(/\.vibe-sk-slot-body\s*>\s*\.vibe-sk-el\s*\{[^}]*flex:\s*1 1 auto/.test(sketchStyles), '插槽内嵌画面同样填满（与画面根行为一致）')
+  const spacerDoc = internals.createEmptySketch('spacer-demo', '弹性空白')
+  spacerDoc.screens[0].root.children = [
+    { id: 'top-01', type: 'text', variant: 'body', label: '上', hint: '上面的内容' },
+    { id: 'spacer-mid', type: 'spacer', hint: '把下面的内容推到低' },
+    { id: 'bottom-01', type: 'text', variant: 'body', label: '下', hint: '下面的内容' },
+  ]
+  const spacerEditor = fakeEditor({ document: spacerDoc, screenId: 'main-window', activeScreen: spacerDoc.screens[0], activeScreenId: 'main-window', issues: internals.validateSketch(spacerDoc) })
+  const spacerTree = flatten(expandView(internals.SketchPanel({ editor: spacerEditor, projectName: '演示项目', onBack: () => actions.push(['back']) })))
+  const spacerEl = spacerTree.find((node) => node.props !== undefined && node.props['data-vibe-sk-path'] === 'main-window/spacer-mid')
+  assert.ok(spacerEl !== undefined, 'vstack 里的 spacer 要渲染出来')
+  assert.equal(spacerEl.props.style.flex, '1 1 auto', 'spacer 在 flex 投影里两轴都吃剩余空间（flex:1 1 auto）')
+  assert.equal(spacerEl.props.style.minHeight, '0px', 'spacer 的 min-height 不能挡住纵向拉伸')
+  const containerEls = spacerTree.filter((node) => node.props !== undefined && typeof node.props.className === 'string' && node.props.className.split(' ').includes('vibe-sk-el--container'))
+  assert.ok(containerEls.some((node) => flatten(node.children).some((kid) => kid.props !== undefined && kid.props.className === 'vibe-sk-kids')), 'CSS 选择器 `.vibe-sk-el--container > .vibe-sk-kids` 有对应 DOM')
+  ok('弹性空白：spacer flex 两轴吃剩余空间；容器 wrapper / 子层 / 虚线块都纵向填满（横向不变）')
+
   // 8.7 帮助按钮：示意图页（清单 / 编辑器 / 降级）右上角都有，点开是组件帮助弹窗。
   const helpGroups = internals.sketchHelpGroups()
   assert.equal(helpGroups.length, 5, '帮助按 5 个原语组组织')

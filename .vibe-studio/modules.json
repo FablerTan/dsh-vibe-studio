@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 26,
-  "updatedAt": "2026-11-11T12:06:40+08:00",
+  "revision": 28,
+  "updatedAt": "2026-11-11T13:20:09+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1697,9 +1697,11 @@
         "预览",
         "组件帮助",
         "原语",
-        "变体"
+        "变体",
+        "浮动提示",
+        "弹性空白"
       ],
-      "updatedIn": "0.33.0"
+      "updatedIn": "0.33.2"
     },
     {
       "id": "sketches-client-pages",

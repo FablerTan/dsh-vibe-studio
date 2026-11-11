@@ -82,6 +82,7 @@
 - 容器（`hstack` / `vstack` / `zstack`）另有 `layout.gap`（none/xs/sm/md/lg）、`justify`（主轴：start/center/end/between/around）、`align`（交叉轴：start/center/end/stretch）、`wrap`（仅 hstack）。
 - `layout.size` 只给**容器里的自身**；`root` 不写 `size`（画布档位由画面 `size` 决定）。
 - 「让元素占满空位」有两种写法：元素自己的 `layout.fill`（main / cross / both，等价 SwiftUI `frame(maxWidth:.infinity)`），或容器 `justify: between` / 显式 `spacer` 元素（等价 SwiftUI `Spacer`）。
+  `spacer` 在**横向与纵向容器里都吃剩余空间**（v0.33.2 / R-43 修：容器子层之前不填满容器，纵向 spacer 只挤一行；现在容器 wrapper 纵向 flex、子层填满，虚线占位块两个方向都填满）。
 - `data.sample` 的键必须命中 `data.fields`（拼错列名 = 错误）。
 - `type: "screen"`（画面插槽）用 `screen` 指向另一屏：**画布把它只读内嵌进来**（最多一层，内嵌内容点不动），
   用 `do: "switch"` 动作让页签 / 导航项 / 按钮切换它。被插槽引用的画面不会被报「孤立画面」。
