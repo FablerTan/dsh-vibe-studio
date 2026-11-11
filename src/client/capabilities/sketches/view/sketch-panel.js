@@ -289,7 +289,7 @@ function sketchTopBarVNode(editor, onHelp) {
   )
 }
 
-/** 横幅（按优先级从上到下：保存错误 / 保存冲突 / 外差 / 坏文件 / 提示）。 */
+/** 横幅（按优先级从上到下：保存错误 / 保存冲突 / 外差 / 坏文件）。操作提示不在这里，见编辑器底部的浮动 toast。 */
 function sketchBannersVNode(editor) {
   const nodes = []
   const saveError = editor.saveState.error
@@ -346,9 +346,6 @@ function sketchBannersVNode(editor) {
     ))
   } else if (item.status === 'error' && item.error !== null && item.error !== undefined) {
     nodes.push(h(ErrorBox, { key: 'item-error', error: item.error, title: '这份草图读不出来', fallback: '读取界面示意图失败。' }))
-  }
-  if (editor.notice !== '') {
-    nodes.push(h('div', { key: 'notice', 'data-vibe-sk-notice': '' }, h(NoticeBar, null, editor.notice)))
   }
   return nodes.length === 0 ? null : h('div', { className: 'vibe-sk-banners' }, nodes)
 }
@@ -453,9 +450,9 @@ function sketchIssuesVNode(editor) {
   return h('div', { className: 'vibe-sk-issues', 'data-vibe-sk-issues': '' }, nodes)
 }
 
-/** 编辑器：顶栏 + 横幅 + 三栏（画面栏 / 画布 / 检查器）+ 问题面板。 */
+/** 编辑器：顶栏 + 横幅 + 三栏（画面栏 / 画布 / 检查器）+ 问题面板；操作提示浮在底部（不占排版）。 */
 function sketchEditorVNode(editor, ui) {
-  return h('div', { className: 'vibe-sk-editor', 'data-vibe-sk-view': 'editor' },
+  const nodes = [
     sketchTopBarVNode(editor, ui.onHelp),
     sketchBannersVNode(editor),
     h('div', { className: 'vibe-sk-main' },
@@ -476,7 +473,19 @@ function sketchEditorVNode(editor, ui) {
         h(SketchInspector, { editor }),
       ),
     ),
-  )
+  ]
+  // 操作提示（保存结果 / 拖动结果 / 校验原因）浮在编辑器底部：绝对定位 + pointer-events:none，
+  // 不参与三栏排版，也不拦截鼠标 —— 不再把画布往下挤。
+  if (editor.notice !== '') {
+    nodes.push(h('div', {
+      key: 'notice',
+      className: 'vibe-sk-toast',
+      role: 'status',
+      'aria-live': 'polite',
+      'data-vibe-sk-notice': '',
+    }, editor.notice))
+  }
+  return h('div', { className: 'vibe-sk-editor', 'data-vibe-sk-view': 'editor' }, nodes)
 }
 
 /** 页壳：editor 缺失时降级提示；没有文档 = 清单；有文档 = 编辑器（含预览）。 */

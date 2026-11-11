@@ -163,6 +163,7 @@ const SKETCHES_STYLES = `
 
 /* ================= 编辑器页壳 ================= */
 .vibe-sk-editor {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -273,6 +274,36 @@ const SKETCHES_STYLES = `
   line-height: 16px;
 }
 .vibe-sk-diff-row { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 操作提示（保存结果 / 拖动结果 / 校验原因）：浮在编辑器底部居中，2.6s 后由编辑会话移除。
+   绝对定位 + pointer-events:none —— 不参与三栏排版（不挤压画布），也永远不挡拖拽与点击。 */
+.vibe-sk-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 60;
+  box-sizing: border-box;
+  max-width: min(560px, calc(100% - 40px));
+  padding: 7px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l2, #ffffff24);
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-bg-layer-3, #353638);
+  box-shadow: 0 8px 24px var(--dsw-alias-bg-mask, #0f111580);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: vibe-sk-toast-in 140ms ease-out;
+}
+@keyframes vibe-sk-toast-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vibe-sk-toast { animation: none; }
+}
 
 /* 三栏 */
 .vibe-sk-main {

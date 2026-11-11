@@ -5246,12 +5246,25 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   const invalidNodes = panelOfEditor(fakeEditor({ item: { status: 'error', id: 'broken', digest: 'd0', updatedAt: '', invalid: { message: '坏 JSON' }, error: null } }))
   assert.ok(invalidNodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-invalid'] !== undefined), '坏文件要有 invalid 横幅')
   const noticeNodes = panelOfEditor(fakeEditor({ notice: '已保存 view-sketch.json' }))
-  assert.ok(noticeNodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-notice'] !== undefined), '操作提示要有 notice 行')
-  ok('横幅：保存冲突 / AI 外部更新 / 坏文件 / 操作提示都能渲染')
+  const noticeNode = noticeNodes.find((node) => node.props !== undefined && node.props['data-vibe-sk-notice'] !== undefined)
+  assert.ok(noticeNode !== undefined, '操作提示要渲染出来')
+  assert.equal(noticeNode.props.className, 'vibe-sk-toast', '操作提示是浮动 toast，不再是占一行的横幅')
+  // 结构性断言：toast 直接挂在编辑器根上（绝对定位），不在 .vibe-sk-banners 里参与排版。
+  const noticeTree = expandView(internals.SketchPanel({ editor: fakeEditor({ notice: '已保存 view-sketch.json' }), projectName: '演示项目', onBack: () => actions.push(['back']) }))
+  const noticeRoot = flatten(noticeTree)
+  const editorRootNode = noticeRoot.find((node) => node.props !== undefined && node.props['data-vibe-sk-view'] === 'editor')
+  const noticeTreeNode = noticeRoot.find((node) => node.props !== undefined && node.props['data-vibe-sk-notice'] !== undefined)
+  assert.ok(editorRootNode !== undefined && noticeTreeNode !== undefined, '编辑器根与 toast 节点都要在渲染树里')
+  assert.ok(editorRootNode.children.includes(noticeTreeNode), 'toast 是编辑器根的直接子节点（绝对定位，不挤压三栏）')
+  assert.equal(noticeTreeNode.props['aria-live'], 'polite', 'toast 用 aria-live=polite 播报，不抢焦点')
+  ok('横幅：保存冲突 / AI 外部更新 / 坏文件都能渲染；操作提示改为底部浮动 toast（不占排版）')
 
   // 8.6 拖动时屏蔽文字选中（用户明确要求）：样式块必须有 data-sketch-drag 规则与 grabbing 光标。
   const sketchStyles = typeof internals.SKETCHES_STYLES === 'string' ? internals.SKETCHES_STYLES : ''
   assert.ok(sketchStyles.length > 0, 'sketches 样式块必须经 registerStyleBlock 注入')
+  assert.ok(/\.vibe-sk-editor\s*\{[^}]*position:\s*relative/.test(sketchStyles), '编辑器根要作为 toast 的定位容器（position: relative）')
+  assert.ok(/\.vibe-sk-toast\s*\{[^}]*position:\s*absolute/.test(sketchStyles), '操作提示 toast 用绝对定位（不进文档流、不挤压布局）')
+  assert.ok(/\.vibe-sk-toast\s*\{[^}]*pointer-events:\s*none/.test(sketchStyles), '操作提示 toast 不拦截鼠标（不挡拖拽 / 点击）')
   assert.ok(sketchStyles.includes('[data-sketch-drag="1"]'), '拖动中的画布根必须有 data-sketch-drag 钩子')
   assert.ok(sketchStyles.includes('user-select: none !important'), '拖动期间必须屏蔽文字选中（user-select none !important）')
   assert.ok(sketchStyles.includes('-webkit-user-select: none !important'), '拖动期间必须屏蔽文字选中（-webkit 前缀）')
