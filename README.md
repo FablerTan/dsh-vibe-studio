@@ -348,6 +348,7 @@ dsh-vibe-studio/
 │   ├── product-vision.md # 产品愿景（初步设想）：四页结构 / 执行模型 / 数据锚点
 │   ├── capability-architecture.md # 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段
 │   ├── forge-integration.md # forge 套装接入调研：是什么 / 本机现状 / 三条接入路径对比（2026-11-06）
+│   ├── project-diagnose.md # 项目诊断技能设计：结构 / 文档一致性 / 耦合三维检查与阈值（设计稿，R-53）
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
 ├── .agents/skills/       # 项目技能（v0.3.1 起）
 │   └── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现
@@ -376,6 +377,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
 | [`docs/forge-integration.md`](./docs/forge-integration.md) | **forge 套装接入调研（调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 的功能 / 本机现状 / 三条接入路径（只读状态、派单进 worktree、任务↔变更请求绑定）的落点与代价对比 |
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
+| [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能设计（`project-diagnose`，内容资产）**：结构 / 源码与文档一致性 / 功能耦合三维检查与阈值、与既有闸门及 `project-review` 的分工；设计稿，实现见提案 0048（`R-53`） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
 | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能：只讨论 / 调研 / 写文档，不写实现 |
 | [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |

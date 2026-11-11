@@ -232,6 +232,7 @@ host 探针 96 项不变、client 探针 146 项，`pnpm check` 全绿；实机�
 | [0045](0045-sketch-canvas-fit.md) | 示意图画布按可用宽度整体缩放（`R-50`） | **done**（v0.36.0：`sketchCanvasFit` + 世界层 `zoom` + 实测系数换算；宽了保持 1:1）（2026-11-11 实机反馈「画布底部有横向滚动条」→ 三条路径 A 整体缩放 / B 只修最小宽度 / C 两栏折叠，用户选 A；含 popover 定位与插入线的视觉→布局换算口径） |
 | [0046](0046-sketch-panel-seat.md) | 示意图独立左栏入口「UI/UX」+ 面板级文件选中器（`R-51`） | **done**（v0.37.0：第三对 `sidebar.panellist` / `main` 座位；`sketches` 能力升模式级；`app.js` 新增 `SketchesPanel`（模块级项目记忆 + 自动打开上次草图）；顶栏 / 清单页头共用两级选中器（项目 / 本项目草图，打开即重读清单）；未保存切换就地确认 + 跨面板草稿缓存恢复；移除工作台旧按钮；契约 / host / 路由零改动）（2026-11-11 计划模式：用户在 GUI 里批注「入口改独立左栏 + 选中器直接换草图」→ 三条路径 A 共享当前项目 / **B 项目独立记忆（用户选）** / C 不拆座位；同轮拍板入口叫「UI/UX」、未保存二次确认 + 跨面板恢复、同步更新设计草图 `sketch-1.json`；随后用户「开始实现」→ 按路径 B 落地） |
 | [0047](0047-window-top-clearance.md) | macOS 桌面端窗口顶带避让：插件主面板顶部不再压红绿灯 / 原生按钮（`R-52`） | **done**（v0.37.1：`.vibe-shell` 在 `html[data-platform='darwin']` 下 `box-sizing: border-box` + `padding-top: var(--dsh-frame-top-clearance, 0px)`；Web / Windows 不变；探针补变量 / 不写死像素 / 外壳类名断言）（2026-11-11 实机反馈「左栏收起时插件面板会和 dsh 原生按钮重叠」→ 三条路径 A 外壳统一顶带内边距 / B 只给顶栏做 leading 避让 + 拖拽行 / C 改宿主；用户当轮指定修 BUG、按 AGENTS §2.9 豁免，直接取 A；DSH 契约 `--dsh-frame-top-clearance` 48px、全屏不收回，`--dsh-frame-leading-clearance` 只在内容抵达左上角时才需要，本方案让内容离开该角） |
+| [0048](0048-project-diagnose-skill.md) | 项目诊断技能 `project-diagnose`（内容资产，挂 `dsh-plugin`）：结构 / 源码与文档一致性 / 功能耦合三维体检，耦合偏高时产出解耦提案（`R-53`） | **draft**（2026-11-11 计划模式：三路只读审计（文档一致性 / 耦合度 / 技能契约）→ 用户选路径 A「内容资产技能 + 本仓副本」+ 只带只读扫描器补闸门盲区 + 腐化另记；设计稿 [project-diagnose.md](../project-diagnose.md)；待「开始实现」） |
 
 ## 状态机
 
