@@ -1714,7 +1714,7 @@
         "theme-tokens",
         "ui-components"
       ],
-      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none；帮助弹窗由原语注册表派生（12 原语 + 24 语义标签），不复制规则；v0.42.0 起按职责拆文件（canvas / faces / screens / drag · inspector fields / element / screen · panel catalog / topbar / chrome · theme 五段），拆分不改样式串与投影结果",
+      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none；帮助弹窗由原语注册表派生（12 原语 + 24 语义标签），不复制规则；v0.42.0 起按职责拆文件（canvas / faces / screens / drag · inspector fields / element / screen · panel catalog / topbar / chrome · theme 五段），拆分不改样式串与投影结果（theme 五段 join 后与拆分前逐字节相同，含尾换行）",
       "constraints": [
         "INV-4",
         "D22",

@@ -216,4 +216,5 @@ const SKETCHES_STYLE_CONTROLS = `
   .vibe-sk-main { grid-template-columns: minmax(0, 1fr); grid-auto-rows: min-content; }
   .vibe-sk-col { overflow: visible; max-height: none; }
   .vibe-sk-canvas { min-height: 320px; }
-}`
+}
+`
