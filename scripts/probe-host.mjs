@@ -586,6 +586,25 @@ console.log('3.6 技能目录与复制（R-4）')
   assert.equal(sketchRels.some((rel) => rel.includes('data/cache')), false)
   ok('计划复制 project-sketch 技能：SKILL.md + references/format.md 落到 .agents/skills（排除缓存）')
 
+  const diagnoseSkill = catalog.find((skill) => skill.id === 'project-diagnose')
+  assert.ok(diagnoseSkill !== undefined, '技能目录应含 project-diagnose（R-53 内容资产）')
+  assert.ok(diagnoseSkill.name !== '' && diagnoseSkill.description !== '' && diagnoseSkill.whenToUse !== '')
+  assert.deepEqual([...diagnoseSkill.templates].sort(), ['dsh-plugin'])
+  ok('技能目录含 project-diagnose（项目诊断）：名称 / 说明 / whenToUse 来自 frontmatter，仅挂 dsh-plugin')
+
+  const diagnosePlan = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-diagnose', displayName: '诊断演示', template: 'dsh-plugin', skills: ['project-diagnose'] } },
+  })
+  const diagnoseJob = await waitJob(routes, diagnosePlan.body.value.jobId)
+  assert.equal(diagnoseJob.status, 'done')
+  const diagnoseRels = diagnoseJob.result.plan.files.map((file) => file.rel)
+  assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/SKILL.md'))
+  assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/references/checks.md'))
+  assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/references/report-template.md'))
+  assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/scripts/diagnose.mjs'))
+  ok('计划复制 project-diagnose 技能：SKILL.md + references 两份 + scripts/diagnose.mjs 落到 .agents/skills')
+
   const target = join(parent, 'demo-skills')
   const planned = await call(run, {
     method: 'POST',

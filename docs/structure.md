@@ -199,6 +199,10 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
     两侧常量同值是一条**跨半身不变量**（`src/host/capabilities/sketches/model/sketch.js` ↔
     `src/client/capabilities/sketches/model/sketch-contract.js`），由 `scripts/probe-client.mjs` 直接断言，
     改任一侧忘了另一侧即红。存储流程 / 路由 / 错误码零变化。
+17. **v0.38.0 已落地（R-53，2026-11-11）**：内容资产新增 `src/assets/skills/project-diagnose/`（只读诊断技能：
+    结构 / 源码与文档一致性 / 功能耦合，含零依赖扫描器 `scripts/diagnose.mjs`）+ `catalog.json` 一行（仅 `dsh-plugin`）
+    + 本仓 `.agents/skills/` 同源副本。**无源码结构变化**（不动 `src/{host,client}/`、`lib/`、路由、存储、座位）；
+    提案：[0048](changes/0048-project-diagnose-skill.md)，设计稿：[project-diagnose.md](project-diagnose.md)。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 

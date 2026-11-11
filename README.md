@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.37.1**（macOS 桌面端**窗口顶带避让**：DSH 桌面 preload 在根元素设 `data-platform='darwin'` 并发布 `--dsh-frame-top-clearance`（48px），插件三个入口共用的 `.vibe-shell` 照它整体下移——左栏收起时标题行不再被红绿灯 / 「重新打开 / 新建会话」原生按钮压住；Web 与 Windows 行为不变）。v0.37.0（界面示意图编辑器搬成**独立左栏入口「UI/UX」** + 面板级「项目 · 草图」两级选中器，打开即重读清单、未保存切换确认与跨面板草稿恢复）。v0.36.1（修掉示意图里**那条横向滚动条**：根因是元素角标向右溢出撑进了滚动区，画面内容层与画布现在都只纵向滚动、角标贴右不再外溢）。v0.36.0（示意图画布**按可用宽度整体缩放**：窗口永远按设计宽度（xl 1100 / panel 340 / modal …）排版，画布比它窄时整体等比缩小、宽了保持 1:1——不再被压扁出横向滚动条，拖拽 / 尺寸吸附按实测缩放系数换算）。v0.35.0（界面示意图编辑器**顶栏收敛**：左上「项目 · 草图」切换器直接换本项目其他草图、不必退回清单，右侧只留 复制位置 / 保存 / 预览 / ⋯ 四个动作，撤销 / 重做 / 检查更新 / 导出 JSON / 复制压缩树 / 帮助收进「⋯」——顶栏不再折行挤画布）。v0.34.2（界面示意图右栏检查器**以 hint 为主入口**：hint 提到第一屏（4 行 + 「复制这条给 AI」），尺寸紧随，其余字段收进默认折叠的五个分组；一列二十多个控件不再同屏。）。v0.34.1（界面示意图文档格式升 **`ui-sketch/v3`**：元素的 `layout.size` 与 `layout.fill` 合并为**单值 `layout.sizing`**（`auto / xs / sm / md / lg / grow / stretch / fill`）——一个元素只选一个，两字段的冲突从结构上消失；仓内两份草图已按映射迁移，右栏两个下拉并成一个。）。v0.34.0（界面示意图编辑器左栏改为 **画面 / 元素树 / 组件库三个页签**：同一时刻只显示一组内容、页签带计数徽标，新建画面后自动回到画面页签；不再把三段纵向堆在一起互相挤压。）。v0.33.4（修复界面示意图 **`layout.size` 固定宽度压过 `fill` 交叉轴占满**：纵向容器里选了「两个方向都占满」但左右仍不满——现在交叉轴 fill 优先，宽度交给 stretch，右栏 size 档位同时灰掉并说明。v0.33.3 把右栏 **`layout.fill`（弹性 / 占满空位）文案按父容器方向写清楚**：父容器是纵向排列就显示「占满纵向（主轴）」、横向排列显示「占满横向（主轴）」，层叠（zstack）子元素与 root 直接说明此属性不生效及替代做法；选项值与契约不变。v0.33.2 让弹性空白（`spacer`）横向 / 纵向都占满剩余空间：容器的子层填满容器 wrapper，纵向容器里的 spacer 不再只挤出一行、能把相邻内容真正推开；横向表现不变。v0.33.1 把操作提示改为底部浮动 toast：保存结果 / 拖动结果 / 校验原因不再以整行横幅插在顶部，不挤压画布与三栏，`pointer-events:none` 不挡拖拽；仍是 2.6s 自动消失。v0.33.0 新增第 12 个原语「画面插槽」`screen` + `switch` 动作：一块区域只读内嵌另一屏、由页签 / 导航项切换显示哪一屏，最多两层；v0.32.1 修补界面示意图「保存失败」：host 写面信封还把 `format` 锁在 `ui-sketch/v1`，v2 文档一律被拒；现两侧同值 v2，探针加跨半身一致性断言。v0.32.0 的模型重构本身不变：`ui-sketch/v2` 把 51 个 role 收敛为 **11 个原语 + 变体 + 可选语义标签**，调色板 / 检查器 / 帮助按原语组织；布局补 `justify / align / gap / fill`（Spacer 与 `frame(maxWidth:.infinity)` 两种「占满空位」）；组件定义改为描述符注册表，加组件 = 一条描述符；**v1 文档不再兼容**）。逐版本变化见[版本历史](#版本历史)，
+> **当前版本 v0.38.0**（**项目诊断技能 `project-diagnose`**：只读诊断结构 / 源码与文档一致性 / 功能耦合，耦合偏高时产出解耦提案——纯内容资产，host / client 运行代码零改动）。v0.37.1（macOS 桌面端**窗口顶带避让**：DSH 桌面 preload 在根元素设 `data-platform='darwin'` 并发布 `--dsh-frame-top-clearance`（48px），插件三个入口共用的 `.vibe-shell` 照它整体下移——左栏收起时标题行不再被红绿灯 / 「重新打开 / 新建会话」原生按钮压住；Web 与 Windows 行为不变）。v0.37.0（界面示意图编辑器搬成**独立左栏入口「UI/UX」** + 面板级「项目 · 草图」两级选中器，打开即重读清单、未保存切换确认与跨面板草稿恢复）。v0.36.1（修掉示意图里**那条横向滚动条**：根因是元素角标向右溢出撑进了滚动区，画面内容层与画布现在都只纵向滚动、角标贴右不再外溢）。v0.36.0（示意图画布**按可用宽度整体缩放**：窗口永远按设计宽度（xl 1100 / panel 340 / modal …）排版，画布比它窄时整体等比缩小、宽了保持 1:1——不再被压扁出横向滚动条，拖拽 / 尺寸吸附按实测缩放系数换算）。v0.35.0（界面示意图编辑器**顶栏收敛**：左上「项目 · 草图」切换器直接换本项目其他草图、不必退回清单，右侧只留 复制位置 / 保存 / 预览 / ⋯ 四个动作，撤销 / 重做 / 检查更新 / 导出 JSON / 复制压缩树 / 帮助收进「⋯」——顶栏不再折行挤画布）。v0.34.2（界面示意图右栏检查器**以 hint 为主入口**：hint 提到第一屏（4 行 + 「复制这条给 AI」），尺寸紧随，其余字段收进默认折叠的五个分组；一列二十多个控件不再同屏。）。v0.34.1（界面示意图文档格式升 **`ui-sketch/v3`**：元素的 `layout.size` 与 `layout.fill` 合并为**单值 `layout.sizing`**（`auto / xs / sm / md / lg / grow / stretch / fill`）——一个元素只选一个，两字段的冲突从结构上消失；仓内两份草图已按映射迁移，右栏两个下拉并成一个。）。v0.34.0（界面示意图编辑器左栏改为 **画面 / 元素树 / 组件库三个页签**：同一时刻只显示一组内容、页签带计数徽标，新建画面后自动回到画面页签；不再把三段纵向堆在一起互相挤压。）。v0.33.4（修复界面示意图 **`layout.size` 固定宽度压过 `fill` 交叉轴占满**：纵向容器里选了「两个方向都占满」但左右仍不满——现在交叉轴 fill 优先，宽度交给 stretch，右栏 size 档位同时灰掉并说明。v0.33.3 把右栏 **`layout.fill`（弹性 / 占满空位）文案按父容器方向写清楚**：父容器是纵向排列就显示「占满纵向（主轴）」、横向排列显示「占满横向（主轴）」，层叠（zstack）子元素与 root 直接说明此属性不生效及替代做法；选项值与契约不变。v0.33.2 让弹性空白（`spacer`）横向 / 纵向都占满剩余空间：容器的子层填满容器 wrapper，纵向容器里的 spacer 不再只挤出一行、能把相邻内容真正推开；横向表现不变。v0.33.1 把操作提示改为底部浮动 toast：保存结果 / 拖动结果 / 校验原因不再以整行横幅插在顶部，不挤压画布与三栏，`pointer-events:none` 不挡拖拽；仍是 2.6s 自动消失。v0.33.0 新增第 12 个原语「画面插槽」`screen` + `switch` 动作：一块区域只读内嵌另一屏、由页签 / 导航项切换显示哪一屏，最多两层；v0.32.1 修补界面示意图「保存失败」：host 写面信封还把 `format` 锁在 `ui-sketch/v1`，v2 文档一律被拒；现两侧同值 v2，探针加跨半身一致性断言。v0.32.0 的模型重构本身不变：`ui-sketch/v2` 把 51 个 role 收敛为 **11 个原语 + 变体 + 可选语义标签**，调色板 / 检查器 / 帮助按原语组织；布局补 `justify / align / gap / fill`（Spacer 与 `frame(maxWidth:.infinity)` 两种「占满空位」）；组件定义改为描述符注册表，加组件 = 一条描述符；**v1 文档不再兼容**）。逐版本变化见[版本历史](#版本历史)，
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准，主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
 
@@ -336,7 +336,7 @@ dsh-vibe-studio/
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
 │   │   │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话：切换确认 / 未保存草稿缓存）· view（画布 / 调色板 / 画面栏 / 检查器 / 两级选中器 / 页壳）· pages（注册 sketches 页 + 能力）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
-│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.30.0 起含 project-sketch（界面示意图技能））
+│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.30.0 起含 project-sketch（界面示意图技能）、v0.38.0 起含 project-diagnose（项目诊断技能：只读体检结构 / 文档一致性 / 耦合））
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -377,7 +377,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
 | [`docs/forge-integration.md`](./docs/forge-integration.md) | **forge 套装接入调研（调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 的功能 / 本机现状 / 三条接入路径（只读状态、派单进 worktree、任务↔变更请求绑定）的落点与代价对比 |
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
-| [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能设计（`project-diagnose`，内容资产）**：结构 / 源码与文档一致性 / 功能耦合三维检查与阈值、与既有闸门及 `project-review` 的分工；设计稿，实现见提案 0048（`R-53`） |
+| [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查、计分阈值、与既有闸门及 `project-review` 的分工；设计稿 + 本仓校准记录（提案 [0048](./docs/changes/0048-project-diagnose-skill.md)） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
 | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能：只讨论 / 调研 / 写文档，不写实现 |
 | [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
@@ -396,6 +396,18 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 ```
 
 ## 版本历史
+
+- **v0.38.0**（2026-11-11）：**项目诊断技能 `project-diagnose`（`R-53` / [提案 0048](docs/changes/0048-project-diagnose-skill.md)）**。
+  用户要一个「用来诊断项目」的技能：调研结构、源码与文档一致性、功能耦合，耦合过高就写解耦提案、减少牵一发动全身。
+  ①**落位 = 内容资产**（`src/assets/skills/project-diagnose/` + catalog 一行，仅挂 `dsh-plugin`）+ 本仓 `.agents/skills/` 同源副本；
+  不新开工作技能（守 `dev-loop-skills.md` §3 P3「≤ 4」与 mainline D38），与 vendor 的 `project-review`（Obsidian）按模板分工、互不 import。
+  ②**文件**：`SKILL.md`（≤ 100 行：五步流程 / 出口 / 边界）+ `references/checks.md`（八类检查 + 计分阈值 + 降级表）+ `references/report-template.md`（章节与扫描器同名同序）
+  + 零依赖只读扫描器 `scripts/diagnose.mjs`（依赖方向 / 契约双写 / 组合根 / 文件体量 / 文档事实对账 / 涟漪半径六类候选；`doc-gate` 与 `inventory` **只引用**既有闸门输出，不重写检查——INV-1）。
+  ③**总评可判定**：M1 跨能力 import、M2 kernel → 能力各 3 分；M3 无断言契约双写每条 1 分（上限 3）；M4 组合根体量 + 改动频次 2 分；
+  ≥ 3 分 = 解耦热点 → **必须**出解耦提案（≥ 2 条路径），1–2 分 = 只出报告 + 建议批次；`file-layer` / 文档不一致 / 涟漪半径**不计分**（分别进拆分批次 / 单点修正 / 记录，避免把「政策耦合」误判成设计缺陷）。
+  ④**首跑校准（本仓）**：依赖方向 0 违规（跨能力 import 0 / kernel → 能力 0）；复现 5 类文档腐化（格式常量 `ui-sketch/v2` ×4、mainline 版本基线、structure 的 `.vibe-studio/` 可写口径、dev-loop-skills 状态词、README 枚举计数）；
+  耦合 4 分 = kernel 词表 2 + 组合根 2（真热点，留给下一轮解耦提案）。catalog + host 探针补 2 组断言；`pnpm check` 全绿。
+  ⑤纯内容资产：host / client 运行代码、路由、存储、座位零改动；**实机无需重启**（技能目录按请求实时读取，刷新页面即可）。
 
 - **v0.37.1**（2026-11-11）：**修掉 macOS 桌面端主面板顶部与窗口原生按钮重叠（`R-52` / [提案 0047](docs/changes/0047-window-top-clearance.md)）**。
   用户实机反馈「左栏收起时插件面板会和 dsh 原生按钮重叠」：DSH 桌面 macOS 窗口用 hiddenInset 标题栏（红绿灯画在网页上方），

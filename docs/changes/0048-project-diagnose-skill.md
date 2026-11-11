@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: done           # draft | approved | done | rejected
 created: 2026-11-11
-approved:              # 用户批准后填写（日期）
+approved: 2026-11-11    # 用户「开始实现吧」
 scope: src/assets/skills/project-diagnose, src/assets/skills/catalog.json, .agents/skills/project-diagnose, scripts/probe-host.mjs, docs
 requires: R-53
 issue: 给 dsh-plugin 项目一份「只读诊断」技能：结构 / 源码与文档一致性 / 功能耦合，耦合过高时产出解耦提案
@@ -134,15 +134,52 @@ issue: 给 dsh-plugin 项目一份「只读诊断」技能：结构 / 源码与�
 
 ## 9. 需要你拍板
 
-- [ ] ~~选哪条实现路径~~：用户 2026-11-11 已初选 **A**（内容资产技能 + 本仓副本），并选定「只带只读扫描器、只补闸门盲区」；本提案 `draft` 待用户说「开始实现」后置 `approved`。
-- [ ] 技能 id 用 `project-diagnose`（与 `project-review` 区分；备选 `project-audit`）。
-- [ ] 首期只挂 `dsh-plugin` 模板（不覆盖 Obsidian；要覆盖另开需求）。
-- [ ] 阈值按设计稿 §4 建议值先落地，实施后用本仓近 20 提交校准并把结果回写设计稿。
-- [ ] 无 `docs/` 的项目降级为「对话内完整报告 + 建议先建 docs/」，不擅自建目录。
-- [ ] 诊断技能默认不勾选（默认勾选仍只有 `project-status`）。
+- [x] ~~选哪条实现路径~~：用户 2026-11-11 已选 **A**（内容资产技能 + 本仓副本）+「只带只读扫描器、只补闸门盲区」；同日「开始实现吧」→ 按路径 A 落地为 v0.38.0。
+- [x] 技能 id 用 `project-diagnose`（与 `project-review` 区分）。
+- [x] 首期只挂 `dsh-plugin` 模板（不覆盖 Obsidian；要覆盖另开需求）。
+- [x] 阈值按设计稿 §4 建议值先落地，并用本仓近 20 提交校准（结果回写设计稿 §4 / §8）。
+- [x] 无 `docs/` 的项目降级为「对话内完整报告 + 建议先建 docs/」，不擅自建目录。
+- [x] 诊断技能默认不勾选（默认勾选仍只有 `project-status`；catalog 里只有 id + templates，不写默认勾选）。
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项；同步把设计稿状态行改为「已落地」。
-本轮腐化 5 处只登记、不随本提案修——用户 2026-11-11 拍板「腐化另记」，将在实施后用诊断技能
-跑一遍并按报告单点修正。）
+**2026-11-11 · v0.38.0 · 路径 A（内容资产技能 + 只读扫描器）**
+
+实际改动：
+
+| 文件 | 结果 |
+|---|---|
+| `src/assets/skills/project-diagnose/SKILL.md` | 新建，85 行（≤ 100）：五步流程 / 出口 / 边界 / 与 `project-review` 的分工 |
+| `src/assets/skills/project-diagnose/references/checks.md` | 新建：八类检查的检测方法 / 误报排除 / 严重度，§9 计分表，§10 降级表 |
+| `src/assets/skills/project-diagnose/references/report-template.md` | 新建：12 节报告模板（章节与扫描器同名同序）+ 填充规则 |
+| `src/assets/skills/project-diagnose/scripts/diagnose.mjs` | 新建，零依赖只读扫描器：6 类候选 + 2 类「只引用闸门」；`--json` / `--root` / `--top` / `--since` / `--only` |
+| `src/assets/skills/catalog.json` | 加 `{ "id": "project-diagnose", "templates": ["dsh-plugin"] }` |
+| `src/assets/skills/README.md` | 内置技能清单补一条（事实源说明 + 与 `project-review` 的分工） |
+| `scripts/probe-host.mjs` | 补 2 组断言：catalog 含该技能（frontmatter 三字段非空、只挂 dsh-plugin）、复制计划含 4 个文件 |
+| `.agents/skills/project-diagnose/**` | 本仓同源副本（`diff -r` 与资产一致） |
+| `README.md` / `AGENTS.md` / `docs/README.md` / `docs/roadmap.md` / `docs/mainline.md` / `docs/structure.md` / `docs/project-diagnose.md` | 版本历史 / 结构树 / 索引 / R-53 状态 / 版本基线 / D41 / 迁移路线第 17 步 / 设计稿状态与校准 |
+
+与提案的偏差：
+
+1. **设计稿 §4 由「二元阈值」改为「计分制」**（M1/M2 各 3 分、M3 每条 1、M4 2 分，≥ 3 分强制提案）——
+   校准发现二元阈值会把「单文件体量大」直接判成耦合，与「体量大 ≠ 耦合」的设计意图冲突；改为计分后
+   `file-layer` / `doc-claim` / `ripple` 不计分，只进拆分批次 / 单点修正 / 记录。
+2. **扫描器加了第 4 个 `contract-duplication` 子类 `kernel 词表`**（能力专属错误码进 kernel）：这是审计里
+   排名前三的真实热点，原设计稿只写了「契约双写」，实施时补上并有本仓实测（两侧 kernel 各 4 个 `TASK_` 码）。
+3. **`doc-claim` 加了「历史 / 快照」排除**：版本历史、迁移路线、需求账本行、记录类文档（调研稿 / 规划稿 /
+   设计稿 / 快照）里的带版本号记录是当时的快照，不参与对账（否则会报几十条误报，违背「误报消耗信任」的教训）。
+
+首跑校准（本仓，2026-11-11）：
+
+- 依赖方向：跨能力 import 0、kernel → 能力 0、client Model 层 0 处 React / 上层引用 → `pass`；
+- 契约双写：1 条 medium（两侧 kernel 各 4 个 `TASK_` 专属错误码）+ 5 条 low（路由字面量 / 状态枚举，已有探针覆盖）；
+- 组合根：`src/client/app.js` 870 行 / 近 20 次提交改 8 次 → M4 +2；
+- 文档一致性：7 条 medium = 格式常量 `ui-sketch/v2` ×4 + 「11 个原语」（源码 12）+ mainline 版本基线；
+  info 级措辞 / 状态词候选若干（含 structure 的 `.vibe-studio/` 可写口径、dev-loop-skills 的「B 阶段待提案」）——
+  **本轮按用户 2026-11-11 拍板「腐化另记」只登记不修**，作为下一轮诊断的第一个真实用例；
+- 涟漪半径：近 20 提交文件数中位数 10 / 最大 29，必备同改类别 = 文档 / 生成物 / 台账 / 探针 / 版本号（政策耦合，不计分）；
+- 总评：**4 分 → 解耦热点**（kernel 词表 2 + 组合根 2）；按本提案口径，下一步该出解耦提案（不在本轮范围）。
+
+验证：`pnpm check` 全绿（拼装 + 语法 + host 153 / client 219 项断言 + 文档闸门 + 台账 + 检索自测）；
+`node src/assets/skills/project-diagnose/scripts/diagnose.mjs --json` 连跑两次除 `generatedAt` 外一致；
+本仓副本与资产 `diff -r` 为空；**实机无需重启该 profile 的 GUI**（纯内容资产，技能目录按请求实时读取，刷新页面即可）。

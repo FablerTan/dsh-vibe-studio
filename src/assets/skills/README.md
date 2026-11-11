@@ -22,6 +22,10 @@
 - `project-status`（2026-11-05，R-28 / [提案 0022](../../../docs/changes/0022-project-workspace.md)）：
   维护项目内 `.vibe-studio/status.json` 状态库，供项目工作台只读展示（阶段 / 健康度 / 摘要 /
   下一步 / 风险 / 待决决策）。**不来自上游**，随本插件演进；适用于两个模板。
+- `project-diagnose`（2026-11-11，R-53 / [提案 0048](../../../docs/changes/0048-project-diagnose-skill.md)）：
+  只读诊断 DSH 插件项目的结构 / 源码与文档一致性 / 功能耦合，耦合偏高时产出解耦提案（≥ 2 条路径）；
+  含零依赖扫描器 `scripts/diagnose.mjs`（只补既有闸门盲区：依赖方向 / 契约双写 / 组合根 / 文档事实对账 / 涟漪半径）。
+  **仅挂 `dsh-plugin` 模板**；Obsidian 项目的同类审阅用 vendor 的 `project-review`（两者按模板分工、互不 import）。
 
 ## 新增技能
 
