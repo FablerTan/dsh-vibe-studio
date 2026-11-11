@@ -36,6 +36,31 @@ function sketchNamedOptions(entries, noneLabel) {
   return out
 }
 
+/**
+ * `layout.fill` 的朝向文案：主轴 / 交叉轴按父容器方向叫名字（vstack = 纵向、hstack = 横向），
+ * 免得用户对着 main / cross 猜。选项值仍从 model 的 SKETCH_FILLS 派生（词表只有一份）。
+ * 根元素 / 层叠子元素的 fill 不生效，文案直接说清楚下一步该用什么。
+ */
+function sketchFillCopy(parentType, isRoot) {
+  const type = asString(parentType)
+  const labels = { none: '不占（按内容大小）', main: '占满主轴', cross: '占满交叉轴', both: '两个方向都占满' }
+  let hint = 'main = 沿父容器主轴撑满；cross = 交叉轴撑满；both = 两轴（等价 frame(maxWidth/maxHeight: .infinity)）'
+  if (isRoot === true) {
+    hint = 'root 本来就占满画面：不用 fill；画布档位去改画面 size'
+  } else if (type === 'vstack' || type === 'hstack') {
+    const main = type === 'hstack' ? '横向' : '纵向'
+    const cross = type === 'hstack' ? '纵向' : '横向'
+    labels.main = '占满' + main + '（主轴）'
+    labels.cross = '占满' + cross + '（交叉轴）'
+    hint = 'main = 沿父容器' + main + '撑满剩余空间；cross = 沿' + cross + '撑满；只改布局占位，元素视觉大小不变（要透明空白用 spacer / justify:between）'
+  } else if (type === 'zstack') {
+    labels.main = '占满主轴（层叠里不生效）'
+    labels.cross = '占满交叉轴（层叠里不生效）'
+    hint = '父容器是层叠（zstack）：fill 不生效；用 zstack 的 layout.justify / layout.align 控制位置'
+  }
+  return { options: SKETCH_FILLS.map((value) => ({ value, label: labels[value] || value })), hint }
+}
+
 /** 文本输入（非受控：defaultValue + blur / Enter 提交；值变了就重挂载，撤销 / 重做能刷新）。 */
 function SketchFieldText(props) {
   const value = props.value === undefined || props.value === null ? '' : String(props.value)
@@ -166,6 +191,8 @@ function sketchElementInspectorVNode(editor, selected, ui) {
   const screenIds = (Array.isArray(doc.screens) ? doc.screens : []).map((entry) => asString(entry !== null && entry !== undefined ? entry.id : '')).filter((id) => id !== '')
   const parent = screen.root ? findParentOf(screen.root, elId) : null
   const isRoot = screen.root !== null && screen.root !== undefined && asString(screen.root.id) === elId
+  // fill 的朝向文案按父容器方向命名（vstack 纵向 / hstack 横向）；root / zstack 子元素说清下一步。
+  const fillCopy = sketchFillCopy(parent !== null && parent !== undefined && parent.parent !== undefined && parent.parent !== null ? parent.parent.type : '', isRoot)
 
   const write = (fields) => editor.setFields({ screenId, elId, fields })
   const patchLayout = (patch) => {
@@ -399,10 +426,11 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     h(SketchFieldSelect, {
       key: 'f-fill',
       field: 'fill',
-      label: 'layout.fill（占满空位）',
+      label: 'layout.fill（弹性 / 占满空位）',
       value: asString(layout.fill) || 'none',
-      options: sketchSelectOptions(SKETCH_FILLS),
-      hint: 'main = 沿父容器主轴撑满；cross = 交叉轴撑满；both = 两轴（等价 frame(maxWidth/maxHeight: .infinity)）',
+      options: fillCopy.options,
+      disabled: isRoot,
+      hint: fillCopy.hint,
       onCommit: (value) => patchLayout({ fill: value === 'none' ? undefined : value }),
     }),
   ))

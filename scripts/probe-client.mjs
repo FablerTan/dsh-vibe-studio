@@ -5220,7 +5220,20 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   const textNodes = panelOfEditor(textSelected)
   const textFields = attrsOf(textNodes, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
   assert.ok(!textFields.includes('variant-data'), 'Text 检查器不出现数据形状字段')
-  ok('选中元素：画布 pointerdown 调 selectElement；检查器按原语给字段（Text 不出现 data）')
+  // layout.fill 的文案按父容器方向叫名字（v0.33.3 / R-44：只改说明，选项值仍是 model 的 SKETCH_FILLS 四档）。
+  const fillSelectOf = (nodes) => attrsOf(nodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'fill')
+  const optionLabelsOf = (select) => flatten(select.children)
+    .filter((node) => node !== null && typeof node === 'object' && node.type === 'option')
+    .map((node) => textOf(flatten(node.children)))
+  const vstackFill = fillSelectOf(selectedNodes)
+  assert.ok(vstackFill !== undefined, '元素检查器要有 layout.fill 下拉')
+  assert.deepEqual(optionLabelsOf(vstackFill), ['不占（按内容大小）', '占满纵向（主轴）', '占满横向（交叉轴）', '两个方向都占满'], 'vstack 父容器：main = 纵向、cross = 横向')
+  assert.ok(textOf(selectedNodes).includes('沿父容器纵向撑满'), 'fill 提示按父容器方向解释（vstack = 纵向）')
+  const hstackFill = fillSelectOf(textNodes)
+  assert.ok(hstackFill !== undefined, '嵌套元素的检查器也要有 layout.fill 下拉')
+  assert.deepEqual(optionLabelsOf(hstackFill).slice(1, 3), ['占满横向（主轴）', '占满纵向（交叉轴）'], 'hstack 父容器：main = 横向、cross = 纵向')
+  assert.ok(textOf(textNodes).includes('沿父容器横向撑满'), 'fill 提示按父容器方向解释（hstack = 横向）')
+  ok('选中元素：画布 pointerdown 调 selectElement；检查器按原语给字段（Text 不出现 data；fill 文案按父容器方向）')
 
   // 8.4 预览：层栈 + 遮罩 + 动作分发（不请求 DOM）。
   const previewDoc = JSON.parse(JSON.stringify(viewDoc))
