@@ -722,6 +722,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     elementIssuePaths,
     validateSketch,
     sketchTreeText,
+    sketchElementBrief,
     parseSketchText,
     SKETCH_SIZE_TIERS,
     sketchSelfSizeStyle,

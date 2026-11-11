@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-11
 approved: 2026-11-11  # 用户「按推荐实施吧」= 路径 A + 全部建议默认值
 scope: src/client/capabilities/sketches/view, scripts/probe-client.mjs
@@ -143,4 +143,22 @@ issue: 右栏检查器一列二十多个控件平铺、hint 被埋在中间；�
 
 ## 10. 实施记录
 
-（批准后填写）
+2026-11-11 实施 **v0.34.2**（路径 A + §9 六项默认值）：
+
+- **主入口** `view/sketch-inspector.js`：选中元素态改为「头部 → hint 块 → 尺寸 / 弹性 → 五个折叠组 → 顺序操作」。
+  hint 块 = 小标题 + 4 行多行输入 + 「这段话会随压缩树一起给 AI」+「复制这条给 AI」按钮；
+  复制失败（剪贴板不可用）退化为 toast 提示，不写盘、不抛。
+- **单实现源** `model/sketch-contract.js`：新增 `sketchElementBrief(screenId, el)`，固定输出
+  `画面/元素 · 文案 · hint`（空文案 / 空 hint 各有兜底文案）；检查器只调它，不自己拼字符串。
+- **折叠分组**：新增 `sketchFoldNode(id, title, count, children)`，用原生 `<details>` / `<summary>`——
+  默认收起、标题常驻 + 字段数徽标、浏览器自带展开状态与键盘可达性（不引入组件状态）。
+  组：内容（id / type / variant / role / screen / label / emphasis / selected）、布局（容器才有：gap / justify / align / wrap）、
+  数据（data 元素才有）、状态、动作；顺序操作（上移 / 下移 / 删除）常驻不折叠。
+- **样式** `view/theme.js`：`.vibe-sk-hint-block*`（主入口卡片）/ `.vibe-sk-fold*`（summary 去 marker、▸/▾、字段数徽标、
+  组内间距），沿用 DSH 令牌。
+- **探针**：hint 是第一个可编辑字段且在 sizing 之前、输入框 4 行、复制按钮与简报格式 / 空值兜底 /
+  剪贴板不可用时的降级提示、折叠组默认收起且字段仍挂在组里、容器多一组「布局」、顺序操作常驻。
+- **与提案的偏差**：折叠用原生 `<details>` 而不是组件内 state（探针的假 React 无状态，`<details>` 更好测且免费拿到
+  keyboard / aria 语义）；因此「记住本会话展开态」不做——浏览器在同一挂载内自己保持。
+- **遗留**：跨重新挂载（切换选中元素）后折叠状态会回到全收起；若需要「按元素记住」再单独评估。
+

@@ -328,7 +328,37 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     nodes.push(h('div', { key: 'issues', className: 'vibe-sk-field', 'data-vibe-sk-el-issues': '' }, issueNodes))
   }
 
-  nodes.push(h(SketchFieldText, {
+  // 主入口（R-46）：hint 放到第一屏——它是压缩树里 AI 唯一必读的语义字段。
+  const copyBrief = () => {
+    if (copyText(sketchElementBrief(screen.id, el), 'sketch-element.txt', 'text/plain') !== true) {
+      editor.flash('复制失败：剪贴板不可用，可手动从上面的文本框复制。')
+    }
+  }
+  nodes.push(h('div', { key: 'hint-block', className: 'vibe-sk-hint-block', 'data-vibe-sk-hint-block': '' },
+    h('div', { className: 'vibe-sk-hint-title' }, '这里要什么（hint）'),
+    h(SketchFieldArea, {
+      key: 'f-hint',
+      field: 'hint',
+      label: '一句人话：谁在用、他要做什么、点了会怎样',
+      value: asString(el.hint),
+      rows: 4,
+      onCommit: (value) => write({ hint: value }),
+    }),
+    h('div', { key: 'hint-foot', className: 'vibe-sk-hint-foot' },
+      h('button', {
+        key: 'copy',
+        type: 'button',
+        className: 'vibe-sk-btn',
+        'data-vibe-sk-copy-hint': '',
+        title: '只复制这一个元素：画面 / 元素 · 文案 · hint',
+        onClick: copyBrief,
+      }, '复制这条给 AI'),
+      h('span', { key: 'note', className: 'vibe-sk-hint-note' }, '这段话会随压缩树一起给 AI'),
+    ),
+  ))
+  // 其余字段收进默认折叠的分组：字段集合与改动前完全一致，只是不再一列平铺。
+  const contentNodes = []
+  contentNodes.push(h(SketchFieldText, {
     key: 'f-id',
     field: 'id',
     label: 'id（kebab-case，画面内唯一）',
@@ -336,7 +366,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     error: ui.state.idError,
     onCommit: commitId,
   }))
-  nodes.push(h(SketchFieldSelect, {
+  contentNodes.push(h(SketchFieldSelect, {
     key: 'f-type',
     field: 'type',
     label: 'type（原语）',
@@ -359,7 +389,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     },
   }))
   if (primitive !== null && sketchVariantOptions(el.type).length > 0) {
-    nodes.push(h(SketchFieldSelect, {
+    contentNodes.push(h(SketchFieldSelect, {
       key: 'f-variant',
       field: 'variant',
       label: 'variant（原语内的形态）',
@@ -368,7 +398,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
       onCommit: (value) => write({ variant: value === '' ? undefined : value }),
     }))
   }
-  nodes.push(h(SketchFieldSelect, {
+  contentNodes.push(h(SketchFieldSelect, {
     key: 'f-role',
     field: 'role',
     label: 'role（语义标签，可空）',
@@ -378,7 +408,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
   }))
   if (asString(el.type) === 'screen') {
     const slotCandidates = sketchSlotScreensOf(doc)
-    nodes.push(h(SketchFieldSelect, {
+    contentNodes.push(h(SketchFieldSelect, {
       key: 'f-screen',
       field: 'screen',
       label: 'screen（这块区域显示哪一屏）',
@@ -389,14 +419,14 @@ function sketchElementInspectorVNode(editor, selected, ui) {
       onCommit: (value) => write({ screen: value === '' ? undefined : value }),
     }))
   }
-  nodes.push(h(SketchFieldText, {
+  contentNodes.push(h(SketchFieldText, {
     key: 'f-label',
     field: 'label',
     label: 'label（屏幕上看到的真实文案；容器可为空）',
     value: asString(el.label),
     onCommit: (value) => write({ label: value }),
   }))
-  nodes.push(h(SketchFieldArea, {
+  contentNodes.push(h(SketchFieldArea, {
     key: 'f-hint',
     field: 'hint',
     label: 'hint（一句人话：这个元素是干什么的）',
@@ -405,7 +435,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     onCommit: (value) => write({ hint: value }),
   }))
 
-  nodes.push(h('div', { key: 'row-em', className: 'vibe-sk-row2' },
+  contentNodes.push(h('div', { key: 'row-em', className: 'vibe-sk-row2' },
     h(SketchFieldSelect, {
       key: 'f-emphasis',
       field: 'emphasis',
@@ -436,8 +466,9 @@ function sketchElementInspectorVNode(editor, selected, ui) {
       hint: sizingCopy.hint,
     }),
   ))
+  const layoutNodes = []
   if (canContain) {
-    nodes.push(h('div', { key: 'row-gap', className: 'vibe-sk-row2' },
+    layoutNodes.push(h('div', { key: 'row-gap', className: 'vibe-sk-row2' },
       h(SketchFieldSelect, {
         key: 'f-gap',
         field: 'gap',
@@ -456,7 +487,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
         onCommit: (value) => patchLayout({ justify: value }),
       }),
     ))
-    nodes.push(h('div', { key: 'row-cross', className: 'vibe-sk-row2' },
+    layoutNodes.push(h('div', { key: 'row-cross', className: 'vibe-sk-row2' },
       h(SketchFieldSelect, {
         key: 'f-align',
         field: 'align',
@@ -479,9 +510,10 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     ))
   }
 
+  const dataNodes = []
   if (asString(el.type) === 'data') {
-    nodes.push(sketchSubHead('数据形状', variantId, 'sub-data'))
-    nodes.push(h(SketchFieldSelect, {
+    dataNodes.push(sketchSubHead('数据形状', variantId, 'sub-data'))
+    dataNodes.push(h(SketchFieldSelect, {
       key: 'f-data-shape',
       field: 'variant-data',
       label: 'variant（数据形状）',
@@ -493,7 +525,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
         write(next)
       },
     }))
-    nodes.push(h(SketchFieldText, {
+    dataNodes.push(h(SketchFieldText, {
       key: 'f-data-fields',
       field: 'data-fields',
       label: 'data.fields（逗号分隔）',
@@ -501,7 +533,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
       error: ui.state.dataFieldsError,
       onCommit: commitDataFields,
     }))
-    nodes.push(h(SketchFieldArea, {
+    dataNodes.push(h(SketchFieldArea, {
       key: 'f-data-sample',
       field: 'data-sample',
       label: 'data.sample（1~2 条真实示例，JSON 对象数组）',
@@ -512,11 +544,12 @@ function sketchElementInspectorVNode(editor, selected, ui) {
     }))
   }
 
-  nodes.push(sketchSubHead('预留状态', 'states.<key> = { label }', 'sub-states'))
+  const stateNodes = []
+  stateNodes.push(sketchSubHead('预留状态', 'states.<key> = { label }', 'sub-states'))
   for (const key of SKETCH_STATE_KEYS) {
     if (key === 'default') continue
     const stateValue = isSketchObject(states[key]) ? states[key] : null
-    nodes.push(h('div', { key: 'state-' + key, className: 'vibe-sk-state-row' },
+    stateNodes.push(h('div', { key: 'state-' + key, className: 'vibe-sk-state-row' },
       h('input', {
         type: 'checkbox',
         className: 'vibe-sk-check',
@@ -545,7 +578,8 @@ function sketchElementInspectorVNode(editor, selected, ui) {
   }
 
   const slotIds = sketchSlotIdsInScreen(screen)
-  nodes.push(sketchSubHead('动作（trigger → do → target）', String(actions.length) + ' 条', 'sub-actions'))
+  const actionNodes = []
+  actionNodes.push(sketchSubHead('动作（trigger → do → target）', String(actions.length) + ' 条', 'sub-actions'))
   actions.forEach((action, index) => {
     const targetSelect = action.do !== 'close'
       ? h(SketchFieldSelect, {
@@ -557,7 +591,7 @@ function sketchElementInspectorVNode(editor, selected, ui) {
         onCommit: (value) => commitAction(index, { target: value }),
       })
       : null
-    nodes.push(h('div', { key: 'act-' + String(index), className: 'vibe-sk-act-row' },
+    actionNodes.push(h('div', { key: 'act-' + String(index), className: 'vibe-sk-act-row' },
       h('div', { className: 'vibe-sk-act-top' },
         h(SketchFieldSelect, {
           key: 'act-trigger-' + String(index),
@@ -602,9 +636,16 @@ function sketchElementInspectorVNode(editor, selected, ui) {
       }, '删除动作'),
     ))
   })
-  nodes.push(h('div', { key: 'act-add', className: 'vibe-sk-actions' },
+  actionNodes.push(h('div', { key: 'act-add', className: 'vibe-sk-actions' },
     h('button', { type: 'button', className: 'vibe-sk-btn', 'data-vibe-sk-action-add': '', onClick: addAction }, '＋ 加动作'),
   ))
+
+  // 折叠分组（默认收起）：内容 / 布局（仅容器）/ 数据（仅数据块）/ 状态 / 动作
+  nodes.push(sketchFoldNode('content', '内容（id / type / label / role / 强调）', contentNodes.length, contentNodes))
+  if (layoutNodes.length > 0) nodes.push(sketchFoldNode('layout', '布局（gap / justify / align / wrap）', layoutNodes.length, layoutNodes))
+  if (dataNodes.length > 0) nodes.push(sketchFoldNode('data', '数据（字段 + 示例行）', dataNodes.length, dataNodes))
+  nodes.push(sketchFoldNode('states', '状态（空 / 加载中 / 错误 / 禁用）', stateNodes.length, stateNodes))
+  nodes.push(sketchFoldNode('actions', '动作（trigger → do → target）', actionNodes.length, actionNodes))
 
   nodes.push(h('div', { key: 'move', className: 'vibe-sk-actions' },
     h('button', {
@@ -634,6 +675,20 @@ function sketchElementInspectorVNode(editor, selected, ui) {
   ))
 
   return h('div', { className: 'vibe-sk-inspector', 'data-vibe-sk-inspector': 'element' }, nodes)
+}
+
+/**
+ * 折叠分组（R-46 / 提案 0041）：用原生 `<details>`（浏览器自带展开状态与键盘可达性），
+ * 默认收起；标题常驻并带字段数徽标，避免「藏起来的字段像丢了」。
+ */
+function sketchFoldNode(id, title, count, children) {
+  return h('details', { key: 'fold-' + id, className: 'vibe-sk-fold', 'data-vibe-sk-fold': id },
+    h('summary', { className: 'vibe-sk-fold-head', 'data-vibe-sk-fold-head': id },
+      h('span', { className: 'vibe-sk-fold-title' }, title),
+      h('span', { className: 'vibe-sk-fold-count' }, String(count)),
+    ),
+    h('div', { className: 'vibe-sk-fold-body' }, children),
+  )
 }
 
 /** 画面 / 草图的检查器（未选中元素时）。 */

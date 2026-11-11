@@ -5308,7 +5308,40 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   }))
   assert.deepEqual(optionLabelsOf(sizingSelectOf(zNodes)).slice(5), ['占满主轴（层叠里不生效）', '占满交叉轴（层叠里不生效）', '两个方向都占满（层叠里不生效）'], '层叠子元素：选项文案说明不生效')
   assert.ok(textOf(zNodes).includes('只有 auto 与固定档位有效'), '层叠子元素：提示只认 auto 与档位')
-  ok('选中元素：画布 pointerdown 调 selectElement；检查器按原语给字段（Text 不出现 data；sizing 单值下拉按父容器方向命名；root 禁用、层叠子元素说明不生效）')
+  // 检查器主入口（v0.34.2 / R-46）：hint 第一块 + 「复制这条给 AI」+ 其余字段默认折叠。
+  const hintBlock = attrOf(selectedNodes, 'data-vibe-sk-hint-block', '')
+  assert.ok(hintBlock !== undefined, '选中元素时检查器要有 hint 主入口块')
+  const fieldOrder = attrsOf(selectedNodes, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
+  assert.equal(fieldOrder[0], 'hint', 'hint 是检查器里第一个可编辑字段')
+  assert.ok(fieldOrder.indexOf('hint') < fieldOrder.indexOf('sizing'), 'hint 在尺寸 / 弹性之前')
+  const hintArea = attrsOf(selectedNodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'hint')
+  assert.equal(hintArea.type, 'textarea', 'hint 是多行输入框')
+  // rows 走 minHeight（18 + rows*16）：4 行 = 82px（与改动前的 2 行 = 50px 区分）
+  assert.equal(hintArea.props.style.minHeight, '82px', 'hint 输入框 4 行高')
+  assert.ok(textOf(selectedNodes).includes('这段话会随压缩树一起给 AI'), 'hint 块要说明它会进压缩树')
+  const copyHint = attrOf(selectedNodes, 'data-vibe-sk-copy-hint', '')
+  assert.ok(copyHint !== undefined, '要有「复制这条给 AI」按钮')
+  assert.equal(internals.sketchElementBrief('main-window', { id: 'btn-01', label: '保存', hint: '点了写回' }), 'main-window/btn-01 · 保存 · 点了写回', '元素简报格式固定')
+  assert.equal(internals.sketchElementBrief('main-window', { id: 'el-01', label: '', hint: '' }), 'main-window/el-01 · （无文案） · （还没有写 hint）', '空文案 / 空 hint 有兜底文案')
+  copyHint.props.onClick()
+  assert.deepEqual(actions.pop(), ['flash', '复制失败：剪贴板不可用，可手动从上面的文本框复制。'], '剪贴板不可用时复制退化为提示（不写盘、不抛）')
+  // 折叠分组：默认收起、标题带字段数；字段仍挂在分组里（不是被删掉）
+  const foldIds = attrsOf(selectedNodes, 'data-vibe-sk-fold').map((node) => node.props['data-vibe-sk-fold'])
+  assert.deepEqual(foldIds, ['content', 'states', 'actions'], '叶子元素：内容 / 状态 / 动作三组（无容器布局、无数据）')
+  assert.ok(attrsOf(selectedNodes, 'data-vibe-sk-fold').every((node) => node.props.open === undefined), '折叠组默认收起')
+  assert.ok(attrsOf(selectedNodes, 'data-vibe-sk-fold-head').length === 3, '每组都有常驻标题')
+  const contentFold = attrOf(selectedNodes, 'data-vibe-sk-fold', 'content')
+  assert.ok(flatten(contentFold.children).some((node) => node !== null && typeof node === 'object' && node.props !== undefined && node.props['data-vibe-sk-field'] === 'label'), 'label 在「内容」组里')
+  assert.ok(attrsOf(selectedNodes, 'data-vibe-sk-fold').every((node) => node.children.some((child) => child.props !== undefined && child.props['data-vibe-sk-fold-head'] !== undefined)), '每组由 summary + body 组成')
+  const containerNodes = panelOfEditor(fakeEditor({
+    document: viewDoc,
+    selection: { screenId: 'main-window', elId: 'head-01' },
+    selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'head-01') },
+  }))
+  assert.deepEqual(attrsOf(containerNodes, 'data-vibe-sk-fold').map((node) => node.props['data-vibe-sk-fold']), ['content', 'layout', 'states', 'actions'], '容器多一组「布局」')
+  assert.ok(flatten(attrOf(containerNodes, 'data-vibe-sk-fold', 'layout').children).some((node) => node !== null && typeof node === 'object' && node.props !== undefined && node.props['data-vibe-sk-field'] === 'gap'), 'gap 在「布局」组里')
+  assert.ok(attrOf(containerNodes, 'data-vibe-sk-move-up', '') !== undefined, '顺序操作常驻（不折叠）')
+  ok('选中元素：画布 pointerdown 调 selectElement；检查器按原语给字段（hint 主入口 + 复制这条给 AI + 默认折叠分组；sizing 单值下拉按父容器方向命名；root 禁用、层叠子元素说明不生效）')
 
   // 8.4 预览：层栈 + 遮罩 + 动作分发（不请求 DOM）。
   const previewDoc = JSON.parse(JSON.stringify(viewDoc))

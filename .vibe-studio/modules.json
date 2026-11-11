@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 32,
-  "updatedAt": "2026-11-11T15:15:27+08:00",
+  "revision": 33,
+  "updatedAt": "2026-11-11T15:24:56+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1447,7 +1447,7 @@
         "校验",
         "界面示意图"
       ],
-      "updatedIn": "0.34.1"
+      "updatedIn": "0.34.2"
     },
     {
       "id": "sketch-projection",
@@ -1701,7 +1701,7 @@
         "浮动提示",
         "弹性空白"
       ],
-      "updatedIn": "0.34.1"
+      "updatedIn": "0.34.2"
     },
     {
       "id": "sketches-client-pages",

@@ -1423,7 +1423,7 @@
         "校验",
         "界面示意图"
       ],
-      "updatedIn": "0.34.1"
+      "updatedIn": "0.34.2"
     },
     {
       "id": "sketch-projection",
@@ -1675,7 +1675,7 @@
         "浮动提示",
         "弹性空白"
       ],
-      "updatedIn": "0.34.1"
+      "updatedIn": "0.34.2"
     },
     {
       "id": "sketches-client-pages",

@@ -376,6 +376,57 @@ const SKETCHES_STYLES = `
 }
 .vibe-sk-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .vibe-sk-tabbody { flex: 1 1 auto; min-height: 0; overflow: hidden auto; }
+/* 检查器：hint 主入口（R-46 / 提案 0041）—— 放在第一屏，其余字段收进默认折叠的分组 */
+.vibe-sk-hint-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2, #ffffff1f);
+  border-radius: var(--dsw-radius-md, 12px);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 6%, transparent);
+}
+.vibe-sk-hint-title {
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.vibe-sk-hint-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vibe-sk-hint-note { color: var(--dsw-alias-label-caption, #81858c); font-size: 10px; line-height: 14px; }
+/* 折叠分组：原生 details，默认收起；标题常驻 + 字段数徽标 */
+.vibe-sk-fold {
+  border-top: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
+  padding-top: 6px;
+}
+.vibe-sk-fold-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 0;
+  color: var(--dsw-alias-label-secondary, #c7c9cd);
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.vibe-sk-fold-head::-webkit-details-marker { display: none; }
+.vibe-sk-fold-head::before { content: '▸'; color: var(--dsw-alias-label-caption, #81858c); font-size: 9px; }
+.vibe-sk-fold[open] > .vibe-sk-fold-head::before { content: '▾'; }
+.vibe-sk-fold-title { flex: 1 1 auto; min-width: 0; }
+.vibe-sk-fold-count {
+  flex: 0 0 auto;
+  min-width: 14px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2, #2c2c2e);
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 9px;
+  line-height: 14px;
+  text-align: center;
+}
+.vibe-sk-fold-body { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
 .vibe-sk-sec { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .vibe-sk-sec-head {
   display: flex;

@@ -613,6 +613,18 @@ function sketchScreenLine(screen) {
 }
 
 /**
+ * 单个元素的「能贴给 AI 的一行」（写 0041 的「复制这条给 AI」，格式只有这一份实现）。
+ * 形如 `main-window/btn-save · 保存 · 点了写回文档`。
+ */
+function sketchElementBrief(screenId, el) {
+  const sid = String(screenId || '')
+  const eid = el !== null && el !== undefined && typeof el === 'object' ? String(el.id || '') : ''
+  const label = el !== null && el !== undefined && typeof el === 'object' && typeof el.label === 'string' ? el.label : ''
+  const hint = el !== null && el !== undefined && typeof el === 'object' && typeof el.hint === 'string' ? el.hint : ''
+  return sid + '/' + eid + ' · ' + (label.trim() === '' ? '（无文案）' : label) + ' · ' + (hint.trim() === '' ? '（还没有写 hint）' : hint)
+}
+
+/**
  * 把整份文档压成「贴进会话就能读懂」的文本树（数据面与 JSON 一致，只是给人 / AI 看）。
  * 不反解析：树只作展示与给 AI 的参考，事实源永远是 JSON。
  */
