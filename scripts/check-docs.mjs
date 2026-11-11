@@ -83,20 +83,24 @@ const HEADER_FLOW_BUDGET = {
 const HEADER_FLOW_TARGET = 5
 
 /**
- * 文档体量预算（棘轮，单位字节）：**只许持平或下降**。
- * 判据不是「文档不该长」，而是「活文档不该装历史」——超预算先问「这段属于存档 / 版本历史 / 提案吗」。
- * 2026-11-12（v0.40.0 / 提案 0051）建立基线：需求池移档 + 混合文件瘦身（roadmap 70KB → 9KB 量级）。
+ * 文档体量预算（棘轮，单位字节）：**只许持平或下降**，且**只管活文档**。
+ * 判据不是「文档不该长」，而是「活文档不该装历史」——超预算先问「这段属于档案 / 版本历史 / 提案吗」。
+ * 只追加的档案**不进本表**（`docs/changelog.md` / `docs/decisions.md` / `docs/roadmap-archive.md`）：
+ * 它们本来就是用来积累的，需要时 grep 一行，不参与「每次整份读」的成本。
+ * 基线：2026-11-12 v0.40.0（提案 0051，需求池移档）与 v0.41.0（提案 0052，版本历史 / 决策表外移）。
  * 调整预算只允许「换更小的数」；确需扩容，先证明内容不是历史（并在提案里写明）。
  */
 const DOC_SIZE_BUDGET = {
   'AGENTS.md': 20 * 1024,
-  'README.md': 132 * 1024,
+  'README.md': 62 * 1024,
   'docs/roadmap.md': 12 * 1024,
-  'docs/roadmap-archive.md': 14 * 1024,
   'docs/changes/README.md': 26 * 1024,
-  'docs/mainline.md': 50 * 1024,
+  'docs/mainline.md': 26 * 1024,
   'docs/structure.md': 28 * 1024,
 }
+
+/** 只追加的档案：不设体量预算（但仍受索引 / 链接 / 计数禁令约束）。 */
+const APPEND_ONLY_ARCHIVES = ['docs/changelog.md', 'docs/decisions.md', 'docs/roadmap-archive.md']
 
 /** 版本 / 日期流水行：以 `>` 开头，且含 semver 或以日期开头。 */
 function isFlowLine(line) {
@@ -287,6 +291,7 @@ const VOLATILE_COUNT_FILES = [
   'docs/roadmap-archive.md',
   'docs/changes/README.md',
 ]
+/** 历史断言条数只允许出现在这两处：README 的「版本历史」之下（最近十条）与完整档案 `docs/changelog.md`。 */
 const README_HISTORY_HEADING = '## 版本历史'
 
 function checkVolatileCounts() {
@@ -350,12 +355,13 @@ function checkDocSize() {
     if (size > budget) {
       problems.push(
         `${rel} 体量 ${kb(size)} > 预算 ${kb(budget)} —— 活文档不该装历史：把「已经发生的事」搬进 ` +
-          `docs/roadmap-archive.md / README「版本历史」/ 提案正文`,
+          `docs/roadmap-archive.md / docs/changelog.md / docs/decisions.md / 提案正文`,
       )
       continue
     }
-    if (size > budget * 0.9) {
-      notes.push(`${rel} 体量 ${kb(size)}/${kb(budget)}（已到预算 90%，下次该移档了）`)
+    // 预算是「当前体积向上取整」，常态就在 95% 上下；只在快撞线时提醒，免得每次刷屏
+    if (size > budget * 0.97) {
+      notes.push(`${rel} 体量 ${kb(size)}/${kb(budget)}（已到预算 97%，下次加内容前先移档）`)
     }
   }
   return { problems, notes }
@@ -424,6 +430,8 @@ const LINK_CHECK_FILES = [
   'docs/mainline.md',
   'docs/roadmap.md',
   'docs/roadmap-archive.md',
+  'docs/changelog.md',
+  'docs/decisions.md',
   'docs/structure.md',
   'docs/changes/README.md',
 ]

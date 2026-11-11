@@ -12,7 +12,7 @@
  *   3. owns 可解析：目录 / `*.js` / `**` / 精确文件，且目标存在；`entry` 必须在 `owns` 覆盖范围内
  *   4. **文件全覆盖**：`src/**\/*.js`（排除 `src/assets/**` 内容资产）每个文件恰好被一条单元覆盖
  *      —— 漏登记 = 红。这是台账"承重"的地方，不是装饰。
- *   5. `constraints` 只许引用 mainline 里**真实存在**的 `INV-n` / `Dn`（写了个不存在的红线 = 红）
+ *   5. `constraints` 只许引用**真实存在**的 `INV-n`（mainline.md）/ `Dn`（decisions.md）（写了个不存在的红线 = 红）
  *   6. `level: full` 必须完备：`exports` 非空 + `keywords` ≥ 2 + `updatedIn`（stub 允许留空）
  *   7. `detail`（详解 md）若声明则必须存在、且必须在 `docs/modules/` 下；数量不得低于基线（棘轮）
  *
@@ -90,17 +90,28 @@ function expandOnce(pattern) {
   return existsSync(abs) && statSync(abs).isFile() ? [pattern] : null
 }
 
-/** mainline 里出现过的硬约束编号（INV-n / Dn 表格行）：台账的 constraints 只许引用它们。 */
+/**
+ * 出现过的硬约束编号：`INV-n` 在 mainline.md（§2 硬约束），`Dn` 在 decisions.md（决策登记表）。
+ * 台账的 constraints 只许引用这些编号（写了个不存在的红线 = 红）。
+ * v0.41.0 / 提案 0052：决策表从 mainline §4 外移到 docs/decisions.md，两处都要读。
+ */
 function mainlineConstraintIds() {
-  let text = null
+  let mainline = null
   try {
-    text = readFileSync(resolve(ROOT, 'docs/mainline.md'), 'utf8')
+    mainline = readFileSync(resolve(ROOT, 'docs/mainline.md'), 'utf8')
   } catch {
     return null // mainline 缺失时不阻塞台账校验（由 check-docs 报缺文件）
   }
+  let decisions = ''
+  try {
+    decisions = readFileSync(resolve(ROOT, 'docs/decisions.md'), 'utf8')
+  } catch {
+    decisions = '' // 旧仓库没有 decisions.md：只校验 INV（向后兼容）
+  }
   const ids = new Set()
-  for (const match of text.matchAll(/INV-(\d+)/g)) ids.add(`INV-${match[1]}`)
-  for (const match of text.matchAll(/\|\s*D(\d+)\s*\|/g)) ids.add(`D${match[1]}`)
+  for (const match of mainline.matchAll(/INV-(\d+)/g)) ids.add(`INV-${match[1]}`)
+  for (const match of mainline.matchAll(/\|\s*D(\d+)\s*\|/g)) ids.add(`D${match[1]}`)
+  for (const match of decisions.matchAll(/\|\s*D(\d+)\s*\|/g)) ids.add(`D${match[1]}`)
   return ids
 }
 
@@ -241,7 +252,7 @@ function main() {
         if (typeof constraint !== 'string' || !/^(INV-\d+|D\d+)$/.test(constraint)) {
           problems.push(`${at} 的 constraints 只允许 INV-n / Dn，实际 ${JSON.stringify(constraint)}`)
         } else if (knownConstraints != null && !knownConstraints.has(constraint)) {
-          problems.push(`${at} 的 constraints 引用了 mainline 里不存在的编号：${constraint}`)
+          problems.push(`${at} 的 constraints 引用了不存在的编号：${constraint}（INV 在 mainline.md §2、D 在 decisions.md）`)
         }
       }
     }
