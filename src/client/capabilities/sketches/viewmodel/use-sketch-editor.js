@@ -24,6 +24,8 @@ function useSketchEditor(options) {
   const [mode, setMode] = useState(SKETCH_MODE_EDIT)
   // 左栏页签（画面 / 元素树 / 组件库）：同一编辑会话内记住，换草图 / 重开回到默认「画面」（R-48）。
   const [leftTab, setLeftTab] = useState(SKETCH_LEFT_TAB_SCREENS)
+  // 顶栏下拉（草图切换器 / 「⋯」）：同一时刻最多开一个，换草图 / 关草图时收起（R-49 / 提案 0044）。
+  const [topMenu, setTopMenuState] = useState('')
   const [layers, setLayers] = useState([])
   // 预览里的插槽切换（screenId → { 插槽元素 id → 画面 id }）：只活在内存里，从不落盘（INV-5）。
   const [previewSlots, setPreviewSlots] = useState({})
@@ -37,10 +39,12 @@ function useSketchEditor(options) {
   const docRef = useRef(null)
   const selectionRef = useRef(null)
   const screenRef = useRef('')
+  const itemRef = useRef(null)
 
   docRef.current = doc
   selectionRef.current = selection
   screenRef.current = screenId
+  itemRef.current = item
 
   useEffect(() => () => { aliveRef.current = false }, [])
 
@@ -53,6 +57,12 @@ function useSketchEditor(options) {
 
   const flash = useCallback((message) => {
     setNotice(asString(message))
+  }, [])
+
+  /** 顶栏下拉开合：再点同一个 = 收起，点另一个 = 换开（'' = 全收起）。 */
+  const setTopMenu = useCallback((next) => {
+    const target = asString(next)
+    setTopMenuState((current) => (current === target ? '' : target))
   }, [])
 
   /** 当前选中元素（屏 + 元素）。 */
@@ -125,6 +135,7 @@ function useSketchEditor(options) {
     setHistory(createSketchHistory({ doc: cloneSketchDoc(nextDoc), screenId: screenIdOfEntry, selection: null }))
     setSaveState({ busy: false, error: null, stale: null })
     setExternal(null)
+    setTopMenuState('')
     setItem({
       status: 'ready',
       id: asString(record.id) !== '' ? asString(record.id) : asString(nextDoc && nextDoc.name),
@@ -196,6 +207,7 @@ function useSketchEditor(options) {
     setPreviewSlots({})
     setExternal(null)
     setSaveState({ busy: false, error: null, stale: null })
+    setTopMenuState('')
     setItem({ status: 'closed', id: '', digest: '', updatedAt: '', invalid: null, error: null })
   }, [])
 
@@ -502,6 +514,27 @@ function useSketchEditor(options) {
     return copyText(sketchTreeText(current), (asString(current.name) || 'sketch') + '.tree.txt', 'text/plain')
   }, [])
 
+  /**
+   * 复制这份草图的文件位置（R-49）：贴进 DSH 会话，AI 就能直接打开 / 改这一份，不用自己猜路径。
+   * 只拼字符串（INV-2：client 不碰文件系统）；还没落盘时说明「保存后才有这个文件」。
+   */
+  const copyLocation = useCallback(() => {
+    const current = docRef.current
+    if (!current) return false
+    const record = isSketchObject(itemRef.current) ? itemRef.current : {}
+    const id = asString(record.id) || asString(current.name)
+    if (id === '') return false
+    const relative = SKETCH_STORE_DIR + '/' + id + '.json'
+    const base = projectPath.replace(/\/+$/, '')
+    const target = base === '' ? relative : base + '/' + relative
+    const onDisk = asString(record.digest) !== ''
+    copyText(target, id + '.path.txt', 'text/plain')
+    flash(onDisk
+      ? '已复制草图位置：' + relative + '（贴给 AI 就能打开这份图）'
+      : '已复制保存位置：' + relative + '（还没保存，点「保存」才写盘）')
+    return true
+  }, [flash, projectPath])
+
   return {
     projectPath,
     list,
@@ -517,6 +550,8 @@ function useSketchEditor(options) {
     leftTab,
     activeLeftTab: SKETCH_LEFT_TABS.some((tab) => tab.id === leftTab) ? leftTab : SKETCH_LEFT_TAB_SCREENS,
     setLeftTab,
+    topMenu,
+    setTopMenu,
     layers,
     slotOverrides,
     issues,
@@ -559,6 +594,7 @@ function useSketchEditor(options) {
     rebaseDigest,
     exportJson,
     copyTree,
+    copyLocation,
     flash,
   }
 }

@@ -25,8 +25,8 @@ const SKETCH_EDITOR_ACTIONS = [
   'undo', 'redo',
   'moveNode', 'insertNode', 'insertPreset', 'removeNode', 'setFields', 'setSizing', 'renameNode',
   'setScreenFields', 'addScreen', 'removeScreen', 'setEntry', 'setMeta',
-  'save', 'checkExternal', 'loadExternal', 'keepLocal', 'rebaseDigest', 'exportJson', 'copyTree', 'flash',
-  'setLeftTab',
+  'save', 'checkExternal', 'loadExternal', 'keepLocal', 'rebaseDigest', 'exportJson', 'copyTree', 'copyLocation', 'flash',
+  'setLeftTab', 'setTopMenu',
 ]
 
 /** 空实现（降级宿主 / 探针只给半个 editor 时用）。 */
@@ -78,6 +78,8 @@ function sketchSafeEditor(editor) {
   // 左栏页签（R-48）：未知值回落「画面」，保证降级时也有内容
   safe.leftTab = SKETCH_LEFT_TABS.some((tab) => tab.id === asString(safe.leftTab)) ? asString(safe.leftTab) : SKETCH_LEFT_TAB_SCREENS
   safe.activeLeftTab = safe.leftTab
+  // 顶栏下拉（R-49）：未知值回落「都关着」
+  safe.topMenu = SKETCH_TOP_MENUS.includes(asString(safe.topMenu)) ? asString(safe.topMenu) : ''
   safe.mode = safe.mode === SKETCH_MODE_PREVIEW ? SKETCH_MODE_PREVIEW : SKETCH_MODE_EDIT
   safe.layers = Array.isArray(safe.layers) ? safe.layers.map((id) => asString(id)).filter((id) => id !== '') : []
   const rawIssues = isSketchObject(safe.issues) ? safe.issues : {}

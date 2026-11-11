@@ -46,6 +46,14 @@ const SKETCH_LEFT_TABS = [
   { id: SKETCH_LEFT_TAB_LIBRARY, name: '组件库' },
 ]
 
+/**
+ * 顶栏两个下拉菜单（R-49 / 提案 0044）：`sketch` = 「项目 · 草图」切换器，`more` = 「⋯」。
+ * 同一时刻最多开一个；空串 = 都关着。放在编辑会话里，换草稿 / 关草稿时重置。
+ */
+const SKETCH_TOP_MENU_SKETCH = 'sketch'
+const SKETCH_TOP_MENU_MORE = 'more'
+const SKETCH_TOP_MENUS = [SKETCH_TOP_MENU_SKETCH, SKETCH_TOP_MENU_MORE]
+
 /** 撤销栈上限（快照栈，超过后丢最早的）。 */
 const SKETCH_HISTORY_LIMIT = 60
 

@@ -5120,6 +5120,8 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
       mode: 'edit',
       leftTab: 'screens',
       setLeftTab: (tab) => actions.push(['setLeftTab', tab]),
+      topMenu: '',
+      setTopMenu: (name) => actions.push(['setTopMenu', name]),
       layers: [],
       slotOverrides: {},
       issues: viewIssues,
@@ -5162,6 +5164,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
       rebaseDigest: () => actions.push(['rebaseDigest']),
       exportJson: () => actions.push(['exportJson']),
       copyTree: () => actions.push(['copyTree']),
+      copyLocation: () => actions.push(['copyLocation']),
       flash: (message) => actions.push(['flash', message]),
     }
     return { ...base, ...(overrides === undefined ? {} : overrides) }
@@ -5225,18 +5228,88 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   for (const el of internals.flattenElements(viewDoc.screens[0].root)) expectedPaths.add('main-window/' + el.id)
   assert.deepEqual([...expectedPaths].sort(), canvasPaths.map((node) => node.props['data-vibe-sk-path']).sort(), '画布元素与契约树一致')
   assert.ok(attrOf(editorNodes, 'data-vibe-sk-inspector', '') !== undefined || editorNodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-field'] === 'doc-title'), '未选中时检查器显示草图字段')
-  assert.equal(attrsOf(editorNodes, 'data-vibe-sk-mode').length, 2)
-  attrsOf(editorNodes, 'data-vibe-sk-mode').find((node) => node.props['data-vibe-sk-mode'] === 'preview').props.onClick()
-  assert.deepEqual(actions.pop(), ['switchMode', 'preview'])
-  assert.ok(attrOf(editorNodes, 'data-vibe-sk-save', '') !== undefined)
+  // 8.2a 顶栏收敛（R-49 / 提案 0044）：左切换器 + 右四个动作，低频动作全在「⋯」里。
+  assert.ok(attrOf(editorNodes, 'data-vibe-sk-topbar', '') !== undefined, '编辑器要有顶栏')
+  const switcher = attrOf(editorNodes, 'data-vibe-sk-switcher', '')
+  assert.ok(switcher !== undefined, '顶栏左边要有「项目 · 草图」切换器')
+  const switcherText = textOf(flatten(switcher))
+  assert.ok(switcherText.includes('演示项目') && switcherText.includes('视图例子'), '切换器标签 = 项目 · 草图标题')
+  assert.ok(switcherText.includes('ui-sketch/v3'), '切换器副标题要有格式')
+  assert.ok(switcherText.includes(String(viewDoc.screens.length) + ' 屏'), '切换器副标题要有屏数')
+  assert.equal(switcher.props['aria-expanded'], 'false', '下拉收起时 aria-expanded=false')
+  switcher.props.onClick()
+  assert.deepEqual(actions.pop(), ['setTopMenu', 'sketch'], '点切换器要开草图下拉')
+  for (const attr of ['data-vibe-sk-copy-location', 'data-vibe-sk-save', 'data-vibe-sk-mode-toggle', 'data-vibe-sk-more']) {
+    assert.ok(attrOf(editorNodes, attr, '') !== undefined, '顶栏四个动作要有 ' + attr)
+  }
+  assert.equal(attrsOf(editorNodes, 'data-vibe-sk-mode').length, 0, '编辑 / 预览分段合并为单个 toggle')
+  assert.equal(attrsOf(editorNodes, 'data-vibe-sk-menu').length, 0, '默认两个下拉都收着')
+  for (const attr of ['data-vibe-sk-undo', 'data-vibe-sk-redo', 'data-vibe-sk-check', 'data-vibe-sk-export-json', 'data-vibe-sk-copy-tree', 'data-vibe-sk-help']) {
+    assert.equal(attrOf(editorNodes, attr, '') === undefined, true, '低频动作默认收在「⋯」里（' + attr + '）')
+  }
+  attrOf(editorNodes, 'data-vibe-sk-copy-location', '').props.onClick()
+  assert.deepEqual(actions.pop(), ['copyLocation'], '点「复制」要复制草图位置')
   attrOf(editorNodes, 'data-vibe-sk-save', '').props.onClick()
   assert.deepEqual(actions.pop(), ['save'])
-  assert.ok(attrOf(editorNodes, 'data-vibe-sk-check', '') !== undefined)
-  attrOf(editorNodes, 'data-vibe-sk-undo', '').props.onClick()
+  // 预览是单个 toggle：编辑态显示「预览」、预览态显示「退出预览」并带 data-active
+  const modeToggle = attrOf(editorNodes, 'data-vibe-sk-mode-toggle', '')
+  assert.equal(modeToggle.props['data-active'], 'false')
+  assert.equal(textOf(flatten(modeToggle)), '预览', '编辑态显示「预览」')
+  modeToggle.props.onClick()
+  assert.deepEqual(actions.pop(), ['switchMode', 'preview'])
+  const previewModeNodes = panelOfEditor(fakeEditor({ mode: 'preview' }))
+  const previewToggle = attrOf(previewModeNodes, 'data-vibe-sk-mode-toggle', '')
+  assert.equal(previewToggle.props['data-active'], 'true')
+  assert.equal(textOf(flatten(previewToggle)), '退出预览', '预览态显示「退出预览」')
+  previewToggle.props.onClick()
+  assert.deepEqual(actions.pop(), ['switchMode', 'edit'])
+  // 未保存标记下沉到切换器副标题
+  assert.ok(attrOf(panelOfEditor(fakeEditor({ dirty: true })), 'data-vibe-sk-unsaved', '') !== undefined, '未保存时切换器副标题要标「未保存」')
+  // 切换器下拉：本项目草图行（当前那份标「当前」）+ 新建 + 回清单
+  const switcherOpenNodes = panelOfEditor(fakeEditor({ topMenu: 'sketch' }))
+  assert.ok(attrOf(switcherOpenNodes, 'data-vibe-sk-menu', 'sketch') !== undefined, 'topMenu=sketch 时渲染草图下拉')
+  assert.equal(attrOf(switcherOpenNodes, 'data-vibe-sk-switcher', '').props['aria-expanded'], 'true')
+  const sketchRows = attrsOf(switcherOpenNodes, 'data-vibe-sk-menu-item').filter((node) => String(node.props['data-vibe-sk-menu-item']).startsWith('sketch:'))
+  assert.deepEqual(sketchRows.map((node) => node.props['data-vibe-sk-menu-item']), ['sketch:view-sketch'], '下拉列出本项目草图')
+  assert.equal(sketchRows[0].props['data-active'], 'true', '当前那份标「当前」')
+  sketchRows[0].props.onClick()
+  assert.deepEqual(actions.pop(), ['setTopMenu', ''], '点当前那份只收菜单、不重开')
+  const twoList = { status: 'ready', sketches: [
+    { id: 'view-sketch', title: '视图例子', screens: 3, updatedAt: '', digest: 'd1', invalid: false, invalidMessage: '' },
+    { id: 'other-sketch', title: '设置页', screens: 2, updatedAt: '', digest: 'd2', invalid: false, invalidMessage: '' },
+  ], error: null }
+  const twoNodes = panelOfEditor(fakeEditor({ topMenu: 'sketch', list: twoList }))
+  const otherRow = attrOf(twoNodes, 'data-vibe-sk-menu-item', 'sketch:other-sketch')
+  assert.ok(otherRow !== undefined, '同项目其他草图要出现在下拉里')
+  otherRow.props.onClick()
+  assert.deepEqual(actions.pop(), ['openSketch', 'other-sketch'], '点别的草图直接换过去（不用退清单）')
+  attrOf(twoNodes, 'data-vibe-sk-menu-item', 'new').props.onClick()
+  assert.deepEqual(actions.pop(), ['newSketch'])
+  attrOf(twoNodes, 'data-vibe-sk-menu-item', 'catalog').props.onClick()
+  assert.deepEqual(actions.pop(), ['closeSketch'], '「全部示意图」= 原来的「← 清单」')
+  // 「⋯」菜单：六个低频动作 + 禁用态跟 canUndo / canRedo 走
+  const moreNodes = panelOfEditor(fakeEditor({ topMenu: 'more' }))
+  assert.ok(attrOf(moreNodes, 'data-vibe-sk-menu', 'more') !== undefined, 'topMenu=more 时渲染「⋯」菜单')
+  assert.equal(attrOf(moreNodes, 'data-vibe-sk-undo', '').props.disabled, true, '没改过时「撤销」禁用')
+  assert.equal(attrOf(moreNodes, 'data-vibe-sk-redo', '').props.disabled, true, '没重做过时「重做」禁用')
+  for (const attr of ['data-vibe-sk-check', 'data-vibe-sk-export-json', 'data-vibe-sk-copy-tree', 'data-vibe-sk-help']) {
+    assert.ok(attrOf(moreNodes, attr, '') !== undefined, '「⋯」里要有 ' + attr)
+  }
+  const undoReadyNodes = panelOfEditor(fakeEditor({ topMenu: 'more', canUndo: true, canRedo: true }))
+  assert.equal(attrOf(undoReadyNodes, 'data-vibe-sk-undo', '').props.disabled, false)
+  attrOf(undoReadyNodes, 'data-vibe-sk-undo', '').props.onClick()
   assert.deepEqual(actions.pop(), ['undo'])
-  assert.ok(attrOf(editorNodes, 'data-vibe-sk-export-json', '') !== undefined)
-  attrOf(editorNodes, 'data-vibe-sk-copy-tree', '').props.onClick()
+  attrOf(undoReadyNodes, 'data-vibe-sk-redo', '').props.onClick()
+  assert.deepEqual(actions.pop(), ['redo'])
+  attrOf(undoReadyNodes, 'data-vibe-sk-check', '').props.onClick()
+  assert.deepEqual(actions.pop(), ['checkExternal'])
+  attrOf(undoReadyNodes, 'data-vibe-sk-export-json', '').props.onClick()
+  assert.deepEqual(actions.pop(), ['exportJson'])
+  attrOf(undoReadyNodes, 'data-vibe-sk-copy-tree', '').props.onClick()
   assert.deepEqual(actions.pop(), ['copyTree'])
+  attrOf(undoReadyNodes, 'data-vibe-sk-help', '').props.onClick()
+  assert.deepEqual(actions.pop(), ['setTopMenu', ''], '点「组件帮助」先收菜单（弹窗由页面壳打开）')
+  assert.equal(attrOf(panelOfEditor(fakeEditor({ topMenu: 'more', checking: true })), 'data-vibe-sk-check', '').children[0], '检查中…', '检查中时文案变「检查中…」')
   assert.ok(attrOf(editorNodes, 'data-vibe-sk-issues', '') !== undefined, '编辑器底部要有问题面板')
   // 画布元素带识别信息：type / variant / 语义标签（角标 CSS 只在 hover / 选中显示）
   const btnCanvasNode = attrOf(editorNodes, 'data-vibe-sk-path', 'main-window/btn-01')
@@ -5244,7 +5317,7 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.equal(btnCanvasNode.props['data-vibe-sk-variant'], 'button')
   assert.equal(btnCanvasNode.props['data-vibe-sk-role'], 'button')
   assert.ok(String(btnCanvasNode.props['data-vibe-sk-badge']).includes('control/button'))
-  ok('编辑器：三栏骨架 / 12 个原语 chip / 常用组合 / 画面列表 / 画布元素与契约树一致 / 顶栏动作接线')
+  ok('编辑器：三栏骨架 / 12 个原语 chip / 常用组合 / 画面列表 / 画布元素与契约树一致 / 顶栏收敛（切换器 + 四动作 + 两个下拉）')
 
   // 8.3 选中元素：点画布元素 = selectElement；检查器切到元素字段（type/variant/role/layout）。
   const selectedEditor = fakeEditor({ selection: { screenId: 'main-window', elId: 'btn-01' }, selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'btn-01') } })
@@ -5434,10 +5507,11 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
   assert.ok(catalogHelp !== undefined, '清单视图右上角要有「帮助」按钮')
   assert.equal(textOf(flatten(catalogHelp.children)), '帮助')
   assert.equal(typeof catalogHelp.props.onClick, 'function')
-  assert.ok(helpButtonOf(editorNodes) !== undefined, '编辑器顶栏右上角要有「帮助」按钮')
+  assert.equal(helpButtonOf(editorNodes) === undefined, true, '编辑器不再单独摆「帮助」按钮（收进「⋯」）')
+  assert.ok(helpButtonOf(panelOfEditor(fakeEditor({ topMenu: 'more' }))) !== undefined, '「⋯」菜单里要有「组件帮助」')
   const degradedNodes = viewNodes(internals.SketchPanel({ editor: undefined, projectName: '', onBack: () => actions.push(['back']) }))
   assert.ok(helpButtonOf(degradedNodes) !== undefined, '降级提示页也要保留「帮助」入口')
-  ok('帮助按钮：清单 / 编辑器 / 降级三处右上角都渲染「帮助」按钮')
+  ok('帮助入口：清单与降级页有「帮助」按钮，编辑器收进「⋯」菜单')
 
   // 8.8 帮助弹窗：原语表 + 语义标签表、关闭按钮与遮罩都能关。
   const helpActions = []

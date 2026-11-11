@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 33,
-  "updatedAt": "2026-11-11T15:24:56+08:00",
+  "revision": 34,
+  "updatedAt": "2026-11-11T15:30:17+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1626,7 +1626,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要做 / 改界面示意图的编辑会话：清单加载、打开单份、选中、撤销、脏标记、保存冲突、AI 外部更新、预览层栈、导出",
+      "whenToUse": "要做 / 改界面示意图的编辑会话：清单加载、打开单份、选中、撤销、脏标记、保存冲突、AI 外部更新、预览层栈、导出、顶栏下拉与「复制草图位置」",
       "entry": "src/client/capabilities/sketches/viewmodel/use-sketch-editor.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-sketch-editor.js"
@@ -1653,9 +1653,10 @@
         "viewmodel",
         "保存冲突",
         "预览层栈",
-        "AI 闭环"
+        "AI 闭环",
+        "顶栏下拉"
       ],
-      "updatedIn": "0.34.1"
+      "updatedIn": "0.35.0"
     },
     {
       "id": "sketch-editor-views",
@@ -1664,7 +1665,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改界面示意图的页面外观 / 拖拽手感 / 检查器字段（type/variant/role/layout）/ 预览弹层 / 问题面板 / 帮助弹窗时",
+      "whenToUse": "要改界面示意图的页面外观 / 顶栏（切换器 + 四个动作 + 「⋯」菜单）/ 左栏三页签 / 拖拽手感 / 检查器字段（type/variant/role/layout）/ 预览弹层 / 问题面板 / 帮助弹窗时",
       "entry": "src/client/capabilities/sketches/view/sketch-panel.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -1679,11 +1680,13 @@
         "SketchPanel",
         "SketchCanvas",
         "SketchPalette",
-        "SketchScreenRail",
+        "SketchScreenList",
+        "SketchLayerTree",
+        "sketchLeftRailVNode",
         "SketchInspector",
         "SketchHelpDialog"
       ],
-      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none；帮助弹窗由原语注册表派生（11 原语 + 24 语义标签），不复制规则",
+      "guard": "样式走 registerStyleBlock('sketches') + vibe-sk-* + 宿主令牌（D22 / INV-4）；拖拽只画指示线、drop 才落库；拖动期间 user-select:none；帮助弹窗由原语注册表派生（12 原语 + 24 语义标签），不复制规则",
       "constraints": [
         "INV-4",
         "D22",
@@ -1699,9 +1702,11 @@
         "原语",
         "变体",
         "浮动提示",
-        "弹性空白"
+        "弹性空白",
+        "顶栏",
+        "草图切换"
       ],
-      "updatedIn": "0.34.2"
+      "updatedIn": "0.35.0"
     },
     {
       "id": "sketches-client-pages",
@@ -1730,7 +1735,7 @@
         "能力注册",
         "二级页"
       ],
-      "updatedIn": "0.32.0"
+      "updatedIn": "0.35.0"
     }
   ]
 }

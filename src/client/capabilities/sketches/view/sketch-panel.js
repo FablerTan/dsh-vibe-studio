@@ -182,110 +182,190 @@ function sketchCatalogVNode(editor, options) {
   )
 }
 
-/** 顶栏：返回清单 / 标题 + format + 未保存 / 模式切换 / 撤销重做 / 检查更新 / 保存 / 导出 / 复制树 / 帮助。 */
-function sketchTopBarVNode(editor, onHelp) {
+/** 下拉里的分隔线（菜单小组之间）。 */
+function sketchMenuSeparator(key) {
+  return h('div', { key, className: 'vibe-sk-menu-sep', role: 'separator' })
+}
+
+/** 下拉里的一行按钮：attrs 里的数据属性 / disabled / title 由调用方给（key 另传，避免和属性混在一起）。 */
+function sketchMenuItem(key, attrs, children, onClick) {
+  const props = { key, type: 'button', className: 'vibe-sk-menu-item', onClick }
+  for (const name of Object.keys(attrs)) props[name] = attrs[name]
+  return h('button', props, children)
+}
+
+/** 下拉菜单外壳：挂在 .vibe-sk-menuhost 里绝对定位；点菜单内部不让事件冒到「点外面就收起」的监听上。 */
+function sketchMenuVNode(name, children) {
+  return h('div', {
+    className: 'vibe-sk-menu',
+    role: 'menu',
+    'aria-label': name === SKETCH_TOP_MENU_SKETCH ? '切换草图' : '更多操作',
+    'data-vibe-sk-menu': name,
+    onClick: (event) => {
+      if (event !== null && event !== undefined && typeof event.stopPropagation === 'function') event.stopPropagation()
+    },
+  }, children)
+}
+
+/**
+ * 切换器下拉（R-49）：本项目已有草图一行一份（当前那份标「当前」）+ 新建 + 回清单。
+ * 原来顶栏上的「← 清单」收进这里，换草稿不必再退清单页。
+ */
+function sketchSwitcherMenuVNode(editor) {
+  const doc = editor.document
+  const currentId = asString(editor.item !== null && editor.item !== undefined ? editor.item.id : '')
+    || asString(doc !== null ? doc.name : '')
+  const sketches = Array.isArray(editor.list.sketches) ? editor.list.sketches : []
+  const rows = [h('div', { key: 'caption', className: 'vibe-sk-menu-caption' }, '本项目 · 示意图')]
+  if (sketches.length === 0) {
+    rows.push(h('div', { key: 'none', className: 'vibe-sk-menu-note' }, '这是本项目唯一的一份草图'))
+  }
+  for (const summary of sketches) {
+    const id = asString(summary.id)
+    if (id === '') continue
+    const screens = Number.isInteger(summary.screens) ? summary.screens : 0
+    const isCurrent = id === currentId
+    rows.push(sketchMenuItem('sketch-' + id, {
+      'data-vibe-sk-menu-item': 'sketch:' + id,
+      'data-active': isCurrent ? 'true' : 'false',
+      'aria-current': isCurrent ? 'true' : 'false',
+      title: isCurrent ? '正在编辑这一份' : '切换到 ' + id + '.json（未保存的修改不会带过去）',
+    }, [
+      h('span', { key: 'label', className: 'vibe-sk-menu-label' }, asString(summary.title) || (id + '.json')),
+      h('span', { key: 'meta', className: 'vibe-sk-menu-meta' }, isCurrent ? '当前' : String(screens) + ' 屏'),
+    ], () => {
+      editor.setTopMenu('')
+      if (isCurrent !== true) editor.openSketch(id)
+    }))
+  }
+  rows.push(sketchMenuSeparator('sep-actions'))
+  rows.push(sketchMenuItem('new', { 'data-vibe-sk-menu-item': 'new' }, '＋ 新建示意图', () => {
+    editor.setTopMenu('')
+    editor.newSketch()
+  }))
+  rows.push(sketchMenuItem('catalog', { 'data-vibe-sk-menu-item': 'catalog' }, '全部示意图（回清单）', () => {
+    editor.setTopMenu('')
+    editor.closeSketch()
+  }))
+  return sketchMenuVNode(SKETCH_TOP_MENU_SKETCH, rows)
+}
+
+/** 「⋯」更多菜单（R-49）：撤销 / 重做 / 检查更新 / 导出 JSON / 复制压缩树 / 帮助。 */
+function sketchMoreMenuVNode(editor, onHelp) {
+  const busy = editor.saveState.busy === true
+  return sketchMenuVNode(SKETCH_TOP_MENU_MORE, [
+    sketchMenuItem('undo', { 'data-vibe-sk-undo': '', disabled: editor.canUndo !== true }, '撤销', () => {
+      editor.setTopMenu('')
+      editor.undo()
+    }),
+    sketchMenuItem('redo', { 'data-vibe-sk-redo': '', disabled: editor.canRedo !== true }, '重做', () => {
+      editor.setTopMenu('')
+      editor.redo()
+    }),
+    sketchMenuItem('check', {
+      'data-vibe-sk-check': '',
+      disabled: editor.checking === true || busy,
+    }, editor.checking === true ? '检查中…' : '检查更新', () => {
+      editor.setTopMenu('')
+      editor.checkExternal()
+    }),
+    sketchMenuSeparator('sep-tools'),
+    sketchMenuItem('export', { 'data-vibe-sk-export-json': '' }, '导出 JSON', () => {
+      editor.setTopMenu('')
+      editor.exportJson()
+    }),
+    sketchMenuItem('tree', { 'data-vibe-sk-copy-tree': '' }, '复制压缩树（给 AI）', () => {
+      editor.setTopMenu('')
+      editor.copyTree()
+    }),
+    sketchMenuItem('help', { 'data-vibe-sk-help': '', title: '组件帮助：每个组件的中文名与用处' }, '组件帮助', () => {
+      editor.setTopMenu('')
+      onHelp()
+    }),
+  ])
+}
+
+/**
+ * 顶栏（R-49 / 提案 0044）：左「项目 · 草图」切换器，右四个动作 —— 复制位置 / 保存 / 预览 / ⋯。
+ * 撤销 / 重做 / 检查更新 / 导出 / 复制树 / 帮助收进「⋯」，顶栏不再折行挤画布。
+ */
+function sketchTopBarVNode(editor, projectName, onHelp) {
   const doc = editor.document
   const screens = doc !== null && Array.isArray(doc.screens) ? doc.screens.length : 0
   const title = doc === null ? '' : (asString(doc.title) || asString(doc.name) || '未命名示意图')
-  const toolbar = [
-    h('div', { key: 'seg', className: 'vibe-sk-seg', role: 'group', 'aria-label': '编辑 / 预览' },
-      h('button', {
-        key: 'edit',
-        type: 'button',
-        className: 'vibe-sk-seg-btn',
-        'data-vibe-sk-mode': SKETCH_MODE_EDIT,
-        'data-active': editor.mode === SKETCH_MODE_EDIT ? 'true' : 'false',
-        onClick: () => editor.switchMode(SKETCH_MODE_EDIT),
-      }, '编辑'),
-      h('button', {
-        key: 'preview',
-        type: 'button',
-        className: 'vibe-sk-seg-btn',
-        'data-vibe-sk-mode': SKETCH_MODE_PREVIEW,
-        'data-active': editor.mode === SKETCH_MODE_PREVIEW ? 'true' : 'false',
-        onClick: () => editor.switchMode(SKETCH_MODE_PREVIEW),
-      }, '预览'),
-    ),
-    h('button', {
-      key: 'undo',
-      type: 'button',
-      className: 'vibe-sk-btn',
-      'data-vibe-sk-undo': '',
-      disabled: editor.canUndo !== true,
-      title: '撤销（Ctrl / Cmd + Z）',
-      onClick: () => editor.undo(),
-    }, '撤销'),
-    h('button', {
-      key: 'redo',
-      type: 'button',
-      className: 'vibe-sk-btn',
-      'data-vibe-sk-redo': '',
-      disabled: editor.canRedo !== true,
-      title: '重做（Ctrl / Cmd + Shift + Z）',
-      onClick: () => editor.redo(),
-    }, '重做'),
-    h('button', {
-      key: 'check',
-      type: 'button',
-      className: 'vibe-sk-btn',
-      'data-vibe-sk-check': '',
-      disabled: editor.checking === true || editor.saveState.busy === true,
-      title: '按 digest 重读磁盘版本，给只读差异（不覆盖本地）',
-      onClick: () => editor.checkExternal(),
-    }, editor.checking === true ? '检查中…' : '检查更新'),
-    h('button', {
-      key: 'save',
-      type: 'button',
-      className: 'vibe-sk-btn vibe-sk-btn--primary',
-      'data-vibe-sk-save': '',
-      disabled: editor.saveState.busy === true,
-      title: '写项目内 ' + SKETCH_STORE_DIR + '/<name>.json（带 baseDigest，过期会被 host 挡住）',
-      onClick: () => editor.save(),
-    }, editor.saveState.busy === true ? '保存中…' : '保存'),
-    h('button', {
-      key: 'export',
-      type: 'button',
-      className: 'vibe-sk-btn',
-      'data-vibe-sk-export-json': '',
-      title: '下载当前文档 JSON',
-      onClick: () => editor.exportJson(),
-    }, '导出 JSON'),
-    h('button', {
-      key: 'tree',
-      type: 'button',
-      className: 'vibe-sk-btn',
-      'data-vibe-sk-copy-tree': '',
-      title: '把整份文档压成「贴给 AI 就能读懂」的文本树',
-      onClick: () => editor.copyTree(),
-    }, '复制压缩树'),
-    h('button', {
-      key: 'help',
-      type: 'button',
-      className: 'vibe-sk-btn',
-      'data-vibe-sk-help': '',
-      title: '组件帮助：每个组件的中文名与用处',
-      onClick: onHelp,
-    }, '帮助'),
-  ]
+  const previewing = editor.mode === SKETCH_MODE_PREVIEW
+  const switcherOpen = editor.topMenu === SKETCH_TOP_MENU_SKETCH
+  const moreOpen = editor.topMenu === SKETCH_TOP_MENU_MORE
+  const switcherLabel = projectName === '' ? title : projectName + ' · ' + title
 
   return h('div', { className: 'vibe-sk-topbar', 'data-vibe-sk-topbar': '' },
-    h('button', {
-      type: 'button',
-      className: 'vibe-sk-btn',
-      'data-vibe-sk-back-list': '',
-      title: '关闭当前草图，回到界面示意图清单',
-      onClick: () => editor.closeSketch(),
-    }, '← 清单'),
-    h('div', { className: 'vibe-sk-brand' },
-      h('span', { className: 'vibe-sk-brand-title' }, title),
-      h('span', { className: 'vibe-sk-brand-sub' },
-        h('span', null, SKETCH_FORMAT),
-        h('span', null, String(screens) + ' 屏'),
-        h('span', null, asString(doc !== null ? doc.name : '')),
-        editor.dirty === true ? h('span', { className: 'vibe-sk-unsaved', 'data-vibe-sk-unsaved': '' }, '未保存') : h('span', null, '已保存'),
+    h('div', { className: 'vibe-sk-menuhost vibe-sk-menuhost--switcher' },
+      h('button', {
+        type: 'button',
+        className: 'vibe-sk-switcher',
+        'data-vibe-sk-switcher': '',
+        'data-active': switcherOpen ? 'true' : 'false',
+        'aria-haspopup': 'menu',
+        'aria-expanded': switcherOpen ? 'true' : 'false',
+        title: '切换本项目其他草图 / 新建 / 回清单',
+        onClick: () => editor.setTopMenu(SKETCH_TOP_MENU_SKETCH),
+      },
+        h('span', { className: 'vibe-sk-switcher-title' },
+          h('span', { className: 'vibe-sk-switcher-name' }, switcherLabel),
+          h('span', { className: 'vibe-sk-switcher-caret', 'aria-hidden': 'true' }, '▾'),
+        ),
+        h('span', { className: 'vibe-sk-switcher-sub' },
+          h('span', null, SKETCH_FORMAT),
+          h('span', null, String(screens) + ' 屏'),
+          editor.dirty === true
+            ? h('span', { className: 'vibe-sk-unsaved', 'data-vibe-sk-unsaved': '' }, '未保存')
+            : h('span', null, '已保存'),
+        ),
+      ),
+      switcherOpen ? sketchSwitcherMenuVNode(editor) : null,
+    ),
+    h('div', { className: 'vibe-sk-toolbar' },
+      h('button', {
+        key: 'copy',
+        type: 'button',
+        className: 'vibe-sk-btn',
+        'data-vibe-sk-copy-location': '',
+        title: '复制这份草图的文件位置（' + SKETCH_STORE_DIR + '/<id>.json）：贴进 DSH 会话，AI 就能直接打开 / 修改它',
+        onClick: () => editor.copyLocation(),
+      }, '复制'),
+      h('button', {
+        key: 'save',
+        type: 'button',
+        className: 'vibe-sk-btn vibe-sk-btn--primary',
+        'data-vibe-sk-save': '',
+        disabled: editor.saveState.busy === true,
+        title: '写项目内 ' + SKETCH_STORE_DIR + '/<name>.json（带 baseDigest，过期会被 host 挡住）',
+        onClick: () => editor.save(),
+      }, editor.saveState.busy === true ? '保存中…' : '保存'),
+      h('button', {
+        key: 'mode',
+        type: 'button',
+        className: 'vibe-sk-btn',
+        'data-vibe-sk-mode-toggle': '',
+        'data-active': previewing ? 'true' : 'false',
+        'aria-pressed': previewing ? 'true' : 'false',
+        title: '在编辑 / 预览之间切换：预览下点按钮真的会跳屏、会切插槽内容，Esc 退回上一层',
+        onClick: () => editor.switchMode(previewing ? SKETCH_MODE_EDIT : SKETCH_MODE_PREVIEW),
+      }, previewing ? '退出预览' : '预览'),
+      h('div', { key: 'more-host', className: 'vibe-sk-menuhost' },
+        h('button', {
+          type: 'button',
+          className: 'vibe-sk-btn vibe-sk-btn--icon',
+          'data-vibe-sk-more': '',
+          'data-active': moreOpen ? 'true' : 'false',
+          'aria-haspopup': 'menu',
+          'aria-expanded': moreOpen ? 'true' : 'false',
+          title: '更多：撤销 / 重做 / 检查更新 / 导出 JSON / 复制压缩树 / 帮助',
+          onClick: () => editor.setTopMenu(SKETCH_TOP_MENU_MORE),
+        }, '⋯'),
+        moreOpen ? sketchMoreMenuVNode(editor, onHelp) : null,
       ),
     ),
-    h('div', { className: 'vibe-sk-toolbar' }, toolbar),
   )
 }
 
@@ -497,7 +577,7 @@ function sketchLeftRailVNode(editor, dragRef) {
 /** 编辑器：顶栏 + 横幅 + 三栏（画面栏 / 画布 / 检查器）+ 问题面板；操作提示浮在底部（不占排版）。 */
 function sketchEditorVNode(editor, ui) {
   const nodes = [
-    sketchTopBarVNode(editor, ui.onHelp),
+    sketchTopBarVNode(editor, ui.projectName, ui.onHelp),
     sketchBannersVNode(editor),
     h('div', { className: 'vibe-sk-main' },
       h('aside', { className: 'vibe-sk-col vibe-sk-col--left', 'data-vibe-sk-col': 'left' },
@@ -556,6 +636,11 @@ function SketchPanel(props) {
           setHelpOpen(false)
           return
         }
+        // 顶栏下拉先收（R-49）：Esc 的语义是「关最近打开的那一层」
+        if (asString(current.topMenu) !== '') {
+          current.setTopMenu('')
+          return
+        }
         if (current.mode === SKETCH_MODE_PREVIEW && current.layers.length > 1) current.trimLayers(current.layers.length - 1)
         return
       }
@@ -568,6 +653,22 @@ function SketchPanel(props) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // 点下拉外面收起（R-49）：菜单与触发按钮都在 .vibe-sk-menuhost 里，点它之外的任何地方都关。
+  useEffect(() => {
+    if (typeof document === 'undefined' || document === null || typeof document.addEventListener !== 'function') return undefined
+    const onPointerDown = (event) => {
+      const current = editorRef.current
+      if (current === null || current === undefined || asString(current.topMenu) === '') return
+      const target = event !== null && event !== undefined ? event.target : null
+      const closest = target !== null && target !== undefined && typeof target.closest === 'function'
+        ? target.closest('.vibe-sk-menuhost')
+        : null
+      if (closest === null || closest === undefined) current.setTopMenu('')
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
   }, [])
 
   const openImport = () => {
@@ -625,7 +726,7 @@ function SketchPanel(props) {
   } else if (view === 'catalog') {
     content = sketchCatalogVNode(editor, { projectName, onBack, onImport: openImport, onHelp: openHelp })
   } else {
-    content = sketchEditorVNode(editor, { dragRef, onHelp: openHelp })
+    content = sketchEditorVNode(editor, { dragRef, projectName, onHelp: openHelp })
   }
 
   const nodes = [h(Fragment, { key: 'view' }, content)]
