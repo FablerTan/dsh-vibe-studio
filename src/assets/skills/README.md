@@ -26,6 +26,11 @@
   只读诊断 DSH 插件项目的结构 / 源码与文档一致性 / 功能耦合，耦合偏高时产出解耦提案（≥ 2 条路径）；
   含零依赖扫描器 `scripts/diagnose.mjs`（只补既有闸门盲区：依赖方向 / 契约双写 / 组合根 / 文档事实对账 / 涟漪半径）。
   **仅挂 `dsh-plugin` 模板**；Obsidian 项目的同类审阅用 vendor 的 `project-review`（两者按模板分工、互不 import）。
+- 开发循环四件套（2026-11-12，由本仓 `.agents/skills/` 通用化而来）：
+  `vibe-studio-plan`（只讨论 / 调研 / 写文档，不写实现）/ `vibe-studio-modules`（复用 → 升级 → 新建 + 台账）/
+  `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/ `vibe-studio-docs`（事实归属与退役）。
+  技能正文只保留通用步骤与判断点，项目特指内容（具体 INV / 决策编号 / 探针脚本名 / 台账路径）
+  由目标项目的 `AGENTS.md` 与 `docs/` 承载；**仅挂 `dsh-plugin` 模板**。
 
 ## 新增技能
 

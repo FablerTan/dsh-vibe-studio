@@ -20,7 +20,7 @@
 
 ## 当前档位
 
-- 当前版本 **v0.42.2**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- 当前版本 **v0.43.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
 - **唯一活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。

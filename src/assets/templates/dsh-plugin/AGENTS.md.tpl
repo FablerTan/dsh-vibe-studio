@@ -20,7 +20,9 @@
 
 - 总览与用法：`README.md`
 - 长期文档：`docs/`（索引 `docs/README.md`；需求账本 `docs/roadmap.md`；提案 `docs/changes/`；结构 `docs/structure.md`）
-- 技能：`.agents/skills/` 下各技能的 `SKILL.md`（存在即用，按各自触发语调用）
+- 技能：`.agents/skills/` 下各技能的 `SKILL.md`（存在即用，按各自触发语调用）。
+  开发循环推荐四件套（创建时勾选）：`vibe-studio-plan`（计划）→ `vibe-studio-modules`（复用判断）→
+  `vibe-studio-ship`（收尾）→ `vibe-studio-docs`（文档归属）
 
 ## 2. 硬性纪律
 

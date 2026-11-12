@@ -22,7 +22,8 @@ dsh plugin --profile <name> add link:<本目录绝对路径>
 - `docs/`：长期文档——`README.md`（索引）、`roadmap.md`（需求账本）、`changes/`（改代码前的提案）、`structure.md`（结构约定）
 - `scripts/check.mjs`：提交前检查，`pnpm check` 的实现（零依赖，只用 `node:` 内置）
 - `vibe-studio.json`：dsh-vibe-studio 的项目锚点（不要删）
-- `.agents/skills/`：创建时选中的技能副本（若存在）
+- `.agents/skills/`：创建时选中的技能副本（若存在）；开发循环推荐四件套（创建时勾选）`vibe-studio-plan` /
+  `vibe-studio-modules` / `vibe-studio-ship` / `vibe-studio-docs`
 - `.vibe-studio/`：技能维护的项目数据（若存在）
 - `cordis.patch.yml`：bundle patch（把插件行插入 profile roster）
 - `AGENTS.md`：给 agent / 人的入口与纪律

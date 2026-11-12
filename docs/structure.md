@@ -60,9 +60,8 @@ dsh-vibe-studio/
 │   ├── modules/          # 功能台账：index.json（schema 1）+ retrieval.json（检索用例）+ 高频条目详解
 │   ├── product-vision.md # 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
-├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起；v0.39.0 起 8 个）
-│   ├── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档（含 D38 落位判断）
-│   ├── vibe-studio-modules/ · ship/ · docs/  # 开发循环三件套
+├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起；v0.43.0 起全部为内容资产副本）
+│   ├── vibe-studio-plan/ · modules/ · ship/ · docs/  # 开发循环四件套（通用步骤，随 dsh-plugin 模板分发）
 │   └── project-status/ · modules/ · sketch/ · diagnose/  # 内容资产技能的本仓副本（事实源 src/assets/skills/）
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档闸门九件事：配对 / 索引 / 链接 / 版本 / 流水棘轮 / 提案状态 / 能力配对 / 计数 / 豁免留痕
@@ -121,7 +120,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | `.vibe-studio/` | 项目内数据（随项目进 git；`mcp.json` / `sketch/**` 两处可写，其余只读） | `status.json`（AI 判断，技能 `project-status`）+ `modules.json`（功能台账，技能 `project-modules`；**本仓这份由 `build-modules.mjs --emit-project` 派生**，事实源仍是 `docs/modules/index.json`）+ `mcp.json`（MCP 分配，D39 可写）+ `sketch/<kebab>.json`（界面示意图，D40 可写）；缺文件 = 未初始化，坏文件只给 `*Error`（v0.23.0 起） |
 | `vibe-studio.json` | 项目锚点（`schema: 1`：id / displayName / template / skills / git / createdAt） | 「被插件管理」的**唯一**判定依据（INV-10）；本仓这份是**演示用**，让工作台能打开自己（v0.23.2 起） |
 | `docs/modules/` | 功能台账与条目详解 | `index.json`（`schema: 1`）是**唯一语义源**，`owns` 覆盖由 `scripts/build-modules.mjs --check` 校验；`retrieval.json` 的用例由 `scripts/eval-modules.mjs` 跑分（hit@1 基线棘轮）；不落第二份生成物；详解只写"怎么用 / 红线"，规则链接回 mainline / 本文件 |
-| `.agents/skills/` | 项目技能 | 一技能一目录 + `SKILL.md`（frontmatter 含 `name` / `description` / `whenToUse`）；技能只放工作约定，不承载实现；新增技能同步 AGENTS.md 目录地图与 README 结构 |
+| `.agents/skills/` | 内容资产技能的本仓副本（含开发循环四件套） | 一技能一目录 + `SKILL.md`（frontmatter 含 `name` / `description` / `whenToUse`）；技能只放工作约定，不承载实现；副本与 `src/assets/skills/` 逐字节一致；新增技能同步 AGENTS.md 目录地图与 README 结构 |
 | `scripts/` | 自检、构建、探针 | 零第三方依赖优先；脚本自身改动也要同步 AGENTS.md 的验收说明 |
 
 ## 5. 命名与文件约定
@@ -160,14 +159,15 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 3. **client 需要 JSX / TS 时**：把 `src/client/**` 迁为 TSX，补 `vite.config.ts`、`tsconfig.json`、
    `scripts/wrap-client.mjs`；产物路径不变（`lib/client.js`），`exports` 与 `GENERATED` 无需再改。
 4. **host 需要构建时**（可选）：`main` 改指 `lib/index.js`，产物同样提交。
-5. **v0.15.0 ~ v0.42.0 的结构迁移（已落地，细节见各提案与 [changelog.md](changelog.md)）**：
+5. **v0.15.0 ~ v0.43.0 的结构迁移（已落地，细节见各提案与 [changelog.md](changelog.md)）**：
    - v0.15.0 内核接缝（[0016](changes/0016-capability-kernel-p0.md)）：host `kernel` + `capabilities/projects`，client `kernel` +
      `capabilities/projects/{model,viewmodel,view}` + `pages.js`；canonical 路由 + 旧 URL alias，operation 注册表替代 `action/kind`
      联合，jobId 带能力前缀。**后续新增能力照此加目录 + 注册描述符，不再搬目录。**
    - v0.16.0 第二个能力 `tasks`；v0.18.0 任务独立左栏入口；v0.29.0 第三个能力 `sketches`；v0.37.0 第三对座位「UI/UX」。
    - v0.26.0 项目 MCP（[0034](changes/0034-mcp-management.md)）、v0.34.x / v0.36.0 示意图契约与画布（[0039](changes/0039-sketch-element-model.md) /
      [0042](changes/0042-merge-size-and-fill.md) / [0045](changes/0045-sketch-canvas-fit.md)）、v0.39.0 解耦（[0050](changes/0050-decoupling.md)）、
-     v0.42.0 `sketches` 的 View 按职责拆段（[0053](changes/0053-sketches-view-split.md)：段文件在前、入口文件只做装配）。
+     v0.42.0 `sketches` 的 View 按职责拆段（[0053](changes/0053-sketches-view-split.md)：段文件在前、入口文件只做装配）、
+     v0.43.0 开发循环四件套通用化并迁入 `src/assets/skills/`（内容资产，仅挂 `dsh-plugin`；本仓 `.agents/skills/` 同步副本）。
    - **仍然生效的口径**：目录布局以 §2 为准（不再逐版本重述）；新页面 / 新能力的落层规则见 §3；产物边界见 §6。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。

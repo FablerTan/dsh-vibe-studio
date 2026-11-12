@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "revision": 7,
-  "updatedAt": "2026-11-12T01:30:00.000Z",
+  "revision": 8,
+  "updatedAt": "2026-11-12T14:55:00.000Z",
   "stage": "维护",
   "health": "ok",
-  "summary": "v0.42.0：结构迁移批次 3（提案 0053 / R-57）——sketches 的四个 View 大文件按职责拆分、行为零变化：theme.js 1581 → 30（+5 段样式，拼接后逐字节等于原串）、sketch-canvas.js 1226 → 307（+4 段）、sketch-inspector.js 954 → 64（+3 段）、sketch-panel.js 901 → 200（+3 段）。client 探针 221 项断言一条没改，台账 126 文件全覆盖，诊断复跑 0 分，file-layer 的 >800 行 4 → 0。",
-  "focus": "实机验收 v0.42.0：重启该 profile 的 GUI，走一遍 UI/UX 三栏（清单 → 打开草图 → 画布拖拽 → 检查器改字段 → 预览切换 → 保存），确认与 v0.41.0 手感一致",
+  "summary": "v0.43.0：开发循环四件套通用化——plan / modules / ship / docs 去掉本项目特指内容，作为内容资产随 dsh-plugin 模板分发；本仓 .agents/skills 逐字节同步。只改内容资产 + 文档 + 探针，host 探针 162 → 164，运行逻辑零改动。",
+  "focus": "验收 v0.43.0：新建 / 重新纳管一个 dsh-plugin 项目时勾选四件套，确认 .agents/skills 下四份 SKILL.md 与 catalog 一致；本仓 .agents/skills 已是通用版。",
   "next": [
-    "实机验收 v0.42.0（重启 GUI 后走一遍示意图编辑器全流程）",
+    "验收 v0.43.0：创建页勾选四件套 → 项目内 .agents/skills 出现四份 SKILL.md；已建项目重新纳管可补齐",
     "下一批是否继续拆 use-sketch-editor（777 行）/ sketch-contract（675 行）：先跑诊断再决定",
     "R-23 外部监测 / R-24 素材库 / R-25 局域网网关：待提案；R-32 forge 接入等你选路（提案 0032 draft）"
   ],
@@ -21,7 +21,7 @@
       "level": "medium"
     },
     {
-      "text": "lib/client.js 有变化，未重启 GUI 的用户看到的仍是旧产物",
+      "text": "四件套通用化后，本仓特指纪律（INV / D38 / 探针路径）只在项目文档里；技能与项目规则冲突时以项目文件为准（技能已写明优先级）",
       "level": "low"
     }
   ],
@@ -54,6 +54,11 @@
     {
       "id": "d6",
       "text": "View 层按职责拆文件（段文件在前、入口在后），入口只做装配；拆分必须「行为零变化 + 探针条数不变」（R-57）",
+      "status": "decided"
+    },
+    {
+      "id": "d7",
+      "text": "开发循环四件套作为通用内容资产随 dsh-plugin 模板分发（仅 dsh-plugin），本仓副本逐字节同步（D45）",
       "status": "decided"
     }
   ]

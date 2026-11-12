@@ -51,6 +51,30 @@
         "dsh-plugin",
         "obsidian-plugin"
       ]
+    },
+    {
+      "id": "vibe-studio-docs",
+      "templates": [
+        "dsh-plugin"
+      ]
+    },
+    {
+      "id": "vibe-studio-modules",
+      "templates": [
+        "dsh-plugin"
+      ]
+    },
+    {
+      "id": "vibe-studio-plan",
+      "templates": [
+        "dsh-plugin"
+      ]
+    },
+    {
+      "id": "vibe-studio-ship",
+      "templates": [
+        "dsh-plugin"
+      ]
     }
   ]
 }

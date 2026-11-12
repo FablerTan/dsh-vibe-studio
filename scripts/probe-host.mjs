@@ -463,7 +463,10 @@ console.log('3. 执行落盘与幂等')
   assert.ok(agentsText.includes('vibe-studio.json'), 'AGENTS 应写明项目锚点（删了会掉出插件管理）')
   assert.ok(agentsText.includes('.agents/skills'), 'AGENTS 应写明技能落点')
   assert.ok(agentsText.includes('.vibe-studio'), 'AGENTS 应写明技能维护的项目数据目录')
-  ok('dsh-plugin AGENTS：不含已废弃的 openspec，写明锚点 / 技能落点 / 项目数据目录')
+  for (const skillId of ['vibe-studio-plan', 'vibe-studio-modules', 'vibe-studio-ship', 'vibe-studio-docs']) {
+    assert.ok(agentsText.includes(skillId), `AGENTS 应推荐开发循环技能 ${skillId}`)
+  }
+  ok('dsh-plugin AGENTS：不含已废弃的 openspec，写明锚点 / 技能落点 / 项目数据目录 / 开发循环四件套')
 
   const dshRels = plan.files.map((file) => file.rel)
   for (const rel of [
@@ -656,6 +659,36 @@ console.log('3.6 技能目录与复制（R-4）')
   assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/references/report-template.md'))
   assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/scripts/diagnose.mjs'))
   ok('计划复制 project-diagnose 技能：SKILL.md + references 两份 + scripts/diagnose.mjs 落到 .agents/skills')
+
+  const devSkillIds = ['vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-ship']
+  for (const id of devSkillIds) {
+    const entry = catalog.find((skill) => skill.id === id)
+    assert.ok(entry !== undefined, `技能目录应含 ${id}（开发循环内容资产）`)
+    assert.ok(entry.name !== '' && entry.description !== '' && entry.whenToUse !== '')
+    assert.deepEqual([...entry.templates].sort(), ['dsh-plugin'])
+    const text = await readFile(new URL(`../src/assets/skills/${id}/SKILL.md`, import.meta.url), 'utf8')
+    assert.equal(
+      /(?:dsh-vibe-studio|本插件|\bINV-\d+\b|\bD\d+\b|\bprobe-(?:host|client)\b|\bbuild-client\b|\bcheck-docs\b)/.test(text),
+      false,
+      `${id} 仍含本项目特指内容`,
+    )
+    assert.equal(
+      /\]\(\.\.\/\.\.\/\.\.\/docs\/(?:mainline|decisions|changelog|roadmap-archive)\.md\)/.test(text),
+      false,
+      `${id} 仍硬链本项目专有文档`,
+    )
+  }
+  ok('技能目录含开发循环四件套：frontmatter 齐全，仅挂 dsh-plugin，正文已去掉本项目特指内容')
+
+  const devPlan = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-dev-loop', displayName: '开发循环演示', template: 'dsh-plugin', skills: devSkillIds } },
+  })
+  const devJob = await waitJob(routes, devPlan.body.value.jobId)
+  assert.equal(devJob.status, 'done')
+  const devRels = devJob.result.plan.files.map((file) => file.rel)
+  for (const id of devSkillIds) assert.ok(devRels.includes(`.agents/skills/${id}/SKILL.md`))
+  ok('计划复制开发循环四件套：四个 SKILL.md 落到 .agents/skills')
 
   const target = join(parent, 'demo-skills')
   const planned = await call(run, {

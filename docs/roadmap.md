@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.42.1（以 `package.json` 为准）· 最后更新 2026-11-12 · 已完成的老需求在
+> 当前版本 0.43.0（以 `package.json` 为准）· 最后更新 2026-11-12 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -21,9 +21,9 @@
 
 - **已完成**：v1 三项闭环（主页看板 / 创建 / 纳管）+ 项目工作台 / 任务看板 / 界面示意图三个模式级入口，
   均已落地并经实机验收；当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：新建 dsh 插件项目自带文档骨架与真闸门（[提案 0054](changes/0054-dsh-template-docs-and-check.md)）——
-  模板从「只有一行 `node --check`」变成「`src/` 全量语法 + 入口契约 + `package.json` + docs 索引与死链」，
-  纪律「先提案后改码」在新建项目里第一次有登记处。
+- **刚完成**：开发循环四件套（`vibe-studio-plan` / `modules` / `ship` / `docs`）通用化并随
+  `dsh-plugin` 模板分发（内容资产，用户点名；v0.43.0）——只改内容资产 + 文档 + 探针，运行逻辑零改动；
+  上一项「新建项目文档骨架与真闸门」见 [提案 0054](changes/0054-dsh-template-docs-and-check.md)。
 - **下一步**：`use-sketch-editor` / `sketch-contract` 是否继续拆（先诊断再决定）；
   `R-32`（forge 接入）等你选路。
 

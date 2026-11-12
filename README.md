@@ -4,9 +4,9 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.42.1**（**模板事实修正**：新建项目的 `AGENTS.md` 去掉已废弃的 `openspec`，补齐
-> `vibe-studio.json` / `.agents/skills/` / `.vibe-studio/` 与「文档同变更 / 先提案」纪律；Obsidian 模板把
-> 「技能安装」统一成真实目录 + `.dsh/skills` 相对链接。只影响**新建**项目，**实机无需重启**，刷新页面即可）。
+> **当前版本 v0.43.0**（**开发循环四件套通用化**：`vibe-studio-plan` / `modules` / `ship` / `docs`
+> 去掉本项目特指内容，作为内容资产随 `dsh-plugin` 模板分发；本仓 `.agents/skills/` 逐字节同步。
+> 只改内容资产 + 文档 + 探针，**运行逻辑零改动、实机无需重启**）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
@@ -303,18 +303,21 @@ cat ~/.dsh/profiles/<name>/package.json     # dependencies + dsh.profile.bundles
 dsh plugin --profile <name> remove dsh-vibe-studio
 ```
 
-## 技能（计划模式）
+## 技能（计划模式与开发循环）
 
-本项目技能在 [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md)，
-触发语：「进入计划模式 / 先讨论不要写代码 / 只调研写文档 / 先出方案再动手」；
-**要加新工具 / 新面板 / 左栏入口时也会进入**（先跑 §7 的落位判断）。
+开发循环四件套已通用化为内容资产（[`src/assets/skills/`](./src/assets/skills/catalog.json)，仅挂 `dsh-plugin` 模板），
+本仓 [`.agents/skills/`](./.agents/skills/) 是逐字节副本：
 
-进入后只做三件事：**讨论**（问题拆解、方案对比、ASCII 图）、**调研**（文档 → 源码只读）、
+- [`vibe-studio-plan`](./.agents/skills/vibe-studio-plan/SKILL.md)：计划模式，只讨论 / 调研 / 写文档，不写实现；
+- [`vibe-studio-modules`](./.agents/skills/vibe-studio-modules/SKILL.md)：复用 → 升级 → 新建 + 台账；
+- [`vibe-studio-ship`](./.agents/skills/vibe-studio-ship/SKILL.md)：断言 → 闸门 → 提交 → 交付；
+- [`vibe-studio-docs`](./.agents/skills/vibe-studio-docs/SKILL.md)：事实归属与退役。
+
+进入计划模式后只做三件事：**讨论**（问题拆解、方案对比、ASCII 图）、**调研**（文档 → 源码只读）、
 **写文档**（README / `docs/` / 提案 / roadmap 登记）。**不写实现、不改 `src/` 与装配面**；
 需要动代码时先落提案、等用户选路 approved。**加新工具 / 新能力**时按该技能 §7 的三问走：
-模式级还是功能级（只有模式级占左栏座位）、开新 capability 还是升现有能力、契约先行 UI 后置（D38）。
-若当前 profile 启用了宿主级
-`@deepseek-ai/dsh-plan-mode`，`/plan` 可叠加使用，二者不冲突。
+独立工作流还是功能子页、开新 capability 还是升现有能力、契约先行 UI 后置（项目若有对应决策，按其口径）。
+若当前 profile 启用了宿主级 `@deepseek-ai/dsh-plan-mode`，`/plan` 可叠加使用，二者不冲突。
 
 ## 结构
 
@@ -340,7 +343,7 @@ dsh-vibe-studio/
 │   │   │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话 + use-sketch-panel 面板记忆 / 自动打开）· view（v0.42.0 起按职责拆：sketch-canvas{,-context,-faces,-screens,-drag} · sketch-inspector{,-fields,-element,-screen} · sketch-panel{,-catalog,-topbar,-chrome} · theme + theme/ 五段）· pages（注册 sketches 页 + 能力）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
-│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.30.0 起含 project-sketch（界面示意图技能）、v0.38.0 起含 project-diagnose（项目诊断技能：只读体检结构 / 文档一致性 / 耦合））
+│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.30.0 起含 project-sketch（界面示意图技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环四件套（plan / modules / ship / docs））
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -358,9 +361,8 @@ dsh-vibe-studio/
 │   ├── forge-integration.md # forge 套装接入调研：是什么 / 本机现状 / 三条接入路径对比（2026-11-06）
 │   ├── project-diagnose.md # 项目诊断技能设计：结构 / 文档一致性 / 耦合三维检查与阈值（设计稿，R-53）
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
-├── .agents/skills/       # 项目技能（v0.3.1 起；v0.39.0 起 8 个）
-│   ├── vibe-studio-plan/ # 计划模式：只讨论 / 调研 / 写文档，不写实现（含模式级 vs 功能级落位判断）
-│   ├── vibe-studio-modules/·ship/·docs/  # 开发循环三件套：复用 → 升级 → 新建 / 收尾 / 文档归属
+├── .agents/skills/       # 项目技能（v0.3.1 起；v0.43.0 起全部为内容资产技能的本仓副本）
+│   ├── vibe-studio-plan/·modules/·ship/·docs/  # 开发循环四件套：计划 / 复用 / 收尾 / 文档归属
 │   └── project-status/·modules/·sketch/·diagnose/  # 内容资产技能的本仓副本（事实源在 src/assets/skills/）
 ├── scripts/              # check-docs.mjs（文档闸门）+ build-modules.mjs（台账校验）+ build-client.mjs（拼装 client）+ 两个探针
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
@@ -391,8 +393,8 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
 | [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查、计分阈值、与既有闸门及 `project-review` 的分工；设计稿 + 本仓校准记录（提案 [0048](./docs/changes/0048-project-diagnose-skill.md)） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
-| [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能：只讨论 / 调研 / 写文档，不写实现 |
-| [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
+| [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发）：只讨论 / 调研 / 写文档，不写实现 |
+| [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能（同上）：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
 | [`src/assets/skills/project-sketch/`](./src/assets/skills/project-sketch/SKILL.md) | **界面示意图技能（`project-sketch`，v0.34.1 起讲 `ui-sketch/v3`）**：随项目分发，给项目内 AI 讲 v3 契约（12 原语 / 变体 / 24 个语义标签，细则 `references/format.md`）与「AI 改文件 / 用户点检查更新看差异」的协作回路 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |
@@ -411,6 +413,12 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
+
+- **v0.43.0**（2026-11-12）：**开发循环四件套通用化并随 `dsh-plugin` 模板分发（内容资产；用户点名）**——只改内容资产 + 文档 + 探针，运行逻辑零改动、无需重启。
+  ①四个技能去掉本项目特指内容：`vibe-studio-plan` / `modules` / `ship` / `docs` 不再硬链 `docs/mainline.md` / `decisions.md` / `changelog.md` / `scripts/probe-*.mjs`，也不再写死 `D38` / `INV-9` / 本插件字段；改为「项目若有更具体规则，以项目文件为准」+ 通用步骤与判断点。
+  ②进入技能目录：`src/assets/skills/` 新增四目录并登记 `catalog.json`（仅挂 `dsh-plugin`），本仓 `.agents/skills/` 逐字节同步；`dsh-plugin` 模板 AGENTS / README 把四件套标为推荐组合。
+  ③闸门：host 探针加 2 条断言（**162 → 164**）——目录条目 frontmatter / 适用模板 / 正文无本项目特指内容，以及计划复制四个 `SKILL.md`。
+  ④已建项目重新纳管并勾选对应技能即可补齐；新建项目在创建页勾选。**实机无需重启**（技能按请求实时读取，刷新页面即可）。
 
 - **v0.42.2**（2026-11-12）：**新建 dsh 插件项目自带文档骨架与真闸门（`R-58` / [提案 0054](./docs/changes/0054-dsh-template-docs-and-check.md)）**——只改内容资产 + 探针，引擎与运行逻辑零改动。
   ①`dsh-plugin` 模板 6 → 12 个文件：补 `docs/README.md`（索引）/ `docs/roadmap.md`（需求账本）/ `docs/changes/{README,template}.md`（提案流程）/
@@ -502,14 +510,6 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ⑤契约 / host 路由 / 存储零改动；client 探针补座位三对、能力 panel、面板装配（默认最近项目 / 记住上次草图 / 打开下拉重读清单 / 下拉换项目）、
   切换确认与草稿恢复、工作台无旧入口；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（client 产物变化）。
 
-- **v0.36.1**（2026-11-11）：**修掉示意图里那条横向滚动条（`R-50` 补丁）**。v0.36.0 的缩放生效后（尺寸比例已经正常）
-  滚动条还在，复盘发现它从来不是「窗口被压扁」：横向滚动只可能出现在画面内容层与画布两处，而按设计宽度排版内容本来排得下，
-  多出来的是**装饰层**——元素角标 `position: absolute; left: 0; white-space: nowrap` 挂在元素左上角向右展开，
-  最右侧元素 / 较窄元素的角标会越过画面右边线，撑进滚动容器的可滚动区域（`opacity: 0` 也算）。
-  ①角标改贴右边缘（`right: 0` + `max-width: 100%` + 省略号），不再向右外溢，也不会被右边界切一半；
-  ②画面内容层 `.vibe-sk-screen-body` 与画布 `.vibe-sk-canvas` 都改成 `overflow: hidden auto`（只纵向滚动）；
-  ③探针补三条样式回归断言；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**。
-
 ---
 
-📚 更早的版本（v0.36.0 及以前）见 [`docs/changelog.md`](./docs/changelog.md)。
+📚 更早的版本（v0.37.0 及以前）见 [`docs/changelog.md`](./docs/changelog.md)。

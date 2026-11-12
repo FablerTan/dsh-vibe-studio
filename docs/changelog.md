@@ -7,6 +7,12 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.43.0**（2026-11-12）：**开发循环四件套通用化并随 `dsh-plugin` 模板分发（内容资产；用户点名）**——只改内容资产 + 文档 + 探针，运行逻辑零改动、无需重启。
+  ①四个技能去掉本项目特指内容：`vibe-studio-plan` / `modules` / `ship` / `docs` 不再硬链 `docs/mainline.md` / `decisions.md` / `changelog.md` / `scripts/probe-*.mjs`，也不再写死 `D38` / `INV-9` / 本插件字段；改为「项目若有更具体规则，以项目文件为准」+ 通用步骤与判断点。
+  ②进入技能目录：`src/assets/skills/` 新增四目录并登记 `catalog.json`（仅挂 `dsh-plugin`），本仓 `.agents/skills/` 逐字节同步；`dsh-plugin` 模板 AGENTS / README 把四件套标为推荐组合。
+  ③闸门：host 探针加 2 条断言（**162 → 164**）——目录条目 frontmatter / 适用模板 / 正文无本项目特指内容，以及计划复制四个 `SKILL.md`。
+  ④已建项目重新纳管并勾选对应技能即可补齐；新建项目在创建页勾选。**实机无需重启**（技能按请求实时读取，刷新页面即可）。
+
 - **v0.42.2**（2026-11-12）：**新建 dsh 插件项目自带文档骨架与真闸门（`R-58` / [提案 0054](changes/0054-dsh-template-docs-and-check.md)）**——只改内容资产 + 探针，引擎与运行逻辑零改动。
   ①`dsh-plugin` 模板 6 → 12 个文件：补 `docs/README.md`（索引）/ `docs/roadmap.md`（需求账本）/ `docs/changes/{README,template}.md`（提案流程）/
   `docs/structure.md`（目录职责、单向依赖、落位四问），AGENTS 里「先提案后改码」「文档与代码同变更」终于有落点。
@@ -24,6 +30,14 @@
   ③仓库文档退役 openspec 表述（`AGENTS.md` / `docs/structure.md` / `docs/roadmap.md` 非目标 / `docs/product-vision.md` / README 未落地清单）。
   ④闸门：host 探针加 2 条内容断言（**157 → 159**），锁住「AGENTS 不出现 openspec，且写明锚点 / 技能落点 / 数据目录」与「Obsidian 模板无 `--copy-skills` / 软链接安装 / plugin-scaffold 残留」；client 探针 221 不变。
   ⑤模板变化只对**新建**项目生效，已建项目需在纳管子页显式覆盖；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
+- **v0.36.1**（2026-11-11）：**修掉示意图里那条横向滚动条（`R-50` 补丁）**。v0.36.0 的缩放生效后（尺寸比例已经正常）
+  滚动条还在，复盘发现它从来不是「窗口被压扁」：横向滚动只可能出现在画面内容层与画布两处，而按设计宽度排版内容本来排得下，
+  多出来的是**装饰层**——元素角标 `position: absolute; left: 0; white-space: nowrap` 挂在元素左上角向右展开，
+  最右侧元素 / 较窄元素的角标会越过画面右边线，撑进滚动容器的可滚动区域（`opacity: 0` 也算）。
+  ①角标改贴右边缘（`right: 0` + `max-width: 100%` + 省略号），不再向右外溢，也不会被右边界切一半；
+  ②画面内容层 `.vibe-sk-screen-body` 与画布 `.vibe-sk-canvas` 都改成 `overflow: hidden auto`（只纵向滚动）；
+  ③探针补三条样式回归断言；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**。
+
 - **v0.36.0**（2026-11-11）：**示意图画布按可用宽度整体缩放（`R-50`）**。
   用户实机反馈「这里为什么会有滑动条」：编辑器三栏（左 244 / 中自适应 / 右 316）把画布挤窄后，示意图窗口被
   `width: min(1100px, 100%)` 压到画布宽度，而窗口里的左右两栏是固定档位（`sizing: md` = 240px），内容排布超出窗口宽度，
