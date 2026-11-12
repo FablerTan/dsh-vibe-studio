@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-12
 approved: 2026-11-12
 scope: src/assets/templates/dsh-plugin, scripts/probe-host.mjs, docs/
@@ -170,4 +170,11 @@ mv /tmp/roadmap.md docs/
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+- **选路**：用户回「A」；其余按上表勾选（带 `structure.md`、`files[]` 不加 `docs/**`、断言 `name` 与包名一致、不装钩子）。
+- **落地**：`dsh-plugin` 模板 6 → 12 个文件——`docs/{README,roadmap,structure}.md` + `docs/changes/{README,template}.md` + `scripts/check.mjs`；
+  `package.json` 的 `check` 改为 `node scripts/check.mjs` 并加 `check:staged`；`AGENTS.md.tpl`（纪律 6 / 验收）、`README.md`（结构 / 开发）、`template.json`（描述）口径同步。
+- **闸门**：host 探针新增 3 条（计划含 6 个新路径 / apply 后**实跑生成项目的 `check.mjs` 必须绿** / 反向挪走 `docs/roadmap.md` 必须红）；client 探针不变；`pnpm check` 全绿。
+- **偏差**：无。`scripts/check.mjs` 落地前实测 10 组正负用例（坏语法 / 包名不一致 / `files[]` 悬空 / 运行时依赖 / 非宿主 peer / 锚点坏 JSON / 索引漏登记 / 死链 / 缺必需文档 / 整目录删除），全部按预期红绿。
+- **遗留**：
+  ①引擎写入的 `.git/hooks/pre-commit` 兜底仍是 `node --check src/index.js`（有 pnpm 时优先 `pnpm check` 已覆盖真闸门）；改它要碰 `src/host/**`，超出本提案的「只改内容资产」范围，另开需求。
+  ②两份模板的 check 判据各自维护（`dsh-plugin` 不查 tsc / 产物，`obsidian-plugin` 不查入口契约）；漂移真出现时按提案路径 C 收（等第三个模板出现再做）。

@@ -20,9 +20,8 @@
 
 ## 当前档位
 
-- 当前版本 **v0.42.1**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）、
-  [0054](0054-dsh-template-docs-and-check.md)（`draft`，等用户选路）。
+- 当前版本 **v0.42.2**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- **唯一活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -86,7 +85,7 @@
 | [0051](0051-doc-structure.md) | 文档结构重整：需求池移档 + 混合文件瘦身 + 文档体量棘轮（`R-55`） | **done**（v0.40.0） |
 | [0052](0052-archive-split.md) | 档案外移：版本历史 → `docs/changelog.md`、决策表 → `docs/decisions.md`（`R-56`） | **done**（v0.41.0） |
 | [0053](0053-sketches-view-split.md) | `sketches` 的 View 按职责拆分（结构迁移批次 3，`R-57`） | **done**（v0.42.0） |
-| [0054](0054-dsh-template-docs-and-check.md) | 新建 dsh 插件项目：文档骨架 + 真闸门（`R-58`） | **draft**（等你选路：A / B / C） |
+| [0054](0054-dsh-template-docs-and-check.md) | 新建 dsh 插件项目：文档骨架 + 真闸门（`R-58`） | **done**（v0.42.2） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

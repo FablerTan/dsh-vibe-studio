@@ -62,6 +62,7 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-49 | 示意图顶栏收敛（草图切换 / 复制位置 / 更多） | v0.35.0 · [0044](changes/0044-sketch-topbar-consolidation.md) |
 | R-50 | 示意图画布按可用宽度缩放（zoom-to-fit） | v0.36.0 · [0045](changes/0045-sketch-canvas-fit.md) |
 | R-51 | 示意图独立左栏入口「UI/UX」+ 面板级文件选中器 | v0.37.0 · [0046](changes/0046-sketch-panel-seat.md) |
+| R-52 | macOS 桌面端窗口顶带避让（主面板顶部不压原生按钮） | v0.37.1 · [0047](changes/0047-window-top-clearance.md) |
 
 > 编号连续、不删号：R-13 / R-14 / R-23 / R-24 / R-25 / R-32 仍未开工，不在这里，见
 > [roadmap.md](roadmap.md) §3。更早的逐版本叙事（用户原话、选路、偏差）在各提案正文与

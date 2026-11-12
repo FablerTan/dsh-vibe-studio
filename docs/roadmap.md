@@ -21,8 +21,9 @@
 
 - **已完成**：v1 三项闭环（主页看板 / 创建 / 纳管）+ 项目工作台 / 任务看板 / 界面示意图三个模式级入口，
   均已落地并经实机验收；当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：文档结构重整（需求池滚动窗口 + 混合文件瘦身 + 只追加档案外移 + 文档体量棘轮，
-  [提案 0051](changes/0051-doc-structure.md) / [0052](changes/0052-archive-split.md)；「必读集合」相对 v0.39.0 −59%）。
+- **刚完成**：新建 dsh 插件项目自带文档骨架与真闸门（[提案 0054](changes/0054-dsh-template-docs-and-check.md)）——
+  模板从「只有一行 `node --check`」变成「`src/` 全量语法 + 入口契约 + `package.json` + docs 索引与死链」，
+  纪律「先提案后改码」在新建项目里第一次有登记处。
 - **下一步**：`use-sketch-editor` / `sketch-contract` 是否继续拆（先诊断再决定）；
   `R-32`（forge 接入）等你选路。
 
@@ -33,12 +34,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
+| R-58 | 新建 dsh 插件项目的文档骨架与提交闸门 | ✅ v0.42.2 · [0054](changes/0054-dsh-template-docs-and-check.md) |
 | R-57 | `sketches` 的 View 按职责拆分（结构迁移批次 3） | ✅ v0.42.0 · [0053](changes/0053-sketches-view-split.md) |
 | R-56 | 档案外移：版本历史 → `docs/changelog.md`、决策表 → `docs/decisions.md` | ✅ v0.41.0 · [0052](changes/0052-archive-split.md) |
 | R-55 | 文档结构重整：需求池移档 + 混合文件瘦身 + 文档体量棘轮 | ✅ v0.40.0 · [0051](changes/0051-doc-structure.md) |
 | R-54 | 解耦两个热点（kernel 词表外置 + 组合根业务下沉） | ✅ v0.39.0 · [0050](changes/0050-decoupling.md) |
 | R-53 | 项目诊断技能 `project-diagnose`（只读体检 + 计分总评） | ✅ v0.38.0 · [0048](changes/0048-project-diagnose-skill.md) |
-| R-52 | macOS 桌面端窗口顶带避让（主面板顶部不压原生按钮） | ✅ v0.37.1 · [0047](changes/0047-window-top-clearance.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
@@ -50,7 +51,6 @@
 | R-24 | 素材库与图片加工 | 待提案 | R-21 | 内容寻址账本 / recipe 缓存 / 加工 seam / 安全限制 |
 | R-25 | 局域网 / 手机网关 | 待提案（建议独立包） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI |
 | R-32 | forge 套装接入（只读 / 绑定 / worktree） | **等你选路** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `draft`：A 只读 / A+C 绑定 / A+C+B worktree |
-| R-58 | 新建 dsh 插件项目的文档骨架与提交闸门 | **等你选路** | R-2 | [提案 0054](changes/0054-dsh-template-docs-and-check.md) `draft`：A 文档骨架 + 真闸门 / B 只补骨架 / C 引擎共享片段 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；

@@ -7,6 +7,15 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.42.2**（2026-11-12）：**新建 dsh 插件项目自带文档骨架与真闸门（`R-58` / [提案 0054](changes/0054-dsh-template-docs-and-check.md)）**——只改内容资产 + 探针，引擎与运行逻辑零改动。
+  ①`dsh-plugin` 模板 6 → 12 个文件：补 `docs/README.md`（索引）/ `docs/roadmap.md`（需求账本）/ `docs/changes/{README,template}.md`（提案流程）/
+  `docs/structure.md`（目录职责、单向依赖、落位四问），AGENTS 里「先提案后改码」「文档与代码同变更」终于有落点。
+  ②新增 `scripts/check.mjs`（零依赖、只用 `node:` 内置）：`src/` 下每个 `.js` 逐个语法检查（不再只查入口）、入口契约（`name` / `apply`，且 `name` 与包名一致）、
+  `package.json` 结构（`main` / `exports` / `dsh.bundle.patch` / `files[]` 不悬空）、零外部运行时依赖、`docs/` 索引与死链、`--staged` 暂存集黑名单。
+  ③`pnpm check` 指向它（另加 `check:staged`）；`AGENTS.md.tpl` 纪律 6 与 §3 验收从「模板默认只查入口」改成真话，`README.md` 结构与 `template.json` 描述同步。
+  ④闸门：host 探针加 3 条断言（**159 → 162**）——计划含这 6 个新路径、apply 落地后**实跑生成项目的 `check.mjs` 必须绿**、再反向把 `docs/roadmap.md` 挪走必须红；client 探针 221 不变。
+  ⑤只对**新建**项目生效（已建项目零覆盖不变）；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
+
 - **v0.42.1**（2026-11-12）：**项目模板事实修正（用户点名：新建项目的 AGENTS 仍是旧的，还带已废弃的 `openspec`）**——只改内容资产与仓库文档，运行逻辑零改动。
   ①`dsh-plugin/AGENTS.md.tpl` 重写：删掉 `openspec/specs/`；目录表补 `vibe-studio.json`（项目锚点，删了会掉出插件管理）、
   `.agents/skills/`（技能落点）、`.vibe-studio/`（技能维护的数据）；硬纪律补「文档与代码同变更」「先提案后改码」「不自行 kill / 重启 DSH」，验收写清 `pnpm check` 的实际覆盖（默认只查入口）。
@@ -15,6 +24,18 @@
   ③仓库文档退役 openspec 表述（`AGENTS.md` / `docs/structure.md` / `docs/roadmap.md` 非目标 / `docs/product-vision.md` / README 未落地清单）。
   ④闸门：host 探针加 2 条内容断言（**157 → 159**），锁住「AGENTS 不出现 openspec，且写明锚点 / 技能落点 / 数据目录」与「Obsidian 模板无 `--copy-skills` / 软链接安装 / plugin-scaffold 残留」；client 探针 221 不变。
   ⑤模板变化只对**新建**项目生效，已建项目需在纳管子页显式覆盖；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
+- **v0.36.0**（2026-11-11）：**示意图画布按可用宽度整体缩放（`R-50`）**。
+  用户实机反馈「这里为什么会有滑动条」：编辑器三栏（左 244 / 中自适应 / 右 316）把画布挤窄后，示意图窗口被
+  `width: min(1100px, 100%)` 压到画布宽度，而窗口里的左右两栏是固定档位（`sizing: md` = 240px），内容排布超出窗口宽度，
+  画面内容层 `.vibe-sk-screen-body` 就冒出一条横向滚动条（截图里中间「画布」比左右两栏还窄，就是被压扁的证据）。
+  ①新纯函数 `sketchCanvasFit(canvasWidth, screenWidth)`：需要宽度 = 设计宽度 + 左右内边距（24×2），
+  画布窄于它时 `scale = 画布宽 / 需要宽度`，够宽则 1:1（**不放大**）；popover / 未声明档位 / 没量到画布宽度 / 非法入参一律不缩放。
+  ②视图量画布宽度（首帧 + `ResizeObserver`），`scale < 1` 时给世界层 `width = 需要宽度` + `zoom = scale` 并标 `data-vibe-sk-fit`：
+  内容按设计宽度排版后整体缩小，视觉宽度正好等于画布宽度，横向滚动条消失；纵向高度也跟着缩，不留空白。
+  ③缩放后所有「实测矩形 → 写回样式」的地方先除实测系数（`rect.width / offsetWidth`，`zoom` / `transform` 都成立）：
+  preview 浮层定位、拖拽插入线、世界宽度夹取三处。
+  ④契约 / host / 路由 / 草图格式**零改动**；client 探针补 `sketchCanvasFit` 四组边界与「未量到宽度时世界层不缩放」；
+  `pnpm check` 全绿；**实机需重启该 profile 的 GUI**。
 - **v0.35.0**（2026-11-11）：**示意图编辑器顶栏收敛：草图切换器 + 四个高频动作 + 「⋯」收纳（`R-49`）**。
   用户话：「做顶栏收敛」。此前顶栏一行平铺九个控件（`← 清单` + 标题 + 编辑/预览分段 + 撤销 / 重做 / 检查更新 /
   保存 / 导出 JSON / 复制压缩树 / 帮助），窗口一窄就折成两三行把画布往下挤；换草稿只能退回清单页再点进去。
