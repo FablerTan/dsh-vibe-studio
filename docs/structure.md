@@ -76,8 +76,8 @@ dsh-vibe-studio/
 └── .gitignore
 ```
 
-**尚未建立、出现时同步登记**：`openspec/`（正式规格 / openspec 工作流副本）、
-`locale/{en,zh}.json`、`icon.svg`、`tests/`、`vite.config.ts`、`tsconfig.json`。
+**尚未建立、出现时同步登记**：`locale/{en,zh}.json`、`icon.svg`、`tests/`、
+`vite.config.ts`、`tsconfig.json`。
 
 ## 3. 分层与依赖方向（实现 v1 起强制执行）
 

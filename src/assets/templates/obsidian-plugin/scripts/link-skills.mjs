@@ -3,8 +3,8 @@
  * 技能接入同步（npm run skills:link）
  *
  * 约定：
- *   - skills/<name> 只是**指向真实技能目录的符号链接**（脚手架用软链接安装，不复制文件）；
- *     也允许是真实目录（--copy-skills 或手动作业的项目），两种情况都算技能。
+ *   - skills/<name> 是**真实技能目录**（由 dsh-vibe-studio 创建 / 纳管时拷入；也允许手工放真实目录）；
+ *     DSH 的发现目录 .dsh/skills/<name> 只放指向 ../../skills/<name> 的相对符号链接。
  *   - DSH 的发现目录 .dsh/skills/<name> 只放指向 ../../skills/<name> 的相对符号链接。
  *
  * 增删技能后跑一次本脚本：
@@ -116,7 +116,7 @@ if (broken.length > 0) {
 	console.warn(
 		'[skills:link] ! 以下 skills/ 条目是悬空链接（目标不存在）：' +
 			broken.join(', ') +
-			' —— 重新链到真实技能目录，或用 --copy-skills 重建项目',
+			' —— 重新链到真实技能目录，或重新选择技能补齐副本',
 	);
 	process.exitCode = 1;
 }

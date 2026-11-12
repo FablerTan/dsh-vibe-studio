@@ -1,6 +1,6 @@
 # 项目结构
 
-> 初始骨架由 `plugin-scaffold` 生成；本文记录**目录职责与落位规则**，实现细节以源码为准。结构变化时同步更新本文件。
+> 初始骨架由 dsh-vibe-studio（模板 `obsidian-plugin`）生成；本文记录**目录职责与落位规则**，实现细节以源码为准。结构变化时同步更新本文件。
 
 ## 当前结构
 
@@ -11,7 +11,7 @@
 ├── styles.css                      # 插件样式（只用主题变量）
 ├── scripts/                        # 开发工具：check / hooks / skills 链接
 ├── docs/                           # 本目录：索引、roadmap、changes 提案、结构说明
-├── skills/ · .dsh/skills/          # 技能软链接（真实技能在技能来源目录）
+├── skills/ · .dsh/skills/          # 技能真实目录（创建 / 纳管时拷入）+ 指向它的相对链接
 └── main.js                         # esbuild 产物（默认不入库，随 Release 发布）
 ```
 

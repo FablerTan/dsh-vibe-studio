@@ -46,8 +46,8 @@
 | `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |
 | `README.md` · `AGENTS.md` | 总览 / 用法 / 版本历史 · 本文件（入口与硬性纪律） | 行为与版本变化同变更更新；结构 / 验收方式变化时更新本文件 |
 
-**尚未建立、出现时在本表登记**：`openspec/`（正式规格 / openspec 工作流副本）、
-`locale/{en,zh}.json`、`icon.svg`、`tests/`、`vite.config.ts`、`tsconfig.json`。
+**尚未建立、出现时在本表登记**：`locale/{en,zh}.json`、`icon.svg`、`tests/`、
+`vite.config.ts`、`tsconfig.json`。
 
 ## 1. 文档在哪、各写什么（文档优先：先读后写）
 
@@ -68,7 +68,7 @@
 | 入口与硬性纪律 | 本文件 | 动手前 |
 | 仓库纪律 / 范围约束 / 提交纪律 / 链接加载 | 上级 [`../../AGENTS.md`](../../AGENTS.md) | 跨插件协作、装入 profile 前 |
 | 渲染树 / UI 选座 / 工程形态 | 上级 [`../../docs/`](../../docs/) | 选 slot、搭骨架时 |
-| 正式需求规格（SHALL 语义） | `openspec/specs/`（**尚未初始化**） | v1 需求成型后按仓库技能补 openspec，不手抄 |
+| 正式需求规格（SHALL 语义） | 暂无（需求由 [`docs/changes/`](./docs/changes/README.md) 提案承载） | 需要外部规格工具时再评估，不手抄第二份 |
 
 - 探索顺序固定为 **文档 → 规格 → 源码**；文档与代码冲突时以代码 / 单一实现源为准，并**顺手修正腐化文档**。
 - 新增文档时在 [`docs/README.md`](./docs/README.md) 与根 `README.md` 的「文档索引」各登记一行（路径 + 一句话描述），

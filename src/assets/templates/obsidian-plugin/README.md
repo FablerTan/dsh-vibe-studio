@@ -42,9 +42,9 @@ npm version patch    # 同步 manifest.json + versions.json 的版本号（然�
 
 ## 技能
 
-`skills/` 里是给 AI agent 的技能（每个子目录一个 `SKILL.md`），**默认用软链接安装**：`skills/<名>` 指向真实技能目录，
-`.dsh/skills/<名>` 再链到 `../../skills/<名>`（DSH 发现目录）。真实技能只保留一份，改来源即对所有项目生效。
-增删技能后跑 `npm run skills:link`；需要项目自带副本（可独立分发）时，初始化加 `--copy-skills`。
+`skills/` 里是给 AI agent 的技能（每个子目录一个 `SKILL.md`），由 **dsh-vibe-studio 在创建 / 纳管时拷入真实目录**，
+项目可独立分发 / 换机器；`.dsh/skills/<名>` 是指向 `../../skills/<名>` 的相对链接（DSH 发现目录），不放真实文件。
+增删技能后跑 `npm run skills:link`；`npm run check` 校验「每个技能都有链接、且链接不悬空」。
 详见 [skills/README.md](skills/README.md)。
 
 ## 文档

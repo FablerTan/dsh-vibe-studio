@@ -4,7 +4,7 @@
 # 依赖
 node_modules/
 
-# Obsidian 运行时设置（本机私有；符号链接安装时落在项目根）
+# Obsidian 运行时设置（本机私有）
 data.json
 
 # 日志与临时文件

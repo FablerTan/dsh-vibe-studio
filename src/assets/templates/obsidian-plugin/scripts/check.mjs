@@ -157,7 +157,7 @@ function checkSkillsLinks() {
 	}
 	assert(
 		broken.length === 0,
-		`以下 skills/ 条目是悬空链接（目标不存在）：${broken.join(', ')}（改回 --copy-skills 重建项目，或重新链到真实技能目录）`,
+		`以下 skills/ 条目是悬空链接（目标不存在）：${broken.join(', ')}（重新链到真实技能目录，或重新选择技能补齐副本）`,
 	);
 
 	const missing = names.filter((name) => !existsSync(path.join(linkDir, name)));

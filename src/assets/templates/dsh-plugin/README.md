@@ -19,11 +19,14 @@ dsh plugin --profile <name> add link:<本目录绝对路径>
 ## 结构
 
 - `src/index.js`：host 组合根（只做装配）
+- `vibe-studio.json`：dsh-vibe-studio 的项目锚点（不要删）
+- `.agents/skills/`：创建时选中的技能副本（若存在）
+- `.vibe-studio/`：技能维护的项目数据（若存在）
 - `cordis.patch.yml`：bundle patch（把插件行插入 profile roster）
 - `AGENTS.md`：给 agent / 人的入口与纪律
 
 ## 开发
 
 ```bash
-pnpm check     # 目前只做 node --check，按项目需要补文档 / 测试闸门
+pnpm check     # 默认只做 node --check；新增 src/** 文件后按需扩展 scripts.check
 ```

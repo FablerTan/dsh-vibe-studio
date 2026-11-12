@@ -107,7 +107,7 @@
 
 ### 2.4 纳管子页
 
-选择 / 扫描既有项目 → 差异预览（缺 AGENTS.md / openspec / bundle 元数据 / hook 之类）→
+选择 / 扫描既有项目 → 差异预览（缺 AGENTS.md / bundle 元数据 / hook 之类）→
 非破坏补齐（**零覆盖**）→ 写 manifest → 交接会话。
 与创建共用同一个引擎，差别只在"目标目录已存在"分支。
 
@@ -116,8 +116,7 @@
 2026-11-04 用户选定；决策记在 [mainline.md](mainline.md) §4 D11。
 
 - **程序负责确定性部分**（宿主程序一次跑完，产出结构化结果）：模板渲染、skills 复制、
-  `git init`、hook 写入、manifest 写入、可选外部 CLI 步骤（如 `openspec init`）、
-  检查命令。
+  `git init`、hook 写入、manifest 写入、检查命令。
 - **会话负责不确定性部分**：每次都开一个绑定新项目目录的独立 DSH 会话，投递结构化交接
   （项目、模板、skills、检查结果、遗留项），供用户直接在该项目里继续开发。
 - **失败兜底**：程序失败时同样开会话，但携带失败阶段与原始 stderr，由会话定位并向用户反馈。
@@ -135,7 +134,7 @@
     "id": "my-plugin",
     "displayName": "我的插件",
     "template": "dsh-plugin",
-    "skills": ["openspec", "doc-maintenance"],
+    "skills": ["project-status", "project-modules"],
     "git": { "enabled": true, "hooks": ["pre-commit"] },
     "createdAt": "2026-11-04T09:00:00+08:00"
   }
@@ -163,7 +162,7 @@
 | 项目 | 一个被插件管理的目录（DSH 插件 / Obsidian 插件），带 `vibe-studio.json` |
 | 纳管 | 把已存在但未被管理的项目接入（补 manifest + 缺失纪律件，零覆盖） |
 | 模板 | 项目骨架资产（目录 + 占位符变量），随插件分发 |
-| 技能包 | 可复制进项目 `.agents/skills/` 的技能目录；openspec 一类由 CLI 生成的不算复制型 |
+| 技能包 | 可复制进项目 `.agents/skills/` 的技能目录；外部 CLI 生成物不算复制型 |
 | 计划 | 执行前的只读预览（将写哪些路径、差异是什么） |
 | 交接会话 | 程序收尾后创建、绑定该项目目录、带一条结构化任务消息的独立 DSH 会话 |
 
