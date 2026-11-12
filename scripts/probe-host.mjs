@@ -456,6 +456,12 @@ console.log('3. 执行落盘与幂等')
   assert.ok(pkg.includes('创建演示'))
   assert.equal(existsSync(join(target, '.gitignore')), true)
   assert.equal(existsSync(join(target, 'AGENTS.md')), true)
+  const agentsText = await readFile(join(target, 'AGENTS.md'), 'utf8')
+  assert.equal(agentsText.includes('openspec'), false)
+  assert.ok(agentsText.includes('vibe-studio.json'), 'AGENTS 应写明项目锚点（删了会掉出插件管理）')
+  assert.ok(agentsText.includes('.agents/skills'), 'AGENTS 应写明技能落点')
+  assert.ok(agentsText.includes('.vibe-studio'), 'AGENTS 应写明技能维护的项目数据目录')
+  ok('dsh-plugin AGENTS：不含已废弃的 openspec，写明锚点 / 技能落点 / 项目数据目录')
   assert.equal(existsSync(join(target, '.git', 'hooks', 'pre-commit')), true)
   const manifest = await readManifest(target)
   assert.equal(manifest.manifest.id, 'demo-create')
@@ -547,6 +553,16 @@ console.log('3.5 多模板与模板元数据（R-3）')
   }
   assert.deepEqual(leftovers, [])
   ok('apply 渲染 Obsidian 模板：manifest / 类名 / 版本正确，无占位符残留')
+
+  const templateTexts = []
+  for (const rel of ['AGENTS.md', 'README.md', 'docs/architecture.md', 'skills/README.md']) {
+    templateTexts.push(await readFile(join(target, rel), 'utf8'))
+  }
+  const joinedText = templateTexts.join('\n')
+  assert.equal(joinedText.includes('--copy-skills'), false)
+  assert.equal(joinedText.includes('软链接安装'), false)
+  assert.equal(joinedText.includes('plugin-scaffold'), false)
+  ok('Obsidian 模板技能口径统一：真实目录 + .dsh/skills 相对链接，无旧脚手架残留')
 
   const unknown = await call(run, {
     method: 'POST',
