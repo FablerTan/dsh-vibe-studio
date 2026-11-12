@@ -1,7 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-11-12
-approved:
+approved: 2026-11-12
 scope: src/assets/templates/dsh-plugin, scripts/probe-host.mjs, docs/
 requires: R-58
 issue: 新建的 dsh 插件项目只有一个 node --check、没有 docs 骨架，AGENTS.md 要求的「先提案后改码」在项目里无处登记，提交闸门形同摆设
@@ -162,11 +162,11 @@ mv /tmp/roadmap.md docs/
 
 ## 9. 需要你拍板
 
-- [ ] **选哪条实现路径**（推荐 A；B 只补文档骨架、不补闸门；C 现在抽引擎共享片段）
-- [ ] `docs/structure.md` 要不要带（我建议带：诊断技能的依赖方向检查（`diagnose.mjs` 的 `dep-direction`）需要一个项目内引用点；不带则 docs 骨架为 4 篇）
-- [ ] `files[]` 是否把 `docs/**` 纳入 npm 发布面（我建议**不纳入**：docs 是给仓库 / agent 读的，发布只发 `src/**/*.js` + patch + README / AGENTS）
-- [ ] check 是否断言「`export const name` 与 `package.json` 的 `name` 一致」（我建议**断言**：装配契约错位是 host 加载失败的头号原因，新项目一开始就对齐；代价是改包名要同时改入口）
-- [ ] 要不要顺带带 `pre-commit` 钩子（我建议**不带**：`--staged` 模式已实现，装钩子是可选增强，留给项目自己决定）
+- [x] **选哪条实现路径** → **A**（用户 2026-11-12 回复「A」）
+- [x] `docs/structure.md` → **带**（诊断的依赖方向检查需要项目内引用点）
+- [x] `files[]` 是否纳入 `docs/**` → **不纳入**（发布面只发 `src/**/*.js` + patch + README / AGENTS）
+- [x] check 是否断言 `name` 与包名一致 → **断言**
+- [x] 是否带 `pre-commit` 钩子 → **不带**（`--staged` 已实现；引擎写入的钩子在有 pnpm 时本来就走 `pnpm check`）
 
 ## 10. 实施记录
 

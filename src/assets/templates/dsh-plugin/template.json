@@ -1,7 +1,7 @@
 {
   "id": "dsh-plugin",
   "label": "DSH 插件",
-  "description": "DSH 插件最小骨架：package / bundle patch / README / AGENTS / 语法检查。",
+  "description": "DSH 插件最小骨架：package / bundle patch / README / AGENTS / docs 文档骨架 / 提交前检查。",
   "variables": {},
   "skills": {
     "dir": ".agents/skills"

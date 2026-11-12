@@ -5,13 +5,15 @@
  * 路由注册与降级、计划零写入、执行落盘与幂等、纳管零覆盖与候选清单、非法入参、
  * 任务并发、日志增量与截断、取消、路径安全、git 降级、manifest 校验、计划摘要过期、
  * 最近创建 / 纳管项目的回退发现（R-15：没配扫描目录也能在主页看到、落盘可重建）、
- * 项目 MCP 分配（R-34：白名单读写 / 全局行脱敏 / 过滤计划 / agent/created 收窄 / 缺 loader 降级）。
+ * 项目 MCP 分配（R-34：白名单读写 / 全局行脱敏 / 过滤计划 / agent/created 收窄 / 缺 loader 降级）、
+ * 模板内容事实（v0.42.1）与生成项目的提交闸门（v0.42.2 / R-58：docs 骨架 + 实跑 scripts/check.mjs + 反向用例）。
  *
  * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmod, mkdir, mkdtemp, readFile, readdir, readlink, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -462,6 +464,38 @@ console.log('3. 执行落盘与幂等')
   assert.ok(agentsText.includes('.agents/skills'), 'AGENTS 应写明技能落点')
   assert.ok(agentsText.includes('.vibe-studio'), 'AGENTS 应写明技能维护的项目数据目录')
   ok('dsh-plugin AGENTS：不含已废弃的 openspec，写明锚点 / 技能落点 / 项目数据目录')
+
+  const dshRels = plan.files.map((file) => file.rel)
+  for (const rel of [
+    'docs/README.md',
+    'docs/roadmap.md',
+    'docs/changes/README.md',
+    'docs/changes/template.md',
+    'docs/structure.md',
+    'scripts/check.mjs',
+  ]) {
+    assert.ok(dshRels.includes(rel), `dsh-plugin 计划应含 ${rel}（文档骨架 / 提交闸门）`)
+  }
+  ok('dsh-plugin 计划含 docs 骨架与 scripts/check.mjs（R-58）')
+
+  for (const rel of ['docs/README.md', 'docs/roadmap.md', 'docs/changes/README.md', 'docs/changes/template.md', 'docs/structure.md', 'scripts/check.mjs']) {
+    assert.equal(existsSync(join(target, rel)), true, `apply 后应存在 ${rel}`)
+  }
+  const checkRun = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: target, encoding: 'utf8' })
+  assert.equal(checkRun.status, 0, `生成项目的 scripts/check.mjs 应通过：\n${checkRun.stdout}\n${checkRun.stderr}`)
+  ok('生成项目的提交闸门实跑通过（src 全量语法 / 入口契约 / package.json / docs 索引）')
+
+  const roadmapPath = join(target, 'docs', 'roadmap.md')
+  const roadmapBackup = join(target, 'docs', 'roadmap.md.bak')
+  await rename(roadmapPath, roadmapBackup)
+  const checkBroken = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: target, encoding: 'utf8' })
+  await rename(roadmapBackup, roadmapPath)
+  assert.notEqual(checkBroken.status, 0, 'docs 骨架缺一篇时 check 必须变红')
+  assert.ok(
+    `${checkBroken.stdout}${checkBroken.stderr}`.includes('docs/roadmap.md'),
+    '闸门报错应指出缺失的 docs/roadmap.md',
+  )
+  ok('反向：docs 骨架缺一篇时闸门变红并指名文件（不是空跑）')
   assert.equal(existsSync(join(target, '.git', 'hooks', 'pre-commit')), true)
   const manifest = await readManifest(target)
   assert.equal(manifest.manifest.id, 'demo-create')

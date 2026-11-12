@@ -21,7 +21,8 @@
     "AGENTS.md"
   ],
   "scripts": {
-    "check": "node --check src/index.js"
+    "check": "node scripts/check.mjs",
+    "check:staged": "node scripts/check.mjs --staged"
   },
   "license": "MIT"
 }

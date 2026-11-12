@@ -7,18 +7,19 @@
 
 | 路径 | 用途 | 规则 |
 |---|---|---|
-| `src/` | 全部手写源码 | 唯一源码位置；入口只做装配，业务逻辑按层拆文件 |
+| `src/` | 全部手写源码 | 唯一源码位置；入口只做装配，业务逻辑按层拆文件（落位见 `docs/structure.md`） |
 | `vibe-studio.json` | dsh-vibe-studio 的项目锚点 | **不要删、不要改 `id`**：它是「被插件管理」的唯一判定 |
 | `.agents/skills/` | 创建时选中的技能副本（若存在） | 只读；怎么用看各 `SKILL.md` 的触发语与落点 |
 | `.vibe-studio/` | 技能维护的项目数据（若存在：status / modules / sketch） | 由技能写、插件只读；`mcp.json` 例外（设置页保存） |
-| `docs/` | 长期文档（按需新建，一文档一主题） | 新增时登记 `docs/README.md`；会改行为的方案先写 `docs/changes/` 提案 |
+| `docs/` | 长期文档：`README.md`（索引）、`roadmap.md`（需求账本）、`changes/`（提案）、`structure.md`（结构） | 新增文档登记 `docs/README.md`；会改运行行为的改动先写 `docs/changes/` 提案 |
+| `scripts/check.mjs` | 提交前检查（`pnpm check` 的实现） | 只读检查；要加判据就改它，判据写在文件头部注释里 |
 | `cordis.patch.yml` | bundle patch | 把插件行插入 profile roster |
 | `README.md` / `AGENTS.md` | 总览 / 本文件 | 行为或结构变化时同变更更新 |
 
 ## 1. 文档在哪
 
 - 总览与用法：`README.md`
-- 长期文档：`docs/`（没有就按需建；`docs/README.md` 是索引，`docs/changes/` 放提案）
+- 长期文档：`docs/`（索引 `docs/README.md`；需求账本 `docs/roadmap.md`；提案 `docs/changes/`；结构 `docs/structure.md`）
 - 技能：`.agents/skills/` 下各技能的 `SKILL.md`（存在即用，按各自触发语调用）
 
 ## 2. 硬性纪律
@@ -27,14 +28,15 @@
 2. **永不 crash boot**：`apply(ctx)` 取不到服务时静默返回，不抛错。
 3. **零外部运行时依赖**：host 只用 `node:` 内置模块；确需 peer 依赖时先确认宿主提供，并在 `peerDependencies` 声明。
 4. **文档与代码同变更**：改了行为 / 结构 / 验收方式，同一次提交更新 `README.md`、本文件与 `docs/` 对应处。
-5. **先登记后改码**：会改运行行为的改动，先在 `docs/changes/` 写提案（含 ≥ 2 条实现路径）→ 用户选路后再实现；只改文档 / 注释 / 格式不用。
-6. **提交前跑 `pnpm check`**：闸门见 `package.json` 的 `scripts.check`；模板默认只查入口文件，新增 `src/**` 文件后要把它纳入检查。
+5. **先登记后改码**：会改运行行为的改动，先在 `docs/roadmap.md` 登记 `R-<n>`，再在 `docs/changes/` 写提案（含 ≥ 2 条实现路径）→ 用户选路后再实现；只改文档 / 注释 / 格式不用。
+6. **提交前跑 `pnpm check`**（= `node scripts/check.mjs`）：覆盖 `src/` 下每个 `.js` 的语法、入口契约（`name` / `apply`）、`package.json` 结构、零运行时依赖、`docs/` 索引与死链。新增源文件不用改脚本——它会自动扫到。
 7. **提交纪律**：Conventional Commits、中文 subject；每完成一个操作就提交。
 8. **不自行 kill / 重启 DSH**：装配 / 依赖加载变化需要重启 profile 的 GUI 时，写进交付说明交给用户。
 
 ## 3. 验收
 
 ```bash
-pnpm check                       # package.json 定义的闸门（模板默认只做语法检查）
+pnpm check                       # 完整闸门（= node scripts/check.mjs）
+node scripts/check.mjs --staged  # 额外检查暂存集（提交前钩子用同样入参）
 node --check src/index.js        # 没有 pnpm 时的最小兜底
 ```
