@@ -4,10 +4,9 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.42.0**（**结构迁移批次 3**：`sketches` 的四个 View 大文件按职责拆开——
-> 样式串拆五段、画布拆四段、检查器拆三段、页壳拆三段；`theme` 拼接后逐字节等于原串，
-> client 探针断言一条没改，`>800 行` 文件 4 → 0。运行行为零变化；`lib/client.js` 变了，
-> **实机需重启该 profile 的 GUI**。[提案 0053](./docs/changes/0053-sketches-view-split.md)）。
+> **当前版本 v0.42.1**（**模板事实修正**：新建项目的 `AGENTS.md` 去掉已废弃的 `openspec`，补齐
+> `vibe-studio.json` / `.agents/skills/` / `.vibe-studio/` 与「文档同变更 / 先提案」纪律；Obsidian 模板把
+> 「技能安装」统一成真实目录 + `.dsh/skills` 相对链接。只影响**新建**项目，**实机无需重启**，刷新页面即可）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
@@ -371,7 +370,7 @@ dsh-vibe-studio/
 
 尚未落地：任务看板 P2 候选（自定义列 / 外部来源连接器 / agent 工具回写，R-23 起）、后续能力（R-23 ~ R-25，规划见 [`docs/capability-architecture.md`](./docs/capability-architecture.md)）、项目详情页的结构 / 流程可视化（R-12 候选）、
 Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接，路径见
-[`docs/structure.md`](./docs/structure.md) §7）、`openspec/`、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
+[`docs/structure.md`](./docs/structure.md) §7）、`locale/{en,zh}.json`、`icon.svg`、`tests/`。
 
 ## 文档索引
 
@@ -412,6 +411,15 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
+
+- **v0.42.1**（2026-11-12）：**项目模板事实修正（用户点名：新建项目的 AGENTS 仍是旧的，还带已废弃的 `openspec`）**——只改内容资产与仓库文档，运行逻辑零改动。
+  ①`dsh-plugin/AGENTS.md.tpl` 重写：删掉 `openspec/specs/`；目录表补 `vibe-studio.json`（项目锚点，删了会掉出插件管理）、
+  `.agents/skills/`（技能落点）、`.vibe-studio/`（技能维护的数据）；硬纪律补「文档与代码同变更」「先提案后改码」「不自行 kill / 重启 DSH」，验收写清 `pnpm check` 的实际覆盖（默认只查入口）。
+  ②`dsh-plugin/README.md` 结构列表同步补三项；Obsidian 模板统一技能口径为「真实目录 + `.dsh/skills` 相对链接」：
+  改 `README.md` §技能、`docs/architecture.md`、`scripts/link-skills.mjs` / `scripts/check.mjs` 的提示、`_gitignore` 注释，退役 `plugin-scaffold` 与软链接叙事。
+  ③仓库文档退役 openspec 表述（`AGENTS.md` / `docs/structure.md` / `docs/roadmap.md` 非目标 / `docs/product-vision.md` / README 未落地清单）。
+  ④闸门：host 探针加 2 条内容断言（**157 → 159**），锁住「AGENTS 不出现 openspec，且写明锚点 / 技能落点 / 数据目录」与「Obsidian 模板无 `--copy-skills` / 软链接安装 / plugin-scaffold 残留」；client 探针 221 不变。
+  ⑤模板变化只对**新建**项目生效，已建项目需在纳管子页显式覆盖；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
 
 - **v0.42.0**（2026-11-12）：**`sketches` 的 View 按职责拆分（结构迁移批次 3，`R-57` / [提案 0053](./docs/changes/0053-sketches-view-split.md)）**——纯搬运，行为零变化。
   ①`view/theme.js` 1581 → 30 行：样式串拆成 `theme/{shell,editor,canvas,slots,controls}.js` 五段，`join('')` 后**逐字节等于原串**。
@@ -506,17 +514,6 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ④契约 / host / 路由 / 草图格式**零改动**；client 探针补 `sketchCanvasFit` 四组边界与「未量到宽度时世界层不缩放」；
   `pnpm check` 全绿；**实机需重启该 profile 的 GUI**。
 
-- **v0.35.0**（2026-11-11）：**示意图编辑器顶栏收敛：草图切换器 + 四个高频动作 + 「⋯」收纳（`R-49`）**。
-  用户话：「做顶栏收敛」。此前顶栏一行平铺九个控件（`← 清单` + 标题 + 编辑/预览分段 + 撤销 / 重做 / 检查更新 /
-  保存 / 导出 JSON / 复制压缩树 / 帮助），窗口一窄就折成两三行把画布往下挤；换草稿只能退回清单页再点进去。
-  ①左侧改为「项目 · 草图」切换器（`项目名 · 标题`，副行 `格式 · N 屏 · 已保存/未保存`），点开直接换本项目其他草图
-  （当前那份标「当前」）、＋新建、全部示意图（回清单）——原「← 清单」收进这里（[提案 0044](docs/changes/0044-sketch-topbar-consolidation.md)）。
-  ②右侧只留四个动作：**复制**（把 `.vibe-studio/sketch/<id>.json` 绝对路径写进剪贴板，贴进会话 AI 就能直接打开这份图）/
-  **保存**（主按钮）/ **预览**（原来的编辑-预览分段合并成单个 toggle，预览态文案变「退出预览」）/ **⋯**。
-  ③「⋯」收 撤销 / 重做 / 检查更新 / 导出 JSON / 复制压缩树 / 组件帮助，禁用态仍跟 `canUndo` / `canRedo` / `busy` 走。
-  ④下拉开启态 `topMenu` 放进编辑会话（与 `leftTab` 同一条先例），`Esc` 与「点外面」都收起；点菜单项先收菜单再执行。
-  ⑤契约 / host / 路由 / 文档格式**零改动**，只动 client 视图与会话；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**。
-
 ---
 
-📚 更早的版本（v0.34.0 及以前，共 59 条）见 [`docs/changelog.md`](./docs/changelog.md)。
+📚 更早的版本（v0.35.0 及以前）见 [`docs/changelog.md`](./docs/changelog.md)。
