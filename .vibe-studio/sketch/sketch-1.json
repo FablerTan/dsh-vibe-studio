@@ -2,7 +2,7 @@
   "format": "ui-sketch/v3",
   "name": "sketch-1",
   "title": "UI/UX 工作台 · 示意图编辑器改版",
-  "entry": "dsh-sidebar",
+  "entry": "main-window",
   "style": {
     "density": "comfortable",
     "radius": "soft",

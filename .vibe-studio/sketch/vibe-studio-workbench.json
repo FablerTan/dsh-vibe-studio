@@ -17,7 +17,7 @@
       "id": "workbench",
       "type": "window",
       "title": "工作台",
-      "size": "xl",
+      "size": "lg",
       "intent": "工作台主界面：顶部标题与全局操作，下面左项目列表、右当前项目待办",
       "root": {
         "id": "workbench-frame",
