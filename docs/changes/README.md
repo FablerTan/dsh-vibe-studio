@@ -20,8 +20,9 @@
 
 ## 当前档位
 
-- 当前版本 **v0.45.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）。
+- 当前版本 **v0.45.1**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）、
+  [0057](0057-canvas-full-preview.md)（`approved`，画布整页缩放 + 一键浮窗，实施中）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -88,6 +89,7 @@
 | [0054](0054-dsh-template-docs-and-check.md) | 新建 dsh 插件项目：文档骨架 + 真闸门（`R-58`） | **done**（v0.42.2） |
 | [0055](0055-html-ui-canvas.md) | 界面示意图反转：HTML 真源 + 元素树标注（`R-59`） | **done**（v0.44.0） |
 | [0056](0056-rightbar-ui-canvas.md) | UI/UX 工具迁入右栏 tab：与会话同屏的伴随画布（`R-60`） | **done**（v0.45.0） |
+| [0057](0057-canvas-full-preview.md) | 画布预览的整页缩放 + 一键浮窗（`R-61`） | **approved**（实施中） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
