@@ -222,16 +222,47 @@ guide 卡与头部按钮都**不引宿主图标包**：guide 不传 `icon`（宿
 
 **验收标准**：以上 8 步全部符合预期，且 `pnpm check` 退出码 0；`.vibe-studio/sketch/*.html` 的 git 状态始终未变。
 
-## 9. 需要你拍板
+## 9. 需要你拍板（已全部落定，2026-11-13）
 
-- [x] 实现路径：**A**（2026-11-13）
-- [x] 布局：**L1-R 按容器宽度自适应**（2026-11-13；`<560px` 单列 / `>=560px` 上预览通栏 + 下两列）
-- [x] 项目绑定：**跟随当前会话 `cwd`**（2026-11-13 默认，未否决即照此）
-- [ ] 会话头部是否要一键入口（默认：要，纯文字按钮）
-- [ ] 版本号 `0.45.0`（默认：是）
-- [ ] 新增决策 D47 的表述（默认：「模式级工具的承载位置可以是右栏 tab：与某条会话强相关、需与会话同屏的伴随视图不占左栏座位；左栏座位只给独立工作流」）
-- [ ] 设计稿对齐后是否直接批准实施
+- [x] 实现路径：**A**
+- [x] 布局：**L1-R 按容器宽度自适应**（`<560px` 单列 / `>=560px` 上预览通栏 + 下两列，界 560px）
+- [x] 项目绑定：**跟随当前会话 `cwd`** + 顶栏手选
+- [x] 会话头部一键入口：**要**（文字 + 小图标按钮）
+- [x] 版本号 `0.45.0`
+- [x] 决策 **D47**（伴随视图进右栏，不占左栏座位）
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+### 10.1 实际改动
+
+| 文件 | 改动 |
+|---|---|
+| `src/client/capabilities/sketches/seats.js`（新，替代 `pages.js`） | `registerUiCanvas(ctx, { fetchProjects })`：`ctx.inject(['slots','sidebarRight','sidebarRightTabs','sessions'])` → `sidebarRightTabs.register({ id: 'dsh-vibe-studio-ui', kind: 'vibe-ui', multiple: false, keepMounted: true, title, guide })` + `sidebar.right.pane.tab` body + `conversation.session.header.actions` 入口；三个宿主服务齐才注册（不半注册） |
+| `src/client/capabilities/sketches/view/ui-canvas.js`（新，替代 `ui-panel.js`） | 画布页壳：顶栏（项目 / 页面 / 刷新 / 检查更新 / 重新载入 / 保存）+ 横幅 + 清单态三空态 + 页态（上预览、下分段 / 树 / 侧栏）+ 无 DOM 预览降级 |
+| `src/client/capabilities/sketches/viewmodel/use-ui-canvas.js`（新，替代 `use-sketch-panel.js`） | `uiSessionCwdOf`（读 `sessions.list` 快照的 `cwd`）、`uiProjectKnownOf`（清单为空时不当「未纳管」）、`useUiCanvasProject`、`useUiCanvasPageMemory` |
+| `src/client/capabilities/sketches/view/ui-inspector.js` | `UiInspector` 拆成 `UiSelectionEditor` + `UiAnnotationList`（画布按宽度摆放）；`UiPalette` 不变 |
+| `src/client/capabilities/sketches/constants.js` | 新增 `UI_CANVAS_TAB_ID/KIND/SLOT`、`UI_SESSION_ACTION_SLOT/ID` 与 `UI_TEXT.guide/segments/emptyUnmanaged`；能力描述符常量退役（`SKETCHES_CAPABILITY_ID` 保留给路由前缀） |
+| `src/client/capabilities/sketches/view/theme.js` | 画布网格 + 分段 / 树舱 / 侧栏样式 + **`@container (min-width:560px)`** 两列切换；删掉面板头与三栏旧样式 |
+| `src/client/app.js` | 删 `SketchesPanel` 与第三对座位；`apply()` 调 `registerUiCanvas(ctx, { fetchProjects })`（跨能力读面经组合根接线，同 D30 `readTasks` 口径） |
+| `src/client/kernel/constants.js` · `kernel/ui.js` | 删 `SKETCHES_PANEL_KEY/ORDER/sketchesPanelLabel`；`SketchesPanelIcon` 改作会话头部按钮图标 |
+| `src/client/app-probe.js` · `scripts/build-client.mjs` | 探针导出面与拼装清单随文件增删同步 |
+| `scripts/probe-client.mjs` | §2 改为「两块面板 + 右栏 tab 三处身份 + body 接线 + 头部开卡 + 两种降级」；§22.5 / §23 去掉 sketches 页与能力；§27 按新视图重写（选中元素编辑器 / 标注列表 / 清单三空态 / 画布装配：cwd → 项目、点卡片进页、记住上次页面、段切换、无 cwd 与未纳管） |
+
+### 10.2 验证
+
+- `pnpm check` 全绿：host 探针、client 探针、产物 `lib/client.js` 与源码一致、文档闸门、台账全覆盖、台账检索基线（**条数以脚本输出为准**）。
+- 两份设计稿（`.vibe-studio/sketch/rightbar-ui.html` 窄态 / `rightbar-ui--wide.html` 宽态）按 `ui-html/v1` 校验：`uiPageProblemList` 为空、`data-vs-id` 全页唯一。
+- **实机 8 步待用户执行**（需重启该 profile 的 GUI）：见 §8。
+
+### 10.3 与提案的偏差
+
+1. 存储目录保持 `.vibe-studio/sketch/`（未改成 `.vibe-studio/ui/`）——与旧 `ui-sketch/v3` JSON 靠扩展名共存，也不扩大 INV-5 的路径口径。
+2. 顶栏手选项目**不做持久化**：只在当前 tab 挂载期内有效，重挂回到会话 `cwd`（避免第二份「当前项目」事实）。
+3. 未注册 `sidebar.right.pane.tab.title`：chip 用开卡时捕获的「UI/UX」，活标题（当前页面名）留作后续。
+4. guide 卡不给图标（宿主画占位方块）；要与宿主视觉完全一致需把 `@deepseek-ai/dsh-client-ui-primitives` 加进 `dsh.client.inject`，v1 未做。
+5. 宽栏下「元素」分段隐藏（左列常驻树）；`data-segment='tree'` 时宽栏右列默认显示「标注」。
+
+### 10.4 遗留
+
+- 实机验收：右栏 iframe 同源读 DOM、`commandTarget` 在会话头部按钮上的返回值、560px 断点在真实右栏宽度下的观感、跨文档拖放。
+- agent 侧不主动开卡（host → client 主动开 tab 未做）。

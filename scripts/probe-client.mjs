@@ -240,6 +240,14 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
   assert.equal(action.component, internals.UiCanvasHeaderAction)
   ok('右栏 tab：类型（id/kind/guide/keepMounted）+ body（key=id）+ 会话头部入口三处身份同值')
 
+  // body 座位的接线：sessionId 原样透传，宿主服务与组合根注入的项目读面随闭包进画布。
+  const seatVNode = internals.UiCanvasSeat({ sessionId: 's1', useTabInfo: () => ({}) })
+  assert.equal(seatVNode.type, internals.UiCanvas)
+  assert.equal(seatVNode.props.sessionId, 's1', '会话 id 必须透传给画布（项目绑定的唯一来源）')
+  assert.equal(seatVNode.props.sessions, serviceScope.sessions, 'sessions 服务透传')
+  assert.equal(typeof seatVNode.props.fetchProjects, 'function', '项目读面由组合根注入（能力之间零 import）')
+  ok('body 座位接线：sessionId / sessions / fetchProjects 透传给画布')
+
   // 会话头部按钮：从自身 DOM 位置反推 target 再开卡（不需要额外知道 sessionId）。
   const actionNodes = flatten(internals.UiCanvasHeaderAction({}))
   const openButton = actionNodes.find((node) => node.props?.['data-vibe-ui-open'] !== undefined)
