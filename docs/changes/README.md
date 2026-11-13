@@ -21,7 +21,8 @@
 ## 当前档位
 
 - 当前版本 **v0.43.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **唯一活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）、
+  [0055](0055-html-ui-canvas.md)（`draft`，路径 A 已选，待实施批准）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -86,6 +87,7 @@
 | [0052](0052-archive-split.md) | 档案外移：版本历史 → `docs/changelog.md`、决策表 → `docs/decisions.md`（`R-56`） | **done**（v0.41.0） |
 | [0053](0053-sketches-view-split.md) | `sketches` 的 View 按职责拆分（结构迁移批次 3，`R-57`） | **done**（v0.42.0） |
 | [0054](0054-dsh-template-docs-and-check.md) | 新建 dsh 插件项目：文档骨架 + 真闸门（`R-58`） | **done**（v0.42.2） |
+| [0055](0055-html-ui-canvas.md) | 界面示意图反转：HTML 真源 + 元素树标注（`R-59`） | **draft**（路径 A 已选，待实施批准） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
