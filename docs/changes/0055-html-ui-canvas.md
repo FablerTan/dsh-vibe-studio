@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-13
-approved:
+approved: 2026-11-13     # 用户「批准 0055 开始实现」→ 路径 A
 scope: src/host/capabilities/sketches, src/client/capabilities/sketches, src/assets/skills, .agents/skills, scripts, docs
 requires: R-59
 issue: 界面示意图的私有原语 DSL 保真度低于真实前端；反转为「AI 写单文件 HTML → 插件直出 + 元素树 → 用户写提示词 / 拖入占位 → AI 按旁注改 HTML」
@@ -17,7 +17,7 @@ issue: 界面示意图的私有原语 DSL 保真度低于真实前端；反转�
 > 简单的组件库，拖动到页面或者元素树上插入，表明这个位置需要添加内容。当前这个工具绘制的和实际开发的区别太大了。」
 >
 > 同日选路：**路径 A（HTML 真源 + 旁注）**；旧 `ui-sketch/v3` 的 `.vibe-studio/sketch/*.json` **不读不删**。
-> 本提案只落文档，**尚未动 `src/`**；实施需用户批准。
+> 同日批准实施并在 v0.44.0 落地（实现记录见 §10）。
 
 ## 1. 背景与问题
 
@@ -321,4 +321,26 @@ AI 读 sketch/<kebab>.html + <kebab>.annotations.json
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+**实施（2026-11-13，v0.44.0）**
+
+- **host**：`model/sketch.js` 整体重写（页面 HTML 只读 + 旁注原子写 / 两个 digest / 上限 / 符号链接拒绝 / 坏旁注降级）；
+  `controller/{handlers,operations}.js` 换成 list / item / saveAnnotations；路由仍是 3 条 exact，写面变成
+  `POST /sketches/operations/annotations/save`；错误码用 `SKETCH_ERROR_STATUS` 自述（D42）。
+- **client**：删除原契约 / 投影 / 历史 / 编辑 / 差异 / 画布 / 检查器 / 面板 / 帮助（约 6.7k 行），新增
+  `model/ui-html.js`（规范 / 预览加固 / 元素树 / 旁注模型）、`model/text-diff.js`、`model/ui-api.js`、
+  `viewmodel/use-ui-panel.js`（页面会话 + pending 检查更新）、`view/{ui-panel,ui-preview,ui-tree,ui-inspector,ui-palette}.js`。
+  iframe 用 `srcdoc` + `sandbox="allow-same-origin"`（不给 `allow-scripts`）+ 最严 CSP，高亮 / 占位只改运行时 DOM。
+- **内容资产**：`project-sketch` → `project-ui`（catalog + 模板适用 + `.agents/` 逐字节副本）；旧技能目录移除。
+- **探针**：host §19 与 client §27 按新数据面重写；新增两个 digest 的 409、坏旁注 / 坏 HTML 降级、悬空、树投影、
+  预览加固、面板两态与装配断言。
+- **文档**：README / roadmap / mainline（INV-5 例外收窄）/ decisions（D46）/ structure / sketches.md /
+  changes 索引 / changelog / 台账同变更更新。
+
+**验证**：`pnpm check` 全绿（host 166 / client 205 条断言，条数以脚本输出为准）；`build-modules --check` 全覆盖。
+
+**偏差**：页面目录沿用 `.vibe-studio/sketch/`（提案 §4.1 原写 `.vibe-studio/ui/`）——旧 JSON 与新 HTML 按扩展名
+区分、互不干扰，且 INV-5 例外的路径范围不必扩；侧栏选中器用原生 `<select>`（原自定义两级下拉退役），
+交互等价、代码量更小。
+
+**遗留（二期候选）**：交互预览（允许脚本的 opaque iframe，无 DOM 标注）、面板内直接插真实结构、
+多页导航图（`data-vs-nav` 目前只作为 AI 语义提示）、跨文档拖放的真机兼容性抽查。

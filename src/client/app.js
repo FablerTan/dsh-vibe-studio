@@ -275,7 +275,7 @@ function TasksPanel() {
  * 第三对座位的 main 面板，壳内只有「清单 ↔ 编辑器」两态。
  *
  * 只做接线：项目清单复用 `useDashboard()`（只读 GET /projects，能力之间零 import），
- * 项目选中 / 记忆复用 sketches 能力的 `useSketchPanelSelection`，编辑会话复用 `useSketchEditor`；
+ * 项目选中 / 记忆复用 sketches 能力的 `useSketchPanelSelection`，页面 / 旁注会话复用 `useUiPanel`；
  * 真正的读写仍由 sketches 能力的 ViewModel / HTTP 承担。
  */
 function SketchesPanel() {
@@ -283,11 +283,11 @@ function SketchesPanel() {
   const data = dashboard.state.data
   const projects = data === null || data.projects === undefined ? [] : data.projects
   const panel = useSketchPanelSelection(projects)
-  const editor = useSketchEditor({ projectPath: panel.projectPath })
-  useSketchPanelAutoOpen(panel.projectPath, editor)
+  const sketchesUi = useUiPanel({ projectPath: panel.projectPath })
+  useSketchPanelAutoOpen(panel.projectPath, sketchesUi)
 
   const pageProps = {
-    sketches: editor,
+    sketchesUi,
     sketchesProjectName: sketchProjectNameOf(projects, panel.projectPath),
     projectPath: panel.projectPath,
     projects,

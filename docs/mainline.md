@@ -10,7 +10,7 @@
 
 ## 1. 当前状态与目标
 
-**当前状态**：v1 三项闭环（主页看板 / 创建 / 纳管）与项目工作台、任务看板、界面示意图三个模式级入口均已落地；
+**当前状态**：v1 三项闭环（主页看板 / 创建 / 纳管）与项目工作台、任务看板、UI/UX（界面页面）三个模式级入口均已落地；
 工程形态是 host / client 双半身、按能力纵切（`kernel` + `capabilities/{projects,tasks,sketches}`，
 见 [structure.md](structure.md)）。**逐版本变化见 [README 版本历史](../README.md#版本历史)，
 需求状态见 [roadmap.md](roadmap.md)（已完成的老需求在 [roadmap-archive.md](roadmap-archive.md)）**——
@@ -69,9 +69,9 @@ host 只用 `node:` 内置模块；`lib/` 必须自包含；确需新增依赖�
 `ctx.subprocess` 终止），已写入的文件逐行列进日志交给用户处理。
 **覆盖同名文件同样是写盘**：默认零覆盖不变，只有用户在预览里逐项勾选、再点确认后才覆盖（R-31 / D35）。
 **R-34 例外（2026-11-06，D39）**：用户在工作台设置页点「保存」时，插件可写项目内 `.vibe-studio/mcp.json`
-（MCP 白名单，schema 1）；**R-37 例外（2026-11-10，D40）**：用户在示意图编辑器点「保存」时，插件可写
-项目内 `.vibe-studio/sketch/<kebab>.json`（ui-sketch 文档）。两处都**只**在用户显式点击保存时写；
-其余项目内文件（含 `status.json` / `modules.json`）仍只读（D30 / D34）。
+（MCP 白名单，schema 1）；**R-59 例外（2026-11-13，D46，收窄自 R-37 / D40）**：用户在 UI/UX 面板点「保存」时，
+插件可写项目内 `.vibe-studio/sketch/<kebab>.annotations.json`（旁注：提示词 / 占位）；页面真源
+`<kebab>.html` **永不写**。两处都**只**在用户显式点击保存时写；其余项目内文件（含 `status.json` / `modules.json`）仍只读（D30 / D34）。
 
 **INV-5 例外（2026-11-05，R-26 / [提案 0020](changes/0020-task-auto-dispatch.md)）：任务看板的自动派单与自动复核回流。**
 「就绪」列即派单队列：用户把任务拖进该列、或在「插件」页开启自动派单，即视为对**插件自有任务库**

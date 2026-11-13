@@ -7,6 +7,13 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.44.0**（2026-11-13）：**界面示意图反转：HTML 真源 + 元素树标注（`R-59` / [提案 0055](changes/0055-html-ui-canvas.md)）**——`sketches` 数据形态整体替换，旧 `ui-sketch/v3` JSON 不读不删。
+  ①真源 = `.vibe-studio/sketch/<kebab>.html`（`ui-html/v1`：单文件 / 内联样式 / `data-vs-id` / 不执行脚本）；插件只读，用只读 iframe（`sandbox="allow-same-origin"` + 最严 CSP）直出真实渲染，并把 `contentDocument` 投影成元素树。
+  ②写面收窄：用户点保存只写 `<kebab>.annotations.json`（`ui-html-annotations/v1`：提示词 / 占位 / 状态），两个 baseDigest 分别挡页面与旁注并发修改；页面 HTML 永不写。
+  ③面板：清单 ↔ 单页三栏（元素树 / iframe / 检查器 + 8 个占位模板），「检查更新」给行级差异、悬空标注显式提示；旧画布 / 契约 / 投影 / 历史 / 差异 / 帮助模块整体退役（约 6.7k 行）。
+  ④内容资产：`project-sketch` → `project-ui`（讲 `ui-html/v1` 与旁注协作回路）；host / client 探针按新数据面重写。
+  ⑤决策 D46；INV-5 例外从「写整份 ui-sketch 文档」收窄为「只写旁注文件」。**装配面与运行逻辑都变了：需要用户重启该 profile 的 GUI。**
+
 - **v0.43.0**（2026-11-12）：**开发循环四件套通用化并随 `dsh-plugin` 模板分发（内容资产；用户点名）**——只改内容资产 + 文档 + 探针，运行逻辑零改动、无需重启。
   ①四个技能去掉本项目特指内容：`vibe-studio-plan` / `modules` / `ship` / `docs` 不再硬链 `docs/mainline.md` / `decisions.md` / `changelog.md` / `scripts/probe-*.mjs`，也不再写死 `D38` / `INV-9` / 本插件字段；改为「项目若有更具体规则，以项目文件为准」+ 通用步骤与判断点。
   ②进入技能目录：`src/assets/skills/` 新增四目录并登记 `catalog.json`（仅挂 `dsh-plugin`），本仓 `.agents/skills/` 逐字节同步；`dsh-plugin` 模板 AGENTS / README 把四件套标为推荐组合。
@@ -100,9 +107,9 @@
   `layout.size = lg` + `layout.fill = both`，画布上却只有固定宽度、没有横向铺满。
   ①根因：`size` 的投影只写 `width`（固定宽度），而「交叉轴占满」靠 `align-self: stretch`；父容器是纵向排列时
   交叉轴就是横向，已有 `width` 的元素不会被 stretch 拉长——于是 `fill=both` 的「两个方向」实际只生效了纵向。
-  ②修法（[projection.js](../src/client/capabilities/sketches/model/projection.js)）：元素在纵向父容器里 `fill: cross / both`
+  ②修法（`model/projection.js`，v0.44.0 已退役）：元素在纵向父容器里 `fill: cross / both`
   时不再写 `size` 的 `width`，宽度交给 stretch；横向父容器里交叉轴是纵向，`size` 仍是主轴基准宽度，行为不变。
-  ③配套（[sketch-inspector.js](../src/client/capabilities/sketches/view/sketch-inspector.js)）：同一冲突组合下 size 下拉
+  ③配套（`view/sketch-inspector.js`，v0.44.0 已退役）：同一冲突组合下 size 下拉
   灰掉并提示「宽度交给 fill，固定宽度档位不再生效」，避免再对着两个属性猜。
   ④契约 / 文档格式 / host 零改动（同一份 JSON 在旧编辑器里只是不撑满，不会报错）；client 探针补投影优先级 4 条
   与检查器降级断言；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（client 产物变化）。

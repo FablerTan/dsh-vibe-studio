@@ -7,6 +7,8 @@
 > 单能力面板不渲染壳内导航（[提案 0021](changes/0021-task-panel-sidebar.md)）。
 > **v0.37.0（R-51）**：界面示意图（`sketches`）由工作台二级页升为左栏独立入口「UI/UX」（第三对座位，`panel: 'vibe-studio-ux'`），
 > 按 D38 模式级判据落位；组件零重写，只改 `panel` 字段 + 装配层新增面板（[提案 0046](changes/0046-sketch-panel-seat.md)）。
+> **v0.44.0（R-59）**：`sketches` 的数据形态换成 HTML 真源 + 旁注（[提案 0055](changes/0055-html-ui-canvas.md)），
+> 能力边界与入口不变；拆分阈值与内核契约口径亦不变。
 > **v0.19.0（R-28）**：projects 能力把「详情页」升级为**项目工作台**（页内 概览 / 待办 / 差异 三 tab），
 > **不新增能力、不新增面板、不新增路由**：状态库（`.vibe-studio/status.json`，AI 维护、插件只读）与待办聚合
 > 落在 projects 的 model 层，任务读面经组合根注入（[提案 0022](changes/0022-project-workspace.md)，见 decisions.md D30）。

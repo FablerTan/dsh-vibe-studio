@@ -1,0 +1,352 @@
+/**
+ * dsh-vibe-studio — sketches 能力 ViewModel：页面 + 旁注会话（client，R-59 / 提案 0055）
+ *
+ * 状态机：清单（idle / loading / ready / error）→ 单页（ready / error）→ 旁注草稿（dirty / saved）。
+ * 写盘只有一条路：用户点「保存」→ `saveUiAnnotations`（只写旁注文件；HTML 永不写）。
+ *
+ * 并发协议（两个 digest）：
+ *  - 页面被 AI / 外部改过：打开时记 `page.digest`；保存时带上，host 不一致 → 409 SKETCH_STALE；
+ *  - 旁注被别的窗口改过：打开时记 `annotationsDigest`；保存时带上，host 不一致 → 409 SKETCH_ANNOTATIONS_STALE。
+ * 「检查更新」只把新版本放进 `pending`，不自动覆盖本地草稿；用户点「重新载入」才应用。
+ *
+ * 本文件不碰真实 DOM：元素树由 View 的 iframe 解析后经 `onTreeBuilt` 回传（探针跑纯函数）。
+ */
+
+/**
+ * @param {{ projectPath?: string, fetchImpl?: Function }} [input]
+ */
+function useUiPanel(input) {
+  const settings = uiIsObject(input) ? input : {}
+  const projectPath = uiAsString(settings.projectPath)
+  const fetchImpl = settings.fetchImpl
+
+  const [list, setList] = useState(() => ({ status: 'idle', pages: [], error: null }))
+  const [listToken, setListToken] = useState(0)
+  const [pageId, setPageId] = useState('')
+  const [item, setItem] = useState(null)
+  const [annotations, setAnnotations] = useState(() => uiEmptyAnnotations('', ''))
+  const [dirty, setDirty] = useState(false)
+  const [selection, setSelection] = useState('')
+  const [tree, setTree] = useState(null)
+  const [message, setMessage] = useState(null)
+  const [pending, setPending] = useState(null)
+  const [diff, setDiff] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const savedAnnotationsDigestRef = useRef('')
+  const projectPathRef = useRef(projectPath)
+
+  // 0) 切项目：先关掉当前页面，避免拿旧页面 id 去新项目里读（清单由下面的 effect 重读）。
+  useEffect(() => {
+    if (projectPathRef.current === projectPath) return
+    projectPathRef.current = projectPath
+    setPageId('')
+    setMessage(null)
+    setPending(null)
+    setDiff(null)
+  }, [projectPath])
+
+  // 1) 项目变化 / 手动刷新 → 重读清单（读面零写入）。
+  useEffect(() => {
+    if (projectPath === '') {
+      setList({ status: 'ready', pages: [], error: null })
+      return undefined
+    }
+    let alive = true
+    setList((previous) => ({ status: 'loading', pages: previous.pages, error: null }))
+    fetchUiPageList({ projectPath, fetchImpl })
+      .then((value) => {
+        if (!alive) return
+        setList({ status: 'ready', pages: value.pages, error: null })
+      })
+      .catch((error) => {
+        if (!alive) return
+        setList({ status: 'error', pages: [], error: { code: uiAsString(error?.code), message: errorMessageOf(error, '读取页面清单失败') } })
+      })
+    return () => {
+      alive = false
+    }
+  }, [projectPath, listToken])
+
+  // 2) 换页面 → 读单页（HTML + 旁注 + digest）；读取期间保留旧页面直到新页面到达，避免闪烁。
+  useEffect(() => {
+    if (projectPath === '' || pageId === '') {
+      setItem(null)
+      setAnnotations(uiEmptyAnnotations('', ''))
+      setDirty(false)
+      setSelection('')
+      setTree(null)
+      setPending(null)
+      setDiff(null)
+      return undefined
+    }
+    let alive = true
+    setItem((previous) => ({ status: 'loading', id: pageId, page: previous?.page ?? null }))
+    fetchUiPageItem({ projectPath, id: pageId, fetchImpl })
+      .then((value) => {
+        if (!alive) return
+        setItem({ status: 'ready', ...value })
+        setAnnotations(uiNormalizeAnnotations(value.annotations, value.page.id, value.page.digest))
+        savedAnnotationsDigestRef.current = value.annotationsDigest
+        setDirty(false)
+        setSelection('')
+        setTree(null)
+        setPending(null)
+        setDiff(null)
+      })
+      .catch((error) => {
+        if (!alive) return
+        setItem({ status: 'error', id: pageId, error: { code: uiAsString(error?.code), message: errorMessageOf(error, '读取页面失败') } })
+      })
+    return () => {
+      alive = false
+    }
+  }, [projectPath, pageId])
+
+  /** 重读清单（AI 刚写的新页面立刻可见）。 */
+  const reloadList = useCallback(() => {
+    setListToken((token) => token + 1)
+  }, [])
+
+  /** 打开一页。 */
+  const openPage = useCallback((id) => {
+    setPageId(uiAsString(id))
+    setMessage(null)
+  }, [])
+
+  /** 回清单。 */
+  const closePage = useCallback(() => {
+    setPageId('')
+    setMessage(null)
+    setListToken((token) => token + 1)
+  }, [])
+
+  /** 重新载入当前页（丢弃本地旁注草稿，按磁盘版本重读）。 */
+  const reloadPage = useCallback(() => {
+    if (pageId === '') return
+    setListToken((token) => token + 1)
+    setItem((previous) => ({ status: 'loading', id: pageId, page: previous?.page ?? null }))
+    fetchUiPageItem({ projectPath, id: pageId, fetchImpl })
+      .then((value) => {
+        setItem({ status: 'ready', ...value })
+        setAnnotations(uiNormalizeAnnotations(value.annotations, value.page.id, value.page.digest))
+        savedAnnotationsDigestRef.current = value.annotationsDigest
+        setDirty(false)
+        setSelection('')
+        setTree(null)
+        setPending(null)
+        setDiff(null)
+        setMessage({ tone: 'ok', text: '已重新载入磁盘版本。' })
+      })
+      .catch((error) => {
+        setItem({ status: 'error', id: pageId, error: { code: uiAsString(error?.code), message: errorMessageOf(error, '读取页面失败') } })
+      })
+  }, [projectPath, pageId])
+
+  /** 选中元素（data-vs-id）；空串 = 取消选中。 */
+  const selectElement = useCallback((vsId) => {
+    setSelection(uiAsString(vsId))
+  }, [])
+
+  /** iframe 解析出的元素树（含真实 DOM 引用，高亮 / 占位用它）。 */
+  const onTreeBuilt = useCallback((rows, ids) => {
+    setTree({ rows, ids })
+  }, [])
+
+  /** 选中元素当前的提示词（没写过 = 空串）。 */
+  const promptOfSelection = uiAsString(
+    (Array.isArray(annotations.items) ? annotations.items : [])
+      .find((entry) => entry.kind === UI_KIND_PROMPT && entry.target === selection)?.prompt,
+  )
+
+  /** 写 / 清空选中元素的提示词（空串 = 删除这条提示词）。 */
+  const setPrompt = useCallback((text) => {
+    if (!isUiKebab(selection)) return
+    setAnnotations((previous) => ({
+      ...previous,
+      items: uiUpsertPrompt(previous.items, selection, text, new Date().toISOString()),
+    }))
+    setDirty(true)
+    setMessage(null)
+  }, [selection])
+
+  /** 插入占位旁注（组件库拖放 / 点击）。 */
+  const insertComponent = useCallback((componentId, position) => {
+    const component = uiAsString(componentId)
+    if (component === '') return
+    const parent = uiAsString(position?.parent) || 'body'
+    const requested = Number.isInteger(position?.index) ? position.index : 0
+    const normalized = tree === null
+      ? { parent, index: requested }
+      : uiInsertPositionOf(tree.rows, parent, requested)
+    const input = {
+      parent: normalized.parent,
+      index: normalized.index,
+      component,
+      prompt: uiComponentPromptOf(component),
+    }
+    setAnnotations((previous) => ({ ...previous, items: uiAddInsert(previous.items, input, new Date().toISOString()) }))
+    setDirty(true)
+    setMessage({ tone: 'ok', text: '已插入占位「' + uiComponentLabelOf(component) + '」：保存后 AI 会按它补真实结构。' })
+  }, [tree])
+
+  const markDone = useCallback((id) => {
+    setAnnotations((previous) => ({ ...previous, items: uiSetStatus(previous.items, id, UI_STATUS_DONE) }))
+    setDirty(true)
+  }, [])
+
+  const reopenItem = useCallback((id) => {
+    setAnnotations((previous) => ({ ...previous, items: uiSetStatus(previous.items, id, UI_STATUS_OPEN) }))
+    setDirty(true)
+  }, [])
+
+  const removeItem = useCallback((id) => {
+    setAnnotations((previous) => ({ ...previous, items: uiRemoveItem(previous.items, id) }))
+    setDirty(true)
+  }, [])
+
+  const setItemPrompt = useCallback((id, text) => {
+    setAnnotations((previous) => ({ ...previous, items: uiSetPrompt(previous.items, id, text) }))
+    setDirty(true)
+  }, [])
+
+  const clearMessage = useCallback(() => setMessage(null), [])
+
+  /** 保存旁注（唯一写盘点）。 */
+  const save = useCallback(() => {
+    const current = item
+    if (current === null || current.status !== 'ready' || saving) return Promise.resolve(false)
+    if (!dirty) {
+      setMessage({ tone: 'ok', text: '没有需要保存的改动。' })
+      return Promise.resolve(false)
+    }
+    setSaving(true)
+    const document = {
+      format: UI_ANNOTATIONS_FORMAT,
+      page: current.page.id,
+      baseHtmlDigest: current.page.digest,
+      updatedAt: '',
+      items: annotations.items,
+    }
+    return saveUiAnnotations({
+      projectPath,
+      id: current.page.id,
+      annotations: document,
+      baseHtmlDigest: current.page.digest,
+      baseAnnotationsDigest: savedAnnotationsDigestRef.current,
+      fetchImpl,
+    })
+      .then((value) => {
+        setSaving(false)
+        savedAnnotationsDigestRef.current = value.digest
+        setItem((previous) => (previous === null ? previous : { ...previous, annotationsDigest: value.digest, annotationsUpdatedAt: value.updatedAt }))
+        setDirty(false)
+        setMessage({ tone: 'ok', text: '旁注已保存（页面 HTML 未改动）。' })
+        setListToken((token) => token + 1)
+        return true
+      })
+      .catch((error) => {
+        setSaving(false)
+        const code = uiAsString(error?.code)
+        const hint = errorHintOf(error)
+        setMessage({ tone: 'error', text: errorMessageOf(error, '保存注解失败') + (hint === '' ? '' : ' · ' + hint) })
+        if (code === 'SKETCH_STALE' || code === 'SKETCH_ANNOTATIONS_STALE') setDirty(true)
+        return false
+      })
+  }, [annotations.items, dirty, fetchImpl, item, projectPath, saving])
+
+  /** 检查更新：读磁盘版本，变了就放进 pending 让用户看差异 / 重新载入（不自动覆盖草稿）。 */
+  const checkUpdates = useCallback(() => {
+    const current = item
+    if (current === null || current.status !== 'ready') return Promise.resolve(false)
+    return fetchUiPageItem({ projectPath, id: current.page.id, fetchImpl })
+      .then((value) => {
+        if (value.page.digest === current.page.digest) {
+          setMessage({ tone: 'ok', text: '页面没有变化。' })
+          return false
+        }
+        const rows = uiDiffText(current.page.html, value.page.html)
+        setPending(value)
+        setDiff({ rows, summary: uiDiffSummaryOf(rows) })
+        setMessage({ tone: 'ok', text: '页面已被更新：看差异后点「重新载入」应用（本地草稿不会被覆盖）。' })
+        return true
+      })
+      .catch((error) => {
+        setMessage({ tone: 'error', text: errorMessageOf(error, '检查更新失败') })
+        return false
+      })
+  }, [fetchImpl, item, projectPath])
+
+  /** 应用 pending 版本（丢弃本地旁注草稿；这是用户显式动作）。 */
+  const applyPending = useCallback(() => {
+    if (pending === null) return
+    setItem({ status: 'ready', ...pending })
+    setAnnotations(uiNormalizeAnnotations(pending.annotations, pending.page.id, pending.page.digest))
+    savedAnnotationsDigestRef.current = pending.annotationsDigest
+    setDirty(false)
+    setSelection('')
+    setTree(null)
+    setPending(null)
+    setDiff(null)
+    setMessage({ tone: 'ok', text: '已应用磁盘上的新版本。' })
+  }, [pending])
+
+  const dismissDiff = useCallback(() => setDiff(null), [])
+
+  const html = item !== null && item.status === 'ready' ? item.page.html : ''
+  const pageDigest = item !== null && item.status === 'ready' ? item.page.digest : ''
+  const idsOfPage = useMemo(() => uiElementIdsOf(html), [html])
+  const problems = useMemo(() => uiPageProblemList(html), [html])
+  const dangling = useMemo(() => uiDanglingItems(annotations.items, idsOfPage), [annotations.items, idsOfPage])
+  const counts = useMemo(() => uiAnnotationCountsOf(annotations.items), [annotations.items])
+  const selectedRow = useMemo(() => (tree === null ? null : uiRowOfVsId(tree.rows, selection)), [selection, tree])
+  const selectedAnnotation = useMemo(
+    () => (Array.isArray(annotations.items) ? annotations.items : []).find(
+      (entry) => entry.kind === UI_KIND_PROMPT && entry.target === selection,
+    ) ?? null,
+    [annotations.items, selection],
+  )
+
+  return {
+    projectPath,
+    list,
+    listToken,
+    pageId,
+    item,
+    html,
+    pageIdOfPage: item !== null && item.status === 'ready' ? item.page.id : '',
+    pageTitle: item !== null && item.status === 'ready' && item.page.title !== '' ? item.page.title : pageId,
+    pageDigest,
+    annotations,
+    items: annotations.items,
+    counts,
+    dirty,
+    saving,
+    selection,
+    selectedRow,
+    selectedAnnotation,
+    promptOfSelection,
+    tree,
+    problems,
+    dangling,
+    message,
+    pending,
+    diff,
+    reloadList,
+    openPage,
+    closePage,
+    reloadPage,
+    selectElement,
+    onTreeBuilt,
+    setPrompt,
+    setItemPrompt,
+    insertComponent,
+    markDone,
+    reopenItem,
+    removeItem,
+    clearMessage,
+    save,
+    checkUpdates,
+    applyPending,
+    dismissDiff,
+  }
+}

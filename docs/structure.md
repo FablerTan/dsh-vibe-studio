@@ -21,27 +21,27 @@ dsh-vibe-studio/
 ├── package.json          # 包元数据；main / exports 指向 src/（接构建后改指 lib/）
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── vibe-studio.json      # 项目锚点：本仓自己也被插件管理（演示项目，v0.23.2 起）
-├── .vibe-studio/         # 项目内数据：status.json（AI 判断，只读）+ modules.json（功能台账，派生，只读）+ mcp.json（MCP 分配，v0.26.0 起可写）+ sketch/<kebab>.json（界面示意图，v0.29.0 起可写，D40）
+├── .vibe-studio/         # 项目内数据：status.json（AI 判断，只读）+ modules.json（功能台账，派生，只读）+ mcp.json（MCP 分配，v0.26.0 起可写）+ sketch/<kebab>.html（页面真源，只读）+ sketch/<kebab>.annotations.json（旁注，v0.44.0 起可写，D46）
 ├── src/                  # 手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx) + Config（projectParent / autoDispatch / maxRunningSessions，D21 / D28）
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
 │   │   ├── templates/    # 项目模板：<template-id>/（占位符变量 + template.json 元数据，由引擎渲染）
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
 │   │   │   └── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
-│   │   └── skills/       # v0.9.0 已落地：可复制技能包 <skill-id>/ + catalog.json（按模板落点复制）；v0.30.0 起含 project-sketch（界面示意图技能：SKILL.md + references/format.md）；v0.38.0 起含 project-diagnose（只读诊断技能：SKILL.md + references/checks.md + report-template.md + scripts/diagnose.mjs）
+│   │   └── skills/       # v0.9.0 已落地：可复制技能包 <skill-id>/ + catalog.json（按模板落点复制）；v0.44.0 起含 project-ui（界面页面技能：ui-html/v1 + 旁注协作；SKILL.md + references/format.md）；v0.38.0 起含 project-diagnose（只读诊断技能：SKILL.md + references/checks.md + report-template.md + scripts/diagnose.mjs）
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
 │   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover · agent-mcp（v0.26.0））+ model（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git · status · todos · modules · mcp（v0.26.0））
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker）+ model（task · task-brief · task-store · activity）
-│   │       └── sketches/ # 界面示意图能力（v0.29.0 / R-37）：index.js（3 条 canonical 路由）+ controller（handlers · operations）+ model（sketch：`.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝；host 只存不解释文档语义）
+│   │       └── sketches/ # 界面页面能力（v0.29.0 / R-37；v0.44.0 / R-59 起 HTML 真源）：index.js（3 条 canonical 路由 + SKETCH_ERROR_STATUS）+ controller（handlers · operations）+ model（sketch：页面 HTML 只读 + 旁注原子写 / 两个 digest / 上限 / 符号链接拒绝；host 只存不解释语义）
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.18.0 起工作台 / 任务双面板；由 scripts/build-client.mjs 拼装）
 │       ├── kernel/       # 插件身份常量（PANEL_KEY / ROUTE_BASE / 配置命名空间）· api（信封 / 请求 / 通用错误提示 + 能力自述提示表，v0.39.0）· pages（页面注册表）
 │       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（含 v0.26.0 mcp 归一化）· viewmodel（含 v0.26.0 use-project-mcp）· view（含 v0.26.0 mcp-section）· pages（四页注册进 kernel）
 │       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选 / 派单条）· pages（注册任务页）
-│       │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级独立入口）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话：切换确认 / 未保存草稿缓存；use-sketch-panel：面板记忆 / 自动打开）· view（v0.42.0 起按职责拆：sketch-canvas{,-context,-faces,-screens,-drag} / sketch-inspector{,-fields,-element,-screen} / sketch-panel{,-catalog,-topbar,-chrome} / theme + theme/{shell,editor,canvas,slots,controls} / 调色板 / 画面栏 / 帮助）· pages（注册 sketches 页 + 能力）
+│       │   └── sketches/ # 界面页面能力（v0.29.0；v0.37.0 起模式级；v0.44.0 起 HTML 真源）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP）· viewmodel（use-ui-panel 页面会话：草稿 / 选中 / 保存 / 检查更新；use-sketch-panel：面板记忆 / 自动打开）· view（ui-panel / ui-preview / ui-tree / ui-inspector / ui-palette / theme）· pages（注册 sketches 页 + 能力）
 │       └── app.js        # 组合根：三块面板的座位注册（main / sidebar.panellist：工作台 / 任务 / UI/UX）+ 面板外壳（PanelShell / StudioFrame）+ TasksPanel / SketchesPanel（v0.39.0 起项目记忆 / 自动打开已下沉到 sketches 能力）+ 页面注册表渲染 + 契约导出；`app-probe.js`（v0.39.0）= 探针导出面（测试面与装配分离）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
@@ -52,7 +52,7 @@ dsh-vibe-studio/
 │   ├── roadmap.md        # 需求账本（活文档）：当前阶段 / 最近六项已完成滚动窗口 / 未开工 / 非目标
 │   ├── roadmap-archive.md # 需求存档（历史快照）：已交付 R-<n> 一行一条，平时不必读
 │   ├── structure.md      # 本文件：目录布局与分层纪律的单一来源
-│   ├── sketches.md       # 界面示意图格式（ui-sketch/v3：原语 / 变体 / 语义标签 / 布局意图 / 动作）
+│   ├── sketches.md       # 界面页面格式（ui-html/v1 + ui-html-annotations/v1：规范 / 元素树 / 旁注 / 面板交互 / 错误码）
 │   ├── dev-loop-skills.md # 开发循环技能体系（4 个工作技能 + 台账 + 闸门清单）
 │   ├── capability-architecture.md # 多能力架构规划（纵切 / 内核契约 / 拆分阈值）
 │   ├── forge-integration.md # forge 套装接入调研（2026-11-06，调研稿）
@@ -62,7 +62,7 @@ dsh-vibe-studio/
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
 ├── .agents/skills/       # 项目技能：一技能一目录 + SKILL.md（v0.3.1 起；v0.43.0 起全部为内容资产副本）
 │   ├── vibe-studio-plan/ · modules/ · ship/ · docs/  # 开发循环四件套（通用步骤，随 dsh-plugin 模板分发）
-│   └── project-status/ · modules/ · sketch/ · diagnose/  # 内容资产技能的本仓副本（事实源 src/assets/skills/）
+│   └── project-status/ · modules/ · ui/ · diagnose/  # 内容资产技能的本仓副本（事实源 src/assets/skills/）
 ├── scripts/              # 自检 / 工具脚本
 │   ├── check-docs.mjs    # 文档闸门九件事：配对 / 索引 / 链接 / 版本 / 流水棘轮 / 提案状态 / 能力配对 / 计数 / 豁免留痕
 │   ├── build-modules.mjs # 功能台账校验：文件全覆盖 + entry / constraints / detail / full 完备性（--json 展开）
@@ -117,7 +117,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | `src/host/capabilities/`、`src/client/capabilities/` | 能力纵切模块 | 一个能力一个目录（`<id>/`）；能力之间零 import、只经 kernel；新增能力 = 新目录 + 注册描述符 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
 | `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`（活跃）与 `roadmap-archive.md`（已交付存档），提案状态只写 `changes/`；**活文档**（README / AGENTS / roadmap / changes 索引 / mainline / structure）受 `check-docs` 体量棘轮约束（只许持平或下降），**只追加档案**（`changelog.md` / `decisions.md` / `roadmap-archive.md`）不设预算 |
-| `.vibe-studio/` | 项目内数据（随项目进 git；`mcp.json` / `sketch/**` 两处可写，其余只读） | `status.json`（AI 判断，技能 `project-status`）+ `modules.json`（功能台账，技能 `project-modules`；**本仓这份由 `build-modules.mjs --emit-project` 派生**，事实源仍是 `docs/modules/index.json`）+ `mcp.json`（MCP 分配，D39 可写）+ `sketch/<kebab>.json`（界面示意图，D40 可写）；缺文件 = 未初始化，坏文件只给 `*Error`（v0.23.0 起） |
+| `.vibe-studio/` | 项目内数据（随项目进 git；`mcp.json` / `sketch/*.annotations.json` 两处可写，其余只读） | `status.json`（AI 判断，技能 `project-status`）+ `modules.json`（功能台账，技能 `project-modules`；**本仓这份由 `build-modules.mjs --emit-project` 派生**，事实源仍是 `docs/modules/index.json`）+ `mcp.json`（MCP 分配，D39 可写）+ `sketch/<kebab>.html`（页面真源，只读）+ `sketch/<kebab>.annotations.json`（旁注，D46 可写）；缺文件 = 未初始化，坏文件只给 `*Error` |
 | `vibe-studio.json` | 项目锚点（`schema: 1`：id / displayName / template / skills / git / createdAt） | 「被插件管理」的**唯一**判定依据（INV-10）；本仓这份是**演示用**，让工作台能打开自己（v0.23.2 起） |
 | `docs/modules/` | 功能台账与条目详解 | `index.json`（`schema: 1`）是**唯一语义源**，`owns` 覆盖由 `scripts/build-modules.mjs --check` 校验；`retrieval.json` 的用例由 `scripts/eval-modules.mjs` 跑分（hit@1 基线棘轮）；不落第二份生成物；详解只写"怎么用 / 红线"，规则链接回 mainline / 本文件 |
 | `.agents/skills/` | 内容资产技能的本仓副本（含开发循环四件套） | 一技能一目录 + `SKILL.md`（frontmatter 含 `name` / `description` / `whenToUse`）；技能只放工作约定，不承载实现；副本与 `src/assets/skills/` 逐字节一致；新增技能同步 AGENTS.md 目录地图与 README 结构 |
@@ -167,7 +167,9 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
    - v0.26.0 项目 MCP（[0034](changes/0034-mcp-management.md)）、v0.34.x / v0.36.0 示意图契约与画布（[0039](changes/0039-sketch-element-model.md) /
      [0042](changes/0042-merge-size-and-fill.md) / [0045](changes/0045-sketch-canvas-fit.md)）、v0.39.0 解耦（[0050](changes/0050-decoupling.md)）、
      v0.42.0 `sketches` 的 View 按职责拆段（[0053](changes/0053-sketches-view-split.md)：段文件在前、入口文件只做装配）、
-     v0.43.0 开发循环四件套通用化并迁入 `src/assets/skills/`（内容资产，仅挂 `dsh-plugin`；本仓 `.agents/skills/` 同步副本）。
+     v0.43.0 开发循环四件套通用化并迁入 `src/assets/skills/`（内容资产，仅挂 `dsh-plugin`；本仓 `.agents/skills/` 同步副本）、
+     v0.44.0 `sketches` 数据形态反转（[0055](changes/0055-html-ui-canvas.md)：HTML 真源 + 旁注，原契约 / 投影 / 画布 / 编辑器整体退役；
+     分层口径不变，仍是 constants · model · viewmodel · view · pages）。
    - **仍然生效的口径**：目录布局以 §2 为准（不再逐版本重述）；新页面 / 新能力的落层规则见 §3；产物边界见 §6。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。

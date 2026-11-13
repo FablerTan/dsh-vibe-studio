@@ -1,24 +1,24 @@
 /**
- * dsh-vibe-studio — sketches 能力的 operation 层（host Controller 层，R-37 / 提案 0037 A2）
+ * dsh-vibe-studio — sketches 能力的 operation 层（host Controller 层，R-59 / 提案 0055）
  *
  * 面板路由与将来的 `sketch_*` agent 工具**共用这一层**（INV-7）：入参形状、路径解析、
  * 错误码与结果信封只有一份；这里只做编排，存储语义全在 ../model/sketch.js。
  *
- * 每个 operation = `(input) => Promise<value>`，input 形状与 HTTP 层解耦：
- *   list  { projectPath }
- *   item  { projectPath, id }
- *   save  { projectPath, id, document, baseDigest }
+ * 每个 operation = `(input) => Promise<value>`：
+ *   list             { projectPath }
+ *   item             { projectPath, id }
+ *   saveAnnotations  { projectPath, id, annotations, baseHtmlDigest, baseAnnotationsDigest }
  *
  * 依赖注入：`projectRootOf(projectPath)` 负责 projectPath → 项目根（默认 = model 的
- * assertProjectRoot：绝对路径 / 存在 / 是目录）；探针或后续工具可替换它，能力内部不硬编码。
+ * assertProjectRoot）；探针或后续工具可替换它，能力内部不硬编码。
  */
 import { asRecord } from '../../../kernel/http.js'
 import {
+  assertPageId,
   assertProjectRoot,
-  assertSketchId,
-  listSketches,
-  readSketch,
-  saveSketch,
+  listPages,
+  readPage,
+  saveAnnotations as saveAnnotationsInStore,
 } from '../model/sketch.js'
 
 /**
@@ -28,37 +28,34 @@ export function createOperations(options) {
   const record = options !== null && typeof options === 'object' ? options : {}
   const projectRootOf = typeof record.projectRootOf === 'function' ? record.projectRootOf : assertProjectRoot
 
-  /**
-   * 草图清单（只读、零写入）。
-   * @param {{ projectPath?: unknown }} input
-   */
+  /** 页面清单（只读、零写入）。 */
   async function list(input) {
     const request = asRecord(input) ?? {}
     const projectRoot = await projectRootOf(request.projectPath)
-    return listSketches(projectRoot)
+    return listPages(projectRoot)
   }
 
-  /**
-   * 单条草图（只读、零写入）：坏 JSON 仍 200，返回 document=null + invalid。
-   * @param {{ projectPath?: unknown, id?: unknown }} input
-   */
+  /** 单页（只读、零写入）：坏旁注只给 annotationsError；坏 HTML 仍返回文本 + invalid。 */
   async function item(input) {
     const request = asRecord(input) ?? {}
     const projectRoot = await projectRootOf(request.projectPath)
-    const id = assertSketchId(request.id)
-    return readSketch(projectRoot, id)
+    const id = assertPageId(request.id)
+    return readPage(projectRoot, id)
   }
 
-  /**
-   * 保存（写面，仅用户点击保存后调用）。
-   * @param {{ projectPath?: unknown, id?: unknown, document?: unknown, baseDigest?: unknown }} input
-   */
-  async function save(input) {
+  /** 保存旁注（写面，仅用户点击保存后调用；`.html` 永不写）。 */
+  async function saveAnnotations(input) {
     const request = asRecord(input) ?? {}
     const projectRoot = await projectRootOf(request.projectPath)
-    const id = assertSketchId(request.id)
-    return saveSketch(projectRoot, id, request.document, request.baseDigest)
+    const id = assertPageId(request.id)
+    return saveAnnotationsInStore(
+      projectRoot,
+      id,
+      request.annotations,
+      request.baseHtmlDigest,
+      request.baseAnnotationsDigest,
+    )
   }
 
-  return { list, item, save }
+  return { list, item, saveAnnotations }
 }

@@ -39,7 +39,7 @@
       ]
     },
     {
-      "id": "project-sketch",
+      "id": "project-ui",
       "templates": [
         "dsh-plugin",
         "obsidian-plugin"

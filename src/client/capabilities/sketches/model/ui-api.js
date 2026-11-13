@@ -1,0 +1,132 @@
+/**
+ * dsh-vibe-studio — sketches 能力 Model：HTTP 适配（client，R-59 / 提案 0055）
+ *
+ * 只经 host 的 canonical 路由通信（INV-2）：client 不碰文件系统、不拼绝对路径。
+ * 走 kernel 的信封解析 `requestEnvelope`：成功 = { ok, value }，失败 = 带 code 的 StudioApiError。
+ * 本文件不碰 React / DOM。
+ *
+ * 路由：
+ *   GET  <base>/sketches?projectPath=…                          页面清单（只读、不返回 HTML 全文）
+ *   GET  <base>/sketches/item?projectPath&id=…                  单页 HTML + 旁注 + digest（只读）
+ *   POST <base>/sketches/operations/annotations/save            保存旁注（带两个 baseDigest）
+ */
+
+/** 拼某条 operation 的地址（相对 ROUTE_BASE；requestEnvelope 会经 apiUrl 补前缀）。 */
+function uiApiPath(operation) {
+  const suffix = UI_API_SUFFIX[operation] ?? ''
+  return '/' + SKETCHES_CAPABILITY_ID + suffix
+}
+
+/** 读清单的完整地址（projectPath 必填；空值时给一个必然失败的地址，由调用方先挡）。 */
+function uiListPath(projectPath) {
+  return uiApiPath('list') + '?projectPath=' + encodeURIComponent(uiAsString(projectPath))
+}
+
+/** 读单页的完整地址。 */
+function uiItemPath(projectPath, id) {
+  return uiApiPath('item') +
+    '?projectPath=' + encodeURIComponent(uiAsString(projectPath)) +
+    '&id=' + encodeURIComponent(uiAsString(id))
+}
+
+/** 归一化清单条目（坏字段回落空串 / 0，不抛）。 */
+function normalizeUiPageSummary(raw) {
+  if (!uiIsObject(raw)) return null
+  const id = uiAsString(raw.id).trim()
+  if (id === '') return null
+  const annotations = uiIsObject(raw.annotations) ? raw.annotations : {}
+  return {
+    id,
+    title: uiAsString(raw.title),
+    updatedAt: uiAsString(raw.updatedAt),
+    htmlDigest: uiAsString(raw.htmlDigest),
+    htmlBytes: Number.isInteger(raw.htmlBytes) ? raw.htmlBytes : 0,
+    invalid: raw.invalid === true,
+    annotations: {
+      count: Number.isInteger(annotations.count) ? annotations.count : 0,
+      open: Number.isInteger(annotations.open) ? annotations.open : 0,
+      digest: uiAsString(annotations.digest),
+    },
+  }
+}
+
+/** 归一化清单响应。 */
+function normalizeUiPageList(value) {
+  const record = uiIsObject(value) ? value : {}
+  const pages = []
+  for (const item of Array.isArray(record.pages) ? record.pages : []) {
+    const summary = normalizeUiPageSummary(item)
+    if (summary !== null) pages.push(summary)
+  }
+  return { pages }
+}
+
+/** 归一化单页响应（坏旁注给 annotationsError；坏 HTML 仍返回文本 + invalid）。 */
+function normalizeUiPageItem(value) {
+  const record = uiIsObject(value) ? value : {}
+  const page = uiIsObject(record.page) ? record.page : {}
+  const annotationsError = uiIsObject(record.annotationsError)
+    ? { code: uiAsString(record.annotationsError.code) || 'SKETCH_INVALID', message: uiAsString(record.annotationsError.message) || '旁注结构不合法。' }
+    : null
+  return {
+    page: {
+      id: uiAsString(page.id),
+      title: uiAsString(page.title),
+      html: uiAsString(page.html),
+      digest: uiAsString(page.digest),
+      updatedAt: uiAsString(page.updatedAt),
+      invalid: uiIsObject(page.invalid)
+        ? { code: uiAsString(page.invalid.code) || 'SKETCH_INVALID', message: uiAsString(page.invalid.message) || '页面结构不合法。' }
+        : null,
+    },
+    annotations: uiIsObject(record.annotations) ? record.annotations : null,
+    annotationsDigest: uiAsString(record.annotationsDigest),
+    annotationsUpdatedAt: uiAsString(record.annotationsUpdatedAt),
+    annotationsError,
+  }
+}
+
+/** 读清单（只读；缺目录时 host 返回空清单）。 */
+function fetchUiPageList(input) {
+  const settings = uiIsObject(input) ? input : {}
+  return requestEnvelope(uiListPath(settings.projectPath), {
+    method: 'GET',
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '读取页面清单失败',
+  }).then(normalizeUiPageList)
+}
+
+/** 读单页（只读）。 */
+function fetchUiPageItem(input) {
+  const settings = uiIsObject(input) ? input : {}
+  return requestEnvelope(uiItemPath(settings.projectPath, settings.id), {
+    method: 'GET',
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '读取页面失败',
+  }).then(normalizeUiPageItem)
+}
+
+/**
+ * 保存旁注（只有用户点「保存」才调用；INV-5 收窄例外只覆盖 `.vibe-studio/sketch/*.annotations.json`）。
+ * 两个 baseDigest：页面被 AI 改过 → 409 SKETCH_STALE；旁注被别的窗口改过 → 409 SKETCH_ANNOTATIONS_STALE。
+ */
+function saveUiAnnotations(input) {
+  const settings = uiIsObject(input) ? input : {}
+  return requestEnvelope(uiApiPath('saveAnnotations'), {
+    method: 'POST',
+    body: {
+      projectPath: uiAsString(settings.projectPath),
+      id: uiAsString(settings.id),
+      annotations: settings.annotations,
+      baseHtmlDigest: uiAsString(settings.baseHtmlDigest),
+      baseAnnotationsDigest: uiAsString(settings.baseAnnotationsDigest),
+    },
+    fetchImpl: settings.fetchImpl,
+    failureMessage: '保存注解失败',
+  }).then((value) => {
+    const record = uiIsObject(value) ? value : {}
+    return { id: uiAsString(record.id), digest: uiAsString(record.digest), updatedAt: uiAsString(record.updatedAt) }
+  })
+}

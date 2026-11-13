@@ -1,0 +1,160 @@
+/**
+ * dsh-vibe-studio — client View：检查器（R-59 / 提案 0055）
+ *
+ * 右栏两段：选中元素（信息 + 提示词）+ 本页标注（提示词 / 占位，可完成 / 重开 / 删除）。
+ * 只报告用户动作，数据与校验全在 ViewModel / Model。
+ */
+
+/** 旁注种类中文名。 */
+function uiKindLabelOf(kind) {
+  return kind === UI_KIND_INSERT ? '占位' : '提示词'
+}
+
+/** 提示词单行摘要（列表用；完整内容在输入框里）。 */
+function uiPromptBriefOf(prompt) {
+  const text = uiAsString(prompt).replace(/\s+/g, ' ').trim()
+  return text.length > 72 ? text.slice(0, 72) + '…' : text
+}
+
+/**
+ * @param {{ ui: Record<string, any> }} props
+ */
+function UiInspector(props) {
+  const source = props !== null && typeof props === 'object' ? props : {}
+  const ui = uiIsObject(source.ui) ? source.ui : null
+  if (ui === null) return null
+  const selection = uiAsString(ui.selection)
+  const row = ui.selectedRow
+  const items = Array.isArray(ui.items) ? ui.items : []
+  const danglingIds = new Set((Array.isArray(ui.dangling) ? ui.dangling : []).map((item) => item.id))
+
+  const selectedNode = selection === ''
+    ? h('p', { className: 'vibe-ui-hint', 'data-vibe-ui-no-selection': '' }, UI_TEXT.emptyPage)
+    : h('div', { className: 'vibe-ui-element', 'data-vibe-ui-selected': selection },
+      h('div', null, h('code', null, selection)),
+      row !== null && row !== undefined
+        ? h('div', { className: 'vibe-ui-element-meta' }, '<' + row.tag + '>' + (row.className === '' ? '' : ' .' + row.className))
+        : null,
+      h('textarea', {
+        className: 'vibe-ui-textarea',
+        'data-vibe-ui-prompt': '',
+        placeholder: '写提示词：这里要什么、改成什么、别动什么（Ctrl/⌘+Enter 保存）',
+        value: uiAsString(ui.promptOfSelection),
+        onInput: (event) => ui.setPrompt(event?.target?.value ?? ''),
+        onChange: (event) => ui.setPrompt(event?.target?.value ?? ''),
+        onKeyDown: (event) => {
+          if (event?.key === 'Enter' && (event.metaKey === true || event.ctrlKey === true)) {
+            if (typeof event.preventDefault === 'function') event.preventDefault()
+            ui.save()
+          }
+        },
+      }),
+      h('p', { className: 'vibe-ui-hint' }, '空着 = 删除这条提示词；保存后写在 .annotations.json，页面 HTML 不变。'),
+    )
+
+  const annotations = items.length === 0
+    ? h('p', { className: 'vibe-ui-hint', 'data-vibe-ui-no-annotations': '' }, '本页还没有标注：选中元素写提示词，或从下面组件库拖一个占位。')
+    : h('ul', { className: 'vibe-ui-annotations', 'data-vibe-ui-annotations': '' },
+      items.map((item) => h('li', {
+        key: item.id,
+        className: 'vibe-ui-annotation',
+        'data-vibe-ui-annotation': item.id,
+        'data-kind': item.kind,
+        'data-status': item.status,
+        'data-dangling': danglingIds.has(item.id) ? 'true' : 'false',
+      },
+      h('div', { className: 'vibe-ui-annotation-head' },
+        h(Badge, { tone: item.status === UI_STATUS_DONE ? 'ok' : 'muted' }, uiKindLabelOf(item.kind)),
+        h('code', null, item.kind === UI_KIND_INSERT ? '@' + item.parent : item.target),
+        danglingIds.has(item.id) ? h(Badge, { tone: 'warn' }, '悬空') : null,
+        item.status === UI_STATUS_DONE ? h(Badge, { tone: 'ok' }, '已完成') : null,
+      ),
+      item.kind === UI_KIND_INSERT
+        ? h('div', { className: 'vibe-ui-element-meta' }, '在父元素第 ' + String(item.index + 1) + ' 个位置插入「' + uiComponentLabelOf(item.component) + '」')
+        : null,
+      item.kind === UI_KIND_INSERT
+        ? h('textarea', {
+          className: 'vibe-ui-textarea',
+          'data-vibe-ui-annotation-prompt': item.id,
+          value: uiAsString(item.prompt),
+          onInput: (event) => ui.setItemPrompt(item.id, event?.target?.value ?? ''),
+          onChange: (event) => ui.setItemPrompt(item.id, event?.target?.value ?? ''),
+        })
+        : h('p', {
+          className: 'vibe-ui-annotation-prompt',
+          onClick: () => ui.selectElement(item.target),
+        }, uiAsString(item.prompt) === '' ? '（还没有提示词）' : uiPromptBriefOf(item.prompt)),
+      h('div', { className: 'vibe-ui-annotation-actions' },
+        item.kind === UI_KIND_PROMPT
+          ? h('button', {
+            type: 'button',
+            className: 'vibe-ui-mini',
+            'data-vibe-ui-annotation-select': item.id,
+            onClick: () => ui.selectElement(item.target),
+          }, '选中元素')
+          : null,
+        item.status === UI_STATUS_OPEN
+          ? h('button', {
+            type: 'button',
+            className: 'vibe-ui-mini',
+            'data-vibe-ui-annotation-done': item.id,
+            onClick: () => ui.markDone(item.id),
+          }, '标记完成')
+          : h('button', {
+            type: 'button',
+            className: 'vibe-ui-mini',
+            'data-vibe-ui-annotation-reopen': item.id,
+            onClick: () => ui.reopenItem(item.id),
+          }, '重新打开'),
+        h('button', {
+          type: 'button',
+          className: 'vibe-ui-mini',
+          'data-vibe-ui-annotation-remove': item.id,
+          onClick: () => ui.removeItem(item.id),
+        }, '删除'),
+      ),
+      )),
+    )
+
+  return h('div', { className: 'vibe-ui-inspector', 'data-vibe-ui-inspector': '' },
+    h('div', { className: 'vibe-ui-section' },
+      h('p', { className: 'vibe-ui-section-title' }, '选中元素'),
+      selectedNode,
+    ),
+    h('div', { className: 'vibe-ui-section' },
+      h('p', { className: 'vibe-ui-section-title' }, '本页标注（' + String(items.length) + '）'),
+      annotations,
+    ),
+  )
+}
+
+/**
+ * 组件库：占位模板 chip（拖或点）。组件库只是便利清单，不限制页面写法。
+ * @param {{ onInsert?: Function, selection?: string }} props
+ */
+function UiPalette(props) {
+  const source = props !== null && typeof props === 'object' ? props : {}
+  const onInsert = typeof source.onInsert === 'function' ? source.onInsert : uiNoop
+  const selection = uiAsString(source.selection)
+  return h('div', { className: 'vibe-ui-section', 'data-vibe-ui-palette': '' },
+    h('p', { className: 'vibe-ui-section-title' }, '组件库（插入占位，不写 HTML）'),
+    h('div', { className: 'vibe-ui-palette' },
+      UI_COMPONENT_LIST.map((component) => h('button', {
+        key: component.id,
+        type: 'button',
+        className: 'vibe-ui-chip',
+        draggable: true,
+        'data-vibe-ui-component': component.id,
+        title: component.prompt,
+        onDragStart: (event) => {
+          if (event?.dataTransfer !== null && event?.dataTransfer !== undefined) {
+            event.dataTransfer.setData('application/x-vibe-ui-component', component.id)
+            event.dataTransfer.effectAllowed = 'copy'
+          }
+        },
+        onClick: () => onInsert(component.id, { parent: selection !== '' ? selection : 'body', index: 9999 }),
+      }, component.label)),
+    ),
+    h('p', { className: 'vibe-ui-hint' }, '拖到左侧元素 / 页面元素上，或先选中元素再点组件：只插一条「这里要加什么」的占位。'),
+  )
+}

@@ -11,12 +11,12 @@
 |---|---|
 | [mainline.md](mainline.md) | **主线与硬约束（活文档）**：当前状态与目标、不变量（INV）、推进顺序、走偏红线、验收门槛；§4 只指向决策表；新需求先对照这里 |
 | [decisions.md](decisions.md) | **决策登记（档案，D1…）**：一条一行 = 结论 + 理由 + 日期；**按编号 grep 一条**，别整份读；旧文档里的「mainline D38」就是这里 |
-| [changelog.md](changelog.md) | **完整版本历史（档案）**：README 只留最近十条，其余 59 条在这里；只追加、需要时按版本号查 |
+| [changelog.md](changelog.md) | **完整版本历史（档案）**：README 只留最近十条，其余 68 条在这里；只追加、需要时按版本号查 |
 | [roadmap.md](roadmap.md) | **需求账本（活文档）**：当前阶段、最近六项已完成（滚动窗口）、未开工、非目标与维护规则；**只写「到哪一步」**，细节在提案与版本历史 |
 | [roadmap-archive.md](roadmap-archive.md) | **需求存档（历史快照）**：已交付 `R-<n>` 的编号 / 名称 / 落地版本 / 提案链接，一行一条；**平时不必读**，查老需求时才翻 |
 | [changes/](changes/README.md) | **变更提案**：改运行行为前先写（含 ≥ 2 条实现路径对比），用户选路后再执行；含模板与编号索引 |
 | [structure.md](structure.md) | 项目结构：目录职责、分层与单向依赖（MVVM / MVC）、产物边界、迁移路线（**架构口径的唯一来源**） |
-| [sketches.md](sketches.md) | **界面示意图（ui-sketch/v3）**：给 AI 的前端意图文档长什么样（六型画面 / 12 个原语与变体（含画面插槽 `screen`）/ 24 个语义标签 / 布局意图 / 动作（含 `switch`）/ 数据 / 状态 / 风格锚点）、存哪怎么存、编辑器手势与错误码；实现与验收口径以它 + 提案 0039 / 0042（v3）为准；随项目分发的 `project-sketch` 技能（v0.34.1 起讲 v3）把同一份契约与「AI 改文件 / 用户检查更新」协作回路讲给项目内 AI |
+| [sketches.md](sketches.md) | **界面页面（ui-html/v1 + 旁注）**：AI 写的单文件 HTML 规范（`data-vs-id` / 不执行脚本 / 内联样式 / CSP 加固）、旁注（提示词 / 占位 / 悬空 / 两个 digest 的冲突口径）、面板手势、错误码与旧 `ui-sketch/v3` 迁移口径；实现与验收口径以它 + 提案 0055（v0.44.0）为准；随项目分发的 `project-sketch` 技能（v0.34.1 起讲 v3）把同一份契约与「AI 改文件 / 用户检查更新」协作回路讲给项目内 AI |
 | [product-vision.md](product-vision.md) | **产品愿景（初步设想，可删减）**：四页结构（主页 / 创建 / 纳管 / 详情）、执行模型、数据锚点、术语与限制 |
 | [capability-architecture.md](capability-architecture.md) | **多能力架构规划**：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿；第一个新能力 = 任务看板，落地前按 INV-9 写提案） |
 | [forge-integration.md](forge-integration.md) | **forge 套装接入调研（2026-11-06，调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 是什么、本机现状、三条接入路径（只读状态 / 派单进 worktree / 任务↔变更请求绑定）的落点与代价对比；只出方案，不登记需求 |

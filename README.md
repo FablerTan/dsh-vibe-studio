@@ -4,9 +4,10 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.43.0**（**开发循环四件套通用化**：`vibe-studio-plan` / `modules` / `ship` / `docs`
-> 去掉本项目特指内容，作为内容资产随 `dsh-plugin` 模板分发；本仓 `.agents/skills/` 逐字节同步。
-> 只改内容资产 + 文档 + 探针，**运行逻辑零改动、实机无需重启**）。
+> **当前版本 v0.44.0**（**界面示意图反转：HTML 真源 + 元素树标注**，`R-59` / [提案 0055](docs/changes/0055-html-ui-canvas.md)：
+> AI 直接写单文件 HTML 页面（`ui-html/v1`），插件用只读 iframe 直出 + DOM 元素树；用户选中元素写提示词 /
+> 拖入占位，插件只写旁注 `<kebab>.annotations.json`（**页面 HTML 永不写**）。旧 `ui-sketch/v3` JSON 不读不删。
+> **需要用户重启该 profile 的 GUI**（host 路由与 client 包都变了）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
@@ -45,25 +46,14 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   列出宿主 profile 里已配置的全局 MCP 行（`@deepseek-ai/dsh-mcp-client`，一条连一台 server），勾选本项目会话里可见的 server →
   保存到项目内 `.vibe-studio/mcp.json`（只存 serverName 白名单，不含连接参数与密钥）。之后在该项目里新建的会话只看到勾选的
   `mcp__*` 工具；缺配置 = 不限制（与现状一致），全部取消勾选 = 屏蔽全部 MCP 工具。
-- **界面示意图**（v0.29.0 已落地，R-37；[提案 0037](docs/changes/0037-ui-sketch-editor.md)；契约见 [docs/sketches.md](docs/sketches.md)）：
-  左栏**独立入口「UI/UX」**（v0.37.0 / R-51 起；此前是工作台二级页，D38 由**功能级**升**模式级**）。数据是主体：项目内
-  `.vibe-studio/sketch/<kebab>.json` 存 `ui-sketch/v3` 文档（六型画面 / **12 个原语 + 变体 + 可选语义标签** /
-  真实文案 + 一句 hint / 布局意图 / 动作 / 数据示例 / 状态 / 风格锚点），渲染只是其中一种视图。编辑器**打开 AI 产出的 JSON 改**：
-  拖拽只产生「换容器 / 重排 / 尺寸档位吸附 / 对齐」意图（不产生任何坐标与像素），可切预览点按钮弹层 / 跳屏；
-  导出 JSON 与压缩树贴给 AI，AI 改完文件后按 `digest` 发现变化并给只读差异；保存只在用户点「保存」时写盘
-  （INV-5 例外，带 `baseDigest`，过期 409 `SKETCH_STALE`，不自动覆盖）。**不生成 CSS / 前端代码。**
-  v0.32.0 起元素模型 = `type`（hstack / vstack / zstack / spacer / text / icon / image / control / data / block / divider）
-  + `variant` + 可选 `role`；布局用 `size / fill / gap / justify / align`，调色板 12 个原语（v0.33.0 起加画面插槽 `screen`）+ 常用组合，
-  帮助弹窗由注册表派生；**v1 文档不再兼容**。
-  v0.33.1 起**操作提示（保存 / 拖动 / 校验原因）改为编辑器底部浮动的 toast**，不占排版、不挡鼠标；
-  v0.33.2 起**弹性空白（`spacer`）在横向 / 纵向容器里都占满剩余空间**（容器子层填满容器 wrapper，纵向 spacer 也能把内容推开）。
-  v0.33.3 起右栏 **`layout.fill`（弹性 / 占满空位）的下拉按父容器方向命名**（vstack → 纵向 / hstack → 横向；zstack 子元素与 root 会提示不生效，并说清替代做法）。
-  v0.33.4 起 **`size` 与 `fill` 冲突时 `fill` 优先**：纵向容器里 `fill: cross / both` 接管宽度（固定宽度档位不再生效，右栏会灰掉并说明）。
-  需要停留的保存错误 / 保存冲突 / AI 外部更新 / 坏文件仍在顶部横幅区。
-  **v0.37.0 起入口与选中器（R-51）**：面板自己记「当前项目 + 上次打开的那份草图」（只在 GUI 会话内存里，刷新页面回到默认项目），
-  首次进入落到最近项目 / 清单第一个；顶栏「**项目 · 草图 ▾**」是两级选中器——上半列项目（点一行换项目）、下半列本项目草图（点一行换草图），
-  点开下拉**即重读清单**（AI 刚写的 `.vibe-studio/sketch/*.json` 立刻可见，不用回清单点刷新）；有未保存修改时先就地确认；
-  切去「任务 / 工作台」再回来，未保存草稿原样恢复（撤销栈重置并提示）。
+- **界面页面（UI/UX）**（v0.44.0 / `R-59` / [提案 0055](docs/changes/0055-html-ui-canvas.md)；契约见 [docs/sketches.md](docs/sketches.md)）：
+  左栏**独立入口「UI/UX」**（v0.37.0 / R-51 起；D38 模式级）。**数据真源 = 单文件 HTML**：项目内
+  `.vibe-studio/sketch/<kebab>.html`（AI / 用户写，按 `ui-html/v1`：内联样式、语义标签、每个可标注元素带
+  `data-vs-id`、不写 `<script>`），插件用**只读 iframe** 直出真实渲染并解析出 DOM 元素树——**不再有插件自绘的示意图**。
+  用户选中元素写提示词、从 8 个占位模板拖入「这里要加什么」，插件只写同名 `<kebab>.annotations.json`
+  （`ui-html-annotations/v1`；INV-5 收窄例外，两个 `baseDigest` 挡页面 / 旁注并发修改，409 `SKETCH_STALE` /
+  `SKETCH_ANNOTATIONS_STALE` 不自动覆盖）。「检查更新」给 HTML 行级差异；悬空标注保留原提示词并显式标出。
+  旧 `ui-sketch/v3` 的两份演示 JSON 留在项目里，**不读不删**。
 - **任务看板**（v0.16.0 已落地，R-22；v0.16.1 看板拉满高度、v0.16.2 卡片拖拽改状态；v0.18.0 起改为**独立左栏入口**）：
   5 默认列 / 整卡拖拽换列 / 页内抽屉 / 筛选 / 软删除与恢复 / 活动审计；任务落本机 `tasks.v1.json`，不写项目 manifest。
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
@@ -106,13 +96,13 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
 | POST | `/dsh-vibe-studio/tasks/operations/delete` | 软删除（带 `revision`） |
 | POST | `/dsh-vibe-studio/tasks/operations/restore` | 恢复（带 `revision`） |
 
-界面示意图能力（v0.29.0 / R-37，canonical，无 alias；写面只在用户点保存时调用）：
+界面页面能力（v0.44.0 / `R-59`，canonical，无 alias；读面只读、写面只在用户点保存时写旁注）：
 
 | 方法 | 路径 | 作用 |
 | --- | --- | --- |
-| GET | `/dsh-vibe-studio/sketches?projectPath=` | 草图清单（只读；id / title / 画面数 / updatedAt / digest，不返回全文） |
-| GET | `/dsh-vibe-studio/sketches/item?projectPath=&id=` | 单份草图（只读；坏 JSON 给 `invalid`，不整页失败） |
-| POST | `/dsh-vibe-studio/sketches/operations/save` | 保存（`{ projectPath, id, document, baseDigest }`；过期 409 `SKETCH_STALE`） |
+| GET | `/dsh-vibe-studio/sketches?projectPath=` | 页面清单（只读；id / title / updatedAt / htmlDigest / 旁注计数，不返回 HTML 全文） |
+| GET | `/dsh-vibe-studio/sketches/item?projectPath=&id=` | 单页 HTML + 旁注（只读；坏旁注只给 `annotationsError`，不整页失败） |
+| POST | `/dsh-vibe-studio/sketches/operations/annotations/save` | 保存旁注（`{ projectPath, id, annotations, baseHtmlDigest, baseAnnotationsDigest }`；过期 409） |
 
 - 统一信封 `{ ok:true, value }` / `{ ok:false, error:{ code, message } }`。
 - `plan` 只读、零写入；`apply` 必须带 `planDigest` 与 `createdAt`，服务端重算计划不一致
@@ -185,15 +175,10 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 工作台**不写盘**：「刷新」重新只读拉取；主页与设置页复用同一份数据，切页不重复请求。
 读取失败给错误与「重试」；plan 不可用时设置页的差异区给 host 的 warning 与常见原因。
 
-**左栏「UI/UX」入口**（v0.37.0 / R-51，[提案 0046](docs/changes/0046-sketch-panel-seat.md)）：界面示意图编辑器是独立 `main` 面板。
-面板自己记「当前项目 + 上次打开的那份草图」（模块级内存，只在 GUI 会话内有效；记住的项目已不在清单里时回落到最近项目）：
-- **没记忆时**：落到「最近」项目（与主页卡片同口径），其次清单第一个；一个项目都没有时给「先选一个项目」与「刷新项目清单」。
-- **左栏切走再回来**：回到同一项目 / 同一份草图；未保存的草稿会**原样恢复**（撤销栈重置并提示「已恢复未保存的草稿」）。
-- **顶栏「项目 · 草图 ▾」是唯一文件入口**：上半「项目」区点一行换项目、下半「本项目 · 示意图」区点一行换草图，
-  底部是「＋ 新建示意图」与「全部示意图（回清单）」；**打开下拉即重读清单**，AI 刚写的草图文件立刻可见。
-- **未保存保护**：换草图 / 换项目前若编辑器有改动，下拉里先出就地确认块（取消 / 仍然切换），确认后才丢草稿；
-  保存成功、明确放弃都会清掉内存里的草稿缓存。
-- 清单页页头用同一个选中器：没有打开文档时也能换项目 / 换草图，不用退回工作台。
+**左栏「UI/UX」入口**（v0.37.0 / R-51；v0.44.0 起页面换成 HTML + 旁注）：独立 `main` 面板，清单 ↔ 单页两态。
+- **单页三栏**：左元素树（DOM，点选 / 拖入占位）、中只读 iframe（真实 HTML/CSS，不执行脚本）、右检查器（提示词 / 本页标注）与组件库。
+- 面板记「当前项目 + 上次打开的页面」（模块级内存，只在 GUI 会话内有效）；记住的项目失效时回落到最近项目。
+- **写盘只有一条路**：用户点「保存」→ 只写 `<kebab>.annotations.json`；页面 HTML 永不写。AI 改完页面后「检查更新」看差异、显式「重新载入」应用。
 
 **左栏「任务」入口**（v0.18.0 / R-27，[提案 0021](docs/changes/0021-task-panel-sidebar.md)）：任务看板是独立 `main` 面板，不再挂在工作台壳内；工作台面板只保留项目页面。任务面板内容：
 5 个默认列（待办 / 就绪 / 进行中 / 待复核 / 已完成），列头「+ 新建」建任务（回车即存），**按住卡片拖到其他列**即改状态组（v0.16.2），
@@ -326,7 +311,7 @@ dsh-vibe-studio/
 ├── package.json          # name + main（src/）+ exports.client（lib/client.js）+ dsh.bundle.patch + dsh.client
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── vibe-studio.json      # 项目锚点（v0.23.2 起）：本仓自己也被插件管理（演示项目，见 README「演示项目」）
-├── .vibe-studio/         # 项目内数据（v0.23.0 起）：status.json（AI 判断，project-status）+ modules.json（功能台账，project-modules；本仓由 build-modules --emit-project 派生，插件只读）+ mcp.json（MCP 分配，v0.26.0；可写，D39）+ sketch/<kebab>.json（界面示意图，v0.29.0；可写，D40 / INV-5 例外）
+├── .vibe-studio/         # 项目内数据（v0.23.0 起）：status.json（AI 判断，project-status）+ modules.json（功能台账，project-modules；本仓由 build-modules --emit-project 派生，插件只读）+ mcp.json（MCP 分配，v0.26.0；可写，D39）+ sketch/<kebab>.html（页面真源，v0.44.0；只读）+ sketch/<kebab>.annotations.json（旁注，v0.44.0；可写，D46 / INV-5 例外）
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
@@ -340,10 +325,10 @@ dsh-vibe-studio/
 │   │   ├── capabilities/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
-│   │   │   └── sketches/ # 界面示意图能力（v0.29.0；v0.37.0 起模式级）：constants · model（契约 / 投影 / 历史 / 编辑 / 差异 / HTTP）· viewmodel（use-sketch-editor 编辑会话 + use-sketch-panel 面板记忆 / 自动打开）· view（v0.42.0 起按职责拆：sketch-canvas{,-context,-faces,-screens,-drag} · sketch-inspector{,-fields,-element,-screen} · sketch-panel{,-catalog,-topbar,-chrome} · theme + theme/ 五段）· pages（注册 sketches 页 + 能力）
+│   │   │   └── sketches/ # 界面页面能力（v0.29.0 起；v0.37.0 起模式级；v0.44.0 起 HTML 真源）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP）· viewmodel（use-ui-panel 页面会话 + use-sketch-panel 面板记忆）· view（ui-panel · ui-preview · ui-tree · ui-inspector · ui-palette · theme）· pages（注册 sketches 页 + 能力）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
-│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.30.0 起含 project-sketch（界面示意图技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环四件套（plan / modules / ship / docs））
+│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环四件套（plan / modules / ship / docs））
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -353,7 +338,7 @@ dsh-vibe-studio/
 │   ├── roadmap.md        # 需求账本（活文档：当前阶段 / 最近六项滚动窗口 / 未开工 / 非目标）
 │   ├── roadmap-archive.md # 需求存档（历史快照：已交付 R-<n> 一行一条，平时不必读）
 │   ├── structure.md      # 结构约束单一来源（目录 / 分层 / 产物边界 / 迁移）
-│   ├── sketches.md       # 界面示意图格式（ui-sketch/v3：原语 / 变体 / 语义标签 / 布局意图 / 动作）
+│   ├── sketches.md       # 界面页面格式（ui-html/v1 + 旁注：规范 / 元素树 / 面板交互 / 协作回路）
 │   ├── dev-loop-skills.md # 开发循环技能体系（4 个技能边界 + 台账 schema + 闸门清单）
 │   ├── modules/          # 功能台账：index.json（schema 1）+ 高频条目详解（v0.20.0）
 │   ├── product-vision.md # 产品愿景（初步设想）：四页结构 / 执行模型 / 数据锚点
@@ -381,12 +366,12 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/README.md`](./docs/README.md) | **文档索引 + 维护约定**：动代码前先读哪里、新增文档怎么登记 |
 | [`docs/mainline.md`](./docs/mainline.md) | **主线与硬约束（活文档）**：当前状态 / 目标 / INV / 推进顺序 / 走偏红线 / 验收门槛（§4 只指向决策表） |
 | [`docs/decisions.md`](./docs/decisions.md) | **决策登记（档案，`D1`…）**：一条一行 = 结论 + 理由 + 日期；按编号查，别整份读 |
-| [`docs/changelog.md`](./docs/changelog.md) | **完整版本历史（档案）**：README 只留最近十条，其余 59 条在这里 |
+| [`docs/changelog.md`](./docs/changelog.md) | **完整版本历史（档案）**：README 只留最近十条，其余 68 条在这里 |
 | [`docs/roadmap.md`](./docs/roadmap.md) | **需求账本（活文档）**：当前阶段、最近六项已完成（滚动窗口）、未开工、候选、非目标与维护规则 |
 | [`docs/roadmap-archive.md`](./docs/roadmap-archive.md) | **需求存档（历史快照）**：已交付 `R-<n>` 一行一条（名称 / 落地版本 / 提案链接），查老需求时才翻 |
 | [`docs/changes/`](./docs/changes/README.md) | 变更提案流程：改运行行为前先写（≥ 2 条路径对比）+ 模板 + 状态机 |
 | [`docs/structure.md`](./docs/structure.md) | 目录布局、分层与依赖方向（MVVM / MVC）、产物边界、迁移路线、自检 |
-| [`docs/sketches.md`](./docs/sketches.md) | **界面示意图（ui-sketch/v3）**：给 AI 的前端意图文档（六型画面 / 12 个原语与变体（含画面插槽 `screen`）/ 24 个语义标签 / 布局意图 / 动作 / 数据 / 状态 / 风格锚点）、存放与保存、编辑器手势与错误码 |
+| [`docs/sketches.md`](./docs/sketches.md) | **界面页面（ui-html/v1 + ui-html-annotations/v1）**：AI 写的单文件 HTML 页面规范（`data-vs-id` / 不执行脚本 / 内联样式 / CSP 加固）、旁注（提示词 / 占位 / 悬空 / 冲突）、面板交互、错误码与旧 `ui-sketch/v3` 迁移口径 |
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
 | [`docs/forge-integration.md`](./docs/forge-integration.md) | **forge 套装接入调研（调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 的功能 / 本机现状 / 三条接入路径（只读状态、派单进 worktree、任务↔变更请求绑定）的落点与代价对比 |
@@ -395,7 +380,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
 | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发）：只讨论 / 调研 / 写文档，不写实现 |
 | [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能（同上）：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
-| [`src/assets/skills/project-sketch/`](./src/assets/skills/project-sketch/SKILL.md) | **界面示意图技能（`project-sketch`，v0.34.1 起讲 `ui-sketch/v3`）**：随项目分发，给项目内 AI 讲 v3 契约（12 原语 / 变体 / 24 个语义标签，细则 `references/format.md`）与「AI 改文件 / 用户点检查更新看差异」的协作回路 |
+| [`src/assets/skills/project-ui/`](./src/assets/skills/project-ui/SKILL.md) | **界面页面技能（`project-ui`，v0.44.0 起）**：随项目分发，给项目内 AI 讲 `ui-html/v1` 规范与旁注协作回路（读 `status=open` 的标注改页面、保持 `data-vs-id` 稳定、改完标 done，细则 `references/format.md`） |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |
 | [`../../docs/dsh-ui-render-tree.md`](../../docs/dsh-ui-render-tree.md) | 渲染树 / UI 选座速查（面板占座时先读） |
@@ -413,6 +398,13 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
+
+- **v0.44.0**（2026-11-13）：**界面示意图反转：HTML 真源 + 元素树标注（`R-59` / [提案 0055](docs/changes/0055-html-ui-canvas.md)）**——`sketches` 能力数据形态整体替换，旧 `ui-sketch/v3` JSON 不读不删。
+  ①真源 = `.vibe-studio/sketch/<kebab>.html`（`ui-html/v1`：单文件 / 内联样式 / `data-vs-id` / 不执行脚本）；插件只读，用只读 iframe（`sandbox="allow-same-origin"` + 最严 CSP）直出真实渲染并解析 DOM 元素树。
+  ②写面收窄：用户点保存只写 `<kebab>.annotations.json`（`ui-html-annotations/v1`：提示词 / 占位 / 状态），两个 baseDigest 挡页面与旁注并发修改；页面 HTML 永不写。
+  ③面板：清单 ↔ 单页三栏（元素树 / iframe / 检查器 + 8 个占位模板），「检查更新」给行级差异、悬空标注显式提示；旧画布 / 契约 / 投影 / 历史 / 差异模块整体退役。
+  ④内容资产：`project-sketch` → `project-ui`（讲 ui-html/v1 与旁注协作）；host / client 探针按新数据面重写。
+  ⑤装配面与运行逻辑都变了：**需要用户重启该 profile 的 GUI**。
 
 - **v0.43.0**（2026-11-12）：**开发循环四件套通用化并随 `dsh-plugin` 模板分发（内容资产；用户点名）**——只改内容资产 + 文档 + 探针，运行逻辑零改动、无需重启。
   ①四个技能去掉本项目特指内容：`vibe-studio-plan` / `modules` / `ship` / `docs` 不再硬链 `docs/mainline.md` / `decisions.md` / `changelog.md` / `scripts/probe-*.mjs`，也不再写死 `D38` / `INV-9` / 本插件字段；改为「项目若有更具体规则，以项目文件为准」+ 通用步骤与判断点。

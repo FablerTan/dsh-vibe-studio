@@ -47,9 +47,10 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { buildClient } from './build-client.mjs'
-// 跨半身一致性（v0.32.1）：host 的写面信封校验值与 client 契约的 `format` 必须同值，
-// 漂移 = 编辑器每次「保存」都被 host 拒绝（400 SKETCH_INVALID），这里直接断言两个常量相等。
-import { SKETCH_FORMAT as HOST_SKETCH_FORMAT } from '../src/host/capabilities/sketches/model/sketch.js'
+// 跨半身一致性：host 的写面信封校验值与 client 契约的 `format` 必须同值，
+// 漂移 = 每次「保存旁注」都被 host 拒绝（400 SKETCH_INVALID），这里直接断言两个常量相等。
+import { ANNOTATIONS_FORMAT as HOST_ANNOTATIONS_FORMAT } from '../src/host/capabilities/sketches/model/sketch.js'
+import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
 import { PROJECT_ERROR_STATUS } from '../src/host/capabilities/projects/index.js'
 import { TASK_ERROR_STATUS } from '../src/host/capabilities/tasks/index.js'
 import { GENERIC_STATUS_BY_CODE } from '../src/host/kernel/http.js'
@@ -4795,1046 +4796,383 @@ console.log('26. 项目 MCP 分配（R-34 / 提案 0034）')
   ok('设置页接线：pages.js 透传 props.mcp，MCP 区块随设置页渲染')
 }
 
-console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意图；R-41 / v0.33.0：画面插槽）')
+console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素树标注）')
 {
-  /** 递归断言「文档里没有坐标 / 像素字段」（导出的 JSON 不存在任何坐标 / 像素字段）。 */
-  function coordinatesIn(value, path, out) {
-    if (value === null || typeof value !== 'object') return out
-    if (Array.isArray(value)) {
-      value.forEach((item, index) => coordinatesIn(item, path + '[' + String(index) + ']', out))
-      return out
-    }
-    for (const [key, child] of Object.entries(value)) {
-      if (['x', 'y', 'left', 'top', 'right', 'bottom', 'width', 'height', 'px'].includes(key)) {
-        out.push(path + '.' + key)
-        continue
-      }
-      coordinatesIn(child, path + '.' + key, out)
-    }
-    return out
+  /** 按属性名 + 值找节点（视图断言用）。 */
+  function attrOf(nodes, name, value) {
+    return nodes.find((node) => node.props !== undefined && node.props[name] === value)
   }
-  function noCoordinates(doc, label) {
-    const found = coordinatesIn(doc, '', [])
-    assert.deepEqual(found, [], label + ' 里出现了坐标 / 像素字段：' + found.join(', '))
+  function attrsOf(nodes, name) {
+    return nodes.filter((node) => node.props !== undefined && node.props[name] !== undefined)
   }
 
-  // 1) 契约：空白草图是合法 v2 文档；12 个原语 / 5 个分组 / 24 个语义标签都在 model 一处。
-  const empty = internals.createEmptySketch('demo-sketch', '演示草图')
-  assert.equal(empty.format, 'ui-sketch/v3')
-  // 跨半身一致性：host 写面认的 format 必须就是 client 产出的这个值（否则保存永远 400）。
-  assert.equal(HOST_SKETCH_FORMAT, internals.SKETCH_FORMAT, 'host / client 的 format 漂移：保存会被 host 拒绝')
-  assert.equal(HOST_SKETCH_FORMAT, empty.format)
-  assert.equal(empty.name, 'demo-sketch')
-  assert.equal(empty.entry, 'main-window')
-  assert.equal(empty.screens.length, 1)
-  assert.equal(empty.screens[0].root.type, 'vstack')
-  assert.equal(empty.screens[0].root.role, 'region')
-  const emptyResult = internals.validateSketch(empty)
-  assert.deepEqual([emptyResult.errors.length, emptyResult.warnings.length], [0, 1])
-  assert.equal(emptyResult.warnings[0].where, 'style.reference')
-  assert.equal(internals.sketchPrimitiveIds().length, 12, 'v3 有 12 个原语（v0.33.0 加 screen 插槽）')
-  assert.equal(internals.sketchPaletteGroups().length, 5, '调色板按 5 个原语分组')
-  assert.equal(internals.sketchTagOptions().flatMap((group) => group.tags).length, 24, '语义标签 24 项')
-  assert.ok(internals.sketchPresetList().length >= 5, '常用组合至少 5 个')
-  const defaultBtn = internals.sketchDefaultElement('control', 'button', 'btn-01')
-  assert.equal(defaultBtn.label, '按钮')
-  assert.equal(defaultBtn.role, 'button')
-  assert.equal(defaultBtn.type, 'control')
-  assert.equal(defaultBtn.variant, 'button')
-  const defaultList = internals.sketchDefaultElement('data', 'list', 'list-01')
-  assert.ok(defaultList.data.sample.length >= 1)
-  assert.equal(internals.sketchDefaultElement('nope', '', 'x-01'), null)
-  noCoordinates(empty, '空白草图')
-  ok('契约：空白草图合法（v3 / 12 个原语 / 5 组 / 24 个语义标签 / single sizing），文档里没有坐标字段')
+  // 27.1 跨半身常量：host 写面信封与 client 契约必须同值。
+  assert.equal(HOST_ANNOTATIONS_FORMAT, internals.UI_ANNOTATIONS_FORMAT, 'host / client 的旁注 format 漂移：保存会被 host 拒绝')
+  assert.equal(internals.UI_HTML_FORMAT, 'ui-html/v1')
+  ok('跨半身同值：host / client 的 ui-html-annotations/v1 一致；页面规范标识 = ui-html/v1')
 
-  // 2) 校验：v1 直接报「不再支持」；未知 type / 缺 type / 叶子装 children / role 词表 / root 尺寸 / sample 键 / 孤立画面。
-  const legacy = internals.createEmptySketch('legacy-sketch', '旧例子')
-  legacy.format = 'ui-sketch/v1'
-  const legacyResult = internals.validateSketch(legacy)
-  assert.equal(legacyResult.errors.length, 1, 'v1 文档只给一条能照做的错误')
-  assert.ok(legacyResult.errors[0].message.includes('ui-sketch/v1'), '错误要说明 v1 不再支持')
-  const legacyV2 = internals.createEmptySketch('legacy-v2', '上一版例子')
-  legacyV2.format = 'ui-sketch/v2'
-  legacyV2.screens[0].root.children = [{ id: 'btn-old', type: 'control', variant: 'button', label: '保存', hint: '写回', layout: { size: 'lg', fill: 'both' } }]
-  const legacyV2Result = internals.validateSketch(legacyV2)
-  assert.equal(legacyV2Result.errors.length, 1, 'v2 文档同样只给一条旧格式错误')
-  assert.ok(legacyV2Result.errors[0].message.includes('v2') && legacyV2Result.errors[0].message.includes('layout.sizing'), 'v2 错误要指向单值 sizing 与映射')
-  const bad = internals.createEmptySketch('bad-sketch', '坏例子')
-  bad.screens[0].root.layout = { sizing: 'md' }
-  bad.screens[0].root.children = [
-    { id: 'leaf-a', type: 'control', variant: 'button', label: '', hint: '', children: [{ id: 'kid-a', type: 'text', label: 'x', hint: 'x' }] },
-    { id: 'unknown-a', type: 'nope', label: '', hint: '未知原语' },
-    { id: 'no-type-a', label: 'x', hint: 'x' },
-    { id: 'tag-a', type: 'text', label: 'x', hint: 'x', role: 'nope' },
-    { id: 'data-a', type: 'data', variant: 'list', label: '列表', hint: 'x', data: { fields: ['列'], sample: [{ 别的列: 'x' }] } },
-  ]
-  const badResult = internals.validateSketch(bad)
-  const whereSet = badResult.errors.map((error) => error.where)
-  assert.ok(whereSet.some((where) => where.endsWith('.root.layout.sizing')), 'root 带 layout.sizing 必须报错')
-  // v3：旧 size / fill 两个键明确报错，并指向 sizing
-  const oldKeys = internals.createEmptySketch('old-keys', '旧键')
-  oldKeys.screens[0].root.children = [
-    { id: 'old-size', type: 'control', variant: 'button', label: 'x', hint: 'x', layout: { size: 'lg' } },
-    { id: 'old-fill', type: 'control', variant: 'button', label: 'x', hint: 'x', layout: { fill: 'both' } },
-    { id: 'bad-sizing', type: 'control', variant: 'button', label: 'x', hint: 'x', layout: { sizing: '999px' } },
-  ]
-  const oldKeysWhere = internals.validateSketch(oldKeys).errors.map((error) => error.where)
-  assert.ok(oldKeysWhere.some((where) => where.includes('old-size') && where.endsWith('.layout.size')), 'v3 里 layout.size 必须报错并指向 sizing')
-  assert.ok(oldKeysWhere.some((where) => where.includes('old-fill') && where.endsWith('.layout.fill')), 'v3 里 layout.fill 必须报错并指向 sizing')
-  assert.ok(oldKeysWhere.some((where) => where.includes('bad-sizing') && where.endsWith('.layout.sizing')), 'sizing 非法值必须报错')
-  // zstack 子元素的沿轴占满不生效：warning，不阻断
-  const zChildDoc = internals.createEmptySketch('z-child', '层叠子元素')
-  zChildDoc.screens[0].root.children = [{ id: 'z-box', type: 'zstack', label: '', hint: '层叠', children: [{ id: 'z-fill', type: 'text', label: '浮层字', hint: '浮层', layout: { sizing: 'fill' } }] }]
-  const zChildResult = internals.validateSketch(zChildDoc)
-  assert.deepEqual(zChildResult.errors, [], '层叠子元素 sizing=fill 不报错')
-  assert.ok(zChildResult.warnings.some((warning) => warning.where.includes('z-fill') && warning.where.endsWith('.layout.sizing')), '层叠子元素沿轴占满给 warning')
-  assert.ok(whereSet.includes('screens[0].root.children[leaf-a].children'), '叶子装 children 必须报错')
-  assert.ok(whereSet.includes('screens[0].root.children[leaf-a].label'), 'control 空 label 必须报错')
-  assert.ok(whereSet.some((where) => where.includes('no-type-a') && where.endsWith('.type')), '缺 type 必须报错')
-  assert.ok(whereSet.some((where) => where.includes('tag-a') && where.endsWith('.role')), 'role 不在词表必须报错')
-  assert.ok(whereSet.some((where) => where.includes('data-a') && where.includes('.data.sample')), 'sample 键不在 fields 里必须报错')
-  assert.ok(badResult.warnings.some((warning) => warning.where.includes('unknown-a') && warning.where.endsWith('.type')), '未知 type 只给 warning + 占位渲染')
-  const orphanDoc = internals.createEmptySketch('orphan-sketch', '孤立画面')
-  orphanDoc.screens.push({ id: 'lonely-screen', type: 'page', title: '没人能到', intent: '', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
-  const orphanResult = internals.validateSketch(orphanDoc)
-  assert.ok(orphanResult.warnings.some((warning) => warning.where === 'screens(lonely-screen)'), '固定画面没有入口必须给孤立警告')
-  assert.equal(internals.validateSketch({}).errors[0].where, 'format')
-  assert.equal(internals.validateSketch(null).errors.length, 1)
-  ok('校验：v1 不再支持 / 未知 type / 缺 type / 叶子装 children / role 词表 / root 尺寸 / sample 键 / 孤立画面都有稳定 where')
+  // 27.2 页面规范：标题 / id 提取 / 问题判定 / 预览加固。
+  const goodHtml = '<!doctype html>\n<html lang="zh-CN"><head><meta charset="utf-8"><title> 项目 列表 </title><style>:root{--bg:#111}</style></head><body><main data-vs-id="shell"><button data-vs-id="btn-new">新建</button></main></body></html>'
+  assert.equal(internals.uiPageTitleOf(goodHtml), '项目 列表')
+  assert.equal(internals.uiPageTitleOf('<html><body>没有标题</body></html>'), '')
+  assert.deepEqual(internals.uiElementIdsOf('<i data-vs-id="a"></i><b data-vs-id=\'b\'></b><i data-vs-id="a"></i>'), ['a', 'b', 'a'])
+  assert.equal(internals.isUiKebab('btn-new'), true)
+  assert.equal(internals.isUiKebab('Btn_New'), false)
+  assert.deepEqual(internals.uiPageProblemList(goodHtml), [], '合规页面不该有问题')
+  assert.equal(internals.uiPageProblemList('<html><body><script>alert(1)</script></body></html>').some((p) => p.code === 'HAS_SCRIPT'), true)
+  assert.equal(internals.uiPageProblemList('<html><body><i data-vs-id="dup"></i><i data-vs-id="dup"></i></body></html>').some((p) => p.code === 'DUPLICATE_ID'), true)
+  assert.equal(internals.uiPageProblemList('<html><body><img src="https://x/y.png"></body></html>').some((p) => p.code === 'HAS_EXTERNAL'), true)
+  assert.equal(internals.uiPageProblemList('<html><body><img src="./a.png"></body></html>').some((p) => p.code === 'HAS_RELATIVE'), true)
+  assert.equal(internals.uiPageProblemList('<body>不是页面</body>').some((p) => p.code === 'NO_HTML' && p.level === 'error'), true)
+  assert.equal(internals.uiPageProblemList('').some((p) => p.code === 'EMPTY'), true)
+  ok('页面规范：标题提取、data-vs-id 提取（含重复）、问题判定（脚本 / 外链 / 重复 id / 缺 html / 空文件）')
 
-  // 3) 压缩树：type/variant 标识、容器用 name=、role / 布局意图 / 动作 / hint；不出现坐标。
-  const treeDoc = internals.createEmptySketch('tree-sketch', '树的例子')
-  treeDoc.screens[0].root.children = [
-    {
-      id: 'head', type: 'hstack', role: 'header', label: '页头', hint: '页头容器',
-      layout: { gap: 'sm', justify: 'between', align: 'center' },
-      children: [
-        { id: 'btn-ok', type: 'control', variant: 'button', role: 'button', label: '保存', hint: '写回文档', emphasis: 'primary', layout: { sizing: 'grow' }, actions: [{ trigger: 'click', do: 'open', target: 'detail-modal' }] },
-      ],
-    },
-  ]
-  treeDoc.screens.push({ id: 'detail-modal', type: 'modal', title: '细节', intent: '', size: 'md', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
-  const treeText = internals.sketchTreeText(treeDoc)
-  assert.ok(treeText.startsWith('# ui-sketch/v3 · 树的例子'))
-  assert.ok(treeText.includes('[hstack#head]') && treeText.includes('name="页头"'), '容器输出 name=')
-  assert.ok(treeText.includes('[control/button#btn-ok]') && treeText.includes('"保存"'), '叶子输出 type/variant 与真实文案')
-  assert.ok(treeText.includes('role=header') && treeText.includes('role=button'))
-  assert.ok(treeText.includes('justify=between') && treeText.includes('sizing=grow'))
-  assert.ok(!treeText.includes('fill=') && !treeText.includes('size=xs'), '压缩树只出 sizing，不再出 size= / fill=')
-  assert.ok(treeText.includes('act=click→open(detail-modal)'))
-  assert.ok(treeText.includes('hint="写回文档"'))
-  assert.ok(!treeText.includes('px'), '压缩树不允许出现像素')
-  assert.equal(internals.parseSketchText('not json').document, null)
-  assert.equal(internals.parseSketchText('[1]').document, null)
-  assert.equal(internals.parseSketchText('{}').document.id, undefined)
-  ok('压缩树：type/variant / name= / role / 布局意图 / 动作 / hint，且没有像素')
+  const hardened = internals.uiPreviewHtmlOf('<html><head><title>t</title></head><body><script>alert(1)</script><div data-vs-id="a">x</div></body></html>')
+  assert.equal(hardened.includes('<script'), false, '预览加固必须移除 <script>')
+  assert.ok(hardened.includes("Content-Security-Policy"), '预览加固必须注入 CSP')
+  assert.ok(/<head><meta http-equiv="Content-Security-Policy"/.test(hardened), 'CSP 要进 <head> 最前面')
+  assert.ok(hardened.includes('data-vs-id="a"'), '加固不能吞掉页面内容')
+  const noHead = internals.uiPreviewHtmlOf('<html><body><div>x</div></body></html>')
+  assert.ok(noHead.includes('<head><meta http-equiv="Content-Security-Policy"'), '缺 <head> 时要在 <html> 后补一个')
+  ok('预览加固：移除 script / base、注入最严 CSP（缺 head 也能补），且保留页面内容')
 
-  // 4) 编辑操作：重排 / 换父 / 插入原语 / 插入组合 / 尺寸档位 / 字段 / 重命名 / 画面增删，patch 只含意图。
-  const editBase = internals.createEmptySketch('edit-sketch', '编辑例子')
-  editBase.screens[0].root.children = [
-    {
-      id: 'toolbar', type: 'hstack', role: 'toolbar', label: '工具条', hint: '一排操作',
-      children: [
-        { id: 'btn-a', type: 'control', variant: 'button', role: 'button', label: 'A', hint: '甲' },
-        { id: 'btn-b', type: 'control', variant: 'button', role: 'button', label: 'B', hint: '乙' },
-      ],
-    },
-    {
-      id: 'body', type: 'vstack', role: 'region', label: '主区', hint: '内容',
-      children: [{ id: 'text-a', type: 'text', label: '一段说明', hint: '说明' }],
-    },
-  ]
-  const reordered = internals.moveSketchNode(editBase, { screenId: 'main-window', elId: 'btn-a', hostElId: 'toolbar', index: 2 })
-  assert.equal(reordered.patch.op, 'move')
-  assert.deepEqual(reordered.document.screens[0].root.children[0].children.map((el) => el.id), ['btn-b', 'btn-a'])
-  assert.deepEqual(Object.keys(reordered.patch).sort(), ['elId', 'hostElId', 'index', 'op', 'screenId'])
-  noCoordinates(reordered.document, '重排后的文档')
-  const reparented = internals.moveSketchNode(reordered.document, { screenId: 'main-window', elId: 'btn-b', hostElId: 'body', index: 0 })
-  assert.deepEqual(reparented.document.screens[0].root.children[1].children.map((el) => el.id), ['btn-b', 'text-a'])
-  assert.equal(internals.moveSketchNode(editBase, { screenId: 'main-window', elId: 'toolbar', hostElId: 'btn-a', index: 0 }).reason, 'HOST_NOT_CONTAINER')
-  assert.equal(internals.moveSketchNode(editBase, { screenId: 'main-window', elId: 'body', hostElId: 'body', index: 0 }).reason, 'DROP_ON_SELF')
-  const inserted = internals.insertSketchNode(editBase, { screenId: 'main-window', hostElId: 'toolbar', index: 1, type: 'control', variant: 'icon-button' })
-  assert.equal(inserted.patch.op, 'insert')
-  assert.equal(inserted.patch.elId, 'icon-button-01')
-  assert.equal(inserted.document.screens[0].root.children[0].children.length, 3)
-  const insertedAgain = internals.insertSketchNode(inserted.document, { screenId: 'main-window', hostElId: 'toolbar', index: 1, type: 'control', variant: 'icon-button' })
-  assert.notEqual(insertedAgain.patch.elId, inserted.patch.elId, '同 type/variant 连续插入必须生成不同 id')
-  assert.equal(internals.insertSketchNode(editBase, { screenId: 'main-window', hostElId: 'body', index: 0, type: 'nope' }).reason, 'TYPE_NOT_ALLOWED')
-  const preset = internals.insertSketchPreset(editBase, { screenId: 'main-window', hostElId: 'body', index: 0, preset: 'toolbar' })
-  assert.equal(preset.patch.op, 'insert-preset')
-  assert.equal(preset.element.type, 'hstack')
-  assert.equal(preset.document.screens[0].root.children[1].children.length, 2)
-  const presetIds = internals.flattenElements(preset.element).map((el) => el.id)
-  assert.equal(new Set(presetIds).size, presetIds.length, '组合里的 id 必须唯一')
-  assert.equal(internals.insertSketchPreset(editBase, { screenId: 'main-window', hostElId: 'body', index: 0, preset: 'nope' }).reason, 'PRESET_NOT_ALLOWED')
-  const removed = internals.removeSketchNode(editBase, { screenId: 'main-window', elId: 'text-a' })
-  assert.deepEqual(removed.document.screens[0].root.children[1].children, [])
-  const resized = internals.setSketchSizing(editBase, { screenId: 'main-window', elId: 'btn-a', sizing: 'lg' })
-  assert.equal(resized.document.screens[0].root.children[0].children[0].layout.sizing, 'lg')
-  assert.equal(internals.setSketchSizing(editBase, { screenId: 'main-window', elId: 'btn-a', sizing: '999px' }).reason, 'SIZE_NOT_ALLOWED')
-  const autoSizing = internals.setSketchSizing(editBase, { screenId: 'main-window', elId: 'btn-a', sizing: 'auto' })
-  assert.equal(autoSizing.document.screens[0].root.children[0].children[0].layout, undefined, 'sizing=auto 不落键（等同缺省）')
-  const relabeled = internals.setSketchNodeFields(editBase, { screenId: 'main-window', elId: 'text-a', fields: { label: '改过的说明', emphasis: 'muted' } })
-  assert.deepEqual(relabeled.patch.fields.sort(), ['emphasis', 'label'])
-  assert.equal(relabeled.document.screens[0].root.children[1].children[0].label, '改过的说明')
-  assert.equal(internals.renameSketchNode(editBase, { screenId: 'main-window', elId: 'text-a', nextId: 'Bad_Id' }).reason, 'ID_NOT_KEBAB')
-  assert.equal(internals.renameSketchNode(editBase, { screenId: 'main-window', elId: 'text-a', nextId: 'btn-a' }).reason, 'ID_TAKEN')
-  const renamed = internals.renameSketchNode(editBase, { screenId: 'main-window', elId: 'text-a', nextId: 'text-b' })
-  assert.equal(renamed.patch.nextId, 'text-b')
-  const added = internals.addSketchScreen(editBase, { type: 'modal', title: '确认', target: '' })
-  assert.equal(added.patch.screenId, 'screen-1')
-  assert.equal(internals.addSketchScreen(added.document, { type: 'popover' }).patch.screenId, 'screen-2')
-  assert.equal(internals.removeSketchScreen(internals.createEmptySketch('one-screen', '单屏'), 'main-window').reason, 'LAST_SCREEN')
-  assert.equal(internals.setSketchEntry(editBase, 'nope').reason, 'SCREEN_NOT_FOUND')
-  const meta = internals.setSketchMeta(editBase, { title: '改过标题', density: 'compact', reference: '参考 Linear' })
-  assert.equal(meta.document.title, '改过标题')
-  assert.equal(meta.document.style.density, 'compact')
-  assert.equal(meta.document.style.reference, '参考 Linear')
-  noCoordinates(meta.document, '改 meta 后的文档')
-  ok('编辑操作：重排 / 换父 / 插入原语 / 插入组合 / 尺寸档位 / 字段 / 重命名 / 画面增删，patch 只含意图')
+  // 27.3 元素树投影（纯对象，不需要 DOM）。
+  const fakeNode = (tag, attrs, children, text) => ({
+    tagName: tag.toUpperCase(),
+    attrs: attrs ?? {},
+    children: children ?? [],
+    textContent: text ?? '',
+  })
+  const treeBody = fakeNode('body', {}, [
+    fakeNode('style', {}),
+    fakeNode('main', { 'data-vs-id': 'shell' }, [
+      fakeNode('button', { 'data-vs-id': 'btn-new' }, [], '新建'),
+    ]),
+    fakeNode('div', {}),
+  ])
+  const built = internals.uiBuildPageTree({ body: treeBody })
+  assert.deepEqual(built.rows.map((row) => row.tag), ['body', 'main', 'button', 'div'], '跳过 style，保留无 id 元素')
+  assert.deepEqual(built.ids, ['body', 'shell', 'btn-new'], 'body 用合成 id；只收集声明了 data-vs-id 的元素')
+  assert.equal(built.rows[0].parentVsId, '')
+  assert.equal(built.rows[1].parentVsId, 'body')
+  assert.equal(built.rows[1].index, 1, 'index 按父元素 DOM children 计（style 占 0）')
+  assert.equal(built.rows[2].depth, 2)
+  assert.equal(built.rows[3].vsId, '', '没有 data-vs-id 的行 vsId 为空')
+  assert.equal(internals.uiRowOfVsId(built.rows, 'shell').tag, 'main')
+  assert.deepEqual(internals.uiInsertPositionOf(built.rows, 'shell', 9), { parent: 'shell', index: 1 }, '越界按追加')
+  ok('元素树投影：跳过 style / 合成 body id / 只收集 data-vs-id / parent+index / 插入位置越界归一')
 
-  // 4.5) 布局投影：HStack/VStack/ZStack、gap 档位、justify/align、fill 两种「占满空位」语义。
-  const hstackStyle = internals.sketchStackStyle({ type: 'hstack', layout: { gap: 'sm', justify: 'between', align: 'center' } })
-  assert.equal(hstackStyle.flexDirection, 'row')
-  assert.equal(hstackStyle.justifyContent, 'space-between')
-  assert.equal(hstackStyle.alignItems, 'center')
-  assert.equal(hstackStyle.gap, '8px')
-  const vstackStyle = internals.sketchStackStyle({ type: 'vstack', layout: { gap: 'lg', justify: 'end', align: 'start' } })
-  assert.equal(vstackStyle.flexDirection, 'column')
-  assert.equal(vstackStyle.justifyContent, 'flex-end')
-  assert.equal(vstackStyle.alignItems, 'flex-start')
-  assert.equal(vstackStyle.gap, '16px')
-  const zstackStyle = internals.sketchStackStyle({ type: 'zstack', layout: { gap: 'none' } })
-  assert.equal(zstackStyle.display, 'grid')
-  assert.equal(zstackStyle.gridTemplateAreas, '"stack"')
-  // 单值 sizing（v3 / R-47）：档位写 width、grow 吃主轴、stretch 拉交叉轴、fill 两者都要。
-  const autoStyle = internals.sketchSelfSizeStyle({ type: 'control', layout: {} })
-  assert.equal(autoStyle.width, undefined, 'auto：不写固定宽度')
-  assert.equal(autoStyle.flex, '0 0 auto')
-  assert.equal(internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'md' } }).width, '240px', '固定档位写 width')
-  assert.equal(internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'xl' } }).width, undefined, 'xl 不是元素档位，回落 auto')
-  assert.equal(internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'fill' } }).flex, '1 1 auto')
-  assert.equal(internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'fill' } }).alignSelf, 'stretch')
-  const growStyle = internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'grow' } })
-  assert.equal(growStyle.flex, '1 1 auto', 'grow：沿主轴占满')
-  assert.equal(growStyle.alignSelf, undefined, 'grow 不拉交叉轴')
-  const stretchStyle = internals.sketchSelfSizeStyle({ type: 'control', layout: { sizing: 'stretch' } })
-  assert.equal(stretchStyle.alignSelf, 'stretch', 'stretch：沿交叉轴拉满')
-  assert.equal(stretchStyle.width, undefined, 'stretch 不写固定宽度（否则拉不动）')
-  assert.equal(internals.sketchSelfSizeStyle({ type: 'spacer' }).flex, '1 1 auto')
-  const zChild = internals.sketchSelfSizeStyle({ type: 'text' }, 'zstack')
-  assert.equal(zChild.gridArea, 'stack')
-  ok('布局投影：HStack/VStack/ZStack / gap 档位 / justify·align / 单值 sizing 八档')
+  // 27.4 旁注模型：空文档 / 归一化 / 悬空 / 增删改 / 计数。
+  const emptyDoc = internals.uiEmptyAnnotations('demo', 'sha256:x')
+  assert.equal(emptyDoc.format, 'ui-html-annotations/v1')
+  assert.equal(emptyDoc.page, 'demo')
+  assert.deepEqual(emptyDoc.items, [])
+  const nowIso = '2026-11-13T00:00:00.000Z'
+  const withPrompt = internals.uiUpsertPrompt([], 'btn-new', '主按钮，点了新建项目', nowIso)
+  assert.equal(withPrompt.length, 1)
+  assert.deepEqual(
+    { kind: withPrompt[0].kind, target: withPrompt[0].target, status: withPrompt[0].status, id: withPrompt[0].id },
+    { kind: 'prompt', target: 'btn-new', status: 'open', id: 'a-1' },
+  )
+  const edited = internals.uiUpsertPrompt(withPrompt, 'btn-new', '主按钮（改）', nowIso)
+  assert.equal(edited.length, 1, '同一元素只有一条提示词')
+  assert.equal(edited[0].prompt, '主按钮（改）')
+  assert.equal(edited[0].id, 'a-1', '改提示词保持条 id')
+  assert.deepEqual(internals.uiUpsertPrompt(edited, 'btn-new', '', nowIso), [], '清空提示词 = 删除该条')
+  const withInsert = internals.uiAddInsert(withPrompt, { parent: 'bar', index: 2, component: 'card', prompt: '卡片' }, nowIso)
+  assert.equal(withInsert.length, 2)
+  assert.equal(withInsert[1].id, 'a-2')
+  assert.deepEqual(
+    { kind: withInsert[1].kind, parent: withInsert[1].parent, index: withInsert[1].index, component: withInsert[1].component },
+    { kind: 'insert', parent: 'bar', index: 2, component: 'card' },
+  )
+  assert.deepEqual(internals.uiAddInsert(withPrompt, { parent: 'BAD PARENT', index: 0, component: 'card' }, nowIso), withPrompt, '非法 parent 不插入')
+  assert.equal(internals.uiNextAnnotationId([{ id: 'a-7' }]), 'a-8')
+  assert.deepEqual(internals.uiAnnotationCountsOf([{ status: 'open' }, { status: 'done' }, { status: 'open' }]), { count: 3, open: 2 })
+  const dangling = internals.uiDanglingItems(withInsert.concat({
+    id: 'a-3', kind: 'prompt', target: 'gone', prompt: 'x', status: 'open', createdAt: nowIso,
+  }), ['shell', 'btn-new', 'body'])
+  assert.deepEqual(dangling.map((item) => item.id), ['a-2', 'a-3'], '目标 / 父元素不存在 = 悬空，含 insert 的 parent')
+  const normalized = internals.uiNormalizeAnnotations({
+    format: 'ui-html-annotations/v1',
+    page: 'demo',
+    items: [
+      { id: 'a-1', kind: 'prompt', target: 'btn', prompt: 'x', status: 'open' },
+      { id: 'bad id', kind: 'prompt', target: 'btn', prompt: 'x', status: 'open' },
+      { id: 'a-9', kind: 'insert', parent: '', index: 0, component: 'card' },
+    ],
+  }, 'demo', 'd1')
+  assert.equal(normalized.items.length, 1, '归一化丢掉坏 id / 坏 parent 的条目')
+  assert.equal(normalized.baseHtmlDigest, 'd1')
+  ok('旁注模型：空文档 / 同元素只一条提示词 / 插入占位 / 悬空判定（含 insert parent）/ 计数 / 归一化丢坏条目')
 
-  // 4.6) 画布适配缩放（R-50 / 提案 0045）：设计宽度装进可用宽度，宽了保持 1:1。
-  const fitNarrow = internals.sketchCanvasFit(750, 1100)
-  assert.equal(fitNarrow.neededWidth, 1100 + internals.SKETCH_CANVAS_PAD * 2, '需要宽度 = 设计宽 + 左右内边距')
-  assert.ok(fitNarrow.scale > 0.65 && fitNarrow.scale < 0.66, '画布 750 装 1148 → 缩小到约 0.653')
-  assert.equal(fitNarrow.designWidth, 1100)
-  assert.equal(internals.sketchCanvasFit(1600, 1100).scale, 1, '画布够宽 → 1:1，不放大')
-  assert.equal(internals.sketchCanvasFit(1600, 1100).neededWidth, 1148)
-  assert.equal(internals.sketchCanvasFit(750, 0).scale, 1, '自适应画面（popover / 未声明档位）不缩放')
-  assert.equal(internals.sketchCanvasFit(750, 0).neededWidth, 0)
-  assert.equal(internals.sketchCanvasFit(0, 1100).scale, 1, '还没量到画布宽度 → 不缩放（首帧 / 旧宿主 / 探针）')
-  assert.equal(internals.sketchCanvasFit(-100, 1100).scale, 1, '非法画布宽度 → 不缩放')
-  assert.equal(internals.sketchCanvasFit('750', '1100').scale, 1, '非数字入参 → 不缩放')
-  assert.equal(internals.sketchCanvasFit(undefined, undefined).scale, 1)
-  assert.equal(internals.sketchCanvasFit(400, 360).scale, 400 / 408, 'panel 340 也一样按设计宽度装')
-  ok('画布适配：设计宽度 + 内边距装进可用宽度；宽了 1:1，自适应画面 / 未量到 / 非法入参都不缩放')
+  // 27.5 行级差异。
+  const diffRows = internals.uiDiffText('a\nb\nc', 'a\nB\nc\nd')
+  assert.deepEqual(diffRows.map((row) => row.kind), ['same', 'del', 'add', 'same', 'add'])
+  assert.deepEqual(internals.uiDiffSummaryOf(diffRows), { add: 2, del: 1, changed: 3 })
+  assert.equal(internals.uiDiffSummaryOf(internals.uiDiffText('x', 'x')).changed, 0)
+  ok('行级差异：same / del / add 顺序与摘要统计正确')
 
-  // 5) 撤销栈：快照压栈、撤销 / 重做、上限、撤销后压栈截断重做分支。
-  let history = internals.createSketchHistory({ doc: 'v0', screenId: 'main-window', selection: null })
-  history = internals.pushSketchSnapshot(history, { doc: 'v1', screenId: 'main-window', selection: null })
-  history = internals.pushSketchSnapshot(history, { doc: 'v2', screenId: 'main-window', selection: null })
-  assert.equal(internals.sketchHistoryState(history).canUndo, true)
-  assert.equal(internals.sketchHistoryState(history).canRedo, false)
-  const undone = internals.undoSketch(history)
-  assert.equal(undone.snapshot.doc, 'v1')
-  const redone = internals.redoSketch(undone.history)
-  assert.equal(redone.snapshot.doc, 'v2')
-  const truncated = internals.pushSketchSnapshot(undone.history, { doc: 'vX', screenId: 'main-window', selection: null })
-  assert.equal(internals.sketchHistoryState(truncated).size, 3, '撤销后压栈 = 截断重做分支再追加')
-  let longHistory = internals.createSketchHistory({ doc: 'seed' })
-  for (let index = 0; index < 70; index += 1) longHistory = internals.pushSketchSnapshot(longHistory, { doc: 'd' + String(index) })
-  assert.equal(internals.sketchHistoryState(longHistory).size, 60, '撤销栈必须封顶 60 步')
-  assert.equal(internals.undoSketch(internals.createSketchHistory({ doc: 'only' })), null)
-  assert.equal(internals.redoSketch(internals.createSketchHistory({ doc: 'only' })), null)
-  ok('撤销栈：压栈 / 撤销 / 重做 / 截断重做分支 / 60 步上限')
+  // 27.6 HTTP：路径 / 归一化 / 保存请求体 / 错误码。
+  assert.equal(internals.uiListPath('/tmp/p'), '/sketches?projectPath=%2Ftmp%2Fp')
+  assert.equal(internals.uiItemPath('/tmp/p', 'demo'), '/sketches/item?projectPath=%2Ftmp%2Fp&id=demo')
+  assert.equal(internals.uiApiPath('saveAnnotations'), '/sketches/operations/annotations/save')
+  const pageSummary = internals.normalizeUiPageSummary({ id: 'demo', title: '演示', updatedAt: '', htmlDigest: 'd1', htmlBytes: 12, invalid: false, annotations: { count: 2, open: 1, digest: 'ad' } })
+  assert.deepEqual(pageSummary, { id: 'demo', title: '演示', updatedAt: '', htmlDigest: 'd1', htmlBytes: 12, invalid: false, annotations: { count: 2, open: 1, digest: 'ad' } })
+  assert.deepEqual(internals.normalizeUiPageList({ pages: [{ id: 'demo' }, { nope: true }] }).pages.map((page) => page.id), ['demo'])
+  const itemValue = internals.normalizeUiPageItem({
+    page: { id: 'demo', title: '演示', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null },
+    annotations: { format: 'ui-html-annotations/v1', page: 'demo', items: [] },
+    annotationsDigest: 'ad',
+    annotationsUpdatedAt: '',
+    annotationsError: { code: 'SKETCH_INVALID', message: '坏旁注' },
+  })
+  assert.equal(itemValue.page.html, goodHtml)
+  assert.equal(itemValue.annotationsDigest, 'ad')
+  assert.equal(itemValue.annotationsError.message, '坏旁注')
 
-  // 6) 差异：新增 / 修改 / 删除都能认出来（AI 改文件后的只读差异用）。
-  const beforeDoc = JSON.parse(JSON.stringify(editBase))
-  const afterDoc = JSON.parse(JSON.stringify(editBase))
-  afterDoc.title = '另一版'
-  afterDoc.screens[0].root.children[1].children[0].label = '改过了'
-  afterDoc.screens[0].root.children[0].children.splice(1, 1)
-  afterDoc.screens[0].root.children[0].children.push({ id: 'btn-c', type: 'control', variant: 'button', role: 'button', label: 'C', hint: '丙' })
-  afterDoc.screens.push({ id: 'extra-modal', type: 'modal', title: '新增', intent: '', size: 'md', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
-  const diff = internals.diffSketchDocuments(beforeDoc, afterDoc)
-  assert.deepEqual(diff.meta, ['title'])
-  assert.ok(diff.screens.some((row) => row.id === 'extra-modal' && row.change === 'added'))
-  assert.ok(diff.elements.some((row) => row.elId === 'btn-c' && row.change === 'added' && row.variant === 'button'))
-  assert.ok(diff.elements.some((row) => row.elId === 'btn-b' && row.change === 'removed'))
-  assert.ok(diff.elements.some((row) => row.elId === 'text-a' && row.change === 'changed'))
-  assert.ok(internals.sketchDiffSummary(diff).startsWith('差异：'))
-  assert.ok(internals.sketchDiffRows(diff).some((row) => row.text.includes('btn-c') && row.text.includes('control/button')))
-  assert.equal(internals.sketchDiffRows(internals.diffSketchDocuments(beforeDoc, beforeDoc)).length, 0)
-  ok('差异：文档字段 / 画面 / 元素的新增·修改·删除都进只读差异行（含 type/variant）')
-
-  // 7) HTTP 适配：3 条 canonical 路由的地址与请求形状（保存带 baseDigest）。
-  assert.equal(internals.sketchApiPath('list'), '/sketches')
-  assert.equal(internals.sketchApiPath('item'), '/sketches/item')
-  assert.equal(internals.sketchApiPath('save'), '/sketches/operations/save')
-  assert.equal(internals.sketchListPath('/tmp/a b'), '/sketches?projectPath=%2Ftmp%2Fa%20b')
-  assert.equal(internals.sketchItemPath('/tmp/p', 'demo'), '/sketches/item?projectPath=%2Ftmp%2Fp&id=demo')
   const calls = []
+  const respond = (value) => Promise.resolve({ json: async () => ({ ok: true, value }) })
   const fakeFetch = (url, init) => {
     calls.push({ url, init })
-    if (url.includes('/sketches/item')) {
-      return Promise.resolve({ json: async () => ({ ok: true, value: { document: beforeDoc, digest: 'd1', updatedAt: 't1' } }) })
+    if (url.startsWith('/dsh-vibe-studio/sketches/item')) {
+      return respond({ page: { id: 'demo', title: '演示', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null }, annotations: null, annotationsDigest: '', annotationsUpdatedAt: '', annotationsError: null })
     }
-    if (url.endsWith('/sketches') || url.includes('/sketches?')) {
-      return Promise.resolve({ json: async () => ({ ok: true, value: { sketches: [{ id: 'demo', title: '演示', screens: 2, digest: 'd1' }, 'bad'] } }) })
+    if (url.startsWith('/dsh-vibe-studio/sketches/operations/annotations/save')) {
+      return respond({ id: 'demo', digest: 'new-ad', updatedAt: '2026-11-13T00:00:00.000Z' })
     }
-    return Promise.resolve({ json: async () => ({ ok: true, value: { id: 'demo', digest: 'd2', updatedAt: 't2' } }) })
+    return respond({ pages: [{ id: 'demo', title: '演示', annotations: { count: 0, open: 0, digest: '' } }] })
   }
-  const listed = await internals.fetchSketchList({ projectPath: '/tmp/p', fetchImpl: fakeFetch })
-  assert.equal(listed.sketches.length, 1)
-  assert.equal(listed.sketches[0].invalid, false)
-  const item = await internals.fetchSketchItem({ projectPath: '/tmp/p', id: 'demo', fetchImpl: fakeFetch })
-  assert.equal(item.digest, 'd1')
-  assert.equal(item.invalid, null)
-  assert.equal(item.document.title, beforeDoc.title)
-  const saved = await internals.saveSketch({ projectPath: '/tmp/p', id: 'demo', document: beforeDoc, baseDigest: 'd1', fetchImpl: fakeFetch })
-  assert.equal(saved.digest, 'd2')
+  const listValue = await internals.fetchUiPageList({ projectPath: '/tmp/p', fetchImpl: fakeFetch })
+  assert.equal(listValue.pages.length, 1)
+  assert.equal(calls[0].url, '/dsh-vibe-studio/sketches?projectPath=%2Ftmp%2Fp')
+  const itemFetched = await internals.fetchUiPageItem({ projectPath: '/tmp/p', id: 'demo', fetchImpl: fakeFetch })
+  assert.equal(itemFetched.page.html, goodHtml)
+  const saved = await internals.saveUiAnnotations({
+    projectPath: '/tmp/p',
+    id: 'demo',
+    annotations: emptyDoc,
+    baseHtmlDigest: 'd1',
+    baseAnnotationsDigest: '',
+    fetchImpl: fakeFetch,
+  })
+  assert.equal(saved.digest, 'new-ad')
   const saveCall = calls[calls.length - 1]
-  assert.equal(saveCall.url, '/dsh-vibe-studio/sketches/operations/save')
+  assert.equal(saveCall.url, '/dsh-vibe-studio/sketches/operations/annotations/save')
   assert.equal(saveCall.init.method, 'POST')
-  assert.deepEqual(JSON.parse(saveCall.init.body), { projectPath: '/tmp/p', id: 'demo', document: beforeDoc, baseDigest: 'd1' })
-  noCoordinates(JSON.parse(saveCall.init.body).document, '保存请求里的文档')
-  await assert.rejects(
-    () => internals.saveSketch({ projectPath: '/tmp/p', id: 'demo', document: beforeDoc, baseDigest: 'old', fetchImpl: async () => ({ json: async () => ({ ok: false, error: { code: 'SKETCH_STALE', message: 'AI 已更新' } }) }) }),
-    (error) => error.code === 'SKETCH_STALE',
-  )
-  ok('HTTP 适配：list / item / save 走 canonical 路由，保存请求带 baseDigest 与完整文档')
+  assert.deepEqual(JSON.parse(saveCall.init.body), {
+    projectPath: '/tmp/p',
+    id: 'demo',
+    annotations: emptyDoc,
+    baseHtmlDigest: 'd1',
+    baseAnnotationsDigest: '',
+  })
+  let rejected = null
+  await internals.fetchUiPageItem({
+    projectPath: '/tmp/p',
+    id: 'demo',
+    fetchImpl: () => Promise.resolve({ json: async () => ({ ok: false, error: { code: 'SKETCH_STALE', message: '页面已更新' } }) }),
+  }).catch((error) => {
+    rejected = error
+  })
+  assert.equal(rejected?.code, 'SKETCH_STALE', '失败信封要原样带 code')
+  ok('HTTP：清单 / 单页 / 保存旁注的路径与请求体（两个 baseDigest）、失败信封带 code')
 
-  // 8) View：清单 ↔ 编辑 ↔ 预览整条渲染路径（直接调组件，不跑真实 DOM）。
-  const expandView = (node) => {
-    if (node === null || node === undefined) return []
-    if (Array.isArray(node)) return node.flatMap(expandView)
-    if (typeof node === 'object' && typeof node.type === 'function') {
-      const children = node.children.length === 1 ? node.children[0] : node.children
-      return expandView(node.type({ ...(node.props ?? {}), children }))
-    }
-    if (typeof node === 'object') return [{ ...node, children: expandView(node.children) }]
-    return [node]
-  }
-  const viewNodes = (element) => flatten(expandView(element))
-  const attrOf = (nodes, key, value) => nodes.find((node) => node.props !== undefined && node.props[key] === value)
-  const attrsOf = (nodes, key) => nodes.filter((node) => node.props !== undefined && node.props[key] !== undefined)
+  // 27.7 组件库与复制文本。
+  assert.equal(internals.UI_COMPONENT_LIST.length, 8)
+  assert.deepEqual(internals.UI_COMPONENT_LIST.map((component) => component.id), ['card', 'list', 'table', 'form', 'nav', 'toolbar', 'empty', 'modal'])
+  assert.equal(internals.uiComponentLabelOf('card'), '卡片')
+  assert.equal(internals.uiComponentLabelOf('unknown'), 'unknown')
+  assert.ok(internals.uiComponentPromptOf('card').includes('卡片'))
+  const instruction = internals.uiNewPageInstructionOf('/tmp/p')
+  assert.ok(instruction.includes('/tmp/p/.vibe-studio/sketch/'))
+  assert.ok(instruction.includes('data-vs-id'))
+  assert.ok(instruction.includes('不写 <script>'))
+  const annotationsText = internals.uiAnnotationsTextOf({
+    items: [
+      { id: 'a-1', kind: 'prompt', target: 'btn-new', prompt: '主按钮', status: 'open' },
+      { id: 'a-2', kind: 'insert', parent: 'bar', index: 1, component: 'card', prompt: '卡片', status: 'open' },
+      { id: 'a-3', kind: 'prompt', target: 'done-one', prompt: '已完成', status: 'done' },
+    ],
+    pathOfPage: '/tmp/p/.vibe-studio/sketch/demo.html',
+  })
+  assert.ok(annotationsText.includes('[提示词] btn-new：主按钮'))
+  assert.ok(annotationsText.includes('[占位] 在 @bar 第 2 个元素前插入 card：卡片'))
+  assert.equal(annotationsText.includes('已完成'), false, '复制给 AI 的清单只列 open')
+  ok('组件库 8 个占位模板；复制指令 / 标注清单只含所需信息（open 优先）')
 
-  const viewDoc = internals.createEmptySketch('view-sketch', '视图例子')
-  viewDoc.screens[0].root.children = [
-    { id: 'head-01', type: 'hstack', role: 'header', label: '页头', hint: '页头', children: [{ id: 'text-01', type: 'text', label: '一句话', hint: '说明' }] },
-    { id: 'btn-01', type: 'control', variant: 'button', role: 'button', label: '保存', hint: '写回', emphasis: 'primary' },
-  ]
-  viewDoc.screens[0].root.children.push({ id: 'slot-main', type: 'screen', variant: 'outlet', role: 'region', label: '主内容区', hint: '右区显示任务页', screen: 'tasks-page' })
-  viewDoc.screens[0].root.children.push({ id: 'nav-tasks', type: 'control', variant: 'button', role: 'button', label: '任务', hint: '切右区', actions: [{ trigger: 'click', do: 'switch', target: 'tasks-page', into: 'slot-main' }] })
-  viewDoc.screens.push({ id: 'tasks-page', type: 'page', title: '任务', intent: '任务列表', root: { id: 'root', type: 'vstack', label: '', hint: '根', children: [{ id: 'tasks-title', type: 'text', variant: 'title', role: 'heading', label: '任务', hint: '标题' }] } })
-  viewDoc.screens.push({ id: 'detail-modal', type: 'modal', title: '确认保存', intent: '二次确认', size: 'sm', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
-  viewDoc.screens.push({ id: 'view-sketch-empty', type: 'state', title: '空态', target: 'main-window', state: 'empty', applyTo: [] })
-  const viewIssues = internals.validateSketch(viewDoc)
+  // 27.8 视图：元素树 / 组件库 / 检查器（用一份新的假 React 实例真正渲染函数组件）。
+  const viewRuntime = createRuntime()
+  const viewInternals = definition.factory(() => viewRuntime.runtime).__internals
+  const renders = (vnode) => flatten(viewRuntime.render(vnode))
+  const rows = internals.uiBuildPageTree({ body: treeBody }).rows
+  const selectedIds = []
+  const inserted = []
+  const treeNodes = renders(viewInternals.UiTree({
+    rows,
+    selection: 'btn-new',
+    onSelect: (id) => selectedIds.push(id),
+    onMissingId: () => selectedIds.push('missing'),
+    onInsert: (component, position) => inserted.push({ component, position }),
+  }))
+  const treeRow = treeNodes.find((node) => node.props?.['data-vibe-ui-row'] === 'btn-new')
+  assert.equal(treeRow.props['data-selected'], 'true')
+  treeRow.props.onClick()
+  assert.deepEqual(selectedIds, ['btn-new'])
+  const noIdRow = treeNodes.find((node) => node.props?.['data-no-id'] === 'true')
+  noIdRow.props.onClick()
+  assert.deepEqual(selectedIds, ['btn-new', 'missing'])
+  const shellRow = treeNodes.find((node) => node.props?.['data-vibe-ui-row'] === 'shell')
+  shellRow.props.onDrop({ preventDefault() {}, dataTransfer: { getData: () => 'card' } })
+  const bodyRow = treeNodes.find((node) => node.props?.['data-vibe-ui-row'] === 'body')
+  bodyRow.props.onDrop({ preventDefault() {}, dataTransfer: { getData: () => 'nav' } })
+  assert.deepEqual(inserted, [
+    { component: 'card', position: { parent: 'body', index: 1 } },
+    { component: 'nav', position: { parent: 'body', index: 9999 } },
+  ])
+  ok('元素树：选中态 / 无 id 行给提示 / 拖入按「父元素 + 序号」插入（body 行按追加）')
+
+  const inserts = []
+  const paletteNodes = renders(viewInternals.UiPalette({ onInsert: (component, position) => inserts.push({ component, position }), selection: 'shell' }))
+  const cardChip = paletteNodes.find((node) => node.props?.['data-vibe-ui-component'] === 'card')
+  cardChip.props.onClick()
+  paletteNodes.find((node) => node.props?.['data-vibe-ui-component'] === 'nav').props.onClick()
+  const dataTransfer = { setData(kind, value) { this.payload = { kind, value } }, effectAllowed: '' }
+  cardChip.props.onDragStart({ dataTransfer })
+  assert.deepEqual(inserts, [
+    { component: 'card', position: { parent: 'shell', index: 9999 } },
+    { component: 'nav', position: { parent: 'shell', index: 9999 } },
+  ])
+  assert.deepEqual(dataTransfer.payload, { kind: 'application/x-vibe-ui-component', value: 'card' })
+  ok('组件库：点击 / 拖动都会带组件 id 与「插入到选中元素（无选中则 body）」')
 
   const actions = []
-  function fakeEditor(overrides) {
-    const base = {
-      projectPath: '/tmp/vibe-projects/demo',
-      list: { status: 'ready', sketches: [{ id: 'view-sketch', title: '视图例子', screens: 3, updatedAt: '2026-11-10T00:00:00.000Z', digest: 'd1', invalid: false, invalidMessage: '' }], error: null },
-      item: { status: 'ready', id: 'view-sketch', digest: 'd1', updatedAt: '2026-11-10T00:00:00.000Z', invalid: null, error: null },
-      document: viewDoc,
-      screenId: 'main-window',
-      activeScreen: viewDoc.screens[0],
-      activeScreenId: 'main-window',
-      previewScreenId: '',
-      selection: null,
-      selected: null,
-      mode: 'edit',
-      leftTab: 'screens',
-      setLeftTab: (tab) => actions.push(['setLeftTab', tab]),
-      topMenu: '',
-      setTopMenu: (name) => actions.push(['setTopMenu', name]),
-      pendingSwitch: null,
-      requestSwitch: (target) => { actions.push(['requestSwitch', target]); return false },
-      clearPendingSwitch: () => actions.push(['clearPendingSwitch']),
-      discardDraft: () => actions.push(['discardDraft']),
-      layers: [],
-      slotOverrides: {},
-      issues: viewIssues,
-      canUndo: false,
-      canRedo: false,
-      dirty: false,
-      notice: '',
-      saveState: { busy: false, error: null, stale: null },
-      external: null,
-      checking: false,
-      reloadList: () => actions.push(['reloadList']),
-      openSketch: (id) => actions.push(['openSketch', id]),
-      closeSketch: () => actions.push(['closeSketch']),
-      importText: (text) => { actions.push(['importText', text]); return { ok: true, error: '' } },
-      newSketch: () => actions.push(['newSketch']),
-      selectScreen: (id) => actions.push(['selectScreen', id]),
-      selectElement: (screenId, elId) => actions.push(['selectElement', screenId, elId]),
-      switchMode: (nextMode) => actions.push(['switchMode', nextMode]),
-      enterPreviewScreen: (id) => actions.push(['enterPreviewScreen', id]),
-      runPreviewAction: (action, screenId) => actions.push(['runPreviewAction', action, screenId]),
-      trimLayers: (length) => actions.push(['trimLayers', length]),
-      undo: () => actions.push(['undo']),
-      redo: () => actions.push(['redo']),
-      moveNode: (input) => actions.push(['moveNode', input]),
-      insertNode: (input) => actions.push(['insertNode', input]),
-      insertPreset: (input) => actions.push(['insertPreset', input]),
-      removeNode: (input) => actions.push(['removeNode', input]),
-      setFields: (input) => actions.push(['setFields', input]),
-      setSizing: (input) => actions.push(['setSizing', input]),
-      renameNode: (input) => actions.push(['renameNode', input]),
-      setScreenFields: (input) => actions.push(['setScreenFields', input]),
-      addScreen: (input) => actions.push(['addScreen', input]),
-      removeScreen: (id) => actions.push(['removeScreen', id]),
-      setEntry: (id) => actions.push(['setEntry', id]),
-      setMeta: (fields) => actions.push(['setMeta', fields]),
-      save: () => actions.push(['save']),
-      checkExternal: () => actions.push(['checkExternal']),
-      loadExternal: () => actions.push(['loadExternal']),
-      keepLocal: () => actions.push(['keepLocal']),
-      rebaseDigest: () => actions.push(['rebaseDigest']),
-      exportJson: () => actions.push(['exportJson']),
-      copyTree: () => actions.push(['copyTree']),
-      copyLocation: () => actions.push(['copyLocation']),
-      flash: (message) => actions.push(['flash', message]),
-    }
-    return { ...base, ...(overrides === undefined ? {} : overrides) }
+  const inspectorNodes = renders(viewInternals.UiInspector({
+    ui: {
+      selection: 'btn-new',
+      selectedRow: { tag: 'button', className: '', vsId: 'btn-new' },
+      promptOfSelection: '旧提示词',
+      items: [
+        { id: 'a-1', kind: 'prompt', target: 'btn-new', prompt: '旧提示词', status: 'open', createdAt: '' },
+        { id: 'a-2', kind: 'insert', parent: 'bar', index: 2, component: 'card', prompt: '卡片', status: 'open', createdAt: '' },
+      ],
+      dangling: [{ id: 'a-2' }],
+      setPrompt: (text) => actions.push(['setPrompt', text]),
+      setItemPrompt: (id, text) => actions.push(['setItemPrompt', id, text]),
+      markDone: (id) => actions.push(['markDone', id]),
+      reopenItem: (id) => actions.push(['reopenItem', id]),
+      removeItem: (id) => actions.push(['removeItem', id]),
+      selectElement: (id) => actions.push(['selectElement', id]),
+    },
+  }))
+  inspectorNodes.find((node) => node.props?.['data-vibe-ui-prompt'] !== undefined).props.onInput({ target: { value: '新提示词' } })
+  inspectorNodes.find((node) => node.props?.['data-vibe-ui-annotation-prompt'] === 'a-2').props.onInput({ target: { value: '卡片（改）' } })
+  inspectorNodes.find((node) => node.props?.['data-vibe-ui-annotation-done'] === 'a-1').props.onClick()
+  inspectorNodes.find((node) => node.props?.['data-vibe-ui-annotation-remove'] === 'a-2').props.onClick()
+  assert.deepEqual(actions, [
+    ['setPrompt', '新提示词'],
+    ['setItemPrompt', 'a-2', '卡片（改）'],
+    ['markDone', 'a-1'],
+    ['removeItem', 'a-2'],
+  ])
+  assert.equal(attrOf(inspectorNodes, 'data-vibe-ui-annotation', 'a-2').props['data-dangling'], 'true', '悬空标注要标出来')
+  const noSelection = renders(viewInternals.UiInspector({
+    ui: {
+      selection: '', selectedRow: null, promptOfSelection: '', items: [], dangling: [],
+      setPrompt() {}, setItemPrompt() {}, markDone() {}, reopenItem() {}, removeItem() {}, selectElement() {},
+    },
+  }))
+  assert.ok(noSelection.some((node) => node.props?.['data-vibe-ui-no-selection'] !== undefined), '没选中元素时给引导提示')
+  ok('检查器：提示词输入 / 占位提示词编辑 / 标记完成 / 删除 / 悬空标记 / 未选中引导')
+
+  // 27.9 面板两态（清单 ↔ 单页）：直接喂假 ui（不跑 hooks）。
+  const listUi = {
+    pageId: '',
+    list: { status: 'ready', pages: [{ id: 'demo', title: '演示页', updatedAt: '', invalid: false, annotations: { count: 2, open: 1, digest: 'd' } }] },
+    openPage: (id) => actions.push(['openPage', id]),
+    reloadList: () => actions.push(['reloadList']),
+    projectPath: '/tmp/p',
   }
-  // 面板级项目上下文（v0.37.0 / R-51 / 提案 0046）：切换器两级、清单页先选项目。
-  const demoProjects = [
-    { path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示项目', stateLabel: '就绪' },
-    { path: '/tmp/vibe-projects/other', dirName: 'other', displayName: '另一个项目', stateLabel: '就绪' },
-  ]
-  const panelOfEditor = (editor, extra) => viewNodes(internals.SketchPanel({
-    editor,
-    projectName: '演示项目',
-    projectPath: '/tmp/vibe-projects/demo',
-    projects: demoProjects,
-    onSelectProject: (path) => actions.push(['selectProject', path]),
-    onRefreshProjects: () => actions.push(['refreshProjects']),
-    ...(extra === undefined ? {} : extra),
-  }))
+  const listNodes = renders(viewInternals.UiPanel({ ui: listUi, projectPath: '/tmp/p', projects: [{ path: '/tmp/p', displayName: '演示项目' }] }))
+  assert.equal(attrOf(listNodes, 'data-vibe-ui-panel', '').props['data-vibe-ui-view'], 'list')
+  assert.ok(listNodes.some((node) => node.props?.['data-vibe-ui-page'] === 'demo'), '清单要画页面卡片')
+  listNodes.find((node) => node.props?.['data-vibe-ui-page'] === 'demo').props.onClick()
+  assert.deepEqual(actions[actions.length - 1], ['openPage', 'demo'])
+  const noPagesUi = { pageId: '', list: { status: 'ready', pages: [] }, openPage() {}, reloadList() {}, projectPath: '/tmp/p' }
+  const noPagesNodes = renders(viewInternals.UiPanel({ ui: noPagesUi, projectPath: '/tmp/p', projects: [] }))
+  assert.ok(noPagesNodes.some((node) => node.props?.['data-vibe-ui-empty'] === 'no-pages'), '没有页面时给空态与新建指令')
+  const noProjectNodes = renders(viewInternals.UiPanel({ ui: { pageId: '', list: { status: 'ready', pages: [] } }, projectPath: '', projects: [] }))
+  assert.ok(noProjectNodes.some((node) => node.props?.['data-vibe-ui-empty'] === 'no-project'), '没有项目时给引导')
 
-  // 8.1 清单视图：标题 / 行 / 动作。
-  const catalogNodes = panelOfEditor(fakeEditor({ document: null, activeScreen: null, selected: null, selection: null }))
-  assert.ok(catalogNodes.some((node) => node.props !== undefined && node.props['data-vibe-sketches-panel'] !== undefined), '页壳根要有 data-vibe-sketches-panel')
-  assert.ok(textOf(catalogNodes).includes('界面示意图'), '清单视图要有标题「界面示意图」')
-  const row = attrOf(catalogNodes, 'data-vibe-sk-list-id', 'view-sketch')
-  assert.ok(row !== undefined, '清单要有 data-vibe-sk-list-id 行')
-  row.props.onClick()
-  assert.deepEqual(actions.pop(), ['openSketch', 'view-sketch'])
-  assert.ok(attrOf(catalogNodes, 'data-vibe-sk-refresh', '') !== undefined)
-  assert.ok(attrOf(catalogNodes, 'data-vibe-sk-new', '') !== undefined)
-  assert.ok(attrOf(catalogNodes, 'data-vibe-sk-import', '') !== undefined)
-  ok('清单视图：标题 / 行 / 刷新 / 新建 / 导入，点行调 openSketch(id)')
-
-  const emptyCatalog = panelOfEditor(fakeEditor({ document: null, list: { status: 'ready', sketches: [], error: null }, activeScreen: null }))
-  assert.ok(emptyCatalog.some((node) => node.props !== undefined && node.props['data-vibe-sk-empty'] !== undefined), '空清单要有空态')
-  const noProject = panelOfEditor(fakeEditor({ projectPath: '', document: null, activeScreen: null }), { projectPath: '', projects: [] })
-  assert.ok(noProject.some((node) => node.props !== undefined && node.props['data-vibe-sk-no-project'] !== undefined), '没有可选项目时要有引导')
-  attrOf(noProject, 'data-vibe-sk-refresh-projects', '').props.onClick()
-  assert.deepEqual(actions.pop(), ['refreshProjects'], '空态「刷新项目清单」接到 onRefreshProjects')
-  const pickProject = panelOfEditor(fakeEditor({ projectPath: '', document: null, activeScreen: null }), { projectPath: '' })
-  const projectRows = attrsOf(pickProject, 'data-vibe-sk-project')
-  assert.deepEqual(projectRows.map((node) => node.props['data-vibe-sk-project']), ['/tmp/vibe-projects/demo', '/tmp/vibe-projects/other'], '没选项目时列出项目清单')
-  projectRows[1].props.onClick()
-  assert.deepEqual(actions.pop(), ['selectProject', '/tmp/vibe-projects/other'], '点项目行 = 切到那个项目')
-  const brokenCatalog = panelOfEditor(fakeEditor({ document: null, list: { status: 'ready', sketches: [{ id: 'broken', title: '', screens: 0, updatedAt: '', digest: 'd0', invalid: true, invalidMessage: '坏 JSON' }], error: null }, activeScreen: null }))
-  assert.ok(textOf(brokenCatalog).includes('无法解析') || textOf(brokenCatalog).includes('坏 JSON'), '坏文件行要标「无法解析」')
-  const failedCatalog = panelOfEditor(fakeEditor({ document: null, activeScreen: null, list: { status: 'error', sketches: [], error: { message: '读取失败：host 不可达', code: 'NETWORK' } } }))
-  assert.ok(textOf(failedCatalog).includes('读取失败：host 不可达'), '清单读失败要显示错误')
-  ok('清单视图：空态 / 未选项目 / 坏文件 / 读失败都有就地提示')
-
-  // 8.2 编辑器：三栏骨架 + 画布元素 + 12 个原语 chip + 组合 + 检查器。
-  const editorNodes = panelOfEditor(fakeEditor())
-  assert.equal(attrOf(editorNodes, 'data-vibe-sk-view', 'editor') === undefined, false, '有文档时进编辑器视图')
-  const editorRoot = editorNodes.find((node) => node.props !== undefined && node.props['data-vibe-sketches-panel'] !== undefined)
-  assert.equal(editorRoot.props['data-vibe-sk-dirty'], 'false')
-  // 左栏三页签（R-48）：同一时刻只渲染一组；默认「画面」，页签带计数徽标。
-  const leftTabs = attrsOf(editorNodes, 'data-vibe-sk-left-tab')
-  assert.deepEqual(leftTabs.map((node) => node.props['data-vibe-sk-left-tab']), ['screens', 'tree', 'library'], '左栏要有三个页签')
-  assert.equal(leftTabs[0].props['data-active'], 'true', '默认选中「画面」页签')
-  assert.equal(attrOf(editorNodes, 'data-vibe-sk-left-body', 'screens') === undefined, false, '内容区要标当前页签')
-  assert.equal(attrOf(editorNodes, 'data-vibe-sk-tab-count', 'screens').children[0], String(viewDoc.screens.length), '画面页签显示屏数徽标')
-  leftTabs[2].props.onClick()
-  assert.deepEqual(actions.pop(), ['setLeftTab', 'library'])
-  assert.equal(attrsOf(editorNodes, 'data-vibe-sk-chip').length, 0, '「画面」页签下不渲染组件库（条件渲染）')
-  const libraryNodes = panelOfEditor(fakeEditor({ leftTab: 'library' }))
-  const paletteChips = attrsOf(libraryNodes, 'data-vibe-sk-chip')
-  assert.equal(paletteChips.length, 12, '组件库要有 12 个原语 chip')
-  assert.deepEqual(paletteChips.map((node) => node.props['data-vibe-sk-chip']), internals.sketchPaletteGroups().flatMap((group) => group.types))
-  assert.ok(attrsOf(libraryNodes, 'data-vibe-sk-preset').length >= 5, '组件库要有常用组合')
-  assert.equal(attrsOf(libraryNodes, 'data-vibe-sk-screen').length, 0, '「组件库」页签下不渲染画面列表')
-  const treeNodes = panelOfEditor(fakeEditor({ leftTab: 'tree' }))
-  assert.ok(attrsOf(treeNodes, 'data-vibe-sk-tree-el').length >= 3, '「元素树」页签要列出元素')
-  assert.equal(attrsOf(treeNodes, 'data-vibe-sk-screen').length, 0, '「元素树」页签下不渲染画面列表')
-  assert.equal(attrsOf(treeNodes, 'data-vibe-sk-chip').length, 0, '「元素树」页签下不渲染组件库')
-  const screenButtons = attrsOf(editorNodes, 'data-vibe-sk-screen')
-  assert.deepEqual(screenButtons.map((node) => node.props['data-vibe-sk-screen']), viewDoc.screens.map((screen) => screen.id))
-  screenButtons.find((node) => node.props['data-vibe-sk-screen'] === 'detail-modal').props.onClick()
-  assert.deepEqual(actions.pop(), ['selectScreen', 'detail-modal'])
-  assert.ok(attrOf(editorNodes, 'data-vibe-sk-canvas', '') !== undefined, '编辑器要有画布')
-  const worldNode = editorNodes.find((node) => node.props !== undefined && node.props.className === 'vibe-sk-world')
-  assert.ok(worldNode !== undefined, '画布要有世界层')
-  assert.equal(worldNode.props.style === undefined, true, '量不到画布宽度时世界层不加缩放（首帧 / 旧宿主 / 探针降级）')
-  assert.equal(worldNode.props['data-vibe-sk-fit'], undefined, '未缩放时世界层不标 data-vibe-sk-fit')
-  assert.equal(attrOf(editorNodes, 'data-vibe-sk-canvas', '').props['data-vibe-sk-fit'], undefined, '未缩放时画布不标 data-vibe-sk-fit')
-  const canvasPaths = attrsOf(editorNodes, 'data-vibe-sk-path')
-  const expectedPaths = new Set(['main-window/' + viewDoc.screens[0].root.id])
-  for (const el of internals.flattenElements(viewDoc.screens[0].root)) expectedPaths.add('main-window/' + el.id)
-  assert.deepEqual([...expectedPaths].sort(), canvasPaths.map((node) => node.props['data-vibe-sk-path']).sort(), '画布元素与契约树一致')
-  assert.ok(attrOf(editorNodes, 'data-vibe-sk-inspector', '') !== undefined || editorNodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-field'] === 'doc-title'), '未选中时检查器显示草图字段')
-  // 8.2a 顶栏收敛（R-49 / 提案 0044）：左切换器 + 右四个动作，低频动作全在「⋯」里。
-  assert.ok(attrOf(editorNodes, 'data-vibe-sk-topbar', '') !== undefined, '编辑器要有顶栏')
-  const switcher = attrOf(editorNodes, 'data-vibe-sk-switcher', '')
-  assert.ok(switcher !== undefined, '顶栏左边要有「项目 · 草图」切换器')
-  const switcherText = textOf(flatten(switcher))
-  assert.ok(switcherText.includes('演示项目') && switcherText.includes('视图例子'), '切换器标签 = 项目 · 草图标题')
-  assert.ok(switcherText.includes('ui-sketch/v3'), '切换器副标题要有格式')
-  assert.ok(switcherText.includes(String(viewDoc.screens.length) + ' 屏'), '切换器副标题要有屏数')
-  assert.equal(switcher.props['aria-expanded'], 'false', '下拉收起时 aria-expanded=false')
-  switcher.props.onClick()
-  assert.deepEqual(actions.splice(-2), [['setTopMenu', 'sketch'], ['reloadList']], '点切换器要开下拉并重读清单（AI 刚写的文件立刻可见）')
-  for (const attr of ['data-vibe-sk-copy-location', 'data-vibe-sk-save', 'data-vibe-sk-mode-toggle', 'data-vibe-sk-more']) {
-    assert.ok(attrOf(editorNodes, attr, '') !== undefined, '顶栏四个动作要有 ' + attr)
+  const pageActions = []
+  const pageUi = {
+    pageId: 'demo',
+    list: { status: 'ready', pages: [{ id: 'demo', title: '演示页' }] },
+    pageIdOfPage: 'demo',
+    pageTitle: '演示页',
+    item: {
+      status: 'ready',
+      page: { id: 'demo', title: '演示页', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null },
+      annotations: emptyDoc,
+      annotationsDigest: '',
+      annotationsUpdatedAt: '',
+      annotationsError: null,
+    },
+    html: goodHtml,
+    items: [{ id: 'a-1', kind: 'prompt', target: 'btn-new', prompt: '主按钮', status: 'open', createdAt: '' }],
+    counts: { count: 1, open: 1 },
+    dirty: true,
+    saving: false,
+    selection: '',
+    selectedRow: null,
+    selectedAnnotation: null,
+    promptOfSelection: '',
+    tree: { rows: [], ids: [] },
+    problems: [],
+    dangling: [],
+    message: null,
+    pending: null,
+    diff: null,
+    closePage: () => pageActions.push(['closePage']),
+    reloadList() {},
+    reloadPage: () => pageActions.push(['reloadPage']),
+    selectElement: () => pageActions.push(['selectElement']),
+    onTreeBuilt() {},
+    setPrompt() {},
+    setItemPrompt() {},
+    insertComponent: (component, position) => pageActions.push(['insertComponent', component, position]),
+    markDone() {},
+    reopenItem() {},
+    removeItem() {},
+    clearMessage() {},
+    save: () => pageActions.push(['save']),
+    checkUpdates: () => pageActions.push(['checkUpdates']),
+    applyPending() {},
+    dismissDiff() {},
   }
-  assert.equal(attrsOf(editorNodes, 'data-vibe-sk-mode').length, 0, '编辑 / 预览分段合并为单个 toggle')
-  assert.equal(attrsOf(editorNodes, 'data-vibe-sk-menu').length, 0, '默认两个下拉都收着')
-  for (const attr of ['data-vibe-sk-undo', 'data-vibe-sk-redo', 'data-vibe-sk-check', 'data-vibe-sk-export-json', 'data-vibe-sk-copy-tree', 'data-vibe-sk-help']) {
-    assert.equal(attrOf(editorNodes, attr, '') === undefined, true, '低频动作默认收在「⋯」里（' + attr + '）')
-  }
-  attrOf(editorNodes, 'data-vibe-sk-copy-location', '').props.onClick()
-  assert.deepEqual(actions.pop(), ['copyLocation'], '点「复制」要复制草图位置')
-  attrOf(editorNodes, 'data-vibe-sk-save', '').props.onClick()
-  assert.deepEqual(actions.pop(), ['save'])
-  // 预览是单个 toggle：编辑态显示「预览」、预览态显示「退出预览」并带 data-active
-  const modeToggle = attrOf(editorNodes, 'data-vibe-sk-mode-toggle', '')
-  assert.equal(modeToggle.props['data-active'], 'false')
-  assert.equal(textOf(flatten(modeToggle)), '预览', '编辑态显示「预览」')
-  modeToggle.props.onClick()
-  assert.deepEqual(actions.pop(), ['switchMode', 'preview'])
-  const previewModeNodes = panelOfEditor(fakeEditor({ mode: 'preview' }))
-  const previewToggle = attrOf(previewModeNodes, 'data-vibe-sk-mode-toggle', '')
-  assert.equal(previewToggle.props['data-active'], 'true')
-  assert.equal(textOf(flatten(previewToggle)), '退出预览', '预览态显示「退出预览」')
-  previewToggle.props.onClick()
-  assert.deepEqual(actions.pop(), ['switchMode', 'edit'])
-  // 未保存标记下沉到切换器副标题
-  assert.ok(attrOf(panelOfEditor(fakeEditor({ dirty: true })), 'data-vibe-sk-unsaved', '') !== undefined, '未保存时切换器副标题要标「未保存」')
-  // 切换器下拉：本项目草图行（当前那份标「当前」）+ 新建 + 回清单
-  const switcherOpenNodes = panelOfEditor(fakeEditor({ topMenu: 'sketch' }))
-  assert.ok(attrOf(switcherOpenNodes, 'data-vibe-sk-menu', 'sketch') !== undefined, 'topMenu=sketch 时渲染草图下拉')
-  assert.equal(attrOf(switcherOpenNodes, 'data-vibe-sk-switcher', '').props['aria-expanded'], 'true')
-  const sketchRows = attrsOf(switcherOpenNodes, 'data-vibe-sk-menu-item').filter((node) => String(node.props['data-vibe-sk-menu-item']).startsWith('sketch:'))
-  assert.deepEqual(sketchRows.map((node) => node.props['data-vibe-sk-menu-item']), ['sketch:view-sketch'], '下拉列出本项目草图')
-  assert.equal(sketchRows[0].props['data-active'], 'true', '当前那份标「当前」')
-  sketchRows[0].props.onClick()
-  assert.deepEqual(actions.pop(), ['setTopMenu', ''], '点当前那份只收菜单、不重开')
-  const twoList = { status: 'ready', sketches: [
-    { id: 'view-sketch', title: '视图例子', screens: 3, updatedAt: '', digest: 'd1', invalid: false, invalidMessage: '' },
-    { id: 'other-sketch', title: '设置页', screens: 2, updatedAt: '', digest: 'd2', invalid: false, invalidMessage: '' },
-  ], error: null }
-  const twoNodes = panelOfEditor(fakeEditor({ topMenu: 'sketch', list: twoList }))
-  const otherRow = attrOf(twoNodes, 'data-vibe-sk-menu-item', 'sketch:other-sketch')
-  assert.ok(otherRow !== undefined, '同项目其他草图要出现在下拉里')
-  otherRow.props.onClick()
-  assert.deepEqual(actions.splice(-4), [
-    ['discardDraft'],
-    ['clearPendingSwitch'],
-    ['setTopMenu', ''],
-    ['openSketch', 'other-sketch'],
-  ], '点别的草图直接换过去（不用退清单；先清草稿缓存与确认态）')
-  attrOf(twoNodes, 'data-vibe-sk-menu-item', 'new').props.onClick()
-  assert.deepEqual(actions.splice(-2), [['setTopMenu', ''], ['newSketch']])
-  attrOf(twoNodes, 'data-vibe-sk-menu-item', 'catalog').props.onClick()
-  assert.deepEqual(actions.splice(-2), [['setTopMenu', ''], ['closeSketch']], '「全部示意图」= 原来的「← 清单」')
+  const pageNodes = renders(viewInternals.UiPanel({ ui: pageUi, projectPath: '/tmp/p', projects: [] }))
+  assert.equal(attrOf(pageNodes, 'data-vibe-ui-panel', '').props['data-vibe-ui-view'], 'page')
+  assert.ok(attrOf(pageNodes, 'data-vibe-ui-work', '') !== undefined, '单页要有三栏工作区')
+  assert.ok(pageNodes.some((node) => node.props?.['data-vibe-ui-no-preview'] !== undefined), '探针环境没有 DOM：预览降级提示而不是崩溃')
+  const saveButton = attrOf(pageNodes, 'data-vibe-ui-save', '')
+  assert.equal(saveButton.props.disabled, false, '有未保存改动时保存按钮可点')
+  saveButton.props.onClick()
+  attrOf(pageNodes, 'data-vibe-ui-check', '').props.onClick()
+  attrOf(pageNodes, 'data-vibe-ui-reload', '').props.onClick()
+  attrOf(pageNodes, 'data-vibe-ui-back', '').props.onClick()
+  assert.deepEqual(pageActions, [['save'], ['checkUpdates'], ['reloadPage'], ['closePage']])
+  const cleanUi = { ...pageUi, dirty: false }
+  const cleanNodes = renders(viewInternals.UiPanel({ ui: cleanUi, projectPath: '/tmp/p', projects: [] }))
+  assert.equal(attrOf(cleanNodes, 'data-vibe-ui-save', '').props.disabled, true, '没有改动时保存按钮禁用')
+  ok('面板两态：清单卡片 / 空态 / 单页三栏 / 无 DOM 预览降级 / 保存与检查更新按钮接线')
 
-  // 8.2b 切换器两级（R-51）：项目区 + 本项目草图区；换项目走装配层的 onSelectProject。
-  const projectItem = attrOf(twoNodes, 'data-vibe-sk-menu-item', 'project:/tmp/vibe-projects/other')
-  assert.ok(projectItem !== undefined, '下拉上半要列出其他项目')
-  assert.equal(attrOf(twoNodes, 'data-vibe-sk-menu-item', 'project:/tmp/vibe-projects/demo').props['data-active'], 'true', '当前项目标「当前」')
-  projectItem.props.onClick()
-  assert.equal(actions[actions.length - 1][0], 'selectProject', '点其他项目 = 交给装配层切项目')
-  assert.equal(actions[actions.length - 1][1], '/tmp/vibe-projects/other')
-  actions.length = 0
-  // 未保存时：先 requestSwitch，进入确认态后不直接换
-  const blockedEditor = fakeEditor({ topMenu: 'sketch', dirty: true, list: twoList, requestSwitch: (target) => { actions.push(['requestSwitch', target]); return true } })
-  const blockedNodes = panelOfEditor(blockedEditor)
-  attrOf(blockedNodes, 'data-vibe-sk-menu-item', 'sketch:other-sketch').props.onClick()
-  assert.deepEqual(actions, [['requestSwitch', { kind: 'sketch', id: 'other-sketch' }]], '有未保存修改时只进确认态，不直接切')
-  // 确认态渲染：取消 / 仍然切换
-  const confirmEditor = fakeEditor({ topMenu: 'sketch', dirty: true, list: twoList, pendingSwitch: { kind: 'sketch', id: 'other-sketch' } })
-  const confirmNodes = panelOfEditor(confirmEditor)
-  assert.ok(attrOf(confirmNodes, 'data-vibe-sk-switch-confirm', '') !== undefined, '确认态要渲染就地确认块')
-  attrOf(confirmNodes, 'data-vibe-sk-switch-cancel', '').props.onClick()
-  assert.deepEqual(actions.pop(), ['clearPendingSwitch'], '取消 = 清掉确认态')
-  attrOf(confirmNodes, 'data-vibe-sk-switch-accept', '').props.onClick()
-  assert.deepEqual(actions.splice(-4), [
-    ['discardDraft'],
-    ['clearPendingSwitch'],
-    ['setTopMenu', ''],
-    ['openSketch', 'other-sketch'],
-  ], '仍然切换 = 丢草稿缓存 + 换过去')
-  // 切项目确认态文案
-  const confirmProjectNodes = panelOfEditor(fakeEditor({ topMenu: 'sketch', dirty: true, list: twoList, pendingSwitch: { kind: 'project', id: '/tmp/vibe-projects/other' } }))
-  assert.ok(textOf(confirmProjectNodes).includes('换项目会丢掉'), '切项目的确认文案要说清换项目')
-  attrOf(confirmProjectNodes, 'data-vibe-sk-switch-accept', '').props.onClick()
-  assert.equal(actions[actions.length - 1][0], 'selectProject', '确认后切项目交给装配层')
-  // 「⋯」菜单：六个低频动作 + 禁用态跟 canUndo / canRedo 走
-  const moreNodes = panelOfEditor(fakeEditor({ topMenu: 'more' }))
-  assert.ok(attrOf(moreNodes, 'data-vibe-sk-menu', 'more') !== undefined, 'topMenu=more 时渲染「⋯」菜单')
-  assert.equal(attrOf(moreNodes, 'data-vibe-sk-undo', '').props.disabled, true, '没改过时「撤销」禁用')
-  assert.equal(attrOf(moreNodes, 'data-vibe-sk-redo', '').props.disabled, true, '没重做过时「重做」禁用')
-  for (const attr of ['data-vibe-sk-check', 'data-vibe-sk-export-json', 'data-vibe-sk-copy-tree', 'data-vibe-sk-help']) {
-    assert.ok(attrOf(moreNodes, attr, '') !== undefined, '「⋯」里要有 ' + attr)
-  }
-  const undoReadyNodes = panelOfEditor(fakeEditor({ topMenu: 'more', canUndo: true, canRedo: true }))
-  assert.equal(attrOf(undoReadyNodes, 'data-vibe-sk-undo', '').props.disabled, false)
-  attrOf(undoReadyNodes, 'data-vibe-sk-undo', '').props.onClick()
-  assert.deepEqual(actions.pop(), ['undo'])
-  attrOf(undoReadyNodes, 'data-vibe-sk-redo', '').props.onClick()
-  assert.deepEqual(actions.pop(), ['redo'])
-  attrOf(undoReadyNodes, 'data-vibe-sk-check', '').props.onClick()
-  assert.deepEqual(actions.pop(), ['checkExternal'])
-  attrOf(undoReadyNodes, 'data-vibe-sk-export-json', '').props.onClick()
-  assert.deepEqual(actions.pop(), ['exportJson'])
-  attrOf(undoReadyNodes, 'data-vibe-sk-copy-tree', '').props.onClick()
-  assert.deepEqual(actions.pop(), ['copyTree'])
-  attrOf(undoReadyNodes, 'data-vibe-sk-help', '').props.onClick()
-  assert.deepEqual(actions.pop(), ['setTopMenu', ''], '点「组件帮助」先收菜单（弹窗由页面壳打开）')
-  assert.equal(attrOf(panelOfEditor(fakeEditor({ topMenu: 'more', checking: true })), 'data-vibe-sk-check', '').children[0], '检查中…', '检查中时文案变「检查中…」')
-  assert.ok(attrOf(editorNodes, 'data-vibe-sk-issues', '') !== undefined, '编辑器底部要有问题面板')
-  // 画布元素带识别信息：type / variant / 语义标签（角标 CSS 只在 hover / 选中显示）
-  const btnCanvasNode = attrOf(editorNodes, 'data-vibe-sk-path', 'main-window/btn-01')
-  assert.equal(btnCanvasNode.props['data-vibe-sk-type'], 'control')
-  assert.equal(btnCanvasNode.props['data-vibe-sk-variant'], 'button')
-  assert.equal(btnCanvasNode.props['data-vibe-sk-role'], 'button')
-  assert.ok(String(btnCanvasNode.props['data-vibe-sk-badge']).includes('control/button'))
-  ok('编辑器：三栏骨架 / 12 个原语 chip / 常用组合 / 画面列表 / 画布元素与契约树一致 / 顶栏收敛（切换器 + 四动作 + 两个下拉）')
-
-  // 8.3 选中元素：点画布元素 = selectElement；检查器切到元素字段（type/variant/role/layout）。
-  const selectedEditor = fakeEditor({ selection: { screenId: 'main-window', elId: 'btn-01' }, selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'btn-01') } })
-  const selectedNodes = panelOfEditor(selectedEditor)
-  const btnWrapper = attrOf(selectedNodes, 'data-vibe-sk-path', 'main-window/btn-01')
-  assert.ok(btnWrapper !== undefined)
-  btnWrapper.props.onClick({ stopPropagation() {}, preventDefault() {} })
-  assert.deepEqual(actions.pop(), ['selectElement', 'main-window', 'btn-01'])
-  assert.equal(typeof attrOf(selectedNodes, 'data-vibe-sk-canvas', '').props.onPointerDown, 'function')
-  const fields = attrsOf(selectedNodes, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
-  for (const name of ['type', 'role', 'label', 'sizing']) assert.ok(fields.includes(name), '元素检查器要有 ' + name + ' 字段')
-  const fieldLabel = attrsOf(selectedNodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'label')
-  assert.ok(fieldLabel !== undefined, '选中元素时检查器要有 label 字段')
-  assert.equal(fieldLabel.props.defaultValue, '保存')
-  fieldLabel.props.onBlur({ target: { value: '保存草稿' } })
-  const fieldCall = actions.pop()
-  assert.equal(fieldCall[0], 'setFields')
-  assert.equal(fieldCall[1].screenId, 'main-window')
-  assert.equal(fieldCall[1].elId, 'btn-01')
-  assert.equal(fieldCall[1].fields.label, '保存草稿')
-  // Text 不出现数据字段；data 才出现
-  const textSelected = fakeEditor({ selection: { screenId: 'main-window', elId: 'text-01' }, selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'text-01') } })
-  const textNodes = panelOfEditor(textSelected)
-  const textFields = attrsOf(textNodes, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
-  assert.ok(!textFields.includes('variant-data'), 'Text 检查器不出现数据形状字段')
-  // 尺寸 / 弹性是单值下拉（v3）：选项文案按父容器方向命名，root 禁用，层叠子元素说明不生效。
-  const sizingSelectOf = (nodes) => attrsOf(nodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'sizing')
-  const optionLabelsOf = (select) => flatten(select.children)
-    .filter((node) => node !== null && typeof node === 'object' && node.type === 'option')
-    .map((node) => textOf(flatten(node.children)))
-  const vstackSizing = sizingSelectOf(selectedNodes)
-  assert.ok(vstackSizing !== undefined, '元素检查器要有 sizing 下拉')
-  const vstackLabels = optionLabelsOf(vstackSizing)
-  assert.deepEqual(vstackLabels.slice(0, 5), ['自动（按内容宽）', '固定 xs（小）', '固定 sm（较小）', '固定 md（中）', '固定 lg（大）'], 'sizing 前五档是 auto + 四个固定档位')
-  assert.deepEqual(vstackLabels.slice(5), ['占满纵向（主轴）', '占满横向（交叉轴）', '两个方向都占满'], 'vstack 父容器：grow = 纵向、stretch = 横向')
-  assert.ok(textOf(selectedNodes).includes('沿父容器纵向撑满'), 'sizing 提示按父容器方向解释（vstack = 纵向）')
-  assert.equal(attrsOf(selectedNodes, 'data-vibe-sk-field').filter((node) => node.props['data-vibe-sk-field'] === 'size' || node.props['data-vibe-sk-field'] === 'fill').length, 0, 'v3 检查器不再有 size / fill 两个下拉')
-  const hstackSizing = sizingSelectOf(textNodes)
-  assert.ok(hstackSizing !== undefined, '嵌套元素的检查器也要有 sizing 下拉')
-  assert.deepEqual(optionLabelsOf(hstackSizing).slice(5), ['占满横向（主轴）', '占满纵向（交叉轴）', '两个方向都占满'], 'hstack 父容器：grow = 横向、stretch = 纵向')
-  assert.ok(textOf(textNodes).includes('沿父容器横向撑满'), 'sizing 提示按父容器方向解释（hstack = 横向）')
-  // root 的 sizing 下拉禁用并指向画面 size
-  const rootNodes = panelOfEditor(fakeEditor({
-    document: viewDoc,
-    selection: { screenId: 'main-window', elId: viewDoc.screens[0].root.id },
-    selected: { screen: viewDoc.screens[0], el: viewDoc.screens[0].root },
-  }))
-  const rootSizing = sizingSelectOf(rootNodes)
-  assert.equal(rootSizing.props.disabled, true, 'root 的 sizing 下拉禁用')
-  assert.ok(textOf(rootNodes).includes('去改画面 size'), 'root 的说明指向画面档位')
-  // 层叠子元素：选项文案说清不生效
-  const zDoc = JSON.parse(JSON.stringify(viewDoc))
-  zDoc.screens[0].root.children[1] = {
-    id: 'z-box', type: 'zstack', label: '', hint: '层叠容器',
-    children: [{ id: 'z-text', type: 'text', variant: 'body', label: '浮层字', hint: '浮层文字' }],
-  }
-  const zNodes = panelOfEditor(fakeEditor({
-    document: zDoc,
-    selection: { screenId: 'main-window', elId: 'z-text' },
-    selected: { screen: zDoc.screens[0], el: internals.findElementById(zDoc.screens[0].root, 'z-text') },
-  }))
-  assert.deepEqual(optionLabelsOf(sizingSelectOf(zNodes)).slice(5), ['占满主轴（层叠里不生效）', '占满交叉轴（层叠里不生效）', '两个方向都占满（层叠里不生效）'], '层叠子元素：选项文案说明不生效')
-  assert.ok(textOf(zNodes).includes('只有 auto 与固定档位有效'), '层叠子元素：提示只认 auto 与档位')
-  // 检查器主入口（v0.34.2 / R-46）：hint 第一块 + 「复制这条给 AI」+ 其余字段默认折叠。
-  const hintBlock = attrOf(selectedNodes, 'data-vibe-sk-hint-block', '')
-  assert.ok(hintBlock !== undefined, '选中元素时检查器要有 hint 主入口块')
-  const fieldOrder = attrsOf(selectedNodes, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
-  assert.equal(fieldOrder[0], 'hint', 'hint 是检查器里第一个可编辑字段')
-  assert.ok(fieldOrder.indexOf('hint') < fieldOrder.indexOf('sizing'), 'hint 在尺寸 / 弹性之前')
-  const hintArea = attrsOf(selectedNodes, 'data-vibe-sk-field').find((node) => node.props['data-vibe-sk-field'] === 'hint')
-  assert.equal(hintArea.type, 'textarea', 'hint 是多行输入框')
-  // rows 走 minHeight（18 + rows*16）：4 行 = 82px（与改动前的 2 行 = 50px 区分）
-  assert.equal(hintArea.props.style.minHeight, '82px', 'hint 输入框 4 行高')
-  assert.ok(textOf(selectedNodes).includes('这段话会随压缩树一起给 AI'), 'hint 块要说明它会进压缩树')
-  const copyHint = attrOf(selectedNodes, 'data-vibe-sk-copy-hint', '')
-  assert.ok(copyHint !== undefined, '要有「复制这条给 AI」按钮')
-  assert.equal(internals.sketchElementBrief('main-window', { id: 'btn-01', label: '保存', hint: '点了写回' }), 'main-window/btn-01 · 保存 · 点了写回', '元素简报格式固定')
-  assert.equal(internals.sketchElementBrief('main-window', { id: 'el-01', label: '', hint: '' }), 'main-window/el-01 · （无文案） · （还没有写 hint）', '空文案 / 空 hint 有兜底文案')
-  copyHint.props.onClick()
-  assert.deepEqual(actions.pop(), ['flash', '复制失败：剪贴板不可用，可手动从上面的文本框复制。'], '剪贴板不可用时复制退化为提示（不写盘、不抛）')
-  // 折叠分组：默认收起、标题带字段数；字段仍挂在分组里（不是被删掉）
-  const foldIds = attrsOf(selectedNodes, 'data-vibe-sk-fold').map((node) => node.props['data-vibe-sk-fold'])
-  assert.deepEqual(foldIds, ['content', 'states', 'actions'], '叶子元素：内容 / 状态 / 动作三组（无容器布局、无数据）')
-  assert.ok(attrsOf(selectedNodes, 'data-vibe-sk-fold').every((node) => node.props.open === undefined), '折叠组默认收起')
-  assert.ok(attrsOf(selectedNodes, 'data-vibe-sk-fold-head').length === 3, '每组都有常驻标题')
-  const contentFold = attrOf(selectedNodes, 'data-vibe-sk-fold', 'content')
-  assert.ok(flatten(contentFold.children).some((node) => node !== null && typeof node === 'object' && node.props !== undefined && node.props['data-vibe-sk-field'] === 'label'), 'label 在「内容」组里')
-  assert.ok(attrsOf(selectedNodes, 'data-vibe-sk-fold').every((node) => node.children.some((child) => child.props !== undefined && child.props['data-vibe-sk-fold-head'] !== undefined)), '每组由 summary + body 组成')
-  const containerNodes = panelOfEditor(fakeEditor({
-    document: viewDoc,
-    selection: { screenId: 'main-window', elId: 'head-01' },
-    selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'head-01') },
-  }))
-  assert.deepEqual(attrsOf(containerNodes, 'data-vibe-sk-fold').map((node) => node.props['data-vibe-sk-fold']), ['content', 'layout', 'states', 'actions'], '容器多一组「布局」')
-  assert.ok(flatten(attrOf(containerNodes, 'data-vibe-sk-fold', 'layout').children).some((node) => node !== null && typeof node === 'object' && node.props !== undefined && node.props['data-vibe-sk-field'] === 'gap'), 'gap 在「布局」组里')
-  assert.ok(attrOf(containerNodes, 'data-vibe-sk-move-up', '') !== undefined, '顺序操作常驻（不折叠）')
-  ok('选中元素：画布 pointerdown 调 selectElement；检查器按原语给字段（hint 主入口 + 复制这条给 AI + 默认折叠分组；sizing 单值下拉按父容器方向命名；root 禁用、层叠子元素说明不生效）')
-
-  // 8.4 预览：层栈 + 遮罩 + 动作分发（不请求 DOM）。
-  const previewDoc = JSON.parse(JSON.stringify(viewDoc))
-  previewDoc.screens[0].root.children[1].actions = [{ trigger: 'click', do: 'open', target: 'detail-modal' }]
-  const previewEditor = fakeEditor({ document: previewDoc, mode: 'preview', layers: ['main-window', 'detail-modal'] })
-  const previewNodes = panelOfEditor(previewEditor)
-  assert.ok(attrsOf(previewNodes, 'data-vibe-sk-layer').length >= 1, '预览层栈要为打开的画面渲染一层')
-  const actionNodes = attrsOf(previewNodes, 'data-vibe-sk-action')
-  assert.ok(actionNodes.length >= 1, '带动作的元素要挂 data-vibe-sk-action')
-  actionNodes[0].props.onClick({ stopPropagation() {}, preventDefault() {}, target: { closest: () => null } })
-  const previewCall = actions.find((call) => call[0] === 'runPreviewAction')
-  assert.ok(previewCall !== undefined, '点带动作的元素要调 runPreviewAction')
-  ok('预览：层栈渲染 / 带动作元素可点 → runPreviewAction')
-
-  // 8.5 横幅：保存冲突 / AI 外部更新 / 坏文件 / 提示。
-  const staleNodes = panelOfEditor(fakeEditor({ saveState: { busy: false, error: null, stale: { message: '磁盘上的草图已被更新。' } } }))
-  assert.ok(staleNodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-stale'] !== undefined), '保存冲突要有 stale 横幅')
-  assert.ok(textOf(staleNodes).includes('磁盘上的草图已被更新'), 'stale 横幅要显示 host 文案')
-  const viewDiff = internals.diffSketchDocuments(viewDoc, (() => { const next = JSON.parse(JSON.stringify(viewDoc)); next.title = 'AI 改过'; return next })())
-  const externalNodes = panelOfEditor(fakeEditor({ external: { digest: 'd2', updatedAt: 't2', diff: viewDiff, incoming: null, invalid: null } }))
-  assert.ok(externalNodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-external'] !== undefined), 'AI 外部更新要有横幅')
-  assert.ok(internals.sketchDiffRows(viewDiff).length > 0)
-  const invalidNodes = panelOfEditor(fakeEditor({ item: { status: 'error', id: 'broken', digest: 'd0', updatedAt: '', invalid: { message: '坏 JSON' }, error: null } }))
-  assert.ok(invalidNodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-invalid'] !== undefined), '坏文件要有 invalid 横幅')
-  const noticeNodes = panelOfEditor(fakeEditor({ notice: '已保存 view-sketch.json' }))
-  const noticeNode = noticeNodes.find((node) => node.props !== undefined && node.props['data-vibe-sk-notice'] !== undefined)
-  assert.ok(noticeNode !== undefined, '操作提示要渲染出来')
-  assert.equal(noticeNode.props.className, 'vibe-sk-toast', '操作提示是浮动 toast，不再是占一行的横幅')
-  // 结构性断言：toast 直接挂在编辑器根上（绝对定位），不在 .vibe-sk-banners 里参与排版。
-  const noticeTree = expandView(internals.SketchPanel({ editor: fakeEditor({ notice: '已保存 view-sketch.json' }), projectName: '演示项目', onBack: () => actions.push(['back']) }))
-  const noticeRoot = flatten(noticeTree)
-  const editorRootNode = noticeRoot.find((node) => node.props !== undefined && node.props['data-vibe-sk-view'] === 'editor')
-  const noticeTreeNode = noticeRoot.find((node) => node.props !== undefined && node.props['data-vibe-sk-notice'] !== undefined)
-  assert.ok(editorRootNode !== undefined && noticeTreeNode !== undefined, '编辑器根与 toast 节点都要在渲染树里')
-  assert.ok(editorRootNode.children.includes(noticeTreeNode), 'toast 是编辑器根的直接子节点（绝对定位，不挤压三栏）')
-  assert.equal(noticeTreeNode.props['aria-live'], 'polite', 'toast 用 aria-live=polite 播报，不抢焦点')
-  ok('横幅：保存冲突 / AI 外部更新 / 坏文件都能渲染；操作提示改为底部浮动 toast（不占排版）')
-
-  // 8.6 拖动时屏蔽文字选中（用户明确要求）：样式块必须有 data-sketch-drag 规则与 grabbing 光标。
-  const sketchStyles = typeof internals.SKETCHES_STYLES === 'string' ? internals.SKETCHES_STYLES : ''
-  assert.ok(sketchStyles.length > 0, 'sketches 样式块必须经 registerStyleBlock 注入')
-  assert.ok(/\.vibe-sk-editor\s*\{[^}]*position:\s*relative/.test(sketchStyles), '编辑器根要作为 toast 的定位容器（position: relative）')
-  assert.ok(/\.vibe-sk-toast\s*\{[^}]*position:\s*absolute/.test(sketchStyles), '操作提示 toast 用绝对定位（不进文档流、不挤压布局）')
-  assert.ok(/\.vibe-sk-toast\s*\{[^}]*pointer-events:\s*none/.test(sketchStyles), '操作提示 toast 不拦截鼠标（不挡拖拽 / 点击）')
-  assert.ok(sketchStyles.includes('[data-sketch-drag="1"]'), '拖动中的画布根必须有 data-sketch-drag 钩子')
-  assert.ok(sketchStyles.includes('user-select: none !important'), '拖动期间必须屏蔽文字选中（user-select none !important）')
-  assert.ok(sketchStyles.includes('-webkit-user-select: none !important'), '拖动期间必须屏蔽文字选中（-webkit 前缀）')
-  assert.ok(/data-sketch-drag="1"[\s\S]{0,120}cursor:\s*grabbing/.test(sketchStyles), '拖动期间光标为 grabbing')
-  assert.ok(sketchStyles.includes('vibe-sk-canvas'), '样式块类名前缀是 vibe-sk-*')
-  // v2 识别辅助的样式：角标 + 层叠 + 容器虚线
-  assert.ok(sketchStyles.includes('data-vibe-sk-badge'), 'hover / 选中角标要有样式')
-  // R-50 补丁：横向滚动条根因 —— 装饰层 / 内容超过画面宽度时不该长滚动条
-  assert.ok(/\.vibe-sk-screen-body\s*\{[^}]*overflow:\s*hidden auto/.test(sketchStyles), '画面内容层只纵向滚动（横向不外溢成滚动条）')
-  assert.ok(/\.vibe-sk-canvas\s*\{[^}]*overflow:\s*hidden auto/.test(sketchStyles), '画布只纵向滚动（世界层自己缩放 / 铺满）')
-  assert.ok(/\.vibe-sk-el\[data-vibe-sk-badge\]::after\s*\{[^}]*right:\s*0/.test(sketchStyles), '角标贴右边缘（不再向右侧扩出滚动区）')
-  assert.ok(/\.vibe-sk-el\[data-vibe-sk-badge\]::after\s*\{[^}]*max-width:\s*100%/.test(sketchStyles), '角标不超出元素宽度')
-  assert.ok(sketchStyles.includes('grid-template-areas'), 'ZStack 用 grid 叠放')
-  ok('拖动时屏蔽文字选中：data-sketch-drag="1" 子树 user-select:none !important + grabbing 光标')
-
-  // 8.6b 弹性空白：横向 / 纵向都占满剩余空间（v0.33.2 修 —— 容器子层之前不填满容器，纵向 spacer 长不大）。
-  assert.ok(/\.vibe-sk-el--container\s*\{[^}]*display:\s*flex/.test(sketchStyles) && /\.vibe-sk-el--container\s*\{[^}]*flex-direction:\s*column/.test(sketchStyles), '容器 wrapper 要纵向 flex（剩余高度才能传进子层）')
-  assert.ok(/\.vibe-sk-el--container\s*>\s*\.vibe-sk-kids\s*\{[^}]*flex:\s*1 1 auto/.test(sketchStyles), '容器子层要填满容器（否则纵向 spacer 长不大）')
-  assert.ok(/\.vibe-sk-el--container\s*>\s*\.vibe-sk-kids\s*\{[^}]*min-height:\s*0/.test(sketchStyles), '容器子层 min-height:0（不撑破父级）')
-  assert.ok(/\.vibe-sk-el--spacer\s*\{[^}]*display:\s*flex/.test(sketchStyles), 'spacer wrapper 用 flex 让占位块两个方向都填满')
-  assert.ok(/\.vibe-sk-face-spacer\s*\{[^}]*flex:\s*1 1 auto/.test(sketchStyles) && /\.vibe-sk-face-spacer\s*\{[^}]*align-self:\s*stretch/.test(sketchStyles), '弹性空白虚线块横向 / 纵向都填满')
-  assert.ok(/\.vibe-sk-slot-body\s*>\s*\.vibe-sk-el\s*\{[^}]*flex:\s*1 1 auto/.test(sketchStyles), '插槽内嵌画面同样填满（与画面根行为一致）')
-  const spacerDoc = internals.createEmptySketch('spacer-demo', '弹性空白')
-  spacerDoc.screens[0].root.children = [
-    { id: 'top-01', type: 'text', variant: 'body', label: '上', hint: '上面的内容' },
-    { id: 'spacer-mid', type: 'spacer', hint: '把下面的内容推到低' },
-    { id: 'bottom-01', type: 'text', variant: 'body', label: '下', hint: '下面的内容' },
-  ]
-  const spacerEditor = fakeEditor({ document: spacerDoc, screenId: 'main-window', activeScreen: spacerDoc.screens[0], activeScreenId: 'main-window', issues: internals.validateSketch(spacerDoc) })
-  const spacerTree = flatten(expandView(internals.SketchPanel({ editor: spacerEditor, projectName: '演示项目', onBack: () => actions.push(['back']) })))
-  const spacerEl = spacerTree.find((node) => node.props !== undefined && node.props['data-vibe-sk-path'] === 'main-window/spacer-mid')
-  assert.ok(spacerEl !== undefined, 'vstack 里的 spacer 要渲染出来')
-  assert.equal(spacerEl.props.style.flex, '1 1 auto', 'spacer 在 flex 投影里两轴都吃剩余空间（flex:1 1 auto）')
-  assert.equal(spacerEl.props.style.minHeight, '0px', 'spacer 的 min-height 不能挡住纵向拉伸')
-  const containerEls = spacerTree.filter((node) => node.props !== undefined && typeof node.props.className === 'string' && node.props.className.split(' ').includes('vibe-sk-el--container'))
-  assert.ok(containerEls.some((node) => flatten(node.children).some((kid) => kid.props !== undefined && kid.props.className === 'vibe-sk-kids')), 'CSS 选择器 `.vibe-sk-el--container > .vibe-sk-kids` 有对应 DOM')
-  ok('弹性空白：spacer flex 两轴吃剩余空间；容器 wrapper / 子层 / 虚线块都纵向填满（横向不变）')
-
-  // 8.7 帮助按钮：示意图页（清单 / 编辑器 / 降级）右上角都有，点开是组件帮助弹窗。
-  const helpGroups = internals.sketchHelpGroups()
-  assert.equal(helpGroups.length, 5, '帮助按 5 个原语组组织')
-  const helpEntries = helpGroups.flatMap((group) => group.entries)
-  assert.equal(helpEntries.length, 12, '帮助必须覆盖 12 个原语')
-  assert.deepEqual(helpEntries.map((entry) => entry.type), internals.sketchPaletteGroups().flatMap((group) => group.types), '帮助条目顺序 = 调色板分组顺序')
-  assert.ok(helpEntries.every((entry) => entry.name !== '' && entry.use !== ''), '每个原语都要有中文名与用处')
-  assert.deepEqual(helpEntries.find((entry) => entry.type === 'control').variants.map((variant) => variant.id), Object.keys(internals.SKETCH_PRIMITIVES.control.variants))
-  const tagGroups = internals.sketchHelpTags()
-  assert.equal(tagGroups.flatMap((group) => group.entries).length, 24, '帮助必须覆盖 24 个语义标签')
-  const helpButtonOf = (nodes) => attrOf(nodes, 'data-vibe-sk-help', '')
-  const catalogHelp = helpButtonOf(catalogNodes)
-  assert.ok(catalogHelp !== undefined, '清单视图右上角要有「帮助」按钮')
-  assert.equal(textOf(flatten(catalogHelp.children)), '帮助')
-  assert.equal(typeof catalogHelp.props.onClick, 'function')
-  assert.equal(helpButtonOf(editorNodes) === undefined, true, '编辑器不再单独摆「帮助」按钮（收进「⋯」）')
-  assert.ok(helpButtonOf(panelOfEditor(fakeEditor({ topMenu: 'more' }))) !== undefined, '「⋯」菜单里要有「组件帮助」')
-  const degradedNodes = viewNodes(internals.SketchPanel({ editor: undefined, projectName: '', onBack: () => actions.push(['back']) }))
-  assert.ok(helpButtonOf(degradedNodes) !== undefined, '降级提示页也要保留「帮助」入口')
-  ok('帮助入口：清单与降级页有「帮助」按钮，编辑器收进「⋯」菜单')
-
-  // 8.8 帮助弹窗：原语表 + 语义标签表、关闭按钮与遮罩都能关。
-  const helpActions = []
-  const helpNodes = viewNodes(internals.SketchHelpDialog({ onClose: () => helpActions.push(['close']) }))
-  assert.ok(attrOf(helpNodes, 'data-vibe-sk-help-dialog', '') !== undefined, '帮助弹窗要有遮罩根（data-vibe-sk-help-dialog）')
-  assert.ok(attrOf(helpNodes, 'data-vibe-sk-help-body', '') !== undefined, '帮助弹窗内容要可滚动（vibe-sk-help-body）')
-  assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-group').length, 10, '帮助弹窗按 5 组原语 + 5 组标签渲染')
-  assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-type').length, 12, '帮助弹窗列出 12 个原语')
-  assert.equal(attrsOf(helpNodes, 'data-vibe-sk-help-role').length, 24, '帮助弹窗列出 24 个语义标签')
-  const helpText = textOf(helpNodes)
-  assert.ok(helpText.includes('组件帮助'), '弹窗标题要写「组件帮助」')
-  assert.ok(helpText.includes('原语与变体') && helpText.includes('语义标签'), '弹窗要分原语与标签两段')
-  assert.ok(helpText.includes('横向排列') && helpText.includes('vstack'), '中文名与英文 type 要同时出现')
-  assert.ok(helpText.includes('按钮') && helpText.includes('触发一个主要或次要操作'), '中文名 + 用处要进表格')
-  buttonByLabel(helpNodes, '关闭').props.onClick()
-  assert.deepEqual(helpActions.pop(), ['close'], '点「关闭」要回调 onClose')
-  attrOf(helpNodes, 'data-vibe-sk-help-dialog', '').props.onClick()
-  assert.deepEqual(helpActions.pop(), ['close'], '点遮罩要回调 onClose')
-  assert.ok(sketchStyles.includes('vibe-sk-help'), '帮助弹窗样式走 sketches 样式块（vibe-sk-help-*）')
-  ok('帮助弹窗：原语与变体 + 语义标签两张表、「关闭」与遮罩都回调 onClose，样式走 DSH 令牌')
-
-  // 8.9 画面插槽（R-41 / 提案 0040）：注册表 / 校验 / 可达性 / 压缩树 / 内嵌渲染 / 预览切换。
-  const slotPrimitive = internals.sketchPrimitiveOf('screen')
-  assert.equal(slotPrimitive.name, '画面插槽')
-  assert.equal(slotPrimitive.canContain, false)
-  assert.deepEqual(Object.keys(slotPrimitive.variants), ['outlet', 'tabs', 'card'])
-  assert.deepEqual(internals.SKETCH_SLOT_SCREEN_TYPES, ['window', 'panel', 'page'])
-  assert.equal(internals.sketchSlotScreenAllowed('page'), true)
-  assert.equal(internals.sketchSlotScreenAllowed('modal'), false)
-  assert.equal(internals.sketchSlotScreensOf(viewDoc).map((entry) => entry.id).join(','), 'main-window,tasks-page', '候选画面排除 state / modal')
-  assert.ok(internals.sketchPaletteGroups().flatMap((group) => group.types).includes('screen'), '调色板要有画面插槽')
-  const appShell = internals.sketchPresetTemplate('app-shell')
-  assert.ok(appShell !== null, '要有「应用外壳」常用组合')
-  assert.equal(appShell.children.filter((child) => child.type === 'screen').length, 1, '应用外壳里要有一个插槽')
-  assert.equal(appShell.children.find((child) => child.type === 'screen').screen, undefined, '预设插入时插槽留空待选')
-  assert.equal(internals.sketchPresetList().length, 7, '常用组合 6 → 7（加应用外壳）')
-  ok('插槽注册表：第 12 个原语（outlet / tabs / card）、候选只含 window/panel/page、调色板与「应用外壳」组合')
-
-  const slotDoc = internals.createEmptySketch('slot-sketch', '插槽例子')
-  slotDoc.screens.push({ id: 'tasks', type: 'page', title: '任务', intent: '任务页', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
-  slotDoc.screens[0].root.children = [{ id: 'slot-main', type: 'screen', variant: 'outlet', label: '主区', hint: '右区', screen: 'tasks' }]
-  const slotBase = internals.validateSketch(slotDoc)
-  assert.equal(slotBase.errors.length, 0, '合法插槽不报错：' + JSON.stringify(slotBase.errors))
-  assert.equal(slotBase.stats.slots, 1, 'stats 单列插槽数')
-  assert.deepEqual(slotBase.stats.orphan, [], '被插槽引用的画面不算孤立')
-
-  const missingSlotDoc = internals.cloneSketchDoc(slotDoc)
-  delete missingSlotDoc.screens[0].root.children[0].screen
-  const missingSlotResult = internals.validateSketch(missingSlotDoc)
-  assert.equal(missingSlotResult.errors.length, 0, '未选画面不刷错误')
-  assert.ok(missingSlotResult.warnings.some((entry) => entry.where.endsWith('.screen')), '未选画面给「插槽还没选画面」警告')
-  const danglingSlotDoc = internals.cloneSketchDoc(slotDoc)
-  danglingSlotDoc.screens[0].root.children[0].screen = 'nope'
-  assert.ok(internals.validateSketch(danglingSlotDoc).errors.some((entry) => entry.message.includes('不存在')), '悬空引用报错')
-  const modalSlotDoc = internals.cloneSketchDoc(slotDoc)
-  modalSlotDoc.screens.push({ id: 'confirm', type: 'modal', title: '确认', intent: 'x', size: 'sm', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
-  modalSlotDoc.screens[0].root.children[0].screen = 'confirm'
-  assert.ok(internals.validateSketch(modalSlotDoc).errors.some((entry) => entry.message.includes('只支持')), '插槽不能显示浮层画面')
-  ok('插槽校验：缺 screen 只警告 / 悬空引用报错 / modal 目标报错（浮层改用 open 动作）/ stats.slots')
-
-  const switchDoc = internals.cloneSketchDoc(slotDoc)
-  switchDoc.screens[0].root.children.push({ id: 'nav-tasks', type: 'control', variant: 'button', label: '任务', hint: '切右区', actions: [{ trigger: 'click', do: 'switch', target: 'tasks', into: 'slot-main' }] })
-  assert.equal(internals.validateSketch(switchDoc).errors.length, 0, '合法 switch 动作')
-  const noIntoDoc = internals.cloneSketchDoc(switchDoc)
-  delete noIntoDoc.screens[0].root.children[1].actions[0].into
-  assert.ok(internals.validateSketch(noIntoDoc).errors.some((entry) => entry.where.endsWith('.actions[0].into')), 'switch 缺 into 报错')
-  const badIntoDoc = internals.cloneSketchDoc(switchDoc)
-  badIntoDoc.screens[0].root.children[1].actions[0].into = 'nav-tasks'
-  assert.ok(internals.validateSketch(badIntoDoc).errors.some((entry) => entry.message.includes('插槽')), 'into 必须指向插槽元素')
-  const ghostIntoDoc = internals.cloneSketchDoc(switchDoc)
-  ghostIntoDoc.screens[0].root.children[1].actions[0].into = 'nope'
-  assert.ok(internals.validateSketch(ghostIntoDoc).errors.some((entry) => entry.message.includes('没有的元素')), 'into 悬空报错')
-  const noTargetDoc = internals.cloneSketchDoc(switchDoc)
-  delete noTargetDoc.screens[0].root.children[1].actions[0].target
-  assert.ok(internals.validateSketch(noTargetDoc).errors.some((entry) => entry.where.endsWith('.actions[0].target')), 'switch 缺 target 报错')
-  const intoNoiseDoc = internals.cloneSketchDoc(switchDoc)
-  intoNoiseDoc.screens[0].root.children[1].actions[0] = { trigger: 'click', do: 'open', target: 'tasks', into: 'slot-main' }
-  assert.ok(internals.validateSketch(intoNoiseDoc).warnings.some((entry) => entry.message.includes('into')), '非 switch 动作的 into 只给警告')
-  ok('switch 校验：缺 into / into 不是插槽 / into 悬空 / 缺 target 都报稳定错误，非 switch 的 into 只警告')
-
-  const switchTree = internals.sketchTreeText(switchDoc)
-  assert.ok(switchTree.includes('screen=tasks'), '压缩树要标插槽显示哪一屏')
-  assert.ok(switchTree.includes('click→switch(tasks, into=slot-main)'), '压缩树要标 switch 的 into')
-  const noSlotDoc = internals.cloneSketchDoc(slotDoc)
-  noSlotDoc.screens[0].root.children = []
-  assert.ok(internals.validateSketch(noSlotDoc).stats.orphan.includes('tasks'), '没有引用时该画面重新变成孤立')
-  ok('压缩树：screen=<画面 id> 与 switch(…, into=…) 都写进树；去掉插槽后孤立判定恢复')
-
-  const slotNodes = panelOfEditor(fakeEditor())
-  const slotShell = attrOf(slotNodes, 'data-vibe-sk-slot', 'tasks-page')
-  assert.ok(slotShell !== undefined, '画布要把目标画面的布局内嵌进插槽')
-  assert.equal(slotShell.props['data-vibe-sk-slot-state'], 'ok')
-  const nestedNodes = attrsOf(slotNodes, 'data-vibe-sk-nested')
-  assert.ok(nestedNodes.length >= 3, '插槽里要有内嵌子树（容器 + 标题 + 包装层）')
-  assert.ok(nestedNodes.every((node) => node.props['data-vibe-sk-path'] === undefined), '内嵌元素不可选中（不生成 path）')
-  assert.ok(nestedNodes.every((node) => node.props['data-vibe-sk-badge'] === undefined), '内嵌元素不显示识别角标')
-  assert.ok(textOf(flatten(slotShell.children)).includes('显示 任务'), '插槽角标要写「显示 <画面名>」')
-  const slotTreeNodes = panelOfEditor(fakeEditor({ leftTab: 'tree' }))
-  const slotTreeRow = attrOf(slotTreeNodes, 'data-vibe-sk-tree-el', 'slot-main')
-  assert.equal(slotTreeRow.props['data-vibe-sk-tree-slot'], 'tasks-page', '图层树要标出插槽显示哪一屏')
-  const cycleNodes = panelOfEditor(fakeEditor({ slotOverrides: { 'slot-main': 'main-window' } }))
-  assert.equal(attrOf(cycleNodes, 'data-vibe-sk-slot', 'main-window').props['data-vibe-sk-slot-state'], 'cycle', '自引用画占位而不是递归')
-  const deepDoc = internals.cloneSketchDoc(viewDoc)
-  deepDoc.screens.push({ id: 'settings-page', type: 'page', title: '设置', intent: '设置页', root: { id: 'root', type: 'vstack', label: '', hint: '根' } })
-  deepDoc.screens.find((screen) => screen.id === 'tasks-page').root.children.push({ id: 'slot-inner', type: 'screen', variant: 'outlet', label: '内层', hint: '内层插槽', screen: 'settings-page' })
-  const deepNodes = panelOfEditor(fakeEditor({ document: deepDoc, activeScreen: deepDoc.screens[0], issues: internals.validateSketch(deepDoc) }))
-  assert.ok(attrsOf(deepNodes, 'data-vibe-sk-slot').some((node) => node.props['data-vibe-sk-slot-state'] === 'deep'), '第 2 层插槽只画占位（A1）')
-  const missingNodes = panelOfEditor(fakeEditor({ document: missingSlotDoc, issues: missingSlotResult }))
-  assert.ok(attrsOf(missingNodes, 'data-vibe-sk-slot').some((node) => node.props['data-vibe-sk-slot-state'] === 'missing'), '未选画面画占位卡')
-  ok('插槽渲染：内嵌子树只读（无 path / 无角标）、角标写显示哪一屏；成环 / 第 2 层 / 未选画面都降级为占位卡')
-
-  const folded = internals.applySketchSlotSwitch(viewDoc, {}, 'main-window', { do: 'switch', target: 'tasks-page', into: 'slot-main' })
-  assert.deepEqual(folded, { 'main-window': { 'slot-main': 'tasks-page' } })
-  assert.deepEqual(internals.applySketchSlotSwitch(viewDoc, folded, 'main-window', { do: 'switch', target: 'nope', into: 'slot-main' }), folded, '目标画面不存在时不改预览状态')
-  assert.equal(internals.sketchSlotStateOf(viewDoc, internals.findElementById(viewDoc.screens[0].root, 'slot-main'), { overrides: { 'slot-main': 'detail-modal' } }).state, 'unsupported')
-  const previewEditorNodes = panelOfEditor(fakeEditor({ mode: 'preview', layers: ['main-window'], previewScreenId: 'main-window' }))
-  attrOf(previewEditorNodes, 'data-vibe-sk-path', 'main-window/nav-tasks').props.onClick({ stopPropagation() {}, preventDefault() {} })
-  const switchCall = actions.pop()
-  assert.equal(switchCall[0], 'runPreviewAction')
-  assert.equal(switchCall[1].do, 'switch')
-  assert.equal(switchCall[2], 'main-window', 'switch 动作要带上插槽所在画面（预览按画面存覆盖）')
-  ok('插槽切换：纯函数 applySketchSlotSwitch 只改插槽、不碰层栈；画布点 switch 带上所在画面')
-
-  const slotSelected = panelOfEditor(fakeEditor({
-    selection: { screenId: 'main-window', elId: 'slot-main' },
-    selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'slot-main') },
-  }))
-  assert.ok(attrOf(slotSelected, 'data-vibe-sk-field', 'screen') !== undefined, '插槽检查器要有 screen 下拉')
-  const slotFieldNames = attrsOf(slotSelected, 'data-vibe-sk-field').map((node) => node.props['data-vibe-sk-field'])
-  assert.ok(!slotFieldNames.includes('gap') && !slotFieldNames.includes('justify'), '插槽不是容器：不出 gap / justify')
-  const navSelected = panelOfEditor(fakeEditor({
-    selection: { screenId: 'main-window', elId: 'nav-tasks' },
-    selected: { screen: viewDoc.screens[0], el: internals.findElementById(viewDoc.screens[0].root, 'nav-tasks') },
-  }))
-  assert.ok(attrOf(navSelected, 'data-vibe-sk-field', 'action-into-0') !== undefined, 'switch 动作要有 into 下拉')
-  assert.deepEqual(internals.sketchSlotIdsInScreen(viewDoc.screens[0]), ['slot-main'], 'into 候选 = 本画面的插槽')
-  ok('插槽检查器：screen 下拉 + 只出插槽该有的字段；switch 动作出 into 下拉（候选为本画面插槽）')
-
-  // 8.4 编辑会话：切换确认与未保存草稿恢复（v0.37.0 / R-51 / 提案 0046）
+  // 27.10 面板装配（hooks）：默认最近项目 / 读清单 / 点卡片打开页面 / 记住上次页面。
   {
     const originalFetch = globalThis.fetch
+    const urls = []
+    const viewDoc = { page: { id: 'view-page', title: '视图页', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null }, annotations: null, annotationsDigest: '', annotationsUpdatedAt: '', annotationsError: null }
     globalThis.fetch = async (url) => {
-      if (url.startsWith('/dsh-vibe-studio/sketches/item')) {
-        return { json: async () => ({ ok: true, value: { document: viewDoc, digest: 'd1', updatedAt: '' } }) }
-      }
-      if (url.startsWith('/dsh-vibe-studio/sketches')) {
-        return { json: async () => ({ ok: true, value: { sketches: [{ id: 'view-sketch', title: '视图例子', screens: 3, updatedAt: '', digest: 'd1', invalid: false }] } }) }
-      }
-      throw new Error('未预期的请求：' + url)
-    }
-    const harness = createRuntime()
-    const view = definition.factory(() => harness.runtime)
-    const h2 = harness.runtime.createElement
-    const internals2 = view.__internals
-    let latest = null
-    let projectPath = '/tmp/vibe-projects/demo'
-    const Holder = () => {
-      latest = internals2.useSketchEditor({ projectPath })
-      return null
-    }
-    const paint = async () => { await settle(harness, () => harness.render(h2(Holder))) }
-
-    await paint()
-    await latest.openSketch('view-sketch')
-    await paint()
-    assert.equal(latest.document.name, viewDoc.name)
-    assert.equal(latest.dirty, false, '刚打开不脏')
-
-    latest.setMeta({ title: '改过的标题' })
-    await paint()
-    assert.equal(latest.dirty, true, '改过之后标脏')
-    assert.equal(latest.requestSwitch({ kind: 'sketch', id: 'other-sketch' }), true, '有未保存修改时切换要先确认')
-    await paint()
-    assert.deepEqual(latest.pendingSwitch, { kind: 'sketch', id: 'other-sketch' })
-    latest.clearPendingSwitch()
-    await paint()
-    assert.equal(latest.pendingSwitch, null, '取消确认 = 清掉待切换态')
-    assert.equal(latest.requestSwitch({ kind: 'nope', id: '' }), false, '非法目标不拦（走直切）')
-
-    // 草稿缓存：同一项目同一份再打开 → 恢复草稿、标脏、给提示
-    internals2.writeSketchDraft('/tmp/vibe-projects/demo', 'view-sketch', {
-      doc: latest.document,
-      screenId: latest.screenId,
-      selection: null,
-      mode: 'edit',
-      leftTab: 'screens',
-    })
-    latest.closeSketch()
-    await paint()
-    await latest.openSketch('view-sketch')
-    await paint()
-    assert.equal(latest.document.title, '改过的标题', '再次打开同一份要恢复未保存草稿')
-    assert.equal(latest.dirty, true, '恢复的草稿要标脏')
-    assert.ok(latest.notice.includes('已恢复未保存的草稿'), '恢复草稿要给一句提示')
-    internals2.dropSketchDraft('/tmp/vibe-projects/demo', 'view-sketch')
-    assert.equal(internals2.readSketchDraft('/tmp/vibe-projects/demo', 'view-sketch'), null, '放弃草稿 = 清缓存')
-
-    // 换项目：清掉上一项目的文档与会话（新项目的清单由 hook 重读）
-    projectPath = '/tmp/vibe-projects/other'
-    await paint()
-    assert.equal(latest.document, null, '换项目要清掉上一项目的文档')
-    assert.equal(latest.item.status, 'closed')
-    globalThis.fetch = originalFetch
-    ok('编辑会话：未保存切换二次确认 / 草稿跨面板恢复 / 换项目清会话（v0.37.0 / R-51）')
-  }
-
-  // 8.5 面板装配（v0.37.0 / R-51 / 提案 0046）：默认最近项目 + 记住上次草图 + 打开切换器重读清单
-  {
-    const originalFetch = globalThis.fetch
-    const calls = []
-    globalThis.fetch = async (url) => {
-      calls.push(url)
+      urls.push(url)
       if (url === '/dsh-vibe-studio/projects') {
         return { json: async () => ({ ok: true, value: {
           parent: '/tmp/vibe-projects',
@@ -5846,10 +5184,10 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
         } }) }
       }
       if (url.startsWith('/dsh-vibe-studio/sketches/item')) {
-        return { json: async () => ({ ok: true, value: { document: viewDoc, digest: 'd1', updatedAt: '' } }) }
+        return { json: async () => ({ ok: true, value: viewDoc }) }
       }
       if (url.startsWith('/dsh-vibe-studio/sketches')) {
-        return { json: async () => ({ ok: true, value: { sketches: [{ id: 'view-sketch', title: '视图例子', screens: 3, updatedAt: '', digest: 'd1', invalid: false }] } }) }
+        return { json: async () => ({ ok: true, value: { pages: [{ id: 'view-page', title: '视图页', updatedAt: '', htmlDigest: 'd1', htmlBytes: 10, invalid: false, annotations: { count: 0, open: 0, digest: '' } }] } }) }
       }
       throw new Error('未预期的请求：' + url)
     }
@@ -5858,56 +5196,24 @@ console.log('27. 界面示意图（R-40 / v0.32.0：原语 + 变体 + 布局意�
     const h2 = harness.runtime.createElement
     const internals2 = view.__internals
     const renderFn = () => harness.render(h2(internals2.SketchesPanel))
-    const paint = async () => { const tree = await settle(harness, renderFn); return flatten(tree) }
+    const paint = async () => flatten(await settle(harness, renderFn))
 
-    // 记住的项目已经不在清单里（被移走 / 删掉）→ 回落到最近项目，而不是卡在 404
     internals2.sketchPanelMemory.projectPath = '/tmp/vibe-projects/gone'
     let nodes = await paint()
     assert.equal(internals2.sketchPanelMemory.projectPath, '/tmp/vibe-projects/other', '记住的项目失效时回落到最近项目（recent 优先）')
-    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-sketches-panel'] !== undefined), '第三对座位的主面板渲染示意图页壳')
-    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-list-id'] === 'view-sketch'), '默认项目要读到清单')
+    const panelNode = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-panel'] !== undefined)
+    assert.ok(panelNode !== undefined, '第三对座位的主面板渲染 UI/UX 页壳')
+    const pageCard = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-page'] === 'view-page')
+    assert.ok(pageCard !== undefined, '默认项目要读到页面清单')
 
-    // 清单 → 编辑器：记住「上次打开的那份」
-    nodes.find((node) => node.props !== undefined && node.props['data-vibe-sk-list-id'] === 'view-sketch').props.onClick()
+    pageCard.props.onClick()
     nodes = await paint()
-    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-sk-view'] === 'editor'), '点清单行进入编辑器')
-    assert.equal(internals2.sketchPanelMemory.lastSketch['/tmp/vibe-projects/other'], 'view-sketch', '记住上次打开的草图')
-
-    // 打开切换器 = 重读清单（AI 刚写的文件立刻可见）
-    const listCallsOf = () => calls.filter((url) => url.startsWith('/dsh-vibe-studio/sketches?')).length
-    const before = listCallsOf()
-    nodes.find((node) => node.props !== undefined && node.props['data-vibe-sk-switcher'] !== undefined).props.onClick()
-    nodes = await paint()
-    assert.ok(listCallsOf() > before, '打开切换器要重读清单')
-
-    // 换项目：下拉里的项目行 → 装配层切项目并记住
-    const projectRow = nodes.find((node) => node.props !== undefined && node.props['data-vibe-sk-menu-item'] === 'project:/tmp/vibe-projects/demo')
-    assert.ok(projectRow !== undefined, '下拉里要能直接换项目')
-    projectRow.props.onClick()
-    nodes = await paint()
-    assert.equal(internals2.sketchPanelMemory.projectPath, '/tmp/vibe-projects/demo', '切项目后记住新项目')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-view'] === 'page'), '点卡片进入单页')
+    assert.equal(internals2.sketchPanelMemory.lastPage['/tmp/vibe-projects/other'], 'view-page', '记住上次打开的页面')
+    assert.ok(urls.some((url) => url.startsWith('/dsh-vibe-studio/sketches/item')), '打开页面要读单页')
 
     globalThis.fetch = originalFetch
-    ok('示意图面板装配：默认最近项目 / 记住上次草图 / 打开切换器重读清单 / 下拉换项目（v0.37.0 / R-51）')
-  }
-
-  // 8.6 桌面端窗口顶带避让（v0.37.1 / R-52）：macOS 桌面主面板顶部让出 DSH 发布的窗口顶带。
-  //     左栏收起时红绿灯与「重新打开 / 新建会话」原生按钮就在这条带里，标题行不能压上去。
-  {
-    const baseStyles = typeof internals.BASE_STYLES === 'string' ? internals.BASE_STYLES : ''
-    assert.ok(baseStyles.length > 0, 'kernel 基础样式块必须经 BASE_STYLES 暴露给探针')
-    const shellRule = /html\[data-platform='darwin'\]\s+\.vibe-shell\s*\{([^}]*)\}/.exec(baseStyles)
-    assert.ok(shellRule !== null, 'macOS 桌面端要有 .vibe-shell 的顶带规则（html[data-platform=\'darwin\'] 限定）')
-    assert.ok(/padding-top:\s*var\(--dsh-frame-top-clearance,\s*0px\)/.test(shellRule[1]), '顶带高度取宿主发布的 --dsh-frame-top-clearance，且带 0px fallback（Web / 探针不变）')
-    assert.ok(/box-sizing:\s*border-box/.test(shellRule[1]), '顶带算进外壳高度（border-box），面板不会溢出窗口')
-    assert.ok(/padding-top:\s*\d+px/.test(shellRule[1]) === false, '顶带高度跟宿主变量走，不写死像素（宿主改值时不漂移）')
-    const shellTree = flatten(internals.PanelShell({
-      settings: false,
-      children: REACT.createElement('div', { className: 'vibe-page' }, '内容'),
-    }))
-    const shellRoot = shellTree.find((node) => node.props !== undefined && typeof node.props.className === 'string' && node.props.className.split(' ').includes('vibe-shell'))
-    assert.ok(shellRoot !== undefined, 'PanelShell 根必须有 .vibe-shell 类（避让规则挂在三个入口共用的外壳上）')
-    ok('macOS 桌面端顶带避让：.vibe-shell 按 --dsh-frame-top-clearance 整体下移（v0.37.1 / R-52）')
+    ok('面板装配：默认最近项目 / 读页面清单 / 点卡片打开 / 记住上次页面（R-51 行为保持）')
   }
 }
 
@@ -5936,7 +5242,7 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
   // A3（R-54）：跨半身同值断言 —— client 能力自述的提示码集必须与 host 能力自述的状态码集对得上，
   // 且任何能力码都不许再出现在 kernel 通用表里。加码只改一侧 → 这里直接红。
   const snapshot = internals.errorHintsSnapshot()
-  assert.deepEqual(Object.keys(snapshot).sort(), ['projects', 'tasks'], '能力提示表按能力分组注册')
+  assert.deepEqual(Object.keys(snapshot).sort(), ['projects', 'sketches', 'tasks'], '能力提示表按能力分组注册')
   // client 独有的合成码（host 不产出）：目标目录无法生成补齐计划时由 ViewModel 造。
   const CLIENT_ONLY_PROJECT_CODES = ['PLAN_UNAVAILABLE']
   // host 有状态码、但不需要专门用户提示（走通用兜底）的项目码。
@@ -5945,7 +5251,8 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
   const hostProjectCodes = Object.keys(PROJECT_ERROR_STATUS).filter((code) => !PROJECT_CODES_WITHOUT_HINT.includes(code)).sort()
   assert.deepEqual(clientProjectCodes, hostProjectCodes, 'projects 的 client 提示码集 == host 状态码集（除白名单）')
   assert.deepEqual(Object.keys(snapshot.tasks).sort(), Object.keys(TASK_ERROR_STATUS).sort(), 'tasks 的 client 提示码集 == host 状态码集')
-  const capabilityCodes = [...Object.keys(snapshot.projects), ...Object.keys(snapshot.tasks)].filter((code) => !CLIENT_ONLY_PROJECT_CODES.includes(code))
+  assert.deepEqual(Object.keys(snapshot.sketches).sort(), Object.keys(SKETCH_ERROR_STATUS).sort(), 'sketches 的 client 提示码集 == host 状态码集')
+  const capabilityCodes = [...Object.keys(snapshot.projects), ...Object.keys(snapshot.tasks), ...Object.keys(snapshot.sketches)].filter((code) => !CLIENT_ONLY_PROJECT_CODES.includes(code))
   for (const code of capabilityCodes) {
     assert.equal(GENERIC_STATUS_BY_CODE[code], undefined, code + ' 属能力词表，不应留在 kernel 通用表')
   }

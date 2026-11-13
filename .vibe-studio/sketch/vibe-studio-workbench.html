@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Vibe Studio · 工作台</title>
+  <style>
+    :root {
+      --bg: #17181a; --panel: #1f2022; --panel-2: #26272a; --line: #ffffff1f;
+      --fg: #f1f2f4; --muted: #9aa1ad; --accent: #4c8dff; --ok: #49c47a; --warn: #d9a441;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif; }
+    .app { display: grid; grid-template-columns: 208px 1fr; min-height: 100vh; }
+    .side { padding: 16px 12px; border-right: 1px solid var(--line); background: var(--panel); }
+    .brand { display: flex; align-items: center; gap: 8px; margin: 2px 4px 18px; font-weight: 500; }
+    .dot { width: 18px; height: 18px; border-radius: 6px; background: linear-gradient(135deg, var(--accent), #9b6cff); }
+    .nav { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+    .nav a { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; }
+    .nav a[aria-current="page"] { background: var(--panel-2); color: var(--fg); }
+    .main { padding: 24px 28px; }
+    .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    h1 { margin: 0; font-size: 20px; font-weight: 500; line-height: 28px; }
+    .sub { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .primary { padding: 8px 14px; border: 0; border-radius: 9px; background: var(--accent); color: #fff; font: inherit; }
+    .toolbar { display: flex; align-items: center; gap: 8px; margin: 18px 0 10px; }
+    input[type="search"] { width: 240px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--fg); font: inherit; }
+    .chip { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+    .card { padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+    .card h2 { margin: 0 0 2px; font-size: 14px; font-weight: 500; }
+    .path { color: var(--muted); font-family: ui-monospace, monospace; font-size: 11px; word-break: break-all; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 11px; }
+    .badge { padding: 2px 8px; border-radius: 999px; background: #49c47a1f; color: var(--ok); }
+    .badge.warn { background: #d9a4411f; color: var(--warn); }
+    .foot { margin-top: 18px; color: var(--muted); font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="app" data-vs-id="app" data-vs-hint="工作台：左导航 + 右项目看板">
+    <aside class="side" data-vs-id="side">
+      <div class="brand" data-vs-id="brand"><span class="dot"></span>Vibe Studio</div>
+      <ul class="nav" data-vs-id="nav" data-vs-hint="三个入口：工作台 / 任务 / UI/UX">
+        <li><a href="#" aria-current="page" data-vs-id="nav-workbench" data-vs-nav="workbench">工作台</a></li>
+        <li><a href="#" data-vs-id="nav-tasks" data-vs-nav="tasks">任务</a></li>
+        <li><a href="#" data-vs-id="nav-ux" data-vs-nav="ux">UI/UX</a></li>
+      </ul>
+    </aside>
+    <main class="main" data-vs-id="main">
+      <header class="head" data-vs-id="head">
+        <div>
+          <h1 data-vs-id="title">项目</h1>
+          <p class="sub" data-vs-id="subtitle">被本插件管理的项目（2 个）</p>
+        </div>
+        <button class="primary" type="button" data-vs-id="btn-new">新建项目</button>
+      </header>
+      <div class="toolbar" data-vs-id="toolbar">
+        <input type="search" placeholder="搜索项目名 / 路径" data-vs-id="search">
+        <span class="chip" data-vs-id="filter-all">全部</span>
+        <span class="chip" data-vs-id="filter-ready">就绪</span>
+        <span class="chip" data-vs-id="filter-diff">有差异</span>
+      </div>
+      <section class="cards" data-vs-id="project-cards" data-vs-hint="每个项目一张卡：显示名 / 路径 / 状态 / 最近活动">
+        <article class="card" data-vs-id="project-card-1">
+          <h2 data-vs-id="project-name-1">dsh-vibe-studio</h2>
+          <div class="path" data-vs-id="project-path-1">/home/fabler/dsh/dsh-plugin/self-made/dsh-vibe-studio</div>
+          <div class="meta">
+            <span class="badge" data-vs-id="project-state-1">就绪</span>
+            <span data-vs-id="project-template-1">dsh-plugin</span>
+            <span data-vs-id="project-recent-1">最近</span>
+          </div>
+        </article>
+        <article class="card" data-vs-id="project-card-2">
+          <h2 data-vs-id="project-name-2">obsidian-sample</h2>
+          <div class="path" data-vs-id="project-path-2">/home/fabler/notes/obsidian-sample</div>
+          <div class="meta">
+            <span class="badge warn" data-vs-id="project-state-2">有差异</span>
+            <span data-vs-id="project-template-2">obsidian-plugin</span>
+          </div>
+        </article>
+      </section>
+      <p class="foot" data-vs-id="foot-note">设置入口在内容区左下角；差异在设置页里只读展示。</p>
+    </main>
+  </div>
+</body>
+</html>

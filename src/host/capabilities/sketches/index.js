@@ -1,21 +1,33 @@
 /**
- * dsh-vibe-studio — sketches 能力（host 侧纵切模块，R-37 / 提案 0037 A2）
+ * dsh-vibe-studio — sketches 能力（host 侧纵切模块，R-59 / 提案 0055 路径 A）
  *
  * 第三个能力：只向 kernel 注册一份描述符（3 条 canonical 路由，无旧 URL alias）：
- *   list  GET  /sketches                  草图清单（只读）
- *   item  GET  /sketches/item             单条草图（只读；坏 JSON 仍 200 + invalid）
- *   save  POST /sketches/operations/save  保存（用户点保存才写项目内 .vibe-studio/sketch/**）
+ *   list             GET  /sketches                              页面清单（只读）
+ *   item             GET  /sketches/item                         单页 HTML + 旁注（只读）
+ *   saveAnnotations  POST /sketches/operations/annotations/save  保存旁注（用户点击才写）
  *
  * 纪律：
- *  - host 只存不解释 ui-sketch 文档语义（role / 布局 / 动作 / 数据契约在 client 的
- *    model/sketch-contract.js），这里只做 envelope、体积 / 元素数上限与路径安全（INV-1 / INV-2）。
- *  - 写面是 INV-5 的新例外：仅 `.vibe-studio/sketch/**`、仅用户点击保存时；读面零写入。
+ *  - host 只存不解释语义（元素树 / 规范问题 / 悬空判定在 client 的 model/ui-html.js），
+ *    这里只做 envelope、体积 / 条数上限与路径安全（INV-1 / INV-2）。
+ *  - 写面是 INV-5 的收窄例外：仅 `.vibe-studio/sketch/*.annotations.json`、仅用户点击保存时；
+ *    `.html` 真源永不写，读面零写入。
  *  - 能力之间零 import；跨能力只经 kernel。单个能力构造失败只 warn（组合根兜住，INV-3）。
  */
+import { registerErrorStatus } from '../../kernel/http.js'
 import { createHandlers } from './controller/handlers.js'
 import { createOperations } from './controller/operations.js'
 
 export const CAPABILITY_ID = 'sketches'
+
+/**
+ * 本能力的「错误码 → HTTP 状态码」表（R-54 / 提案 0050）：词表随能力走，kernel 只合并与兜底。
+ */
+export const SKETCH_ERROR_STATUS = {
+  SKETCH_INVALID: 400,
+  SKETCH_TOO_LARGE: 400,
+  SKETCH_STALE: 409,
+  SKETCH_ANNOTATIONS_STALE: 409,
+}
 
 /**
  * @param {{ projectRootOf?: (projectPath: unknown) => Promise<string> }} [deps]
@@ -23,6 +35,7 @@ export const CAPABILITY_ID = 'sketches'
  */
 export function createSketchesCapability(deps) {
   const record = deps !== null && typeof deps === 'object' ? deps : {}
+  registerErrorStatus(SKETCH_ERROR_STATUS)
   const operations = createOperations(record)
   const handlers = createHandlers({ operations })
 
@@ -32,12 +45,12 @@ export function createSketchesCapability(deps) {
     descriptor: {
       id: CAPABILITY_ID,
       label: '界面示意图',
-      version: 1,
+      version: 2,
       requires: ['webServer'],
       routes: [
         { id: 'list', method: 'GET', path: '', handler: handlers.list },
         { id: 'item', method: 'GET', path: '/item', handler: handlers.item },
-        { id: 'save', method: 'POST', path: '/operations/save', handler: handlers.save },
+        { id: 'saveAnnotations', method: 'POST', path: '/operations/annotations/save', handler: handlers.saveAnnotations },
       ],
       aliases: [],
     },

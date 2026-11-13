@@ -1,0 +1,396 @@
+/**
+ * dsh-vibe-studio — sketches 能力 Model：ui-html 规范 / 旁注模型 / 元素树投影（client，R-59 / 提案 0055）
+ *
+ * 这是「HTML 页面 + 旁注」的唯一实现源（INV-1）：规范问题判定、预览加固、元素树投影、
+ * 旁注增删改与悬空判定都只在这里；View / ViewModel / 技能 / 文档只调它、只作投影。
+ *
+ * 本文件不碰 React、不碰真实 DOM：元素树投影接收「DOM 形状的对象」
+ * （`{ tagName, children, textContent, getAttribute }` 或探针里的等价纯对象），
+ * 所以可以在 Node 探针里直接断言，不需要 jsdom。
+ */
+
+/** 页面规范标识（文档 / 技能 / 探针用它称呼契约；HTML 文件本身不带 format 字段）。 */
+const UI_HTML_FORMAT = 'ui-html/v1'
+
+/** 预览前注入的最严 CSP（与 DSH 自带 HTML 预览同口径：不跑脚本、不联网、不嵌套 frame）。 */
+const UI_PREVIEW_CSP = [
+  "default-src 'none'",
+  "script-src 'none'",
+  "style-src 'unsafe-inline'",
+  'img-src data:',
+  'font-src data:',
+  'media-src data:',
+  "connect-src 'none'",
+  "frame-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+].join('; ')
+
+/** 元素树里跳过的标签（不可标注、也不该出现在树里）。 */
+const UI_TREE_SKIP_TAGS = ['script', 'style', 'link', 'meta', 'title', 'head', 'base', 'noscript']
+
+/** 预览里需要移除的标签（纵深防御；CSP 之外再清一遍）。 */
+const UI_PREVIEW_FORBID_TAGS = ['script', 'base']
+
+function uiAsString(value) {
+  return typeof value === 'string' ? value : ''
+}
+
+function uiIsObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** 小写 kebab-case（与服务端 PAGE_ID_PATTERN 同值；用于页面 id / data-vs-id / 旁注 id）。 */
+const UI_KEBAB_PATTERN = /^[a-z0-9][a-z0-9-]*$/
+
+function isUiKebab(value) {
+  return typeof value === 'string' && value.length > 0 && value.length <= 64 && UI_KEBAB_PATTERN.test(value)
+}
+
+/** 页面标题：`<title>` 内容；缺失回退空串（由 View 回退文件名）。 */
+function uiPageTitleOf(html) {
+  const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(uiAsString(html))
+  if (match === null) return ''
+  return match[1].replace(/\s+/g, ' ').trim().slice(0, 200)
+}
+
+/** 页面里声明的全部 data-vs-id（含重复项，调用方据此报重复 / 算悬空）。 */
+function uiElementIdsOf(html) {
+  const source = uiAsString(html)
+  const ids = []
+  const pattern = /data-vs-id\s*=\s*("([^"]*)"|'([^']*)')/gi
+  let match
+  while ((match = pattern.exec(source)) !== null) {
+    ids.push(uiAsString(match[2] !== undefined ? match[2] : match[3]))
+  }
+  return ids
+}
+
+/**
+ * 页面规范问题（只读、非阻断）：错误级 = 会破坏预览 / 标注；警告级 = 规范建议。
+ * @param {string} html
+ * @returns {Array<{ code: string, level: 'error'|'warning', message: string }>}
+ */
+function uiPageProblemList(html) {
+  const source = uiAsString(html)
+  const problems = []
+  const add = (code, level, message) => problems.push({ code, level, message })
+  if (source.trim() === '') return [{ code: 'EMPTY', level: 'error', message: '页面文件是空的。' }]
+  if (source.length > UI_LIMITS.htmlBytes) {
+    add('TOO_LARGE', 'error', '页面超过单文件上限（512 KB）：拆成更小的页面。')
+  }
+  if (!/^\s*<!doctype\s+html/i.test(source)) add('NO_DOCTYPE', 'warning', '缺 <!doctype html>：浏览器会按怪异模式渲染。')
+  if (!/<html[\s>]/i.test(source)) add('NO_HTML', 'error', '缺 <html> 根元素：这不是一份完整 HTML 页面。')
+  if (!/<head[\s>]/i.test(source)) add('NO_HEAD', 'warning', '缺 <head>：样式与标题应放在这里。')
+  if (uiPageTitleOf(source) === '') add('NO_TITLE', 'warning', '缺 <title>：清单里会回退显示文件名。')
+  if (/<script[\s>]/i.test(source)) add('HAS_SCRIPT', 'error', '页面里有 <script>：v1 预览不执行脚本，请把它当静态设计稿。')
+  for (const tag of ['base', 'iframe', 'object', 'embed']) {
+    if (new RegExp('<' + tag + '[\\s>]', 'i').test(source)) {
+      add('HAS_' + tag.toUpperCase(), 'error', '页面里有 <' + tag + '>：预览会拦截，也不属于 ui-html/v1 规范。')
+    }
+  }
+  if (/(?:src|href)\s*=\s*("|')\s*(?:https?:)?\/\//i.test(source)) {
+    add('HAS_EXTERNAL', 'warning', '页面引用了外部资源（http / https）：预览不联网，图片请用 data: URI。')
+  }
+  if (/(?:src|href)\s*=\s*("|')\s*(?:\.{0,2}\/|[a-z0-9_-]+\.(?:css|js))/i.test(source) && !/(?:src|href)\s*=\s*("|')\s*data:/i.test(source)) {
+    add('HAS_RELATIVE', 'warning', '页面引用了相对路径资源：预览只认内联样式与 data: URI。')
+  }
+  const ids = uiElementIdsOf(source)
+  if (ids.length === 0) {
+    add('NO_IDS', 'warning', '页面里没有任何 data-vs-id：所有元素都无法标注。')
+  }
+  const seen = new Set()
+  const duplicated = new Set()
+  for (const id of ids) {
+    if (!isUiKebab(id)) {
+      add('BAD_ID', 'error', 'data-vs-id 必须是小写 kebab-case：' + (id === '' ? '(空串)' : id) + '。')
+      continue
+    }
+    if (seen.has(id)) duplicated.add(id)
+    seen.add(id)
+  }
+  for (const id of duplicated) add('DUPLICATE_ID', 'error', 'data-vs-id 重复：' + id + '（全页唯一才能稳定标注）。')
+  return problems
+}
+
+/**
+ * 预览加固（不写盘）：移除脚本 / base，在 <head> 里注入最严 CSP。
+ * 用字符串处理而不是 DOMParser，是为了不重排 AI 写的 HTML、也便于 Node 探针直接断言。
+ * @param {string} html
+ * @returns {string}
+ */
+function uiPreviewHtmlOf(html) {
+  let source = uiAsString(html)
+  for (const tag of UI_PREVIEW_FORBID_TAGS) {
+    source = source.replace(new RegExp('<' + tag + '\\b[^>]*>[\\s\\S]*?<\\/' + tag + '\\s*>', 'gi'), '')
+    source = source.replace(new RegExp('<' + tag + '\\b[^>]*\\/?>', 'gi'), '')
+  }
+  const meta = '<meta http-equiv="Content-Security-Policy" content="' + UI_PREVIEW_CSP + '">'
+  if (/<head[^>]*>/i.test(source)) return source.replace(/<head[^>]*>/i, (tag) => tag + meta)
+  if (/<html[^>]*>/i.test(source)) return source.replace(/<html[^>]*>/i, (tag) => tag + '<head>' + meta + '</head>')
+  return '<!doctype html><head>' + meta + '</head>' + source
+}
+
+/** 旁注 id 生成：`a-` + 现有最大编号 + 1（确定性，便于探针与 git diff）。 */
+function uiNextAnnotationId(items) {
+  const list = Array.isArray(items) ? items : []
+  let max = 0
+  for (const item of list) {
+    const match = /^a-(\d+)$/.exec(uiAsString(item?.id))
+    if (match !== null) max = Math.max(max, Number(match[1]))
+  }
+  return 'a-' + String(max + 1)
+}
+
+/** 旁注计数（清单 / 页头徽标用）。 */
+function uiAnnotationCountsOf(items) {
+  const list = Array.isArray(items) ? items : []
+  let open = 0
+  for (const item of list) {
+    if (uiAsString(item?.status) === UI_STATUS_OPEN) open += 1
+  }
+  return { count: list.length, open }
+}
+
+/**
+ * 悬空判定：target / parent 指向的 data-vs-id 已不在页面里。
+ * 悬空条目不删除（保留原提示词，让用户决定重挂或删掉）。
+ * @param {Array<Record<string, any>>} items
+ * @param {Iterable<string>} ids 页面当前全部 data-vs-id（含合成 body）
+ */
+function uiDanglingItems(items, ids) {
+  const known = new Set(ids)
+  const list = Array.isArray(items) ? items : []
+  return list.filter((item) => {
+    const key = uiAsString(item?.kind) === UI_KIND_INSERT ? uiAsString(item?.parent) : uiAsString(item?.target)
+    return key !== '' && !known.has(key)
+  })
+}
+
+/** 空旁注文档（首次打开没有文件时用）。 */
+function uiEmptyAnnotations(pageId, htmlDigest) {
+  return {
+    format: UI_ANNOTATIONS_FORMAT,
+    page: pageId,
+    baseHtmlDigest: uiAsString(htmlDigest),
+    updatedAt: '',
+    items: [],
+  }
+}
+
+/**
+ * 旁注文档归一化（读面已由 host 校验；这里防手工改坏 / 旧字段，失败按空文档降级）。
+ * @param {unknown} raw
+ * @param {string} pageId
+ * @param {string} htmlDigest
+ */
+function uiNormalizeAnnotations(raw, pageId, htmlDigest) {
+  const record = uiIsObject(raw) ? raw : null
+  const items = []
+  if (record !== null && Array.isArray(record.items)) {
+    for (const item of record.items) {
+      if (!uiIsObject(item)) continue
+      const id = uiAsString(item.id)
+      const kind = uiAsString(item.kind)
+      if (!isUiKebab(id)) continue
+      if (kind !== UI_KIND_PROMPT && kind !== UI_KIND_INSERT) continue
+      const status = uiAsString(item.status) === UI_STATUS_DONE ? UI_STATUS_DONE : UI_STATUS_OPEN
+      const prompt = uiAsString(item.prompt).slice(0, UI_LIMITS.prompt)
+      const createdAt = uiAsString(item.createdAt)
+      if (kind === UI_KIND_INSERT) {
+        const parent = uiAsString(item.parent)
+        if (!isUiKebab(parent)) continue
+        items.push({
+          id,
+          kind,
+          parent,
+          index: Number.isInteger(item.index) && item.index >= 0 ? item.index : 0,
+          component: uiAsString(item.component),
+          prompt,
+          status,
+          createdAt,
+        })
+        continue
+      }
+      const target = uiAsString(item.target)
+      if (!isUiKebab(target)) continue
+      items.push({ id, kind, target, prompt, status, createdAt })
+    }
+  }
+  return {
+    format: UI_ANNOTATIONS_FORMAT,
+    page: pageId,
+    baseHtmlDigest: uiAsString(record?.baseHtmlDigest) || uiAsString(htmlDigest),
+    updatedAt: uiAsString(record?.updatedAt),
+    items,
+  }
+}
+
+/** 为某个元素写 / 更新提示词（同 target 的 prompt 条只有一条；没有就新增）。 */
+function uiUpsertPrompt(items, target, prompt, nowIso) {
+  const list = Array.isArray(items) ? items : []
+  const text = uiAsString(prompt).slice(0, UI_LIMITS.prompt)
+  const index = list.findIndex((item) => item.kind === UI_KIND_PROMPT && item.target === target)
+  if (index >= 0) {
+    const next = list.slice()
+    next[index] = { ...next[index], prompt: text }
+    if (text === '') next.splice(index, 1)
+    return next
+  }
+  if (text === '') return list.slice()
+  return list.concat([{
+    id: uiNextAnnotationId(list),
+    kind: UI_KIND_PROMPT,
+    target,
+    prompt: text,
+    status: UI_STATUS_OPEN,
+    createdAt: uiAsString(nowIso) || new Date().toISOString(),
+  }])
+}
+
+/** 插入一条占位旁注（拖组件库 / 点组件时调用）。 */
+function uiAddInsert(items, input, nowIso) {
+  const list = Array.isArray(items) ? items : []
+  const parent = uiAsString(input?.parent)
+  const component = uiAsString(input?.component)
+  if (!isUiKebab(parent) || component === '') return list.slice()
+  const index = Number.isInteger(input?.index) && input.index >= 0 ? input.index : 0
+  return list.concat([{
+    id: uiNextAnnotationId(list),
+    kind: UI_KIND_INSERT,
+    parent,
+    index,
+    component,
+    prompt: uiAsString(input?.prompt).slice(0, UI_LIMITS.prompt),
+    status: UI_STATUS_OPEN,
+    createdAt: uiAsString(nowIso) || new Date().toISOString(),
+  }])
+}
+
+/** 改单条旁注的提示词（空串 = 删除该条）。 */
+function uiSetPrompt(items, id, prompt) {
+  const list = Array.isArray(items) ? items : []
+  const text = uiAsString(prompt).slice(0, UI_LIMITS.prompt)
+  if (text === '') return list.filter((item) => item.id !== id)
+  return list.map((item) => (item.id === id ? { ...item, prompt: text } : item))
+}
+
+/** 改单条旁注状态（open ↔ done）。 */
+function uiSetStatus(items, id, status) {
+  const next = status === UI_STATUS_DONE ? UI_STATUS_DONE : UI_STATUS_OPEN
+  return (Array.isArray(items) ? items : []).map((item) => (item.id === id ? { ...item, status: next } : item))
+}
+
+/** 删除单条旁注。 */
+function uiRemoveItem(items, id) {
+  return (Array.isArray(items) ? items : []).filter((item) => item.id !== id)
+}
+
+/** 组件名（未知 id 原样返回，不丢用户数据）。 */
+function uiComponentLabelOf(id) {
+  const found = UI_COMPONENT_LIST.find((component) => component.id === id)
+  return found === undefined ? uiAsString(id) : found.label
+}
+
+/** 组件默认提示词。 */
+function uiComponentPromptOf(id) {
+  const found = UI_COMPONENT_LIST.find((component) => component.id === id)
+  return found === undefined ? '' : found.prompt
+}
+
+/** 元素节点的标签名（DOM 元素 / 纯对象都认）。 */
+function uiTagOf(node) {
+  const tag = uiAsString(node?.tagName) || uiAsString(node?.nodeName)
+  return tag.toLowerCase()
+}
+
+/** 元素节点的 data-vs-id（DOM 走 getAttribute；纯对象读 attrs）。 */
+function uiVsIdOf(node) {
+  if (node === null || node === undefined) return ''
+  if (typeof node.getAttribute === 'function') {
+    const value = node.getAttribute('data-vs-id')
+    return uiAsString(value)
+  }
+  return uiAsString(node.attrs?.['data-vs-id'])
+}
+
+/** 元素节点的 class（DOM 是字符串；纯对象读 className）。 */
+function uiClassOf(node) {
+  const value = node?.className
+  return typeof value === 'string' ? value.split(/\s+/).filter(Boolean).slice(0, 2).join('.') : ''
+}
+
+/** 元素节点直接文本（只取直接子文本，避免每行都重复父节点的整段文字）。 */
+function uiDirectTextOf(node) {
+  const value = node?.textContent
+  if (typeof value === 'string') return value.replace(/\s+/g, ' ').trim().slice(0, 60)
+  return ''
+}
+
+/** 元素子节点（跳过文本节点；DOM 的 children 已经是元素集合）。 */
+function uiElementChildrenOf(node) {
+  const raw = node?.children
+  if (raw === null || raw === undefined) return []
+  const list = Array.isArray(raw) ? raw : Array.from(raw)
+  return list.filter((child) => child !== null && typeof child === 'object' && (child.nodeType === undefined || child.nodeType === 1))
+}
+
+/**
+ * 元素树投影：从 document.body（或等价纯对象）递归出可渲染的行。
+ * 行里保留 `element` 引用（真实 DOM 时要按 vsId 反查 / 挂高亮），探针里就是纯对象。
+ * body 没有 data-vs-id 时给合成 id `body`（占位插入的 parent 用它）。
+ * @param {{ body?: any } | any} documentLike
+ * @returns {{ rows: Array<Record<string, any>>, ids: string[] }}
+ */
+function uiBuildPageTree(documentLike) {
+  const rows = []
+  const ids = []
+  const body = documentLike?.body ?? documentLike
+  if (body === null || body === undefined || typeof body !== 'object') return { rows, ids }
+  const walk = (node, depth, parentVsId, indexInParent) => {
+    const tag = uiTagOf(node)
+    if (tag === '' || UI_TREE_SKIP_TAGS.includes(tag)) return
+    const vsId = uiVsIdOf(node) || (depth === 0 ? 'body' : '')
+    const row = {
+      key: parentVsId + '/' + String(indexInParent) + ':' + tag + (vsId === '' ? '' : '#' + vsId),
+      tag,
+      vsId,
+      parentVsId,
+      index: indexInParent,
+      depth,
+      className: uiClassOf(node),
+      text: uiDirectTextOf(node),
+      element: node,
+    }
+    rows.push(row)
+    if (vsId !== '') ids.push(vsId)
+    const children = uiElementChildrenOf(node)
+    for (let index = 0; index < children.length; index += 1) walk(children[index], depth + 1, vsId, index)
+  }
+  walk(body, 0, '', 0)
+  return { rows, ids }
+}
+
+/** 按 data-vs-id 找树行（body 合成 id 也认）。 */
+function uiRowOfVsId(rows, vsId) {
+  const target = uiAsString(vsId)
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (row.vsId === target) return row
+  }
+  return null
+}
+
+/**
+ * 插入位置归一：父元素内第 index 个元素之前；越界按追加。
+ * @param {Array<Record<string, any>>} rows
+ * @param {string} parentVsId
+ * @param {number} index
+ * @returns {{ parent: string, index: number }}
+ */
+function uiInsertPositionOf(rows, parentVsId, index) {
+  const parent = uiAsString(parentVsId)
+  const children = (Array.isArray(rows) ? rows : []).filter((row) => row.parentVsId === parent)
+  const max = children.length
+  const value = Number.isInteger(index) && index >= 0 ? Math.min(index, max) : max
+  return { parent, index: value }
+}
