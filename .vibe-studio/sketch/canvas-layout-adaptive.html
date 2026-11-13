@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>画布摆放：按页面比例自适应（设计稿 v1）</title>
+<style>
+  /* 设计稿：右栏 UI/UX 画布的四种摆放状态并排对比（讨论用，不是可运行原型）。
+     「活体原型」（量比例 / 拖宽度 / 改阈值）在插件画布里做不了：ui-html/v1 禁止脚本，
+     没有脚本就没有测量与拖动。所以那份单独放仓外，这份负责「长什么样 + 哪里要改」。 */
+  :root {
+    --app-bg: #101113; --rail-bg: #17181a; --panel: #1f2022; --panel-2: #26272a;
+    --line: #ffffff1f; --fg: #f1f2f4; --muted: #9aa1ad; --dim: #6f7683;
+    --accent: #4c8dff; --ok: #49c47a; --warn: #d9a441; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 22px; background: var(--app-bg); color: var(--fg);
+    font: 12px/18px system-ui, -apple-system, "PingFang SC", sans-serif;
+  }
+  .board { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .board-title { flex: 1 0 100%; margin: 0; font-size: 15px; font-weight: 600; }
+  .board-note { flex: 1 0 100%; margin: 0 0 6px; color: var(--muted); font-size: 11.5px; line-height: 19px; max-width: 900px; }
+
+  /* 每个状态 = 说明条 + 那一栏本身 */
+  .state { display: flex; flex-direction: column; gap: 8px; }
+  .state-head { display: flex; align-items: baseline; gap: 8px; }
+  .state-head strong { font-size: 12.5px; font-weight: 600; }
+  .state-head code {
+    padding: 1px 6px; border-radius: 999px; background: #4c8dff1f; color: var(--accent);
+    font: 10.5px ui-monospace, monospace;
+  }
+  .state-head .hint { color: var(--dim); font-size: 11px; }
+  .state-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 17px; }
+
+  /* 栏（被画的右栏） */
+  .rail {
+    display: flex; flex-direction: column; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--rail-bg);
+  }
+  .rail-a { width: 640px; height: 460px; }
+  .rail-b { width: 384px; height: 460px; }
+  .rail-c { width: 384px; height: 460px; }
+
+  /* 顶栏（三态一致：页面选择 + 刷新 + 保存，没有浮窗按钮） */
+  .head { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  .select {
+    flex: 1 1 auto; min-width: 0; padding: 5px 8px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--panel); color: var(--fg); font-size: 11px;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .icon-btn {
+    flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--muted); font-size: 12px;
+  }
+  .save {
+    flex: 0 0 auto; padding: 5px 10px; border-radius: 8px; background: var(--accent);
+    color: #fff; font-size: 11px; font-weight: 500;
+  }
+  .save .count { margin-left: 4px; padding: 0 5px; border-radius: 999px; background: #ffffff33; font-size: 10px; }
+
+  /* 被预览的「竖状页面」缩略（A/B/C 共用同一份画法） */
+  .doc { display: flex; flex-direction: column; gap: 7px; height: 100%; padding: 9px; }
+  .doc-bar { display: flex; align-items: center; gap: 6px; }
+  .doc-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+  .doc-title { color: var(--fg); font-size: 11px; font-weight: 600; }
+  .doc-sub { margin-left: auto; color: var(--dim); font-size: 9px; }
+  .doc-field {
+    padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px;
+    background: var(--panel); color: var(--dim); font-size: 10px;
+  }
+  .doc-row {
+    display: flex; align-items: center; gap: 6px; padding: 6px 7px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+  }
+  .doc-row b { font-size: 10px; font-weight: 500; }
+  .doc-row span { margin-left: auto; color: var(--dim); font-size: 9px; }
+  .doc-btn {
+    margin-top: auto; align-self: flex-start; padding: 4px 9px; border-radius: 7px;
+    background: var(--accent); color: #fff; font-size: 10px;
+  }
+  .doc-note { color: var(--dim); font-size: 9px; }
+
+  /* A 态：左预览 + 右列（元素树 / 标注 / 组件 / 选中卡 全常驻） */
+  .row { display: flex; flex: 1 1 auto; min-height: 0; gap: 8px; padding: 8px; }
+  .preview {
+    flex: 1 1 auto; min-width: 0; padding: 8px; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 9px; background: #131416;
+  }
+  .panel {
+    flex: 0 0 236px; display: flex; flex-direction: column; gap: 6px;
+    min-height: 0; padding: 7px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel);
+  }
+  .pane { display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+  .pane.grow { flex: 1 1 42%; min-height: 46px; }
+  .pane-head { display: flex; align-items: baseline; gap: 6px; color: var(--dim); font-size: 10px; }
+  .pane-head b { color: var(--muted); font-weight: 500; }
+  .node { display: flex; align-items: center; gap: 5px; padding: 1px 3px; border-radius: 5px; color: var(--muted); font-size: 10px; }
+  .node .tag { padding: 0 4px; border-radius: 4px; background: #ffffff14; color: var(--dim); font: 9px ui-monospace, monospace; }
+  .node.sel { background: #4c8dff26; color: var(--fg); }
+  .node.sel .id { color: var(--accent); }
+  .node .id { font: 10px ui-monospace, monospace; }
+  .anno { padding: 5px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); }
+  .anno .a-top { display: flex; align-items: center; gap: 5px; }
+  .anno code { color: var(--accent); font: 9.5px ui-monospace, monospace; }
+  .anno .badge { margin-left: auto; padding: 0 5px; border-radius: 999px; background: #d9a44126; color: var(--warn); font-size: 9px; }
+  .anno p { margin: 1px 0 0; color: var(--muted); font-size: 9.5px; line-height: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { padding: 2px 7px; border: 1px dashed var(--line); border-radius: 999px; color: var(--muted); font-size: 9.5px; }
+  .sel-card { flex: 0 0 auto; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+  .sel-card .sc-top { display: flex; align-items: center; gap: 5px; color: var(--dim); font-size: 10px; }
+  .sel-card .sc-top code { color: var(--accent); font: 10px ui-monospace, monospace; }
+  .sel-card .sc-input {
+    margin-top: 4px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--rail-bg); color: var(--dim); font-size: 9.5px;
+  }
+
+  /* B 态：整栏只放预览 + 右下悬浮球 */
+  .fill { flex: 1 1 auto; min-height: 0; padding: 8px; overflow: hidden; }
+  .stage-b { position: relative; height: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: #131416; overflow: hidden; }
+  .balls { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 7px; }
+  .ball {
+    position: relative; width: 32px; height: 32px; display: grid; place-items: center;
+    border: 1px solid #ffffff2e; border-radius: 50%; background: #2b2c2f; color: var(--muted); font-size: 13px;
+  }
+  .ball .dot {
+    position: absolute; top: -3px; right: -3px; min-width: 14px; height: 14px; padding: 0 4px;
+    display: grid; place-items: center; border-radius: 999px; background: var(--warn); color: #1a1a1a;
+    font-size: 8.5px; font-weight: 700;
+  }
+
+  /* B2 态：抽屉展开 */
+  .stage-b2 { position: relative; height: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: #131416; overflow: hidden; }
+  .sheet {
+    position: absolute; left: 8px; right: 8px; bottom: 8px; height: 66%;
+    display: flex; flex-direction: column; gap: 6px; padding: 8px;
+    border: 1px solid var(--line); border-radius: 12px; background: #1a1b1d;
+    box-shadow: 0 -10px 28px #00000066;
+  }
+  .sheet-head { display: flex; align-items: center; gap: 7px; }
+  .sheet-head .grip { width: 24px; height: 3px; border-radius: 999px; background: #ffffff3d; }
+  .sheet-head .t { color: var(--dim); font-size: 10px; }
+  .sheet-head .x { margin-left: auto; width: 20px; height: 18px; display: grid; place-items: center; border-radius: 5px; background: var(--panel-2); color: var(--muted); font-size: 11px; }
+  .segments { display: flex; gap: 4px; }
+  .seg {
+    flex: 1 1 0; padding: 4px 0; text-align: center; border: 1px solid var(--line);
+    border-radius: 7px; color: var(--dim); font-size: 10px;
+  }
+  .seg[data-on="true"] { background: var(--panel-2); color: var(--fg); }
+
+  /* C 态（现状）：上预览 + 下两列 */
+  .col { display: flex; flex: 1 1 auto; flex-direction: column; gap: 7px; min-height: 0; padding: 8px; }
+  .prev-c { flex: 1 1 55%; min-height: 0; padding: 8px; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: #131416; }
+  .below-c { display: grid; flex: 1 1 45%; min-height: 0; gap: 7px; grid-template-columns: 118px minmax(0, 1fr); }
+  .taxi { display: flex; flex-direction: column; gap: 3px; min-height: 0; overflow: hidden; }
+</style>
+</head>
+<body>
+<main class="board" data-vs-id="board" data-vs-hint="四种摆放并排；要改哪块就直接选那一块写提示词">
+  <h1 class="board-title" data-vs-id="board-title">右栏画布：按「页面自身比例」自适应摆放（设计稿 v1）</h1>
+  <p class="board-note" data-vs-id="board-note">
+    判据不是窗口宽度：先把被预览页面按 1280px 渲染，量它<strong>正文内容的固有外框</strong>（例如本仓
+    <code>rightbar-ui.html</code> 的 444×706），算出高/宽比例。竖状（比例 ≥ 1.25 且固有宽 ≤ 720）时，
+    再由<strong>右栏自身宽度</strong>决定走 A 还是 B；横状（贴合屏幕比例）保持现状 C。
+  </p>
+
+  <!-- ============ A：竖状 + 右栏够宽 ============ -->
+  <section class="state" data-vs-id="state-a" data-vs-hint="A 态：竖状页面 + 右栏 ≥ 660，预览占左、面板占右">
+    <header class="state-head" data-vs-id="state-a-head">
+      <strong>A · 竖状 + 右栏够宽</strong><code>rail ≥ 660</code><span class="hint">元素树 / 标注 / 组件 / 选中卡 全常驻，不分段</span>
+    </header>
+    <div class="rail rail-a" data-vs-id="a-rail">
+      <div class="head" data-vs-id="a-head">
+        <div class="select" data-vs-id="a-select">rightbar-ui.html</div>
+        <div class="icon-btn" data-vs-id="a-refresh">⟳</div>
+        <div class="save" data-vs-id="a-save">保存 <span class="count">3</span></div>
+      </div>
+      <div class="row" data-vs-id="a-row">
+        <div class="preview" data-vs-id="a-preview" data-vs-hint="按页面固有宽渲染后整页缩进这块区域（不再上下滚）">
+          <div class="doc" data-vs-id="a-doc">
+            <div class="doc-bar" data-vs-id="a-doc-bar"><span class="doc-dot"></span><span class="doc-title">右栏面板</span><span class="doc-sub">竖状 · 404</span></div>
+            <div class="doc-field" data-vs-id="a-doc-search">搜索…</div>
+            <div class="doc-row" data-vs-id="a-doc-row-1"><b>列表项 A</b><span>2 分前</span></div>
+            <div class="doc-row" data-vs-id="a-doc-row-2"><b>列表项 B</b><span>昨天</span></div>
+            <div class="doc-row" data-vs-id="a-doc-row-3"><b>列表项 C</b><span>就绪</span></div>
+            <div class="doc-btn" data-vs-id="a-doc-btn">主要操作</div>
+            <div class="doc-note" data-vs-id="a-doc-note">整页一眼看全，点元素仍可选中</div>
+          </div>
+        </div>
+        <aside class="panel" data-vs-id="a-panel" data-vs-hint="右列：宽度 min(44%, 360px)，树/标注各占 42%，组件压一行">
+          <div class="pane grow" data-vs-id="a-tree">
+            <div class="pane-head"><b>元素树</b><span>48 个元素</span></div>
+            <div class="node sel" data-vs-id="a-node-1"><span class="tag">section</span><span class="id">rail</span></div>
+            <div class="node" data-vs-id="a-node-2"><span class="tag">header</span><span class="id">head</span></div>
+            <div class="node" data-vs-id="a-node-3"><span class="tag">button</span><span class="id">btn-save</span></div>
+            <div class="node" data-vs-id="a-node-4"><span class="tag">div</span><span class="id">segments</span></div>
+            <div class="node" data-vs-id="a-node-5"><span class="tag">textarea</span><span class="id">prompt</span></div>
+          </div>
+          <div class="pane grow" data-vs-id="a-annotations">
+            <div class="pane-head"><b>标注</b><span>3 条待处理</span></div>
+            <div class="anno" data-vs-id="a-anno-1">
+              <div class="a-top"><code>#rail</code><span class="badge">open</span></div>
+              <p>整体再窄一点，留白压到 8px</p>
+            </div>
+            <div class="anno" data-vs-id="a-anno-2">
+              <div class="a-top"><code>#preview</code><span class="badge">open</span></div>
+              <p>希望看到完整页面，不要滚动</p>
+            </div>
+          </div>
+          <div class="pane" data-vs-id="a-palette" data-vs-hint="组件库压成一行 chip，拖到页面上插入占位">
+            <div class="pane-head"><b>组件库</b></div>
+            <div class="chips">
+              <span class="chip">卡片</span><span class="chip">按钮</span><span class="chip">表单</span>
+              <span class="chip">列表</span><span class="chip">标签</span>
+            </div>
+          </div>
+          <div class="sel-card" data-vs-id="a-selection">
+            <div class="sc-top">选中 <code>#rail</code></div>
+            <div class="sc-input">写要让 AI 怎么改…</div>
+          </div>
+        </aside>
+      </div>
+    </div>
+    <p class="state-note" data-vs-id="state-a-caption">要拍板的：右列固定 360 还是要能拖？树/标注 42/42 等分够不够？组件库这样压一行行不行？</p>
+  </section>
+
+  <!-- ============ B1：竖状 + 右栏窄（球收起） ============ -->
+  <section class="state" data-vs-id="state-b" data-vs-hint="B1 态：竖状页面 + 右栏窄，整栏只放预览，其余进悬浮球">
+    <header class="state-head" data-vs-id="state-b-head">
+      <strong>B1 · 竖状 + 右栏窄</strong><code>rail &lt; 660</code><span class="hint">整栏只放预览，其余收进右下悬浮球</span>
+    </header>
+    <div class="rail rail-b" data-vs-id="b-rail">
+      <div class="head" data-vs-id="b-head">
+        <div class="select" data-vs-id="b-select">rightbar-ui.html</div>
+        <div class="icon-btn" data-vs-id="b-refresh">⟳</div>
+        <div class="save" data-vs-id="b-save">保存 <span class="count">3</span></div>
+      </div>
+      <div class="fill" data-vs-id="b-fill">
+        <div class="stage-b" data-vs-id="b-stage">
+          <div class="doc" data-vs-id="b-doc">
+            <div class="doc-bar" data-vs-id="b-doc-bar"><span class="doc-dot"></span><span class="doc-title">右栏面板</span><span class="doc-sub">竖状 · 404</span></div>
+            <div class="doc-field" data-vs-id="b-doc-search">搜索…</div>
+            <div class="doc-row" data-vs-id="b-doc-row-1"><b>列表项 A</b><span>2 分前</span></div>
+            <div class="doc-row" data-vs-id="b-doc-row-2"><b>列表项 B</b><span>昨天</span></div>
+            <div class="doc-row" data-vs-id="b-doc-row-3"><b>列表项 C</b><span>就绪</span></div>
+            <div class="doc-btn" data-vs-id="b-doc-btn">主要操作</div>
+            <div class="doc-note" data-vs-id="b-doc-note">1:1 整页，几乎铺满右栏</div>
+          </div>
+          <div class="balls" data-vs-id="b-balls" data-vs-hint="三个球：元素树 / 标注（带角标）/ 组件库">
+            <div class="ball" data-vs-id="ball-tree" title="元素树">▤</div>
+            <div class="ball" data-vs-id="ball-annotations" title="标注">✎<span class="dot">3</span></div>
+            <div class="ball" data-vs-id="ball-palette" title="组件库">＋</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="state-note" data-vs-id="state-b-caption">要拍板的：三个球够不够（要不要加「页面清单」）？要不要在角落常驻「已选中 #id」小条？</p>
+  </section>
+
+  <!-- ============ B2：竖状 + 右栏窄（抽屉展开） ============ -->
+  <section class="state" data-vs-id="state-b2" data-vs-hint="B2 态：点球 / 点页面元素后，底部抽屉拉起来">
+    <header class="state-head" data-vs-id="state-b2-head">
+      <strong>B2 · 抽屉展开</strong><code>点球 / 选中元素</code><span class="hint">高 66%（上限 560），把手 + ✕，Esc 收起</span>
+    </header>
+    <div class="rail rail-b" data-vs-id="b2-rail">
+      <div class="head" data-vs-id="b2-head">
+        <div class="select" data-vs-id="b2-select">rightbar-ui.html</div>
+        <div class="icon-btn" data-vs-id="b2-refresh">⟳</div>
+        <div class="save" data-vs-id="b2-save">保存 <span class="count">3</span></div>
+      </div>
+      <div class="fill" data-vs-id="b2-fill">
+        <div class="stage-b2" data-vs-id="b2-stage">
+          <div class="doc" data-vs-id="b2-doc">
+            <div class="doc-bar" data-vs-id="b2-doc-bar"><span class="doc-dot"></span><span class="doc-title">右栏面板</span><span class="doc-sub">竖状 · 404</span></div>
+            <div class="doc-field" data-vs-id="b2-doc-search">搜索…</div>
+            <div class="doc-row" data-vs-id="b2-doc-row-1"><b>列表项 A</b><span>2 分前</span></div>
+          </div>
+          <div class="sheet" data-vs-id="b2-sheet" data-vs-hint="抽屉 = 同一份 DOM 换位置，不多做一套">
+            <div class="sheet-head" data-vs-id="b2-sheet-head">
+              <span class="grip"></span><span class="t">元素 / 标注 / 组件</span><span class="x">✕</span>
+            </div>
+            <div class="segments" data-vs-id="b2-segments">
+              <div class="seg" data-vs-id="b2-seg-tree">元素</div>
+              <div class="seg" data-on="true" data-vs-id="b2-seg-annotations">标注 3</div>
+              <div class="seg" data-vs-id="b2-seg-palette">组件</div>
+            </div>
+            <div class="pane grow" data-vs-id="b2-annotations">
+              <div class="anno" data-vs-id="b2-anno-1">
+                <div class="a-top"><code>#rail</code><span class="badge">open</span></div>
+                <p>整体再窄一点，留白压到 8px</p>
+              </div>
+              <div class="anno" data-vs-id="b2-anno-2">
+                <div class="a-top"><code>#preview</code><span class="badge">open</span></div>
+                <p>希望看到完整页面，不要滚动</p>
+              </div>
+            </div>
+            <div class="sel-card" data-vs-id="b2-selection">
+              <div class="sc-top">选中 <code>#rail</code></div>
+              <div class="sc-input">写要让 AI 怎么改…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="state-note" data-vs-id="state-b2-caption">要拍板的：选中元素要不要自动拉抽屉？抽屉高度 66% 够看吗？</p>
+  </section>
+
+  <!-- ============ C：横状（现状） ============ -->
+  <section class="state" data-vs-id="state-c" data-vs-hint="C 态：横状页面维持 v0.46.0 现状，一行不改">
+    <header class="state-head" data-vs-id="state-c-head">
+      <strong>C · 横状（现状）</strong><code>比例 &lt; 1.25</code><span class="hint">上预览 + 下两列 / 窄栏单列分段，维持 v0.46.0</span>
+    </header>
+    <div class="rail rail-c" data-vs-id="c-rail">
+      <div class="head" data-vs-id="c-head">
+        <div class="select" data-vs-id="c-select">vibe-studio-workbench.html</div>
+        <div class="icon-btn" data-vs-id="c-refresh">⟳</div>
+        <div class="save" data-vs-id="c-save">保存 <span class="count">3</span></div>
+      </div>
+      <div class="col" data-vs-id="c-col">
+        <div class="prev-c" data-vs-id="c-preview">
+          <div class="doc" data-vs-id="c-doc">
+            <div class="doc-bar" data-vs-id="c-doc-bar"><span class="doc-dot"></span><span class="doc-title">工作台</span><span class="doc-sub">横状 · 1280</span></div>
+            <div class="doc-row" data-vs-id="c-doc-row-1"><b>项目 A</b><span>就绪</span></div>
+            <div class="doc-row" data-vs-id="c-doc-row-2"><b>项目 B</b><span>有差异</span></div>
+          </div>
+        </div>
+        <div class="below-c" data-vs-id="c-below">
+          <div class="taxi" data-vs-id="c-tree">
+            <div class="pane-head"><b>元素树</b></div>
+            <div class="node sel" data-vs-id="c-node-1"><span class="tag">div</span><span class="id">app</span></div>
+            <div class="node" data-vs-id="c-node-2"><span class="tag">main</span><span class="id">main</span></div>
+            <div class="node" data-vs-id="c-node-3"><span class="tag">header</span><span class="id">title</span></div>
+          </div>
+          <div class="taxi" data-vs-id="c-content">
+            <div class="pane-head"><b>标注 / 组件</b></div>
+            <div class="anno" data-vs-id="c-anno-1">
+              <div class="a-top"><code>#rail</code><span class="badge">open</span></div>
+              <p>整体再窄一点</p>
+            </div>
+          </div>
+        </div>
+        <div class="sel-card" data-vs-id="c-selection">
+          <div class="sc-top">选中 <code>#app</code></div>
+          <div class="sc-input">写要让 AI 怎么改…</div>
+        </div>
+      </div>
+    </div>
+    <p class="state-note" data-vs-id="state-c-caption">这一态不动；档位（自适应 / 1280 / 1440 / 整页）只在 C 保留，A/B 自动整页。</p>
+  </section>
+</main>
+</body>
+</html>
