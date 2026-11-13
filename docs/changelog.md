@@ -7,6 +7,18 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.47.0**（2026-11-14）：**画布摆放跟随页面自身比例（`R-62` / [提案 0058](changes/0058-canvas-adaptive-layout.md)）**——v0.46.0 的浮窗只是把窗口放大，「上预览 + 下两列」对竖状页面依旧只露一角，改为按页面自身比例自动选摆放。
+  ①判据：用隐藏的测量用 iframe 把页面按 1280px 宽渲染，量**正文内容固有外框**（`body` 子元素外框 ∪ + `body` padding；排除 `script` / `style` / `link` / `meta`）
+  → 比例 = 高/宽；`比例 ≥ 1.25 且固有宽 ≤ 720` 判为**竖状**，否则横状；量不到（文档不可读 / `body` 无子元素）→ 静默退回 C 态（INV-3）。
+  ②竖状 + 右栏内宽 ≥ 660 → **A 态**：预览占左、按固有宽整页缩进；右侧列常驻「元素树 / 标注 / 组件库（压一行 chip）/ 选中元素卡」，不分段、不用点标签切。
+  ③竖状 + 右栏窄（< 660）→ **B 态**：整栏只放预览（一屏看全、无纵向滚动）；元素树 / 标注 / 组件收成右下三个悬浮球（标注球带条数角标），
+  点球或点页面元素从底部拉起抽屉（高 66%、上限 560，把手 + ✕ + Esc 收起；点空白不弹）。
+  ④横状 → **C 态**：与 v0.46.0 完全一致；预览档位控件（自适应 / 1280 / 1440 / 整页）**只在横状出现**。
+  ⑤**去掉** v0.46.0 的「浮窗 / 回右栏」按钮，连同座位里 `sidebarRight.float/dock` 的接线一并删除；宿主自己的「把 tab 拖出右栏变浮窗」不受影响。
+  ⑥实现：判据是纯函数 `uiAspectOf` / `uiCanvasLayoutOf`（阈值常量只在 `sketches/constants.js` 一份），摆放只改根节点 `data-vibe-ui-layout`（`side` / `focus` / `stack`）+ CSS，
+  **同一份 DOM 三种摆放**；host 零改动、不改数据面、无新源文件、无新依赖；保存语义不变（仍只写 `.annotations.json`，`.html` 永不写；D46 / INV-5 不变）。
+  **实机需重启该 profile 的 GUI**（client 产物变化）。
+
 - **v0.46.0**（2026-11-14）：**画布预览的整页缩放 + 一键浮窗（`R-61` / [提案 0057](changes/0057-canvas-full-preview.md)）**——用户实机反馈「看完整渲染态不顺手」。
   ①预览比例：`UiPreview` 按档位宽度（自适应 / 1280 / 1440）布局 iframe，再 `transform: scale()` 等比缩进预览舱——页面因此按桌面断点渲染（窄栏也能看到桌面版心）；
   比例为 1 时不加 transform，避免文字栅格化发虚。②「整页」档：量 `contentDocument.documentElement.scrollHeight`（`ResizeObserver` 跟内容变化）把整页高度缩进预览框，一眼看全不滚动。
@@ -58,6 +70,19 @@
   ③仓库文档退役 openspec 表述（`AGENTS.md` / `docs/structure.md` / `docs/roadmap.md` 非目标 / `docs/product-vision.md` / README 未落地清单）。
   ④闸门：host 探针加 2 条内容断言（**157 → 159**），锁住「AGENTS 不出现 openspec，且写明锚点 / 技能落点 / 数据目录」与「Obsidian 模板无 `--copy-skills` / 软链接安装 / plugin-scaffold 残留」；client 探针 221 不变。
   ⑤模板变化只对**新建**项目生效，已建项目需在纳管子页显式覆盖；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
+
+- **v0.40.0**（2026-11-12）：**文档结构重整（`R-55` / [提案 0051](changes/0051-doc-structure.md)）**——运行行为零变化，不碰 `src/`、不重启 GUI。
+  ①**需求池移档**：`docs/roadmap.md` 从 70.0KB 降到 7.0KB，只留「当前阶段 + 最近六项已完成（滚动窗口）+ 未开工 + 非目标 + 维护规则」；
+  已交付的 `R-1`…`R-49` 搬进新建的 [`docs/roadmap-archive.md`](roadmap-archive.md)（历史快照，一行一条：编号 / 名称 / 落地版本 / 提案链接）。
+  ②**混合文件瘦身**：`docs/changes/README.md` 51.2KB → 9.9KB（删掉逐提案叙事、索引行只留状态、修 0025~0029 乱序与 0043 粘连行）；
+  `AGENTS.md` 26.2KB → 18.5KB（目录地图去掉版本流水、§2.3 归位为「各脚本管什么」+ 指向脚本头部注释）；README 横幅不再堆积历史版本。
+  ③**闸门加固**：`check-docs` 新增**活文档体量棘轮**（7 份活文档字节预算，只许持平或下降）与**内容资产技能副本逐字节一致**
+  （`src/assets/skills/**` ⇄ `.agents/skills/**`），并把**易变计数禁令**扩到两份账本与提案索引（原先的盲区：roadmap 里躺着几十处「N 项断言」）。
+  ④**skills 判据同步**：`vibe-studio-plan` 的「不删旧行」改为「不删号、行随窗口移档」；`vibe-studio-docs` 的事实归属表按「活文档 / 存档」重写、
+  「验四件事」改为按脚本清单；`vibe-studio-ship` 闸门说明与新增检查对齐；`project-diagnose` 的读法与 `diagnose.mjs` 的 `roadmapDoneIds()` 改为两份账本都读。
+  ⑤**验证**：`pnpm check` 全绿（含两条新闸门），`diagnose.mjs` 复跑 0 分（结构健康）；负向自测：写入易变计数 / 制造副本漂移各一次，闸门均按预期报红。
+  ⑥**遗留（Batch 3，未立项）**：README 版本历史外移 `docs/changelog.md`、mainline §4 决策登记外移 `docs/decisions.md`（都要改闸门脚本判据）。
+
 - **v0.39.0**（2026-11-12）：**解耦诊断出的两个耦合热点（`R-54` / [提案 0050](changes/0050-decoupling.md)；诊断报告 [0049](changes/0049-project-audit.md) 首跑 4 分）**——行为零变化，`diagnose.mjs` 复跑 **0 分（结构健康）**。
   ①**A3 先行安全网**：两个探针先钉住「能力错误码 → HTTP 状态 / 用户提示」的稳定行为，解耦前后必须一字不动。
   ②**A1 kernel 词表外置**：host `kernel/http.js` 只留通用码（`INVALID_INPUT` / `JOB_*` / `SESSION_*` / `INTERNAL` …）+ 能力 `registerErrorStatus` 自述（projects / tasks 的码表回到各自 `index.js`）；

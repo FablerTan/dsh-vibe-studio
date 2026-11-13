@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 48,
-  "updatedAt": "2026-11-13T23:52:28+08:00",
+  "revision": 49,
+  "updatedAt": "2026-11-14T00:18:47+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1168,7 +1168,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.39.0"
+      "updatedIn": "0.47.0"
     },
     {
       "id": "project-mcp",
@@ -1548,7 +1548,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏画布的排版（窄单列 / 宽两列）、页面清单、元素树、iframe 预览、选中元素编辑器、标注列表、组件库时",
+      "whenToUse": "要改右栏画布的排版（竖状 A/B 态 / 横状 C 态）、页面清单、元素树、iframe 预览、选中元素编辑器、标注列表、组件库时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -1570,7 +1570,7 @@
         "UiPalette",
         "SKETCHES_STYLES"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；宽度自适应用容器查询（<560px 单列 / >=560px 上预览 + 下两列），不靠 JS 量宽；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件",
       "constraints": [
         "INV-4",
         "D22",
@@ -1578,13 +1578,13 @@
       ],
       "keywords": [
         "右栏画布",
-        "容器查询",
+        "页面比例",
         "元素树",
         "iframe 预览",
         "选中元素",
         "组件库"
       ],
-      "updatedIn": "0.46.0"
+      "updatedIn": "0.47.0"
     },
     {
       "id": "ui-canvas-session",
@@ -1593,7 +1593,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要改「右栏画布绑定哪个项目（会话 cwd）、上次打开的页面记忆、顶栏手选项目」时",
+      "whenToUse": "要改「右栏画布绑定哪个项目（会话 cwd）、上次打开的页面记忆、顶栏手选项目、摆放判定（页面固有比例 → A/B/C 三态）」时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js"
@@ -1619,7 +1619,7 @@
         "cwd",
         "项目记忆"
       ],
-      "updatedIn": "0.46.0"
+      "updatedIn": "0.47.0"
     },
     {
       "id": "sketches-constants",
@@ -1628,7 +1628,7 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要改 UI/UX 画布的页面目录 / 上限 / 组件库清单 / 座位身份 / 能力错误码用户提示时",
+      "whenToUse": "要改 UI/UX 画布的页面目录 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 能力错误码用户提示时",
       "entry": "src/client/capabilities/sketches/constants.js",
       "owns": [
         "src/client/capabilities/sketches/constants.js"
@@ -1665,7 +1665,7 @@
         "右栏 tab 身份",
         "错误码提示"
       ],
-      "updatedIn": "0.46.0"
+      "updatedIn": "0.47.0"
     },
     {
       "id": "sketches-seats",
@@ -1712,7 +1712,7 @@
         "会话头部入口",
         "UI/UX"
       ],
-      "updatedIn": "0.46.0"
+      "updatedIn": "0.47.0"
     }
   ]
 }

@@ -1,6 +1,9 @@
 /**
  * dsh-vibe-studio — sketches 能力 ViewModel：右栏画布的会话绑定（client，R-60 / 提案 0056）
  *
+ * 另外两个纯函数（提案 0058 / R-62）在这里：「固有外框 → 竖 / 横」(`uiAspectOf`)、
+ * 「竖横 + 右栏宽度 → 摆放」(uiCanvasLayoutOf)，以及预览舞台换算 `uiPreviewLayoutOf`。都是纯函数，探针直接测。
+ *
  * 只负责两件与「宿主会话」有关的事，页面 / 旁注的数据与并发协议仍在 use-ui-panel.js：
  *
  *  1) 会话 → 项目：会话摘要的 `cwd` 就是工作目录（项目 = 目录），默认直接用它；
@@ -48,9 +51,10 @@ function useUiCanvasZoom() {
  *
  *  - `fit`：宽度 = 预览舱宽，比例 1，高度 = 预览舱高 → 与 v0.45.1 完全一致（不加 transform）；
  *  - 固定宽度档：iframe 按该宽度布局（页面走桌面断点），等比缩到舱宽；高度 = 舱高 / 比例（页面内部滚动）；
- *  - `page`（整页）：iframe 高度 = 实测页面高度，比例取 min(舱宽/档宽, 舱高/页高) → 整页塞进舱内不滚动。
+ *  - `page`（整页）：iframe 高度 = 实测页面高度，比例取 min(舱宽/档宽, 舱高/页高) → 整页塞进舱内不滚动；
+ *  - `fitWidth`（竖状摆放，提案 0058）：忽略档位，按页面**固有宽**渲染 + 整页缩进 → A / B 态都用它。
  *
- * @param {{ zoom?: any, boxWidth?: number, boxHeight?: number, pageHeight?: number }} input
+ * @param {{ zoom?: any, boxWidth?: number, boxHeight?: number, pageHeight?: number, fitWidth?: number }} input
  * @returns {{ width: number, height: number, scale: number, scaledWidth: number, scaledHeight: number, scaled: boolean }}
  */
 function uiPreviewLayoutOf(input) {
@@ -59,10 +63,12 @@ function uiPreviewLayoutOf(input) {
   const boxWidth = Number(record.boxWidth) > 0 ? Number(record.boxWidth) : 0
   const boxHeight = Number(record.boxHeight) > 0 ? Number(record.boxHeight) : 0
   const pageHeight = Number(record.pageHeight) > 0 ? Number(record.pageHeight) : 0
-  const targetWidth = zoom.width === 'fit' ? boxWidth : Number(zoom.width)
+  const fitWidth = Number(record.fitWidth) > 0 ? Math.round(Number(record.fitWidth)) : 0
+  const targetWidth = fitWidth > 0 ? fitWidth : (zoom.width === 'fit' ? boxWidth : Number(zoom.width))
   if (!(targetWidth > 0)) return { width: 0, height: 0, scale: 1, scaledWidth: 0, scaledHeight: 0, scaled: false }
   const widthScale = boxWidth > 0 ? boxWidth / targetWidth : 1
-  const wholePage = zoom.page === true && pageHeight > 0
+  // 竖状摆放（fitWidth）恒为「按固有宽渲染 + 整页缩」；横状才看档位里的整页开关。
+  const wholePage = (fitWidth > 0 || zoom.page === true) && pageHeight > 0
   const height = wholePage ? pageHeight : (boxHeight > 0 ? boxHeight / widthScale : 0)
   const scale = wholePage && height > 0 && boxHeight > 0 ? Math.min(widthScale, boxHeight / height) : widthScale
   const scaledWidth = Math.round(targetWidth * scale)
@@ -76,6 +82,39 @@ function uiPreviewLayoutOf(input) {
     // 比例恰好 1 时不加 transform：避免无意义的栅格化差异（文字发虚）。
     scaled: Math.abs(scale - 1) > 0.001,
   }
+}
+
+/**
+ * 固有外框 → 「竖状 / 横状」（提案 0058 / R-62）。纯函数：输入是 `uiIntrinsicBoxOf` 量出来的内容外框。
+ *
+ * 判据读 `UI_LAYOUT`：**先看宽**（超过 `intrinsicWidth` 说明是横状版心，再高也不竖着切），
+ * **再看比例**（高 / 宽 ≥ `ratio`）。量不到 / 非法输入一律按横状（= 维持既有摆放，永不因为量不到就变形）。
+ *
+ * @param {{ width?: number, height?: number } | null | undefined} box
+ * @returns {'portrait' | 'landscape'}
+ */
+function uiAspectOf(box) {
+  const record = uiIsObject(box) ? box : {}
+  const width = Number(record.width) || 0
+  const height = Number(record.height) || 0
+  if (!(width > 0) || !(height > 0)) return 'landscape'
+  if (width > UI_LAYOUT.intrinsicWidth) return 'landscape'
+  return height / width >= UI_LAYOUT.ratio ? 'portrait' : 'landscape'
+}
+
+/**
+ * 摆放三态（提案 0058 / R-62）：竖状按右栏**内宽**分 A（side：预览左 + 面板右）/ B（focus：整栏预览 + 悬浮球）；
+ * 横状或宽度未知 → C（stack：上预览 + 下两列 / 窄栏单列，与 v0.46.0 一致）。
+ *
+ * @param {{ aspect?: string, containerWidth?: number }} input containerWidth = 画布内宽（已去掉 padding）
+ * @returns {'side' | 'focus' | 'stack'}
+ */
+function uiCanvasLayoutOf(input) {
+  const record = uiIsObject(input) ? input : {}
+  if (record.aspect !== 'portrait') return 'stack'
+  const containerWidth = Number(record.containerWidth) || 0
+  if (!(containerWidth > 0)) return 'stack'
+  return containerWidth >= UI_LAYOUT.sideRail ? 'side' : 'focus'
 }
 
 /**

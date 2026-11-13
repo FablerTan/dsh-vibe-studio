@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-14
-approved:
+approved: 2026-11-14
 scope: src/client/capabilities/sketches/{view,viewmodel}, scripts/probe-client.mjs
 requires: R-62
 issue: 竖状页面在右栏被横状摆法挤成一条窄预览（浮窗也救不了），改为按页面自身比例自动选摆放
@@ -164,4 +164,40 @@ issue: 竖状页面在右栏被横状摆法挤成一条窄预览（浮窗也救�
 
 ## 10. 实施记录
 
-（选路并批准后填写：实际改动、验证结果、与提案的偏差、遗留项。讨论期材料见 §1 的原型与设计稿。）
+**2026-11-14 实施完成（v0.47.0）。** 用户批准默认路径 **A** + §9 全部默认值：阈值 1.25 / 720 / 660、
+A 态右列 `min(44%, 360px)`、B 态三个球、抽屉 66%（上限 560）且选中元素自动弹、固有尺寸只在载入 /
+手动重新载入时重算、档位控件只在 C 态。
+
+### 10.1 实际改动
+
+| 文件 | 改动 |
+|---|---|
+| `sketches/constants.js` | 新增 `UI_LAYOUT`（probeViewport 1280 / ratio 1.25 / intrinsicWidth 720 / sideRail 660）、`UI_CANVAS_PADDING_X`、`UI_BALL_LIST`、`UI_TEXT.balls / ballTitles / sheetTitle / sheetClose`；删 `UI_TEXT.float / floatTitle / dock / dockTitle` |
+| `viewmodel/use-ui-canvas.js` | 新增纯函数 `uiAspectOf`（固有框 → 竖 / 横）、`uiCanvasLayoutOf`（竖横 + 右栏内宽 → side / focus / stack）；`uiPreviewLayoutOf` 增 `fitWidth`（竖状：按固有宽渲染 + 恒整页） |
+| `view/ui-preview.js` | 新增 `uiIntrinsicBoxOf(doc)`（正文内容外框并集 + body padding）+ 隐藏量测帧 + `onMeasure` 上报；`layout !== 'stack'` 时不画档位控件 |
+| `view/ui-canvas.js` | 根节点落 `data-vibe-ui-layout` / `data-vibe-ui-aspect` / `data-sheet-open`；画布宽度 ResizeObserver；`onMeasure` 与 `selectElement` 包装（focus 态选中即拉抽屉）；球与抽屉把手行 DOM；Esc 收起；**删 `uiTabInfoOf` 与浮窗 / 回右栏按钮** |
+| `view/theme.js` | 宽栏容器查询**整体限定在 `[data-vibe-ui-layout='stack']`**；新增 A / B 两态摆放、悬浮球、抽屉把手、量测帧样式；`.vibe-ui-canvas` 加 `position: relative` |
+| `seats.js` | 删 `floatTab` / `dockPane` / `uiFloatRectOf` 及其接线；body 座位不再透传 `useTabInfo` |
+| `app-probe.js` · `scripts/probe-client.mjs` | 导出 `uiIntrinsicBoxOf` / `uiAspectOf` / `uiCanvasLayoutOf` / `UI_LAYOUT` / `UI_BALL_LIST` / `UI_CANVAS_PADDING_X`；§2 座位断言改为「不再透传」，§27.11 补三态样式断言，§27.12 换掉浮窗按钮断言并补 `fitWidth`，新增 §27.13「画布摆放」 |
+| 文档 / 台账 | README 版本历史 + 画布小节、`sketches.md` 布局与手势、roadmap（R-62 → 已完成、窗口搬 R-56）、roadmap-archive、changelog（+v0.47.0，迁入 v0.40.0）、台账 `updatedIn`、`package.json` 版本与描述 |
+
+### 10.2 与提案的偏差
+
+1. **固有尺寸用隐藏量测帧量，不在可见 iframe 里量**。可见 iframe 的宽度本身由摆放决定（竖状按固有宽渲染），直接量就是循环。实装挂一个固定 1280 宽的隐藏 iframe（`position: fixed` 到视口外：不进布局、不进滚动区、不接事件），在它里面量。
+2. **量两次**：先在 1280 视口量固有外框，再把量测帧摆到「固有宽 × 固有高」量一次真实页高。只量一次的话，iframe 自身 900px 高度会成为 `scrollHeight` 的下限，短页面被撑出空白、整页缩放偏小。
+3. **A 态右列的树 / 标注用 `flex: 1 1 0` 平分剩余高度**（提案写的是各 42%）。按 42% 实测四块（树 / 标注 / 组件 / 选中卡）叠加会把选中卡挤出可视区；改成平分剩余 + 各块内部滚动。
+4. **抽屉 `z-index` 高于悬浮球，且抽屉拉开时球隐去**（提案未写）。球是「收起态」的入口，浮在抽屉上既挡内容又无意义；收起用 ✕ / Esc。
+5. 提案 §5 说删 `.vibe-ui-seat-action-label` —— **保留**：它是会话头部「UI/UX」入口的文案类，不是浮窗按钮专用。
+
+### 10.3 验证
+
+- `pnpm check` 全绿（host / client 探针、文档配对与索引、台账与检索基线；条数以脚本输出为准）。
+- 用 `theme.js` 里**真实样式表** + 与 View 同构的 DOM 在 headless Chromium 复刻三态：A（900 宽）、B（478 宽，收起 / 展开）、C（478 宽，与 v0.46.0 一致），截图见 [`mockups/shots/impl-*.png`](mockups/shots/)。
+- 实机验收需用户重启该 profile 的 GUI 后按 §8 手动步骤执行（本轮未代跑 GUI）。
+
+### 10.4 遗留
+
+- 实机待验收：固有尺寸在真实 iframe 里的量测精度（尤其 `100vh` / 视口相关断点的页面）、A 态右列 360px 在超宽右栏下的观感、抽屉动画与 `color-mix` 在各主题（含浅色）下的表现。
+- 固有尺寸只在页面载入 / 手动「重新载入」时重算；AI 改页后要点重新载入（按 §9 拍板，未跟随「刷新 / 保存」）。
+- 每次页面载入多一次隐藏 iframe 解析（页面有 512KB 上限兜底），未做复用 / 缓存。
+

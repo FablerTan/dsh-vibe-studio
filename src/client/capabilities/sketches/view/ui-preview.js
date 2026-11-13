@@ -5,6 +5,11 @@
  * 同源是为了让父页面能遍历 `contentDocument` 出元素树、点选 / 高亮 / 画占位；脚本被 CSP 与 sandbox 双重禁掉。
  * 所有检查器视觉（选中描边 / 占位虚线框）都注入到 iframe 运行时，**不写回页面文件**。
  *
+ * 竖状页面的摆放（提案 0058 / R-62）需要页面**固有**尺寸，而固有尺寸与右栏宽度无关：
+ * 本文件因此多挂一个**隐藏的量测用 iframe**（固定 1280 宽），先在它里面量正文内容外框，
+ * 再按固有宽/高摆一次量出「固有宽下的真实页高」，一起通过 `onMeasure` 交给画布判摆放。
+ * 可见 iframe 只负责显示与点选，测量不靠它（否则就是「用摆好之后的宽度去量固有宽度」的死循环）。
+ *
  * 右栏窄（360~500px）时按栏宽渲染会把页面压成窄断点、纵向也只能看到一角，所以预览有「比例」维度：
  * iframe 按**档位宽度**布局（'fit' = 跟舱同宽 / 1280 / 1440），再整体 `transform: scale()` 缩进预览舱；
  * 「整页」档额外把实测页面高度也缩进来（一眼看全）。换算是纯函数 `uiPreviewLayoutOf`（use-ui-canvas.js），
@@ -100,6 +105,65 @@ function uiMeasurePageHeight(doc) {
   }
 }
 
+/**
+ * 读一个计算样式的像素值（`getComputedStyle` 的 padding 等；坏值给 0）。
+ * @param {unknown} value
+ * @returns {number}
+ */
+function uiPxOf(value) {
+  const number = Number.parseFloat(String(value === null || value === undefined ? '' : value))
+  return Number.isFinite(number) ? number : 0
+}
+
+/**
+ * 量页面**正文内容的固有外框**（提案 0058 / R-62）：`body` 子元素外框的并集 + body 自己的 padding。
+ *
+ * 为什么不用视口宽度：设计页常用 `max-width` 居中（本仓 `rightbar-ui.html` 版心 404），
+ * 视口再宽内容也不变；反过来满宽页面在窄栏里会被 reflow 成很高，用视口量就会把横状页误判成竖状。
+ * 所以调用方必须先把 iframe 摆到**固定宽视口**（`UI_LAYOUT.probeViewport`）再量。
+ *
+ * @param {Document | null | undefined} doc
+ * @returns {{ width: number, height: number } | null} 量不到（无 body / 无可见子元素 / 形状漂移）返回 null
+ */
+function uiIntrinsicBoxOf(doc) {
+  if (doc === null || doc === undefined) return null
+  const body = doc.body
+  if (body === null || body === undefined) return null
+  try {
+    const style = typeof doc.defaultView?.getComputedStyle === 'function' ? doc.defaultView.getComputedStyle(body) : null
+    const padX = uiPxOf(style?.paddingLeft) + uiPxOf(style?.paddingRight)
+    const padY = uiPxOf(style?.paddingTop) + uiPxOf(style?.paddingBottom)
+    let box = null
+    for (const child of Array.from(body.children ?? [])) {
+      const tag = String(child?.tagName ?? '').toLowerCase()
+      if (tag === 'script' || tag === 'style' || tag === 'link' || tag === 'meta') continue
+      const rect = typeof child?.getBoundingClientRect === 'function' ? child.getBoundingClientRect() : null
+      const width = Number(rect?.width) || 0
+      const height = Number(rect?.height) || 0
+      if (!(width > 0) || !(height > 0)) continue
+      const left = Number(rect.left) || 0
+      const top = Number(rect.top) || 0
+      const right = left + width
+      const bottom = top + height
+      box = box === null
+        ? { left, top, right, bottom }
+        : {
+          left: Math.min(box.left, left),
+          top: Math.min(box.top, top),
+          right: Math.max(box.right, right),
+          bottom: Math.max(box.bottom, bottom),
+        }
+    }
+    if (box === null) return null
+    const width = Math.round(box.right - box.left + padX)
+    const height = Math.round(box.bottom - box.top + padY)
+    return width > 0 && height > 0 ? { width, height } : null
+  } catch {
+    /* iframe 文档形状漂移：当作量不到，画布退回既有摆放 */
+    return null
+  }
+}
+
 /** 预览比例控件（自适应 / 1280 / 1440 + 整页开关）。 */
 function UiZoomToolbar(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
@@ -131,8 +195,11 @@ function UiZoomToolbar(props) {
  * @param {{
  *   html: string, selection: string, items: Array,
  *   zoom?: { width?: string|number, page?: boolean }, onZoom?: Function,
+ *   layout?: 'stack' | 'side' | 'focus', onMeasure?: Function,
  *   onSelect?: Function, onTree?: Function, onInsert?: Function,
  * }} props
+ *
+ * `layout !== 'stack'`（竖状）时忽略档位：按页面固有宽渲染 + 整页缩进可用区域，比例控件也不画。
  */
 function UiPreview(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
@@ -140,17 +207,23 @@ function UiPreview(props) {
   const selection = uiAsString(source.selection)
   const items = Array.isArray(source.items) ? source.items : []
   const zoom = uiZoomOf(source.zoom)
+  const wholeLayout = source.layout === 'side' || source.layout === 'focus'
   const frameRef = useRef(null)
+  const probeRef = useRef(null)
   const boxRef = useRef(null)
   const [box, setBox] = useState({ width: 0, height: 0 })
   const [pageHeight, setPageHeight] = useState(0)
-  const callbacksRef = useRef({ onSelect: uiNoop, onTree: uiNoop, onInsert: uiNoop })
+  /** 固有尺寸（量测用 iframe 报上来）：{ width, height, renderWidth, renderHeight } | null */
+  const [metrics, setMetrics] = useState(null)
+  const callbacksRef = useRef({ onSelect: uiNoop, onTree: uiNoop, onInsert: uiNoop, onMeasure: uiNoop })
   callbacksRef.current = {
     onSelect: typeof source.onSelect === 'function' ? source.onSelect : uiNoop,
     onTree: typeof source.onTree === 'function' ? source.onTree : uiNoop,
     onInsert: typeof source.onInsert === 'function' ? source.onInsert : uiNoop,
+    onMeasure: typeof source.onMeasure === 'function' ? source.onMeasure : uiNoop,
   }
   const [ready, setReady] = useState(0)
+  const [probeReady, setProbeReady] = useState(0)
   // 提示词逐字输入也会改 items：占位框只随「insert 条目的内容」重画，避免每次敲键都重排 iframe 装饰。
   const itemsRef = useRef(items)
   itemsRef.current = items
@@ -184,6 +257,39 @@ function UiPreview(props) {
       }
     }
   }, [])
+
+  // 隐藏量测帧：固定 1280 视口量固有外框 → 再按固有宽/高量一次真实页高 → 交给画布判摆放。
+  // 只在页面载入（或 HTML 变了）时跑，不跟档位 / 拖栏变：固有尺寸本来就不该随右栏宽度漂。
+  useEffect(() => {
+    const frame = probeRef.current
+    if (frame === null || frame === undefined) return
+    let doc = null
+    try {
+      doc = frame.contentDocument
+    } catch {
+      doc = null
+    }
+    if (doc === null || doc === undefined) return
+    frame.style.width = String(UI_LAYOUT.probeViewport) + 'px'
+    frame.style.height = '900px'
+    const intrinsic = uiIntrinsicBoxOf(doc)
+    if (intrinsic === null) {
+      setMetrics(null)
+      callbacksRef.current.onMeasure(null)
+      return
+    }
+    frame.style.width = String(intrinsic.width) + 'px'
+    frame.style.height = String(intrinsic.height) + 'px'
+    const rendered = uiMeasurePageHeight(doc)
+    const value = {
+      width: intrinsic.width,
+      height: intrinsic.height,
+      renderWidth: intrinsic.width,
+      renderHeight: rendered > 0 ? rendered : intrinsic.height,
+    }
+    setMetrics(value)
+    callbacksRef.current.onMeasure(value)
+  }, [previewHtml, probeReady])
 
   // 每次 iframe 载入（含 HTML 变了重新载入）都重新挂监听、重建元素树；顺带量整页高度。
   useEffect(() => {
@@ -274,7 +380,15 @@ function UiPreview(props) {
   const canFrame = typeof document !== 'undefined' && document !== null && typeof document.createElement === 'function'
   if (!canFrame) return h('div', { className: 'vibe-ui-no-preview', 'data-vibe-ui-no-preview': '' }, UI_TEXT.noPreview)
 
-  const layout = uiPreviewLayoutOf({ zoom, boxWidth: box.width, boxHeight: box.height, pageHeight })
+  // 竖状摆放：忽略档位，按固有宽渲染 + 整页缩进（页高取「固有宽下」的实测值，不用可见 iframe 的当前值）。
+  const fitWidth = wholeLayout && metrics !== null ? metrics.renderWidth : 0
+  const layout = uiPreviewLayoutOf({
+    zoom,
+    boxWidth: box.width,
+    boxHeight: box.height,
+    pageHeight: wholeLayout && metrics !== null ? metrics.renderHeight : pageHeight,
+    fitWidth,
+  })
   const measured = layout.width > 0 && layout.height > 0
   const stageStyle = {
     width: measured ? layout.width + 'px' : '100%',
@@ -287,8 +401,28 @@ function UiPreview(props) {
   const centerStyle = measured
     ? { width: layout.scaledWidth + 'px', height: layout.scaledHeight + 'px' }
     : { width: '100%', height: '100%' }
-  return h('div', { className: 'vibe-ui-preview', 'data-vibe-ui-preview': '', 'data-zoom': String(zoom.width), 'data-zoom-page': zoom.page === true ? 'true' : 'false', ref: boxRef },
-    h(UiZoomToolbar, { zoom, onZoom: source.onZoom }),
+  return h('div', {
+    className: 'vibe-ui-preview',
+    'data-vibe-ui-preview': '',
+    'data-vibe-ui-preview-layout': wholeLayout ? 'whole' : 'scroll',
+    'data-zoom': String(zoom.width),
+    'data-zoom-page': zoom.page === true ? 'true' : 'false',
+    ref: boxRef,
+  },
+    // 竖状摆放时档位没有意义（恒为按固有宽整页缩），连控件都不画，免得压住页面内容。
+    wholeLayout ? null : h(UiZoomToolbar, { zoom, onZoom: source.onZoom }),
+    // 量测帧：固定定位到视口外，不占布局、不进滚动区、不参与点选（只为量固有尺寸而存在）。
+    h('iframe', {
+      ref: probeRef,
+      className: 'vibe-ui-probe-frame',
+      'data-vibe-ui-probe-frame': '',
+      title: '页面量测',
+      'aria-hidden': 'true',
+      tabIndex: -1,
+      sandbox: 'allow-same-origin',
+      srcDoc: previewHtml,
+      onLoad: () => setProbeReady((value) => value + 1),
+    }),
     h('div', { className: 'vibe-ui-zoom-center', 'data-vibe-ui-zoom': String(zoom.width), style: centerStyle },
       h('div', { className: 'vibe-ui-zoom-stage', 'data-vibe-ui-zoom-stage': '', 'data-scaled': layout.scaled ? 'true' : 'false', style: stageStyle },
         h('iframe', {

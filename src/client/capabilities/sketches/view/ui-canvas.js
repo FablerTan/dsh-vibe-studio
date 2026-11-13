@@ -1,9 +1,14 @@
 /**
  * dsh-vibe-studio — client View：右栏 UI/UX 画布（R-60 / 提案 0056）
  *
- * 一个 tab body，两种宽度（纯 CSS 按容器宽度自适应，判据见 theme.js）：
- *   窄（< 560px）：顶栏 → 预览 → 分段「元素 / 标注 / 组件」→ 分段内容 → 底部常驻「选中元素」
- *   宽（>= 560px）：顶栏 → 预览通栏 → 下两列：左「元素树」｜右「分段内容 + 选中元素」
+ * 一个 tab body，**三种摆放**（同一份 DOM，靠根节点 `data-vibe-ui-layout` 属性换摆放，样式见 theme.js）：
+ *
+ *   stack（横状页面 / 量不到固有尺寸）：顶栏 → 预览 → 窄栏单列分段 / 宽栏（>=560px）上预览 + 下两列；
+ *   side （竖状 + 右栏够宽，>=660）：顶栏 → 预览在左、右侧列常驻「元素树 / 标注 / 组件 / 选中卡」；
+ *   focus（竖状 + 右栏窄）：顶栏 → 预览铺满 → 右下三个悬浮球 → 底部抽屉（分段 + 内容 + 选中卡）。
+ *
+ * 摆放判据是「页面固有比例 + 右栏宽度」，纯函数在 viewmodel/use-ui-canvas.js（`uiAspectOf` /
+ * `uiCanvasLayoutOf`），固有尺寸由 UiPreview 用隐藏量测帧报上来（`onMeasure`）。
  * 预览 / 元素树 / 检查器 / 组件库都是既有子组件，本文件只做「壳 + 摆放 + 动作接线」。
  *
  * 布局只有一个 DOM：宽窄两态靠 *同一份* 子元素 + 容器查询改 grid / flex（见 theme.js），
@@ -114,8 +119,8 @@ function UiCanvasList(props) {
 }
 
 /**
- * 顶栏：项目（会话 cwd 默认，可手选）· 页面 · 刷新 · 检查更新 · 重新载入 · 浮窗 / 回右栏 · 保存。
- * 浮窗按钮只在宿主给了 `floatTab` / `dockPane` 且 tab 当前不在浮窗里时出现（缺服务不渲染，INV-3）。
+ * 顶栏：项目（会话 cwd 默认，可手选）· 页面 · 刷新 · 检查更新 · 重新载入 · 保存。
+ * v0.47.0（R-62）起不再画「浮窗 / 回右栏」按钮：摆放已经按页面比例自适应，浮窗反而把问题换个地方藏。
  */
 function UiCanvasHead(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
@@ -179,24 +184,6 @@ function UiCanvasHead(props) {
           title: '丢弃本地草稿，按磁盘版本重读',
           onClick: () => ui.reloadPage(),
         }, '重新载入')
-        : null,
-      typeof props.onFloat === 'function'
-        ? h('button', {
-          type: 'button',
-          className: 'vibe-ui-mini',
-          'data-vibe-ui-float': '',
-          title: UI_TEXT.floatTitle,
-          onClick: () => props.onFloat(),
-        }, UI_TEXT.float)
-        : null,
-      typeof props.onDock === 'function'
-        ? h('button', {
-          type: 'button',
-          className: 'vibe-ui-mini',
-          'data-vibe-ui-dock': '',
-          title: UI_TEXT.dockTitle,
-          onClick: () => props.onDock(),
-        }, UI_TEXT.dock)
         : null,
       h('button', {
         type: 'button',
@@ -306,38 +293,20 @@ function UiCanvasSegments(props) {
 }
 
 /**
- * 读当前 tab 的宿主信息（浮窗态 / tab id / pane id）。没有 `useTabInfo` 的宿主（老版 / 探针）返回 null。
- *
- * 单独包一层是为了让 hook 调用次数**不随渲染变化**：UiCanvas 每次都调它，内部要么调一次宿主 hook、
- * 要么直接返回——不会出现「有时调有时不调」的顺序漂移。
- * @param {Record<string, any>} source
- * @returns {Record<string, any> | null}
- */
-function uiTabInfoOf(source) {
-  const record = source !== null && typeof source === 'object' ? source : {}
-  if (typeof record.useTabInfo !== 'function') return null
-  try {
-    const info = record.useTabInfo()
-    return info !== null && typeof info === 'object' ? info : null
-  } catch {
-    /* 宿主 tab 信息形状漂移：按「没有 tab 信息」降级，不影响标注 */
-    return null
-  }
-}
-
-/**
  * 右栏画布主体（页 / tab body；项目与页面由 props 里的会话上下文驱动）。
  *
- * DOM 只有一份，宽窄两态由 theme.js 的容器查询改写摆放：
+ * DOM 只有一份，三种摆放由根节点 `data-vibe-ui-layout` + `data-sheet-open` 交给 theme.js：
  *   stage
- *     ├── stage-preview → UiPreview（iframe 撑满，点选 / 拖放）
+ *     ├── stage-preview → UiPreview（iframe 撑满，点选 / 拖放；竖状时按固有宽整页缩）
  *     └── stage-below
- *           ├── segments            （窄：全宽一行；宽：右列顶行，隐藏「元素」）
- *           ├── pane[tree]          （窄：仅 data-segment=tree 显示；宽：左列常驻）
- *           ├── pane[annotations]   （分段内容）
- *           ├── pane[palette]       （分段内容）
- *           └── selection-card      （窄：底部常驻；宽：右列底行）
- * @param {{ sessionId?: string, sessions?: any, fetchProjects?: Function, fetchImpl?: Function, useTabInfo?: Function }} props
+ *           ├── sheet-head          （仅 focus：把手 + 标题 + ✕）
+ *           ├── segments            （stack 窄栏顶行 / side 隐藏 / focus 抽屉里的分段）
+ *           ├── pane[tree]          （stack 窄：分段其一；stack 宽：左列常驻；side：右列常驻）
+ *           ├── pane[annotations]   （分段内容 / side 常驻 / focus 抽屉内容）
+ *           ├── pane[palette]       （分段内容 / side 压一行 chip）
+ *           └── selection-card      （底部常驻 / side 右列底行 / focus 抽屉底部）
+ *   vibe-ui-balls                   （仅 focus：右下三个悬浮球）
+ * @param {{ sessionId?: string, sessions?: any, fetchProjects?: Function, fetchImpl?: Function }} props
  */
 function UiCanvas(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
@@ -349,14 +318,90 @@ function UiCanvas(props) {
   const ui = useUiPanel({ projectPath: canvas.projectPath, fetchImpl: source.fetchImpl })
   useUiCanvasPageMemory(canvas.projectPath, ui)
   const [segment, setSegment] = useState('tree')
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [zoom, setZoom] = useUiCanvasZoom()
-  // 宿主 tab 信息（浮窗态 / tab id / pane id）；没有 useTabInfo 的宿主给 null，按钮就不出现。
-  const tabInfo = uiTabInfoOf(source)
-  const floating = tabInfo !== null && uiIsObject(tabInfo.panel) && tabInfo.panel.isFloating === true
-  const tabId = tabInfo !== null && uiIsObject(tabInfo.tab) ? uiAsString(tabInfo.tab.id) : ''
-  const paneId = tabInfo !== null && uiIsObject(tabInfo.panel) ? uiAsString(tabInfo.panel.id) : ''
-  const onFloat = floating !== true && typeof source.floatTab === 'function' ? () => source.floatTab(tabId) : null
-  const onDock = floating === true && typeof source.dockPane === 'function' ? () => source.dockPane(paneId) : null
+  /** 被预览页面的固有外框（由 UiPreview 的隐藏量测帧报上来）；量不到为 null → 维持横状摆放。 */
+  const [pageBox, setPageBox] = useState(null)
+  /** 画布内宽（判 A / B 态用；容器查询判不了「属性 + 宽度」的组合，所以这里量一次）。 */
+  const [canvasWidth, setCanvasWidth] = useState(0)
+  const rootRef = useRef(null)
+
+  // 右栏宽度：拖栏 / 浮窗 / 全屏都会改它，跟随重算 A / B。
+  useEffect(() => {
+    const node = rootRef.current
+    if (node === null || node === undefined) return undefined
+    const measure = () => {
+      const width = Math.max(0, Math.round((Number(node.clientWidth) || 0) - UI_CANVAS_PADDING_X))
+      setCanvasWidth((current) => (current === width ? current : width))
+    }
+    measure()
+    if (typeof ResizeObserver !== 'function') return undefined
+    let observer = null
+    try {
+      observer = new ResizeObserver(measure)
+      observer.observe(node)
+    } catch {
+      return undefined
+    }
+    return () => {
+      try {
+        observer.disconnect()
+      } catch {
+        /* 清理失败不影响画布 */
+      }
+    }
+  }, [])
+
+  const aspect = uiAspectOf(pageBox)
+  const uiLayout = uiCanvasLayoutOf({ aspect, containerWidth: canvasWidth })
+
+  // 抽屉只在 focus 态有意义：换摆放时收起，免得切回来莫名其妙开着。
+  useEffect(() => {
+    if (uiLayout !== 'focus') setSheetOpen(false)
+  }, [uiLayout])
+
+  // Esc 收起抽屉（focus 态）。
+  useEffect(() => {
+    if (sheetOpen !== true) return undefined
+    if (typeof document === 'undefined' || document === null) return undefined
+    const onKeyDown = (event) => {
+      if (event?.key === 'Escape') setSheetOpen(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [sheetOpen])
+
+  const onMeasure = useCallback((value) => {
+    const box = uiIsObject(value) ? value : null
+    setPageBox((current) => {
+      if (box === null) return current === null ? current : null
+      if (current !== null && current.width === box.width && current.height === box.height
+        && current.renderHeight === box.renderHeight) return current
+      return box
+    })
+  }, [])
+
+  // 选中元素：focus 态顺手把抽屉拉到「标注」（B 态的核心路径，省一次找球）。
+  const selectElement = useCallback((id) => {
+    const target = uiAsString(id)
+    ui.selectElement(target)
+    if (target !== '' && uiLayout === 'focus') {
+      setSegment('annotations')
+      setSheetOpen(true)
+    }
+  }, [ui, uiLayout])
+
+  const onBall = (id) => {
+    const name = uiAsString(id)
+    if (sheetOpen === true && segment === name) {
+      setSheetOpen(false)
+      return
+    }
+    setSegment(name)
+    setSheetOpen(true)
+  }
 
   const view = ui.pageId === '' ? 'list' : 'page'
   const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
@@ -366,10 +411,14 @@ function UiCanvas(props) {
     className: 'vibe-ui-canvas',
     'data-vibe-ui-canvas': '',
     'data-vibe-ui-view': view,
+    'data-vibe-ui-layout': uiLayout,
+    'data-vibe-ui-aspect': aspect,
     'data-segment': segment,
+    'data-sheet-open': sheetOpen === true ? 'true' : 'false',
     'data-dirty': ui.dirty === true ? 'true' : 'false',
+    ref: rootRef,
   },
-  h(UiCanvasHead, { ui, canvas, onFloat, onDock }),
+  h(UiCanvasHead, { ui, canvas }),
   h(UiCanvasBanners, { ui }),
   view === 'list'
     ? h(UiCanvasList, { ui, canvas })
@@ -380,13 +429,26 @@ function UiCanvas(props) {
           selection: ui.selection,
           items: ui.items,
           zoom,
+          layout: uiLayout,
           onZoom: setZoom,
-          onSelect: ui.selectElement,
+          onMeasure,
+          onSelect: selectElement,
           onTree: ui.onTreeBuilt,
           onInsert: ui.insertComponent,
         }),
       ),
       h('div', { className: 'vibe-ui-stage-below', 'data-vibe-ui-below': '' },
+        h('div', { className: 'vibe-ui-sheet-head', 'data-vibe-ui-sheet-head': '' },
+          h('span', { className: 'vibe-ui-sheet-grip' }),
+          h('span', { className: 'vibe-ui-sheet-title' }, UI_TEXT.sheetTitle),
+          h('button', {
+            type: 'button',
+            className: 'vibe-ui-sheet-close',
+            'data-vibe-ui-sheet-close': '',
+            title: UI_TEXT.sheetClose,
+            onClick: () => setSheetOpen(false),
+          }, '✕'),
+        ),
         h(UiCanvasSegments, { segment, counts, onSelect: setSegment }),
         h('div', { className: 'vibe-ui-pane', 'data-vibe-ui-pane': 'tree' },
           h('div', { className: 'vibe-ui-pane-head' },
@@ -411,6 +473,24 @@ function UiCanvas(props) {
           h(UiSelectionEditor, { ui }),
         ),
       ),
+    ),
+    // 竖状窄栏的三个悬浮球（CSS 只在 focus 态显示：同一份 DOM，不另做一套入口）。
+    h('div', { className: 'vibe-ui-balls', 'data-vibe-ui-balls': '' },
+      UI_BALL_LIST.map((ball) => h('button', {
+        key: 'ball-' + ball.id,
+        type: 'button',
+        className: 'vibe-ui-ball',
+        'data-vibe-ui-ball': ball.id,
+        'data-active': sheetOpen === true && segment === ball.id ? 'true' : 'false',
+        title: ball.title,
+        'aria-label': ball.title,
+        onClick: () => onBall(ball.id),
+      },
+      ball.label,
+      ball.id === 'annotations' && counts.count > 0
+        ? h('span', { className: 'vibe-ui-ball-dot', 'data-vibe-ui-ball-dot': '' }, String(counts.count))
+        : null,
+      )),
     ),
   )
 }

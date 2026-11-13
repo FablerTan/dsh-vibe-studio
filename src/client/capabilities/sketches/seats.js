@@ -8,6 +8,8 @@
  *   2. `ctx.slots.inject('sidebar.right.pane.tab', …register({ key: id }))` —— 注册 body（keyed/session，risk=none）。
  *
  * 另外在会话头部动作条（`conversation.session.header.actions`，list/session）加一个一键入口。
+ * v0.47.0（R-62）起不再透传 `sidebarRight.float/dock`：画布按页面比例自适应摆放后，顶栏的
+ * 「浮窗 / 回右栏」按钮已去掉；宿主自己「把 tab 拖出右栏」的能力不受影响。
  * 三个宿主服务（`sidebarRight` / `sidebarRightTabs` / `sessions`）都走 `ctx.inject`：
  * 缺任何一个都只记 warn、不注册——绝不 crash boot（INV-3），也绝不半注册（没有 body 的 tab 类型会开空白页）。
  *
@@ -19,22 +21,17 @@ const uiCanvasSeats = {
   sidebarRight: undefined,
   sessions: undefined,
   fetchProjects: null,
-  /** 浮窗 / 回右栏（提案 0057 / R-61）：宿主服务缺这两个方法时留 undefined，画布就不画按钮。 */
-  floatTab: undefined,
-  dockPane: undefined,
   registered: false,
 }
 
 /** tab body 座位：把宿主服务与组合根注入的项目读面接进画布（视图不认识 ctx）。 */
 function UiCanvasSeat(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
+  // 画布自己不再需要 tab 级信息：摆放由「页面固有比例 + 右栏宽度」决定，与浮窗态无关（v0.47.0 / R-62）。
   return h(UiCanvas, {
     sessionId: source.sessionId,
-    useTabInfo: source.useTabInfo,
     sessions: uiCanvasSeats.sessions,
     fetchProjects: uiCanvasSeats.fetchProjects,
-    floatTab: uiCanvasSeats.floatTab,
-    dockPane: uiCanvasSeats.dockPane,
   })
 }
 
@@ -69,25 +66,6 @@ function UiCanvasHeaderAction() {
 }
 
 /**
- * 浮窗默认矩形：约 84% 视口居中（用户可再拖 / 缩；越界由宿主 dockkit 夹取）。
- * @returns {{ x: number, y: number, width: number, height: number } | undefined} 拿不到视口尺寸时 undefined（交给宿主默认）
- */
-function uiFloatRectOf() {
-  if (typeof window === 'undefined' || window === null) return undefined
-  const width = Number(window.innerWidth) || 0
-  const height = Number(window.innerHeight) || 0
-  if (width <= 0 || height <= 0) return undefined
-  const floatWidth = Math.max(480, Math.round(width * 0.84))
-  const floatHeight = Math.max(360, Math.round(height * 0.82))
-  return {
-    x: Math.max(0, Math.round((width - floatWidth) / 2)),
-    y: Math.max(0, Math.round((height - floatHeight) / 2)),
-    width: floatWidth,
-    height: floatHeight,
-  }
-}
-
-/**
  * 注册右栏画布（tab 类型 + body + 会话头部入口）。
  * @param {any} ctx client 组合根 context（Cordis）
  * @param {{ fetchProjects?: Function }} [deps] 组合根注入的项目读面
@@ -109,31 +87,6 @@ function registerUiCanvas(ctx, deps) {
     uiCanvasSeats.registered = true
     uiCanvasSeats.sidebarRight = scope.sidebarRight
     uiCanvasSeats.sessions = scope.sessions
-    // 浮窗 / 回右栏：只透传宿主既有动作（`ISidebarRight.float(tabId, rect)` / `dock(paneId)`），
-    // 拿不到方法就不给按钮——点了没反应比按钮不存在更难查（INV-3 降级不致命）。
-    uiCanvasSeats.floatTab = typeof scope.sidebarRight?.float === 'function'
-      ? (tabId) => {
-        const right = uiCanvasSeats.sidebarRight
-        if (right === undefined || right === null || typeof right.float !== 'function') return
-        try {
-          right.float(tabId, uiFloatRectOf())
-        } catch {
-          /* 宿主 API 形状漂移：按钮点了没反应，不影响标注与保存 */
-        }
-      }
-      : undefined
-    uiCanvasSeats.dockPane = typeof scope.sidebarRight?.dock === 'function'
-      ? (paneId) => {
-        const right = uiCanvasSeats.sidebarRight
-        if (right === undefined || right === null || typeof right.dock !== 'function') return
-        try {
-          right.dock(paneId)
-        } catch {
-          /* 同上 */
-        }
-      }
-      : undefined
-
     try {
       tabs.register({
         id: UI_CANVAS_TAB_ID,

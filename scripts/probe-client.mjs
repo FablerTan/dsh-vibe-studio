@@ -175,13 +175,12 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
     },
   }
   // 右栏宿主服务（形状照 ui-sidebar-right / sessions 的真实契约裁剪）：类型注册 + 会话头部开卡。
-  const floated = []
-  const docked = []
+  // 宿主仍提供 float / dock（v0.47.0 起本插件不再用它们出按钮，但能力本身还在）。
   const sidebarRight = {
     commandTarget: () => ({ sessionId: 's1', paneId: 'p1' }),
     openTabFromTarget: (kind, target) => openedTabs.push({ kind, target }),
-    float: (tabId, rect) => floated.push({ tabId, rect }),
-    dock: (paneId) => docked.push(paneId),
+    float: () => {},
+    dock: () => {},
   }
   const serviceScope = {
     slots,
@@ -246,30 +245,20 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
   ok('右栏 tab：类型（id/kind/guide/keepMounted）+ body（key=id）+ 会话头部入口三处身份同值')
 
   // body 座位的接线：sessionId 原样透传，宿主服务与组合根注入的项目读面随闭包进画布。
-  const seatVNode = internals.UiCanvasSeat({ sessionId: 's1', useTabInfo: () => ({}) })
+  const seatVNode = internals.UiCanvasSeat({ sessionId: 's1' })
   assert.equal(seatVNode.type, internals.UiCanvas)
   assert.equal(seatVNode.props.sessionId, 's1', '会话 id 必须透传给画布（项目绑定的唯一来源）')
   assert.equal(seatVNode.props.sessions, serviceScope.sessions, 'sessions 服务透传')
   assert.equal(typeof seatVNode.props.fetchProjects, 'function', '项目读面由组合根注入（能力之间零 import）')
   ok('body 座位接线：sessionId / sessions / fetchProjects 透传给画布')
 
-  // 浮窗 / 回右栏（提案 0057）：座位把宿主既有动作包成回调，视图不认识 ctx；矩形按视口比例算。
-  assert.equal(typeof seatVNode.props.floatTab, 'function', '宿主有 float 时座位要透传浮窗回调')
-  assert.equal(typeof seatVNode.props.dockPane, 'function', '宿主有 dock 时座位要透传回右栏回调')
-  seatVNode.props.floatTab('tab-1')
-  assert.deepEqual(floated, [{ tabId: 'tab-1', rect: undefined }], '拿不到视口尺寸时不编矩形，交给宿主默认')
-  globalThis.window.innerWidth = 1600
-  globalThis.window.innerHeight = 900
-  try {
-    seatVNode.props.floatTab('tab-1')
-  } finally {
-    delete globalThis.window.innerWidth
-    delete globalThis.window.innerHeight
-  }
-  assert.deepEqual(floated[1], { tabId: 'tab-1', rect: { x: 128, y: 81, width: 1344, height: 738 } }, '浮窗矩形 = 84% / 82% 视口居中')
-  seatVNode.props.dockPane('p1')
-  assert.deepEqual(docked, ['p1'], '回右栏按 pane id 收回')
-  ok('浮窗 / 回右栏：座位透传宿主 float / dock，矩形按视口比例居中（无尺寸时交宿主默认）')
+  // v0.47.0（R-62）：摆放改由「页面固有比例 + 右栏宽度」决定，顶栏的「浮窗 / 回右栏」按钮整体下线，
+  // 座位因此不再透传 float / dock / useTabInfo —— 宿主能力还在，只是本插件不再出按钮、也不再读浮窗态。
+  assert.equal(seatVNode.props.floatTab, undefined, '不再透传浮窗回调（按钮已下线）')
+  assert.equal(seatVNode.props.dockPane, undefined, '不再透传回右栏回调（按钮已下线）')
+  assert.equal(seatVNode.props.useTabInfo, undefined, '不再读 tab 浮窗态（摆放与浮窗无关）')
+  assert.equal(typeof sidebarRight.float, 'function', '宿主 float 能力仍在（只是本插件不用）')
+  ok('座位契约：只透传 sessionId / sessions / fetchProjects；浮窗按钮接线已移除')
 
   // 会话头部按钮：从自身 DOM 位置反推 target 再开卡（不需要额外知道 sessionId）。
   const actionNodes = flatten(internals.UiCanvasHeaderAction({}))
@@ -5265,6 +5254,15 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       assert.ok(/\.vibe-ui-zoom-stage\s*\{[^}]*overflow:\s*hidden/.test(styles), '缩放舞台裁剪到换算后的尺寸（transform 不参与布局）')
       assert.ok(/\.vibe-ui-zoom-center\s*\{[^}]*flex:\s*0 0 auto/.test(styles), '缩放后的真实占位由外层撑开并居中')
 
+      // R-62：三种摆放都必须真的有样式（只落 data 属性而没规则 = 静默不生效，与 v0.45.1 同类坑）。
+      assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-layout='side'\]\s+\.vibe-ui-stage\s*\{[^}]*flex-direction:\s*row/.test(styles), 'A 态：预览与面板左右排')
+      assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-layout='side'\]\s+\.vibe-ui-segments\s*\{[^}]*display:\s*none/.test(styles), 'A 态：右侧列不分段（树 / 标注 / 组件 全常驻）')
+      assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-layout='focus'\]\s+\.vibe-ui-stage-below\s*\{[^}]*position:\s*absolute/.test(styles), 'B 态：分段舱变成底部抽屉')
+      assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-layout='focus'\]\[data-sheet-open='true'\]\s+\.vibe-ui-stage-below\s*\{[^}]*transform:\s*none/.test(styles), '抽屉靠 data-sheet-open 拉开')
+      assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-layout='focus'\]\s+\.vibe-ui-balls\s*\{[^}]*display:\s*flex/.test(styles), '悬浮球只在 B 态显示')
+      assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-layout='stack'\]\s+\.vibe-ui-stage\s*\{[^}]*display:\s*grid/.test(styles), 'C 态仍走原来的宽栏两列（容器查询已限定在 stack）')
+      assert.ok(/\.vibe-ui-probe-frame\s*\{/.test(styles), '量测帧要有样式（整类名都要在样式表里，零散内联样式不算）')
+
       // 视图里出现的每个 vibe-ui-* 类名都要在本能力样式块里有规则：类名漂移 = 静默丢样式（v0.45.1 的另一半根因）。
       const bundle = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
       const used = new Set()
@@ -5304,6 +5302,14 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.deepEqual([whole.scaledWidth, whole.scaledHeight], [192, 300], '整页档按页面高度再缩一次，整页塞进舱内')
     assert.equal(whole.scaled, true)
 
+    // 竖状摆放（R-62）：忽略档位，按页面固有宽渲染 + 整页缩进。
+    const portraitFit = internals.uiPreviewLayoutOf({ zoom: { width: 'fit' }, boxWidth: 400, boxHeight: 300, pageHeight: 700, fitWidth: 444 })
+    assert.deepEqual([portraitFit.width, portraitFit.scaledWidth, portraitFit.scaledHeight], [444, 190, 300], '竖状：按固有宽渲染，整页缩进可用区域')
+    assert.equal(portraitFit.scaled, true, '缩过就加 transform')
+    const portraitFitWide = internals.uiPreviewLayoutOf({ zoom: { width: 1440, page: false }, boxWidth: 480, boxHeight: 700, pageHeight: 706, fitWidth: 444 })
+    assert.equal(portraitFitWide.width, 444, '竖状时忽略宽度档位（档位只在横状有意义）')
+    assert.deepEqual([portraitFitWide.scaledWidth, portraitFitWide.scaledHeight], [440, 700], '整页缩进时以高度为准（页面比自己那栏更高）')
+
     const unmeasured = internals.uiPreviewLayoutOf({ zoom: { width: 1280 }, boxWidth: 0, boxHeight: 0 })
     // 还没量到预览舱：高度算不出来 → 渲染层判 `measured === false` 退回 100%，且不加 transform。
     assert.deepEqual([unmeasured.height, unmeasured.scaled], [0, false], '还没量到预览舱时高度为 0 → 渲染层退回 100%')
@@ -5335,22 +5341,108 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       save() {},
     }
     const headCanvas = { projectPath: '/tmp/p', managed: true, projects: [], projectName: '演示项目' }
-    const onFloatHead = renders(viewInternals.UiCanvasHead({ ui: headUi, canvas: headCanvas, onFloat: () => zoomCalls.push('float'), onDock: null }))
-    const floatButton = onFloatHead.find((node) => node.props?.['data-vibe-ui-float'] !== undefined)
-    assert.ok(floatButton !== undefined, '不在浮窗时顶栏给「浮窗」')
-    assert.ok(onFloatHead.every((node) => node.props?.['data-vibe-ui-dock'] === undefined), '不在浮窗时没有「回右栏」')
-    floatButton.props.onClick()
-    assert.equal(zoomCalls[zoomCalls.length - 1], 'float')
-    const onDockHead = renders(viewInternals.UiCanvasHead({ ui: headUi, canvas: headCanvas, onFloat: null, onDock: () => zoomCalls.push('dock') }))
-    const dockButton = onDockHead.find((node) => node.props?.['data-vibe-ui-dock'] !== undefined)
-    assert.ok(dockButton !== undefined, '在浮窗时顶栏给「回右栏」')
-    dockButton.props.onClick()
-    assert.equal(zoomCalls[zoomCalls.length - 1], 'dock')
-    assert.ok(
-      renders(viewInternals.UiCanvasHead({ ui: headUi, canvas: headCanvas })).every((node) => node.props?.['data-vibe-ui-float'] === undefined),
-      '宿主缺 float / dock 时两个按钮都不出现（降级不致命）',
+    // 顶栏（v0.47.0 / R-62）：浮窗 / 回右栏按钮整体下线；就算调用方还塞回调也不画。
+    const headNodes = renders(viewInternals.UiCanvasHead({ ui: headUi, canvas: headCanvas }))
+    assert.ok(headNodes.every((node) => node.props?.['data-vibe-ui-float'] === undefined), '顶栏不再有「浮窗」按钮')
+    assert.ok(headNodes.every((node) => node.props?.['data-vibe-ui-dock'] === undefined), '顶栏不再有「回右栏」按钮')
+    const headWithLegacyCallbacks = renders(viewInternals.UiCanvasHead({ ui: headUi, canvas: headCanvas, onFloat: () => {}, onDock: () => {} }))
+    assert.ok(headWithLegacyCallbacks.every((node) => node.props?.['data-vibe-ui-float'] === undefined), '塞了旧回调也不画（已下线）')
+    ok('预览比例：档位归一化 / 舞台换算（自适应 / 1280 / 1440 / 整页 / 竖状固有宽）/ 控件回调 / 顶栏不再有浮窗按钮')
+  }
+
+  // 27.13 摆放跟随页面比例（提案 0058 / R-62）：固有外框量测 / 竖横判据 / 三态选择 / 球与抽屉。
+  {
+    /** 假 document：只有 uiIntrinsicBoxOf 会用到的那几个形状（body.children + getComputedStyle）。 */
+    const fakeDoc = (rects) => ({
+      body: {
+        children: rects.map((rect) => ({
+          tagName: rect.tag ?? 'DIV',
+          getBoundingClientRect: () => ({
+            width: rect.width,
+            height: rect.height,
+            left: rect.left ?? 0,
+            top: rect.top ?? 0,
+          }),
+        })),
+      },
+      defaultView: {
+        getComputedStyle: () => ({
+          paddingLeft: '20px',
+          paddingRight: '20px',
+          paddingTop: '20px',
+          paddingBottom: '20px',
+        }),
+      },
+    })
+
+    // ① 固有外框 = 正文内容外框的并集 + body padding（不是视口宽度）。
+    const centered = internals.uiIntrinsicBoxOf(fakeDoc([
+      { width: 404, height: 640, left: 438, top: 20 },
+      { width: 404, height: 20, left: 438, top: 660 },
+      { width: 0, height: 0, tag: 'SCRIPT' },
+    ]))
+    assert.deepEqual(centered, { width: 444, height: 700 }, '居中窄版心：内容外框并集 + padding（不是 1280 视口）')
+    const fullBleed = internals.uiIntrinsicBoxOf(fakeDoc([{ width: 1240, height: 860, tag: 'MAIN' }]))
+    assert.deepEqual(fullBleed, { width: 1280, height: 900 }, '满宽页面：固有宽 = 视口内容宽')
+    assert.equal(internals.uiIntrinsicBoxOf(null), null, '没有文档 → null')
+    assert.equal(internals.uiIntrinsicBoxOf(fakeDoc([])), null, '没有可见子元素 → null（画布退回横状摆放）')
+    assert.equal(internals.uiIntrinsicBoxOf({ body: null }), null, '没有 body → null')
+
+    // ② 竖 / 横判据：先看宽（超过阈值就是横状版心），再看比例；量不到一律横状。
+    assert.equal(internals.uiAspectOf(centered), 'portrait', '444×700 → 竖状（1.58 ≥ 1.25）')
+    assert.equal(internals.uiAspectOf({ width: 444, height: 500 }), 'landscape', '比例不足 → 横状')
+    assert.equal(internals.uiAspectOf({ width: 900, height: 1600 }), 'landscape', '固有宽超过 720 → 横状（再高也不竖着切）')
+    assert.equal(internals.uiAspectOf(fullBleed), 'landscape', '满宽页面 → 横状')
+    assert.equal(internals.uiAspectOf(null), 'landscape', '量不到 → 横状（维持既有摆放）')
+    assert.equal(internals.uiAspectOf({ width: 444, height: 'x' }), 'landscape', '坏高度 → 横状')
+
+    // ③ 三态：竖状按右栏内宽分 A / B；横状与未知宽度一律 C。
+    assert.equal(internals.uiCanvasLayoutOf({ aspect: 'portrait', containerWidth: 660 }), 'side', '内宽恰好 660 → A 态')
+    assert.equal(internals.uiCanvasLayoutOf({ aspect: 'portrait', containerWidth: 659 }), 'focus', '差 1px → B 态')
+    assert.equal(internals.uiCanvasLayoutOf({ aspect: 'portrait', containerWidth: 0 }), 'stack', '还没量到宽度 → C（不猜）')
+    assert.equal(internals.uiCanvasLayoutOf({ aspect: 'landscape', containerWidth: 900 }), 'stack', '横状 → C')
+    assert.equal(internals.uiCanvasLayoutOf(null), 'stack', '缺输入 → C')
+
+    // ④ 阈值只有一份：判据直接读常量（改一处不会两边漂）。
+    assert.equal(internals.UI_LAYOUT.ratio, 1.25, '比例阈值')
+    assert.equal(internals.UI_LAYOUT.intrinsicWidth, 720, '固有宽阈值')
+    assert.equal(internals.UI_LAYOUT.sideRail, 660, 'A / B 分界')
+    assert.equal(internals.UI_LAYOUT.probeViewport, 1280, '量测视口宽度')
+    assert.equal(
+      internals.uiCanvasLayoutOf({ aspect: 'portrait', containerWidth: internals.UI_LAYOUT.sideRail - 1 }),
+      'focus',
+      '判据直接读 UI_LAYOUT.sideRail（不是另一份写死的数）',
     )
-    ok('预览比例：档位归一化 / 舞台换算（自适应 / 1280 / 整页）/ 控件回调 / 浮窗与回右栏按钮的出现条件')
+    assert.equal(internals.UI_CANVAS_PADDING_X, 16, '画布左右 padding 之和（内宽判据要扣掉）')
+
+    // ⑤ 画布默认（还没量到固有尺寸）= 横状摆放；球与抽屉把手在 DOM 里，由 CSS 按摆放显示。
+    const portraitNodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    const canvasRoot = portraitNodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-canvas'] !== undefined)
+    assert.equal(canvasRoot.props['data-vibe-ui-layout'], 'stack', '量不到固有尺寸时维持既有摆放（不猜）')
+    assert.equal(canvasRoot.props['data-vibe-ui-aspect'], 'landscape')
+    assert.equal(canvasRoot.props['data-sheet-open'], 'false', '抽屉默认收起')
+    const balls = portraitNodes.filter((node) => node.props?.['data-vibe-ui-ball'] !== undefined)
+    assert.deepEqual(
+      balls.map((node) => node.props['data-vibe-ui-ball']),
+      ['tree', 'annotations', 'palette'],
+      '三个悬浮球：元素 / 标注 / 组件',
+    )
+    assert.deepEqual(
+      balls.map((node) => node.props['aria-label']),
+      ['元素树', '标注', '组件库'],
+      '球的 aria-label 用完整名（单字只是视觉）',
+    )
+    const annotationBall = balls.find((node) => node.props['data-vibe-ui-ball'] === 'annotations')
+    const dot = flatten(annotationBall).find((node) => node.props?.['data-vibe-ui-ball-dot'] !== undefined)
+    assert.ok(dot === undefined || Number(textOf([dot])) > 0, '标注球角标只在 counts.count > 0 时出现')
+    assert.ok(
+      portraitNodes.some((node) => node.props?.['data-vibe-ui-sheet-head'] !== undefined),
+      '抽屉把手行在 DOM 里（focus 态由 CSS 显示）',
+    )
+    const sheetClose = portraitNodes.find((node) => node.props?.['data-vibe-ui-sheet-close'] !== undefined)
+    assert.ok(sheetClose !== undefined, '抽屉要有 ✕')
+    assert.equal(textOf(flatten(sheetClose)), '✕', '✕ 收起抽屉')
+    ok('画布摆放：固有外框量测 / 竖横判据 / 三态选择（660 边界）/ 阈值单一来源 / 球与抽屉 DOM')
   }
   }
 }

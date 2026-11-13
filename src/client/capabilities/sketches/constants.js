@@ -89,10 +89,10 @@ const UI_TEXT = {
     pageTitle: '把整页高度缩进预览框（一眼看全，不滚动）',
     widthTitle: '按这个宽度渲染页面再等比缩放（让页面走桌面断点）',
   },
-  float: '浮窗',
-  floatTitle: '把画布浮成独立大窗（约 84% 视口，可再拖大 / 缩回）',
-  dock: '回右栏',
-  dockTitle: '把浮窗收回右栏',
+  balls: { tree: '树', annotations: '注', palette: '＋' },
+  ballTitles: { tree: '元素树', annotations: '标注', palette: '组件库' },
+  sheetTitle: '元素 / 标注 / 组件',
+  sheetClose: '收起抽屉',
   saveHint: '保存只写项目内 ' + UI_STORE_DIR + '/<id>.annotations.json（用户点保存才写；页面 HTML 永不写）。',
   missingId: '这个元素没有 data-vs-id，不能标注。让 AI 给它加一个（kebab-case，全页唯一）。',
   noPreview: '当前环境无法创建独立预览框：HTML 文本仍然可读，元素树来自页面源码。',
@@ -104,6 +104,27 @@ const UI_TEXT = {
  * 新增档位只改这一份清单（View / 探针 / 文案共用）。
  */
 const UI_ZOOM_WIDTH_LIST = ['fit', 1280, 1440]
+
+/**
+ * 摆放判据（提案 0058 / R-62）：先按页面**固有**比例判竖 / 横，再由右栏宽度在竖状里选 A / B。
+ * 三个数字只在这里一份（ViewModel 纯函数 / 探针同值引用）：
+ *
+ *  - `probeViewport`：量固有尺寸时用的渲染宽度（固定 1280，与右栏实际宽度无关）；
+ *  - `ratio`：固有高 / 固有宽 ≥ 该值才算竖状；
+ *  - `intrinsicWidth`：固有宽 ≤ 该值才算竖状（更宽就是横状版心，摆放不该竖着切）；
+ *  - `sideRail`：右栏**内宽**（已去掉画布 padding）≥ 该值走 A 态，否则 B 态。
+ */
+const UI_LAYOUT = { probeViewport: 1280, ratio: 1.25, intrinsicWidth: 720, sideRail: 660 }
+
+/** 画布左右 padding 之和（`.vibe-ui-canvas` 是 8px）：「右栏内宽」判据要把它扣掉。 */
+const UI_CANVAS_PADDING_X = 16
+
+/** 竖状 B 态的悬浮球（顺序即右下角从下往上；id 同时是抽屉分段 id）。 */
+const UI_BALL_LIST = [
+  { id: 'tree', label: UI_TEXT.balls.tree, title: UI_TEXT.ballTitles.tree },
+  { id: 'annotations', label: UI_TEXT.balls.annotations, title: UI_TEXT.ballTitles.annotations },
+  { id: 'palette', label: UI_TEXT.balls.palette, title: UI_TEXT.ballTitles.palette },
+]
 
 /** 能力错误码 → 用户提示（R-54 / D42：词表随能力走，kernel 只兜底）。 */
 const SKETCH_ERROR_HINTS = {
