@@ -7,6 +7,13 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.45.1**（2026-11-13）：**修右栏 UI/UX 画布的预览不撑满（用户实机反馈「中间一段空白，渲染栏没有拉伸下来」）**——两处 client 侧根因：
+  ①`view/ui-canvas.js` 同一文件里留了**两份** `UiCanvas*`（旧三栏面板版 + 新画布版），classic script 同作用域里后一份静默覆盖前一份，运行时生效的是旧版；
+  ②旧版用了 `vibe-ui-stage-panes` / `vibe-ui-stage-side` 两个样式表里没有的类名，且预览舱不是 flex 容器 → 里面的 `.vibe-ui-preview` 高度塌回内容、iframe 退回 300×150 默认尺寸，预览舱剩一大片空白。
+  修法：合成一份 DOM（预览舱 + 分段 / `pane[tree|annotations|palette]` / 选中卡），宽窄两态只由 `theme.js` 的容器查询改 grid 区摆放；预览舱与预览框改 flex、iframe 靠 cross-axis stretch 撑满；顺带补 `.vibe-ui-seat-action-label` 样式、删掉无使用者的 `.vibe-ui-inspector`。
+  闸门补两类断言（这两类问题 `node --check` 与原有探针都看不见）：`scripts/build-client.mjs` 顶层声明判重（同一 factory 作用域重名 = 静默覆盖）、client 探针 §27.11 布局自洽 + 视图里的 `vibe-ui-*` 类名必须在样式块里有规则。
+  host / 数据面 / 座位注册零改动；**实机需重启该 profile 的 GUI**（client 产物变化）。
+
 - **v0.45.0**（2026-11-13）：**UI/UX 搬进宿主右栏 tab：与会话同屏的伴随画布（`R-60` / [提案 0056](changes/0056-rightbar-ui-canvas.md)）**——第三对左栏座位退役，host 零改动。
   ①座位：两阶段注册（`sidebarRightTabs.register({ id: dsh-vibe-studio-ui, kind: vibe-ui, keepMounted })` + `sidebar.right.pane.tab` 以类型 id 为 key 的 body），会话头部动作条加一键入口；缺 `sidebarRight` / `sidebarRightTabs` / `sessions` 任一服务就整套不注册（不半注册、不抛）。
   ②绑定：项目默认跟随当前会话 `cwd`（会话没有 cwd → 空态；目录未纳管 → 另一种空态），顶栏可手选被纳管项目；每个项目记住上次打开的页面。
@@ -44,6 +51,27 @@
   ③仓库文档退役 openspec 表述（`AGENTS.md` / `docs/structure.md` / `docs/roadmap.md` 非目标 / `docs/product-vision.md` / README 未落地清单）。
   ④闸门：host 探针加 2 条内容断言（**157 → 159**），锁住「AGENTS 不出现 openspec，且写明锚点 / 技能落点 / 数据目录」与「Obsidian 模板无 `--copy-skills` / 软链接安装 / plugin-scaffold 残留」；client 探针 221 不变。
   ⑤模板变化只对**新建**项目生效，已建项目需在纳管子页显式覆盖；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
+- **v0.38.0**（2026-11-11）：**项目诊断技能 `project-diagnose`（`R-53` / [提案 0048](changes/0048-project-diagnose-skill.md)）**。
+  用户要一个「用来诊断项目」的技能：调研结构、源码与文档一致性、功能耦合，耦合过高就写解耦提案、减少牵一发动全身。
+  ①**落位 = 内容资产**（`src/assets/skills/project-diagnose/` + catalog 一行，仅挂 `dsh-plugin`）+ 本仓 `.agents/skills/` 同源副本；
+  不新开工作技能（守 `dev-loop-skills.md` §3 P3「≤ 4」与 `decisions.md` D38），与 vendor 的 `project-review`（Obsidian）按模板分工、互不 import。
+  ②**文件**：`SKILL.md`（≤ 100 行：五步流程 / 出口 / 边界）+ `references/checks.md`（八类检查 + 计分阈值 + 降级表）+ `references/report-template.md`（章节与扫描器同名同序）
+  + 零依赖只读扫描器 `scripts/diagnose.mjs`（依赖方向 / 契约双写 / 组合根 / 文件体量 / 文档事实对账 / 涟漪半径六类候选；`doc-gate` 与 `inventory` **只引用**既有闸门输出，不重写检查——INV-1）。
+  ③**总评可判定**：M1 跨能力 import、M2 kernel → 能力各 3 分；M3 无断言契约双写每条 1 分（上限 3）；M4 组合根体量 + 改动频次 2 分；
+  ≥ 3 分 = 解耦热点 → **必须**出解耦提案（≥ 2 条路径），1–2 分 = 只出报告 + 建议批次；`file-layer` / 文档不一致 / 涟漪半径**不计分**（分别进拆分批次 / 单点修正 / 记录，避免把「政策耦合」误判成设计缺陷）。
+  ④**首跑校准（本仓）**：依赖方向 0 违规（跨能力 import 0 / kernel → 能力 0）；复现 5 类文档腐化（格式常量 `ui-sketch/v2` ×4、mainline 版本基线、structure 的 `.vibe-studio/` 可写口径、dev-loop-skills 状态词、README 枚举计数）；
+  耦合 4 分 = kernel 词表 2 + 组合根 2（真热点，留给下一轮解耦提案）。catalog + host 探针补 2 组断言；`pnpm check` 全绿。
+  ⑤纯内容资产：host / client 运行代码、路由、存储、座位零改动；**实机无需重启**（技能目录按请求实时读取，刷新页面即可）。
+
+- **v0.37.1**（2026-11-11）：**修掉 macOS 桌面端主面板顶部与窗口原生按钮重叠（`R-52` / [提案 0047](changes/0047-window-top-clearance.md)）**。
+  用户实机反馈「左栏收起时插件面板会和 dsh 原生按钮重叠」：DSH 桌面 macOS 窗口用 hiddenInset 标题栏（红绿灯画在网页上方），
+  左栏收起后主面板铺到窗口左上角，插件面板的标题行从 y=0 开始，正压在红绿灯与 `shell.leading` 座的「重新打开 / 新建会话」按钮上。
+  ①DSH 的契约是根元素上的 `--dsh-frame-top-clearance`（macOS 48px，全屏也不收回），入口型主面板都按它做顶部内边距；
+  ②本插件三个入口共用 `.vibe-shell`，加 `html[data-platform='darwin']` 限定规则：`box-sizing: border-box` + `padding-top: var(--dsh-frame-top-clearance, 0px)`，
+  内容整体下移一条窗口顶带；**不写死 48px**，宿主改值不漂移；
+  ③Web / Windows 不生效（没有该变量；Windows 的 caption 行由框架让位），探针里 fallback 为 0；契约 / host / 路由零改动；
+  ④client 探针补规则断言（变量 + border-box + 不写死像素 + 外壳类名）；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（client 产物变化）。
+
 - **v0.37.0**（2026-11-11）：**界面示意图独立左栏入口「UI/UX」+ 面板级文件选中器（`R-51` / [提案 0046](changes/0046-sketch-panel-seat.md)）**。
   用户要求「UI/UX 工作台的入口改成独立的 dsh 左栏入口」，并批注顶栏选中器「点开下拉能直接换其他草图，不必退回清单页再进一次」。
   ①**第三对座位**：`kernel/constants.js` 加 `SKETCHES_PANEL_KEY = 'vibe-studio-ux'` / order 32 / label「UI/UX」，`kernel/ui.js` 加画框图标；

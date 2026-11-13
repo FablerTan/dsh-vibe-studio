@@ -10,6 +10,10 @@
  * 没有 JSX / TS / npm 包的编译需求；拼接就够了，也避免为构建引入依赖树（INV-4）。
  * 产物随源码提交（插件通过 link: 从仓库目录加载，lib/ 必须自包含）。
  *
+ * 拼装前先做两件事，任一不满足直接失败（v0.45.1 起）：
+ *   1. 源码清单覆盖：src/client/** 有文件没登记在 SOURCES 里 = 会被静默丢掉；
+ *   2. 顶层声明判重：拼进同一个 factory 作用域，重名 = 前一份被后一份静默覆盖（v0.45.1 的右栏空白就是这么来的）。
+ *
  * 用法：
  *   node scripts/build-client.mjs            # 生成 lib/client.js
  *   node scripts/build-client.mjs --check    # 只校验产物是否与源码一致（CI 用）
@@ -126,18 +130,48 @@ function assertSourcesCovered() {
   throw new Error('src/client 源码清单与 scripts/build-client.mjs 的 SOURCES 不一致 —— ' + problems.join('；'))
 }
 
+/**
+ * 顶层声明判重：所有源码拼进**同一个 factory 作用域**，重名 = 前一份被后一份静默覆盖。
+ * v0.45.1 的回归（同一个文件里两份 `UiCanvas`，后一份覆盖前一份、类名样式表里又没有）就属于这类：
+ * `node --check` 与两个探针都看不见，产物照跑，最终表现成界面上一大片空白。这里直接红。
+ */
+function assertNoShadowedDeclarations(parts) {
+  const seen = new Map()
+  const clashes = []
+  for (const part of parts) {
+    for (const line of part.text.split('\n')) {
+      const match = /^(?:function\s+([A-Za-z_$][\w$]*)\s*\(|(?:const|let|class)\s+([A-Za-z_$][\w$]*)\s*(?:=|extends|\{))/.exec(line)
+      if (match === null) continue
+      const name = match[1] ?? match[2]
+      const previous = seen.get(name)
+      if (previous !== undefined) {
+        clashes.push(name + '（' + previous + ' ↔ ' + part.rel + '）')
+        continue
+      }
+      seen.set(name, part.rel)
+    }
+  }
+  if (clashes.length > 0) {
+    throw new Error('client 源码拼成同一个作用域，顶层声明不能重名（后一份会静默覆盖前一份）：' + clashes.join('；'))
+  }
+}
+
 /** 生成产物文本（纯函数，探针与 --check 都复用它）。 */
 export function renderBundle() {
   assertSourcesCovered()
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
-  const chunks = []
+  const parts = []
   for (const rel of SOURCES) {
-    const text = readFileSync(join(CLIENT_DIR, rel), 'utf8').replace(/\s+$/, '')
-    const indented = text
+    parts.push({ rel, text: readFileSync(join(CLIENT_DIR, rel), 'utf8').replace(/\s+$/, '') })
+  }
+  assertNoShadowedDeclarations(parts)
+  const chunks = []
+  for (const part of parts) {
+    const indented = part.text
       .split('\n')
       .map((line) => (line === '' ? '' : '    ' + line))
       .join('\n')
-    chunks.push('    // ==== src/client/' + rel + ' ====\n' + indented)
+    chunks.push('    // ==== src/client/' + part.rel + ' ====\n' + indented)
   }
   const body = PREAMBLE.join('\n') + '\n\n' + chunks.join('\n\n')
   return [

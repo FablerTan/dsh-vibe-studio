@@ -82,8 +82,13 @@ const SKETCHES_STYLES = `
   background: var(--dsw-alias-bg-layer-2, #2a2b2d);
   color: var(--dsw-alias-label-primary, #f9fafb);
 }
+.vibe-ui-seat-action-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-/* ---------- 画布主体：上预览 + 下（分段 / 树 / 侧栏） ---------- */
+/* ---------- 画布主体：上预览 + 下（分段 / 分段内容 / 选中卡） ---------- */
 .vibe-ui-stage {
   display: flex;
   flex: 1 1 auto;
@@ -91,7 +96,10 @@ const SKETCHES_STYLES = `
   gap: 6px;
   min-height: 0;
 }
+/* 预览舱**自己是 flex 容器**：唯一的子元素 .vibe-ui-preview 才能撑满高度，
+ * 否则 iframe 退回 300x150 的默认尺寸，右栏下方留出一大片空白（v0.45.1 修的正是这个）。 */
 .vibe-ui-stage-preview {
+  display: flex;
   flex: 1 1 55%;
   min-height: 120px;
   overflow: hidden;
@@ -123,26 +131,21 @@ const SKETCHES_STYLES = `
   background: var(--dsw-alias-bg-layer-2, #2a2b2d);
   color: var(--dsw-alias-label-primary, #f9fafb);
 }
-.vibe-ui-tree-pane {
+/* 分段内容舱：窄栏按 data-segment 显隐其一；宽栏由下方容器查询摆成 grid 区。 */
+.vibe-ui-pane {
   display: none;
   flex: 1 1 auto;
-  flex-direction: column;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden auto;
 }
-.vibe-ui-canvas:where([data-segment='tree']) .vibe-ui-tree-pane { display: flex; }
-.vibe-ui-side-pane {
+.vibe-ui-canvas:where([data-segment='tree']) .vibe-ui-pane:where([data-vibe-ui-pane='tree']),
+.vibe-ui-canvas:where([data-segment='annotations']) .vibe-ui-pane:where([data-vibe-ui-pane='annotations']),
+.vibe-ui-canvas:where([data-segment='palette']) .vibe-ui-pane:where([data-vibe-ui-pane='palette']) {
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
-  gap: 6px;
-  min-height: 0;
-  overflow: auto;
 }
-.vibe-ui-pane { display: none; flex: 1 1 auto; min-height: 0; overflow: auto; }
-.vibe-ui-canvas:where([data-segment='tree']) .vibe-ui-side-pane .vibe-ui-pane { display: none; }
-.vibe-ui-canvas:where([data-segment='annotations']) .vibe-ui-pane:where([data-vibe-ui-pane='annotations']) { display: flex; flex-direction: column; }
-.vibe-ui-canvas:where([data-segment='palette']) .vibe-ui-pane:where([data-vibe-ui-pane='palette']) { display: flex; flex-direction: column; }
+.vibe-ui-pane:where([data-vibe-ui-pane='annotations']) > .vibe-ui-section,
+.vibe-ui-pane:where([data-vibe-ui-pane='palette']) > .vibe-ui-section { flex: 0 0 auto; }
 .vibe-ui-pane-head {
   display: flex;
   align-items: baseline;
@@ -153,11 +156,17 @@ const SKETCHES_STYLES = `
   font-size: 11px;
 }
 .vibe-ui-pane-head strong { color: var(--dsw-alias-label-secondary, #cfd3d6); font-weight: 500; }
-.vibe-ui-selection-card { flex: 0 0 auto; }
+/* 选中卡：窄栏贴在分段内容下方常驻；宽栏落到右列底行（见容器查询）。 */
+.vibe-ui-selection-card {
+  flex: 0 0 auto;
+  max-height: 46%;
+  overflow: hidden auto;
+}
 
-/* ---------- 宽栏（>= 560px）：上预览通栏 + 下方两列 ----------
- * 例：360px 停靠 = 单列；拖宽 / 全屏跨过 560px = 左树 + 右（分段内容 + 选中卡）。
- * 两列时右列默认看「标注」：分段里的「元素」在宽栏没有意义（左列常驻树），隐藏它。 */
+/* ---------- 宽栏（>= 560px）：上预览通栏 + 下两列 ----------
+ * 例：360px 停靠 = 单列；拖宽 / 全屏跨过 560px = 左树常驻 + 右（分段内容 + 选中卡）。
+ * 同一份 DOM 只换摆放：左列 grid-area: tree 常驻，右列分三段（分段 / 内容 / 选中卡）。
+ * 分段里的「元素」在宽栏没有意义（左列常驻树），隐藏它；data-segment=tree 时右列给「标注」。 */
 @container (min-width: 560px) {
   .vibe-ui-stage {
     display: grid;
@@ -168,20 +177,34 @@ const SKETCHES_STYLES = `
   .vibe-ui-stage-below {
     display: grid;
     grid-template-columns: minmax(160px, 38%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'tree segments'
+      'tree content'
+      'tree selection';
     gap: 8px;
     overflow: hidden;
   }
-  .vibe-ui-stage-below .vibe-ui-tree-pane { display: flex; }
-  .vibe-ui-stage-below .vibe-ui-side-pane { display: flex; overflow: hidden; }
+  .vibe-ui-segments { grid-area: segments; }
+  .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='tree']) {
+    display: flex;
+    flex-direction: column;
+    grid-area: tree;
+    overflow: hidden auto;
+  }
+  .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='annotations']),
+  .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='palette']) { grid-area: content; }
+  .vibe-ui-stage-below .vibe-ui-selection-card {
+    grid-area: selection;
+    max-height: none;
+  }
   .vibe-ui-segments .vibe-ui-seg:where([data-vibe-ui-segment='tree']) { display: none; }
-  .vibe-ui-stage-below .vibe-ui-pane { display: none; }
   .vibe-ui-canvas:where([data-segment='annotations']) .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='annotations']),
   .vibe-ui-canvas:where([data-segment='palette']) .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='palette']),
   .vibe-ui-canvas:where([data-segment='tree']) .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='annotations']) {
     display: flex;
     flex-direction: column;
   }
-  .vibe-ui-stage-below .vibe-ui-selection-card { order: -1; }
 }
 
 /* ---------- 清单 ---------- */
@@ -291,14 +314,21 @@ const SKETCHES_STYLES = `
 /* ---------- iframe 预览 ---------- */
 .vibe-ui-preview {
   position: relative;
+  display: flex;
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   background: #fff;
 }
+/* iframe 靠 flex 的 cross-axis stretch 撑满高度：
+ * 写死 height:100% 在高度不确定的链上会退回 300x150，这是右栏空白的直接原因。 */
 .vibe-ui-frame {
   display: block;
+  flex: 1 1 auto;
+  align-self: stretch;
   width: 100%;
-  height: 100%;
+  min-width: 0;
+  min-height: 0;
   border: 0;
   background: #fff;
 }
@@ -310,12 +340,6 @@ const SKETCHES_STYLES = `
 }
 
 /* ---------- 检查器 / 组件库 ---------- */
-.vibe-ui-inspector {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 10px;
-  overflow: hidden auto;
-}
 .vibe-ui-section { margin: 0 0 12px; }
 .vibe-ui-section:last-child { margin-bottom: 0; }
 .vibe-ui-section-title {

@@ -4,10 +4,11 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.44.0**（**界面示意图反转：HTML 真源 + 元素树标注**，`R-59` / [提案 0055](docs/changes/0055-html-ui-canvas.md)：
-> AI 直接写单文件 HTML 页面（`ui-html/v1`），插件用只读 iframe 直出 + DOM 元素树；用户选中元素写提示词 /
-> 拖入占位，插件只写旁注 `<kebab>.annotations.json`（**页面 HTML 永不写**）。旧 `ui-sketch/v3` JSON 不读不删。
-> **需要用户重启该 profile 的 GUI**（host 路由与 client 包都变了）。
+> **当前版本 v0.45.1**（**UI/UX 画布搬进宿主右栏 tab：与会话同屏的伴随画布**，`R-60` / [提案 0056](docs/changes/0056-rightbar-ui-canvas.md)：
+> 界面页面（AI 写的单文件 HTML，`ui-html/v1`）在宿主**右栏 tab** 里用只读 iframe 直出 + DOM 元素树，用户点元素写提示词 /
+> 拖入占位，插件只写旁注 `<kebab>.annotations.json`（**页面 HTML 永不写**，D46 / D47：伴随视图不占左栏座位）。
+> v0.45.1 修掉右栏画布「预览不撑满、下方留空白」的缺陷（同文件重复定义 + 类名与样式表不一致）。
+> **需要用户重启该 profile 的 GUI**（client 包变了）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
@@ -176,9 +177,9 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 工作台**不写盘**：「刷新」重新只读拉取；主页与设置页复用同一份数据，切页不重复请求。
 读取失败给错误与「重试」；plan 不可用时设置页的差异区给 host 的 warning 与常见原因。
 
-**左栏「UI/UX」入口**（v0.37.0 / R-51；v0.44.0 起页面换成 HTML + 旁注）：独立 `main` 面板，清单 ↔ 单页两态。
-- **单页三栏**：左元素树（DOM，点选 / 拖入占位）、中只读 iframe（真实 HTML/CSS，不执行脚本）、右检查器（提示词 / 本页标注）与组件库。
-- 面板记「当前项目 + 上次打开的页面」（模块级内存，只在 GUI 会话内有效）；记住的项目失效时回落到最近项目。
+**右栏「UI/UX」画布**（v0.45.0 / R-60 / [提案 0056](docs/changes/0056-rightbar-ui-canvas.md)；v0.37.0 ~ v0.44.0 曾占左栏第三对座位，已退役）：宿主右栏 tab，与会话同屏。
+- **两态自适应**：窄（< 560px）单列「只读 iframe 预览 → 分段「元素 / 标注 / 组件」→ 选中元素」；宽（≥ 560px）上预览通栏 + 下两列（左元素树｜右分段内容 + 选中卡）——判据是画布自身宽度（容器查询），不看窗口。
+- 项目默认跟随当前会话 `cwd`（顶栏可手选被纳管项目），每个项目记上次打开的页面；点元素即选中，写提示词或拖入占位。
 - **写盘只有一条路**：用户点「保存」→ 只写 `<kebab>.annotations.json`；页面 HTML 永不写。AI 改完页面后「检查更新」看差异、显式「重新载入」应用。
 
 **左栏「任务」入口**（v0.18.0 / R-27，[提案 0021](docs/changes/0021-task-panel-sidebar.md)）：任务看板是独立 `main` 面板，不再挂在工作台壳内；工作台面板只保留项目页面。任务面板内容：
@@ -400,6 +401,13 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.45.1**（2026-11-13）：**修右栏 UI/UX 画布的预览不撑满（用户实机反馈「中间一段空白」）**。
+  两处 client 侧根因：①`view/ui-canvas.js` 同一文件里留了**两份** `UiCanvas*`（旧三栏版 + 新画布版），classic script 同作用域后一份静默覆盖前一份，跑起来的是旧版；
+  ②旧版用 `vibe-ui-stage-panes` / `vibe-ui-stage-side` 两个样式表没有的类名，且预览舱不是 flex 容器 → iframe 退回 300×150，预览舱剩一大片空白。
+  修法：合成一份 DOM（预览舱 + 分段 / `pane[tree|annotations|palette]` / 选中卡），宽窄两态只由容器查询改 grid 区摆放；预览舱 / 预览框改 flex、iframe 用 cross-axis stretch 撑满。
+  闸门补两类断言（原 `node --check` 与探针都看不见）：`build-client.mjs` **顶层声明判重**、client 探针 §27.11 **布局自洽 + 视图类名必须有样式规则**。
+  host / 数据面 / 座位注册零改动；**实机需重启该 profile 的 GUI**。
+
 - **v0.45.0**（2026-11-13）：**UI/UX 搬进宿主右栏 tab：与会话同屏的伴随画布（`R-60` / [提案 0056](docs/changes/0056-rightbar-ui-canvas.md)）**——第三对左栏座位退役，host 零改动。
   ①座位：两阶段注册（`sidebarRightTabs.register({ id: dsh-vibe-studio-ui, kind: vibe-ui, keepMounted })` + `sidebar.right.pane.tab` 以类型 id 为 key 的 body），会话头部动作条加一键入口；缺 `sidebarRight` / `sidebarRightTabs` / `sessions` 任一服务就整套不注册（不半注册、不抛）。
   ②绑定：项目默认跟随当前会话 `cwd`（会话没有 cwd → 空态；目录未纳管 → 另一种空态），顶栏可手选被纳管项目；每个项目记住上次打开的页面。
@@ -475,27 +483,6 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   `__internals` 探针导出块（测试面）外移到 `app-probe.js`，`app.js` 869 → 497 行，回到「只做装配」。
   ④**验证**：`pnpm check` 全绿（双探针 / 产物一致 / 文档闸门 / 台账 + 检索自测）；路由 / 存储 / 信封 / 页面 / 用户文案零变化；诊断 M3 / M4 归零。
   ⑤**实机需重启该 profile 的 GUI**（host kernel 与 client 产物都变了）。
-
-- **v0.38.0**（2026-11-11）：**项目诊断技能 `project-diagnose`（`R-53` / [提案 0048](docs/changes/0048-project-diagnose-skill.md)）**。
-  用户要一个「用来诊断项目」的技能：调研结构、源码与文档一致性、功能耦合，耦合过高就写解耦提案、减少牵一发动全身。
-  ①**落位 = 内容资产**（`src/assets/skills/project-diagnose/` + catalog 一行，仅挂 `dsh-plugin`）+ 本仓 `.agents/skills/` 同源副本；
-  不新开工作技能（守 `dev-loop-skills.md` §3 P3「≤ 4」与 `decisions.md` D38），与 vendor 的 `project-review`（Obsidian）按模板分工、互不 import。
-  ②**文件**：`SKILL.md`（≤ 100 行：五步流程 / 出口 / 边界）+ `references/checks.md`（八类检查 + 计分阈值 + 降级表）+ `references/report-template.md`（章节与扫描器同名同序）
-  + 零依赖只读扫描器 `scripts/diagnose.mjs`（依赖方向 / 契约双写 / 组合根 / 文件体量 / 文档事实对账 / 涟漪半径六类候选；`doc-gate` 与 `inventory` **只引用**既有闸门输出，不重写检查——INV-1）。
-  ③**总评可判定**：M1 跨能力 import、M2 kernel → 能力各 3 分；M3 无断言契约双写每条 1 分（上限 3）；M4 组合根体量 + 改动频次 2 分；
-  ≥ 3 分 = 解耦热点 → **必须**出解耦提案（≥ 2 条路径），1–2 分 = 只出报告 + 建议批次；`file-layer` / 文档不一致 / 涟漪半径**不计分**（分别进拆分批次 / 单点修正 / 记录，避免把「政策耦合」误判成设计缺陷）。
-  ④**首跑校准（本仓）**：依赖方向 0 违规（跨能力 import 0 / kernel → 能力 0）；复现 5 类文档腐化（格式常量 `ui-sketch/v2` ×4、mainline 版本基线、structure 的 `.vibe-studio/` 可写口径、dev-loop-skills 状态词、README 枚举计数）；
-  耦合 4 分 = kernel 词表 2 + 组合根 2（真热点，留给下一轮解耦提案）。catalog + host 探针补 2 组断言；`pnpm check` 全绿。
-  ⑤纯内容资产：host / client 运行代码、路由、存储、座位零改动；**实机无需重启**（技能目录按请求实时读取，刷新页面即可）。
-
-- **v0.37.1**（2026-11-11）：**修掉 macOS 桌面端主面板顶部与窗口原生按钮重叠（`R-52` / [提案 0047](docs/changes/0047-window-top-clearance.md)）**。
-  用户实机反馈「左栏收起时插件面板会和 dsh 原生按钮重叠」：DSH 桌面 macOS 窗口用 hiddenInset 标题栏（红绿灯画在网页上方），
-  左栏收起后主面板铺到窗口左上角，插件面板的标题行从 y=0 开始，正压在红绿灯与 `shell.leading` 座的「重新打开 / 新建会话」按钮上。
-  ①DSH 的契约是根元素上的 `--dsh-frame-top-clearance`（macOS 48px，全屏也不收回），入口型主面板都按它做顶部内边距；
-  ②本插件三个入口共用 `.vibe-shell`，加 `html[data-platform='darwin']` 限定规则：`box-sizing: border-box` + `padding-top: var(--dsh-frame-top-clearance, 0px)`，
-  内容整体下移一条窗口顶带；**不写死 48px**，宿主改值不漂移；
-  ③Web / Windows 不生效（没有该变量；Windows 的 caption 行由框架让位），探针里 fallback 为 0；契约 / host / 路由零改动；
-  ④client 探针补规则断言（变量 + border-box + 不写死像素 + 外壳类名）；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（client 产物变化）。
 
 ---
 

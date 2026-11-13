@@ -262,6 +262,31 @@ guide 卡与头部按钮都**不引宿主图标包**：guide 不传 `icon`（宿
 4. guide 卡不给图标（宿主画占位方块）；要与宿主视觉完全一致需把 `@deepseek-ai/dsh-client-ui-primitives` 加进 `dsh.client.inject`，v1 未做。
 5. 宽栏下「元素」分段隐藏（左列常驻树）；`data-segment='tree'` 时宽栏右列默认显示「标注」。
 
+### 10.5 交付后修正（v0.45.1）
+
+用户实机反馈：右栏画布「中间有一段空白，渲染栏没有拉伸下来」。根因两处，都在 client：
+
+1. `view/ui-canvas.js` 同一文件里留了**两份** `UiCanvas*` 定义（旧的「三栏面板」版 + 新的「画布」版）。
+   classic script 拼进同一个 factory 作用域，**后一份静默覆盖前一份**——运行时生效的是旧版，而 `node --check`
+   与两个探针都看不见（产物语法合法、结构断言也过）。
+2. 旧版用 `vibe-ui-stage-panes` / `vibe-ui-stage-side` 两个**样式表里不存在**的类名，且 `.vibe-ui-stage-preview`
+   不是 flex 容器 → 里面的 `.vibe-ui-preview` 高度塌回内容、iframe 退回 300×150 默认尺寸，预览舱里剩一大片空白。
+
+修法（同一份 DOM，宽窄只靠容器查询改网格，不再有第二份定义）：
+
+- `stage` → 预览舱（`display:flex`）+ 下方 `segments` / `pane[tree]` / `pane[annotations]` / `pane[palette]` / `selection-card`；
+  宽栏用 `grid-template-areas` 把树固定到左列、右列分「分段 / 内容 / 选中卡」三段；
+- `.vibe-ui-preview` 也改 flex 容器，iframe 靠 cross-axis stretch 撑满（不再写 `height:100%`）；
+- 顺带补 `.vibe-ui-seat-action-label` 样式、删掉没有使用者的 `.vibe-ui-inspector`。
+
+闸门补两类断言，正是这次漏掉的两类：
+
+- `scripts/build-client.mjs`：**顶层声明判重**（所有源码拼进同一作用域，重名 = 静默覆盖 → 直接红）；
+- `scripts/probe-client.mjs` §27.11：**布局自洽**——预览舱 / 预览框是 flex、iframe 靠 stretch 撑满、分段舱恰好三个、
+  视图里出现的每个 `vibe-ui-*` 类名在本能力样式块里都有规则（类名漂移 = 静默丢样式）。
+
+v0.45.1 未改 host、未改数据面、未改座位注册；实机验收同 §8（重启该 profile 的 GUI 后按 8 步走）。
+
 ### 10.4 遗留
 
 - 实机验收：右栏 iframe 同源读 DOM、`commandTarget` 在会话头部按钮上的返回值、560px 断点在真实右栏宽度下的观感、跨文档拖放。

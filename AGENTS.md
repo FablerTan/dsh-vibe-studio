@@ -90,7 +90,8 @@
    - **两个探针是行为测试**：host 覆盖数据面 / 引擎 / 计划与执行 / 路径安全 / 降级 / 任务调度 / 工作台读面 / 按项目 MCP；
      client 覆盖注册契约 / 信封与错误码 / 渲染与交互 / 空态与错误态（假 ctx / 假 fetch / 假 React，零联网）。
      逐节清单在脚本里，**条数以脚本输出为准**。
-   - **`check-docs.mjs` 是文档闸门**：配对 / 索引覆盖 / 链接不悬空 / 版本一致 / 头部流水棘轮 / 提案状态一致 /
+   - **`check-docs.mjs` 是文档闸门**：配对 / 索引覆盖 / 链接不悬空 / 版本一致（v0.45.1 起判据收紧：**README 顶部横幅的
+     `当前版本 vX.Y.Z` 必须等于 `package.json`**；旧的「出现过就算过」曾让横幅落后两个版本仍全绿）/ 头部流水棘轮 / 提案状态一致 /
      能力精确配对 / 易变计数禁令 / 豁免留痕 / **文档体量棘轮**（只锁活文档；`changelog` / `decisions` /
      `roadmap-archive` 三份只追加档案不设预算）/ **技能副本逐字节一致**。
      判据写在脚本头部注释里（不在文档里抄第二份），设计与升级历史见
@@ -124,7 +125,7 @@
 
 ```bash
 pnpm check                        # 拼装产物 + 语法 + host / client 探针 + 文档配对 / 索引 / 链接 / 版本一致
-node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/client.js，零第三方依赖）
+node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/client.js，零第三方依赖；先查源码清单覆盖 + 顶层声明判重）
 node scripts/build-modules.mjs --check   # 功能台账：src/**/*.js 是否全部有归属（漏登记即红）
 node scripts/build-modules.mjs --emit-project   # 派生本仓的 .vibe-studio/modules.json（演示台账，唯一写盘路径）
 node scripts/eval-modules.mjs            # 台账检索自测：hit@1 / hit@3 低于基线即红（--verbose 看每条 top3）

@@ -7,7 +7,8 @@
  *      若改了源码 / 装配面却没有同步触碰对应的面向读者的文档，则失败退出。
  *   2. 索引覆盖：`docs/*.md` 必须登记在 `docs/README.md` 的索引表里（新增文档不在索引 = 失败）。
  *   3. 链接：索引与顶层文档里的相对链接必须不悬空（目标存在；`changes/NNNN-*.md` 提案正文不查）。
- *   4. 版本一致：`package.json` 的 version 必须出现在 `README.md`（版本横幅或版本历史）。
+ *   4. 版本一致：`README.md` 顶部横幅的「当前版本 vX.Y.Z」必须等于 `package.json` 的 version（v0.45.1 起收紧了
+ *      「出现过就算过」的旧判据——横幅曾落后两个版本仍全绿）。
  *   5. 头部流水棘轮：`mainline / structure / roadmap` 的版本 / 日期流水行不得超过预算（只许持平或下降）。
  *   6. 提案状态一致：每个 `docs/changes/NNNN-*.md` 都要登记在 `changes/README.md`，
  *      且 frontmatter 的 `status` 与索引行写的状态一致（两处说法不许漂）。
@@ -577,9 +578,15 @@ function main() {
     }
   }
 
-  // 版本一致：package.json 的 version 必须出现在 README.md。
+  // 版本一致：README 顶部横幅是「当前版本」的单一来源（版本历史可能还没补最新一条，所以只查它）。
   const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8'))
   const readme = readFileSync(resolve(ROOT, 'README.md'), 'utf8')
+  const banner = /当前版本 v(\d+\.\d+\.\d+)/.exec(readme)
+  if (banner === null) {
+    hardErrors.push('README.md 顶部横幅缺少「当前版本 vX.Y.Z」')
+  } else if (banner[1] !== pkg.version) {
+    hardErrors.push(`README.md 版本横幅 ${banner[1]} 与 package.json ${pkg.version} 不一致`)
+  }
   if (!readme.includes(pkg.version)) {
     hardErrors.push(`package.json 版本 ${pkg.version} 未出现在 README.md（版本横幅或版本历史）`)
   }

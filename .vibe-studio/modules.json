@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 46,
-  "updatedAt": "2026-11-13T21:52:42+08:00",
+  "revision": 47,
+  "updatedAt": "2026-11-13T23:26:35+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1584,7 +1584,7 @@
         "选中元素",
         "组件库"
       ],
-      "updatedIn": "0.45.0"
+      "updatedIn": "0.45.1"
     },
     {
       "id": "ui-canvas-session",

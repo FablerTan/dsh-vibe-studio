@@ -46,6 +46,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { buildClient } from './build-client.mjs'
 // 跨半身一致性：host 的写面信封校验值与 client 契约的 `format` 必须同值，
 // 漂移 = 每次「保存旁注」都被 host 拒绝（400 SKETCH_INVALID），这里直接断言两个常量相等。
@@ -5223,6 +5224,32 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
     const afterSegment = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-canvas'] !== undefined)
     assert.equal(afterSegment.props['data-segment'], 'annotations')
+
+    // 27.11 布局自洽（v0.45.1）：预览舱要装得下 iframe、视图类名要有样式规则 —— 这两条以前只能靠肉眼。
+    {
+      const styles = viewInternals.SKETCHES_STYLES
+      assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-preview-col'] !== undefined), '页态要有预览舱')
+      const paneIds = nodes.filter((node) => node.props?.['data-vibe-ui-pane'] !== undefined).map((node) => node.props['data-vibe-ui-pane'])
+      assert.deepEqual(paneIds.slice().sort(), ['annotations', 'palette', 'tree'], '分段内容舱恰好是 tree / annotations / palette 三个（不重复定义）')
+      assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-selection-card'] !== undefined), '选中卡在画布里常驻（窄栏底部 / 宽栏右列）')
+      assert.ok(!nodes.some((node) => typeof node.props?.className === 'string' && /vibe-ui-stage-(panes|side)/.test(node.props.className)), '不再出现没有样式规则的旧类名（stage-panes / stage-side）')
+
+      // 预览舱必须是 flex 容器，iframe 靠 cross-axis stretch 撑满；写死 height:100% 在高度不确定的链上会退回 300x150，
+      // 右栏中间就留出一大片空白（v0.45.1 修的正是这个）。
+      assert.ok(/\.vibe-ui-stage-preview\s*\{[^}]*display:\s*flex/.test(styles), '预览舱是 flex 容器：内部预览与 iframe 才能撑满')
+      assert.ok(/\.vibe-ui-preview\s*\{[^}]*display:\s*flex/.test(styles), '预览框自身也是 flex 容器（iframe 的父级）')
+      assert.ok(/\.vibe-ui-frame\s*\{[^}]*align-self:\s*stretch/.test(styles), 'iframe 靠 cross-axis stretch 撑满高度，不写死 height:100%')
+
+      // 视图里出现的每个 vibe-ui-* 类名都要在本能力样式块里有规则：类名漂移 = 静默丢样式（v0.45.1 的另一半根因）。
+      const bundle = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+      const used = new Set()
+      for (const match of bundle.matchAll(/'((?:vibe-ui-[a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+vibe-ui-[a-z0-9]+(?:-[a-z0-9]+)*)*)'/g)) {
+        for (const token of match[1].split(/\s+/)) used.add(token)
+      }
+      const missing = [...used].filter((token) => !new RegExp('\\.' + token + '(?![a-z0-9-])').test(styles))
+      assert.deepEqual(missing, [], '视图类名必须在样式块里有规则，缺：' + missing.join(', '))
+      ok('画布布局自洽：预览舱 flex 撑满 / iframe stretch / 分段舱不重复 / 视图类名都有样式规则')
+    }
 
     // 会话没有 cwd → 空态，不炸；未纳管目录 → 另一条空态文案。
     nodes = await paint(sessionsFor(''))
