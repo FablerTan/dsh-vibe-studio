@@ -1,17 +1,17 @@
 ---
 name: project-ui
-description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）与 <kebab>.annotations.json（用户提示词 / 占位标注）：页面是给 AI 的前端设计真源，用户在插件面板里选中元素写提示词、拖入占位，你按标注改页面。只做前端页面，不写 CSS 框架 / 构建配置 / 后端。
+description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）与 <kebab>.annotations.json（用户提示词 / 占位标注）：页面是给 AI 的前端设计真源，用户在 dsh-vibe-studio 的「UI/UX」画布（宿主右栏 tab）里选中元素写提示词、拖入占位，你按标注改页面。只做前端页面，不写 CSS 框架 / 构建配置 / 后端。
 whenToUse: 用户说「画个界面 / 新建一页 / 照这个截图做一版 HTML / 改了这页 / 按面板里的标注改页面」，或需要先读项目 .vibe-studio/sketch/*.html 再实现前端时。
 ---
 
 # 界面页面（ui-html/v1）
 
 项目里的 `.vibe-studio/sketch/<kebab>.html` 是一份**给 AI 的前端设计真源**：AI 直接写真实 HTML + CSS，
-用户在 dsh-vibe-studio 的「UI/UX」面板里看真实渲染、选中元素写提示词、从组件库拖入「这里要加什么」的占位；
+用户在 dsh-vibe-studio 的「UI/UX」画布（宿主右栏 tab，与会话同屏）里看真实渲染、选中元素写提示词、从组件库拖入「这里要加什么」的占位；
 插件只读 HTML，**只写同名的 `.annotations.json`**（用户点保存时）。
 
 ```
-需求 --> 写 sketch/<kebab>.html（本技能） --> 用户在面板标注 --> 改 HTML、把标注标 done --> 前端实现
+需求 --> 写 sketch/<kebab>.html（本技能） --> 用户在画布里标注 --> 改 HTML、把标注标 done --> 前端实现
 ```
 
 ## 1. 先找、再读、再动手
@@ -21,13 +21,13 @@ whenToUse: 用户说「画个界面 / 新建一页 / 照这个截图做一版 HT
 3. 新建页面：文件名 = kebab-case id，路径 `.vibe-studio/sketch/<id>.html`；**一页一个文件**，
    空态 / 加载态 / 错误态各写一份（`<name>--empty.html` 等），不要把状态机塞进同一页。
 
-## 2. 硬规则（破一条，面板就会报问题或标注失效）
+## 2. 硬规则（破一条，画布就会报问题或标注失效）
 
 - **单文件**：内联 `<style>`；不引外部 CSS / JS / 字体；图片用 `data:` URI。
-- **不写 `<script>`**：面板预览不执行脚本；页面是静态设计稿。
+- **不写 `<script>`**：画布预览不执行脚本；页面是静态设计稿。
 - **可标注元素必须写 `data-vs-id`**：小写 kebab-case，全页唯一；建议所有 block / 控件 / 容器都写。
   可选 `data-vs-hint="一句人话"`；跨页跳转可选 `data-vs-nav="<页面 id>"`。
-- **真 CSS 布局**：用 flex / grid / 变量（`:root` 里放设计令牌），不要给元素写「为了让面板好看」的绝对定位 hack。
+- **真 CSS 布局**：用 flex / grid / 变量（`:root` 里放设计令牌），不要给元素写「为了让画布好看」的绝对定位 hack。
 - 不写密钥 / token / 真实用户数据（页面随项目进 git）。
 - `data-vs-id` 是用户标注的锚点：**改页面时尽量保持稳定**，重构别整页重写 id；删元素就接受对应标注会「悬空」。
 
@@ -39,13 +39,13 @@ whenToUse: 用户说「画个界面 / 新建一页 / 照这个截图做一版 HT
      （`index` 越界按追加；`parent: "body"` 表示文档 body）。
    - `status: "done"` 的条目已完成，不要重复做。
 2. 先判断条目是否还能对上：
-   - `target` / `parent` 在页面里找不到 = **悬空**（用户可能在面板里已看到警告）→ 先问用户想挂到哪 / 是否删掉，
+   - `target` / `parent` 在页面里找不到 = **悬空**（用户可能在画布里已看到警告）→ 先问用户想挂到哪 / 是否删掉，
      不要猜一个位置硬塞。
 3. 改 HTML：
    - 新增元素补 `data-vs-id`；保持既有 id 稳定；不要动用户没提到的区域。
    - 页面结构大改（换根容器 / 删掉整块）前先列要点让用户确认。
-4. 把做过的条目标 `status: "done"`（保留条目，别删；用户可能在面板里回看）。
-5. **写完必须告诉用户怎么接上**：回「UI/UX」面板 →「检查更新」→ 看差异 →「重新载入」。
+4. 把做过的条目标 `status: "done"`（保留条目，别删；用户可能在画布里回看）。
+5. **写完必须告诉用户怎么接上**：右栏「UI/UX」tab（或会话头部「UI/UX」按钮）→「检查更新」→ 看差异 →「重新载入」。
    你直接改文件是普通文件写（不经插件）；用户正在标注时先别写盘，避免保存撞 `SKETCH_STALE`。
 
 ## 4. 最小骨架
@@ -116,4 +116,4 @@ whenToUse: 用户说「画个界面 / 新建一页 / 照这个截图做一版 HT
 ## 7. 完整契约
 
 页面规范（`data-vs-hint` / `data-vs-nav` / 上限 / 问题码）、旁注字段、悬空与冲突口径、
-面板交互与协作回路：[references/format.md](references/format.md)。
+画布交互与协作回路：[references/format.md](references/format.md)。

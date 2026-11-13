@@ -41,8 +41,8 @@ dsh-vibe-studio/
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（含 v0.26.0 mcp 归一化）· viewmodel（含 v0.26.0 use-project-mcp）· view（含 v0.26.0 mcp-section）· pages（四页注册进 kernel）
 │       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选 / 派单条）· pages（注册任务页）
-│       │   └── sketches/ # 界面页面能力（v0.29.0；v0.37.0 起模式级；v0.44.0 起 HTML 真源）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP）· viewmodel（use-ui-panel 页面会话：草稿 / 选中 / 保存 / 检查更新；use-sketch-panel：面板记忆 / 自动打开）· view（ui-panel / ui-preview / ui-tree / ui-inspector / ui-palette / theme）· pages（注册 sketches 页 + 能力）
-│       └── app.js        # 组合根：三块面板的座位注册（main / sidebar.panellist：工作台 / 任务 / UI/UX）+ 面板外壳（PanelShell / StudioFrame）+ TasksPanel / SketchesPanel（v0.39.0 起项目记忆 / 自动打开已下沉到 sketches 能力）+ 页面注册表渲染 + 契约导出；`app-probe.js`（v0.39.0）= 探针导出面（测试面与装配分离）
+│       │   └── sketches/ # 界面页面能力（v0.29.0；v0.44.0 起 HTML 真源；v0.45.0 起进宿主**右栏 tab**）：constants（座位身份 + 契约取值）· model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP）· viewmodel（use-ui-panel 页面会话：草稿 / 选中 / 保存 / 检查更新；use-ui-canvas：会话 cwd → 项目 + 上次页面记忆）· view（ui-canvas / ui-preview / ui-tree / ui-inspector / ui-palette / theme）· seats（两阶段注册右栏 tab 类型 + body + 会话头部入口）
+│       └── app.js        # 组合根：两块面板的座位注册（main / sidebar.panellist：工作台 / 任务）+ 面板外壳（PanelShell / StudioFrame）+ TasksPanel + 页面注册表渲染 + 右栏画布注册（`registerUiCanvas`，项目读面由组合根跨能力注入）+ 契约导出；`app-probe.js`（v0.39.0）= 探针导出面（测试面与装配分离）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定（新增文档必须在此登记）
@@ -163,7 +163,9 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
    - v0.15.0 内核接缝（[0016](changes/0016-capability-kernel-p0.md)）：host `kernel` + `capabilities/projects`，client `kernel` +
      `capabilities/projects/{model,viewmodel,view}` + `pages.js`；canonical 路由 + 旧 URL alias，operation 注册表替代 `action/kind`
      联合，jobId 带能力前缀。**后续新增能力照此加目录 + 注册描述符，不再搬目录。**
-   - v0.16.0 第二个能力 `tasks`；v0.18.0 任务独立左栏入口；v0.29.0 第三个能力 `sketches`；v0.37.0 第三对座位「UI/UX」。
+   - v0.16.0 第二个能力 `tasks`；v0.18.0 任务独立左栏入口；v0.29.0 第三个能力 `sketches`；v0.37.0 曾为第三对座位「UI/UX」，
+     **v0.45.0 起该座位退役**，`sketches` 改为宿主右栏 tab 类型（D47 / [0056](changes/0056-rightbar-ui-canvas.md)），
+     client 组合根回到两块面板 + 一个右栏注册函数。
    - v0.26.0 项目 MCP（[0034](changes/0034-mcp-management.md)）、v0.34.x / v0.36.0 示意图契约与画布（[0039](changes/0039-sketch-element-model.md) /
      [0042](changes/0042-merge-size-and-fill.md) / [0045](changes/0045-sketch-canvas-fit.md)）、v0.39.0 解耦（[0050](changes/0050-decoupling.md)）、
      v0.42.0 `sketches` 的 View 按职责拆段（[0053](changes/0053-sketches-view-split.md)：段文件在前、入口文件只做装配）、

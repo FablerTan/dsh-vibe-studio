@@ -1,28 +1,29 @@
 {
   "schema": 1,
-  "revision": 9,
-  "updatedAt": "2026-11-13T13:50:00.000Z",
+  "revision": 10,
+  "updatedAt": "2026-11-13T15:25:00.000Z",
   "stage": "验收",
   "health": "ok",
-  "summary": "v0.44.0：界面示意图反转——sketches 能力换成「单文件 HTML 真源 + 只读 iframe 直出 + DOM 元素树 + 旁注（提示词 / 占位）」，页面 HTML 永不写；旧 ui-sketch/v3 JSON 不读不删；project-sketch 技能退役为 project-ui。host 166 / client 205 条断言。",
-  "focus": "实机验收 v0.44.0：重启该 profile 的 GUI → UI/UX 面板打开本仓 .vibe-studio/sketch/vibe-studio-workbench.html，确认 iframe 直出、元素树联动、提示词保存只改 annotations.json。",
+  "summary": "v0.45.0：UI/UX 画布搬进宿主右栏 tab（与会话同屏、项目跟随会话 cwd、容器查询窄单列 / 宽两列）；第三对左栏座位退役，host 零改动；数据面仍是 HTML 真源 + 旁注。host 166 / client 208 条断言。",
+  "focus": "实机验收 v0.45.0：重启该 profile 的 GUI → 右栏引导页点「UI/UX」或在会话头部点按钮开卡 → 打开 rightbar-ui / rightbar-ui--wide 设计稿，拖右栏宽度看两态切换。",
   "next": [
-    "实机：打开演示页 → 选中 btn-new 写提示词 → 保存 → 确认 .html 字节不变、annotations.json 落盘",
-    "实机：页面里写 <script> / 外链 → 预览不执行不联网，问题面板列出；再确认跨文档拖放（组件库 → iframe）",
-    "旧 ui-sketch/*.json 迁移：让项目内 AI 按 project-ui 技能转成 HTML（插件不做自动迁移）",
+    "实机：右栏开卡 → 默认项目 = 当前会话目录 → 选页 → 选中元素写提示词 → 保存只改 annotations.json",
+    "实机：把右栏拖宽 / 拖窄跨过 560px，确认「单列 ↔ 上预览 + 下两列」切换无闪烁",
+    "实机：确认左栏只剩「工作台 / 任务」，中栏不再有 UI/UX 面板",
+    "二期候选：交互预览（允许脚本的 opaque iframe）、agent 侧主动开卡、右栏 tab 活标题（当前页面名）",
     "R-23 外部监测 / R-24 素材库 / R-25 局域网网关：待提案；R-32 forge 接入等你选路（提案 0032 draft）"
   ],
   "risks": [
     {
-      "text": "iframe 用 srcdoc + sandbox=\"allow-same-origin\"（不给 allow-scripts）+ 最严 CSP；跨文档拖放与同源 DOM 访问需实机抽查（部分浏览器事件模型差异）",
+      "text": "右栏 iframe 同源读 DOM / 跨文档拖放需实机抽查（机制与 v0.44.0 相同，只是宿主从 main 换成右栏）",
       "level": "medium"
     },
     {
-      "text": "HTML 大改会让 data-vs-id 漂移 → 旁注悬空（面板已显式提示、保留原提示词，不静默删除）",
-      "level": "medium"
+      "text": "缺 ui-sidebar-right 的 profile 里画布完全不可见（左栏座位已退役；web profile 必带，回滚 = revert）",
+      "level": "low"
     },
     {
-      "text": "v1 不执行脚本：静态保真，按钮不会真跳转；交互预览（opaque iframe）留二期",
+      "text": "v1 不执行脚本：静态保真，按钮不会真跳转；交互预览留二期",
       "level": "low"
     }
   ],
@@ -65,6 +66,11 @@
     {
       "id": "d8",
       "text": "界面示意图 = HTML 真源 + DOM 元素树 + 旁注；插件只写 annotations.json，页面 HTML 永不写（D46 / R-59）",
+      "status": "decided"
+    },
+    {
+      "id": "d9",
+      "text": "UI/UX 画布 = 宿主右栏 tab（不占左栏座位），项目跟随会话 cwd，按容器宽度自适应（D47 / R-60）",
       "status": "decided"
     }
   ]

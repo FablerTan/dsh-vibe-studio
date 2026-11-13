@@ -1,55 +1,57 @@
 /**
- * dsh-vibe-studio — client View：sketches 能力样式块（R-59 / 提案 0055）
+ * dsh-vibe-studio — client View：sketches 能力样式块（R-59 / 提案 0055；R-60 / 提案 0056 起右栏 tab）
  *
- * 只放「页面清单 / 元素树 / iframe 预览 / 检查器 / 组件库 / 差异」这些分节，经
+ * 只放「画布壳 / 页面清单 / 元素树 / iframe 预览 / 检查器 / 组件库 / 差异」这些分节，经
  * `registerStyleBlock('sketches', …)` 追加进 kernel 那个唯一的样式标签。
+ * 宽度自适应（<560px 单列 / >=560px 上预览 + 下两列）用**容器查询**做在 `.vibe-ui-canvas` 上：
+ * 判据是画布自己的宽度，不是窗口宽度、也不是 `tabInfo.sidebar.fullscreen`（宿主那个标志只看视口 <768）。
  *
  * 纪律（INV-4 / D22 / D27）：类名统一 `vibe-ui-*`；颜色 / 圆角 / 字体消费宿主令牌并带 fallback；
  * 不写无 fallback 的写死颜色，不引第三方 CSS / 图标包。iframe 内部是被预览页面自己的 CSS 世界，
  * 本样式块不穿透（高亮 / 占位样式由 View 注入到 iframe 文档里）。
  */
 const SKETCHES_STYLES = `
-/* ---------- 根与页头 ---------- */
-.vibe-ui-root {
+/* ---------- 右栏画布根（容器查询的容器） ---------- */
+.vibe-ui-canvas {
   box-sizing: border-box;
+  /* 自适应判据 = 画布自身宽度（容器查询，纯 CSS，不靠 JS 量宽） */
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   height: 100%;
   min-height: 0;
-  padding: 20px clamp(16px, 3vw, 32px) 24px;
+  padding: 8px;
 }
-.vibe-ui-head {
+.vibe-ui-canvas-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  gap: 4px;
 }
-.vibe-ui-title {
-  margin: 0;
-  color: var(--dsw-alias-label-primary, #f9fafb);
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 28px;
-}
-.vibe-ui-subtitle {
-  margin: 4px 0 0;
-  max-width: 760px;
-  color: var(--dsw-alias-label-caption, #81858c);
-  font-size: 12px;
-  line-height: 18px;
-}
-.vibe-ui-head-actions {
+.vibe-ui-canvas-head-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+.vibe-ui-canvas-project {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-canvas-dirty {
+  color: var(--dsw-alias-state-warning-primary, #d9a441);
+  font-size: 11px;
 }
 .vibe-ui-select {
-  height: 30px;
-  max-width: 220px;
-  padding: 0 8px;
+  height: 26px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 6px;
   border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
   border-radius: var(--dsw-radius-sm, 8px);
   background: var(--dsw-alias-bg-layer-2, #2a2b2d);
@@ -57,30 +59,129 @@ const SKETCHES_STYLES = `
   font: inherit;
   font-size: 12px;
 }
-.vibe-ui-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 10px;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-}
-.vibe-ui-toolbar-title {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
+.vibe-ui-select option {
+  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
   color: var(--dsw-alias-label-primary, #f9fafb);
-  font-size: 13px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.vibe-ui-toolbar-title code {
-  margin-left: 6px;
-  color: var(--dsw-alias-label-caption, #81858c);
-  font-family: var(--dsh-font-family-code-default, ui-monospace, monospace);
+/* 「会话头部」一键入口按钮（list 座位，纯文字 + 小图标） */
+.vibe-ui-seat-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font: inherit;
   font-size: 11px;
-  font-weight: 400;
+  cursor: pointer;
+}
+.vibe-ui-seat-action:hover {
+  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+}
+
+/* ---------- 画布主体：上预览 + 下（分段 / 树 / 侧栏） ---------- */
+.vibe-ui-stage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.vibe-ui-stage-preview {
+  flex: 1 1 55%;
+  min-height: 120px;
+  overflow: hidden;
+}
+.vibe-ui-stage-below {
+  display: flex;
+  flex: 1 1 45%;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.vibe-ui-segments {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+.vibe-ui-seg {
+  flex: 1 1 0;
+  padding: 4px 0;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.vibe-ui-seg[data-active='true'] {
+  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+}
+.vibe-ui-tree-pane {
+  display: none;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.vibe-ui-canvas:where([data-segment='tree']) .vibe-ui-tree-pane { display: flex; }
+.vibe-ui-side-pane {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow: auto;
+}
+.vibe-ui-pane { display: none; flex: 1 1 auto; min-height: 0; overflow: auto; }
+.vibe-ui-canvas:where([data-segment='tree']) .vibe-ui-side-pane .vibe-ui-pane { display: none; }
+.vibe-ui-canvas:where([data-segment='annotations']) .vibe-ui-pane:where([data-vibe-ui-pane='annotations']) { display: flex; flex-direction: column; }
+.vibe-ui-canvas:where([data-segment='palette']) .vibe-ui-pane:where([data-vibe-ui-pane='palette']) { display: flex; flex-direction: column; }
+.vibe-ui-pane-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 4px;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+}
+.vibe-ui-pane-head strong { color: var(--dsw-alias-label-secondary, #cfd3d6); font-weight: 500; }
+.vibe-ui-selection-card { flex: 0 0 auto; }
+
+/* ---------- 宽栏（>= 560px）：上预览通栏 + 下方两列 ----------
+ * 例：360px 停靠 = 单列；拖宽 / 全屏跨过 560px = 左树 + 右（分段内容 + 选中卡）。
+ * 两列时右列默认看「标注」：分段里的「元素」在宽栏没有意义（左列常驻树），隐藏它。 */
+@container (min-width: 560px) {
+  .vibe-ui-stage {
+    display: grid;
+    grid-template-rows: minmax(0, 55%) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .vibe-ui-stage-preview { min-height: 0; }
+  .vibe-ui-stage-below {
+    display: grid;
+    grid-template-columns: minmax(160px, 38%) minmax(0, 1fr);
+    gap: 8px;
+    overflow: hidden;
+  }
+  .vibe-ui-stage-below .vibe-ui-tree-pane { display: flex; }
+  .vibe-ui-stage-below .vibe-ui-side-pane { display: flex; overflow: hidden; }
+  .vibe-ui-segments .vibe-ui-seg:where([data-vibe-ui-segment='tree']) { display: none; }
+  .vibe-ui-stage-below .vibe-ui-pane { display: none; }
+  .vibe-ui-canvas:where([data-segment='annotations']) .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='annotations']),
+  .vibe-ui-canvas:where([data-segment='palette']) .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='palette']),
+  .vibe-ui-canvas:where([data-segment='tree']) .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='annotations']) {
+    display: flex;
+    flex-direction: column;
+  }
+  .vibe-ui-stage-below .vibe-ui-selection-card { order: -1; }
 }
 
 /* ---------- 清单 ---------- */
@@ -137,41 +238,6 @@ const SKETCHES_STYLES = `
 }
 .vibe-ui-empty p { margin: 0 0 10px; }
 .vibe-ui-empty p:last-child { margin-bottom: 0; }
-
-/* ---------- 工作区三栏 ---------- */
-.vibe-ui-work {
-  display: grid;
-  grid-template-columns: minmax(180px, 240px) minmax(320px, 1fr) minmax(240px, 320px);
-  gap: 10px;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-@media (max-width: 1080px) {
-  .vibe-ui-work { grid-template-columns: minmax(160px, 220px) 1fr; }
-  .vibe-ui-inspector { grid-column: 1 / -1; max-height: 300px; }
-}
-.vibe-ui-col {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-md, 12px);
-  background: var(--dsw-alias-bg-layer-1, #232324);
-  overflow: hidden;
-}
-.vibe-ui-colhead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  color: var(--dsw-alias-label-caption, #81858c);
-  font-size: 11px;
-  line-height: 16px;
-}
-.vibe-ui-colhead strong { color: var(--dsw-alias-label-secondary, #cfd3d6); font-weight: 500; }
 
 /* ---------- 元素树 ---------- */
 .vibe-ui-tree {

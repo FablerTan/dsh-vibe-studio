@@ -22,8 +22,9 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 （v0.19.2 起打开设置页；v0.23.6 起只在看板页显示，创建 / 纳管 / 项目工作台 / 功能图等子页不再显示）。
 
 > **v0.18.0 起**左栏还有第二个入口「**任务**」，直接打开任务看板（独立 `main` 面板）；工作台面板只保留项目页面，不再有「项目 / 任务」能力导航。
-> **v0.37.0 起**还有第三个入口「**UI/UX**」：界面示意图编辑器从「工作台 → 项目工作台 → 界面示意图」二级页搬成独立 `main` 面板
-> （D38 由功能级升模式级，[提案 0046](docs/changes/0046-sketch-panel-seat.md)）；项目工作台里的「界面示意图 · N 份」按钮随之移除。
+> **v0.45.0 起**另有「**UI/UX**」画布，但它**不在左栏**：界面页面（AI 写的单文件 HTML）在宿主**右栏 tab** 里
+> 打开，与当前会话同屏——项目默认跟随会话工作目录，窄则单列、宽则「上预览 + 下两列」自适应
+> （D47 座位口径，[提案 0056](docs/changes/0056-rightbar-ui-canvas.md)；v0.37.0 ~ v0.44.0 曾占左栏第三对座位，v0.45.0 退役）。
 
 - **创建子页**：填基础信息（项目名 / 显示名 / 目标位置）→ 选模板与 skills → 是否启用 git（默认是）
   → 是否写提交前检查 → **计划预览** → 执行并逐行看日志。
@@ -325,7 +326,7 @@ dsh-vibe-studio/
 │   │   ├── capabilities/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
-│   │   │   └── sketches/ # 界面页面能力（v0.29.0 起；v0.37.0 起模式级；v0.44.0 起 HTML 真源）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP）· viewmodel（use-ui-panel 页面会话 + use-sketch-panel 面板记忆）· view（ui-panel · ui-preview · ui-tree · ui-inspector · ui-palette · theme）· pages（注册 sketches 页 + 能力）
+│   │   │   └── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP）· viewmodel（use-ui-panel 页面会话 + use-ui-canvas 会话 cwd → 项目 + 上次页面）· view（ui-canvas · ui-preview · ui-tree · ui-inspector · ui-palette · theme）· seats（两阶段注册 tab 类型 + body + 会话头部入口）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环四件套（plan / modules / ship / docs））
@@ -398,6 +399,13 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
+
+- **v0.45.0**（2026-11-13）：**UI/UX 搬进宿主右栏 tab：与会话同屏的伴随画布（`R-60` / [提案 0056](docs/changes/0056-rightbar-ui-canvas.md)）**——第三对左栏座位退役，host 零改动。
+  ①座位：两阶段注册（`sidebarRightTabs.register({ id: dsh-vibe-studio-ui, kind: vibe-ui, keepMounted })` + `sidebar.right.pane.tab` 以类型 id 为 key 的 body），会话头部动作条加一键入口；缺 `sidebarRight` / `sidebarRightTabs` / `sessions` 任一服务就整套不注册（不半注册、不抛）。
+  ②绑定：项目默认跟随当前会话 `cwd`（会话没有 cwd → 空态；目录未纳管 → 另一种空态），顶栏可手选被纳管项目；每个项目记住上次打开的页面。
+  ③布局：容器查询按**画布自身宽度**切换——`< 560px` 单列（预览 → 分段「元素 / 标注 / 组件」→ 选中元素卡），`>= 560px` 上预览通栏 + 下两列（左元素树｜右选中元素卡 + 分段内容）；**不看 `fullscreen`**（宿主那个标志只看视口 <768）。
+  ④数据面零改动：仍是三条 host 路由 + `ui-html/v1` / 旁注 + 两个 baseDigest；保存只写 `.annotations.json`（D46 不变）；client 能力描述符随之退场（不再占页面 / 座位）。
+  ⑤装配面变了：**需要用户重启该 profile 的 GUI**（client 产物变化）。
 
 - **v0.44.0**（2026-11-13）：**界面示意图反转：HTML 真源 + 元素树标注（`R-59` / [提案 0055](docs/changes/0055-html-ui-canvas.md)）**——`sketches` 能力数据形态整体替换，旧 `ui-sketch/v3` JSON 不读不删。
   ①真源 = `.vibe-studio/sketch/<kebab>.html`（`ui-html/v1`：单文件 / 内联样式 / `data-vs-id` / 不执行脚本）；插件只读，用只读 iframe（`sandbox="allow-same-origin"` + 最严 CSP）直出真实渲染并解析 DOM 元素树。
@@ -489,19 +497,6 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ③Web / Windows 不生效（没有该变量；Windows 的 caption 行由框架让位），探针里 fallback 为 0；契约 / host / 路由零改动；
   ④client 探针补规则断言（变量 + border-box + 不写死像素 + 外壳类名）；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（client 产物变化）。
 
-- **v0.37.0**（2026-11-11）：**界面示意图独立左栏入口「UI/UX」+ 面板级文件选中器（`R-51` / [提案 0046](docs/changes/0046-sketch-panel-seat.md)）**。
-  用户要求「UI/UX 工作台的入口改成独立的 dsh 左栏入口」，并批注顶栏选中器「点开下拉能直接换其他草图，不必退回清单页再进一次」。
-  ①**第三对座位**：`kernel/constants.js` 加 `SKETCHES_PANEL_KEY = 'vibe-studio-ux'` / order 32 / label「UI/UX」，`kernel/ui.js` 加画框图标；
-  `sketches` 能力 `panel` 改指新 key（D38 由功能级升模式级），工作台项目工作台里的「界面示意图 · N 份」按钮移除（面板之间无跳转服务，留着是死入口）。
-  ②**面板装配** `app.js` 新增 `SketchesPanel`：模块级内存记「当前项目 + 上次草图」（GUI 会话内有效，刷新页面回默认），
-  首次落到最近项目 / 清单第一个，清单 ready 后自动打开上次那份。
-  ③**两级选中器**：顶栏与清单页头共用 `sketchSwitcherVNode`——下拉上半「项目」、下半「本项目 · 示意图」+ 新建 / 回清单，
-  **打开即 `reloadList()`**（AI 刚写的文件立刻可见）。
-  ④**未保存保护**：`requestSwitch` / `pendingSwitch` + 就地确认块（取消 / 仍然切换）；`use-sketch-editor` 加未保存草稿内存缓存
-  （按项目 + 草图 id，卸载时暂存、打开时恢复并标脏，撤销栈重置；保存 / 明确放弃即清掉）；换项目时清上一项目的会话。
-  ⑤契约 / host 路由 / 存储零改动；client 探针补座位三对、能力 panel、面板装配（默认最近项目 / 记住上次草图 / 打开下拉重读清单 / 下拉换项目）、
-  切换确认与草稿恢复、工作台无旧入口；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（client 产物变化）。
-
 ---
 
-📚 更早的版本（v0.37.0 及以前）见 [`docs/changelog.md`](./docs/changelog.md)。
+📚 更早的版本（v0.38.0 及以前）见 [`docs/changelog.md`](./docs/changelog.md)。

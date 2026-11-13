@@ -1,7 +1,8 @@
 /**
- * dsh-vibe-studio — client View：检查器（R-59 / 提案 0055）
+ * dsh-vibe-studio — client View：选中元素编辑器 / 标注列表 / 组件库（R-59 / 提案 0055）
  *
- * 右栏两段：选中元素（信息 + 提示词）+ 本页标注（提示词 / 占位，可完成 / 重开 / 删除）。
+ * v0.45.0（R-60 / 提案 0056）起拆成三段独立组件，由右栏画布按容器宽度摆放：
+ * 窄栏 = 底部常驻「选中元素」+ 分段切「标注 / 组件」；宽栏 = 右列「选中元素」+ 分段内容。
  * 只报告用户动作，数据与校验全在 ViewModel / Model。
  */
 
@@ -17,44 +18,62 @@ function uiPromptBriefOf(prompt) {
 }
 
 /**
+ * 选中元素（信息 + 提示词输入）。
  * @param {{ ui: Record<string, any> }} props
  */
-function UiInspector(props) {
+function UiSelectionEditor(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
   const ui = uiIsObject(source.ui) ? source.ui : null
   if (ui === null) return null
   const selection = uiAsString(ui.selection)
   const row = ui.selectedRow
+  return h('div', { className: 'vibe-ui-section', 'data-vibe-ui-selection': '' },
+    h('p', { className: 'vibe-ui-section-title' }, '选中元素'),
+    selection === ''
+      ? h('p', { className: 'vibe-ui-hint', 'data-vibe-ui-no-selection': '' }, UI_TEXT.emptyPage)
+      : h('div', { className: 'vibe-ui-element', 'data-vibe-ui-selected': selection },
+        h('div', null, h('code', null, selection)),
+        row !== null && row !== undefined
+          ? h('div', { className: 'vibe-ui-element-meta' }, '<' + row.tag + '>' + (row.className === '' ? '' : ' .' + row.className))
+          : null,
+        h('textarea', {
+          className: 'vibe-ui-textarea',
+          'data-vibe-ui-prompt': '',
+          placeholder: '写提示词：这里要什么、改成什么、别动什么（Ctrl/⌘+Enter 保存）',
+          value: uiAsString(ui.promptOfSelection),
+          onInput: (event) => ui.setPrompt(event?.target?.value ?? ''),
+          onChange: (event) => ui.setPrompt(event?.target?.value ?? ''),
+          onKeyDown: (event) => {
+            if (event?.key === 'Enter' && (event.metaKey === true || event.ctrlKey === true)) {
+              if (typeof event.preventDefault === 'function') event.preventDefault()
+              ui.save()
+            }
+          },
+        }),
+        h('p', { className: 'vibe-ui-hint' }, '空着 = 删除这条提示词；保存后写在 .annotations.json，页面 HTML 不变。'),
+      ),
+  )
+}
+
+/**
+ * 本页标注列表（提示词 / 占位，可完成 / 重开 / 删除）。
+ * @param {{ ui: Record<string, any> }} props
+ */
+function UiAnnotationList(props) {
+  const source = props !== null && typeof props === 'object' ? props : {}
+  const ui = uiIsObject(source.ui) ? source.ui : null
+  if (ui === null) return null
   const items = Array.isArray(ui.items) ? ui.items : []
   const danglingIds = new Set((Array.isArray(ui.dangling) ? ui.dangling : []).map((item) => item.id))
-
-  const selectedNode = selection === ''
-    ? h('p', { className: 'vibe-ui-hint', 'data-vibe-ui-no-selection': '' }, UI_TEXT.emptyPage)
-    : h('div', { className: 'vibe-ui-element', 'data-vibe-ui-selected': selection },
-      h('div', null, h('code', null, selection)),
-      row !== null && row !== undefined
-        ? h('div', { className: 'vibe-ui-element-meta' }, '<' + row.tag + '>' + (row.className === '' ? '' : ' .' + row.className))
-        : null,
-      h('textarea', {
-        className: 'vibe-ui-textarea',
-        'data-vibe-ui-prompt': '',
-        placeholder: '写提示词：这里要什么、改成什么、别动什么（Ctrl/⌘+Enter 保存）',
-        value: uiAsString(ui.promptOfSelection),
-        onInput: (event) => ui.setPrompt(event?.target?.value ?? ''),
-        onChange: (event) => ui.setPrompt(event?.target?.value ?? ''),
-        onKeyDown: (event) => {
-          if (event?.key === 'Enter' && (event.metaKey === true || event.ctrlKey === true)) {
-            if (typeof event.preventDefault === 'function') event.preventDefault()
-            ui.save()
-          }
-        },
-      }),
-      h('p', { className: 'vibe-ui-hint' }, '空着 = 删除这条提示词；保存后写在 .annotations.json，页面 HTML 不变。'),
+  if (items.length === 0) {
+    return h('div', { className: 'vibe-ui-section', 'data-vibe-ui-annotations-section': '' },
+      h('p', { className: 'vibe-ui-section-title' }, '本页标注（0）'),
+      h('p', { className: 'vibe-ui-hint', 'data-vibe-ui-no-annotations': '' }, '本页还没有标注：选中元素写提示词，或从组件库拖一个占位。'),
     )
-
-  const annotations = items.length === 0
-    ? h('p', { className: 'vibe-ui-hint', 'data-vibe-ui-no-annotations': '' }, '本页还没有标注：选中元素写提示词，或从下面组件库拖一个占位。')
-    : h('ul', { className: 'vibe-ui-annotations', 'data-vibe-ui-annotations': '' },
+  }
+  return h('div', { className: 'vibe-ui-section', 'data-vibe-ui-annotations-section': '' },
+    h('p', { className: 'vibe-ui-section-title' }, '本页标注（' + String(items.length) + '）'),
+    h('ul', { className: 'vibe-ui-annotations', 'data-vibe-ui-annotations': '' },
       items.map((item) => h('li', {
         key: item.id,
         className: 'vibe-ui-annotation',
@@ -114,16 +133,6 @@ function UiInspector(props) {
         }, '删除'),
       ),
       )),
-    )
-
-  return h('div', { className: 'vibe-ui-inspector', 'data-vibe-ui-inspector': '' },
-    h('div', { className: 'vibe-ui-section' },
-      h('p', { className: 'vibe-ui-section-title' }, '选中元素'),
-      selectedNode,
-    ),
-    h('div', { className: 'vibe-ui-section' },
-      h('p', { className: 'vibe-ui-section-title' }, '本页标注（' + String(items.length) + '）'),
-      annotations,
     ),
   )
 }

@@ -1,19 +1,33 @@
 /**
- * dsh-vibe-studio — sketches 能力：常量（client，R-59 / 提案 0055 路径 A）
+ * dsh-vibe-studio — sketches 能力：常量（client，R-59 / 提案 0055；R-60 / 提案 0056 起进右栏 tab）
  *
- * 只放「页面 / 路由 / 存储约定 / 组件库 / 交互阈值」这类取值；规范判定与树投影在
+ * 只放「页面 / 路由 / 存储约定 / 组件库 / 座位身份」这类取值；规范判定与树投影在
  * model/ui-html.js（唯一实现源），HTTP 在 model/ui-api.js，行级差异在 model/text-diff.js。
- * v0.37.0（R-51）起本能力是 D38 的**模式级**入口：panel = 独立左栏面板「UI/UX」。
+ * v0.45.0（R-60）起本能力**不再占左栏座位**：界面以宿主右栏 tab 承载（`sidebar.right.pane.tab`，
+ * keyed/session、risk=none，纯增量注册），与当前会话同屏；项目默认跟随会话 `cwd`。
  */
 
-/** 能力 id（与 host 能力 id / 路由前缀同名）。 */
+/** 能力 id（与 host 能力 id / 路由前缀同名）。client 侧不再注册能力描述符（不占座位），路由仍按它拼。 */
 const SKETCHES_CAPABILITY_ID = 'sketches'
 
-/** 能力导航文案（单能力面板不渲染壳内导航；保留给能力注册表与探针）。 */
-const SKETCHES_LABEL = '示意图'
+/**
+ * 右栏 tab 类型身份（R-60 / 提案 0056 §4.1）。
+ * 两阶段注册：`sidebarRightTabs.register({ id, kind })` 声明类型，body / title 座位以 **id** 为 key；
+ * 打开时按 **kind** 调 `openTab`。两处必须同值（漂移 = 开卡空白）。
+ */
+const UI_CANVAS_TAB_ID = 'dsh-vibe-studio-ui'
 
-/** 能力 home 页 id（示意图面板唯一页面：清单 ↔ 页面）。 */
-const PAGE_SKETCHES = 'sketches'
+/** 打开时用的 kind（`ctx.sidebarRight.openTab('vibe-ui')` / `openTabFromTarget('vibe-ui', target)`）。 */
+const UI_CANVAS_TAB_KIND = 'vibe-ui'
+
+/** 宿主座位名：右栏 tab body（keyed/session，key = 类型 id）。 */
+const UI_CANVAS_TAB_SLOT = 'sidebar.right.pane.tab'
+
+/** 宿主座位名：会话头部动作条（list/session）——一键打开画布。 */
+const UI_SESSION_ACTION_SLOT = 'conversation.session.header.actions'
+
+/** 会话头部按钮的注册 id。 */
+const UI_SESSION_ACTION_ID = 'ui-canvas'
 
 /** canonical 路由（相对 <base>/sketches）：读面两条 + 写面一条（只写旁注）。 */
 const UI_API_SUFFIX = {
@@ -60,9 +74,13 @@ const UI_COMPONENT_LIST = [
 /** 预览 / 树 / 检查器的固定文案。 */
 const UI_TEXT = {
   title: 'UI/UX',
+  guide: '显示并标注正在和 agent 对齐的 HTML 页面',
   subtitle: '页面由 AI 直接写成单文件 HTML；选中元素写提示词、拖入占位，AI 按旁注改页面。',
   emptyList: '这个项目还没有 HTML 页面。让 AI 按 ui-html/v1 规范新建一页，再回来打开。',
-  emptyNoProject: '还没有被管理的项目：先在工作台创建或纳管一个项目。',
+  emptyNoProject: '这个会话没有工作目录：无法定位项目。打开一个在项目目录下的会话再试。',
+  emptyUnmanaged: '当前会话目录不是被纳管的项目：在顶栏选一个项目，或先在工作台纳管它。',
+  segments: { tree: '元素', annotations: '标注', palette: '组件' },
+  list: '页面',
   emptyPage: '在左侧元素树或页面上选中一个元素，再写提示词。',
   saveHint: '保存只写项目内 ' + UI_STORE_DIR + '/<id>.annotations.json（用户点保存才写；页面 HTML 永不写）。',
   missingId: '这个元素没有 data-vs-id，不能标注。让 AI 给它加一个（kebab-case，全页唯一）。',

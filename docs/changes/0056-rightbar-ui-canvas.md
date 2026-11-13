@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-13
-approved:              # 用户批准实施后填写（日期）
+approved: 2026-11-13     # 用户「批准实施（提案 0056 / v0.45.0）」
 scope: src/client/capabilities/sketches, src/client/app.js, src/client/kernel, scripts, docs
 requires: R-60
 issue: UI/UX 工具占着「左栏按钮 + 中栏面板」一对座位，和「边聊边看正在对齐的前端画面」的工作流相反；把工具搬进右栏 tab，让预览与会话同屏

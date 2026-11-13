@@ -110,7 +110,8 @@
         "DSH_HOME",
         "缓存",
         "本机数据"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "config",
@@ -140,7 +141,8 @@
         "volatile",
         "项目父目录",
         "并发上限"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "kernel-contract",
@@ -186,7 +188,8 @@
         "registerErrorStatus",
         "GENERIC_STATUS_BY_CODE"
       ],
-      "updatedIn": "0.39.0"
+      "updatedIn": "0.39.0",
+      "dependsOn": []
     },
     {
       "id": "projects-controller",
@@ -348,7 +351,8 @@
         "文案",
         "失败阶段",
         "stderr"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "workspace-read",
@@ -377,7 +381,8 @@
         "风险",
         "决策"
       ],
-      "updatedIn": "0.28.0"
+      "updatedIn": "0.28.0",
+      "dependsOn": []
     },
     {
       "id": "project-module-graph",
@@ -415,7 +420,8 @@
         "功能图",
         "exclude",
         "排除"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "task-store",
@@ -479,7 +485,8 @@
         "activity",
         "时间线",
         "reason"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "dispatch-scheduler",
@@ -578,7 +585,8 @@
         "子页",
         "工作台"
       ],
-      "detail": "docs/modules/page-registry.md"
+      "detail": "docs/modules/page-registry.md",
+      "dependsOn": []
     },
     {
       "id": "ui-components",
@@ -624,7 +632,8 @@
         "graph",
         "收起",
         "chevron"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "theme-tokens",
@@ -656,7 +665,8 @@
         "深色",
         "css",
         "vibe-"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "client-api",
@@ -722,7 +732,8 @@
         "panel",
         "左栏",
         "座位"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "projects-client-pages",
@@ -925,7 +936,8 @@
         "插件页",
         "configForms",
         "配置"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "projects-client-views",
@@ -1018,7 +1030,8 @@
         "优先级",
         "派单态",
         "活动"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "tasks-board-state",
@@ -1174,7 +1187,8 @@
         "白名单",
         "serverName",
         "工具可见性"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "project-mcp-ui",
@@ -1201,7 +1215,8 @@
         "勾选",
         "白名单",
         "项目"
-      ]
+      ],
+      "dependsOn": []
     },
     {
       "id": "sketches-host-model",
@@ -1395,7 +1410,7 @@
         "uiInsertPositionOf"
       ],
       "dependsOn": [
-        "sketches-client-pages"
+        "sketches-constants"
       ],
       "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）",
       "constraints": [
@@ -1467,7 +1482,7 @@
         "saveUiAnnotations"
       ],
       "dependsOn": [
-        "sketches-client-pages"
+        "sketches-constants"
       ],
       "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest，宿主 409 原样上抛，不自动重试 / 覆盖",
       "constraints": [
@@ -1490,7 +1505,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改 UI/UX 面板的页面会话（读清单 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异）时",
+      "whenToUse": "要改右栏画布的页面会话（读清单 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异）时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-panel.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-panel.js"
@@ -1502,7 +1517,7 @@
         "ui-html-spec",
         "ui-api",
         "ui-text-diff",
-        "sketches-client-pages"
+        "sketches-constants"
       ],
       "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）",
       "constraints": [
@@ -1511,113 +1526,186 @@
         "D40"
       ],
       "keywords": [
-        "面板会话",
+        "画布会话",
         "旁注草稿",
         "检查更新",
         "pending",
         "冲突"
       ],
-      "updatedIn": "0.44.0"
+      "updatedIn": "0.45.0"
     },
     {
-      "id": "ui-panel-views",
+      "id": "ui-canvas-views",
       "side": "client",
       "capability": "sketches",
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改页面清单 / 元素树 / iframe 预览 / 检查器 / 组件库的视觉与交互时",
-      "entry": "src/client/capabilities/sketches/view/ui-panel.js",
+      "whenToUse": "要改右栏画布的排版（窄单列 / 宽两列）、页面清单、元素树、iframe 预览、选中元素编辑器、标注列表、组件库时",
+      "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
       ],
       "exports": [
-        "UiPanel",
+        "UiCanvas",
+        "UiCanvasList",
+        "UiCanvasHead",
+        "UiCanvasSegments",
         "UiPreview",
         "UiTree",
-        "UiInspector",
+        "UiSelectionEditor",
+        "UiAnnotationList",
         "UiPalette",
         "SKETCHES_STYLES"
       ],
       "dependsOn": [
         "ui-panel-session",
+        "ui-canvas-session",
         "ui-html-spec"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；宽度自适应用容器查询（<560px 单列 / >=560px 上预览 + 下两列），不靠 JS 量宽；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件",
       "constraints": [
         "INV-4",
         "D22",
-        "D40"
+        "D47"
       ],
       "keywords": [
+        "右栏画布",
+        "容器查询",
         "元素树",
         "iframe 预览",
-        "检查器",
-        "组件库",
-        "台账",
-        "UI/UX"
+        "选中元素",
+        "组件库"
       ],
-      "updatedIn": "0.44.0"
+      "updatedIn": "0.45.0"
     },
     {
-      "id": "sketch-panel-memory",
+      "id": "ui-canvas-session",
       "side": "client",
       "capability": "sketches",
       "kind": "viewmodel",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要改 UI/UX 面板的「记住当前项目 / 上次打开的页面」与自动打开时",
-      "entry": "src/client/capabilities/sketches/viewmodel/use-sketch-panel.js",
+      "whenToUse": "要改「右栏画布绑定哪个项目（会话 cwd）、上次打开的页面记忆、顶栏手选项目」时",
+      "entry": "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js",
       "owns": [
-        "src/client/capabilities/sketches/viewmodel/use-sketch-panel.js"
+        "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js"
       ],
       "dependsOn": [],
-      "guard": "面板记忆只在 GUI 会话内（模块级、不落浏览器存储）；记住的项目失效回落最近项目 / 清单第一个；每个项目每次挂载只自动打开一次；不读写项目文件（INV-2 / INV-5）",
+      "guard": "项目默认 = 当前会话 cwd（缺 cwd 给空态、未纳管给另一条空态）；清单为空时不当「未纳管」；记忆只在 GUI 会话内（模块级、不落浏览器存储）；不读写项目文件（INV-2 / INV-5）",
       "constraints": [
         "INV-3",
-        "D38"
+        "D47"
       ],
       "keywords": [
-        "面板记忆",
-        "项目选中",
-        "自动打开",
-        "示意图面板"
+        "会话绑定",
+        "右栏画布",
+        "上次页面",
+        "cwd",
+        "项目记忆"
       ],
-      "updatedIn": "0.44.0",
+      "updatedIn": "0.45.0",
       "exports": [
-        "sketchPanelMemory",
-        "sketchProjectNameOf",
-        "useSketchPanelSelection",
-        "useSketchPanelAutoOpen"
+        "uiCanvasMemory",
+        "uiSessionCwdOf",
+        "uiProjectNameOf",
+        "uiProjectKnownOf",
+        "useUiCanvasProject",
+        "useUiCanvasPageMemory"
       ]
     },
     {
-      "id": "sketches-client-pages",
+      "id": "sketches-constants",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "要改 UI/UX 画布的页面目录 / 上限 / 组件库清单 / 座位身份 / 能力错误码用户提示时",
+      "entry": "src/client/capabilities/sketches/constants.js",
+      "owns": [
+        "src/client/capabilities/sketches/constants.js"
+      ],
+      "exports": [
+        "SKETCHES_CAPABILITY_ID",
+        "UI_API_SUFFIX",
+        "UI_STORE_DIR",
+        "UI_LIMITS",
+        "UI_KIND_PROMPT",
+        "UI_KIND_INSERT",
+        "UI_STATUS_OPEN",
+        "UI_STATUS_DONE",
+        "UI_ANNOTATIONS_FORMAT",
+        "UI_COMPONENT_LIST",
+        "UI_TEXT",
+        "UI_CANVAS_TAB_ID",
+        "UI_CANVAS_TAB_KIND",
+        "UI_CANVAS_TAB_SLOT",
+        "UI_SESSION_ACTION_SLOT",
+        "UI_SESSION_ACTION_ID",
+        "SKETCH_ERROR_HINTS"
+      ],
+      "dependsOn": [],
+      "guard": "单一实现源（INV-1）：目录 / 上限 / 组件库 / 座位身份只在这里定义；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
+      "constraints": [
+        "INV-1",
+        "D42"
+      ],
+      "keywords": [
+        "画布常量",
+        "组件库清单",
+        "旁注 format",
+        "右栏 tab 身份",
+        "错误码提示"
+      ],
+      "updatedIn": "0.45.0"
+    },
+    {
+      "id": "sketches-seats",
       "side": "client",
       "capability": "sketches",
       "kind": "view",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要加 / 改 UI/UX 页面注册、能力元数据、错误码用户提示或接口路径时",
-      "entry": "src/client/capabilities/sketches/pages.js",
+      "whenToUse": "要改 UI/UX 右栏 tab 的类型声明 / body 座位 / 会话头部入口，或问「为什么画布没出现」时",
+      "entry": "src/client/capabilities/sketches/seats.js",
       "owns": [
-        "src/client/capabilities/sketches/constants.js",
-        "src/client/capabilities/sketches/pages.js"
+        "src/client/capabilities/sketches/seats.js"
       ],
       "dependsOn": [
-        "page-registry",
-        "ui-panel-views"
+        "sketches-constants",
+        "ui-canvas-views",
+        "ui-canvas-session"
       ],
-      "guard": "页面 id / canonical 路径 / 上限 / 组件库清单 / 能力错误码提示在 constants.js（INV-1）；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
+      "guard": "两阶段注册的身份必须同值（类型 id = body 座位 key）；sidebarRight / sidebarRightTabs / sessions 三服务齐才注册（半注册会开空白页）；缺服务只 warn 不抛（INV-3）；常量与能力错误码提示在 constants.js（INV-1 / D42）",
       "constraints": [
-        "D38"
+        "D38",
+        "D47",
+        "INV-3"
       ],
       "keywords": [
-        "示意图页面",
-        "能力注册",
-        "二级页"
+        "右栏 tab",
+        "sidebar.right.pane.tab",
+        "座位装配",
+        "会话头部入口",
+        "UI/UX"
       ],
-      "updatedIn": "0.44.0"
+      "updatedIn": "0.45.0",
+      "exports": [
+        "registerUiCanvas",
+        "UiCanvasSeat",
+        "UiCanvasHeaderAction",
+        "uiCanvasSeats",
+        "UI_CANVAS_TAB_ID",
+        "UI_CANVAS_TAB_KIND",
+        "UI_CANVAS_TAB_SLOT",
+        "UI_SESSION_ACTION_SLOT",
+        "UI_SESSION_ACTION_ID",
+        "UI_TEXT",
+        "UI_STORE_DIR",
+        "UI_COMPONENT_LIST",
+        "SKETCH_ERROR_HINTS"
+      ]
     }
   ]
 }

@@ -10,7 +10,8 @@
 
 ## 1. 当前状态与目标
 
-**当前状态**：v1 三项闭环（主页看板 / 创建 / 纳管）与项目工作台、任务看板、UI/UX（界面页面）三个模式级入口均已落地；
+**当前状态**：v1 三项闭环（主页看板 / 创建 / 纳管）与左栏两个模式级入口（项目工作台 / 任务看板）、
+宿主右栏的 UI/UX 画布 tab（D47：伴随视图不占左栏座位）均已落地；
 工程形态是 host / client 双半身、按能力纵切（`kernel` + `capabilities/{projects,tasks,sketches}`，
 见 [structure.md](structure.md)）。**逐版本变化见 [README 版本历史](../README.md#版本历史)，
 需求状态见 [roadmap.md](roadmap.md)（已完成的老需求在 [roadmap-archive.md](roadmap-archive.md)）**——
@@ -177,8 +178,9 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   项目工作台（点卡进工作台、左状态 / 右待办两栏、状态库三态、待办只画任务投影（副标题 + 只出 kind task）、待办块「＋ 新建待办」→
   POST tasks create（backlog / 当前项目 / clientToken）→ 重拉、超出上限提示、技能补齐预填、
   设置页插件事实与只读差异预览、刷新 / 转纳管、plan=null 与读取失败的降级）与缺服务降级，
-  以及 v0.18.0 起左栏「工作台 / 任务」两个入口与任务面板独立（单能力面板隐藏导航、任务面板不带设置占位）、v0.37.0 起第三个入口「UI/UX」（示意图独立面板，R-51）
-  由 `scripts/probe-client.mjs` 断言（含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力与派单调度、
+  以及左栏「工作台 / 任务」两个入口与任务面板独立（单能力面板隐藏导航、任务面板不带设置占位）、
+  v0.45.0 起 UI/UX 改为宿主右栏 tab（类型 / body / 会话头部入口三处身份同值、缺服务不半注册、会话 cwd 绑定项目、
+  窄 / 宽两态渲染）由 `scripts/probe-client.mjs` 断言（含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力与派单调度、
   项目工作台读面（状态库只读解析 / 坏文件降级 / 待办任务投影（backlog 排序与上限 / hidden / 只收 kind task）与缺任务读面降级）由 `scripts/probe-host.mjs` 覆盖；
   client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。
 - **任务看板**：9 条 canonical 任务路由可 curl 跑通；建 / 改 / 移动 / 软删 / 恢复与 `revision` 冲突（409）有稳定错误码；活动审计有上限；

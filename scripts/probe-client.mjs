@@ -156,9 +156,11 @@ console.log('1. 模块契约')
   ok('主面板 key、路由前缀、页面常量取自一处定义')
 }
 
-console.log('2. 座位注册（main + sidebar.panellist）')
+console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
 {
   const registered = []
+  const openedTabs = []
+  const tabTypes = []
   const slots = {
     register(options, component) {
       registered.push({ options, component })
@@ -171,48 +173,99 @@ console.log('2. 座位注册（main + sidebar.panellist）')
       }
     },
   }
-  client.apply({ slots, logger: () => ({ warn() {} }) })
+  // 右栏宿主服务（形状照 ui-sidebar-right / sessions 的真实契约裁剪）：类型注册 + 会话头部开卡。
+  const sidebarRight = {
+    commandTarget: () => ({ sessionId: 's1', paneId: 'p1' }),
+    openTabFromTarget: (kind, target) => openedTabs.push({ kind, target }),
+  }
+  const serviceScope = {
+    slots,
+    sidebarRight,
+    sidebarRightTabs: { register(definition) { tabTypes.push(definition); return () => {} } },
+    sessions: { list: { getSnapshot: () => ({ byId: {} }) } },
+  }
+  client.apply({
+    slots,
+    logger: () => ({ warn() {} }),
+    inject(deps, callback) {
+      callback(serviceScope)
+    },
+  })
 
   const mains = registered.filter((item) => item.options.name === 'main')
   const entries = registered.filter((item) => item.options.name === 'sidebar.panellist')
-  assert.equal(mains.length, 3, '应注册「工作台 + 任务 + UI/UX」三个 main 面板')
-  assert.equal(entries.length, 3, '应注册「工作台 + 任务 + UI/UX」三个左栏入口')
+  assert.equal(mains.length, 2, '应注册「工作台 + 任务」两个 main 面板（UI/UX 已搬进右栏）')
+  assert.equal(entries.length, 2, '应注册「工作台 + 任务」两个左栏入口')
   const mainByKey = new Map(mains.map((item) => [item.options.key, item]))
   const entryById = new Map(entries.map((item) => [item.options.id, item]))
-  for (const key of [internals.PANEL_KEY, internals.TASKS_PANEL_KEY, internals.SKETCHES_PANEL_KEY]) {
+  for (const key of [internals.PANEL_KEY, internals.TASKS_PANEL_KEY]) {
     assert.ok(mainByKey.has(key), '缺少 main 面板：' + key)
     assert.ok(entryById.has(key), '缺少左栏入口：' + key)
     assert.equal(entryById.get(key).options.id, mainByKey.get(key).options.key)
   }
-  ok('三个面板的 main.key 与 sidebar.panellist.id 一一相等（工作台 / 任务 / UI/UX）')
+  assert.equal(entries.some((item) => item.options.id.includes('ux')), false, '左栏不该再有 UI/UX 入口')
+  ok('两块面板的 main.key 与 sidebar.panellist.id 一一相等（工作台 / 任务），左栏不再有 UI/UX')
 
   const workbench = entryById.get(internals.PANEL_KEY)
   const tasksEntry = entryById.get(internals.TASKS_PANEL_KEY)
-  const uxEntry = entryById.get(internals.SKETCHES_PANEL_KEY)
-  assert.equal(typeof workbench.options.order, 'number')
-  assert.equal(typeof tasksEntry.options.order, 'number')
-  assert.equal(typeof uxEntry.options.order, 'number')
-  assert.ok(tasksEntry.options.order > workbench.options.order, '任务入口应排在工作台之后')
-  assert.ok(uxEntry.options.order > tasksEntry.options.order, 'UI/UX 入口应排在任务之后')
   assert.equal(typeof workbench.options.label, 'function')
   assert.equal(typeof tasksEntry.options.label, 'function')
-  assert.equal(typeof uxEntry.options.label, 'function')
   assert.equal(workbench.options.label(), '工作台')
   assert.equal(tasksEntry.options.label(), '任务')
-  assert.equal(uxEntry.options.label(), 'UI/UX')
-  ok('左栏「工作台 / 任务 / UI/UX」三个入口：order 递增、label 是可调用 thunk')
-
+  assert.ok(tasksEntry.options.order > workbench.options.order, '任务入口应排在工作台之后')
   assert.equal(mainByKey.get(internals.PANEL_KEY).component, internals.StudioPanel)
   assert.equal(mainByKey.get(internals.TASKS_PANEL_KEY).component, internals.TasksPanel)
-  assert.equal(mainByKey.get(internals.SKETCHES_PANEL_KEY).component, internals.SketchesPanel)
   assert.equal(workbench.component, internals.PanelIcon)
   assert.equal(tasksEntry.component, internals.TasksPanelIcon)
-  assert.equal(uxEntry.component, internals.SketchesPanelIcon)
-  assert.equal(typeof mainByKey.get(internals.PANEL_KEY).component, 'function')
-  assert.equal(typeof mainByKey.get(internals.TASKS_PANEL_KEY).component, 'function')
-  assert.equal(typeof mainByKey.get(internals.SKETCHES_PANEL_KEY).component, 'function')
-  ok('三个 main 面板分别渲染 StudioPanel / TasksPanel / SketchesPanel，三个入口各用自己的图标')
+  ok('两个 main 面板分别渲染 StudioPanel / TasksPanel，order 递增、label 是可调用 thunk')
 
+  // 右栏画布：两阶段注册（类型 + body）+ 会话头部入口，三处身份必须同值。
+  assert.equal(tabTypes.length, 1, '应注册一个右栏 tab 类型')
+  const type = tabTypes[0]
+  assert.equal(type.id, internals.UI_CANVAS_TAB_ID)
+  assert.equal(type.kind, internals.UI_CANVAS_TAB_KIND)
+  assert.equal(type.multiple, false, '每个 pane 一个画布（页面用下拉切）')
+  assert.equal(type.keepMounted, true, '切 tab / 切会话不能丢未保存提示词')
+  assert.equal(type.title(), 'UI/UX')
+  assert.equal(Array.isArray(type.guide), true)
+  assert.equal(type.guide[0].id, 'open')
+  assert.equal(typeof type.guide[0].description(), 'string')
+  const body = registered.find((item) => item.options.name === internals.UI_CANVAS_TAB_SLOT)
+  assert.ok(body !== undefined, '右栏 tab 必须有 body（否则宿主开出空白页）')
+  assert.equal(body.options.key, internals.UI_CANVAS_TAB_ID, 'body 座位的 key = 类型 id')
+  assert.equal(body.component, internals.UiCanvasSeat)
+  const action = registered.find((item) => item.options.name === internals.UI_SESSION_ACTION_SLOT)
+  assert.ok(action !== undefined, '会话头部应有一键入口')
+  assert.equal(action.options.id, internals.UI_SESSION_ACTION_ID)
+  assert.equal(action.component, internals.UiCanvasHeaderAction)
+  ok('右栏 tab：类型（id/kind/guide/keepMounted）+ body（key=id）+ 会话头部入口三处身份同值')
+
+  // 会话头部按钮：从自身 DOM 位置反推 target 再开卡（不需要额外知道 sessionId）。
+  const actionNodes = flatten(internals.UiCanvasHeaderAction({}))
+  const openButton = actionNodes.find((node) => node.props?.['data-vibe-ui-open'] !== undefined)
+  assert.ok(openButton !== undefined, '头部入口应渲染成按钮')
+  openButton.props.onClick({ currentTarget: { id: 'btn' } })
+  assert.deepEqual(openedTabs, [{ kind: 'vibe-ui', target: { sessionId: 's1', paneId: 'p1' } }])
+  ok('会话头部入口：点按钮 → commandTarget → openTabFromTarget(vibe-ui)')
+
+  // 降级一：宿主没有 sidebarRight / sidebarRightTabs（老宿主）→ 只注册两块面板，不半注册 tab。
+  const legacyRegistered = []
+  const legacyTabs = []
+  const legacySlots = { register: (options, component) => legacyRegistered.push({ options, component }) }
+  client.apply({
+    slots: legacySlots,
+    logger: () => ({ warn() {} }),
+    inject(deps, callback) {
+      callback({ slots: legacySlots, sessions: { list: { getSnapshot: () => ({ byId: {} }) } } })
+    },
+  })
+  assert.equal(legacyTabs.length, 0)
+  assert.equal(legacyRegistered.filter((item) => item.options.name === internals.UI_CANVAS_TAB_SLOT).length, 0)
+  assert.equal(legacyRegistered.filter((item) => item.options.name === internals.UI_SESSION_ACTION_SLOT).length, 0)
+  assert.equal(legacyRegistered.filter((item) => item.options.name === 'main').length, 2, '面板不受影响')
+  ok('缺 sidebarRightTabs：不注册 tab 类型 / body / 头部入口，两块面板照常（降级不致命）')
+
+  // 降级二：没有 slots.inject 时退化为直接 register（只有两块面板各两处）。
   const fallback = []
   client.apply({
     get(name) {
@@ -220,8 +273,8 @@ console.log('2. 座位注册（main + sidebar.panellist）')
       return { register: (options, component) => fallback.push({ options, component }) }
     },
   })
-  assert.equal(fallback.length, 6)
-  ok('没有 slots.inject 时退化为直接 register（三个面板各两处仍注册）')
+  assert.equal(fallback.length, 4)
+  ok('没有 slots.inject 时退化为直接 register（两块面板各两处仍注册）')
 
   const hostile = new Proxy({}, {
     get() {
@@ -3621,8 +3674,9 @@ console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')
   const view = definition.factory(() => harness.runtime)
   const internals = view.__internals
 
-  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'home', 'modules', 'settings', 'sketches', 'tasks', 'workspace'])
-  ok('三个能力把八页注册进 kernel（home / create / adopt / workspace / modules / settings / tasks / sketches）')
+  assert.deepEqual([...internals.pageIds()].sort(), ['adopt', 'create', 'home', 'modules', 'settings', 'tasks', 'workspace'])
+  assert.equal([...internals.pageIds()].includes('sketches'), false, 'UI/UX 搬进右栏 tab 后不再注册页面（R-60）')
+  ok('两个能力把七页注册进 kernel（home / create / adopt / workspace / modules / settings / tasks）；UI/UX 不再占页面')
 
   internals.registerPage({ id: 'probe-page', render: () => 'probe-render' })
   internals.setDefaultPage('probe-page')
@@ -3711,23 +3765,20 @@ console.log('23. 能力导航与任务看板（R-22 / v0.16.0）')
     const runtime = tasksHarness()
     const model = runtime.view.__internals
     const caps = model.listCapabilities()
-    assert.deepEqual(caps.map((cap) => cap.id), ['projects', 'tasks', 'sketches'])
-    assert.deepEqual(caps.map((cap) => cap.label), ['项目', '任务', '示意图'])
+    assert.deepEqual(caps.map((cap) => cap.id), ['projects', 'tasks'])
+    assert.deepEqual(caps.map((cap) => cap.label), ['项目', '任务'])
     assert.equal(caps[0].home, 'home')
     assert.equal(caps[1].home, 'tasks')
-    assert.equal(caps[2].home, 'sketches')
     assert.equal(model.capabilityOfPage('home').id, 'projects')
     assert.equal(model.capabilityOfPage('workspace').id, 'projects')
     assert.equal(model.capabilityOfPage('settings').id, 'projects')
     assert.equal(model.capabilityOfPage('tasks').id, 'tasks')
-    assert.equal(model.capabilityOfPage('sketches').id, 'sketches')
     assert.equal(model.capabilityOfPage('nope'), null)
-    assert.deepEqual(caps.map((cap) => cap.panel), [model.PANEL_KEY, model.TASKS_PANEL_KEY, model.SKETCHES_PANEL_KEY])
+    assert.deepEqual(caps.map((cap) => cap.panel), [model.PANEL_KEY, model.TASKS_PANEL_KEY])
     assert.deepEqual(model.capabilitiesForPanel(model.PANEL_KEY).map((cap) => cap.id), ['projects'])
     assert.deepEqual(model.capabilitiesForPanel(model.TASKS_PANEL_KEY).map((cap) => cap.id), ['tasks'])
-    assert.deepEqual(model.capabilitiesForPanel(model.SKETCHES_PANEL_KEY).map((cap) => cap.id), ['sketches'])
     assert.deepEqual(model.capabilitiesForPanel('nope'), [])
-    ok('能力注册表：项目 / 任务 / 示意图按 order 排序，page → 能力归属 / panel 过滤正确')
+    ok('能力注册表：项目 / 任务按 order 排序，page → 能力归属 / panel 过滤正确（sketches 不再占座位）')
 
     assert.equal(model.registerCapability({ id: 'Bad Id', label: 'x', order: 1, home: 'x', pages: ['x'] }), false)
     assert.equal(model.registerCapability({ id: 'probe-cap', label: '探针', order: 99, home: 'nope', pages: ['probe-page'] }), false)
@@ -5047,45 +5098,55 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   ok('组件库：点击 / 拖动都会带组件 id 与「插入到选中元素（无选中则 body）」')
 
   const actions = []
-  const inspectorNodes = renders(viewInternals.UiInspector({
+  const selectionNodes = renders(viewInternals.UiSelectionEditor({
     ui: {
       selection: 'btn-new',
       selectedRow: { tag: 'button', className: '', vsId: 'btn-new' },
       promptOfSelection: '旧提示词',
+      save() {},
+      setPrompt: (text) => actions.push(['setPrompt', text]),
+    },
+  }))
+  selectionNodes.find((node) => node.props?.['data-vibe-ui-prompt'] !== undefined).props.onInput({ target: { value: '新提示词' } })
+  assert.deepEqual(actions, [['setPrompt', '新提示词']])
+  const noSelection = renders(viewInternals.UiSelectionEditor({
+    ui: { selection: '', selectedRow: null, promptOfSelection: '', save() {}, setPrompt() {} },
+  }))
+  assert.ok(noSelection.some((node) => node.props?.['data-vibe-ui-no-selection'] !== undefined), '没选中元素时给引导提示')
+  ok('选中元素编辑器：提示词输入就地回写；未选中给引导')
+
+  const annotationActions = []
+  const annotationNodes = renders(viewInternals.UiAnnotationList({
+    ui: {
       items: [
         { id: 'a-1', kind: 'prompt', target: 'btn-new', prompt: '旧提示词', status: 'open', createdAt: '' },
         { id: 'a-2', kind: 'insert', parent: 'bar', index: 2, component: 'card', prompt: '卡片', status: 'open', createdAt: '' },
       ],
       dangling: [{ id: 'a-2' }],
-      setPrompt: (text) => actions.push(['setPrompt', text]),
-      setItemPrompt: (id, text) => actions.push(['setItemPrompt', id, text]),
-      markDone: (id) => actions.push(['markDone', id]),
-      reopenItem: (id) => actions.push(['reopenItem', id]),
-      removeItem: (id) => actions.push(['removeItem', id]),
-      selectElement: (id) => actions.push(['selectElement', id]),
+      selectElement: (id) => annotationActions.push(['selectElement', id]),
+      setItemPrompt: (id, text) => annotationActions.push(['setItemPrompt', id, text]),
+      markDone: (id) => annotationActions.push(['markDone', id]),
+      reopenItem: (id) => annotationActions.push(['reopenItem', id]),
+      removeItem: (id) => annotationActions.push(['removeItem', id]),
     },
   }))
-  inspectorNodes.find((node) => node.props?.['data-vibe-ui-prompt'] !== undefined).props.onInput({ target: { value: '新提示词' } })
-  inspectorNodes.find((node) => node.props?.['data-vibe-ui-annotation-prompt'] === 'a-2').props.onInput({ target: { value: '卡片（改）' } })
-  inspectorNodes.find((node) => node.props?.['data-vibe-ui-annotation-done'] === 'a-1').props.onClick()
-  inspectorNodes.find((node) => node.props?.['data-vibe-ui-annotation-remove'] === 'a-2').props.onClick()
-  assert.deepEqual(actions, [
-    ['setPrompt', '新提示词'],
+  annotationNodes.find((node) => node.props?.['data-vibe-ui-annotation-prompt'] === 'a-2').props.onInput({ target: { value: '卡片（改）' } })
+  annotationNodes.find((node) => node.props?.['data-vibe-ui-annotation-done'] === 'a-1').props.onClick()
+  annotationNodes.find((node) => node.props?.['data-vibe-ui-annotation-remove'] === 'a-2').props.onClick()
+  annotationNodes.find((node) => node.props?.['data-vibe-ui-annotation-select'] === 'a-1').props.onClick()
+  assert.deepEqual(annotationActions, [
     ['setItemPrompt', 'a-2', '卡片（改）'],
     ['markDone', 'a-1'],
     ['removeItem', 'a-2'],
+    ['selectElement', 'btn-new'],
   ])
-  assert.equal(attrOf(inspectorNodes, 'data-vibe-ui-annotation', 'a-2').props['data-dangling'], 'true', '悬空标注要标出来')
-  const noSelection = renders(viewInternals.UiInspector({
-    ui: {
-      selection: '', selectedRow: null, promptOfSelection: '', items: [], dangling: [],
-      setPrompt() {}, setItemPrompt() {}, markDone() {}, reopenItem() {}, removeItem() {}, selectElement() {},
-    },
-  }))
-  assert.ok(noSelection.some((node) => node.props?.['data-vibe-ui-no-selection'] !== undefined), '没选中元素时给引导提示')
-  ok('检查器：提示词输入 / 占位提示词编辑 / 标记完成 / 删除 / 悬空标记 / 未选中引导')
+  assert.equal(attrOf(annotationNodes, 'data-vibe-ui-annotation', 'a-2').props['data-dangling'], 'true', '悬空标注要标出来')
+  assert.ok(renders(viewInternals.UiAnnotationList({ ui: { items: [], dangling: [] } }))
+    .some((node) => node.props?.['data-vibe-ui-no-annotations'] !== undefined), '没有标注时给空态')
+  ok('标注列表：改占位提示词 / 标记完成 / 删除 / 选中元素 / 悬空标记 / 空态')
 
-  // 27.9 面板两态（清单 ↔ 单页）：直接喂假 ui（不跑 hooks）。
+  // 27.9 画布两态（清单 ↔ 页）：直接喂假 ui / canvas（不跑 hooks）。
+  const canvasMeta = { projectPath: '/tmp/p', managed: true, projects: [{ path: '/tmp/p', displayName: '演示项目' }], projectName: '演示项目' }
   const listUi = {
     pageId: '',
     list: { status: 'ready', pages: [{ id: 'demo', title: '演示页', updatedAt: '', invalid: false, annotations: { count: 2, open: 1, digest: 'd' } }] },
@@ -5093,96 +5154,24 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     reloadList: () => actions.push(['reloadList']),
     projectPath: '/tmp/p',
   }
-  const listNodes = renders(viewInternals.UiPanel({ ui: listUi, projectPath: '/tmp/p', projects: [{ path: '/tmp/p', displayName: '演示项目' }] }))
-  assert.equal(attrOf(listNodes, 'data-vibe-ui-panel', '').props['data-vibe-ui-view'], 'list')
-  assert.ok(listNodes.some((node) => node.props?.['data-vibe-ui-page'] === 'demo'), '清单要画页面卡片')
+  const listNodes = renders(viewInternals.UiCanvasList({ ui: listUi, canvas: canvasMeta }))
+  assert.ok(listNodes.some((node) => node.props?.['data-vibe-ui-page'] === 'demo'), '清单态要画页面卡片')
   listNodes.find((node) => node.props?.['data-vibe-ui-page'] === 'demo').props.onClick()
   assert.deepEqual(actions[actions.length - 1], ['openPage', 'demo'])
-  const noPagesUi = { pageId: '', list: { status: 'ready', pages: [] }, openPage() {}, reloadList() {}, projectPath: '/tmp/p' }
-  const noPagesNodes = renders(viewInternals.UiPanel({ ui: noPagesUi, projectPath: '/tmp/p', projects: [] }))
-  assert.ok(noPagesNodes.some((node) => node.props?.['data-vibe-ui-empty'] === 'no-pages'), '没有页面时给空态与新建指令')
-  const noProjectNodes = renders(viewInternals.UiPanel({ ui: { pageId: '', list: { status: 'ready', pages: [] } }, projectPath: '', projects: [] }))
-  assert.ok(noProjectNodes.some((node) => node.props?.['data-vibe-ui-empty'] === 'no-project'), '没有项目时给引导')
+  assert.ok(renders(viewInternals.UiCanvasList({ ui: { list: { status: 'ready', pages: [] }, reloadList() {} }, canvas: { projectPath: '/tmp/p', managed: true } }))
+    .some((node) => node.props?.['data-vibe-ui-empty'] === 'no-pages'), '没有页面时给空态与新建指令')
+  assert.ok(renders(viewInternals.UiCanvasList({ ui: { list: { status: 'ready', pages: [] } }, canvas: { projectPath: '', managed: true } }))
+    .some((node) => node.props?.['data-vibe-ui-empty'] === 'no-project'), '会话没有 cwd 时给引导')
+  assert.ok(renders(viewInternals.UiCanvasList({ ui: { list: { status: 'ready', pages: [] } }, canvas: { projectPath: '/tmp/other', managed: false } }))
+    .some((node) => node.props?.['data-vibe-ui-empty'] === 'unmanaged'), '目录未纳管时给引导')
+  ok('清单态：页面卡片 / 无页面空态 / 无 cwd 空态 / 未纳管空态（三种空态文案不同）')
 
-  const pageActions = []
-  const pageUi = {
-    pageId: 'demo',
-    list: { status: 'ready', pages: [{ id: 'demo', title: '演示页' }] },
-    pageIdOfPage: 'demo',
-    pageTitle: '演示页',
-    item: {
-      status: 'ready',
-      page: { id: 'demo', title: '演示页', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null },
-      annotations: emptyDoc,
-      annotationsDigest: '',
-      annotationsUpdatedAt: '',
-      annotationsError: null,
-    },
-    html: goodHtml,
-    items: [{ id: 'a-1', kind: 'prompt', target: 'btn-new', prompt: '主按钮', status: 'open', createdAt: '' }],
-    counts: { count: 1, open: 1 },
-    dirty: true,
-    saving: false,
-    selection: '',
-    selectedRow: null,
-    selectedAnnotation: null,
-    promptOfSelection: '',
-    tree: { rows: [], ids: [] },
-    problems: [],
-    dangling: [],
-    message: null,
-    pending: null,
-    diff: null,
-    closePage: () => pageActions.push(['closePage']),
-    reloadList() {},
-    reloadPage: () => pageActions.push(['reloadPage']),
-    selectElement: () => pageActions.push(['selectElement']),
-    onTreeBuilt() {},
-    setPrompt() {},
-    setItemPrompt() {},
-    insertComponent: (component, position) => pageActions.push(['insertComponent', component, position]),
-    markDone() {},
-    reopenItem() {},
-    removeItem() {},
-    clearMessage() {},
-    save: () => pageActions.push(['save']),
-    checkUpdates: () => pageActions.push(['checkUpdates']),
-    applyPending() {},
-    dismissDiff() {},
-  }
-  const pageNodes = renders(viewInternals.UiPanel({ ui: pageUi, projectPath: '/tmp/p', projects: [] }))
-  assert.equal(attrOf(pageNodes, 'data-vibe-ui-panel', '').props['data-vibe-ui-view'], 'page')
-  assert.ok(attrOf(pageNodes, 'data-vibe-ui-work', '') !== undefined, '单页要有三栏工作区')
-  assert.ok(pageNodes.some((node) => node.props?.['data-vibe-ui-no-preview'] !== undefined), '探针环境没有 DOM：预览降级提示而不是崩溃')
-  const saveButton = attrOf(pageNodes, 'data-vibe-ui-save', '')
-  assert.equal(saveButton.props.disabled, false, '有未保存改动时保存按钮可点')
-  saveButton.props.onClick()
-  attrOf(pageNodes, 'data-vibe-ui-check', '').props.onClick()
-  attrOf(pageNodes, 'data-vibe-ui-reload', '').props.onClick()
-  attrOf(pageNodes, 'data-vibe-ui-back', '').props.onClick()
-  assert.deepEqual(pageActions, [['save'], ['checkUpdates'], ['reloadPage'], ['closePage']])
-  const cleanUi = { ...pageUi, dirty: false }
-  const cleanNodes = renders(viewInternals.UiPanel({ ui: cleanUi, projectPath: '/tmp/p', projects: [] }))
-  assert.equal(attrOf(cleanNodes, 'data-vibe-ui-save', '').props.disabled, true, '没有改动时保存按钮禁用')
-  ok('面板两态：清单卡片 / 空态 / 单页三栏 / 无 DOM 预览降级 / 保存与检查更新按钮接线')
-
-  // 27.10 面板装配（hooks）：默认最近项目 / 读清单 / 点卡片打开页面 / 记住上次页面。
+  // 27.10 画布装配（hooks）：会话 cwd → 项目 / 读清单 / 点卡片进页 / 记住上次页面。
   {
-    const originalFetch = globalThis.fetch
     const urls = []
     const viewDoc = { page: { id: 'view-page', title: '视图页', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null }, annotations: null, annotationsDigest: '', annotationsUpdatedAt: '', annotationsError: null }
-    globalThis.fetch = async (url) => {
+    const fetchImpl = async (url) => {
       urls.push(url)
-      if (url === '/dsh-vibe-studio/projects') {
-        return { json: async () => ({ ok: true, value: {
-          parent: '/tmp/vibe-projects',
-          projects: [
-            { id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示项目', state: 'ready' },
-            { id: 'other', path: '/tmp/vibe-projects/other', dirName: 'other', displayName: '另一个项目', state: 'ready', recent: true },
-          ],
-          candidates: [], templates: [], skills: [], warnings: [],
-        } }) }
-      }
       if (url.startsWith('/dsh-vibe-studio/sketches/item')) {
         return { json: async () => ({ ok: true, value: viewDoc }) }
       }
@@ -5191,29 +5180,48 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       }
       throw new Error('未预期的请求：' + url)
     }
+    const fetchProjects = async () => ({ projects: [{ id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示项目', state: 'ready' }] })
+    const sessionsFor = (cwd) => ({ list: { getSnapshot: () => ({ byId: { s1: cwd === '' ? { id: 's1' } : { id: 's1', cwd } } }) } })
     const harness = createRuntime()
     const view = definition.factory(() => harness.runtime)
     const h2 = harness.runtime.createElement
     const internals2 = view.__internals
-    const renderFn = () => harness.render(h2(internals2.SketchesPanel))
-    const paint = async () => flatten(await settle(harness, renderFn))
+    const renderCanvas = (sessions) => harness.render(h2(internals2.UiCanvas, {
+      sessionId: 's1', sessions, fetchProjects, fetchImpl,
+    }))
+    const paint = async (sessions) => flatten(await settle(harness, () => renderCanvas(sessions)))
 
-    internals2.sketchPanelMemory.projectPath = '/tmp/vibe-projects/gone'
-    let nodes = await paint()
-    assert.equal(internals2.sketchPanelMemory.projectPath, '/tmp/vibe-projects/other', '记住的项目失效时回落到最近项目（recent 优先）')
-    const panelNode = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-panel'] !== undefined)
-    assert.ok(panelNode !== undefined, '第三对座位的主面板渲染 UI/UX 页壳')
+    internals2.uiCanvasMemory.lastPage['/tmp/vibe-projects/demo'] = ''
+    let nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    const projectSelect = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-project-select'] !== undefined)
+    assert.ok(projectSelect !== undefined, '顶栏应有项目选择（默认 = 会话 cwd）')
+    assert.equal(projectSelect.props.value, '/tmp/vibe-projects/demo', '项目默认跟随当前会话 cwd')
     const pageCard = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-page'] === 'view-page')
-    assert.ok(pageCard !== undefined, '默认项目要读到页面清单')
+    assert.ok(pageCard !== undefined, '要读到页面清单')
 
     pageCard.props.onClick()
-    nodes = await paint()
-    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-view'] === 'page'), '点卡片进入单页')
-    assert.equal(internals2.sketchPanelMemory.lastPage['/tmp/vibe-projects/other'], 'view-page', '记住上次打开的页面')
+    nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    const canvasNode = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-canvas'] !== undefined)
+    assert.equal(canvasNode.props['data-vibe-ui-view'], 'page', '点卡片进入画布页态')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-stage'] !== undefined), '页态要有上预览 + 下方分区')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-segments'] !== undefined), '窄栏分段控件（元素 / 标注 / 组件）')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-no-preview'] !== undefined), '探针环境没有 DOM：预览降级提示而不是崩溃')
+    assert.equal(internals2.uiCanvasMemory.lastPage['/tmp/vibe-projects/demo'], 'view-page', '记住上次打开的页面')
     assert.ok(urls.some((url) => url.startsWith('/dsh-vibe-studio/sketches/item')), '打开页面要读单页')
 
-    globalThis.fetch = originalFetch
-    ok('面板装配：默认最近项目 / 读页面清单 / 点卡片打开 / 记住上次页面（R-51 行为保持）')
+    // 段切换（窄栏：元素 ↔ 标注）落成 data-segment，纯 CSS 据此显隐。
+    const segAnnotations = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-segment'] === 'annotations')
+    segAnnotations.props.onClick()
+    nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    const afterSegment = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-canvas'] !== undefined)
+    assert.equal(afterSegment.props['data-segment'], 'annotations')
+
+    // 会话没有 cwd → 空态，不炸；未纳管目录 → 另一条空态文案。
+    nodes = await paint(sessionsFor(''))
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-empty'] === 'no-project'))
+    nodes = await paint(sessionsFor('/tmp/not-managed'))
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-empty'] === 'unmanaged'))
+    ok('画布装配：会话 cwd → 项目 / 读清单 / 点卡片进页 / 记住上次页面 / 段切换 / 无 cwd 与未纳管空态')
   }
 }
 

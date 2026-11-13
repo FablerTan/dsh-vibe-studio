@@ -9,7 +9,7 @@
 > （已完成的老需求在 [docs/roadmap-archive.md](./docs/roadmap-archive.md)，不必读）；硬约束见
 > [docs/mainline.md](./docs/mainline.md)，已拍板决策按编号查 [docs/decisions.md](./docs/decisions.md)。
 > 一句话现状：host（projects / tasks / sketches 三个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行
-> （内容冲突需显式授权覆盖） / git / hook 引擎、`Config`）与 client（左栏「工作台」「任务」「UI/UX」三个入口、
+> （内容冲突需显式授权覆盖） / git / hook 引擎、`Config`）与 client（左栏「工作台」「任务」两个入口、宿主右栏「UI/UX」tab、
 > 「插件」页配置卡片、按项目 MCP 分配）两半身均已落地，分别由 `scripts/probe-host.mjs` /
 > `scripts/probe-client.mjs` 覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
 > 项目技能 [`.agents/skills/`](./.agents/skills/vibe-studio-plan/SKILL.md)：开发循环四件套（计划 / 复用 / 收尾 / 文档归属，
@@ -25,12 +25,12 @@
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config`（`projectParent` / `autoDispatch` / `maxRunningSessions`） | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter；teardown 逐个 `capability.dispose?.()` |
-| `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件）+ `capabilities/{projects,tasks,sketches}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`；`sketches` 的 view = `ui-panel` / `ui-preview` / `ui-tree` / `ui-inspector` / `ui-palette` / `theme`）+ `app.js` 组合根（三块座位注册 · 面板外壳 · 能力过滤 · 渲染分派 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
+| `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件）+ `capabilities/{projects,tasks,sketches}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`；`sketches` 无 `pages`、走 `seats`（右栏 tab，D47）；view = `ui-canvas` / `ui-preview` / `ui-tree` / `ui-inspector` / `ui-palette` / `theme`）+ `app.js` 组合根（两块座位注册 · 面板外壳 · 能力过滤 · 渲染分派 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
 | `src/host/` | host 半身，按能力纵切：`kernel/`（能力注册表 · operations 注册表 · 路由挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` / `domainPathOf`）· config · paths · http（信封 / 通用错误码 + 能力自述码表）· errors · session 会话桥）+ `capabilities/{projects,tasks,sketches}/`（描述符 `index.js`（canonical 路由 + 旧 alias + 错误码表）· `controller/`（handlers · operations · 各能力专属）· `model/`） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配；`sketches` 与 client 共享的唯一事实是信封常量 `ANNOTATIONS_FORMAT`，**必须两侧同值**（漂移 = 保存全 400，client 探针有同值断言） |
 | `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（含 `project-*` ×4 与开发循环四件套 `vibe-studio-*`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**改内容资产技能要同步 `.agents/skills/` 的副本——闸门逐字节比对** |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 零依赖拼装；**不手写**，产物随源码提交 |
 | `vibe-studio.json` | 项目锚点（本仓**自己**也被插件管理，作演示项目） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |
-| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（功能台账）+ `mcp.json`（MCP 分配）+ `sketch/<kebab>.html`（页面真源）+ `sketch/<kebab>.annotations.json`（旁注） | **可写两处**：`mcp.json`（用户在设置页点保存，D39）与 `sketch/*.annotations.json`（用户在 UI/UX 面板点保存，D46 / INV-5 例外；`.html` 永不写）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由 `build-modules.mjs --emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |
+| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（功能台账）+ `mcp.json`（MCP 分配）+ `sketch/<kebab>.html`（页面真源）+ `sketch/<kebab>.annotations.json`（旁注） | **可写两处**：`mcp.json`（用户在设置页点保存，D39）与 `sketch/*.annotations.json`（用户在 UI/UX 画布点保存，D46 / INV-5 例外；`.html` 永不写）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由 `build-modules.mjs --emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [docs/README.md](./docs/README.md)；新增文档必须在索引登记；**活文档与历史快照分开**（见下三行） |
 | `docs/mainline.md` | **主线与硬约束（活文档）**：状态 / 目标 / INV / 推进顺序 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由；**§4 只指向决策表** |
 | `docs/decisions.md` · `docs/changelog.md` | **只追加档案**：决策登记 `D1…`（一条一行）/ 完整版本历史（README 只留最近十条） | 按编号 `grep` 一行，**别整份读**；只追加、不改旧行；不设体量预算 |

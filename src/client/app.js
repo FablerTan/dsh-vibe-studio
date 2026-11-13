@@ -1,8 +1,9 @@
 /**
  * dsh-vibe-studio — client 组合根（装配层）
  *
- * 只做四件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目工作台 ↔ 任务看板 ↔ 示意图清单 / 编辑器）、
- * 壳内能力导航（v0.16.0，来自 kernel 能力注册表）、座位注册（v0.37.0 起工作台 / 任务 / UI/UX 三块面板）、契约导出；
+ * 只做四件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目工作台 ↔ 任务看板）、
+ * 壳内能力导航（v0.16.0，来自 kernel 能力注册表）、座位注册（v0.45.0 起只有工作台 / 任务两块面板；
+ * UI/UX 搬进宿主右栏 tab，见 capabilities/sketches/seats.js）、契约导出；
  * 另外给面板套一层外壳（`.vibe-shell`），在**面板内容区左下角**挂「设置」占位按钮（v0.14.0）。
  * 业务逻辑在 model/（纯函数）、viewmodel/（hooks）、view/（组件），本文件不写业务规则
  * （structure.md §3「组合根」一行）。
@@ -270,33 +271,6 @@ function TasksPanel() {
   return h(PanelShell, { settings: false }, renderPage(PAGE_TASKS, pageProps))
 }
 
-/**
- * 示意图面板（v0.37.0 / R-51；v0.39.0 / R-54 把面板级项目记忆与自动打开下沉到能力 ViewModel）：
- * 第三对座位的 main 面板，壳内只有「清单 ↔ 编辑器」两态。
- *
- * 只做接线：项目清单复用 `useDashboard()`（只读 GET /projects，能力之间零 import），
- * 项目选中 / 记忆复用 sketches 能力的 `useSketchPanelSelection`，页面 / 旁注会话复用 `useUiPanel`；
- * 真正的读写仍由 sketches 能力的 ViewModel / HTTP 承担。
- */
-function SketchesPanel() {
-  const dashboard = useDashboard()
-  const data = dashboard.state.data
-  const projects = data === null || data.projects === undefined ? [] : data.projects
-  const panel = useSketchPanelSelection(projects)
-  const sketchesUi = useUiPanel({ projectPath: panel.projectPath })
-  useSketchPanelAutoOpen(panel.projectPath, sketchesUi)
-
-  const pageProps = {
-    sketchesUi,
-    sketchesProjectName: sketchProjectNameOf(projects, panel.projectPath),
-    projectPath: panel.projectPath,
-    projects,
-    onSelectProject: panel.selectProject,
-    onRefreshProjects: dashboard.reload,
-  }
-  return h(PanelShell, { settings: false }, renderPage(PAGE_SKETCHES, pageProps))
-}
-
 function warnOf(ctx, ...parts) {
   try {
     const logger = typeof ctx?.logger === 'function' ? ctx.logger('dsh-vibe-studio') : undefined
@@ -435,7 +409,7 @@ function registerSeat(slots, seat) {
 }
 
 /**
- * 注册三个面板（v0.18.0 / R-27 起工作台 / 任务；v0.37.0 / R-51 起加「UI/UX」）：
+ * 注册两个面板（v0.18.0 / R-27 起工作台 + 任务；UI/UX 自 v0.45.0 / R-60 起搬进右栏 tab）：
  * 逐对降级——某个面板注册失败只 warn，不影响其他面板（INV-3：永不 crash boot）。
  * 设置占位在面板外壳里，不占左栏座位。
  */
@@ -443,7 +417,6 @@ function registerPanel(slots, ctx) {
   const seats = [
     { key: PANEL_KEY, order: PANEL_ORDER, label: panelLabel, component: StudioPanel, icon: PanelIcon },
     { key: TASKS_PANEL_KEY, order: TASKS_PANEL_ORDER, label: tasksPanelLabel, component: TasksPanel, icon: TasksPanelIcon },
-    { key: SKETCHES_PANEL_KEY, order: SKETCHES_PANEL_ORDER, label: sketchesPanelLabel, component: SketchesPanel, icon: SketchesPanelIcon },
   ]
   for (const seat of seats) {
     try {
@@ -471,6 +444,13 @@ const exportsObject = {
       } catch (error) {
         warnOf(ctx, '注册工作台失败（降级，不致命）:', error)
       }
+      // v0.45.0（R-60）：UI/UX 画布进宿主右栏 tab（类型 + body + 会话头部入口）。
+      // 项目读面由组合根跨能力接线（能力之间零 import，同 D30 的 readTasks 口径）；失败只降级。
+      try {
+        registerUiCanvas(ctx, { fetchProjects })
+      } catch (error) {
+        warnOf(ctx, '注册右栏画布失败（降级，不致命）:', error)
+      }
       registerConfigCard(ctx, slots)
     } catch (error) {
       warnOf(ctx, '工作台装配失败（降级，不致命）:', error)
@@ -486,7 +466,11 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     StudioFrame,
     StudioPanel,
     TasksPanel,
-    SketchesPanel,
+    registerUiCanvas,
+    UiCanvas,
+    UiCanvasSeat,
+    UiCanvasHeaderAction,
+    uiCanvasSeats,
     uiServices,
     bindUiWorkspace,
     openSessionNow,

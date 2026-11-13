@@ -44,19 +44,10 @@ function tasksPanelLabel() {
 }
 
 /**
- * 示意图面板 key = 第三个左栏入口 id（v0.37.0 / R-51 / 提案 0046）。
- * 界面示意图由工作台二级页升为**模式级**（D38：有自己的数据与工作流），独立占一个入口；
- * 与 `main` 面板 key 同名，与前两个入口并列注册，互不替换。
+ * v0.45.0（R-60 / 提案 0056）起 UI/UX 不再占左栏座位：界面搬进宿主**右栏 tab**
+ * （与当前会话同屏），座位身份在 `capabilities/sketches/constants.js`（`UI_CANVAS_TAB_*`）。
+ * 这里只剩两个模式级左栏入口：工作台 / 任务。
  */
-const SKETCHES_PANEL_KEY = 'vibe-studio-ux'
-
-/** 左栏「UI/UX」入口排序（排在任务之后）。 */
-const SKETCHES_PANEL_ORDER = 32
-
-/** 左栏「UI/UX」入口显示名（界面示意图 / 画布工作台）。 */
-function sketchesPanelLabel() {
-  return 'UI/UX'
-}
 
 /** 相对路由基址的地址（旧插件级 URL 也用这个拼，但新代码一律走 capabilityUrl）。 */
 function apiUrl(path) {

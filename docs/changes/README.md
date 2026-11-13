@@ -20,9 +20,8 @@
 
 ## 当前档位
 
-- 当前版本 **v0.44.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）、
-  [0056](0056-rightbar-ui-canvas.md)（`draft`，路径 A / 布局 L1 已选，设计稿对齐中）。
+- 当前版本 **v0.45.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -88,7 +87,7 @@
 | [0053](0053-sketches-view-split.md) | `sketches` 的 View 按职责拆分（结构迁移批次 3，`R-57`） | **done**（v0.42.0） |
 | [0054](0054-dsh-template-docs-and-check.md) | 新建 dsh 插件项目：文档骨架 + 真闸门（`R-58`） | **done**（v0.42.2） |
 | [0055](0055-html-ui-canvas.md) | 界面示意图反转：HTML 真源 + 元素树标注（`R-59`） | **done**（v0.44.0） |
-| [0056](0056-rightbar-ui-canvas.md) | UI/UX 工具迁入右栏 tab：与会话同屏的伴随画布（`R-60`） | **draft**（等设计稿对齐） |
+| [0056](0056-rightbar-ui-canvas.md) | UI/UX 工具迁入右栏 tab：与会话同屏的伴随画布（`R-60`） | **done**（v0.45.0） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

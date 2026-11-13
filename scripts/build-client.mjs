@@ -74,20 +74,20 @@ export const SOURCES = [
   'capabilities/tasks/view/task-detail.js',
   'capabilities/tasks/view/task-board-panel.js',
   'capabilities/tasks/pages.js',
-  // sketches 能力（R-59 / v0.44.0）：常量 → 规范 / 旁注 / 树 → 行级差异 → HTTP
-  // → ViewModel（项目记忆 + 页面会话）→ View（theme 先于组件）→ 页面注册
+  // sketches 能力（R-60 / v0.45.0）：常量 → 规范 / 旁注 / 树 → 行级差异 → HTTP
+  // → ViewModel（会话绑定 + 页面会话）→ View（theme 先于组件）→ 右栏座位装配
   'capabilities/sketches/constants.js',
   'capabilities/sketches/model/ui-html.js',
   'capabilities/sketches/model/text-diff.js',
   'capabilities/sketches/model/ui-api.js',
-  'capabilities/sketches/viewmodel/use-sketch-panel.js',
+  'capabilities/sketches/viewmodel/use-ui-canvas.js',
   'capabilities/sketches/viewmodel/use-ui-panel.js',
   'capabilities/sketches/view/theme.js',
   'capabilities/sketches/view/ui-preview.js',
   'capabilities/sketches/view/ui-tree.js',
   'capabilities/sketches/view/ui-inspector.js',
-  'capabilities/sketches/view/ui-panel.js',
-  'capabilities/sketches/pages.js',
+  'capabilities/sketches/view/ui-canvas.js',
+  'capabilities/sketches/seats.js',
   // 探针契约面（测试面，非运行行为）→ 组合根：座位注册 + 面板外壳（能力导航 + 页面渲染交给注册表）
   'app-probe.js',
   'app.js',

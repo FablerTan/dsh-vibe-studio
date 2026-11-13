@@ -7,6 +7,13 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.45.0**（2026-11-13）：**UI/UX 搬进宿主右栏 tab：与会话同屏的伴随画布（`R-60` / [提案 0056](changes/0056-rightbar-ui-canvas.md)）**——第三对左栏座位退役，host 零改动。
+  ①座位：两阶段注册（`sidebarRightTabs.register({ id: dsh-vibe-studio-ui, kind: vibe-ui, keepMounted })` + `sidebar.right.pane.tab` 以类型 id 为 key 的 body），会话头部动作条加一键入口；缺 `sidebarRight` / `sidebarRightTabs` / `sessions` 任一服务就整套不注册（不半注册、不抛）。
+  ②绑定：项目默认跟随当前会话 `cwd`（会话没有 cwd → 空态；目录未纳管 → 另一种空态），顶栏可手选被纳管项目；每个项目记住上次打开的页面。
+  ③布局：容器查询按**画布自身宽度**切换——`< 560px` 单列（预览 → 分段「元素 / 标注 / 组件」→ 选中元素卡），`>= 560px` 上预览通栏 + 下两列（左元素树｜右选中元素卡 + 分段内容）；**不看 `fullscreen`**（宿主那个标志只看视口 <768）。
+  ④数据面零改动：仍是三条 host 路由 + `ui-html/v1` / 旁注 + 两个 baseDigest；保存只写 `.annotations.json`（D46 不变）；client 能力描述符随之退场（不再占页面 / 座位）。
+  ⑤装配面变了：**需要用户重启该 profile 的 GUI**（client 产物变化）。
+
 - **v0.44.0**（2026-11-13）：**界面示意图反转：HTML 真源 + 元素树标注（`R-59` / [提案 0055](changes/0055-html-ui-canvas.md)）**——`sketches` 数据形态整体替换，旧 `ui-sketch/v3` JSON 不读不删。
   ①真源 = `.vibe-studio/sketch/<kebab>.html`（`ui-html/v1`：单文件 / 内联样式 / `data-vs-id` / 不执行脚本）；插件只读，用只读 iframe（`sandbox="allow-same-origin"` + 最严 CSP）直出真实渲染，并把 `contentDocument` 投影成元素树。
   ②写面收窄：用户点保存只写 `<kebab>.annotations.json`（`ui-html-annotations/v1`：提示词 / 占位 / 状态），两个 baseDigest 分别挡页面与旁注并发修改；页面 HTML 永不写。
@@ -37,6 +44,19 @@
   ③仓库文档退役 openspec 表述（`AGENTS.md` / `docs/structure.md` / `docs/roadmap.md` 非目标 / `docs/product-vision.md` / README 未落地清单）。
   ④闸门：host 探针加 2 条内容断言（**157 → 159**），锁住「AGENTS 不出现 openspec，且写明锚点 / 技能落点 / 数据目录」与「Obsidian 模板无 `--copy-skills` / 软链接安装 / plugin-scaffold 残留」；client 探针 221 不变。
   ⑤模板变化只对**新建**项目生效，已建项目需在纳管子页显式覆盖；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
+- **v0.37.0**（2026-11-11）：**界面示意图独立左栏入口「UI/UX」+ 面板级文件选中器（`R-51` / [提案 0046](changes/0046-sketch-panel-seat.md)）**。
+  用户要求「UI/UX 工作台的入口改成独立的 dsh 左栏入口」，并批注顶栏选中器「点开下拉能直接换其他草图，不必退回清单页再进一次」。
+  ①**第三对座位**：`kernel/constants.js` 加 `SKETCHES_PANEL_KEY = 'vibe-studio-ux'` / order 32 / label「UI/UX」，`kernel/ui.js` 加画框图标；
+  `sketches` 能力 `panel` 改指新 key（D38 由功能级升模式级），工作台项目工作台里的「界面示意图 · N 份」按钮移除（面板之间无跳转服务，留着是死入口）。
+  ②**面板装配** `app.js` 新增 `SketchesPanel`：模块级内存记「当前项目 + 上次草图」（GUI 会话内有效，刷新页面回默认），
+  首次落到最近项目 / 清单第一个，清单 ready 后自动打开上次那份。
+  ③**两级选中器**：顶栏与清单页头共用 `sketchSwitcherVNode`——下拉上半「项目」、下半「本项目 · 示意图」+ 新建 / 回清单，
+  **打开即 `reloadList()`**（AI 刚写的文件立刻可见）。
+  ④**未保存保护**：`requestSwitch` / `pendingSwitch` + 就地确认块（取消 / 仍然切换）；`use-sketch-editor` 加未保存草稿内存缓存
+  （按项目 + 草图 id，卸载时暂存、打开时恢复并标脏，撤销栈重置；保存 / 明确放弃即清掉）；换项目时清上一项目的会话。
+  ⑤契约 / host 路由 / 存储零改动；client 探针补座位三对、能力 panel、面板装配（默认最近项目 / 记住上次草图 / 打开下拉重读清单 / 下拉换项目）、
+  切换确认与草稿恢复、工作台无旧入口；`pnpm check` 全绿；**实机需重启该 profile 的 GUI**（client 产物变化）。
+
 - **v0.36.1**（2026-11-11）：**修掉示意图里那条横向滚动条（`R-50` 补丁）**。v0.36.0 的缩放生效后（尺寸比例已经正常）
   滚动条还在，复盘发现它从来不是「窗口被压扁」：横向滚动只可能出现在画面内容层与画布两处，而按设计宽度排版内容本来排得下，
   多出来的是**装饰层**——元素角标 `position: absolute; left: 0; white-space: nowrap` 挂在元素左上角向右展开，
