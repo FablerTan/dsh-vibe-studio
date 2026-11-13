@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>讨论原型 · 画布按页面比例自适应摆放（提案 0058 备选）</title>
+<style>
+  /* ===================================================================
+   * 讨论用一次性原型（不参与构建、不随插件分发）。目的只有一个：
+   * 让你在真浏览器里拖着右栏宽度，看「竖状 UI / 横状 UI」三种摆放长什么样，
+   * 并当场调阈值。真实实现时的纪律仍是：样式走 DSH 令牌、单一 DOM、
+   * 比例由 JS 量出后落成 data 属性、宽度摆放交给容器查询。
+   * =================================================================== */
+  :root {
+    --bg: #101113; --rail: #1d1e20; --panel: #232324; --panel2: #2a2b2d; --panel3: #333436;
+    --line: #ffffff1f; --fg: #f9fafb; --fg2: #cfd3d6; --dim: #81858c; --accent: #4c8dff;
+    --ok: #49c47a; --warn: #d9a441;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden; background: var(--bg); color: var(--fg);
+    font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif;
+  }
+
+  /* ---------------- 顶栏：只是原型的控制面板，不是插件的一部分 ---------------- */
+  #bar {
+    position: fixed; inset: 0 0 auto 0; z-index: 100; height: 46px;
+    display: flex; align-items: center; gap: 16px; padding: 0 14px;
+    background: #17181a; border-bottom: 1px solid var(--line);
+    font-size: 12px; white-space: nowrap; overflow-x: auto;
+  }
+  #bar b { color: var(--fg); font-weight: 600; }
+  #bar .grp { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+  #bar .grp > .lbl { color: var(--dim); }
+  #bar button {
+    padding: 3px 9px; border: 1px solid var(--line); border-radius: 7px;
+    background: var(--panel); color: var(--fg2); font: inherit; font-size: 11px; cursor: pointer;
+  }
+  #bar button[data-active='true'] { background: var(--accent); border-color: transparent; color: #fff; }
+  #bar input[type='number'] {
+    width: 58px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--panel); color: var(--fg); font: inherit; font-size: 11px;
+  }
+  #info { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--fg2); font-size: 11px; }
+  #info code { color: var(--accent); font-family: ui-monospace, monospace; }
+  #info .decided { padding: 2px 8px; border-radius: 999px; background: #4c8dff26; color: var(--accent); }
+
+  /* ---------------- 外壳：左边假会话，右边宿主右栏 ---------------- */
+  #shell { display: flex; height: 100%; padding-top: 46px; }
+  #chat { flex: 1 1 auto; min-width: 0; padding: 22px 26px; overflow: auto; color: var(--dim); }
+  #chat h1 { margin: 0 0 4px; color: var(--fg); font-size: 15px; font-weight: 600; }
+  #chat .sub { margin: 0 0 18px; font-size: 12px; }
+  #chat ol { margin: 0; padding-left: 20px; font-size: 12px; line-height: 22px; }
+  #chat li { margin-bottom: 2px; }
+  #chat li.on { color: var(--fg); }
+  #chat li.on::marker { color: var(--accent); }
+  #chat .tip {
+    margin-top: 18px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px;
+    font-size: 11.5px; line-height: 19px; max-width: 560px;
+  }
+  #chat kbd {
+    padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px;
+    background: var(--panel); color: var(--fg2); font: 11px ui-monospace, monospace;
+  }
+
+  #rail {
+    position: relative; flex: 0 0 auto; display: flex; flex-direction: column;
+    background: var(--rail); border-left: 1px solid var(--line); min-width: 300px; max-width: 1100px;
+  }
+  #grab { position: absolute; left: -3px; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 30; }
+  #grab::after {
+    content: ''; position: absolute; left: 3px; top: 50%; width: 1px; height: 44px;
+    margin-top: -22px; background: var(--line);
+  }
+  #railTabs { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); }
+  #railTabs span { padding: 4px 10px; border-radius: 7px 7px 0 0; color: var(--dim); font-size: 11.5px; }
+  #railTabs span[data-active='true'] { background: var(--panel); color: var(--fg); }
+
+  /* ================= 画布（与 theme.js 同一套类名，尽量还原） ================= */
+  .vibe-ui-canvas {
+    position: relative; flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column; gap: 8px; padding: 8px; overflow: hidden;
+  }
+  .vibe-ui-canvas-head { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; }
+  .vibe-ui-canvas-head-row { display: flex; align-items: center; gap: 6px; }
+  .vibe-ui-select {
+    flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px;
+    padding: 3px 8px; border: 0.5px solid var(--line); border-radius: 8px;
+    background: var(--panel); color: var(--fg2); font-size: 11.5px;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .vibe-ui-select .caret { margin-left: auto; color: var(--dim); }
+  .vibe-ui-seat-action {
+    flex: 0 0 auto; width: 24px; height: 22px; display: grid; place-items: center;
+    border: 0.5px solid var(--line); border-radius: 7px; background: var(--panel);
+    color: var(--fg2); font: inherit; font-size: 11px; cursor: pointer;
+  }
+  .vibe-ui-save {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 5px; padding: 3px 9px;
+    border: 0; border-radius: 7px; background: var(--accent); color: #fff;
+    font: inherit; font-size: 11.5px; cursor: pointer;
+  }
+  .vibe-ui-save .count { padding: 0 5px; border-radius: 999px; background: #ffffff33; font-size: 10px; }
+
+  .vibe-ui-stage { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; }
+  .vibe-ui-stage-preview { display: flex; flex: 1 1 55%; min-height: 120px; overflow: hidden; }
+  .vibe-ui-stage-below { display: flex; flex: 1 1 45%; flex-direction: column; gap: 6px; min-height: 0; }
+
+  .vibe-ui-preview {
+    position: relative; display: flex; flex: 1 1 auto; align-items: flex-start; justify-content: center;
+    min-width: 0; min-height: 0; background: #fff; overflow: hidden auto;
+  }
+  .vibe-ui-zoom-center { position: relative; flex: 0 0 auto; }
+  .vibe-ui-zoom-stage { position: relative; overflow: hidden; }
+  .vibe-ui-frame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+  .vibe-ui-zoom-toolbar {
+    position: absolute; top: 6px; right: 6px; z-index: 4; display: flex; gap: 2px; padding: 2px;
+    border: 0.5px solid var(--line); border-radius: 999px; background: #232324ee;
+  }
+  .vibe-ui-zoom-btn {
+    padding: 2px 8px; border: 0; border-radius: 999px; background: transparent;
+    color: var(--fg2); font: inherit; font-size: 10px; line-height: 14px; cursor: pointer;
+  }
+  .vibe-ui-zoom-btn[data-active='true'] { background: var(--panel3); color: var(--fg); }
+  .vibe-ui-zoom-btn[disabled] { opacity: .38; cursor: default; }
+
+  .vibe-ui-segments { display: flex; flex: 0 0 auto; gap: 4px; }
+  .vibe-ui-seg {
+    flex: 1 1 0; padding: 4px 0; border: 0.5px solid var(--line); border-radius: 8px;
+    background: transparent; color: var(--dim); font: inherit; font-size: 11px; cursor: pointer;
+  }
+  .vibe-ui-seg[data-active='true'] { background: var(--panel2); color: var(--fg); }
+  .vibe-ui-pane { display: none; flex: 1 1 auto; min-height: 0; overflow: hidden auto; }
+  .vibe-ui-canvas[data-segment='tree'] .vibe-ui-pane[data-pane='tree'],
+  .vibe-ui-canvas[data-segment='annotations'] .vibe-ui-pane[data-pane='annotations'],
+  .vibe-ui-canvas[data-segment='palette'] .vibe-ui-pane[data-pane='palette'] {
+    display: flex; flex-direction: column;
+  }
+  .vibe-ui-pane-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    padding: 2px 2px 4px; color: var(--dim); font-size: 11px; flex: 0 0 auto;
+  }
+  .vibe-ui-pane-head strong { color: var(--fg2); font-weight: 500; }
+
+  /* 元素树 */
+  .vibe-ui-tree { display: flex; flex-direction: column; gap: 1px; }
+  .vibe-ui-row {
+    display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 6px;
+    color: var(--fg2); font-size: 11.5px; cursor: pointer;
+  }
+  .vibe-ui-row:hover { background: var(--panel2); }
+  .vibe-ui-row[data-selected='true'] { background: #4c8dff26; }
+  .vibe-ui-row[data-selected='true'] .vibe-ui-row-id { color: var(--accent); }
+  .vibe-ui-row-tag { flex: 0 0 auto; padding: 0 5px; border-radius: 4px; background: #ffffff14; color: var(--dim); font: 10px ui-monospace, monospace; }
+  .vibe-ui-row-id { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 11px ui-monospace, monospace; }
+
+  /* 标注 */
+  .vibe-ui-annotations { display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
+  .vibe-ui-annotation {
+    padding: 6px 8px; border: 0.5px solid var(--line); border-radius: 8px; background: var(--panel);
+    cursor: pointer;
+  }
+  .vibe-ui-annotation[data-selected='true'] { border-color: var(--accent); }
+  .vibe-ui-annotation .a-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .vibe-ui-annotation code { color: var(--accent); font: 11px ui-monospace, monospace; }
+  .vibe-ui-annotation .badge { margin-left: auto; padding: 0 5px; border-radius: 999px; background: #d9a44126; color: var(--warn); font-size: 10px; }
+  .vibe-ui-annotation p { margin: 0; color: var(--fg2); font-size: 11px; line-height: 17px; }
+
+  /* 组件库 */
+  .vibe-ui-palette { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px; }
+  .vibe-ui-chip {
+    padding: 4px 9px; border: 0.5px dashed var(--line); border-radius: 999px;
+    background: var(--panel); color: var(--fg2); font: inherit; font-size: 11px; cursor: grab;
+  }
+
+  /* 选中卡 */
+  .vibe-ui-selection-card {
+    flex: 0 0 auto; max-height: 46%; overflow: hidden auto;
+    padding: 7px 8px; border: 0.5px solid var(--line); border-radius: 9px; background: var(--panel);
+  }
+  .vibe-ui-selection-card .sc-head { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; font-size: 11px; color: var(--dim); }
+  .vibe-ui-selection-card .sc-head code { color: var(--accent); font: 11px ui-monospace, monospace; }
+  .vibe-ui-textarea {
+    width: 100%; min-height: 44px; padding: 6px 8px; resize: vertical;
+    border: 0.5px solid var(--line); border-radius: 8px; background: var(--rail);
+    color: var(--fg); font: inherit; font-size: 11.5px; line-height: 17px;
+  }
+  .vibe-ui-acts { display: flex; gap: 6px; margin-top: 6px; }
+  .vibe-ui-btn {
+    padding: 3px 10px; border: 0.5px solid var(--line); border-radius: 7px;
+    background: var(--panel2); color: var(--fg2); font: inherit; font-size: 11px; cursor: pointer;
+  }
+  .vibe-ui-btn.primary { border-color: transparent; background: var(--accent); color: #fff; }
+  .vibe-ui-btn.ghost { margin-left: auto; background: transparent; }
+  .vibe-ui-hint { color: var(--dim); font-size: 11px; line-height: 17px; padding: 2px; }
+
+  /* ================= 摆放 A：竖状 + 右栏宽 → 预览在左，内容在右 ================= */
+  .vibe-ui-canvas[data-layout='side'] .vibe-ui-stage {
+    flex-direction: row; align-items: stretch; gap: 8px;
+  }
+  .vibe-ui-canvas[data-layout='side'] .vibe-ui-stage-preview { flex: 1 1 auto; min-height: 0; min-width: 0; }
+  .vibe-ui-canvas[data-layout='side'] .vibe-ui-stage-below { flex: 0 0 auto; width: min(44%, 360px); min-width: 240px; }
+  /* A 态不分段：元素树 + 标注 + 组件 chip + 选中卡 全常驻可见（右侧列够高） */
+  .vibe-ui-canvas[data-layout='side'] .vibe-ui-segments { display: none; }
+  .vibe-ui-canvas[data-layout='side'] .vibe-ui-stage-below .vibe-ui-pane[data-pane='tree'],
+  .vibe-ui-canvas[data-layout='side'] .vibe-ui-stage-below .vibe-ui-pane[data-pane='annotations'] {
+    display: flex; flex-direction: column; flex: 1 1 42%; min-height: 76px;
+  }
+  .vibe-ui-canvas[data-layout='side'] .vibe-ui-stage-below .vibe-ui-pane[data-pane='palette'] {
+    display: flex; flex-direction: column; flex: 0 0 auto; max-height: 92px;
+  }
+  /* A / B 两态预览都是「按页面固有宽自动整页」，档位没有意义 → 收起，别压住页面内容 */
+  .vibe-ui-canvas[data-layout='side'] .vibe-ui-zoom-toolbar,
+  .vibe-ui-canvas[data-layout='focus'] .vibe-ui-zoom-toolbar { display: none; }
+  .vibe-ui-canvas[data-layout='side'] .vibe-ui-stage-below .vibe-ui-selection-card { max-height: 40%; }
+
+  /* ================= 摆放 B：竖状 + 右栏窄 → 整栏只放预览 + 悬浮球 + 抽屉 ================= */
+  .vibe-ui-canvas[data-layout='focus'] .vibe-ui-stage-below {
+    position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6;
+    height: 66%; max-height: 560px;
+    padding: 8px; border: 0.5px solid var(--line); border-radius: 12px;
+    background: #1a1b1dee; backdrop-filter: blur(8px);
+    box-shadow: 0 -12px 34px #00000066;
+    transform: translateY(calc(100% + 16px)); transition: transform .18s ease-out;
+  }
+  .vibe-ui-canvas[data-layout='focus'][data-sheet-open='true'] .vibe-ui-stage-below { transform: none; }
+  .vibe-ui-canvas[data-layout='focus'] .vibe-ui-stage-preview { flex: 1 1 auto; min-height: 0; }
+  .vibe-ui-canvas[data-layout='focus'] .vibe-ui-selection-card { max-height: 38%; }
+  .vibe-ui-sheet-head { display: none; align-items: center; gap: 8px; flex: 0 0 auto; padding: 0 2px 4px; }
+  .vibe-ui-canvas[data-layout='focus'] .vibe-ui-sheet-head { display: flex; }
+  .vibe-ui-sheet-head .grip { width: 26px; height: 3px; border-radius: 999px; background: #ffffff3d; }
+  .vibe-ui-sheet-head .t { color: var(--dim); font-size: 11px; }
+  .vibe-ui-sheet-head .x {
+    margin-left: auto; width: 22px; height: 20px; display: grid; place-items: center;
+    border: 0; border-radius: 6px; background: transparent; color: var(--fg2);
+    font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .vibe-ui-sheet-head .x:hover { background: var(--panel3); }
+
+  .vibe-ui-balls { display: none; position: absolute; right: 10px; bottom: 10px; z-index: 8; flex-direction: column; gap: 8px; }
+  .vibe-ui-canvas[data-layout='focus'] .vibe-ui-balls { display: flex; }
+  .vibe-ui-ball {
+    position: relative; width: 38px; height: 38px; display: grid; place-items: center;
+    border: 0.5px solid #ffffff2e; border-radius: 50%;
+    background: #2b2c2fee; color: var(--fg2); font: inherit; font-size: 15px; cursor: pointer;
+    box-shadow: 0 4px 14px #00000055;
+  }
+  .vibe-ui-ball:hover { color: var(--fg); background: #3a3b3fee; }
+  .vibe-ui-ball .dot {
+    position: absolute; top: -2px; right: -2px; min-width: 15px; height: 15px; padding: 0 4px;
+    display: grid; place-items: center; border-radius: 999px; background: var(--warn); color: #1a1a1a;
+    font-size: 9px; font-weight: 700;
+  }
+  .vibe-ui-canvas[data-sheet-open='true'] .vibe-ui-balls { opacity: .25; pointer-events: none; }
+
+  /* 摆放 C：横状 → 保持当前布局（窄栏单列 / 宽栏上预览 + 下两列，同 theme.js） */
+  .vibe-ui-canvas[data-layout='stack'] { container-type: inline-size; }
+  @container (min-width: 560px) {
+    .vibe-ui-canvas[data-layout='stack'] .vibe-ui-stage {
+      display: grid; grid-template-rows: minmax(0, 55%) minmax(0, 1fr); gap: 8px;
+    }
+    .vibe-ui-canvas[data-layout='stack'] .vibe-ui-stage-preview { min-height: 0; }
+    .vibe-ui-canvas[data-layout='stack'] .vibe-ui-stage-below {
+      display: grid; grid-template-columns: minmax(150px, 38%) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas: 'tree segments' 'tree content' 'tree selection';
+      gap: 8px; overflow: hidden;
+    }
+    .vibe-ui-canvas[data-layout='stack'] .vibe-ui-segments { grid-area: segments; }
+    .vibe-ui-canvas[data-layout='stack'] .vibe-ui-stage-below .vibe-ui-pane[data-pane='tree'] {
+      display: flex; flex-direction: column; grid-area: tree; overflow: hidden auto;
+    }
+    .vibe-ui-canvas[data-layout='stack'] .vibe-ui-stage-below .vibe-ui-pane[data-pane='annotations'],
+    .vibe-ui-canvas[data-layout='stack'] .vibe-ui-stage-below .vibe-ui-pane[data-pane='palette'] { grid-area: content; }
+    .vibe-ui-canvas[data-layout='stack'] .vibe-ui-stage-below .vibe-ui-selection-card { grid-area: selection; max-height: none; }
+    .vibe-ui-canvas[data-layout='stack'] .vibe-ui-seg[data-seg='tree'] { display: none; }
+    .vibe-ui-canvas[data-layout='stack'][data-segment='tree'] .vibe-ui-stage-below .vibe-ui-pane[data-pane='annotations'],
+    .vibe-ui-canvas[data-layout='stack'][data-segment='palette'] .vibe-ui-stage-below .vibe-ui-pane[data-pane='palette'],
+    .vibe-ui-canvas[data-layout='stack'][data-segment='annotations'] .vibe-ui-stage-below .vibe-ui-pane[data-pane='annotations'] {
+      display: flex; flex-direction: column;
+    }
+  }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
+    padding: 7px 14px; border-radius: 999px; background: #333436ee; color: var(--fg);
+    font-size: 12px; opacity: 0; pointer-events: none; transition: all .18s; z-index: 200;
+  }
+  #toast.on { opacity: 1; transform: translateX(-50%); }
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <b>讨论原型 · 画布自适应摆放（备选提案 0058）</b>
+  <div class="grp"><span class="lbl">页面</span><span id="pageBtns"></span></div>
+  <div class="grp"><span class="lbl">右栏宽</span><span id="wBtns"></span></div>
+  <div class="grp"><span class="lbl">摆放</span><span id="modeBtns"></span></div>
+  <div class="grp">
+    <span class="lbl">阈值 比例≥</span><input id="thrRatio" type="number" step="0.05" min="1" max="3">
+    <span class="lbl">固有宽≤</span><input id="thrW" type="number" step="10" min="320" max="1200">
+    <span class="lbl">侧栏≥</span><input id="thrSide" type="number" step="10" min="420" max="1000">
+  </div>
+  <div id="info"></div>
+</div>
+
+<div id="shell">
+  <main id="chat">
+    <h1>右栏 UI/UX 画布的摆放策略（讨论原型）</h1>
+    <p class="sub">竖状页面不该用横状页面的摆法——判据从「页面自身比例」来，不是窗口大小。</p>
+    <ol id="rules">
+      <li data-rule="side"><b>竖状 + 右栏够宽</b> → 预览占左，元素树 / 标注 / 选中卡在右列</li>
+      <li data-rule="focus"><b>竖状 + 右栏窄</b> → 整栏只放预览，其余收进右下悬浮球 + 抽屉</li>
+      <li data-rule="stack"><b>横状（贴合屏幕）</b> → 维持现状：上预览 + 下两列 / 单列分段</li>
+      <li data-rule="none"><b>浮窗按钮</b> → 去掉（拖 tab 出栏仍然是宿主能力，不归我们按钮管）</li>
+    </ol>
+    <div class="tip">
+      左边的假会话只是用来占位、让你感受右栏被挤到多宽。真实判据两条：
+      <br>① 固有尺寸 = 把页面按 1280px 渲染后，<b>正文内容</b>的实际外框（不受视口宽度影响的收缩宽度）；
+      <br>② 比例 = 固有高 ÷ 固有宽（≥ 阈值即「竖状」）。右栏宽度只决定竖状时走 A 还是 B。
+      <br>拖动右栏左边缘 <kbd>↔</kbd> 可以连续改宽；阈值可当场改来试。
+    </div>
+  </main>
+
+  <aside id="rail">
+    <div id="grab" title="拖动改宽"></div>
+    <div id="railTabs"><span data-active="true">UI/UX</span><span>预览</span></div>
+
+    <div class="vibe-ui-canvas" id="canvas" data-layout="stack" data-segment="annotations" data-sheet-open="false">
+      <div class="vibe-ui-canvas-head">
+        <div class="vibe-ui-canvas-head-row">
+          <div class="vibe-ui-select"><span id="pageName">rightbar-ui.html</span><span class="caret">▾</span></div>
+          <button class="vibe-ui-seat-action" title="重新载入" id="reload">⟳</button>
+          <button class="vibe-ui-save" id="save">保存 <span class="count">3</span></button>
+        </div>
+      </div>
+
+      <div class="vibe-ui-stage">
+        <div class="vibe-ui-stage-preview">
+          <div class="vibe-ui-preview" id="preview">
+            <div class="vibe-ui-zoom-center" id="zoomCenter">
+              <div class="vibe-ui-zoom-stage" id="zoomStage">
+                <iframe class="vibe-ui-frame" id="view" title="预览"></iframe>
+              </div>
+            </div>
+            <div class="vibe-ui-zoom-toolbar" id="toolbar">
+              <button class="vibe-ui-zoom-btn" data-zoom="fit">自适应</button>
+              <button class="vibe-ui-zoom-btn" data-zoom="1280">1280</button>
+              <button class="vibe-ui-zoom-btn" data-zoom="1440">1440</button>
+              <button class="vibe-ui-zoom-btn" data-zoom="page">整页</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="vibe-ui-stage-below" id="below">
+          <div class="vibe-ui-sheet-head" id="sheetHead">
+            <span class="grip"></span><span class="t">元素 / 标注 / 组件</span>
+            <button class="x" id="sheetClose" title="收起">✕</button>
+          </div>
+          <div class="vibe-ui-segments" id="segments">
+            <button class="vibe-ui-seg" data-seg="tree">元素</button>
+            <button class="vibe-ui-seg" data-seg="annotations">标注 3</button>
+            <button class="vibe-ui-seg" data-seg="palette">组件</button>
+          </div>
+          <div class="vibe-ui-pane" data-pane="tree">
+            <div class="vibe-ui-pane-head"><strong>元素树</strong><span id="treeCount">0 个元素</span></div>
+            <div class="vibe-ui-tree" id="tree"></div>
+          </div>
+          <div class="vibe-ui-pane" data-pane="annotations">
+            <div class="vibe-ui-pane-head"><strong>标注</strong><span>3 条待处理</span></div>
+            <div class="vibe-ui-annotations" id="annotations"></div>
+          </div>
+          <div class="vibe-ui-pane" data-pane="palette">
+            <div class="vibe-ui-pane-head"><strong>组件库</strong><span>拖到页面上</span></div>
+            <div class="vibe-ui-palette">
+              <span class="vibe-ui-chip">卡片</span><span class="vibe-ui-chip">按钮</span>
+              <span class="vibe-ui-chip">表单</span><span class="vibe-ui-chip">列表</span>
+              <span class="vibe-ui-chip">标签</span><span class="vibe-ui-chip">头像</span>
+            </div>
+          </div>
+          <div class="vibe-ui-selection-card" id="selectionCard">
+            <div class="sc-head">选中 <code id="selId">未选中</code></div>
+            <textarea class="vibe-ui-textarea" id="selPrompt" placeholder="选中页面里的元素后，在这里写要让 AI 怎么改…"></textarea>
+            <div class="vibe-ui-acts">
+              <button class="vibe-ui-btn primary" id="addAnno">加入标注</button>
+              <button class="vibe-ui-btn ghost" id="clearSel">取消选中</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="vibe-ui-balls" id="balls">
+        <button class="vibe-ui-ball" data-sheet="tree" title="元素树">▤</button>
+        <button class="vibe-ui-ball" data-sheet="annotations" title="标注">✎<span class="dot">3</span></button>
+        <button class="vibe-ui-ball" data-sheet="palette" title="组件库">＋</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<iframe id="measure" aria-hidden="true" style="position:absolute;left:-20000px;top:0;width:1280px;height:900px;border:0;visibility:hidden"></iframe>
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict'
+
+  var SKETCH_BASE = new URL('../../../.vibe-studio/sketch/', location.href).href
+  var PAGES = ['rightbar-ui', 'rightbar-ui--wide', 'vibe-studio-workbench']
+  var WIDTHS = [360, 420, 478, 560, 720, 900]
+  var MODES = [
+    { id: 'auto', label: '自动' },
+    { id: 'side', label: '竖·左右' },
+    { id: 'focus', label: '竖·聚焦' },
+    { id: 'stack', label: '横·上下' }
+  ]
+
+  var state = {
+    page: 'rightbar-ui',
+    railWidth: 478,
+    mode: 'auto',
+    zoom: 'fit',
+    segment: 'annotations',
+    sheetOpen: false,
+    thr: { ratio: 1.25, width: 720, side: 660 },
+    intrinsic: null,
+    selected: '',
+    layout: 'stack'
+  }
+
+  var $ = function (id) { return document.getElementById(id) }
+  var canvas = $('canvas')
+  var rail = $('rail')
+  var preview = $('preview')
+  var zoomCenter = $('zoomCenter')
+  var zoomStage = $('zoomStage')
+  var view = $('view')
+  var measure = $('measure')
+  var toastTimer = null
+
+  /* ---------------- 小工具 ---------------- */
+  function toast(text) {
+    var el = $('toast')
+    el.textContent = text
+    el.classList.add('on')
+    clearTimeout(toastTimer)
+    toastTimer = setTimeout(function () { el.classList.remove('on') }, 1400)
+  }
+
+  function params() { return new URLSearchParams(location.search) }
+
+  /* ---------------- 顶栏控件 ---------------- */
+  function buildBar() {
+    var pageBtns = $('pageBtns')
+    PAGES.forEach(function (id) {
+      var b = document.createElement('button')
+      b.textContent = id.replace('vibe-studio-', '').replace('rightbar-ui', '右栏窄版')
+      b.dataset.page = id
+      b.onclick = function () { setPage(id) }
+      pageBtns.appendChild(b)
+    })
+    // 「右栏窄版」两个名字重了，直接写死标签
+    pageBtns.children[0].textContent = '右栏·窄(404)'
+    pageBtns.children[1].textContent = '右栏·宽(764)'
+    pageBtns.children[2].textContent = '工作台(全宽)'
+
+    var wBtns = $('wBtns')
+    WIDTHS.forEach(function (w) {
+      var b = document.createElement('button')
+      b.textContent = String(w)
+      b.dataset.w = String(w)
+      b.onclick = function () { setWidth(w) }
+      wBtns.appendChild(b)
+    })
+
+    var modeBtns = $('modeBtns')
+    MODES.forEach(function (m) {
+      var b = document.createElement('button')
+      b.textContent = m.label
+      b.dataset.mode = m.id
+      b.onclick = function () { state.mode = m.id; sync(); }
+      modeBtns.appendChild(b)
+    })
+
+    $('thrRatio').value = state.thr.ratio
+    $('thrW').value = state.thr.width
+    $('thrSide').value = state.thr.side
+    $('thrRatio').oninput = function () { state.thr.ratio = Number(this.value) || 1.25; sync() }
+    $('thrW').oninput = function () { state.thr.width = Number(this.value) || 720; sync() }
+    $('thrSide').oninput = function () { state.thr.side = Number(this.value) || 660; sync() }
+  }
+
+  function syncBar() {
+    Array.prototype.forEach.call($('pageBtns').children, function (b) {
+      b.dataset.active = b.dataset.page === state.page ? 'true' : 'false'
+    })
+    Array.prototype.forEach.call($('wBtns').children, function (b) {
+      b.dataset.active = Number(b.dataset.w) === state.railWidth ? 'true' : 'false'
+    })
+    Array.prototype.forEach.call($('modeBtns').children, function (b) {
+      b.dataset.active = b.dataset.mode === state.mode ? 'true' : 'false'
+    })
+  }
+
+  /* ---------------- 页面 / 宽度 ---------------- */
+  function setPage(id) {
+    state.page = id
+    state.selected = ''
+    $('pageName').textContent = id + '.html'
+    var src = SKETCH_BASE + id + '.html'
+    view.onload = function () { attachView(); setTimeout(layoutPreview, 30) }
+    measure.onload = onMeasured
+    view.src = src
+    measure.src = src
+    syncBar()
+  }
+
+  function setWidth(w) {
+    state.railWidth = Math.max(300, Math.min(1100, w))
+    rail.style.width = state.railWidth + 'px'
+    syncBar()
+    sync()
+  }
+
+  /* ---------------- 量页面：固有尺寸（与右栏宽度无关） ---------------- */
+  function onMeasured() {
+    var doc = null
+    try { doc = measure.contentDocument } catch (err) { doc = null }
+    if (!doc || !doc.body) { blockedByOrigin(); return }
+    measure.style.width = '1280px'
+    var body = doc.body
+    var cs = measure.contentWindow.getComputedStyle(body)
+    var padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
+    var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+
+    var box = null
+    Array.prototype.forEach.call(body.children, function (el) {
+      var tag = el.tagName
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'META') return
+      var r = el.getBoundingClientRect()
+      if (r.width < 4 || r.height < 4) return
+      if (box === null) { box = { l: r.left, t: r.top, r: r.right, b: r.bottom } }
+      else {
+        box.l = Math.min(box.l, r.left); box.t = Math.min(box.t, r.top)
+        box.r = Math.max(box.r, r.right); box.b = Math.max(box.b, r.bottom)
+      }
+    })
+
+    var w, h
+    if (box === null) {
+      w = doc.documentElement.scrollWidth
+      h = doc.documentElement.scrollHeight
+    } else {
+      w = Math.round(box.r - box.l + padX)
+      h = Math.round(box.b - box.t + padY)
+    }
+    state.intrinsic = { w: w, h: h, ratio: Math.round((h / w) * 100) / 100 }
+    sync()
+  }
+
+  /** 用 file:// 打开时浏览器禁止父页读 iframe 文档 → 直接说清楚怎么打开，别静默失效。 */
+  function blockedByOrigin() {
+    $('info').innerHTML = '<span style="color:#d9a441">读不到被预览页面的文档（浏览器同源限制）· 请用 <code>' +
+      location.href.replace(/^file:\/\//, 'http://127.0.0.1:8817/') + '</code> 打开</span>'
+  }
+
+  /** 在指定宽度下渲染时，这一页的总高度。 */
+  function pageHeightAt(width) {
+    var doc = null
+    try { doc = measure.contentDocument } catch (err) { doc = null }
+    if (!doc || !doc.body) return 0
+    measure.style.width = Math.round(width) + 'px'
+    void doc.documentElement.offsetHeight
+    return Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight)
+  }
+
+  /* ---------------- 决定摆放 ---------------- */
+  function decideLayout() {
+    if (state.mode !== 'auto') return state.mode
+    var m = state.intrinsic
+    if (m === null) return 'stack'
+    var portrait = m.ratio >= state.thr.ratio && m.w <= state.thr.width
+    if (!portrait) return 'stack'
+    var innerWidth = canvas.clientWidth - 16
+    return innerWidth >= state.thr.side ? 'side' : 'focus'
+  }
+
+  function sync() {
+    if (state.intrinsic === null) return
+    var layout = decideLayout()
+    state.layout = layout
+    canvas.dataset.layout = layout
+    canvas.dataset.segment = state.segment
+    canvas.dataset.sheetOpen = state.sheetOpen ? 'true' : 'false'
+    renderInfo()
+    renderLegend(layout)
+    syncBar()
+    layoutPreview()
+  }
+
+  function renderInfo() {
+    var m = state.intrinsic
+    var portrait = m.ratio >= state.thr.ratio && m.w <= state.thr.width
+    var kind = portrait ? '竖状' : '横状'
+    var innerWidth = canvas.clientWidth - 16
+    var why = state.layout === 'side' ? '预览左 + 内容右'
+      : state.layout === 'focus' ? '整栏预览 + 悬浮球'
+        : '上预览 + 下内容'
+    $('info').innerHTML =
+      '<span>固有 <code>' + m.w + '×' + m.h + '</code></span>' +
+      '<span>比例 <code>' + m.ratio.toFixed(2) + '</code></span>' +
+      '<span>' + kind + '</span>' +
+      '<span>栏内 <code>' + Math.round(innerWidth) + '</code></span>' +
+      '<span class="decided">' + state.layout.toUpperCase() + ' · ' + why + '</span>'
+  }
+
+  function renderLegend(layout) {
+    var on = layout === 'none' ? 'none' : layout
+    Array.prototype.forEach.call($('rules').children, function (li) {
+      li.classList.toggle('on', li.dataset.rule === on)
+    })
+  }
+
+  /* ---------------- 预览尺寸 / 缩放 ---------------- */
+  function layoutPreview() {
+    var mode = state.layout
+    var boxW = preview.clientWidth
+    var boxH = preview.clientHeight
+    if (!boxW || !boxH) return
+
+    var renderW
+    var whole
+    if (mode === 'stack') {
+      // 横状：沿用 v0.46.0 的档位语义（自适应 = 按栏宽渲染；1280/1440 = 按宽度布局后等比缩进；整页 = 按栏宽渲染再整页缩）
+      whole = state.zoom !== 'fit'
+      renderW = state.zoom === '1280' || state.zoom === '1440' ? Number(state.zoom) : boxW
+    } else {
+      // 竖状：页面的固有宽度才是它的「版心」，按版心渲染再等比缩进可用区域（等价于自动整页）
+      renderW = Math.round(state.intrinsic.w)
+      whole = true
+    }
+
+    var pageH = pageHeightAt(renderW)
+    if (!pageH) return
+
+    var scale = whole ? Math.min(boxW / renderW, boxH / pageH) : 1
+    if (!isFinite(scale) || scale <= 0) scale = 1
+    scale = Math.min(scale, 2)
+
+    // 外层撑出「缩放后」的真实占位，内层按 1:1 渲染再 transform 缩（与 theme.js 的 zoom-stage 同构）
+    zoomCenter.style.width = Math.round(renderW * scale) + 'px'
+    zoomCenter.style.height = Math.round(pageH * scale) + 'px'
+    zoomStage.style.width = renderW + 'px'
+    zoomStage.style.height = pageH + 'px'
+    zoomStage.style.transformOrigin = 'top left'
+    zoomStage.style.transform = scale === 1 ? 'none' : 'scale(' + scale + ')'
+    view.style.width = renderW + 'px'
+    view.style.height = pageH + 'px'
+
+    Array.prototype.forEach.call($('toolbar').children, function (b) {
+      var z = b.dataset.zoom
+      var active = mode !== 'stack' ? z === 'page' : z === state.zoom
+      b.dataset.active = active ? 'true' : 'false'
+      b.disabled = mode !== 'stack'
+      b.title = mode !== 'stack' ? '竖状模式下按页面固有宽自动整页' : ''
+    })
+  }
+
+  /* ---------------- 预览里的选中 / 元素树 ---------------- */
+  var highlighted = null
+
+  function attachView() {
+    var doc = view.contentDocument
+    if (!doc) return
+    var style = doc.createElement('style')
+    style.textContent = '[data-vs-pick]{cursor:crosshair!important}'
+    doc.head.appendChild(style)
+    doc.addEventListener('click', function (event) {
+      event.preventDefault()
+      event.stopPropagation()
+      var el = event.target && event.target.closest ? event.target.closest('[data-vs-id]') : null
+      select(el ? el.getAttribute('data-vs-id') : '')
+    }, true)
+    buildTree(doc)
+  }
+
+  function buildTree(doc) {
+    var rows = []
+    Array.prototype.forEach.call(doc.querySelectorAll('[data-vs-id]'), function (el) {
+      var depth = 0
+      var p = el.parentElement
+      while (p) {
+        if (p.hasAttribute && p.hasAttribute('data-vs-id')) depth++
+        p = p.parentElement
+      }
+      rows.push({ id: el.getAttribute('data-vs-id'), tag: el.tagName.toLowerCase(), depth: depth })
+    })
+    var host = $('tree')
+    host.innerHTML = ''
+    rows.forEach(function (row) {
+      var el = document.createElement('div')
+      el.className = 'vibe-ui-row'
+      el.dataset.id = row.id
+      el.style.paddingLeft = (4 + row.depth * 12) + 'px'
+      el.innerHTML = '<span class="vibe-ui-row-tag">' + row.tag + '</span><span class="vibe-ui-row-id">' +
+        row.id + '</span>'
+      el.onclick = function () { select(row.id) }
+      host.appendChild(el)
+    })
+    $('treeCount').textContent = rows.length + ' 个元素'
+  }
+
+  var ANNOS = [
+    { id: 'rail', text: '这里整体再窄一点，留白压到 8px' },
+    { id: 'preview', text: '预览区希望看到完整页面，不要滚动' },
+    { id: 'segments', text: '三个分段改成图标 + 文字，窄栏也要读得懂' }
+  ]
+
+  function renderAnnotations() {
+    var host = $('annotations')
+    host.innerHTML = ''
+    ANNOS.forEach(function (anno) {
+      var el = document.createElement('div')
+      el.className = 'vibe-ui-annotation'
+      el.dataset.id = anno.id
+      if (state.selected === anno.id) el.dataset.selected = 'true'
+      el.innerHTML = '<div class="a-head"><code>#' + anno.id + '</code><span class="badge">open</span></div>' +
+        '<p>' + anno.text + '</p>'
+      el.onclick = function () { select(anno.id) }
+      host.appendChild(el)
+    })
+  }
+
+  function select(id) {
+    state.selected = id || ''
+    if (highlighted && highlighted.style) highlighted.style.outline = ''
+    highlighted = null
+    var doc = view.contentDocument
+    if (state.selected !== '' && doc) {
+      var el = doc.querySelector('[data-vs-id="' + state.selected + '"]')
+      if (el) { el.style.outline = '2px solid #4c8dff'; el.style.outlineOffset = '1px'; highlighted = el }
+    }
+    $('selId').textContent = state.selected === '' ? '未选中' : '#' + state.selected
+    var found = ANNOS.filter(function (a) { return a.id === state.selected })[0]
+    $('selPrompt').value = found ? found.text : ''
+    Array.prototype.forEach.call($('tree').children, function (row) {
+      row.dataset.selected = row.dataset.id === state.selected ? 'true' : 'false'
+    })
+    renderAnnotations()
+    // 竖状聚焦态：选中元素就把抽屉拉开到「标注」
+    if (state.layout === 'focus' && state.selected !== '') {
+      state.segment = 'annotations'
+      state.sheetOpen = true
+      canvas.dataset.segment = state.segment
+      canvas.dataset.sheetOpen = 'true'
+    }
+  }
+
+  /* ---------------- 交互接线 ---------------- */
+  function wire() {
+    Array.prototype.forEach.call($('segments').children, function (b) {
+      b.onclick = function () {
+        state.segment = b.dataset.seg
+        canvas.dataset.segment = state.segment
+        renderSegments()
+      }
+    })
+    Array.prototype.forEach.call($('toolbar').children, function (b) {
+      b.onclick = function () {
+        if (state.layout !== 'stack') return
+        state.zoom = b.dataset.zoom === 'page' ? 'page' : b.dataset.zoom
+        layoutPreview()
+      }
+    })
+    Array.prototype.forEach.call($('balls').children, function (b) {
+      b.onclick = function () {
+        var seg = b.dataset.sheet
+        if (state.sheetOpen && state.segment === seg) {
+          state.sheetOpen = false
+        } else {
+          state.sheetOpen = true
+          state.segment = seg
+        }
+        canvas.dataset.segment = state.segment
+        canvas.dataset.sheetOpen = state.sheetOpen ? 'true' : 'false'
+        renderSegments()
+      }
+    })
+    $('sheetClose').onclick = function () {
+      state.sheetOpen = false
+      canvas.dataset.sheetOpen = 'false'
+    }
+    $('addAnno').onclick = function () { toast('原型里不写文件：真实实现仍只保存 .annotations.json') }
+    $('save').onclick = function () { toast('原型里不写文件：真实实现仍只保存 .annotations.json') }
+    $('clearSel').onclick = function () { select('') }
+    $('reload').onclick = function () { setPage(state.page) }
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && state.sheetOpen) {
+        state.sheetOpen = false
+        canvas.dataset.sheetOpen = 'false'
+      }
+    })
+
+    // 拖动改宽
+    var dragging = false
+    $('grab').addEventListener('mousedown', function (event) {
+      dragging = true
+      event.preventDefault()
+    })
+    window.addEventListener('mousemove', function (event) {
+      if (!dragging) return
+      setWidth(window.innerWidth - event.clientX)
+    })
+    window.addEventListener('mouseup', function () { dragging = false })
+
+    // 尺寸变化 → 重新算摆放 + 重新缩预览
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(function () { sync() }).observe(canvas)
+      new ResizeObserver(function () { layoutPreview() }).observe(preview)
+    } else {
+      window.addEventListener('resize', function () { sync() })
+    }
+    view.addEventListener('load', function () { setTimeout(layoutPreview, 30) })
+  }
+
+  function renderSegments() {
+    Array.prototype.forEach.call($('segments').children, function (b) {
+      b.dataset.active = b.dataset.seg === state.segment ? 'true' : 'false'
+    })
+  }
+
+  /* ---------------- 启动 ---------------- */
+  function boot() {
+    buildBar()
+    wire()
+    renderSegments()
+    renderAnnotations()
+    var p = params()
+    var w = Number(p.get('w')) || 478
+    var mode = p.get('mode')
+    var page = p.get('page')
+    if (mode && MODES.some(function (m) { return m.id === mode })) state.mode = mode
+    if (p.get('sheet') === '1') { state.sheetOpen = true }
+    var z = p.get('zoom')
+    if (z && ['fit', '1280', '1440', 'page'].indexOf(z) >= 0) state.zoom = z
+    if (page && PAGES.indexOf(page) >= 0) state.page = page
+    rail.style.width = w + 'px'
+    state.railWidth = w
+    setPage(state.page)
+    // 等测量帧回来再决定摆放；超时也放行（避免个别页面 onload 不触发）
+    setTimeout(function () { if (state.intrinsic === null) sync() }, 2500)
+  }
+
+  boot()
+})()
+</script>
+</body>
+</html>
