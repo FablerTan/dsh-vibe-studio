@@ -7,6 +7,13 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.46.0**（2026-11-14）：**画布预览的整页缩放 + 一键浮窗（`R-61` / [提案 0057](changes/0057-canvas-full-preview.md)）**——用户实机反馈「看完整渲染态不顺手」。
+  ①预览比例：`UiPreview` 按档位宽度（自适应 / 1280 / 1440）布局 iframe，再 `transform: scale()` 等比缩进预览舱——页面因此按桌面断点渲染（窄栏也能看到桌面版心）；
+  比例为 1 时不加 transform，避免文字栅格化发虚。②「整页」档：量 `contentDocument.documentElement.scrollHeight`（`ResizeObserver` 跟内容变化）把整页高度缩进预览框，一眼看全不滚动。
+  ③一键浮窗：座位把宿主 `ISidebarRight.float(tabId, rect)` / `dock(paneId)` 包成回调注入画布（视图不认识 ctx），顶栏按 `useTabInfo().panel.isFloating` 切「浮窗 / 回右栏」；宿主缺方法就不画按钮（INV-3）。
+  ④换算集中在纯函数 `uiPreviewLayoutOf`（探针直测：自适应不缩放 / 1280 档比例 / 整页按页高再缩 / 未量到尺寸退回 100%）；缩放与浮窗都不写任何文件，数据面零改动。
+  **实机需重启该 profile 的 GUI**（client 产物变化）。
+
 - **v0.45.1**（2026-11-13）：**修右栏 UI/UX 画布的预览不撑满（用户实机反馈「中间一段空白，渲染栏没有拉伸下来」）**——两处 client 侧根因：
   ①`view/ui-canvas.js` 同一文件里留了**两份** `UiCanvas*`（旧三栏面板版 + 新画布版），classic script 同作用域里后一份静默覆盖前一份，运行时生效的是旧版；
   ②旧版用了 `vibe-ui-stage-panes` / `vibe-ui-stage-side` 两个样式表里没有的类名，且预览舱不是 flex 容器 → 里面的 `.vibe-ui-preview` 高度塌回内容、iframe 退回 300×150 默认尺寸，预览舱剩一大片空白。
@@ -51,6 +58,15 @@
   ③仓库文档退役 openspec 表述（`AGENTS.md` / `docs/structure.md` / `docs/roadmap.md` 非目标 / `docs/product-vision.md` / README 未落地清单）。
   ④闸门：host 探针加 2 条内容断言（**157 → 159**），锁住「AGENTS 不出现 openspec，且写明锚点 / 技能落点 / 数据目录」与「Obsidian 模板无 `--copy-skills` / 软链接安装 / plugin-scaffold 残留」；client 探针 221 不变。
   ⑤模板变化只对**新建**项目生效，已建项目需在纳管子页显式覆盖；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
+- **v0.39.0**（2026-11-12）：**解耦诊断出的两个耦合热点（`R-54` / [提案 0050](changes/0050-decoupling.md)；诊断报告 [0049](changes/0049-project-audit.md) 首跑 4 分）**——行为零变化，`diagnose.mjs` 复跑 **0 分（结构健康）**。
+  ①**A3 先行安全网**：两个探针先钉住「能力错误码 → HTTP 状态 / 用户提示」的稳定行为，解耦前后必须一字不动。
+  ②**A1 kernel 词表外置**：host `kernel/http.js` 只留通用码（`INVALID_INPUT` / `JOB_*` / `SESSION_*` / `INTERNAL` …）+ 能力 `registerErrorStatus` 自述（projects / tasks 的码表回到各自 `index.js`）；
+  client `kernel/api.js` 同理（通用提示 + 能力 `registerErrorHints` 自述，码表在能力 `constants.js`）；探针新增跨半身同值断言（能力码不得回到 kernel 通用表、client 提示码集与 host 状态码集对齐）。
+  ③**B1 组合根业务下沉**：`sketches` 的面板记忆 / 自动打开移到 `viewmodel/use-sketch-panel.js`（`useSketchPanelSelection` / `useSketchPanelAutoOpen`）；
+  `__internals` 探针导出块（测试面）外移到 `app-probe.js`，`app.js` 869 → 497 行，回到「只做装配」。
+  ④**验证**：`pnpm check` 全绿（双探针 / 产物一致 / 文档闸门 / 台账 + 检索自测）；路由 / 存储 / 信封 / 页面 / 用户文案零变化；诊断 M3 / M4 归零。
+  ⑤**实机需重启该 profile 的 GUI**（host kernel 与 client 产物都变了）。
+
 - **v0.38.0**（2026-11-11）：**项目诊断技能 `project-diagnose`（`R-53` / [提案 0048](changes/0048-project-diagnose-skill.md)）**。
   用户要一个「用来诊断项目」的技能：调研结构、源码与文档一致性、功能耦合，耦合过高就写解耦提案、减少牵一发动全身。
   ①**落位 = 内容资产**（`src/assets/skills/project-diagnose/` + catalog 一行，仅挂 `dsh-plugin`）+ 本仓 `.agents/skills/` 同源副本；

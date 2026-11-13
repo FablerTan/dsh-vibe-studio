@@ -82,10 +82,28 @@ const UI_TEXT = {
   segments: { tree: '元素', annotations: '标注', palette: '组件' },
   list: '页面',
   emptyPage: '在左侧元素树或页面上选中一个元素，再写提示词。',
+  zoom: {
+    title: '预览比例',
+    fit: '自适应',
+    page: '整页',
+    pageTitle: '把整页高度缩进预览框（一眼看全，不滚动）',
+    widthTitle: '按这个宽度渲染页面再等比缩放（让页面走桌面断点）',
+  },
+  float: '浮窗',
+  floatTitle: '把画布浮成独立大窗（约 84% 视口，可再拖大 / 缩回）',
+  dock: '回右栏',
+  dockTitle: '把浮窗收回右栏',
   saveHint: '保存只写项目内 ' + UI_STORE_DIR + '/<id>.annotations.json（用户点保存才写；页面 HTML 永不写）。',
   missingId: '这个元素没有 data-vs-id，不能标注。让 AI 给它加一个（kebab-case，全页唯一）。',
   noPreview: '当前环境无法创建独立预览框：HTML 文本仍然可读，元素树来自页面源码。',
 }
+
+/**
+ * 预览宽度档（提案 0057 / R-61）：`'fit'` = 跟画布同宽（= v0.45.1 的老行为）；
+ * 数字 = 按这个 CSS 宽度渲染页面再等比缩到画布宽（让页面走桌面断点）。
+ * 新增档位只改这一份清单（View / 探针 / 文案共用）。
+ */
+const UI_ZOOM_WIDTH_LIST = ['fit', 1280, 1440]
 
 /** 能力错误码 → 用户提示（R-54 / D42：词表随能力走，kernel 只兜底）。 */
 const SKETCH_ERROR_HINTS = {

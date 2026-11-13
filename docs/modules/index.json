@@ -1577,7 +1577,7 @@
         "选中元素",
         "组件库"
       ],
-      "updatedIn": "0.45.1"
+      "updatedIn": "0.46.0"
     },
     {
       "id": "ui-canvas-session",
@@ -1604,7 +1604,7 @@
         "cwd",
         "项目记忆"
       ],
-      "updatedIn": "0.45.0",
+      "updatedIn": "0.46.0",
       "exports": [
         "uiCanvasMemory",
         "uiSessionCwdOf",
@@ -1658,7 +1658,7 @@
         "右栏 tab 身份",
         "错误码提示"
       ],
-      "updatedIn": "0.45.0"
+      "updatedIn": "0.46.0"
     },
     {
       "id": "sketches-seats",
@@ -1690,7 +1690,7 @@
         "会话头部入口",
         "UI/UX"
       ],
-      "updatedIn": "0.45.0",
+      "updatedIn": "0.46.0",
       "exports": [
         "registerUiCanvas",
         "UiCanvasSeat",

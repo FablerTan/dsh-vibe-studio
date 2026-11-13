@@ -311,26 +311,68 @@ const SKETCHES_STYLES = `
   text-overflow: ellipsis;
 }
 
-/* ---------- iframe 预览 ---------- */
+/* ---------- iframe 预览 + 缩放舞台（R-61 / 提案 0057） ---------- */
+/* 预览舱自己铺满：舞台按档位算出「缩放后的真实占位」再由这里居中；比例 1 时不加 transform。 */
 .vibe-ui-preview {
   position: relative;
+  box-sizing: border-box;
   display: flex;
   flex: 1 1 auto;
+  align-items: flex-start;
+  justify-content: center;
   min-width: 0;
   min-height: 0;
   background: #fff;
+  overflow: hidden auto;
 }
-/* iframe 靠 flex 的 cross-axis stretch 撑满高度：
- * 写死 height:100% 在高度不确定的链上会退回 300x150，这是右栏空白的直接原因。 */
+/* transform 不参与布局，所以外面这层用换算后的像素尺寸撑出真实占位（窄屏时两侧留白居中）。 */
+.vibe-ui-zoom-center {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+}
+.vibe-ui-zoom-stage {
+  position: relative;
+  overflow: hidden;
+}
 .vibe-ui-frame {
   display: block;
-  flex: 1 1 auto;
-  align-self: stretch;
   width: 100%;
-  min-width: 0;
-  min-height: 0;
+  height: 100%;
   border: 0;
   background: #fff;
+}
+/* 比例控件：浮在预览右上角（只有它自己收点击，页面点选照常） */
+.vibe-ui-zoom-toolbar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #232324) 88%, transparent);
+}
+.vibe-ui-zoom-btn {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font: inherit;
+  font-size: 10px;
+  line-height: 14px;
+  cursor: pointer;
+}
+.vibe-ui-zoom-btn[data-active='true'] {
+  background: var(--dsw-alias-bg-layer-3, #333436);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+}
+@media (hover: hover) {
+  .vibe-ui-zoom-btn:hover { color: var(--dsw-alias-label-primary, #f9fafb); }
 }
 .vibe-ui-no-preview {
   padding: 20px;

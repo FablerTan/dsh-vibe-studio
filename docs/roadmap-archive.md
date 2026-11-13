@@ -65,6 +65,7 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-52 | macOS 桌面端窗口顶带避让（主面板顶部不压原生按钮） | v0.37.1 · [0047](changes/0047-window-top-clearance.md) |
 
 | R-54 | 解耦两个热点（kernel 词表外置 + 组合根业务下沉） | v0.39.0 · [0050](changes/0050-decoupling.md) |
+| R-55 | 文档结构重整：需求池移档 + 混合文件瘦身 + 文档体量棘轮 | v0.40.0 · [0051](changes/0051-doc-structure.md) |
 | R-53 | 项目诊断技能 `project-diagnose`（只读体检 + 计分总评） | v0.38.0 · [0048](changes/0048-project-diagnose-skill.md) |
 
 > 编号连续、不删号：R-13 / R-14 / R-23 / R-24 / R-25 / R-32 仍未开工，不在这里，见

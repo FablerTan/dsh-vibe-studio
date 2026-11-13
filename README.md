@@ -4,10 +4,11 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.45.1**（**UI/UX 画布搬进宿主右栏 tab：与会话同屏的伴随画布**，`R-60` / [提案 0056](docs/changes/0056-rightbar-ui-canvas.md)：
-> 界面页面（AI 写的单文件 HTML，`ui-html/v1`）在宿主**右栏 tab** 里用只读 iframe 直出 + DOM 元素树，用户点元素写提示词 /
+> **当前版本 v0.46.0**（**画布预览可按整页缩放，画布可一键浮窗**，`R-61` / [提案 0057](docs/changes/0057-canvas-full-preview.md)：
+> 右栏窄时预览按「自适应 / 1280 / 1440」档位宽度渲染再等比缩放（让页面走桌面断点），「整页」把整页高度缩进预览框一眼看全；
+> 顶栏「浮窗 / 回右栏」把画布浮成 ~84% 视口的窗口（也可直接把 tab 拖出右栏）。
+> 承前：界面页面（AI 写的单文件 HTML，`ui-html/v1`）在宿主**右栏 tab** 里只读 iframe 直出 + DOM 元素树，用户点元素写提示词 /
 > 拖入占位，插件只写旁注 `<kebab>.annotations.json`（**页面 HTML 永不写**，D46 / D47：伴随视图不占左栏座位）。
-> v0.45.1 修掉右栏画布「预览不撑满、下方留空白」的缺陷（同文件重复定义 + 类名与样式表不一致）。
 > **需要用户重启该 profile 的 GUI**（client 包变了）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
@@ -179,6 +180,7 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
 
 **右栏「UI/UX」画布**（v0.45.0 / R-60 / [提案 0056](docs/changes/0056-rightbar-ui-canvas.md)；v0.37.0 ~ v0.44.0 曾占左栏第三对座位，已退役）：宿主右栏 tab，与会话同屏。
 - **两态自适应**：窄（< 560px）单列「只读 iframe 预览 → 分段「元素 / 标注 / 组件」→ 选中元素」；宽（≥ 560px）上预览通栏 + 下两列（左元素树｜右分段内容 + 选中卡）——判据是画布自身宽度（容器查询），不看窗口。
+- **看整版**：预览右上角「自适应 / 1280 / 1440」按档位宽度渲染再等比缩放（页面因此走桌面断点），「整页」把整页高度缩进预览框一眼看全（v0.46.0 / `R-61`）；顶栏「浮窗 / 回右栏」把画布浮成约 84% 视口的窗口（宿主 dockkit 原生浮窗，可再拖大 / 收窄）。
 - 项目默认跟随当前会话 `cwd`（顶栏可手选被纳管项目），每个项目记上次打开的页面；点元素即选中，写提示词或拖入占位。
 - **写盘只有一条路**：用户点「保存」→ 只写 `<kebab>.annotations.json`；页面 HTML 永不写。AI 改完页面后「检查更新」看差异、显式「重新载入」应用。
 
@@ -401,6 +403,12 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.46.0**（2026-11-14）：**画布预览的整页缩放 + 一键浮窗（`R-61` / [提案 0057](docs/changes/0057-canvas-full-preview.md)）**——用户「感觉不是很顺手，想直接看到完整的渲染态」。
+  ①比例：预览按「自适应 / 1280 / 1440」档位宽度布局 iframe（页面因此走桌面断点），用 `transform: scale()` 等比缩进预览舱；
+  缩放比例为 1 时不加 transform（文字不发虚）。②整页：量 `contentDocument` 的整页高度，把整页缩进预览框（不滚动，一眼看全）。
+  ③浮窗：顶栏「浮窗」调宿主 `sidebarRight.float(tabId, rect≈84% 视口)`、「回右栏」调 `dock(paneId)`；宿主没这两个方法就不画按钮。
+  数据面零改动（缩放 / 浮窗都不写文件）；换算逻辑是纯函数 `uiPreviewLayoutOf`，探针直测。**实机需重启该 profile 的 GUI**。
+
 - **v0.45.1**（2026-11-13）：**修右栏 UI/UX 画布的预览不撑满（用户实机反馈「中间一段空白」）**。
   两处 client 侧根因：①`view/ui-canvas.js` 同一文件里留了**两份** `UiCanvas*`（旧三栏版 + 新画布版），classic script 同作用域后一份静默覆盖前一份，跑起来的是旧版；
   ②旧版用 `vibe-ui-stage-panes` / `vibe-ui-stage-side` 两个样式表没有的类名，且预览舱不是 flex 容器 → iframe 退回 300×150，预览舱剩一大片空白。
@@ -474,15 +482,6 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   「验四件事」改为按脚本清单；`vibe-studio-ship` 闸门说明与新增检查对齐；`project-diagnose` 的读法与 `diagnose.mjs` 的 `roadmapDoneIds()` 改为两份账本都读。
   ⑤**验证**：`pnpm check` 全绿（含两条新闸门），`diagnose.mjs` 复跑 0 分（结构健康）；负向自测：写入易变计数 / 制造副本漂移各一次，闸门均按预期报红。
   ⑥**遗留（Batch 3，未立项）**：README 版本历史外移 `docs/changelog.md`、mainline §4 决策登记外移 `docs/decisions.md`（都要改闸门脚本判据）。
-
-- **v0.39.0**（2026-11-12）：**解耦诊断出的两个耦合热点（`R-54` / [提案 0050](docs/changes/0050-decoupling.md)；诊断报告 [0049](docs/changes/0049-project-audit.md) 首跑 4 分）**——行为零变化，`diagnose.mjs` 复跑 **0 分（结构健康）**。
-  ①**A3 先行安全网**：两个探针先钉住「能力错误码 → HTTP 状态 / 用户提示」的稳定行为，解耦前后必须一字不动。
-  ②**A1 kernel 词表外置**：host `kernel/http.js` 只留通用码（`INVALID_INPUT` / `JOB_*` / `SESSION_*` / `INTERNAL` …）+ 能力 `registerErrorStatus` 自述（projects / tasks 的码表回到各自 `index.js`）；
-  client `kernel/api.js` 同理（通用提示 + 能力 `registerErrorHints` 自述，码表在能力 `constants.js`）；探针新增跨半身同值断言（能力码不得回到 kernel 通用表、client 提示码集与 host 状态码集对齐）。
-  ③**B1 组合根业务下沉**：`sketches` 的面板记忆 / 自动打开移到 `viewmodel/use-sketch-panel.js`（`useSketchPanelSelection` / `useSketchPanelAutoOpen`）；
-  `__internals` 探针导出块（测试面）外移到 `app-probe.js`，`app.js` 869 → 497 行，回到「只做装配」。
-  ④**验证**：`pnpm check` 全绿（双探针 / 产物一致 / 文档闸门 / 台账 + 检索自测）；路由 / 存储 / 信封 / 页面 / 用户文案零变化；诊断 M3 / M4 归零。
-  ⑤**实机需重启该 profile 的 GUI**（host kernel 与 client 产物都变了）。
 
 ---
 

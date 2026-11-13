@@ -113,7 +113,10 @@ function UiCanvasList(props) {
   )
 }
 
-/** 顶栏：项目（会话 cwd 默认，可手选）· 页面 · 刷新 · 检查更新 · 保存。 */
+/**
+ * 顶栏：项目（会话 cwd 默认，可手选）· 页面 · 刷新 · 检查更新 · 重新载入 · 浮窗 / 回右栏 · 保存。
+ * 浮窗按钮只在宿主给了 `floatTab` / `dockPane` 且 tab 当前不在浮窗里时出现（缺服务不渲染，INV-3）。
+ */
 function UiCanvasHead(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
   const ui = uiIsObject(source.ui) ? source.ui : null
@@ -176,6 +179,24 @@ function UiCanvasHead(props) {
           title: '丢弃本地草稿，按磁盘版本重读',
           onClick: () => ui.reloadPage(),
         }, '重新载入')
+        : null,
+      typeof props.onFloat === 'function'
+        ? h('button', {
+          type: 'button',
+          className: 'vibe-ui-mini',
+          'data-vibe-ui-float': '',
+          title: UI_TEXT.floatTitle,
+          onClick: () => props.onFloat(),
+        }, UI_TEXT.float)
+        : null,
+      typeof props.onDock === 'function'
+        ? h('button', {
+          type: 'button',
+          className: 'vibe-ui-mini',
+          'data-vibe-ui-dock': '',
+          title: UI_TEXT.dockTitle,
+          onClick: () => props.onDock(),
+        }, UI_TEXT.dock)
         : null,
       h('button', {
         type: 'button',
@@ -285,6 +306,26 @@ function UiCanvasSegments(props) {
 }
 
 /**
+ * 读当前 tab 的宿主信息（浮窗态 / tab id / pane id）。没有 `useTabInfo` 的宿主（老版 / 探针）返回 null。
+ *
+ * 单独包一层是为了让 hook 调用次数**不随渲染变化**：UiCanvas 每次都调它，内部要么调一次宿主 hook、
+ * 要么直接返回——不会出现「有时调有时不调」的顺序漂移。
+ * @param {Record<string, any>} source
+ * @returns {Record<string, any> | null}
+ */
+function uiTabInfoOf(source) {
+  const record = source !== null && typeof source === 'object' ? source : {}
+  if (typeof record.useTabInfo !== 'function') return null
+  try {
+    const info = record.useTabInfo()
+    return info !== null && typeof info === 'object' ? info : null
+  } catch {
+    /* 宿主 tab 信息形状漂移：按「没有 tab 信息」降级，不影响标注 */
+    return null
+  }
+}
+
+/**
  * 右栏画布主体（页 / tab body；项目与页面由 props 里的会话上下文驱动）。
  *
  * DOM 只有一份，宽窄两态由 theme.js 的容器查询改写摆放：
@@ -308,6 +349,14 @@ function UiCanvas(props) {
   const ui = useUiPanel({ projectPath: canvas.projectPath, fetchImpl: source.fetchImpl })
   useUiCanvasPageMemory(canvas.projectPath, ui)
   const [segment, setSegment] = useState('tree')
+  const [zoom, setZoom] = useUiCanvasZoom()
+  // 宿主 tab 信息（浮窗态 / tab id / pane id）；没有 useTabInfo 的宿主给 null，按钮就不出现。
+  const tabInfo = uiTabInfoOf(source)
+  const floating = tabInfo !== null && uiIsObject(tabInfo.panel) && tabInfo.panel.isFloating === true
+  const tabId = tabInfo !== null && uiIsObject(tabInfo.tab) ? uiAsString(tabInfo.tab.id) : ''
+  const paneId = tabInfo !== null && uiIsObject(tabInfo.panel) ? uiAsString(tabInfo.panel.id) : ''
+  const onFloat = floating !== true && typeof source.floatTab === 'function' ? () => source.floatTab(tabId) : null
+  const onDock = floating === true && typeof source.dockPane === 'function' ? () => source.dockPane(paneId) : null
 
   const view = ui.pageId === '' ? 'list' : 'page'
   const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
@@ -320,7 +369,7 @@ function UiCanvas(props) {
     'data-segment': segment,
     'data-dirty': ui.dirty === true ? 'true' : 'false',
   },
-  h(UiCanvasHead, { ui, canvas }),
+  h(UiCanvasHead, { ui, canvas, onFloat, onDock }),
   h(UiCanvasBanners, { ui }),
   view === 'list'
     ? h(UiCanvasList, { ui, canvas })
@@ -330,6 +379,8 @@ function UiCanvas(props) {
           html: ui.html,
           selection: ui.selection,
           items: ui.items,
+          zoom,
+          onZoom: setZoom,
           onSelect: ui.selectElement,
           onTree: ui.onTreeBuilt,
           onInsert: ui.insertComponent,

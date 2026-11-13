@@ -12,7 +12,71 @@
  */
 
 /** 画布记忆（模块级；一次 GUI 会话内有效，切会话 / 重挂后回来还是同一页）。 */
-const uiCanvasMemory = { lastPage: Object.create(null) }
+const uiCanvasMemory = {
+  lastPage: Object.create(null),
+  /** 预览比例（提案 0057）：`{ width: 'fit' | 1280 | 1440, page: boolean }`，不落盘。 */
+  zoom: { width: 'fit', page: false },
+}
+
+/**
+ * 归一化预览比例：只认 `UI_ZOOM_WIDTH_LIST` 里的宽度档 + 布尔整页；非法值回落「自适应」（= 老行为）。
+ * @param {any} value
+ * @returns {{ width: string|number, page: boolean }}
+ */
+function uiZoomOf(value) {
+  const source = uiIsObject(value) ? value : {}
+  const width = UI_ZOOM_WIDTH_LIST.includes(source.width) ? source.width : 'fit'
+  return { width, page: source.page === true }
+}
+
+/**
+ * 预览比例（模块级记忆 + 本地状态；切页 / 重开卡仍用上次档位，不写任何文件）。
+ * @returns {[{ width: string|number, page: boolean }, Function]}
+ */
+function useUiCanvasZoom() {
+  const [zoom, setZoom] = useState(() => uiZoomOf(uiCanvasMemory.zoom))
+  const update = useCallback((next) => {
+    const value = uiZoomOf(next)
+    uiCanvasMemory.zoom = value
+    setZoom(value)
+  }, [])
+  return [zoom, update]
+}
+
+/**
+ * 预览舞台尺寸换算（纯函数，探针直接测；不做 DOM 访问）：
+ *
+ *  - `fit`：宽度 = 预览舱宽，比例 1，高度 = 预览舱高 → 与 v0.45.1 完全一致（不加 transform）；
+ *  - 固定宽度档：iframe 按该宽度布局（页面走桌面断点），等比缩到舱宽；高度 = 舱高 / 比例（页面内部滚动）；
+ *  - `page`（整页）：iframe 高度 = 实测页面高度，比例取 min(舱宽/档宽, 舱高/页高) → 整页塞进舱内不滚动。
+ *
+ * @param {{ zoom?: any, boxWidth?: number, boxHeight?: number, pageHeight?: number }} input
+ * @returns {{ width: number, height: number, scale: number, scaledWidth: number, scaledHeight: number, scaled: boolean }}
+ */
+function uiPreviewLayoutOf(input) {
+  const record = uiIsObject(input) ? input : {}
+  const zoom = uiZoomOf(record.zoom)
+  const boxWidth = Number(record.boxWidth) > 0 ? Number(record.boxWidth) : 0
+  const boxHeight = Number(record.boxHeight) > 0 ? Number(record.boxHeight) : 0
+  const pageHeight = Number(record.pageHeight) > 0 ? Number(record.pageHeight) : 0
+  const targetWidth = zoom.width === 'fit' ? boxWidth : Number(zoom.width)
+  if (!(targetWidth > 0)) return { width: 0, height: 0, scale: 1, scaledWidth: 0, scaledHeight: 0, scaled: false }
+  const widthScale = boxWidth > 0 ? boxWidth / targetWidth : 1
+  const wholePage = zoom.page === true && pageHeight > 0
+  const height = wholePage ? pageHeight : (boxHeight > 0 ? boxHeight / widthScale : 0)
+  const scale = wholePage && height > 0 && boxHeight > 0 ? Math.min(widthScale, boxHeight / height) : widthScale
+  const scaledWidth = Math.round(targetWidth * scale)
+  const scaledHeight = Math.round(height * scale)
+  return {
+    width: Math.round(targetWidth),
+    height: Math.round(height),
+    scale,
+    scaledWidth: scaledWidth > 0 ? scaledWidth : boxWidth,
+    scaledHeight: scaledHeight > 0 ? scaledHeight : boxHeight,
+    // 比例恰好 1 时不加 transform：避免无意义的栅格化差异（文字发虚）。
+    scaled: Math.abs(scale - 1) > 0.001,
+  }
+}
 
 /**
  * 从 sessions 服务读某个会话的工作目录。

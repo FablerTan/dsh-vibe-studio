@@ -1,5 +1,5 @@
 ---
-status: approved          # draft | approved | done | rejected
+status: done              # draft | approved | done | rejected
 created: 2026-11-13
 approved: 2026-11-13      # 用户经 ask_user_question 选定 P1+P2（默认档位）
 scope: src/client/capabilities/sketches/{view,viewmodel}, src/client/capabilities/sketches/seats.js, src/client/app-probe.js, scripts/probe-client.mjs, docs
@@ -117,4 +117,35 @@ host 路由、旁注格式零改动。
 
 ## 10. 实施记录
 
-（实施后填写）
+### 10.1 实际改动
+
+| 文件 | 改动 |
+|---|---|
+| `view/ui-preview.js` | 预览舞台：`ResizeObserver` 量预览舱、`contentDocument` 量整页高度（容差 8px 压 `100vh` 抖动）；按 `uiPreviewLayoutOf` 设舞台尺寸 + `transform: scale()`（比例 1 时不加）；新增比例控件 `UiZoomToolbar` |
+| `viewmodel/use-ui-canvas.js` | `uiCanvasMemory.zoom` + `uiZoomOf`（只认 `UI_ZOOM_WIDTH_LIST` 里的档位）+ `useUiCanvasZoom` + **纯函数** `uiPreviewLayoutOf`（舞台换算，探针直测） |
+| `view/ui-canvas.js` | 接 `useUiCanvasZoom`；`uiTabInfoOf` 包一层宿主 `useTabInfo`（hook 调用次数不随渲染变化）；顶栏按浮窗态渲染「浮窗 / 回右栏」 |
+| `view/theme.js` | `vibe-ui-zoom-center` / `-stage` / `-toolbar` / `-btn` 样式；iframe 改为填满舞台（尺寸由换算决定，不再靠 stretch） |
+| `seats.js` | `uiFloatRectOf`（≈84% / 82% 视口居中）+ 把宿主 `float(tabId, rect)` / `dock(paneId)` 包成回调注入画布；宿主缺方法时两个回调都是 `undefined`（按钮不出现） |
+| `constants.js` | `UI_ZOOM_WIDTH_LIST`（档位单一来源）+ `UI_TEXT.zoom` / `float` / `dock` 文案 |
+| `app-probe.js` · `scripts/probe-client.mjs` | 导出面；§2 补浮窗接线与矩形断言（无视口尺寸时传 `undefined` 交宿主默认），§27.11 改按新尺寸链断言，§27.12 补档位归一化 / 舞台换算 / 控件回调 / 顶栏按钮出现条件 |
+
+### 10.2 验证
+
+- `pnpm check` 全绿（host 探针 / client 探针 / 产物一致 / 文档闸门 / 台账全覆盖 / 检索基线；**条数以脚本输出为准**）。
+- **headless Chromium 复刻同一份样式与 DOM**（478×900 窗口、模拟 1280 档）：预览舱 484×369，缩放舞台 `getBoundingClientRect` 460×506
+  （`1280 × 0.359`），页面内的 `@media (min-width: 1000px)` 规则生效——**窄栏里看到的是 1280 版心**；比例控件浮在右上角不挡点选。
+- 实机待用户复核（需重启该 profile 的 GUI）：切 1280 / 1440、「整页」开关、浮窗与回右栏、保存仍只写 `.annotations.json`。
+
+### 10.3 与提案的偏差
+
+1. 比例控件放在**预览右上角浮层**而不是顶栏：顶栏在窄栏已两行（项目 / 页面 / 刷新 / 检查更新 / 重新载入 / 浮窗 / 保存），
+   再塞三档 + 整页会挤成第三行；浮层更接近设计工具的用法，且不挡页面点选（只有控件自己收点击）。
+2. 整页高度测量加了 8px 容差并在选中 / 占位变化后补测：避免 `100vh` 页面在「整页 ↔ 高度回写」之间来回。
+3. 浮窗矩形由 seats 算（84% / 82% 视口居中）；拿不到 `window` 尺寸时传 `undefined`，交给宿主默认矩形。
+
+### 10.4 遗留
+
+- 「新标签页直出原始 HTML」（提案 B 路径）未做：需要在 host 加只读 `text/html` 路由并先验证 `webServer.register` 的
+  handler 能否自定义 content-type / CSP 头，留作后续候选。
+- 缩放档只记在 GUI 内存（跨 tab 保留）；没写进项目文件——若以后要多窗口共享档位，再考虑落 `mcp.json` 之外的新位置（需提案）。
+- 实机观感（缩小后文字可读性、浮窗默认尺寸在一屏 / 多屏下是否合适）待用户确认后再调默认值。
