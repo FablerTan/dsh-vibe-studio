@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.43.0（以 `package.json` 为准）· 最后更新 2026-11-12 · 已完成的老需求在
+> 当前版本 0.44.0（以 `package.json` 为准）· 最后更新 2026-11-13 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -23,6 +23,8 @@
   均已落地并经实机验收；当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
 - **刚完成**：界面示意图反转（`R-59` / v0.44.0 / [提案 0055](changes/0055-html-ui-canvas.md)）——`sketches` 数据形态
   换成「单文件 HTML 真源 + 只读 iframe + DOM 元素树 + 旁注」；旧 `ui-sketch/v3` JSON 不读不删。
+- **在讨论**：`R-60`（[提案 0056](changes/0056-rightbar-ui-canvas.md) `draft`）——UI/UX 工具从中栏搬进**右栏 tab**，
+  与会话同屏、项目跟随当前会话 `cwd`；路径 A / 布局 L1 已选，设计稿对齐中，host 零改动。
 - **下一步**：`R-32`（forge 接入）等你选路；二期候选 = 交互预览（允许脚本的 opaque iframe）与
   「面板内直接插真实结构」（当前按旁注交给 AI）。
 
@@ -50,6 +52,7 @@
 | R-24 | 素材库与图片加工 | 待提案 | R-21 | 内容寻址账本 / recipe 缓存 / 加工 seam / 安全限制 |
 | R-25 | 局域网 / 手机网关 | 待提案（建议独立包） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI |
 | R-32 | forge 套装接入（只读 / 绑定 / worktree） | **等你选路** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `draft`：A 只读 / A+C 绑定 / A+C+B worktree |
+| R-60 | UI/UX 工具迁入右栏 tab（退役左栏 / 中栏座位） | 提案 `draft`（设计稿对齐中） | R-59 | 右栏 tab 类型 + 会话 `cwd` 绑定项目；与会话同屏，host 零改动 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；
