@@ -20,9 +20,8 @@
 
 ## 当前档位
 
-- 当前版本 **v0.57.3**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- 当前版本 **v0.58.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
 - **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你确认 §9 与批准；批 1 三份页面稿已落盘）、
-  [0070](0070-home-todo-detail-overlay.md)（`approved`，路径 A 待实现）、
   [0032](0032-forge-integration.md)（`draft`，等用户选路）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
@@ -103,7 +102,7 @@
 | [0067](0067-task-board-dialog.md) | 任务管理以弹层回归：原五列看板复活，不占左栏座位（`R-71`） | **done**（v0.55.0，路径 A） |
 | [0068](0068-annotation-send-to-session.md) | UI/UX 标注一键发送到当前会话（`R-72`） | **done**（v0.56.0，路径 A） |
 | [0069](0069-canvas-focus-mode.md) | 画布聚焦：选中父元素后预览只渲染它（`R-73`） | **done**（v0.57.1，路径 A + 标注收口） |
-| [0070](0070-home-todo-detail-overlay.md) | 点主页待办 → 任务详情弹层（复用看板右侧抽屉，主页编辑器退役）（`R-74`） | **approved**（路径 A，待实现） |
+| [0070](0070-home-todo-detail-overlay.md) | 点主页待办 → 任务详情弹层（复用看板右侧抽屉，主页编辑器退役）（`R-74`） | **done**（v0.58.0，路径 A） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

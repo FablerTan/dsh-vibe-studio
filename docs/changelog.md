@@ -7,6 +7,15 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.58.0**（2026-11-15）：**点主页待办 → 弹层里的任务详情：复用看板右侧抽屉，主页第二编辑器退役（`R-74` / [提案 0070](changes/0070-home-todo-detail-overlay.md)，路径 A）**——用户原话「为主页的待办实现添加一个点击动作，点击待办时弹出该待办的详细编辑面板。用弹层实现，复用待办面板的右侧详情面板」。
+  ①根因：同一份任务库三处呈现、字段能力差一大截——主页待办行不可点、只有一列分组快动作；「查看」打开的是主页自带的 `WorkbenchTaskDialog`（仅标题 / 正文 / 转就绪 / 保存），而完整详情 `TaskDetail`（173 行，含优先级 / 标签 / 项目 / 活动时间线 / 删除恢复 / 交给 DSH / 会话）只被看板当右侧抽屉用着。
+  ②client 新增：`tasks/constants.js` 的 `OVERLAY_TASK = 'task-detail'`；弹层宿主 `tasks/view/task-detail-panel.js`——用看板同一个 `useTasks`（写动作 / 409 自动重拉 / 派单会话不新增第三份口径）+ 挂载即 `openTask` 读单条（正文 / 标签 / 活动时间线不在待办投影里）+ `taskDraftOf` 初始化草稿（只在首次拿到该任务时同步，轮询不覆盖输入），渲染现成的 `TaskDetail`。
+  ③组合根：`openTaskDetail(todo)` + `OVERLAY_TASK` 分派（`OverlayDialog size: 'detail'`，`min(640px, 100%) × min(86vh, 100%)`）；关闭时重拉主页；看板与单条详情两个任务弹层打开时主页 5s 轮询都让路（`taskOverlayRef`）。`TaskDetail` 只多一个可选 `role`——弹层卡片本身已是 dialog，里层退成 `form` 地标，不嵌套两层对话框。
+  ④主页：待办行标题区改成按钮（`data-vibe-wb-open-task`），快动作按钮是兄弟节点（点快动作不会顺带开弹层）；「待复核」组的「查看」按钮、`WorkbenchTaskDialog`、`editor` 状态与 `saveEditor` / `moveEditorReady` 一起退役（约 −90 行）；`onReadTodo` / `onSaveTodo` 不再进主页（项目详情弹层仍在用）。
+  ⑤样式：`.vibe-overlay-card--detail` 新尺寸档；弹层内把抽屉复位成等宽内容（去掉 absolute / 左边框 / 阴影 / 底色）；待办行按钮补 hover / active / focus-visible 与 `prefers-reduced-motion` 分支。
+  ⑥探针：主页用例改成「点行 → `kind=task-detail` + `size=detail` + 复用 `data-vibe-task-drawer`」；新增「11.6 主页待办 → 任务详情弹层」一节（快动作不开弹层 / 保存只提交变化字段且不关弹层 / 状态下拉 move / 交给 DSH + 打开会话 / 删除切「已删除」再恢复 / 弹层期间主页轮询让路、关掉即恢复）。**数据面零改动**（仍走既有 `/tasks/*` 与 `revision` 乐观并发），host 探针不变。
+  ⑦文档：结构树补 `task-detail-panel`、决策 **D56**（主页待办详情复用看板抽屉组件、主页不再自带第二编辑器）、台账新增 `tasks-detail-overlay` 单元。**需要重启该 profile 的 GUI**（client 与产物变了）。
+
 - **v0.57.3**（2026-11-15）：**工作台补回 `.vibe-root`：行标题不再继承宿主字号（画布标注 `a-4` 收口）**——v0.57.2 上线后用户截图标出「待办行标题」「全部项目行标题」仍然过大。
   ①根因：kernel 主题里的 13px 正文档、`clamp()` 内边距、滚动层都长在 `.vibe-root` 上，六个页里**只有工作台漏了这层**（页根直接是 `.vibe-page vibe-wb`）。不写 `font-size`、靠继承的文字（两个行标题）于是继承了宿主的字号；用无头 Chromium 按真样式复现：外层 18px 时行标题 18px、路径 11px，与用户截图一致。
   ②修法：页根改成 `.vibe-root` > `.vibe-page.vibe-wb`（与创建 / 纳管 / 项目工作台 / 设置 / 功能图 / 任务看板同构），并给 `.vibe-wb-row` 钉住 `font-size: 13px / line-height: 20px`——外层字号再变也放不大行标题。实测补后：行标题 13px、路径 11px、页宽 1280、正文档 13px。
@@ -854,3 +863,9 @@
 
 - **v0.1.0**（2026-11-04）：初始化空骨架——bundle 元数据、host / client 空入口。
   无功能实现。
+
+- **v0.51.0**（2026-11-14）：**`project-ui` 有了视觉基线：参考 Apple HIG 提炼成八原则 / 角色表 / 硬指标（`R-66` / [提案 0062](changes/0062-project-ui-design-baseline.md)）**——技能以前只管页面结构，一个字没讲「长什么样」：同一项目几页各写一套字阶，页面与实现之间还得人肉翻译令牌。
+  ①新增 `references/design.md`：八条原则（一页一个主操作 / 即时反馈 / 直接操纵 / 渐进披露 / 可原谅 / 一致 / 可及 / 内容优先）+ **不含色值的角色表**（`--surface-*` / `--border-*` / `--label-*` / `--accent` / `--focus-ring`，固定档 space 4/8/12/16/24/32、字号 11/13/15/20、行高 16/20/22/28）+ 十条可肉眼判定的硬指标（对比度 4.5:1 · 点击区桌面 32 / 触屏 44 · 五态 · 焦点环 · 动效 ≤ 200ms + `prefers-reduced-motion` · 状态不靠颜色单打 · 窄屏不横滚）+ 整页骨架 + 反模式。
+  ②交接面：项目页自选值、插件自身界面映射 `--dsw-*`，**重画时只动值不动角色**——这是 `R-67`（用技能反过来重画插件界面）能变成可重复动作的前提。
+  ③主文件 119 → **86 行**（旧骨架与自检下沉，`P2` ≤ 100 行复原）；`format.md` 与主文件双向指路（结构看 format，样子看 design）。
+  ④host 探针新增断言（主文件 ≤ 100 行 / `design.md` 随包分发并被两处指路 / 角色表无色值 / 硬指标存在）；无运行代码改动，**实机需重启该 profile 的 GUI**（新会话才读到新版技能）。

@@ -1,5 +1,5 @@
 ---
-status: approved         # draft | approved | done | rejected
+status: done             # draft | approved | done | rejected
 created: 2026-11-15
 approved: 2026-11-15       # 用户选路径 A + 入口「三组行可点、移除待复核查看」+ --detail 640 档 + 不画页面稿；§9 七项按建议默认值全接受
 scope: src/client/capabilities/tasks, src/client/capabilities/projects, src/client/app.js, scripts/build-client.mjs, scripts/probe-client.mjs, docs/modules
@@ -202,4 +202,30 @@ issue: 主页待办行不可点，只有一列分组快动作按钮；「查看�
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**已按路径 A 落地（v0.58.0）。**
+
+- **新增**：`src/client/capabilities/tasks/view/task-detail-panel.js`（弹层宿主：`useTasks` + 挂载即 `openTask(seed)` +
+  `taskDraftOf` 初始化草稿 + 渲染现成 `TaskDetail`）；`tasks/constants.js` 增 `OVERLAY_TASK = 'task-detail'`；
+  `scripts/build-client.mjs` 的 `SOURCES` 在 `task-board-panel.js` 之后补一行。
+- **组合根**：`app.js` 增 `taskDetail` 状态 / `openTaskDetail(todo)` / `OVERLAY_TASK` 分派（`size: 'detail'`）；
+  `closeOverlay` 在关掉详情弹层时 `reload()` 主页；`taskOverlayRef` 把看板与详情两个弹层一起纳入主页轮询让路；
+  `app-probe` 契约面加 `OVERLAY_TASK` / `TaskDetailPanel`。
+- **主页**：`workbench-panel.js` 待办行标题区改按钮（`data-vibe-wb-open-task`）+ 快动作并列；待复核组 `action` 置空
+  （「查看」按钮消失）；`WorkbenchTaskDialog`、`editor` state、`saveEditor`、`moveEditorReady`、`runTodoAction` 的
+  `review` 分支、`values` 里对 `onReadTodo` / `onSaveTodo` 的依赖全部删除；`projects/pages.js` 改传 `onOpenTaskDetail`。
+- **样式**：`projects/view/theme.js` 增 `.vibe-wb-row--todo` / `.vibe-wb-row-main`（hover / active / focus-visible，
+  reduced-motion 分支带上）与 `.vibe-overlay-card--detail`；`tasks/view/theme.js` 增弹层内抽屉复位规则。
+- **探针**：主页「查看 → 主页弹层」用例改写为「点行 → `kind=task-detail` + `size=detail` + 复用 `data-vibe-task-drawer`」，
+  并断言待复核组不再有第二个入口；新增「11.6 主页待办 → 任务详情弹层」一节（快动作不开弹层 / 保存只提交 `patch.title`
+  且不关弹层 / 状态下拉 move / 交给 DSH + 打开会话 / 删除切「已删除」再恢复 / 弹层期间主页轮询让路、关掉即恢复）。
+  host 探针零改动（数据面没动）。
+- **台账 / 文档**：新增 `tasks-detail-overlay` 单元，`tasks-board-detail`（guard 改为「看板 + 弹层共用」）、
+  `projects-client-views`、`client-composition-root` 的 `updatedIn` 提到 0.58.0；`structure.md` §2 补 `task-detail-panel`；
+  决策 **D56**；README 横幅 + 版本历史（最老一条 v0.51.0 移入 `changelog.md`）；roadmap R-74 → ✅、R-68 移档。
+- **与提案的偏差**：①提案写「`task-detail.js` 字段与布局不改」——实施时发现 `TaskDetail` 的 `aside` 自带 `role="dialog"`，
+  嵌进 `OverlayDialog`（卡片本身已是 `aria-modal` 的 dialog）会变成两层对话框，于是加了一个**可选** `role` prop
+  （默认仍是 `dialog`，弹层里传 `form`）；字段、布局、`data-vibe-task-drawer` 钩子一个没动。
+  ②「弹层打开时主页轮询暂停」的断言改成读代理层的 `workbenchFetchCalls` 计数——`fetchForProbe` 自己回答
+  `WORKBENCH_URL`，各节自己的桩看不到这条请求（原计划的写法会恒等于 0）。
+- **遗留**：无功能遗留。实机验收需**重启该 profile 的 GUI**（只改了 client 与产物）：点待办行开弹层 → 改标题 / 优先级 /
+  标签 → 保存 → 关弹层看主页同步；点「转就绪」快动作不弹层；删除后弹层里恢复；窄屏下弹层自适应。
