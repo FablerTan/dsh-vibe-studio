@@ -13,12 +13,14 @@
  */
 
 /**
- * @param {{ projectPath?: string, fetchImpl?: Function }} [input]
+ * @param {{ projectPath?: string, fetchImpl?: Function, sendToSession?: Function }} [input]
+ *   sendToSession：把一段文本投递到当前中栏会话（由座位装配注入；缺省 = 不能发送，动作只提示）
  */
 function useUiPanel(input) {
   const settings = uiIsObject(input) ? input : {}
   const projectPath = uiAsString(settings.projectPath)
   const fetchImpl = settings.fetchImpl
+  const sendToSessionImpl = typeof settings.sendToSession === 'function' ? settings.sendToSession : null
 
   const [list, setList] = useState(() => ({ status: 'idle', pages: [], error: null }))
   const [listToken, setListToken] = useState(0)
@@ -32,6 +34,7 @@ function useUiPanel(input) {
   const [pending, setPending] = useState(null)
   const [diff, setDiff] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [sending, setSending] = useState(false)
   const savedAnnotationsDigestRef = useRef('')
   const projectPathRef = useRef(projectPath)
   /**
@@ -39,6 +42,8 @@ function useUiPanel(input) {
    * （连点两次「重新载入」）也会重新显示 4 秒，而不是被上一次的计时提前收走。
    */
   const messageSeqRef = useRef(0)
+  /** 发送的同步锁：按钮禁用依赖渲染后的 state，连点两次会在同一帧都读到 false（P-1 的重复提交）。 */
+  const sendingRef = useRef(false)
 
   /** 弹一条瞬时提示（浮层 toast，不占文档流；`tone: 'error'` 停留更久且可手关）。 */
   const notify = useCallback((tone, text) => {
@@ -265,6 +270,59 @@ function useUiPanel(input) {
       })
   }, [annotations.items, dirty, fetchImpl, item, notify, projectPath, saving])
 
+  /**
+   * 一键把当前页面的位置 + 待处理标注发给中栏会话（R-72 / 提案 0068）。
+   *
+   * 有未保存草稿时先走 `save()`：否则 AI 改完页面，用户再保存就会撞 `SKETCH_STALE`，
+   * 而「重新载入」会丢掉这份草稿。按钮文案由 View 按 `dirty` 显示「保存并发送」。
+   * 投递只发文本，不写任何文件；失败只 toast（缺会话服务 / 服务异常都不抛穿）。
+   */
+  const sendAnnotations = useCallback(() => {
+    const current = item
+    if (current === null || current.status !== 'ready' || sending || saving || sendingRef.current) {
+      return Promise.resolve(false)
+    }
+    const openItems = (Array.isArray(annotations.items) ? annotations.items : [])
+      .filter((entry) => uiAsString(entry?.status) === UI_STATUS_OPEN)
+    if (openItems.length === 0) {
+      notify('ok', '本页没有待处理标注：先选中元素写提示词，再发送。')
+      return Promise.resolve(false)
+    }
+    if (sendToSessionImpl === null) {
+      notify('error', '发送失败：宿主没有提供会话服务（重启该 profile 的 GUI 后再试）。')
+      return Promise.resolve(false)
+    }
+    const deliver = () => {
+      const text = uiSessionMessageOf({
+        projectPath,
+        pageId: current.page.id,
+        pageTitle: current.page.title,
+        items: annotations.items,
+        danglingIds: uiDanglingItems(annotations.items, uiElementIdsOf(current.page.html)).map((entry) => entry.id),
+      })
+      return Promise.resolve()
+        .then(() => sendToSessionImpl(text))
+        .then(() => {
+          notify('ok', '已发送到当前会话（' + String(openItems.length) + ' 条标注）。')
+          return true
+        })
+    }
+    sendingRef.current = true
+    setSending(true)
+    const start = dirty === true ? save() : Promise.resolve(true)
+    return start
+      .then((saved) => (saved === true ? deliver() : false))
+      .catch((error) => {
+        notify('error', '发送失败：' + errorMessageOf(error, '会话不可用'))
+        return false
+      })
+      .then((value) => {
+        sendingRef.current = false
+        setSending(false)
+        return value
+      })
+  }, [annotations.items, dirty, item, notify, projectPath, save, sendToSessionImpl, saving, sending])
+
   /** 检查更新：读磁盘版本，变了就放进 pending 让用户看差异 / 重新载入（不自动覆盖草稿）。 */
   const checkUpdates = useCallback(() => {
     const current = item
@@ -337,6 +395,7 @@ function useUiPanel(input) {
     counts,
     dirty,
     saving,
+    sending,
     selection,
     selectedRow,
     selectedAnnotation,
@@ -361,6 +420,7 @@ function useUiPanel(input) {
     removeItem,
     clearMessage,
     save,
+    sendAnnotations,
     checkUpdates,
     applyPending,
     dismissDiff,

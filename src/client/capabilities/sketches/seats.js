@@ -24,14 +24,62 @@ const uiCanvasSeats = {
   registered: false,
 }
 
+/**
+ * 把一段文本投递到指定会话（中栏）——画布「发送给会话」的唯一出口（R-72 / 提案 0068）。
+ *
+ * 走宿主 client 的会话作用域服务（composer 用的同一条路）：`sessions.scope(id).get('conversation').send(text)`，
+ * 投递模式由 `IConversation.send` 固定为 queue（AI 正在跑时排队，不打断当前回合）。
+ * 任何缺失 / 异常都收敛成 rejected promise，由 ViewModel 弹 toast——画布其余功能不受影响（INV-3）。
+ *
+ * @param {any} sessions `ctx.sessions`（座位注入；缺服务为 undefined）
+ * @param {string} sessionId 当前右栏 tab 所属会话
+ * @param {string} text 已组装好的消息文本
+ * @returns {Promise<void>}
+ */
+function uiCanvasSendToSession(sessions, sessionId, text) {
+  return Promise.resolve().then(() => {
+    const id = asString(sessionId)
+    const content = asString(text)
+    if (id === '') throw new Error('没有可发送的会话（右栏画布没有绑定会话）。')
+    if (content === '') throw new Error('没有可发送的内容。')
+    if (sessions === null || sessions === undefined || typeof sessions.scope !== 'function') {
+      throw new Error('宿主没有提供会话服务（sessions）。')
+    }
+    let scope
+    try {
+      scope = sessions.scope(id)
+    } catch {
+      scope = undefined
+    }
+    if (scope === null || scope === undefined || typeof scope.get !== 'function') {
+      throw new Error('找不到当前会话（可能已关闭）。')
+    }
+    let conversation
+    try {
+      conversation = scope.get('conversation')
+    } catch {
+      conversation = undefined
+    }
+    if (conversation === null || conversation === undefined || typeof conversation.send !== 'function') {
+      throw new Error('宿主没有提供会话发送服务（conversation）。')
+    }
+    return conversation.send(content)
+  })
+}
+
 /** tab body 座位：把宿主服务与组合根注入的项目读面接进画布（视图不认识 ctx）。 */
 function UiCanvasSeat(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
   // 画布自己不再需要 tab 级信息：摆放由「页面固有比例 + 右栏宽度」决定，与浮窗态无关（v0.47.0 / R-62）。
+  const sendToSession = useCallback(
+    (text) => uiCanvasSendToSession(uiCanvasSeats.sessions, source.sessionId, text),
+    [source.sessionId],
+  )
   return h(UiCanvas, {
     sessionId: source.sessionId,
     sessions: uiCanvasSeats.sessions,
     fetchProjects: uiCanvasSeats.fetchProjects,
+    sendToSession,
   })
 }
 

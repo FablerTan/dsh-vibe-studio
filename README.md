@@ -4,11 +4,11 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.55.0**（**任务管理以弹层回归：原五列看板复活**，`R-71` / [提案 0067](docs/changes/0067-task-board-dialog.md)）：
-> 用户「原本的任务管理以弹层的形式加回来」——v0.54.0 把看板并进主页后，拖拽换列 / 列筛选 / 详情抽屉 / 派单条都没了入口。
-> 现在工作台待办块头多一个**任务管理**按钮，打开完整看板弹层（五列 · 拖拽 · 筛选 · 详情抽屉 · 派单条），
-> **不占左栏座位**（D38 功能级工具进所属面板的弹层），主页待办块仍是摘要 + 快动作；数据面 / 路由 / `revision` 口径零变化。
-> 承前：工作台合成单页（`R-70`）· 画布状态提示进面板（`R-69`）· 评审程序与坑库（`R-68`）。
+> **当前版本 v0.56.0**（**UI/UX 标注一键发送到当前会话**，`R-72` / [提案 0068](docs/changes/0068-annotation-send-to-session.md)）：
+> 画布顶栏新增「发送给会话」：把当前页面的绝对路径 + 待处理标注摘要作为一条用户消息投递到中栏会话，
+> 并明确要求 AI 按标注修改 / 优化这一页；有未保存草稿时按钮变「保存并发送」（先落旁注，避免 AI 改完页面后草稿撞 409）。
+> 投递走宿主会话作用域的 `conversation.send`（与 composer 同一条路、queue 模式），**host 零改动、不新增路由或依赖**。
+> 承前：任务看板以弹层回归（`R-71`）· 工作台合成单页（`R-70`）· 画布状态提示进面板（`R-69`）。
 > **需要用户重启该 profile 的 GUI**（client 与产物变了）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
@@ -53,6 +53,8 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   用户选中元素写提示词、从 8 个占位模板拖入「这里要加什么」，插件只写同名 `<kebab>.annotations.json`
   （`ui-html-annotations/v1`；INV-5 收窄例外，两个 `baseDigest` 挡页面 / 旁注并发修改，409 `SKETCH_STALE` /
   `SKETCH_ANNOTATIONS_STALE` 不自动覆盖）。「检查更新」给 HTML 行级差异；悬空标注保留原提示词并显式标出。
+  顶栏**发送给会话**（v0.56.0 / `R-72`）把页面绝对位置 + 待处理标注发到中栏会话，AI 据此改页面；
+  有未保存草稿时先保存再发（按钮变「保存并发送」，页面 HTML 永不写）。
   旧 `ui-sketch/v3` 的两份演示 JSON 留在项目里，**不读不删**。
 - **任务库**（v0.16.0 起是独立看板；v0.54.0 / `R-70` 起并入工作台主页；v0.55.0 / `R-71` 起看板以弹层回归）：数据面不变
   （`tasks.v1.json`，不写项目 manifest；状态组 / `revision` 乐观并发 / 自动派单与复核回流都在 host），
@@ -403,6 +405,12 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.56.0**（2026-11-14）：**UI/UX 标注一键发送到当前会话（`R-72` / [提案 0068](docs/changes/0068-annotation-send-to-session.md)，路径 A）**——画布与会话同屏，标注却还要人肉复制 / 切窗口搬运。
+  ①纯函数 `uiSessionMessageOf`：页面绝对路径 + 只含 `status=open` 的提示词 / 占位摘要 + 悬空提示 + 「按标注改这一页、不动旁注」要求；无 open 条目给短说明。
+  ②按钮：页态顶栏「发送给会话（N）」；有未保存草稿时变「保存并发送」（先走既有保存协议，避免 AI 改完页面后草稿保存撞 `SKETCH_STALE`）；无标注 / 发送中禁用。
+  ③投递：座位装配注入 `uiCanvasSendToSession`，走宿主 client 的 `sessions.scope(id).get('conversation').send(text)`（与 composer 同一条路、queue）；缺服务 / 缺会话收敛成 rejected promise → toast，不抛穿画布。
+  ④清理：删除无人调用的 `uiAnnotationsTextOf`（旧「复制清单」文本）；host 路由 / 数据面 / 旁注格式零变化。
+  ⑤探针：消息内容 / 按钮状态与接线 / 座位投递与两级降级 / 「草稿 → 保存 → 投递」完整链路。**需要重启该 profile 的 GUI**。
 - **v0.55.0**（2026-11-14）：**任务管理以弹层回归：原五列看板复活（`R-71` / [提案 0067](docs/changes/0067-task-board-dialog.md)，路径 A）**——用户「原本的任务管理以弹层的形式加回来」：v0.54.0 把看板并进主页后，拖拽换列 / 列筛选 / 详情抽屉 / 派单条都失去了入口。
   ①client：从 `7046689^` 原样取回被删的 8 个视图文件（看板 / 卡片 / 列 / 列内新建 / 筛选 / 详情抽屉 / `use-tasks` / 看板样式块，约 1410 行），`TaskBoardPanel` 挂进 `OverlayDialog` 新增的 `--board` 尺寸档（`min(1280px, 100vw-48px) × min(86vh, 100%)`）；列宽 176 → 216px，抽屉绝对定位基准改弹层卡片；不注册页面、不占左栏座位。
   ②入口与轮询：工作台待办块头加「任务管理」按钮（`data-vibe-wb-open-tasks`，经 `projects/pages.js` 显式传给面板），主页待办块与快动作不变；看板弹层打开时主页 5s 轮询暂停，避免同一任务库双拉（`isHidden` 走 ref 读最新值）。
@@ -460,10 +468,4 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ⑤**去掉** v0.46.0 的「浮窗 / 回右栏」按钮（连同座位里 `sidebarRight.float/dock` 的接线）；宿主自己的「把 tab 拖出右栏变浮窗」不受影响。
   ⑥实现：用隐藏的测量用 iframe（1280 宽）量固有尺寸；判据是纯函数 `uiAspectOf` / `uiCanvasLayoutOf`，摆放靠根节点 `data-vibe-ui-layout` 属性 + CSS，**同一份 DOM 三种摆放**；host 零改动、无新源文件、无新依赖；保存语义不变（仍只写 `.annotations.json`，`.html` 永不写）。
   **实机需重启该 profile 的 GUI**（client 产物变化）。
-
-- **v0.46.0**（2026-11-14）：**画布预览的整页缩放 + 一键浮窗（`R-61` / [提案 0057](docs/changes/0057-canvas-full-preview.md)）**——用户「感觉不是很顺手，想直接看到完整的渲染态」。
-  ①比例：预览按「自适应 / 1280 / 1440」档位宽度布局 iframe（页面因此走桌面断点），用 `transform: scale()` 等比缩进预览舱；
-  缩放比例为 1 时不加 transform（文字不发虚）。②整页：量 `contentDocument` 的整页高度，把整页缩进预览框（不滚动，一眼看全）。
-  ③浮窗：顶栏「浮窗」调宿主 `sidebarRight.float(tabId, rect≈84% 视口)`、「回右栏」调 `dock(paneId)`；宿主没这两个方法就不画按钮。
-  数据面零改动（缩放 / 浮窗都不写文件）；换算逻辑是纯函数 `uiPreviewLayoutOf`，探针直测。**实机需重启该 profile 的 GUI**。
 

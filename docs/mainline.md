@@ -12,7 +12,7 @@
 
 **当前状态**：v0.54.0 起工作台是**跨项目单页**（待办 + 运行中会话 + 全部项目，创建 / 项目详情 / 设置 / 功能图
 都是弹层，左栏只剩一个「工作台」入口；任务面板已并入主页，D53）；v0.55.0 起完整任务看板以「任务管理」弹层回归
-（不占座位，D54）、宿主右栏的 UI/UX 画布 tab（D47：伴随视图不占左栏座位）均已落地；
+（不占座位，D54）、宿主右栏的 UI/UX 画布 tab（D47：伴随视图不占左栏座位；v0.56.0 起可一键把标注发给当前会话）均已落地；
 工程形态是 host / client 双半身、按能力纵切（`kernel` + `capabilities/{projects,tasks,sketches}`，
 见 [structure.md](structure.md)）。**逐版本变化见 [README 版本历史](../README.md#版本历史)，
 需求状态见 [roadmap.md](roadmap.md)（已完成的老需求在 [roadmap-archive.md](roadmap-archive.md)）**——

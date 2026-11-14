@@ -100,6 +100,7 @@
 | [0065](0065-canvas-notices-in-panel.md) | 画布状态提示移入面板（不再推动预览）+ 加载中不误报（`R-69`） | **done**（v0.53.0，路径 A） |
 | [0066](0066-workbench-aggregate-home.md) | 工作台合成单页：跨项目待办 + 运行中会话，子页收成弹层（`R-70`） | **done**（v0.54.0，路径 A） |
 | [0067](0067-task-board-dialog.md) | 任务管理以弹层回归：原五列看板复活，不占左栏座位（`R-71`） | **done**（v0.55.0，路径 A） |
+| [0068](0068-annotation-send-to-session.md) | UI/UX 标注一键发送到当前会话（`R-72`） | **done**（v0.56.0，路径 A） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

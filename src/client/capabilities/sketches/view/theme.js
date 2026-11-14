@@ -729,6 +729,16 @@ const SKETCHES_STYLES = `
 }
 .vibe-ui-mini:active { color: var(--dsw-alias-label-primary, #f9fafb); }
 
+/* 发送给会话（R-72 / 提案 0068）：与「保存」同级但不抢主按钮；业务蓝描边 + 文字，禁用态降透明度。 */
+.vibe-ui-send {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 55%, transparent);
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+}
+.vibe-ui-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* ---------- 横幅 / 问题 / 差异 ---------- */
 .vibe-ui-banners { display: flex; flex-direction: column; gap: 6px; }
 /* 状态提示（R-69 / 提案 0065）：住在面板里（宽栏右列顶部 / 窄栏下半 / focus 抽屉），

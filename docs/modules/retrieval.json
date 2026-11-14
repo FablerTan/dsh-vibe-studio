@@ -191,6 +191,14 @@
         "template-engine",
         "scaffold-engine"
       ]
+    },
+    {
+      "query": "画布上标注完，想一键发给中栏会话让 AI 按标注改页面",
+      "expect": [
+        "ui-session-message",
+        "ui-panel-session",
+        "sketches-seats"
+      ]
     }
   ]
 }

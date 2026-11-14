@@ -259,7 +259,8 @@ function probeInternalsOf(assembly) {
     UiTree,
     UiPalette,
     uiNewPageInstructionOf,
-    uiAnnotationsTextOf,
+    uiSessionPagePathOf,
+    uiSessionMessageOf,
     SKETCHES_STYLES,
   }
 }

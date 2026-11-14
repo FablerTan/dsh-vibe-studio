@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 55,
-  "updatedAt": "2026-11-14T19:47:39+08:00",
+  "revision": 56,
+  "updatedAt": "2026-11-14T23:24:43+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1640,13 +1640,45 @@
       "updatedIn": "0.44.0"
     },
     {
+      "id": "ui-session-message",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要改「发送给会话」的消息内容（页面绝对位置 / 待处理标注摘要 / 悬空提示 / 对 AI 的修改要求）时",
+      "entry": "src/client/capabilities/sketches/model/session-message.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/session-message.js"
+      ],
+      "dependsOn": [
+        "sketches-constants",
+        "ui-html-spec"
+      ],
+      "exports": [
+        "uiSessionPagePathOf",
+        "uiSessionMessageOf"
+      ],
+      "guard": "消息格式的唯一实现源（INV-1）：只读旁注条目、只列 status=open；纯函数不碰 DOM / 网络 / 宿主服务，探针直测；不把旁注文件当唯一事实（消息本身就是清单）",
+      "constraints": [
+        "INV-1"
+      ],
+      "keywords": [
+        "发送给会话",
+        "标注摘要",
+        "会话消息",
+        "页面位置"
+      ],
+      "updatedIn": "0.56.0"
+    },
+    {
       "id": "ui-panel-session",
       "side": "client",
       "capability": "sketches",
       "kind": "viewmodel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改右栏画布的页面会话（读清单 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异）时",
+      "whenToUse": "要改右栏画布的页面会话（读清单 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话）时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-panel.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-panel.js"
@@ -1660,7 +1692,7 @@
       "exports": [
         "useUiPanel"
       ],
-      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题",
+      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题；发送给会话前若有未保存草稿先走 save()（避免 AI 改页面后草稿撞 SKETCH_STALE），投递失败只 toast、不抛",
       "constraints": [
         "INV-3",
         "INV-5",
@@ -1674,7 +1706,7 @@
         "冲突",
         "瞬时提示"
       ],
-      "updatedIn": "0.53.0"
+      "updatedIn": "0.56.0"
     },
     {
       "id": "ui-canvas-views",
@@ -1683,7 +1715,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏画布的排版（竖状 A/B 态 / 横状 C 态）、页面清单、元素树、iframe 预览、选中元素编辑器、标注列表、组件库时；或要改瞬时提示浮层（toast）与「未保存」提示时",
+      "whenToUse": "要改右栏画布的排版（竖状 A/B 态 / 横状 C 态）、页面清单、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏「发送给会话」按钮时；或要改瞬时提示浮层（toast）与「未保存」提示时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -1709,7 +1741,7 @@
         "UiCanvasToast",
         "uiToastHoldOf"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示（悬空 / 页面问题 / 旁注错误 / 结构问题）住在下方面板里，预览舱高度与提示条数无关；提示区限高内滚（宽栏 grid 的 auto 行固定 160px 上限，百分比基准不可靠）；待应用 / 差异留在顶部（用户主动拉起的评审面）",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示（悬空 / 页面问题 / 旁注错误 / 结构问题）住在下方面板里，预览舱高度与提示条数无关；提示区限高内滚（宽栏 grid 的 auto 行固定 160px 上限，百分比基准不可靠）；待应用 / 差异留在顶部（用户主动拉起的评审面）；发送按钮只在页态出现，无待处理标注 / 发送中禁用，有草稿时文案变「保存并发送」",
       "constraints": [
         "INV-4",
         "D22",
@@ -1724,7 +1756,7 @@
         "组件库",
         "浮层 toast"
       ],
-      "updatedIn": "0.53.0"
+      "updatedIn": "0.56.0"
     },
     {
       "id": "ui-canvas-session",
@@ -1819,7 +1851,7 @@
       "kind": "view",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要改 UI/UX 右栏 tab 的类型声明 / body 座位 / 会话头部入口，或问「为什么画布没出现」时",
+      "whenToUse": "要改 UI/UX 右栏 tab 的类型声明 / body 座位 / 会话头部入口 / 把标注投递到当前会话，或问「为什么画布没出现 / 发送没反应」时",
       "entry": "src/client/capabilities/sketches/seats.js",
       "owns": [
         "src/client/capabilities/sketches/seats.js"
@@ -1842,9 +1874,10 @@
         "UI_TEXT",
         "UI_STORE_DIR",
         "UI_COMPONENT_LIST",
-        "SKETCH_ERROR_HINTS"
+        "SKETCH_ERROR_HINTS",
+        "uiCanvasSendToSession"
       ],
-      "guard": "两阶段注册的身份必须同值（类型 id = body 座位 key）；sidebarRight / sidebarRightTabs / sessions 三服务齐才注册（半注册会开空白页）；缺服务只 warn 不抛（INV-3）；常量与能力错误码提示在 constants.js（INV-1 / D42）",
+      "guard": "两阶段注册的身份必须同值（类型 id = body 座位 key）；sidebarRight / sidebarRightTabs / sessions 三服务齐才注册（半注册会开空白页）；缺服务只 warn 不抛（INV-3）；常量与能力错误码提示在 constants.js（INV-1 / D42）；发送只走会话作用域 conversation.send，缺 sessions / scope / conversation 一律收敛成 rejected promise",
       "constraints": [
         "D38",
         "D47",
@@ -1857,7 +1890,7 @@
         "会话头部入口",
         "UI/UX"
       ],
-      "updatedIn": "0.47.0"
+      "updatedIn": "0.56.0"
     },
     {
       "id": "skill-provider",

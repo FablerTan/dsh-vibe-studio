@@ -7,6 +7,14 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.56.0**（2026-11-14）：**UI/UX 标注一键发送到当前会话（`R-72` / [提案 0068](changes/0068-annotation-send-to-session.md)，路径 A）**——画布与会话同屏，标注却还要人肉复制、切到输入框、补页面路径。
+  ①消息：新纯函数 `uiSessionMessageOf`（`model/session-message.js`）生成「页面绝对路径 + 只含 open 的提示词 / 占位摘要 + 悬空提示 + 要求」；无 open 条目给「先看页面再说明打算改什么」的短说明；占位索引 9999 按「末尾」读。
+  ②按钮：页态顶栏「发送给会话（N）」；有未保存草稿时变「保存并发送」（先走既有保存协议与两个 digest，避免 AI 改完页面后草稿保存撞 `SKETCH_STALE`）；无标注 / 发送中禁用；样式复用 `--dsw-alias-state-business-primary`。
+  ③投递：`UiCanvasSeat` 注入 `uiCanvasSendToSession`，走宿主 client 的 `sessions.scope(id).get('conversation').send(text)`（与 composer 同一条路、queue）；缺 `sessions` / scope / `conversation` 都收敛成 rejected promise，由 ViewModel 弹 toast，画布其余功能不受影响。
+  ④清理：删除无人调用的 `uiAnnotationsTextOf`；host 路由 / 数据面 / 旁注格式零变化，不新增依赖。
+  ⑤探针：消息内容（路径 / open / 占位 / 悬空 / 空清单）/ 按钮文案与禁用态 / 座位投递与两级降级 / 「已有标注 + 新占位草稿 → 保存 → 投递」完整链路。
+  ⑥文档 / 台账：提案 0068、roadmap `R-72`、**D55**、`sketches.md` §5 / §6、台账新增 `ui-session-message` 并更新三处 exports。**需要重启该 profile 的 GUI**。
+
 - **v0.55.0**（2026-11-14）：**任务管理以弹层回归：原五列看板复活（`R-71` / [提案 0067](changes/0067-task-board-dialog.md)，路径 A）**——用户「原本的任务管理以弹层的形式加回来」；选路拍板：路径 A（原样复活 + 居中弹层）/ 待办块头入口 / 列宽 216 / 弹层 1280×86vh / 保留右侧抽屉 / 关闭重置看板状态。
   ①client：从 `7046689^` 取回 8 个视图文件（看板 255 · 卡片 66 · 列 66 · 列内新建 38 · 筛选 83 · 详情抽屉 173 · `use-tasks` 312 · 看板样式块 417，约 1410 行）；`OverlayDialog` 的布尔 `wide` 改成尺寸档 `size`（缺省 / `narrow` / `page` / 新 `board`）；看板列宽 176 → 216px；`.vibe-overlay-card--board` 定宽定高 + 纵向 flex，弹层里 `/` 页面级内边距与 960 居中上限被压平，抽屉贴卡片圆角；不注册页面、不占左栏座位（D38 / D54）。
   ②入口与轮询：工作台待办块头「任务管理」按钮（经 `projects/pages.js` 显式传 `onOpenTasks`）；看板弹层打开时主页 5s 轮询暂停（`isHidden` 走 ref 读最新值，关闭自动恢复）。

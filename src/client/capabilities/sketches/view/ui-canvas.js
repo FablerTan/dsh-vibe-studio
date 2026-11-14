@@ -50,22 +50,6 @@ function uiNewPageInstructionOf(projectPath) {
   ].join('\n')
 }
 
-/** 旁注清单文本（贴给 AI 用）：只列 open 条目。 */
-function uiAnnotationsTextOf(ui) {
-  const page = uiIsObject(ui) ? ui : {}
-  const items = (Array.isArray(page.items) ? page.items : []).filter((item) => item.status === UI_STATUS_OPEN)
-  const lines = ['页面：' + page.pathOfPage, '', '待处理标注（' + String(items.length) + '）：']
-  for (const item of items) {
-    if (item.kind === UI_KIND_INSERT) {
-      lines.push('- [占位] 在 @' + item.parent + ' 第 ' + String(item.index + 1) + ' 个元素前插入 ' + item.component + '：' + item.prompt)
-      continue
-    }
-    lines.push('- [提示词] ' + item.target + '：' + item.prompt)
-  }
-  lines.push('', '要求：保持 data-vs-id 稳定；新元素补 data-vs-id；改完把对应条目的 status 改为 done。')
-  return lines.join('\n')
-}
-
 /** 清单里的单个页面卡片（右栏窄，卡片就是一行）。 */
 function UiCanvasPageCard(props) {
   const page = uiIsObject(props.page) ? props.page : {}
@@ -190,6 +174,24 @@ function UiCanvasHead(props) {
           title: '丢弃本地草稿，按磁盘版本重读',
           onClick: () => ui.reloadPage(),
         }, '重新载入')
+        : null,
+      inPage
+        ? h('button', {
+          type: 'button',
+          className: 'vibe-ui-mini vibe-ui-send',
+          'data-vibe-ui-send': '',
+          disabled: counts.open === 0 || ui.sending === true || ui.saving === true,
+          // 未保存草稿时先保存再发送（按钮文案同步变「保存并发送」），避免 AI 改完页面后草稿保存撞 409。
+          title: counts.open === 0
+            ? '本页没有待处理标注：先选中元素写提示词'
+            : (ui.dirty === true
+              ? '先保存旁注，再把页面位置与标注发给中栏会话'
+              : '把页面位置与待处理标注发给中栏会话（AI 按标注改页面）'),
+          onClick: () => ui.sendAnnotations(),
+        },
+        ui.sending === true ? '发送中…' : (ui.dirty === true ? '保存并发送' : '发送给会话')
+          + (counts.open > 0 ? '（' + String(counts.open) + '）' : ''),
+        )
         : null,
       h('button', {
         type: 'button',
@@ -393,7 +395,7 @@ function UiCanvasSegments(props) {
  *           ├── pane[palette]       （分段内容 / side 压一行 chip）
  *           └── selection-card      （底部常驻 / side 右列底行 / focus 抽屉底部）
  *   vibe-ui-balls                   （仅 focus：右下三个悬浮球）
- * @param {{ sessionId?: string, sessions?: any, fetchProjects?: Function, fetchImpl?: Function }} props
+ * @param {{ sessionId?: string, sessions?: any, fetchProjects?: Function, fetchImpl?: Function, sendToSession?: Function }} props
  */
 function UiCanvas(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
@@ -402,7 +404,11 @@ function UiCanvas(props) {
     sessions: source.sessions,
     fetchProjects: source.fetchProjects,
   })
-  const ui = useUiPanel({ projectPath: canvas.projectPath, fetchImpl: source.fetchImpl })
+  const ui = useUiPanel({
+    projectPath: canvas.projectPath,
+    fetchImpl: source.fetchImpl,
+    sendToSession: source.sendToSession,
+  })
   useUiCanvasPageMemory(canvas.projectPath, ui)
   const [segment, setSegment] = useState('tree')
   const [sheetOpen, setSheetOpen] = useState(false)

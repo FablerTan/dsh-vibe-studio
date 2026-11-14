@@ -317,7 +317,33 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
   assert.equal(seatVNode.props.sessionId, 's1', '会话 id 必须透传给画布（项目绑定的唯一来源）')
   assert.equal(seatVNode.props.sessions, serviceScope.sessions, 'sessions 服务透传')
   assert.equal(typeof seatVNode.props.fetchProjects, 'function', '项目读面由组合根注入（能力之间零 import）')
-  ok('body 座位接线：sessionId / sessions / fetchProjects 透传给画布')
+  assert.equal(typeof seatVNode.props.sendToSession, 'function', '会话投递由座位装配注入（R-72）')
+  ok('body 座位接线：sessionId / sessions / fetchProjects / sendToSession 透传给画布')
+
+  // 发送接线（R-72 / 提案 0068）：走会话作用域的 conversation.send；缺服务 / 缺会话都收敛成 rejected promise。
+  {
+    const sent = []
+    const original = internals.uiCanvasSeats.sessions
+    internals.uiCanvasSeats.sessions = {
+      scope: (id) => (id === 's1'
+        ? {
+          get: (name) => (name === 'conversation'
+            ? { send: (text) => { sent.push(text); return Promise.resolve() } }
+            : undefined),
+        }
+        : undefined),
+    }
+    await seatVNode.props.sendToSession('请改页面')
+    assert.deepEqual(sent, ['请改页面'], '发送走 sessions.scope(id).get(conversation).send')
+    internals.uiCanvasSeats.sessions = { scope: () => ({ get: () => undefined }) }
+    const noService = await seatVNode.props.sendToSession('x').then(() => null).catch((error) => error)
+    assert.ok(noService !== null, '缺 conversation 服务时 reject（ViewModel 收敛成 toast）')
+    internals.uiCanvasSeats.sessions = { scope: () => undefined }
+    const noScope = await seatVNode.props.sendToSession('x').then(() => null).catch((error) => error)
+    assert.ok(noScope !== null, '找不到会话时 reject')
+    internals.uiCanvasSeats.sessions = original
+    ok('发送接线：作用域 conversation.send / 缺服务与缺会话都安全降级')
+  }
 
   // v0.47.0（R-62）：摆放改由「页面固有比例 + 右栏宽度」决定，顶栏的「浮窗 / 回右栏」按钮整体下线，
   // 座位因此不再透传 float / dock / useTabInfo —— 宿主能力还在，只是本插件不再出按钮、也不再读浮窗态。
@@ -4560,18 +4586,27 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   assert.ok(instruction.includes('/tmp/p/.vibe-studio/sketch/'))
   assert.ok(instruction.includes('data-vs-id'))
   assert.ok(instruction.includes('不写 <script>'))
-  const annotationsText = internals.uiAnnotationsTextOf({
+  const annotationsText = internals.uiSessionMessageOf({
+    projectPath: '/tmp/p',
+    pageId: 'demo',
+    pageTitle: '演示页',
     items: [
       { id: 'a-1', kind: 'prompt', target: 'btn-new', prompt: '主按钮', status: 'open' },
       { id: 'a-2', kind: 'insert', parent: 'bar', index: 1, component: 'card', prompt: '卡片', status: 'open' },
       { id: 'a-3', kind: 'prompt', target: 'done-one', prompt: '已完成', status: 'done' },
     ],
-    pathOfPage: '/tmp/p/.vibe-studio/sketch/demo.html',
+    danglingIds: ['a-2'],
   })
+  assert.ok(annotationsText.includes('页面：/tmp/p/.vibe-studio/sketch/demo.html（演示页）'), '消息要带页面绝对位置')
   assert.ok(annotationsText.includes('[提示词] btn-new：主按钮'))
-  assert.ok(annotationsText.includes('[占位] 在 @bar 第 2 个元素前插入 card：卡片'))
-  assert.equal(annotationsText.includes('已完成'), false, '复制给 AI 的清单只列 open')
-  ok('组件库 8 个占位模板；复制指令 / 标注清单只含所需信息（open 优先）')
+  assert.ok(annotationsText.includes('[占位] 在 @bar 第 2 个元素前插入 卡片（card）：卡片'))
+  assert.equal(annotationsText.includes('已完成'), false, '发给 AI 的清单只列 open')
+  assert.ok(annotationsText.includes('1 条标注的目标元素已不在页面里（a-2）'), '悬空要显式提示 AI 先问用户')
+  assert.ok(annotationsText.includes('不要改 .vibe-studio/sketch/<id>.annotations.json'), '明确不动旁注文件')
+  const emptyAnnotationsText = internals.uiSessionMessageOf({ projectPath: '/tmp/p', pageId: 'demo', items: [] })
+  assert.ok(emptyAnnotationsText.includes('没有待处理标注'), '没有 open 条目时给短说明而不是空消息')
+  assert.equal(internals.uiSessionMessageOf({ projectPath: '/tmp/p', pageId: '' }), '', '没有页面 id 时不组装消息')
+  ok('标注清单：页面绝对位置 / open 提示词与占位 / 悬空提示 / 不动旁注 / 空清单短说明')
 
   // 27.8 视图：元素树 / 组件库 / 检查器（用一份新的假 React 实例真正渲染函数组件）。
   const viewRuntime = createRuntime()
@@ -4687,14 +4722,68 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     .some((node) => node.props?.['data-vibe-ui-empty'] === 'unmanaged'), '目录未纳管时给引导')
   ok('清单态：页面卡片 / 无页面空态 / 无 cwd 空态 / 未纳管空态（三种空态文案不同）')
 
+  // 27.9.1 发送给会话按钮（R-72 / 提案 0068）：页态才有，文案随 dirty / 数量变，禁用态可判定。
+  {
+    const sendActions = []
+    const pageUi = {
+      pageId: 'demo',
+      list: { status: 'ready', pages: [{ id: 'demo', title: '演示页' }] },
+      counts: { count: 2, open: 1 },
+      dirty: false,
+      saving: false,
+      sending: false,
+      openPage() {},
+      reloadList() {},
+      checkUpdates() {},
+      reloadPage() {},
+      save() {},
+      sendAnnotations: () => sendActions.push('send'),
+    }
+    const headOf = (patch) => renders(viewInternals.UiCanvasHead({
+      ui: { ...pageUi, ...patch },
+      canvas: { projectPath: '/tmp/p', projects: [] },
+    }))
+    const sendButton = (nodes) => nodes.find((node) => node.props?.['data-vibe-ui-send'] !== undefined)
+    const clean = sendButton(headOf({}))
+    assert.ok(clean !== undefined, '页态顶栏要有「发送给会话」按钮')
+    assert.equal(clean.props.disabled, false)
+    assert.ok(String(clean.props.children).includes('发送给会话（1）'), '没草稿时文案 = 发送给会话（N）')
+    clean.props.onClick()
+    assert.deepEqual(sendActions, ['send'], '点击调用 ui.sendAnnotations')
+    const dirtyButton = sendButton(headOf({ dirty: true }))
+    assert.ok(String(dirtyButton.props.children).includes('保存并发送'), '有草稿时提示先保存（保存并发送）')
+    assert.equal(sendButton(headOf({ counts: { count: 0, open: 0 } })).props.disabled, true, '没有待处理标注时禁用')
+    assert.equal(sendButton(headOf({ sending: true })).props.disabled, true, '发送中禁用（防连点）')
+    assert.equal(sendButton(headOf({ saving: true })).props.disabled, true, '保存中禁用（保存与发送共用一把锁）')
+    const listHead = renders(viewInternals.UiCanvasHead({ ui: listUi, canvas: canvasMeta }))
+    assert.equal(sendButton(listHead), undefined, '清单态不显示发送按钮')
+    ok('发送按钮：页态才有 / 文案随草稿与数量变 / 无标注与发送中禁用 / 点击接线')
+  }
+
   // 27.10 画布装配（hooks）：会话 cwd → 项目 / 读清单 / 点卡片进页 / 记住上次页面。
   {
     const urls = []
-    const viewDoc = { page: { id: 'view-page', title: '视图页', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null }, annotations: null, annotationsDigest: '', annotationsUpdatedAt: '', annotationsError: null }
+    const sentMessages = []
+    const viewDoc = {
+      page: { id: 'view-page', title: '视图页', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null },
+      annotations: {
+        format: 'ui-html-annotations/v1',
+        page: 'view-page',
+        baseHtmlDigest: 'd1',
+        updatedAt: '',
+        items: [{ id: 'a-1', kind: 'prompt', target: 'btn-new', prompt: '按钮改成主色', status: 'open', createdAt: '' }],
+      },
+      annotationsDigest: 'ann-1',
+      annotationsUpdatedAt: '',
+      annotationsError: null,
+    }
     const fetchImpl = async (url) => {
       urls.push(url)
       if (url.startsWith('/dsh-vibe-studio/sketches/item')) {
         return { json: async () => ({ ok: true, value: viewDoc }) }
+      }
+      if (url.startsWith('/dsh-vibe-studio/sketches/operations/annotations/save')) {
+        return { json: async () => ({ ok: true, value: { id: 'view-page', digest: 'd2', updatedAt: '' } }) }
       }
       if (url.startsWith('/dsh-vibe-studio/sketches')) {
         return { json: async () => ({ ok: true, value: { pages: [{ id: 'view-page', title: '视图页', updatedAt: '', htmlDigest: 'd1', htmlBytes: 10, invalid: false, annotations: { count: 0, open: 0, digest: '' } }] } }) }
@@ -4708,7 +4797,14 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     const h2 = harness.runtime.createElement
     const internals2 = view.__internals
     const renderCanvas = (sessions) => harness.render(h2(internals2.UiCanvas, {
-      sessionId: 's1', sessions, fetchProjects, fetchImpl,
+      sessionId: 's1',
+      sessions,
+      fetchProjects,
+      fetchImpl,
+      sendToSession: (text) => {
+        sentMessages.push(text)
+        return Promise.resolve()
+      },
     }))
     const paint = async (sessions) => flatten(await settle(harness, () => renderCanvas(sessions)))
 
@@ -4736,6 +4832,26 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
     const afterSegment = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-canvas'] !== undefined)
     assert.equal(afterSegment.props['data-segment'], 'annotations')
+
+    // 27.10.1 一键发送（R-72 / 提案 0068）：已有 open 标注 + 再从组件库插一个占位（草稿）
+    // → 点发送 → 先保存旁注，再把页面位置与最新标注投递到当前会话。
+    const paletteChip = nodes.find((node) => node.props?.['data-vibe-ui-component'] === 'card')
+    assert.ok(paletteChip !== undefined, '组件库应渲染占位模板')
+    paletteChip.props.onClick()
+    nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    const sendNode = nodes.find((node) => node.props?.['data-vibe-ui-send'] !== undefined)
+    assert.equal(sendNode.props.disabled, false, '有待处理标注时可发送')
+    assert.ok(String(sendNode.props.children).includes('保存并发送'), '有未保存草稿时文案为「保存并发送」')
+    assert.ok(String(sendNode.props.children).includes('（2）'), '角标 = 待处理标注数（已有 1 + 新插 1）')
+    sendNode.props.onClick()
+    nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    assert.ok(urls.some((url) => url.startsWith('/dsh-vibe-studio/sketches/operations/annotations/save')), '发送前先保存旁注（避免 AI 改页面后草稿撞 409）')
+    assert.equal(sentMessages.length, 1, '只投递一条消息')
+    assert.ok(sentMessages[0].includes('/tmp/vibe-projects/demo/.vibe-studio/sketch/view-page.html'), '消息带页面绝对位置')
+    assert.ok(sentMessages[0].includes('[提示词] btn-new：按钮改成主色'), '消息带已保存的 open 标注')
+    assert.ok(sentMessages[0].includes('[占位] 在 @body 末尾插入 卡片（card）：这里需要一张卡片'), '消息带刚插入的占位草稿')
+    assert.ok(sentMessages[0].includes('按标注逐条修改'), '消息明确要求 AI 按标注改页面')
+    ok('一键发送：已有标注 + 新占位草稿 → 先保存 → 投递页面位置与标注到当前会话')
 
     // 27.11 布局自洽（v0.45.1）：预览舱要装得下 iframe、视图类名要有样式规则 —— 这两条以前只能靠肉眼。
     {
@@ -4935,7 +5051,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     )
     const annotationBall = balls.find((node) => node.props['data-vibe-ui-ball'] === 'annotations')
     const dot = flatten(annotationBall).find((node) => node.props?.['data-vibe-ui-ball-dot'] !== undefined)
-    assert.ok(dot === undefined || Number(textOf([dot])) > 0, '标注球角标只在 counts.count > 0 时出现')
+    assert.ok(dot === undefined || Number(textOf(flatten(dot))) > 0, '标注球角标只在 counts.count > 0 时出现')
     assert.ok(
       portraitNodes.some((node) => node.props?.['data-vibe-ui-sheet-head'] !== undefined),
       '抽屉把手行在 DOM 里（focus 态由 CSS 显示）',

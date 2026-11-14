@@ -530,6 +530,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     UiCanvasSeat,
     UiCanvasHeaderAction,
     uiCanvasSeats,
+    uiCanvasSendToSession,
     uiServices,
     bindUiWorkspace,
     openSessionNow,
