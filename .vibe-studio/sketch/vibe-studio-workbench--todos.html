@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Vibe Studio · 待办（模块示例）</title>
+  <style>
+    /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
+       本页 = 工作台右栏「待办」（vibe-studio-workbench.html 的 data-vs-id="todos"）的单独示例：
+       同一套结构与视觉单独成页，便于逐块标注。左栏导航、左下角「设置」是外壳，不属于本页。
+       设计视图 1280×720（16:9）：分组铺成两栏（要动手的 / 要看的），窄屏（<1024）折成单列。 */
+    :root {
+      --surface-canvas: #17181a;
+      --surface-raised: #1f2022;
+      --surface-sunken: #131416;
+      --border-subtle: #ffffff1f;
+      --border-strong: #6f747c;
+      --label-primary: #f1f2f4;
+      --label-secondary: #b6bcc5;
+      --label-caption: #90969f;
+      --accent: #eceef2;
+      --on-accent: #101114;
+      --danger: #f25a5a;
+      --success: #4ed17e;
+      --warn: #f7ad31;
+      --focus-ring: #7aaaff;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+      --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px;
+      --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
+      --radius-sm: 8px; --radius-md: 12px;
+      --duration-fast: 160ms;
+      --design-width: 1280px;
+      --design-height: 720px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary);
+      font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 16:9 设计画布：宽度撑到 1280，高度至少 720；内容变多向下长，不裁切，页脚贴底。 */
+    .page {
+      display: flex; flex-direction: column;
+      max-width: var(--design-width); min-height: var(--design-height);
+      margin: 0 auto; padding: var(--space-5) var(--space-5) 56px;
+    }
+    /* 页头：一页一个主操作（只有「新建任务」用强调色） */
+    .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+    .heading { flex: 1 1 260px; min-width: 0; }
+    .title-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+    h1 { margin: 0; font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
+    .sub { margin: var(--space-1) 0 0; color: var(--label-secondary); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .btn {
+      height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
+      box-shadow: inset 0 0 0 0.5px var(--border-strong);
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    @media (hover: hover) { .btn:hover { background: #ffffff14; } }
+    .btn:active { background: #ffffff24; transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    @media (hover: hover) { .btn--primary:hover { background: #ffffff; } }
+    .btn--quiet { box-shadow: none; color: var(--label-secondary); }
+    @media (hover: hover) { .btn--quiet:hover { color: var(--label-primary); } }
+    .meta { margin: var(--space-4) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+
+    /* 分组板：左栏「待办 + 就绪」（要动手的），右栏「待复核 + 折叠摘要」（要看的）。
+       组头是文字标签，不是可点的第二层导航；组与组之间靠留白分层，不画卡片套卡片。 */
+    .board {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-5); align-items: start; margin-top: var(--space-5);
+    }
+    .board-col { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+    @media (max-width: 1023px) { .board { grid-template-columns: minmax(0, 1fr); } }
+
+    .group-head {
+      display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-2);
+      color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); font-weight: 500;
+    }
+    .count { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .rows {
+      margin: var(--space-2) 0 0; padding: 0; list-style: none;
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      background: var(--surface-raised); overflow: hidden;
+    }
+    .rows > li + li { border-top: 1px solid var(--border-subtle); }
+    .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+    .row-title { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-project { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
+    .row-actions { margin-left: auto; display: flex; gap: var(--space-1); }
+
+    /* 折叠组：进行中 / 已完成不在首屏铺开，一行摘要 + 展开 */
+    .group-toggle {
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%;
+      height: 36px; padding: 0 var(--space-3); cursor: pointer;
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+      background: transparent; color: var(--label-secondary); font: inherit;
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    @media (hover: hover) { .group-toggle:hover { background: #ffffff0d; color: var(--label-primary); } }
+    .group-toggle:active { background: var(--surface-sunken); }
+    .group-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .group-toggle-hint { color: var(--label-caption); font-size: var(--text-caption); }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: var(--space-1); height: 18px; padding: 0 var(--space-2);
+      border-radius: 999px; background: #ffffff14; color: var(--label-secondary);
+      font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap;
+    }
+
+    .foot { margin-top: auto; padding-top: var(--space-5); color: var(--label-caption);
+            font-size: var(--text-caption); line-height: var(--line-caption); }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+    @media (max-width: 560px) { .page { padding: var(--space-4); } }
+  </style>
+</head>
+<body>
+  <main class="page" data-vs-id="page" data-vs-hint="待办模块单独成页（16:9）：分组铺两栏，与工作台右栏同一套结构与视觉。">
+    <header class="head" data-vs-id="head">
+      <div class="heading">
+        <div class="title-row">
+          <h1 data-vs-id="title">待办</h1>
+          <span class="badge" data-vs-id="badge-module" data-vs-hint="从工作台拆出的单模块示例页">模块示例</span>
+        </div>
+        <p class="sub" data-vs-id="subtitle">任务库跨项目投影：待办 / 待复核 / 就绪在首屏，进行中与已完成折叠成一行摘要。</p>
+      </div>
+      <div class="actions" data-vs-id="actions">
+        <button class="btn btn--quiet" type="button" data-vs-id="btn-back" data-vs-nav="vibe-studio-workbench" data-vs-hint="回到组合视图（工作台）">← 工作台</button>
+        <button class="btn" type="button" data-vs-id="btn-refresh" data-vs-hint="重读任务库，不写盘">刷新</button>
+        <button class="btn btn--primary" type="button" data-vs-id="btn-new-task" data-vs-hint="在任务库里新建一条，默认挂当前项目">＋ 新建任务</button>
+      </div>
+    </header>
+
+    <p class="meta" data-vs-id="meta">任务库 6 条 · 跨 2 个项目 · 进行中 1 · 已完成 4（折叠）</p>
+
+    <div class="board" data-vs-id="board" data-vs-hint="两栏：左「待办 + 就绪」要动手的，右「待复核 + 折叠摘要」要看的">
+      <div class="board-col" data-vs-id="board-col-actionable">
+        <div class="group" data-vs-id="group-backlog">
+          <h3 class="group-head"><span data-vs-id="group-backlog-label">待办</span><span class="count">3</span></h3>
+          <ul class="rows" data-vs-id="rows-backlog">
+            <li class="row" data-vs-id="todo-1">
+              <span class="row-title">补齐 MCP 分配卡片的空态文案</span>
+              <span class="row-project">Vibe Studio</span>
+              <div class="row-actions">
+                <button class="btn btn--quiet" type="button" data-vs-id="todo-1-move">转就绪</button>
+              </div>
+            </li>
+            <li class="row" data-vs-id="todo-2">
+              <span class="row-title">任务详情抽屉加「复制链接」</span>
+              <span class="row-project">素材整理</span>
+              <div class="row-actions">
+                <button class="btn btn--quiet" type="button" data-vs-id="todo-2-move">转就绪</button>
+              </div>
+            </li>
+            <li class="row" data-vs-id="todo-3">
+              <span class="row-title">导出报告补一列「变更文件数」</span>
+              <span class="row-project">Vibe Studio</span>
+              <div class="row-actions">
+                <button class="btn btn--quiet" type="button" data-vs-id="todo-3-move">转就绪</button>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="group" data-vs-id="group-ready">
+          <h3 class="group-head"><span data-vs-id="group-ready-label">就绪</span><span class="count">1</span></h3>
+          <ul class="rows" data-vs-id="rows-ready">
+            <li class="row" data-vs-id="ready-1">
+              <span class="row-title">项目扫描支持多根目录</span>
+              <span class="row-project">Vibe Studio</span>
+              <div class="row-actions">
+                <button class="btn btn--quiet" type="button" data-vs-id="ready-1-dispatch" data-vs-hint="开一个新会话去做这条">派单</button>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="board-col" data-vs-id="board-col-review">
+        <div class="group" data-vs-id="group-review">
+          <h3 class="group-head"><span data-vs-id="group-review-label">待复核</span><span class="count">2</span></h3>
+          <ul class="rows" data-vs-id="rows-review">
+            <li class="row" data-vs-id="review-1">
+              <span class="row-title">画布空态提示的文案复核</span>
+              <span class="row-project">Vibe Studio</span>
+              <div class="row-actions">
+                <button class="btn btn--quiet" type="button" data-vs-id="review-1-open">查看</button>
+              </div>
+            </li>
+            <li class="row" data-vs-id="review-2">
+              <span class="row-title">会话跳转按钮的键盘可达性</span>
+              <span class="row-project">素材整理</span>
+              <div class="row-actions">
+                <button class="btn btn--quiet" type="button" data-vs-id="review-2-open">查看</button>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="group" data-vs-id="group-collapsed">
+          <button class="group-toggle" type="button" data-vs-id="group-collapsed-toggle" data-vs-hint="进行中 / 已完成的摘要；点开才铺列表">
+            <span>进行中 1 · 已完成 4</span>
+            <span class="group-toggle-hint">展开</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <p class="foot" data-vs-id="foot-note">本页 = 工作台右栏「待办」的单独示例（同结构、同视觉、同 data-vs-id）；组合视图见 vibe-studio-workbench。</p>
+  </main>
+</body>
+</html>

@@ -7,7 +7,9 @@
     /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
        稿内只画插件自己的内容区：左栏导航与外壳由宿主框架提供，不属于本页。
        设计视图 = 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。
-       画布「预览比例」选 1280（或 1440）+「整页」即可整屏看到这个比例。 */
+       画布「预览比例」选 1280（或 1440）+「整页」即可整屏看到这个比例。
+       各模块另有单独示例页（同结构、同视觉、同 data-vs-id）：
+       vibe-studio-workbench--todos / --running / --all-projects。 */
     :root {
       --surface-canvas: #17181a;
       --surface-raised: #1f2022;
@@ -300,7 +302,7 @@
       </div>
     </div>
 
-    <p class="foot" data-vs-id="foot-note">待办 = 任务库跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。设置与新建都在本页弹层里，不再进子页。</p>
+    <p class="foot" data-vs-id="foot-note">待办 = 任务库跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。设置与新建都在本页弹层里，不再进子页。各模块另有单独示例页（待办 / 正在运行 / 全部项目）。</p>
   </main>
 
   <div class="dock" data-vs-id="dock">

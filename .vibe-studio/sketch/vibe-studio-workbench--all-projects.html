@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Vibe Studio · 全部项目（模块示例）</title>
+  <style>
+    /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
+       本页 = 工作台左栏「全部项目」（vibe-studio-workbench.html 的 data-vs-id="projects"）的单独示例：
+       同一套结构与视觉单独成页，便于逐块标注。左栏导航、左下角「设置」是外壳，不属于本页。
+       设计视图 1280×720（16:9）：项目行铺满内容宽，窄屏（<1024）不横滚。 */
+    :root {
+      --surface-canvas: #17181a;
+      --surface-raised: #1f2022;
+      --surface-sunken: #131416;
+      --border-subtle: #ffffff1f;
+      --border-strong: #6f747c;
+      --label-primary: #f1f2f4;
+      --label-secondary: #b6bcc5;
+      --label-caption: #90969f;
+      --accent: #eceef2;
+      --on-accent: #101114;
+      --danger: #f25a5a;
+      --success: #4ed17e;
+      --warn: #f7ad31;
+      --focus-ring: #7aaaff;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+      --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px;
+      --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
+      --radius-sm: 8px; --radius-md: 12px;
+      --duration-fast: 160ms;
+      --design-width: 1280px;
+      --design-height: 720px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary);
+      font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 16:9 设计画布：宽度撑到 1280，高度至少 720；内容变多向下长，不裁切，页脚贴底。 */
+    .page {
+      display: flex; flex-direction: column;
+      max-width: var(--design-width); min-height: var(--design-height);
+      margin: 0 auto; padding: var(--space-5) var(--space-5) 56px;
+    }
+    /* 页头：一页一个主操作（只有「新建项目」用强调色） */
+    .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+    .heading { flex: 1 1 260px; min-width: 0; }
+    .title-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+    h1 { margin: 0; font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
+    .sub { margin: var(--space-1) 0 0; color: var(--label-secondary); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .btn {
+      height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
+      box-shadow: inset 0 0 0 0.5px var(--border-strong);
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    @media (hover: hover) { .btn:hover { background: #ffffff14; } }
+    .btn:active { background: #ffffff24; transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    @media (hover: hover) { .btn--primary:hover { background: #ffffff; } }
+    .btn--quiet { box-shadow: none; color: var(--label-secondary); }
+    @media (hover: hover) { .btn--quiet:hover { color: var(--label-primary); } }
+    .meta { margin: var(--space-4) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
+
+    /* 项目行：整行是一个按钮（点击 = 打开项目详情弹层），行内不再嵌套第二个可点元素 */
+    .rows {
+      margin: var(--space-5) 0 0; padding: 0; list-style: none;
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      background: var(--surface-raised); overflow: hidden;
+    }
+    .rows > li + li { border-top: 1px solid var(--border-subtle); }
+    .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+    .row-title { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-path { flex: 1 1 100%; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
+    .row--project { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    @media (hover: hover) { .row--project:hover { background: #ffffff0d; } }
+    .row--project:active { background: var(--surface-sunken); }
+    .row--project:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: var(--space-1); height: 18px; padding: 0 var(--space-2);
+      border-radius: 999px; background: #ffffff14; color: var(--label-secondary);
+      font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap;
+    }
+    .badge--ok { background: #4ed17e1f; color: var(--success); }
+    .badge--warn { background: #f7ad311f; color: var(--warn); }
+
+    .foot { margin-top: auto; padding-top: var(--space-5); color: var(--label-caption);
+            font-size: var(--text-caption); line-height: var(--line-caption); }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+    @media (max-width: 560px) { .page { padding: var(--space-4); } }
+  </style>
+</head>
+<body>
+  <main class="page" data-vs-id="page" data-vs-hint="全部项目模块单独成页（16:9）：扫描目录下被纳管的项目，点一行打开项目详情。">
+    <header class="head" data-vs-id="head">
+      <div class="heading">
+        <div class="title-row">
+          <h1 data-vs-id="title">全部项目</h1>
+          <span class="badge" data-vs-id="badge-module" data-vs-hint="从工作台拆出的单模块示例页">模块示例</span>
+        </div>
+        <p class="sub" data-vs-id="subtitle">扫描目录下被纳管的项目：点一行打开项目详情（项目状态 + 此项目待办）。</p>
+      </div>
+      <div class="actions" data-vs-id="actions">
+        <button class="btn btn--quiet" type="button" data-vs-id="btn-back" data-vs-nav="vibe-studio-workbench" data-vs-hint="回到组合视图（工作台）">← 工作台</button>
+        <button class="btn" type="button" data-vs-id="btn-refresh" data-vs-hint="重扫扫描目录，不写盘">刷新</button>
+        <button class="btn btn--primary" type="button" data-vs-id="btn-new" data-vs-nav="vibe-studio-workbench--new" data-vs-hint="打开新建弹层：创建新项目或纳管已有目录">＋ 新建项目</button>
+      </div>
+    </header>
+
+    <p class="meta" data-vs-id="meta">扫描目录 /home/me/projects · 2 个项目 · 点一行打开项目详情</p>
+
+    <ul class="rows" data-vs-id="project-rows">
+      <li>
+        <button class="row row--project" type="button" data-vs-id="project-1"
+                data-vs-nav="vibe-studio-workbench--project" data-vs-hint="打开项目详情弹层（状态 + 此项目待办）">
+          <span class="row-title">Vibe Studio（本插件仓库）</span>
+          <span class="badge badge--ok">就绪</span>
+          <code>dsh-plugin</code>
+          <span class="row-path">/home/me/projects/dsh-vibe-studio</span>
+        </button>
+      </li>
+      <li>
+        <button class="row row--project" type="button" data-vs-id="project-2"
+                data-vs-nav="vibe-studio-workbench--project" data-vs-hint="打开项目详情弹层（状态 + 此项目待办）">
+          <span class="row-title">素材整理</span>
+          <span class="badge badge--warn">缺文件</span>
+          <code>obsidian-plugin</code>
+          <span class="row-path">/home/me/projects/obsidian-materials</span>
+        </button>
+      </li>
+    </ul>
+
+    <p class="foot" data-vs-id="foot-note">本页 = 工作台左栏「全部项目」的单独示例（同结构、同视觉、同 data-vs-id）；组合视图见 vibe-studio-workbench。</p>
+  </main>
+</body>
+</html>
