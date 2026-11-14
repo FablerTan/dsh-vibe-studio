@@ -1,7 +1,7 @@
 ---
-status: draft              # draft | approved | done | rejected
+status: approved           # draft | approved | done | rejected
 created: 2026-11-15
-approved:                  # 用户批准后填写（日期）
+approved: 2026-11-15       # 用户「按提案 72 开工」：路径 A / 物理删除 / 零下拉
 scope: src/client/capabilities/sketches, src/host/capabilities/sketches, src/client/app.js, scripts/probe-*.mjs, docs
 requires: R-76
 issue: UI/UX 右栏 tab 顶栏有两个下拉（项目 / 页面），把「打开当前项目的前端页面」变成切换控件；用户要求取消项目选择（跟随会话 cwd）、把「全部页面」升为该 tab 的主页面，并在主页提供删除
