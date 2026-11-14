@@ -64,6 +64,17 @@ export function createHandlers(options) {
     return undefined
   }
 
+  /** 工作台主页读面（R-70 / 提案 0066）：清单 + 跨项目待办 + 运行中会话（只读）。 */
+  async function workbench(req, res) {
+    if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
+    try {
+      sendOk(res, await operations.workbench())
+    } catch (error) {
+      sendFailure(res, error)
+    }
+    return undefined
+  }
+
   async function item(req, res) {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const params = requestUrl(req).searchParams
@@ -167,5 +178,5 @@ export function createHandlers(options) {
     return undefined
   }
 
-  return { list, item, plan, apply, mcp, jobState, cancel, legacyRun }
+  return { list, workbench, item, plan, apply, mcp, jobState, cancel, legacyRun }
 }

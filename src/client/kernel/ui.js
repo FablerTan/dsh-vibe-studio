@@ -9,6 +9,12 @@
  * 排版 / 颜色走 kernel theme 的 `vibe-` 类名（DSH 设计令牌），本文件不写颜色值。
  */
 
+/** 受控输入取新值：只认字符串（其它回落空串），View 不直接读 DOM。 */
+function eventValueOf(event) {
+  const target = event !== null && typeof event === 'object' ? event.target : null
+  return target !== null && typeof target === 'object' && typeof target.value === 'string' ? target.value : ''
+}
+
 /** 状态徽标（项目状态 / 文件动作共用；色调由 data-tone 决定）。 */
 function Badge(props) {
   return h('span', {
@@ -51,38 +57,8 @@ function PanelIcon(props) {
 }
 
 /**
- * 左栏「任务」入口图标（v0.18.0 / R-27）：清单 + 勾选笔触。
- * 与 PanelIcon 同尺寸 / 同笔触（固定 1，选中态不加粗），只用 currentColor，不写死颜色、不引图标包。
- */
-function TasksPanelIcon(props) {
-  const size = typeof props.size === 'number' && props.size > 0 ? props.size : 18
-  const active = props.active === true
-  return h('svg', {
-    'data-vibe-studio-tasks-icon': '',
-    'data-active': active ? 'true' : 'false',
-    width: size,
-    height: size,
-    viewBox: '0 0 16 16',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1,
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-    'aria-hidden': 'true',
-    focusable: 'false',
-  },
-    h('rect', { x: 2.2, y: 2.4, width: 2.2, height: 2.2, rx: 0.6 }),
-    h('path', { d: 'M6.2 3.5h7.6' }),
-    h('rect', { x: 2.2, y: 6.9, width: 2.2, height: 2.2, rx: 0.6 }),
-    h('path', { d: 'M6.2 8h7.6' }),
-    h('rect', { x: 2.2, y: 11.4, width: 2.2, height: 2.2, rx: 0.6 }),
-    h('path', { d: 'M6.2 12.5h7.6' }),
-  )
-}
-
-/**
  * 左栏「UI/UX」入口图标（v0.37.0 / R-51 / 提案 0046）：画框 + 三个图元笔触（示意图 / 画布语义）。
- * 与 PanelIcon / TasksPanelIcon 同尺寸 / 同笔触（固定 1，选中态不加粗），只用 currentColor。
+ * 与 PanelIcon 同尺寸 / 同笔触（固定 1，选中态不加粗），只用 currentColor。
  */
 function SketchesPanelIcon(props) {
   const size = typeof props.size === 'number' && props.size > 0 ? props.size : 18
@@ -176,7 +152,7 @@ function EmptyState(props) {
       h('button', {
         type: 'button',
         className: buttonClass('primary'),
-        title: '进入新建项目子页（填表 → 计划预览 → 执行日志；页头可切到纳管已有项目）',
+        title: '打开新建项目弹层（填表 → 计划预览 → 执行日志；页头可切到纳管已有项目）',
         onClick: props.onCreate,
       }, h(Icon, { name: 'plus' }), '新建项目'),
     ),

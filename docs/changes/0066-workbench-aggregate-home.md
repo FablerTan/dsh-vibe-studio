@@ -1,7 +1,7 @@
 ---
-status: draft            # draft | approved | done | rejected
+status: done              # draft | approved | done | rejected
 created: 2026-11-14
-approved:                # 用户批准后填写（日期）
+approved: 2026-11-14      # 用户选定路径 A（四问：A / A / A / 不做）
 scope: src/client/capabilities/projects, src/client/capabilities/tasks, src/client/app.js, src/client/kernel, src/host/capabilities/projects, src/host/kernel/session.js, scripts/probe-host.mjs, scripts/probe-client.mjs, .vibe-studio/sketch
 requires: R-70           # 对应 docs/roadmap.md 的需求编号
 issue: 工作台按项目分页（看板 → 项目工作台 → 功能图 / 设置）与左栏「任务」入口，把同一批信息拆成多个入口；用户要的是跨项目一屏：待办 + 正在运行的会话（点击跳会话），其余子页收成弹层
@@ -132,17 +132,22 @@ issue: 工作台按项目分页（看板 → 项目工作台 → 功能图 / 设
 
 ## 9. 需要你拍板
 
-- [ ] 选哪条实现路径（默认 A；B / C 说明理由）
-- [ ] **任务面板去掉后，五列看板的交互怎么办**：
-      A 只留主页的分组列表 + 行内动作 + 详情弹层（最简，推荐）；
-      B 收一个「任务」弹层放看板（保留拖拽 / 筛选，但入口又变成「藏起来的子页」）；
-      C 保留独立任务面板（与「主页取代任务面板」冲突，不推荐）。
-- [ ] **会话行显示什么**（宿主不返回标题）：
-      A 项目名 + cwd 目录名 +「X 分钟前」（推荐，零成本）；
-      B 项目名 + 会话 id 短码；
-      C 从会话首条人类消息推导标题（要读事件，成本高，另立提案）。
-- [ ] 设置 / 功能图弹层是否本轮一起做（默认**不**：先主页 + 新建 + 项目详情，后续两稿另开）。
+- [x] 选哪条实现路径：**A**（host 聚合读面）。
+- [x] **任务面板去掉后，五列看板的交互**：**A**（只留主页分组列表 + 行内动作 + 任务弹层；拖拽 / 筛选下线）。
+- [x] **会话行显示什么**：**A**（项目名 + cwd 目录名 +「X 分钟前」，宿主不返回标题不硬造）。
+- [x] 设置 / 功能图弹层：**不做新稿**（本轮不做新设计；实现上保留为最小弹层壳，避免 MCP / 功能图入口断掉）。
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**已按路径 A 落地（v0.54.0）**。
+
+- host：`GET /projects/workbench`（`projects/index.js` 路由 → `handlers.workbench` → `operations.workbench`）；
+  聚合口径在 `projects/model/workbench.js`（`projectOfCwd` / `buildWorkbench`，待办每组上限 30、会话 50 + `hidden` 计数）；
+  `kernel/session.js` 的 `listSessions()` 归一化补 `updatedAt`。缺会话服务 / 任务读面 → 空清单 + `todosError` / `sessionsError`，不 crash。
+- client：新增 `model/workbench.js`（读面归一 + 相对时间 + 目录名）、`viewmodel/use-workbench.js`（加载 / 刷新 / 5s 可见性轮询）、
+  `view/workbench-panel.js`（两栏 + 折叠组 + 行内动作 + 就地新建 + 任务弹层）；`pages.js` 收缩为只注册 `home`；
+  `app.js` 用弹层状态承载创建 / 纳管 / 项目详情 / 功能图 / 设置（`OverlayDialog`，点遮罩或 Esc 关闭），移除任务面板座位与看板视图。
+- 偏差：设置 / 功能图**没有新设计稿**（按 §9 第 4 条），但为了不让 MCP 分配与功能图入口断掉，用同一个弹层壳**直接复用现有面板组件**；
+  看板交互（拖拽换列 / 列筛选 / 详情抽屉里的派单进度条）随独立看板下线，任务库数据面与自动派单调度不变。
+- 验证：`pnpm check` 全绿；host 探针新增「工作台主页读面」一节（清单 / 待办聚合 / 会话归属与排序 / 缺服务降级）；
+  client 探针重写主页渲染与弹层流程，退役看板用例。实机需重启该 profile 的 GUI（host + client 都变了）。

@@ -30,20 +30,6 @@ function panelLabel() {
 }
 
 /**
- * 任务面板 key = 第二个左栏入口 id（v0.18.0 / R-27）。
- * 与 `main` 面板 key 同名；与工作台 `vibe-studio` 并列注册，互不替换。
- */
-const TASKS_PANEL_KEY = 'vibe-studio-tasks'
-
-/** 左栏「任务」入口排序（紧跟工作台之后）。 */
-const TASKS_PANEL_ORDER = 31
-
-/** 左栏「任务」入口显示名。 */
-function tasksPanelLabel() {
-  return '任务'
-}
-
-/**
  * v0.45.0（R-60 / 提案 0056）起 UI/UX 不再占左栏座位：界面搬进宿主**右栏 tab**
  * （与当前会话同屏），座位身份在 `capabilities/sketches/constants.js`（`UI_CANVAS_TAB_*`）。
  * 这里只剩两个模式级左栏入口：工作台 / 任务。

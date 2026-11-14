@@ -78,16 +78,32 @@ function StudioFrame(props) {
   )
 }
 
-/** 工作台根组件：主页看板 / 创建子页 / 纳管子页在内部分页（左栏只注册一个入口）。 */
+/**
+ * 弹层壳（R-70 / 提案 0066）：新建 / 纳管 / 项目详情 / 功能图 / 设置都叠在主页上，不再切页。
+ * 点遮罩或按 Esc 关闭；弹层里都是原生可聚焦控件，不做焦点陷阱（焦点留在宿主默认顺序里）。
+ */
+function OverlayDialog(props) {
+  const cardClass = props.wide === true ? 'vibe-overlay-card vibe-overlay-card--page' : 'vibe-overlay-card'
+  return h('div', { className: 'vibe-overlay', 'data-vibe-overlay': props.kind },
+    h('div', { className: 'vibe-overlay-scrim', 'aria-hidden': 'true', onClick: props.onClose }),
+    h('div', {
+      className: cardClass,
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': asString(props.label),
+    }, props.children),
+  )
+}
+
+/** 工作台根组件：只有一个主页（跨项目待办 + 运行中会话 + 全部项目）；其余都是弹层。 */
 function StudioPanel() {
-  const dashboard = useDashboard()
-  const [page, setPage] = useState(PAGE_HOME)
+  const workbench = useWorkbench({ isHidden: workbenchPageHidden })
+  const [overlay, setOverlay] = useState('')
   const [homeNotice, setHomeNotice] = useState('')
-  // 项目详情子页（R-12）：只读拉取选中项目的详情；路径变化时由 ViewModel 自动重取。
+  // 项目详情（弹层）：只读拉取选中项目的详情；路径变化时由 ViewModel 自动重取。
   const [detailPath, setDetailPath] = useState('')
   const projectDetail = useProjectDetail({ path: detailPath })
-  // R-34（提案 0034）：项目 MCP 分配（设置页区块）。已保存值来自 detail.mcp；保存成功后重拉详情，
-  // 让区块显示宿主回包（同时把 stale / error 一起刷新）。
+  // R-34（提案 0034）：项目 MCP 分配（设置弹层区块）。已保存值来自 detail.mcp；保存成功后重拉详情。
   const projectMcp = useProjectMcp({
     path: detailPath,
     mcp: projectDetail.state.detail === null || projectDetail.state.detail === undefined
@@ -95,101 +111,93 @@ function StudioPanel() {
       : projectDetail.state.detail.mcp ?? null,
     onSaved: () => projectDetail.reload(),
   })
-  const data = dashboard.state.data
+  const data = workbench.state.data
   const configuredParent = data === null || data.parent === null ? '' : data.parent
-  const reload = dashboard.reload
   const templates = data === null || data.templates === undefined ? [] : data.templates
   const skills = data === null || data.skills === undefined ? [] : data.skills
-  // 面板内能力导航数据来自 kernel 注册表：只取工作台这个面板拥有的能力（v0.18.0 / R-27）。
-  const capabilities = capabilitiesForPanel(PANEL_KEY)
+  const candidates = data === null || data.candidates === undefined ? [] : data.candidates
+  const reload = workbench.reload
 
-  const goHome = useCallback(() => {
-    setPage(PAGE_HOME)
-    reload()
-  }, [reload])
+  const closeOverlay = useCallback(() => setOverlay(''), [])
 
-  // 能力导航：只切到该能力的 home 页（回项目主页时顺手刷新清单，与「返回看板」一致）。
-  const selectCapability = useCallback((capability) => {
-    const home = capability !== null && typeof capability === 'object' ? asString(capability.home) : ''
-    if (home === '') return
-    setPage(home)
-    setHomeNotice('')
-    if (home === PAGE_HOME) reload()
-  }, [reload])
+  // 弹层打开时按 Esc 关闭（监听只在打开时挂；探针环境没有 document 就静默跳过）。
+  useEffect(() => {
+    if (overlay === '') return undefined
+    if (typeof document === 'undefined' || document === null || typeof document.addEventListener !== 'function') return undefined
+    const onKey = (event) => {
+      if (event !== null && typeof event === 'object' && event.key === 'Escape') setOverlay('')
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      if (typeof document.removeEventListener === 'function') document.removeEventListener('keydown', onKey)
+    }
+  }, [overlay])
 
-  // 创建 / 纳管成功只刷新清单，不把用户从「完成 + 日志」页赶回主页：由用户点「回到看板」自己走。
-  // 回到看板时给一句确认（新项目会以「最近」标记出现在卡片里，见 R-15）。
+  // 创建 / 纳管成功：刷新读面并在主页给一句确认；弹层留给用户自己关（不把人从完成页赶走）。
   const onCreated = useCallback((plan) => {
     reload()
-    setHomeNotice('已创建「' + projectLabelOf(plan) + '」：已加入最近项目，下面的看板里可以直接看到。')
+    setHomeNotice('已创建「' + projectLabelOf(plan) + '」：已加入全部项目。')
   }, [reload])
-
   const onAdopted = useCallback((plan) => {
     reload()
-    setHomeNotice('已纳管「' + projectLabelOf(plan) + '」：已加入最近项目，下面的看板里可以直接看到。')
+    setHomeNotice('已纳管「' + projectLabelOf(plan) + '」：已加入全部项目。')
   }, [reload])
 
-  // 会话交接（R-11）：成功执行后由向导调用 openSessionNow 跳到交接会话（缺服务时返回 false）。
   const wizard = useCreateWizard({ configuredParent, onCreated, openSession: openSessionNow })
   const adopt = useAdoptWizard({ onAdopted, openSession: openSessionNow })
 
-  // 点项目卡 → 项目工作台（概览 / 待办 / 差异）；同一项目再次打开时显式刷新（路径没变不会触发 effect）。
-  const openWorkspace = useCallback((path) => {
-    const target = asString(path)
+  // 点「全部项目」的一行 → 打开项目详情弹层（同一项目再点显式刷新）。
+  const openProject = useCallback((project) => {
+    const target = asString(project !== null && typeof project === 'object' ? project.path : project)
     setDetailPath(target)
-    setPage(PAGE_WORKSPACE)
+    setOverlay(PAGE_WORKSPACE)
     if (target !== '' && target === detailPath) projectDetail.reload()
   }, [detailPath, projectDetail.reload])
 
-  // 左下角「设置」→ 设置页（复用同一份 detail，不重新请求；没选项目时给提示）；设置页可返回工作台。
-  const goSettings = useCallback(() => {
-    setPage(PAGE_SETTINGS)
+  const openSession = useCallback((sessionId) => {
+    openSessionNow(asString(sessionId))
   }, [])
-  const backToWorkspace = useCallback(() => {
-    setPage(PAGE_WORKSPACE)
-  }, [])
-  // v0.23.0（R-29 段二）：工作台 →「功能图」页（复用同一份 detail，不重复请求）。
-  const goModules = useCallback(() => {
-    setPage(PAGE_MODULES)
-  }, [])
-  // 工作台「去纳管子页补齐 / 补齐技能」：只预填路径（与技能）并切页，真正的预览 / 写盘仍由纳管子页承担（INV-5）。
+
+  const openSettings = useCallback(() => setOverlay(PAGE_SETTINGS), [])
+  const openModules = useCallback(() => setOverlay(PAGE_MODULES), [])
+  const backToWorkspace = useCallback(() => setOverlay(PAGE_WORKSPACE), [])
   const goAdoptFor = useCallback((path, skillIds) => {
     const target = asString(path)
     adopt.prefill({ path: target, skills: Array.isArray(skillIds) ? skillIds : [] })
     setHomeNotice('')
-    setPage(PAGE_ADOPT)
+    setOverlay(PAGE_ADOPT)
   }, [adopt.prefill])
 
   // R-28：新项目默认勾选项目状态技能（只在技能目录里真的有它时预选；用户可取消）。
-  // 依赖用「技能 id 串」而不是每次新建的数组，避免 useCallback 每次渲染都变。
   const defaultCreateSkillKey = skills.some((skill) => skill.id === STATUS_SKILL_ID) ? STATUS_SKILL_ID : ''
-  const goCreate = useCallback(() => {
+  const openNew = useCallback(() => {
     wizard.reset({ defaultSkills: defaultCreateSkillKey === '' ? [] : [defaultCreateSkillKey] })
     setHomeNotice('')
-    setPage(PAGE_CREATE)
+    setOverlay(PAGE_CREATE)
   }, [wizard.reset, defaultCreateSkillKey])
-
-  const goAdopt = useCallback(() => {
+  const openAdopt = useCallback(() => {
     adopt.reset()
     setHomeNotice('')
-    setPage(PAGE_ADOPT)
+    setOverlay(PAGE_ADOPT)
   }, [adopt.reset])
 
-  // v0.25.0（R-33）：工作台待办快捷录入 —— 复用 tasks 能力的 create（能力之间零 import，只经组合根接线）。
+  // v0.25.0（R-33）：主页待办快捷录入 —— 复用 tasks 能力的 create（能力之间零 import，只经组合根接线）。
   // 写的是本机任务库（D27），不写项目目录；只有用户点「保存」才发请求（INV-5）；backlog 不会被自动派单。
   const createTodo = useCallback((input) => {
     const record = input !== null && typeof input === 'object' ? input : {}
+    // 主页待办块传 projectPath，项目详情弹层里的待办块传 path（同一份实现，两种调用形状都收）。
+    const projectPath = asString(record.projectPath).trim() !== ''
+      ? asString(record.projectPath).trim()
+      : asString(record.path).trim()
     return createTask({
       title: asString(record.title).trim(),
       statusGroup: 'backlog',
-      projectPath: asString(record.path).trim(),
+      projectPath,
       clientToken: newClientToken(),
     }, {})
   }, [])
 
-  // v0.28.0（R-36）：工作台待办行内动作 —— 复用 tasks 能力的 item / update / move（能力之间零 import，
-  // 只经组合根接线；与 R-33 的 createTodo 同一纪律）。写操作带 revision 做乐观并发，冲突交给面板提示「已刷新」。
-  // 编辑正文要先读单条任务：待办条目只投影标题与 revision（host 读面不为 64KB 正文变胖）。
+  // v0.28.0（R-36）：待办行内动作 —— 复用 tasks 能力的 item / update / move（能力之间零 import）。
   const readTodo = useCallback((input) => {
     const record = input !== null && typeof input === 'object' ? input : {}
     return fetchTaskItem({ id: asString(record.taskId).trim() }).then((item) => (
@@ -212,63 +220,86 @@ function StudioPanel() {
       statusGroup: asString(record.statusGroup).trim(),
     })
   }, [])
+  // 就绪行的「派单」：复用 tasks 能力的 handoff（建会话 + 投递简报），成功后由视图调 openSession。
+  const handoffTodo = useCallback((input) => {
+    const record = input !== null && typeof input === 'object' ? input : {}
+    return handoffTask({
+      id: asString(record.taskId).trim(),
+      revision: record.revision,
+    })
+  }, [])
 
-  // v0.15.0（R-21）：页面渲染走 kernel 页面注册表——projects 能力在 pages.js 注册自己的四页，
-  // 这里只组装一次 props（hooks 必须在壳里调用），加能力不再改组合根的 if/else 链。
   const pageProps = {
-    dashboard,
+    workbench,
     notice: homeNotice,
-    detail: projectDetail,
-    wizard,
-    adopt,
-    candidates: data === null || data.candidates === undefined ? [] : data.candidates,
-    templates,
-    skills,
-    configuredParent,
-    onOpen: openWorkspace,
-    onCreate: goCreate,
-    onAdopt: goAdopt,
-    onBack: goHome,
-    onRescan: reload,
-    onAdoptFor: goAdoptFor,
-    onBackWorkspace: backToWorkspace,
-    onModules: goModules,
-    onCreateTodo: createTodo,
-    // v0.28.0（R-36）：待办行内动作（编辑 / 转就绪）。
+    onNew: openNew,
+    onOpenProject: openProject,
+    onOpenSession: openSession,
+    onNewTask: createTodo,
     onReadTodo: readTodo,
     onSaveTodo: saveTodo,
     onMoveTodo: moveTodo,
-    // R-34：设置页「MCP」区块（状态 + 动作；由 useProjectMcp 提供）。
-    mcp: projectMcp,
+    onHandoffTodo: handoffTodo,
   }
-  const content = renderPage(page, pageProps)
-    ?? h(DashboardPanel, { dashboard, notice: homeNotice, onCreate: goCreate, onOpen: openWorkspace })
-  return h(StudioFrame, {
-    page,
-    capabilities,
-    onSelectCapability: selectCapability,
-    onSettings: goSettings,
-    // v0.23.6：设置入口只留在看板页（工作台主页）；子页不再显示左下角「设置」。
-    settings: page === PAGE_HOME,
-  }, content)
-}
+  const content = renderPage(PAGE_HOME, pageProps) ?? h(WorkbenchPanel, pageProps)
 
-/**
- * 任务面板（v0.18.0 / R-27）：独立 main 面板的装配层。
- *
- * 只做接线：项目清单复用既有 `useDashboard`（GET /projects，只读）给筛选 / 新建用，
- * 「打开会话」复用模块级的 uiWorkspace 适配；任务数据与交互仍由 TaskBoardPanel 内部的
- * useTasks 负责。任务面板不显示左下角设置占位（设置只在工作台保留）。
- */
-function TasksPanel() {
-  const dashboard = useDashboard()
-  const data = dashboard.state.data
-  const projects = data === null || data.projects === undefined ? [] : data.projects
-  const pageProps = {
-    projects,
-    tasks: { openSession: openSessionNow },
+  let overlayNode = null
+  if (overlay === PAGE_CREATE) {
+    overlayNode = h(OverlayDialog, { kind: PAGE_CREATE, label: '新建项目', onClose: closeOverlay, wide: true },
+      h(CreatePanel, { wizard, onBack: closeOverlay, onAdopt: openAdopt, templates, skills }),
+    )
+  } else if (overlay === PAGE_ADOPT) {
+    overlayNode = h(OverlayDialog, { kind: PAGE_ADOPT, label: '纳管已有项目', onClose: closeOverlay, wide: true },
+      h(AdoptPanel, {
+        wizard: adopt,
+        candidates,
+        templates,
+        skills,
+        configuredParent,
+        onRescan: reload,
+        onCreate: openNew,
+        onBack: closeOverlay,
+      }),
+    )
+  } else if (overlay === PAGE_WORKSPACE) {
+    overlayNode = h(OverlayDialog, { kind: PAGE_WORKSPACE, label: '项目详情', onClose: closeOverlay, wide: true },
+      h(WorkspacePanel, {
+        detail: projectDetail,
+        templates,
+        onBack: closeOverlay,
+        onAdopt: goAdoptFor,
+        onModules: openModules,
+        onCreateTodo: createTodo,
+        onReadTodo: readTodo,
+        onSaveTodo: saveTodo,
+        onMoveTodo: moveTodo,
+      }),
+    )
+  } else if (overlay === PAGE_MODULES) {
+    overlayNode = h(OverlayDialog, { kind: PAGE_MODULES, label: '功能图', onClose: closeOverlay, wide: true },
+      h(ModulesPanel, { detail: projectDetail, onBack: backToWorkspace }),
+    )
+  } else if (overlay === PAGE_SETTINGS) {
+    overlayNode = h(OverlayDialog, { kind: PAGE_SETTINGS, label: '设置', onClose: closeOverlay, wide: true },
+      h(WorkspaceSettingsPanel, {
+        detail: projectDetail,
+        templates,
+        onAdopt: goAdoptFor,
+        onBackHome: closeOverlay,
+        onBackWorkspace: backToWorkspace,
+        mcp: projectMcp,
+      }),
+    )
   }
-  return h(PanelShell, { settings: false }, renderPage(PAGE_TASKS, pageProps))
+
+  return h(StudioFrame, {
+    page: PAGE_HOME,
+    capabilities: capabilitiesForPanel(PANEL_KEY),
+    onSelectCapability: () => {},
+    onSettings: openSettings,
+    // 弹层打开时把左下角「设置」让开（弹层自带关闭）。
+    settings: overlay === '',
+  }, content, overlayNode)
 }
 
 function warnOf(ctx, ...parts) {
@@ -409,14 +440,14 @@ function registerSeat(slots, seat) {
 }
 
 /**
- * 注册两个面板（v0.18.0 / R-27 起工作台 + 任务；UI/UX 自 v0.45.0 / R-60 起搬进右栏 tab）：
- * 逐对降级——某个面板注册失败只 warn，不影响其他面板（INV-3：永不 crash boot）。
+ * 注册面板座位（R-70 起只有工作台；UI/UX 自 v0.45.0 / R-60 起在右栏 tab）：
+ * 注册失败只 warn，不影响其他装配（INV-3：永不 crash boot）。
  * 设置占位在面板外壳里，不占左栏座位。
  */
 function registerPanel(slots, ctx) {
+  // R-70（提案 0066）：任务面板并入工作台主页，左栏只留工作台一个入口。
   const seats = [
     { key: PANEL_KEY, order: PANEL_ORDER, label: panelLabel, component: StudioPanel, icon: PanelIcon },
-    { key: TASKS_PANEL_KEY, order: TASKS_PANEL_ORDER, label: tasksPanelLabel, component: TasksPanel, icon: TasksPanelIcon },
   ]
   for (const seat of seats) {
     try {
@@ -465,7 +496,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     PanelShell,
     StudioFrame,
     StudioPanel,
-    TasksPanel,
+    OverlayDialog,
     registerUiCanvas,
     UiCanvas,
     UiCanvasSeat,

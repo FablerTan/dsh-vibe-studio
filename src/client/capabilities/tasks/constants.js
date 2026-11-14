@@ -1,13 +1,10 @@
 /**
- * dsh-vibe-studio — tasks 能力：页面 id、canonical 路径与看板文案
+ * dsh-vibe-studio — tasks 能力：canonical 路径与看板文案
  *
- * 页面 id 只在工作台面板内分页用（左栏仍只有一个「工作台」入口）。
- * 列的显示顺序与中文文案在**呈现层**（本文件），状态组的合法性与判定在 host model（INV-1）；
+ * R-70（提案 0066）起任务不再有独立面板与页面：数据面仍在这里（路径常量），
+ * 呈现由工作台主页的待办块承担。状态组的合法性与判定在 host model（INV-1）；
  * client 不重新实现枚举校验，只做「未知值回落」。
  */
-
-/** 任务页 id（注册进 client kernel 的页面表）。 */
-const PAGE_TASKS = 'tasks'
 
 /** 相对插件路由基址的 canonical 路径（与 host task operation 一一对应）。 */
 const TASKS_PATHS = {

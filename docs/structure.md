@@ -66,7 +66,7 @@ dsh-vibe-studio/
 │   ├── eval-modules.mjs  # 台账检索自测：retrieval.json 用例的 hit@1 / hit@3 对比基线（--verbose 看 top3）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
 │   ├── probe-host.mjs    # host 探针：假 ctx 拉起 apply()，覆盖数据面 / 引擎 / 配置 schema / 任务能力 / 派单调度 / 工作台读面
-│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（含项目工作台单页 / 设置页 / 双面板座位 / 任务看板 / 派单展示与轮询）
+│   └── probe-client.mjs  # client 探针：假 ModuleLoader / React / slots + 假 fetch（含工作台主页 / 弹层流程 / 项目详情 / 设置与 MCP / 旁注画布）
 ├── AGENTS.md             # 给 agent / 人的入口与硬性纪律
 ├── README.md             # 总览 / 用法 / 结构 / 文档索引 / 版本历史
 └── .gitignore

@@ -30,8 +30,13 @@ import { assertSafeRelPath, listTemplates, loadTemplateMeta } from '../model/tem
 import { detectInstalledSkills, loadSkillCatalog, skillsRootOf } from '../model/skills.js'
 import { readProjectStatus } from '../model/status.js'
 import { buildProjectTodos } from '../model/todos.js'
+import { buildWorkbench } from '../model/workbench.js'
+import { createSessionBridge } from '../../../kernel/session.js'
 
 const TEMPLATE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
+
+/** 工作台读面里会话清单的等待上限（宿主会话服务慢不该拖住主页）。 */
+const WORKBENCH_SESSION_TIMEOUT_MS = 5000
 
 function parentOf(config) {
   const parent = config === null || typeof config !== 'object' ? undefined : config.projectParent
@@ -157,6 +162,48 @@ export function createOperations(options) {
       if (error === '') error = '技能资产不可读，无法确认会发放哪些技能。'
     }
     return { dir, mode, installed: expected.sort(), leftovers: detected.installed, error }
+  }
+
+  /**
+   * 工作台主页读面（R-70 / 提案 0066，只读）：项目清单 + 跨项目待办 + 运行中会话。
+   *
+   * 三处口径都复用既有实现（INV-1 / INV-7）：
+   *  - 项目清单 / 模板 / 技能 / 候选 = 上面的 `projects()`；
+   *  - 待办 = 注入的任务读面（`readTasks({})` 全量）+ `model/workbench.js` 分组；
+   *  - 会话 = kernel 会话桥的 `listSessions()`（缺服务 / 读失败都给空清单 + 说明，INV-3）。
+   *
+   * @returns {Promise<Record<string, any>>} `{ ...清单, todos, counts, hidden, sessions, sessionsHidden, todosError, sessionsError, updatedAt }`
+   */
+  async function workbench() {
+    const listed = await projects()
+    let taskList = null
+    let todosError = ''
+    if (readTasks === null) {
+      todosError = '任务读面不可用（本部署缺 tasks 能力）：待办为空。'
+    } else {
+      try {
+        const all = await readTasks({})
+        taskList = Array.isArray(all?.tasks) ? all.tasks : []
+      } catch {
+        taskList = null
+        todosError = '任务库读取失败：待办为空。'
+      }
+    }
+    const sessionBridge = createSessionBridge({ sessionControllerOf: options.sessionControllerOf })
+    let sessions = []
+    let sessionsError = ''
+    if (!sessionBridge.available()) {
+      sessionsError = '宿主没有提供会话服务：运行中会话不可用。'
+    } else {
+      const listedSessions = await sessionBridge.listSessions(AbortSignal.timeout(WORKBENCH_SESSION_TIMEOUT_MS))
+      if (listedSessions === null) {
+        sessionsError = '会话清单读取失败：运行中会话不可用。'
+      } else {
+        sessions = listedSessions
+      }
+    }
+    const aggregated = buildWorkbench({ projects: listed.projects, taskList, sessions })
+    return { ...listed, ...aggregated, todosError, sessionsError, updatedAt: new Date().toISOString() }
   }
 
   /** 单项目详情 + 差异计划（只读；模板缺失时返回 plan=null 与 warning，不失败）。 */
@@ -422,5 +469,5 @@ export function createOperations(options) {
     return jobs.cancel(jobId)
   }
 
-  return { projects, project, projectMcp, run, jobState, cancelJob }
+  return { projects, workbench, project, projectMcp, run, jobState, cancelJob }
 }

@@ -229,9 +229,9 @@ console.log('1. 路由注册与降级')
 {
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
-  // projects canonical 7 条（能力命名空间；R-34 的 /operations/mcp 是写路由）+ 旧插件级 alias 4 条
-  // + tasks canonical 9 条 + sketches canonical 3 条（R-59 / 提案 0055）= 23 条。
-  assert.equal(routes.length, 23)
+  // projects canonical 8 条（能力命名空间；R-34 的 /operations/mcp 是写路由，R-70 的 /workbench 是读路由）
+  // + 旧插件级 alias 4 条 + tasks canonical 9 条 + sketches canonical 3 条（R-59 / 提案 0055）= 24 条。
+  assert.equal(routes.length, 24)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -244,6 +244,7 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/projects/operations/apply',
       '/dsh-vibe-studio/projects/operations/mcp',
       '/dsh-vibe-studio/projects/operations/plan',
+      '/dsh-vibe-studio/projects/workbench',
       '/dsh-vibe-studio/run',
       '/dsh-vibe-studio/sketches',
       '/dsh-vibe-studio/sketches/item',
@@ -260,10 +261,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/operations/update',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 23)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 24)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 7 + alias 4 + tasks 9 + sketches 3 条 exact 路由（页面 HTML + 旁注），前缀正确、(kind, path) 唯一')
+  ok('canonical 8 + alias 4 + tasks 9 + sketches 3 条 exact 路由（页面 HTML + 旁注），前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -294,7 +295,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 23)
+  assert.equal(strictRoutes.length, 24)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -324,7 +325,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 23)
+  assert.equal(proxyRoutes.length, 24)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -339,7 +340,7 @@ console.log('1.5 canonical 与 alias 双入口（R-21 / 路径 B）')
   await mkdir(isoParent, { recursive: true })
   const { routes } = boot({ projectParent: isoParent })
 
-  // 1) canonical 命名空间：/projects 下 7 条 operation
+  // 1) canonical 命名空间：/projects 下 8 条 operation（R-70 加 /workbench 读路由）
   const canonical = routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/projects'))
   assert.deepEqual(
     canonical.map((route) => route.path).sort(),
@@ -351,13 +352,14 @@ console.log('1.5 canonical 与 alias 双入口（R-21 / 路径 B）')
       '/dsh-vibe-studio/projects/operations/apply',
       '/dsh-vibe-studio/projects/operations/mcp',
       '/dsh-vibe-studio/projects/operations/plan',
+      '/dsh-vibe-studio/projects/workbench',
     ],
   )
   assert.deepEqual(
     canonical.map((route) => route.method).sort(),
-    ['GET', 'GET', 'GET', 'POST', 'POST', 'POST', 'POST'],
+    ['GET', 'GET', 'GET', 'GET', 'POST', 'POST', 'POST', 'POST'],
   )
-  ok('canonical 7 条 operation 挂在 /dsh-vibe-studio/projects 下（方法齐全）')
+  ok('canonical 8 条 operation 挂在 /dsh-vibe-studio/projects 下（方法齐全）')
 
   // 2) 详情 parity：canonical /projects/item 与旧 /project 是同一 handler，响应逐字段一致
   const parityTarget = join(isoParent, 'parity-demo')
@@ -1814,7 +1816,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
   const listTasks = (query = '') => call(listRoute, { url: '/dsh-vibe-studio/tasks' + query })
   const itemOf = (id) => call(itemRoute, { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(id) })
 
-  // 1) 路由表：tasks 9 条 canonical 存在、无 alias；projects 7 canonical（R-34 加 /operations/mcp）+ 4 alias。
+  // 1) 路由表：tasks 9 条 canonical 存在、无 alias；projects 8 canonical（R-34 加 /operations/mcp、R-70 加 /workbench）+ 4 alias。
   const taskRoutes = board.routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/tasks'))
   assert.deepEqual(
     taskRoutes.map((route) => route.path).sort(),
@@ -1831,9 +1833,9 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     ],
   )
   assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 9)
-  assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 7)
+  assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 8)
   assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias === true).length, 4)
-  ok('tasks 9 条 canonical 路由存在且无 alias；projects 7 canonical + 4 alias')
+  ok('tasks 9 条 canonical 路由存在且无 alias；projects 8 canonical + 4 alias')
 
   // 2) 建任务：最小入参 → 200、revision=1、backlog、活动 1 条。
   const createdTask = await createTask({ title: '  第一张任务卡  ' })
@@ -2007,14 +2009,14 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 14)
+  assert.equal(guardedRoutes.length, 15)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
   assert.equal(guardedList.status, 200)
   const bareTasks = fakeCtx({})
   apply(bareTasks, {})
-  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 11 条 + sketches 3 条路由与读面照常')
+  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 3 条路由与读面照常')
 }
 
 console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
@@ -3215,6 +3217,104 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   assert.equal(relative.body.error.code, 'INVALID_INPUT')
   assert.equal(existsSync(join(missingProject, '.vibe-studio')), false)
   ok('页面不存在 → 404；缺 id → 400；projectPath 不存在 / 非目录 / 相对路径 → 404 / 404 / 400，且不建目录')
+}
+
+console.log('19.5 工作台主页读面（R-70 / 提案 0066）')
+{
+  const parent = join(root, 'workbench-projects')
+  await mkdir(parent, { recursive: true })
+  const target = join(parent, 'wb-demo')
+  await mkdir(target, { recursive: true })
+  await writeFile(join(target, 'vibe-studio.json'), JSON.stringify({
+    schema: 1,
+    id: 'wb-demo',
+    displayName: '工作台演示',
+    template: 'dsh-plugin',
+    skills: [],
+    git: { enabled: false, hooks: [] },
+    createdAt: '2026-11-14T00:00:00.000Z',
+  }, null, 2) + '\n', 'utf8')
+
+  const workbenchUrl = '/dsh-vibe-studio/projects/workbench'
+  const quietSessions = {
+    async create() { return { sessionId: 'unused' } },
+    async prompt() { return { accepted: true } },
+    async list() { return { items: [] } },
+  }
+  const board = boot({ projectParent: parent, sessionController: quietSessions })
+  const workbenchRoute = routeAt(board.routes, workbenchUrl)
+
+  const empty = await call(workbenchRoute, { url: workbenchUrl })
+  assert.equal(empty.status, 200)
+  // 项目清单与任务库共用同一份 DSH_HOME（本探针的临时 root）：前面小节建的最近项目 / 任务也会在，
+  // 所以这里只断言「本节的 demo 在里面」，不断言总数（那是各节夹具的事）。
+  assert.equal(
+    empty.body.value.projects.some((project) => project.path === target),
+    true,
+    '读面必须带项目清单（主页「全部项目」直接用）',
+  )
+  assert.deepEqual(empty.body.value.sessions, [])
+  assert.equal(empty.body.value.todosError, '')
+  assert.equal(empty.body.value.sessionsError, '')
+  assert.deepEqual(Object.keys(empty.body.value.todos).sort(), ['backlog', 'cancelled', 'done', 'in_progress', 'ready', 'review'])
+  assert.equal(typeof empty.body.value.updatedAt, 'string')
+  ok('workbench 读面：清单 + 六个状态组的空待办 + 空会话；两段降级说明都是空串')
+
+  // 两条任务：一条绑项目、一条不绑（跨项目聚合不能把「未分配」丢掉）。
+  const createRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/create')
+  const bound = await call(createRoute, { method: 'POST', body: { title: '绑定项目的待办', projectPath: target } })
+  assert.equal(bound.status, 200)
+  const unbound = await call(createRoute, { method: 'POST', body: { title: '未绑定项目的待办' } })
+  assert.equal(unbound.status, 200)
+  const ready = await call(createRoute, { method: 'POST', body: { title: '就绪里的任务', projectPath: target } })
+  await call(routeAt(board.routes, '/dsh-vibe-studio/tasks/operations/move'), {
+    method: 'POST',
+    body: { id: ready.body.value.task.id, revision: ready.body.value.task.revision, statusGroup: 'ready' },
+  })
+
+  const sessionController = {
+    async create() { return { sessionId: 'unused' } },
+    async prompt() { return { accepted: true } },
+    async list() {
+      return {
+        items: [
+          { sessionId: 's-root', running: true, cwd: target, updatedAt: 2000 },
+          { sessionId: 's-idle', running: false, cwd: target, updatedAt: 3000 },
+          { sessionId: 's-sub', running: true, cwd: join(target, 'src'), updatedAt: 1000 },
+          { sessionId: 's-other', running: true, cwd: '/tmp/elsewhere', updatedAt: 4000 },
+        ],
+      }
+    },
+  }
+  const live = boot({ projectParent: parent, sessionController })
+  const listed = await call(routeAt(live.routes, workbenchUrl), { url: workbenchUrl })
+  assert.equal(listed.status, 200)
+  const value = listed.body.value
+  const todoById = (group, taskId) => value.todos[group].find((todo) => todo.taskId === taskId)
+  assert.equal(todoById('backlog', bound.body.value.task.id).projectName, '工作台演示', '绑定项目的条目带项目名')
+  assert.equal(todoById('backlog', unbound.body.value.task.id).projectName, '', '未绑定的 projectName 为空串（视图显示「未分配」）')
+  assert.equal(todoById('ready', ready.body.value.task.id).statusGroup, 'ready')
+  assert.equal(todoById('backlog', bound.body.value.task.id).revision, bound.body.value.task.revision)
+  assert.deepEqual(
+    value.sessions.map((session) => session.sessionId),
+    ['s-root', 's-sub'],
+    '只收 running 且 cwd 在项目根 / 子目录下的会话，按最近活动倒序',
+  )
+  assert.equal(value.sessions[0].projectPath, target)
+  assert.equal(value.sessions[0].projectName, '工作台演示')
+  ok('待办跨项目聚合（绑定项目带名 / 未绑定为空）+ 运行中会话按 cwd 归属与最近活动过滤排序')
+
+  // 缺会话服务：读面照常给待办，只降级 sessions。
+  const noSession = boot({ projectParent: parent })
+  const degraded = await call(routeAt(noSession.routes, workbenchUrl), { url: workbenchUrl })
+  assert.equal(degraded.status, 200)
+  assert.ok(
+    degraded.body.value.todos.backlog.some((todo) => todo.taskId === bound.body.value.task.id),
+    '会话不可用不影响待办',
+  )
+  assert.deepEqual(degraded.body.value.sessions, [])
+  assert.ok(degraded.body.value.sessionsError.includes('会话服务'), '缺服务要有可读说明（INV-3）')
+  ok('缺会话服务：待办照常，sessions 空 + sessionsError 说明（读写面永不 crash）')
 }
 
 console.log('20. 错误码状态表（A3 先行安全网，R-54 / 提案 0050）')

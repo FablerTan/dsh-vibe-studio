@@ -105,9 +105,10 @@ export function createSessionBridge(options = {}) {
   }
 
   /**
-   * 只读列出会话摘要（R-26 对账用）。服务不支持 list 时返回 null（调用方退化为「只靠事件」）。
+   * 只读列出会话摘要（R-26 对账用；R-70 起也给工作台「正在运行」读面）。服务不支持 list 时返回 null（调用方退化为「只靠事件」）。
    * @param {AbortSignal} [signal]
-   * @returns {Promise<Array<{ sessionId: string, running: boolean, cwd: string }> | null>}
+   * @returns {Promise<Array<{ sessionId: string, running: boolean, cwd: string, updatedAt: number }> | null>}
+   *   `updatedAt` 是宿主摘要里的最近活动时间（ms）；缺失按 0，调用方自行降级显示。
    */
   async function listSessions(signal) {
     const controller = controllerOf()
@@ -126,7 +127,11 @@ export function createSessionBridge(options = {}) {
       if (entry === null) continue
       const sessionId = asString(entry.sessionId)
       if (sessionId === '') continue
-      result.push({ sessionId, running: entry.running === true, cwd: asString(entry.cwd) })
+      // R-70：最近活动时间给工作台排序 / 相对时间用；坏值按 0（不因上游字段漂移整份失败）。
+      const updatedAt = typeof entry.updatedAt === 'number' && Number.isFinite(entry.updatedAt) && entry.updatedAt > 0
+        ? entry.updatedAt
+        : 0
+      result.push({ sessionId, running: entry.running === true, cwd: asString(entry.cwd), updatedAt })
     }
     return result
   }

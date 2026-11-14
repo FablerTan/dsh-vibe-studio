@@ -51,6 +51,8 @@ export function createProjectsCapability(deps) {
       requires: ['webServer'],
       routes: [
         { id: 'list', method: 'GET', path: '', handler: handlers.list },
+        // R-70（提案 0066）：工作台主页读面（清单 + 跨项目待办 + 运行中会话）。
+        { id: 'workbench', method: 'GET', path: '/workbench', handler: handlers.workbench },
         { id: 'item', method: 'GET', path: '/item', handler: handlers.item },
         { id: 'plan', method: 'POST', path: '/operations/plan', handler: handlers.plan },
         { id: 'apply', method: 'POST', path: '/operations/apply', handler: handlers.apply },

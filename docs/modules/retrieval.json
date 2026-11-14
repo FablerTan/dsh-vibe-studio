@@ -8,7 +8,7 @@
       "expect": [
         "tasks-domain",
         "tasks-board-state",
-        "tasks-client-views",
+        "projects-workbench",
         "tasks-controller",
         "task-store"
       ]
@@ -77,7 +77,7 @@
       "expect": [
         "theme-tokens",
         "projects-client-views",
-        "tasks-client-views"
+        "projects-workbench"
       ]
     },
     {
@@ -139,7 +139,7 @@
       "query": "加一个页面，还要把页面 id 和路由常量登记进去",
       "expect": [
         "projects-client-pages",
-        "tasks-client-pages",
+        "tasks-client-constants",
         "page-registry"
       ]
     },
@@ -147,13 +147,6 @@
       "query": "活动审计记录的是谁在什么时候改了什么",
       "expect": [
         "task-activity"
-      ]
-    },
-    {
-      "query": "任务页面上的派单进度条和暂停按钮",
-      "expect": [
-        "tasks-client-views",
-        "tasks-board-state"
       ]
     },
     {
