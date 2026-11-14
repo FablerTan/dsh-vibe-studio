@@ -66,10 +66,19 @@ export const SOURCES = [
   'capabilities/projects/view/create-panel.js',
   'capabilities/projects/view/adopt-panel.js',
   'capabilities/projects/pages.js',
-  // tasks 能力（R-70 起只有数据面）：常量 → Model（看板视图已并入工作台主页）
+  // tasks 能力：常量 → Model → ViewModel → 样式块 → 视图组件 → 看板面板
+  // （R-70 起没有独立面板 / 页面；v0.55.0 / R-71 起看板由工作台「任务管理」弹层承载）
   'capabilities/tasks/constants.js',
   'capabilities/tasks/model/task.js',
   'capabilities/tasks/model/task-api.js',
+  'capabilities/tasks/viewmodel/use-tasks.js',
+  'capabilities/tasks/view/theme.js',
+  'capabilities/tasks/view/task-card.js',
+  'capabilities/tasks/view/task-column.js',
+  'capabilities/tasks/view/task-composer.js',
+  'capabilities/tasks/view/task-filters.js',
+  'capabilities/tasks/view/task-detail.js',
+  'capabilities/tasks/view/task-board-panel.js',
   // sketches 能力（R-60 / v0.45.0）：常量 → 规范 / 旁注 / 树 → 行级差异 → HTTP
   // → ViewModel（会话绑定 + 页面会话）→ View（theme 先于组件）→ 右栏座位装配
   'capabilities/sketches/constants.js',

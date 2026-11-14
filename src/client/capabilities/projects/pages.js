@@ -18,6 +18,8 @@ const PROJECT_PAGES = [
       onNew: props.onNew,
       onOpenProject: props.onOpenProject,
       onOpenSession: props.onOpenSession,
+      // v0.55.0（R-71）：任务管理弹层（原五列看板回归）。
+      onOpenTasks: props.onOpenTasks,
       // 待办写动作：新建 / 读单条 / 保存 / 移动 / 派单。
       onNewTask: props.onNewTask,
       onReadTodo: props.onReadTodo,

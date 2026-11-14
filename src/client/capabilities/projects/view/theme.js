@@ -792,6 +792,16 @@ const PROJECTS_STYLES = `
 }
 .vibe-overlay-card--narrow { width: 560px; }
 .vibe-overlay-card--page { width: 960px; }
+/* v0.55.0（R-71 / 提案 0067）：看板档——定宽定高，卡片自己当纵向 flex 容器，
+   内容区（.vibe-root）吃满剩余高度；抽屉的绝对定位基准也是这张卡片。 */
+.vibe-overlay-card--board {
+  display: flex;
+  flex-direction: column;
+  width: min(1280px, 100%);
+  height: min(86vh, 100%);
+  max-height: 100%;
+  overflow: hidden;
+}
 .vibe-overlay-head { display: flex; align-items: center; gap: 8px; }
 .vibe-overlay-head .vibe-section-title { margin: 0; }
 .vibe-overlay-head .vibe-btn { margin-left: auto; }

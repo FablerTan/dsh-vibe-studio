@@ -2,6 +2,7 @@
  * dsh-vibe-studio — client View：工作台主页（R-70 / 提案 0066，设计稿 = .vibe-studio/sketch/vibe-studio-workbench.html）
  *
  * 跨项目一屏：左栏「正在运行的会话 + 全部项目」，右栏「待办」（按状态分组，进行中 / 已完成折叠）。
+ * v0.55.0（R-71）：待办块头「任务管理」按钮打开完整看板弹层（这里只发一个回调，不自己渲染看板）。
  * 纯展示 + 页内局部状态（折叠 / 新建待办草稿 / 任务编辑弹层 / 瞬时提示）；
  * 取数与刷新由 useWorkbench 注入（props.workbench），写动作全部经组合根注入的回调（能力之间零 import）。
  *
@@ -388,6 +389,16 @@ function WorkbenchPanel(props) {
         h('h3', { className: 'vibe-section-title' }, '待办'),
         h('span', { className: 'vibe-wb-count' }, String(todoSum)),
         h('div', { className: 'vibe-wb-block-actions' },
+          // v0.55.0（R-71 / 提案 0067）：完整任务管理（五列看板 / 拖拽 / 筛选 / 详情抽屉 / 派单条）在弹层里。
+          h('button', {
+            type: 'button',
+            className: buttonClass('secondary'),
+            'data-vibe-wb-open-tasks': '',
+            title: '打开任务管理：看板 / 拖拽 / 筛选 / 详情（弹层）',
+            onClick: () => {
+              if (typeof props.onOpenTasks === 'function') props.onOpenTasks()
+            },
+          }, '任务管理'),
           h('button', {
             type: 'button',
             className: buttonClass('secondary'),

@@ -1,10 +1,13 @@
 /**
  * dsh-vibe-studio — tasks 能力：canonical 路径与看板文案
  *
- * R-70（提案 0066）起任务不再有独立面板与页面：数据面仍在这里（路径常量），
- * 呈现由工作台主页的待办块承担。状态组的合法性与判定在 host model（INV-1）；
+ * R-70（提案 0066）起任务不再是独立左栏面板；v0.55.0（R-71 / 提案 0067）起看板以工作台弹层回归，
+ * 呈现都由工作台承载（不注册页面 / 座位）。状态组的合法性与判定在 host model（INV-1）；
  * client 不重新实现枚举校验，只做「未知值回落」。
  */
+
+/** 看板弹层的 overlay kind（组合根 `StudioPanel` 的弹层状态用它分派；不注册页面、不占座位）。 */
+const OVERLAY_TASKS = 'tasks'
 
 /** 相对插件路由基址的 canonical 路径（与 host task operation 一一对应）。 */
 const TASKS_PATHS = {
