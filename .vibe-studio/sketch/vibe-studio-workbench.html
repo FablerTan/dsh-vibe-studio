@@ -50,11 +50,11 @@
       -webkit-font-smoothing: antialiased;
     }
     /* 16:9 设计画布：宽度撑到 1280，高度至少 720；内容变多向下长，不裁切。
-       底部留 56 给外壳左下角的「设置」（fixed dock），页脚不压在它上面。 */
+       a-5 起外壳不再有左下角「设置」浮层，底部不再预留 dock 的 56px，页脚自然收在内容末尾。 */
     .page {
       display: flex; flex-direction: column;
       max-width: var(--design-width); min-height: var(--design-height);
-      margin: 0 auto; padding: var(--space-5) var(--space-5) 56px;
+      margin: 0 auto; padding: var(--space-5);
     }
     /* 页头：一页一个主操作（只有「新建项目」用强调色） */
     .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
@@ -154,8 +154,6 @@
 
     .foot { margin-top: auto; padding-top: var(--space-5); color: var(--label-caption);
             font-size: var(--text-caption); line-height: var(--line-caption); }
-    /* 面板内容区左下角的「设置」：外壳级元素，不随内容滚动（这里是静态示意） */
-    .dock { position: fixed; left: var(--space-4); bottom: var(--space-4); }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
     @media (max-width: 560px) { .page { padding: var(--space-4); } }
   </style>
@@ -312,11 +310,7 @@
       </div>
     </div>
 
-    <p class="foot" data-vs-id="foot-note">待办 = 任务库跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。设置与新建都在本页弹层里，不再进子页。各模块另有单独示例页（待办 / 正在运行 / 全部项目）。</p>
+    <p class="foot" data-vs-id="foot-note">待办 = 任务库跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。新建在本页弹层里，不再进子页。各模块另有单独示例页（待办 / 正在运行 / 全部项目）。</p>
   </main>
-
-  <div class="dock" data-vs-id="dock">
-    <button class="btn btn--quiet" type="button" data-vs-id="btn-settings" title="打开设置（插件事实 / 补齐差异 / MCP）">设置</button>
-  </div>
 </body>
 </html>
