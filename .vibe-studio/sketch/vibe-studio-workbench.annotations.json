@@ -1,26 +1,7 @@
 {
   "format": "ui-html-annotations/v1",
   "page": "vibe-studio-workbench",
-  "baseHtmlDigest": "86ec51df7a50ca61e62da37ba6b9317934a36f406c6f6046a0f167c8a5fa2824",
-  "updatedAt": "2026-11-13T00:00:00.000Z",
-  "items": [
-    {
-      "id": "a-1",
-      "kind": "prompt",
-      "target": "btn-new",
-      "prompt": "主操作按钮：点了进创建子页（页头可切「纳管已有项目」），不要直接弹表单弹窗。",
-      "status": "open",
-      "createdAt": "2026-11-13T00:00:00.000Z"
-    },
-    {
-      "id": "a-2",
-      "kind": "insert",
-      "parent": "toolbar",
-      "index": 3,
-      "component": "toolbar",
-      "prompt": "工具条右侧补一个「刷新」按钮：重读项目清单，不写盘。",
-      "status": "open",
-      "createdAt": "2026-11-13T00:00:00.000Z"
-    }
-  ]
+  "baseHtmlDigest": "c94b4868eac2102dfc880fec3a66fc058060d421f392b9f1b45ce7f690eb9570",
+  "updatedAt": "2026-11-14T06:49:46.970Z",
+  "items": []
 }
