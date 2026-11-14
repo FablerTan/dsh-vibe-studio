@@ -1,7 +1,16 @@
 {
   "format": "ui-html-annotations/v1",
   "page": "vibe-studio-workbench",
-  "baseHtmlDigest": "c94b4868eac2102dfc880fec3a66fc058060d421f392b9f1b45ce7f690eb9570",
-  "updatedAt": "2026-11-14T06:49:46.970Z",
-  "items": []
+  "baseHtmlDigest": "c08bfb33bf6e3b6baf6f70456d448b6de604730b02dd691b7da640b4f59e4d75",
+  "updatedAt": "2026-11-14T10:33:45.293Z",
+  "items": [
+    {
+      "id": "a-1",
+      "kind": "prompt",
+      "target": "body",
+      "prompt": "全面重做这个页面，我的想法是工作台不再区分项目，而是显示我想要显示的所有信息；\n暂时的想法是显示：\n1. 待办事项\n2. 正在运行的项目会话，点击之后会跳转对应的会话\n原本的子页面去掉，全部显示在这个主页。",
+      "status": "done",
+      "createdAt": "2026-11-14T10:17:32.259Z"
+    }
+  ]
 }
