@@ -1,7 +1,7 @@
 ---
-status: draft           # draft | approved | done | rejected
+status: done            # draft | approved | done | rejected
 created: 2026-11-14
-approved:               # 用户批准后填写（日期）
+approved: 2026-11-14   # 用户批准后填写（日期）
 scope: src/assets/skills/project-ui, docs/sketches.md, docs/dev-loop-skills.md
 requires: R-68         # 对应 docs/roadmap.md 的需求编号
 issue: 视觉基线只覆盖「静态样子」；交互细节（瞬时提示进文档流导致重排、选中态用加粗、慢响应无反馈）既不在画布能评审的范围，也没有沉淀机制，同一个坑会反复踩
@@ -180,4 +180,32 @@ issue: 视觉基线只覆盖「静态样子」；交互细节（瞬时提示进�
 
 ## 11. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**选路**：用户 2026-11-14 选 **B**（并入 `project-ui`，不新增技能），坑库规则按推荐值——同一坑第 2 次反馈即晋升 + 活跃约 20 条上限。
+
+**实际改动**
+
+| 文件 | 结果 |
+|---|---|
+| `src/assets/skills/project-ui/references/review.md` | 新建：三步评审（行为与状态 → 静态视觉 → 可及与降级）+ 分级报告格式 + 反模式 |
+| `src/assets/skills/project-ui/references/pitfalls.md` | 新建：条目 schema + **P-1**（瞬时提示进文档流）/ **P-2**（选中态用几何变化）+ 录入 / 晋升 / 上限 / 分类索引 |
+| `src/assets/skills/project-ui/SKILL.md` | §7 从「自检与契约」扩成「结构 → 视觉 → 行为」三步 + 扫坑库 + 四份细则指路；86 → **89 行**（仍守 `P2`） |
+| `docs/sketches.md` | 技能描述改为 references 四份的分工 |
+| `docs/dev-loop-skills.md` | §8 闸门清单补「坑库 schema + 评审指路」 |
+| `scripts/probe-host.mjs` | 断言：两份 references 随包分发且被主文件指路、坑条目七个 schema 字段齐全、晋升规则在位、主文件仍 ≤ 100 行 |
+
+**与提案的偏差**
+
+- 坑条目原设计把状态写在标题（`### P-1 …（new）`），探针按字段校验时判定「缺 `状态`」；改为**显式 `- **状态**：`** 字段**，
+  标题不再带标记——schema 与校验口径一致，后续新增条目照抄即可。
+- 坑库「出处」不写插件版本号（如 `v0.25.2`），只写日期 + 场景：技能随插件分发到别的项目，版本号在那里没有意义。
+
+**验证结果**
+
+- `node scripts/probe-host.mjs` 全绿（含 R-68 新断言）。
+- `pnpm check` 全绿：client 探针、文档闸门（版本 0.52.0 / 提案状态一致 / 索引 / 链接 / 体量棘轮）、台账校验与检索自测。
+- `wc -l project-ui/SKILL.md` = 89；两份 references 均被主文件指路。
+
+**遗留**
+
+- 坑库靠「AI 读到」生效，不做强制；把可机器判定的判据（如瞬时提示必须浮层）做成**画布设计问题码**需要改 `sketches` 实现，属运行行为变更，另开需求。
+- 晋升动作（坑 → `design.md` 硬指标）目前靠人工在录入时判断，未做自动化计数。
