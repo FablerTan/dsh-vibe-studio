@@ -45,10 +45,6 @@ const SKETCHES_STYLES = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.vibe-ui-canvas-dirty {
-  color: var(--dsw-alias-state-warning-primary, #d9a441);
-  font-size: 11px;
-}
 .vibe-ui-select {
   height: 26px;
   min-width: 0;
@@ -101,6 +97,9 @@ const SKETCHES_STYLES = `
 /* 预览舱**自己是 flex 容器**：唯一的子元素 .vibe-ui-preview 才能撑满高度，
  * 否则 iframe 退回 300x150 的默认尺寸，右栏下方留出一大片空白（v0.45.1 修的正是这个）。 */
 .vibe-ui-stage-preview {
+  /* 瞬时提示浮层的定位上下文（v0.48.0 / R-63）：浮层挂在预览舱里，绝不盖住顶栏按钮，
+   * 也不会在外面撑出高度（绝对定位的子元素不参与排版）。 */
+  position: relative;
   display: flex;
   flex: 1 1 55%;
   min-height: 120px;
@@ -727,6 +726,89 @@ const SKETCHES_STYLES = `
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
+}
+
+/* ---------- 瞬时提示浮层（v0.48.0 / R-63） ----------
+   挂在预览舱里（定位上下文 = .vibe-ui-stage-preview），绝对定位、不占文档流：
+   出现与消失都不推动预览 / 面板 / 悬浮球 / 按钮，也不会盖住顶栏按钮。
+   视觉对齐宿主自己的 toast（同一套 --dsw-alias-toast-* 令牌：两种主题下都是深色胶囊），
+   淡出延迟读 View 写进来的 --vibe-ui-toast-hold（数值只在 constants.js 的 UI_TOAST 一份），
+   淡出时长必须与 UI_TOAST.fadeMs 一致，否则会在淡出中途被卸载。 */
+.vibe-ui-toast-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+.vibe-ui-toast {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: max-content;
+  max-width: min(440px, calc(100% - 24px));
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-lg, 12px);
+  background: var(--dsw-alias-toast-bg, #1f2a3d);
+  color: var(--dsw-alias-toast-label, #f9fafb);
+  font-size: 12px;
+  line-height: 18px;
+  box-shadow: var(--dsw-shadow-lv3, 0 8px 24px #00000059);
+  transform: translateX(-50%);
+  /* 提示不拦点击（照宿主 Toast 的口径）：只有 ✕ 与正文之外的区域点穿到预览。 */
+  pointer-events: none;
+  animation:
+    vibe-ui-toast-in 160ms ease-out,
+    vibe-ui-toast-fade 1000ms ease var(--vibe-ui-toast-hold, 4000ms) forwards;
+}
+.vibe-ui-toast[data-tone='error'] {
+  box-shadow:
+    inset 0 0 0 1px var(--dsw-alias-state-error-primary, #f25a5a),
+    var(--dsw-shadow-lv3, 0 8px 24px #00000059);
+}
+.vibe-ui-toast-text { min-width: 0; }
+.vibe-ui-toast-close {
+  flex: none;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--dsw-alias-toast-action, #a8c4ff);
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .vibe-ui-toast-close:hover { opacity: 0.8; }
+}
+@keyframes vibe-ui-toast-in {
+  from { opacity: 0; transform: translate(-50%, -6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes vibe-ui-toast-fade {
+  to { opacity: 0; visibility: hidden; }
+}
+/* 减少动效：去掉滑入，只保留延时淡出（结束时刻不变）。 */
+@media (prefers-reduced-motion: reduce) {
+  .vibe-ui-toast {
+    animation: vibe-ui-toast-fade 1000ms ease var(--vibe-ui-toast-hold, 4000ms) forwards;
+  }
+}
+/* 未保存提示从「流内一行字」搬到这里：按钮上的黄点（位置固定，写提示词时布局零位移）。 */
+.vibe-ui-canvas [data-vibe-ui-save] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.vibe-ui-save-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-warning-primary, #d9a441);
 }
 .vibe-ui-problems {
   display: flex;

@@ -7,6 +7,17 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.48.0**（2026-11-14）：**画布的瞬时提示改成浮层 toast（`R-63` / [提案 0059](changes/0059-canvas-toast.md)）**——用户实机反馈「提示一出现预览 / 按钮全往下跳，操作时各个按钮位置一直在变」。
+  ①根因：`.vibe-ui-canvas` 是列向 flex，瞬时消息横幅（`.vibe-ui-banners`）与「有未保存的标注」行都是**流内元素**——增删一次就改一次 stage 高度；v0.47.0 起竖状还按整页缩，高度一变缩放比也变，比 v0.46.0 更跳。
+  ②做法：瞬时消息改成画布内**浮层 toast**——`.vibe-ui-toast-layer` 绝对定位（`inset: 0`、`z-index: 9`）、不占文档流、默认点穿，只有 ✕ 接收点击；
+  挂在预览舱里（定位上下文 = `.vibe-ui-stage-preview`）顶部居中，**不盖顶栏按钮**也不撑高；成功停留 4s / 失败 8s，然后 1s 淡出；`message.seq` 变一次就重挂计时器（同一条文案连点两次也会重新显示）；
+  停留时长只在 `sketches/constants.js` 的 `UI_TOAST` 一份，View 写进 `--vibe-ui-toast-hold` 供 CSS 的淡出延迟读。
+  ③视觉对齐宿主自己的 toast：`--dsw-alias-toast-bg / toast-label / toast-action`、`--dsw-shadow-lv3`、`--dsw-radius-lg`；**不引第三方库、不 import 宿主组件包**（INV-4）。
+  ④「未保存」不再占一行：改挂「保存」按钮（`data-vibe-ui-dirty` + 黄点 + `title`），写提示词时布局零位移；`.vibe-ui-canvas-dirty` 类名与样式一并下线。
+  ⑤**保留**：待应用版本 / 差异 / 旁注错误 / 页面结构问题 / 悬空 / 页面问题这批**状态类**横幅仍是流内横幅（描述当前状态、需要一直可读且带操作）。
+  ⑥host 零改动、无新源文件、无新依赖；client 探针新增 §27.14（浮层不占流 / `role=status` / ✕ 关闭 / 计时与重启 / 未保存黄点 / 样式同源）。
+  **实机需重启该 profile 的 GUI**（client 产物变化）。
+
 - **v0.47.0**（2026-11-14）：**画布摆放跟随页面自身比例（`R-62` / [提案 0058](changes/0058-canvas-adaptive-layout.md)）**——v0.46.0 的浮窗只是把窗口放大，「上预览 + 下两列」对竖状页面依旧只露一角，改为按页面自身比例自动选摆放。
   ①判据：用隐藏的测量用 iframe 把页面按 1280px 宽渲染，量**正文内容固有外框**（`body` 子元素外框 ∪ + `body` padding；排除 `script` / `style` / `link` / `meta`）
   → 比例 = 高/宽；`比例 ≥ 1.25 且固有宽 ≤ 720` 判为**竖状**，否则横状；量不到（文档不可读 / `body` 无子元素）→ 静默退回 C 态（INV-3）。
@@ -70,6 +81,21 @@
   ③仓库文档退役 openspec 表述（`AGENTS.md` / `docs/structure.md` / `docs/roadmap.md` 非目标 / `docs/product-vision.md` / README 未落地清单）。
   ④闸门：host 探针加 2 条内容断言（**157 → 159**），锁住「AGENTS 不出现 openspec，且写明锚点 / 技能落点 / 数据目录」与「Obsidian 模板无 `--copy-skills` / 软链接安装 / plugin-scaffold 残留」；client 探针 221 不变。
   ⑤模板变化只对**新建**项目生效，已建项目需在纳管子页显式覆盖；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
+
+- **v0.42.0**（2026-11-12）：**`sketches` 的 View 按职责拆分（结构迁移批次 3，`R-57` / [提案 0053](changes/0053-sketches-view-split.md)）**——纯搬运，行为零变化。
+  ①`view/theme.js` 1581 → 30 行：样式串拆成 `theme/{shell,editor,canvas,slots,controls}.js` 五段，`join('')` 后**逐字节等于原串**。
+  ②`sketch-canvas.js` 1226 → 307：拆出 context（上下文 / 几何 / 选择 / 行数据）、faces（元素内容脸）、screens（窗栏 / 画面外壳 / 弹层）、drag（拖拽与放置）。
+  ③`sketch-inspector.js` 954 → 64：拆出 fields（字段控件 + 选项文案 + 折叠分组）、element（元素检查器）、screen（画面与草图检查器）。
+  ④`sketch-panel.js` 901 → 200：拆出 catalog（清单 / 导入 / 项目行）、topbar（菜单 / 切换器 / 顶栏 / 横幅）、chrome（工作条 / 问题面板 / 左栏 / 编辑器 vnode）。
+  ⑤**验证**：client 探针 221 → 221（断言一条没改）；台账 111 → 126 文件全覆盖；`diagnose.mjs` 复跑 0 分。
+  ⑥**遗留**：`use-sketch-editor.js` 与 `model/sketch-contract.js` 不在本批。**实机需重启该 profile 的 GUI**（`lib/client.js` 变了）。
+
+- **v0.41.0**（2026-11-12）：**档案外移：版本历史 → `docs/changelog.md`、决策表 → `docs/decisions.md`（`R-56` / [提案 0052](changes/0052-archive-split.md)）**——运行行为零变化，不碰 `src/`、不重启 GUI。
+  ①**版本历史**：README 只留最近十条，其余 59 条进新建的 [`docs/changelog.md`](changelog.md)（只追加档案，按版本号查）；README 130.3KB → 60.7KB。
+  ②**决策表**：`docs/mainline.md` §4 只留「表在哪 / 怎么查 / 怎么加」的指针，D1…D43 整体进新建的 [`docs/decisions.md`](decisions.md)（一条一行 = 结论 + 理由 + 日期，编号唯一、只追加）；mainline 50.1KB → 20.9KB。
+  ③**闸门随结构走**：体量预算改为**只锁活文档**（`APPEND_ONLY_ARCHIVES` 收档 changelog / decisions / roadmap-archive 不设预算）；链接检查覆盖两份档案；`build-modules --check` 的 `constraints` 改为「`INV-n` 查 mainline、`Dn` 查 decisions」。
+  ④**引用改正**：活跃文档里的「mainline Dxx」逐条改成 `decisions.md Dxx`；`dev-loop-skills` §4.1 归属表按新结构重写、§8 补「级 5」；skills 读法与归属同步。
+  ⑤**验证**：`pnpm check` 全绿；`diagnose.mjs` 复跑 0 分；负向自测（mainline 超预算 / 副本漂移）均按预期报红。
 
 - **v0.40.0**（2026-11-12）：**文档结构重整（`R-55` / [提案 0051](changes/0051-doc-structure.md)）**——运行行为零变化，不碰 `src/`、不重启 GUI。
   ①**需求池移档**：`docs/roadmap.md` 从 70.0KB 降到 7.0KB，只留「当前阶段 + 最近六项已完成（滚动窗口）+ 未开工 + 非目标 + 维护规则」；

@@ -34,6 +34,17 @@ function useUiPanel(input) {
   const [saving, setSaving] = useState(false)
   const savedAnnotationsDigestRef = useRef('')
   const projectPathRef = useRef(projectPath)
+  /**
+   * 瞬时提示序号（提案 0059 / R-63）：浮层按 `seq` 重挂计时器，所以同一条文案再来一次
+   * （连点两次「重新载入」）也会重新显示 4 秒，而不是被上一次的计时提前收走。
+   */
+  const messageSeqRef = useRef(0)
+
+  /** 弹一条瞬时提示（浮层 toast，不占文档流；`tone: 'error'` 停留更久且可手关）。 */
+  const notify = useCallback((tone, text) => {
+    messageSeqRef.current += 1
+    setMessage({ tone, text, seq: messageSeqRef.current })
+  }, [])
 
   // 0) 切项目：先关掉当前页面，避免拿旧页面 id 去新项目里读（清单由下面的 effect 重读）。
   useEffect(() => {
@@ -135,12 +146,12 @@ function useUiPanel(input) {
         setTree(null)
         setPending(null)
         setDiff(null)
-        setMessage({ tone: 'ok', text: '已重新载入磁盘版本。' })
+        notify('ok', '已重新载入磁盘版本。')
       })
       .catch((error) => {
         setItem({ status: 'error', id: pageId, error: { code: uiAsString(error?.code), message: errorMessageOf(error, '读取页面失败') } })
       })
-  }, [projectPath, pageId])
+  }, [projectPath, pageId, notify])
 
   /** 选中元素（data-vs-id）；空串 = 取消选中。 */
   const selectElement = useCallback((vsId) => {
@@ -186,8 +197,8 @@ function useUiPanel(input) {
     }
     setAnnotations((previous) => ({ ...previous, items: uiAddInsert(previous.items, input, new Date().toISOString()) }))
     setDirty(true)
-    setMessage({ tone: 'ok', text: '已插入占位「' + uiComponentLabelOf(component) + '」：保存后 AI 会按它补真实结构。' })
-  }, [tree])
+    notify('ok', '已插入占位「' + uiComponentLabelOf(component) + '」：保存后 AI 会按它补真实结构。')
+  }, [tree, notify])
 
   const markDone = useCallback((id) => {
     setAnnotations((previous) => ({ ...previous, items: uiSetStatus(previous.items, id, UI_STATUS_DONE) }))
@@ -216,7 +227,7 @@ function useUiPanel(input) {
     const current = item
     if (current === null || current.status !== 'ready' || saving) return Promise.resolve(false)
     if (!dirty) {
-      setMessage({ tone: 'ok', text: '没有需要保存的改动。' })
+      notify('ok', '没有需要保存的改动。')
       return Promise.resolve(false)
     }
     setSaving(true)
@@ -240,7 +251,7 @@ function useUiPanel(input) {
         savedAnnotationsDigestRef.current = value.digest
         setItem((previous) => (previous === null ? previous : { ...previous, annotationsDigest: value.digest, annotationsUpdatedAt: value.updatedAt }))
         setDirty(false)
-        setMessage({ tone: 'ok', text: '旁注已保存（页面 HTML 未改动）。' })
+        notify('ok', '旁注已保存（页面 HTML 未改动）。')
         setListToken((token) => token + 1)
         return true
       })
@@ -248,11 +259,11 @@ function useUiPanel(input) {
         setSaving(false)
         const code = uiAsString(error?.code)
         const hint = errorHintOf(error)
-        setMessage({ tone: 'error', text: errorMessageOf(error, '保存注解失败') + (hint === '' ? '' : ' · ' + hint) })
+        notify('error', errorMessageOf(error, '保存注解失败') + (hint === '' ? '' : ' · ' + hint))
         if (code === 'SKETCH_STALE' || code === 'SKETCH_ANNOTATIONS_STALE') setDirty(true)
         return false
       })
-  }, [annotations.items, dirty, fetchImpl, item, projectPath, saving])
+  }, [annotations.items, dirty, fetchImpl, item, notify, projectPath, saving])
 
   /** 检查更新：读磁盘版本，变了就放进 pending 让用户看差异 / 重新载入（不自动覆盖草稿）。 */
   const checkUpdates = useCallback(() => {
@@ -261,20 +272,20 @@ function useUiPanel(input) {
     return fetchUiPageItem({ projectPath, id: current.page.id, fetchImpl })
       .then((value) => {
         if (value.page.digest === current.page.digest) {
-          setMessage({ tone: 'ok', text: '页面没有变化。' })
+          notify('ok', '页面没有变化。')
           return false
         }
         const rows = uiDiffText(current.page.html, value.page.html)
         setPending(value)
         setDiff({ rows, summary: uiDiffSummaryOf(rows) })
-        setMessage({ tone: 'ok', text: '页面已被更新：看差异后点「重新载入」应用（本地草稿不会被覆盖）。' })
+        notify('ok', '页面已被更新：看差异后点「重新载入」应用（本地草稿不会被覆盖）。')
         return true
       })
       .catch((error) => {
-        setMessage({ tone: 'error', text: errorMessageOf(error, '检查更新失败') })
+        notify('error', errorMessageOf(error, '检查更新失败'))
         return false
       })
-  }, [fetchImpl, item, projectPath])
+  }, [fetchImpl, item, notify, projectPath])
 
   /** 应用 pending 版本（丢弃本地旁注草稿；这是用户显式动作）。 */
   const applyPending = useCallback(() => {
@@ -287,8 +298,8 @@ function useUiPanel(input) {
     setTree(null)
     setPending(null)
     setDiff(null)
-    setMessage({ tone: 'ok', text: '已应用磁盘上的新版本。' })
-  }, [pending])
+    notify('ok', '已应用磁盘上的新版本。')
+  }, [pending, notify])
 
   const dismissDiff = useCallback(() => setDiff(null), [])
 

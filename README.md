@@ -4,10 +4,13 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.47.0**（**画布摆放跟随页面自身比例**，`R-62` / [提案 0058](docs/changes/0058-canvas-adaptive-layout.md)：
-> 把页面按 1280px 宽渲染量出正文固有外框 → 竖状页面按右栏宽自动选「预览左 + 面板右」或「整页预览 + 悬浮球 / 底部抽屉」，
-> 横状页面完全维持原样；顶栏**不再有**「浮窗 / 回右栏」按钮（v0.46.0 的补救退役，宿主自己拖 tab 出栏的能力不受影响）。
-> 承前：界面页面（AI 写的单文件 HTML，`ui-html/v1`）在宿主**右栏 tab** 里只读 iframe 直出 + DOM 元素树，用户点元素写提示词 /
+> **当前版本 v0.48.0**（**画布的瞬时提示改成浮层，不再挤压画布**，`R-63` / [提案 0059](docs/changes/0059-canvas-toast.md)：
+> 「已重新载入磁盘版本」「旁注已保存」这类消息原先是顶栏下方的流内横幅，一出现就把预览 / 面板 / 悬浮球 / 按钮
+> 整体推下去，操作时目标一直在动。现在它们是预览区顶部居中的**浮层 toast**（成功 4 秒 / 失败 8 秒自动淡出，可点 ✕ 立即关），
+> 出现与消失都**不占文档流**；「有未保存的标注」那行同样下线，改成「保存」按钮上的黄点。
+> 待应用版本 / 差异 / 悬空等**状态类**横幅形态与位置不变（它们描述当前状态，需要一直可读）。
+> 承前：画布摆放跟随页面自身比例（竖状 A / B 态、横状维持原样，`R-62` / [提案 0058](docs/changes/0058-canvas-adaptive-layout.md)）；
+> 界面页面（AI 写的单文件 HTML，`ui-html/v1`）在宿主**右栏 tab** 里只读 iframe 直出 + DOM 元素树，用户点元素写提示词 /
 > 拖入占位，插件只写旁注 `<kebab>.annotations.json`（**页面 HTML 永不写**，D46 / D47：伴随视图不占左栏座位）。
 > **需要用户重启该 profile 的 GUI**（client 包变了）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
@@ -406,6 +409,13 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.48.0**（2026-11-14）：**画布的瞬时提示改成浮层 toast（`R-63` / [提案 0059](docs/changes/0059-canvas-toast.md)）**——用户实机反馈：提示一出现，预览 / 球 / 抽屉 / 按钮全都往下跳，「操作的时候各个按钮位置一直在变化」。
+  ①根因：`.vibe-ui-canvas` 是列向 flex，瞬时消息横幅（`.vibe-ui-banners`）与「有未保存的标注」行都是**流内元素**，增删一次就改一次 stage 高度；v0.47.0 起竖状还按整页缩，高度一变缩放比也变。
+  ②做法：瞬时消息改成画布内**浮层 toast**（`.vibe-ui-toast-layer` 绝对定位、不占流、默认点穿，只有 ✕ 接收点击；挂在预览舱里、顶部居中——不盖顶栏按钮也不撑高；成功 4s / 失败 8s 后 1s 淡出，`message.seq` 变一次就重挂计时器）；视觉对齐宿主自己的 toast（`--dsw-alias-toast-*` 令牌），**不引第三方 / 不 import 宿主组件包**。
+  ③「未保存」不再占一行：改挂「保存」按钮（`data-vibe-ui-dirty` + 黄点 + `title`），写提示词时布局零位移。
+  ④待应用版本 / 差异 / 旁注错误 / 页面结构问题 / 悬空 / 页面问题这批**状态类**横幅仍是流内横幅（需要一直可读、带操作按钮）。
+  ⑤host 零改动、无新源文件、无新依赖；探针新增 §27.14（浮层结构 / 计时与重启 / 未保存黄点 / 样式同源）。**实机需重启该 profile 的 GUI**（client 产物变化）。
+
 - **v0.47.0**（2026-11-14）：**画布摆放跟随页面自身比例（`R-62` / [提案 0058](docs/changes/0058-canvas-adaptive-layout.md)）**——v0.46.0 的浮窗只是把窗口放大，「上预览 + 下两列」对竖状页面依旧只露出一角，改为按页面自身比例自动选摆放。
   ①判据：把页面按 1280px 宽渲染，量**正文内容固有外框**（body 子元素外框 ∪ + body padding）→ 比例 = 高/宽；`比例 ≥ 1.25 且固有宽 ≤ 720` 判为**竖状**，否则横状。
   ②竖状 + 右栏内宽 ≥ 660 → **A 态**：预览占左、按固有宽整页缩进；右侧列常驻「元素树 / 标注 / 组件库（压一行 chip）/ 选中元素卡」，不分段、不用点标签切。
@@ -475,14 +485,6 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ⑥**遗留**：`use-sketch-editor.js`（777 行）与 `model/sketch-contract.js`（675 行）不在本批；下一批先诊断再决定要不要拆。
   ⑦**实机需重启该 profile 的 GUI**（`lib/client.js` 变了）。
 
-- **v0.41.0**（2026-11-12）：**档案外移：版本历史 → `docs/changelog.md`、决策表 → `docs/decisions.md`（`R-56` / [提案 0052](./docs/changes/0052-archive-split.md)）**——运行行为零变化，不碰 `src/`、不重启 GUI。
-  ①**版本历史**：README 只留最近十条，其余 59 条进新建的 [`docs/changelog.md`](./docs/changelog.md)（只追加档案，按版本号查）；README 130.3KB → 60.7KB（−53%）。
-  ②**决策表**：`docs/mainline.md` §4 只留「表在哪 / 怎么查 / 怎么加」的指针，D1…D43 整体进新建的 [`docs/decisions.md`](./docs/decisions.md)（一条一行 = 结论 + 理由 + 日期，编号唯一、只追加）；mainline 50.1KB → 20.9KB（−58%）。
-  ③**闸门随结构走**：体量预算改为**只锁活文档**（`APPEND_ONLY_ARCHIVES` 收档 changelog / decisions / roadmap-archive 不设预算）；链接检查覆盖两份档案；`build-modules --check` 的 `constraints` 改为「`INV-n` 查 mainline、`Dn` 查 decisions」（缺该文件时向后兼容）。
-  ④**引用改正**：活跃文档里的「mainline Dxx」逐条改成 `decisions.md Dxx`；`dev-loop-skills` §4.1 归属表按新结构重写、§8 补「级 5」；skills（docs / plan / diagnose ×2）读法与归属同步。
-  ⑤**验证**：`pnpm check` 全绿；`diagnose.mjs` 复跑 0 分；负向自测（mainline 超预算 / 副本漂移）均按预期报红。
-  ⑥**累计效果**：「必读集合」（README / AGENTS / roadmap / changes 索引 / mainline / structure）从 v0.39.0 的 355KB 降到约 145KB（−59%）。
-
 ---
 
-📚 更早的版本（v0.40.0 及以前）见 [`docs/changelog.md`](./docs/changelog.md)。
+📚 更早的版本（v0.41.0 及以前）见 [`docs/changelog.md`](./docs/changelog.md)。

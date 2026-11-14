@@ -1161,7 +1161,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.47.0"
+      "updatedIn": "0.48.0"
     },
     {
       "id": "project-mcp",
@@ -1519,7 +1519,7 @@
         "ui-text-diff",
         "sketches-constants"
       ],
-      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）",
+      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）",
       "constraints": [
         "INV-3",
         "INV-5",
@@ -1530,9 +1530,10 @@
         "旁注草稿",
         "检查更新",
         "pending",
-        "冲突"
+        "冲突",
+        "瞬时提示"
       ],
-      "updatedIn": "0.45.0"
+      "updatedIn": "0.48.0"
     },
     {
       "id": "ui-canvas-views",
@@ -1541,7 +1542,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏画布的排版（竖状 A/B 态 / 横状 C 态）、页面清单、元素树、iframe 预览、选中元素编辑器、标注列表、组件库时",
+      "whenToUse": "要改右栏画布的排版（竖状 A/B 态 / 横状 C 态）、页面清单、元素树、iframe 预览、选中元素编辑器、标注列表、组件库时；或要改瞬时提示浮层（toast）与「未保存」提示时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -1556,14 +1557,17 @@
         "UiSelectionEditor",
         "UiAnnotationList",
         "UiPalette",
-        "SKETCHES_STYLES"
+        "SKETCHES_STYLES",
+        "UiCanvasBanners",
+        "UiCanvasToast",
+        "uiToastHoldOf"
       ],
       "dependsOn": [
         "ui-panel-session",
         "ui-canvas-session",
         "ui-html-spec"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿），状态类横幅仍留在流内",
       "constraints": [
         "INV-4",
         "D22",
@@ -1575,9 +1579,10 @@
         "元素树",
         "iframe 预览",
         "选中元素",
-        "组件库"
+        "组件库",
+        "浮层 toast"
       ],
-      "updatedIn": "0.47.0"
+      "updatedIn": "0.48.0"
     },
     {
       "id": "ui-canvas-session",
@@ -1621,7 +1626,7 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要改 UI/UX 画布的页面目录 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 能力错误码用户提示时",
+      "whenToUse": "要改 UI/UX 画布的页面目录 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 提示停留时长 / 能力错误码用户提示时",
       "entry": "src/client/capabilities/sketches/constants.js",
       "owns": [
         "src/client/capabilities/sketches/constants.js"
@@ -1643,7 +1648,11 @@
         "UI_CANVAS_TAB_SLOT",
         "UI_SESSION_ACTION_SLOT",
         "UI_SESSION_ACTION_ID",
-        "SKETCH_ERROR_HINTS"
+        "SKETCH_ERROR_HINTS",
+        "UI_LAYOUT",
+        "UI_CANVAS_PADDING_X",
+        "UI_BALL_LIST",
+        "UI_TOAST"
       ],
       "dependsOn": [],
       "guard": "单一实现源（INV-1）：目录 / 上限 / 组件库 / 座位身份只在这里定义；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
@@ -1656,9 +1665,10 @@
         "组件库清单",
         "旁注 format",
         "右栏 tab 身份",
-        "错误码提示"
+        "错误码提示",
+        "停留时长"
       ],
-      "updatedIn": "0.47.0"
+      "updatedIn": "0.48.0"
     },
     {
       "id": "sketches-seats",

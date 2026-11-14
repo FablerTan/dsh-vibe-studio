@@ -17,6 +17,10 @@
  *
  * 状态与协议在 viewmodel/use-ui-panel.js（页面 / 旁注 / 两个 digest）与
  * viewmodel/use-ui-canvas.js（会话 cwd → 项目 + 上次页面记忆）；本文件不取数、不校验。
+ *
+ * v0.48.0（R-63）起**两块「随操作增删」的提示都离开了文档流**：瞬时消息变成浮层 `UiCanvasToast`
+ * （顶部居中，不占高），「有未保存的标注」那行变成「保存」按钮上的黄点。状态类横幅（待应用 /
+ * 差异 / 悬空 / 页面问题）仍留在 `.vibe-ui-banners`：它们描述当前状态，需要一直可读。
  */
 
 /** 把文本复制到剪贴板（浏览器环境；失败静默返回 false，不阻断画布）。 */
@@ -189,18 +193,25 @@ function UiCanvasHead(props) {
         type: 'button',
         className: buttonClass('primary'),
         'data-vibe-ui-save': '',
+        'data-vibe-ui-dirty': ui.dirty === true ? 'true' : 'false',
         disabled: ui.dirty !== true || ui.saving === true,
-        title: '只写 .annotations.json（页面 HTML 永不写）',
+        // 未保存提示不单独占一行（v0.48.0 / R-63：那行一出现就把画布整体推下去），改挂在这颗按钮上。
+        title: (ui.dirty === true ? UI_TEXT.dirtyHint + ' · ' : '') + '只写 .annotations.json（页面 HTML 永不写）',
         onClick: () => ui.save(),
-      }, ui.saving === true ? '保存中…' : '保存' + (counts.open > 0 ? '（' + String(counts.open) + '）' : '')),
+      },
+      ui.saving === true ? '保存中…' : '保存' + (counts.open > 0 ? '（' + String(counts.open) + '）' : ''),
+      ui.dirty === true ? h('span', { className: 'vibe-ui-save-dot', 'data-vibe-ui-save-dot': '' }) : null,
+      ),
     ),
-    ui.dirty === true
-      ? h('div', { className: 'vibe-ui-canvas-dirty', 'data-vibe-ui-dirty': '' }, '有未保存的标注（只写 .annotations.json）')
-      : null,
   )
 }
 
-/** 横幅区：消息 / 待应用版本 / 旁注错误 / 页面结构问题 / 悬空 / 页面问题 / 差异。 */
+/**
+ * 状态类横幅（流内，常驻可读）：待应用版本 / 旁注错误 / 页面结构问题 / 悬空 / 页面问题 / 差异。
+ *
+ * v0.48.0（R-63）起**瞬时消息不再在这里渲染**——它们会随操作增删、把预览与按钮推来推去，
+ * 改走浮层 `UiCanvasToast`；这里只留「描述页面当前状态、需要一直可读且带操作」的那几条。
+ */
 function UiCanvasBanners(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
   const ui = uiIsObject(source.ui) ? source.ui : null
@@ -211,19 +222,12 @@ function UiCanvasBanners(props) {
   const pending = ui.pending
   const diff = ui.diff
   const item = ui.item
-  const hasAny = (ui.message !== null && ui.message !== undefined)
-    || (pending !== null && pending !== undefined)
+  const hasAny = (pending !== null && pending !== undefined)
     || (item !== null && item !== undefined && item.status === 'ready' && item.annotationsError !== null && item.annotationsError !== undefined)
     || (item !== null && item !== undefined && item.status === 'ready' && item.page.invalid !== null && item.page.invalid !== undefined)
     || dangling.length > 0 || problems.length > 0 || (diff !== null && diff !== undefined)
   if (!hasAny) return null
   return h('div', { className: 'vibe-ui-banners', 'data-vibe-ui-banners': '' },
-    ui.message !== null && ui.message !== undefined
-      ? h('div', { className: 'vibe-ui-banner', 'data-tone': uiAsString(ui.message.tone) || 'ok', 'data-vibe-ui-message': '' },
-        h('span', null, uiAsString(ui.message.text)),
-        h('button', { type: 'button', className: 'vibe-ui-mini', onClick: () => ui.clearMessage() }, '知道了'),
-      )
-      : null,
     pending !== null && pending !== undefined
       ? h('div', { className: 'vibe-ui-banner', 'data-tone': 'warn', 'data-vibe-ui-pending': '' },
         h('span', null, '磁盘上的页面已更新（AI / 外部改动）。本地草稿不会被自动覆盖：看差异后点「重新载入」应用新版本。'),
@@ -267,6 +271,64 @@ function UiCanvasBanners(props) {
         }, (row.kind === 'add' ? '+ ' : row.kind === 'del' ? '- ' : '  ') + row.text)),
       )
       : null,
+  )
+}
+
+/** 提示停留时长（成功短、失败长：让用户读完原因；数字只在 constants.js 一份）。 */
+function uiToastHoldOf(tone) {
+  return uiAsString(tone) === 'error' ? UI_TOAST.holdErrorMs : UI_TOAST.holdMs
+}
+
+/**
+ * 瞬时提示浮层（提案 0059 / R-63）：预览区顶部居中的一条 toast，**绝对定位、不占文档流**，
+ * 所以出现与消失都不推动预览 / 面板 / 悬浮球 / 按钮（v0.48.0 之前它是流内横幅，一出现就把
+ * 整个 stage 推下去，操作时目标一直在动）；挂在预览舱里也保证它不会盖住顶栏按钮。
+ *
+ * 计时靠 `message.seq`：同一条文案再来一次也会重挂计时器（连点两次「重新载入」照样再显示 4 秒）。
+ * 气泡面 `pointer-events: none`（照宿主 Toast 的口径：提示不拦点击），只有 ✕ 接收点击；
+ * 拿不到 `setTimeout`（Node 探针 / 极端降级）就不自动消失，仍可手关。
+ * @param {{ message?: any, onDismiss?: Function, holdMs?: number }} props
+ */
+function UiCanvasToast(props) {
+  const source = uiIsObject(props) ? props : {}
+  const message = uiIsObject(source.message) ? source.message : null
+  const seq = message !== null && Number.isInteger(message.seq) ? message.seq : 0
+  const tone = message === null ? 'ok' : (uiAsString(message.tone) || 'ok')
+  const text = message === null ? '' : uiAsString(message.text)
+  const holdMs = Number.isFinite(source.holdMs) ? source.holdMs : uiToastHoldOf(tone)
+  const dismiss = typeof source.onDismiss === 'function' ? source.onDismiss : uiNoop
+  const dismissRef = useRef(dismiss)
+  useEffect(() => {
+    dismissRef.current = dismiss
+  }, [dismiss])
+  useEffect(() => {
+    if (message === null || typeof setTimeout !== 'function') return undefined
+    const timer = setTimeout(() => dismissRef.current(), holdMs + UI_TOAST.fadeMs)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [seq, message === null, holdMs])
+  if (message === null) return null
+  return h('div', { className: 'vibe-ui-toast-layer', 'data-vibe-ui-toast-layer': '' },
+    h('div', {
+      className: 'vibe-ui-toast',
+      role: 'status',
+      'aria-live': 'polite',
+      'data-vibe-ui-toast': '',
+      'data-tone': tone,
+      // 停留时长由 JS 一处给出，样式的淡出延迟读同一个自定义属性（两处各写一份必然漂移）。
+      style: { '--vibe-ui-toast-hold': String(holdMs) + 'ms' },
+    },
+    h('span', { className: 'vibe-ui-toast-text' }, text),
+    h('button', {
+      type: 'button',
+      className: 'vibe-ui-toast-close',
+      title: UI_TEXT.toastClose,
+      'aria-label': UI_TEXT.toastClose,
+      'data-vibe-ui-toast-close': '',
+      onClick: () => dismiss(),
+    }, '✕'),
+    ),
   )
 }
 
@@ -424,6 +486,9 @@ function UiCanvas(props) {
     ? h(UiCanvasList, { ui, canvas })
     : h('div', { className: 'vibe-ui-stage', 'data-vibe-ui-stage': '' },
       h('div', { className: 'vibe-ui-stage-preview', 'data-vibe-ui-preview-col': '' },
+        // 瞬时提示浮层挂**在预览舱里**（不是画布根）：顶部一行是顶栏按钮，浮层不能盖住它们；
+        // 提示说的也正是「这个页面刚发生了什么」，浮在页面内容顶部比浮在工具栏上更贴题。
+        h(UiCanvasToast, { message: ui.message, onDismiss: ui.clearMessage }),
         h(UiPreview, {
           html: ui.html,
           selection: ui.selection,

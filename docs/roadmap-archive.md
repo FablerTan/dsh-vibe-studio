@@ -68,6 +68,7 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-55 | 文档结构重整：需求池移档 + 混合文件瘦身 + 文档体量棘轮 | v0.40.0 · [0051](changes/0051-doc-structure.md) |
 | R-53 | 项目诊断技能 `project-diagnose`（只读体检 + 计分总评） | v0.38.0 · [0048](changes/0048-project-diagnose-skill.md) |
 | R-56 | 档案外移：版本历史 → `docs/changelog.md`、决策表 → `docs/decisions.md` | v0.41.0 · [0052](changes/0052-archive-split.md) |
+| R-57 | `sketches` 的 View 按职责拆分（结构迁移批次 3） | v0.42.0 · [0053](changes/0053-sketches-view-split.md) |
 
 > 编号连续、不删号：R-13 / R-14 / R-23 / R-24 / R-25 / R-32 仍未开工，不在这里，见
 > [roadmap.md](roadmap.md) §3。更早的逐版本叙事（用户原话、选路、偏差）在各提案正文与

@@ -5445,6 +5445,130 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     ok('画布摆放：固有外框量测 / 竖横判据 / 三态选择（660 边界）/ 阈值单一来源 / 球与抽屉 DOM')
   }
   }
+
+  // 27.14 瞬时提示浮层（提案 0059 / R-63）：瞬时消息离开文档流 / toast 结构 / 计时与重启 / 未保存黄点 / 样式同源。
+  {
+    const toastRuntime = createRuntime()
+    const toastInternals = definition.factory(() => toastRuntime.runtime).__internals
+    const toastElement = (props) => toastRuntime.render(toastRuntime.runtime.createElement(toastInternals.UiCanvasToast, props))
+    const styles = toastInternals.SKETCHES_STYLES
+
+    // ① 停留时长只有一份：View 写进 --vibe-ui-toast-hold，CSS 的淡出延迟读同一个值。
+    assert.deepEqual(toastInternals.UI_TOAST, { holdMs: 4000, holdErrorMs: 8000, fadeMs: 1000 }, '停留 / 淡出时长常量')
+    assert.equal(toastInternals.uiToastHoldOf('error'), 8000, '失败提示停留更久（读同一份常量）')
+    assert.equal(toastInternals.uiToastHoldOf('ok'), 4000)
+    assert.equal(toastInternals.uiToastHoldOf(undefined), 4000, '缺 tone 按成功处理')
+
+    // ② 没有消息 → 浮层根本不存在（不占位、不占文档流）。
+    assert.equal(toastElement({ message: null, onDismiss() {} }), null, '没有消息时不渲染浮层')
+
+    // ③ 有消息 → 顶部浮层 + 原文案 + ✕；停留时长通过自定义属性交给 CSS。
+    const dismisses = []
+    const okNodes = flatten(toastElement({
+      message: { tone: 'ok', text: '已重新载入磁盘版本。', seq: 1 },
+      onDismiss: () => dismisses.push('dismiss'),
+      holdMs: 1,
+    }))
+    const toastNode = okNodes.find((node) => node.props?.['data-vibe-ui-toast'] !== undefined)
+    assert.ok(toastNode !== undefined, '瞬时消息渲染成浮层 toast')
+    assert.ok(okNodes.some((node) => node.props?.['data-vibe-ui-toast-layer'] !== undefined), '浮层有一层不拦点击的定位层')
+    assert.equal(toastNode.props.role, 'status', 'toast 用 role=status 朗读')
+    assert.equal(toastNode.props['data-tone'], 'ok')
+    assert.equal(toastNode.props.style['--vibe-ui-toast-hold'], '1ms', '停留时长写成自定义属性（CSS 读它算淡出延迟）')
+    assert.ok(textOf(okNodes).includes('已重新载入磁盘版本。'), '文案原样显示（不再走流内横幅）')
+    const closeButton = okNodes.find((node) => node.props?.['data-vibe-ui-toast-close'] !== undefined)
+    assert.equal(textOf(flatten(closeButton)), '✕', '✕ 关闭提示')
+    closeButton.props.onClick()
+    assert.deepEqual(dismisses, ['dismiss'], '✕ 调 clearMessage（不是只把 DOM 藏起来）')
+
+    // ④ 失败提示同一套结构，只换色调。
+    const errorNode = flatten(toastElement({
+      message: { tone: 'error', text: '保存注解失败', seq: 2 },
+      onDismiss() {},
+      holdMs: 1,
+    })).find((node) => node.props?.['data-vibe-ui-toast'] !== undefined)
+    assert.equal(errorNode.props['data-tone'], 'error', '失败提示换色调、不换结构')
+
+    // ⑤ 瞬时消息不再出现在流内横幅区（列表 / 状态类横幅的行为不变）。
+    const bannerNodes = flatten(toastRuntime.render(toastRuntime.runtime.createElement(toastInternals.UiCanvasBanners, {
+      ui: { message: { tone: 'ok', text: '已重新载入磁盘版本。', seq: 1 }, problems: [], dangling: [], pending: null, diff: null, item: null },
+    })))
+    assert.equal(bannerNodes.length, 0, '只有瞬时消息时横幅区整块不渲染（不占文档流）')
+    const pendingNodes = flatten(toastRuntime.render(toastRuntime.runtime.createElement(toastInternals.UiCanvasBanners, {
+      ui: {
+        message: null,
+        problems: [],
+        dangling: [],
+        pending: { page: { id: 'demo', title: '演示页', html: 'x', digest: 'd2' }, annotations: null, annotationsDigest: '', annotationsUpdatedAt: '', annotationsError: null },
+        diff: null,
+        item: null,
+      },
+    })))
+    assert.ok(pendingNodes.some((node) => node.props?.['data-vibe-ui-pending'] !== undefined), '状态类横幅（待应用版本）仍留在流内')
+
+    // ⑥ 计时：到点自动关（停留 + 淡出，淡出中途不卸载）；seq 变了就重挂（同一条文案连点两次也要再显示）。
+    const realSetTimeout = globalThis.setTimeout
+    const realClearTimeout = globalThis.clearTimeout
+    const timers = []
+    globalThis.setTimeout = (fn, ms) => {
+      const handle = { fn, ms, cleared: false }
+      timers.push(handle)
+      return handle
+    }
+    globalThis.clearTimeout = (handle) => {
+      if (handle !== null && typeof handle === 'object') handle.cleared = true
+    }
+    const autoDismisses = []
+    try {
+      const show = (seq) => toastRuntime.render(toastRuntime.runtime.createElement(toastInternals.UiCanvasToast, {
+        message: { tone: 'ok', text: '页面没有变化。', seq },
+        onDismiss: () => autoDismisses.push(seq),
+        holdMs: 5,
+      }))
+      show(1)
+      toastRuntime.runEffects()
+      show(2)
+      toastRuntime.runEffects()
+      // 卸载放在桩区间里：cleanup 用的是被替换的 clearTimeout（还原后再调用等于没清）。
+      toastRuntime.unmount()
+    } finally {
+      globalThis.setTimeout = realSetTimeout
+      globalThis.clearTimeout = realClearTimeout
+    }
+    assert.equal(timers.length, 2, 'seq 变一次就重挂一次计时器（同一条文案再来一次也会重新显示）')
+    assert.equal(timers[1].ms, 5 + toastInternals.UI_TOAST.fadeMs, '到点 = 停留 + 淡出（不在淡出中途卸载）')
+    timers[1].fn()
+    assert.deepEqual(autoDismisses, [2], '计时到点自动关闭（调最新一次的 onDismiss）')
+    assert.equal(timers[0].cleared, true, '卸载时清掉计时器（不在卸载后回调）')
+
+    // ⑦ 「未保存」不再占一行：挂到「保存」按钮上（黄点 + title），写提示词时布局零位移。
+    const headOf = (dirty) => flatten(toastRuntime.render(toastRuntime.runtime.createElement(toastInternals.UiCanvasHead, {
+      ui: {
+        pageId: 'demo', list: { status: 'ready', pages: [] }, counts: { count: 1, open: 1 }, dirty, saving: false,
+        reloadList() {}, openPage() {}, checkUpdates() {}, reloadPage() {}, save() {},
+      },
+      canvas: { projectPath: '/tmp/p', managed: true, projects: [], projectName: '演示项目' },
+    })))
+    const dirtyHead = headOf(true)
+    const saveButton = dirtyHead.find((node) => node.props?.['data-vibe-ui-save'] !== undefined)
+    assert.equal(saveButton.props['data-vibe-ui-dirty'], 'true', '未保存状态落在保存按钮上')
+    assert.ok(saveButton.props.title.includes('有未保存的标注'), '未保存说明进 title（不占一行）')
+    assert.ok(flatten(saveButton).some((node) => node.props?.['data-vibe-ui-save-dot'] !== undefined), '保存按钮上有黄点')
+    assert.ok(dirtyHead.every((node) => node.props?.className !== 'vibe-ui-canvas-dirty'), '旧的流内「有未保存的标注」行下线')
+    assert.ok(flatten(headOf(false)).every((node) => node.props?.['data-vibe-ui-save-dot'] === undefined), '没有未保存改动时不画黄点')
+
+    // ⑧ 样式同源：浮层绝对定位 / 不拦点击 / 只有 ✕ 接收点击 / 淡出延迟读同一个属性。
+    assert.ok(/\.vibe-ui-toast-layer\s*\{[^}]*position:\s*absolute/.test(styles), '浮层绝对定位（不参与排版）')
+    assert.ok(/\.vibe-ui-toast-layer\s*\{[^}]*pointer-events:\s*none/.test(styles), '浮层默认不拦点击')
+    assert.ok(/\.vibe-ui-toast\s*\{[^}]*animation:[^;]*var\(--vibe-ui-toast-hold/.test(styles), '淡出延迟读 JS 写的自定义属性（两处不会漂）')
+    assert.ok(/@keyframes vibe-ui-toast-fade\s*\{/.test(styles), '淡出动画存在')
+    assert.ok(/\.vibe-ui-toast-close\s*\{[^}]*pointer-events:\s*auto/.test(styles), '只有 ✕ 接收点击')
+    assert.ok(/\.vibe-ui-save-dot\s*\{/.test(styles), '未保存黄点有样式规则')
+    assert.ok(/\.vibe-ui-stage-preview\s*\{[^}]*position:\s*relative/.test(styles), '浮层的定位上下文是预览舱（不盖顶栏按钮、不撑出画布高度）')
+    assert.equal(/vibe-ui-canvas-dirty/.test(styles), false, '旧类名的样式规则也一起下线')
+    ok('瞬时提示浮层：不占文档流 / role=status / ✕ 关闭 / 停留+淡出计时与重启 / 未保存黄点 / 样式同源')
+  }
+
 }
 
 console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050）')

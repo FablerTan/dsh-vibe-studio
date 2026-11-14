@@ -93,6 +93,9 @@ const UI_TEXT = {
   ballTitles: { tree: '元素树', annotations: '标注', palette: '组件库' },
   sheetTitle: '元素 / 标注 / 组件',
   sheetClose: '收起抽屉',
+  toastClose: '关闭提示',
+  /** 未保存提示不再占一行（会把画布整体推下去），改挂在「保存」按钮上（标题 + 黄点）。 */
+  dirtyHint: '有未保存的标注（只写 .annotations.json）',
   saveHint: '保存只写项目内 ' + UI_STORE_DIR + '/<id>.annotations.json（用户点保存才写；页面 HTML 永不写）。',
   missingId: '这个元素没有 data-vs-id，不能标注。让 AI 给它加一个（kebab-case，全页唯一）。',
   noPreview: '当前环境无法创建独立预览框：HTML 文本仍然可读，元素树来自页面源码。',
@@ -125,6 +128,16 @@ const UI_BALL_LIST = [
   { id: 'annotations', label: UI_TEXT.balls.annotations, title: UI_TEXT.ballTitles.annotations },
   { id: 'palette', label: UI_TEXT.balls.palette, title: UI_TEXT.ballTitles.palette },
 ]
+
+/**
+ * 瞬时提示（提案 0059 / R-63）：成功 / 失败提示走**浮层 toast**，不占文档流——横幅一出现就把
+ * 预览 / 面板 / 按钮整体推下去，操作时目标一直在动。
+ *
+ * 停留时长只在这里一份：View 把它写进 `--vibe-ui-toast-hold` 自定义属性，theme.js 的淡出延迟
+ * 读同一个值（两处各写一份 = 计时与淡出必然漂移）。`fadeMs` 必须与 theme.js 的
+ * `vibe-ui-toast-fade` 动画时长一致，否则会在淡出中途卸载。
+ */
+const UI_TOAST = { holdMs: 4000, holdErrorMs: 8000, fadeMs: 1000 }
 
 /** 能力错误码 → 用户提示（R-54 / D42：词表随能力走，kernel 只兜底）。 */
 const SKETCH_ERROR_HINTS = {

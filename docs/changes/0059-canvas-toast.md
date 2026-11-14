@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: done           # draft | approved | done | rejected
 created: 2026-11-14
-approved:              # 用户批准后填写（日期）
+approved: 2026-11-14   # 用户批准后填写（日期）
 scope: src/client/capabilities/sketches, scripts/probe-client.mjs
 requires: R-63        # 对应 docs/roadmap.md 的需求编号
 issue: 画布的瞬时提示是流内横幅：一出现就把预览 / 球 / 抽屉 / 按钮整体推下去，操作时目标一直在动；改成不占文档流的浮层 toast
@@ -40,8 +40,8 @@ v0.47.0 起摆放还按页面固有比例做整页缩放（B 态 `fitWidth` / C 
 ## 2. 目标与非目标
 
 - 目标：
-  1. 瞬时消息（成功 / 失败）**不占文档流**：改为画布内的浮层 toast，顶部居中，淡入 → 停留 → 淡出，
-     消失后不再接收点击；出现与消失**不推动任何元素**。
+  1. 瞬时消息（成功 / 失败）**不占文档流**：改为画布内的浮层 toast（挂在预览舱里、预览区顶部居中），
+     淡入 → 停留 → 淡出，消失后不再接收点击；出现与消失**不推动任何元素**，也不盖住顶栏按钮。
   2. 视觉与宿主 DSH 自己的 toast 一致：深色胶囊、`--dsw-alias-toast-bg / toast-label / toast-action` /
      `--dsw-shadow-lv3` / `--dsw-radius-lg` 令牌、`top: 8px` 居中、160ms 淡入、1000ms 淡出。
   3. 「未保存」提示行同样移出文档流：改成「保存」按钮上的状态点 + `title`（按钮本来就显示
@@ -74,7 +74,7 @@ v0.47.0 起摆放还按页面固有比例做整页缩放（B 态 `fitWidth` / C 
 
 | 路径 | 做法 / 关键代码位置 | 改动面 | 代价与风险 | 结论 |
 |---|---|---|---|---|
-| A（推荐） | **画布内浮层 toast**。`.vibe-ui-canvas` 已是 `position: relative`：新增一层 `.vibe-ui-toast-layer`（`position:absolute; inset:0; pointer-events:none; z-index:9`），气泡 `.vibe-ui-toast` 绝对定位顶部居中；`message` 加 `seq`（重复消息重启计时）；组件内 `useEffect` 计时（ok 4s / error 8s + 1s 淡出）后 `onDismiss`。气泡面 `pointer-events:none`、只有 ✕ 按钮 `auto`（照宿主 Toast 口轻点穿）。改动：`constants.js`（`UI_TOAST` + 2 条文案）、`use-ui-panel.js`（`message.seq` + 统一 `notify`）、`ui-canvas.js`（新 `UiCanvasToast`，删 banner 的 message 分支，dirty 行 → 保存按钮状态点）、`theme.js`（+~45 行，删 `.vibe-ui-banner` 的 message 专用样式外的 0 行）、`app-probe.js`、`probe-client.mjs` | 5 个文件，全部在 `sketches` 能力内 | 浮层 4 秒内盖住预览顶部一条（约 40px 高、宽到 640px 上限）——宿主 toast 同样如此，且气泡面不拦点击。**不新增座位、不跨组件下沉状态**，与「画布是右栏里的一块」这个边界一致 | 推荐 |
+| A（推荐） | **画布内浮层 toast**。挂进 `.vibe-ui-stage-preview`（预览舱，本轮给它 `position: relative`）：新增一层 `.vibe-ui-toast-layer`（`position:absolute; inset:0; pointer-events:none; z-index:9`），气泡 `.vibe-ui-toast` 绝对定位、预览区顶部居中；`message` 加 `seq`（重复消息重启计时）；组件内 `useEffect` 计时（ok 4s / error 8s + 1s 淡出）后 `onDismiss`。气泡面 `pointer-events:none`、只有 ✕ 按钮 `auto`（照宿主 Toast 口轻点穿）。改动：`constants.js`（`UI_TOAST` + 2 条文案）、`use-ui-panel.js`（`message.seq` + 统一 `notify`）、`ui-canvas.js`（新 `UiCanvasToast`，删 banner 的 message 分支，dirty 行 → 保存按钮状态点）、`theme.js`（+~45 行，删 `.vibe-ui-banner` 的 message 专用样式外的 0 行）、`app-probe.js`、`probe-client.mjs` | 5 个文件，全部在 `sketches` 能力内 | 浮层 4 秒内盖住预览顶部一条（约 40px 高、宽到 640px 上限）——宿主 toast 同样如此，且气泡面不拦点击。**不新增座位、不跨组件下沉状态**，与「画布是右栏里的一块」这个边界一致 | 推荐 |
 | B | **宿主 `shell.overlay` 座位**。注册 `{ name:'shell.overlay', id:'dsh-vibe-studio.toast' }`（list 槽、root scope、默认点穿），画布把消息推进模块级 store（`uiToastStore` + `useSyncExternalStore` 风格订阅），overlay 条目渲染同一个气泡、`position: fixed; top: 40px` 居中 | 6 个文件（多出 `seats.js` 注册 + 新增 `ui-toast-store` 源文件，须登记 `build-client.mjs` 与模块台账） | 真·应用级浮层：切 tab / 关 tab 也在，位置与 DSH 自带 toast 完全一致。代价：多一处座位注册（缺 `slots` 要降级）、跨组件消息 bus、条目常驻与 tab 生命周期的归属问题（tab 关掉后 store 仍可能收消息）、探针要补注册契约；且提示浮在会话区上方、离画布很远，容易被当成 DSH 自己的通知 | 不推荐（形态对，但重心落在「应用级」而不是「画布级」） |
 | C | **只改这一条**：仅把「已重新载入磁盘版本」这类 ok 消息改成 toast，错误（保存失败 / 检查更新失败）与「未保存」行保持流内 | 2 个文件 | 最小改动、最快 | 不推荐：用户抱怨的是「操作时位置一直在变」，错误横幅同样会跳；留一半问题在原地，下一轮还得再来 |
 
@@ -93,7 +93,7 @@ v0.47.0 起摆放还按页面固有比例做整页缩放（B 态 `fitWidth` / C 
 
 ## 6. 行为变化
 
-- 用户可见：重新载入 / 已保存 / 插入占位 / 页面没有变化 / 检查更新失败等提示**从顶栏下方横幅变成画布顶部居中的浮层**，
+- 用户可见：重新载入 / 已保存 / 插入占位 / 页面没有变化 / 检查更新失败等提示**从顶栏下方横幅变成预览区顶部居中的浮层**，
   ok 4 秒后自动淡出、error 8 秒后淡出且可点 ✕ 立即关闭；提示出现与消失**不再推动**预览 / 面板 / 悬浮球 / 按钮。
 - 「有未保存的标注」那行字消失，改为「保存」按钮上的一枚黄点 + `title`（`dirty` 时按钮本来才可点）。
 - 状态类横幅（待应用版本 / 差异 / 旁注错误 / 页面结构问题 / 悬空 / 页面问题）**行为不变**。
@@ -124,10 +124,42 @@ v0.47.0 起摆放还按页面固有比例做整页缩放（B 态 `fitWidth` / C 
 
 ## 9. 需要你拍板
 
-- [ ] 选哪条实现路径（默认推荐 A：画布内浮层；选 B 则浮层升到应用级）
-- [ ] 错误类提示是否也进 toast（推荐：是，停留 8 秒 + 可关；否则错误仍留在流内横幅）
-- [ ] 停留时长（推荐 ok 4s / error 8s；或统一 6s）
+- [x] 选哪条实现路径：**A（画布内浮层）**，2026-11-14 用户选路
+- [x] 错误类提示是否也进 toast：**是**（8 秒 + 可关）
+- [x] 停留时长：**ok 4s / error 8s**（+1s 淡出）
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+v0.48.0（2026-11-14）按路径 A 落地，`pnpm check` 全绿（client 探针 214 项）。
+
+### 10.1 实际改动
+
+| 文件 | 改动 |
+|---|---|
+| `sketches/constants.js` | `UI_TOAST = { holdMs: 4000, holdErrorMs: 8000, fadeMs: 1000 }`；`UI_TEXT.toastClose` / `UI_TEXT.dirtyHint` |
+| `sketches/viewmodel/use-ui-panel.js` | `messageSeqRef` + `notify(tone, text)`（9 个调用点收口，`message` 带 `seq`）；5 个回调的 deps 补 `notify` |
+| `sketches/view/ui-canvas.js` | 新增 `uiToastHoldOf` / `UiCanvasToast`；`UiCanvasBanners` 去掉 `message` 分支（`hasAny` 不再含消息）；`UiCanvasHead` 的下线 `.vibe-ui-canvas-dirty` 行，改「保存」按钮 `data-vibe-ui-dirty` + `.vibe-ui-save-dot` + `title` |
+| `sketches/view/theme.js` | 新增浮层与黄点样式（含两个 `@keyframes`、`prefers-reduced-motion` 分支）；删 `.vibe-ui-canvas-dirty` |
+| `app-probe.js` | 导出 `UiCanvasToast` / `uiToastHoldOf` / `UI_TOAST` / `UiCanvasBanners` |
+| `scripts/probe-client.mjs` | 新增 §27.14（8 组断言） |
+
+### 10.2 与提案的偏差
+
+1. **「点穿」的实现层级**：提案写「气泡面 `pointer-events: none`、只有 ✕ 接收点击」——实际连定位层也点穿
+   （`.vibe-ui-toast-layer` + `.vibe-ui-toast` 都是 `none`，只 `.vibe-ui-toast-close` 是 `auto`），与宿主 Toast 的口径完全一致。
+2. **挂载点从「画布根」改到「预览舱」**：先按提案挂在画布根，988px 静态稿里一渲染就发现它**盖住顶栏按钮**
+   （画布顶部一行就是顶栏，提示正好压在上面 4 秒）。改为挂进 `.vibe-ui-stage-preview`（给它加 `position: relative`）：
+   浮层只盖住页面内容顶部，顶栏按钮全程可点，且 `overflow: hidden` 的预览舱顺带裁掉溢出。
+   顺带把这条写进探针（`.vibe-ui-stage-preview` 必须是定位上下文）。
+3. **宽度上限**：用 `min(440px, calc(100% - 24px))` 而不是宿主的 640px——浮层在右栏画布内，640px 会被画布裁掉。
+4. **探针的计时断言拆成两步**：假 hook 运行器**重渲染时不跑 cleanup**（只在 `unmount()` 跑），所以
+   用可控 `setTimeout` 桩断言「seq 变一次 → 新计时器 + 延时 = 停留 + 淡出」，cleanup 单独由 `unmount()` 断言，
+   不假装模拟 React 的清理时序。
+5. **顺手修两处腐化文档**：`docs/changes/README.md` 的「当前版本」停在 v0.46.0（本轮改为 0.48.0）；
+   `docs/changelog.md` 缺 v0.41.0 / v0.42.0 两条（README 掉出十条窗口的那条必须有全本，已补）。
+
+### 10.3 遗留 / 待实机
+
+- 真机未验收：浮层盖住预览顶部约 40px（4 秒 / 8 秒内），竖状 B 态一屏看全时最明显；
+  若观感不好，只需调 `.vibe-ui-toast { top }`（一处 CSS）或改到画布底部。
+- 停留时长目前写死在 `UI_TOAST`；用户若想「不同消息不同停留」，在 `notify` 传第三参即可扩展（未做）。
