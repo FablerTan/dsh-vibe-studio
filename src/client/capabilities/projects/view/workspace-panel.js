@@ -2,9 +2,9 @@
  * dsh-vibe-studio — client View：项目工作台（R-28；v0.19.1 起单页 + 差异子页）
  *
  * 工作台**只有一个主页**（没有页内 tab）：页头 → 项目状态（AI 维护）/ 待办（v0.24.1 起同排两栏；
- * 待办由 host 一处聚合，直接显示）。**插件事实与补齐差异都不在主页**：面板左下角「设置」按钮打开
- * **设置页**（v0.19.2 起放补齐差异、v0.24.1 起插件事实也从主页移入；只读）。两页共用同一个
- * useProjectDetail 状态，切页不重新请求。
+ * 待办由 host 一处聚合，直接显示）。**插件事实与补齐差异都不在主页**：动作区「设置」按钮打开
+ * **设置弹层**（v0.19.2 起放补齐差异、v0.24.1 起插件事实也从主页移入；v0.59.0 / R-75 起入口
+ * 从面板左下角浮动按钮搬到本弹层动作区；只读）。两层共用同一个 useProjectDetail 状态，切页不重新请求。
  *
  * 全部是展示：数据来自 host 只读路由 GET /projects/item，状态库只读；写盘仍在纳管子页（INV-5 / D24）。
  * 不重算待办口径、不重新实现技能落点（INV-1）；排版 / 颜色走 theme.js 的 vibe- 类名（D22 令牌）。
@@ -624,6 +624,17 @@ function WorkspacePanel(props) {
           onClick: props.onModules,
           'data-vibe-open-modules': modules === null ? 'empty' : 'ready',
         }, h(Icon, { name: 'graph' }), modulesSummary === '' ? '功能图（未登记）' : '功能图 · ' + modulesSummary),
+        // v0.59.0（R-75 / 提案 0071）：设置入口从面板外壳左下角搬到这里（项目级低频内容：
+        // 插件事实 / 只读补齐差异 / 本项目 MCP 分配）。缺注入时不出现按钮，不拿空实现兜。
+        typeof props.onSettings === 'function'
+          ? h('button', {
+            type: 'button',
+            className: buttonClass('secondary'),
+            onClick: props.onSettings,
+            title: '插件事实 / 补齐差异 / 本项目 MCP 分配',
+            'data-vibe-open-settings': '',
+          }, h(Icon, { name: 'settings' }), '设置')
+          : null,
         // v0.37.0（R-51 / 提案 0046）：界面示意图搬成左栏独立入口「UI/UX」，工作台不再有二级页按钮
         // （面板之间没有跳转服务，留着就是死入口）。
       ),
@@ -664,12 +675,12 @@ function WorkspacePanel(props) {
 }
 
 /**
- * 工作台的设置页（v0.19.2）：面板左下角「设置」按钮打开。
+ * 项目详情的设置弹层（v0.19.2 起；v0.59.0 / R-75 起入口 = 项目详情动作区「设置」）。
  *
  * 低频 / 项目级内容放这里：**插件事实**（manifest 元信息，v0.24.1 起从主页移入）+
- * **只读补齐差异**（统计 / 文件树 / manifest 与 git 动作 / 警告）+ 「去纳管子页补齐」。
- * 设置页是全局入口，没选中项目时给「先在项目卡打开项目」的提示。
- * 复用工作台同一份 detail（不额外请求）；设置页不写盘（写盘仍在纳管子页确认后）。
+ * **只读补齐差异**（统计 / 文件树 / manifest 与 git 动作 / 警告）+ 本项目 MCP 分配 + 「去纳管子页补齐」。
+ * 它不再是全局入口（没有项目就没有这个弹层），因此没有「先打开项目」的空态分支。
+ * 复用项目详情同一份 detail（不额外请求）；设置弹层不写盘（写盘仍在纳管子页确认后）。
  */
 function WorkspaceSettingsPanel(props) {
   const detailSource = props.detail
@@ -685,13 +696,13 @@ function WorkspaceSettingsPanel(props) {
   const projectLabel = manifest !== null && manifest.displayName !== '' ? manifest.displayName : (detail === null || detail === undefined ? '' : detail.dirName)
   const subtitle = hasProject
     ? (projectLabel === '' ? '项目级工具' : '项目：' + projectLabel + '（' + (manifest !== null && manifest.id !== '' ? manifest.id : '未纳管') + '）')
-    : '工作台设置：项目级低频内容放在这里'
+    : '项目级工具'
 
   const header = h(WorkspaceHeader, {
     title: '设置',
     subtitle,
-    onBack: hasProject ? props.onBackWorkspace : props.onBackHome,
-    backLabel: hasProject ? '返回工作台' : '返回看板',
+    onBack: props.onBackWorkspace,
+    backLabel: '返回项目详情',
     onRefresh: detailSource.reload,
     refreshTitle: '重新读取项目详情与补齐差异（只读）',
     loading,
@@ -699,19 +710,7 @@ function WorkspaceSettingsPanel(props) {
   })
 
   let body
-  if (!hasProject) {
-    body = h('div', null,
-      h(NoticeBar, null, '还没有选中项目：回工作台主页点一张项目卡打开项目，设置里会显示它的插件事实与补齐差异预览。'),
-      h('div', { className: 'vibe-ws-section', 'data-vibe-settings-project': '0' },
-        h('div', { className: 'vibe-ws-section-head' },
-          h('h3', { className: 'vibe-section-title' }, '项目级工具'),
-          h(Badge, { tone: 'muted' }, '需要先打开项目'),
-        ),
-        h('p', { className: 'vibe-ws-diff-line' },
-          '插件事实（manifest 元信息）、补齐差异（只读预览）、技能补齐等按项目生效的内容都放在这里，不会写盘。'),
-      ),
-    )
-  } else if (detail === null && failure !== null) {
+  if (detail === null && failure !== null) {
     body = h(WorkspaceFailure, { failure, onRetry: detailSource.reload, onBack: props.onBackWorkspace, backLabel: '返回工作台' })
   } else if (detail === null) {
     body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取项目详情…')

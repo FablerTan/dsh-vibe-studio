@@ -4,7 +4,8 @@
  * 只做四件事：页面切换（主页看板 ↔ 创建子页 ↔ 纳管子页 ↔ 项目工作台 ↔ 任务看板）、
  * 壳内能力导航（v0.16.0，来自 kernel 能力注册表）、座位注册（v0.45.0 起只有工作台 / 任务两块面板；
  * UI/UX 搬进宿主右栏 tab，见 capabilities/sketches/seats.js）、契约导出；
- * 另外给面板套一层外壳（`.vibe-shell`），在**面板内容区左下角**挂「设置」占位按钮（v0.14.0）。
+ * 另外给面板套一层外壳（`.vibe-shell`）。v0.59.0（R-75 / 提案 0071）起外壳不再挂左下角「设置」
+ * 浮动按钮：设置入口搬进项目详情弹层的动作区（点进去后关闭回到项目详情）。
  * 业务逻辑在 model/（纯函数）、viewmodel/（hooks）、view/（组件），本文件不写业务规则
  * （structure.md §3「组合根」一行）。
  *
@@ -50,25 +51,19 @@ function CapabilityNav(props) {
 
 /**
  * 面板外壳（v0.18.0 从 StudioFrame 抽出，工作台 / 任务共用）：
- * `.vibe-shell` 撑满 main 列并成为定位锚点，内容区（`.vibe-root`）自己滚动，
- * 「设置」按钮是滚动层之外的兄弟节点——不随内容滚走
- * （2026-11-05 用户指定位置：面板内容区左下角，不是应用左栏底部）。
- * v0.23.6 起设置入口**只在看板页（工作台主页）出现**：创建 / 纳管 / 项目工作台 / 功能图 / 设置
- * 这些子页传 `settings: false`，把左下角让给内容（功能图页底部固定详情卡就在这里）。
- * 任务面板始终 `settings: false`；点击「设置」由组合根注入切页（v0.19.2 起打开设置页）。
+ * `.vibe-shell` 撑满 main 列并成为定位锚点，内容区（`.vibe-root`）自己滚动。
+ * v0.59.0（R-75 / 提案 0071）起外壳**不再挂任何滚动层之外的浮动按钮**：原左下角「设置」
+ * （v0.14.0 占位 / v0.19.2 起打开设置页）已搬进项目详情弹层的动作区，外壳只负责撑满与定位。
  */
 function PanelShell(props) {
-  return h('div', { className: 'vibe-shell' },
-    props.children,
-    props.settings === false ? null : h(PanelSettingsButton, { onClick: props.onSettings }),
-  )
+  return h('div', { className: 'vibe-shell' }, props.children)
 }
 
 /**
  * 工作台外壳：面板外壳 + 面板内能力导航（当前只有 projects，导航自动隐藏）。
  */
 function StudioFrame(props) {
-  return h(PanelShell, { settings: props.settings, onSettings: props.onSettings },
+  return h(PanelShell, null,
     h(CapabilityNav, {
       page: props.page,
       capabilities: props.capabilities,
@@ -301,6 +296,8 @@ function StudioPanel() {
         onBack: closeOverlay,
         onAdopt: goAdoptFor,
         onModules: openModules,
+        // v0.59.0（R-75 / 提案 0071）：设置入口在这个弹层的动作区（原外壳左下角浮动按钮退役）。
+        onSettings: openSettings,
         onCreateTodo: createTodo,
         onReadTodo: readTodo,
         onSaveTodo: saveTodo,
@@ -312,12 +309,12 @@ function StudioPanel() {
       h(ModulesPanel, { detail: projectDetail, onBack: backToWorkspace }),
     )
   } else if (overlay === PAGE_SETTINGS) {
-    overlayNode = h(OverlayDialog, { kind: PAGE_SETTINGS, label: '设置', onClose: closeOverlay, size: 'page' },
+    // v0.59.0（R-75 / 提案 0071）：设置只能从项目详情弹层进，关闭 / 返回都回项目详情（不是直接回主页）。
+    overlayNode = h(OverlayDialog, { kind: PAGE_SETTINGS, label: '设置', onClose: backToWorkspace, size: 'page' },
       h(WorkspaceSettingsPanel, {
         detail: projectDetail,
         templates,
         onAdopt: goAdoptFor,
-        onBackHome: closeOverlay,
         onBackWorkspace: backToWorkspace,
         mcp: projectMcp,
       }),
@@ -350,9 +347,6 @@ function StudioPanel() {
     page: PAGE_HOME,
     capabilities: capabilitiesForPanel(PANEL_KEY),
     onSelectCapability: () => {},
-    onSettings: openSettings,
-    // 弹层打开时把左下角「设置」让开（弹层自带关闭）。
-    settings: overlay === '',
   }, content, overlayNode)
 }
 

@@ -2,7 +2,9 @@
  * dsh-vibe-studio — client kernel：通用 UI 组件（只负责画出来）
  *
  * v0.16.0（R-22 / 路径 A1）从 projects 能力上移到 kernel：Badge / Icon / PanelIcon / EmptyState /
- * Field / Select / NoticeBar / WarningBar / ErrorBox / Toggle / PanelSettingsButton。
+ * Field / Select / NoticeBar / WarningBar / ErrorBox / Toggle。
+ * v0.59.0（R-75 / 提案 0071）撤掉面板外壳左下角「设置」浮动按钮（PanelSettingsButton）：设置入口
+ * 搬进项目详情弹层的动作区，外壳不再挂滚动层之外的按钮。
  * **函数名逐字不变**，projects 的调用点无需改动（拼接式构建，函数在同一 factory 作用域里可见）。
  *
  * 全部是函数组件 + React.createElement（无 JSX，未接编译链）；不取数、不发请求、不读宿主服务。
@@ -249,27 +251,3 @@ function Toggle(props) {
   )
 }
 
-/**
- * 工作台面板左下角的「设置」入口（v0.14.0 占位；v0.19.2 起打开设置页）。
- *
- * 由组合根的外壳（`.vibe-shell`）绝对定位在**面板内容区左下角**（不是应用左栏底部）：
- * 图标 + 「设置」文字、无边框的安静按钮，hover 才出底色。
- * 点击切到工作台的设置页（项目级低频内容，例如只读补齐差异）；onClick 由组合根注入，
- * 组件本身不取数、不切页。
- */
-function PanelSettingsButton(props) {
-  // 缺回调时用空实现：按钮始终可点（不打开设置页就静默），最多降级不抛。
-  const onClick = props !== null && typeof props === 'object' && typeof props.onClick === 'function'
-    ? props.onClick
-    : () => {}
-  return h('div', { className: 'vibe-settings-dock', 'data-vibe-settings-dock': '' },
-    h('button', {
-      type: 'button',
-      className: 'vibe-settings-btn',
-      'data-vibe-settings': '',
-      title: '打开设置',
-      'aria-label': '设置',
-      onClick,
-    }, h(Icon, { name: 'settings' }), '设置'),
-  )
-}

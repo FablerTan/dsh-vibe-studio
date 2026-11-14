@@ -2,7 +2,7 @@
  * dsh-vibe-studio — client View：projects 能力专属组件（只负责画出来）
  *
  * v0.16.0（R-22 / 路径 A1）把通用组件（Badge / Icon / PanelIcon / EmptyState / Field / Select /
- * NoticeBar / WarningBar / ErrorBox / Toggle / PanelSettingsButton）上移到 kernel/ui.js；
+ * NoticeBar / WarningBar / ErrorBox / Toggle）上移到 kernel/ui.js（v0.59.0 起 PanelSettingsButton 已退役）；
  * 本文件只留项目能力专属组件与辅助函数（项目卡 / 候选目录 / 模板下拉 / 技能多选 / 计划文件行 /
  * 日志 / 交接提示 / 步骤指示 / 模式切换）——**函数名逐字不变**，调用点无需改动。
  *

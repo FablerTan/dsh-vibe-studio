@@ -11,7 +11,7 @@ const PAGE_ADOPT = 'adopt'
 // v0.19.0（R-28）：项目详情升级为项目工作台（单页），页面 id 同步改名。
 const PAGE_WORKSPACE = 'workspace'
 
-/** 工作台的设置页（v0.19.2 起：面板左下角「设置」按钮打开；项目级低频内容放这里，例如只读补齐差异）。 */
+/** 项目详情的设置弹层（v0.19.2 起；v0.59.0 / R-75 起入口在项目详情动作区「设置」；项目级低频内容放这里，例如只读补齐差异）。 */
 const PAGE_SETTINGS = 'settings'
 
 /** 功能图页（v0.23.0 / R-29 段二）：只读渲染项目内 `.vibe-studio/modules.json`。 */

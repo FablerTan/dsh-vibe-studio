@@ -170,7 +170,6 @@ function probeInternalsOf(assembly) {
     AdoptPanel,
     PanelIcon,
     PageSwitch,
-    PanelSettingsButton,
     LogPanel,
     Stepper,
     Field,
