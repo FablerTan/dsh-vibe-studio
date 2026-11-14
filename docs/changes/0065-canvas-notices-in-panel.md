@@ -89,7 +89,7 @@ issue: 画布的「悬空 / 页面结构问题 / 旁注错误 / 页面问题」�
 | `src/client/capabilities/sketches/model/ui-html.js` | 新增纯函数 `uiPageHtmlOf(item)`：有 `page` 就返回其 html（不看 status），用于加载中续渲染 |
 | `src/client/capabilities/sketches/viewmodel/use-ui-panel.js` | `html` 改用 `uiPageHtmlOf`；`page` 为 `null` 时 `problems` / `dangling` 一律空（读失败不给假告警） |
 | `src/client/capabilities/sketches/view/ui-canvas.js` | 拆出 `UiCanvasNotices`（旁注错误 / 页面结构问题 / 悬空 / 页面问题）挂进 `stage-below`；`UiCanvasBanners` 只留待应用 / 差异；分段与悬浮球加 `data-warn` |
-| `src/client/capabilities/sketches/view/theme.js` | `.vibe-ui-notices`（面板内、限高滚动、宽栏 `grid-area: notices`）；球 / 分段的警告态颜色 |
+| `src/client/capabilities/sketches/view/theme.js` | `.vibe-ui-notices`（面板内、限高滚动：flex 用 `min(240px, 40%)`，宽栏 grid 的 auto 行里百分比基准不可靠，固定 160px；宽栏 `grid-area: notices`）；球 / 分段的警告态颜色 |
 | `src/client/app-probe.js` | `__internals` 补 `UiCanvasNotices` / `uiPageHtmlOf` |
 | `scripts/probe-client.mjs` | 新断言：提示在面板内且不在预览前 / 加载中不误报 / 球与分段警告态 / `uiPageHtmlOf` 语义 |
 | `docs/modules/index.json` | 三个受影响单元的 `updatedIn` / `exports` 同步 |

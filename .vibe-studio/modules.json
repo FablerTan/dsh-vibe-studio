@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 52,
-  "updatedAt": "2026-11-14T13:18:42+08:00",
+  "revision": 53,
+  "updatedAt": "2026-11-14T15:18:21+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1579,7 +1579,7 @@
         "UiCanvasToast",
         "uiToastHoldOf"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示（悬空 / 页面问题 / 旁注错误 / 结构问题）住在下方面板里，预览舱高度与提示条数无关；待应用 / 差异留在顶部（用户主动拉起的评审面）",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示（悬空 / 页面问题 / 旁注错误 / 结构问题）住在下方面板里，预览舱高度与提示条数无关；提示区限高内滚（宽栏 grid 的 auto 行固定 160px 上限，百分比基准不可靠）；待应用 / 差异留在顶部（用户主动拉起的评审面）",
       "constraints": [
         "INV-4",
         "D22",
