@@ -1,7 +1,7 @@
 ---
-status: draft              # draft | approved | done | rejected
+status: approved           # draft | approved | done | rejected
 created: 2026-11-14
-approved:                  # 待用户确认 §9 后填写
+approved: 2026-11-14       # 用户确认路径 A + 入口①，§9 剩余四项按建议默认值全接受
 scope: src/client/capabilities/tasks, src/client/capabilities/projects, src/client/app.js, src/client/kernel, scripts/build-client.mjs, scripts/probe-client.mjs, docs/modules
 requires: R-71             # 对应 docs/roadmap.md 的需求编号
 issue: v0.54.0（R-70 / 提案 0066）把独立任务看板并进主页待办块后，拖拽换列 / 列筛选 / 详情抽屉 / 派单条 / 活动时间线全部没了入口；用户要求「原本的任务管理以弹层的形式加回来」
@@ -177,10 +177,10 @@ issue: v0.54.0（R-70 / 提案 0066）把独立任务看板并进主页待办块
 
 - [x] 实现路径：**A**（原样复活 + 居中弹层）。
 - [x] 入口与主页待办块：**待办块头加「任务管理」按钮，主页待办块保持现状**。
-- [ ] 看板列宽 **176 → 216px**（1280 弹层内 5 列更舒展）：建议接受；选否就保持 176（会偏窄、右侧留白多）。
-- [ ] 弹层尺寸档：建议 `min(1280px, 100vw-48px) × min(86vh, 100%)`；若你想更大（如 92vh）现在说。
-- [ ] 详情区形态：默认沿用**右侧抽屉**（盖住最右两列）；若想改成「弹层内左右分栏（看板收窄 + 常驻详情）」，需额外加 1 处布局改写。
-- [ ] 弹层关闭后是否保留看板状态（筛选 / 打开抽屉）：建议**重置**（每次打开都是干净看板）。
+- [x] 看板列宽：**176 → 216px**（2026-11-14 用户接受建议值）。
+- [x] 弹层尺寸档：**`min(1280px, 100vw-48px) × min(86vh, 100%)`**（用户接受建议值）。
+- [x] 详情区形态：**沿用右侧抽屉**（盖住最右两列；不做左右分栏）。
+- [x] 弹层关闭后：**重置看板状态**（筛选 / 抽屉不带脏数据进下一次）。
 
 ## 10. 实施记录
 
