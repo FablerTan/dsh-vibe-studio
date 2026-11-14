@@ -3,7 +3,9 @@
  *
  * 跨项目一屏：左栏「正在运行的会话 + 全部项目」，右栏「待办」（按状态分组，进行中 / 已完成折叠）。
  * v0.55.0（R-71）：待办块头「任务管理」按钮打开完整看板弹层（这里只发一个回调，不自己渲染看板）。
- * 纯展示 + 页内局部状态（折叠 / 新建待办草稿 / 任务编辑弹层 / 瞬时提示）；
+ * v0.58.0（R-74）：待办行标题区本身就是按钮——点开单条详情弹层（详情只由 tasks 能力的 `TaskDetail` 渲染，
+ * 主页自带的简化编辑器退役，这里不再持有任务草稿）；行内快动作仍只做本组动作。
+ * 纯展示 + 页内局部状态（折叠 / 新建待办草稿 / 瞬时提示）；
  * 取数与刷新由 useWorkbench 注入（props.workbench），写动作全部经组合根注入的回调（能力之间零 import）。
  *
  * 纪律：不重算聚合口径（host 一处，INV-1）；跳会话 / 打开项目 / 新建都只调注入回调；
@@ -24,24 +26,44 @@ function workbenchProjectNameOf(todo) {
 /** 分组：待办 / 待复核 / 就绪三组各画一个块；进行中 / 已完成 / 已取消只出计数。 */
 const WORKBENCH_VISIBLE_GROUPS = [
   { key: 'backlog', label: '待办', action: '转就绪' },
-  { key: 'review', label: '待复核', action: '查看' },
+  // v0.58.0（R-74）：待复核原先只有一个「查看」按钮（打开主页自带的简化编辑器）；
+  // 行标题区现在直接开详情弹层，这个按钮成了多余的第二个入口，删掉。
+  { key: 'review', label: '待复核', action: '' },
   { key: 'ready', label: '就绪', action: '派单' },
 ]
 
+/**
+ * 待办行（R-74）：标题区 = 打开「任务详情」弹层的按钮（`data-vibe-wb-open-task`），
+ * 快动作是它的兄弟节点——两个交互元素不嵌套，点快动作不会顺带开弹层。
+ */
 function WorkbenchTodoRow(props) {
   const todo = props.todo
   const busy = props.busy === true
-  return h('li', { className: 'vibe-wb-row' },
-    h('span', { className: 'vibe-wb-row-title' }, todo.title),
-    h('span', { className: 'vibe-wb-row-project' }, workbenchProjectNameOf(todo)),
+  const actionLabel = asString(props.actionLabel)
+  return h('li', { className: 'vibe-wb-row vibe-wb-row--todo' },
     h('button', {
       type: 'button',
-      className: buttonClass('secondary'),
-      'data-vibe-wb-todo-action': todo.statusGroup,
-      'data-vibe-wb-task': todo.taskId,
-      disabled: busy,
-      onClick: () => props.onAction(todo),
-    }, busy ? '处理中…' : props.actionLabel),
+      className: 'vibe-wb-row-main',
+      'data-vibe-wb-open-task': todo.taskId,
+      title: '打开任务详情（优先级 / 标签 / 活动时间线 / 交给 DSH）',
+      // 组合根没接线时点了不炸（INV-3；接线漏传见 projects/pages.js 头部注释）。
+      onClick: () => {
+        if (typeof props.onOpen === 'function') props.onOpen(todo)
+      },
+    },
+      h('span', { className: 'vibe-wb-row-title' }, todo.title),
+      h('span', { className: 'vibe-wb-row-project' }, workbenchProjectNameOf(todo)),
+    ),
+    actionLabel === ''
+      ? null
+      : h('button', {
+        type: 'button',
+        className: buttonClass('secondary'),
+        'data-vibe-wb-todo-action': todo.statusGroup,
+        'data-vibe-wb-task': todo.taskId,
+        disabled: busy,
+        onClick: () => props.onAction(todo),
+      }, busy ? '处理中…' : actionLabel),
   )
 }
 
@@ -159,70 +181,6 @@ function WorkbenchComposer(props) {
   )
 }
 
-/** 任务编辑弹层（查看 / 改标题与正文；转就绪也在这里做）。 */
-function WorkbenchTaskDialog(props) {
-  const editor = props.editor
-  return h('div', { className: 'vibe-overlay', 'data-vibe-wb-task-dialog': editor.taskId },
-    h('div', { className: 'vibe-overlay-scrim', 'aria-hidden': 'true', onClick: props.onClose }),
-    h('div', {
-      className: 'vibe-overlay-card',
-      role: 'dialog',
-      'aria-modal': 'true',
-      'aria-label': '任务详情',
-    },
-      h('div', { className: 'vibe-overlay-head' },
-        h('h3', { className: 'vibe-section-title' }, '任务详情'),
-        h(Badge, { tone: editor.statusGroup === 'ready' ? 'ok' : editor.statusGroup === 'review' ? 'warn' : 'muted' },
-          WORKBENCH_VISIBLE_GROUPS.concat([{ key: 'in_progress', label: '进行中' }, { key: 'done', label: '已完成' }])
-            .filter((group) => group.key === editor.statusGroup)
-            .map((group) => group.label)[0] ?? editor.statusGroup),
-        h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onClose }, '关闭'),
-      ),
-      h('label', { className: 'vibe-wb-field' },
-        h('span', { className: 'vibe-field-label' }, '标题'),
-        h('input', {
-          type: 'text',
-          className: 'vibe-input',
-          value: editor.title,
-          spellCheck: false,
-          autoComplete: 'off',
-          'data-vibe-wb-task-title': '',
-          onChange: (event) => props.onChange({ title: eventValueOf(event) }),
-        }),
-      ),
-      h('label', { className: 'vibe-wb-field' },
-        h('span', { className: 'vibe-field-label' }, '正文'),
-        h('textarea', {
-          className: 'vibe-input vibe-wb-textarea',
-          rows: 5,
-          value: editor.body,
-          'data-vibe-wb-task-body': '',
-          onChange: (event) => props.onChange({ body: eventValueOf(event) }),
-        }),
-      ),
-      editor.error === '' || editor.error === undefined || editor.error === null
-        ? null
-        : h('p', { className: 'vibe-field-hint', role: 'alert' }, editor.error),
-      h('div', { className: 'vibe-wb-dialog-foot' },
-        editor.statusGroup === 'backlog'
-          ? h('button', {
-            type: 'button',
-            className: buttonClass('secondary'),
-            disabled: editor.busy === true,
-            onClick: props.onMoveReady,
-          }, editor.busy === true ? '处理中…' : '转就绪')
-          : null,
-        h('button', {
-          type: 'button',
-          className: buttonClass('primary'),
-          disabled: editor.busy === true,
-          onClick: props.onSave,
-        }, editor.busy === true ? '保存中…' : '保存'),
-      ),
-    ),
-  )
-}
-
 /** 工作台主页。 */
 function WorkbenchPanel(props) {
   const workbench = props.workbench
@@ -235,7 +193,6 @@ function WorkbenchPanel(props) {
   const emptyKind = data === null ? null : emptyKindOf(data)
   const [collapsedOpen, setCollapsedOpen] = useState(false)
   const [composer, setComposer] = useState(null)
-  const [editor, setEditor] = useState(null)
   const [busyTaskId, setBusyTaskId] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -257,21 +214,6 @@ function WorkbenchPanel(props) {
       if (todo.statusGroup === 'backlog') {
         await props.onMoveTodo({ taskId: todo.taskId, revision: todo.revision, statusGroup: 'ready' })
         setNotice('已转就绪：' + todo.title)
-      } else if (todo.statusGroup === 'review') {
-        const task = await props.onReadTodo({ taskId: todo.taskId })
-        if (task !== null && task !== undefined) {
-          setEditor({
-            taskId: todo.taskId,
-            revision: typeof task.revision === 'number' ? task.revision : todo.revision,
-            title: asString(task.title),
-            body: asString(task.body),
-            statusGroup: asString(task.statusGroup) === '' ? todo.statusGroup : asString(task.statusGroup),
-            busy: false,
-            error: '',
-          })
-        } else {
-          setNotice('读不到这条任务（可能已被删除）。')
-        }
       } else if (todo.statusGroup === 'ready') {
         const result = await props.onHandoffTodo({ taskId: todo.taskId, revision: todo.revision })
         const sessionId = result !== null && result !== undefined && result.session !== null && result.session !== undefined
@@ -285,36 +227,6 @@ function WorkbenchPanel(props) {
       setNotice(failText(error, '操作失败。'))
     } finally {
       setBusyTaskId('')
-    }
-  }
-
-  const saveEditor = async () => {
-    if (editor === null) return
-    setEditor({ ...editor, busy: true, error: '' })
-    try {
-      await props.onSaveTodo({
-        taskId: editor.taskId,
-        revision: editor.revision,
-        patch: { title: editor.title.trim(), body: editor.body },
-      })
-      setEditor(null)
-      setNotice('已保存。')
-      await reload()
-    } catch (error) {
-      setEditor({ ...editor, busy: false, error: failText(error, '保存失败。') })
-    }
-  }
-
-  const moveEditorReady = async () => {
-    if (editor === null) return
-    setEditor({ ...editor, busy: true, error: '' })
-    try {
-      await props.onMoveTodo({ taskId: editor.taskId, revision: editor.revision, statusGroup: 'ready' })
-      setEditor(null)
-      setNotice('已转就绪。')
-      await reload()
-    } catch (error) {
-      setEditor({ ...editor, busy: false, error: failText(error, '转就绪失败。') })
     }
   }
 
@@ -432,6 +344,8 @@ function WorkbenchPanel(props) {
               actionLabel: group.action,
               busy: busyTaskId === todo.taskId,
               onAction: runTodoAction,
+              // R-74：行标题区 → 组合根的单条详情弹层（详情由 tasks 能力渲染，这里不碰任务字段）。
+              onOpen: props.onOpenTaskDetail,
             }))),
           hidden[group.key] > 0
             ? h('p', { className: 'vibe-field-hint' }, '还有 ' + String(hidden[group.key]) + ' 条未展示（只在任务库里）。')
@@ -500,13 +414,6 @@ function WorkbenchPanel(props) {
       noticeLine,
       staleLine,
       body,
-      editor === null ? null : h(WorkbenchTaskDialog, {
-        editor,
-        onChange: (patch) => setEditor({ ...editor, ...patch, error: '' }),
-        onClose: () => setEditor(null),
-        onSave: saveEditor,
-        onMoveReady: moveEditorReady,
-      }),
       notice === '' ? null : h('div', { className: 'vibe-toast', role: 'status', 'data-vibe-wb-notice': '' }, notice),
     ),
   )

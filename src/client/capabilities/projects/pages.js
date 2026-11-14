@@ -20,10 +20,11 @@ const PROJECT_PAGES = [
       onOpenSession: props.onOpenSession,
       // v0.55.0（R-71）：任务管理弹层（原五列看板回归）。
       onOpenTasks: props.onOpenTasks,
-      // 待办写动作：新建 / 读单条 / 保存 / 移动 / 派单。
+      // v0.58.0（R-74）：点待办行 → 单条详情弹层（详情由 tasks 能力渲染；主页不再自带编辑器，
+      // 所以这里不再需要 onReadTodo / onSaveTodo —— 读单条与保存都在弹层宿主里走 useTasks）。
+      onOpenTaskDetail: props.onOpenTaskDetail,
+      // 待办写动作：新建 / 移动 / 派单。
       onNewTask: props.onNewTask,
-      onReadTodo: props.onReadTodo,
-      onSaveTodo: props.onSaveTodo,
       onMoveTodo: props.onMoveTodo,
       onHandoffTodo: props.onHandoffTodo,
     }),

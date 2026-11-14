@@ -79,6 +79,8 @@ export const SOURCES = [
   'capabilities/tasks/view/task-filters.js',
   'capabilities/tasks/view/task-detail.js',
   'capabilities/tasks/view/task-board-panel.js',
+  // R-74（v0.58.0）：主页待办行的单条详情弹层宿主（复用上两个：TaskDetail 展示 + useTasks 写面）
+  'capabilities/tasks/view/task-detail-panel.js',
   // sketches 能力（R-60 / v0.45.0）：常量 → 规范 / 旁注 / 树 → 行级差异 → HTTP
   // → ViewModel（会话绑定 + 页面会话）→ View（theme 先于组件）→ 右栏座位装配
   'capabilities/sketches/constants.js',

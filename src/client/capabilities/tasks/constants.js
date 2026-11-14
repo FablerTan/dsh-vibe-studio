@@ -9,6 +9,13 @@
 /** 看板弹层的 overlay kind（组合根 `StudioPanel` 的弹层状态用它分派；不注册页面、不占座位）。 */
 const OVERLAY_TASKS = 'tasks'
 
+/**
+ * 单条任务详情弹层的 overlay kind（R-74 / 提案 0070）。
+ * 主页待办行点开 → 组合根挂 `OverlayDialog(size: 'detail')` → `TaskDetailPanel`；
+ * 与看板弹层共用 `TaskDetail` 这一份详情实现，只是容器不同（弹层 vs 看板右侧抽屉）。
+ */
+const OVERLAY_TASK = 'task-detail'
+
 /** 相对插件路由基址的 canonical 路径（与 host task operation 一一对应）。 */
 const TASKS_PATHS = {
   list: '/tasks',

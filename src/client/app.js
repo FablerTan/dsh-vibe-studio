@@ -102,11 +102,13 @@ function OverlayDialog(props) {
 function StudioPanel() {
   const [overlay, setOverlay] = useState('')
   const [homeNotice, setHomeNotice] = useState('')
-  // v0.55.0（R-71 / 提案 0067）：任务看板也读任务库，两处同时 5s 轮询会放大请求；
-  // 看板弹层打开时让主页轮询跳过（关闭后自动恢复）。用 ref 读最新值，避免每次渲染重建 interval。
-  const tasksOverlayRef = useRef(false)
-  tasksOverlayRef.current = overlay === OVERLAY_TASKS
-  const workbenchHidden = useCallback(() => workbenchPageHidden() || tasksOverlayRef.current === true, [])
+  // v0.58.0（R-74 / 提案 0070）：单条详情弹层也要读任务库，打开的是哪条待办由这里记（其余是弹层状态）。
+  const [taskDetail, setTaskDetail] = useState(null)
+  // v0.55.0（R-71 / 提案 0067）：任务看板 / 详情弹层都读任务库，与主页同时 5s 轮询会放大请求；
+  // 它们打开时让主页轮询跳过（关闭后自动恢复）。用 ref 读最新值，避免每次渲染重建 interval。
+  const taskOverlayRef = useRef(false)
+  taskOverlayRef.current = overlay === OVERLAY_TASKS || overlay === OVERLAY_TASK
+  const workbenchHidden = useCallback(() => workbenchPageHidden() || taskOverlayRef.current === true, [])
   const workbench = useWorkbench({ isHidden: workbenchHidden })
   // 项目详情（弹层）：只读拉取选中项目的详情；路径变化时由 ViewModel 自动重取。
   const [detailPath, setDetailPath] = useState('')
@@ -126,20 +128,29 @@ function StudioPanel() {
   const candidates = data === null || data.candidates === undefined ? [] : data.candidates
   const reload = workbench.reload
 
-  const closeOverlay = useCallback(() => setOverlay(''), [])
+  // 关闭弹层：关的是「单条任务详情」时顺手重拉主页（行标题 / 计数 / 分组都要跟着任务库走）。
+  const taskDetailRef = useRef(null)
+  taskDetailRef.current = taskDetail
+  const closeOverlay = useCallback(() => {
+    const wasTaskDetail = taskDetailRef.current !== null
+    taskDetailRef.current = null
+    setTaskDetail(null)
+    setOverlay('')
+    if (wasTaskDetail) reload()
+  }, [reload])
 
   // 弹层打开时按 Esc 关闭（监听只在打开时挂；探针环境没有 document 就静默跳过）。
   useEffect(() => {
     if (overlay === '') return undefined
     if (typeof document === 'undefined' || document === null || typeof document.addEventListener !== 'function') return undefined
     const onKey = (event) => {
-      if (event !== null && typeof event === 'object' && event.key === 'Escape') setOverlay('')
+      if (event !== null && typeof event === 'object' && event.key === 'Escape') closeOverlay()
     }
     document.addEventListener('keydown', onKey)
     return () => {
       if (typeof document.removeEventListener === 'function') document.removeEventListener('keydown', onKey)
     }
-  }, [overlay])
+  }, [overlay, closeOverlay])
 
   // 创建 / 纳管成功：刷新读面并在主页给一句确认；弹层留给用户自己关（不把人从完成页赶走）。
   const onCreated = useCallback((plan) => {
@@ -170,6 +181,17 @@ function StudioPanel() {
   const openModules = useCallback(() => setOverlay(PAGE_MODULES), [])
   // v0.55.0（R-71）：任务管理弹层（原五列看板复活；不占左栏座位——D38 功能级工具进所属面板的弹层）。
   const openTasks = useCallback(() => setOverlay(OVERLAY_TASKS), [])
+  // v0.58.0（R-74 / 提案 0070）：主页待办行 → 单条详情弹层（复用看板抽屉组件；不占座位、零契约变化）。
+  const openTaskDetail = useCallback((todo) => {
+    const record = todo !== null && typeof todo === 'object' ? todo : {}
+    setTaskDetail({
+      taskId: asString(record.taskId).trim(),
+      revision: typeof record.revision === 'number' ? record.revision : 0,
+      statusGroup: asString(record.statusGroup),
+      title: asString(record.title),
+    })
+    setOverlay(OVERLAY_TASK)
+  }, [])
   const backToWorkspace = useCallback(() => setOverlay(PAGE_WORKSPACE), [])
   const goAdoptFor = useCallback((path, skillIds) => {
     const target = asString(path)
@@ -246,9 +268,8 @@ function StudioPanel() {
     onOpenProject: openProject,
     onOpenSession: openSession,
     onOpenTasks: openTasks,
+    onOpenTaskDetail: openTaskDetail,
     onNewTask: createTodo,
-    onReadTodo: readTodo,
-    onSaveTodo: saveTodo,
     onMoveTodo: moveTodo,
     onHandoffTodo: handoffTodo,
   }
@@ -307,6 +328,20 @@ function StudioPanel() {
         // 项目下拉复用工作台读面里的项目清单（已归一）；缺数据时只丢筛选里的项目选项。
         projects: data === null || data.projects === undefined ? [] : data.projects,
         openSession,
+      }),
+    )
+  } else if (overlay === OVERLAY_TASK) {
+    const target = taskDetail === null || typeof taskDetail !== 'object' ? {} : taskDetail
+    overlayNode = h(OverlayDialog, { kind: OVERLAY_TASK, label: '任务详情', onClose: closeOverlay, size: 'detail' },
+      h(TaskDetailPanel, {
+        taskId: asString(target.taskId),
+        revision: target.revision,
+        statusGroup: asString(target.statusGroup),
+        title: asString(target.title),
+        // 项目下拉复用工作台读面里的项目清单（与看板同一份口径）。
+        projects: data === null || data.projects === undefined ? [] : data.projects,
+        openSession,
+        onClose: closeOverlay,
       }),
     )
   }
@@ -513,8 +548,10 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
   exportsObject.__internals = probeInternalsOf({
     CapabilityNav,
     OVERLAY_TASKS,
+    OVERLAY_TASK,
     TaskBoardPanel,
     TaskDetail,
+    TaskDetailPanel,
     TaskFilters,
     TaskColumn,
     TaskCard,

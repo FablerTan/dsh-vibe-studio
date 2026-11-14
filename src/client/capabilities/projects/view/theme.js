@@ -662,6 +662,35 @@ const PROJECTS_STYLES = `
   outline: 2px solid var(--dsw-focus-ring-color, #7aaaff);
   outline-offset: -2px;
 }
+/* v0.58.0（R-74 / 提案 0070）：待办行的标题区本身就是「打开任务详情」的按钮。
+   行容器不再给左右内边距，改由按钮吃满（点行即开详情）；快动作按钮与它并列、不嵌套。 */
+.vibe-wb-row--todo { padding-left: 0; padding-right: 8px; gap: 8px; }
+.vibe-wb-row-main {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--dsw-radius-md, 12px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+@media (hover: hover) {
+  .vibe-wb-row-main:hover { background: var(--dsw-alias-interactive-bg-hover, #ffffff14); }
+}
+.vibe-wb-row-main:active { background: var(--dsw-alias-interactive-bg-active, #ffffff24); }
+.vibe-wb-row-main:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, #7aaaff);
+  outline-offset: -2px;
+}
 .vibe-wb-row--quiet { color: var(--dsw-alias-label-secondary, #b6bcc5); }
 .vibe-wb-row-title {
   flex: 1 1 160px;
@@ -809,6 +838,16 @@ const PROJECTS_STYLES = `
   max-height: 100%;
   overflow: hidden;
 }
+/* v0.58.0（R-74 / 提案 0070）：单条任务详情档——高度定死，内容区（.vibe-root）当唯一滚动容器。
+   详情本体是看板抽屉那个组件（TaskDetail），复位规则在 tasks 样式块（.vibe-overlay-card--detail .vibe-task-drawer）。 */
+.vibe-overlay-card--detail {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  height: min(86vh, 100%);
+  max-height: 100%;
+  overflow: hidden;
+}
 .vibe-overlay-head { display: flex; align-items: center; gap: 8px; }
 .vibe-overlay-head .vibe-section-title { margin: 0; }
 .vibe-overlay-head .vibe-btn { margin-left: auto; }
@@ -829,7 +868,7 @@ const PROJECTS_STYLES = `
   box-shadow: 0 8px 24px #00000080;
 }
 @media (prefers-reduced-motion: reduce) {
-  .vibe-wb-row--button, .vibe-wb-toggle { transition: none; }
+  .vibe-wb-row--button, .vibe-wb-row-main, .vibe-wb-toggle { transition: none; }
   .vibe-toast { transition: none; }
 }
 

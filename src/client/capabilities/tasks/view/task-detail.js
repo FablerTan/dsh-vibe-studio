@@ -25,6 +25,9 @@ function TaskDetail(props) {
   const projectOptions = [{ value: '', label: '不关联项目' }].concat(
     projects.map((project) => ({ value: project.path, label: project.displayName })),
   )
+  // 容器不同、语义不同（R-74）：看板里是页内抽屉（dialog），详情弹层里卡片本身就是 dialog，
+  // 这层退成带名字的 form 地标——不嵌套两层对话框，字段与布局完全不变。
+  const role = asString(props.role) === '' ? 'dialog' : asString(props.role)
   const field = (label, control) => h('div', { className: 'vibe-task-field' },
     h('span', { className: 'vibe-field-label' }, label),
     control,
@@ -32,7 +35,7 @@ function TaskDetail(props) {
   return h('aside', {
     className: 'vibe-task-drawer',
     'data-vibe-task-drawer': task.id,
-    role: 'dialog',
+    role,
     'aria-label': '任务详情：' + (task.title === '' ? '未命名任务' : task.title),
   },
     h('div', { className: 'vibe-task-drawer-head' },

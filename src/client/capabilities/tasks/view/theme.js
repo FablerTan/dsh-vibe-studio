@@ -143,6 +143,28 @@ const TASKS_STYLES = `
   border-radius: 0 var(--dsw-radius-xl, 20px) var(--dsw-radius-xl, 20px) 0;
 }
 
+/* ---------- 弹层宿主（v0.58.0 / R-74 / 提案 0070）：单条任务详情挂在 --detail 尺寸档里 ----------
+   同一个 TaskDetail，在看板里是叠在列上的抽屉（absolute / 左边框 / 自身底色），
+   在弹层里则是卡片的唯一内容：不再叠加、不再自带边框与底色，高度由卡片决定。 */
+.vibe-overlay-card--detail .vibe-root[data-vibe-task-detail-panel] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.vibe-overlay-card--detail .vibe-task-drawer {
+  position: static;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border-left: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 /* ---------- 任务卡（标题 / 优先级点 / 标签 / 项目短名 / 状态下拉） ---------- */
 .vibe-task-card {
   box-sizing: border-box;
