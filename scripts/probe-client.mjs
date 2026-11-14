@@ -1060,6 +1060,12 @@ console.log('11. 渲染主页（工作台单页：待办 + 运行中 + 全部项
     view.__internals.uiServices.openSession = (sessionId) => { opened.push(sessionId) }
     let nodes = flatten(await settle(harness, renderFn))
     let text = textOf(nodes)
+    // v0.57.3 / 标注 a-4：页根必须带 .vibe-root —— 13px 正文档与滚动层都来自它。
+    // 漏了这一层，行标题这种「靠继承」的文字就去继承宿主字号，看着比稿子大一号。
+    const wbRoot = nodes.find((node) => node.props !== undefined && node.props['data-vibe-workbench'] !== undefined)
+    assert.ok(wbRoot !== undefined, '工作台页根存在')
+    assert.ok(String(wbRoot.props.className).split(' ').includes('vibe-root'), '工作台页根带 .vibe-root（13px 正文档来源），实际：' + String(wbRoot.props.className))
+    assert.ok(nodes.some((node) => node.props !== undefined && typeof node.props.className === 'string' && node.props.className.includes('vibe-page') && node.props.className.includes('vibe-wb')), '页根里还有 .vibe-page.vibe-wb（页宽 1280 的挂点）')
     assert.equal(titleOf(nodes), '工作台', '主页标题应为「工作台」')
     assert.ok(text.includes('扫描目录：/tmp/vibe-projects'), '实际渲染：' + text)
     assert.ok(text.includes('1 个项目'))
@@ -5584,6 +5590,9 @@ console.log('29. 字号基线：稿子 vibe-studio-workbench 的四档字号（�
   // 稿子设计宽度 1280 只放宽工作台这一页，其他 .vibe-page（设置 / 任务 / 创建）仍是 960。
   assert.ok(internals.PROJECTS_STYLES.includes('.vibe-page.vibe-wb { max-width: 1280px; }'), '工作台页宽 1280px（其他页不动）')
   assert.ok(internals.BASE_STYLES.includes('font-size: 13px'), '正文档 13px 仍在（根块 / 按钮）')
+  const wbRow = ruleOf(internals.PROJECTS_STYLES, '.vibe-wb-row')
+  assert.ok(wbRow.includes('font-size: 13px'), '待办 / 项目行钉住 13px（行标题靠继承，a-4），实际：' + wbRow.trim())
+  assert.ok(wbRow.includes('line-height: 20px'), '待办 / 项目行行高 20px，实际：' + wbRow.trim())
   ok('字号基线：meta 11/16 · 小节标题 15 · 提示 11/16 · 工作台页宽 1280')
 }
 

@@ -490,19 +490,24 @@ function WorkbenchPanel(props) {
     )
   }
 
-  return h('div', { className: 'vibe-page vibe-wb', 'data-vibe-workbench': '' },
-    header,
-    metaLine,
-    noticeLine,
-    staleLine,
-    body,
-    editor === null ? null : h(WorkbenchTaskDialog, {
-      editor,
-      onChange: (patch) => setEditor({ ...editor, ...patch, error: '' }),
-      onClose: () => setEditor(null),
-      onSave: saveEditor,
-      onMoveReady: moveEditorReady,
-    }),
-    notice === '' ? null : h('div', { className: 'vibe-toast', role: 'status', 'data-vibe-wb-notice': '' }, notice),
+  // 页根必须是 `.vibe-root`（v0.57.3 / 标注 a-4）：它是 13px 正文档的来源，也是滚动层。
+  // 别的页（创建 / 纳管 / 项目工作台 / 设置 / 功能图 / 任务看板）都这么套；这一页漏了，
+  // 行标题这种「不写 font-size、靠继承」的文字就继承了宿主字号，看着比稿子大一号。
+  return h('div', { className: 'vibe-root', 'data-vibe-workbench': '' },
+    h('div', { className: 'vibe-page vibe-wb' },
+      header,
+      metaLine,
+      noticeLine,
+      staleLine,
+      body,
+      editor === null ? null : h(WorkbenchTaskDialog, {
+        editor,
+        onChange: (patch) => setEditor({ ...editor, ...patch, error: '' }),
+        onClose: () => setEditor(null),
+        onSave: saveEditor,
+        onMoveReady: moveEditorReady,
+      }),
+      notice === '' ? null : h('div', { className: 'vibe-toast', role: 'status', 'data-vibe-wb-notice': '' }, notice),
+    ),
   )
 }

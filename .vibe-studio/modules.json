@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 59,
-  "updatedAt": "2026-11-15T01:34:27+08:00",
+  "revision": 60,
+  "updatedAt": "2026-11-15T01:54:24+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -963,7 +963,7 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "工作台待办块只发 onOpenTasks 回调，不自己渲染看板；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960",
+      "guard": "工作台待办块只发 onOpenTasks 回调，不自己渲染看板；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3：漏了这一层，靠继承的行标题会拿到宿主字号）",
       "constraints": [
         "INV-2",
         "INV-4",
@@ -982,7 +982,7 @@
         "收起",
         "mcp"
       ],
-      "updatedIn": "0.57.2"
+      "updatedIn": "0.57.3"
     },
     {
       "id": "tasks-client-constants",

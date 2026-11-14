@@ -639,6 +639,10 @@ const PROJECTS_STYLES = `
   flex-wrap: wrap;
   gap: 8px;
   padding: 8px 12px;
+  /* 行内文字（尤其 .vibe-wb-row-title）不写 font-size，靠继承正文档 13/20。
+     页根带 .vibe-root 才有这个基数；这里再钉一遍，宿主换了外层字号也不会把行标题放大（a-4）。 */
+  font-size: 13px;
+  line-height: 20px;
 }
 .vibe-wb-row--button {
   width: 100%;
