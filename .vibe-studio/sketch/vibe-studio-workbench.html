@@ -107,7 +107,10 @@
     .row-actions { margin-left: auto; display: flex; gap: var(--space-1); }
 
     /* 会话行：整行是一个按钮（点击 = 跳到该会话），行内不再嵌套第二个可点元素 */
-    .row--session { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .row--session, .row--project { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    @media (hover: hover) { .row--project:hover { background: #ffffff0d; } }
+    .row--project:active { background: var(--surface-sunken); }
+    .row--project:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
     @media (hover: hover) { .row--session:hover { background: #ffffff0d; } }
     .row--session:active { background: var(--surface-sunken); }
     .row--session:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
@@ -154,7 +157,7 @@
       </div>
       <div class="actions" data-vs-id="actions">
         <button class="btn" type="button" data-vs-id="btn-refresh" data-vs-hint="重读待办与会话，不写盘">刷新</button>
-        <button class="btn btn--primary" type="button" data-vs-id="btn-new" data-vs-hint="弹层里创建新项目或纳管已有目录（原两个子页合并为一个）">＋ 新建项目</button>
+        <button class="btn btn--primary" type="button" data-vs-id="btn-new" data-vs-nav="vibe-studio-workbench--new" data-vs-hint="打开新建弹层：创建新项目或纳管已有目录（原两个子页合并为一个）">＋ 新建项目</button>
       </div>
     </header>
 
@@ -274,17 +277,23 @@
             <span class="count" data-vs-id="projects-count">2</span>
           </div>
           <ul class="rows" data-vs-id="project-rows">
-            <li class="row row--project" data-vs-id="project-1">
-              <span class="row-title">Vibe Studio（本插件仓库）</span>
-              <span class="badge badge--ok">就绪</span>
-              <code>dsh-plugin</code>
-              <span class="row-path">/home/me/projects/dsh-vibe-studio</span>
+            <li>
+              <button class="row row--project" type="button" data-vs-id="project-1"
+                      data-vs-nav="vibe-studio-workbench--project" data-vs-hint="打开项目详情弹层（状态 + 此项目待办）">
+                <span class="row-title">Vibe Studio（本插件仓库）</span>
+                <span class="badge badge--ok">就绪</span>
+                <code>dsh-plugin</code>
+                <span class="row-path">/home/me/projects/dsh-vibe-studio</span>
+              </button>
             </li>
-            <li class="row row--project" data-vs-id="project-2">
-              <span class="row-title">素材整理</span>
-              <span class="badge badge--warn">缺文件</span>
-              <code>obsidian-plugin</code>
-              <span class="row-path">/home/me/projects/obsidian-materials</span>
+            <li>
+              <button class="row row--project" type="button" data-vs-id="project-2"
+                      data-vs-nav="vibe-studio-workbench--project" data-vs-hint="打开项目详情弹层（状态 + 此项目待办）">
+                <span class="row-title">素材整理</span>
+                <span class="badge badge--warn">缺文件</span>
+                <code>obsidian-plugin</code>
+                <span class="row-path">/home/me/projects/obsidian-materials</span>
+              </button>
             </li>
           </ul>
         </section>
