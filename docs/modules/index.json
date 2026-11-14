@@ -1030,7 +1030,8 @@
         "派单态",
         "活动"
       ],
-      "dependsOn": []
+      "dependsOn": [],
+      "updatedIn": "0.58.1"
     },
     {
       "id": "tasks-board-state",
@@ -1136,7 +1137,7 @@
         "INV-5",
         "D22"
       ],
-      "updatedIn": "0.58.0",
+      "updatedIn": "0.58.1",
       "keywords": [
         "待办",
         "详情",

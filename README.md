@@ -4,13 +4,12 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.58.0**（**点主页待办 → 弹层里的任务详情**，复用看板右侧抽屉，`R-74` / [提案 0070](docs/changes/0070-home-todo-detail-overlay.md)）：
-> 主页待办行原先不可点，只有一列分组快动作；「查看」打开的是主页自带的简化编辑器（**只有标题 / 正文**），
-> 优先级 / 标签 / 项目 / 活动时间线 / 删除恢复 / 交给 DSH 都没入口——而这些字段在看板右侧抽屉里早就有了。
-> 现在**行标题区本身就是按钮**（`data-vibe-wb-open-task`）→ 打开 `--detail` 尺寸档的弹层，里面就是同一个
-> `TaskDetail` 组件（优先级 / 标签 / 项目 / 保存 / 删除恢复 / 交给 DSH / 会话 / 活动时间线），主页那份第二编辑器退役；
-> 行内快动作（转就绪 / 派单）保留且不会连带开弹层，「待复核」的「查看」按钮随行点击消失。
-> 数据面零变化：仍走既有 `/tasks/*` 路由与 `revision` 乐观并发。
+> **当前版本 v0.58.1**（**修 v0.58.0 的慢网首帧崩溃**：点待办后整块面板变空白）：v0.58.0 的详情弹层在「任务清单
+> 还没回来」的首帧只有待办投影给的四字段种子，`taskDraftOf` 里 `labels.join` 直接抛异常——宿主对每个 slot 条目套了
+> 错误边界，异常一抛就把**整个工作台面板**替换成空 div，只有刷新页面才回来（探针没抓到，是因为假 fetch 总在同一 tick
+> 就把清单喂了回来）。修法：种子先 `normalizeTask` 再交给 `useTasks`；`taskDraftOf` 改成防御式取值；草稿两步同步
+> （种子先画标题，详情回来且用户没动过再换成完整任务）。**`R-74` / [提案 0070](docs/changes/0070-home-todo-detail-overlay.md)**
+> 的形态不变：行标题区可点 → `--detail` 弹层里复用看板 `TaskDetail`，主页第二编辑器退役。
 > 承前：工作台 `.vibe-root` 字号（v0.57.3）· 画布聚焦（`R-73`）· 标注一键发送到会话（`R-72`）· 任务看板以弹层回归（`R-71`）。
 > **需要用户重启该 profile 的 GUI**（client 与产物变了）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
@@ -413,6 +412,12 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.58.1**（2026-11-15）：**修复 v0.58.0 的慢网首帧崩溃：点待办后整块工作台面板变空白**——用户反馈「点击任务整个工作台页面就会变成空白，只有刷新页面才能回来」。
+  ①根因（控制台实测）：`TypeError: Cannot read properties of undefined (reading 'join')` at `taskDraftOf` → `slot entry crashed in 'main'`。详情弹层的首帧拿不到完整任务，`openTask` 会把**待办投影给的四字段种子**（`id / revision / statusGroup / title`，**没有 `labels`**）原样塞进 `detail.task`；草稿初始化对它调用 `taskDraftOf`，里面是 `task.labels.join(', ')` → 抛异常。宿主 `SlotErrorBoundary` 捕获后只渲染 `<div data-slot-error="main">`，所以面板一片空白、刷新才恢复。
+  ②为什么探针没拦住：假 fetch 在同一 tick 就返回清单，`useTasks` 的 `tasks` 总是先于草稿初始化到位，永远走不到「只有种子」那一帧；实机网络几十到几百毫秒，必现。
+  ③修法（双保险）：`tasks/model/task.js` 的 `taskDraftOf` 改防御式取值（`asRecord` + `taskStringListOf(labels)` + `projectPath` 空值判断）；`task-detail-panel.js` 先把种子 `normalizeTask` 再交给 `openTask`（`detail.task` 永远是完整形状），并把草稿同步拆两步——种子先画标题，详情回来（`loading=false`）且用户没动过字段时换成完整任务的值（否则慢网下会看到空的标签 / 优先级）。
+  ④探针新增两条回归：`taskDraftOf({ id, title })` 不抛且 `labels=''`；「11.6」里加慢网首帧用例（清单 5ms / 详情 20ms 才回，逐帧 render + runEffects 断言不抛、种子先把详情画出来、详情回来再换值）。
+  ⑤另：用真 React 18 + jsdom、以及 Chromium 真渲染 + 真实样式复现并验证了修复（弹层 640 宽、字段齐全、无异常）。**需要重启该 profile 的 GUI**（client 与产物变了）。
 - **v0.58.0**（2026-11-15）：**点主页待办 → 弹层里的任务详情（`R-74` / [提案 0070](docs/changes/0070-home-todo-detail-overlay.md)，路径 A）**——用户「为主页的待办实现添加一个点击动作，点击待办时弹出该待办的详细编辑面板。用弹层实现，复用待办面板的右侧详情面板」。
   ①根因：主页待办行不可点，只有一列分组快动作；「查看」进的是主页自带的 `WorkbenchTaskDialog`（仅标题 / 正文 / 转就绪 / 保存），而完整详情 `TaskDetail`（173 行）只被看板以右侧抽屉用着——同一份任务库三处呈现、字段能力差一大截。
   ②client：新增 `tasks/constants.js` 的 `OVERLAY_TASK = 'task-detail'` 与弹层宿主 `tasks/view/task-detail-panel.js`（`useTasks` + 挂载即 `openTask` 读单条 + `taskDraftOf` 初始化草稿，只在首次拿到该任务时同步，轮询不覆盖输入），渲染现成的 `TaskDetail`；`app.js` 加 `openTaskDetail(todo)` 与 `OVERLAY_TASK` 分派（`OverlayDialog size: 'detail'`），关闭时重拉主页，看板与详情两个弹层都让主页轮询让路；`TaskDetail` 只多一个可选 `role`（弹层里退成 `form` 地标，不嵌套两层 dialog）。
@@ -463,9 +468,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ②加载中保留上一版：新增纯函数 `uiPageHtmlOf`（只看有没有 `page`，不看 `status`），`item.page` 在加载窗继续渲染与判定；页面为 `null`（读失败）不判悬空 / 页面问题。预览不再白闪，刷新不再瞬间「全部标注悬空 + 页面文件是空的」。
   ③探针 +1 节（四条状态 / 提示在面板内且只出现一次 / 球与分段警告态 / 加载中不误报 / 样式同源）；`vibe-ui-notices` 进了「视图类名必须有样式规则」的覆盖面。
   **实机验证**：造一条悬空标注，提示出现在面板里而预览一像素不动；点「重新载入」不白闪、不弹横幅。**需要重启该 profile 的 GUI**。
-
-- **v0.52.0**（2026-11-14）：**`project-ui` 补上评审程序与事故坑库（`R-68` / [提案 0063](docs/changes/0063-ui-review-and-pitfalls.md)）**——视觉基线只管「静态一帧」，而画布**不执行脚本**：通知插入导致按钮弹跳、选中态加粗挤动邻居这类**行为与时序**问题，画布结构上看不见，只能靠反馈。
-  ①`references/review.md`：三步评审——**行为与状态**（0 / 1 / 100 / 10000 条数据、慢网与失败、重复提交、文案长 3 倍；判据「任何瞬时信息都不得改变既有元素的几何位置」）→ **静态视觉**（对照 `design.md` 十条硬指标，不复制清单）→ **可及与降级**（键盘 / 减少动效 / 200% 缩放）；附分级报告格式与反模式。
-  ②`references/pitfalls.md`：**只收真的复发过的坑**，每条带 `症状 / 触发 / 根因 / 修法 / 自检 / 出处 / 状态`。首批两条：**P-1 瞬时提示不得进文档流**（用户 2026-11-14 反馈：提示插进交互容器导致按钮上下弹跳 → 浮层 + `role="status"` + 固定入射位）、**P-2 选中态不要用几何变化**（`font-weight` / `padding` / `scale` 改布局 → 用背景色 / 内阴影）。
-  ③防膨胀：同一坑**第 2 次**反馈即晋升为 `design.md` 硬指标（条目转 `promoted`），未晋升条目约 20 条先合并再收；录入前先查重，由插件侧录入、项目内 AI 只提议。
-  ④主文件 86 → 89 行仍守 `P2`；host 探针新增断言（两份 references 随包分发并被指路 / 坑条目 schema 齐全 / 晋升规则在位）。无运行代码改动，**实机需重启该 profile 的 GUI**。

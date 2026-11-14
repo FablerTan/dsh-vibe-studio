@@ -38,7 +38,7 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
-| R-74 | 点主页待办 → 弹层里的单条任务详情（复用看板右侧抽屉） | ✅ v0.58.0 · [0070](changes/0070-home-todo-detail-overlay.md) |
+| R-74 | 点主页待办 → 弹层里的单条任务详情（复用看板右侧抽屉） | ✅ v0.58.0（v0.58.1 修慢网首帧崩溃）· [0070](changes/0070-home-todo-detail-overlay.md) |
 | R-73 | 画布聚焦：选中父元素后预览只渲染它（镜头裁切 + 自适应缩放） | ✅ v0.57.1 · [0069](changes/0069-canvas-focus-mode.md) |
 | R-72 | UI/UX 标注一键发送到当前会话（页面位置 + 标注摘要 + 让 AI 按标注改页面） | ✅ v0.56.0 · [0068](changes/0068-annotation-send-to-session.md) |
 | R-71 | 原本的任务管理以弹层回归（五列看板 + 拖拽 + 筛选 + 详情抽屉 + 派单条） | ✅ v0.55.0 · [0067](changes/0067-task-board-dialog.md) |

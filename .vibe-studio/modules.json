@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 61,
-  "updatedAt": "2026-11-15T02:02:33+08:00",
+  "revision": 62,
+  "updatedAt": "2026-11-15T02:34:42+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1037,7 +1037,8 @@
         "优先级",
         "派单态",
         "活动"
-      ]
+      ],
+      "updatedIn": "0.58.1"
     },
     {
       "id": "tasks-board-state",
@@ -1152,7 +1153,7 @@
         "抽屉",
         "编辑"
       ],
-      "updatedIn": "0.58.0"
+      "updatedIn": "0.58.1"
     },
     {
       "id": "tasks-board-column",
