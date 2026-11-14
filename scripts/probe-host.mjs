@@ -721,6 +721,28 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   }
   ok('计划模式三阶段：主文件 ≤ 100 行并指路两个 references，细则文件随技能分发（R-65）')
 
+  // 0062 / R-66：project-ui 视觉基线——主文件守 P2、design.md 随包分发、角色表不给色值、硬指标在包里。
+  const uiSkillDir = new URL('../src/assets/skills/project-ui/', import.meta.url)
+  const uiSkillText = await readFile(new URL('SKILL.md', uiSkillDir), 'utf8')
+  const uiSkillLines = uiSkillText.trimEnd().split('\n').length
+  assert.ok(uiSkillLines <= 100, `project-ui/SKILL.md 应 ≤ 100 行（实际 ${uiSkillLines}）`)
+  assert.ok(uiSkillText.includes('references/design.md'), 'project-ui 主文件应指路 references/design.md')
+  const uiFormatText = await readFile(new URL('references/format.md', uiSkillDir), 'utf8')
+  assert.ok(uiFormatText.includes('design.md'), 'format.md 应指路 design.md（结构 vs 视觉的分工）')
+  assert.equal(
+    existsSync(new URL('references/design.md', uiSkillDir)),
+    true,
+    '视觉基线 references/design.md 应随技能分发',
+  )
+  const uiDesignText = await readFile(new URL('references/design.md', uiSkillDir), 'utf8')
+  const roleSection = uiDesignText.slice(uiDesignText.indexOf('## 2.'), uiDesignText.indexOf('## 3.'))
+  assert.ok(roleSection.length > 0, 'design.md 应含角色表小节（## 2.）')
+  assert.equal(/#[0-9a-fA-F]{3,6}\b/.test(roleSection), false, '角色表只给名字、不该写死色值')
+  for (const rule of ['一页一个主操作', 'prefers-reduced-motion', 'focus-visible', '--space-1']) {
+    assert.ok(uiDesignText.includes(rule), `design.md 硬指标缺：${rule}`)
+  }
+  ok('project-ui 视觉基线：主文件 ≤ 100 行并指路 design.md，角色表无色值、硬指标随包分发（R-66）')
+
   ok('技能目录含开发循环四件套：frontmatter 齐全，仅挂 dsh-plugin，正文已去掉本项目特指内容')
 
   const devPlan = await call(run, {

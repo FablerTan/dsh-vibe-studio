@@ -3,6 +3,9 @@
 > 事实源：插件 `sketches` 能力的实现（`src/host/capabilities/sketches/model/sketch.js`、
 > `src/client/capabilities/sketches/model/ui-html.js`）。本文只是把它讲给项目内 AI 的**投影**；
 > 两者冲突时以插件实现为准，不要在这里另造字段或校验规则。
+>
+> **只管结构**：字号 / 间距 / 颜色角色 / 状态 / 可及性等「样子」问题看 [design.md](design.md)——
+> 那边与本文冲突时，以本文与插件实现为准。
 
 ## 1. 存储
 

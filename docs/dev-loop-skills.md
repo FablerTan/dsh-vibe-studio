@@ -270,6 +270,7 @@
 | 4 | 易变计数禁令扩容（原盲区：`docs/roadmap.md` / `docs/roadmap-archive.md` / `docs/changes/README.md`） | ✅ v0.40.0 |
 | 5 | **版本历史 / 决策表外移成只追加档案**（`docs/changelog.md` / `docs/decisions.md`）；体量预算只锁活文档 | ✅ v0.41.0（[提案 0052](changes/0052-archive-split.md)） |
 | 5 | `constraints` 的 `Dn` 改从 `decisions.md` 解析（`INV-n` 仍在 mainline），缺该文件时向后兼容 | ✅ v0.41.0 |
+| 4 | **技能主文件守 P2**（`project-ui/SKILL.md` ≤ 100 行 + `references/design.md` 被主文件与 `format.md` 两处指路、角色表不许写死色值；host 探针断言，无运行代码改动） | ✅ v0.51.0（[提案 0062](changes/0062-project-ui-design-baseline.md)） |
 
 ## 9. B 阶段（R-29，[提案 0028](../docs/changes/0028-project-module-graph.md) **done** / v0.23.0–0.23.1）：项目内台账 + 工作台渲染
 
