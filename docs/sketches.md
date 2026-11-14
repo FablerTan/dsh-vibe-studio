@@ -162,7 +162,7 @@
 ## 6. 与 AI 协作（`project-ui` 技能）
 
 契约在插件里，但写页面的 AI 运行在被管理项目里，看不见本文件。所以内容资产技能
-[`project-ui`](../src/assets/skills/project-ui/SKILL.md)（`SKILL.md` 讲页面规范与协作 + `references/format.md` 讲完整契约 + `references/design.md` 讲视觉基线：八原则 / 角色表 / 硬指标 / 五态）
+[`project-ui`](../src/assets/skills/project-ui/SKILL.md)（`SKILL.md` 讲页面规范与协作；references 四份：`format.md` 结构与契约 / `design.md` 视觉基线 / `review.md` 评审顺序（行为 → 视觉 → 可及）/ `pitfalls.md` 复发过的坑）
 随项目分发、由插件直发；正文在 [`src/assets/skills/project-ui/`](../src/assets/skills/project-ui/SKILL.md)。
 
 固定回路：

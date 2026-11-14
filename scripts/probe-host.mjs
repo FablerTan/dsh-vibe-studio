@@ -743,6 +743,29 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   }
   ok('project-ui 视觉基线：主文件 ≤ 100 行并指路 design.md，角色表无色值、硬指标随包分发（R-66）')
 
+  // 0063 / R-68：评审程序与坑库并入 project-ui；坑条目必须带齐 schema 字段，主文件守 P2。
+  for (const rel of ['review.md', 'pitfalls.md']) {
+    assert.equal(
+      existsSync(new URL(`references/${rel}`, uiSkillDir)),
+      true,
+      `project-ui 的 references/${rel} 应随技能分发`,
+    )
+    assert.ok(uiSkillText.includes(`references/${rel}`), `主文件应指路 references/${rel}`)
+  }
+  const uiReviewText = await readFile(new URL('references/review.md', uiSkillDir), 'utf8')
+  assert.ok(/画布.*不执行脚本|不执行脚本/.test(uiReviewText), 'review.md 应说明画布评审不了行为与时序')
+  assert.ok(uiReviewText.includes('几何位置'), 'review.md 应给出「瞬时信息不改几何位置」的判据')
+  const uiPitfallsText = await readFile(new URL('references/pitfalls.md', uiSkillDir), 'utf8')
+  const pitfallEntries = uiPitfallsText.split(/^### P-/m).slice(1)
+  assert.ok(pitfallEntries.length >= 2, `坑库应至少含两条已发生的条目（实际 ${pitfallEntries.length}）`)
+  for (const entry of pitfallEntries) {
+    for (const field of ['症状', '触发', '根因', '修法', '自检', '出处', '状态']) {
+      assert.ok(entry.includes(`**${field}**`), `坑条目缺字段 ${field}`)
+    }
+  }
+  assert.ok(uiPitfallsText.includes('第 2 次'), '坑库应写明「第 2 次反馈即晋升」的规则')
+  ok(`project-ui 评审与坑库：review.md 补行为与状态追问，pitfalls.md 含 ${pitfallEntries.length} 条带齐 schema 的条目（R-68）`)
+
   ok('技能目录含开发循环四件套：frontmatter 齐全，仅挂 dsh-plugin，正文已去掉本项目特指内容')
 
   const devPlan = await call(run, {

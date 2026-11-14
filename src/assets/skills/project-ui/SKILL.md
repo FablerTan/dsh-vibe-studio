@@ -77,10 +77,13 @@ whenToUse: 用户说「画个界面 / 新建一页 / 照这个截图做一版 HT
 `card` 卡片 · `list` 列表 · `table` 表格 · `form` 表单 · `nav` 导航 · `toolbar` 工具条 · `empty` 空态 · `modal` 弹层。
 组件只是占位语义：落到真实页面按项目自己的样式写。
 
-## 7. 写完自检与契约
+## 7. 写完自检（结构 → 视觉 → 行为）
 
 1. 结构：`<!doctype html>` / `<title>` / 内联 `<style>` 齐；无 `<script>` / 外链 / `<base>` / `<iframe>`；`data-vs-id` 全页唯一。
 2. 视觉：逐条过 `references/design.md` §6（四档字号 / space 档位 / 五态 / 焦点 / 动效降级 / 窄屏不横滚）。
-3. 旁注：仍 `open` 的要么已完成、要么原样保留（悬空条目单独告诉用户）。
-4. 页面结构 / 旁注字段 / 悬空与冲突 / 画布问题码：[references/format.md](references/format.md)；
-   八原则 / 角色表 / 硬指标 / 反模式：[references/design.md](references/design.md)。
+3. **行为与状态**（画布只渲染静态一帧，这一半只能在纸面推演）：照 `references/review.md` §1 答四问——0 / 1 / 100 / 10000 条数据、
+   慢网与失败、重复提交、文案长 3 倍。**判据：任何瞬时提示都不得改变既有元素的几何位置**。
+4. 坑库：写之前扫一眼 `references/pitfalls.md`（复发过的坑，如 P-1 瞬时提示进文档流、P-2 选中态用加粗）。
+   撞上新坑 → **告诉用户「这个值得进坑库」**，由插件侧录入；你只提议，不自己写。
+5. 旁注：仍 `open` 的要么已完成、要么原样保留（悬空条目单独告诉用户）。
+6. 细则四份：结构 `references/format.md` · 样子 `references/design.md` · 怎么查 `references/review.md` · 坑 `references/pitfalls.md`。
