@@ -1,7 +1,9 @@
 # 界面页面（ui-html/v1 + ui-html-annotations/v1）
 
-> 需求：`R-59`（HTML 真源 + 元素树标注）+ `R-60`（搬进右栏 tab，v0.45.0）+ `R-62`（摆放跟随页面比例，v0.47.0）· 提案：[0055](changes/0055-html-ui-canvas.md) /
-> [0056](changes/0056-rightbar-ui-canvas.md) / [0058](changes/0058-canvas-adaptive-layout.md) · 约束：[mainline.md](mainline.md)（INV-5 收窄例外）·
+> 需求：`R-59`（HTML 真源 + 元素树标注）+ `R-60`（搬进右栏 tab，v0.45.0）+ `R-62`（摆放跟随页面比例，v0.47.0）+
+> `R-73`（画布聚焦，v0.57.0）· 提案：[0055](changes/0055-html-ui-canvas.md) /
+> [0056](changes/0056-rightbar-ui-canvas.md) / [0058](changes/0058-canvas-adaptive-layout.md) /
+> [0069](changes/0069-canvas-focus-mode.md) · 约束：[mainline.md](mainline.md)（INV-5 收窄例外）·
 > 决策：[decisions.md](decisions.md) D46（数据形态）/ D47（座位：宿主右栏 tab，不占左栏）
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
 > 技能：`project-ui`（`src/assets/skills/project-ui/`；v0.49.0 起由插件按会话 cwd 直发，不再有本仓副本）
@@ -134,11 +136,22 @@
 「自适应 / 1280 / 1440」按档位宽度布局 iframe（页面因此走桌面断点）再等比缩放，「整页」把实测整页高度缩进预览框（一眼看全，不滚动）。
 默认「自适应 + 整页关」= v0.45.1 的行为（比例为 1 时不加 `transform`，文字不发虚）。缩放只改渲染比例：选中 / 高亮 / 占位 / 保存语义都不变。
 
+**聚焦（v0.57.0 / `R-73` / [提案 0069](changes/0069-canvas-focus-mode.md)）**：选中一块元素后点选中卡的「聚焦」，
+或**双击元素树的一行**，预览舱就只渲染这一块——iframe 仍按页面**固有宽**渲染整页，舞台变成「元素外框 + 12px 留白」的
+裁剪窗口（iframe 在窗口里平移到目标位置再缩放），所以看到的还是真实页面里那一块，只是别的挪出了可见区。
+顶部聚焦条常驻 `← 整页 · #id <tag> · 尺寸 · 铺满 / 1:1`；`Esc`（抽屉开着时先收抽屉）或「← 整页」回整页。
+「铺满」按预览舱缩放（放大上限 2×、下限 0.2×），「1:1」看真实像素。聚焦**只改渲染范围**：不放宽 / 收紧任何标注语义，
+页面 HTML 与旁注都不写；不记忆（切页 / 重开 GUI 即回整页）。元素树仍显示全量，范围外的行淡化。
+页面里的 `position: fixed` / sticky 层会随页面一起进裁剪区——已知取舍。
+
 只想看某页原始渲染时，也可以直接用浏览器打开 `.vibe-studio/sketch/<kebab>.html`（单文件、不执行脚本，适合用 devtools / 设备模拟看）。
 
 | 手势 | 落库的意图 | 明确不做 |
 |---|---|---|
 | 元素树点一行 / 页面里点元素 | 选中该 `data-vs-id`（B 态同时从底部拉起抽屉） | 不改页面 |
+| 选中卡「聚焦」/ 双击元素树一行 | 预览只渲染该元素并按外框缩放（`data-vibe-ui-focus`） | 不改页面、不写盘、不记忆 |
+| 聚焦条「← 整页」/ `Esc` | 退出聚焦回整页（`Esc` 在抽屉开着时先收抽屉） | 不改摆放 / 不改档位状态 |
+| 聚焦期间选中范围外的元素 / 切页 / 重新载入 | 自动退出聚焦（静默；页面里元素消失时才给 toast） | 不写文件 |
 | 检查器写提示词 | `kind: prompt` 一条（同元素唯一；清空 = 删条） | 不写 HTML |
 | 组件库拖到树行 / 页面元素上 | `kind: insert`（父元素 + 序号 + 组件 id） | 不伪造 HTML、不写页面 |
 | 组件库点一下 | 插入到当前选中元素末尾（无选中 = body） | 不改页面 |

@@ -18,14 +18,24 @@ function uiPromptBriefOf(prompt) {
 }
 
 /**
- * 选中元素（信息 + 提示词输入）。
- * @param {{ ui: Record<string, any> }} props
+ * 选中元素（信息 + 提示词输入 + 聚焦开关）。
+ *
+ * v0.57.0（R-73 / 提案 0069）：卡片底部多一颗「聚焦 / 退出聚焦」——与提示词同屏，
+ * 选中后不用离开这一块去别处找入口。不可聚焦的情形（没选中 / 选中 body / 元素不在树里）
+ * 按钮置灰并给原因，**不隐藏**：入口忽隐忽现比置灰更难预期。
+ *
+ * @param {{ ui: Record<string, any>, focus?: string, onFocus?: Function, onExitFocus?: Function }} props
  */
 function UiSelectionEditor(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
   const ui = uiIsObject(source.ui) ? source.ui : null
   if (ui === null) return null
   const selection = uiAsString(ui.selection)
+  const focus = uiAsString(source.focus)
+  const onFocus = typeof source.onFocus === 'function' ? source.onFocus : uiNoop
+  const onExitFocus = typeof source.onExitFocus === 'function' ? source.onExitFocus : uiNoop
+  const focused = focus !== '' && focus === selection
+  const cannotFocus = selection === '' || selection === 'body' || ui.selectedRow === null || ui.selectedRow === undefined
   const row = ui.selectedRow
   return h('div', { className: 'vibe-ui-section', 'data-vibe-ui-selection': '' },
     h('p', { className: 'vibe-ui-section-title' }, '选中元素'),
@@ -50,6 +60,20 @@ function UiSelectionEditor(props) {
             }
           },
         }),
+        h('div', { className: 'vibe-ui-focus-actions', 'data-vibe-ui-focus-actions': '' },
+          h('button', {
+            type: 'button',
+            className: 'vibe-ui-mini vibe-ui-focus-btn',
+            'data-vibe-ui-focus-enter': focused ? undefined : '',
+            'data-vibe-ui-focus-exit': focused ? '' : undefined,
+            'data-state': focused ? 'on' : 'off',
+            disabled: cannotFocus,
+            title: cannotFocus
+              ? (selection === 'body' ? UI_TEXT.focus.body : UI_TEXT.focus.noId)
+              : (focused ? UI_TEXT.focus.backTitle : UI_TEXT.focus.enterTitle),
+            onClick: () => (focused ? onExitFocus() : onFocus(selection)),
+          }, (focused ? '⤡ ' + UI_TEXT.focus.exit : '⤢ ' + UI_TEXT.focus.enter)),
+        ),
         h('p', { className: 'vibe-ui-hint' }, '空着 = 删除这条提示词；保存后写在 .annotations.json，页面 HTML 不变。'),
       ),
   )

@@ -409,3 +409,45 @@ function uiInsertPositionOf(rows, parentVsId, index) {
   const value = Number.isInteger(index) && index >= 0 ? Math.min(index, max) : max
   return { parent, index: value }
 }
+
+/**
+ * 聚焦范围（提案 0069 / R-73）：目标元素自身 + 全部后代的 `data-vs-id`。
+ *
+ * 判定优先用**活的 DOM 引用**（`row.element` + `contains`）：页面里的无 id 中间容器会让
+ * `parentVsId` 链断掉（子元素的 parentVsId 变成 `''`），纯链式过滤会把仍在范围内的行误判成「范围外」。
+ * 没有 DOM（探针里的纯对象）才退回链式过滤。
+ *
+ * @param {Array<Record<string, any>>} rows `uiBuildPageTree` 的行
+ * @param {string} vsId 聚焦元素的 data-vs-id（`body` 也可，调用方负责不许聚焦 body）
+ * @returns {string[]} 范围内的 id（不含空 id 的行）
+ */
+function uiSubtreeIdsOf(rows, vsId) {
+  const list = Array.isArray(rows) ? rows : []
+  const target = uiAsString(vsId)
+  if (target === '') return []
+  const root = uiRowOfVsId(list, target)
+  if (root === null) return []
+  const rootElement = root.element
+  const canContain = rootElement !== null && rootElement !== undefined && typeof rootElement.contains === 'function'
+  const out = [target]
+  if (canContain) {
+    for (const row of list) {
+      if (row.vsId === '' || row === root) continue
+      const element = row.element
+      if (element !== null && element !== undefined && rootElement.contains(element)) out.push(row.vsId)
+    }
+    return out
+  }
+  // 没有 DOM 引用（探针 / 极端降级）：按 parentVsId 链往下走（范围里始终包含目标自己）。
+  const queue = [target]
+  while (queue.length > 0) {
+    const current = queue.shift()
+    for (const row of list) {
+      if (row.parentVsId !== current) continue
+      if (row.vsId === '') continue
+      out.push(row.vsId)
+      queue.push(row.vsId)
+    }
+  }
+  return out
+}

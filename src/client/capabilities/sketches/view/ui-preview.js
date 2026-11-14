@@ -14,6 +14,10 @@
  * iframe 按**档位宽度**布局（'fit' = 跟舱同宽 / 1280 / 1440），再整体 `transform: scale()` 缩进预览舱；
  * 「整页」档额外把实测页面高度也缩进来（一眼看全）。换算是纯函数 `uiPreviewLayoutOf`（use-ui-canvas.js），
  * 本文件只负责量尺寸、画舞台、接控件；缩放不改任何标注数据。
+ *
+ * v0.57.0（`R-73` / 提案 0069）起多一个**聚焦**维度：`focus` 非空时 iframe 按页面固有宽渲染整页，
+ * 舞台变成「元素外框 + padding」的裁剪窗口（`uiFocusStageOf` 换算），iframe 在窗口里平移到目标位置——
+ * 只看选中那一块，DOM 一行不改（所以页面里的样式、断点、层级都是真的）。
  */
 
 /** 注入 iframe 的检查器样式（只影响预览，不影响真源）。 */
@@ -86,6 +90,43 @@ function uiMeasureBox(node) {
   } catch {
     return { width: 0, height: 0 }
   }
+}
+
+/**
+ * 量一个元素在**页面坐标**里的外框（聚焦裁剪用；量不到 / 尺寸为 0 返回 null）。
+ * 坐标取 `getBoundingClientRect()`：调用方负责先把 iframe 内部滚动归零，否则 rect 会带滚动偏移。
+ * @param {any} node
+ * @returns {{ left: number, top: number, width: number, height: number, tag: string } | null}
+ */
+function uiMeasureRect(node) {
+  if (node === null || node === undefined || typeof node.getBoundingClientRect !== 'function') return null
+  try {
+    const rect = node.getBoundingClientRect()
+    const width = Math.round(Number(rect.width) || 0)
+    const height = Math.round(Number(rect.height) || 0)
+    if (!(width > 0) || !(height > 0)) return null
+    return {
+      left: Math.round(Number(rect.left) || 0),
+      top: Math.round(Number(rect.top) || 0),
+      width,
+      height,
+      tag: String(node.tagName ?? '').toLowerCase(),
+    }
+  } catch {
+    return null
+  }
+}
+
+/** 两次量到的聚焦外框是否等价（省掉无意义的重渲染 / 重排）。 */
+function uiSameFocusRect(previous, next) {
+  if (previous === null || previous === undefined || next === null || next === undefined) {
+    return previous === next
+  }
+  return previous.left === next.left
+    && previous.top === next.top
+    && previous.width === next.width
+    && previous.height === next.height
+    && previous.tag === next.tag
 }
 
 /** 量预览文档的整页高度（整页档用；量不到返回 0 → 退回滚动模式）。 */
@@ -191,12 +232,61 @@ function UiZoomToolbar(props) {
 }
 
 /**
+ * 聚焦条（提案 0069 / R-73）：浮在预览舱顶部，常驻说明「现在只看这一个元素」，并给出出口。
+ *
+ * 三件事必须一直可见（否则用户会以为页面只剩这一块）：退出（`← 整页` / `Esc`）、
+ * 目标（`#id <tag>` + 实际尺寸）、比例档（`铺满` / `1:1` —— 叫「铺满」而不是「自适应」，
+ * 免得与横状 C 态档位控件的「自适应」混）。
+ *
+ * @param {{ focus?: string, tag?: string, width?: number, height?: number,
+ *   mode?: 'fit'|'actual', onExit?: Function, onZoom?: Function }} props
+ */
+function UiFocusBar(props) {
+  const source = props !== null && typeof props === 'object' ? props : {}
+  const focus = uiAsString(source.focus)
+  const tag = uiAsString(source.tag)
+  const width = Math.round(Number(source.width) || 0)
+  const height = Math.round(Number(source.height) || 0)
+  const mode = source.mode === 'actual' ? 'actual' : 'fit'
+  const onExit = typeof source.onExit === 'function' ? source.onExit : uiNoop
+  const onZoom = typeof source.onZoom === 'function' ? source.onZoom : uiNoop
+  return h('div', { className: 'vibe-ui-focus-bar', 'data-vibe-ui-focus-bar': '' },
+    h('button', {
+      type: 'button',
+      className: 'vibe-ui-focus-back',
+      'data-vibe-ui-focus-exit': '',
+      title: UI_TEXT.focus.backTitle,
+      onClick: () => onExit(),
+    }, '← ' + UI_TEXT.focus.back),
+    h('code', { className: 'vibe-ui-focus-id', 'data-vibe-ui-focus-target': focus, title: UI_TEXT.focus.targetTitle }, '#' + focus),
+    tag === '' ? null : h('span', { className: 'vibe-ui-focus-tag' }, '<' + tag + '>'),
+    width > 0 && height > 0
+      ? h('span', { className: 'vibe-ui-focus-size', 'data-vibe-ui-focus-size': '' }, String(width) + '×' + String(height))
+      : null,
+    h('div', { className: 'vibe-ui-focus-ratio' },
+      [{ id: 'fit', label: UI_TEXT.focus.fit, title: UI_TEXT.focus.fitTitle },
+        { id: 'actual', label: UI_TEXT.focus.actual, title: UI_TEXT.focus.actualTitle }].map((option) => h('button', {
+        key: 'focus-zoom-' + option.id,
+        type: 'button',
+        className: 'vibe-ui-focus-ratio-btn',
+        'data-vibe-ui-focus-zoom': option.id,
+        'data-active': mode === option.id ? 'true' : 'false',
+        title: option.title,
+        onClick: () => onZoom(option.id),
+      }, option.label)),
+    ),
+  )
+}
+
+/**
  * 只读预览框：加载后解析元素树回传、拦截点击做选中、接收组件库拖放；按比例档缩放整页。
  * @param {{
  *   html: string, selection: string, items: Array,
  *   zoom?: { width?: string|number, page?: boolean }, onZoom?: Function,
  *   layout?: 'stack' | 'side' | 'focus', onMeasure?: Function,
  *   onSelect?: Function, onTree?: Function, onInsert?: Function,
+ *   focus?: string, focusZoom?: 'fit' | 'actual',
+ *   onExitFocus?: Function, onFocusZoom?: Function, onFocusLost?: Function,
  * }} props
  *
  * `layout !== 'stack'`（竖状）时忽略档位：按页面固有宽渲染 + 整页缩进可用区域，比例控件也不画。
@@ -207,6 +297,9 @@ function UiPreview(props) {
   const selection = uiAsString(source.selection)
   const items = Array.isArray(source.items) ? source.items : []
   const zoom = uiZoomOf(source.zoom)
+  /** 聚焦的 data-vs-id（空 = 不聚焦）；聚焦比例档只认 'fit' / 'actual'。 */
+  const focus = uiAsString(source.focus)
+  const focusZoom = source.focusZoom === 'actual' ? 'actual' : 'fit'
   const wholeLayout = source.layout === 'side' || source.layout === 'focus'
   const frameRef = useRef(null)
   const probeRef = useRef(null)
@@ -215,12 +308,15 @@ function UiPreview(props) {
   const [pageHeight, setPageHeight] = useState(0)
   /** 固有尺寸（量测用 iframe 报上来）：{ width, height, renderWidth, renderHeight } | null */
   const [metrics, setMetrics] = useState(null)
-  const callbacksRef = useRef({ onSelect: uiNoop, onTree: uiNoop, onInsert: uiNoop, onMeasure: uiNoop })
+  /** 聚焦目标在页面坐标里的外框（可见帧里量；null = 还没量到 / 量不到）。 */
+  const [focusRect, setFocusRect] = useState(null)
+  const callbacksRef = useRef({ onSelect: uiNoop, onTree: uiNoop, onInsert: uiNoop, onMeasure: uiNoop, onFocusLost: uiNoop })
   callbacksRef.current = {
     onSelect: typeof source.onSelect === 'function' ? source.onSelect : uiNoop,
     onTree: typeof source.onTree === 'function' ? source.onTree : uiNoop,
     onInsert: typeof source.onInsert === 'function' ? source.onInsert : uiNoop,
     onMeasure: typeof source.onMeasure === 'function' ? source.onMeasure : uiNoop,
+    onFocusLost: typeof source.onFocusLost === 'function' ? source.onFocusLost : uiNoop,
   }
   const [ready, setReady] = useState(0)
   const [probeReady, setProbeReady] = useState(0)
@@ -377,18 +473,87 @@ function UiPreview(props) {
     if (height > 0) setPageHeight((current) => (Math.abs(current - height) >= 8 ? height : current))
   }, [ready, selection, ghostKey])
 
+  // 聚焦量测（提案 0069 / R-73）：在**可见帧**里量目标元素的外框，供裁剪窗口换算。
+  // 量测时机 = 载入完成 / 装饰变化（占位插入会改布局）/ 聚焦目标变化 / iframe 自身尺寸变化
+  // （ResizeObserver 盯 iframe：渲染宽度从「预览舱宽」切到「页面固有宽」时元素会重排）。
+  // 目标不在页面里 → 交给画布退出聚焦（页面被 AI 改过 / 整页重写）。
+  useEffect(() => {
+    if (focus === '') {
+      setFocusRect(null)
+      return undefined
+    }
+    const frame = frameRef.current
+    if (frame === null || frame === undefined) return undefined
+    let doc = null
+    try {
+      doc = frame.contentDocument
+    } catch {
+      doc = null
+    }
+    if (doc === null || doc === undefined || doc.body === null || doc.body === undefined) return undefined
+    const measure = () => {
+      try {
+        // iframe 内部滚动会让 rect 带上滚动偏移：量之前先归零（聚焦时代码把 iframe 摆成整页高，本就不该滚）。
+        doc.documentElement.scrollTop = 0
+        doc.body.scrollTop = 0
+      } catch {
+        /* 只读文档 / 老浏览器：量出来的坐标按当前滚动估，不阻断聚焦 */
+      }
+      const target = typeof doc.querySelector === 'function' ? doc.querySelector('[data-vs-id="' + focus + '"]') : null
+      const rect = uiMeasureRect(target)
+      if (rect === null) {
+        callbacksRef.current.onFocusLost()
+        return
+      }
+      setFocusRect((current) => (uiSameFocusRect(current, rect) ? current : rect))
+    }
+    measure()
+    let observer = null
+    if (typeof ResizeObserver === 'function') {
+      try {
+        observer = new ResizeObserver(measure)
+        observer.observe(frame)
+      } catch {
+        observer = null
+      }
+    }
+    return () => {
+      if (observer === null) return
+      try {
+        observer.disconnect()
+      } catch {
+        /* 清理失败不影响画布 */
+      }
+    }
+  }, [previewHtml, ready, focus, ghostKey, selection, pageHeight])
+
   const canFrame = typeof document !== 'undefined' && document !== null && typeof document.createElement === 'function'
   if (!canFrame) return h('div', { className: 'vibe-ui-no-preview', 'data-vibe-ui-no-preview': '' }, UI_TEXT.noPreview)
 
   // 竖状摆放：忽略档位，按固有宽渲染 + 整页缩进（页高取「固有宽下」的实测值，不用可见 iframe 的当前值）。
   const fitWidth = wholeLayout && metrics !== null ? metrics.renderWidth : 0
-  const layout = uiPreviewLayoutOf({
-    zoom,
-    boxWidth: box.width,
-    boxHeight: box.height,
-    pageHeight: wholeLayout && metrics !== null ? metrics.renderHeight : pageHeight,
-    fitWidth,
-  })
+  // 聚焦渲染宽度 = 页面**固有宽**（与竖状 A/B 同口径）：元素尺寸与整页时一致，不会因为右栏窄被 reflow。
+  const renderWidth = metrics !== null && metrics.width > 0 ? metrics.width : UI_LAYOUT.probeViewport
+  // 优先级写死：聚焦 > 整页 / 档位（聚焦期间档位与整页档都不参与，退出后原档位照旧）。
+  // 页高还没量到就不进聚焦（否则 iframe 高度为 0，画面是空的）：等下一轮测量再切，绝不猜。
+  const focusLayout = focus !== '' && focusRect !== null && pageHeight > 0
+    ? uiFocusStageOf({
+      focusBox: focusRect,
+      paneWidth: box.width,
+      paneHeight: box.height,
+      mode: focusZoom,
+    })
+    : null
+  const focusActive = focusLayout !== null && focusLayout.clipped === true
+  const layout = focusActive
+    ? focusLayout
+    : uiPreviewLayoutOf({
+      zoom,
+      boxWidth: box.width,
+      boxHeight: box.height,
+      pageHeight: wholeLayout && metrics !== null ? metrics.renderHeight : pageHeight,
+      fitWidth,
+    })
   const measured = layout.width > 0 && layout.height > 0
   const stageStyle = {
     width: measured ? layout.width + 'px' : '100%',
@@ -407,10 +572,23 @@ function UiPreview(props) {
     'data-vibe-ui-preview-layout': wholeLayout ? 'whole' : 'scroll',
     'data-zoom': String(zoom.width),
     'data-zoom-page': zoom.page === true ? 'true' : 'false',
+    'data-vibe-ui-focusing': focus !== '' ? 'true' : 'false',
     ref: boxRef,
   },
     // 竖状摆放时档位没有意义（恒为按固有宽整页缩），连控件都不画，免得压住页面内容。
-    wholeLayout ? null : h(UiZoomToolbar, { zoom, onZoom: source.onZoom }),
+    // 聚焦期间档位控件让位给聚焦条（退出聚焦后档位状态原样回来）。
+    wholeLayout || focus !== '' ? null : h(UiZoomToolbar, { zoom, onZoom: source.onZoom }),
+    focus === ''
+      ? null
+      : h(UiFocusBar, {
+        focus,
+        tag: focusRect === null ? '' : focusRect.tag,
+        width: focusRect === null ? 0 : focusRect.width,
+        height: focusRect === null ? 0 : focusRect.height,
+        mode: focusActive ? focusLayout.mode : focusZoom,
+        onExit: typeof source.onExitFocus === 'function' ? source.onExitFocus : uiNoop,
+        onZoom: typeof source.onFocusZoom === 'function' ? source.onFocusZoom : uiNoop,
+      }),
     // 量测帧：固定定位到视口外，不占布局、不进滚动区、不参与点选（只为量固有尺寸而存在）。
     h('iframe', {
       ref: probeRef,
@@ -431,6 +609,16 @@ function UiPreview(props) {
           title: '页面预览',
           sandbox: 'allow-same-origin',
           srcDoc: previewHtml,
+          // 聚焦：iframe 仍是同一份文档（不重载），只是按整页尺寸绝对定位到窗口里、由舞台裁切。
+          style: focusActive
+            ? {
+              position: 'absolute',
+              left: String(focusLayout.offsetX) + 'px',
+              top: String(focusLayout.offsetY) + 'px',
+              width: String(renderWidth) + 'px',
+              height: String(pageHeight) + 'px',
+            }
+            : undefined,
           onLoad: () => setReady((value) => value + 1),
         }),
       ),

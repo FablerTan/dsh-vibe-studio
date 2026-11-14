@@ -99,6 +99,27 @@ const UI_TEXT = {
   saveHint: '保存只写项目内 ' + UI_STORE_DIR + '/<id>.annotations.json（用户点保存才写；页面 HTML 永不写）。',
   missingId: '这个元素没有 data-vs-id，不能标注。让 AI 给它加一个（kebab-case，全页唯一）。',
   noPreview: '当前环境无法创建独立预览框：HTML 文本仍然可读，元素树来自页面源码。',
+  /**
+   * 聚焦（提案 0069 / R-73）。比例档叫「铺满 / 1:1」，**不叫「自适应」**：
+   * 横状 C 态的档位控件已有「自适应」，两处同名会分不清是哪一个。
+   */
+  focus: {
+    enter: '聚焦',
+    exit: '退出聚焦',
+    enterTitle: '只渲染这个元素，并按它的大小缩放（页面文件不变）',
+    back: '整页',
+    backTitle: '回到整页预览（Esc）',
+    fit: '铺满',
+    fitTitle: '按预览舱大小缩放这个元素（放大上限 2×）',
+    actual: '1:1',
+    actualTitle: '按真实像素显示这个元素（不缩放）',
+    targetTitle: '现在只看这一个元素：页面 HTML 与旁注都不变',
+    noId: '这个元素没有 data-vs-id，不能聚焦（也不能标注）：让 AI 给它加一个。',
+    body: 'body 不能聚焦：先在页面里选中一块再聚焦。',
+    autoExit: '已退出聚焦：选中的元素不在聚焦范围内。',
+    lost: '已退出聚焦：页面里找不到这个元素（页面可能被改了）。',
+    treeHint: '双击聚焦',
+  },
 }
 
 /**
@@ -121,6 +142,18 @@ const UI_LAYOUT = { probeViewport: 1280, ratio: 1.25, intrinsicWidth: 720, sideR
 
 /** 画布左右 padding 之和（`.vibe-ui-canvas` 是 8px）：「右栏内宽」判据要把它扣掉。 */
 const UI_CANVAS_PADDING_X = 16
+
+/**
+ * 聚焦（提案 0069 / R-73）：选中一个元素后只渲染它，并按元素外框缩放到预览舱。
+ *
+ * 纯换算在 `viewmodel/use-ui-canvas.js`（`uiFocusStageOf`），裁剪与量测在 `view/ui-preview.js`。
+ * 三个数字只在这里一份（View / 纯函数 / 探针同值引用）：
+ *
+ *  - `padding`：裁剪窗口在元素四周留的空白（阴影 / 圆角不切边）；
+ *  - `maxScale`：「铺满」档的放大上限（小按钮不会被放到满屏）；
+ *  - `minScale`：「铺满」档最多缩到多小（再小就不如看整页）。
+ */
+const UI_FOCUS = { padding: 12, maxScale: 2, minScale: 0.2 }
 
 /** 竖状 B 态的悬浮球（顺序即右下角从下往上；id 同时是抽屉分段 id）。 */
 const UI_BALL_LIST = [

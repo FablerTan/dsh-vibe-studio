@@ -739,6 +739,103 @@ const SKETCHES_STYLES = `
   cursor: default;
 }
 
+/* ---------- 聚焦（R-73 / 提案 0069） ---------- */
+/* 聚焦条：浮在预览舱顶部，常驻说明「只看这一个元素」+ 出口 + 比例档。
+   形制沿用档位控件那颗胶囊（同一块位置、同一套令牌），所以换态不跳。 */
+.vibe-ui-focus-bar {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 3px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 48%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #232324) 90%, transparent);
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-size: 10px;
+  line-height: 14px;
+}
+.vibe-ui-focus-back {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-business-primary, #4c8dff);
+  color: #fff;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.vibe-ui-focus-id {
+  overflow: hidden;
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  font: 10px ui-monospace, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-focus-tag {
+  color: var(--dsw-alias-label-caption, #81858c);
+  font: 9.5px ui-monospace, monospace;
+}
+.vibe-ui-focus-size { color: var(--dsw-alias-label-caption, #81858c); font-size: 9.5px; }
+.vibe-ui-focus-ratio {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  margin-left: auto;
+}
+.vibe-ui-focus-ratio-btn {
+  padding: 1px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font: inherit;
+  font-size: 9.5px;
+  line-height: 14px;
+  cursor: pointer;
+}
+.vibe-ui-focus-ratio-btn[data-active='true'] {
+  background: var(--dsw-alias-bg-layer-3, #333436);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+}
+@media (hover: hover) {
+  .vibe-ui-focus-ratio-btn:hover { color: var(--dsw-alias-label-primary, #f9fafb); }
+  .vibe-ui-focus-back:hover { filter: brightness(1.08); }
+}
+/* 树头的「双击聚焦」一句小字：入口没人猜得到就等于没有。 */
+.vibe-ui-focus-hint {
+  margin-left: auto;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 10px;
+}
+/* 聚焦期间：范围外的树行淡化（不折叠、不隐藏 —— 折了就是「树也变了」）。 */
+.vibe-ui-row[data-in-focus='false'] { opacity: 0.42; }
+.vibe-ui-focus-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.vibe-ui-focus-btn {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 55%, transparent);
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+}
+.vibe-ui-focus-btn[data-state='on'] {
+  background: var(--dsw-alias-state-business-primary, #4c8dff);
+  border-color: var(--dsw-alias-state-business-primary, #4c8dff);
+  color: #fff;
+}
+.vibe-ui-focus-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* ---------- 横幅 / 问题 / 差异 ---------- */
 .vibe-ui-banners { display: flex; flex-direction: column; gap: 6px; }
 /* 状态提示（R-69 / 提案 0065）：住在面板里（宽栏右列顶部 / 窄栏下半 / focus 抽屉），

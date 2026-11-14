@@ -118,6 +118,83 @@ function uiCanvasLayoutOf(input) {
 }
 
 /**
+ * 聚焦舞台换算（提案 0069 / R-73；纯函数，探针直接测）：
+ * 「选中元素的外框 + 预览舱尺寸」→「裁剪窗口尺寸 / 缩放比 / iframe 平移量」。
+ *
+ * 与 `uiPreviewLayoutOf` **刻意分开**：那个函数回答「整页 / 档宽怎么缩进预览舱」，
+ * 这个回答「只露元素那一块」——掺在一起会让既有横状 / 竖状分支的边界条件互相纠缠。
+ * 复用的是**舞台 DOM 与 transform 机制**（`.vibe-ui-zoom-center` / `.vibe-ui-zoom-stage`），不是函数。
+ *
+ * @param {{
+ *   focusBox?: { left?: number, top?: number, width?: number, height?: number } | null,
+ *   paneWidth?: number, paneHeight?: number,
+ *   mode?: 'fit' | 'actual', padding?: number, maxScale?: number, minScale?: number,
+ * }} input
+ * @returns {{
+ *   clipped: boolean, mode: 'fit' | 'actual', scale: number,
+ *   width: number, height: number, scaledWidth: number, scaledHeight: number,
+ *   offsetX: number, offsetY: number, scaled: boolean,
+ * }}
+ *   `width` / `height` = 裁剪窗口（元素外框 + 两侧 padding）的**未缩放**尺寸；
+ *   `offsetX` / `offsetY` = iframe 在窗口坐标系里的位置（`padding - 元素左上角`），
+ *   因为窗口本身再整体 `scale()`，所以这里不用乘缩放比；
+ *   `clipped: false` = 量不到（没元素外框 / 没预览舱尺寸）→ 调用方退回整页，绝不猜。
+ */
+function uiFocusStageOf(input) {
+  const record = uiIsObject(input) ? input : {}
+  const box = uiIsObject(record.focusBox) ? record.focusBox : null
+  const mode = record.mode === 'actual' ? 'actual' : 'fit'
+  const empty = {
+    clipped: false, mode, scale: 1, width: 0, height: 0, scaledWidth: 0, scaledHeight: 0, offsetX: 0, offsetY: 0, scaled: false,
+  }
+  if (box === null) return empty
+  const width = Math.max(0, Math.round(Number(box.width) || 0))
+  const height = Math.max(0, Math.round(Number(box.height) || 0))
+  const paneWidth = Number(record.paneWidth) > 0 ? Number(record.paneWidth) : 0
+  const paneHeight = Number(record.paneHeight) > 0 ? Number(record.paneHeight) : 0
+  if (!(width > 0) || !(height > 0) || !(paneWidth > 0) || !(paneHeight > 0)) return empty
+  const padding = Number.isFinite(record.padding) && record.padding >= 0 ? Number(record.padding) : UI_FOCUS.padding
+  const maxScale = Number(record.maxScale) > 0 ? Number(record.maxScale) : UI_FOCUS.maxScale
+  const minScale = Number(record.minScale) > 0 ? Number(record.minScale) : UI_FOCUS.minScale
+  const innerWidth = width + padding * 2
+  const innerHeight = height + padding * 2
+  const fitScale = Math.min(paneWidth / innerWidth, paneHeight / innerHeight)
+  // 「1:1」恒为 1；「铺满」夹在 [minScale, maxScale] 之间（小按钮不放到满屏、大块不会缩成看不见）。
+  const scale = mode === 'actual' ? 1 : Math.min(maxScale, Math.max(minScale, fitScale))
+  return {
+    clipped: true,
+    mode,
+    scale,
+    width: innerWidth,
+    height: innerHeight,
+    scaledWidth: Math.round(innerWidth * scale),
+    scaledHeight: Math.round(innerHeight * scale),
+    offsetX: padding - (Number(box.left) || 0),
+    offsetY: padding - (Number(box.top) || 0),
+    scaled: Math.abs(scale - 1) > 0.001,
+  }
+}
+
+/**
+ * 选中变化后该不该退出聚焦（提案 0069 / R-73；纯函数）。
+ *
+ * 规则写死成一条：**选中的元素不在聚焦范围内 → 退出聚焦**（用户 2026-11-15 拍板「自动退出」）。
+ * 少了这条，预览只看一块、选中却在别处，高亮 / 提示词 / 预览三处不同源。
+ *
+ * @param {{ focus?: string, focusScope?: string[], selection?: string }} input
+ * @returns {string} 下一个聚焦 id（空串 = 退出）；与输入相同 = 不动
+ */
+function uiFocusAfterSelect(input) {
+  const record = uiIsObject(input) ? input : {}
+  const focus = uiAsString(record.focus)
+  if (focus === '') return ''
+  const selection = uiAsString(record.selection)
+  if (selection === '' || selection === focus) return focus
+  const scope = Array.isArray(record.focusScope) ? record.focusScope : []
+  return scope.includes(selection) ? focus : ''
+}
+
+/**
  * 从 sessions 服务读某个会话的工作目录。
  * @param {any} sessions `ctx.sessions`（缺服务时 undefined）
  * @param {string} sessionId

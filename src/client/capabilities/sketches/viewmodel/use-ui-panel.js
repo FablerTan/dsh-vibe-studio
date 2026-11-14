@@ -419,6 +419,7 @@ function useUiPanel(input) {
     reopenItem,
     removeItem,
     clearMessage,
+    notify,
     save,
     sendAnnotations,
     checkUpdates,

@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-15
-approved:
+approved: 2026-11-15
 scope: src/client/capabilities/sketches/{constants.js,model,view,viewmodel} · src/client/app-probe.js · scripts/probe-client.mjs
 requires: R-73
 issue: 选中一块父元素后，右栏预览仍只能看整页，小元素太小；加「聚焦」让预览只渲染该元素并按外框缩放
@@ -16,8 +16,8 @@ issue: 选中一块父元素后，右栏预览仍只能看整页，小元素太�
 >
 > 讨论材料（同变更）：设计稿 [`.vibe-studio/sketch/canvas-focus.html`](../../.vibe-studio/sketch/canvas-focus.html)
 > （F1 未聚焦 → F2 竖状聚焦 → F3 横状聚焦 → F4 不可聚焦的边界态）。
-> 计划模式进度：2.1 选路完成（路径 **A 镜头裁切**）、2.2 设计稿已确认（含 7 项交互取舍，见 §9）、
-> 2.3 函数与状态清单与 2.4 影响面已补齐（§5 / §7）。**状态仍是 `draft`：等你一句批准再动源码。**
+> 计划模式进度：2.1 选路（路径 **A 镜头裁切**）→ 2.2 设计稿确认（7 项取舍）→ 2.3 / 2.4 补齐 → 用户 2026-11-15 批准，
+> **已实施（v0.57.0）**，实施记录与偏差见 §10。
 
 ## 1. 背景与问题
 
@@ -234,8 +234,48 @@ issue: 选中一块父元素后，右栏预览仍只能看整页，小元素太�
 - [x] **渲染宽度**：聚焦时按页面**固有宽**渲染
 - [x] **聚焦条位置**：浮在预览舱顶部（复用档位胶囊形制）
 - [x] **`position: fixed` 层随裁剪进可见区**：接受为已知取舍，二期再处理
-- [ ] **还剩一件**：`status` 从 `draft` 转 `approved`——需要你一句「批准 / 开始实现」（INV-9）
+- [x] **批准**：用户 2026-11-15 「开始实现吧」；`status` → `approved` → `done`（v0.57.0）
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**2026-11-15 实施完成（v0.57.0）**，路径 **A 镜头裁切**，§9 九项取舍按批注落地。
+
+### 10.1 实际改动
+
+| 文件 | 改动 |
+|---|---|
+| `sketches/constants.js` | 新增 `UI_FOCUS = { padding: 12, maxScale: 2, minScale: 0.2 }` 与 `UI_TEXT.focus`（进 / 退 / 整页 / 铺满 / 1:1 / 三种不可用原因 / 自动退出 / 消失 / 树头提示） |
+| `sketches/model/ui-html.js` | 新增 `uiSubtreeIdsOf(rows, vsId)`：范围 = 自身 + 后代；优先按活 DOM `contains`，没有 DOM 引用时退化成 `parentVsId` 链（始终含目标自己） |
+| `sketches/viewmodel/use-ui-canvas.js` | 新增纯函数 `uiFocusStageOf`（外框 + 预览舱 → 窗口尺寸 / 缩放 / 平移，`clipped:false` 兜底）与 `uiFocusAfterSelect`（选中范围外 → 退出聚焦的规则收口） |
+| `sketches/viewmodel/use-ui-panel.js` | 返回值多暴露 `notify`（自动退出提示用，与既有一条消息通道同源） |
+| `sketches/view/ui-preview.js` | 新 props `focus` / `focusZoom` / `onExitFocus` / `onFocusZoom` / `onFocusLost`；`UiFocusBar`；聚焦量测 effect（可见帧 + `ResizeObserver` 盯 iframe + 量前把 iframe 内部滚动归零）；聚焦时 iframe 绝对定位到整页坐标、舞台裁切；聚焦期间不画档位控件；装饰不再强制 `scrollIntoView`（聚焦时跳过） |
+| `sketches/view/ui-canvas.js` | `focus` / `focusZoom` 状态；`enterFocus`（拒 `''` / `body`）/ `exitFocus` / `setFocusMode`；`focusScope` memo；自动退出三处（选中范围外、切页、HTML 变化）；`onFocusLost`（唯一带 toast 的退出）；`Esc` 优先级 = 抽屉 → 聚焦；根节点落 `data-vibe-ui-focus` / `data-vibe-ui-focus-zoom`；树头「双击聚焦」小字 |
+| `sketches/view/ui-tree.js` | 行 `onDoubleClick` → 聚焦（无 id 行仍走「让 AI 补 id」）；`data-in-focus` 淡化属性（无聚焦时不输出） |
+| `sketches/view/ui-inspector.js` | 选中卡「聚焦 / 退出聚焦」按钮，不可聚焦时置灰 + `title` 说原因 |
+| `sketches/view/theme.js` | 新增聚焦条 / 比例档 / 树头提示 / 树行淡化 / 聚焦按钮样式块（全部消费 `--dsw-*` 令牌） |
+| `app-probe.js` · `scripts/probe-client.mjs` | 导出 `uiFocusStageOf` / `uiFocusAfterSelect` / `uiMeasureRect` / `UiFocusBar` / `UI_FOCUS` / `uiSubtreeIdsOf`；新增 §27.16「画布聚焦」一节 |
+| 文档 / 台账 | README 横幅 + 画布小节 + 版本历史、`sketches.md` 头部 / §5、roadmap（R-73 → ✅，窗口滑出 R-66）、`roadmap-archive`、`changelog`、`changes/README` 索引与档位、台账 5 条单元 `updatedIn`、`package.json` 0.57.0 |
+
+### 10.2 与提案的偏差
+
+1. **没有新增 `.vibe-ui-focus-window` 容器**：直接复用既有的 `.vibe-ui-zoom-center` / `.vibe-ui-zoom-stage`（舞台本来就是 `overflow: hidden` + `scale`），
+   聚焦只是把 iframe 改成 `position: absolute` 并按整页坐标平移。少一层 DOM，也保证切换聚焦时 **iframe 不重载**（提案里的分支写法会重挂 iframe）。
+2. **自动退出的提示分级**（提案 §6 写「三条都给 toast」）：选中范围外 / 切页 / 重新载入改成**静默**——双击树里另一块会先触发点击选中，
+   再弹「已退出聚焦」会盖在刚聚焦的内容上，属误报；只有「页面里元素消失」保留 toast（用户没动，画面自己跳回去）。
+3. **`useUiPanel` 多导出 `notify`**：提案 §5 没写，但自动退出提示必须走既有那条消息通道（不另造第二条 toast 状态）。
+4. **规则收口成纯函数**：`uiFocusAfterSelect` 是实施时补的（提案只描述了行为），目的是让「选中范围外 → 退出」进探针，而不是埋在 effect 里。
+5. **树头提示**：`UI_TEXT.focus.treeHint`（「双击聚焦」）是提案 §9 之外我按「入口要能被发现」补的一句，`data-vibe-ui-focus-hint` 可断言。
+
+### 10.3 验证
+
+- `pnpm check` 全绿：`node --check` + `build-client` + host / client 探针 + `check-docs` + `build-modules --check` + `eval-modules`。
+  client 探针新增「画布聚焦」一节（换算三边界 / 自动退出规则 / 子树投影 / 聚焦条结构与回调 / 双击与淡化 / 不可聚焦三态 / 样式 / 装配默认值）；条数以脚本输出为准。
+- 结构抽查：`build-client.mjs --check` 产物与源码一致；`grep -rn "react" src/client/capabilities/*/model/` 为空。
+- 实机验收（需用户执行，R-J）：见 §8 手动步骤，重点是「双击树行 → 预览只剩一块 → `Esc` 回整页」与「`1:1` 档按真实像素」。
+
+### 10.4 遗留
+
+- 实机待验收：`position: fixed` / sticky 层进裁剪区的观感、放大 2× 时文字栅格化、极长页面里聚焦靠下元素时的测量稳定性。
+- 已知取舍（用户拍板）：`fixed` 层不特殊处理（二期再做「聚焦时临时把 fixed 改 absolute」）。
+- 元素树范围外的行只淡化，不折叠；如后续觉得树太长，可另开需求做「只看聚焦子树」开关。
+

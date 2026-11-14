@@ -18,6 +18,10 @@
  * 状态与协议在 viewmodel/use-ui-panel.js（页面 / 旁注 / 两个 digest）与
  * viewmodel/use-ui-canvas.js（会话 cwd → 项目 + 上次页面记忆）；本文件不取数、不校验。
  *
+ * v0.57.0（R-73 / 提案 0069）起多一层**聚焦**：选中一个元素（或双击元素树的一行）后预览只渲染它，
+ * 状态就落在这个文件的 `focus` / `focusZoom` 上——聚焦不改摆放、不写盘、不记忆；
+ * 选中聚焦范围外的元素、切页、重新载入、页面里元素消失都会自动退出（规则由 `uiFocusAfterSelect` 收口）。
+ *
  * v0.48.0（R-63）起**瞬时消息**变成浮层 `UiCanvasToast`（顶部居中，不占高），「有未保存的标注」那行
  * 变成「保存」按钮上的黄点。v0.53.0（R-69 / 提案 0065）起**状态提示**（旁注错误 / 页面结构问题 / 悬空 /
  * 页面问题）也离开预览前的文档流，改住在下方面板里（`UiCanvasNotices`）：预览舱高度与提示条数无关，
@@ -417,7 +421,33 @@ function UiCanvas(props) {
   const [pageBox, setPageBox] = useState(null)
   /** 画布内宽（判 A / B 态用；容器查询判不了「属性 + 宽度」的组合，所以这里量一次）。 */
   const [canvasWidth, setCanvasWidth] = useState(0)
+  /**
+   * 聚焦（提案 0069 / R-73）：`focus` = 只渲染的 `data-vs-id`（空 = 整页），`focusZoom` = 比例档。
+   * 只活在内存里，**故意不写进 `uiCanvasMemory`**：切页 / 重开 GUI 就回整页，不记忆（用户拍板）。
+   */
+  const [focus, setFocus] = useState('')
+  const [focusZoom, setFocusZoom] = useState('fit')
   const rootRef = useRef(null)
+  /** 元素树行：预览 iframe 解析后回传；空数组 = 还没解析到（探针环境也没有 DOM）。 */
+  const rows = ui.tree === null || ui.tree === undefined || !Array.isArray(ui.tree.rows) ? [] : ui.tree.rows
+  /** 聚焦范围：目标自身 + 全部后代的 id（树行淡化 / 自动退出判定都用它）。 */
+  const focusScope = useMemo(() => (focus === '' ? [] : uiSubtreeIdsOf(rows, focus)), [focus, rows])
+
+  const exitFocus = useCallback(() => {
+    setFocus('')
+    setFocusZoom('fit')
+  }, [])
+
+  const enterFocus = useCallback((id) => {
+    const target = uiAsString(id)
+    // `body` 合成 id 不能聚焦：整页就是它，聚焦它等于没聚焦（按钮也置灰，这里兜一次）。
+    if (target === '' || target === 'body') return
+    setFocus(target)
+  }, [])
+
+  const setFocusMode = useCallback((mode) => {
+    setFocusZoom(mode === 'actual' ? 'actual' : 'fit')
+  }, [])
 
   // 右栏宽度：拖栏 / 浮窗 / 全屏都会改它，跟随重算 A / B。
   useEffect(() => {
@@ -453,18 +483,53 @@ function UiCanvas(props) {
     if (uiLayout !== 'focus') setSheetOpen(false)
   }, [uiLayout])
 
-  // Esc 收起抽屉（focus 态）。
+  // Esc：**先收抽屉（B 态）再退聚焦**，最后什么都不做（优先级写死，免得一次按键连退两层）。
   useEffect(() => {
-    if (sheetOpen !== true) return undefined
+    if (sheetOpen !== true && focus === '') return undefined
     if (typeof document === 'undefined' || document === null) return undefined
     const onKeyDown = (event) => {
-      if (event?.key === 'Escape') setSheetOpen(false)
+      if (event?.key !== 'Escape') return
+      if (sheetOpen === true) {
+        setSheetOpen(false)
+        return
+      }
+      exitFocus()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [sheetOpen])
+  }, [sheetOpen, focus, exitFocus])
+
+  // 聚焦的自动退出（提案 0069 §2 目标 5）：这三处**静默**，因为发起动作的就是用户自己
+  // （选中别的元素 / 切页 / 重新载入），再弹一条 toast 只会盖在刚聚焦的内容上。
+  useEffect(() => {
+    const next = uiFocusAfterSelect({ focus, focusScope, selection: ui.selection })
+    if (next === focus) return
+    setFocus(next)
+    setFocusZoom('fit')
+  }, [focus, focusScope, ui.selection])
+
+  useEffect(() => {
+    exitFocus()
+  }, [ui.pageId, exitFocus])
+
+  // 页面 HTML 变了（重新载入 / AI 改页后应用新版本）：元素坐标可能全变，直接回整页。
+  const htmlRef = useRef('')
+  useEffect(() => {
+    const html = uiAsString(ui.html)
+    const first = htmlRef.current === ''
+    htmlRef.current = html
+    if (first || html === '') return
+    exitFocus()
+  }, [ui.html, exitFocus])
+
+  // 页面里找不到聚焦的元素（被 AI 删了 / 整页重写）：这一处要给提示——用户什么都没动，画面自己跳回去了。
+  const notify = typeof ui.notify === 'function' ? ui.notify : uiNoop
+  const onFocusLost = useCallback(() => {
+    exitFocus()
+    notify('ok', UI_TEXT.focus.lost)
+  }, [exitFocus, notify])
 
   const onMeasure = useCallback((value) => {
     const box = uiIsObject(value) ? value : null
@@ -498,7 +563,6 @@ function UiCanvas(props) {
 
   const view = ui.pageId === '' ? 'list' : 'page'
   const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
-  const rows = ui.tree === null || ui.tree === undefined ? [] : ui.tree.rows
   const danglingCount = Array.isArray(ui.dangling) ? ui.dangling.length : 0
 
   return h('div', {
@@ -507,6 +571,9 @@ function UiCanvas(props) {
     'data-vibe-ui-view': view,
     'data-vibe-ui-layout': uiLayout,
     'data-vibe-ui-aspect': aspect,
+    // 聚焦（提案 0069）：值 = 正在只渲染的 data-vs-id（空串 = 整页）；比例档一并落属性，样式与探针都读它。
+    'data-vibe-ui-focus': focus,
+    'data-vibe-ui-focus-zoom': focusZoom,
     'data-segment': segment,
     'data-sheet-open': sheetOpen === true ? 'true' : 'false',
     'data-dirty': ui.dirty === true ? 'true' : 'false',
@@ -532,6 +599,11 @@ function UiCanvas(props) {
           onSelect: selectElement,
           onTree: ui.onTreeBuilt,
           onInsert: ui.insertComponent,
+          focus,
+          focusZoom,
+          onExitFocus: exitFocus,
+          onFocusZoom: setFocusMode,
+          onFocusLost,
         }),
       ),
       h('div', { className: 'vibe-ui-stage-below', 'data-vibe-ui-below': '' },
@@ -553,11 +625,15 @@ function UiCanvas(props) {
           h('div', { className: 'vibe-ui-pane-head' },
             h('strong', null, '元素树'),
             h('span', null, String(rows.length) + ' 个元素'),
+            // 双击是快捷方式，但没人会猜：树头写一句（只在没聚焦时留，聚焦后聚焦条已经在说这件事）。
+            focus === '' ? h('span', { className: 'vibe-ui-focus-hint', 'data-vibe-ui-focus-hint': '' }, UI_TEXT.focus.treeHint) : null,
           ),
           h(UiTree, {
             rows,
             selection: ui.selection,
+            focusScope,
             onSelect: ui.selectElement,
+            onFocus: enterFocus,
             onMissingId: () => ui.selectElement(''),
             onInsert: ui.insertComponent,
           }),
@@ -569,7 +645,7 @@ function UiCanvas(props) {
           h(UiPalette, { onInsert: ui.insertComponent, selection: ui.selection }),
         ),
         h('div', { className: 'vibe-ui-selection-card', 'data-vibe-ui-selection-card': '' },
-          h(UiSelectionEditor, { ui }),
+          h(UiSelectionEditor, { ui, focus, onFocus: enterFocus, onExitFocus: exitFocus }),
         ),
       ),
     ),

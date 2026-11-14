@@ -5312,6 +5312,199 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     ok('状态提示进面板：容器与四条状态 / 不在顶部流内 / 装配位置在 panel / 球与分段警告态 / 加载中不误报 / 样式')
   }
 
+  // 27.16 画布聚焦（提案 0069 / R-73）：换算三边界 / 子树投影 / 聚焦条 / 双击与淡化 / 不可聚焦态。
+  {
+    const focusRuntime = createRuntime()
+    const focusInternals = definition.factory(() => focusRuntime.runtime).__internals
+    const hf = focusRuntime.runtime.createElement
+    const renders = (vnode) => flatten(focusRuntime.render(vnode))
+    const styles = focusInternals.SKETCHES_STYLES
+
+    // ① 三个数字只有一份常量（View / 纯函数 / 探针同值引用）。
+    assert.deepEqual(focusInternals.UI_FOCUS, { padding: 12, maxScale: 2, minScale: 0.2 }, '聚焦常量：留白 / 放大上限 / 缩小下限')
+
+    // ② 裁剪换算：小元素放大到上限、大元素缩进舱内、1:1 恒为 1、量不到退回整页。
+    const small = focusInternals.uiFocusStageOf({ focusBox: { left: 40, top: 60, width: 120, height: 40 }, paneWidth: 400, paneHeight: 300 })
+    assert.equal(small.clipped, true, '有名有姓的外框 → 可聚焦')
+    assert.deepEqual([small.width, small.height], [144, 64], '裁剪窗口 = 元素外框 + 两侧 padding')
+    assert.equal(small.scale, 2, '小元素放大到上限 2×（不放到满屏）')
+    assert.deepEqual([small.offsetX, small.offsetY], [-28, -48], 'iframe 平移 = padding - 元素左上角')
+    assert.deepEqual([small.scaledWidth, small.scaledHeight], [288, 128], '缩放后的真实占位（外层按它撑开）')
+    assert.equal(small.scaled, true, '比例不为 1 才加 transform')
+
+    const big = focusInternals.uiFocusStageOf({ focusBox: { left: 0, top: 0, width: 900, height: 600 }, paneWidth: 400, paneHeight: 300 })
+    assert.equal(Math.round(big.scale * 1000), 433, '大元素按预览舱缩（400 / 924）')
+    assert.deepEqual([big.offsetX, big.offsetY], [12, 12], '贴着页首的元素：平移量就是 padding')
+
+    const tiny = focusInternals.uiFocusStageOf({ focusBox: { left: 0, top: 0, width: 4000, height: 3000 }, paneWidth: 200, paneHeight: 200 })
+    assert.equal(tiny.scale, 0.2, '超大元素最多缩到 0.2×（再小不如看整页）')
+
+    const actual = focusInternals.uiFocusStageOf({ focusBox: { left: 10, top: 10, width: 120, height: 40 }, paneWidth: 400, paneHeight: 300, mode: 'actual' })
+    assert.equal(actual.mode, 'actual')
+    assert.equal(actual.scale, 1, '「1:1」恒为 1（看真实像素）')
+    assert.deepEqual([actual.scaledWidth, actual.scaledHeight], [144, 64], '1:1 下窗口就是原始尺寸')
+
+    for (const broken of [
+      undefined,
+      {},
+      { focusBox: { width: 0, height: 0 }, paneWidth: 400, paneHeight: 300 },
+      { focusBox: { left: 0, top: 0, width: 100, height: 40 } },
+      { focusBox: { left: 0, top: 0, width: 100, height: 40 }, paneWidth: 0, paneHeight: 300 },
+    ]) {
+      const value = focusInternals.uiFocusStageOf(broken)
+      assert.equal(value.clipped, false, '量不到 / 尺寸为 0 → clipped:false（退回整页，不猜）')
+    }
+
+    // ③ 自动退出规则（选中范围外的元素 → 退出聚焦）。
+    assert.equal(focusInternals.uiFocusAfterSelect({ focus: '', focusScope: [], selection: 'a' }), '', '没聚焦时不会凭空造出聚焦')
+    assert.equal(focusInternals.uiFocusAfterSelect({ focus: 'card', focusScope: ['card', 'btn'], selection: 'btn' }), 'card', '选中聚焦范围内的子元素 → 保持聚焦')
+    assert.equal(focusInternals.uiFocusAfterSelect({ focus: 'card', focusScope: ['card'], selection: 'other' }), '', '选中聚焦范围外的元素 → 退出聚焦')
+    assert.equal(focusInternals.uiFocusAfterSelect({ focus: 'card', focusScope: ['card'], selection: '' }), 'card', '取消选中（空串）不退出聚焦')
+    assert.equal(focusInternals.uiFocusAfterSelect({ focus: 'card', focusScope: [], selection: 'card' }), 'card', '选中就是聚焦目标本身 → 保持')
+
+    // ④ 子树投影：有 DOM 引用按 contains（无 id 的中间容器不会切断范围）；没有就按 parentVsId 链。
+    const domRows = [
+      { vsId: 'shell', parentVsId: 'body', element: { contains: (node) => node !== undefined && node.inside === true } },
+      { vsId: 'card', parentVsId: 'shell', element: { inside: true } },
+      { vsId: '', parentVsId: 'shell', element: { inside: true } },
+      { vsId: 'other', parentVsId: 'body', element: { inside: false } },
+    ]
+    assert.deepEqual(focusInternals.uiSubtreeIdsOf(domRows, 'shell'), ['shell', 'card'], '含自身 + 后代，无 id 行不参与，范围外不掺进来')
+    assert.deepEqual(focusInternals.uiSubtreeIdsOf(domRows, 'nope'), [], '找不到目标 → 空范围')
+    assert.deepEqual(focusInternals.uiSubtreeIdsOf(domRows, ''), [], '空 id → 空范围')
+    const plainRows = [{ vsId: 'a', parentVsId: 'body' }, { vsId: 'b', parentVsId: 'a' }, { vsId: 'c', parentVsId: 'body' }]
+    assert.deepEqual(focusInternals.uiSubtreeIdsOf(plainRows, 'a'), ['a', 'b'], '没有 DOM 引用时退化成 parentVsId 链（仍含目标自己）')
+
+    // ⑤ 聚焦条：退出 + 目标 + 尺寸 + 比例档（叫「铺满 / 1:1」，不叫「自适应」）。
+    const barCalls = []
+    const barNodes = renders(hf(focusInternals.UiFocusBar, {
+      focus: 'card', tag: 'div', width: 404, height: 132,
+      onExit: () => barCalls.push('exit'), onZoom: (mode) => barCalls.push(mode),
+    }))
+    const barText = textOf(barNodes)
+    assert.ok(barText.includes('整页') && barText.includes('#card') && barText.includes('<div>') && barText.includes('404×132'), '聚焦条：出口 / 目标 / 标签 / 尺寸：' + barText)
+    assert.ok(!barText.includes('自适应'), '聚焦条不叫「自适应」（与 C 态档位控件区分）')
+    assert.deepEqual(
+      barNodes.filter((node) => node.props?.['data-vibe-ui-focus-zoom'] !== undefined).map((node) => node.props?.['data-vibe-ui-focus-zoom']),
+      ['fit', 'actual'],
+      '两个比例档：铺满 / 1:1',
+    )
+    assert.equal(barNodes.find((node) => node.props?.['data-vibe-ui-focus-zoom'] === 'fit').props['data-active'], 'true', '默认铺满')
+    barNodes.find((node) => node.props?.['data-vibe-ui-focus-exit'] !== undefined).props.onClick()
+    barNodes.filter((node) => node.props?.['data-vibe-ui-focus-zoom'] !== undefined)[1].props.onClick()
+    assert.deepEqual(barCalls, ['exit', 'actual'], '退出与切档都回给画布（聚焦条不自己留状态）')
+
+    // ⑥ 元素树：双击 = 聚焦；聚焦期间范围外的行淡化（data-in-focus），没 id 的行仍走「补 id」提示。
+    const treeRows = [
+      { key: 'r0', vsId: '', tag: 'div', parentVsId: '', index: 0, depth: 0, className: '', text: '' },
+      { key: 'r1', vsId: 'shell', tag: 'main', parentVsId: '', index: 0, depth: 1, className: 'app', text: '' },
+      { key: 'r2', vsId: 'card', tag: 'div', parentVsId: 'shell', index: 0, depth: 2, className: 'card', text: '' },
+      { key: 'r3', vsId: 'other', tag: 'div', parentVsId: '', index: 1, depth: 1, className: '', text: '' },
+    ]
+    const treeCalls = []
+    const treeNodes = renders(hf(focusInternals.UiTree, {
+      rows: treeRows,
+      selection: 'card',
+      focusScope: ['shell', 'card'],
+      onFocus: (id) => treeCalls.push(['focus', id]),
+      onSelect: (id) => treeCalls.push(['select', id]),
+      onMissingId: () => treeCalls.push(['missing', '']),
+    }))
+    const rowOf = (id) => treeNodes.find((node) => node.props?.['data-vibe-ui-row'] === id)
+    assert.equal(rowOf('card').props['data-in-focus'], 'true', '范围内：不淡化')
+    assert.equal(rowOf('shell').props['data-in-focus'], 'true', '祖先也在范围内（聚焦块自己也是可选的）')
+    assert.equal(rowOf('other').props['data-in-focus'], 'false', '范围外：淡化')
+    rowOf('other').props.onDoubleClick()
+    rowOf('card').props.onDoubleClick()
+    assert.deepEqual(treeCalls, [['focus', 'other'], ['focus', 'card']], '双击一行 = 聚焦这一行')
+    const noIdRow = treeNodes.find((node) => node.props?.['data-no-id'] === 'true')
+    noIdRow.props.onDoubleClick()
+    assert.deepEqual(treeCalls[treeCalls.length - 1], ['missing', ''], '没 id 的行双击仍给「让 AI 补 id」提示（不假装能聚焦）')
+    const plainTree = renders(hf(focusInternals.UiTree, { rows: treeRows, selection: '', onSelect: () => {} }))
+    assert.ok(plainTree.every((node) => node.props?.['data-in-focus'] === undefined), '没有聚焦时树行不带淡化属性（不加大面积样式噪音）')
+
+    // ⑦ 选中卡：聚焦 / 退出聚焦；不可聚焦（没选中 / body / 元素不在树里）按钮置灰并给原因。
+    const selectionUi = (selection, row) => ({
+      selection,
+      selectedRow: row,
+      promptOfSelection: '',
+      setPrompt() {},
+      save() {},
+    })
+    const selectionCalls = []
+    const cardRow = { key: 'r2', vsId: 'card', tag: 'div', parentVsId: 'shell', index: 0, depth: 2, className: 'card', text: '' }
+    const cardNodes = renders(hf(focusInternals.UiSelectionEditor, {
+      ui: selectionUi('card', cardRow), focus: '', onFocus: (id) => selectionCalls.push(['focus', id]), onExitFocus: () => selectionCalls.push(['exit', '']),
+    }))
+    const enterButton = cardNodes.find((node) => node.props?.['data-vibe-ui-focus-enter'] !== undefined)
+    assert.ok(enterButton !== undefined, '选中卡有「聚焦」按钮')
+    assert.equal(enterButton.props.disabled, false, '选中了可聚焦的元素 → 按钮可用')
+    enterButton.props.onClick()
+    assert.deepEqual(selectionCalls, [['focus', 'card']], '点聚焦把选中元素交给画布')
+    const focusedNodes = renders(hf(focusInternals.UiSelectionEditor, {
+      ui: selectionUi('card', cardRow), focus: 'card', onExitFocus: () => selectionCalls.push(['exit', '']),
+    }))
+    const exitButton = focusedNodes.find((node) => node.props?.['data-vibe-ui-focus-exit'] !== undefined)
+    assert.ok(exitButton !== undefined, '聚焦中按钮变「退出聚焦」')
+    assert.ok(textOf(focusedNodes).includes('退出聚焦'))
+    exitButton.props.onClick()
+    assert.deepEqual(selectionCalls[selectionCalls.length - 1], ['exit', ''], '再点一次退出聚焦')
+    const bodyButton = renders(hf(focusInternals.UiSelectionEditor, {
+      ui: selectionUi('body', { key: 'r0', vsId: 'body', tag: 'body', parentVsId: '', index: 0, depth: 0, className: '', text: '' }), focus: '',
+    })).find((node) => node.props?.['data-vibe-ui-focus-enter'] !== undefined)
+    assert.equal(bodyButton.props.disabled, true, '选中 body → 置灰（整页就是它，聚焦它等于没聚焦）')
+    assert.ok(String(bodyButton.props.title).includes('body 不能聚焦'), '置灰要说原因：' + bodyButton.props.title)
+    const missingButton = renders(hf(focusInternals.UiSelectionEditor, {
+      ui: selectionUi('card', null), focus: '',
+    })).find((node) => node.props?.['data-vibe-ui-focus-enter'] !== undefined)
+    assert.equal(missingButton.props.disabled, true, '元素不在树里（没有 data-vs-id）→ 置灰')
+    assert.ok(String(missingButton.props.title).includes('data-vs-id'), '提示怎么修：' + missingButton.props.title)
+
+    // ⑧ 样式：聚焦条 / 淡化 / 聚焦按钮各有规则（类名与 View 同源，不靠肉眼）。
+    assert.ok(/\.vibe-ui-focus-bar\s*\{[^}]*position:\s*absolute/.test(styles), '聚焦条浮在预览舱顶部')
+    assert.ok(/\.vibe-ui-focus-ratio-btn\[data-active='true'\]/.test(styles), '比例档有选中态样式')
+    assert.ok(/\.vibe-ui-row\[data-in-focus='false'\]\s*\{[^}]*opacity:/.test(styles), '范围外的树行淡化')
+    assert.ok(/\.vibe-ui-focus-btn\[data-state='on'\]/.test(styles), '聚焦中按钮有强调态')
+
+    // ⑨ 装配：画布根节点带上聚焦属性（默认整页），树头给一句「双击聚焦」小字。
+    {
+      const canvasRuntime = createRuntime()
+      const canvasView = definition.factory(() => canvasRuntime.runtime)
+      const hc = canvasRuntime.runtime.createElement
+      const canvasInner = canvasView.__internals
+      const pageDoc = {
+        page: { id: 'focus-page', title: '聚焦页', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null },
+        annotations: { format: canvasInner.UI_ANNOTATIONS_FORMAT, page: 'focus-page', baseHtmlDigest: 'd1', updatedAt: '', items: [] },
+        annotationsDigest: '',
+        annotationsUpdatedAt: '',
+        annotationsError: null,
+      }
+      const fetchImpl = async (url) => {
+        if (url.startsWith('/dsh-vibe-studio/sketches/item')) return responseOf(pageDoc)
+        if (url.startsWith('/dsh-vibe-studio/sketches')) {
+          return responseOf({ pages: [{ id: 'focus-page', title: '聚焦页', updatedAt: '', htmlDigest: 'd1', htmlBytes: 10, invalid: false, annotations: { count: 0, open: 0, digest: '' } }] })
+        }
+        throw new Error('未预期请求：' + url)
+      }
+      const sessions = { list: { getSnapshot: () => ({ byId: { s1: { id: 's1', cwd: '/tmp/vibe-projects/demo' } } }) } }
+      canvasInner.uiCanvasMemory.lastPage['/tmp/vibe-projects/demo'] = ''
+      const paint = async () => flatten(await settle(canvasRuntime, () => canvasRuntime.render(hc(canvasInner.UiCanvas, { sessionId: 's1', sessions, fetchImpl }))))
+      let nodes = await paint()
+      const root = nodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined)
+      assert.equal(root.props['data-vibe-ui-focus'], '', '默认不聚焦（整页）')
+      assert.equal(root.props['data-vibe-ui-focus-zoom'], 'fit', '比例档默认铺满')
+      nodes.find((node) => node.props?.['data-vibe-ui-page'] === 'focus-page').props.onClick()
+      nodes = await paint()
+      assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-preview-col'] !== undefined), '页态有预览舱')
+      assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-focus-hint'] !== undefined), '树头有「双击聚焦」小字（入口要能被发现）')
+      assert.ok(textOf(nodes).includes('双击聚焦'))
+      // 「双击聚焦」这句小字只有一个来源（constants 的 UI_TEXT.focus.treeHint）。
+      assert.equal(canvasInner.UI_TEXT.focus.treeHint, '双击聚焦', '树头提示的文案来源唯一')
+    }
+
+    ok('画布聚焦：换算三边界 / 自动退出规则 / 子树投影 / 聚焦条 / 双击与淡化 / 不可聚焦态 / 样式与装配')
+  }
+
 }
 
 console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050）')
