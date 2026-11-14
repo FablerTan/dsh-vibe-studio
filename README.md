@@ -4,12 +4,12 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.57.1**（**画布聚焦：选中父元素后预览只渲染它**，`R-73` / [提案 0069](docs/changes/0069-canvas-focus-mode.md)）：
-> 选中一块元素（选中卡的「聚焦」按钮，或**双击元素树的一行**）→ 预览舱只渲染这个元素并按它的大小缩放
-> （「铺满」上限 2× / 「1:1」看真实像素），`Esc` 一键回去。v0.57.1 按画布标注收口：聚焦条进流不再压画面、
-> 窗口在舱里居中且条上直接给比例读数（`86%` + 算式）、窗户外底色跟主题（夜间近黑 / 白天白）。
-> 页面 HTML、旁注格式、保存与发送语义**零变化**：聚焦只是「看哪一块」，且只活在内存里（切页 / 重开即回整页）。
-> 承前：UI/UX 标注一键发送到会话（`R-72`）· 任务看板以弹层回归（`R-71`）· 工作台合成单页（`R-70`）。
+> **当前版本 v0.57.2**（**工作台按设计稿归位字号基线**，画布标注 `a-4`）：
+> 稿子 [`vibe-studio-workbench.html`](.vibe-studio/sketch/vibe-studio-workbench.html) 的四档字号
+> **11 / 13 / 15 / 20** 是设计基线，实机跟着归位——小节标题 14→15、meta 行 12→11（行高 18→16）、
+> 空态与字段提示 12→11，工作台页宽按稿子放宽到 **1280**（其余 `.vibe-page` 仍 960，设置页 / 任务页不受影响）。
+> 页面 HTML、旁注格式与数据面**零变化**，只动 client 样式块与产物。
+> 承前：画布聚焦（`R-73`）· 标注一键发送到会话（`R-72`）· 任务看板以弹层回归（`R-71`）· 工作台合成单页（`R-70`）。
 > **需要用户重启该 profile 的 GUI**（client 与产物变了）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
@@ -409,6 +409,11 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.57.2**（2026-11-15）：**工作台按设计稿归位字号基线（画布标注 `a-4`）**——稿子里的字号画得比实机大一号，用户问「实际页面字体和预览是不是不匹配」，定下的方向是**实机向稿子对齐**（稿子是设计真源）。
+  ①字号归四档：`.vibe-section-title` 14→15（title 档）、`.vibe-meta` 12→11（行高 18→16）、`.vibe-field-hint`（空态 / 字段提示）12→11（行高 18→16）；正文档 13 与 H1 20 本来就对得上，不动。
+  ②页宽：稿子设计宽 1280，新增 `.vibe-page.vibe-wb { max-width: 1280px }` **只放宽工作台这一页**，设置页 / 任务页 / 创建页仍是 960。
+  ③稿子侧零改动：`vibe-studio-workbench.html` 只在注释与 `data-vs-hint` 写明「11 / 13 / 15 / 20 是设计目标、偏差只在实机侧修」，字号一格没改，旁注文件不碰。
+  ④探针新增「字号基线」一节（四条字号 + 页宽 + 正文档仍在），谁把 12 / 14 写回来直接红。**需要重启该 profile 的 GUI**（client 与产物变了）。
 - **v0.57.1**（2026-11-15）：**聚焦态按画布标注收口（`R-73` 微调 / [提案 0069](docs/changes/0069-canvas-focus-mode.md) §10.5）**——设计稿上两条标注：「这个会挡住渲染的画面」「尽量让他居中，然后就是聚集的尺寸是根据什么决定的……聚焦之后背景是白色的……夜间黑、白天白」。
   ①聚焦条**进流**：从浮在画面上的绝对定位层改成预览舱的**第一行**（舱竖排、舞台让位）；条子在窄栏会折行，占高是量出来的（`UI_FOCUS.barGap`），「铺满」的 `paneHeight` 扣掉它——否则窗口底边被舱口啃掉。
   ②居中 + 尺寸可解释：舞台 `margin: auto` 在剩余空间里上下左右居中；条上多一枚比例读数 `86%`（撞上限就是 `200%`），`min(舱宽÷窗口宽, 舱高÷窗口高)` 与 20%–200% 的夹取写在它的 `title` 上，读数与换算同源（不另算一遍）。
@@ -461,13 +466,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ③阶段 3 成文：按项目自带 `docs/changes/template.md` 定稿；技能只给「每节必须回答什么 / 可留空规则 / 扩展位写法 / 无模板兜底骨架」，不再造第三份模板（INV-1 / R-K）。
   ④落地：主文件 126 → **100 行**（`P2` 的历史例外收回），细则拆进 `references/alignment.md` 与 `references/change-brief.md`，由插件直发、按需加载。
   ⑤host 探针新增断言（主文件 ≤ 100 行 / 指路两个 references / 文件随包分发）；无运行代码改动，**实机需重启该 profile 的 GUI**（新会话才读到新版技能）。
-
-- **v0.49.0**（2026-11-14）：**技能改由插件直接发放（`R-64` / [提案 0060](docs/changes/0060-skills-via-provider.md)）**——技能还要继续改，复制进项目的副本却永不更新（零覆盖 + 冲突逐项授权），存量项目一直停在旧版本。
-  ①机制：新增 `src/host/kernel/skills-provider.js`，在 `apply()` 里 `ctx.inject(['skills'])` 注册 provider；`list({cwd})` 从 cwd 向上找 `vibe-studio.json`，按 manifest 的模板映射 `catalog.json` 决定发放哪些技能，正文由 `get()` 每次重读；`resourceBase` 指向插件包内技能目录（`references/` 与 `scripts/` 照旧可用）。
-  ②优先级：候选 rank 150，低于宿主文件系统 provider 的 project-agents 根（200）——项目里残留的旧副本不会把旧内容顶回来；`invalidate()` 由 `node:fs.watch` 去抖触发，改技能文本不必重启。
-  ③落盘：`dsh-plugin` 模板的 `template.json` 增加 `skills.mode = "provider"`，计划只写 manifest 声明、不再写 `.agents/skills/` 副本；Obsidian 模板仍是「真实目录 + `.dsh/skills` 链接」（`mode` 默认 `copy`）。
-  ④读面：`skillsState` 增量 `mode` / `leftovers`——provider 模式下 `installed` = 会被发放的技能，项目里的旧副本只作「不会再更新、可删除」提示。
-  ⑤退役：本仓 `.agents/skills/` 删除，`check-docs` 的「技能副本逐字节一致」闸门一并下线；技能唯一的家是 `src/assets/skills/`。
-  ⑥零新依赖（frontmatter 自解析）；缺 `skills` 服务 / 资产缺失 / 解析失败只 warn 不抛（INV-3）；host 探针新增「技能直发」一节（cwd 门控 / rank / 正文重读 / 缺服务降级）。**实机需重启该 profile 的 GUI**。
-
-

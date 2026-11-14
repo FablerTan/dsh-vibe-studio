@@ -5564,5 +5564,28 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
   ok('跨半身同值断言：能力码只在能力自述表里，client 提示码集与 host 状态码集对齐（A3）')
 }
 
+console.log('29. 字号基线：稿子 vibe-studio-workbench 的四档字号（标注 a-4）')
+{
+  // 设计稿与实机对齐同一条基线：caption 11 / body 13 / title 15 / display 20。
+  // 稿子（.vibe-studio/sketch/vibe-studio-workbench.html）按这四档画，实机 kernel 主题块跟着归位；
+  // 谁把 meta 写回 12px、小节标题写回 14px → 这节直接红。
+  const ruleOf = (css, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const match = String(css).match(new RegExp(escaped + ' \\{([^}]*)\\}'))
+    return match === null ? '' : match[1]
+  }
+  const meta = ruleOf(internals.BASE_STYLES, '.vibe-meta')
+  assert.ok(meta.includes('font-size: 11px'), 'meta 行回 caption 档 11px，实际：' + meta.trim())
+  assert.ok(meta.includes('line-height: 16px'), 'meta 行行高 16px，实际：' + meta.trim())
+  const sectionTitle = ruleOf(internals.BASE_STYLES, '.vibe-section-title')
+  assert.ok(sectionTitle.includes('font-size: 15px'), '小节标题回 title 档 15px，实际：' + sectionTitle.trim())
+  const fieldHint = ruleOf(internals.BASE_STYLES, '.vibe-field-hint')
+  assert.ok(fieldHint.includes('font-size: 11px'), '空态 / 提示文案回 caption 档 11px，实际：' + fieldHint.trim())
+  // 稿子设计宽度 1280 只放宽工作台这一页，其他 .vibe-page（设置 / 任务 / 创建）仍是 960。
+  assert.ok(internals.PROJECTS_STYLES.includes('.vibe-page.vibe-wb { max-width: 1280px; }'), '工作台页宽 1280px（其他页不动）')
+  assert.ok(internals.BASE_STYLES.includes('font-size: 13px'), '正文档 13px 仍在（根块 / 按钮）')
+  ok('字号基线：meta 11/16 · 小节标题 15 · 提示 11/16 · 工作台页宽 1280')
+}
+
 console.log('')
 console.log('✔ client probe 通过：' + passed + ' 项断言')

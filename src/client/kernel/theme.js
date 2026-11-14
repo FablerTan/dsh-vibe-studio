@@ -82,11 +82,14 @@ html[data-platform='darwin'] .vibe-shell {
   line-height: 20px;
 }
 .vibe-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* 字号四档 11 / 13 / 15 / 20 是设计基线（project-ui/design.md §6，稿子
+   .vibe-studio/sketch/vibe-studio-workbench.html 已按此对齐）：caption 11 / body 13 /
+   title 15 / display 20。下面的 meta / section-title / field-hint 从 12 / 14 / 12 归到基线。 */
 .vibe-meta {
   margin-top: 12px;
   color: var(--dsw-alias-label-caption, #81858c);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 11px;
+  line-height: 16px;
   word-break: break-all;
 }
 .vibe-body { margin-top: 20px; }
@@ -94,7 +97,7 @@ html[data-platform='darwin'] .vibe-shell {
 .vibe-section-title {
   margin: 0 0 8px;
   color: var(--dsw-alias-label-primary, #f9fafb);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   line-height: 22px;
 }
@@ -341,8 +344,8 @@ html[data-platform='darwin'] .vibe-shell {
 }
 .vibe-field-hint {
   color: var(--dsw-alias-label-caption, #81858c);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 11px;
+  line-height: 16px;
 }
 .vibe-input,
 .vibe-select {

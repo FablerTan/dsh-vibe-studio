@@ -9,7 +9,17 @@
        设计视图 = 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。
        画布「预览比例」选 1280（或 1440）+「整页」即可整屏看到这个比例。
        各模块另有单独示例页（同结构、同视觉、同 data-vs-id）：
-       vibe-studio-workbench--todos / --running / --all-projects。 */
+       vibe-studio-workbench--todos / --running / --all-projects。
+
+       字号契约（标注 a-4）：本页字号 11 / 13 / 15 / 20（正文 13、页宽 1280）是设计目标，
+       方向是「实机 → 稿子」，不要把稿子改成实机偏小的字号；偏差只在实机侧修。
+       已知实机偏差（这一页不改，留给实机那一单）：
+         · .vibe-page max-width 960 → 1280（稿 -）
+         · .vibe-meta 12px/18 → 11px/16（稿 .meta）
+         · 小节标题 .vibe-section-title 14px → 15px（稿 h2）
+         · .vibe-field-hint 12px/18 → 11px/16（稿里同类次要文案）
+       画布预览是把整页按 transform: scale() 缩进预览舱，看着比 1:1 实机小属正常；
+       想核对真实字号，画布「预览比例」选 1280（或 960）+「整页」。 */
     :root {
       --surface-canvas: #17181a;
       --surface-raised: #1f2022;
@@ -151,7 +161,7 @@
   </style>
 </head>
 <body>
-  <main class="page" data-vs-id="page" data-vs-hint="设计视图 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。画布比例选 1280 + 整页看全貌。">
+  <main class="page" data-vs-id="page" data-vs-hint="设计视图 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。画布比例选 1280 + 整页看全貌。字号以本页为准（11 / 13 / 15 / 20，页宽 1280），实机偏小按此对齐（a-4）。">
     <header class="head" data-vs-id="head">
       <div class="heading">
         <h1 data-vs-id="title">工作台</h1>

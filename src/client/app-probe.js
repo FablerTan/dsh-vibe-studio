@@ -268,5 +268,6 @@ function probeInternalsOf(assembly) {
     uiSessionPagePathOf,
     uiSessionMessageOf,
     SKETCHES_STYLES,
+    PROJECTS_STYLES,
   }
 }

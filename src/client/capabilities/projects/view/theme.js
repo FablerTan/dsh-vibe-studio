@@ -588,6 +588,9 @@ const PROJECTS_STYLES = `
 .vibe-mod-detail-body::-webkit-scrollbar-thumb:hover { background: var(--dsw-alias-scrollbar-hover-l2, #65676b); }
 .vibe-mod-detail-body::-webkit-scrollbar-track { background: transparent; }
 /* ---------- 工作台主页（R-70 / 提案 0066）：跨项目待办 + 运行中会话 + 全部项目 ---------- */
+/* 稿子 .vibe-studio/sketch/vibe-studio-workbench.html 的设计宽度是 1280（标注 a-4）：
+   只放宽工作台这一页，其他 .vibe-page 仍是 960，别把设置页 / 任务页一起拉宽。 */
+.vibe-page.vibe-wb { max-width: 1280px; }
 .vibe-wb-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 400px;
