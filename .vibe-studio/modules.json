@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 57,
-  "updatedAt": "2026-11-14T23:54:13+08:00",
+  "revision": 58,
+  "updatedAt": "2026-11-15T01:11:06+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1756,7 +1756,7 @@
         "组件库",
         "浮层 toast"
       ],
-      "updatedIn": "0.57.0"
+      "updatedIn": "0.57.1"
     },
     {
       "id": "ui-canvas-session",
@@ -1842,7 +1842,7 @@
         "错误码提示",
         "停留时长"
       ],
-      "updatedIn": "0.57.0"
+      "updatedIn": "0.57.1"
     },
     {
       "id": "sketches-seats",

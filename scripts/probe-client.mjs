@@ -5320,8 +5320,8 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     const renders = (vnode) => flatten(focusRuntime.render(vnode))
     const styles = focusInternals.SKETCHES_STYLES
 
-    // ① 三个数字只有一份常量（View / 纯函数 / 探针同值引用）。
-    assert.deepEqual(focusInternals.UI_FOCUS, { padding: 12, maxScale: 2, minScale: 0.2 }, '聚焦常量：留白 / 放大上限 / 缩小下限')
+    // ① 四个数字只有一份常量（View / 纯函数 / 探针同值引用）。
+    assert.deepEqual(focusInternals.UI_FOCUS, { padding: 12, maxScale: 2, minScale: 0.2, barGap: 6 }, '聚焦常量：留白 / 放大上限 / 缩小下限 / 条子间距')
 
     // ② 裁剪换算：小元素放大到上限、大元素缩进舱内、1:1 恒为 1、量不到退回整页。
     const small = focusInternals.uiFocusStageOf({ focusBox: { left: 40, top: 60, width: 120, height: 40 }, paneWidth: 400, paneHeight: 300 })
@@ -5375,15 +5375,23 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     const plainRows = [{ vsId: 'a', parentVsId: 'body' }, { vsId: 'b', parentVsId: 'a' }, { vsId: 'c', parentVsId: 'body' }]
     assert.deepEqual(focusInternals.uiSubtreeIdsOf(plainRows, 'a'), ['a', 'b'], '没有 DOM 引用时退化成 parentVsId 链（仍含目标自己）')
 
-    // ⑤ 聚焦条：退出 + 目标 + 尺寸 + 比例档（叫「铺满 / 1:1」，不叫「自适应」）。
+    // ⑤ 聚焦条：退出 + 目标 + 尺寸 + 比例读数 + 比例档（叫「铺满 / 1:1」，不叫「自适应」）。
     const barCalls = []
     const barNodes = renders(hf(focusInternals.UiFocusBar, {
-      focus: 'card', tag: 'div', width: 404, height: 132,
+      focus: 'card', tag: 'div', width: 404, height: 132, ratio: 0.86,
       onExit: () => barCalls.push('exit'), onZoom: (mode) => barCalls.push(mode),
     }))
     const barText = textOf(barNodes)
     assert.ok(barText.includes('整页') && barText.includes('#card') && barText.includes('<div>') && barText.includes('404×132'), '聚焦条：出口 / 目标 / 标签 / 尺寸：' + barText)
     assert.ok(!barText.includes('自适应'), '聚焦条不叫「自适应」（与 C 态档位控件区分）')
+    // 比例读数（v0.57.1）：尺寸怎么定的要能一眼看到 —— 86% 就是换算出来的那一个数。
+    const scaleChip = barNodes.find((node) => node.props?.['data-vibe-ui-focus-scale'] !== undefined)
+    assert.ok(scaleChip !== undefined, '聚焦条有比例读数')
+    assert.equal(scaleChip.props['data-vibe-ui-focus-scale'], '86', '读数与换算同源（0.86 → 86）')
+    assert.ok(barText.includes('86%'), '读数画得出来：' + barText)
+    assert.ok(String(scaleChip.props.title).includes('min(舱宽 ÷ 窗口宽'), '算式挂在 title 上（不靠猜）：' + scaleChip.props.title)
+    const unknownBar = renders(hf(focusInternals.UiFocusBar, { focus: 'card', tag: 'div', width: 404, height: 132 }))
+    assert.ok(unknownBar.every((node) => node.props?.['data-vibe-ui-focus-scale'] === undefined), '没量到比例时先不画读数（不闪一个假的 100%）')
     assert.deepEqual(
       barNodes.filter((node) => node.props?.['data-vibe-ui-focus-zoom'] !== undefined).map((node) => node.props?.['data-vibe-ui-focus-zoom']),
       ['fit', 'actual'],
@@ -5460,8 +5468,15 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(missingButton.props.disabled, true, '元素不在树里（没有 data-vs-id）→ 置灰')
     assert.ok(String(missingButton.props.title).includes('data-vs-id'), '提示怎么修：' + missingButton.props.title)
 
-    // ⑧ 样式：聚焦条 / 淡化 / 聚焦按钮各有规则（类名与 View 同源，不靠肉眼）。
-    assert.ok(/\.vibe-ui-focus-bar\s*\{[^}]*position:\s*absolute/.test(styles), '聚焦条浮在预览舱顶部')
+    // ⑧ 样式：聚焦条 / 舱的竖排与居中 / 主题底色 / 淡化 / 聚焦按钮各有规则（类名与 View 同源，不靠肉眼）。
+    // v0.57.1：条子**不再浮在画面上**（会压住正在看的渲染），所以这里断言的是「不 absolute + 竖排 + 居中 + 跟主题」。
+    assert.ok(!/\.vibe-ui-focus-bar\s*\{[^}]*position:\s*absolute/.test(styles), '聚焦条进流：不再浮在预览舱上压住画面')
+    assert.ok(/\.vibe-ui-focus-bar\s*\{[^}]*flex:\s*0 0 auto/.test(styles), '聚焦条是舱里的第一行（flex 项）')
+    assert.ok(/\.vibe-ui-preview\[data-vibe-ui-focusing='true'\]\s*\{[^}]*flex-direction:\s*column/.test(styles), '聚焦舱竖排：条在上、舞台在下')
+    assert.ok(/\.vibe-ui-preview\[data-vibe-ui-focusing='true'\]\s*\{[^}]*overflow:\s*hidden/.test(styles), '聚焦舱不滚动（居中靠空白，不靠滚动）')
+    assert.ok(/\.vibe-ui-preview\[data-vibe-ui-focusing='true'\]\s*\{[^}]*background:\s*var\(--dsw-alias-bg-base/.test(styles), '窗户外底色跟主题（夜间近黑 / 白天白）')
+    assert.ok(/\.vibe-ui-preview\[data-vibe-ui-focusing='true'\] \.vibe-ui-zoom-center\s*\{[^}]*margin:\s*auto/.test(styles), '窗口在舱里上下左右居中')
+    assert.ok(/\.vibe-ui-focus-scale\s*\{/.test(styles), '比例读数有样式')
     assert.ok(/\.vibe-ui-focus-ratio-btn\[data-active='true'\]/.test(styles), '比例档有选中态样式')
     assert.ok(/\.vibe-ui-row\[data-in-focus='false'\]\s*\{[^}]*opacity:/.test(styles), '范围外的树行淡化')
     assert.ok(/\.vibe-ui-focus-btn\[data-state='on'\]/.test(styles), '聚焦中按钮有强调态')

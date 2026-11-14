@@ -18,6 +18,8 @@
  * v0.57.0（`R-73` / 提案 0069）起多一个**聚焦**维度：`focus` 非空时 iframe 按页面固有宽渲染整页，
  * 舞台变成「元素外框 + padding」的裁剪窗口（`uiFocusStageOf` 换算），iframe 在窗口里平移到目标位置——
  * 只看选中那一块，DOM 一行不改（所以页面里的样式、断点、层级都是真的）。
+ * v0.57.1 按画布标注收口：聚焦条**进流**（浮着会压画面）、窗口在舱里上下左右居中并向主题底色退让，
+ * 比例读数 `86%` 与算式挂在条上（尺寸怎么来的不再靠猜）。
  */
 
 /** 注入 iframe 的检查器样式（只影响预览，不影响真源）。 */
@@ -232,14 +234,17 @@ function UiZoomToolbar(props) {
 }
 
 /**
- * 聚焦条（提案 0069 / R-73）：浮在预览舱顶部，常驻说明「现在只看这一个元素」，并给出出口。
+ * 聚焦条（提案 0069 / R-73）：**在流里**坐在预览舱顶部，常驻说明「现在只看这一个元素」，并给出出口。
  *
  * 三件事必须一直可见（否则用户会以为页面只剩这一块）：退出（`← 整页` / `Esc`）、
  * 目标（`#id <tag>` + 实际尺寸）、比例档（`铺满` / `1:1` —— 叫「铺满」而不是「自适应」，
  * 免得与横状 C 态档位控件的「自适应」混）。
  *
+ * v0.57.1 起它是预览舱的**第一行**而不是浮层（浮着会压住正在看的画面），并多一枚比例读数
+ * `86%`：尺寸怎么来的要能一眼看到，不必去猜（算式挂在 `title` 上）。
+ *
  * @param {{ focus?: string, tag?: string, width?: number, height?: number,
- *   mode?: 'fit'|'actual', onExit?: Function, onZoom?: Function }} props
+ *   ratio?: number, mode?: 'fit'|'actual', onExit?: Function, onZoom?: Function }} props
  */
 function UiFocusBar(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
@@ -247,6 +252,9 @@ function UiFocusBar(props) {
   const tag = uiAsString(source.tag)
   const width = Math.round(Number(source.width) || 0)
   const height = Math.round(Number(source.height) || 0)
+  // 0 = 还没量到（先不画一个假的 100%，否则读数会跳一下）。
+  const ratio = Number(source.ratio) > 0 ? Number(source.ratio) : 0
+  const percent = ratio > 0 ? Math.round(ratio * 100) : 0
   const mode = source.mode === 'actual' ? 'actual' : 'fit'
   const onExit = typeof source.onExit === 'function' ? source.onExit : uiNoop
   const onZoom = typeof source.onZoom === 'function' ? source.onZoom : uiNoop
@@ -262,6 +270,13 @@ function UiFocusBar(props) {
     tag === '' ? null : h('span', { className: 'vibe-ui-focus-tag' }, '<' + tag + '>'),
     width > 0 && height > 0
       ? h('span', { className: 'vibe-ui-focus-size', 'data-vibe-ui-focus-size': '' }, String(width) + '×' + String(height))
+      : null,
+    percent > 0
+      ? h('span', {
+        className: 'vibe-ui-focus-scale',
+        'data-vibe-ui-focus-scale': String(percent),
+        title: UI_TEXT.focus.scaleTitle,
+      }, String(percent) + '%')
       : null,
     h('div', { className: 'vibe-ui-focus-ratio' },
       [{ id: 'fit', label: UI_TEXT.focus.fit, title: UI_TEXT.focus.fitTitle },
@@ -310,6 +325,11 @@ function UiPreview(props) {
   const [metrics, setMetrics] = useState(null)
   /** 聚焦目标在页面坐标里的外框（可见帧里量；null = 还没量到 / 量不到）。 */
   const [focusRect, setFocusRect] = useState(null)
+  /**
+   * 聚焦条在舱里实际占掉的高度（含 `UI_FOCUS.barGap`；0 = 没聚焦 / 还没量到）。
+   * 聚焦条在流里之后它是舞台的「上方邻居」：铺满比例必须扣掉它，否则窗口会被挤出舱底。
+   */
+  const [barHeight, setBarHeight] = useState(0)
   const callbacksRef = useRef({ onSelect: uiNoop, onTree: uiNoop, onInsert: uiNoop, onMeasure: uiNoop, onFocusLost: uiNoop })
   callbacksRef.current = {
     onSelect: typeof source.onSelect === 'function' ? source.onSelect : uiNoop,
@@ -473,6 +493,18 @@ function UiPreview(props) {
     if (height > 0) setPageHeight((current) => (Math.abs(current - height) >= 8 ? height : current))
   }, [ready, selection, ghostKey])
 
+  // 聚焦条占高（v0.57.1）：条子在流里，窄栏里它会折成两行，所以高度**量**而不是写死。
+  // 量测时机 = 聚焦开关 / 舱尺寸变化（拖栏、浮窗）——条子折行只由舱宽决定，两者都覆盖到了。
+  // 直接从舱里 `querySelector` 取节点，不给子组件穿 ref（那会让探针里的假 React 也背上转发逻辑）。
+  useEffect(() => {
+    const node = boxRef.current
+    const bar = focus !== '' && node !== null && node !== undefined && typeof node.querySelector === 'function'
+      ? node.querySelector('[data-vibe-ui-focus-bar]')
+      : null
+    const next = bar === null ? 0 : Math.round(uiMeasureBox(bar).height) + UI_FOCUS.barGap
+    setBarHeight((current) => (current === next ? current : next))
+  }, [focus, box.width, box.height])
+
   // 聚焦量测（提案 0069 / R-73）：在**可见帧**里量目标元素的外框，供裁剪窗口换算。
   // 量测时机 = 载入完成 / 装饰变化（占位插入会改布局）/ 聚焦目标变化 / iframe 自身尺寸变化
   // （ResizeObserver 盯 iframe：渲染宽度从「预览舱宽」切到「页面固有宽」时元素会重排）。
@@ -540,11 +572,17 @@ function UiPreview(props) {
     ? uiFocusStageOf({
       focusBox: focusRect,
       paneWidth: box.width,
-      paneHeight: box.height,
+      // 舱高扣掉聚焦条的占高：条子进流后舞台只剩它下面的空间（v0.57.1）。
+      paneHeight: Math.max(0, box.height - barHeight),
       mode: focusZoom,
     })
     : null
   const focusActive = focusLayout !== null && focusLayout.clipped === true
+  /**
+   * 聚焦条上的比例读数：0 = 还没进裁剪态（不显示）。「1:1」恒为 1，「铺满」用换算结果——
+   * 读数与真实缩放同源（不算第二遍），撞上下限时用户看到的就是 200% / 20%，一眼能对上调过什么。
+   */
+  const focusRatio = focusActive ? focusLayout.scale : 0
   const layout = focusActive
     ? focusLayout
     : uiPreviewLayoutOf({
@@ -585,6 +623,7 @@ function UiPreview(props) {
         tag: focusRect === null ? '' : focusRect.tag,
         width: focusRect === null ? 0 : focusRect.width,
         height: focusRect === null ? 0 : focusRect.height,
+        ratio: focusRatio,
         mode: focusActive ? focusLayout.mode : focusZoom,
         onExit: typeof source.onExitFocus === 'function' ? source.onExitFocus : uiNoop,
         onZoom: typeof source.onFocusZoom === 'function' ? source.onFocusZoom : uiNoop,

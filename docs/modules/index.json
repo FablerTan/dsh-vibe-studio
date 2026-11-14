@@ -1746,7 +1746,7 @@
         "组件库",
         "浮层 toast"
       ],
-      "updatedIn": "0.57.0"
+      "updatedIn": "0.57.1"
     },
     {
       "id": "ui-canvas-session",
@@ -1832,7 +1832,7 @@
         "错误码提示",
         "停留时长"
       ],
-      "updatedIn": "0.57.0"
+      "updatedIn": "0.57.1"
     },
     {
       "id": "sketches-seats",

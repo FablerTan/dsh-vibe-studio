@@ -740,21 +740,41 @@ const SKETCHES_STYLES = `
 }
 
 /* ---------- 聚焦（R-73 / 提案 0069） ---------- */
-/* 聚焦条：浮在预览舱顶部，常驻说明「只看这一个元素」+ 出口 + 比例档。
-   形制沿用档位控件那颗胶囊（同一块位置、同一套令牌），所以换态不跳。 */
+/* 聚焦舱（v0.57.1 按画布标注改）：条子进流之后预览舱改成「条在上、舞台居中」的竖排。
+   - 条子不再用绝对定位浮在画面上：浮着就会压住正在看的那一块（尤其是窄栏 + 小元素时）；
+   - 窗户外面的底色跟主题走（「bg-base」：夜间近黑 / 白天白），暗色下不再刷一整片刺眼的白；
+   - 舞台 「margin: auto」 在剩下的空间里上下左右居中，舱里也不再滚动（居中靠的是空白，不是滚动）。 */
+.vibe-ui-preview[data-vibe-ui-focusing='true'] {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base, #151517);
+}
+.vibe-ui-preview[data-vibe-ui-focusing='true'] .vibe-ui-zoom-center {
+  /* 上下左右居中：竖排里 「margin: auto」 把剩余空间平分成四份（比 「justify-content」 更稳，
+     因为条子高度会随窄栏折行变化，而 auto 外边距只吃「剩下的」空间）。 */
+  margin: auto;
+  /* 裁剪窗口的边界：暗色下窗口是白的本来就看得见，白天（窗白背白）靠这半像素说清「看到这里为止」。 */
+  border-radius: 2px;
+  box-shadow: 0 0 0 0.5px var(--dsw-alias-border-l2, #ffffff1f);
+}
+/* 聚焦条：常驻说明「只看这一个元素」+ 出口 + 尺寸 + 比例读数 + 比例档。
+   形制沿用档位控件那颗胶囊（同一套令牌），但它是舱里的第一行 —— 高度由内容撑，窄栏里允许折行。 */
 .vibe-ui-focus-bar {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  right: 6px;
-  z-index: 3;
+  position: relative;
+  flex: 0 0 auto;
+  align-self: stretch;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  margin: 6px 6px 0;
   padding: 3px 4px 3px 3px;
   border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 48%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #232324) 90%, transparent);
+  /* 单行时看着还是胶囊（24px 高 + 12px 圆角），窄栏折成两行时不会变成一只橄榄球。 */
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
   color: var(--dsw-alias-label-secondary, #cfd3d6);
   font-size: 10px;
   line-height: 14px;
@@ -772,11 +792,26 @@ const SKETCHES_STYLES = `
   cursor: pointer;
 }
 .vibe-ui-focus-id {
+  /* 允许被压缩：窄栏里 id 让位给尺寸 / 比例读数（「flex-basis: auto」 + 省略号，不挤成一团） */
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: var(--dsw-alias-state-business-primary, #4c8dff);
   font: 10px ui-monospace, monospace;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* 比例读数（v0.57.1）：「86%」 = min(舱宽/窗口宽, 舱高/窗口高) 的实际结果，算式在 title 上。
+   撞到 200% / 20% 时它显示的就是上下限 —— 「尺寸怎么定的」在这里有答案。 */
+.vibe-ui-focus-scale {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 16%, transparent);
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  font-size: 9.5px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
 }
 .vibe-ui-focus-tag {
   color: var(--dsw-alias-label-caption, #81858c);
