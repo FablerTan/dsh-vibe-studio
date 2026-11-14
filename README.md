@@ -4,15 +4,14 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.48.0**（**画布的瞬时提示改成浮层，不再挤压画布**，`R-63` / [提案 0059](docs/changes/0059-canvas-toast.md)：
-> 「已重新载入磁盘版本」「旁注已保存」这类消息原先是顶栏下方的流内横幅，一出现就把预览 / 面板 / 悬浮球 / 按钮
-> 整体推下去，操作时目标一直在动。现在它们是预览区顶部居中的**浮层 toast**（成功 4 秒 / 失败 8 秒自动淡出，可点 ✕ 立即关），
-> 出现与消失都**不占文档流**；「有未保存的标注」那行同样下线，改成「保存」按钮上的黄点。
-> 待应用版本 / 差异 / 悬空等**状态类**横幅形态与位置不变（它们描述当前状态，需要一直可读）。
-> 承前：画布摆放跟随页面自身比例（竖状 A / B 态、横状维持原样，`R-62` / [提案 0058](docs/changes/0058-canvas-adaptive-layout.md)）；
-> 界面页面（AI 写的单文件 HTML，`ui-html/v1`）在宿主**右栏 tab** 里只读 iframe 直出 + DOM 元素树，用户点元素写提示词 /
-> 拖入占位，插件只写旁注 `<kebab>.annotations.json`（**页面 HTML 永不写**，D46 / D47：伴随视图不占左栏座位）。
-> **需要用户重启该 profile 的 GUI**（client 包变了）。
+> **当前版本 v0.49.0**（**技能改由插件直接发放，项目里不再落副本**，`R-64` / [提案 0060](docs/changes/0060-skills-via-provider.md)：
+> 技能还要继续改，但复制进项目后就变成 N 份不可能更新的副本（零覆盖 → 存量项目永远停在旧版本）。宿主本来就支持
+> 「插件直接提供技能」：本插件注册一个 skill provider，按**会话 cwd** 发放——cwd 里有 `vibe-studio.json`（被管理项目）
+> 才提供，正文每次按需从 `src/assets/skills/` 重读；rank 150 低于项目根（200），残留副本不会把旧内容顶回来。
+> 项目内不再写 `.agents/skills/`，本仓那份副本与「副本逐字节一致」的闸门一并退役；工作台对残留副本只提示「可删除」。
+> 承前：画布瞬时提示改浮层 toast（`R-63` / [提案 0059](docs/changes/0059-canvas-toast.md)）、摆放跟随页面比例（`R-62` / [提案 0058](docs/changes/0058-canvas-adaptive-layout.md)）；
+> 界面页面（AI 写的单文件 HTML，`ui-html/v1`）在宿主**右栏 tab** 里只读 iframe 直出 + DOM 元素树（**页面 HTML 永不写**，D46 / D47）。
+> **需要用户重启该 profile 的 GUI**（host 装配面变了）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
@@ -171,7 +170,7 @@ agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。�
   存为任务面板「待办」列的一张任务卡（**不会**自动派给 DSH；要派单仍拖到「就绪」或点「交给 DSH」）。写的是本机
   任务库，不写项目目录；backlog 超过 20 条只展示前 20 条，其余提示去任务面板看。
   状态库缺失显示「未初始化」并说明怎么让 DSH 初始化；损坏只显示错误提示（不影响右侧待办与设置页内容）；
-  项目里没有 `project-status` 技能副本时给「去纳管子页补齐技能」（路径 + 技能已预选）。
+  技能自 v0.49.0 起由插件直发，项目里残留的旧副本只提示「不会再更新、可删除」（并给去纳管子页的清点入口）。
 - **插件事实与补齐差异都在「设置」页**（v0.24.1 起插件事实也从主页移入）：回**看板页**点左下角的「**设置**」进入设置页——
   上方是**只读插件事实**（manifest 的 id / 显示名 / 模板 / 绝对路径 / 状态 / 创建时间 / 技能 / git 与 hook），
   下方是**只读补齐差异**（复用 `GET /projects/item` 的 adopt 计划：统计 / 文件树 / manifest 与 git 动作 / 计划摘要 / 警告）
@@ -300,13 +299,14 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 
 ## 技能（计划模式与开发循环）
 
-开发循环四件套已通用化为内容资产（[`src/assets/skills/`](./src/assets/skills/catalog.json)，仅挂 `dsh-plugin` 模板），
-本仓 [`.agents/skills/`](./.agents/skills/) 是逐字节副本：
+开发循环四件套已通用化为内容资产（[`src/assets/skills/`](./src/assets/skills/catalog.json)，仅挂 `dsh-plugin` 模板）。
+**v0.49.0 起由插件直接发放**：本插件注册一个 skill provider，按会话 cwd 决定发哪些（cwd 里有 `vibe-studio.json` 才提供），
+正文每次按需重读——改技能只改上面那个事实源，项目与本仓都不再落副本：
 
-- [`vibe-studio-plan`](./.agents/skills/vibe-studio-plan/SKILL.md)：计划模式，只讨论 / 调研 / 写文档，不写实现；
-- [`vibe-studio-modules`](./.agents/skills/vibe-studio-modules/SKILL.md)：复用 → 升级 → 新建 + 台账；
-- [`vibe-studio-ship`](./.agents/skills/vibe-studio-ship/SKILL.md)：断言 → 闸门 → 提交 → 交付；
-- [`vibe-studio-docs`](./.agents/skills/vibe-studio-docs/SKILL.md)：事实归属与退役。
+- [`vibe-studio-plan`](./src/assets/skills/vibe-studio-plan/SKILL.md)：计划模式，只讨论 / 调研 / 写文档，不写实现；
+- [`vibe-studio-modules`](./src/assets/skills/vibe-studio-modules/SKILL.md)：复用 → 升级 → 新建 + 台账；
+- [`vibe-studio-ship`](./src/assets/skills/vibe-studio-ship/SKILL.md)：断言 → 闸门 → 提交 → 交付；
+- [`vibe-studio-docs`](./src/assets/skills/vibe-studio-docs/SKILL.md)：事实归属与退役。
 
 进入计划模式后只做三件事：**讨论**（问题拆解、方案对比、ASCII 图）、**调研**（文档 → 源码只读）、
 **写文档**（README / `docs/` / 提案 / roadmap 登记）。**不写实现、不改 `src/` 与装配面**；
@@ -325,7 +325,7 @@ dsh-vibe-studio/
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
-│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）
+│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥，v0.17.0）· skills-provider（v0.49.0 技能直发：cwd 门控 / rank 150 / invalidate）
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影；v0.28.0 条目带 revision）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker）+ model（task / task-brief / task-store / activity）
@@ -356,9 +356,6 @@ dsh-vibe-studio/
 │   ├── forge-integration.md # forge 套装接入调研：是什么 / 本机现状 / 三条接入路径对比（2026-11-06）
 │   ├── project-diagnose.md # 项目诊断技能设计：结构 / 文档一致性 / 耦合三维检查与阈值（设计稿，R-53）
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
-├── .agents/skills/       # 项目技能（v0.3.1 起；v0.43.0 起全部为内容资产技能的本仓副本）
-│   ├── vibe-studio-plan/·modules/·ship/·docs/  # 开发循环四件套：计划 / 复用 / 收尾 / 文档归属
-│   └── project-status/·modules/·sketch/·diagnose/  # 内容资产技能的本仓副本（事实源在 src/assets/skills/）
 ├── scripts/              # check-docs.mjs（文档闸门）+ build-modules.mjs（台账校验）+ build-client.mjs（拼装 client）+ 两个探针
 ├── AGENTS.md             # 各目录用途、文档位置、开发纪律、验收命令
 ├── README.md
@@ -388,8 +385,8 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
 | [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查、计分阈值、与既有闸门及 `project-review` 的分工；设计稿 + 本仓校准记录（提案 [0048](./docs/changes/0048-project-diagnose-skill.md)） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
-| [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发）：只讨论 / 调研 / 写文档，不写实现 |
-| [`.agents/skills/vibe-studio-modules/SKILL.md`](./.agents/skills/vibe-studio-modules/SKILL.md) · [`ship`](./.agents/skills/vibe-studio-ship/SKILL.md) · [`docs`](./.agents/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能（同上）：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
+| [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发；v0.49.0 起由插件直发）：只讨论 / 调研 / 写文档，不写实现 |
+| [`src/assets/skills/vibe-studio-modules/SKILL.md`](./src/assets/skills/vibe-studio-modules/SKILL.md) · [`ship`](./src/assets/skills/vibe-studio-ship/SKILL.md) · [`docs`](./src/assets/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能（同上）：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
 | [`src/assets/skills/project-ui/`](./src/assets/skills/project-ui/SKILL.md) | **界面页面技能（`project-ui`，v0.44.0 起）**：随项目分发，给项目内 AI 讲 `ui-html/v1` 规范与旁注协作回路（读 `status=open` 的标注改页面、保持 `data-vs-id` 稳定、改完标 done，细则 `references/format.md`） |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |
@@ -408,6 +405,14 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
+
+- **v0.49.0**（2026-11-14）：**技能改由插件直接发放（`R-64` / [提案 0060](docs/changes/0060-skills-via-provider.md)）**——技能还要继续改，复制进项目的副本却永不更新（零覆盖 + 冲突逐项授权），存量项目一直停在旧版本。
+  ①机制：新增 `src/host/kernel/skills-provider.js`，在 `apply()` 里 `ctx.inject(['skills'])` 注册 provider；`list({cwd})` 从 cwd 向上找 `vibe-studio.json`，按 manifest 的模板映射 `catalog.json` 决定发放哪些技能，正文由 `get()` 每次重读；`resourceBase` 指向插件包内技能目录（`references/` 与 `scripts/` 照旧可用）。
+  ②优先级：候选 rank 150，低于宿主文件系统 provider 的 project-agents 根（200）——项目里残留的旧副本不会把旧内容顶回来；`invalidate()` 由 `node:fs.watch` 去抖触发，改技能文本不必重启。
+  ③落盘：`dsh-plugin` 模板的 `template.json` 增加 `skills.mode = "provider"`，计划只写 manifest 声明、不再写 `.agents/skills/` 副本；Obsidian 模板仍是「真实目录 + `.dsh/skills` 链接」（`mode` 默认 `copy`）。
+  ④读面：`skillsState` 增量 `mode` / `leftovers`——provider 模式下 `installed` = 会被发放的技能，项目里的旧副本只作「不会再更新、可删除」提示。
+  ⑤退役：本仓 `.agents/skills/` 删除，`check-docs` 的「技能副本逐字节一致」闸门一并下线；技能唯一的家是 `src/assets/skills/`。
+  ⑥零新依赖（frontmatter 自解析）；缺 `skills` 服务 / 资产缺失 / 解析失败只 warn 不抛（INV-3）；host 探针新增「技能直发」一节（cwd 门控 / rank / 正文重读 / 缺服务降级）。**实机需重启该 profile 的 GUI**。
 
 - **v0.48.0**（2026-11-14）：**画布的瞬时提示改成浮层 toast（`R-63` / [提案 0059](docs/changes/0059-canvas-toast.md)）**——用户实机反馈：提示一出现，预览 / 球 / 抽屉 / 按钮全都往下跳，「操作的时候各个按钮位置一直在变化」。
   ①根因：`.vibe-ui-canvas` 是列向 flex，瞬时消息横幅（`.vibe-ui-banners`）与「有未保存的标注」行都是**流内元素**，增删一次就改一次 stage 高度；v0.47.0 起竖状还按整页缩，高度一变缩放比也变。
@@ -476,14 +481,6 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ④闸门：host 探针加 2 条内容断言（**157 → 159**），锁住「AGENTS 不出现 openspec，且写明锚点 / 技能落点 / 数据目录」与「Obsidian 模板无 `--copy-skills` / 软链接安装 / plugin-scaffold 残留」；client 探针 221 不变。
   ⑤模板变化只对**新建**项目生效，已建项目需在纳管子页显式覆盖；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
 
-- **v0.42.0**（2026-11-12）：**`sketches` 的 View 按职责拆分（结构迁移批次 3，`R-57` / [提案 0053](./docs/changes/0053-sketches-view-split.md)）**——纯搬运，行为零变化。
-  ①`view/theme.js` 1581 → 30 行：样式串拆成 `theme/{shell,editor,canvas,slots,controls}.js` 五段，`join('')` 后**逐字节等于原串**。
-  ②`sketch-canvas.js` 1226 → 307：拆出 context（上下文 / 几何 / 选择 / 行数据）、faces（元素内容脸）、screens（窗栏 / 画面外壳 / 弹层）、drag（拖拽与放置）。
-  ③`sketch-inspector.js` 954 → 64：拆出 fields（字段控件 + 选项文案 + 折叠分组）、element（元素检查器）、screen（画面与草图检查器）。
-  ④`sketch-panel.js` 901 → 200：拆出 catalog（清单 / 导入 / 项目行）、topbar（菜单 / 切换器 / 顶栏 / 横幅）、chrome（工作条 / 问题面板 / 左栏 / 编辑器 vnode）。
-  ⑤**验证**：client 探针 **221 → 221**（断言一条没改）；台账 111 → 126 文件全覆盖；`diagnose.mjs` 复跑 0 分，`file-layer` 的 `>800 行 4 → 0`、`>500 行 10 → 7`。
-  ⑥**遗留**：`use-sketch-editor.js`（777 行）与 `model/sketch-contract.js`（675 行）不在本批；下一批先诊断再决定要不要拆。
-  ⑦**实机需重启该 profile 的 GUI**（`lib/client.js` 变了）。
 
 ---
 

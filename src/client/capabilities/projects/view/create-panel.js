@@ -46,7 +46,7 @@ function CreateFormSection(props) {
         skills: filterSkillsForTemplate(props.skills, form.template),
         selected: form.skills,
         label: '技能（可选）',
-        hint: '技能按模板落点复制进项目（文件零覆盖）；Obsidian 模板额外建 .dsh/skills 相对链接。',
+        hint: '技能由插件直接提供（dsh-plugin 项目里不再落副本），这里的勾选只写进 manifest.skills 作为声明；Obsidian 模板仍按勾选复制真实目录 + .dsh/skills 相对链接。',
         onToggle: wizard.toggleSkill,
       }),
       parentConfigured
@@ -99,7 +99,7 @@ function CreatePreviewSection(props) {
         h('span', { className: 'vibe-summary-key' }, '模板'),
         h('span', { className: 'vibe-summary-value' }, plan.template),
         h('span', { className: 'vibe-summary-key' }, '文件'),
-        h('span', { className: 'vibe-summary-value' }, '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个（含技能与链接；零覆盖）'),
+        h('span', { className: 'vibe-summary-value' }, '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个（零覆盖）'),
         h('span', { className: 'vibe-summary-key' }, '技能'),
         h('span', { className: 'vibe-summary-value' }, plan.skills.length === 0 ? '未选择' : plan.skills.join(' / ')),
         h('span', { className: 'vibe-summary-key' }, 'manifest'),

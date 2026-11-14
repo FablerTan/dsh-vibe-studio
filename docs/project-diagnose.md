@@ -135,7 +135,7 @@
 |---|---|
 | `pnpm check` / `build-modules --check` / `build-client --check` / `eval-modules` | **只引用输出**，不重写检查；报告里登退出码与摘要 |
 | `project-review`（内容资产，`obsidian-plugin` 模板） | **按模板分工**：Obsidian 项目用它，DSH 插件项目用本技能；两者**互不 import**，各自维护 checks，避免一份清单漂成两份 |
-| `.agents/skills/vibe-studio-*`（本仓开发循环 4 技能） | 本技能是**内容资产**，不占工作技能名额（守 [dev-loop-skills.md](dev-loop-skills.md) §3 P3 与 decisions.md D38）；不接它们的触发时刻 |
+| `src/assets/skills/vibe-studio-*`（开发循环 4 技能，v0.49.0 起由插件直发） | 本技能是**内容资产**，不占工作技能名额（守 [dev-loop-skills.md](dev-loop-skills.md) §3 P3 与 decisions.md D38）；不接它们的触发时刻 |
 | `project-status` / `project-modules` | 报告可以**建议**更新状态库 / 台账，但**不写**（AI 判断与台账维护仍是各自技能的职责） |
 | 本仓的「严格模式」（`docs/modules/`、闸门九件事、提案流程） | 本仓是 dsh-plugin 项目，可直接用本技能体检；被管理项目若无这些机制，对应检查标 `n-a` 而不报错 |
 
@@ -152,8 +152,8 @@ src/assets/skills/project-diagnose/
 ```
 
 - `catalog.json` 加一行 `{ "id": "project-diagnose", "templates": ["dsh-plugin"] }`；名称 / 说明仍从 `SKILL.md` frontmatter 读（不抄第二份）。
-- 本仓副本 `.agents/skills/project-diagnose/`（同源；事实源仍是 `src/assets/skills/`，改资产要同步副本）。
-- 落点由模板声明：`dsh-plugin` 的 `skills.dir = .agents/skills`，与 `project-status` / `project-modules` / `project-sketch` 同族。
+- v0.49.0 起不再有本仓副本：技能由插件按会话 cwd 从 `src/assets/skills/` 直发（改资产只改那一处）。
+- 落点由模板声明：`dsh-plugin` 的 `skills.mode = provider`（v0.49.0 起，D48），与 `project-status` / `project-modules` 同族；`.agents/skills` 只剩「可选导出」语义。
 - **默认不勾选**：诊断是「想体检时才用」的技能，不进创建 / 纳管的默认勾选集（默认勾选只有 `project-status`）。
 
 ## 7. 已决与遗留
@@ -175,7 +175,7 @@ src/assets/skills/project-diagnose/
 └── scripts/diagnose.mjs            # 零依赖只读扫描器（--json / --root / --top / --since / --only）
 ```
 
-`catalog.json` 挂 `dsh-plugin`；本仓 `.agents/skills/project-diagnose/` 为同源副本；host 探针断言
+`catalog.json` 挂 `dsh-plugin`；v0.49.0 起由插件直发（不再有本仓副本）；host 探针断言
 catalog 元数据与复制计划（4 个文件）。
 
 > 维护：本文只记设计与取舍，不记实现细节；规则变化先改 [mainline.md](mainline.md)，

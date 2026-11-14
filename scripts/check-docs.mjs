@@ -2,7 +2,7 @@
 /**
  * dsh-vibe-studio — 文档 ↔ 源码同步校验
  *
- * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，十一件事：
+ * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，十件事：
  *   1. 配对：在**本次变更集合**（默认 = 相对 HEAD 的工作区 + 暂存区 + 未跟踪文件）里，
  *      若改了源码 / 装配面却没有同步触碰对应的面向读者的文档，则失败退出。
  *   2. 索引覆盖：`docs/*.md` 必须登记在 `docs/README.md` 的索引表里（新增文档不在索引 = 失败）。
@@ -19,8 +19,6 @@
  *      都必须在 commit message 里留下 `allow=<理由>` —— 豁免可以被查，才算豁免，否则就是绕过。
  *  10. **文档体量棘轮**：活文档有字节预算，只许持平或下降——超了就是把「已经发生的事」留在了活文档里，
  *      该搬进 `docs/roadmap-archive.md` / README「版本历史」/ 提案正文。
- *  11. **技能副本一致**：内容资产技能的事实源是 `src/assets/skills/<id>/**`，`.agents/skills/<id>/**`
- *      是它的项目内副本，必须逐字节一致（INV-1：第二份手抄 = 必然漂移）。
  *
  * 用法：
  *   node scripts/check-docs.mjs                  # 相对 HEAD 检查（工作区 + 暂存区 + 未跟踪）
@@ -369,61 +367,6 @@ function checkDocSize() {
   return { problems, notes }
 }
 
-/** ---------- 技能副本一致（src/assets/skills ⇄ .agents/skills 逐字节） ---------- */
-
-const SKILL_SOURCE = 'src/assets/skills'
-const SKILL_COPY = '.agents/skills'
-
-/** 递归列出目录下全部文件的相对路径（字典序）。 */
-function walkFiles(rel) {
-  const out = []
-  const abs = resolve(ROOT, rel)
-  if (!existsSync(abs)) return out
-  const stack = [rel]
-  while (stack.length > 0) {
-    const dir = stack.pop()
-    for (const name of readdirSync(resolve(ROOT, dir))) {
-      const child = `${dir}/${name}`
-      if (statSync(resolve(ROOT, child)).isDirectory()) stack.push(child)
-      else out.push(child)
-    }
-  }
-  return out.sort()
-}
-
-function checkSkillCopies() {
-  const problems = []
-  const sourceAbs = resolve(ROOT, SKILL_SOURCE)
-  if (!existsSync(sourceAbs)) return { problems, compared: 0 }
-  const ids = readdirSync(sourceAbs).filter((name) => statSync(resolve(sourceAbs, name)).isDirectory())
-  let compared = 0
-  for (const id of ids) {
-    if (!existsSync(resolve(ROOT, `${SKILL_COPY}/${id}`))) continue // 本仓没装这个技能：不强制
-    const sourceFiles = walkFiles(`${SKILL_SOURCE}/${id}`)
-    const copyFiles = walkFiles(`${SKILL_COPY}/${id}`)
-    for (const file of copyFiles) {
-      const sourceRel = `${SKILL_SOURCE}/${id}/${file.slice(`${SKILL_COPY}/${id}/`.length)}`
-      if (!sourceFiles.includes(sourceRel)) {
-        problems.push(
-          `${file} 在副本里有、事实源没有 —— 副本不许有独有内容（事实源 ${SKILL_SOURCE}/${id}）`,
-        )
-      }
-    }
-    for (const file of sourceFiles) {
-      const copyRel = `${SKILL_COPY}/${id}/${file.slice(`${SKILL_SOURCE}/${id}/`.length)}`
-      if (!copyFiles.includes(copyRel)) {
-        problems.push(`${file} 没同步到 ${copyRel} —— 改内容资产技能必须同步本仓副本`)
-        continue
-      }
-      compared += 1
-      if (!readFileSync(resolve(ROOT, file)).equals(readFileSync(resolve(ROOT, copyRel)))) {
-        problems.push(`${copyRel} 与事实源 ${file} 内容不一致 —— 副本漂移（INV-1 单一源）`)
-      }
-    }
-  }
-  return { problems, compared }
-}
-
 /** 索引与顶层文档：相对链接必须不悬空（提案正文 `changes/NNNN-*.md` 不查）。 */
 const LINK_CHECK_FILES = [
   'README.md',
@@ -607,11 +550,9 @@ function main() {
   hardErrors.push(...checkVolatileCounts())
   hardErrors.push(...checkAllowAudit())
 
-  // 文档体量棘轮 / 技能副本一致（结构性问题，不接受 --allow 豁免）。
+  // 文档体量棘轮（结构性问题，不接受 --allow 豁免）。
   const docSize = checkDocSize()
   hardErrors.push(...docSize.problems)
-  const skillCopies = checkSkillCopies()
-  hardErrors.push(...skillCopies.problems)
 
   for (const message of hardErrors) console.error(`✖ ${message}`)
   for (const note of [...headerFlow.notes, ...docSize.notes]) console.log(`· ${note}`)
@@ -623,7 +564,7 @@ function main() {
       console.warn(`  commit message 必须带一行 「allow=${opts.allow}」，否则下次运行 check-docs 会报这条提交`)
     }
     console.log(
-      `✔ 文档校验通过（变更 ${changed.length} 个文件，版本 ${pkg.version}；技能副本 ${skillCopies.compared} 个文件逐字节一致）`,
+      `✔ 文档校验通过（变更 ${changed.length} 个文件，版本 ${pkg.version}）`,
     )
     return
   }

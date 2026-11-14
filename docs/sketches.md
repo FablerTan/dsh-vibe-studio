@@ -4,7 +4,7 @@
 > [0056](changes/0056-rightbar-ui-canvas.md) / [0058](changes/0058-canvas-adaptive-layout.md) · 约束：[mainline.md](mainline.md)（INV-5 收窄例外）·
 > 决策：[decisions.md](decisions.md) D46（数据形态）/ D47（座位：宿主右栏 tab，不占左栏）
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
-> 技能：`project-ui`（`src/assets/skills/project-ui/`；本仓副本 `.agents/skills/project-ui/`）
+> 技能：`project-ui`（`src/assets/skills/project-ui/`；v0.49.0 起由插件按会话 cwd 直发，不再有本仓副本）
 > 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.html` + `.annotations.json`（自身工作台的页面）
 
 **一句话**：AI 直接写**单文件 HTML 页面**（真实 CSS，按 `ui-html/v1` 规范），插件用只读 iframe 直出，
@@ -163,7 +163,7 @@
 
 契约在插件里，但写页面的 AI 运行在被管理项目里，看不见本文件。所以内容资产技能
 [`project-ui`](../src/assets/skills/project-ui/SKILL.md)（`SKILL.md` 讲页面规范与协作 + `references/format.md` 讲完整契约）
-随项目分发；本仓副本在 [`.agents/skills/project-ui/`](../.agents/skills/project-ui/SKILL.md)。
+随项目分发、由插件直发；正文在 [`src/assets/skills/project-ui/`](../src/assets/skills/project-ui/SKILL.md)。
 
 固定回路：
 

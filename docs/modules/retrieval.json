@@ -190,6 +190,14 @@
       "expect": [
         "project-mcp"
       ]
+    },
+    {
+      "query": "技能怎么随插件更新，不再复制到每个项目里",
+      "expect": [
+        "skill-provider",
+        "template-engine",
+        "scaffold-engine"
+      ]
     }
   ]
 }

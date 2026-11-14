@@ -9,8 +9,8 @@
 > - 落地日期：2026-11-05 · 决策登记：[mainline.md](mainline.md) **D31**
 > - 变的范围：纯文档 / 工作约定，**零运行行为变更**（不动 `src/`、`lib/`、装配面、闸门）
 > - **2026-11-12 起**：四件套已**通用化**为内容资产（[`src/assets/skills/`](../src/assets/skills/catalog.json) + catalog，仅挂 `dsh-plugin`），
->   随项目模板分发；本仓 [`.agents/skills/`](../.agents/skills/) 是逐字节副本。项目特指约定（INV / 决策编号 / 探针 / 闸门路径）
->   留在本仓文档，技能只给通用步骤；下文的设计取舍仍成立。
+>   随项目模板分发；**2026-11-14（v0.49.0）起由插件按会话 cwd 直发**（D48），本仓 `.agents/skills/` 副本与「副本一致」闸门退役。
+>   项目特指约定（INV / 决策编号 / 探针 / 闸门路径）留在本仓文档，技能只给通用步骤；下文的设计取舍仍成立。
 
 ## 1. 为什么需要这套东西（现状证据）
 
@@ -37,10 +37,10 @@
 
 | 技能 | 唯一触发时刻 | 输入 | 产出 | 出口（可判定） | 兜底 |
 |---|---|---|---|---|---|
-| [`vibe-studio-plan`](../.agents/skills/vibe-studio-plan/SKILL.md) | 需求讨论 / 方案对比 / 写提案 / 加工具的落位判断（模式级 vs 功能级，D38） | 需求、现状文档 | 提案（≥ 2 路径）+ roadmap 登记 | 用户选路、提案 `approved` | 人 |
-| [`vibe-studio-modules`](../.agents/skills/vibe-studio-modules/SKILL.md) | 要落地一个功能，动笔前 | 台账（或目录枚举） | 复用 / 升级 / 新建的判定 + 台账更新 | 交付说明写明判定与影响面 | 人审交付说明 |
-| [`vibe-studio-ship`](../.agents/skills/vibe-studio-ship/SKILL.md) | 实现完成、准备提交 | diff、新行为 | 断言 + 全绿闸门 + 提交 + 交付说明 | `pnpm check` 全绿 + 断言计数更新 | 机器闸门 |
-| [`vibe-studio-docs`](../.agents/skills/vibe-studio-docs/SKILL.md) | 提交前（`ship` 第 4 步内部） | 本次变更 | 事实归类 + 落位 + 退役旧说法 | 归属表逐条对齐 + 交付说明列点 | 机器闸门 + 人审 |
+| [`vibe-studio-plan`](../src/assets/skills/vibe-studio-plan/SKILL.md) | 需求讨论 / 方案对比 / 写提案 / 加工具的落位判断（模式级 vs 功能级，D38） | 需求、现状文档 | 提案（≥ 2 路径）+ roadmap 登记 | 用户选路、提案 `approved` | 人 |
+| [`vibe-studio-modules`](../src/assets/skills/vibe-studio-modules/SKILL.md) | 要落地一个功能，动笔前 | 台账（或目录枚举） | 复用 / 升级 / 新建的判定 + 台账更新 | 交付说明写明判定与影响面 | 人审交付说明 |
+| [`vibe-studio-ship`](../src/assets/skills/vibe-studio-ship/SKILL.md) | 实现完成、准备提交 | diff、新行为 | 断言 + 全绿闸门 + 提交 + 交付说明 | `pnpm check` 全绿 + 断言计数更新 | 机器闸门 |
+| [`vibe-studio-docs`](../src/assets/skills/vibe-studio-docs/SKILL.md) | 提交前（`ship` 第 4 步内部） | 本次变更 | 事实归类 + 落位 + 退役旧说法 | 归属表逐条对齐 + 交付说明列点 | 机器闸门 + 人审 |
 
 **边界互斥原则**：一个技能只在**一个确定时刻**必须加载；两个技能同时适用 = 边界没切好。
 
@@ -266,7 +266,7 @@
 | 3 | **台账检索自测**（`retrieval.json` 用例 + hit@1 基线棘轮，`eval-modules.mjs`） | ✅ v0.22.0 |
 | 3 | 详解 md 覆盖棘轮（`detail` 存在性 + 条数只许上升） | ✅ v0.22.0 |
 | 4 | **文档体量棘轮**（活文档字节预算，只许持平或下降；超了把历史内容移入存档 / 版本历史 / 提案正文） | ✅ v0.40.0（[提案 0051](changes/0051-doc-structure.md)） |
-| 4 | **技能副本逐字节一致**（`src/assets/skills/<id>/**` ⇄ `.agents/skills/<id>/**`，副本不许有独有内容） | ✅ v0.40.0 |
+| 4 | ~~技能副本逐字节一致~~（`src/assets/skills/<id>/**` ⇄ `.agents/skills/<id>/**`） | **v0.49.0 退役**：技能改由插件直发（D48），副本与这条闸门一起下线 |
 | 4 | 易变计数禁令扩容（原盲区：`docs/roadmap.md` / `docs/roadmap-archive.md` / `docs/changes/README.md`） | ✅ v0.40.0 |
 | 5 | **版本历史 / 决策表外移成只追加档案**（`docs/changelog.md` / `docs/decisions.md`）；体量预算只锁活文档 | ✅ v0.41.0（[提案 0052](changes/0052-archive-split.md)） |
 | 5 | `constraints` 的 `Dn` 改从 `decisions.md` 解析（`INV-n` 仍在 mainline），缺该文件时向后兼容 | ✅ v0.41.0 |

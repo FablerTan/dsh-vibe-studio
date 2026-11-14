@@ -7,6 +7,14 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.49.0**（2026-11-14）：**技能改由插件直接发放（`R-64` / [提案 0060](changes/0060-skills-via-provider.md)）**——技能还要继续改，复制进项目的副本却永不更新（零覆盖 + 冲突逐项授权），存量项目一直停在旧版本。
+  ①机制：新增 `src/host/kernel/skills-provider.js`，在 `apply()` 里 `ctx.inject(['skills'])` 注册 provider；`list({cwd})` 从 cwd 向上找 `vibe-studio.json`，按 manifest 的模板映射 `catalog.json` 决定发放哪些技能，正文由 `get()` 每次重读；`resourceBase` 指向插件包内技能目录（`references/` 与 `scripts/` 照旧可用）。
+  ②优先级：候选 rank 150，低于宿主文件系统 provider 的 project-agents 根（200）——项目里残留的旧副本不会把旧内容顶回来；`invalidate()` 由 `node:fs.watch` 去抖触发，改技能文本不必重启。
+  ③落盘：`dsh-plugin` 模板的 `template.json` 增加 `skills.mode = "provider"`，计划只写 manifest 声明、不再写 `.agents/skills/` 副本；Obsidian 模板仍是「真实目录 + `.dsh/skills` 链接」（`mode` 默认 `copy`）。
+  ④读面：`skillsState` 增量 `mode` / `leftovers`——provider 模式下 `installed` = 会被发放的技能，项目里的旧副本只作「不会再更新、可删除」提示。
+  ⑤退役：本仓 `.agents/skills/` 删除，`check-docs` 的「技能副本逐字节一致」闸门一并下线；技能唯一的家是 `src/assets/skills/`。
+  ⑥零新依赖（frontmatter 自解析）；缺 `skills` 服务 / 资产缺失 / 解析失败只 warn 不抛（INV-3）；host 探针新增「技能直发」一节（cwd 门控 / rank / 正文重读 / 缺服务降级）。**实机需重启该 profile 的 GUI**。
+
 - **v0.48.0**（2026-11-14）：**画布的瞬时提示改成浮层 toast（`R-63` / [提案 0059](changes/0059-canvas-toast.md)）**——用户实机反馈「提示一出现预览 / 按钮全往下跳，操作时各个按钮位置一直在变」。
   ①根因：`.vibe-ui-canvas` 是列向 flex，瞬时消息横幅（`.vibe-ui-banners`）与「有未保存的标注」行都是**流内元素**——增删一次就改一次 stage 高度；v0.47.0 起竖状还按整页缩，高度一变缩放比也变，比 v0.46.0 更跳。
   ②做法：瞬时消息改成画布内**浮层 toast**——`.vibe-ui-toast-layer` 绝对定位（`inset: 0`、`z-index: 9`）、不占文档流、默认点穿，只有 ✕ 接收点击；
@@ -760,7 +768,7 @@
   并补了 2 条回归用例。
 
 - **v0.3.1**（2026-11-04）：新增项目技能
-  [`.agents/skills/vibe-studio-plan/`](../.agents/skills/vibe-studio-plan/SKILL.md)「计划模式」——
+  `.agents/skills/vibe-studio-plan/`「计划模式」——
   只做讨论、调研与文档产出（README / docs / 提案 / roadmap 登记），不写实现代码、不改装配面；
   同步 `AGENTS.md` 目录地图与 `docs/` 索引 / 结构与版本基线。仍无功能实现。
 

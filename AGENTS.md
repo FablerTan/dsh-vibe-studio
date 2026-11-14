@@ -12,9 +12,9 @@
 > （内容冲突需显式授权覆盖） / git / hook 引擎、`Config`）与 client（左栏「工作台」「任务」两个入口、宿主右栏「UI/UX」tab、
 > 「插件」页配置卡片、按项目 MCP 分配）两半身均已落地，分别由 `scripts/probe-host.mjs` /
 > `scripts/probe-client.mjs` 覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
-> 项目技能 [`.agents/skills/`](./.agents/skills/vibe-studio-plan/SKILL.md)：开发循环四件套（计划 / 复用 / 收尾 / 文档归属，
-> v0.43.0 起为通用内容资产，随 dsh-plugin 模板分发）+ 内容资产技能 `project-status` / `project-modules` /
-> `project-ui` / `project-diagnose` 的本仓副本。
+> 项目技能：开发循环四件套（计划 / 复用 / 收尾 / 文档归属，v0.43.0 起为通用内容资产，随 dsh-plugin 模板分发）+
+> 内容资产技能 `project-status` / `project-modules` / `project-ui` / `project-diagnose`；
+> **v0.49.0 起由插件按会话 cwd 直发**（[`src/host/kernel/skills-provider.js`](./src/host/kernel/skills-provider.js)），本仓不再留副本。
 
 ## 0. 各目录 / 文件用途（快速地图）
 
@@ -27,7 +27,7 @@
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config`（`projectParent` / `autoDispatch` / `maxRunningSessions`） | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter；teardown 逐个 `capability.dispose?.()` |
 | `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件）+ `capabilities/{projects,tasks,sketches}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`；`sketches` 无 `pages`、走 `seats`（右栏 tab，D47）；view = `ui-canvas` / `ui-preview` / `ui-tree` / `ui-inspector` / `ui-palette` / `theme`）+ `app.js` 组合根（两块座位注册 · 面板外壳 · 能力过滤 · 渲染分派 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
 | `src/host/` | host 半身，按能力纵切：`kernel/`（能力注册表 · operations 注册表 · 路由挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` / `domainPathOf`）· config · paths · http（信封 / 通用错误码 + 能力自述码表）· errors · session 会话桥）+ `capabilities/{projects,tasks,sketches}/`（描述符 `index.js`（canonical 路由 + 旧 alias + 错误码表）· `controller/`（handlers · operations · 各能力专属）· `model/`） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配；`sketches` 与 client 共享的唯一事实是信封常量 `ANNOTATIONS_FORMAT`，**必须两侧同值**（漂移 = 保存全 400，client 探针有同值断言） |
-| `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（含 `project-*` ×4 与开发循环四件套 `vibe-studio-*`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**改内容资产技能要同步 `.agents/skills/` 的副本——闸门逐字节比对** |
+| `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（含 `project-*` ×4 与开发循环四件套 `vibe-studio-*`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**技能只改这里**——v0.49.0 起由插件按会话 cwd 直发，项目与本仓都不再落副本 |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 零依赖拼装；**不手写**，产物随源码提交 |
 | `vibe-studio.json` | 项目锚点（本仓**自己**也被插件管理，作演示项目） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |
 | `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（功能台账）+ `mcp.json`（MCP 分配）+ `sketch/<kebab>.html`（页面真源）+ `sketch/<kebab>.annotations.json`（旁注） | **可写两处**：`mcp.json`（用户在设置页点保存，D39）与 `sketch/*.annotations.json`（用户在 UI/UX 画布点保存，D46 / INV-5 例外；`.html` 永不写）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由 `build-modules.mjs --emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |
@@ -40,7 +40,7 @@
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码；§7 只留**生效口径 + 一句话迁移史**，逐版本细节进提案与 changelog |
 | `docs/modules/` | **功能台账**：`index.json`（`schema: 1`）+ `retrieval.json` + 高频条目详解 | 落功能前先查（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `build-modules.mjs --check` 承重 |
 | `docs/product-vision.md` · `docs/capability-architecture.md` · `docs/dev-loop-skills.md` · `docs/sketches.md` · `docs/project-diagnose.md` | 产品愿景 / 多能力架构规划 / 开发循环与闸门设计 / 界面页面格式（ui-html/v1 + 旁注）/ 诊断技能设计 | 排阶段、新增能力、定闸门、改格式、做体检前读；都是「机制说明」，不承载当前状态 |
-| `.agents/skills/` | **项目技能**：开发循环四件套 `vibe-studio-{plan,modules,ship,docs}`（计划 / 复用 / 收尾 / 文档归属）+ 内容资产技能 `project-*` 的本仓副本 | 触发语 / 硬边界见各自 `SKILL.md`；技能只放工作约定，不承载实现；副本与 `src/assets/skills/` 必须逐字节一致 |
+| `.agents/skills/` | **已退役**（v0.49.0 / R-64）：技能改由插件按会话 cwd 直发，项目内不再是技能落点 | 不要再往里复制副本；旧项目里残留的副本会被插件版本覆盖，工作台提示可删 |
 | `scripts/` | 自检 / 工具脚本：`check-docs.mjs`（文档闸门）· `build-modules.mjs`（台账校验）· `eval-modules.mjs`（台账检索自测）· `build-client.mjs`（拼装 client）· `probe-host.mjs` / `probe-client.mjs`（行为断言） | 断言条数以探针输出为准，文档不复述；新增 client 源文件必须同步 `build-client.mjs` 的清单；闸门判据写在脚本头部注释，不在文档里抄第二份 |
 | `package.json` · `cordis.patch.yml` · `pnpm-workspace.yaml` | 包元数据 / bundle patch / pnpm 安装开关 | `main` → `src/`、`exports["./client"]` → `lib/client.js`；`peerDependencies` 只声明宿主提供的 `@deepseek-ai/schemastery`（D21）；插件目录**不安装**依赖 |
 | `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |
@@ -61,8 +61,8 @@
 | 改运行行为的提案流程与模板 | [`docs/changes/`](./docs/changes/README.md) | 动手改功能 / BUG 前 |
 | 目录布局 / 分层与依赖方向 / 迁移路线 | [`docs/structure.md`](./docs/structure.md) | 新增文件、拆目录、接构建链前 |
 | 多能力架构规划 / 拆分阈值 / 迁移阶段 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 新增能力、拆包、定接口前 |
-| 计划模式（只讨论 / 调研 / 写文档） | [`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md) | 需求讨论、方案对比、写提案前；**加工具 / 新能力先判模式级 vs 功能级**（D38；技能 §7 给通用判据） |
-| 开发循环（复用判断 / 收尾 / 文档归属） | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) + [`.agents/skills/`](./.agents/skills/vibe-studio-modules/SKILL.md) | 落功能前（modules）、提交前（ship / docs） |
+| 计划模式（只讨论 / 调研 / 写文档） | [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 需求讨论、方案对比、写提案前；**加工具 / 新能力先判模式级 vs 功能级**（D38；技能 §7 给通用判据） |
+| 开发循环（复用判断 / 收尾 / 文档归属） | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) + [`src/assets/skills/`](./src/assets/skills/vibe-studio-modules/SKILL.md) | 落功能前（modules）、提交前（ship / docs） |
 | 功能台账：有什么可复用的 / 能不能升级 / 用它的红线 | [`docs/modules/index.json`](./docs/modules/index.json) | 落功能前先查（复用优先，D31） |
 | 机制细节 / 设计取舍 / 已知问题 | `docs/`（一文档一主题，kebab-case） | 读写机制、改行为前 |
 | 入口与硬性纪律 | 本文件 | 动手前 |
@@ -93,7 +93,7 @@
    - **`check-docs.mjs` 是文档闸门**：配对 / 索引覆盖 / 链接不悬空 / 版本一致（v0.45.1 起判据收紧：**README 顶部横幅的
      `当前版本 vX.Y.Z` 必须等于 `package.json`**；旧的「出现过就算过」曾让横幅落后两个版本仍全绿）/ 头部流水棘轮 / 提案状态一致 /
      能力精确配对 / 易变计数禁令 / 豁免留痕 / **文档体量棘轮**（只锁活文档；`changelog` / `decisions` /
-     `roadmap-archive` 三份只追加档案不设预算）/ **技能副本逐字节一致**。
+     `roadmap-archive` 三份只追加档案不设预算）。
      判据写在脚本头部注释里（不在文档里抄第二份），设计与升级历史见
      [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) §8。
    - **`build-modules.mjs --check` 校验台账**：`src/**/*.js`（排除 `src/assets/**`）每文件恰好一条单元覆盖、
@@ -155,7 +155,7 @@ grep -rnE "from '.*(view|viewmodel)" src/client/capabilities/*/model/ 2>/dev/nul
 - 需求账本：[`docs/roadmap.md`](./docs/roadmap.md)（活文档）· [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)（存档）
 - 提案流程与模板：[`docs/changes/README.md`](./docs/changes/README.md)、[`docs/changes/template.md`](./docs/changes/template.md)
 - 本插件结构约束：[`docs/structure.md`](./docs/structure.md)
-- 计划模式技能：[`.agents/skills/vibe-studio-plan/SKILL.md`](./.agents/skills/vibe-studio-plan/SKILL.md)
+- 计划模式技能：[`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md)
 - 分层 / 构建链活样例：`self-made/dsh-image-studio/`（MVVM + MVC）、
   `self-made/dsh-live-preview/`（Vite + wrap-client）、`self-made/dsh-web-client/`（工程形态基线）
 - 渲染树 / 选座：`../../docs/dsh-ui-render-tree.md`

@@ -86,9 +86,14 @@ function fakeCtx(services) {
       return dispose
     },
     inject(names, callback) {
-      if (!names.includes('webServer') || services.webServer === undefined) return { dispose() {} }
+      // 按注入名逐个取服务：webServer（路由）与 skills（技能直发，R-64）是两条独立的子 fiber，
+      // 任一缺失只让那条不注册，不影响另一条。
+      const wantWeb = names.includes('webServer') && services.webServer !== undefined
+      const wantSkills = names.includes('skills') && services.skills !== undefined
+      if (!wantWeb && !wantSkills) return { dispose() {} }
       callback({
-        webServer: services.webServer,
+        ...(wantWeb ? { webServer: services.webServer } : {}),
+        ...(wantSkills ? { skills: services.skills } : {}),
         on,
         ...(services.subprocess === undefined ? {} : { subprocess: services.subprocess }),
         ...(services.loader === undefined ? {} : { loader: services.loader }),
@@ -120,10 +125,28 @@ function fakeSubprocess() {
   }
 }
 
+/** 假技能注册表：记录 provider 工厂，暴露 control 供断言 invalidate / 断开。 */
+function fakeSkillRegistry() {
+  const providers = new Map()
+  return {
+    providers,
+    invalidations: 0,
+    registerProvider(factory) {
+      const control = {
+        signal: new AbortController().signal,
+        invalidate() { this.invalidations += 1 },
+      }
+      const provider = factory(control)
+      providers.set(provider.name, { provider, control })
+      return () => providers.delete(provider.name)
+    },
+  }
+}
+
 /** 起一个装配好的 host（返回路由表与 ctx）。config 用来模拟 volatile 配置引用。 */
-function boot({ projectParent, subprocess, config, sessionController, loader } = {}) {
+function boot({ projectParent, subprocess, config, sessionController, loader, skills } = {}) {
   const webServer = fakeWebServer()
-  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader })
+  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader, skills })
   apply(ctx, config === undefined ? (projectParent === undefined ? {} : { projectParent }) : config)
   return { ctx, routes: webServer.routes }
 }
@@ -463,6 +486,7 @@ console.log('3. 执行落盘与幂等')
   assert.equal(agentsText.includes('openspec'), false)
   assert.ok(agentsText.includes('vibe-studio.json'), 'AGENTS 应写明项目锚点（删了会掉出插件管理）')
   assert.ok(agentsText.includes('.agents/skills'), 'AGENTS 应写明技能落点')
+  assert.ok(agentsText.includes('由 dsh-vibe-studio 插件直接提供'), 'AGENTS 应写明技能由插件直发（0060 / R-64）')
   assert.ok(agentsText.includes('.vibe-studio'), 'AGENTS 应写明技能维护的项目数据目录')
   for (const skillId of ['vibe-studio-plan', 'vibe-studio-modules', 'vibe-studio-ship', 'vibe-studio-docs']) {
     assert.ok(agentsText.includes(skillId), `AGENTS 应推荐开发循环技能 ${skillId}`)
@@ -611,7 +635,7 @@ console.log('3.5 多模板与模板元数据（R-3）')
   ok('未知模板 → 503 TEMPLATE_NOT_FOUND（不猜模板）')
 }
 
-console.log('3.6 技能目录与复制（R-4）')
+console.log('3.6 技能目录与落点（R-4 / R-64）')
 {
   const { routes } = boot({ projectParent: parent, subprocess: fakeSubprocess() })
   const run = routeAt(routes, '/dsh-vibe-studio/run')
@@ -637,11 +661,12 @@ console.log('3.6 技能目录与复制（R-4）')
   })
   const uiPlanJob = await waitJob(routes, uiPlan.body.value.jobId)
   assert.equal(uiPlanJob.status, 'done')
-  const uiRels = uiPlanJob.result.plan.files.map((file) => file.rel)
-  assert.ok(uiRels.includes('.agents/skills/project-ui/SKILL.md'))
-  assert.ok(uiRels.includes('.agents/skills/project-ui/references/format.md'))
+  const uiPlanValue = uiPlanJob.result.plan
+  const uiRels = uiPlanValue.files.map((file) => file.rel)
+  assert.deepEqual(uiPlanValue.skills, ['project-ui'])
+  assert.equal(uiRels.some((rel) => rel.startsWith('.agents/skills/')), false, 'skills.mode=provider 时计划不许写技能副本')
   assert.equal(uiRels.some((rel) => rel.includes('data/cache')), false)
-  ok('计划复制 project-ui 技能：SKILL.md + references/format.md 落到 .agents/skills（排除缓存）')
+  ok('dsh-plugin 技能改由插件直发：计划只声明 manifest.skills，不复制 .agents/skills 副本')
 
   const diagnoseSkill = catalog.find((skill) => skill.id === 'project-diagnose')
   assert.ok(diagnoseSkill !== undefined, '技能目录应含 project-diagnose（R-53 内容资产）')
@@ -656,11 +681,11 @@ console.log('3.6 技能目录与复制（R-4）')
   const diagnoseJob = await waitJob(routes, diagnosePlan.body.value.jobId)
   assert.equal(diagnoseJob.status, 'done')
   const diagnoseRels = diagnoseJob.result.plan.files.map((file) => file.rel)
-  assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/SKILL.md'))
-  assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/references/checks.md'))
-  assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/references/report-template.md'))
-  assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/scripts/diagnose.mjs'))
-  ok('计划复制 project-diagnose 技能：SKILL.md + references 两份 + scripts/diagnose.mjs 落到 .agents/skills')
+  assert.equal(diagnoseRels.some((rel) => rel.startsWith('.agents/skills/')), false, 'provider 模式不落副本')
+  for (const rel of ['SKILL.md', 'references/checks.md', 'references/report-template.md', 'scripts/diagnose.mjs']) {
+    assert.equal(existsSync(new URL(`../src/assets/skills/project-diagnose/${rel}`, import.meta.url)), true, `资产应仍随插件分发：${rel}`)
+  }
+  ok('project-diagnose 不再复制进项目：正文与脚本仍随插件资产分发（provider 的 resourceBase 指过去）')
 
   const devSkillIds = ['vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-ship']
   for (const id of devSkillIds) {
@@ -688,9 +713,11 @@ console.log('3.6 技能目录与复制（R-4）')
   })
   const devJob = await waitJob(routes, devPlan.body.value.jobId)
   assert.equal(devJob.status, 'done')
-  const devRels = devJob.result.plan.files.map((file) => file.rel)
-  for (const id of devSkillIds) assert.ok(devRels.includes(`.agents/skills/${id}/SKILL.md`))
-  ok('计划复制开发循环四件套：四个 SKILL.md 落到 .agents/skills')
+  const devPlanValue = devJob.result.plan
+  const devRels = devPlanValue.files.map((file) => file.rel)
+  assert.deepEqual([...devPlanValue.skills].sort(), [...devSkillIds].sort())
+  assert.equal(devRels.some((rel) => rel.startsWith('.agents/skills/')), false)
+  ok('开发循环四件套只进 manifest 声明（技能由插件直发），计划不写技能文件')
 
   const target = join(parent, 'demo-skills')
   const planned = await call(run, {
@@ -804,6 +831,70 @@ console.log('3.6 技能目录与复制（R-4）')
   assert.ok(preview.body.value.plan.files.some((file) => file.rel === 'skills/obsidian-cli/SKILL.md'))
   assert.ok(preview.body.value.plan.links.some((link) => link.rel === '.dsh/skills/obsidian-cli'))
   ok('纳管预览（GET /project）带技能时给出技能文件与 .dsh 链接（预览与执行同一输入）')
+}
+
+console.log('3.7 技能直发（R-64 / 提案 0060）')
+{
+  const registry = fakeSkillRegistry()
+  const { ctx } = boot({ projectParent: parent, skills: registry })
+  assert.ok(registry.providers.has('dsh-vibe-studio'), '装配后应向 skills 注册 provider')
+  const entry = registry.providers.get('dsh-vibe-studio')
+  assert.equal(entry.provider.name, 'dsh-vibe-studio')
+
+  // 被管理项目（dsh-plugin）+ 子目录：从子目录也要能定位项目根（向上找 manifest，最多 8 层）。
+  const project = join(parent, 'provider-demo')
+  const nested = join(project, 'src', 'host')
+  await mkdir(nested, { recursive: true })
+  await writeFile(join(project, MANIFEST_FILENAME), JSON.stringify({
+    schema: 1,
+    id: 'provider-demo',
+    displayName: '技能直发演示',
+    template: 'dsh-plugin',
+    skills: ['project-status', 'vibe-studio-plan'],
+    git: { enabled: false, hooks: [] },
+    createdAt: '2026-11-14T00:00:00.000Z',
+  }, null, 2) + '\n', 'utf8')
+
+  const listed = await entry.provider.list({ cwd: nested })
+  assert.deepEqual(listed.map((candidate) => candidate.name).sort(), [
+    'project-diagnose',
+    'project-modules',
+    'project-status',
+    'project-ui',
+    'vibe-studio-docs',
+    'vibe-studio-modules',
+    'vibe-studio-plan',
+    'vibe-studio-ship',
+  ])
+  assert.ok(listed.every((candidate) => candidate.rank === 150), 'rank 150 低于项目根（200）：插件版本赢')
+  assert.ok(listed.every((candidate) => candidate.provider === 'dsh-vibe-studio'))
+  assert.ok(
+    listed.every((candidate) => candidate.resourceBase?.kind === 'directory' && candidate.resourceBase.path.includes('/src/assets/skills/')),
+    'resourceBase 指向插件包内的技能目录',
+  )
+  ok('provider 按 cwd 发放：子目录向上找到 manifest，8 个技能 rank 150 + resourceBase 指包内资产')
+
+  const unmanaged = join(parent, 'unmanaged-demo')
+  await mkdir(unmanaged, { recursive: true })
+  assert.deepEqual(await entry.provider.list({ cwd: unmanaged }), [], '非被管理目录不发技能')
+  assert.deepEqual(await entry.provider.list({ cwd: '' }), [], '空 cwd 不发技能')
+  ok('非被管理目录 / 空 cwd 不发技能（不把 project-* 塞进无关仓库）')
+
+  const planSkill = listed.find((candidate) => candidate.name === 'vibe-studio-plan')
+  const loaded = await entry.provider.get(planSkill)
+  assert.equal(loaded.name, 'vibe-studio-plan')
+  assert.ok(loaded.content.startsWith('# 计划模式'), '正文应是 SKILL.md 去掉 frontmatter 后的内容')
+  assert.equal(loaded.content.includes('\nstatus:'), false, '正文不应带 frontmatter')
+  assert.equal(await entry.provider.get({ ...planSkill, name: 'renamed-skill' }), undefined, '发现与加载之间改名 → 过期选择')
+  ok('get() 每次重读正文并剥 frontmatter；名称漂移返回 undefined（交给注册表重新发现）')
+
+  ctx.dispose?.()
+  ok('provider 装配可幂等释放（watcher / fiber 一并关掉）')
+
+  const plain = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  assert.ok(plain.routes.length > 0, '缺 skills 服务时路由照常注册')
+  plain.ctx.dispose?.()
+  ok('缺 skills 服务时静默空转：路由照常注册、不抛（INV-3）')
 }
 
 console.log('4. 纳管零覆盖')
@@ -2352,20 +2443,31 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.deepEqual(throwOut.todos.counts, { todo: 0, review: 0, ready: 0 })
   ok('任务读面抛错：待办为空、状态库照常（INV-3）')
 
-  // 9) 技能副本状态（v0.23.7）：装没装以项目落点里的 SKILL.md 为准，与 manifest.skills 声明无关。
+  // 9) 技能状态（0060 / R-64）：dsh-plugin 的技能由插件直发 → installed = 会被发放的技能
+  //    （模板 + catalog 推导，不是项目里有什么）；落点目录里的旧副本只进 leftovers（提示可删）。
+  const dshSkillIds = ['project-diagnose', 'project-modules', 'project-status', 'project-ui', 'vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-ship']
   const noSkills = await call(itemRoute, { url: itemUrlOf(target) })
-  assert.deepEqual(noSkills.body.value.skillsState, { dir: '.agents/skills', installed: [], error: '' })
+  assert.deepEqual(noSkills.body.value.skillsState, {
+    dir: '.agents/skills',
+    mode: 'provider',
+    installed: dshSkillIds,
+    leftovers: [],
+    error: '',
+  })
   await mkdir(join(target, '.agents', 'skills', 'project-status'), { recursive: true })
   await mkdir(join(target, '.agents', 'skills', 'project-modules'), { recursive: true })
   await mkdir(join(target, '.agents', 'skills', 'no-skill-md'), { recursive: true })
   await writeFile(join(target, '.agents', 'skills', 'project-status', 'SKILL.md'), '---\nname: project-status\n---\n', 'utf8')
   await writeFile(join(target, '.agents', 'skills', 'project-modules', 'SKILL.md'), '---\nname: project-modules\n---\n', 'utf8')
   const installed = await call(itemRoute, { url: itemUrlOf(target) })
-  assert.equal(installed.body.value.skillsState.dir, '.agents/skills')
-  assert.equal(installed.body.value.skillsState.error, '')
-  assert.deepEqual(installed.body.value.skillsState.installed, ['project-modules', 'project-status'])
-  assert.equal(installed.body.value.managed, false, '技能副本状态不影响「是否被管理」判定')
-  ok('技能副本状态：按项目落点里的 SKILL.md 发现已安装技能（无 SKILL.md 的目录不算），与 manifest 声明无关')
+  const skillsState = installed.body.value.skillsState
+  assert.equal(skillsState.dir, '.agents/skills')
+  assert.equal(skillsState.mode, 'provider')
+  assert.equal(skillsState.error, '')
+  assert.deepEqual(skillsState.installed, dshSkillIds, 'installed 由资产 + 模板推导，不随项目里有没有副本变化')
+  assert.deepEqual(skillsState.leftovers, ['project-modules', 'project-status'], '残留副本单列，供「可删除」提示')
+  assert.equal(installed.body.value.managed, false, '技能状态不影响「是否被管理」判定')
+  ok('技能状态：provider 模式按模板 + catalog 报「会发放哪些」，项目里的旧副本只作 leftovers 提示')
 }
 
 console.log('17. 项目功能台账（R-29 / v0.23.0 / 提案 0028）')

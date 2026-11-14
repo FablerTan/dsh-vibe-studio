@@ -18,12 +18,15 @@ import { createProjectsCapability } from './host/capabilities/projects/index.js'
 import { installAgentMcp } from './host/capabilities/projects/controller/agent-mcp.js'
 import { createSketchesCapability } from './host/capabilities/sketches/index.js'
 import { createTasksCapability } from './host/capabilities/tasks/index.js'
+import { readManifest } from './host/capabilities/projects/model/manifest.js'
 import { createRecentStore } from './host/capabilities/projects/model/recent-store.js'
+import { loadSkillCatalog, skillsRootOf } from './host/capabilities/projects/model/skills.js'
 import { templatesRootOf } from './host/capabilities/projects/model/template.js'
 import { createCapabilityRegistry } from './host/kernel/capability.js'
 import { configSchemaOf, normalizeConfig } from './host/kernel/config.js'
 import { createJobRunner } from './host/kernel/jobs.js'
 import { mountRoutes } from './host/kernel/routes.js'
+import { installSkillsProvider } from './host/kernel/skills-provider.js'
 import { createStoragePaths } from './host/kernel/store.js'
 
 /** 插件名 = 目录名 = 包名 = 路由前缀。 */
@@ -119,6 +122,15 @@ export function apply(ctx, config) {
   ctx.effect(() => {
     const warn = warnOf(ctx)
     const disposers = []
+    // 0060 / R-64：技能由插件按会话 cwd 直发（dsh-plugin 项目内不再落副本）。
+    // 与 webServer 无关：缺 skills 服务就静默空转，路由与面板照常（INV-3）。
+    const skillsRoot = skillsRootOf()
+    disposers.push(installSkillsProvider(ctx, {
+      skillsRoot,
+      skillCatalogOf: () => loadSkillCatalog(skillsRoot),
+      readManifestAt: (dir) => readManifest(dir),
+      warn,
+    }))
     // R-34（提案 0034）：按项目 cwd 收窄 MCP 工具可见性。不依赖 webServer（缺 webServer 时过滤仍可用），
     // loader / workingDirectory / tools 任一缺失都静默空转（INV-3）；agent/created 监听在 teardown 时释放。
     const disposeAgentMcp = installAgentMcp(ctx, {

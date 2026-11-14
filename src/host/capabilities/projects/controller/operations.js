@@ -122,12 +122,11 @@ export function createOperations(options) {
   }
 
   /**
-   * 项目技能副本状态（只读）：模板 `skills.dir` 落点下按 `SKILL.md` 发现已安装副本。
-   *
-   * **技能装没装以项目落点目录为准**（v0.23.7 修正：旧口径拿 manifest.skills 当安装事实，
-   * 会对「副本已手工补齐、manifest 未声明」的项目误报「还没有技能」）。
-   * 模板元数据缺失 / 落点路径越界 → null（未知）；目录不可读 → 带 error 的形状；
-   * 两者都让面板按「未知」降级、不显示「未安装」结论（INV-1 / INV-3）。
+   * 项目技能状态（只读，0060 / R-64 起按模板两种口径）：
+   *  - `mode = provider`（dsh-plugin）：技能由插件按会话 cwd 直发，`installed` = **会被发放的技能**
+   *    （模板 + catalog 推导，与 provider 同源）；落点目录里若还有旧副本，单列到 `leftovers` 提示可删。
+   *  - `mode = copy`（Obsidian）：仍是「落点目录里按 SKILL.md 发现副本」（v0.23.7 口径不变）。
+   * 模板元数据缺失 / 落点路径越界 → null（未知）；目录不可读 → 带 error 的形状（INV-1 / INV-3）。
    * @param {string} target
    * @param {{ manifest: Record<string, any> | null }} found
    */
@@ -142,8 +141,22 @@ export function createOperations(options) {
     } catch {
       return null
     }
+    const mode = meta.skills.mode === 'provider' ? 'provider' : 'copy'
     const detected = await detectInstalledSkills(join(target, dir))
-    return { dir, installed: detected.installed, error: detected.error }
+    if (mode === 'copy') {
+      return { dir, mode, installed: detected.installed, leftovers: [], error: detected.error }
+    }
+    // provider：能发什么由资产 + 模板决定（不是项目里有什么），残留副本只作提示。
+    let expected = []
+    let error = detected.error
+    try {
+      const catalog = await loadSkillCatalog(skillsRoot)
+      expected = catalog.filter((skill) => Array.isArray(skill.templates) && skill.templates.includes(template)).map((skill) => skill.id)
+    } catch {
+      expected = []
+      if (error === '') error = '技能资产不可读，无法确认会发放哪些技能。'
+    }
+    return { dir, mode, installed: expected.sort(), leftovers: detected.installed, error }
   }
 
   /** 单项目详情 + 差异计划（只读；模板缺失时返回 plan=null 与 warning，不失败）。 */

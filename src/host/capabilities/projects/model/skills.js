@@ -11,6 +11,8 @@
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { assetsRootOf } from '../../../kernel/paths.js'
+// frontmatter 的唯一解析实现在 kernel（技能直发也用同一份，不各写一份）。
+import { parseFrontmatter } from '../../../kernel/skills-provider.js'
 
 /** 技能资产根目录（始终相对资产根解析）。 */
 export function skillsRootOf() {
@@ -29,25 +31,6 @@ const SKILL_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 
 function asRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {}
-}
-
-/** 极简 YAML frontmatter 解析（只取单行标量；够 `name` / `description` / `whenToUse` 用）。 */
-export function parseFrontmatter(text) {
-  const match = String(text ?? '').match(/^---\r?\n([\s\S]*?)\r?\n---/)
-  if (match === null) return {}
-  const out = {}
-  for (const line of match[1].split(/\r?\n/)) {
-    const at = line.indexOf(':')
-    if (at <= 0) continue
-    const key = line.slice(0, at).trim()
-    if (key === '' || key.startsWith('-')) continue
-    let value = line.slice(at + 1).trim()
-    if (value.length >= 2 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))) {
-      value = value.slice(1, -1)
-    }
-    out[key] = value
-  }
-  return out
 }
 
 async function isDirectory(path) {

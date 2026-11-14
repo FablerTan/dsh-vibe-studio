@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: done           # draft | approved | done | rejected
 created: 2026-11-14
-approved:              # 用户批准后填写（日期）
+approved: 2026-11-14   # 用户批准后填写（日期）
 scope: src/host, src/assets/templates/dsh-plugin, scripts/check-docs.mjs, .agents/skills
 requires: R-64        # 对应 docs/roadmap.md 的需求编号
 issue: 技能还要继续改，但复制进项目后就成了 N 份不可能更新的副本；改成插件按 cwd 直接发放技能，项目内不再落副本
@@ -142,11 +142,21 @@ Obsidian 模板另外建一条发现链接（`linkDir`），`dsh-plugin` 模板�
 
 ## 9. 需要你拍板
 
-- [ ] 选哪条实现路径（默认推荐 A；B 作为兜底，C 已论证不推荐）。
-- [ ] A 内 provider 的 rank 取值：建议 `150`（高于 `project-dsh` 100、低于 `project-agents` 200），即插件版本总是赢。
-- [ ] 「导出副本」是否本轮一起做：建议**后置**为本提案之后的候选，本轮只做 provider + 文档。
-- [ ] 本仓 `.agents/skills/` 删除时机：建议与实现同批，闸门同步删。
+- [x] 选哪条实现路径：**A（provider 直发）**，用户 2026-11-14 选定。
+- [x] A 内 provider 的 rank：`150`（高于 `project-dsh` 100、低于 `project-agents` 200），插件版本总是赢。
+- [x] 「导出副本」后置：本轮只做 provider + 读面 + 文档（`.agents/skills` 保留「可选导出」语义）。
+- [x] 本仓 `.agents/skills/` 与副本闸门同批删除。
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**v0.49.0（2026-11-14）**：按路径 A 实施。
+
+- 新增 `src/host/kernel/skills-provider.js`（provider + frontmatter 解析 + watcher）；`src/index.js` 在 `apply()` 里
+  `ctx.inject(['skills'])` 装配（缺服务静默）。`template.js` 增加 `skills.mode`（默认 `copy`，`dsh-plugin` 为 `provider`），
+  `plan.js` 对 provider 模板不再展开技能文件、也不再建链接。读面 `skillsState` 增 `mode` / `leftovers`，client 归一化并
+  在状态块给「旧副本可删」提示；创建 / 纳管子页的文案改成「技能由插件直接提供」。
+- 退役：本仓 `.agents/skills/` 删除；`check-docs.mjs` 的「技能副本逐字节一致」闸门与头部条目一并删除（十件事）。
+- 验证：`node scripts/probe-host.mjs` 全绿（新增「技能直发」一节：cwd 门控 / rank 150 / 正文重读剥 frontmatter /
+  名称漂移返回 undefined / 缺 `skills` 服务静默）；`node scripts/probe-client.mjs` 全绿（skillsState 归一化保留 mode / leftovers）。
+- 偏差：本仓 `.agents/skills/` 是**实现同批删除**，因此本会话在重启前不会从插件拿到技能（重启后按 cwd 直发）；
+  技能资产未搬家，`src/assets/skills/` 仍是唯一事实源。遗留：「导出副本到项目」按 §9 后置，未实现；创建 / 纳管子页的技能选择器对 provider 模板只剩「写进 manifest.skills 的声明」语义（是否隐藏、与导出副本一起做，留作后续候选）。

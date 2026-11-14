@@ -198,7 +198,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时（v0.26.0 起含 agent-mcp：agent/created 按项目 cwd 收窄 MCP 工具）",
+      "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时（v0.26.0 起含 agent-mcp：agent/created 按项目 cwd 收窄 MCP 工具）（v0.49.0 起 skillsState 增 mode / leftovers：provider 模板报「会发放哪些技能」，旧副本只作可删提示）",
       "entry": "src/host/capabilities/projects/index.js",
       "owns": [
         "src/host/capabilities/projects/index.js",
@@ -213,7 +213,7 @@
         "D35",
         "D39"
       ],
-      "updatedIn": "0.39.0",
+      "updatedIn": "0.49.0",
       "keywords": [
         "projects",
         "端点",
@@ -272,14 +272,15 @@
       "dependsOn": [
         "store-paths"
       ],
-      "guard": "模板差异不进引擎分支，元数据读 template.json；技能文件零覆盖复制，建链失败降级；技能装没装按项目落点里的 SKILL.md 扫描（v0.23.7，不拿 manifest 声明反推）",
+      "guard": "模板差异不进引擎分支，元数据读 template.json；技能落点按模板的 skills.mode 分流（provider = 插件直发、项目不落副本；copy = 零覆盖复制 + 可选发现链接，建链失败降级）；技能装没装以插件会发放的技能为准，落点里只剩「残留副本」提示（v0.49.0 / D48）",
       "constraints": [
         "INV-1",
         "D12",
         "D18",
-        "D19"
+        "D19",
+        "D48"
       ],
-      "updatedIn": "0.23.7",
+      "updatedIn": "0.49.0",
       "keywords": [
         "模板",
         "template",
@@ -308,16 +309,17 @@
         "template-engine",
         "project-anchor"
       ],
-      "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；缺 subprocess 时 git 步骤降级跳过",
+      "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；provider 模板不写技能副本、只把 skills 写进 manifest 声明（v0.49.0 / D48）；缺 subprocess 时 git 步骤降级跳过",
       "constraints": [
         "INV-1",
         "INV-5",
         "D8",
         "D11",
         "D14",
-        "D35"
+        "D35",
+        "D48"
       ],
-      "updatedIn": "0.24.0",
+      "updatedIn": "0.49.0",
       "keywords": [
         "计划",
         "plan",
@@ -893,12 +895,12 @@
       "dependsOn": [
         "client-api"
       ],
-      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能安装状态只看 host 的 skillsState 扫描结论，不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail；待办文案的去处提示必须指向当前实际页面（v0.24.1），不写已删掉的 tab；待办展示口径随 host 增量字段走（backlog 徽标「待办」、`counts.todo` / `hidden` 白名单带出，v0.25.0 / R-33），不在 client 重算排序或截断；**mcp 字段同样是白名单**（v0.26.0 / R-34：host 的 `mcp` 增量字段必须在 `normalizeProjectDetail` 挑出来，否则设置页区块永远显示不可用）；**待办只收 `kind:'task'`（v0.27.0 / R-35：旧 host 多给的 decision / diff 条目直接丢弃），counts 收窄为 todo / review / ready**；**行内编辑只做标题 / 正文（v0.28.0 / R-36）：草稿 / 补丁只判「有没有填 / 有没有改」，补丁只带变化字段（无变化返回 null 不发请求），长度与枚举仍由 host 判定（INV-1）**",
+      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能状态只看 host 的 skillsState（v0.49.0 起含 mode / leftovers），不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail；待办文案的去处提示必须指向当前实际页面（v0.24.1），不写已删掉的 tab；待办展示口径随 host 增量字段走（backlog 徽标「待办」、`counts.todo` / `hidden` 白名单带出，v0.25.0 / R-33），不在 client 重算排序或截断；**mcp 字段同样是白名单**（v0.26.0 / R-34：host 的 `mcp` 增量字段必须在 `normalizeProjectDetail` 挑出来，否则设置页区块永远显示不可用）；**待办只收 `kind:'task'`（v0.27.0 / R-35：旧 host 多给的 decision / diff 条目直接丢弃），counts 收窄为 todo / review / ready**；**行内编辑只做标题 / 正文（v0.28.0 / R-36）：草稿 / 补丁只判「有没有填 / 有没有改」，补丁只带变化字段（无变化返回 null 不发请求），长度与枚举仍由 host 判定（INV-1）**",
       "constraints": [
         "INV-1",
         "INV-2"
       ],
-      "updatedIn": "0.28.0",
+      "updatedIn": "0.49.0",
       "keywords": [
         "详情",
         "工作台",
@@ -955,13 +957,13 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色；**技能补齐提示只在 host 扫描到「确实没有副本」时出现（v0.23.7）**；**功能图页根是 `.vibe-mod-shell`（v0.23.6）：滚动层 `.vibe-root` + 底部固定详情卡（兄弟节点、滚动时不动）**，其他页根仍是 `.vibe-root`——外壳不滚，漏了滚动层内容超高就被裁掉、没有滚动条（v0.23.5）；冲突项在纳管预览里逐项勾选、设置页只读标注（R-31）；**工作台主页上排两栏 = 左「项目状态」+ 右「待办」（v0.24.1，待办不再整宽、内容 / 排序仍由 host 一处聚合），manifest「插件事实」块只在设置页（排在补齐差异上方）——别把它加回主页右栏**；待办块「＋ 新建待办」只判必填、写操作交组合根注入（v0.25.0 / R-33），新建的是 backlog 任务、不自动派单；待办条目边框用 `--dsw-alias-border-l2`（v0.25.1，避免和块背景糊在一起）；**待办块只画任务投影（v0.27.0 / R-35）：块头下副标题 `.vibe-ws-block-sub` 交代「全部来自『任务』面板」，决策 / 差异不回来（各有原位：状态块「决策」行 / 设置页补齐差异）**；**待办行内动作（v0.28.0 / R-36）：编辑 / 转就绪回调缺注入时不出按钮；「转就绪」必须二次确认并说明「就绪 = 派单队列」，409 统一「已刷新」且草稿不合并**",
+      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色；**技能提示按 host 的 skillsState 走（v0.49.0）：provider 模式只对残留副本给「可删除」提示，不再有「去补齐」入口；copy 模式才按副本缺失给补齐入口（v0.23.7）**；**功能图页根是 `.vibe-mod-shell`（v0.23.6）：滚动层 `.vibe-root` + 底部固定详情卡（兄弟节点、滚动时不动）**，其他页根仍是 `.vibe-root`——外壳不滚，漏了滚动层内容超高就被裁掉、没有滚动条（v0.23.5）；冲突项在纳管预览里逐项勾选、设置页只读标注（R-31）；**工作台主页上排两栏 = 左「项目状态」+ 右「待办」（v0.24.1，待办不再整宽、内容 / 排序仍由 host 一处聚合），manifest「插件事实」块只在设置页（排在补齐差异上方）——别把它加回主页右栏**；待办块「＋ 新建待办」只判必填、写操作交组合根注入（v0.25.0 / R-33），新建的是 backlog 任务、不自动派单；待办条目边框用 `--dsw-alias-border-l2`（v0.25.1，避免和块背景糊在一起）；**待办块只画任务投影（v0.27.0 / R-35）：块头下副标题 `.vibe-ws-block-sub` 交代「全部来自『任务』面板」，决策 / 差异不回来（各有原位：状态块「决策」行 / 设置页补齐差异）**；**待办行内动作（v0.28.0 / R-36）：编辑 / 转就绪回调缺注入时不出按钮；「转就绪」必须二次确认并说明「就绪 = 派单队列」，409 统一「已刷新」且草稿不合并**",
       "constraints": [
         "INV-2",
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.37.0",
+      "updatedIn": "0.49.0",
       "keywords": [
         "界面",
         "页面",
@@ -1106,7 +1108,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要改 host 组合根：能力装配顺序（projects / tasks / sketches）、kernel 构造、路由挂载、可选服务解析、teardown 时",
+      "whenToUse": "要改 host 组合根：能力装配顺序（projects / tasks / sketches）、技能直发装配（skills provider，v0.49.0）、kernel 构造、路由挂载、可选服务解析、teardown 时",
       "entry": "src/index.js",
       "owns": [
         "src/index.js"
@@ -1115,10 +1117,11 @@
         "kernel-contract",
         "config"
       ],
-      "guard": "只做装配、不堆业务；取不到服务 / slot 时静默返回，绝不 crash boot（INV-3）",
+      "guard": "只做装配、不堆业务；取不到服务 / slot（含 skills）时静默返回，绝不 crash boot（INV-3）",
       "constraints": [
         "INV-3",
-        "D26"
+        "D26",
+        "D48"
       ],
       "keywords": [
         "组合根",
@@ -1127,7 +1130,7 @@
         "装配",
         "index"
       ],
-      "updatedIn": "0.29.0"
+      "updatedIn": "0.49.0"
     },
     {
       "id": "client-composition-root",
@@ -1715,6 +1718,43 @@
         "UI_STORE_DIR",
         "UI_COMPONENT_LIST",
         "SKETCH_ERROR_HINTS"
+      ]
+    },
+    {
+      "id": "skill-provider",
+      "side": "host",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要让插件直接向宿主技能注册表提供技能时（按会话 cwd 决定发放哪些 / 解析 SKILL.md frontmatter / 资产变更后失效缓存）",
+      "entry": "src/host/kernel/skills-provider.js",
+      "owns": [
+        "src/host/kernel/skills-provider.js"
+      ],
+      "exports": [
+        "parseFrontmatter",
+        "stripFrontmatter",
+        "createSkillsProvider",
+        "installSkillsProvider",
+        "SKILL_PROVIDER_NAME",
+        "SKILL_PROVIDER_RANK"
+      ],
+      "dependsOn": [],
+      "guard": "只在 cwd（向上最多 8 层）找到 vibe-studio.json 时发放；候选 rank 150 低于宿主文件系统 provider 的 project-agents 根（200），残留副本不会顶回旧版本；正文每次 get() 重读并剥 frontmatter；frontmatter 自解析（零依赖）；缺 skills 服务 / 资产缺失 / 解析失败只 warn 不抛（INV-3）",
+      "constraints": [
+        "INV-3",
+        "INV-4",
+        "D48"
+      ],
+      "updatedIn": "0.49.0",
+      "keywords": [
+        "技能",
+        "skills",
+        "provider",
+        "直发",
+        "frontmatter",
+        "发放"
       ]
     }
   ]

@@ -55,7 +55,12 @@ function normalizeSkillsState(raw) {
   if (record === undefined) return null
   return {
     dir: asString(record.dir),
+    // 0060 / R-64：provider = 技能由插件直发（installed 是「会被发放的技能」）；
+    // copy = 模板把技能复制进项目（installed 是落点里发现的副本）。
+    mode: asString(record.mode) === 'provider' ? 'provider' : 'copy',
     installed: detailStringsOf(record.installed),
+    // provider 模式下落点目录里的残留副本：只作「可删除」提示，不参与「装没装」的判定。
+    leftovers: detailStringsOf(record.leftovers),
     error: asString(record.error),
   }
 }

@@ -44,7 +44,7 @@
   同步本目录对应文件、[structure.md](structure.md)、根 [README.md](../README.md) 与 [AGENTS.md](../AGENTS.md)。
 - **状态只在一处维护**：需求状态只写 [roadmap.md](roadmap.md)；提案状态只写在提案 frontmatter
   与 [changes/README.md](changes/README.md) 索引表。
-- **计划模式先落文档**：按 [../.agents/skills/vibe-studio-plan/SKILL.md](../.agents/skills/vibe-studio-plan/SKILL.md)
+- **计划模式先落文档**：按 [../src/assets/skills/vibe-studio-plan/SKILL.md](../src/assets/skills/vibe-studio-plan/SKILL.md)
   进入计划模式时，只做讨论 / 调研 / 文档产出，不写实现；恢复实现前必须先有 approved 提案（mainline INV-9）。
 - **链接用相对路径**：GitHub 与本地编辑器都能直接点开；跨仓库引用写清 `../../<plugin>/` 前缀。
 - **不写会过期的细节**：优先写职责、约定与判断依据；具体行号与实现以源码为准，文档只留稳定结论。
@@ -58,8 +58,8 @@
 | 想知道插件最终长什么样 | [product-vision.md](product-vision.md)（初步设想）→ [roadmap.md](roadmap.md) 看落到哪一步 |
 | 想知道后续能力怎么规划、什么时候拆包 | [capability-architecture.md](capability-architecture.md) → [roadmap.md](roadmap.md) |
 | 要改运行行为（功能 / BUG / 优化） | [roadmap.md](roadmap.md) 登记 → [changes/template.md](changes/template.md) 写提案 |
-| 要落一个功能（先判断能不能复用） | [modules/index.json](modules/index.json)（先查台账）→ [dev-loop-skills.md](dev-loop-skills.md) §5 → [../.agents/skills/vibe-studio-modules/SKILL.md](../.agents/skills/vibe-studio-modules/SKILL.md) → [structure.md](structure.md) §3 落位 |
-| 提交前收尾（断言 / 闸门 / 文档归属） | [dev-loop-skills.md](dev-loop-skills.md) §4 / §6 → [../.agents/skills/vibe-studio-ship/SKILL.md](../.agents/skills/vibe-studio-ship/SKILL.md)、[../.agents/skills/vibe-studio-docs/SKILL.md](../.agents/skills/vibe-studio-docs/SKILL.md) |
-| 进入计划模式（只讨论 / 调研 / 写文档，不写实现） | [../.agents/skills/vibe-studio-plan/SKILL.md](../.agents/skills/vibe-studio-plan/SKILL.md) |
+| 要落一个功能（先判断能不能复用） | [modules/index.json](modules/index.json)（先查台账）→ [dev-loop-skills.md](dev-loop-skills.md) §5 → [../src/assets/skills/vibe-studio-modules/SKILL.md](../src/assets/skills/vibe-studio-modules/SKILL.md) → [structure.md](structure.md) §3 落位 |
+| 提交前收尾（断言 / 闸门 / 文档归属） | [dev-loop-skills.md](dev-loop-skills.md) §4 / §6 → [../src/assets/skills/vibe-studio-ship/SKILL.md](../src/assets/skills/vibe-studio-ship/SKILL.md)、[../src/assets/skills/vibe-studio-docs/SKILL.md](../src/assets/skills/vibe-studio-docs/SKILL.md) |
+| 进入计划模式（只讨论 / 调研 / 写文档，不写实现） | [../src/assets/skills/vibe-studio-plan/SKILL.md](../src/assets/skills/vibe-studio-plan/SKILL.md) |
 | 验收 / 提交前 | [AGENTS.md](../AGENTS.md) §3（`pnpm check` 与结构抽查） |
 | 查版本变化 | 根 [README.md](../README.md)「版本历史」（最近十条）→ [changelog.md](changelog.md)（完整档案） |

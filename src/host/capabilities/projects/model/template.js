@@ -80,7 +80,7 @@ export function defaultTemplateMeta(id) {
     label: id,
     description: '',
     variables: {},
-    skills: { dir: '.agents/skills' },
+    skills: { dir: '.agents/skills', mode: 'copy' },
   }
 }
 
@@ -108,6 +108,8 @@ export async function loadTemplateMeta(templatesRoot, id) {
     : {}
   const skillsRaw = record.skills !== null && typeof record.skills === 'object' && !Array.isArray(record.skills) ? record.skills : {}
   const dir = typeof skillsRaw.dir === 'string' && skillsRaw.dir.trim() !== '' ? skillsRaw.dir.trim() : '.agents/skills'
+  // 落点语义（0060 / R-64）：copy = 复制真实目录（Obsidian 模板）；provider = 由插件直接发放，项目内不落副本。
+  const mode = skillsRaw.mode === 'provider' ? 'provider' : 'copy'
   const linkDir = typeof skillsRaw.linkDir === 'string' && skillsRaw.linkDir.trim() !== '' ? skillsRaw.linkDir.trim() : ''
   const linkTarget = typeof skillsRaw.linkTarget === 'string' && skillsRaw.linkTarget.trim() !== '' ? skillsRaw.linkTarget.trim() : ''
   return {
@@ -115,7 +117,7 @@ export async function loadTemplateMeta(templatesRoot, id) {
     label: typeof record.label === 'string' && record.label.trim() !== '' ? record.label.trim() : id,
     description: typeof record.description === 'string' ? record.description.trim() : '',
     variables,
-    skills: { dir, ...(linkDir === '' ? {} : { linkDir }), ...(linkTarget === '' ? {} : { linkTarget }) },
+    skills: { dir, mode, ...(linkDir === '' ? {} : { linkDir }), ...(linkTarget === '' ? {} : { linkTarget }) },
   }
 }
 

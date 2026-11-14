@@ -1094,7 +1094,7 @@ console.log('12. 渲染创建子页（生成计划 → 确认执行）')
   nodes = flatten(await settleAfter(harness, renderFn, 800))
   text = textOf(nodes)
   assert.ok(text.includes('确认执行'))
-  assert.ok(text.includes('将写入 2 个，跳过 1 个（含技能与链接；零覆盖）'))
+  assert.ok(text.includes('将写入 2 个，跳过 1 个（零覆盖）'))
   assert.ok(text.includes('计划预览'))
   assert.ok(text.includes('digest-abc-1…'))
   ok('生成计划 → 计划预览：目标目录 / 文件统计 / 摘要 / 确认执行')
@@ -1483,7 +1483,7 @@ console.log('15. 渲染纳管子页（候选 → 差异预览 → 确认补齐�
   nodes = flatten(await settleAfter(harness, renderFn, 150))
   text = textOf(nodes)
   assert.ok(text.includes('未纳管（补齐后将写入 vibe-studio.json）'))
-  assert.ok(text.includes('将写入 2 个，跳过 1 个（含技能与链接；零覆盖）'))
+  assert.ok(text.includes('将写入 2 个，跳过 1 个（零覆盖）'))
   assert.ok(text.includes('digest-adopt…'))
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-plan-rows'] === '3'))
   ok('生成差异预览 → 只读预览页：归属 / 文件统计 / 摘要 / 计划树')
@@ -2503,7 +2503,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   // v0.23.7：技能「装没装」看 host 扫描的项目落点（skillsState），不看 manifest.skills 声明。
   const detailWithSkills = (installed) => ({
     manifest: { skills: ['project-guide'] },
-    skillsState: { dir: '.agents/skills', installed, error: '' },
+    skillsState: { dir: '.agents/skills', mode: 'copy', installed, leftovers: [], error: '' },
   })
   assert.equal(internals.statusSkillStateOf(detailWithSkills(['project-guide'])), 'missing')
   assert.equal(internals.statusSkillStateOf(detailWithSkills(['project-guide', 'project-status'])), 'installed')
@@ -2527,7 +2527,24 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
     manifest: { schema: 1, id: 'demo-plugin', displayName: '演示插件', template: 'dsh-plugin', skills: [], git: { enabled: true, hooks: [] }, createdAt: '2026-11-04T00:00:00.000Z' },
     skillsState: { dir: '.agents/skills', installed: ['project-status'], error: '' },
   })
-  assert.deepEqual(normalizedSkills.skillsState, { dir: '.agents/skills', installed: ['project-status'], error: '' })
+  assert.deepEqual(normalizedSkills.skillsState, {
+    dir: '.agents/skills',
+    mode: 'copy',
+    installed: ['project-status'],
+    leftovers: [],
+    error: '',
+  })
+  // 0060 / R-64：provider 模式归一化保留 mode 与 leftovers（工作台据此提示旧副本可删）。
+  const providerSkills = internals.normalizeProjectDetail({
+    path: '/tmp/vibe-projects/demo-plugin',
+    dirName: 'demo-plugin',
+    managed: true,
+    manifest: { schema: 1, id: 'demo-plugin', displayName: '演示插件', template: 'dsh-plugin', skills: ['project-status'], git: { enabled: true, hooks: [] }, createdAt: '2026-11-04T00:00:00.000Z' },
+    skillsState: { dir: '.agents/skills', mode: 'provider', installed: ['project-status', 'vibe-studio-plan'], leftovers: ['project-status'], error: '' },
+  })
+  assert.equal(providerSkills.skillsState.mode, 'provider')
+  assert.deepEqual(providerSkills.skillsState.installed, ['project-status', 'vibe-studio-plan'])
+  assert.deepEqual(providerSkills.skillsState.leftovers, ['project-status'])
   assert.equal(internals.normalizeProjectDetail({ path: '/tmp/x', dirName: 'x', managed: true }).skillsState, null)
   ok('工作台 Model：manifest 归一化 / 状态库与待办展示口径 / 相对时间 / 新鲜度 / 技能安装状态判定')
 

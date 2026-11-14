@@ -66,7 +66,7 @@ function AdoptFormSection(props) {
         skills: filterSkillsForTemplate(props.skills, form.template),
         selected: form.skills,
         label: '技能（可选）',
-        hint: '按模板落点补齐技能文件（已有文件零覆盖）；已有 manifest 时默认不改 manifest，勾选合并才写 skills。',
+        hint: '技能由插件直接提供（dsh-plugin 不再补齐副本），勾选只更新 manifest 的声明；已有 manifest 时默认不改 manifest，勾选合并才写 skills。',
         onToggle: wizard.toggleSkill,
       }),
     ),
@@ -169,7 +169,7 @@ function AdoptPreviewSection(props) {
   const statsText = '将写入 ' + String(stats.write) + ' 个，跳过 ' + String(stats.skip) + ' 个' +
     (conflictCount > 0
       ? '（其中 ' + String(conflictCount) + ' 个内容不一致，需你确认是否覆盖）'
-      : '（含技能与链接；零覆盖）')
+      : '（零覆盖）')
   const manifestError = detail === null || detail === undefined ? '' : asString(detail.manifestError)
   return h('div', null,
     h('div', { className: 'vibe-panel', 'data-vibe-page': 'adopt-preview' },

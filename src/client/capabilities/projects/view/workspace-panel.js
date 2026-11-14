@@ -115,6 +115,7 @@ function StatusBlock(props) {
   const status = props.status
   const statusError = asString(props.statusError)
   const skillState = asString(props.skillState)
+  const skillLeftovers = typeof props.skillLeftovers === 'number' && props.skillLeftovers > 0 ? props.skillLeftovers : 0
   const nodes = []
   nodes.push(h('div', { className: 'vibe-ws-block-head' },
     h('h3', { className: 'vibe-section-title' }, '项目状态'),
@@ -153,6 +154,12 @@ function StatusBlock(props) {
   } else {
     nodes.push(h('div', { className: 'vibe-ws-empty' },
       '状态库还没有初始化：让 DSH 用 project-status 技能写一份（阶段 / 摘要 / 当前焦点 / 下一步 / 风险 / 待决决策）。'))
+  }
+  // 0060 / R-64：技能由插件直发后，项目里残留的旧副本不会再被读到（插件版本 rank 更低、总是赢）；
+  // 这里只把事实摆出来，删不删由用户决定（插件不写项目文件）。
+  if (skillLeftovers > 0) {
+    nodes.push(h('div', { className: 'vibe-ws-hint' },
+      h('span', null, '项目里还留着 ' + String(skillLeftovers) + ' 个旧技能副本：技能已由插件直接提供，副本不会再更新，确认后可删除 `.agents/skills/` 下的对应目录。')))
   }
   if (skillState === 'missing') {
     nodes.push(h('div', { className: 'vibe-ws-hint' },
@@ -627,6 +634,9 @@ function WorkspacePanel(props) {
           statusError: detail.statusError,
           stale: statusStaleOf(detail.status, manifest),
           skillState: statusSkillStateOf(detail),
+          skillLeftovers: detail !== null && detail.skillsState !== null && detail.skillsState !== undefined
+            ? detail.skillsState.leftovers.length
+            : 0,
           onAdopt: () => props.onAdopt(detail.path, [STATUS_SKILL_ID]),
         }),
         h(WorkspaceTodos, {
