@@ -231,20 +231,20 @@
         <div class="sc-input" data-vs-id="f1-sel-input">写提示词：这里要什么、改成什么…</div>
         <div class="sc-actions" data-vs-id="f1-sel-actions">
           <div class="focus-btn" data-vs-id="f1-focus-enter" data-vs-hint="点它 → F2">⤢ 聚焦</div>
-          <span class="mini-hint" data-vs-id="f1-focus-tip">只渲染这个元素；页面文件不变</span>
+          <span class="mini-hint" data-vs-id="f1-focus-tip">只渲染这个元素；双击树行同样可以</span>
         </div>
       </div>
     </div>
     <p class="state-note" data-vs-id="state-f1-note">
-      要拍板的：入口就放在选中卡这一行（与提示词同屏），还是要再加「双击页面元素 / 双击树行」的快捷方式？
-      按钮文案用「聚焦」还是「只看这块」？
+      已定：入口 = 选中卡这一行 + <strong>双击元素树的一行</strong>（不做双击页面元素）；按钮文案「聚焦」。
+      仍可加旁注：双击是不是够隐蔽，要不要在树头写一句「双击聚焦」？
     </p>
   </section>
 
   <!-- ============ F2：竖状聚焦中 ============ -->
   <section class="state" data-vs-id="state-f2" data-vs-hint="F2 竖状聚焦：预览舱只剩选中的那一块 + 顶部聚焦条">
     <header class="state-head" data-vs-id="f2-head-top">
-      <strong>F2 · 竖状聚焦中</strong><code>裁切 + 自适应</code><span class="hint">四周 12px 留白，其余移出可见区</span>
+      <strong>F2 · 竖状聚焦中</strong><code>裁切 + 铺满</code><span class="hint">四周 12px 留白，其余移出可见区</span>
     </header>
     <div class="rail rail-b" data-vs-id="f2-rail">
       <div class="head" data-vs-id="f2-head">
@@ -260,7 +260,7 @@
             <span class="ftag" data-vs-id="f2-focus-tag">&lt;div&gt;</span>
             <span class="fsize" data-vs-id="f2-focus-size">404×132</span>
             <span class="ratio" data-vs-id="f2-focus-ratio">
-              <span class="r" data-vs-id="f2-ratio-fit" data-on="true">自适应</span>
+              <span class="r" data-vs-id="f2-ratio-fit" data-on="true">铺满</span>
               <span class="r" data-vs-id="f2-ratio-1x">1:1</span>
             </span>
           </div>
@@ -285,8 +285,9 @@
       </div>
     </div>
     <p class="state-note" data-vs-id="state-f2-note">
-      要拍板的：比例默认「自适应（放大上限 2×）」还是恒定 1:1？聚焦条这几个字段够不够（要不要显示页面名 / 兄弟数量）？
-      退出用「← 整页」+ <code>Esc</code> + 选中卡按钮三处，是否太多？
+      已定：默认「铺满」（放大上限 2×、下限 0.2×，可切「1:1」）；比例档叫「铺满」而不是「自适应」，
+      免得与 C 态档位的「自适应」混；退出 = 「← 整页」+ <code>Esc</code> + 选中卡按钮三处，选中范围外元素自动退出。
+      仍可加旁注：聚焦条要不要再显示页面名 / 兄弟数量？
     </p>
   </section>
 
@@ -310,7 +311,7 @@
               <span class="ftag" data-vs-id="f3-focus-tag">&lt;header&gt;</span>
               <span class="fsize" data-vs-id="f3-focus-size">1104×56</span>
               <span class="ratio" data-vs-id="f3-focus-ratio">
-                <span class="r" data-vs-id="f3-ratio-fit" data-on="true">自适应</span>
+                <span class="r" data-vs-id="f3-ratio-fit" data-on="true">铺满</span>
                 <span class="r" data-vs-id="f3-ratio-1x">1:1</span>
               </span>
             </div>
@@ -350,8 +351,8 @@
       </div>
     </div>
     <p class="state-note" data-vs-id="state-f3-note">
-      要拍板的：横状聚焦时，页面要按<strong>桌面宽</strong>渲染（推荐，元素尺寸与真实一致）还是沿用当前档位？
-      聚焦条要不要把「1280 / 1440」档一起保留？
+      已定：横状聚焦时页面按<strong>固有宽</strong>渲染（与竖状 A/B 态同口径，元素尺寸与整页一致）；
+      档位「1280 / 1440」在聚焦期间不出现，退出后回原档。
     </p>
   </section>
 
@@ -392,7 +393,8 @@
       </div>
     </div>
     <p class="state-note" data-vs-id="state-f4-note">
-      要拍板的：不可聚焦时按钮<strong>禁用置灰</strong>（推荐）还是直接不显示？提示文案放按钮 title 还是节流成一条 toast？
+      已定：不可聚焦时按钮<strong>禁用置灰</strong>（不隐藏，入口不忽隐忽现），原因写在按钮 <code>title</code> 里；
+      无 <code>data-vs-id</code> 与选中 <code>body</code> 两种情形共用一条提示。
     </p>
   </section>
 </main>
