@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.48.0（以 `package.json` 为准）· 最后更新 2026-11-14 · 已完成的老需求在
+> 当前版本 0.50.0（以 `package.json` 为准）· 最后更新 2026-11-14 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -53,6 +53,7 @@
 | R-24 | 素材库与图片加工 | 待提案 | R-21 | 内容寻址账本 / recipe 缓存 / 加工 seam / 安全限制 |
 | R-25 | 局域网 / 手机网关 | 待提案（建议独立包） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI |
 | R-32 | forge 套装接入（只读 / 绑定 / worktree） | **等你选路** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `draft`：A 只读 / A+C 绑定 / A+C+B worktree |
+| R-66 | `project-ui` 视觉基线（HIG → 原则 / 硬指标 / 角色表） | **等你选路** | — | [提案 0062](changes/0062-project-ui-design-baseline.md) `draft`：A 独立 `references/design.md` / B 并入 `format.md` / C 全写主文件 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；

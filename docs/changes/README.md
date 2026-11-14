@@ -21,7 +21,7 @@
 ## 当前档位
 
 - 当前版本 **v0.50.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`draft`，等用户选路）、[0062](0062-project-ui-design-baseline.md)（`draft`，等用户选路）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -93,6 +93,7 @@
 | [0059](0059-canvas-toast.md) | 画布瞬时提示改浮层 toast（不占文档流）（`R-63`） | **done**（v0.48.0） |
 | [0060](0060-skills-via-provider.md) | 技能改由插件直接发放（provider 取代复制进项目）（`R-64`） | **done**（v0.49.0） |
 | [0061](0061-plan-mode-phases.md) | 计划模式三阶段：需求对齐（前端 → 后端 → 影响面）→ 成文（`R-65`） | **done**（v0.50.0） |
+| [0062](0062-project-ui-design-baseline.md) | `project-ui` 视觉基线：HIG 提炼成原则 / 硬指标 / 角色表（`R-66`） | **draft**（等用户选路） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
