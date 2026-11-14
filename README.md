@@ -4,14 +4,14 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.50.0**（**计划模式补上三阶段：需求对齐 → 成文**，`R-65` / [提案 0061](docs/changes/0061-plan-mode-phases.md)：
-> 以前计划模式只规定「姿态」，对齐顺序全靠临场发挥——后端先聊、前端后补，影响面常常到实施阶段才暴露。
-> 现在按规模选走法：UI 变化 / 新路由或 schema / 删改 ≥ 2 个模块走全流程，否则一句话方案直接提案。
-> 全流程固定为 **2.1 方案（≥2 路线等选路）→ 2.2 前端（调 `project-ui` 画页 + 用户旁注）→ 2.3 后端（函数 / 路由 /
-> 数据形状 + 路线）→ 2.4 影响面（受影响 / 冗余 + 删除 / 保留标注 / 迁移）**，产物直接写进提案 `draft`；
-> 4 个确认点没到就停在原地问。**阶段 3** 按项目自带 `docs/changes/template.md` 定稿，技能只给填写口径、
-> 可留空规则与扩展位写法。主文件压到 100 行，细则进 `references/alignment.md` + `references/change-brief.md`。
-> 承前：技能改由插件按会话 cwd 直发（`R-64`，不再落副本）；画布瞬时提示改浮层 toast（`R-63`）。
+> **当前版本 v0.51.0**（**`project-ui` 有了视觉基线：参考 Apple HIG 提炼成八原则 / 角色表 / 硬指标**，
+> `R-66` / [提案 0062](docs/changes/0062-project-ui-design-baseline.md)：技能以前只管页面结构（单文件 / `data-vs-id` /
+> 不执行脚本），一个字没讲「长什么样」——同一项目几页各写一套字阶，页面与实现之间还得人肉翻译令牌。
+> 现在 `references/design.md` 给**不含色值的角色表**（`--surface-*` / `--label-*` / `--accent` / `--focus-ring` +
+> 固定档 space 4/8/12/16/24/32、字号 11/13/15/20）：**项目页自选值、插件页映射 `--dsw-*`，重画只动值不动角色**；
+> 外加八条原则与十条可肉眼判定的硬指标（对比度 / 点击区 / 五态 / 焦点环 / 动效降级 / 不靠颜色表意）。
+> 主文件 119 → 86 行（旧骨架下沉，`P2` 复原）。**下一步**：用升级后的技能重画插件自身界面（`R-67`）。
+> 承前：计划模式补上三阶段（`R-65`）；技能改由插件按会话 cwd 直发（`R-64`）。
 > **需要用户重启该 profile 的 GUI**（技能正文变了，新会话才读到新版）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
@@ -407,6 +407,12 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.51.0**（2026-11-14）：**`project-ui` 有了视觉基线：参考 Apple HIG 提炼成八原则 / 角色表 / 硬指标（`R-66` / [提案 0062](docs/changes/0062-project-ui-design-baseline.md)）**——技能以前只管页面结构，一个字没讲「长什么样」：同一项目几页各写一套字阶，页面与实现之间还得人肉翻译令牌。
+  ①新增 `references/design.md`：八条原则（一页一个主操作 / 即时反馈 / 直接操纵 / 渐进披露 / 可原谅 / 一致 / 可及 / 内容优先）+ **不含色值的角色表**（`--surface-*` / `--border-*` / `--label-*` / `--accent` / `--focus-ring`，固定档 space 4/8/12/16/24/32、字号 11/13/15/20、行高 16/20/22/28）+ 十条可肉眼判定的硬指标（对比度 4.5:1 · 点击区桌面 32 / 触屏 44 · 五态 · 焦点环 · 动效 ≤ 200ms + `prefers-reduced-motion` · 状态不靠颜色单打 · 窄屏不横滚）+ 整页骨架 + 反模式。
+  ②交接面：项目页自选值、插件自身界面映射 `--dsw-*`，**重画时只动值不动角色**——这是 `R-67`（用技能反过来重画插件界面）能变成可重复动作的前提。
+  ③主文件 119 → **86 行**（旧骨架与自检下沉，`P2` ≤ 100 行复原）；`format.md` 与主文件双向指路（结构看 format，样子看 design）。
+  ④host 探针新增断言（主文件 ≤ 100 行 / `design.md` 随包分发并被两处指路 / 角色表无色值 / 硬指标存在）；无运行代码改动，**实机需重启该 profile 的 GUI**（新会话才读到新版技能）。
+
 - **v0.50.0**（2026-11-14）：**计划模式补上三阶段：需求对齐 → 成文（`R-65` / [提案 0061](docs/changes/0061-plan-mode-phases.md)）**——用户点出「计划模式只有姿态没有流程」：需求对齐顺序随会话漂移，影响面常到实施才暴露。
   ①规模判定：UI 变化 / 新路由或 schema / 删改 ≥ 2 个模块 → 全流程；否则「一句话方案 + 直接写提案」，并写一句为什么算小改。
   ②阶段 2（产物**直接写进提案 `draft`**）：2.1 方案（≥ 2 路线 + 推荐，等用户选路）→ 2.2 前端（调 `project-ui` 画 / 改页面，用户在画布写旁注）→ 2.3 后端（函数 / 路由 / 数据形状 + 路线）→ 2.4 影响面（受影响 / 冗余 + 处置：删除 / 保留标注 / 迁移，绑定执行者与时机）。每个小阶段「产物已落盘 + 用户明确确认」才前进。
@@ -471,24 +477,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ③闸门：host 探针加 2 条断言（**162 → 164**）——目录条目 frontmatter / 适用模板 / 正文无本项目特指内容，以及计划复制四个 `SKILL.md`。
   ④已建项目重新纳管并勾选对应技能即可补齐；新建项目在创建页勾选。**实机无需重启**（技能按请求实时读取，刷新页面即可）。
 
-- **v0.42.2**（2026-11-12）：**新建 dsh 插件项目自带文档骨架与真闸门（`R-58` / [提案 0054](./docs/changes/0054-dsh-template-docs-and-check.md)）**——只改内容资产 + 探针，引擎与运行逻辑零改动。
-  ①`dsh-plugin` 模板 6 → 12 个文件：补 `docs/README.md`（索引）/ `docs/roadmap.md`（需求账本）/ `docs/changes/{README,template}.md`（提案流程）/
-  `docs/structure.md`（目录职责、单向依赖、落位四问），AGENTS 里「先提案后改码」「文档与代码同变更」终于有落点。
-  ②新增 `scripts/check.mjs`（零依赖、只用 `node:` 内置）：`src/` 下每个 `.js` 逐个语法检查（不再只查入口）、入口契约（`name` / `apply`，且 `name` 与包名一致）、
-  `package.json` 结构（`main` / `exports` / `dsh.bundle.patch` / `files[]` 不悬空）、零外部运行时依赖、`docs/` 索引与死链、`--staged` 暂存集黑名单。
-  ③`pnpm check` 指向它（另加 `check:staged`）；`AGENTS.md.tpl` 纪律 6 与 §3 验收从「模板默认只查入口」改成真话，`README.md` 结构与 `template.json` 描述同步。
-  ④闸门：host 探针加 3 条断言（**159 → 162**）——计划含这 6 个新路径、apply 落地后**实跑生成项目的 `check.mjs` 必须绿**、再反向把 `docs/roadmap.md` 挪走必须红；client 探针 221 不变。
-  ⑤新建项目直接带；已建项目重新纳管即可补齐缺的文件（`plan.js` 对不存在的模板文件记 `write`、已存在的记 `skip`，零覆盖不变）；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
-
-  ①`dsh-plugin/AGENTS.md.tpl` 重写：删掉 `openspec/specs/`；目录表补 `vibe-studio.json`（项目锚点，删了会掉出插件管理）、
-  `.agents/skills/`（技能落点）、`.vibe-studio/`（技能维护的数据）；硬纪律补「文档与代码同变更」「先提案后改码」「不自行 kill / 重启 DSH」，验收写清 `pnpm check` 的实际覆盖（默认只查入口）。
-  ②`dsh-plugin/README.md` 结构列表同步补三项；Obsidian 模板统一技能口径为「真实目录 + `.dsh/skills` 相对链接」：
-  改 `README.md` §技能、`docs/architecture.md`、`scripts/link-skills.mjs` / `scripts/check.mjs` 的提示、`_gitignore` 注释，退役 `plugin-scaffold` 与软链接叙事。
-  ③仓库文档退役 openspec 表述（`AGENTS.md` / `docs/structure.md` / `docs/roadmap.md` 非目标 / `docs/product-vision.md` / README 未落地清单）。
-  ④闸门：host 探针加 2 条内容断言（**157 → 159**），锁住「AGENTS 不出现 openspec，且写明锚点 / 技能落点 / 数据目录」与「Obsidian 模板无 `--copy-skills` / 软链接安装 / plugin-scaffold 残留」；client 探针 221 不变。
-  ⑤模板变化只对**新建**项目生效，已建项目需在纳管子页显式覆盖；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
-
-
----
-
-📚 更早的版本（v0.41.0 及以前）见 [`docs/changelog.md`](./docs/changelog.md)。

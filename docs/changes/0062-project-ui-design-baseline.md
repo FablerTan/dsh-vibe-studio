@@ -1,7 +1,7 @@
 ---
-status: draft           # draft | approved | done | rejected
+status: done            # draft | approved | done | rejected
 created: 2026-11-14
-approved:               # 用户批准后填写（日期）
+approved: 2026-11-14   # 用户批准后填写（日期）
 scope: src/assets/skills/project-ui, docs/dev-loop-skills.md, docs/sketches.md
 requires: R-66         # 对应 docs/roadmap.md 的需求编号
 issue: project-ui 只管页面结构（单文件 / data-vs-id / 不执行脚本），没有一条视觉规则；页面好不好看取决于当轮 AI 的品味，且 sketch 页与实现之间没有令牌交接面
@@ -175,4 +175,33 @@ issue: project-ui 只管页面结构（单文件 / data-vs-id / 不执行脚本�
 
 ## 11. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**选路**：用户 2026-11-14 「按A执行」——路径 A（独立 `references/design.md`）；其余拍板项按 §10 推荐值执行：
+桌面点击区 ≥ 32×32 / 触屏 ≥ 44×44、文件命名 `design.md`、`R-67` 已登记进 `docs/roadmap.md` §3。
+
+**实际改动**
+
+| 文件 | 结果 |
+|---|---|
+| `src/assets/skills/project-ui/references/design.md` | 新建：八原则 / 角色表 / 硬指标 / 五态 / 反模式 / 视觉自检 / 整页骨架 / 来源 |
+| `src/assets/skills/project-ui/SKILL.md` | 119 → 86 行：新增「视觉基线」节；整页骨架下沉（主文件只留「控件五态一次写全」的 10 行片段） |
+| `src/assets/skills/project-ui/references/format.md` | 顶部补「只管结构，样子看 design.md」的分工行 |
+| `docs/sketches.md` / `docs/dev-loop-skills.md` | 技能描述补视觉基线；§8 闸门清单补一行「技能主文件守 P2」 |
+| `docs/decisions.md` | 追加 D50（视觉基线 + 角色名交接面） |
+| `scripts/probe-host.mjs` | 新增断言：主文件 ≤ 100 行、`design.md` 随包分发且被两处指路、**角色表小节**无色值、硬指标存在 |
+
+**与提案的偏差（1 处，已收窄断言）**
+
+- §9 原写「`design.md` 全文无色值」。实施时判断：整页骨架（§7）需要能直接渲染的示例值，否则画布预览是白屏，反而更差。
+  故收窄为**只有角色表小节（§2）必须无色值**，断言按小节切片校验；骨架用中性灰阶 + 一处品牌强调色，并在正文注明「值按项目品牌替换、角色名不变」。
+
+**验证结果**
+
+- `node scripts/probe-host.mjs` 全绿（含 R-66 新断言）。
+- `pnpm check` 全绿：client 探针、文档闸门（版本 0.51.0 / 提案状态一致 / 索引覆盖 / 链接 / 体量棘轮）、台账校验与检索自测。
+- `wc -l project-ui/SKILL.md` = 86；`grep` 角色表小节色值 = 0。
+
+**遗留**
+
+- 「AI 是否真的按基线写页面」无法机器判定，仍靠人审 + `references/design.md` §6 自检清单。
+- 画布侧**设计问题码**（如字号过小 / 缺 `focus-visible`）需要改 `sketches` 实现，属运行行为变更，未在本提案做。
+- 下一步 `R-67`：用本基线重画插件自身界面，把「角色名 → `--dsw-*`」的映射在真实页面里跑通一次。
