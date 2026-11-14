@@ -1149,6 +1149,270 @@ console.log('11. 渲染主页（工作台单页：待办 + 运行中 + 全部项
   globalThis.fetch = originalFetch
 }
 
+console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以弹层回归）')
+{
+  const originalFetch = globalThis.fetch
+  const TASK_LIST_URL = '/dsh-vibe-studio/tasks'
+  const TASK_ITEM = '/dsh-vibe-studio/tasks/item'
+  const TASK_MOVE = '/dsh-vibe-studio/tasks/operations/move'
+  const TASK_DELETE = '/dsh-vibe-studio/tasks/operations/delete'
+  const TASK_HANDOFF = '/dsh-vibe-studio/tasks/operations/handoff'
+  const TASK_DISPATCH = '/dsh-vibe-studio/tasks/operations/dispatch'
+  const taskOf = (id, statusGroup, patch) => ({
+    id,
+    title: '任务' + id,
+    body: '',
+    statusGroup,
+    priority: 'none',
+    labels: [],
+    projectPath: '/tmp/vibe-projects/demo',
+    revision: 1,
+    deletedAt: null,
+    createdAt: '2026-11-14T09:00:00.000Z',
+    updatedAt: '2026-11-14T09:00:00.000Z',
+    ...(patch ?? {}),
+  })
+  const boardTasksOf = () => [
+    taskOf('t_a', 'backlog'),
+    taskOf('t_b', 'ready'),
+    taskOf('t_c', 'in_progress', { sessionIds: ['s1'] }),
+    taskOf('t_d', 'review'),
+    taskOf('t_e', 'done'),
+    taskOf('t_f', 'cancelled'),
+    taskOf('t_g', 'backlog', { deletedAt: '2026-11-14T10:00:00.000Z' }),
+  ]
+  const listPayloadOf = (tasks) => ({
+    tasks,
+    updatedAt: '2026-11-14T10:00:00.000Z',
+    warning: '',
+    dispatch: { enabled: true, paused: false, running: 1, limit: 3 },
+  })
+  const boardProjects = [{ path: '/tmp/vibe-projects/demo', displayName: '演示插件' }]
+  const columnsOf = (nodes) => nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-column'] === 'string')
+  const cardsOf = (nodes) => nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-task'] === 'string')
+
+  // A) 组合根接线：待办块头「任务管理」→ 弹层 kind / 尺寸档 board → 看板渲染，主页仍在背后。
+  {
+    const requests = []
+    globalThis.fetch = async (url, init) => {
+      const target = String(url)
+      const body = init !== undefined && init !== null && typeof init.body === 'string' ? JSON.parse(init.body) : null
+      requests.push({ url: target, body })
+      if (target.startsWith(WORKBENCH_URL)) {
+        return responseOf(workbenchPayloadOf({ parent: '/tmp/vibe-projects', projects: boardProjects }))
+      }
+      if (target === TASK_LIST_URL) return responseOf(listPayloadOf(boardTasksOf()))
+      throw new Error('未预期的请求：' + target)
+    }
+    const { harness, h, renderFn } = harnessFor()
+    let nodes = flatten(await settle(harness, renderFn))
+    const entry = nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-open-tasks'] !== undefined)
+    assert.ok(entry !== undefined, '待办块头应有「任务管理」入口')
+    assert.equal(textOf(flatten(entry.children)), '任务管理')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-wb-todos'] !== undefined), '主页待办块仍保留')
+    ok('待办块头新增「任务管理」按钮，主页待办块不变')
+
+    entry.props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    const overlay = nodes.find((node) => node.props !== undefined && node.props['data-vibe-overlay'] === 'tasks')
+    assert.ok(overlay !== undefined, '点「任务管理」应打开 kind=tasks 的弹层')
+    assert.equal(overlay.props['data-vibe-overlay-size'], 'board', '看板弹层走 board 尺寸档')
+    assert.equal(titleOf(nodes), '任务', '弹层里是任务看板（标题取最后一个 .vibe-title）')
+    assert.equal(columnsOf(nodes).length, 5, '弹层里默认 5 列')
+    assert.equal(cardsOf(nodes).length, 5, '已取消 / 已删除的卡片默认不出现')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workbench'] !== undefined), '主页仍在背后（不切页）')
+    ok('弹层打开：kind=tasks + size=board + 5 列看板，主页保留在背后')
+
+    // 点遮罩关闭（OverlayDialog 的 scrim）→ 看板卸载、入口回来。
+    const scrim = nodes.find((node) => node.props !== undefined && node.props.className === 'vibe-overlay-scrim')
+    assert.ok(scrim !== undefined, '弹层应有遮罩')
+    scrim.props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-overlay'] === 'tasks'), false, '关闭后弹层不应残留')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-wb-open-tasks'] !== undefined), '关闭后主页入口仍在')
+    ok('点遮罩关闭弹层：看板卸载、主页与入口恢复')
+  }
+
+  // B) 看板自身：列分组 / 筛选 / 拖拽换列 / 列内新建 / 抽屉 / 派单条 / 409 重拉。
+  {
+    const requests = []
+    let failMoveId = ''
+    let listCount = 0
+    globalThis.fetch = async (url, init) => {
+      const target = String(url)
+      const body = init !== undefined && init !== null && typeof init.body === 'string' ? JSON.parse(init.body) : null
+      requests.push({ url: target, body })
+      if (target === TASK_LIST_URL) {
+        listCount += 1
+        return responseOf(listPayloadOf(boardTasksOf()))
+      }
+      if (target.startsWith(TASK_ITEM + '?')) {
+        return responseOf({
+          task: taskOf('t_d', 'review'),
+          activity: [
+            { id: 'act-1', taskId: 't_d', verb: 'create', field: '', from: '', to: '', at: '2026-11-14T09:00:00.000Z', revision: 1 },
+          ],
+        })
+      }
+      if (target === TASK_MOVE) {
+        if (body.id === failMoveId) return failureResponse('TASK_REVISION_CONFLICT', '该任务已被修改')
+        return responseOf({ task: taskOf(body.id, body.statusGroup) })
+      }
+      if (target === TASK_CREATE_URL) {
+        return responseOf({ task: taskOf('t_new', 'backlog', { title: body.title }), created: true })
+      }
+      if (target === TASK_HANDOFF) {
+        return responseOf({
+          task: taskOf('t_d', 'in_progress', { sessionIds: ['s9'], revision: 2 }),
+          session: { delivered: true, sessionId: 's9', code: '', message: '' },
+        })
+      }
+      if (target === TASK_DISPATCH) {
+        return responseOf({ dispatch: { enabled: true, paused: body.paused === true, running: 1, limit: 3 } })
+      }
+      if (target === TASK_DELETE) {
+        return responseOf({ id: body.id, deletedAt: '2026-11-14T11:00:00.000Z', revision: 2 })
+      }
+      throw new Error('未预期的请求：' + target)
+    }
+
+    const { harness, h, view } = harnessFor()
+    const opened = []
+    const props = { projects: boardProjects, openSession: (sessionId) => { opened.push(sessionId) } }
+    const mount = () => flatten(harness.render(h(view.__internals.TaskBoardPanel, props)))
+    let nodes = await settle(harness, mount)
+    let text = textOf(nodes)
+
+    assert.equal(columnsOf(nodes).map((node) => node.props['data-vibe-column']).join(','), 'backlog,ready,in_progress,review,done')
+    assert.equal(cardsOf(nodes).length, 5, 'cancelled 与 deleted 默认都不进看板')
+    assert.ok(text.includes('派单 1/3'), '页头派单条显示 running/limit，实际：' + text)
+    assert.ok(text.includes('暂停'), '派单条有暂停按钮')
+    ok('看板 5 列分组 + 派单条（1/3 暂停）：cancelled / deleted 默认不出现')
+
+    // 派单条暂停 → POST dispatch。
+    buttonByLabel(nodes, '暂停').props.onClick()
+    nodes = await settle(harness, mount)
+    const dispatchCall = requests.find((request) => request.url === TASK_DISPATCH)
+    assert.ok(dispatchCall !== undefined, '点「暂停」应发 dispatch 请求')
+    assert.equal(dispatchCall.body.paused, true)
+    assert.ok(textOf(nodes).includes('已暂停'), '暂停后页头显示「已暂停」')
+    ok('派单条暂停 → POST /tasks/operations/dispatch（paused=true），页头随之显示已暂停')
+
+    // 筛选：搜索只留命中的卡；显示已取消追加第 6 列。
+    const search = nodes.find((node) => node.props !== undefined && node.props['data-vibe-filter'] === 'search')
+    assert.ok(search !== undefined, '筛选栏应有搜索框')
+    search.props.onChange({ target: { value: '任务t_d' } })
+    nodes = await settle(harness, mount)
+    assert.deepEqual(cardsOf(nodes).map((node) => node.props['data-vibe-task']), ['t_d'], '搜索按标题命中')
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-filter'] === 'search').props.onChange({ target: { value: '' } })
+    nodes = await settle(harness, mount)
+    const cancelledToggle = nodes.find((node) => node.props !== undefined && node.props['data-vibe-filter'] === 'cancelled')
+    cancelledToggle.props.onChange({ target: { checked: true } })
+    nodes = await settle(harness, mount)
+    assert.equal(columnsOf(nodes).length, 6, '勾「显示已取消」后追加第 6 列')
+    assert.ok(cardsOf(nodes).some((node) => node.props['data-vibe-task'] === 't_f'), '已取消卡片出现')
+    ok('筛选：搜索命中 / 勾「显示已取消」追加第 6 列（client 侧过滤，不额外发请求）')
+
+    // 拖拽换列：拖起 backlog 的 t_a，放到 done 列 → POST move（只改 statusGroup）。
+    const dragCard = cardsOf(nodes).find((node) => node.props['data-vibe-task'] === 't_a')
+    dragCard.props.onDragStart({ dataTransfer: { setData() {}, effectAllowed: '' } })
+    nodes = await settle(harness, mount)
+    const dragged = cardsOf(nodes).find((node) => node.props['data-vibe-task'] === 't_a')
+    assert.equal(dragged.props['data-dragging'], 'true', '拖拽中的卡片有 dragging 标记')
+    const doneColumn = columnsOf(nodes).find((node) => node.props['data-vibe-column'] === 'done')
+    doneColumn.props.onDrop({ preventDefault() {} })
+    nodes = await settle(harness, mount)
+    const moveCall = requests.find((request) => request.url === TASK_MOVE && request.body.id === 't_a')
+    assert.ok(moveCall !== undefined, '放下应发 move 请求')
+    assert.equal(moveCall.body.statusGroup, 'done')
+    assert.equal(moveCall.body.revision, 1, '带 revision 做乐观并发')
+    ok('整卡拖拽换列 → POST /tasks/operations/move（statusGroup=done，带 revision）')
+
+    // 列内新建：点「+ 新建」→ 录标题 → 回车 → POST create（statusGroup = 该列）。
+    const addBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-column-add'] === 'backlog')
+    addBtn.props.onClick()
+    nodes = await settle(harness, mount)
+    const draftInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-draft'] === 'backlog')
+    assert.ok(draftInput !== undefined, '列内应出现新建草稿输入')
+    draftInput.props.onChange({ target: { value: '  新任务  ' } })
+    nodes = await settle(harness, mount)
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-draft'] === 'backlog')
+      .props.onKeyDown({ key: 'Enter', preventDefault() {} })
+    nodes = await settle(harness, mount)
+    const createCall = requests.find((request) => request.url === TASK_CREATE_URL)
+    assert.ok(createCall !== undefined, '回车应发 create 请求')
+    assert.equal(createCall.body.title, '新任务', '标题去首尾空白')
+    assert.equal(createCall.body.statusGroup, 'backlog')
+    assert.ok(createCall.body.clientToken !== undefined, '带 clientToken 做幂等')
+    ok('列内「+ 新建」回车即存 → POST /tasks/operations/create（标题去空白 + clientToken）')
+
+    // 详情抽屉：点卡片读单条 → 抽屉显示字段 / 活动时间线 / 交给 DSH / 会话。
+    const openButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open'] === 't_d')
+    openButton.props.onClick()
+    nodes = await settle(harness, mount)
+    const drawer = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-drawer'] === 't_d')
+    assert.ok(drawer !== undefined, '点卡片应打开详情抽屉')
+    text = textOf(nodes)
+    assert.ok(text.includes('活动时间线'), '抽屉有活动时间线')
+    assert.ok(text.includes('创建'), '活动条目按 verb 渲染中文')
+    const titleField = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'title')
+    assert.equal(titleField.props.value, '任务t_d', '抽屉标题字段取单条任务')
+    ok('点卡片 → GET /tasks/item?id=… → 抽屉显示字段 / 活动时间线（创建）')
+
+    const handoffBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-handoff'] === 't_d')
+    handoffBtn.props.onClick()
+    nodes = await settle(harness, mount)
+    const handoffCall = requests.find((request) => request.url === TASK_HANDOFF)
+    assert.ok(handoffCall !== undefined, '「交给 DSH」应发 handoff 请求')
+    assert.equal(handoffCall.body.id, 't_d')
+    assert.ok(textOf(nodes).includes('已派单'), '派单成功给提示')
+    const openSessionBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open-session'] === 's9')
+    assert.ok(openSessionBtn !== undefined, '抽屉会话小节给「打开会话」')
+    openSessionBtn.props.onClick()
+    assert.deepEqual(opened, ['s9'], '打开会话走组合根注入的 openSession')
+    ok('抽屉「交给 DSH」→ POST handoff；成功后出现会话小节 → 打开会话（注入回调）')
+
+    // 409：拖 t_b 到 done 时 host 回 TASK_REVISION_CONFLICT → 提示 + 自动重拉清单。
+    const before = listCount
+    failMoveId = 't_b'
+    const cardB = cardsOf(nodes).find((node) => node.props['data-vibe-task'] === 't_b')
+    cardB.props.onDragStart({ dataTransfer: { setData() {}, effectAllowed: '' } })
+    nodes = await settle(harness, mount)
+    columnsOf(nodes).find((node) => node.props['data-vibe-column'] === 'done').props.onDrop({ preventDefault() {} })
+    nodes = await settle(harness, mount)
+    assert.equal(listCount, before + 1, '409 后自动重拉一次清单')
+    assert.ok(textOf(nodes).includes('该任务已被修改，已刷新。'), '冲突提示可读')
+    ok('409 TASK_REVISION_CONFLICT → 自动重拉清单 + 「该任务已被修改，已刷新。」')
+  }
+
+  // C) Model 纯函数（看板复用：分组 / 筛选 / 表单必填 / 无改动不发请求）。
+  {
+    const tasks = boardTasksOf().map((task) => internals.normalizeTask(task))
+    assert.equal(internals.groupByColumn(tasks, {}).length, 5, '默认 5 列')
+    assert.equal(internals.groupByColumn(tasks, {}).find((column) => column.id === 'backlog').tasks.length, 2, '分组层不剔删除')
+    const six = internals.groupByColumn(tasks, { includeCancelled: true })
+    assert.equal(six.length, 6)
+    assert.equal(six.find((column) => column.id === 'cancelled').tasks.length, 1)
+    assert.equal(internals.filterTasks(tasks, {}).length, 5, '筛选层剔掉 deleted 与 cancelled')
+    assert.deepEqual(internals.filterTasks(tasks, { search: '任务t_d' }).map((task) => task.id), ['t_d'])
+    assert.equal(internals.filterTasks(tasks, { priority: 'high' }).length, 0)
+    assert.equal(internals.filterTasks(tasks, { projectPath: '/tmp/vibe-projects/demo' }).length, 5)
+    assert.equal(internals.taskFormIssues({ title: '   ' }).length, 1)
+    assert.equal(internals.taskFormIssues({ title: '   ' })[0].field, 'title')
+    const stable = internals.normalizeTask(taskOf('t_s', 'ready'))
+    assert.equal(internals.taskPatchOf(internals.taskDraftOf(stable), stable), null, '无改动不发请求')
+    ok('Model 纯函数回归：groupByColumn 5/6 列 / filterTasks 搜索·项目·优先级 / 表单必填 / 无改动 null')
+  }
+
+  // D) 样式块：看板样式随能力注册，且带弹层宿主规则与 216px 列宽（R-71）。
+  assert.ok(internals.TASKS_STYLES.includes('.vibe-board-col'), '看板样式块存在')
+  assert.ok(internals.TASKS_STYLES.includes('216px'), '列宽按 R-71 提到 216px')
+  assert.ok(internals.TASKS_STYLES.includes('.vibe-overlay-card--board .vibe-root[data-vibe-studio-tasks]'), '弹层宿主规则进样式块')
+  ok('样式块：registerStyleBlock("tasks") 带回看板样式 + 弹层宿主规则 + 216px 列宽')
+
+  globalThis.fetch = originalFetch
+}
+
 console.log('12. 渲染创建子页（生成计划 → 确认执行）')
 {
   const originalFetch = globalThis.fetch
