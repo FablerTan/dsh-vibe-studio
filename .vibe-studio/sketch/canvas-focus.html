@@ -9,8 +9,24 @@
      这份只负责「长什么样 / 哪里要改 / 哪些要拍板」。 */
   :root {
     --app-bg: #101113; --rail-bg: #17181a; --panel: #1f2022; --panel-2: #26272a;
-    --line: #ffffff1f; --fg: #f1f2f4; --muted: #9aa1ad; --dim: #6f7683;
+    --line: #ffffff1f; --line-soft: #ffffff12; --chip-bg: #ffffff14;
+    --fg: #f1f2f4; --muted: #9aa1ad; --dim: #6f7683;
     --accent: #4c8dff; --ok: #49c47a; --warn: #d9a441; --danger: #e06666; --radius: 10px;
+    /* 预览舱 / 聚焦窗口的背景跟随主题：夜间近黑、白天白（标注：聚焦后大片白底很刺眼）。 */
+    --stage-bg: #131416; --window-bg: #0d0e10; --hatch: #ffffff08;
+    --bar-bg: #232324e0; --window-line: #ffffff2e; --shadow: 0 8px 22px #00000059;
+    --chip-on-bg: #333436;
+  }
+  /* 亮色主题：同一份页面在白天用白底（宿主切换主题时跟着走，不是写死的夜店风）。 */
+  @media (prefers-color-scheme: light) {
+    :root {
+      --app-bg: #f4f5f7; --rail-bg: #eceef1; --panel: #ffffff; --panel-2: #f6f7f9;
+      --line: #00000024; --line-soft: #00000012; --chip-bg: #0000000f;
+      --fg: #1b1d21; --muted: #5b6270; --dim: #8a909b;
+      --stage-bg: #e8eaee; --window-bg: #ffffff; --hatch: #00000007;
+      --bar-bg: #ffffffe6; --window-line: #00000033; --shadow: 0 8px 22px #0000001f;
+      --chip-on-bg: #dfe3e8;
+    }
   }
   * { box-sizing: border-box; }
   body {
@@ -61,12 +77,13 @@
   /* 预览舱 */
   .fill { flex: 1 1 auto; min-height: 0; padding: 8px; display: flex; }
   .stage {
-    position: relative; flex: 1 1 auto; min-width: 0; min-height: 0;
-    border: 1px solid var(--line); border-radius: 9px; background: #131416; overflow: hidden;
+    position: relative; display: flex; flex-direction: column; flex: 1 1 auto;
+    min-width: 0; min-height: 0;
+    border: 1px solid var(--line); border-radius: 9px; background: var(--stage-bg); overflow: hidden;
   }
 
   /* 被预览的「页面」（未聚焦：整页缩进舱内，字很小 —— 正是病象） */
-  .doc { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 10px; }
+  .doc { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; padding: 10px; }
   .doc-bar { display: flex; align-items: center; gap: 6px; }
   .doc-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
   .doc-title { color: var(--fg); font-size: 11px; font-weight: 600; }
@@ -82,7 +99,7 @@
   .doc-card .dc-head { display: flex; align-items: center; gap: 6px; }
   .doc-card .dc-head b { font-size: 10px; font-weight: 600; }
   .doc-card .dc-head span { margin-left: auto; color: var(--dim); font-size: 9px; }
-  .doc-line { height: 5px; border-radius: 3px; background: #ffffff12; }
+  .doc-line { height: 5px; border-radius: 3px; background: var(--line-soft); }
   .doc-line.w70 { width: 70%; }
   .doc-line.w45 { width: 45%; }
   .doc-btn {
@@ -91,12 +108,13 @@
   }
   .doc-ghost { color: var(--dim); font-size: 9px; text-align: center; }
 
-  /* 聚焦条（浮在预览舱顶部；形制与全片的档位胶囊一致） */
+  /* 聚焦条：**在流里**占一行（不再浮在画面上）——标注「这个会挡住渲染的画面」。
+     形制沿用档位胶囊，退出 / 目标 / 尺寸 / 比例四项一字排开。 */
   .focus-bar {
-    position: absolute; top: 6px; left: 6px; right: 6px; z-index: 3;
-    display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 8px;
+    display: flex; flex: 0 0 auto; align-items: center; gap: 4px;
+    margin: 6px 6px 0; padding: 3px 4px 3px 8px;
     border: 0.5px solid #4c8dff66; border-radius: 999px;
-    background: #232324e0; font-size: 10px; color: var(--muted);
+    background: var(--bar-bg); font-size: 10px; color: var(--muted);
   }
   .focus-bar .back { padding: 1px 7px 1px 5px; border-radius: 999px; background: #4c8dff; color: #fff; font-weight: 500; }
   .focus-bar .fid { color: var(--accent); font: 10px ui-monospace, monospace; }
@@ -104,30 +122,57 @@
   .focus-bar .fsize { color: var(--dim); font-size: 9.5px; }
   .focus-bar .ratio { margin-left: auto; display: flex; gap: 2px; }
   .focus-bar .r {
-    padding: 1px 6px; border-radius: 999px; background: #ffffff14; color: var(--muted); font-size: 9.5px;
+    padding: 1px 6px; border-radius: 999px; background: var(--chip-bg); color: var(--muted); font-size: 9.5px;
   }
-  .focus-bar .r[data-on="true"] { background: var(--panel-2); color: var(--fg); }
+  .focus-bar .r[data-on="true"] { background: var(--chip-on-bg); color: var(--fg); }
 
-  /* 聚焦窗口：元素 + 12px 留白；四周是「已移出可见区」的暗示 */
+  /* 聚焦窗口：元素 + 12px 留白，**在舱里水平垂直居中**；底色跟主题走（夜间近黑 / 白天白），
+     不再把页面原来的白底直接露出来。斜纹 = 已移出可见区的页面其余部分。 */
   .focus-window {
-    position: absolute; inset: 34px 10px 10px; display: flex; align-items: center; justify-content: center;
+    display: flex; flex: 1 1 auto; align-items: center; justify-content: center;
+    min-height: 0; margin: 6px; border-radius: 8px;
     background:
-      repeating-linear-gradient(45deg, #ffffff08 0 6px, transparent 6px 12px);
-    border-radius: 8px;
+      repeating-linear-gradient(45deg, var(--hatch) 0 6px, transparent 6px 12px);
+  }
+  /* 虚线框 = 裁剪窗口的边界（元素外框 + 两侧 12px 留白），一眼看清「窗口多大、元素多大」。 */
+  .focus-frame {
+    display: flex; align-items: center; justify-content: center;
+    max-width: 100%; max-height: 100%; padding: 12px;
+    border: 1px dashed var(--window-line); border-radius: 12px;
   }
   .focus-target {
-    display: flex; flex-direction: column; gap: 7px; width: 78%; padding: 12px;
+    display: flex; flex-direction: column; gap: 7px;
     border: 1px solid #4c8dff88; border-radius: 10px; background: var(--panel);
-    box-shadow: 0 8px 22px #00000059;
+    box-shadow: var(--shadow);
   }
+  .focus-target[data-shape="card"] { width: 100%; padding: 12px; }
+  /* 横条元素（工具条 / 表头）：一行排开，宽度铺满窗口，高度按内容 */
+  .focus-target[data-shape="wide"] { flex-direction: row; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; }
+  .focus-target .ft-field {
+    flex: 1 1 auto; min-width: 0; padding: 5px 8px;
+    border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2);
+    color: var(--dim); font-size: 10px; text-align: left;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .focus-target .ft-count { flex: 0 0 auto; color: var(--dim); font-size: 9.5px; }
   .focus-target .ft-top { display: flex; align-items: center; gap: 6px; }
   .focus-target .ft-top b { font-size: 12px; font-weight: 600; }
   .focus-target .ft-top span { margin-left: auto; padding: 0 6px; border-radius: 999px; background: #49c47a26; color: var(--ok); font-size: 9px; }
   .focus-target .ft-row { display: flex; align-items: center; gap: 6px; padding: 6px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); }
   .focus-target .ft-row b { font-size: 10.5px; font-weight: 500; }
   .focus-target .ft-row em { margin-left: auto; color: var(--dim); font-size: 9px; font-style: normal; }
-  .focus-target .ft-btn { align-self: flex-start; padding: 4px 11px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 10px; }
+  .focus-target .ft-btn { padding: 4px 11px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 10px; white-space: nowrap; }
   .focus-target .ft-hint { color: var(--dim); font-size: 9px; }
+
+  /* 尺寸说明条：把「窗口多大 / 比例怎么来的」写在画布上（标注：聚焦尺寸是根据什么决定的，感觉有点问题）。 */
+  .focus-meta {
+    display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: baseline; gap: 6px;
+    margin: 0 6px 6px; padding: 5px 8px;
+    border: 0.5px solid var(--line); border-radius: 8px;
+    background: var(--panel); color: var(--dim); font-size: 9.5px; line-height: 15px;
+  }
+  .focus-meta code { color: var(--accent); font: 9.5px ui-monospace, monospace; }
+  .focus-meta b { color: var(--muted); font-weight: 500; }
 
   /* 选中卡（含聚焦按钮） */
   .sel-card { flex: 0 0 auto; margin: 0 8px 8px; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
@@ -152,7 +197,7 @@
   .tree-head { display: flex; align-items: baseline; gap: 6px; color: var(--dim); font-size: 10px; }
   .tree-head b { color: var(--muted); font-weight: 500; }
   .node { display: flex; align-items: center; gap: 5px; padding: 1px 3px; border-radius: 5px; color: var(--muted); font-size: 10px; }
-  .node .tag { padding: 0 4px; border-radius: 4px; background: #ffffff14; color: var(--dim); font: 9px ui-monospace, monospace; }
+  .node .tag { padding: 0 4px; border-radius: 4px; background: var(--chip-bg); color: var(--dim); font: 9px ui-monospace, monospace; }
   .node .id { font: 10px ui-monospace, monospace; }
   .node.sel { background: #4c8dff26; color: var(--fg); }
   .node.sel .id { color: var(--accent); }
@@ -166,8 +211,10 @@
 
   /* C 态：上预览 + 下两列 */
   .col { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; padding: 8px; }
-  .prev-c { flex: 1 1 55%; min-height: 0; display: flex; }
-  .below-c { display: flex; flex: 1 1 45%; gap: 6px; min-height: 0; }
+  /* C 态预览舱给下限：下半的树 / 标注再有内容，也不许把聚焦窗口挤成一条缝。 */
+  .prev-c { flex: 1 1 55%; min-height: 118px; display: flex; }
+  .below-c { display: flex; flex: 1 1 45%; gap: 6px; min-height: 0; overflow: hidden; }
+  .below-c > * { min-height: 0; }
   .taxi { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 6px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
   .anno { padding: 5px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); }
   .anno .a-top { display: flex; align-items: center; gap: 5px; }
@@ -190,7 +237,8 @@
     病象：右栏只有 360~500px，整页缩进来之后，页面里的一块卡片 / 表单 / 工具条被缩到几十像素高，字看不清。
     想做的事：选中那块（父元素）→ 点「聚焦」→ 预览舱<strong>只显示这一块</strong>并按它的大小自适应缩放；
     聚焦条常驻说明「现在只看 <code>#id</code>」，<code>Esc</code> 一键回整页。页面文件、旁注、选中 / 保存 / 发送语义都不变。
-    请在 F1~F4 里选中具体元素写旁注：入口放在哪、聚焦条写什么、聚焦时元素树怎么表现、退出规则是否可预期。
+    请在 F1~F4 里选中具体元素写旁注。本轮按标注改了三处：聚焦条<strong>进流不挡画面</strong>、
+    聚焦元素<strong>在舱里居中</strong>并加了「窗口 / 比例怎么算」的说明条、预览底色<strong>跟主题</strong>（夜间近黑 / 白天白）。
   </p>
 
   <!-- ============ F1：未聚焦（竖状 B 态）============ -->
@@ -264,14 +312,21 @@
               <span class="r" data-vs-id="f2-ratio-1x">1:1</span>
             </span>
           </div>
-          <div class="focus-window" data-vs-id="f2-focus-window" data-vs-hint="斜纹 = 已移出可见区的页面其余部分">
-            <div class="focus-target" data-vs-id="f2-focus-target">
-              <div class="ft-top"><b>任务 A</b><span>就绪</span></div>
-              <div class="ft-row"><b>等待复核</b><em>2 分前</em></div>
-              <div class="ft-row"><b>补一版设计稿</b><em>8 分前</em></div>
-              <div class="ft-btn" data-vs-id="f2-focus-target-btn">处理</div>
-              <div class="ft-hint" data-vs-id="f2-focus-target-hint">现在这块按 1.9× 放大，文字可读</div>
+          <div class="focus-window" data-vs-id="f2-focus-window" data-vs-hint="窗口在舱里居中；底色跟主题（夜间近黑 / 白天白），斜纹 = 已移出可见区的页面其余部分">
+            <div class="focus-frame" data-vs-id="f2-focus-frame" data-vs-hint="虚线框 = 裁剪窗口：元素外框 + 两侧 12px 留白">
+              <div class="focus-target" data-vs-id="f2-focus-target" data-shape="card">
+                <div class="ft-top"><b>任务 A</b><span>就绪</span></div>
+                <div class="ft-row"><b>等待复核</b><em>2 分前</em></div>
+                <div class="ft-row"><b>补一版设计稿</b><em>8 分前</em></div>
+                <div class="ft-btn" data-vs-id="f2-focus-target-btn">处理</div>
+                <div class="ft-hint" data-vs-id="f2-focus-target-hint">这块在整页里约 0.43×，聚焦后 0.86×，文字能读了</div>
+              </div>
             </div>
+          </div>
+          <div class="focus-meta" data-vs-id="f2-focus-meta" data-vs-hint="聚焦尺寸怎么来的：窗口 = 元素 + 留白；比例取宽高两个方向的较小者，再夹在 0.2×～2×">
+            <b>窗口</b><code>404×132 + 12px 留白 = 428×156</code>
+            <b>比例</b><code>min(366/428, 300/156) = 0.86×</code>
+            <span>窄栏里 404 宽的卡片不可能被放大，只能「少缩」；整页时约 0.43×，聚焦后视觉大 2 倍</span>
           </div>
         </div>
       </div>
@@ -285,9 +340,10 @@
       </div>
     </div>
     <p class="state-note" data-vs-id="state-f2-note">
-      已定：默认「铺满」（放大上限 2×、下限 0.2×，可切「1:1」）；比例档叫「铺满」而不是「自适应」，
-      免得与 C 态档位的「自适应」混；退出 = 「← 整页」+ <code>Esc</code> + 选中卡按钮三处，选中范围外元素自动退出。
-      仍可加旁注：聚焦条要不要再显示页面名 / 兄弟数量？
+      按标注改的：<strong>聚焦条进流占一行</strong>（不再压住画面）·<strong>元素在舱里居中</strong>·
+      <strong>虚线窗框 + 尺寸说明条</strong>写明「窗口 = 元素 + 12px 留白，比例取宽高较小者，夹在 0.2×～2×」·
+      窗口底色<strong>跟主题</strong>（夜间近黑 / 白天白，不再露页面白底）。
+      仍可加旁注：窄栏里「只能少缩不能放大」这个结果可接受吗，还是希望加一档「溢出滚动看原尺寸」？
     </p>
   </section>
 
@@ -315,12 +371,19 @@
                 <span class="r" data-vs-id="f3-ratio-1x">1:1</span>
               </span>
             </div>
-            <div class="focus-window" data-vs-id="f3-focus-window">
-              <div class="focus-target" data-vs-id="f3-focus-target">
-                <div class="ft-top"><b>搜索项目…</b><span>12 个</span></div>
-                <div class="ft-row"><b>＋ 新建项目</b><em>主操作</em></div>
-                <div class="ft-hint" data-vs-id="f3-focus-target-hint">宽 1104 的元素在 640 舱里按 0.52× 缩，仍比整页清楚</div>
+            <div class="focus-window" data-vs-id="f3-focus-window" data-vs-hint="窗口水平垂直居中；底色跟主题走">
+              <div class="focus-frame" data-vs-id="f3-focus-frame" data-vs-hint="虚线框 = 裁剪窗口：1104×56 + 12px 留白">
+                <div class="focus-target" data-vs-id="f3-focus-target" data-shape="wide">
+                  <span class="ft-field" data-vs-id="f3-focus-target-search">搜索项目…</span>
+                  <span class="ft-count" data-vs-id="f3-focus-target-count">12 个</span>
+                  <span class="ft-btn" data-vs-id="f3-focus-target-btn">＋ 新建项目</span>
+                </div>
               </div>
+            </div>
+            <div class="focus-meta" data-vs-id="f3-focus-meta" data-vs-hint="横条元素按宽度铺满，上下留白就是剩余高度">
+              <b>窗口</b><code>1104×56 + 12px 留白 = 1128×80</code>
+              <b>比例</b><code>min(622/1128, 168/80) = 0.55×</code>
+              <span data-vs-id="f3-focus-target-hint">宽元素按宽度铺满，上下留白 = 剩余高度（不是元素被拉高）；要真实像素就切 1:1</span>
             </div>
           </div>
         </div>
@@ -351,8 +414,9 @@
       </div>
     </div>
     <p class="state-note" data-vs-id="state-f3-note">
-      已定：横状聚焦时页面按<strong>固有宽</strong>渲染（与竖状 A/B 态同口径，元素尺寸与整页一致）；
-      档位「1280 / 1440」在聚焦期间不出现，退出后回原档。
+      按标注改的：聚焦条进流 →<strong>不挡画面</strong>；宽元素<strong>上下居中</strong>，留白是「剩余高度」而不是被拉高；
+      尺寸说明条写清 <code>min(舱宽/窗宽, 舱高/窗高)</code> 的算法与「1:1」出口；底色跟主题。
+      仍可加旁注：横条元素上下空这么多，是要「贴顶对齐」还是继续居中？
     </p>
   </section>
 
