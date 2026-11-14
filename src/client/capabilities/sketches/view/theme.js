@@ -128,6 +128,10 @@ const SKETCHES_STYLES = `
   font-size: 11px;
   cursor: pointer;
 }
+.vibe-ui-seg[data-warn='true'] {
+  border-color: var(--dsw-alias-state-warn-primary, #d9a441);
+  color: var(--dsw-alias-state-warn-primary, #d9a441);
+}
 .vibe-ui-seg[data-active='true'] {
   background: var(--dsw-alias-bg-layer-2, #2a2b2d);
   color: var(--dsw-alias-label-primary, #f9fafb);
@@ -179,14 +183,17 @@ const SKETCHES_STYLES = `
   .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-stage-below {
     display: grid;
     grid-template-columns: minmax(160px, 38%) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
+      'tree notices'
       'tree segments'
       'tree content'
       'tree selection';
     gap: 8px;
     overflow: hidden;
   }
+  /* 状态提示在宽栏落「右列顶部」（R-69）；行高 auto，提示再多也只在这一格内部滚动（.vibe-ui-notices 限高）。 */
+  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-notices { grid-area: notices; }
   .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-segments { grid-area: segments; }
   .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='tree']) {
     display: flex;
@@ -241,6 +248,26 @@ const SKETCHES_STYLES = `
   line-height: 1;
   cursor: pointer;
   box-shadow: 0 4px 14px #00000055;
+}
+.vibe-ui-ball[data-warn='true'] {
+  border-color: var(--dsw-alias-state-warn-primary, #d9a441);
+  color: var(--dsw-alias-state-warn-primary, #d9a441);
+}
+/* 悬空的非颜色信号：球左上角一个「!」（抽屉收起时只靠颜色 = 违反「状态不靠颜色单打」）。 */
+.vibe-ui-ball-warn {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-warn-primary, #d9a441);
+  color: #1a1a1a;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
 }
 .vibe-ui-ball[data-active='true'] {
   background: var(--dsw-alias-bg-layer-3, #333436);
@@ -703,6 +730,17 @@ const SKETCHES_STYLES = `
 
 /* ---------- 横幅 / 问题 / 差异 ---------- */
 .vibe-ui-banners { display: flex; flex-direction: column; gap: 6px; }
+/* 状态提示（R-69 / 提案 0065）：住在面板里（宽栏右列顶部 / 窄栏下半 / focus 抽屉），
+   不占预览前的文档流——提示条数变化不改预览舱高度，按舱高算的整页缩放比例就不会重算。
+   限高 + 内部滚动：提示再长也不把元素树 / 标注挤出可视区。 */
+.vibe-ui-notices {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(240px, 40%);
+  overflow: hidden auto;
+}
 .vibe-ui-banner {
   padding: 8px 10px;
   border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);

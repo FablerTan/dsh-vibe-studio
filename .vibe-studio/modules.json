@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 51,
-  "updatedAt": "2026-11-14T12:48:51+08:00",
+  "revision": 52,
+  "updatedAt": "2026-11-14T13:18:42+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1409,6 +1409,7 @@
         "uiNextAnnotationId",
         "uiAnnotationCountsOf",
         "uiDanglingItems",
+        "uiPageHtmlOf",
         "uiEmptyAnnotations",
         "uiNormalizeAnnotations",
         "uiUpsertPrompt",
@@ -1422,7 +1423,7 @@
         "uiRowOfVsId",
         "uiInsertPositionOf"
       ],
-      "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）",
+      "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）",
       "constraints": [
         "INV-1",
         "INV-4",
@@ -1438,7 +1439,7 @@
         "预览",
         "组件库"
       ],
-      "updatedIn": "0.44.0"
+      "updatedIn": "0.53.0"
     },
     {
       "id": "ui-text-diff",
@@ -1529,7 +1530,7 @@
       "exports": [
         "useUiPanel"
       ],
-      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）",
+      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题",
       "constraints": [
         "INV-3",
         "INV-5",
@@ -1543,7 +1544,7 @@
         "冲突",
         "瞬时提示"
       ],
-      "updatedIn": "0.48.0"
+      "updatedIn": "0.53.0"
     },
     {
       "id": "ui-canvas-views",
@@ -1573,11 +1574,12 @@
         "UiAnnotationList",
         "UiPalette",
         "SKETCHES_STYLES",
+        "UiCanvasNotices",
         "UiCanvasBanners",
         "UiCanvasToast",
         "uiToastHoldOf"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿），状态类横幅仍留在流内",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示（悬空 / 页面问题 / 旁注错误 / 结构问题）住在下方面板里，预览舱高度与提示条数无关；待应用 / 差异留在顶部（用户主动拉起的评审面）",
       "constraints": [
         "INV-4",
         "D22",
@@ -1592,7 +1594,7 @@
         "组件库",
         "浮层 toast"
       ],
-      "updatedIn": "0.48.0"
+      "updatedIn": "0.53.0"
     },
     {
       "id": "ui-canvas-session",

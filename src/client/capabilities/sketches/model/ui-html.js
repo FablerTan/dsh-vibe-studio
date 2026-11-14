@@ -167,6 +167,21 @@ function uiDanglingItems(items, ids) {
   })
 }
 
+/**
+ * 单页当前用于渲染 / 判定的 html（R-69 / 提案 0065）。
+ *
+ * 只看有没有 `page`，**不看 `status`**：重新载入 / 切页时 ViewModel 会把上一版 `page` 留在 `item` 里，
+ * 这段时间继续用它渲染预览、算悬空 / 页面问题，否则空串会让预览闪白、所有标注瞬间「悬空」、
+ * 页面问题变成「页面文件是空的」——每次刷新都先弹几条假横幅再收掉。
+ * @param {{ page?: { html?: string } } | null | undefined} item
+ * @returns {string}
+ */
+function uiPageHtmlOf(item) {
+  const record = uiIsObject(item) ? item : null
+  const page = record === null ? null : record.page
+  return page === null || page === undefined ? '' : uiAsString(page.html)
+}
+
 /** 空旁注文档（首次打开没有文件时用）。 */
 function uiEmptyAnnotations(pageId, htmlDigest) {
   return {

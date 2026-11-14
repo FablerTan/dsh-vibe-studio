@@ -5586,6 +5586,132 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     ok('瞬时提示浮层：不占文档流 / role=status / ✕ 关闭 / 停留+淡出计时与重启 / 未保存黄点 / 样式同源')
   }
 
+  // 27.15 状态提示移入面板 + 加载中不误报（提案 0065 / R-69）。
+  {
+    const noticeRuntime = createRuntime()
+    const noticeInternals = definition.factory(() => noticeRuntime.runtime).__internals
+    const styles = noticeInternals.SKETCHES_STYLES
+    const noticesOf = (ui) => flatten(noticeRuntime.render(noticeRuntime.runtime.createElement(noticeInternals.UiCanvasNotices, { ui })))
+
+    // ① 没有状态 → 面板里不留空壳；四条状态都画在同一个容器里，定位属性沿用既有 data-vibe-ui-*。
+    assert.equal(
+      noticeRuntime.render(noticeRuntime.runtime.createElement(noticeInternals.UiCanvasNotices, { ui: { problems: [], dangling: [], item: null } })),
+      null,
+      '没有状态提示时不渲染空面板',
+    )
+    const danglingNodes = noticesOf({ problems: [], dangling: [{ id: 'a-1' }], item: null })
+    assert.ok(danglingNodes.some((node) => node.props?.['data-vibe-ui-notices'] !== undefined), '状态提示有独立容器（面板内）')
+    assert.ok(danglingNodes.some((node) => node.props?.['data-vibe-ui-dangling'] !== undefined), '悬空提示')
+    assert.ok(textOf(danglingNodes).includes('1 条标注的目标元素已不在页面里'), '悬空文案不变')
+    const invalidNodes = noticesOf({ problems: [], dangling: [], item: { status: 'ready', page: { invalid: { message: '缺 <html>' } }, annotationsError: null } })
+    assert.ok(invalidNodes.some((node) => node.props?.['data-vibe-ui-page-invalid'] !== undefined), '页面结构问题')
+    const annotationsErrorNodes = noticesOf({ problems: [], dangling: [], item: { status: 'ready', page: { invalid: null }, annotationsError: { message: '坏 JSON' } } })
+    assert.ok(annotationsErrorNodes.some((node) => node.props?.['data-vibe-ui-annotations-error'] !== undefined), '旁注文件问题')
+    const problemNodes = noticesOf({ problems: [{ code: 'NO_TITLE', level: 'warning', message: '缺 <title>' }], dangling: [], item: null })
+    assert.ok(problemNodes.some((node) => node.props?.['data-vibe-ui-problems'] !== undefined), '页面问题清单')
+    assert.equal(
+      noticeRuntime.render(noticeRuntime.runtime.createElement(noticeInternals.UiCanvasBanners, {
+        ui: { problems: [{ code: 'NO_TITLE', level: 'warning', message: 'x' }], dangling: [{ id: 'a-1' }], item: { status: 'ready', page: { invalid: { message: 'x' } }, annotationsError: null }, pending: null, diff: null },
+      })),
+      null,
+      '四条状态提示不再走顶部流内横幅（只剩待应用 / 差异）',
+    )
+
+    // ② 加载中保留上一版：`uiPageHtmlOf` 不看 status，页面在就能续渲染 / 续判定。
+    assert.equal(noticeInternals.uiPageHtmlOf(null), '', '没有 item → 空串')
+    assert.equal(noticeInternals.uiPageHtmlOf({ status: 'ready', page: { html: '<p>x</p>' } }), '<p>x</p>')
+    assert.equal(noticeInternals.uiPageHtmlOf({ status: 'loading', page: { html: '<p>x</p>' } }), '<p>x</p>', '加载中仍返回上一版（预览不白闪、悬空判定不误报）')
+    assert.equal(noticeInternals.uiPageHtmlOf({ status: 'error' }), '', '读失败没有页面 → 空串')
+
+    // ③ 装配：悬空提示落进下方面板（不在预览之前），球与分段带警告态。
+    {
+      const runtime = createRuntime()
+      const view = definition.factory(() => runtime.runtime)
+      const hh = runtime.runtime.createElement
+      const inner = view.__internals
+      const itemDoc = {
+        page: { id: 'notice-page', title: '提示页', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null },
+        annotations: {
+          format: inner.UI_ANNOTATIONS_FORMAT,
+          page: 'notice-page',
+          baseHtmlDigest: 'd1',
+          updatedAt: '',
+          items: [{ id: 'a-1', kind: 'prompt', target: 'gone', prompt: '悬空的一条', status: 'open', createdAt: '' }],
+        },
+        annotationsDigest: '',
+        annotationsUpdatedAt: '',
+        annotationsError: null,
+      }
+      const fetchImpl = async (url) => {
+        if (url.startsWith('/dsh-vibe-studio/sketches/item')) return responseOf(itemDoc)
+        if (url.startsWith('/dsh-vibe-studio/sketches')) {
+          return responseOf({ pages: [{ id: 'notice-page', title: '提示页', updatedAt: '', htmlDigest: 'd1', htmlBytes: 10, invalid: false, annotations: { count: 1, open: 1, digest: '' } }] })
+        }
+        throw new Error('未预期请求：' + url)
+      }
+      const sessions = { list: { getSnapshot: () => ({ byId: { s1: { id: 's1', cwd: '/tmp/vibe-projects/demo' } } }) } }
+      inner.uiCanvasMemory.lastPage['/tmp/vibe-projects/demo'] = ''
+      const paint = async () => flatten(await settle(runtime, () => runtime.render(hh(inner.UiCanvas, { sessionId: 's1', sessions, fetchImpl }))))
+
+      let nodes = await paint()
+      nodes.find((node) => node.props?.['data-vibe-ui-page'] === 'notice-page').props.onClick()
+      nodes = await paint()
+      const below = nodes.find((node) => node.props?.['data-vibe-ui-below'] !== undefined)
+      assert.ok(below !== undefined, '页态要有下方面板')
+      const noticeNode = nodes.find((node) => node.props?.['data-vibe-ui-notices'] !== undefined)
+      assert.ok(noticeNode !== undefined, '悬空提示要画出来')
+      assert.ok(flatten(below).includes(noticeNode), '状态提示在下方面板里（预览舱高度与提示条数无关）')
+      assert.equal(nodes.filter((node) => node.props?.['data-vibe-ui-dangling'] !== undefined).length, 1, '悬空提示只出现一次')
+      assert.equal(nodes.some((node) => node.props?.['data-vibe-ui-banners'] !== undefined), false, '没有待应用 / 差异时顶部不留横幅')
+      const warnBall = nodes.find((node) => node.props?.['data-vibe-ui-ball'] === 'annotations')
+      assert.equal(warnBall.props['data-warn'], 'true', '抽屉收起时标注球带警告态')
+      assert.ok(flatten(warnBall).some((node) => node.props?.['data-vibe-ui-ball-warn'] !== undefined), '警告态有「!」角标（不只靠颜色）')
+      assert.ok(warnBall.props['aria-label'].includes('有悬空标注'), '警告态进 aria-label')
+      assert.equal(nodes.find((node) => node.props?.['data-vibe-ui-segment'] === 'annotations').props['data-warn'], 'true', '标注分段带警告态')
+
+      // ④ 重新载入（fetch 挂起）：加载中把上一版页面继续当页面，不得误报「全部悬空 / 页面是空的」。
+      //    用另一份「目标存在」的旁注：修好前后唯一的差别就是加载中会不会凭空冒出悬空 / 空页面提示。
+      const loadingDoc = {
+        ...itemDoc,
+        annotations: { ...itemDoc.annotations, items: [{ id: 'a-2', kind: 'prompt', target: 'shell', prompt: '有效的一条', status: 'open', createdAt: '' }] },
+      }
+      const validRuntime = createRuntime()
+      const validView = definition.factory(() => validRuntime.runtime)
+      const hv = validRuntime.runtime.createElement
+      const validInner = validView.__internals
+      let validDeferred = false
+      const validFetch = async (url) => {
+        if (url.startsWith('/dsh-vibe-studio/sketches/item')) return validDeferred ? new Promise(() => {}) : responseOf(loadingDoc)
+        if (url.startsWith('/dsh-vibe-studio/sketches')) {
+          return responseOf({ pages: [{ id: 'notice-page', title: '提示页', updatedAt: '', htmlDigest: 'd1', htmlBytes: 10, invalid: false, annotations: { count: 1, open: 1, digest: '' } }] })
+        }
+        throw new Error('未预期请求：' + url)
+      }
+      validInner.uiCanvasMemory.lastPage['/tmp/vibe-projects/demo'] = ''
+      const validPaint = async () => flatten(await settle(validRuntime, () => validRuntime.render(hv(validInner.UiCanvas, { sessionId: 's1', sessions, fetchImpl: validFetch }))))
+      let validNodes = await validPaint()
+      validNodes.find((node) => node.props?.['data-vibe-ui-page'] === 'notice-page').props.onClick()
+      validNodes = await validPaint()
+      assert.equal(validNodes.some((node) => node.props?.['data-vibe-ui-dangling'] !== undefined), false, '目标存在时没有悬空提示')
+      assert.equal(validNodes.find((node) => node.props?.['data-vibe-ui-ball'] === 'annotations').props['data-warn'], 'false', '没悬空时球不带警告态')
+      validDeferred = true
+      validNodes.find((node) => node.props?.['data-vibe-ui-reload'] !== undefined).props.onClick()
+      validNodes = flatten(validRuntime.render(hv(validInner.UiCanvas, { sessionId: 's1', sessions, fetchImpl: validFetch })))
+      assert.equal(validNodes.some((node) => node.props?.['data-vibe-ui-dangling'] !== undefined), false, '加载中不把有效标注误判成悬空')
+      assert.equal(validNodes.some((node) => node.props?.['data-vibe-ui-problems'] !== undefined), false, '加载中不把上一版页面误判成「页面文件是空的」')
+      assert.equal(validNodes.some((node) => node.props?.['data-vibe-ui-page-invalid'] !== undefined), false, '加载中不报页面结构问题')
+      assert.ok(validNodes.some((node) => node.props?.['data-vibe-ui-preview-col'] !== undefined), '加载中预览舱还在（不闪白 / 不换摆放）')
+    }
+
+    // ⑤ 样式：提示区在面板内限高滚动；宽栏落右列顶部；球 / 分段有警告配色。
+    assert.ok(/\.vibe-ui-notices\s*\{[^}]*max-height:/.test(styles), '状态提示区限高（提示再多也不把面板挤空）')
+    assert.ok(/\.vibe-ui-notices\s*\{[^}]*overflow:\s*hidden auto/.test(styles), '超出部分在提示区内部滚动')
+    assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-layout='stack'\]\s+\.vibe-ui-notices\s*\{[^}]*grid-area:\s*notices/.test(styles), '宽栏：提示落右列顶部')
+    assert.ok(/\.vibe-ui-ball\[data-warn='true'\]\s*\{/.test(styles), '标注球有警告配色')
+    assert.ok(/\.vibe-ui-seg\[data-warn='true'\]\s*\{/.test(styles), '标注分段有警告配色')
+    ok('状态提示进面板：容器与四条状态 / 不在顶部流内 / 装配位置在 panel / 球与分段警告态 / 加载中不误报 / 样式')
+  }
+
 }
 
 console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050）')

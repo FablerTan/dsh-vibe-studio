@@ -18,9 +18,11 @@
  * 状态与协议在 viewmodel/use-ui-panel.js（页面 / 旁注 / 两个 digest）与
  * viewmodel/use-ui-canvas.js（会话 cwd → 项目 + 上次页面记忆）；本文件不取数、不校验。
  *
- * v0.48.0（R-63）起**两块「随操作增删」的提示都离开了文档流**：瞬时消息变成浮层 `UiCanvasToast`
- * （顶部居中，不占高），「有未保存的标注」那行变成「保存」按钮上的黄点。状态类横幅（待应用 /
- * 差异 / 悬空 / 页面问题）仍留在 `.vibe-ui-banners`：它们描述当前状态，需要一直可读。
+ * v0.48.0（R-63）起**瞬时消息**变成浮层 `UiCanvasToast`（顶部居中，不占高），「有未保存的标注」那行
+ * 变成「保存」按钮上的黄点。v0.53.0（R-69 / 提案 0065）起**状态提示**（旁注错误 / 页面结构问题 / 悬空 /
+ * 页面问题）也离开预览前的文档流，改住在下方面板里（`UiCanvasNotices`）：预览舱高度与提示条数无关，
+ * 竖状摆放按舱高算的整页缩放就不会因提示出现 / 收掉而重算。待应用版本 / 差异仍留在顶部——
+ * 那是用户点「检查更新 / 看差异」主动拉起的评审面，不是自发冒出来的状态。
  */
 
 /** 把文本复制到剪贴板（浏览器环境；失败静默返回 false，不阻断画布）。 */
@@ -207,25 +209,18 @@ function UiCanvasHead(props) {
 }
 
 /**
- * 状态类横幅（流内，常驻可读）：待应用版本 / 旁注错误 / 页面结构问题 / 悬空 / 页面问题 / 差异。
+ * 顶部横幅（流内）：待应用版本 / 差异。
  *
- * v0.48.0（R-63）起**瞬时消息不再在这里渲染**——它们会随操作增删、把预览与按钮推来推去，
- * 改走浮层 `UiCanvasToast`；这里只留「描述页面当前状态、需要一直可读且带操作」的那几条。
+ * 保留在 `stage` 之前的流里是有意的（R-69 未搬它们）：这两条都是用户点「检查更新 / 看差异」
+ * **主动拉起**的评审面，出现时用户本来就在看它，不是随页面状态自己冒出来的提示。
  */
 function UiCanvasBanners(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
   const ui = uiIsObject(source.ui) ? source.ui : null
   if (ui === null) return null
-  const problems = Array.isArray(ui.problems) ? ui.problems : []
-  const errors = problems.filter((problem) => problem.level === 'error')
-  const dangling = Array.isArray(ui.dangling) ? ui.dangling : []
   const pending = ui.pending
   const diff = ui.diff
-  const item = ui.item
-  const hasAny = (pending !== null && pending !== undefined)
-    || (item !== null && item !== undefined && item.status === 'ready' && item.annotationsError !== null && item.annotationsError !== undefined)
-    || (item !== null && item !== undefined && item.status === 'ready' && item.page.invalid !== null && item.page.invalid !== undefined)
-    || dangling.length > 0 || problems.length > 0 || (diff !== null && diff !== undefined)
+  const hasAny = (pending !== null && pending !== undefined) || (diff !== null && diff !== undefined)
   if (!hasAny) return null
   return h('div', { className: 'vibe-ui-banners', 'data-vibe-ui-banners': '' },
     pending !== null && pending !== undefined
@@ -237,14 +232,51 @@ function UiCanvasBanners(props) {
         ),
       )
       : null,
-    item !== null && item !== undefined && item.status === 'ready' && item.annotationsError !== null && item.annotationsError !== undefined
-      ? h('div', { className: 'vibe-ui-banner', 'data-tone': 'error', 'data-vibe-ui-annotations-error': '' },
-        h('span', null, '旁注文件有问题：' + uiAsString(item.annotationsError.message) + '（不会整页失败；修好后点「重新载入」）'),
+    diff !== null && diff !== undefined
+      ? h('div', { className: 'vibe-ui-diff', 'data-vibe-ui-diff': '' },
+        h('div', { className: 'vibe-ui-meta' }, '新增 ' + String(diff.summary.add) + ' 行 · 删除 ' + String(diff.summary.del) + ' 行'),
+        diff.rows.map((row, index) => h('div', {
+          key: 'diff-' + String(index),
+          className: 'vibe-ui-diff-row',
+          'data-kind': row.kind,
+        }, (row.kind === 'add' ? '+ ' : row.kind === 'del' ? '- ' : '  ') + row.text)),
       )
       : null,
-    item !== null && item !== undefined && item.status === 'ready' && item.page.invalid !== null && item.page.invalid !== undefined
+  )
+}
+
+/**
+ * 状态提示（**面板内**，常驻可读）：旁注错误 / 页面结构问题 / 悬空 / 页面问题。
+ *
+ * v0.53.0（R-69 / 提案 0065）起从 `stage` 之前搬进 `.vibe-ui-stage-below`：它们随页面状态出现 / 消失，
+ * 以前占文档流，一出现就把 stage 压低；竖状摆放的整页比例用舱高算（`uiPreviewLayoutOf`），
+ * 高度一变整页重新缩放——用户看到的是「元素上下弹动」。现在它们住在面板里
+ * （宽栏右列顶部 / 窄栏下半顶部 / focus 抽屉），预览舱高度与提示条数无关。
+ * `focus` 态抽屉收起时，警告态落在「标注」悬浮球与分段按钮上（见 UiCanvas 的 data-warn）。
+ */
+function UiCanvasNotices(props) {
+  const source = props !== null && typeof props === 'object' ? props : {}
+  const ui = uiIsObject(source.ui) ? source.ui : null
+  if (ui === null) return null
+  const problems = Array.isArray(ui.problems) ? ui.problems : []
+  const errors = problems.filter((problem) => problem.level === 'error')
+  const dangling = Array.isArray(ui.dangling) ? ui.dangling : []
+  const item = ui.item
+  const ready = item !== null && item !== undefined && item.status === 'ready'
+  const page = ready && uiIsObject(item.page) ? item.page : null
+  const annotationsError = ready && item.annotationsError !== null && item.annotationsError !== undefined ? item.annotationsError : null
+  const pageInvalid = page !== null && page.invalid !== null && page.invalid !== undefined ? page.invalid : null
+  const hasAny = annotationsError !== null || pageInvalid !== null || dangling.length > 0 || problems.length > 0
+  if (!hasAny) return null
+  return h('div', { className: 'vibe-ui-notices', 'data-vibe-ui-notices': '' },
+    annotationsError !== null
+      ? h('div', { className: 'vibe-ui-banner', 'data-tone': 'error', 'data-vibe-ui-annotations-error': '' },
+        h('span', null, '旁注文件有问题：' + uiAsString(annotationsError.message) + '（不会整页失败；修好后点「重新载入」）'),
+      )
+      : null,
+    pageInvalid !== null
       ? h('div', { className: 'vibe-ui-banner', 'data-tone': 'error', 'data-vibe-ui-page-invalid': '' },
-        h('span', null, '页面结构问题：' + uiAsString(item.page.invalid.message)),
+        h('span', null, '页面结构问题：' + uiAsString(pageInvalid.message)),
       )
       : null,
     dangling.length > 0
@@ -259,16 +291,6 @@ function UiCanvasBanners(props) {
           className: 'vibe-ui-problem',
           'data-level': problem.level,
         }, (problem.level === 'error' ? '错误：' : '提示：') + problem.message)),
-      )
-      : null,
-    diff !== null && diff !== undefined
-      ? h('div', { className: 'vibe-ui-diff', 'data-vibe-ui-diff': '' },
-        h('div', { className: 'vibe-ui-meta' }, '新增 ' + String(diff.summary.add) + ' 行 · 删除 ' + String(diff.summary.del) + ' 行'),
-        diff.rows.map((row, index) => h('div', {
-          key: 'diff-' + String(index),
-          className: 'vibe-ui-diff-row',
-          'data-kind': row.kind,
-        }, (row.kind === 'add' ? '+ ' : row.kind === 'del' ? '- ' : '  ') + row.text)),
       )
       : null,
   )
@@ -332,10 +354,11 @@ function UiCanvasToast(props) {
   )
 }
 
-/** 分段按钮（元素 / 标注 / 组件）。 */
+/** 分段按钮（元素 / 标注 / 组件）。`warn=true` 时「标注」带警告态（抽屉打开时与提示文字一起出现）。 */
 function UiCanvasSegments(props) {
   const segment = uiAsString(props.segment)
   const counts = uiIsObject(props.counts) ? props.counts : { count: 0, open: 0 }
+  const warn = props.warn === true
   const options = [
     { id: 'tree', label: UI_TEXT.segments.tree, badge: 0 },
     { id: 'annotations', label: UI_TEXT.segments.annotations, badge: counts.count },
@@ -348,6 +371,7 @@ function UiCanvasSegments(props) {
       className: 'vibe-ui-seg',
       'data-vibe-ui-segment': option.id,
       'data-active': segment === option.id ? 'true' : 'false',
+      'data-warn': warn && option.id === 'annotations' ? 'true' : 'false',
       'aria-selected': segment === option.id ? 'true' : 'false',
       onClick: () => props.onSelect(option.id),
     }, option.label + (option.badge > 0 ? ' ' + String(option.badge) : ''))),
@@ -362,6 +386,7 @@ function UiCanvasSegments(props) {
  *     ├── stage-preview → UiPreview（iframe 撑满，点选 / 拖放；竖状时按固有宽整页缩）
  *     └── stage-below
  *           ├── sheet-head          （仅 focus：把手 + 标题 + ✕）
+ *           ├── notices             （状态提示：旁注错误 / 页面结构问题 / 悬空 / 页面问题）
  *           ├── segments            （stack 窄栏顶行 / side 隐藏 / focus 抽屉里的分段）
  *           ├── pane[tree]          （stack 窄：分段其一；stack 宽：左列常驻；side：右列常驻）
  *           ├── pane[annotations]   （分段内容 / side 常驻 / focus 抽屉内容）
@@ -468,6 +493,7 @@ function UiCanvas(props) {
   const view = ui.pageId === '' ? 'list' : 'page'
   const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
   const rows = ui.tree === null || ui.tree === undefined ? [] : ui.tree.rows
+  const danglingCount = Array.isArray(ui.dangling) ? ui.dangling.length : 0
 
   return h('div', {
     className: 'vibe-ui-canvas',
@@ -514,7 +540,9 @@ function UiCanvas(props) {
             onClick: () => setSheetOpen(false),
           }, '✕'),
         ),
-        h(UiCanvasSegments, { segment, counts, onSelect: setSegment }),
+        // 状态提示住在面板里（不是 stage 之前）：提示条数变化不再改预览舱高度（R-69 / 提案 0065）。
+        h(UiCanvasNotices, { ui }),
+        h(UiCanvasSegments, { segment, counts, warn: danglingCount > 0, onSelect: setSegment }),
         h('div', { className: 'vibe-ui-pane', 'data-vibe-ui-pane': 'tree' },
           h('div', { className: 'vibe-ui-pane-head' },
             h('strong', null, '元素树'),
@@ -547,11 +575,16 @@ function UiCanvas(props) {
         className: 'vibe-ui-ball',
         'data-vibe-ui-ball': ball.id,
         'data-active': sheetOpen === true && segment === ball.id ? 'true' : 'false',
+        // 抽屉收起时这是悬空状态的可见信号：配色 + 「!」角标（状态不靠颜色单打），文案进 aria-label。
+        'data-warn': ball.id === 'annotations' && danglingCount > 0 ? 'true' : 'false',
         title: ball.title,
-        'aria-label': ball.title,
+        'aria-label': ball.id === 'annotations' && danglingCount > 0 ? ball.title + '（有悬空标注）' : ball.title,
         onClick: () => onBall(ball.id),
       },
       ball.label,
+      ball.id === 'annotations' && danglingCount > 0
+        ? h('span', { className: 'vibe-ui-ball-warn', 'data-vibe-ui-ball-warn': '', 'aria-hidden': 'true' }, '!')
+        : null,
       ball.id === 'annotations' && counts.count > 0
         ? h('span', { className: 'vibe-ui-ball-dot', 'data-vibe-ui-ball-dot': '' }, String(counts.count))
         : null,

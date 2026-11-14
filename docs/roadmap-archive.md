@@ -72,6 +72,7 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-59 | 界面示意图反转：HTML 真源 + 元素树标注 | v0.44.0 · [0055](changes/0055-html-ui-canvas.md) |
 | R-60 | UI/UX 画布进宿主右栏 tab（退役左栏第三对座位） | v0.45.0 · [0056](changes/0056-rightbar-ui-canvas.md) |
 | R-61 | 画布预览整页缩放（自适应 / 1280 / 1440 + 整页）+ 一键浮窗 | v0.46.0 · [0057](changes/0057-canvas-full-preview.md) |
+| R-62 | 画布摆放跟随页面比例（竖状 A/B 态 · 横状维持现状 · 去浮窗按钮） | v0.47.0 · [0058](changes/0058-canvas-adaptive-layout.md) |
 | R-58 | 新建 dsh 插件项目的文档骨架与提交闸门 | v0.42.2 · [0054](changes/0054-dsh-template-docs-and-check.md) |
 
 > 编号连续、不删号：R-13 / R-14 / R-23 / R-24 / R-25 / R-32 仍未开工，不在这里，见

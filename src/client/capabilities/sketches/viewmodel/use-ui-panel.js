@@ -303,11 +303,16 @@ function useUiPanel(input) {
 
   const dismissDiff = useCallback(() => setDiff(null), [])
 
-  const html = item !== null && item.status === 'ready' ? item.page.html : ''
-  const pageDigest = item !== null && item.status === 'ready' ? item.page.digest : ''
+  // 重新载入 / 切页时 `item.page` 还留着上一版：加载中继续用它渲染与判定（R-69 / 提案 0065）。
+  // 只认 status === 'ready' 的话，这段空窗期会让预览闪白、所有标注瞬间「悬空」、
+  // 页面问题变成「页面文件是空的」——每次刷新都先弹几条假横幅再收掉。
+  const page = item !== null && uiIsObject(item.page) ? item.page : null
+  const html = uiPageHtmlOf(item)
+  const pageDigest = page === null ? '' : uiAsString(page.digest)
   const idsOfPage = useMemo(() => uiElementIdsOf(html), [html])
-  const problems = useMemo(() => uiPageProblemList(html), [html])
-  const dangling = useMemo(() => uiDanglingItems(annotations.items, idsOfPage), [annotations.items, idsOfPage])
+  // 读失败（没有 page）不判页面问题 / 悬空：没有页面，就没有「页面是空的」这回事。
+  const problems = useMemo(() => (page === null ? [] : uiPageProblemList(html)), [html, page])
+  const dangling = useMemo(() => (page === null ? [] : uiDanglingItems(annotations.items, idsOfPage)), [annotations.items, idsOfPage, page])
   const counts = useMemo(() => uiAnnotationCountsOf(annotations.items), [annotations.items])
   const selectedRow = useMemo(() => (tree === null ? null : uiRowOfVsId(tree.rows, selection)), [selection, tree])
   const selectedAnnotation = useMemo(
