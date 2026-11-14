@@ -7,6 +7,11 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.59.0**（2026-11-15）：**工作台面板左下角「设置」浮动按钮退役，入口搬进项目详情动作区（`R-75` / [提案 0071](changes/0071-settings-entry-into-project-detail.md)，路径 A）**——画布标注 `a-5`（`target: btn-settings`）：「去掉这个按钮，并且去掉对应的后端代码」。
+  ①先证伪「后端」：那颗按钮是 v0.14.0 的壳层占位（`.vibe-shell` 里滚动层之外的兄弟节点），v0.19.2 起才接上设置弹层；它自己没有任何后端，挂在它后面的三块内容才是（插件事实 / 只读补齐差异 / 本项目 MCP 分配 = R-34 / D39 的 `POST /projects/operations/mcp` + `item.mcp` 读面 + `.vibe-studio/mcp.json` 写能力）。用户 11-14 画的 `--project` 稿底部已画「设置」按钮，说明入口本该跟着项目详情走。
+  ②选定路径 A（删按钮、搬入口、host 不动；B「连功能带后端一起删」与 C「只删按钮留死代码」都被否）：`src/client/kernel/ui.js` 删 `PanelSettingsButton`；`src/client/kernel/theme.js` 删 `.vibe-settings-dock` / `.vibe-settings-btn` 与 focus-visible 选择器里的一项；`src/client/app.js` 的 `PanelShell` 只渲染 children、`StudioFrame` 不再透传 `settings` / `onSettings`、`PAGE_WORKSPACE` 注入 `onSettings`、设置弹层的 `onClose` 改成回项目详情；`src/client/capabilities/projects/view/workspace-panel.js` 动作区加「设置」（与「功能图 · N」同排，`data-vibe-open-settings`，缺注入不渲染），`WorkspaceSettingsPanel` 删「没选中项目」的全局空态分支、返回文案改「返回项目详情」。
+  ③探针：2.5 节从「断言 dock 按钮形状」翻成「断言它不存在」——`internals.PanelSettingsButton === undefined`，且跑出来的 `lib/client.js` 里 `vibe-settings-dock` / `vibe-settings-btn` / `data-vibe-settings-dock` 都不得出现（留一段就是死代码）；21 节的设置流程全部改走「点项目卡 → 详情动作区设置」，「没打开项目时设置页给提示」那一段换成「没打开项目时主页与外壳都没有设置入口、也不为此多发详情请求」。
+  ④台账口径词同步（`ui-components` / `projects-workspace` / `project-mcp-ui` 的 `设置页` → `设置弹层`，`ui-components` 的「设置按钮」关键词退场）。**实机验收**：工作台主页左下角不再有「设置」；点项目卡 → 动作区「功能图 · N」右侧有「设置」→ 打开后 ✕ 与「返回项目详情」都回详情；MCP 勾选保存仍写 `.vibe-studio/mcp.json`。**需要重启该 profile 的 GUI**（client 与产物都变了）。
 - **v0.58.1**（2026-11-15）：**修复 v0.58.0 的慢网首帧崩溃：点待办后整块工作台面板变空白**——用户反馈「点击任务整个工作台页面就会变成空白，只有刷新页面才能回来」。
   ①根因（控制台实测）：`TypeError: Cannot read properties of undefined (reading 'join')` at `taskDraftOf` → `slot entry crashed in 'main'`。详情弹层的首帧拿不到完整任务，`openTask` 会把**待办投影给的四字段种子**（`id / revision / statusGroup / title`，**没有 `labels`**）原样塞进 `detail.task`；草稿初始化对它调用 `taskDraftOf`，里面是 `task.labels.join(', ')` → 抛异常。宿主 `SlotErrorBoundary` 捕获后只渲染 `<div data-slot-error="main">`，所以面板一片空白、刷新才恢复。
   ②为什么探针没拦住：假 fetch 在同一 tick 就返回清单，`useTasks` 的 `tasks` 总是先于草稿初始化到位，永远走不到「只有种子」那一帧；实机网络几十到几百毫秒，必现。

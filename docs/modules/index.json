@@ -598,7 +598,7 @@
       "kind": "kernel",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要画徽标 / 图标 / 空态 / 表单控件 / 提示条 / 开关 / 设置按钮时（别自己再造一个）",
+      "whenToUse": "要画徽标 / 图标 / 空态 / 表单控件 / 提示条 / 开关时（别自己再造一个）",
       "entry": "src/client/kernel/ui.js",
       "owns": [
         "src/client/kernel/ui.js"
@@ -622,7 +622,7 @@
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.37.0",
+      "updatedIn": "0.59.0",
       "keywords": [
         "组件",
         "按钮",
@@ -630,7 +630,6 @@
         "徽标",
         "表单控件",
         "提示条",
-        "设置按钮",
         "图标",
         "graph",
         "收起",
@@ -659,7 +658,7 @@
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.57.2",
+      "updatedIn": "0.59.0",
       "keywords": [
         "样式",
         "主题",
@@ -760,7 +759,7 @@
         "INV-2",
         "D16"
       ],
-      "updatedIn": "0.55.0",
+      "updatedIn": "0.59.0",
       "keywords": [
         "页面",
         "页面 id",
@@ -866,7 +865,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要做项目详情 / 工作台（状态库健康度、待办清单（v0.27.0 起只认 `kind:'task'`，含 backlog 徽标与 counts.todo / hidden；v0.28.0 起带 revision 白名单与行内编辑草稿 / 补丁）、设置页只读差异、功能图分组与覆盖率展示口径）时",
+      "whenToUse": "要做项目详情 / 工作台（状态库健康度、待办清单（v0.27.0 起只认 `kind:'task'`，含 backlog 徽标与 counts.todo / hidden；v0.28.0 起带 revision 白名单与行内编辑草稿 / 补丁）、设置弹层只读差异、功能图分组与覆盖率展示口径）时",
       "entry": "src/client/capabilities/projects/model/project-detail.js",
       "owns": [
         "src/client/capabilities/projects/model/project-detail.js",
@@ -894,7 +893,7 @@
       "dependsOn": [
         "client-api"
       ],
-      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能状态只看 host 的 skillsState（v0.49.0 起含 mode / leftovers），不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail；待办文案的去处提示必须指向当前实际页面（v0.24.1），不写已删掉的 tab；待办展示口径随 host 增量字段走（backlog 徽标「待办」、`counts.todo` / `hidden` 白名单带出，v0.25.0 / R-33），不在 client 重算排序或截断；**mcp 字段同样是白名单**（v0.26.0 / R-34：host 的 `mcp` 增量字段必须在 `normalizeProjectDetail` 挑出来，否则设置页区块永远显示不可用）；**待办只收 `kind:'task'`（v0.27.0 / R-35：旧 host 多给的 decision / diff 条目直接丢弃），counts 收窄为 todo / review / ready**；**行内编辑只做标题 / 正文（v0.28.0 / R-36）：草稿 / 补丁只判「有没有填 / 有没有改」，补丁只带变化字段（无变化返回 null 不发请求），长度与枚举仍由 host 判定（INV-1）**",
+      "guard": "详情归一化是字段白名单：host 新增读面字段必须在这里挑出来，否则视图永远拿不到（v0.23.3 修复）；待办口径由 host 一处算好，本层不重算（INV-1）；状态库缺失 = 未初始化、损坏 = 只给 statusError；技能状态只看 host 的 skillsState（v0.49.0 起含 mode / leftovers），不拿 manifest.skills 反推（v0.23.7）；路径一变就丢弃旧 detail；待办文案的去处提示必须指向当前实际页面（v0.24.1），不写已删掉的 tab；待办展示口径随 host 增量字段走（backlog 徽标「待办」、`counts.todo` / `hidden` 白名单带出，v0.25.0 / R-33），不在 client 重算排序或截断；**mcp 字段同样是白名单**（v0.26.0 / R-34：host 的 `mcp` 增量字段必须在 `normalizeProjectDetail` 挑出来，否则设置弹层的 MCP 区块永远显示不可用）；**待办只收 `kind:'task'`（v0.27.0 / R-35：旧 host 多给的 decision / diff 条目直接丢弃），counts 收窄为 todo / review / ready**；**行内编辑只做标题 / 正文（v0.28.0 / R-36）：草稿 / 补丁只判「有没有填 / 有没有改」，补丁只带变化字段（无变化返回 null 不发请求），长度与枚举仍由 host 判定（INV-1）**",
       "constraints": [
         "INV-1",
         "INV-2"
@@ -906,7 +905,7 @@
         "状态库",
         "待办",
         "健康度",
-        "设置页",
+        "设置弹层",
         "差异",
         "功能图",
         "覆盖率",
@@ -962,7 +961,7 @@
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.58.0",
+      "updatedIn": "0.59.0",
       "keywords": [
         "界面",
         "页面",
@@ -1328,7 +1327,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.58.0"
+      "updatedIn": "0.59.0"
     },
     {
       "id": "project-mcp",
@@ -1364,7 +1363,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要在工作台设置页改「MCP（本项目）」区块时：服务器清单勾选、开始分配 / 保存 / 恢复不限制、错误与保存提示、写请求形状（POST /projects/operations/mcp）；model / viewmodel / view 三个文件",
+      "whenToUse": "要在项目详情的设置弹层里改「MCP（本项目）」区块时：服务器清单勾选、开始分配 / 保存 / 恢复不限制、错误与保存提示、写请求形状（POST /projects/operations/mcp）；model / viewmodel / view 三个文件",
       "entry": "src/client/capabilities/projects/model/mcp.js",
       "owns": [
         "src/client/capabilities/projects/model/mcp.js",
@@ -1378,7 +1377,7 @@
       ],
       "keywords": [
         "MCP",
-        "设置页",
+        "设置弹层",
         "勾选",
         "白名单",
         "项目"

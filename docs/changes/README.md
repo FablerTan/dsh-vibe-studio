@@ -103,6 +103,7 @@
 | [0068](0068-annotation-send-to-session.md) | UI/UX 标注一键发送到当前会话（`R-72`） | **done**（v0.56.0，路径 A） |
 | [0069](0069-canvas-focus-mode.md) | 画布聚焦：选中父元素后预览只渲染它（`R-73`） | **done**（v0.57.1，路径 A + 标注收口） |
 | [0070](0070-home-todo-detail-overlay.md) | 点主页待办 → 任务详情弹层（复用看板右侧抽屉，主页编辑器退役）（`R-74`） | **done**（v0.58.0，路径 A） |
+| [0071](0071-settings-entry-into-project-detail.md) | 面板左下角「设置」浮动按钮退役，入口搬进项目详情动作区（`R-75`） | **done**（v0.59.0，路径 A） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
