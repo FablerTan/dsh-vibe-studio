@@ -27,14 +27,15 @@
  * 21. 项目工作台（R-28，原 R-12 详情子页）：v0.19.1 起单页（无页内 tab）、v0.24.1 起上排两栏 =
  *     状态 + 待办（插件事实整块移入「设置」页，v0.19.2 起补齐差异也在那里）、状态库空 / 坏降级、
  *     技能补齐预填、刷新 / 转纳管、失败与计划不可用降级。
- * 22. 入口合并（R-20）：主页只剩「新建项目」，创建 / 纳管页头用模式切换互达；面板左下角「设置」占位。
+ * 22. 入口合并（R-20）：主页只剩「新建项目」，创建 / 纳管页头用模式切换互达；设置入口在项目详情动作区
+ *     （v0.59.0 / R-75 起外壳不再挂左下角浮动按钮）。
  * 23. 能力导航与任务看板（R-22 / v0.16.0）：项目 / 任务导航切换、5 列分组、筛选、新建 / 移动 /
  *     冲突重拉 / 删除恢复、详情抽屉、错误码文案、model 纯函数与请求形状。
  * 24. 任务派单展示与交互（R-26 / v0.17.0）：页头 running/limit + 暂停、卡片「已派单」、
  *     抽屉会话 / 交给 DSH / 投递失败兜底、409 不重拉、未关联项目禁用、5s 轮询（可注入间隔）。
  * 25. 内容冲突提示与覆盖授权（R-31 / v0.24.0）：预览冲突区与行数（不可覆盖项 disabled）、
- *     默认不勾 / 全选切换、apply 入参 overwrite、未勾选不带字段、主按钮文案、设置页只读冲突提示。
- * 26. 项目 MCP 分配（R-34 / v0.26.0）：读面归一化 / 状态与草稿口径 / 保存请求形状 / 设置页「MCP」区块
+ *     默认不勾 / 全选切换、apply 入参 overwrite、未勾选不带字段、主按钮文案、设置弹层只读冲突提示。
+ * 26. 项目 MCP 分配（R-34 / v0.26.0）：读面归一化 / 状态与草稿口径 / 保存请求形状 / 设置弹层「MCP」区块
  *     四种形态与勾选 / 保存 / 恢复不限制 / stale 与失败提示 / 页面注册表接线。
  * 27. 界面示意图（R-40 / v0.32.0 原语 + 变体 + 布局意图；R-41 / v0.33.0 画面插槽）：契约 / 校验 / 压缩树 /
  *     编辑 / 投影 / 撤销 / 差异 / HTTP / 清单 / 编辑器 / 选中 / 预览 / 横幅 / 拖动 / 帮助；插槽另有注册表 /
@@ -403,26 +404,17 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
   ok('服务属性访问抛错时 apply 不抛（永不 crash boot）')
 }
 
-console.log('2.5 面板左下角设置入口（v0.14.0 占位；v0.19.2 起打开设置页）')
+console.log('2.5 面板外壳不挂浮动设置入口（v0.59.0 / R-75 / 提案 0071）')
 {
-  const calls = []
-  const nodes = flatten(internals.PanelSettingsButton({ onClick: () => calls.push('settings') }))
-  const dock = nodes.find((node) => node.props !== undefined && node.props.className === 'vibe-settings-dock')
-  assert.ok(dock !== undefined, '设置入口应渲染在一个底部左侧抓点容器里')
-  const button = buttonsOf(nodes)[0]
-  assert.ok(button !== undefined, '设置入口应渲染成一个按钮')
-  assert.equal(button.props['data-vibe-settings'], '')
-  assert.equal(button.props.className, 'vibe-settings-btn')
-  assert.equal(textOf(flatten(button.children)), '设置')
-  assert.equal(button.props.title, '打开设置')
-  assert.equal(button.props['aria-label'], '设置')
-  assert.equal(typeof button.props.onClick, 'function')
-  button.props.onClick()
-  assert.deepEqual(calls, ['settings'], '点设置应回调组合根（由它切到设置页）')
-  // 没注入 onClick 时也不抛（缺服务降级，INV-3）。
-  const bare = buttonsOf(flatten(internals.PanelSettingsButton({})))[0]
-  assert.doesNotThrow(() => bare.props.onClick())
-  ok('面板左下角：图标 + 「设置」按钮，点击回调切到设置页；无回调时静默不抛')
+  // 设置入口搬进项目详情动作区：组件、探针导出与三段 dock 样式都要一起消失（留一段就是死代码）。
+  assert.equal(internals.PanelSettingsButton, undefined, 'PanelSettingsButton 应已从组件层与探针面移除')
+  const bundle = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  assert.equal(bundle.includes('vibe-settings-dock'), false, '产物里不该再有 .vibe-settings-dock（抓点容器）')
+  assert.equal(bundle.includes('vibe-settings-btn'), false, '产物里不该再有 .vibe-settings-btn（浮动按钮样式）')
+  assert.equal(bundle.includes('data-vibe-settings-dock'), false, '产物里不该再有 dock 的探针属性')
+  // 入口在项目详情动作区的行为由 21 节「项目详情 → 设置」点击流程覆盖。
+  assert.equal(typeof internals.StudioPanel, 'function')
+  ok('左下角「设置」浮动按钮退役：组件 / 探针导出 / dock 样式都已移除（入口改在项目详情动作区）')
 }
 
 console.log('3. 降级')
@@ -2591,7 +2583,7 @@ console.log('15.7 纳管内容冲突与覆盖授权（R-31）')
     ok('未勾选时确认补齐：apply 入参不含 overwrite（与旧行为逐字一致，零覆盖）')
   }
 
-  // —— E：工作台设置页只读差异标出冲突（仍无写入口） ——
+  // —— E：设置弹层只读差异标出冲突（仍无写入口；入口在项目详情动作区） ——
   {
     const project = {
       id: 'conflict-plugin',
@@ -2640,10 +2632,8 @@ console.log('15.7 纳管内容冲突与覆盖授权（R-31）')
     let nodes = flatten(await settle(harness, renderFn))
     nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === CONFLICT_PATH).props.onClick()
     nodes = flatten(await settleAfter(harness, renderFn, 100))
-    // v0.23.6：设置入口只在看板页 —— 先返回看板再点「设置」。
-    buttonByLabel(nodes, '返回看板').props.onClick()
-    nodes = flatten(await settleAfter(harness, renderFn, 100))
-    nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
+    // v0.59.0（R-75 / 提案 0071）：设置入口在项目详情动作区 —— 详情页里直接点「设置」。
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined).props.onClick()
     nodes = flatten(await settleAfter(harness, renderFn, 100))
     const text = textOf(nodes)
     assert.equal(titleOf(nodes), '设置')
@@ -2652,10 +2642,10 @@ console.log('15.7 纳管内容冲突与覆盖授权（R-31）')
     const conflictTreeRow = nodes.find((node) => node.props !== undefined && node.props['data-vibe-row'] === 'package.json')
     assert.ok(conflictTreeRow !== undefined, '设置页差异树应包含冲突文件行')
     assert.ok(textOf(flatten(conflictTreeRow.children)).includes('冲突'), '冲突行带「冲突」标记')
-    assert.equal(buttonByLabel(nodes, '确认补齐') !== undefined, false, '设置页不得出现写按钮')
-    assert.equal(buttonByLabel(nodes, '确认补齐（不覆盖冲突）') !== undefined, false, '设置页不得出现写按钮')
+    assert.equal(buttonByLabel(nodes, '确认补齐') !== undefined, false, '设置弹层不得出现写按钮')
+    assert.equal(buttonByLabel(nodes, '确认补齐（不覆盖冲突）') !== undefined, false, '设置弹层不得出现写按钮')
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === '1'))
-    ok('设置页只读差异：标出冲突数量与去处（树里带「冲突」标记），仍无任何写入口')
+    ok('设置弹层只读差异：标出冲突数量与去处（树里带「冲突」标记），仍无任何写入口')
   }
 
   globalThis.fetch = originalFetch
@@ -3127,7 +3117,7 @@ console.log('20. 会话交接（R-11 / v0.12.0）')
   globalThis.fetch = originalFetch
 }
 
-console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入设置页）')
+console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入设置弹层；v0.59.0 设置入口搬进详情动作区）')
 {
   // —— Model：manifest / 状态库 / 待办 / 新鲜度 / 待办文案 / 技能声明判定 / 差异摘要 ——
   assert.equal(internals.PAGE_WORKSPACE, 'workspace')
@@ -3689,9 +3679,13 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(
     nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
     false,
-    '项目工作台子页不应再显示「设置」入口（v0.23.6：设置只在看板页）',
+    '外壳不再挂左下角「设置」浮动按钮（v0.59.0 / R-75）',
   )
-  ok('主页不再展示补齐差异（模块移到「设置」页）；项目工作台子页不再显示左下角「设置」')
+  assert.ok(
+    nodes.some((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined),
+    '设置入口应在项目详情动作区',
+  )
+  ok('主页不再展示补齐差异（模块移到设置弹层）；外壳无浮动「设置」，入口在项目详情动作区')
 
   // —— 概览「补齐技能」→ 纳管子页预填路径 + 预选 project-status（不写盘）——
   buttonByLabel(nodes, '去纳管子页补齐技能').props.onClick()
@@ -3704,32 +3698,32 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(statusSkillBox.props.checked, true)
   ok('「去纳管子页补齐技能」→ 纳管页预填路径并预选 project-status（写盘仍要确认）')
 
-  // —— 「设置」→ 设置页（项目级补齐差异放在这里；复用同一份 detail：切页不重新请求，刷新才拉）——
+  // —— 项目详情动作区「设置」→ 设置弹层（项目级补齐差异放在这里；复用同一份 detail：
+  //     切页不重新请求，刷新才拉）。v0.59.0（R-75 / 提案 0071）：入口从外壳左下角搬到详情动作区。 ——
   buttonByLabel(nodes, '返回看板').props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  assert.equal(titleOf(nodes), '工作台')
-  nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const beforeSettings = itemCallCount()
-  // v0.23.6：设置入口只在看板页，工作台子页先返回看板再点「设置」（返回看板只重拉清单，不拉详情）。
+  assert.equal(titleOf(nodes), '工作台')
   assert.equal(
     nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
     false,
-    '工作台子页不应有设置入口',
+    '看板页外壳也不该再有左下角「设置」',
   )
-  buttonByLabel(nodes, '返回看板').props.onClick()
+  nodes.find((node) => node.props !== undefined && node.props['data-vibe-project'] === project.path).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const homeSettings = nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined)
-  assert.ok(homeSettings !== undefined, '看板页应保留「设置」入口')
-  homeSettings.props.onClick()
+  assert.equal(titleOf(nodes), '项目工作台')
+  const beforeSettings = itemCallCount()
+  const settingsEntry = nodes.find((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined)
+  assert.ok(settingsEntry !== undefined, '项目详情动作区应有「设置」入口')
+  assert.equal(settingsEntry.type, 'button')
+  settingsEntry.props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   text = textOf(nodes)
   assert.equal(titleOf(nodes), '设置')
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-studio-settings'] !== undefined))
-  assert.equal(itemCallCount(), beforeSettings, '进设置页复用已有 detail，不重新请求')
+  assert.equal(itemCallCount(), beforeSettings, '进设置弹层复用已有 detail，不重新请求')
   // v0.24.1：插件事实整块从工作台主页移到设置页，排在「补齐差异」上方。
   const settingsFacts = nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] !== undefined)
-  assert.ok(settingsFacts !== undefined, '设置页应展示插件事实块')
+  assert.ok(settingsFacts !== undefined, '设置弹层应展示插件事实块')
   assert.equal(settingsFacts.props['data-vibe-settings-facts'], 'ready')
   assert.ok(text.includes('插件事实'))
   assert.ok(text.includes('DSH 插件（dsh-plugin）'))
@@ -3744,27 +3738,25 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.ok(text.includes('已存在，跳过（零覆盖）'))
   assert.ok(text.includes('已有 .git + 已有 hook'))
   assert.ok(text.includes('计划摘要：digest-detai'))
-  ok('「设置」→ 设置页：插件事实（v0.24.1 移入）+ 项目级只读补齐差异（统计 / 文件树 / manifest 与 git 动作），切页不重复请求')
+  ok('项目详情「设置」→ 设置弹层：插件事实（v0.24.1 移入）+ 项目级只读补齐差异（统计 / 文件树 / manifest 与 git 动作），切页不重复请求')
 
   buttonByLabel(nodes, '刷新').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  assert.equal(itemCallCount(), beforeSettings + 1, '设置页「刷新」重新只读拉取')
+  assert.equal(itemCallCount(), beforeSettings + 1, '设置弹层「刷新」重新只读拉取')
   assert.equal(titleOf(nodes), '设置')
-  buttonByLabel(nodes, '返回工作台').props.onClick()
+  buttonByLabel(nodes, '返回项目详情').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   assert.equal(titleOf(nodes), '项目工作台')
-  assert.equal(itemCallCount(), beforeSettings + 1, '返回工作台不重新请求')
-  ok('设置页「刷新」重新只读拉取；「返回工作台」回到单页主页（不重复请求）')
+  assert.equal(itemCallCount(), beforeSettings + 1, '返回项目详情不重新请求')
+  ok('设置弹层「刷新」重新只读拉取；「返回项目详情」回到项目详情（不重复请求）')
 
-  buttonByLabel(nodes, '返回看板').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
+  nodes.find((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   buttonByLabel(nodes, '去纳管子页补齐').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   assert.equal(titleOf(nodes), '纳管已有项目')
   assert.equal(fieldByKey(nodes, 'path').props.value, project.path)
-  ok('设置页「去纳管子页补齐」→ 纳管子页预填路径（写盘仍只发生在确认补齐之后）')
+  ok('设置弹层「去纳管子页补齐」→ 纳管子页预填路径（写盘仍只发生在确认补齐之后）')
 
   buttonByLabel(nodes, '返回看板').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
@@ -3776,7 +3768,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(itemCallCount(), reopenBefore + 1, '同一项目再次打开应重新只读拉取')
   ok('返回看板 / 重新点开同一项目：重新只读拉取并回到工作台主页')
 
-  // —— 设置页是全局入口：还没打开过项目时给「先打开项目」提示，不请求详情 ——
+  // —— 设置不再有「全局入口」：没打开项目时主页（与外壳）都不出现设置按钮，也不为此多发详情请求 ——
   const emptyCalls = []
   const originalFetchInner = globalThis.fetch
   globalThis.fetch = async (url, init) => {
@@ -3788,18 +3780,16 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   const hFresh = harnessFresh.runtime.createElement
   const renderFresh = () => harnessFresh.render(hFresh(viewFresh.__internals.StudioPanel))
   let nodesFresh = flatten(await settle(harnessFresh, renderFresh))
-  nodesFresh.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
-  nodesFresh = flatten(await settle(harnessFresh, renderFresh))
-  const textFresh = textOf(nodesFresh)
-  assert.equal(titleOf(nodesFresh), '设置')
-  assert.ok(textFresh.includes('还没有选中项目'))
-  assert.ok(nodesFresh.some((node) => node.props !== undefined && node.props['data-vibe-settings-project'] === '0'))
-  assert.equal(emptyCalls.some((url) => url.startsWith(ITEM_URL + '?')), false, '没选中项目时设置页不发详情请求')
-  buttonByLabel(nodesFresh, '返回看板').props.onClick()
-  nodesFresh = flatten(await settle(harnessFresh, renderFresh))
   assert.equal(titleOf(nodesFresh), '工作台')
+  assert.equal(
+    nodesFresh.some((node) => node.props !== undefined
+      && (node.props['data-vibe-settings'] !== undefined || node.props['data-vibe-open-settings'] !== undefined)),
+    false,
+    '没打开项目时主页不该有设置入口（入口在项目详情动作区）',
+  )
+  assert.equal(emptyCalls.some((url) => url.startsWith(ITEM_URL + '?')), false, '主页为设置面板多发了一次详情请求')
   globalThis.fetch = originalFetchInner
-  ok('设置页是全局入口：没打开项目时给提示且不请求详情，「返回看板」回主页')
+  ok('没有全局设置入口：没打开项目时主页无设置按钮，也不为此多发详情请求')
 
   // —— 渲染 B：状态库未初始化（空态 + 待办空态 + 差异 0 项）——
   globalThis.fetch = async (url) => {
@@ -3836,17 +3826,15 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(
     nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
     false,
-    '工作台子页不应显示设置入口',
+    '外壳不再挂左下角「设置」浮动按钮',
   )
-  buttonByLabel(nodesEmpty, '返回看板').props.onClick()
-  nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
-  nodesEmpty.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
+  nodesEmpty.find((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined).props.onClick()
   nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
   assert.equal(titleOf(nodesEmpty), '设置')
   assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] === 'ready'), '状态库未初始化不影响设置页的插件事实')
   assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
   assert.ok(textOf(nodesEmpty).includes('host 暂时无法生成补齐计划'))
-  ok('状态库未初始化：主页给「未初始化」空态、待办空态；设置页给「无法生成补齐计划」（不报错）')
+  ok('状态库未初始化：主页给「未初始化」空态、待办空态；设置弹层给「无法生成补齐计划」（不报错）')
 
   // —— 渲染 C：状态库损坏 → 只报 statusError，其余照常 ——
   globalThis.fetch = async (url) => {
@@ -3883,14 +3871,12 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   )
   assert.ok(textBroken.includes('验收工作台'), '状态库坏了也不影响待办')
   // 插件事实虽不在主页，但在设置页照常读得出（状态库坏了不牵连 manifest 读面）。
-  buttonByLabel(nodesBroken, '返回看板').props.onClick()
-  nodesBroken = flatten(await settleAfter(harnessBroken, renderBroken, 100))
-  nodesBroken.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
+  nodesBroken.find((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined).props.onClick()
   nodesBroken = flatten(await settleAfter(harnessBroken, renderBroken, 100))
   const textBrokenSettings = textOf(nodesBroken)
   assert.ok(textBrokenSettings.includes('插件事实'))
   assert.ok(textBrokenSettings.includes('DSH 插件（dsh-plugin）'), '状态库坏了也不影响插件事实')
-  ok('状态库损坏：主页只显示 statusError + 重建提示，待办照常；插件事实在设置页照常（INV-3）')
+  ok('状态库损坏：主页只显示 statusError + 重建提示，待办照常；插件事实在设置弹层照常（INV-3）')
 
   // —— 渲染 D：计划不可用（plan=null）→ 差异子页原样展示 host warning ——
   globalThis.fetch = async (url) => {
@@ -3914,11 +3900,9 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(
     nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
     false,
-    '工作台子页不应显示设置入口',
+    '外壳不再挂左下角「设置」浮动按钮',
   )
-  buttonByLabel(nodesNoPlan, '返回看板').props.onClick()
-  nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
-  nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined).props.onClick()
+  nodesNoPlan.find((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined).props.onClick()
   nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
   const textNoPlan = textOf(nodesNoPlan)
   assert.equal(titleOf(nodesNoPlan), '设置')
@@ -3926,7 +3910,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
   assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] === 'ready'), '计划不可用不影响设置页的插件事实')
   assert.ok(textNoPlan.includes('插件事实'))
-  ok('计划不可用（plan=null）：主页不展示差异模块，设置页原样展示插件事实与 host warning')
+  ok('计划不可用（plan=null）：主页不展示差异模块，设置弹层原样展示插件事实与 host warning')
 
   // —— 渲染 E：切换项目时读取失败 → 错误态 + 刷新 / 重试；重试成功后显示新项目（P1 回归）——
   const otherProject = {
@@ -4694,7 +4678,7 @@ console.log('26. 项目 MCP 分配（R-34 / 提案 0034）')
     onBackWorkspace() {},
   })))
   assert.ok(attr(pageNodes, 'data-vibe-mcp', 'assigned') !== undefined, '设置弹层没有渲染 MCP 区块：组合根漏传 props.mcp')
-  ok('设置页接线：pages.js 透传 props.mcp，MCP 区块随设置页渲染')
+  ok('设置弹层接线：组合根透传 props.mcp，MCP 区块随设置弹层渲染')
 }
 
 console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素树标注）')
