@@ -4,14 +4,15 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.49.0**（**技能改由插件直接发放，项目里不再落副本**，`R-64` / [提案 0060](docs/changes/0060-skills-via-provider.md)：
-> 技能还要继续改，但复制进项目后就变成 N 份不可能更新的副本（零覆盖 → 存量项目永远停在旧版本）。宿主本来就支持
-> 「插件直接提供技能」：本插件注册一个 skill provider，按**会话 cwd** 发放——cwd 里有 `vibe-studio.json`（被管理项目）
-> 才提供，正文每次按需从 `src/assets/skills/` 重读；rank 150 低于项目根（200），残留副本不会把旧内容顶回来。
-> 项目内不再写 `.agents/skills/`，本仓那份副本与「副本逐字节一致」的闸门一并退役；工作台对残留副本只提示「可删除」。
-> 承前：画布瞬时提示改浮层 toast（`R-63` / [提案 0059](docs/changes/0059-canvas-toast.md)）、摆放跟随页面比例（`R-62` / [提案 0058](docs/changes/0058-canvas-adaptive-layout.md)）；
-> 界面页面（AI 写的单文件 HTML，`ui-html/v1`）在宿主**右栏 tab** 里只读 iframe 直出 + DOM 元素树（**页面 HTML 永不写**，D46 / D47）。
-> **需要用户重启该 profile 的 GUI**（host 装配面变了）。
+> **当前版本 v0.50.0**（**计划模式补上三阶段：需求对齐 → 成文**，`R-65` / [提案 0061](docs/changes/0061-plan-mode-phases.md)：
+> 以前计划模式只规定「姿态」，对齐顺序全靠临场发挥——后端先聊、前端后补，影响面常常到实施阶段才暴露。
+> 现在按规模选走法：UI 变化 / 新路由或 schema / 删改 ≥ 2 个模块走全流程，否则一句话方案直接提案。
+> 全流程固定为 **2.1 方案（≥2 路线等选路）→ 2.2 前端（调 `project-ui` 画页 + 用户旁注）→ 2.3 后端（函数 / 路由 /
+> 数据形状 + 路线）→ 2.4 影响面（受影响 / 冗余 + 删除 / 保留标注 / 迁移）**，产物直接写进提案 `draft`；
+> 4 个确认点没到就停在原地问。**阶段 3** 按项目自带 `docs/changes/template.md` 定稿，技能只给填写口径、
+> 可留空规则与扩展位写法。主文件压到 100 行，细则进 `references/alignment.md` + `references/change-brief.md`。
+> 承前：技能改由插件按会话 cwd 直发（`R-64`，不再落副本）；画布瞬时提示改浮层 toast（`R-63`）。
+> **需要用户重启该 profile 的 GUI**（技能正文变了，新会话才读到新版）。
 > **历史版本只写在[版本历史](#版本历史)与 changelog，这面横幅不堆积。**
 > 能力与需求状态以 [`docs/roadmap.md`](./docs/roadmap.md) 为准（已完成的老需求在 [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)），主线与硬约束见 [`docs/mainline.md`](./docs/mainline.md)。
 > 装配面 / 验收纪律 / 闸门命令见 [`AGENTS.md`](./AGENTS.md) §2.3 与 §3。
@@ -303,7 +304,7 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 **v0.49.0 起由插件直接发放**：本插件注册一个 skill provider，按会话 cwd 决定发哪些（cwd 里有 `vibe-studio.json` 才提供），
 正文每次按需重读——改技能只改上面那个事实源，项目与本仓都不再落副本：
 
-- [`vibe-studio-plan`](./src/assets/skills/vibe-studio-plan/SKILL.md)：计划模式，只讨论 / 调研 / 写文档，不写实现；
+- [`vibe-studio-plan`](./src/assets/skills/vibe-studio-plan/SKILL.md)：计划模式（v0.50.0 起含三阶段：需求对齐 → 成文），只讨论 / 调研 / 写文档，不写实现；
 - [`vibe-studio-modules`](./src/assets/skills/vibe-studio-modules/SKILL.md)：复用 → 升级 → 新建 + 台账；
 - [`vibe-studio-ship`](./src/assets/skills/vibe-studio-ship/SKILL.md)：断言 → 闸门 → 提交 → 交付；
 - [`vibe-studio-docs`](./src/assets/skills/vibe-studio-docs/SKILL.md)：事实归属与退役。
@@ -385,7 +386,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
 | [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查、计分阈值、与既有闸门及 `project-review` 的分工；设计稿 + 本仓校准记录（提案 [0048](./docs/changes/0048-project-diagnose-skill.md)） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
-| [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发；v0.49.0 起由插件直发）：只讨论 / 调研 / 写文档，不写实现 |
+| [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发；v0.49.0 起由插件直发；v0.50.0 起含三阶段 + `references/`）：只讨论 / 调研 / 写文档，不写实现 |
 | [`src/assets/skills/vibe-studio-modules/SKILL.md`](./src/assets/skills/vibe-studio-modules/SKILL.md) · [`ship`](./src/assets/skills/vibe-studio-ship/SKILL.md) · [`docs`](./src/assets/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能（同上）：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
 | [`src/assets/skills/project-ui/`](./src/assets/skills/project-ui/SKILL.md) | **界面页面技能（`project-ui`，v0.44.0 起）**：随项目分发，给项目内 AI 讲 `ui-html/v1` 规范与旁注协作回路（读 `status=open` 的标注改页面、保持 `data-vs-id` 稳定、改完标 done，细则 `references/format.md`） |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
@@ -405,6 +406,13 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
+
+- **v0.50.0**（2026-11-14）：**计划模式补上三阶段：需求对齐 → 成文（`R-65` / [提案 0061](docs/changes/0061-plan-mode-phases.md)）**——用户点出「计划模式只有姿态没有流程」：需求对齐顺序随会话漂移，影响面常到实施才暴露。
+  ①规模判定：UI 变化 / 新路由或 schema / 删改 ≥ 2 个模块 → 全流程；否则「一句话方案 + 直接写提案」，并写一句为什么算小改。
+  ②阶段 2（产物**直接写进提案 `draft`**）：2.1 方案（≥ 2 路线 + 推荐，等用户选路）→ 2.2 前端（调 `project-ui` 画 / 改页面，用户在画布写旁注）→ 2.3 后端（函数 / 路由 / 数据形状 + 路线）→ 2.4 影响面（受影响 / 冗余 + 处置：删除 / 保留标注 / 迁移，绑定执行者与时机）。每个小阶段「产物已落盘 + 用户明确确认」才前进。
+  ③阶段 3 成文：按项目自带 `docs/changes/template.md` 定稿；技能只给「每节必须回答什么 / 可留空规则 / 扩展位写法 / 无模板兜底骨架」，不再造第三份模板（INV-1 / R-K）。
+  ④落地：主文件 126 → **100 行**（`P2` 的历史例外收回），细则拆进 `references/alignment.md` 与 `references/change-brief.md`，由插件直发、按需加载。
+  ⑤host 探针新增断言（主文件 ≤ 100 行 / 指路两个 references / 文件随包分发）；无运行代码改动，**实机需重启该 profile 的 GUI**（新会话才读到新版技能）。
 
 - **v0.49.0**（2026-11-14）：**技能改由插件直接发放（`R-64` / [提案 0060](docs/changes/0060-skills-via-provider.md)）**——技能还要继续改，复制进项目的副本却永不更新（零覆盖 + 冲突逐项授权），存量项目一直停在旧版本。
   ①机制：新增 `src/host/kernel/skills-provider.js`，在 `apply()` 里 `ctx.inject(['skills'])` 注册 provider；`list({cwd})` 从 cwd 向上找 `vibe-studio.json`，按 manifest 的模板映射 `catalog.json` 决定发放哪些技能，正文由 `get()` 每次重读；`resourceBase` 指向插件包内技能目录（`references/` 与 `scripts/` 照旧可用）。
@@ -472,7 +480,6 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ④闸门：host 探针加 3 条断言（**159 → 162**）——计划含这 6 个新路径、apply 落地后**实跑生成项目的 `check.mjs` 必须绿**、再反向把 `docs/roadmap.md` 挪走必须红；client 探针 221 不变。
   ⑤新建项目直接带；已建项目重新纳管即可补齐缺的文件（`plan.js` 对不存在的模板文件记 `write`、已存在的记 `skip`，零覆盖不变）；**实机无需重启**（模板按请求实时读取，刷新页面即可）。
 
-- **v0.42.1**（2026-11-12）：**项目模板事实修正（用户点名：新建项目的 AGENTS 仍是旧的，还带已废弃的 `openspec`）**——只改内容资产与仓库文档，运行逻辑零改动。
   ①`dsh-plugin/AGENTS.md.tpl` 重写：删掉 `openspec/specs/`；目录表补 `vibe-studio.json`（项目锚点，删了会掉出插件管理）、
   `.agents/skills/`（技能落点）、`.vibe-studio/`（技能维护的数据）；硬纪律补「文档与代码同变更」「先提案后改码」「不自行 kill / 重启 DSH」，验收写清 `pnpm check` 的实际覆盖（默认只查入口）。
   ②`dsh-plugin/README.md` 结构列表同步补三项；Obsidian 模板统一技能口径为「真实目录 + `.dsh/skills` 相对链接」：

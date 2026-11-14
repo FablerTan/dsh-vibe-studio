@@ -69,6 +69,7 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-53 | 项目诊断技能 `project-diagnose`（只读体检 + 计分总评） | v0.38.0 · [0048](changes/0048-project-diagnose-skill.md) |
 | R-56 | 档案外移：版本历史 → `docs/changelog.md`、决策表 → `docs/decisions.md` | v0.41.0 · [0052](changes/0052-archive-split.md) |
 | R-57 | `sketches` 的 View 按职责拆分（结构迁移批次 3） | v0.42.0 · [0053](changes/0053-sketches-view-split.md) |
+| R-59 | 界面示意图反转：HTML 真源 + 元素树标注 | v0.44.0 · [0055](changes/0055-html-ui-canvas.md) |
 | R-58 | 新建 dsh 插件项目的文档骨架与提交闸门 | v0.42.2 · [0054](changes/0054-dsh-template-docs-and-check.md) |
 
 > 编号连续、不删号：R-13 / R-14 / R-23 / R-24 / R-25 / R-32 仍未开工，不在这里，见

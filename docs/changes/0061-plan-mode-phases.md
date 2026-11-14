@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: done           # draft | approved | done | rejected
 created: 2026-11-14
-approved:              # 用户批准后填写（日期）
+approved: 2026-11-14   # 用户批准后填写（日期）
 scope: src/assets/skills/vibe-studio-plan, docs/dev-loop-skills.md
 requires: R-65        # 对应 docs/roadmap.md 的需求编号
 issue: 计划模式只有「姿态」没有阶段：需求对齐（前端示意图 → 后端路线 → 影响面）没有固定顺序与确认点，成文也没有可判定的填写口径
@@ -129,10 +129,20 @@ issue: 计划模式只有「姿态」没有阶段：需求对齐（前端示意�
 
 ## 9. 需要你拍板
 
-- [ ] 选哪条实现路径（推荐 **B**：主文件骨架 + 两个 references；A 破 P2，C 破 P3）。
-- [ ] 是否把「`SKILL.md` ≤ 100 行」做成机器闸门（`check-docs` 新增一条）：建议**后置**，先按 §8 的行数验收，避免本轮扩到脚本改动。
-- [ ] 阶段 2 的四个小阶段是否都要「用户明确确认」才前进：建议**是**（与技能现有「沉默不等于同意」一致）。
+- [x] 选路径 **B**（主文件骨架 + 两个 references），用户 2026-11-14 选定。
+- [x] 「`SKILL.md` ≤ 100 行」**后置**为机器闸门：本轮由 host 探针断言行数（不是 `check-docs`）。
+- [x] 阶段 2 的四个小阶段都要「用户明确确认」才前进（与「沉默不等于同意」一致）。
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**v0.50.0（2026-11-14）**：按路径 B 实施。
+
+- 主文件 `SKILL.md`：新增「三阶段与门禁」一节（阶段 1 排除、规模判定、2.1→2.4、每小阶段确认点、阶段 3 定稿口径、
+  两个 references 的指路），同时压缩 §0–§8 的重复表述，**100 行**（原 126 行），字符数 3537（原 3882）。
+- 新增 `references/alignment.md`（阶段 2 操作手册：规模判定表 / 2.1–2.4 的做法与落点 / 每步完成判据 / 反模式 / 与其它技能分工）。
+- 新增 `references/change-brief.md`（阶段 3 填写口径：项目模板优先、填写顺序、每节必答项、可留空规则、
+  扩展位写法、无模板兜底骨架、写前自检）。
+- `scripts/probe-host.mjs` 新增断言：主文件 ≤ 100 行、指路两个 references、两个文件随技能分发。
+- 同步 `docs/dev-loop-skills.md`（职责与 P2 例外表述）、README 技能节与版本历史、roadmap / 存档 / 提案索引。
+- 验证：`pnpm check` 全绿（host 探针含新断言；client 探针不变）。
+- 偏差：无。遗留：「`SKILL.md` ≤ 100 行」的机器闸门按 §9 后置，目前由 host 探针承重。

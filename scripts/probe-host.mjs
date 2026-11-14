@@ -705,6 +705,22 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
       `${id} 仍硬链本项目专有文档`,
     )
   }
+  // 0061 / R-65：计划模式三阶段落在主文件骨架 + references；主文件守 P2（≤ 100 行）且必须指路。
+  const planSkillPath = new URL('../src/assets/skills/vibe-studio-plan/SKILL.md', import.meta.url)
+  const planText = await readFile(planSkillPath, 'utf8')
+  const planLines = planText.trimEnd().split('\n').length
+  assert.ok(planLines <= 100, `vibe-studio-plan/SKILL.md 应 ≤ 100 行（实际 ${planLines}）`)
+  assert.ok(planText.includes('references/alignment.md'), '主文件应指路 references/alignment.md')
+  assert.ok(planText.includes('references/change-brief.md'), '主文件应指路 references/change-brief.md')
+  for (const rel of ['alignment.md', 'change-brief.md']) {
+    assert.equal(
+      existsSync(new URL(`../src/assets/skills/vibe-studio-plan/references/${rel}`, import.meta.url)),
+      true,
+      `references/${rel} 应随技能分发`,
+    )
+  }
+  ok('计划模式三阶段：主文件 ≤ 100 行并指路两个 references，细则文件随技能分发（R-65）')
+
   ok('技能目录含开发循环四件套：frontmatter 齐全，仅挂 dsh-plugin，正文已去掉本项目特指内容')
 
   const devPlan = await call(run, {
