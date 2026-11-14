@@ -5,7 +5,9 @@
   <title>Vibe Studio · 工作台</title>
   <style>
     /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
-       稿内只画插件自己的内容区：左栏导航与外壳由宿主框架提供，不属于本页。 */
+       稿内只画插件自己的内容区：左栏导航与外壳由宿主框架提供，不属于本页。
+       设计视图 = 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。
+       画布「预览比例」选 1280（或 1440）+「整页」即可整屏看到这个比例。 */
     :root {
       --surface-canvas: #17181a;
       --surface-raised: #1f2022;
@@ -26,6 +28,8 @@
       --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
       --radius-sm: 8px; --radius-md: 12px;
       --duration-fast: 160ms;
+      --design-width: 1280px;
+      --design-height: 720px;
     }
     * { box-sizing: border-box; }
     body {
@@ -33,7 +37,13 @@
       font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
-    .page { max-width: 960px; margin: 0 auto; padding: var(--space-5) var(--space-5) var(--space-6); }
+    /* 16:9 设计画布：宽度撑到 1280，高度至少 720；内容变多向下长，不裁切。
+       底部留 56 给外壳左下角的「设置」（fixed dock），页脚不压在它上面。 */
+    .page {
+      display: flex; flex-direction: column;
+      max-width: var(--design-width); min-height: var(--design-height);
+      margin: 0 auto; padding: var(--space-5) var(--space-5) 56px;
+    }
     /* 页头：一页一个主操作（只有「新建项目」用强调色） */
     .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
     .heading { flex: 1 1 260px; min-width: 0; }
@@ -57,8 +67,20 @@
     .meta { margin: var(--space-4) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
     code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
 
-    /* 分节：标题 + 计数 + 区级动作；层级靠留白与字重，不加分割线 */
-    .section { margin-top: var(--space-5); }
+    /* 两栏：左栏放正在运行 + 全部项目，右栏固定 400 放待办（a-2）。
+       窄屏（<1024）折成单列，待办在前、其余在后。 */
+    .main {
+      display: grid; grid-template-columns: minmax(0, 1fr) 400px;
+      grid-template-areas: "rail todos"; gap: var(--space-5);
+      align-items: start; margin-top: var(--space-4);
+    }
+    .col--rail { grid-area: rail; display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+    .col--todos { grid-area: todos; min-width: 0; }
+    @media (max-width: 1023px) {
+      .main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "todos" "rail"; }
+    }
+
+    /* 分节：标题 + 计数 + 区级动作 */
     .section-head { display: flex; align-items: baseline; gap: var(--space-2); }
     h2 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
     .count { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
@@ -72,13 +94,13 @@
       color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); font-weight: 500;
     }
     .rows {
-      margin: 0; padding: 0; list-style: none;
+      margin: var(--space-2) 0 0; padding: 0; list-style: none;
       border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
       background: var(--surface-raised); overflow: hidden;
     }
     .rows > li + li { border-top: 1px solid var(--border-subtle); }
     .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
-    .row-title { flex: 1 1 240px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-title { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .row-project { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
     .row-time { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
     .row-path { flex: 1 1 100%; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
@@ -115,20 +137,20 @@
     .badge--run { background: #4ed17e1f; color: var(--success); }
     .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-    .foot { margin: var(--space-5) 0 var(--space-6); color: var(--label-caption);
+    .foot { margin-top: auto; padding-top: var(--space-5); color: var(--label-caption);
             font-size: var(--text-caption); line-height: var(--line-caption); }
     /* 面板内容区左下角的「设置」：外壳级元素，不随内容滚动（这里是静态示意） */
     .dock { position: fixed; left: var(--space-4); bottom: var(--space-4); }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-    @media (max-width: 560px) { .page { padding: var(--space-4) var(--space-4) var(--space-5); } }
+    @media (max-width: 560px) { .page { padding: var(--space-4); } }
   </style>
 </head>
 <body>
-  <main class="page" data-vs-id="page" data-vs-hint="工作台：跨项目一屏（待办 + 正在运行的会话）。创建 / 纳管 / 设置都收在本页弹层，不再有子页。">
+  <main class="page" data-vs-id="page" data-vs-hint="设计视图 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。画布比例选 1280 + 整页看全貌。">
     <header class="head" data-vs-id="head">
       <div class="heading">
         <h1 data-vs-id="title">工作台</h1>
-        <p class="sub" data-vs-id="subtitle">跨项目一屏：先看待办，再看正在跑的会话；点会话直接跳过去。</p>
+        <p class="sub" data-vs-id="subtitle">跨项目一屏：左侧是正在运行的会话与项目，右侧是待办。</p>
       </div>
       <div class="actions" data-vs-id="actions">
         <button class="btn" type="button" data-vs-id="btn-refresh" data-vs-hint="重读待办与会话，不写盘">刷新</button>
@@ -138,135 +160,136 @@
 
     <p class="meta" data-vs-id="meta">扫描目录 /home/me/projects · 2 个项目 · 待办 6 · 运行中 2</p>
 
-    <section class="section" data-vs-id="todos" aria-labelledby="todos-heading">
-      <div class="section-head">
-        <h2 id="todos-heading">待办</h2>
-        <span class="count" data-vs-id="todos-count">6</span>
-        <div class="section-actions">
-          <button class="btn btn--quiet" type="button" data-vs-id="btn-new-task">＋ 新建任务</button>
+    <div class="main">
+      <section class="col col--todos" data-vs-id="todos" aria-labelledby="todos-heading" data-vs-hint="待办在右栏：任务库跨项目投影，按状态分组；进行中 / 已完成折叠">
+        <div class="section-head">
+          <h2 id="todos-heading">待办</h2>
+          <span class="count" data-vs-id="todos-count">6</span>
+          <div class="section-actions">
+            <button class="btn btn--quiet" type="button" data-vs-id="btn-new-task">＋ 新建任务</button>
+          </div>
         </div>
-      </div>
 
-      <div class="board" data-vs-id="board" data-vs-hint="待办 = 任务库投影，按状态分组；进行中 / 已完成折叠在底部">
-        <div class="group" data-vs-id="group-backlog">
-          <h3 class="group-head"><span data-vs-id="group-backlog-label">待办</span><span class="count">3</span></h3>
-          <ul class="rows" data-vs-id="rows-backlog">
-            <li class="row" data-vs-id="todo-1">
-              <span class="row-title">补齐 MCP 分配卡片的空态文案</span>
-              <span class="row-project">Vibe Studio</span>
-              <div class="row-actions">
-                <button class="btn btn--quiet" type="button" data-vs-id="todo-1-move">转就绪</button>
-                <button class="btn btn--quiet" type="button" data-vs-id="todo-1-edit">编辑</button>
-              </div>
+        <div class="board" data-vs-id="board">
+          <div class="group" data-vs-id="group-backlog">
+            <h3 class="group-head"><span data-vs-id="group-backlog-label">待办</span><span class="count">3</span></h3>
+            <ul class="rows" data-vs-id="rows-backlog">
+              <li class="row" data-vs-id="todo-1">
+                <span class="row-title">补齐 MCP 分配卡片的空态文案</span>
+                <span class="row-project">Vibe Studio</span>
+                <div class="row-actions">
+                  <button class="btn btn--quiet" type="button" data-vs-id="todo-1-move">转就绪</button>
+                </div>
+              </li>
+              <li class="row" data-vs-id="todo-2">
+                <span class="row-title">任务详情抽屉加「复制链接」</span>
+                <span class="row-project">素材整理</span>
+                <div class="row-actions">
+                  <button class="btn btn--quiet" type="button" data-vs-id="todo-2-move">转就绪</button>
+                </div>
+              </li>
+              <li class="row" data-vs-id="todo-3">
+                <span class="row-title">导出报告补一列「变更文件数」</span>
+                <span class="row-project">Vibe Studio</span>
+                <div class="row-actions">
+                  <button class="btn btn--quiet" type="button" data-vs-id="todo-3-move">转就绪</button>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <div class="group" data-vs-id="group-review">
+            <h3 class="group-head"><span data-vs-id="group-review-label">待复核</span><span class="count">2</span></h3>
+            <ul class="rows" data-vs-id="rows-review">
+              <li class="row" data-vs-id="review-1">
+                <span class="row-title">画布空态提示的文案复核</span>
+                <span class="row-project">Vibe Studio</span>
+                <div class="row-actions">
+                  <button class="btn btn--quiet" type="button" data-vs-id="review-1-open">查看</button>
+                </div>
+              </li>
+              <li class="row" data-vs-id="review-2">
+                <span class="row-title">会话跳转按钮的键盘可达性</span>
+                <span class="row-project">素材整理</span>
+                <div class="row-actions">
+                  <button class="btn btn--quiet" type="button" data-vs-id="review-2-open">查看</button>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <div class="group" data-vs-id="group-ready">
+            <h3 class="group-head"><span data-vs-id="group-ready-label">就绪</span><span class="count">1</span></h3>
+            <ul class="rows" data-vs-id="rows-ready">
+              <li class="row" data-vs-id="ready-1">
+                <span class="row-title">项目扫描支持多根目录</span>
+                <span class="row-project">Vibe Studio</span>
+                <div class="row-actions">
+                  <button class="btn btn--quiet" type="button" data-vs-id="ready-1-dispatch">派单</button>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <div class="group" data-vs-id="group-collapsed">
+            <button class="group-toggle" type="button" data-vs-id="group-collapsed-toggle" data-vs-hint="进行中 / 已完成的摘要；点开才铺列表">
+              <span>进行中 1 · 已完成 4</span>
+              <span class="group-toggle-hint">展开</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div class="col col--rail">
+        <section data-vs-id="running" aria-labelledby="running-heading">
+          <div class="section-head">
+            <h2 id="running-heading">正在运行</h2>
+            <span class="count" data-vs-id="running-count">2</span>
+          </div>
+          <ul class="rows" data-vs-id="session-rows">
+            <li>
+              <button class="row row--session" type="button" data-vs-id="session-1" data-vs-hint="点击跳到这个会话">
+                <span class="badge badge--run"><span class="dot" aria-hidden="true"></span>运行中</span>
+                <span class="row-title">整理素材索引</span>
+                <span class="row-project">素材整理</span>
+                <span class="row-time">已运行 12 分钟</span>
+                <span class="row-go">打开会话 →</span>
+              </button>
             </li>
-            <li class="row" data-vs-id="todo-2">
-              <span class="row-title">任务详情抽屉加「复制链接」</span>
-              <span class="row-project">素材整理</span>
-              <div class="row-actions">
-                <button class="btn btn--quiet" type="button" data-vs-id="todo-2-move">转就绪</button>
-                <button class="btn btn--quiet" type="button" data-vs-id="todo-2-edit">编辑</button>
-              </div>
-            </li>
-            <li class="row" data-vs-id="todo-3">
-              <span class="row-title">导出报告补一列「变更文件数」</span>
-              <span class="row-project">Vibe Studio</span>
-              <div class="row-actions">
-                <button class="btn btn--quiet" type="button" data-vs-id="todo-3-move">转就绪</button>
-                <button class="btn btn--quiet" type="button" data-vs-id="todo-3-edit">编辑</button>
-              </div>
+            <li>
+              <button class="row row--session" type="button" data-vs-id="session-2" data-vs-hint="点击跳到这个会话">
+                <span class="badge badge--run"><span class="dot" aria-hidden="true"></span>运行中</span>
+                <span class="row-title">按标注重画工作台</span>
+                <span class="row-project">Vibe Studio</span>
+                <span class="row-time">已运行 3 分钟</span>
+                <span class="row-go">打开会话 →</span>
+              </button>
             </li>
           </ul>
-        </div>
+        </section>
 
-        <div class="group" data-vs-id="group-review">
-          <h3 class="group-head"><span data-vs-id="group-review-label">待复核</span><span class="count">2</span></h3>
-          <ul class="rows" data-vs-id="rows-review">
-            <li class="row" data-vs-id="review-1">
-              <span class="row-title">画布空态提示的文案复核</span>
-              <span class="row-project">Vibe Studio</span>
-              <div class="row-actions">
-                <button class="btn btn--quiet" type="button" data-vs-id="review-1-open">查看</button>
-              </div>
+        <section data-vs-id="projects" aria-labelledby="projects-heading" data-vs-hint="次要区：被管理项目清单。只做信息展示，不需要可直接标注删掉">
+          <div class="section-head">
+            <h2 id="projects-heading">全部项目</h2>
+            <span class="count" data-vs-id="projects-count">2</span>
+          </div>
+          <ul class="rows" data-vs-id="project-rows">
+            <li class="row row--project" data-vs-id="project-1">
+              <span class="row-title">Vibe Studio（本插件仓库）</span>
+              <span class="badge badge--ok">就绪</span>
+              <code>dsh-plugin</code>
+              <span class="row-path">/home/me/projects/dsh-vibe-studio</span>
             </li>
-            <li class="row" data-vs-id="review-2">
-              <span class="row-title">会话跳转按钮的键盘可达性</span>
-              <span class="row-project">素材整理</span>
-              <div class="row-actions">
-                <button class="btn btn--quiet" type="button" data-vs-id="review-2-open">查看</button>
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <div class="group" data-vs-id="group-ready">
-          <h3 class="group-head"><span data-vs-id="group-ready-label">就绪</span><span class="count">1</span></h3>
-          <ul class="rows" data-vs-id="rows-ready">
-            <li class="row" data-vs-id="ready-1">
-              <span class="row-title">项目扫描支持多根目录</span>
-              <span class="row-project">Vibe Studio</span>
-              <div class="row-actions">
-                <button class="btn btn--quiet" type="button" data-vs-id="ready-1-dispatch">派单</button>
-              </div>
+            <li class="row row--project" data-vs-id="project-2">
+              <span class="row-title">素材整理</span>
+              <span class="badge badge--warn">缺文件</span>
+              <code>obsidian-plugin</code>
+              <span class="row-path">/home/me/projects/obsidian-materials</span>
             </li>
           </ul>
-        </div>
-
-        <div class="group group--collapsed" data-vs-id="group-collapsed">
-          <button class="group-toggle" type="button" data-vs-id="group-collapsed-toggle" data-vs-hint="进行中 / 已完成的摘要；点开才铺列表">
-            <span>进行中 1 · 已完成 4</span>
-            <span class="group-toggle-hint">展开</span>
-          </button>
-        </div>
+        </section>
       </div>
-    </section>
-
-    <section class="section" data-vs-id="running" aria-labelledby="running-heading">
-      <div class="section-head">
-        <h2 id="running-heading">正在运行</h2>
-        <span class="count" data-vs-id="running-count">2</span>
-      </div>
-      <ul class="rows" data-vs-id="session-rows">
-        <li>
-          <button class="row row--session" type="button" data-vs-id="session-1" data-vs-hint="点击跳到这个会话">
-            <span class="badge badge--run"><span class="dot" aria-hidden="true"></span>运行中</span>
-            <span class="row-title">整理素材索引</span>
-            <span class="row-project">素材整理</span>
-            <span class="row-time">已运行 12 分钟</span>
-            <span class="row-go">打开会话 →</span>
-          </button>
-        </li>
-        <li>
-          <button class="row row--session" type="button" data-vs-id="session-2" data-vs-hint="点击跳到这个会话">
-            <span class="badge badge--run"><span class="dot" aria-hidden="true"></span>运行中</span>
-            <span class="row-title">按标注重画工作台</span>
-            <span class="row-project">Vibe Studio</span>
-            <span class="row-time">已运行 3 分钟</span>
-            <span class="row-go">打开会话 →</span>
-          </button>
-        </li>
-      </ul>
-    </section>
-
-    <section class="section" data-vs-id="projects" aria-labelledby="projects-heading" data-vs-hint="次要区：被管理项目清单。只做信息展示，不需要可直接标注删掉">
-      <div class="section-head">
-        <h2 id="projects-heading">全部项目</h2>
-        <span class="count" data-vs-id="projects-count">2</span>
-      </div>
-      <ul class="rows" data-vs-id="project-rows">
-        <li class="row row--project" data-vs-id="project-1">
-          <span class="row-title">Vibe Studio（本插件仓库）</span>
-          <span class="badge badge--ok">就绪</span>
-          <code>dsh-plugin</code>
-          <span class="row-path">/home/me/projects/dsh-vibe-studio</span>
-        </li>
-        <li class="row row--project" data-vs-id="project-2">
-          <span class="row-title">素材整理</span>
-          <span class="badge badge--warn">缺文件</span>
-          <code>obsidian-plugin</code>
-          <span class="row-path">/home/me/projects/obsidian-materials</span>
-        </li>
-      </ul>
-    </section>
+    </div>
 
     <p class="foot" data-vs-id="foot-note">待办 = 任务库跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。设置与新建都在本页弹层里，不再进子页。</p>
   </main>
