@@ -107,12 +107,16 @@ let workbenchFixture = null
 /** 各节通过 `globalThis.fetch = …` 装的桩（代理转发用；恢复赋值不会把它清掉）。 */
 let fetchStub = null
 
+/** 工作台读面被请求的次数（代理层直接回答这个 URL，各节自己的桩看不到它）。 */
+let workbenchFetchCalls = 0
+
 /**
  * fetch 代理：各节仍照旧替换 `globalThis.fetch`，但工作台读面统一由上面的夹具回答——
  * 主页一挂载就会拉它，逐节改桩容易漏（R-70 后绝大多数渲染都从主页开始）。
  */
 async function fetchForProbe(url, init) {
   if (String(url) === WORKBENCH_URL) {
+    workbenchFetchCalls += 1
     if (typeof workbenchFixture === 'function') return responseOf(workbenchPayloadOf(workbenchFixture()))
     // 没显式给夹具的节：从本节自己的清单桩推导（老断言仍只桩 /projects），推不出来就给空清单。
     if (typeof fetchStub === 'function') {
@@ -183,9 +187,10 @@ globalThis.setInterval = (fn, ms) => {
 globalThis.clearInterval = (handle) => {
   if (handle !== null && typeof handle === 'object') handle.cleared = true
 }
-/** 手动触发所有未清理的 interval（探针按需模拟「轮询到点」）。 */
-function runFakeIntervals() {
-  for (const handle of fakeIntervals) {
+/** 手动触发未清理的 interval（探针按需模拟「轮询到点」；from = 只看这段之后注册的，隔离前面各节）。 */
+function runFakeIntervals(from) {
+  const start = typeof from === 'number' && from >= 0 ? from : 0
+  for (const handle of fakeIntervals.slice(start)) {
     if (handle.cleared !== true && typeof handle.fn === 'function') handle.fn()
   }
 }
@@ -1044,10 +1049,39 @@ console.log('11. 渲染主页（工作台单页：待办 + 运行中 + 全部项
     workbenchFixture = () => ({ ...base, todos, counts, sessions })
 
     const requests = []
+    const HOME_TASK_LIST_URL = '/dsh-vibe-studio/tasks'
+    // R-74：详情弹层复用看板的 useTasks，所以主页这条路径也要能答 list / item（活动时间线来自 item）。
+    const homeTaskOf = (id, statusGroup, patch) => ({
+      id,
+      title: id === 't2' ? '复核会话跳转' : '任务' + id,
+      body: id === 't2' ? '正文' : '',
+      statusGroup,
+      priority: id === 't2' ? 'high' : 'none',
+      labels: id === 't2' ? ['ui'] : [],
+      projectPath: '/tmp/vibe-projects/demo',
+      revision: 1,
+      deletedAt: null,
+      createdAt: '2026-11-14T09:00:00.000Z',
+      updatedAt: '2026-11-14T09:00:00.000Z',
+      ...(patch ?? {}),
+    })
     globalThis.fetch = async (url, init) => {
       requests.push({ url: String(url), body: init !== undefined && init !== null && typeof init.body === 'string' ? JSON.parse(init.body) : null })
+      if (String(url) === HOME_TASK_LIST_URL) {
+        return responseOf({
+          tasks: [homeTaskOf('t1', 'backlog'), homeTaskOf('t2', 'review'), homeTaskOf('t3', 'ready')],
+          updatedAt: '2026-11-14T10:00:00.000Z',
+          warning: '',
+          dispatch: { enabled: false, paused: false, running: 0, limit: 0 },
+        })
+      }
       if (String(url).startsWith(TASK_ITEM_URL)) {
-        return responseOf({ task: { id: 't2', title: '复核会话跳转', body: '正文', statusGroup: 'review', revision: 1 } })
+        return responseOf({
+          task: homeTaskOf('t2', 'review'),
+          activity: [
+            { id: 'act-1', taskId: 't2', verb: 'create', field: '', from: '', to: '', at: '2026-11-14T09:00:00.000Z', revision: 1 },
+          ],
+        })
       }
       if (url === TASK_CREATE_URL) {
         return responseOf({ task: { id: 't9', title: '新待办', statusGroup: 'backlog', revision: 1 }, created: true })
@@ -1090,28 +1124,38 @@ console.log('11. 渲染主页（工作台单页：待办 + 运行中 + 全部项
     ok('「正在运行」整行可点：运行中徽标 / 目录名 / 项目名 / 相对时间 → 打开会话')
 
     const actionOf = (taskId) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-task'] === taskId)
+    const openOf = (taskId) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-open-task'] === taskId)
     assert.equal(textOf(flatten(actionOf('t1').children)), '转就绪')
-    assert.equal(textOf(flatten(actionOf('t2').children)), '查看')
     assert.equal(textOf(flatten(actionOf('t3').children)), '派单')
-    ok('待办分组行内动作：待办 → 转就绪 / 待复核 → 查看 / 就绪 → 派单')
+    assert.equal(actionOf('t2'), undefined, '待复核组不再有「查看」按钮（行点击取代，R-74）')
+    ok('待办行内快动作：待办 → 转就绪 / 就绪 → 派单；待复核不再有第二个入口')
 
-    actionOf('t2').props.onClick()
+    // R-74 / 提案 0070：点行标题区 → 单条详情弹层（复用看板抽屉组件 TaskDetail）。
+    openOf('t2').props.onClick()
     nodes = flatten(await settle(harness, renderFn))
-    const dialog = nodes.find((node) => node.props !== undefined && typeof node.props['data-vibe-wb-task-dialog'] === 'string')
-    assert.ok(dialog !== undefined, '「查看」应打开任务弹层')
-    assert.equal(dialog.props['data-vibe-wb-task-dialog'], 't2')
-    const titleInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-task-title'] !== undefined)
-    assert.equal(titleInput.props.value, '复核会话跳转')
-    ok('「查看」读单条任务 → 弹层显示标题 / 正文 / 状态')
+    const detailOverlay = nodes.find((node) => node.props !== undefined && node.props['data-vibe-overlay'] === 'task-detail')
+    assert.ok(detailOverlay !== undefined, '点待办行应打开 kind=task-detail 的弹层')
+    assert.equal(detailOverlay.props['data-vibe-overlay-size'], 'detail', '详情弹层走 detail 尺寸档')
+    const drawer = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-drawer'] === 't2')
+    assert.ok(drawer !== undefined, '弹层里复用的是看板详情组件（data-vibe-task-drawer）')
+    assert.equal(drawer.props.role, 'form', '弹层里不再嵌套第二层 dialog（角色降级为 form 地标）')
+    const titleInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'title')
+    assert.equal(titleInput.props.value, '复核会话跳转', '标题取单条任务')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'priority'), '弹层有优先级字段（主页旧编辑器没有）')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'labels'), '弹层有标签字段')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'project'), '弹层有项目字段')
+    assert.ok(textOf(nodes).includes('活动时间线'), '弹层有活动时间线')
+    ok('点待办行 → 弹层 kind=task-detail + size=detail → 复用 TaskDetail（优先级 / 标签 / 项目 / 活动时间线）')
 
     buttonByLabel(nodes, '关闭').props.onClick()
     nodes = flatten(await settle(harness, renderFn))
     assert.equal(
-      nodes.some((node) => node.props !== undefined && node.props['data-vibe-wb-task-dialog'] !== undefined),
+      nodes.some((node) => node.props !== undefined && node.props['data-vibe-overlay'] === 'task-detail'),
       false,
       '关掉弹层后不应残留',
     )
-    ok('任务弹层可关闭，主页保留')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workbench'] !== undefined), '主页保留在背后')
+    ok('任务详情弹层可关闭，主页保留')
 
     buttonByLabel(nodes, '＋ 新建任务').props.onClick()
     nodes = flatten(await settle(harness, renderFn))
@@ -1442,6 +1486,207 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
   assert.ok(internals.TASKS_STYLES.includes('.vibe-overlay-card--board .vibe-root[data-vibe-studio-tasks]'), '弹层宿主规则进样式块')
   ok('样式块：registerStyleBlock("tasks") 带回看板样式 + 弹层宿主规则 + 216px 列宽')
 
+  globalThis.fetch = originalFetch
+}
+
+console.log('11.6 主页待办 → 任务详情弹层（R-74 / 提案 0070：复用看板抽屉组件）')
+{
+  const originalFetch = globalThis.fetch
+  const TASK_LIST_URL = '/dsh-vibe-studio/tasks'
+  const TASK_ITEM = '/dsh-vibe-studio/tasks/item'
+  const TASK_UPDATE = '/dsh-vibe-studio/tasks/operations/update'
+  const TASK_MOVE = '/dsh-vibe-studio/tasks/operations/move'
+  const TASK_HANDOFF = '/dsh-vibe-studio/tasks/operations/handoff'
+  const TASK_DELETE = '/dsh-vibe-studio/tasks/operations/delete'
+  const TASK_RESTORE = '/dsh-vibe-studio/tasks/operations/restore'
+
+  const taskOf = (id, statusGroup, patch) => ({
+    id,
+    title: '任务' + id,
+    body: '正文' + id,
+    statusGroup,
+    priority: 'medium',
+    labels: ['ui'],
+    projectPath: '/tmp/vibe-projects/demo',
+    revision: 1,
+    deletedAt: null,
+    sessionIds: [],
+    createdAt: '2026-11-14T09:00:00.000Z',
+    updatedAt: '2026-11-14T09:00:00.000Z',
+    ...(patch ?? {}),
+  })
+  const todoOf = (taskId, title, statusGroup) => ({
+    id: 'task:' + taskId,
+    kind: 'task',
+    taskId,
+    title,
+    statusGroup,
+    revision: 1,
+    projectPath: '/tmp/vibe-projects/demo',
+    projectName: '演示插件',
+    updatedAt: '2026-11-14T09:00:00.000Z',
+  })
+  const workbenchPayload = () => ({
+    parent: '/tmp/vibe-projects',
+    projects: [{ path: '/tmp/vibe-projects/demo', displayName: '演示插件', dirName: 'demo', state: 'ready', template: 'dsh-plugin', recent: true }],
+    templates: [],
+    skills: [],
+    todos: {
+      backlog: [todoOf('t1', '补齐空态文案', 'backlog')],
+      review: [todoOf('t2', '复核会话跳转', 'review')],
+      ready: [todoOf('t3', '多根目录扫描', 'ready')],
+      in_progress: [],
+      done: [],
+      cancelled: [],
+    },
+    counts: { backlog: 1, review: 1, ready: 1, in_progress: 0, done: 0, cancelled: 0 },
+    sessions: [],
+    warnings: [],
+  })
+
+  // A) 行内快动作只做本组动作，不会顺带打开详情弹层。
+  {
+    const requests = []
+    let deletedAt = ''
+    let t2Title = '复核会话跳转'
+    const mount = () => {}
+    globalThis.fetch = async (url, init) => {
+      const target = String(url)
+      const body = init !== undefined && init !== null && typeof init.body === 'string' ? JSON.parse(init.body) : null
+      requests.push({ url: target, body })
+      if (target === TASK_LIST_URL) {
+        return responseOf({
+          tasks: [
+            taskOf('t1', 'backlog'),
+            taskOf('t2', 'review', { title: t2Title, deletedAt: deletedAt === '' ? null : deletedAt }),
+            taskOf('t3', 'ready'),
+          ],
+          updatedAt: '2026-11-14T10:00:00.000Z',
+          warning: '',
+          dispatch: { enabled: true, paused: false, running: 0, limit: 3 },
+        })
+      }
+      if (target.startsWith(TASK_ITEM + '?')) {
+        return responseOf({
+          task: taskOf(target.includes('t2') ? 't2' : 't1', 'review', {
+            title: t2Title,
+            deletedAt: deletedAt === '' ? null : deletedAt,
+          }),
+          activity: [
+            { id: 'act-1', taskId: 't2', verb: 'create', field: '', from: '', to: '', at: '2026-11-14T09:00:00.000Z', revision: 1 },
+          ],
+        })
+      }
+      if (target === TASK_UPDATE) {
+        if (body.patch !== undefined && typeof body.patch.title === 'string') t2Title = body.patch.title
+        return responseOf({ task: taskOf('t2', 'review', { title: t2Title, revision: 2, deletedAt: deletedAt === '' ? null : deletedAt }) })
+      }
+      if (target === TASK_MOVE) {
+        return responseOf({ task: taskOf(body.id, body.statusGroup, { revision: 2 }) })
+      }
+      if (target === TASK_HANDOFF) {
+        return responseOf({
+          task: taskOf('t2', 'in_progress', { title: t2Title, sessionIds: ['s9'], revision: 3 }),
+          session: { delivered: true, sessionId: 's9', code: '', message: '' },
+        })
+      }
+      if (target === TASK_DELETE) {
+        deletedAt = '2026-11-14T11:00:00.000Z'
+        return responseOf({ id: body.id, deletedAt, revision: 2 })
+      }
+      if (target === TASK_RESTORE) {
+        deletedAt = ''
+        return responseOf({ task: taskOf(body.id, 'review', { title: t2Title, revision: 3 }) })
+      }
+      throw new Error('未预期的请求：' + target)
+    }
+
+    workbenchFixture = workbenchPayload
+    const intervalMark = fakeIntervals.length
+    const { harness, view, renderFn } = harnessFor()
+    const opened = []
+    view.__internals.uiServices.openSession = (sessionId) => { opened.push(sessionId) }
+    const overlayOf = (nodes) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-overlay'] === 'task-detail')
+    const homeTaskOf = (nodes, taskId) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-task'] === taskId)
+    const openOf = (nodes, taskId) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-open-task'] === taskId)
+
+    let nodes = flatten(await settle(harness, renderFn))
+    homeTaskOf(nodes, 't1').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(overlayOf(nodes), undefined, '点行内快动作不应打开详情弹层')
+    assert.ok(requests.some((request) => request.url === TASK_MOVE && request.body.id === 't1' && request.body.statusGroup === 'ready'),
+      '快动作仍只发本组动作（转就绪 → move）')
+    ok('行内快动作与行点击互不干扰：点「转就绪」只发 move，弹层不打开')
+
+    // B) 点行 → 弹层 → 改标题 → 保存（只提交变化字段，保存后弹层不关）。
+    openOf(nodes, 't2').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(overlayOf(nodes) !== undefined, '点待办行应打开任务详情弹层')
+    const titleField = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'title')
+    assert.equal(titleField.props.value, '复核会话跳转', '标题来自单条任务')
+    titleField.props.onChange({ target: { value: '复核会话跳转 v2' } })
+    nodes = flatten(await settle(harness, renderFn))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-save'] !== undefined).props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    const updateCall = requests.find((request) => request.url === TASK_UPDATE)
+    assert.ok(updateCall !== undefined, '「保存修改」应发 update 请求')
+    assert.equal(updateCall.body.id, 't2')
+    assert.deepEqual(updateCall.body.patch, { title: '复核会话跳转 v2' }, '只提交变化字段')
+    assert.ok(overlayOf(nodes) !== undefined, '保存后弹层不关闭（留在弹层看时间线 / 会话）')
+    ok('弹层里改标题 → POST update（只提交 patch.title），保存后不关弹层')
+
+    // C) 状态下拉 → move。
+    const statusSelect = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'status')
+    statusSelect.props.onChange({ target: { value: 'ready' } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(requests.some((request) => request.url === TASK_MOVE && request.body.id === 't2' && request.body.statusGroup === 'ready'),
+      '状态下拉 → move')
+    ok('弹层里改状态 → POST move（statusGroup 变化才发）')
+
+    // D) 交给 DSH → handoff；成功后弹层里出现会话小节并可打开会话。
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-handoff'] === 't2').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(requests.some((request) => request.url === TASK_HANDOFF && request.body.id === 't2'), '「交给 DSH」→ handoff')
+    const openSessionBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open-session'] === 's9')
+    assert.ok(openSessionBtn !== undefined, '派单成功后弹层出现会话小节')
+    openSessionBtn.props.onClick()
+    assert.deepEqual(opened, ['s9'], '打开会话走组合根注入的 openSession')
+    ok('弹层「交给 DSH」→ POST handoff → 会话小节 + 打开会话（注入回调）')
+
+    // E) 弹层打开时主页 5s 轮询让路（与看板同一口径），关掉后恢复。
+    const beforeOpen = workbenchFetchCalls
+    runFakeIntervals(intervalMark)
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(workbenchFetchCalls, beforeOpen, '详情弹层打开时主页轮询跳过（同一任务库不双拉）')
+    ok('详情弹层打开期间主页 5s 轮询跳过')
+
+    // F) 删除 → 弹层就地切「已删除」→ 恢复；关闭后弹层消失、主页保留。
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-delete'] !== undefined).props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(requests.some((request) => request.url === TASK_DELETE && request.body.id === 't2'), '「删除」→ delete')
+    assert.ok(textOf(nodes).includes('任务详情（已删除）'), '软删后弹层就地切「已删除」，实际：' + textOf(nodes))
+    nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-restore'] !== undefined).props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(requests.some((request) => request.url === TASK_RESTORE), '「恢复」→ restore')
+    ok('弹层里删除 → POST delete 并切「已删除」；恢复 → POST restore')
+
+    buttonByLabel(nodes, '关闭').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(overlayOf(nodes), undefined, '关闭后详情弹层不残留')
+    const afterClose = workbenchFetchCalls
+    runFakeIntervals(intervalMark)
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(workbenchFetchCalls > afterClose, '关掉弹层后主页轮询恢复')
+    ok('关闭弹层：弹层消失、主页轮询恢复（关闭时顺手重拉一次主页）')
+
+    // G) 样式块：详情弹层尺寸档、待办行按钮、弹层内抽屉复位都随能力注册（漂移即红）。
+    assert.ok(internals.PROJECTS_STYLES.includes('.vibe-overlay-card--detail'), '详情弹层尺寸档进 projects 样式块')
+    assert.ok(internals.PROJECTS_STYLES.includes('.vibe-wb-row-main'), '待办行标题区按钮有样式规则')
+    assert.ok(internals.TASKS_STYLES.includes('.vibe-overlay-card--detail .vibe-task-drawer'), '弹层内抽屉复位规则进 tasks 样式块')
+    ok('样式块：--detail 尺寸档 / 待办行按钮 / 弹层内抽屉复位')
+  }
+
+  workbenchFixture = null
   globalThis.fetch = originalFetch
 }
 
