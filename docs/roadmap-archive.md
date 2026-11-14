@@ -75,6 +75,7 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-62 | 画布摆放跟随页面比例（竖状 A/B 态 · 横状维持现状 · 去浮窗按钮） | v0.47.0 · [0058](changes/0058-canvas-adaptive-layout.md) |
 | R-58 | 新建 dsh 插件项目的文档骨架与提交闸门 | v0.42.2 · [0054](changes/0054-dsh-template-docs-and-check.md) |
 | R-63 | 画布瞬时提示改浮层 toast（不占文档流） | v0.48.0 · [0059](changes/0059-canvas-toast.md) |
+| R-64 | 技能改由插件直接发放（不再复制进项目） | v0.49.0 · [0060](changes/0060-skills-via-provider.md) |
 
 > 编号连续、不删号：R-13 / R-14 / R-23 / R-24 / R-25 / R-32 仍未开工，不在这里，见
 > [roadmap.md](roadmap.md) §3。更早的逐版本叙事（用户原话、选路、偏差）在各提案正文与

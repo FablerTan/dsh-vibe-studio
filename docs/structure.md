@@ -35,14 +35,14 @@ dsh-vibe-studio/
 │   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover · agent-mcp（v0.26.0））+ model（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git · status · todos · modules · mcp（v0.26.0））
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker）+ model（task · task-brief · task-store · activity）
 │   │       └── sketches/ # 界面页面能力（v0.29.0 / R-37；v0.44.0 / R-59 起 HTML 真源）：index.js（3 条 canonical 路由 + SKETCH_ERROR_STATUS）+ controller（handlers · operations）+ model（sketch：页面 HTML 只读 + 旁注原子写 / 两个 digest / 上限 / 符号链接拒绝；host 只存不解释语义）
-│   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.18.0 起工作台 / 任务双面板；由 scripts/build-client.mjs 拼装）
+│   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.55.0 起只剩工作台一块面板，任务看板改弹层；由 scripts/build-client.mjs 拼装）
 │       ├── kernel/       # 插件身份常量（PANEL_KEY / ROUTE_BASE / 配置命名空间）· api（信封 / 请求 / 通用错误提示 + 能力自述提示表，v0.39.0）· pages（页面注册表）
 │       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（含 v0.26.0 mcp 归一化）· viewmodel（含 v0.26.0 use-project-mcp）· view（含 v0.26.0 mcp-section）· pages（四页注册进 kernel）
-│       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选 / 派单条）· pages（注册任务页）
+│       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants（含 `OVERLAY_TASKS`）· model · viewmodel（use-tasks：加载 / 轮询 / 写动作）· view（看板 / 卡片 / 列 / 列内新建 / 筛选 / 详情抽屉 / 样式块）；R-70 起不注册页面，R-71 起由工作台「任务管理」弹层承载
 │       │   └── sketches/ # 界面页面能力（v0.29.0；v0.44.0 起 HTML 真源；v0.45.0 起进宿主**右栏 tab**）：constants（座位身份 + 契约取值）· model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP）· viewmodel（use-ui-panel 页面会话：草稿 / 选中 / 保存 / 检查更新；use-ui-canvas：会话 cwd → 项目 + 上次页面记忆）· view（ui-canvas / ui-preview / ui-tree / ui-inspector / ui-palette / theme）· seats（两阶段注册右栏 tab 类型 + body + 会话头部入口）
-│       └── app.js        # 组合根：两块面板的座位注册（main / sidebar.panellist：工作台 / 任务）+ 面板外壳（PanelShell / StudioFrame）+ TasksPanel + 页面注册表渲染 + 右栏画布注册（`registerUiCanvas`，项目读面由组合根跨能力注入）+ 契约导出；`app-probe.js`（v0.39.0）= 探针导出面（测试面与装配分离）
+│       └── app.js        # 组合根：一块面板的座位注册（main / sidebar.panellist：工作台）+ 面板外壳（PanelShell / StudioFrame）+ 页面注册表渲染 + **弹层分派**（`OverlayDialog`，尺寸档 default / narrow / page / board；v0.55.0 起含任务看板）+ 右栏画布注册（`registerUiCanvas`，项目读面由组合根跨能力注入）+ 契约导出；`app-probe.js`（v0.39.0）= 探针导出面（测试面与装配分离）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定（新增文档必须在此登记）

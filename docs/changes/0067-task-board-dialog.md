@@ -1,5 +1,5 @@
 ---
-status: approved           # draft | approved | done | rejected
+status: done               # draft | approved | done | rejected
 created: 2026-11-14
 approved: 2026-11-14       # 用户确认路径 A + 入口①，§9 剩余四项按建议默认值全接受
 scope: src/client/capabilities/tasks, src/client/capabilities/projects, src/client/app.js, src/client/kernel, scripts/build-client.mjs, scripts/probe-client.mjs, docs/modules
@@ -184,4 +184,26 @@ issue: v0.54.0（R-70 / 提案 0066）把独立任务看板并进主页待办块
 
 ## 10. 实施记录
 
-（`approved` 后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**已按路径 A 落地（v0.55.0）**。
+
+- **恢复**：`git checkout 7046689^ -- src/client/capabilities/tasks/view src/client/capabilities/tasks/viewmodel`，
+  取回 8 个文件（共 1410 行）并登记进 `scripts/build-client.mjs` 的 `SOURCES`（constants → model → viewmodel →
+  view/theme → view 组件 → 看板面板）。
+- **适配**：`OverlayDialog` 的布尔 `wide` 改成尺寸档 `size`（缺省 / `narrow` / `page` / 新 `board`，五个既有弹层同步改 `size: 'page'`）；
+  `.vibe-overlay-card--board`（`min(1280px, 100%) × min(86vh, 100%)` + 纵向 flex + `overflow: hidden`）；
+  看板样式块加弹层宿主规则（`.vibe-root` 去页面内边距、`.vibe-page` 去 960 上限、抽屉贴卡片圆角），列宽 176 → 216px；
+  `app.js` 新增 `OVERLAY_TASKS` 分派与 `openTasks`，看板弹层打开时主页轮询暂停（`isHidden` 用 ref 读最新值）。
+- **入口**：`workbench-panel.js` 待办块头「任务管理」按钮（`data-vibe-wb-open-tasks`）；
+  接线在 `projects/pages.js` 显式传 `onOpenTasks`——这层漏传就是「按钮点了没反应」（该文件头注释里记的 v0.23.4 同款坑）。
+- **探针**：client 新增「11.5 任务管理弹层」一节 **13 项断言**（入口 → `kind=tasks` + `size=board` → 5 列 → 遮罩关闭；
+  看板直挂：派单条暂停 `dispatch` / 筛选 + 显示已取消 / 整卡拖拽 `move` / 列内新建 `create`（去空白 + `clientToken`）/
+  抽屉 + 活动时间线 / 交给 DSH + 打开会话 / 409 自动重拉；`groupByColumn` / `filterTasks` / `taskFormIssues` / `taskPatchOf`
+  纯函数；样式块含弹层宿主规则与 216px）。退役的看板用例按新容器口径回归，host 探针零改动（数据面没动）。
+- **台账**：新增 8 条 client 单元（`tasks-board-actions` / `-view` / `-column` / `-card` / `-composer` / `-filters` /
+  `-detail` / `-theme`），`tasks-board-state` 的 guard 从「看板 hook 已移除」改回「经 `use-tasks` 调用」；
+  projects / 组合根 / tasks 常量的既有单元 `updatedIn` 提到 0.55.0。
+- **偏差**：提案写的是三段提交（恢复文件 → 适配装配 → 探针台账文档），实际合并为 **恢复 + 适配一次提交**——
+  构建清单（`SOURCES`）与产物 `lib/client.js` 必须同一次落盘，否则中间提交过不了 `build-client --check`；
+  其余按计划：探针单独一次、台账 / 文档最后一次。
+- **遗留**：无功能遗留。实机验收（需重启该 profile 的 GUI）：待办块头「任务管理」→ 拖卡换列 → 筛选 → 抽屉看活动 →
+  交给 DSH → 暂停派单 → 遮罩关闭；窄屏下弹层自适应 + 看板横向滚动。

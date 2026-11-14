@@ -20,9 +20,8 @@
 
 ## 当前档位
 
-- 当前版本 **v0.54.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0067](0067-task-board-dialog.md)（`approved`，R-71 路径 A + 入口① + §9 四项按建议定稿；待你开口开工）、
-  [0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你确认 §9 与批准；批 1 三份页面稿已落盘）、
+- 当前版本 **v0.55.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你确认 §9 与批准；批 1 三份页面稿已落盘）、
   [0032](0032-forge-integration.md)（`draft`，等用户选路）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
@@ -100,7 +99,7 @@
 | [0064](0064-vibe-studio-ui-redraw.md) | 工作台 6 页自举重画：页面稿 → 画布标注 → 档位归位（`R-67`） | **draft**（等你选路） |
 | [0065](0065-canvas-notices-in-panel.md) | 画布状态提示移入面板（不再推动预览）+ 加载中不误报（`R-69`） | **done**（v0.53.0，路径 A） |
 | [0066](0066-workbench-aggregate-home.md) | 工作台合成单页：跨项目待办 + 运行中会话，子页收成弹层（`R-70`） | **done**（v0.54.0，路径 A） |
-| [0067](0067-task-board-dialog.md) | 任务管理以弹层回归：原五列看板复活，不占左栏座位（`R-71`） | **approved**（2026-11-14；路径 A + 入口①，待实现） |
+| [0067](0067-task-board-dialog.md) | 任务管理以弹层回归：原五列看板复活，不占左栏座位（`R-71`） | **done**（v0.55.0，路径 A） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

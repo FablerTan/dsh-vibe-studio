@@ -755,12 +755,12 @@
         "page-registry",
         "projects-client-views"
       ],
-      "guard": "页面 id 只由工作台面板使用，左栏是一个「工作台」入口；R-70 起创建 / 纳管 / 项目详情 / 功能图 / 设置不再注册成页面，改由组合根的弹层状态承载（常量复用为弹层 id）；组合根 pageProps 新增字段必须在这一层显式中转——漏传不报错、按钮点了没反应（v0.23.4 onModules 即此）；v0.39.0 起 constants.js 还自述项目能力的错误码用户提示（registerErrorHints(\"projects\", …)，R-54）",
+      "guard": "组合根的 pageProps 新增字段必须在这里显式传给对应组件（漏传 = 按钮点了没反应）；R-71 起多传 onOpenTasks（任务管理弹层）",
       "constraints": [
         "INV-2",
         "D16"
       ],
-      "updatedIn": "0.54.0",
+      "updatedIn": "0.55.0",
       "keywords": [
         "页面",
         "页面 id",
@@ -947,7 +947,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改项目相关界面的布局 / 文案 / 交互呈现（工作台主页与弹层里的工作表 / 状态块 / 待办块 / 功能图 / 设置 + MCP），或调本项目样式块时",
+      "whenToUse": "要改工作台主页渲染（待办块 / 运行中会话 / 全部项目）、项目详情 / 设置 / 功能图面板或弹层样式时",
       "entry": "src/client/capabilities/projects/view/workspace-panel.js",
       "owns": [
         "src/client/capabilities/projects/view/*.js"
@@ -956,13 +956,13 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "View 不取数、不发请求、不读写宿主服务；样式块只经 registerStyleBlock 注册，类名 vibe-*，不写死颜色；技能提示按 host 的 skillsState 展示，不自行推导（v0.54.0 起工作台主页由 workbench-panel 承担）",
+      "guard": "工作台待办块只发 onOpenTasks 回调，不自己渲染看板；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）",
       "constraints": [
         "INV-2",
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.54.0",
+      "updatedIn": "0.55.0",
       "keywords": [
         "界面",
         "页面",
@@ -992,7 +992,7 @@
       "dependsOn": [
         "client-api"
       ],
-      "guard": "状态组的合法性与判定在 host（INV-1）；client 只做未知值回落；v0.39.0 起 constants.js 还自述任务能力的错误码用户提示（registerErrorHints(\"tasks\", …)，R-54）；v0.54.0 / R-70 起任务没有独立面板与页面，常量只服务工作台主页的待办块",
+      "guard": "只放路径常量与呈现文案；R-71 起含 OVERLAY_TASKS（看板弹层 kind，不注册页面 / 座位）",
       "constraints": [
         "INV-1"
       ],
@@ -1003,7 +1003,7 @@
         "注册",
         "canonical"
       ],
-      "updatedIn": "0.54.0"
+      "updatedIn": "0.55.0"
     },
     {
       "id": "tasks-domain",
@@ -1048,7 +1048,7 @@
         "client-api",
         "tasks-domain"
       ],
-      "guard": "改任务一律带 revision；409 / STORE_STALE / 网络失败由调用方重拉并给提示；v0.54.0 / R-70 起看板 hook 已移除，动作由工作台主页经组合根注入调用",
+      "guard": "改任务一律带 revision；409 / STORE_STALE / 网络失败由调用方重拉并给提示；v0.55.0 / R-71 起看板以工作台弹层回归，动作经 use-tasks（tasks-board-actions）调用",
       "constraints": [
         "INV-2",
         "D27"
@@ -1062,7 +1062,171 @@
         "派单"
       ],
       "exports": [],
-      "updatedIn": "0.54.0"
+      "updatedIn": "0.55.0"
+    },
+    {
+      "id": "tasks-board-actions",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "viewmodel",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要改任务看板的加载 / 轮询 / 写动作编排（建卡·移动·软删·派单·暂停）时",
+      "entry": "src/client/capabilities/tasks/viewmodel/use-tasks.js",
+      "owns": [
+        "src/client/capabilities/tasks/viewmodel/use-tasks.js"
+      ],
+      "dependsOn": [
+        "tasks-board-state",
+        "tasks-domain"
+      ],
+      "guard": "只经 Model 发请求；409 / STORE_STALE / NETWORK 自动重拉并给提示；轮询间隔与页面可见性由调用方注入，卸载清理 interval",
+      "constraints": [
+        "INV-2",
+        "INV-5",
+        "D27"
+      ]
+    },
+    {
+      "id": "tasks-board-view",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要改看板页装配（页头 / 筛选 / 5 列 / 抽屉 / 派单条）或看板在弹层里的容器行为时",
+      "entry": "src/client/capabilities/tasks/view/task-board-panel.js",
+      "owns": [
+        "src/client/capabilities/tasks/view/task-board-panel.js"
+      ],
+      "dependsOn": [
+        "tasks-board-actions",
+        "tasks-board-column",
+        "tasks-board-filters",
+        "tasks-board-detail"
+      ],
+      "guard": "持有页面级局部状态（筛选 / 草稿 / 拖拽 / 抽屉）；不重算分组口径（Model 一处），写动作只调 ViewModel",
+      "constraints": [
+        "INV-1",
+        "D22",
+        "D27"
+      ]
+    },
+    {
+      "id": "tasks-board-column",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要改看板列（列头 / 计数 / + 新建 / 拖拽放置目标 / 列内滚动）时",
+      "entry": "src/client/capabilities/tasks/view/task-column.js",
+      "owns": [
+        "src/client/capabilities/tasks/view/task-column.js"
+      ],
+      "dependsOn": [
+        "tasks-board-card",
+        "tasks-board-composer"
+      ],
+      "guard": "纯展示：拖拽只报告 dragover / drop，换列由看板调 ViewModel；不写颜色值",
+      "constraints": [
+        "D22",
+        "D27"
+      ]
+    },
+    {
+      "id": "tasks-board-card",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要改任务卡（标题 / 优先级点 / 标签 / 项目短名 / 已派单标记 / 整卡拖拽）时",
+      "entry": "src/client/capabilities/tasks/view/task-card.js",
+      "owns": [
+        "src/client/capabilities/tasks/view/task-card.js"
+      ],
+      "dependsOn": [
+        "tasks-domain"
+      ],
+      "guard": "纯展示；优先级颜色走 CSS 变量与 data-priority，不写颜色值",
+      "constraints": [
+        "D22"
+      ]
+    },
+    {
+      "id": "tasks-board-composer",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要改列内新建草稿卡（回车保存 / 必填提示）时",
+      "entry": "src/client/capabilities/tasks/view/task-composer.js",
+      "owns": [
+        "src/client/capabilities/tasks/view/task-composer.js"
+      ],
+      "guard": "只提示必填，长度 / 枚举规则由 host 判定（INV-1）",
+      "constraints": [
+        "INV-1",
+        "D22"
+      ]
+    },
+    {
+      "id": "tasks-board-filters",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要改看板筛选栏（搜索 / 项目 / 优先级 / 显示已取消 / 刷新）时",
+      "entry": "src/client/capabilities/tasks/view/task-filters.js",
+      "owns": [
+        "src/client/capabilities/tasks/view/task-filters.js"
+      ],
+      "guard": "受控组件：筛选值由看板持有，过滤在 Model 里做（client 侧过滤，不额外发请求）",
+      "constraints": [
+        "D22"
+      ]
+    },
+    {
+      "id": "tasks-board-detail",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要改任务详情抽屉（字段 / 活动时间线 / 删除与恢复 / 交给 DSH / 会话小节）时",
+      "entry": "src/client/capabilities/tasks/view/task-detail.js",
+      "owns": [
+        "src/client/capabilities/tasks/view/task-detail.js"
+      ],
+      "dependsOn": [
+        "tasks-domain"
+      ],
+      "guard": "纯展示 + 受控字段：草稿由看板持有，本组件只报告新值；不发请求、不写颜色值",
+      "constraints": [
+        "INV-5",
+        "D22"
+      ]
+    },
+    {
+      "id": "tasks-board-theme",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要改看板样式块（列宽 / 卡片 / 抽屉 / 派单条 / 弹层宿主适配）时",
+      "entry": "src/client/capabilities/tasks/view/theme.js",
+      "owns": [
+        "src/client/capabilities/tasks/view/theme.js"
+      ],
+      "guard": "经 registerStyleBlock(\"tasks\") 进插件唯一样式标签；颜色 / 圆角消费宿主 --dsw-* / --dsh-* 令牌并带 fallback",
+      "constraints": [
+        "INV-4",
+        "D22"
+      ]
     },
     {
       "id": "host-composition-root",
@@ -1113,7 +1277,7 @@
         "client-capability-registry",
         "ui-components"
       ],
-      "guard": "双面板双注册；缺 slot / 缺服务静默降级；页面状态不进左栏座位；工作台「设置」入口只在看板页显示（v0.23.6，子页传 settings:false）；v0.25.0 起组合根注入 `onCreateTodo`（复用 tasks create 建 backlog 任务），能力之间仍零 import；v0.28.0 起还注入 `readTodo` / `saveTodo` / `moveTodo`（包 tasks 的 item / update / move，能力之间仍零 import）；v0.37.0 起含示意图面板的项目记忆（v0.39.0 / R-54 已下沉到 sketches 能力的 useSketchPanelSelection / useSketchPanelAutoOpen）；v0.39.0 起 __internals 探针导出块搬到 app-probe.js（测试面与装配分离）",
+      "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board；R-71 起看板弹层打开时主页轮询暂停（isHidden 走 ref）",
       "constraints": [
         "INV-3",
         "D29"
@@ -1127,7 +1291,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.48.0"
+      "updatedIn": "0.55.0"
     },
     {
       "id": "project-mcp",
