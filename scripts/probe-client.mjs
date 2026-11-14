@@ -1475,6 +1475,12 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
     assert.equal(internals.filterTasks(tasks, { projectPath: '/tmp/vibe-projects/demo' }).length, 5)
     assert.equal(internals.taskFormIssues({ title: '   ' }).length, 1)
     assert.equal(internals.taskFormIssues({ title: '   ' })[0].field, 'title')
+    // v0.58.1 回归：草稿入参可能只有待办投影的四字段（详情弹层首帧的种子任务），不能 join undefined。
+    assert.deepEqual(
+      internals.taskDraftOf({ id: 't_partial', title: '种子标题' }),
+      { title: '种子标题', body: '', statusGroup: 'backlog', priority: 'none', labels: '', projectPath: '' },
+      '缺 labels / body / projectPath 的任务也要能出草稿',
+    )
     const stable = internals.normalizeTask(taskOf('t_s', 'ready'))
     assert.equal(internals.taskPatchOf(internals.taskDraftOf(stable), stable), null, '无改动不发请求')
     ok('Model 纯函数回归：groupByColumn 5/6 列 / filterTasks 搜索·项目·优先级 / 表单必填 / 无改动 null')
@@ -1679,7 +1685,53 @@ console.log('11.6 主页待办 → 任务详情弹层（R-74 / 提案 0070：复
     assert.ok(workbenchFetchCalls > afterClose, '关掉弹层后主页轮询恢复')
     ok('关闭弹层：弹层消失、主页轮询恢复（关闭时顺手重拉一次主页）')
 
-    // G) 样式块：详情弹层尺寸档、待办行按钮、弹层内抽屉复位都随能力注册（漂移即红）。
+    // G) 慢网首帧：清单与详情都还没回来时，只能用待办投影的种子渲染——不能抛异常
+    //    （宿主 slot 错误边界会因此把整个工作台面板渲染成空 div；v0.58.1 的真实事故）。
+    {
+      globalThis.fetch = async (url) => {
+        const target = String(url)
+        if (target === TASK_LIST_URL) {
+          await new Promise((resolve) => setTimeout(resolve, 5))
+          return responseOf({
+            tasks: [taskOf('t1', 'backlog')],
+            updatedAt: '2026-11-14T10:00:00.000Z',
+            warning: '',
+            dispatch: { enabled: false, paused: false, running: 0, limit: 0 },
+          })
+        }
+        if (target.startsWith(TASK_ITEM + '?')) {
+          await new Promise((resolve) => setTimeout(resolve, 20))
+          return responseOf({ task: taskOf('t1', 'backlog', { title: '任务t1' }), activity: [] })
+        }
+        throw new Error('未预期的请求：' + target)
+      }
+      workbenchFixture = workbenchPayload
+      const slow = harnessFor()
+      let slowNodes = flatten(await settle(slow.harness, slow.renderFn))
+      slowNodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-open-task'] === 't1').props.onClick()
+      let midNodes = []
+      assert.doesNotThrow(() => {
+        slow.harness.render(slow.h(slow.view.__internals.StudioPanel))
+        slow.harness.runEffects()
+        slow.harness.render(slow.h(slow.view.__internals.StudioPanel))
+        slow.harness.runEffects()
+        midNodes = flatten(slow.harness.render(slow.h(slow.view.__internals.StudioPanel)))
+      }, '清单 / 详情都没回来时不能抛（否则宿主的 slot 错误边界会把整块面板变空白）')
+      assert.ok(
+        midNodes.some((node) => node.props !== undefined && node.props['data-vibe-task-drawer'] === 't1'),
+        '首帧就要用种子把详情画出来',
+      )
+      const midTitle = midNodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'title')
+      assert.equal(midTitle.props.value, '补齐空态文案', '标题先用待办投影里的值')
+      slowNodes = flatten(await settleAfter(slow.harness, slow.renderFn, 120))
+      // 草稿只初始化一次（不覆盖用户输入），所以标题仍是种子值；**优先级**只有完整任务才有，
+      // 用它证明详情确实回来了（种子默认 none → 任务 medium）。
+      const loadedPriority = slowNodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'priority')
+      assert.equal(loadedPriority.props.value, 'medium', '详情回来后字段换来完整任务的值')
+      ok('慢网首帧：只用种子渲染详情不抛异常，详情回来再替换（v0.58.1 回归）')
+    }
+
+    // H) 样式块：详情弹层尺寸档、待办行按钮、弹层内抽屉复位都随能力注册（漂移即红）。
     assert.ok(internals.PROJECTS_STYLES.includes('.vibe-overlay-card--detail'), '详情弹层尺寸档进 projects 样式块')
     assert.ok(internals.PROJECTS_STYLES.includes('.vibe-wb-row-main'), '待办行标题区按钮有样式规则')
     assert.ok(internals.TASKS_STYLES.includes('.vibe-overlay-card--detail .vibe-task-drawer'), '弹层内抽屉复位规则进 tasks 样式块')

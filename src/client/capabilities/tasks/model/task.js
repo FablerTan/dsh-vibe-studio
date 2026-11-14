@@ -247,13 +247,17 @@ function emptyTaskDraft(statusGroup) {
 
 /** 任务 → 编辑草稿（标签用逗号串给输入框）。 */
 function taskDraftOf(task) {
+  // v0.58.1 回归修复：入参不一定来自 normalizeTask——详情弹层在「清单还没回来」的首帧
+  // 只有待办投影给的四字段种子（无 labels），`task.labels.join` 会抛异常，而宿主会把
+  // 整个面板渲染成空 div（slot 错误边界）。草稿一律按防御式取值。
+  const record = asRecord(task) ?? {}
   return {
-    title: asString(task.title),
-    body: asString(task.body),
-    statusGroup: taskStatusGroupOf(task.statusGroup),
-    priority: taskPriorityOf(task.priority),
-    labels: task.labels.join(', '),
-    projectPath: task.projectPath === null ? '' : asString(task.projectPath),
+    title: asString(record.title),
+    body: asString(record.body),
+    statusGroup: taskStatusGroupOf(record.statusGroup),
+    priority: taskPriorityOf(record.priority),
+    labels: taskStringListOf(record.labels).join(', '),
+    projectPath: record.projectPath === null || record.projectPath === undefined ? '' : asString(record.projectPath),
   }
 }
 

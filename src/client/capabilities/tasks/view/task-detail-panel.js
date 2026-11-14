@@ -19,6 +19,10 @@ function TaskDetailPanel(props) {
   const source = useTasks({ pollIntervalMs: props.pollIntervalMs, isHidden: tasksPageHidden })
   const [draft, setDraft] = useState(emptyTaskDraft('backlog'))
   const [loadedId, setLoadedId] = useState('')
+  // 已用「完整任务」初始化过草稿的 id：种子只是首帧占位，详情回来后要换掉（否则标签 / 优先级一直是空的）。
+  const [fullSynced, setFullSynced] = useState('')
+  // 用户动过字段吗？动过就不再回填（不能拿网络回来的值覆盖正在输入的草稿）。
+  const dirtyRef = useRef(false)
   const closeRef = useRef(null)
 
   // 从主页行带过来的种子（待办投影只有 id / revision / 状态组 / 标题）：先渲染，再读单条补齐。
@@ -26,11 +30,18 @@ function TaskDetailPanel(props) {
   const seedStatus = asString(props.statusGroup) === '' ? 'backlog' : asString(props.statusGroup)
   const seedTitle = asString(props.title)
   const openTaskOf = source.openTask
+  // 种子**先归一化**再交给 useTasks：`openTask` 会把它原样塞进 `detail.task` 当首帧数据，
+  // 而待办投影只有 id / revision / 状态组 / 标题——未归一化的对象缺 labels 等字段，
+  // 后面 `taskDraftOf` / 详情渲染就会炸（v0.58.1 的真实事故：宿主错误边界把整页变成空白）。
+  // 注意：种子是**每次现做**的对象，不能进依赖数组（否则每帧新身份 → effect 反复触发 → 无限重渲染）。
+  const seedTaskOf = () => normalizeTask({ id: taskId, title: seedTitle, statusGroup: seedStatus, revision: seedRevision })
 
   useEffect(() => {
     if (taskId === '') return
-    openTaskOf({ id: taskId, revision: seedRevision, statusGroup: seedStatus, title: seedTitle })
-  }, [taskId, seedRevision, seedStatus, seedTitle, openTaskOf])
+    const seed = seedTaskOf()
+    if (seed === null) return
+    openTaskOf(seed)
+  }, [taskId, seedTitle, seedStatus, seedRevision, openTaskOf])
 
   // 无障碍：打开后焦点落到「关闭」（与看板抽屉同口径；拿不到真实 DOM 时静默跳过，探针不炸）。
   useEffect(() => {
@@ -45,19 +56,37 @@ function TaskDetailPanel(props) {
   const loaded = found !== undefined
     ? found
     : (detail === null || detail === undefined ? null : detail.task)
+  const seedTask = seedTaskOf()
   const viewTask = loaded === null || loaded === undefined
-    ? normalizeTask({ id: taskId, title: seedTitle, statusGroup: seedStatus, revision: seedRevision })
+    ? (seedTask === null ? { id: taskId } : seedTask)
     : loaded
+  const detailLoading = detail === null || detail === undefined ? false : detail.loading === true
   const taskReady = loaded !== null && loaded !== undefined && detailId === taskId
 
-  // 草稿初始化：每条任务只同步一次（保存 / 删除 / 恢复 / 派单之后由动作返回值再同步）。
+  // 草稿同步分两步（v0.58.1）：
+  //  ① 首帧先用手上这条（可能只是待办投影的四字段种子）把标题画出来；
+  //  ② 详情回来（loading=false）且用户还没动过字段时，换成完整任务的值——
+  //     否则慢网下打开一条任务会看到空的标签 / 优先级（种子没有这些字段）。
+  // 保存 / 删除 / 恢复 / 派单之后由各自动作的返回值再同步。
   useEffect(() => {
-    if (!taskReady || loadedId === taskId) return
-    setDraft(taskDraftOf(viewTask))
-    setLoadedId(taskId)
-  }, [taskReady, loadedId, taskId, viewTask])
+    if (loaded === null || loaded === undefined || detailId !== taskId) return
+    if (loadedId !== taskId) {
+      setDraft(taskDraftOf(loaded))
+      setLoadedId(taskId)
+      return
+    }
+    if (fullSynced === taskId) return
+    if (detailLoading === true) return
+    if (dirtyRef.current === true) {
+      setFullSynced(taskId)
+      return
+    }
+    setDraft(taskDraftOf(loaded))
+    setFullSynced(taskId)
+  }, [loaded, detailId, taskId, loadedId, fullSynced, detailLoading])
 
   const changeDraft = (field, value) => {
+    dirtyRef.current = true
     setDraft((current) => ({ ...current, [field]: value }))
   }
   const save = async () => {
