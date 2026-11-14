@@ -79,6 +79,10 @@ issue: UI/UX 右栏 tab 顶栏有两个下拉（项目 / 页面），把「打�
 
 ## 5. 主页与顶栏设计
 
+页面稿（ui-html/v1，已在画布可看可标注，改这里再改代码）：
+[`vibe-studio-uiux-home.html`](../../.vibe-studio/sketch/vibe-studio-uiux-home.html)（主页 · 含卡片与就地二次确认）·
+[`vibe-studio-uiux-home--empty.html`](../../.vibe-studio/sketch/vibe-studio-uiux-home--empty.html)（空态）。
+
 主页（`data-vibe-ui-view="home"`，取代原 `list`）：
 
 ```

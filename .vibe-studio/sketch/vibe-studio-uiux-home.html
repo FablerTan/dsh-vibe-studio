@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>UI/UX 项目主页 · 设计稿（右栏）</title>
+  <style>
+    :root {
+      --surface-canvas: #101113;
+      --surface-raised: #1b1c1f;
+      --surface-sunken: #24262a;
+      --border-subtle: #ffffff1a;
+      --border-strong: #ffffff2e;
+      --label-primary: #f1f2f4;
+      --label-secondary: #9aa1ad;
+      --accent: #4c8dff;
+      --on-accent: #08111f;
+      --danger: #e5695f;
+      --danger-surface: #3a1d1b;
+      --warn: #d9a441;
+      --focus-ring: #7fb0ff;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 24px;
+      --space-6: 32px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --duration-fast: 160ms;
+      --duration-base: 200ms;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: var(--space-5);
+      background: #0b0c0e;
+      color: var(--label-primary);
+      font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+    .stage { width: 100%; max-width: 404px; }
+    /* 页外说明：不属于工具本身，只交代这份稿子在画什么 */
+    .caption {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin: 0 2px var(--space-3);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .caption strong { color: var(--label-primary); font-size: 13px; font-weight: 500; }
+    .caption code { color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    /* ============ 右栏本体（窄栏 ≈404px） ============ */
+    .rail {
+      display: flex;
+      flex-direction: column;
+      height: 640px;
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--surface-canvas);
+    }
+
+    /* 项目头：项目名 + 计数 + 两个动作 */
+    .home-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-3);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .home-project { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .home-project-name {
+      font-size: 15px;
+      line-height: 22px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .home-project-meta {
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .home-head-actions { display: flex; align-items: center; gap: var(--space-1); flex: 0 0 auto; }
+
+    /* 按钮：五态齐 + 焦点环 */
+    .btn {
+      min-height: 28px;
+      padding: 0 10px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      color: var(--label-primary);
+      font: inherit;
+      line-height: 16px;
+      cursor: pointer;
+      transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    .btn:hover { background: var(--surface-sunken); border-color: var(--border-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn--primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 500; }
+    .btn--primary:hover { background: #6ba1ff; border-color: transparent; }
+    .btn--ghost { background: transparent; border-color: transparent; color: var(--label-secondary); }
+    .btn--ghost:hover { background: var(--surface-sunken); color: var(--label-primary); border-color: transparent; }
+    .btn--danger { background: var(--danger); border-color: transparent; color: #1a0a09; font-weight: 500; }
+    .btn--danger:hover { background: #f0837a; border-color: transparent; }
+
+    /* 全部页面：单列卡片（右栏窄，不铺网格） */
+    .cards {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      margin: 0;
+      padding: var(--space-3);
+      list-style: none;
+      overflow-y: auto;
+    }
+    .card {
+      display: flex;
+      align-items: stretch;
+      min-height: 44px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      overflow: hidden;
+      transition: border-color var(--duration-fast) ease;
+    }
+    .card:hover { border-color: var(--border-strong); }
+    .card-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: var(--space-3);
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background var(--duration-fast) ease;
+    }
+    .card-main:hover { background: var(--surface-sunken); }
+    .card-main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+    .card-title {
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-file {
+      color: var(--label-secondary);
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      line-height: 16px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .card-meta .is-open { color: var(--warn); }
+    .card-del {
+      flex: 0 0 auto;
+      min-width: 32px;
+      padding: 0 10px;
+      border: 0;
+      border-left: 1px solid var(--border-subtle);
+      background: transparent;
+      color: var(--label-secondary);
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    .card-del:hover { background: var(--danger-surface); color: #f7a8a1; }
+    .card-del:active { transform: translateY(1px); }
+    .card-del:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+    /* 结构问题：徽标 + 左边框（不靠颜色单打，文字写明） */
+    .card--invalid { border-color: #7a5a1d; }
+    .badge {
+      align-self: flex-start;
+      padding: 0 6px;
+      border: 1px solid #7a5a1d;
+      border-radius: 999px;
+      color: var(--warn);
+      font-size: 11px;
+      line-height: 16px;
+    }
+
+    /* 二次确认：就地展开，不弹层（弹层会遮住「刚点的是哪张卡」） */
+    .card--confirm { flex-direction: column; border-color: var(--danger); background: var(--danger-surface); }
+    .card--confirm .card-main { cursor: default; padding-bottom: var(--space-1); }
+    .card--confirm .card-main:hover { background: none; }
+    .confirm {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-2);
+      padding: 0 var(--space-3) var(--space-3);
+    }
+    .confirm-text { flex: 1 1 auto; color: #f7a8a1; font-size: 11px; line-height: 16px; }
+
+    /* 页脚说明：删除的后果一句话（只在主页常驻，不进 toast） */
+    .home-foot {
+      margin: 0;
+      padding: var(--space-3);
+      border-top: 1px solid var(--border-subtle);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .home-foot code { font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <p class="caption">
+      <strong>UI/UX · 项目主页</strong>
+      <code>右栏 tab ≈404px</code>
+    </p>
+
+    <main class="rail" data-vs-id="page" data-vs-hint="UI/UX tab 打开后的落点：项目头 + 当前项目全部前端设计页面">
+      <header class="home-head" data-vs-id="home-head">
+        <div class="home-project" data-vs-id="home-project">
+          <span class="home-project-name" data-vs-id="project-name">vibe-studio</span>
+          <span class="home-project-meta" data-vs-id="project-meta">6 个页面 · 3 条待处理 · .vibe-studio/sketch</span>
+        </div>
+        <div class="home-head-actions" data-vs-id="home-actions">
+          <button class="btn btn--ghost" type="button" data-vs-id="btn-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
+          <button class="btn btn--primary" type="button" data-vs-id="btn-new-page" title="复制「让 AI 新建一页」的指令">新建页面</button>
+        </div>
+      </header>
+
+      <ul class="cards" data-vs-id="page-list">
+        <li class="card" data-vs-id="card-workbench">
+          <button class="card-main" type="button" data-vs-id="card-workbench-open">
+            <span class="card-title" data-vs-id="card-workbench-title">Vibe Studio 工作台</span>
+            <span class="card-file">vibe-studio-workbench.html</span>
+            <span class="card-meta">
+              <span class="is-open">2 条待处理</span>
+              <span>11-15 14:02</span>
+            </span>
+          </button>
+          <button class="card-del" type="button" data-vs-id="card-workbench-delete" aria-label="删除页面 vibe-studio-workbench">删除</button>
+        </li>
+
+        <li class="card" data-vs-id="card-project">
+          <button class="card-main" type="button" data-vs-id="card-project-open">
+            <span class="card-title" data-vs-id="card-project-title">项目详情</span>
+            <span class="card-file">vibe-studio-workbench--project.html</span>
+            <span class="card-meta">
+              <span>1 条待处理</span>
+              <span>11-14 20:31</span>
+            </span>
+          </button>
+          <button class="card-del" type="button" data-vs-id="card-project-delete" aria-label="删除页面 vibe-studio-workbench--project">删除</button>
+        </li>
+
+        <li class="card card--confirm" data-vs-id="card-confirm">
+          <div class="card-main" data-vs-id="card-confirm-main">
+            <span class="card-title" data-vs-id="card-confirm-title">任务看板</span>
+            <span class="card-file">vibe-studio-workbench--todos.html</span>
+          </div>
+          <div class="confirm" data-vs-id="card-confirm-actions">
+            <span class="confirm-text" data-vs-id="card-confirm-text">连同旁注一起删掉？</span>
+            <button class="btn btn--ghost" type="button" data-vs-id="btn-cancel-delete">取消</button>
+            <button class="btn btn--danger" type="button" data-vs-id="btn-confirm-delete">删除</button>
+          </div>
+        </li>
+
+        <li class="card card--invalid" data-vs-id="card-invalid">
+          <button class="card-main" type="button" data-vs-id="card-invalid-open">
+            <span class="card-title" data-vs-id="card-invalid-title">右栏画布 · 窄态</span>
+            <span class="card-file">rightbar-ui.html</span>
+            <span class="badge" data-vs-id="card-invalid-badge">结构问题</span>
+            <span class="card-meta">
+              <span>0 条待处理</span>
+              <span>11-13 09:18</span>
+            </span>
+          </button>
+          <button class="card-del" type="button" data-vs-id="card-invalid-delete" aria-label="删除页面 rightbar-ui">删除</button>
+        </li>
+
+        <li class="card" data-vs-id="card-focus">
+          <button class="card-main" type="button" data-vs-id="card-focus-open">
+            <span class="card-title" data-vs-id="card-focus-title">画布聚焦</span>
+            <span class="card-file">canvas-focus.html</span>
+            <span class="card-meta">
+              <span>0 条待处理</span>
+              <span>11-12 16:45</span>
+            </span>
+          </button>
+          <button class="card-del" type="button" data-vs-id="card-focus-delete" aria-label="删除页面 canvas-focus">删除</button>
+        </li>
+      </ul>
+
+      <p class="home-foot" data-vs-id="home-foot">
+        删除会一并删掉同名旁注（<code>.annotations.json</code>）；页面真源在项目 git 里，可回滚。
+      </p>
+    </main>
+  </div>
+</body>
+</html>

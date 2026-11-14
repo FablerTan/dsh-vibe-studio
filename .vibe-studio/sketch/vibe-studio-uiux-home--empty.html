@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>UI/UX 项目主页 · 空态（右栏）</title>
+  <style>
+    :root {
+      --surface-canvas: #101113;
+      --surface-raised: #1b1c1f;
+      --surface-sunken: #24262a;
+      --border-subtle: #ffffff1a;
+      --border-strong: #ffffff2e;
+      --label-primary: #f1f2f4;
+      --label-secondary: #9aa1ad;
+      --accent: #4c8dff;
+      --on-accent: #08111f;
+      --focus-ring: #7fb0ff;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 24px;
+      --space-6: 32px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --duration-fast: 160ms;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: var(--space-5);
+      background: #0b0c0e;
+      color: var(--label-primary);
+      font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+    .stage { width: 100%; max-width: 404px; }
+    .caption {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin: 0 2px var(--space-3);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .caption strong { color: var(--label-primary); font-size: 13px; font-weight: 500; }
+    .caption code { color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    .rail {
+      display: flex;
+      flex-direction: column;
+      height: 640px;
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--surface-canvas);
+    }
+    .home-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-3);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .home-project { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .home-project-name { font-size: 15px; line-height: 22px; font-weight: 600; }
+    .home-project-meta {
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .home-head-actions { display: flex; align-items: center; gap: var(--space-1); flex: 0 0 auto; }
+
+    .btn {
+      min-height: 28px;
+      padding: 0 10px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      color: var(--label-primary);
+      font: inherit;
+      line-height: 16px;
+      cursor: pointer;
+      transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease;
+    }
+    .btn:hover { background: var(--surface-sunken); border-color: var(--border-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn--primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 500; }
+    .btn--primary:hover { background: #6ba1ff; border-color: transparent; }
+    .btn--ghost { background: transparent; border-color: transparent; color: var(--label-secondary); }
+    .btn--ghost:hover { background: var(--surface-sunken); color: var(--label-primary); border-color: transparent; }
+
+    /* 空态：一句话 + 路径 + 一个主操作（不堆插画） */
+    .empty {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: var(--space-2);
+      padding: var(--space-5) var(--space-4);
+      text-align: left;
+    }
+    .empty-title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
+    .empty-text { margin: 0; color: var(--label-secondary); font-size: 13px; line-height: 20px; }
+    .empty-path {
+      margin: 0;
+      color: var(--label-secondary);
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      line-height: 16px;
+      word-break: break-all;
+    }
+    .empty-actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+
+    .home-foot {
+      margin: 0;
+      padding: var(--space-3);
+      border-top: 1px solid var(--border-subtle);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .home-foot code { font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <p class="caption">
+      <strong>UI/UX · 项目主页（空）</strong>
+      <code>右栏 tab ≈404px</code>
+    </p>
+
+    <main class="rail" data-vs-id="page" data-vs-hint="项目还没有页面时的主页：一句说明 + 路径 + 复制新建指令">
+      <header class="home-head" data-vs-id="home-head">
+        <div class="home-project" data-vs-id="home-project">
+          <span class="home-project-name" data-vs-id="project-name">vibe-studio</span>
+          <span class="home-project-meta" data-vs-id="project-meta">.vibe-studio/sketch</span>
+        </div>
+        <div class="home-head-actions" data-vs-id="home-actions">
+          <button class="btn btn--ghost" type="button" data-vs-id="btn-refresh" title="重读页面清单">刷新</button>
+        </div>
+      </header>
+
+      <div class="empty" data-vs-id="empty-state">
+        <h2 class="empty-title" data-vs-id="empty-title">这个项目还没有前端页面</h2>
+        <p class="empty-text" data-vs-id="empty-text">页面由 AI 直接写成单文件 HTML（ui-html/v1）；写好回这里刷新就能打开、标注。</p>
+        <p class="empty-path" data-vs-id="empty-path">/home/…/dsh-vibe-studio/.vibe-studio/sketch/&lt;kebab&gt;.html</p>
+        <div class="empty-actions" data-vs-id="empty-actions">
+          <button class="btn btn--primary" type="button" data-vs-id="btn-copy-instruction">复制「让 AI 新建一页」的指令</button>
+          <button class="btn btn--ghost" type="button" data-vs-id="btn-new-page-ghost" title="重读页面清单">刷新</button>
+        </div>
+      </div>
+
+      <p class="home-foot" data-vs-id="home-foot">
+        会话目录就是项目：换一个会话就换一个项目，不需要在这里选。<code>data-vs-id</code> 是标注锚点。
+      </p>
+    </main>
+  </div>
+</body>
+</html>
