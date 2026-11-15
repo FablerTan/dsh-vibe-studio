@@ -6201,12 +6201,113 @@ console.log('29. 字号基线：稿子 vibe-studio-workbench 的四档字号（�
   const fieldHint = ruleOf(internals.BASE_STYLES, '.vibe-field-hint')
   assert.ok(fieldHint.includes('font-size: 11px'), '空态 / 提示文案回 caption 档 11px，实际：' + fieldHint.trim())
   // 稿子设计宽度 1280 只放宽工作台这一页，其他 .vibe-page（设置 / 任务 / 创建）仍是 960。
-  assert.ok(internals.PROJECTS_STYLES.includes('.vibe-page.vibe-wb { max-width: 1280px; }'), '工作台页宽 1280px（其他页不动）')
+  const wbPage = ruleOf(internals.PROJECTS_STYLES, '.vibe-page.vibe-wb')
+  assert.ok(wbPage.includes('max-width: 1280px'), '工作台页宽 1280px（其他页不动），实际：' + wbPage.trim())
   assert.ok(internals.BASE_STYLES.includes('font-size: 13px'), '正文档 13px 仍在（根块 / 按钮）')
   const wbRow = ruleOf(internals.PROJECTS_STYLES, '.vibe-wb-row')
   assert.ok(wbRow.includes('font-size: 13px'), '待办 / 项目行钉住 13px（行标题靠继承，a-4），实际：' + wbRow.trim())
   assert.ok(wbRow.includes('line-height: 20px'), '待办 / 项目行行高 20px，实际：' + wbRow.trim())
   ok('字号基线：meta 11/16 · 小节标题 15 · 提示 11/16 · 工作台页宽 1280')
+}
+
+console.log('30. 工作台待办行单行显示（v0.62.1：待办列 440 / 不折行 / 标题与项目名省略 / 窄面板堆叠）')
+{
+  // 用户反馈「每一个待办都只显示一行，不要第二行」：400px 待办列里 .vibe-wb-row 与
+  // .vibe-wb-row-main 两层 flex-wrap 各折一行，同一个列表里能同时看到
+  // 「标题+项目名 / 按钮」和「标题 / 项目名+按钮」两种折法。下面锁修法的四条 CSS 事实。
+  const ruleOf = (css, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const match = String(css).match(new RegExp(escaped + ' \\{([^}]*)\\}'))
+    return match === null ? '' : match[1]
+  }
+  const styles = internals.PROJECTS_STYLES
+  const todoRow = ruleOf(styles, '.vibe-wb-row--todo')
+  assert.ok(todoRow.includes('flex-wrap: nowrap'), '待办行不折行，实际：' + todoRow.trim())
+  const rowMain = ruleOf(styles, '.vibe-wb-row-main')
+  assert.ok(rowMain.includes('flex-wrap: nowrap'), '标题区（标题 + 项目名）不折行，实际：' + rowMain.trim())
+  const todoAction = ruleOf(styles, '.vibe-wb-row--todo > .vibe-btn')
+  assert.ok(todoAction.includes('flex: 0 0 auto'), '快动作按钮不收缩（空间不够让文字去省略），实际：' + todoAction.trim())
+  const rowProject = ruleOf(styles, '.vibe-wb-row-project')
+  assert.ok(rowProject.includes('text-overflow: ellipsis'), '项目名过长省略，实际：' + rowProject.trim())
+  assert.ok(rowProject.includes('min-width: 0'), '项目名可被压缩（min-width: 0），实际：' + rowProject.trim())
+  ok('待办行：行与标题区两层都不折行 + 按钮不收缩 + 项目名可收缩省略')
+
+  const main = ruleOf(styles, '.vibe-wb-main')
+  assert.ok(main.includes('440px'), '待办列 400 → 440（用户「稍微加宽」），实际：' + main.trim())
+  const wbPageRule = ruleOf(styles, '.vibe-page.vibe-wb')
+  assert.ok(wbPageRule.includes('container-type: inline-size'), '工作台页是尺寸容器（否则窄面板触发不了堆叠），实际：' + wbPageRule.trim())
+  const stacked = String(styles).match(/@container \(max-width: 900px\) \{([\s\S]*?)\n\s*\}/)
+  assert.ok(stacked !== null, '面板断点用 @container（@media 量的是窗口，面板变窄不会触发）')
+  assert.ok(stacked[1].includes('grid-template-areas: "todos" "rail"'), '窄面板堆叠：待办在上、会话 / 项目在下，实际：' + String(stacked[1]).trim())
+  ok('待办列 440 + 面板窄于 900 自动堆叠（按页面自身宽度，不按窗口）')
+
+  // 提示条是 position: fixed；尺寸容器带 contain: layout，会把 fixed 改成相对页卡定位。
+  // 所以它必须住在页容器外——这里先点一次快动作让提示出现，再锁「在页容器外 + 没被删掉」。
+  const { harness, view, h } = harnessFor()
+  const wbProps = {
+    workbench: {
+      state: {
+        data: {
+          parent: '/tmp/vibe-projects',
+          projects: [],
+          warnings: [],
+          todos: {
+            backlog: [{ taskId: 't1', title: '补齐空态文案', revision: 1, statusGroup: 'backlog', projectName: '演示插件' }],
+            review: [],
+            ready: [],
+            in_progress: [],
+            done: [],
+            cancelled: [],
+          },
+          counts: { backlog: 1, review: 0, ready: 0, in_progress: 0, done: 0, cancelled: 0 },
+          hidden: { backlog: 0, review: 0, ready: 0 },
+          sessions: [],
+          sessionsHidden: 0,
+          sessionsError: '',
+          todosError: '',
+        },
+        phase: 'ready',
+        error: null,
+      },
+      reload: async () => {},
+    },
+    notice: '',
+    onNew() {},
+    onOpenProject() {},
+    onOpenSession() {},
+    onOpenTasks() {},
+    onNewTask() {},
+    onOpenTaskDetail() {},
+    onMoveTodo: async () => {},
+    onHandoffTodo: async () => {},
+  }
+  const renderFn = () => harness.render(h(view.__internals.WorkbenchPanel, wbProps))
+  const findNode = (node, hit) => {
+    if (node === null || node === undefined) return null
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const found = findNode(item, hit)
+        if (found !== null) return found
+      }
+      return null
+    }
+    if (typeof node !== 'object') return null
+    if (hit(node)) return node
+    return findNode(node.children, hit)
+  }
+  const initial = flatten(await settle(harness, renderFn))
+  const moveButton = initial.find((node) => node.props !== undefined && node.props['data-vibe-wb-todo-action'] === 'backlog')
+  assert.ok(moveButton !== undefined, '待办行仍有快动作按钮')
+  await moveButton.props.onClick()
+  const afterAction = flatten(await settle(harness, renderFn))
+  const pages = afterAction.find((node) => typeof node.props?.className === 'string' &&
+    node.props.className.split(' ').includes('vibe-page') && node.props.className.split(' ').includes('vibe-wb'))
+  assert.ok(pages !== undefined, '工作台页容器（.vibe-page.vibe-wb）仍存在')
+  const toast = afterAction.find((node) => node.props?.['data-vibe-wb-notice'] !== undefined)
+  assert.ok(toast !== undefined, '快动作后有瞬时提示')
+  const toastInsidePage = findNode(pages.children, (node) => node.props?.['data-vibe-wb-notice'] !== undefined)
+  assert.equal(toastInsidePage, null, '提示条不在尺寸容器里（contain: layout 会让 fixed 落到底部而不是视口底部）')
+  ok('瞬时提示挪到页容器外：fixed 定位不被 contain: layout 改变')
 }
 
 console.log('')

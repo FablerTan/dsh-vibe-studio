@@ -81,10 +81,12 @@
     .meta { margin: var(--space-4) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
     code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
 
-    /* 两栏：左栏放正在运行 + 全部项目，右栏固定 400 放待办（a-2）。
-       窄屏（<1024）折成单列，待办在前、其余在后。 */
+    /* 两栏：左栏放正在运行 + 全部项目，右栏固定 440 放待办（a-2）。
+       窄屏（<1024）折成单列，待办在前、其余在后。
+       v0.62.1 实机差异：待办列 400 → 440，且实机按**面板自身宽度**（@container ≤ 900px）
+       堆叠——本稿只画 1280 宽的两栏态，堆叠态不画。 */
     .main {
-      display: grid; grid-template-columns: minmax(0, 1fr) 400px;
+      display: grid; grid-template-columns: minmax(0, 1fr) 440px;
       grid-template-areas: "rail todos"; gap: var(--space-5);
       align-items: start; margin-top: var(--space-4);
     }
@@ -114,8 +116,14 @@
     }
     .rows > li + li { border-top: 1px solid var(--border-subtle); }
     .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+    /* v0.62.1：待办 / 待复核 / 就绪行钉死一行——标题（过长省略）/ 项目名 / 快动作按钮并排。
+       会话行与项目行（button.row，靠 .row-path 独占一行）不在此列，仍然允许折行。 */
+    li.row { flex-wrap: nowrap; }
     .row-title { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .row-project { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
+    .row-project {
+      flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+      color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap;
+    }
     .row-time { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
     .row-path { flex: 1 1 100%; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
     .row-actions { margin-left: auto; display: flex; gap: var(--space-1); }

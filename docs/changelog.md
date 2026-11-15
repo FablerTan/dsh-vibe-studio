@@ -7,6 +7,13 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.62.1**（2026-11-15）：**工作台待办行回到一行：待办列 400 → 440，标题 / 项目名 / 快动作按钮并排，面板窄于 900 按容器宽度堆叠**——用户「如图，有一个与我预期不符的渲染，每一个待办都只显示一行，不要第二行……1. 稍微加宽待办的模块长度 2. 待办标题、项目名称、按钮三个模块显示在一行；如果标题内容太长了就只显示前段内容，后面用...表示」。
+  ①复现（无头 Chromium + 真样式 + 真类名，面板宽 596 / 640 / 700 / 1000 / 1300）：400px 待办列里行高 77–93px——`.vibe-wb-row`（`flex-wrap: wrap`）把快动作按钮折到第二行、`.vibe-wb-row-main`（同样 wrap）把项目名折到第二行，所以同一个列表里能同时看到「标题+项目名 / 按钮」和「标题 / 项目名+按钮」两种折法（用户截图两种都在）。
+  ②修法（`src/client/capabilities/projects/view/theme.js`）：两层都 `flex-wrap: nowrap`；`.vibe-wb-row--todo > .vibe-btn` 加 `flex: 0 0 auto`（按钮不收缩，宽度不够让文字去省略）；`.vibe-wb-row-project` 补 `flex: 0 1 auto` + `min-width: 0` + `overflow: hidden` + 省略号；`.vibe-wb-main` 待办列 `400px` → `440px`。修后同一骨架行高 52–53px，三项同行，长标题出省略号。
+  ③顺带修掉同一张面板的旧 bug：断点原来只写 `@media (max-width: 1023px)`，量的是**窗口**而不是插件面板——面板被拖窄时窗口没变，两栏永远不堆叠，左栏被压到 76px（用户截图里左栏被裁就是这个）。改为 `.vibe-page.vibe-wb { container-type: inline-size }` + `@container (max-width: 900px)`：面板 ≤900 时待办吃满一列（约 500px）、正在运行 / 全部项目排在下面；两栏态保持左栏 + 右待办（与画布标注 a-2 一致）。
+  ④同源收尾：瞬时提示（`.vibe-toast`，`position: fixed`）挪到页容器外——尺寸容器带 `contain: layout`，会把 fixed 改成相对页卡定位（提示会落到底部而不是视口底部）。设计稿 `vibe-studio-workbench.html` / `vibe-studio-workbench--todos.html` 同步「行不折行 + 项目名省略 + 待办列 440」。
+  ⑤复现 / 修后对照截图（headless Chromium + 真样式 + 与 View 同构的 DOM，面板宽 596 / 1000）：[修前 596](changes/mockups/shots/wb-todo-before-596.png) · [修后 596（堆叠）](changes/mockups/shots/wb-todo-after-596.png) · [修后 1000（两栏）](changes/mockups/shots/wb-todo-after-1000.png)。
+  ⑥探针：client 新增第 30 节「工作台待办行单行显示」（两层不折行 / 按钮不收缩 / 项目名可收缩省略 / 440 + `@container` 堆叠 / 提示条在尺寸容器外），对改前源码会红、改后绿；第 29 节原来按整串精确匹配页规则，改成规则体内断言（页规则多了一条 `container-type`）。**需要重启该 profile 的 GUI**（client 与 `lib/client.js` 变了）。
 - **v0.62.0**（2026-11-15）：**「＋ 新建任务」改成弹层创建：复用任务详情页的新建模式（画布标注 `a-6`）**——用户「修改创建待办的逻辑，点击直接弹出原本任务详情的页面，直接用弹层进行待办创建，而不是当前这样嵌入式的」。
   ①页面稿：`btn-new-task` 改成「打开任务详情弹层（新建模式）」（`data-vs-nav`），新增 `vibe-studio-workbench--task-create.html`（640 宽详情档：标题 / 正文 / 优先级 + 状态 / 标签 / 项目 + 创建任务 / 取消），待办模块示例页同一句提示。
   ②client：`TaskDetailPanel` 多一个 `mode: 'create'`（不读单条、草稿从 `emptyTaskDraft` 起步、空标题先拦），`TaskDetail` 多一个新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」）——字段与校验仍是同一份（INV-1），写请求仍是同一个 `useTasks().create`（幂等 token / 409 自动重拉不新开口径）。

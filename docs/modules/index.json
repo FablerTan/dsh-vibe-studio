@@ -955,13 +955,13 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）",
+      "guard": "工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）；v0.62.1 起工作台页同时是尺寸容器（`container-type: inline-size`，`@container (max-width: 900px)` 堆叠成待办在上），待办列 440，待办行三层（标题 / 项目名 / 快动作按钮）不折行、标题与项目名过长省略，瞬时提示挪到页容器外（contain: layout 会改 fixed 定位）",
       "constraints": [
         "INV-2",
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.62.0",
+      "updatedIn": "0.62.1",
       "keywords": [
         "界面",
         "页面",

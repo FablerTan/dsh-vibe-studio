@@ -589,11 +589,16 @@ const PROJECTS_STYLES = `
 .vibe-mod-detail-body::-webkit-scrollbar-track { background: transparent; }
 /* ---------- 工作台主页（R-70 / 提案 0066）：跨项目待办 + 运行中会话 + 全部项目 ---------- */
 /* 稿子 .vibe-studio/sketch/vibe-studio-workbench.html 的设计宽度是 1280（标注 a-4）：
-   只放宽工作台这一页，其他 .vibe-page 仍是 960，别把设置页 / 任务页一起拉宽。 */
-.vibe-page.vibe-wb { max-width: 1280px; }
+   只放宽工作台这一页，其他 .vibe-page 仍是 960，别把设置页 / 任务页一起拉宽。
+   v0.62.1：这一页同时是**尺寸容器**。宿主把插件页放进宽度可调的面板里，而 @media 量的是
+   整个窗口——面板被拖窄时窗口没变，原来永远不会走到「堆叠」那一步，左栏被压到几十像素、
+   待办行折成两行（用户截图）。container-type 让下面的 @container 按**页面自身宽度**判断。 */
+.vibe-page.vibe-wb { max-width: 1280px; container-type: inline-size; }
 .vibe-wb-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
+  /* v0.62.1：待办列 400 → 440（用户「稍微加宽待办的模块长度」）。440 只在放得下两栏时生效：
+     容器 ≤ 900 会走下面的堆叠，那时待办吃满一列，比 440 更宽。 */
+  grid-template-columns: minmax(0, 1fr) 440px;
   grid-template-areas: "rail todos";
   align-items: start;
   gap: 24px;
@@ -602,6 +607,11 @@ const PROJECTS_STYLES = `
 .vibe-wb-col--todos { grid-area: todos; min-width: 0; }
 .vibe-wb-col--rail { grid-area: rail; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 @media (max-width: 1023px) {
+  .vibe-wb-main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "todos" "rail"; }
+}
+/* v0.62.1：面板窄于 900 → 待办在上（吃满一列）、正在运行 / 全部项目在下。
+   两栏在 900 以下时左栏只剩几十像素（截图里左栏被裁就是这个），堆叠后两栏都是完整宽度。 */
+@container (max-width: 900px) {
   .vibe-wb-main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "todos" "rail"; }
 }
 .vibe-wb-block { min-width: 0; }
@@ -663,14 +673,20 @@ const PROJECTS_STYLES = `
   outline-offset: -2px;
 }
 /* v0.58.0（R-74 / 提案 0070）：待办行的标题区本身就是「打开任务详情」的按钮。
-   行容器不再给左右内边距，改由按钮吃满（点行即开详情）；快动作按钮与它并列、不嵌套。 */
-.vibe-wb-row--todo { padding-left: 0; padding-right: 8px; gap: 8px; }
+   行容器不再给左右内边距，改由按钮吃满（点行即开详情）；快动作按钮与它并列、不嵌套。
+   v0.62.1（用户反馈「每一个待办都只显示一行，不要第二行」）：这一行**钉死一行**——
+   标题（过长省略）/ 项目名 / 快动作按钮三项并排。原来 .vibe-wb-row（flex-wrap: wrap）
+   和 .vibe-wb-row-main（也是 wrap）两层都会折行，400px 待办列里按钮和项目名各折一行，
+   于是同一个列表里能同时看到「标题+项目名 / 按钮」和「标题 / 项目名+按钮」两种折法。 */
+.vibe-wb-row--todo { padding-left: 0; padding-right: 8px; gap: 8px; flex-wrap: nowrap; }
+/* 快动作按钮不参与收缩（不换行、不压字），宽度不够时让标题与项目名去省略。 */
+.vibe-wb-row--todo > .vibe-btn { flex: 0 0 auto; white-space: nowrap; }
 .vibe-wb-row-main {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   flex: 1 1 auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   min-width: 0;
   padding: 8px 12px;
@@ -699,7 +715,13 @@ const PROJECTS_STYLES = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* v0.62.1：项目名也允许被压缩 + 省略号——它和标题同处一行，空间不够时先由这两段文字让位，
+   快动作按钮保持完整（窄左栏里的会话 / 项目行同样受益：名字不再顶出容器）。 */
 .vibe-wb-row-project {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--dsw-alias-label-caption, #8b8f96);
   font-size: 11px;
   line-height: 16px;
