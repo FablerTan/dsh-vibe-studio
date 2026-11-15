@@ -85,7 +85,7 @@ forge 轮询节奏（`activeIntervalMs` 30s / `idleIntervalMs` 120s / `maxBackof
 |---|---|
 | 当前 profile（desktop）**已启用**该套装，6 行全部 `active` | `plugin_manager list_plugins`：`forge` / `forge-github` / `forge-session` / `forge-worktree` / `forge-panel` |
 | `gh` 已登录（FablerTan，scopes `repo`） | `gh auth status` |
-| **本仓库没有 git remote** | `git remote -v` 为空 → 本仓自己永远不会有 PR 卡片 |
+| **2026-11-06 当时本仓库没有 git remote**（2026-11-15 复核：已有 `origin`） | 当日 `git remote -v` 为空 → 当时本仓自己不会有 PR 卡片；现值以 `git remote -v` 为准 |
 | 本插件派出的会话 cwd = 任务 `projectPath` | `src/host/capabilities/tasks/controller/operations.js:394` |
 
 ### 2.1 因此有一件事已经是「免费」的
@@ -141,6 +141,9 @@ INV-3（缺 `ctx.forge` / 缺 `subprocess` / 非 GitHub 项目 → 空态降级�
 消息排序（会话建好 → 检出建好 → 再投递）失败时的用户可见状态。**建议拆成两步**：先只做「探测 + 开关 + 手动触发」，
 确认体验后再接自动派单。
 
+> 合并不是工作树能力的一部分：宿主只提供创建 / 恢复 / 归档清理，没有本地分支合并，「合并代码」要另立合并门；
+> 同项目多会话并行、合并与冲突处理的具体方案见 [worktree-parallel-editing.md](worktree-parallel-editing.md)。
+
 ### 路径 C —— 任务 ↔ 变更请求只读绑定（中风险）
 
 **做什么**：任务卡上显示它关联的变更请求与状态，点开可跳转；插件**不建第二份 PR 台账**。
@@ -152,8 +155,8 @@ INV-3（缺 `ctx.forge` / 缺 `subprocess` / 非 GitHub 项目 → 空态降级�
 换不到就按「未知」处理，不能误报。任务数据形状新增字段属改运行行为，要提案 + 探针，
 并且要守住 INV-10（绑定只是任务的来源标注，不是项目事实的第二个锚点）。
 
-**代价 / 风险**：中等，纯只读。价值取决于「任务是否真的以 PR 收尾」——本仓没有 remote，这条路径的价值要在
-真实有 PR 流程的被管理项目上才体现。
+**代价 / 风险**：中等，纯只读。价值取决于「任务是否真的以 PR 收尾」——本仓 2026-11-06 当时没有 remote
+（2026-11-15 复核已有 `origin`），这条路径的价值仍要在真实有 PR 流程的被管理项目上才体现。
 
 ## 4. 对比
 
@@ -182,7 +185,8 @@ INV-3（缺 `ctx.forge` / 缺 `subprocess` / 非 GitHub 项目 → 空态降级�
 > 已同步进 [提案 0032](changes/0032-forge-integration.md) §9；两处任选其一回答即可，提案是唯一决策入口。
 
 1. **目标场景**：你想要的「接入」是「在工作台里看见 PR 进度」（→ A），还是「让任务在隔离检出里并行跑」（→ B）？
-2. **数据前提**：会被管理的项目是否大多在 GitHub 且有远端？若否，A 的收益会大幅缩水（本仓自己就没有 remote）。
+2. **数据前提**：会被管理的项目是否大多在 GitHub 且有远端？若否，A 的收益会大幅缩水（本仓 2026-11-15 复核已有
+   `origin`，但仍要按被管理项目逐个判断）。
 3. **是否接受派单写用户仓库**：B 需要把「派单不写盘、不创建目录」这条边界改掉，你接受多大范围？
 4. **worktree 清理责任**：宿主不清理任何 worktree，插件要不要提供「列出 / 回收本插件创建的 worktree」？
 

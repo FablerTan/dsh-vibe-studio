@@ -20,6 +20,7 @@
 | [product-vision.md](product-vision.md) | **产品愿景（初步设想，可删减）**：四页结构（主页 / 创建 / 纳管 / 详情）、执行模型、数据锚点、术语与限制 |
 | [capability-architecture.md](capability-architecture.md) | **多能力架构规划**：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿；第一个新能力 = 任务看板，落地前按 INV-9 写提案） |
 | [forge-integration.md](forge-integration.md) | **forge 套装接入调研（2026-11-06，调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 是什么、本机现状、三条接入路径（只读状态 / 派单进 worktree / 任务↔变更请求绑定）的落点与代价对比；只出方案，不登记需求 |
+| [worktree-parallel-editing.md](worktree-parallel-editing.md) | **工作树并行编辑与合并调研（2026-11-15，调研稿）**：DSH 工作树只建不合并、本插件派单互斥与任务数据现状、隔离 / 合并门的路径对比与待决问题；只出方案，不登记需求 |
 | [dev-loop-skills.md](dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的分工边界、功能台账 `schema: 1`、事实归属与退役、闸门升级清单；A 阶段已落地，B 阶段 = `R-29`；v0.43.0 起四件套已通用化为内容资产，随 `dsh-plugin` 模板分发 |
 | [project-diagnose.md](project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查与计分阈值、与既有闸门及 `project-review` 的分工、本仓校准记录 |
 | [modules/](modules/index.json) | **功能台账**（`schema: 1`）：`whenToUse` / `role` / `constraints` / `owns`；落功能前先查（`D31`），条数与 `owns` 覆盖由 `scripts/build-modules.mjs --check` 承重；检索质量由 `scripts/eval-modules.mjs` + `retrieval.json` 守住 |
