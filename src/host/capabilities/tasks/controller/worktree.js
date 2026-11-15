@@ -306,6 +306,27 @@ export function createWorktreeService(options = {}) {
     return { ok: true, removedAt: now(), path: worktree.path, branch: worktree.branch }
   }
 
+  /**
+   * 只读校验：任务分支是否已包含在源检出当前分支里（v0.65.1：复核会话自行合并后回写状态用）。
+   * 不写源检出、不改工作树、不删分支；分支不存在 / 目标推进都按「未合并」处理，由调用方保持冲突态。
+   * @param {any} task
+   */
+  async function mergedIntoSource(task) {
+    const record = asRecord(task) ?? {}
+    const worktree = worktreeOf(record)
+    if (worktree === null) return failure('WORKTREE_REQUIRED', '任务没有可校验的工作树（或已回收）。')
+    const project = trimOf(record.projectPath)
+    if (project === '') return failure('TASK_PROJECT_REQUIRED', '任务没有关联项目目录。')
+    if (git.available !== true) return failure('GIT_UNAVAILABLE', '宿主没有提供 subprocess 服务。')
+    const target = await headOf(project)
+    if (target.ok !== true) return target
+    const ancestor = await git.run(['merge-base', '--is-ancestor', worktree.branch, target.commit], project)
+    if (ancestor.available !== true) return failure('GIT_UNAVAILABLE', '宿主没有提供 subprocess 服务。')
+    if (ancestor.exitCode === 0) return { ok: true, merged: true, commit: target.commit, branch: worktree.branch }
+    if (ancestor.exitCode === 1) return { ok: true, merged: false, commit: target.commit, branch: worktree.branch }
+    return gitFailure(ancestor, '校验任务分支是否已合入失败')
+  }
+
   /** 源检出当前分支（只读；简报展示用，合并目标仍以合并时为准）。 */
   async function currentBranch(directory) {
     const result = await branchOf(directory)
@@ -320,5 +341,5 @@ export function createWorktreeService(options = {}) {
     }
   }
 
-  return { available, status, currentBranch, createFor, preflight, merge, reclaim, worktreeOf }
+  return { available, status, currentBranch, createFor, preflight, merge, reclaim, worktreeOf, mergedIntoSource }
 }

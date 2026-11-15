@@ -123,6 +123,17 @@ export function createDispatcher(options = {}) {
     return entry
   }
 
+  /** v0.65.1：复核会话结束 / 对账时回写「已合并且已完成」；只按 git 事实，不猜完成。 */
+  async function finishReview(sessionId) {
+    if (typeof sessionId !== 'string' || sessionId === '') return null
+    try {
+      return await operations.reviewResolved({ sessionId })
+    } catch (error) {
+      warn('task dispatch: review resolve write failed', error)
+      return null
+    }
+  }
+
   /** 完成回写：任务仍是「进行中」才转待复核；事件与对账共用。 */
   async function completeEntry(entry, reason) {
     if (entry === null || entry === undefined || entry.settled === true) return
@@ -259,6 +270,17 @@ export function createDispatcher(options = {}) {
       const entry = tracker.register({ sessionId, taskId: task.id, projectPath: task.projectPath, startedAt: nowIso() })
       await completeEntry(entry, 'reconciled')
     }
+
+    // v0.65.1：复核会话不在 tracker 里（不占派单额度），按 reviewSessionId 对账——
+    // 会话已不在运行 / 已消失时用 git 事实校验分支是否已合入源检出；合入才回写 merged + done。
+    for (const task of tasks) {
+      if (task === null || task.deletedAt !== null) continue
+      const reviewSessionId = typeof task.reviewSessionId === 'string' ? task.reviewSessionId : ''
+      if (reviewSessionId === '' || task.mergeStatus !== 'conflict') continue
+      const info = byId.get(reviewSessionId)
+      if (info !== undefined && info.running === true) continue
+      await finishReview(reviewSessionId)
+    }
   }
 
   /** 一次调度（防重入）：对账 + 派单。 */
@@ -308,13 +330,21 @@ export function createDispatcher(options = {}) {
 
   function handleTurnEnd(sessionId, reason) {
     const entry = tracker.get(sessionId)
-    if (entry === undefined) return
+    if (entry === undefined) {
+      // v0.65.1：不是派单会话 → 可能是复核会话；结束时按 git 事实回写任务状态。
+      void finishReview(sessionId)
+      return
+    }
     void completeEntry(entry, typeof reason === 'string' && reason !== '' ? reason : 'completed')
   }
 
   function handleDisposed(sessionId) {
     const entry = tracker.get(sessionId)
-    if (entry === undefined) return
+    if (entry === undefined) {
+      // 复核会话被关闭：仍按 git 事实校验一次（已合并就回写，未合并保持冲突态由人处理）。
+      void finishReview(sessionId)
+      return
+    }
     // 会话被用户关闭：不猜完成，只释放额度；任务留在「进行中」由用户处理。
     tracker.settle(sessionId)
     warn('task dispatch: session disposed before completion', sessionId)

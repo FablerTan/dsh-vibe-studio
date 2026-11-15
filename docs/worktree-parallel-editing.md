@@ -114,8 +114,13 @@
    **仍由人确认**（沿用 D28「完成人工确认」）。
 4. 冲突：`git merge --abort`，任务留在「待复核」并标 `mergeStatus = conflict`，列出冲突文件；
    **不自动开复核会话**——任务详情给一个「开复核会话」按钮，用户点击后才在源检出（`cwd = projectPath`）
-   创建会话并投递冲突简报，由该会话 / 人解冲突。
-5. 清理：合并成功后是否 `git worktree remove` + 删分支，必须单独拍板；B 段默认**不自动清理**，
+   创建会话并投递冲突简报，由该会话 / 人解冲突。复核会话**只建一次**（v0.65.1 / D64）：会话 id 记进
+   `reviewSessionId`，之后按钮换成「打开复核会话」，host 对重复请求回既有会话而不是再建一个。
+5. 复核完成（v0.65.1 / D64）：复核会话 `turn/end` / `session/disposed` / 30s 对账时，用只读
+   `git merge-base --is-ancestor <任务分支> <源检出 HEAD>` 校验是否真的合入；合入才写
+   `mergeStatus = merged` + `mergeCommit` / `mergedAt`，并把仍停在「待复核」的任务转「已完成」，
+   工作台待办随之移出。未合入保持冲突态，不猜完成、不写源检出。
+6. 清理：合并成功后是否 `git worktree remove` + 删分支，必须单独拍板；B 段默认**不自动清理**，
    只在任务详情显示路径 / 分支；宿主归档清理照旧。
 
 > **自动合并为什么不能保证无冲突**：冲突是「目标分支 HEAD × 任务分支 HEAD」这一对提交的属性，
@@ -137,7 +142,7 @@
 | 配置 | `src/host/kernel/config.js`、`src/index.js` | `Config` 增加 `maxRunningPerProject`（1..10，默认 3）；`maxRunningSessions` 默认 3 → 8（仍 1..10）；插件页表单同步 |
 | 数据 | `src/host/capabilities/tasks/model/task.js` | 任务新增只读执行事实（如 `worktree: { path, branch, baseCommit, repositoryRoot }`）与合并状态；校验 / 版本兼容 / 活动记录同源 |
 | 合并 | 新 `tasks` operation + `controller`（如 `merge.js`）+ 路由 | **仅手动**：前置检查、只读预检、`git merge`、冲突回滚、冲突态；**不自动合并、不自动开复核会话**；复用现有 operation 层（INV-7） |
-| client | `src/client/capabilities/tasks/view/task-detail.js` 等 | 分支 / 工作树字段、合并按钮、冲突态、`开复核会话` 按钮；样式只走 DSH 令牌（D22） |
+| client | `src/client/capabilities/tasks/view/task-detail.js` 等 | 分支 / 工作树字段、合并按钮、冲突态、`开复核会话` / 创建后 `打开复核会话`；样式只走 DSH 令牌（D22） |
 | 探针 | `scripts/probe-host.mjs` / `scripts/probe-client.mjs` | 假 `worktrees` / 假 `agents` / 假 `subprocess`：成功、创建失败不投递、脏工作树拒绝合并、冲突回滚、开关关闭退回现状 |
 | 闸门 | `scripts/build-client.mjs`、`docs/modules/index.json` | 新 client 文件登记 SOURCES 与台账；跑 `pnpm check` |
 | 文档 | `docs/mainline.md`、`docs/decisions.md`、`docs/roadmap.md`、`README.md`、本文 / 0032 | INV-5 例外扩写、D28 补 worktree cwd 口径、需求状态与版本历史 |
@@ -194,7 +199,7 @@ controller.create({ cwd: projectPath })      // 只建会话，不启动首轮
 |---|---|
 | 做到哪一步 | **B**：隔离 + 手动合并；C（自动合并）/ D（PR）本次不做 |
 | 自动合并怎么保证无冲突 | **不自动合并**；预检不能 100% 保证，B 只在用户点击后合并，冲突即 `--abort`（详见 §4.2） |
-| 冲突处理 | 停在「待复核 / 冲突」；**人工点击**「开复核会话」才创建会话，不自动开 |
+| 冲突处理 | 停在「待复核 / 冲突」；**人工点击**「开复核会话」才创建会话，不自动开；会话**只建一次**，之后按钮变「打开复核会话」（v0.65.1 / D64） |
 | 提交责任 | 任务会话完成前**自行提交**；插件不代提交，合并门拒绝脏工作树 |
 | 并发 | 全局 8、同项目 3 |
 | 需求归属 | 并入 [R-32 / 提案 0032](changes/0032-forge-integration.md) 的 B 段 |

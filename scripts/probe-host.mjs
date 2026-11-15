@@ -2417,6 +2417,10 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
     })
     return {
       calls,
+      /** v0.65.0：复核会话在源检出里提交合并后，让 merge-base --is-ancestor 返回 0。 */
+      markMerged() {
+        isMerged = true
+      },
       spawn(spec) {
         const command = spec.argv.slice(1).join(' ')
         calls.push(command)
@@ -2592,6 +2596,53 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
   assert.deepEqual(conflictMerge.body.value.task.mergeConflictFiles, ['src/conflict.js'])
   assert.equal(conflictGit.calls.includes('merge --no-ff'), false)
   ok('合并冲突：预检在写源检出之前识别冲突 → 不执行 merge，任务留 conflict 并列出冲突文件')
+
+  // 3.5) 复核会话只建一次（v0.65.0）：第二次点击回既有会话，不新建；会话结束后按 git 事实回写状态。
+  const conflictReviewRoute = routeAt(conflictLive.routes, '/dsh-vibe-studio/tasks/operations/review')
+  const conflictWorkbenchRoute = routeAt(conflictLive.routes, '/dsh-vibe-studio/projects/workbench')
+  const conflictItemRoute = routeAt(conflictLive.routes, '/dsh-vibe-studio/tasks/item')
+  const reviewBefore = conflictController.created.length
+  const reviewCall = await call(conflictReviewRoute, {
+    method: 'POST',
+    body: { id: conflictTask.id, revision: conflictMerge.body.value.task.revision },
+  })
+  assert.equal(reviewCall.status, 200)
+  const reviewSessionId = reviewCall.body.value.session.sessionId
+  assert.equal(reviewCall.body.value.session.reused, false)
+  assert.equal(reviewCall.body.value.task.reviewSessionId, reviewSessionId)
+  assert.equal(conflictController.created.length, reviewBefore + 1, '第一次点开复核会话只建一个会话')
+  assert.equal(conflictController.created[conflictController.created.length - 1].cwd, project, '复核会话 cwd = 源检出')
+  assert.ok(conflictController.prompted[conflictController.prompted.length - 1].content[0].text.includes('合并冲突'))
+  const reviewAgain = await call(conflictReviewRoute, {
+    method: 'POST',
+    body: { id: conflictTask.id, revision: reviewCall.body.value.task.revision },
+  })
+  assert.equal(reviewAgain.status, 200)
+  assert.equal(reviewAgain.body.value.session.reused, true, '第二次点击回既有会话')
+  assert.equal(reviewAgain.body.value.session.sessionId, reviewSessionId)
+  assert.equal(conflictController.created.length, reviewBefore + 1, '第二次点击不再新建会话')
+  const workbenchBefore = await call(conflictWorkbenchRoute)
+  assert.ok(workbenchBefore.body.value.todos.review.some((todo) => todo.taskId === conflictTask.id), '冲突任务在工作台「待复核」里')
+
+  // 会话结束但分支还没合入：保持冲突态（不猜完成）。
+  conflictLive.ctx.emit('session/event', { id: reviewSessionId }, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
+  await sleep(80)
+  const stillConflict = await call(conflictItemRoute, { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(conflictTask.id) })
+  assert.equal(stillConflict.body.value.task.mergeStatus, 'conflict')
+  assert.equal(stillConflict.body.value.task.statusGroup, 'review')
+
+  // 复核会话在源检出里提交合并后：merge-base --is-ancestor 返回 0 → 自动 merged + done，工作台待办随之移出「待复核」。
+  conflictGit.markMerged()
+  conflictLive.ctx.emit('session/event', { id: reviewSessionId }, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
+  await sleep(80)
+  const resolved = await call(conflictItemRoute, { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(conflictTask.id) })
+  assert.equal(resolved.body.value.task.mergeStatus, 'merged')
+  assert.equal(resolved.body.value.task.statusGroup, 'done')
+  assert.equal(resolved.body.value.task.mergeCommit, 'c'.repeat(40))
+  const workbenchAfter = await call(conflictWorkbenchRoute)
+  assert.equal(workbenchAfter.body.value.todos.review.some((todo) => todo.taskId === conflictTask.id), false, '合并修复后工作台不再显示「待复核」')
+  assert.ok(workbenchAfter.body.value.todos.done.some((todo) => todo.taskId === conflictTask.id), '任务自动进入「已完成」')
+  ok('复核会话幂等（只建一个）+ 结束后按 git 事实回写 merged / done，工作台待办自动更新')
 
   // 4) 建树失败：会话已建但不投递、任务状态与 revision 不变。
   const failHome = join(root, 'worktree-home-fail')

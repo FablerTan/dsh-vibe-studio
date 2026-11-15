@@ -284,3 +284,6 @@ mergedAt: string | null
   不退回普通派单），避免在用户不知情时把多个会话放回同一源检出。
 - UI 设计稿（`.vibe-studio/sketch/vibe-studio-worktree-*.html`）按用户「现在的 UI 可以」保留；回收按钮在
   合并成功态出现在任务详情。
+- v0.65.1 补两处（D64）：复核会话按任务 `reviewSessionId` 只建一次，创建后按钮变「打开复核会话」；
+  复核会话结束 / 对账时只按 `git merge-base --is-ancestor` 事实回写，合入才 `merged` + 已完成，
+  工作台待办随之更新。未合入仍保持「待复核 / conflict」。
