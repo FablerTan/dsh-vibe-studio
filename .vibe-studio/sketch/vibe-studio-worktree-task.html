@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Vibe Studio · 任务详情（工作树 · 可合并）</title>
+  <style>
+    /* 设计稿：B 段（工作树派单 + 手动合并）的任务详情正常态。
+       只画新增/改动的区块：工作树信息、合并到主线；其余字段沿用现有任务详情。
+       主操作只有一个：合并到 main；保存修改降级为次要。 */
+    :root {
+      --surface-canvas: #17181a;
+      --surface-raised: #1f2022;
+      --surface-sunken: #131416;
+      --border-subtle: #ffffff1f;
+      --border-strong: #6f747c;
+      --label-primary: #f1f2f4;
+      --label-secondary: #b6bcc5;
+      --label-caption: #90969f;
+      --accent: #eceef2;
+      --on-accent: #101114;
+      --danger: #f25a5a;
+      --success: #4ed17e;
+      --warn: #f7ad31;
+      --focus-ring: #7aaaff;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+      --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px;
+      --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
+      --radius-sm: 8px; --radius-md: 12px;
+      --duration-fast: 160ms;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary);
+      font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .stage { position: relative; display: flex; align-items: center; justify-content: center;
+             min-height: 720px; padding: var(--space-5); }
+    .scrim { position: fixed; inset: 0; background: #000000a6; }
+    .dialog {
+      position: relative; display: flex; flex-direction: column; width: 680px; max-width: 100%;
+      max-height: calc(100vh - 48px); overflow: hidden;
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      background: var(--surface-raised); box-shadow: 0 24px 64px #00000080;
+    }
+    .dlg-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-3);
+                border-bottom: 1px solid var(--border-subtle); }
+    .dlg-title { flex: 1 1 auto; min-width: 0; }
+    h1 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+    .sub { margin: var(--space-1) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .btn {
+      height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
+      box-shadow: inset 0 0 0 0.5px var(--border-strong);
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    @media (hover: hover) { .btn:hover { background: #ffffff14; } }
+    .btn:active { background: #ffffff24; transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    @media (hover: hover) { .btn--primary:hover { background: #ffffff; } }
+    .btn--quiet { box-shadow: none; color: var(--label-secondary); }
+    @media (hover: hover) { .btn--quiet:hover { color: var(--label-primary); background: #ffffff14; } }
+    .btn--icon { width: 32px; padding: 0; font-size: var(--text-body); box-shadow: none; color: var(--label-secondary); }
+    .dlg-body { display: grid; gap: var(--space-3); padding: var(--space-4); overflow: auto; }
+    .field { display: grid; gap: var(--space-1); }
+    .field-label { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .input, .select, .textarea {
+      width: 100%; height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle); background: var(--surface-sunken); color: var(--label-primary);
+      font: inherit;
+    }
+    .textarea { height: auto; min-height: 72px; padding: var(--space-2); resize: vertical; }
+    .input::placeholder, .textarea::placeholder { color: var(--label-caption); }
+    .input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+    .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
+    @media (max-width: 560px) { .row2 { grid-template-columns: minmax(0, 1fr); } }
+    .hint { margin: 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .panel {
+      display: grid; gap: var(--space-2); padding: var(--space-3);
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+      background: var(--surface-sunken);
+    }
+    .panel-head { display: flex; align-items: center; gap: var(--space-2); }
+    .panel-head h2, .section-title { margin: 0; font-size: var(--text-body); line-height: var(--line-body); font-weight: 500; }
+    .badge {
+      display: inline-flex; align-items: center; gap: var(--space-1);
+      padding: 0 var(--space-2); height: 24px; border-radius: 999px;
+      border: 1px solid var(--border-subtle); color: var(--label-secondary);
+      font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap;
+    }
+    .badge--ok { color: var(--success); border-color: #4ed17e55; }
+    .badge--warn { color: var(--warn); border-color: #f7ad3155; }
+    .badge--danger { color: var(--danger); border-color: #f25a5a55; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .kv { display: grid; gap: var(--space-1); margin: 0; }
+    .kv-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-2); align-items: baseline; }
+    .kv dt { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .kv dd { margin: 0; min-width: 0; }
+    code {
+      display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom;
+      padding: 0 var(--space-1); border-radius: 4px; background: #ffffff10;
+      color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap;
+    }
+    code.code-path { display: block; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+    .merge-summary { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; color: var(--label-secondary); }
+    .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+    .note {
+      padding: var(--space-2) var(--space-3); border-left: 2px solid var(--focus-ring);
+      background: #7aaaff14; color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption);
+    }
+    .dlg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+                padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }
+    .dlg-foot .spacer { flex: 1 1 auto; }
+    .danger-quiet { color: var(--danger); box-shadow: none; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="stage" data-vs-id="stage">
+    <div class="scrim" data-vs-id="scrim" aria-hidden="true"></div>
+
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-vs-id="dialog"
+         data-vs-hint="任务详情正常态：新增工作树信息与「合并到 main」；合并是唯一主操作，保存修改降级为次要">
+      <header class="dlg-head" data-vs-id="head">
+        <div class="dlg-title">
+          <h1 id="dlg-title" data-vs-id="title">任务详情</h1>
+          <p class="sub" data-vs-id="subtitle">t_1332… · 待复核 · 工作树隔离中</p>
+        </div>
+        <button class="btn btn--icon" type="button" data-vs-id="btn-close" aria-label="关闭" data-vs-nav="vibe-studio-workbench">✕</button>
+      </header>
+
+      <div class="dlg-body" data-vs-id="body">
+        <p class="note" data-vs-id="design-note">
+          设计说明：只画 B 段新增的「工作树」「合并」两块；标题 / 正文 / 优先级 / 标签 / 项目沿用现有任务详情，不重复设计。
+        </p>
+
+        <div class="field">
+          <span class="field-label" data-vs-id="field-title-label">标题</span>
+          <input class="input" type="text" data-vs-id="field-title" value="调研工作树功能" autocomplete="off" spellcheck="false">
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-vs-id="field-body-label">正文（纯文本）</span>
+          <textarea class="textarea" data-vs-id="field-body">是否可以让项目同时由多个会话编辑，然后合并代码。</textarea>
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <span class="field-label" data-vs-id="field-priority-label">优先级</span>
+            <select class="select" data-vs-id="field-priority"><option selected>无</option><option>低</option><option>中</option><option>高</option><option>紧急</option></select>
+          </div>
+          <div class="field">
+            <span class="field-label" data-vs-id="field-status-label">状态</span>
+            <select class="select" data-vs-id="field-status"><option>待办</option><option>就绪</option><option>进行中</option><option selected>待复核</option><option>已完成</option></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-vs-id="field-project-label">项目</span>
+          <select class="select" data-vs-id="field-project"><option selected>Vibe Studio（本插件仓库）</option><option>素材整理</option></select>
+        </div>
+
+        <section class="panel" data-vs-id="worktree" data-vs-hint="任务被派进独立工作树后显示：分支、检出目录、基准提交；本会话只改这个检出">
+          <div class="panel-head">
+            <h2 data-vs-id="worktree-title">工作树</h2>
+            <span class="badge badge--ok" data-vs-id="worktree-badge"><span class="dot"></span>隔离中</span>
+          </div>
+          <dl class="kv">
+            <div class="kv-row"><dt>分支</dt><dd><code data-vs-id="worktree-branch">dsh-6b1f02c4-9a3e</code></dd></div>
+            <div class="kv-row"><dt>检出目录</dt><dd><code class="code-path" data-vs-id="worktree-path">…/.agents/worktrees/dsh-6b1f02c4-9a3e</code></dd></div>
+            <div class="kv-row"><dt>基准提交</dt><dd><code data-vs-id="worktree-base">3f9c2a1</code></dd></div>
+          </dl>
+          <p class="hint" data-vs-id="worktree-hint">这个会话的改动只落在本检出，源检出不受影响；任务结束后工作树与分支保留。</p>
+        </section>
+
+        <section class="panel" data-vs-id="merge" data-vs-hint="手动合并：只有用户点击才执行；先只读预检，冲突就停下">
+          <div class="panel-head">
+            <h2 data-vs-id="merge-title">合并到主线</h2>
+            <span class="badge badge--ok" data-vs-id="merge-badge"><span class="dot"></span>可合并</span>
+          </div>
+          <div class="merge-summary" data-vs-id="merge-summary">
+            目标 <code>main</code> · 3 个提交 · 预检通过
+          </div>
+          <p class="hint" data-vs-id="merge-hint">合并只在你点击后执行；冲突会停下并回滚，源检出不会留下半合并状态。</p>
+          <div class="actions">
+            <button class="btn btn--primary" type="button" data-vs-id="btn-merge" data-vs-hint="执行 git merge --no-ff；成功记合并提交，冲突则 --abort 并转冲突态">合并到 main</button>
+            <button class="btn" type="button" data-vs-id="btn-preflight">重新预检</button>
+          </div>
+        </section>
+
+        <section class="panel" data-vs-id="session" data-vs-hint="派单会话入口；工作树里的会话仍可从这里打开">
+          <div class="panel-head"><h2 data-vs-id="session-title">会话</h2></div>
+          <div class="actions">
+            <code data-vs-id="session-id">session-6b1f02c4</code>
+            <button class="btn" type="button" data-vs-id="btn-open-session">打开会话</button>
+          </div>
+          <p class="hint" data-vs-id="session-hint">会话的当前目录是工作树；打开后可在里面继续改 / 提交。</p>
+        </section>
+
+      </div>
+
+      <footer class="dlg-foot" data-vs-id="actions">
+        <button class="btn" type="button" data-vs-id="btn-save">保存修改</button>
+        <button class="btn danger-quiet" type="button" data-vs-id="btn-delete">删除</button>
+        <span class="spacer"></span>
+        <span class="hint" data-vs-id="foot-hint">主操作是合并；保存修改是次要动作。</span>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>

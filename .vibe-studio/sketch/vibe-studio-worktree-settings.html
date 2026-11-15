@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Vibe Studio · 插件设置（工作树前置检查）</title>
+  <style>
+    /* 设计稿：插件页的 Vibe Studio 配置卡片。
+       新增「工作树」段：开关在 DSH 自带工作树服务未启用时灰置，并给出明确的前置引导。
+       并发上限：全局 8、同项目 3；同项目上限在工作树开启后才生效。 */
+    :root {
+      --surface-canvas: #17181a;
+      --surface-raised: #1f2022;
+      --surface-sunken: #131416;
+      --border-subtle: #ffffff1f;
+      --border-strong: #6f747c;
+      --label-primary: #f1f2f4;
+      --label-secondary: #b6bcc5;
+      --label-caption: #90969f;
+      --accent: #eceef2;
+      --on-accent: #101114;
+      --danger: #f25a5a;
+      --success: #4ed17e;
+      --warn: #f7ad31;
+      --focus-ring: #7aaaff;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+      --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px;
+      --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
+      --radius-sm: 8px; --radius-md: 12px;
+      --duration-fast: 160ms;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary);
+      font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page { width: 100%; max-width: 760px; margin: 0 auto; padding: var(--space-5); }
+    .page-head { display: flex; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-4); }
+    .page-head h1 { margin: 0; font-size: var(--text-display); line-height: var(--line-display); font-weight: 600; }
+    .page-head p { margin: var(--space-1) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .card {
+      display: grid; gap: var(--space-4); padding: var(--space-4);
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      background: var(--surface-raised);
+    }
+    .card + .card { margin-top: var(--space-4); }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+    .card-head h2 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+    .card-head p { margin: var(--space-1) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .section { display: grid; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+    .section:first-of-type { padding-top: 0; border-top: 0; }
+    .section-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-body); font-weight: 500; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+    .row-label { display: grid; gap: var(--space-1); min-width: 0; }
+    .row-label strong { font-weight: 500; }
+    .hint { margin: 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    code {
+      padding: 0 var(--space-1); border-radius: 4px; background: #ffffff10;
+      color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: var(--text-caption); line-height: var(--line-caption);
+    }
+    .control { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-2); }
+    .input {
+      width: 88px; height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle); background: var(--surface-sunken); color: var(--label-primary);
+      font: inherit; text-align: right;
+    }
+    .input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+    .input:disabled { opacity: .45; cursor: not-allowed; }
+    .switch {
+      position: relative; width: 40px; height: 24px; flex: 0 0 auto;
+      border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-sunken);
+    }
+    .switch::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+      border-radius: 50%; background: var(--label-secondary);
+    }
+    .switch--on { background: var(--accent); border-color: transparent; }
+    .switch--on::after { left: 19px; background: var(--on-accent); }
+    .switch:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .switch--disabled { opacity: .45; cursor: not-allowed; }
+    .btn {
+      height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
+      box-shadow: inset 0 0 0 0.5px var(--border-strong);
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    @media (hover: hover) { .btn:hover { background: #ffffff14; } }
+    .btn:active { background: #ffffff24; transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    .btn--quiet { box-shadow: none; color: var(--label-secondary); }
+    .callout {
+      display: grid; gap: var(--space-2); padding: var(--space-3);
+      border: 1px solid #f7ad3155; border-radius: var(--radius-sm); background: #f7ad3114;
+    }
+    .callout-head { display: flex; align-items: center; gap: var(--space-2); color: var(--warn); font-weight: 500; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+    .badge {
+      display: inline-flex; align-items: center; gap: var(--space-1);
+      padding: 0 var(--space-2); height: 24px; border-radius: 999px;
+      border: 1px solid #f7ad3155; color: var(--warn);
+      font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap;
+    }
+    .status-line { display: flex; align-items: center; gap: var(--space-2); color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .status-line .dot { color: var(--danger); }
+    .card-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+    .spacer { flex: 1 1 auto; }
+    .preview {
+      display: grid; gap: var(--space-2); padding: var(--space-3);
+      border: 1px dashed var(--border-strong); border-radius: var(--radius-sm);
+      color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption);
+    }
+    @media (max-width: 560px) {
+      .page { padding: var(--space-4); }
+      .row { align-items: flex-start; flex-direction: column; }
+      .control { width: 100%; justify-content: flex-end; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="page" data-vs-id="page" data-vs-hint="插件页的 Vibe Studio 配置卡片：工作树开关在前置服务未启用时灰置，并给出「去启用 DSH 工作树」的引导">
+    <header class="page-head" data-vs-id="page-head">
+      <div>
+        <h1 data-vs-id="title">Vibe Studio</h1>
+        <p data-vs-id="subtitle">插件设置 · 任务派单与工作树</p>
+      </div>
+    </header>
+
+    <section class="card" data-vs-id="card-tasks" data-vs-hint="沿用现有配置：自动派单开关与并发上限">
+      <div class="card-head">
+        <div>
+          <h2 data-vs-id="tasks-title">任务派单</h2>
+          <p data-vs-id="tasks-subtitle">保存即生效，无需重启。</p>
+        </div>
+      </div>
+
+      <div class="section" data-vs-id="section-dispatch">
+        <div class="row">
+          <div class="row-label">
+            <strong data-vs-id="auto-dispatch-label">自动派单</strong>
+            <span class="hint" data-vs-id="auto-dispatch-hint">「就绪」列即队列；关闭后新任务不再自动派发。</span>
+          </div>
+          <div class="control">
+            <span class="switch switch--on" role="switch" aria-checked="true" tabindex="0" aria-label="自动派单已开启" data-vs-id="switch-auto-dispatch"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" data-vs-id="section-limits">
+        <h2 class="section-title" data-vs-id="limits-title">并发上限</h2>
+        <div class="row">
+          <div class="row-label">
+            <strong data-vs-id="max-running-label">全局同时运行会话</strong>
+            <span class="hint" data-vs-id="max-running-hint">所有项目合计；默认 8。</span>
+          </div>
+          <div class="control">
+            <input class="input" type="number" value="8" min="1" max="10" aria-label="全局同时运行会话" data-vs-id="input-max-running">
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-label">
+            <strong data-vs-id="max-per-project-label">同项目同时运行会话</strong>
+            <span class="hint" data-vs-id="max-per-project-hint">启用工作树后生效；默认 3。</span>
+          </div>
+          <div class="control">
+            <input class="input" type="number" value="3" min="1" max="10" disabled aria-label="同项目同时运行会话（需先启用工作树）" data-vs-id="input-max-per-project">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" data-vs-id="card-worktree" data-vs-hint="工作树段：前置检查未通过时，整个开关灰置，不能开启">
+      <div class="card-head">
+        <div>
+          <h2 data-vs-id="worktree-title">工作树</h2>
+          <p data-vs-id="worktree-subtitle">一个任务一个独立检出；合并仍由你手动点击。</p>
+        </div>
+        <span class="badge" data-vs-id="worktree-badge"><span class="dot"></span>需先启用 DSH 工作树</span>
+      </div>
+
+      <div class="section" data-vs-id="section-worktree-toggle">
+        <div class="row">
+          <div class="row-label">
+            <strong data-vs-id="worktree-toggle-label">启用工作树隔离</strong>
+            <span class="hint" data-vs-id="worktree-toggle-hint">未检测到 DSH 工作树服务，开关不可用。</span>
+          </div>
+          <div class="control">
+            <span class="switch switch--disabled" role="switch" aria-checked="false" aria-disabled="true" tabindex="-1" aria-label="启用工作树隔离（不可用）" data-vs-id="switch-worktree"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout" data-vs-id="worktree-prereq" data-vs-hint="前置条件：先启用 DSH 自带的「变更请求与工作树」套件（worktree / tool-worktree）">
+        <div class="callout-head"><span class="dot"></span><span>需要先启用 DSH 工作树</span></div>
+        <p class="hint" data-vs-id="worktree-prereq-text">
+          本插件不自己建工作树，只调用宿主服务。请先在 DSH 的「插件」页启用「变更请求与工作树」套件
+          （<code>worktree</code> / <code>tool-worktree</code>），再回来开启这里。
+        </p>
+        <div class="status-line" data-vs-id="worktree-status">
+          <span class="dot"></span><span>DSH 工作树服务：未检测到</span>
+        </div>
+        <div>
+          <button class="btn" type="button" data-vs-id="btn-open-plugins" data-vs-hint="跳转 DSH 插件页；不是本插件内的操作">去插件页启用</button>
+        </div>
+      </div>
+
+      <div class="preview" data-vs-id="worktree-after">
+        <strong>启用后会发生什么</strong>
+        <span>派单时每个任务在 <code>.agents/worktrees/</code> 下单独检出；任务结束转「待复核」；
+          合并按钮由你点击，冲突停下并等人工复核。</span>
+        <span>开关关闭 / 服务缺失时退回现状：所有会话共用项目目录。</span>
+      </div>
+
+      <div class="card-foot" data-vs-id="card-actions">
+        <span class="hint" data-vs-id="foot-hint">保存只写本插件配置；不会自动启用 DSH 工作树。</span>
+        <button class="btn btn--primary" type="button" data-vs-id="btn-save">保存设置</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
