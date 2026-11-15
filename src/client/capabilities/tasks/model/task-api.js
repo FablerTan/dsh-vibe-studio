@@ -43,6 +43,30 @@ async function fetchTaskItem(options) {
   return normalizeTaskItem(value)
 }
 
+/**
+ * 按项目目录读技能清单（v0.66.0 / R-79，只读）：任务正文 `/` 检索的数据源。
+ * 空目录在客户端先挡（不发请求）；host 读失败也回 200 + `skillsError`，这里仍按成功返回。
+ * @param {{ projectPath?: string, fetchImpl?: Function, signal?: AbortSignal }} [options]
+ * @returns {Promise<{ path: string, skills: Array<Record<string, string>>, skillsError: string }>}
+ */
+async function fetchTaskSkills(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const projectPath = asString(settings.projectPath).trim()
+  if (projectPath === '') throw apiErrorOf('缺少项目目录，无法读取技能清单。', 'INVALID_INPUT')
+  const value = await requestEnvelope(TASKS_PATHS.skills + '?project=' + encodeURIComponent(projectPath), {
+    method: 'GET',
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '读取项目技能失败。',
+  })
+  const record = asRecord(value) ?? {}
+  return {
+    path: asString(record.path),
+    skills: normalizeSkillList(record.skills),
+    skillsError: asString(record.skillsError),
+  }
+}
+
 /** 新建（clientToken 幂等；created=false 表示命中既有任务）。 */
 async function createTask(input, options) {
   const settings = options !== null && typeof options === 'object' ? options : {}

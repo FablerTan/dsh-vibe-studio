@@ -1,9 +1,10 @@
 /**
  * dsh-vibe-studio — tasks 能力的 operation handlers（host Controller 层）
  *
- * canonical 9 条 operation（路径前缀由 kernel 拼：<routeBase>/tasks）：
+ * canonical operation（路径前缀由 kernel 拼：<routeBase>/tasks）：
  *   list     GET  /tasks                     任务清单（只读；since / includeDeleted / project；含 dispatch 元信息）
  *   item     GET  /tasks/item?id=            单任务 + 最近 10 条活动（只读）
+ *   skills   GET  /tasks/skills?project=     项目技能清单（只读；任务正文 `/` 检索，R-79）
  *   create   POST /tasks/operations/create   建任务（clientToken 幂等）
  *   update   POST /tasks/operations/update   改字段（带 revision）
  *   move     POST /tasks/operations/move     改状态组（带 revision）
@@ -107,6 +108,17 @@ export function createHandlers(options) {
     return undefined
   }
 
+  async function skills(req, res) {
+    if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
+    const params = requestUrl(req).searchParams
+    try {
+      sendOk(res, await operations.skills({ project: params.get('project') ?? '' }))
+    } catch (error) {
+      sendFailure(res, error)
+    }
+    return undefined
+  }
+
   /** 写操作共同外壳：POST + JSON 对象请求体 + 统一信封。 */
   function writeOperation(run) {
     return async function handler(req, res) {
@@ -134,5 +146,5 @@ export function createHandlers(options) {
   const reclaim = writeOperation((record) => operations.reclaim(record))
   const reviewSession = writeOperation((record) => operations.reviewSession(record))
 
-  return { list, item, create, update, move, remove, restore, handoff, dispatch, worktreeStatus, mergePreflight, merge, reclaim, reviewSession }
+  return { list, item, skills, create, update, move, remove, restore, handoff, dispatch, worktreeStatus, mergePreflight, merge, reclaim, reviewSession }
 }

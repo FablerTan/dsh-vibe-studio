@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 78,
-  "updatedAt": "2026-11-16T01:08:38+08:00",
+  "revision": 79,
+  "updatedAt": "2026-11-16T01:21:51+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1071,7 +1071,7 @@
       "kind": "model",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要加 / 改弹层 kind（看板、单条详情、新建任务）或任务能力的 canonical 路由、列 / 状态 / 优先级 / 复核会话文案时",
+      "whenToUse": "要加 / 改弹层 kind（看板、单条详情、新建任务）或任务能力的 canonical 路由（含 v0.66.0 的技能读面 `GET /tasks/skills`）、列 / 状态 / 优先级 / 复核会话 / 正文检索文案时",
       "entry": "src/client/capabilities/tasks/constants.js",
       "owns": [
         "src/client/capabilities/tasks/constants.js"
@@ -1089,9 +1089,11 @@
         "看板文案",
         "注册",
         "canonical",
-        "复核会话"
+        "复核会话",
+        "技能读面",
+        "正文检索"
       ],
-      "updatedIn": "0.65.1"
+      "updatedIn": "0.66.0"
     },
     {
       "id": "tasks-domain",
@@ -1130,7 +1132,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要给任务库接读面与写动作（建卡 / 改 / 移动 / 软删 / 派单），或改请求形状时",
+      "whenToUse": "要给任务库接读面与写动作（建卡 / 改 / 移动 / 软删 / 派单），或改请求形状时；v0.66.0 起含按项目读技能清单 `fetchTaskSkills`（任务正文 `/` 检索）",
       "entry": "src/client/capabilities/tasks/model/task-api.js",
       "owns": [
         "src/client/capabilities/tasks/model/task-api.js"
@@ -1151,9 +1153,11 @@
         "轮询",
         "revision",
         "409",
-        "派单"
+        "派单",
+        "技能清单",
+        "tasks/skills"
       ],
-      "updatedIn": "0.55.0"
+      "updatedIn": "0.66.0"
     },
     {
       "id": "tasks-board-actions",
@@ -1330,20 +1334,60 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改任务详情本体（字段 / 活动时间线 / 删除与恢复 / 交给 DSH / 会话小节 / 合并与复核会话按钮）时——看板右侧抽屉与主页详情弹层共用这一份",
+      "whenToUse": "要改任务详情本体（字段 / 正文检索入口 / 活动时间线 / 删除与恢复 / 交给 DSH / 会话小节 / 合并与复核会话按钮）时——看板右侧抽屉与主页详情弹层共用这一份",
       "entry": "src/client/capabilities/tasks/view/task-detail.js",
       "owns": [
         "src/client/capabilities/tasks/view/task-detail.js"
       ],
       "dependsOn": [
-        "tasks-domain"
+        "tasks-domain",
+        "tasks-body-mention"
       ],
-      "guard": "纯展示 + 受控字段：草稿由容器持有（看板 / 详情弹层），本组件只报告新值；不发请求、不写颜色值；role 可注入（看板里是 dialog，弹层里退成 form 地标，不嵌套两层对话框）；v0.62.0 起多一个 mode=create 新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」），字段仍是同一批；v0.65.1 起冲突态按 reviewSessionId 二选一：没有会话时「开复核会话」，有会话时「打开复核会话」",
+      "guard": "纯展示 + 受控字段：草稿由容器持有（看板 / 详情弹层），本组件只报告新值；不发请求、不写颜色值；role 可注入（看板里是 dialog，弹层里退成 form 地标，不嵌套两层对话框）；v0.62.0 起多一个 mode=create 新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」），字段仍是同一批；v0.66.0 起正文交给 TaskBodyField（`/` 技能检索，`@` 暂不接）；v0.65.1 起冲突态按 reviewSessionId 二选一：没有会话时「开复核会话」，有会话时「打开复核会话」",
       "constraints": [
         "INV-5",
         "D22"
       ],
-      "updatedIn": "0.65.1"
+      "updatedIn": "0.66.0"
+    },
+    {
+      "id": "tasks-body-mention",
+      "side": "client",
+      "capability": "tasks",
+      "kind": "view",
+      "role": "ui",
+      "level": "full",
+      "whenToUse": "要给任务正文加 `/` 技能检索时（输入框 + 下拉菜单 + 键盘 + 写回 + 光标复位），或改「正文按哪个项目的技能清单检索、没关联项目 / 读失败怎么降级」时；`@` 页面检索仍暂不接",
+      "entry": "src/client/capabilities/tasks/view/task-body-field.js",
+      "owns": [
+        "src/client/capabilities/tasks/view/task-body-field.js",
+        "src/client/capabilities/tasks/viewmodel/use-task-skills.js"
+      ],
+      "dependsOn": [
+        "tasks-client-constants",
+        "tasks-domain",
+        "mention",
+        "skill-entries"
+      ],
+      "exports": [
+        "TaskBodyField",
+        "useTaskSkills"
+      ],
+      "guard": "只开 `skill`（`@` 在正文里是普通字符）；候选来自任务草稿的 projectPath（GET /tasks/skills），换项目时先清旧候选；没关联项目 / 读面不可用 → 空清单 + 菜单说明，不阻断正文与保存；菜单绝对定位在输入框下方，不占文档流",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "D22"
+      ],
+      "keywords": [
+        "任务正文",
+        "技能检索",
+        "斜杠",
+        "下拉菜单",
+        "TaskBodyField",
+        "项目技能"
+      ],
+      "updatedIn": "0.66.0"
     },
     {
       "id": "tasks-board-theme",
@@ -1352,17 +1396,18 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改看板样式块（列宽 / 卡片 / 抽屉 / 派单条 / 弹层宿主适配）时",
+      "whenToUse": "要改看板样式块（列宽 / 卡片 / 抽屉 / 派单条 / 弹层宿主适配 / 正文检索下拉定位）时",
       "entry": "src/client/capabilities/tasks/view/theme.js",
       "owns": [
         "src/client/capabilities/tasks/view/theme.js"
       ],
       "dependsOn": [],
-      "guard": "经 registerStyleBlock(\"tasks\") 进插件唯一样式标签；颜色 / 圆角消费宿主 --dsw-* / --dsh-* 令牌并带 fallback",
+      "guard": "经 registerStyleBlock(\"tasks\") 进插件唯一样式标签；颜色 / 圆角消费宿主 --dsw-* / --dsh-* 令牌并带 fallback；v0.66.0 起 `.vibe-task-mention` 只负责定位与限高，菜单本体样式在 kernel 基础块",
       "constraints": [
         "INV-4",
         "D22"
-      ]
+      ],
+      "updatedIn": "0.66.0"
     },
     {
       "id": "host-composition-root",
@@ -1810,36 +1855,47 @@
       "updatedIn": "0.61.2"
     },
     {
-      "id": "ui-mention",
+      "id": "mention",
       "side": "client",
-      "capability": "sketches",
-      "kind": "model",
-      "role": "pure",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "service",
       "level": "full",
-      "whenToUse": "要给标注输入加 / 技能、@ 页面检索时（触发判据 / 候选排序 / 插入写回都是纯函数，探针直接测）；或要调检索浮层的位置（默认朝上 / 贴光标 / 夹取 / 限高）时；触发符边界也以它为准（中文正文可紧贴、路径 / 邮箱 / URL 不触发）",
-      "entry": "src/client/capabilities/sketches/model/mention.js",
+      "whenToUse": "要在任意输入框加 / 技能、@ 页面检索时（标注提示词 / 任务正文都走它）：触发判据 / 候选排序 / 插入写回 / 键盘 / 光标复位是纯函数 + 共享 hook，下拉菜单本体也是同一份；或要调检索浮层位置（默认朝上 / 贴光标 / 夹取 / 限高）时。触发符边界以它为准（中文正文可紧贴、路径 / 邮箱 / URL 不触发），`kinds` 决定这个输入框开哪几个符号",
+      "entry": "src/client/kernel/mention.js",
       "owns": [
-        "src/client/capabilities/sketches/model/mention.js",
-        "src/client/capabilities/sketches/model/mention-anchor.js"
+        "src/client/kernel/mention.js",
+        "src/client/kernel/mention-anchor.js",
+        "src/client/kernel/mention-field.js",
+        "src/client/kernel/mention-view.js"
       ],
       "dependsOn": [
-        "sketches-constants",
-        "ui-html-spec"
+        "client-api"
       ],
       "exports": [
+        "MENTION_SYMBOLS",
+        "MENTION_KIND_LIST",
+        "MENTION_LIMIT",
+        "MENTION_TEXT",
         "uiMentionKindOf",
         "uiMentionSymbolOf",
+        "uiMentionKindsOf",
         "uiMentionOf",
         "uiMentionTokenOf",
         "uiMentionOptionsOf",
         "uiMentionApplyOf",
+        "uiInputCaretOf",
+        "uiMentionKeyOf",
         "uiMentionPlacementOf",
+        "useMentionField",
+        "UiMentionMenu",
         "UI_MENTION_WIDTH",
         "UI_MENTION_MAX_HEIGHT"
       ],
-      "guard": "文本 / 光标 / 候选一律按形状兜底：缺字段返回 null 或空清单，不抛（菜单坏了不该让输入框崩）",
+      "guard": "文本 / 光标 / 候选一律按形状兜底：缺字段返回 null 或空清单，不抛（菜单坏了不该让输入框崩）；`kinds` 没给 = 两种都开、给空数组 = 一种都不开；菜单只在有检索态时渲染，量测失败由调用方退回无锚点",
       "constraints": [
         "INV-1",
+        "INV-3",
         "D62",
         "D63"
       ],
@@ -1848,12 +1904,47 @@
         "mention",
         "技能",
         "页面引用",
+        "任务正文",
         "标注输入",
         "中文边界",
         "浮层坐标",
-        "上下翻转"
+        "上下翻转",
+        "下拉菜单"
       ],
-      "updatedIn": "0.65.2"
+      "updatedIn": "0.66.0"
+    },
+    {
+      "id": "skill-entries",
+      "side": "client",
+      "capability": "kernel",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要归一化 host 返回的技能条目（sketches 随页面读面、tasks 走 /tasks/skills）时；缺 id 跳过、缺名称回落 id 的口径只在这里",
+      "entry": "src/client/kernel/skills.js",
+      "owns": [
+        "src/client/kernel/skills.js"
+      ],
+      "dependsOn": [
+        "client-api"
+      ],
+      "exports": [
+        "normalizeSkillEntry",
+        "normalizeSkillList"
+      ],
+      "guard": "非对象 / 缺 id 的条目直接跳过，不抛；调用方拿到的永远是 { id, name, description, whenToUse } 四字段",
+      "constraints": [
+        "INV-1",
+        "INV-3"
+      ],
+      "keywords": [
+        "技能条目",
+        "skill",
+        "归一化",
+        "技能清单",
+        "下拉候选"
+      ],
+      "updatedIn": "0.66.0"
     },
     {
       "id": "ui-panel-session",
@@ -1872,7 +1963,7 @@
         "ui-api",
         "ui-text-diff",
         "sketches-constants",
-        "ui-mention"
+        "mention"
       ],
       "exports": [
         "useUiPanel"
@@ -1893,7 +1984,7 @@
         "删除页面",
         "二次确认"
       ],
-      "updatedIn": "0.65.2"
+      "updatedIn": "0.66.0"
     },
     {
       "id": "ui-canvas-views",
@@ -1910,7 +2001,8 @@
       "dependsOn": [
         "ui-panel-session",
         "ui-canvas-session",
-        "ui-html-spec"
+        "ui-html-spec",
+        "mention"
       ],
       "exports": [
         "UiHome",
@@ -1931,9 +2023,6 @@
         "UiCanvasBanners",
         "UiCanvasToast",
         "uiToastHoldOf",
-        "UiMentionMenu",
-        "uiMentionKeyOf",
-        "uiInputCaretOf",
         "UiMentionLayer",
         "uiMentionAnchorOf"
       ],
@@ -1958,7 +2047,7 @@
         "检索浮层",
         "光标量测"
       ],
-      "updatedIn": "0.65.2"
+      "updatedIn": "0.66.0"
     },
     {
       "id": "ui-canvas-session",
@@ -2013,7 +2102,9 @@
       "owns": [
         "src/client/capabilities/sketches/constants.js"
       ],
-      "dependsOn": [],
+      "dependsOn": [
+        "mention"
+      ],
       "exports": [
         "SKETCHES_CAPABILITY_ID",
         "UI_API_SUFFIX",
@@ -2055,7 +2146,7 @@
         "主页文案",
         "删除页面"
       ],
-      "updatedIn": "0.64.0"
+      "updatedIn": "0.66.0"
     },
     {
       "id": "sketches-seats",

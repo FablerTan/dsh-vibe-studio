@@ -199,6 +199,32 @@
         "ui-panel-session",
         "sketches-seats"
       ]
+    },
+    {
+      "query": "任务正文里打斜杠弹出技能下拉，选完插入 /技能id",
+      "expect": [
+        "mention",
+        "tasks-body-mention",
+        "tasks-board-detail",
+        "skill-entries"
+      ]
+    },
+    {
+      "query": "标注输入里的 / 和 @ 检索想改触发判据与候选排序",
+      "expect": [
+        "mention",
+        "ui-panel-session",
+        "ui-canvas-views"
+      ]
+    },
+    {
+      "query": "按项目目录读技能清单，给任务正文检索用",
+      "expect": [
+        "mention",
+        "tasks-body-mention",
+        "skill-entries",
+        "tasks-board-state"
+      ]
     }
   ]
 }

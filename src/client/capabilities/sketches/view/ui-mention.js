@@ -6,65 +6,8 @@
  * 正好落在触发符号那一行旁边。挂画布根而不是输入框旁边，是因为下半区是滚动容器
  * （`.vibe-ui-stage-below` 有 `overflow: auto`），浮层留在里面会被裁在容器边缘。
  *
- * 分工：量测（DOM）在这里，夹取 / 上下翻转在 model/mention-anchor.js，键盘与写回在 ViewModel。
+ * 分工：量测（DOM）在这里，夹取 / 上下翻转在 kernel/mention-anchor.js，键盘与写回在 kernel/mention-field.js。
  */
-
-/**
- * 检索下拉（读面一份，两处输入框共用）：`/` 列本项目技能，`@` 列同级其他页面。
- *
- * 选择用 `onMouseDown` 阻止默认行为：否则输入框先失焦、这一下点击会被吞掉。
- */
-function UiMentionMenu(props) {
-  const source = props !== null && typeof props === 'object' ? props : {}
-  const kind = source.kind === 'skill' ? 'skill' : 'page'
-  const options = Array.isArray(source.options) ? source.options : []
-  const index = Number.isInteger(source.index) ? source.index : 0
-  const onPick = typeof source.onPick === 'function' ? source.onPick : uiNoop
-  const onHover = typeof source.onHover === 'function' ? source.onHover : uiNoop
-  // 读面降级说明（skillsError）：只在技能清单且不为空时多一行，正常路径不占位。
-  const note = kind === 'skill' && typeof source.note === 'string' ? source.note : ''
-  const text = UI_TEXT.mention
-  return h('div', {
-    className: 'vibe-ui-mention',
-    'data-vibe-ui-mention': kind,
-    role: 'listbox',
-    'aria-label': kind === 'skill' ? text.skillTitle : text.pageTitle,
-  },
-  h('div', { className: 'vibe-ui-mention-head' },
-    h('span', { className: 'vibe-ui-mention-title' }, kind === 'skill' ? text.skillTitle : text.pageTitle),
-    h('span', { className: 'vibe-ui-mention-count' }, String(options.length)),
-    h('span', { className: 'vibe-ui-mention-keys' }, text.hint),
-  ),
-  options.length === 0
-    ? h('p', {
-      className: 'vibe-ui-mention-empty',
-      'data-vibe-ui-mention-empty': '',
-      title: kind === 'skill' ? text.emptySkill : text.emptyPage,
-    }, kind === 'skill' ? text.emptySkill : text.emptyPage)
-    : h('ul', { className: 'vibe-ui-mention-list' }, options.map((option, at) => h('li', { key: option.id },
-      h('button', {
-        type: 'button',
-        className: 'vibe-ui-mention-option',
-        role: 'option',
-        'aria-selected': at === index ? 'true' : 'false',
-        'data-vibe-ui-mention-option': option.id,
-        'data-active': at === index ? 'true' : 'false',
-        title: option.hint === '' ? option.label : option.hint,
-        onMouseDown: (event) => {
-          if (event !== null && event !== undefined && typeof event.preventDefault === 'function') event.preventDefault()
-        },
-        onMouseEnter: () => onHover(at),
-        onClick: () => onPick(at),
-      },
-      h('span', { className: 'vibe-ui-mention-label' }, option.label),
-      h('code', { className: 'vibe-ui-mention-id' }, (kind === 'skill' ? UI_MENTION_TRIGGER_SKILL : UI_MENTION_TRIGGER_PAGE) + option.id),
-      option.hint === '' ? null : h('span', { className: 'vibe-ui-mention-hint' }, option.hint),
-      ))),
-  ),
-  note === '' ? null : h('p', { className: 'vibe-ui-mention-foot', 'data-vibe-ui-mention-note': '' }, note),
-  h('p', { className: 'vibe-ui-mention-foot' }, kind === 'skill' ? text.skillHint : text.pageHint),
-  )
-}
 
 /**
  * 把算式结果落成内联样式（数字 = px，React 与探针读同一份值）。
@@ -195,6 +138,8 @@ function UiMentionLayer(props) {
     options,
     index,
     note: uiAsString(ui.skillsError),
+    // 标注语境的文案（kernel 只给通用缺省；v0.66.0 起菜单本体在 kernel，文案由能力给）
+    text: UI_TEXT.mention,
     onPick,
     onHover,
   }),

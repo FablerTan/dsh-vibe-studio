@@ -27,6 +27,8 @@ const OVERLAY_TASK_CREATE = 'task-create'
 const TASKS_PATHS = {
   list: '/tasks',
   item: '/tasks/item',
+  // v0.66.0（R-79）：按项目目录读技能清单（任务正文 `/` 检索的数据源；只读）
+  skills: '/tasks/skills',
   create: '/tasks/operations/create',
   update: '/tasks/operations/update',
   move: '/tasks/operations/move',
@@ -76,6 +78,20 @@ const DISPATCH_TEXT = {
   mergeReclaimed: '工作树已回收',
   reviewOk: '已创建复核会话：在源检出里解决冲突并提交，完成后任务会自动转为已完成。',
   reviewReused: '已有复核会话：点「打开复核会话」继续处理。',
+}
+
+/** 任务正文检索的文案（v0.66.0 / R-79）：菜单标题 / 空态 / 键位提示由这一份给，视图不写第二份。 */
+const TASK_MENTION_TEXT = {
+  placeholder: '补充上下文、验收标准、链接…（输入 / 可检索本项目技能）',
+  menu: {
+    skillTitle: '本项目的技能',
+    pageTitle: '同级其他页面',
+    emptySkill: '没有匹配的技能：先给任务关联项目；项目未纳管或没有可用技能时，这里会是空的。',
+    emptyPage: '',
+    hint: '↑↓ 选择 · Enter 插入 · Esc 关闭',
+    skillHint: '技能名会以 /技能id 的形式写进正文，派单后 AI 按它取用。',
+    pageHint: '',
+  },
 }
 
 /** 默认 5 列（列只是视图；任务只存 statusGroup）。 */

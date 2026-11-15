@@ -40,9 +40,10 @@ import {
 import { BACKLOG_TODO_LIMIT, buildProjectTodos } from '../src/host/capabilities/projects/model/todos.js'
 import { templatesRootOf } from '../src/host/capabilities/projects/model/template.js'
 import { createJobRunner } from '../src/host/kernel/jobs.js'
-import { TASK_ERROR_STATUS } from '../src/host/capabilities/tasks/index.js'
+import { TASK_ERROR_STATUS, createTasksCapability } from '../src/host/capabilities/tasks/index.js'
 import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
 import { GENERIC_STATUS_BY_CODE, statusOfCode } from '../src/host/kernel/http.js'
+import { createStoragePaths } from '../src/host/kernel/store.js'
 
 let passed = 0
 function ok(label) {
@@ -234,8 +235,8 @@ console.log('1. 路由注册与降级')
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
   // projects canonical 8 条（能力命名空间；R-34 的 /operations/mcp 是写路由，R-70 的 /workbench 是读路由）
-  // + 旧插件级 alias 4 条 + tasks canonical 14 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条）+ sketches canonical 4 条 = 30 条。
-  assert.equal(routes.length, 30)
+  // + 旧插件级 alias 4 条 + tasks canonical 15 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条、R-79 加技能读面）+ sketches canonical 4 条 = 31 条。
+  assert.equal(routes.length, 31)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -268,13 +269,14 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/operations/restore',
       '/dsh-vibe-studio/tasks/operations/review',
       '/dsh-vibe-studio/tasks/operations/update',
+      '/dsh-vibe-studio/tasks/skills',
       '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 30)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 31)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 8 + alias 4 + tasks 14 + sketches 4 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 8 + alias 4 + tasks 15 + sketches 4 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -305,7 +307,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 30)
+  assert.equal(strictRoutes.length, 31)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -335,7 +337,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 30)
+  assert.equal(proxyRoutes.length, 31)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -1830,7 +1832,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
   const listTasks = (query = '') => call(listRoute, { url: '/dsh-vibe-studio/tasks' + query })
   const itemOf = (id) => call(itemRoute, { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(id) })
 
-  // 1) 路由表：tasks 14 条 canonical 存在、无 alias；projects 8 canonical（R-34 加 /operations/mcp、R-70 加 /workbench）+ 4 alias。
+  // 1) 路由表：tasks 15 条 canonical 存在、无 alias；projects 8 canonical（R-34 加 /operations/mcp、R-70 加 /workbench）+ 4 alias。
   const taskRoutes = board.routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/tasks'))
   assert.deepEqual(
     taskRoutes.map((route) => route.path).sort(),
@@ -1848,13 +1850,40 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
       '/dsh-vibe-studio/tasks/operations/restore',
       '/dsh-vibe-studio/tasks/operations/review',
       '/dsh-vibe-studio/tasks/operations/update',
+      '/dsh-vibe-studio/tasks/skills',
       '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 14)
+  assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 15)
   assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 8)
   assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias === true).length, 4)
-  ok('tasks 14 条 canonical 路由存在且无 alias；projects 8 canonical + 4 alias')
+  ok('tasks 15 条 canonical 路由存在且无 alias；projects 8 canonical + 4 alias')
+
+  // 1.5) R-79：任务正文的技能读面（只读）——正常返回项目技能；缺 project 400；缺注入降级成空清单。
+  const skillsRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/skills')
+  const skillsProject = join(parent, 'demo-skills')
+  const skillsOk = await call(skillsRoute, { url: '/dsh-vibe-studio/tasks/skills?project=' + encodeURIComponent(skillsProject) })
+  assert.equal(skillsOk.status, 200)
+  assert.equal(skillsOk.body.value.path, skillsProject)
+  assert.ok(skillsOk.body.value.skills.some((skill) => skill.id === 'obsidian-cli'), '返回 demo-skills 项目复制落点的技能')
+  assert.equal(skillsOk.body.value.skillsError, '')
+  const skillsEmpty = await call(skillsRoute, { url: '/dsh-vibe-studio/tasks/skills?project=' })
+  assert.equal(skillsEmpty.status, 400)
+  assert.equal(skillsEmpty.body.error.code, 'INVALID_INPUT')
+  const noSkillsCap = createTasksCapability({
+    storage: createStoragePaths({ pluginName: 'dsh-vibe-studio-probe-noskills' }),
+    ctx: fakeCtx({}),
+    config: {},
+    warn: () => {},
+  })
+  try {
+    const degraded = await noSkillsCap.operations.skills({ project: skillsProject })
+    assert.deepEqual(degraded.skills, [])
+    assert.match(degraded.skillsError, /技能读面不可用/)
+  } finally {
+    noSkillsCap.dispose()
+  }
+  ok('任务技能读面：项目技能 200 / 缺 project 400 / 缺注入降级成空清单 + skillsError')
 
   // 2) 建任务：最小入参 → 200、revision=1、backlog、活动 1 条。
   const createdTask = await createTask({ title: '  第一张任务卡  ' })

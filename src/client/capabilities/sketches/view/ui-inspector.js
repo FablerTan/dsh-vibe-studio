@@ -18,54 +18,6 @@ function uiPromptBriefOf(prompt) {
 }
 
 /**
- * 输入框光标位置（探针 / 老浏览器不给 `selectionStart` 时按「光标在末尾」处理）。
- * 检索判据本身在 model/mention.js，这里只负责把位置取出来。
- * @param {any} event input 事件
- * @param {unknown} text 输入框当前全文
- * @returns {number}
- */
-function uiInputCaretOf(event, text) {
-  const at = event !== null && event !== undefined && event.target !== null && event.target !== undefined
-    ? event.target.selectionStart
-    : undefined
-  return Number.isInteger(at) ? at : uiAsString(text).length
-}
-
-/**
- * 检索菜单的键盘动作（↑↓ 选择 / Enter 或 Tab 插入 / Esc 关闭）。
- * 只认这四个键；其它键返回 false，调用方继续处理（例如 Ctrl/⌘+Enter 保存）。
- *
- * @param {any} event keydown 事件
- * @param {Record<string, any> | null} mention 当前检索态（null = 没在检索）
- * @param {{ index: number, move: Function, apply: Function, close: Function }} actions
- * @returns {boolean} 是否已处理
- */
-function uiMentionKeyOf(event, mention, actions) {
-  if (mention === null) return false
-  const key = event?.key
-  const prevent = () => {
-    if (event !== null && event !== undefined && typeof event.preventDefault === 'function') event.preventDefault()
-  }
-  if (key === 'ArrowDown' || key === 'ArrowUp') {
-    prevent()
-    actions.move(key === 'ArrowDown' ? 1 : -1)
-    return true
-  }
-  if (key === 'Enter' || key === 'Tab') {
-    // 没有候选时 apply 返回 false：不吞 Tab / Enter（否则菜单空着就 Tab 不出去、回车也打不出换行）。
-    const handled = actions.apply(actions.index) !== false
-    if (handled) prevent()
-    return handled
-  }
-  if (key === 'Escape') {
-    prevent()
-    actions.close()
-    return true
-  }
-  return false
-}
-
-/**
  * 选中元素（信息 + 提示词输入 + 聚焦开关）。
  *
  * v0.57.0（R-73 / 提案 0069）：卡片底部多一颗「聚焦 / 退出聚焦」——与提示词同屏，

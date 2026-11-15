@@ -173,14 +173,12 @@ function TaskDetail(props) {
       autoComplete: 'off',
       onChange: (event) => props.onChange('title', taskEventValueOf(event)),
     })),
-    field('正文（纯文本）', h('textarea', {
-      className: 'vibe-task-body-input',
-      'data-vibe-task-field': 'body',
+    // v0.66.0 / R-79：正文由 TaskBodyField 承载（同一份 kernel `/` 技能检索；只开 skill，@ 暂不接）。
+    field('正文（纯文本）', h(TaskBodyField, {
       value: draft.body,
+      projectPath: draft.projectPath,
       disabled: deleted,
-      rows: 5,
-      placeholder: '补充上下文、验收标准、链接…',
-      onChange: (event) => props.onChange('body', taskEventValueOf(event)),
+      onChange: (text) => props.onChange('body', text),
     })),
     h('div', { className: 'vibe-task-row' },
       field('优先级', h('select', {

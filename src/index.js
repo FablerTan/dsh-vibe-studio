@@ -156,6 +156,8 @@ export function apply(ctx, config) {
             capabilities = []
             // R-28：先建 tasks，再把它的只读 list 作为 readTasks 注入 projects（项目工作台待办）；
             // 反向依赖不存在（tasks 不认识 projects），缺 tasks 时待办降级为空清单（R-35）。
+            // R-79：tasks 的技能读面反过来要 projects 已建好——用晚绑定闭包（请求时才读 projectsCapability）。
+            let projectsCapability = null
             let tasksCapability = null
             try {
               tasksCapability = createTasksCapability({
@@ -167,12 +169,15 @@ export function apply(ctx, config) {
                 // R-32：工作树服务 / git 命令是可选服务；缺任意一个时工作树模式 fail-closed。
                 worktreesOf: () => optionalService(routeCtx, 'worktrees'),
                 subprocess,
+                readSkills: (projectRoot) => {
+                  if (projectsCapability === null) throw new Error('projects capability unavailable')
+                  return projectsCapability.operations.projectSkills({ path: projectRoot })
+                },
                 warn,
               })
             } catch (error) {
               warn('create tasks capability failed', error)
             }
-            let projectsCapability = null
             try {
               projectsCapability = createProjectsCapability({
                 routeBase: ROUTE_BASE,
