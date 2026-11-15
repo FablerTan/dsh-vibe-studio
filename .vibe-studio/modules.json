@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 73,
-  "updatedAt": "2026-11-16T00:01:30+08:00",
+  "revision": 75,
+  "updatedAt": "2026-11-16T00:22:03+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -15,7 +15,7 @@
       "kind": "kernel",
       "role": "service",
       "level": "full",
-      "whenToUse": "需要在 host 侧建 DSH 会话、投递 prompt、列会话或订阅会话事件时（交接 / 派单都走它）",
+      "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话或订阅会话事件时（交接 / 派单都走它）",
       "entry": "src/host/kernel/session.js",
       "owns": [
         "src/host/kernel/session.js"
@@ -25,13 +25,12 @@
         "kernel-contract"
       ],
       "exports": [
-        "createSession",
-        "promptSession",
-        "listSessions",
-        "subscribeSession"
+        "createSessionBridge",
+        "subscribeSessionEvents"
       ],
-      "guard": "缺 ctx.sessionController 时返回 null / 降级结果，调用方必须降级而不是抛错",
+      "guard": "缺 ctx.sessionController 时返回降级结果，调用方必须降级而不是抛错；ctx.workspaceRegistry 是可选服务，缺服务 / 解析失败退回 create({ cwd })（会话不分组但派单 / 交接照常）",
       "constraints": [
+        "INV-1",
         "INV-3",
         "D23",
         "D28"
@@ -41,10 +40,14 @@
         "session",
         "交接",
         "派单",
-        "prompt"
+        "prompt",
+        "Workspace",
+        "分组",
+        "未分组",
+        "workspaceId"
       ],
       "detail": "docs/modules/session-bridge.md",
-      "updatedIn": "0.17.0"
+      "updatedIn": "0.64.1"
     },
     {
       "id": "job-runner",
@@ -228,7 +231,7 @@
         "描述符",
         "mcp"
       ],
-      "updatedIn": "0.64.0"
+      "updatedIn": "0.64.1"
     },
     {
       "id": "project-anchor",
@@ -609,7 +612,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收操作时",
+      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收操作时（v0.64.1 起派单建的会话按项目目录进宿主 Workspace 分组）",
       "entry": "src/host/capabilities/tasks/index.js",
       "owns": [
         "src/host/capabilities/tasks/index.js",
@@ -620,7 +623,7 @@
         "kernel-contract",
         "task-store"
       ],
-      "guard": "CRUD 无 job；task 相关错误码稳定（409 revision 冲突等）",
+      "guard": "CRUD 无 job；task 相关错误码稳定（409 revision 冲突等）；派单 / 复核会话都经 kernel 会话桥，归属缺失只降级不改任务",
       "constraints": [
         "INV-7",
         "D27"
@@ -632,7 +635,7 @@
         "operations",
         "canonical"
       ],
-      "updatedIn": "0.39.0"
+      "updatedIn": "0.64.1"
     },
     {
       "id": "page-registry",
@@ -1351,7 +1354,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要改 host 组合根：能力装配顺序（projects / tasks / sketches）、技能直发装配（skills provider，v0.49.0）、kernel 构造、路由挂载、可选服务解析、teardown 时",
+      "whenToUse": "要改 host 组合根：能力装配顺序（projects / tasks / sketches）、技能直发装配（skills provider，v0.49.0）、kernel 构造、路由挂载、可选服务解析（含 v0.64.1 的 workspaceRegistry）、teardown 时",
       "entry": "src/index.js",
       "owns": [
         "src/index.js"
@@ -1373,7 +1376,7 @@
         "装配",
         "index"
       ],
-      "updatedIn": "0.64.0"
+      "updatedIn": "0.64.1"
     },
     {
       "id": "client-composition-root",
@@ -1407,7 +1410,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.64.0"
+      "updatedIn": "0.65.0"
     },
     {
       "id": "project-mcp",
@@ -1796,10 +1799,11 @@
       "kind": "model",
       "role": "pure",
       "level": "full",
-      "whenToUse": "要给标注输入加 / 技能、@ 页面检索时（触发判据 / 候选排序 / 插入写回都是纯函数，探针直接测）；触发符边界也以它为准（中文正文可紧贴、路径 / 邮箱 / URL 不触发）",
+      "whenToUse": "要给标注输入加 / 技能、@ 页面检索时（触发判据 / 候选排序 / 插入写回都是纯函数，探针直接测）；或要调检索浮层的位置（贴光标 / 夹取 / 上下翻转 / 限高）时；触发符边界也以它为准（中文正文可紧贴、路径 / 邮箱 / URL 不触发）",
       "entry": "src/client/capabilities/sketches/model/mention.js",
       "owns": [
-        "src/client/capabilities/sketches/model/mention.js"
+        "src/client/capabilities/sketches/model/mention.js",
+        "src/client/capabilities/sketches/model/mention-anchor.js"
       ],
       "dependsOn": [
         "sketches-constants",
@@ -1811,12 +1815,16 @@
         "uiMentionOf",
         "uiMentionTokenOf",
         "uiMentionOptionsOf",
-        "uiMentionApplyOf"
+        "uiMentionApplyOf",
+        "uiMentionPlacementOf",
+        "UI_MENTION_WIDTH",
+        "UI_MENTION_MAX_HEIGHT"
       ],
       "guard": "文本 / 光标 / 候选一律按形状兜底：缺字段返回 null 或空清单，不抛（菜单坏了不该让输入框崩）",
       "constraints": [
         "INV-1",
-        "D62"
+        "D62",
+        "D63"
       ],
       "keywords": [
         "检索",
@@ -1824,9 +1832,11 @@
         "技能",
         "页面引用",
         "标注输入",
-        "中文边界"
+        "中文边界",
+        "浮层坐标",
+        "上下翻转"
       ],
-      "updatedIn": "0.64.0"
+      "updatedIn": "0.65.0"
     },
     {
       "id": "ui-panel-session",
@@ -1866,7 +1876,7 @@
         "删除页面",
         "二次确认"
       ],
-      "updatedIn": "0.64.0"
+      "updatedIn": "0.65.0"
     },
     {
       "id": "ui-canvas-views",
@@ -1875,7 +1885,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 全部页面卡片 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）与「未保存」提示时",
+      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 全部页面卡片 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -1906,7 +1916,9 @@
         "uiToastHoldOf",
         "UiMentionMenu",
         "uiMentionKeyOf",
-        "uiInputCaretOf"
+        "uiInputCaretOf",
+        "UiMentionLayer",
+        "uiMentionAnchorOf"
       ],
       "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部",
       "constraints": [
@@ -1925,9 +1937,11 @@
         "项目主页",
         "删除页面",
         "模块卡面",
-        "卡面外框"
+        "卡面外框",
+        "检索浮层",
+        "光标量测"
       ],
-      "updatedIn": "0.64.0"
+      "updatedIn": "0.65.0"
     },
     {
       "id": "ui-canvas-session",

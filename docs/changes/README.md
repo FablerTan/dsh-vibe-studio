@@ -20,7 +20,7 @@
 
 ## 当前档位
 
-- 当前版本 **v0.64.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- 当前版本 **v0.65.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
 - **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你确认 §9 与批准；批 1 三份页面稿已落盘）、
   [0032](0032-forge-integration.md)（`approved`，2026-11-15 批准 B 段：worktree 派单 + 手动合并 + 回收）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
@@ -106,6 +106,7 @@
 | [0071](0071-settings-entry-into-project-detail.md) | 面板左下角「设置」浮动按钮退役，入口搬进项目详情动作区（`R-75`） | **done**（v0.59.0，路径 A） |
 | [0072](0072-ui-ux-project-home.md) | UI/UX 项目主页：项目只跟会话 cwd、全部页面升为落点、主页删除页面（`R-76`） | **done**（v0.60.0，路径 A） |
 | [0073](0073-annotation-mentions.md) | 标注输入里的 `/` 技能检索与 `@` 页面检索（`R-77`） | **done**（v0.64.0，路径 A） |
+| [0074](0074-mention-popover.md) | 标注检索菜单改悬浮层：贴触发符号弹出（`R-78`） | **done**（v0.65.0，路径 A） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

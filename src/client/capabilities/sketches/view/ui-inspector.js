@@ -66,65 +66,6 @@ function uiMentionKeyOf(event, mention, actions) {
 }
 
 /**
- * 检索下拉（R-77 / v0.64.0）：`/` 列本项目技能，`@` 列同级其他页面。
- *
- * 画在输入框**之后的文档流里**（不是绝对定位浮层）：画布的下半区是滚动容器，
- * 浮层会被裁在容器边缘，贴着输入框往下排反而总能看全；键盘由输入框的 onKeyDown 驱动，这里只画。
- * 选择用 `onMouseDown` 阻止默认行为：否则输入框先失焦、这一下点击会被吞掉。
- */
-function UiMentionMenu(props) {
-  const source = props !== null && typeof props === 'object' ? props : {}
-  const kind = source.kind === 'skill' ? 'skill' : 'page'
-  const options = Array.isArray(source.options) ? source.options : []
-  const index = Number.isInteger(source.index) ? source.index : 0
-  const onPick = typeof source.onPick === 'function' ? source.onPick : uiNoop
-  const onHover = typeof source.onHover === 'function' ? source.onHover : uiNoop
-  // 读面降级说明（skillsError）：只在技能清单且不为空时多一行，正常路径不占位。
-  const note = kind === 'skill' && typeof source.note === 'string' ? source.note : ''
-  const text = UI_TEXT.mention
-  return h('div', {
-    className: 'vibe-ui-mention',
-    'data-vibe-ui-mention': kind,
-    role: 'listbox',
-    'aria-label': kind === 'skill' ? text.skillTitle : text.pageTitle,
-  },
-  h('div', { className: 'vibe-ui-mention-head' },
-    h('span', { className: 'vibe-ui-mention-title' }, kind === 'skill' ? text.skillTitle : text.pageTitle),
-    h('span', { className: 'vibe-ui-mention-count' }, String(options.length)),
-    h('span', { className: 'vibe-ui-mention-keys' }, text.hint),
-  ),
-  options.length === 0
-    ? h('p', {
-      className: 'vibe-ui-mention-empty',
-      'data-vibe-ui-mention-empty': '',
-      title: kind === 'skill' ? text.emptySkill : text.emptyPage,
-    }, kind === 'skill' ? text.emptySkill : text.emptyPage)
-    : h('ul', { className: 'vibe-ui-mention-list' }, options.map((option, at) => h('li', { key: option.id },
-      h('button', {
-        type: 'button',
-        className: 'vibe-ui-mention-option',
-        role: 'option',
-        'aria-selected': at === index ? 'true' : 'false',
-        'data-vibe-ui-mention-option': option.id,
-        'data-active': at === index ? 'true' : 'false',
-        title: option.hint === '' ? option.label : option.hint,
-        onMouseDown: (event) => {
-          if (event !== null && event !== undefined && typeof event.preventDefault === 'function') event.preventDefault()
-        },
-        onMouseEnter: () => onHover(at),
-        onClick: () => onPick(at),
-      },
-      h('span', { className: 'vibe-ui-mention-label' }, option.label),
-      h('code', { className: 'vibe-ui-mention-id' }, (kind === 'skill' ? UI_MENTION_TRIGGER_SKILL : UI_MENTION_TRIGGER_PAGE) + option.id),
-      option.hint === '' ? null : h('span', { className: 'vibe-ui-mention-hint' }, option.hint),
-      ))),
-  ),
-  note === '' ? null : h('p', { className: 'vibe-ui-mention-foot', 'data-vibe-ui-mention-note': '' }, note),
-  h('p', { className: 'vibe-ui-mention-foot' }, kind === 'skill' ? text.skillHint : text.pageHint),
-  )
-}
-
-/**
  * 选中元素（信息 + 提示词输入 + 聚焦开关）。
  *
  * v0.57.0（R-73 / 提案 0069）：卡片底部多一颗「聚焦 / 退出聚焦」——与提示词同屏，
@@ -160,7 +101,6 @@ function UiSelectionEditor(props) {
   const row = ui.selectedRow
   // 检索（R-77）：`/` 技能 / `@` 页面；菜单只属于这一个输入框（field = 'prompt'）。
   const mention = uiIsObject(ui.mention) && ui.mention.field === 'prompt' ? ui.mention : null
-  const mentionOptions = Array.isArray(ui.mentionOptions) ? ui.mentionOptions : []
   const mentionIndex = Number.isInteger(ui.mentionIndex) ? ui.mentionIndex : 0
   const mentionInput = typeof ui.mentionInput === 'function' ? ui.mentionInput : uiNoop
   const mentionMove = typeof ui.mentionMove === 'function' ? ui.mentionMove : uiNoop
@@ -185,8 +125,9 @@ function UiSelectionEditor(props) {
           value: uiAsString(ui.promptOfSelection),
           onInput: (event) => {
             const text = uiAsString(event?.target?.value)
+            const at = uiInputCaretOf(event, text)
             ui.setPrompt(text)
-            mentionInput('prompt', '', text, uiInputCaretOf(event, text))
+            mentionInput('prompt', '', text, at, uiMentionAnchorOf(event?.target, at))
           },
           onChange: (event) => ui.setPrompt(uiAsString(event?.target?.value)),
           onKeyDown: (event) => {
@@ -202,16 +143,6 @@ function UiSelectionEditor(props) {
             }
           },
         }),
-        mention === null
-          ? null
-          : h(UiMentionMenu, {
-            kind: mention.kind,
-            options: mentionOptions,
-            index: mentionIndex,
-            note: uiAsString(ui.skillsError),
-            onPick: (at) => applyMention(at),
-            onHover: (at) => mentionMove(at - mentionIndex),
-          }),
         h('div', { className: 'vibe-ui-focus-actions', 'data-vibe-ui-focus-actions': '' },
           h('button', {
             type: 'button',
@@ -257,7 +188,6 @@ function UiAnnotationList(props) {
   const danglingIds = new Set((Array.isArray(ui.dangling) ? ui.dangling : []).map((item) => item.id))
   // 检索（R-77）：占位输入框各有一条提示词，菜单只属于正在输入的那一条（field = 'insert' + id）。
   const mention = uiIsObject(ui.mention) && ui.mention.field === 'insert' ? ui.mention : null
-  const mentionOptions = Array.isArray(ui.mentionOptions) ? ui.mentionOptions : []
   const mentionIndex = Number.isInteger(ui.mentionIndex) ? ui.mentionIndex : 0
   const mentionInput = typeof ui.mentionInput === 'function' ? ui.mentionInput : uiNoop
   const mentionMove = typeof ui.mentionMove === 'function' ? ui.mentionMove : uiNoop
@@ -303,8 +233,9 @@ function UiAnnotationList(props) {
           value: uiAsString(item.prompt),
           onInput: (event) => {
             const text = uiAsString(event?.target?.value)
+            const at = uiInputCaretOf(event, text)
             ui.setItemPrompt(item.id, text)
-            mentionInput('insert', item.id, text, uiInputCaretOf(event, text))
+            mentionInput('insert', item.id, text, at, uiMentionAnchorOf(event?.target, at))
           },
           onChange: (event) => ui.setItemPrompt(item.id, uiAsString(event?.target?.value)),
           onKeyDown: (event) => {
@@ -320,16 +251,6 @@ function UiAnnotationList(props) {
           className: 'vibe-ui-annotation-prompt',
           onClick: () => ui.selectElement(item.target),
         }, uiAsString(item.prompt) === '' ? '（还没有提示词）' : uiPromptBriefOf(item.prompt)),
-      rowMentionOf(item) === null
-        ? null
-        : h(UiMentionMenu, {
-          kind: mention.kind,
-          options: mentionOptions,
-          index: mentionIndex,
-          note: uiAsString(ui.skillsError),
-          onPick: (at) => applyMention(at),
-          onHover: (at) => mentionMove(at - mentionIndex),
-        }),
       h('div', { className: 'vibe-ui-annotation-actions' },
         item.kind === UI_KIND_PROMPT
           ? h('button', {

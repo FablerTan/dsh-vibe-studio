@@ -6319,11 +6319,33 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(internals.normalizeUiSkill({ id: '' }), null, '缺 id 的技能条目直接跳过')
     ok('读面：item 的 skills / skillsError 被归一化（坏条目跳过，页面读取不受影响）')
 
-    // ⑤ 视图：`/` 弹技能菜单、`@` 弹页面菜单；点击与键盘都走 ViewModel 的动作。
+    // ⑤ 浮层坐标（R-78）：贴着触发符号，下方放不下就翻上去、横向夹在画布内。
     const mentionRuntime = createRuntime()
     const mentionInternals = definition.factory(() => mentionRuntime.runtime).__internals
     const renders2 = (vnode) => flatten(mentionRuntime.render(vnode))
     const mentionCalls = []
+    const placementAnchor = { x: 120, y: 80, lineHeight: 18, bounds: { width: 640, height: 480 } }
+    assert.deepEqual(
+      mentionInternals.uiMentionPlacementOf({ caret: placementAnchor, bounds: placementAnchor.bounds }),
+      { left: 120, top: 104, width: 320, maxHeight: 240, placement: 'below' },
+      '默认贴在光标下一行：left 跟光标、top = y + 行高 + 间距',
+    )
+    assert.deepEqual(
+      mentionInternals.uiMentionPlacementOf({ caret: { x: 600, y: 80, lineHeight: 18 }, bounds: { width: 640, height: 480 } }),
+      { left: 312, top: 104, width: 320, maxHeight: 240, placement: 'below' },
+      '靠右时横向夹回画布内（不溢出）',
+    )
+    const flipped = mentionInternals.uiMentionPlacementOf({ caret: { x: 120, y: 460, lineHeight: 18 }, bounds: { width: 640, height: 480 } })
+    assert.equal(flipped.placement, 'above', '下方放不下判据高度就翻到光标上方')
+    assert.equal(flipped.top, 214, '翻上去后底边贴着光标上一行')
+    const narrow = mentionInternals.uiMentionPlacementOf({ caret: { x: 10, y: 10, lineHeight: 18 }, bounds: { width: 220, height: 300 } })
+    assert.equal(narrow.width, 204, '画布很窄时宽度跟可用宽度收（220 - 两侧 8）')
+    assert.equal(narrow.left, 8)
+    assert.equal(mentionInternals.UI_MENTION_WIDTH, 320)
+    assert.equal(mentionInternals.UI_MENTION_MAX_HEIGHT, 240)
+    ok('浮层坐标：贴光标下一行、靠右夹回画布、下方放不下翻到上方、窄画布用最小宽度')
+
+    // ⑥ 视图：两处输入框只知道「在检索」并把键盘 / 输入交给 VM；菜单本体是画布根上的浮层。
     const promptUi = {
       selection: 'btn-new',
       selectedRow: { tag: 'button', className: '', vsId: 'btn-new' },
@@ -6336,44 +6358,30 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
         { id: 'vibe-studio-plan', label: '计划模式', hint: '' },
       ],
       mentionIndex: 0,
-      mentionInput: (field, id, text, caret) => mentionCalls.push(['mentionInput', field, id, text, caret]),
+      mentionInput: (field, id, text, caret, anchor) => mentionCalls.push(['mentionInput', field, id, text, caret, anchor]),
       mentionMove: (delta) => mentionCalls.push(['mentionMove', delta]),
       mentionClose: () => mentionCalls.push(['mentionClose']),
       applyMention: (at) => mentionCalls.push(['applyMention', at]),
     }
     let mentionNodes = renders2(mentionInternals.UiSelectionEditor({ ui: promptUi }))
-    const skillMenu = mentionNodes.find((node) => node.props?.['data-vibe-ui-mention'] === 'skill')
-    assert.ok(skillMenu !== undefined, '在 `/` 后面要弹出技能菜单')
-    assert.equal(skillMenu.props.role, 'listbox')
-    assert.deepEqual(
-      mentionNodes.filter((node) => node.props?.['data-vibe-ui-mention-option'] !== undefined).map((node) => node.props['data-vibe-ui-mention-option']),
-      ['project-ui', 'vibe-studio-plan'],
-      '候选按顺序渲染成可点行',
+    assert.equal(
+      mentionNodes.some((node) => node.props?.['data-vibe-ui-mention'] !== undefined),
+      false,
+      '编辑器里不再排流内菜单（v0.64.0 会顶掉下面内容，v0.65.0 起浮层挂在画布根）',
     )
-    assert.equal(mentionNodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'project-ui').props['aria-selected'], 'true', '高亮项随 mentionIndex')
-    mentionNodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'project-ui').props.onClick()
-    assert.deepEqual(mentionCalls, [['applyMention', 0]], '点候选 → 同一个 applyMention（插入逻辑只在 VM）')
     const prevented = []
     const promptNode = mentionNodes.find((node) => node.props?.['data-vibe-ui-prompt'] !== undefined)
     promptNode.props.onKeyDown({ key: 'ArrowDown', preventDefault: () => prevented.push('down') })
     promptNode.props.onKeyDown({ key: 'Enter', preventDefault: () => prevented.push('enter') })
     promptNode.props.onKeyDown({ key: 'Escape', preventDefault: () => prevented.push('escape') })
-    assert.deepEqual(mentionCalls.slice(1), [['mentionMove', 1], ['applyMention', 0], ['mentionClose']], '↑↓ 移动 / Enter 插入 / Esc 关闭')
+    assert.deepEqual(mentionCalls, [['mentionMove', 1], ['applyMention', 0], ['mentionClose']], '↑↓ 移动 / Enter 插入 / Esc 关闭')
     assert.deepEqual(prevented, ['down', 'enter', 'escape'], '菜单吃掉这四个键（不落到输入框的换行 / 保存）')
     promptNode.props.onInput({ target: { value: '看 /pr' } })
-    assert.deepEqual(mentionCalls.slice(-2), [['setPrompt', '看 /pr'], ['mentionInput', 'prompt', '', '看 /pr', 5]], '输入时把全文与光标位置一起报给 VM')
-    const emptyPromptUi = {
-      ...promptUi,
-      mentionOptions: [],
-      skillsError: '技能清单读取失败：`/` 检索暂时不可用。',
-    }
-    const emptyMentionNodes = renders2(mentionInternals.UiSelectionEditor({ ui: emptyPromptUi }))
-    assert.ok(emptyMentionNodes.some((node) => node.props?.['data-vibe-ui-mention-empty'] !== undefined), '没有候选时给空态文案，不是空框')
-    assert.ok(emptyMentionNodes.some((node) => node.props?.['data-vibe-ui-mention-note'] !== undefined), '技能读面降级说明（skillsError）在 `/` 菜单里可见')
-    const pageEmptyNodes = renders2(mentionInternals.UiSelectionEditor({
-      ui: { ...emptyPromptUi, mention: { ...promptUi.mention, kind: 'page' } },
-    }))
-    assert.equal(pageEmptyNodes.some((node) => node.props?.['data-vibe-ui-mention-note'] !== undefined), false, '`@` 菜单不显示技能读面错误（各管各的降级）')
+    assert.deepEqual(
+      mentionCalls.slice(-2),
+      [['setPrompt', '看 /pr'], ['mentionInput', 'prompt', '', '看 /pr', 5, null]],
+      '输入时把全文、光标与锚点（探针没有 DOM → null）一起报给 VM',
+    )
     const swallowed = []
     const emptyKeyHandled = mentionInternals.uiMentionKeyOf(
       { key: 'Tab', preventDefault: () => swallowed.push('tab') },
@@ -6382,7 +6390,54 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     )
     assert.equal(emptyKeyHandled, false, '没有候选时 Enter / Tab 不算被菜单处理')
     assert.deepEqual(swallowed, [], '没有候选时不吞 Tab（焦点能挪走）')
-    ok('选中元素编辑器：`/` 弹技能菜单（listbox + aria-selected），点击 / 键盘 / 输入都交给 VM；空候选与降级说明可读')
+    assert.equal(mentionInternals.uiMentionAnchorOf(null, 0), null, '没有节点就没有锚点（浮层退回画布左上，不挡输入）')
+    ok('选中元素编辑器：浮层不再占文档流，键盘 / 输入交给 VM；空候选不吞 Tab；量测失败不给锚点')
+
+    // ⑥.2 浮层本身：画布根绝对定位、listbox、候选可点、空态与降级说明都在这一个组件里。
+    const layerOf = (ui) => {
+      const nodes = renders2(mentionInternals.UiMentionLayer({ ui }))
+      return { nodes, layer: nodes.find((node) => node.props?.['data-vibe-ui-mention-layer'] !== undefined) }
+    }
+    const skillLayer = layerOf({
+      ...promptUi,
+      mentionAnchor: { x: 120, y: 80, lineHeight: 18, bounds: { width: 640, height: 480 } },
+    })
+    assert.ok(skillLayer.layer !== undefined, '有检索态时画布根渲染浮层')
+    assert.equal(skillLayer.layer.props['data-vibe-ui-mention-layer'], 'below')
+    assert.deepEqual(skillLayer.layer.props.style, { left: 120, top: 104, width: 320, maxHeight: 240 }, '浮层位置 / 宽度 / 限高都来自 model 的算式')
+    const skillMenu = skillLayer.nodes.find((node) => node.props?.['data-vibe-ui-mention'] === 'skill')
+    assert.ok(skillMenu !== undefined, '在 `/` 后面要弹出技能菜单')
+    assert.equal(skillMenu.props.role, 'listbox')
+    assert.deepEqual(
+      skillLayer.nodes.filter((node) => node.props?.['data-vibe-ui-mention-option'] !== undefined).map((node) => node.props['data-vibe-ui-mention-option']),
+      ['project-ui', 'vibe-studio-plan'],
+      '候选按顺序渲染成可点行',
+    )
+    assert.equal(skillLayer.nodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'project-ui').props['aria-selected'], 'true', '高亮项随 mentionIndex')
+    skillLayer.nodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'project-ui').props.onClick()
+    assert.deepEqual(mentionCalls.slice(-1), [['applyMention', 0]], '点候选 → 同一个 applyMention（插入逻辑只在 VM）')
+    const aboveLayer = layerOf({
+      ...promptUi,
+      mentionAnchor: { x: 120, y: 460, lineHeight: 18, bounds: { width: 640, height: 480 } },
+    }).layer
+    assert.equal(aboveLayer.props['data-vibe-ui-mention-layer'], 'above', '光标在底部时浮层翻到上方')
+    const emptyPromptUi = {
+      ...promptUi,
+      mentionOptions: [],
+      skillsError: '技能清单读取失败：`/` 检索暂时不可用。',
+      mentionAnchor: { x: 120, y: 80, lineHeight: 18, bounds: { width: 640, height: 480 } },
+    }
+    const emptyLayer = layerOf(emptyPromptUi)
+    assert.ok(emptyLayer.nodes.some((node) => node.props?.['data-vibe-ui-mention-empty'] !== undefined), '没有候选时给空态文案，不是空框')
+    assert.ok(emptyLayer.nodes.some((node) => node.props?.['data-vibe-ui-mention-note'] !== undefined), '技能读面降级说明（skillsError）在 `/` 菜单里可见')
+    const pageEmptyLayer = layerOf({ ...emptyPromptUi, mention: { ...promptUi.mention, kind: 'page' } })
+    assert.equal(pageEmptyLayer.nodes.some((node) => node.props?.['data-vibe-ui-mention-note'] !== undefined), false, '`@` 菜单不显示技能读面错误（各管各的降级）')
+    assert.equal(mentionInternals.UiMentionLayer({ ui: { ...promptUi, mention: null } }), null, '没有检索态时浮层不渲染')
+    const mentionStyles = mentionInternals.SKETCHES_STYLES
+    assert.ok(/\.vibe-ui-mention-layer\s*\{[^}]*position:\s*absolute/.test(mentionStyles), '浮层绝对定位：不进文档流、不顶掉输入框下面的内容')
+    assert.ok(/\.vibe-ui-mention-layer\s*\{[^}]*z-index:\s*\d+/.test(mentionStyles), '浮层有层级（不被预览舱盖住）')
+    assert.ok(!/\.vibe-ui-mention\s*\{[^}]*margin-top/.test(mentionStyles), '菜单本体不再留流内外边距（否则浮层会偏一行）')
+    ok('检索浮层：画布根绝对定位（贴触发符号 / 上方翻转）、listbox + 高亮、空态与降级说明可读')
 
     const insertUi = {
       items: [{ id: 'a-2', kind: 'insert', parent: 'bar', index: 1, component: 'card', prompt: '@', status: 'open', createdAt: '' }],
@@ -6401,10 +6456,26 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       removeItem: () => {},
     }
     const insertNodes = renders2(mentionInternals.UiAnnotationList({ ui: insertUi }))
-    assert.ok(insertNodes.some((node) => node.props?.['data-vibe-ui-mention'] === 'page'), '占位输入框也要弹页面菜单')
-    insertNodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'dashboard').props.onClick()
+    assert.equal(
+      insertNodes.some((node) => node.props?.['data-vibe-ui-mention'] !== undefined),
+      false,
+      '占位输入框也不排流内菜单：两处输入框共用画布根那一个浮层',
+    )
+    const insertPrompt = insertNodes.find((node) => node.props?.['data-vibe-ui-annotation-prompt'] === 'a-2')
+    insertPrompt.props.onInput({ target: { value: '@dash' } })
+    assert.deepEqual(
+      mentionCalls.slice(-2),
+      [['setItemPrompt', 'a-2', '@dash'], ['mentionInput', 'insert', 'a-2', '@dash', 5, null]],
+      '占位输入框同样把锚点报给 VM（探针没有 DOM → null）',
+    )
+    const pageLayer = layerOf({
+      ...insertUi,
+      mentionAnchor: { x: 40, y: 60, lineHeight: 18, bounds: { width: 640, height: 480 } },
+    })
+    assert.ok(pageLayer.nodes.some((node) => node.props?.['data-vibe-ui-mention'] === 'page'), '浮层按检索种类画页面菜单')
+    pageLayer.nodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'dashboard').props.onClick()
     assert.deepEqual(mentionCalls.slice(-1), [['applyMention', 0]], '占位输入框的候选同样走 applyMention')
-    ok('占位输入框：`@` 弹同级页面菜单，选中同样走 applyMention')
+    ok('占位输入框：`@` 列同级页面，浮层与选中动作和选中元素编辑器同一份')
 
     // ⑥ VM：技能来自 item 读面、页面来自清单；插入后提示词变成记号文本并关掉菜单。
     {
@@ -6453,17 +6524,21 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       panel.selectElement('btn-new')
       await paint()
       // 与实机同序：输入事件先写提示词，再把全文 + 光标报给检索（VM 插入时读的是提示词本身的文本）。
+      const mentionAnchor = { x: 18, y: 42, lineHeight: 18, bounds: { width: 600, height: 400 } }
       panel.setPrompt('看 /project')
-      panel.mentionInput('prompt', '', '看 /project', 10)
+      panel.mentionInput('prompt', '', '看 /project', 10, mentionAnchor)
       await paint()
       assert.deepEqual(panel.mentionOptions.map((option) => option.id), ['project-ui'])
+      assert.deepEqual(panel.mentionAnchor, mentionAnchor, '锚点（光标 + 画布尺寸）跟着输入上报，浮层据此贴符号')
       panel.applyMention(0)
       await paint()
       assert.equal(panel.promptOfSelection, '看 /project-ui ', '插入后提示词 = 记号文本（旁注契约不变）')
       assert.equal(panel.mention, null, '插入后关掉菜单')
+      assert.equal(panel.mentionAnchor, null, '菜单关掉后不留旧锚点（下次不会在错误位置闪一下）')
       panel.setPrompt('对照 @')
-      panel.mentionInput('prompt', '', '对照 @', 4)
+      panel.mentionInput('prompt', '', '对照 @', 4, null)
       await paint()
+      assert.equal(panel.mentionAnchor, null, '量测失败（锚点 null）也不影响检索本身')
       assert.deepEqual(panel.mentionOptions.map((option) => option.id), ['other'], '`@` 只列同级其他页面')
       panel.applyMention(0)
       await paint()

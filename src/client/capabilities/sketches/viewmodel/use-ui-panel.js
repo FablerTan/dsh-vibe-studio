@@ -60,6 +60,11 @@ function useUiPanel(input) {
    */
   const [mention, setMention] = useState(null)
   const [mentionIndex, setMentionIndex] = useState(0)
+  /**
+   * 浮层锚点（R-78）：渲染层在输入时量好光标位置（画布坐标系 + 画布尺寸）报进来，
+   * 菜单按它贴住触发符号。VM 只存不解释，夹取 / 上下翻转在 model/mention-anchor.js。
+   */
+  const [mentionAnchor, setMentionAnchor] = useState(null)
   const [mentionCaret, setMentionCaret] = useState({ seq: 0, field: '', id: '', at: 0 })
   const mentionSeqRef = useRef(0)
 
@@ -128,6 +133,7 @@ function useUiPanel(input) {
         setPending(null)
         setDiff(null)
         setMention(null)
+        setMentionAnchor(null)
       })
       .catch((error) => {
         if (!alive) return
@@ -237,6 +243,7 @@ function useUiPanel(input) {
   const selectElement = useCallback((vsId) => {
     setSelection(uiAsString(vsId))
     setMention(null)
+    setMentionAnchor(null)
   }, [])
 
   /** iframe 解析出的元素树（含真实 DOM 引用，高亮 / 占位用它）。 */
@@ -317,15 +324,17 @@ function useUiPanel(input) {
    * 输入时刷新检索态（渲染层把 textarea 的全文与光标位置给进来）。
    * 只有「`/` 或 `@` 在行首 / 空白之后」才算检索（判据在 model/mention.js，视图不自己判断）。
    */
-  const mentionInput = useCallback((field, id, text, caret) => {
+  const mentionInput = useCallback((field, id, text, caret, anchor) => {
     const next = uiMentionOf(text, caret)
     setMention(next === null ? null : { ...next, field: uiAsString(field), id: uiAsString(id) })
+    setMentionAnchor(next === null ? null : (anchor !== null && typeof anchor === 'object' ? anchor : null))
     setMentionIndex(0)
   }, [])
 
   /** 关掉检索菜单（Esc / 换页 / 换元素）。 */
   const mentionClose = useCallback(() => {
     setMention(null)
+    setMentionAnchor(null)
     setMentionIndex(0)
   }, [])
 
@@ -357,6 +366,7 @@ function useUiPanel(input) {
     if (state.field === 'insert') setItemPrompt(state.id, applied.text)
     else setPrompt(applied.text)
     setMention(null)
+    setMentionAnchor(null)
     setMentionIndex(0)
     mentionSeqRef.current += 1
     setMentionCaret({ seq: mentionSeqRef.current, field: state.field, id: state.id, at: applied.caret })
@@ -535,6 +545,7 @@ function useUiPanel(input) {
     skills: pageSkills,
     skillsError: item !== null ? uiAsString(item.skillsError) : '',
     mention,
+    mentionAnchor,
     mentionOptions,
     mentionIndex,
     mentionCaret,

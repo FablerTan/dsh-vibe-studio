@@ -831,13 +831,27 @@ const SKETCHES_STYLES = `
   font-size: 11px;
   line-height: 16px;
 }
-/* 标注输入里的 / 技能与 @ 页面检索（R-77）：贴输入框往下的文档流菜单。
-   不绝对定位——画布下半区是滚动容器，浮层会被裁在容器边缘；列表自己限高滚动。 */
+/* 标注输入里的 / 技能与 @ 页面检索（R-78）：贴在触发符号那一行的悬浮层。
+   挂画布根（.vibe-ui-canvas 是定位上下文），left / top / width / max-height 由输入框量出、
+   model/mention-anchor.js 夹取；留在文档流里会把输入框下面的内容顶下去，
+   留在滚动容器里又会被 .vibe-ui-stage-below 裁在边上。 */
+.vibe-ui-mention-layer {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .vibe-ui-mention {
-  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* 高度上限由浮层内联的 max-height 决定（画布剩余空间），列表在里面自己滚 */
+  max-height: inherit;
   border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
   border-radius: var(--dsw-radius-sm, 8px);
   background: var(--dsw-alias-bg-layer-2, #2a2b2d);
+  box-shadow: var(--dsw-shadow-lv3, 0 8px 24px #00000059);
   overflow: hidden;
 }
 .vibe-ui-mention-head {
@@ -863,9 +877,10 @@ const SKETCHES_STYLES = `
   line-height: 15px;
 }
 .vibe-ui-mention-list {
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0;
   padding: 4px;
-  max-height: 176px;
   overflow: hidden auto;
   list-style: none;
 }

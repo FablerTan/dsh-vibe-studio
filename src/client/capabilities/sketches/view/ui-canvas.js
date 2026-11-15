@@ -508,7 +508,14 @@ function UiCanvas(props) {
           onFocusLost,
         }),
       ),
-      h('div', { className: 'vibe-ui-stage-below', 'data-vibe-ui-below': '' },
+      h('div', {
+        className: 'vibe-ui-stage-below',
+        'data-vibe-ui-below': '',
+        // 浮层锚在光标上（R-78）：这一区滚动后锚点就旧了，收起它比让它飘在别的行旁边更诚实。
+        onScrollCapture: () => {
+          if (uiIsObject(ui.mention) && typeof ui.mentionClose === 'function') ui.mentionClose()
+        },
+      },
         h('div', { className: 'vibe-ui-sheet-head', 'data-vibe-ui-sheet-head': '' },
           h('span', { className: 'vibe-ui-sheet-grip' }),
           h('span', { className: 'vibe-ui-sheet-title' }, UI_TEXT.sheetTitle),
@@ -575,5 +582,7 @@ function UiCanvas(props) {
         : null,
       )),
     ),
+    // 检索浮层（R-78）：挂画布根，绝对定位贴住触发符号；没有检索态时组件返回 null。
+    h(UiMentionLayer, { ui }),
   )
 }

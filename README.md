@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.64.1**（**派单 / 交接建的会话进项目目录分组**：建会话时按项目目录加入宿主 Workspace，左栏不再落「未分组」· 版本历史见下）：
+> **当前版本 v0.65.0**（**标注检索菜单改悬浮层**：`/` 技能与 `@` 页面贴触发符号弹出，不再顶掉输入框下面的内容 · 版本历史见下）：
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
 > 主页卡片可**删除**页面（`<id>.html` + 同名旁注，`htmlDigest` 乐观并发校验 + 就地二次确认，INV-5 第二个收窄例外）。
@@ -55,7 +55,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   宿主**右栏「UI/UX」tab**（v0.45.0 / `R-60` 起；v0.37.0 ~ v0.44.0 曾占左栏，已退役；D38 模式级）。**数据真源 = 单文件 HTML**：项目内
   `.vibe-studio/sketch/<kebab>.html`（AI / 用户写，按 `ui-html/v1`：内联样式、语义标签、每个可标注元素带
   `data-vs-id`、不写 `<script>`），插件用**只读 iframe** 直出真实渲染并解析出 DOM 元素树——**不再有插件自绘的示意图**。
-  用户选中元素写提示词（v0.64.0 起输入 `/` 检索本项目技能、`@` 检索同级其他页面，选中插入纯文本记号 / `R-77`）、
+  用户选中元素写提示词（v0.64.0 起输入 `/` 检索本项目技能、`@` 检索同级其他页面，选中插入纯文本记号 / `R-77`；v0.65.0 起菜单是贴符号的悬浮层）、
   从 8 个占位模板拖入「这里要加什么」，插件只写同名 `<kebab>.annotations.json`
   （`ui-html-annotations/v1`；INV-5 收窄例外，两个 `baseDigest` 挡页面 / 旁注并发修改，409 `SKETCH_STALE` /
   `SKETCH_ANNOTATIONS_STALE` 不自动覆盖）。「检查更新」给 HTML 行级差异；悬空标注保留原提示词并显式标出。
@@ -417,6 +417,10 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.65.0**（2026-11-16）：**标注检索菜单改悬浮层（`R-78` / [提案 0074](docs/changes/0074-mention-popover.md)，路径 A）**——用户「只是渲染优化，现在的 / 和 @ 触发的内容会挤进原内容里，我的想法是悬浮下拉菜单在输入符号的位置」。
+  ①v0.64.0 的下拉排在文档流里，一弹就把输入框下面的按钮行与标注列表整体顶下去，而且固定左上角、不跟光标。
+  ②现在挂到**画布根**（不在滚动容器里）做绝对定位：坐标由输入框量出（镜像 div 复刻字体 / 宽度 / 换行，读零宽标记位置），夹取与上下翻转在纯函数 `model/mention-anchor.js`（宽度按可用宽度收、下方放不下翻上方、`max-height` 取剩余空间），量测失败退回画布左上（INV-3）。
+  ③两处输入框共用画布根上的一个 `UiMentionLayer`；VM 记 `mentionAnchor`，关菜单 / 插入 / 换页 / 换元素一起清；`.vibe-ui-stage-below` 滚动时收起菜单（不让它飘在别的行旁边）。样式改成浮层（z-index 30 + `--dsw-shadow-lv3`，列表在菜单内滚）。**需要重启该 profile 的 GUI**。
 - **v0.64.1**（2026-11-16）：**修派单 / 交接会话落「未分组」：建会话时按项目目录加入宿主 Workspace**——用户「当前由待办派发的会话不会显示在对应的项目目录里面，而是显示在未分组里面」。
   ①根因：宿主左栏分组只认 `workspace.sessionIds`，而 `sessionController.create({ cwd })` 只建会话、不入任何 Workspace；工作树只改运行时 cwd（`header.cwd` 不变），所以派单会话要等宿主重启按 header.cwd bootstrap 才归组。
   ②修法（`src/host/kernel/session.js` 单点）：建会话前按 `cwd` realpath 找同路径 Workspace，找到就 `create({ workspaceId })`（创建即入组）；没有记录时按同一目录 idempotent 建一个。`workspaceRegistry` 是可选服务，缺服务 / 任何一步失败退回 `create({ cwd })`，派单与交接不因归属失败（INV-3）；组合根新增 `workspaceRegistryOf` 注入 tasks / projects。
@@ -462,8 +466,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ①根因（无头 Chromium 按真样式复现）：`.vibe-ui-card` 是 `.vibe-ui-home-list`（`flex` 列 + `overflow: hidden auto`）里的 flex 项，默认 `flex: 0 1 auto` 可收缩；卡片自身又有 `overflow: hidden`，flex 自动最小高度因此退化成 0 —— 内容一超一屏，浏览器**不滚列表**，改把每张卡等比压扁（20 张时 49.75px → 21.88px，标题高度 0、判为 clipped；8 张时 `scrollHeight == clientHeight`，列表压根不滚）。
   ②修法只有一行属性：`.vibe-ui-card` 加 `flex: 0 0 auto`，卡片钉住自然高度、溢出交给列表自己的 `overflow-y: auto` 滚动；DOM 结构 / 数据面 / 路由零改动。
   ③探针：client 27.9 加三条样式表断言（主页列表是 flex 列容器 / 列表自己滚动 / `.vibe-ui-card` 不收缩），对修前样式会红、修后绿（已实测）。**需要重启该 profile 的 GUI**（client 与产物变了）。
-- **v0.60.0**（2026-11-15）：**UI/UX 项目主页：项目只跟会话 cwd、全部页面升为落点、主页删除页面（`R-76` / [提案 0072](docs/changes/0072-ui-ux-project-home.md)，路径 A）**——用户「仓库选择取消，直接根据当前会话的地址显示对应的项目仓库的内容……把全部页面改造成 UI/UX 页面的主页面……在主页面添加删除功能」。
-  ①落点：右栏 tab 打开即**项目主页**（新增 `sketches/view/ui-home.js`：项目名 + `N 个页面 · M 条待处理` + 刷新 / 新建页面 + 全部页面卡片）；点卡片进页态，页态顶栏改 `UiPageHead`（`← 主页` + 页面标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存）——**项目 / 页面两个下拉退役**。
-  ②项目解析收窄：`useUiCanvasProject` → `useUiCanvasCwd`（只读会话 `cwd`），`GET /projects` 读面、`managed` 未纳管拦截、`manualProject` 手选、`useUiCanvasPageMemory` 上次页记忆、座位上的 `fetchProjects` 注入一起退役（与 projects 能力彻底解耦）。
-  ③删除（INV-5 第二个收窄例外，D58）：host 新增 `POST /sketches/operations/pages/delete`（`descriptor.version` 2→3），`model.deletePage` 只删 `.vibe-studio/sketch/<id>.html` + 同名旁注，带清单里的 `htmlDigest`（磁盘变了 409 `SKETCH_STALE`），不递归、不跟随符号链接；client 是**两步**——第一次点「删除」把卡片就地展开成确认条（`askDelete` / `confirmingId`，不发请求），第二次才 `deletePage`，成功后重读清单。确认态住在 ViewModel，主页 View 零 hooks。
-  ④探针：client 27.9 重写为主页（项目头 / 卡片进页 / 两步删除 / 空态加载错误态 / 无下拉 / 无保存按钮），27.10 加「← 主页返回 + 删除走 POST 并刷新清单」，并断言不再读 `/projects`、未纳管不再拦截；host 第 1 / 19 节路由数 24→25、新增删除用例（409 / 400 / 404 / 旁注一并删 / 不动同目录其它文件 / 符号链接拒绝）。`lib/client.js` 重新拼装，台账与结构文档同步。**需要重启该 profile 的 GUI**。

@@ -87,6 +87,8 @@ export const SOURCES = [
   'capabilities/sketches/model/ui-html.js',
   // R-77 / v0.64.0：标注输入的 `/` 技能 / `@` 页面检索（纯函数）
   'capabilities/sketches/model/mention.js',
+  // R-78 / v0.65.0：检索浮层坐标（贴触发符号，夹取 / 翻转）
+  'capabilities/sketches/model/mention-anchor.js',
   'capabilities/sketches/model/text-diff.js',
   'capabilities/sketches/model/ui-api.js',
   'capabilities/sketches/model/session-message.js',
@@ -96,6 +98,8 @@ export const SOURCES = [
   'capabilities/sketches/view/ui-preview.js',
   'capabilities/sketches/view/ui-tree.js',
   'capabilities/sketches/view/ui-inspector.js',
+  // R-78 / v0.65.0：检索浮层（画布根绝对定位，两处输入框共用）
+  'capabilities/sketches/view/ui-mention.js',
   // R-76 / v0.60.0：主页（项目头 + 全部页面 + 删除），ui-canvas 只留页态壳与摆放
   'capabilities/sketches/view/ui-home.js',
   'capabilities/sketches/view/ui-canvas.js',
