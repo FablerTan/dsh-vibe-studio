@@ -248,6 +248,10 @@ function TaskBoardPanel(props) {
         onSave: saveDrawer,
         onDelete: deleteDrawer,
         onRestore: restoreDrawer,
+        onMerge: (task) => source.merge(task),
+        onPreflight: (task) => source.preflightMerge(task),
+        onReclaim: (task) => source.reclaimWorktree(task),
+        onReview: (task) => source.reviewConflict(task),
         onClose: source.closeTask,
       })
       : null,

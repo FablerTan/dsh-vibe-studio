@@ -1,10 +1,10 @@
 ---
-status: draft
+status: approved
 created: 2026-11-06
-approved:
+approved: 2026-11-15
 scope: src/index.js, src/host/kernel/session.js, src/host/kernel/config.js, src/host/capabilities/tasks, src/client/capabilities/tasks, src/client/capabilities/projects, scripts/, docs/
 requires: R-32
-issue: 让 dsh-vibe-studio 接入宿主 Git worktree：派单时一个任务一个检出、同项目多会话并行、任务详情手动合并；2026-11-15 用户选定 B 段，本提案按 B 扩写，待批准后实施
+issue: 让 dsh-vibe-studio 接入宿主 Git worktree：派单时一个任务一个检出、同项目多会话并行、任务详情手动合并；2026-11-15 用户选定 B 段并批准实施（合并到源检出当前分支、提供回收按钮）
 ---
 
 # 0032 forge 套装接入（B 段：派单进 worktree + 手动合并）
@@ -22,6 +22,8 @@ issue: 让 dsh-vibe-studio 接入宿主 Git worktree：派单时一个任务一�
 | 提交责任 | 任务会话完成前**自行提交**；插件不代提交，合并门拒绝脏工作树 |
 | 并发 | 全局 `maxRunningSessions` = **8**；同项目 `maxRunningPerProject` = **3** |
 | 工作树开关 | **默认关**；必须先启用 DSH 自带工作树（`ctx.worktrees` 可用），否则开关灰置 + host 拒绝启用 |
+| 合并目标 | **源检出当前分支**（2026-11-15 用户拍板）；专用集成分支仍留作后续选项 |
+| 回收 | **提供手动回收按钮**（2026-11-15 用户拍板）：合并后由用户点击，只回收本插件创建、已合并、干净、无运行会话的工作树 / 分支 |
 | 需求归属 | 并入本提案（R-32）的 B 段，不新开 `R-77` |
 
 > 2026-11-06 用户曾明确「暂时还不做，先写提案」；本提案保留 A / C 段作为后续可选，但**本次只实施 B**。
@@ -65,7 +67,7 @@ forge 套装的 `ctx.forge.merge` 合并的是 GitHub PR，不是本地分支（
 - **不做自动合并 / 自动解冲突**；预检通过也不等于永远无冲突（见 §4.6）。
 - 不做远端 push / PR / 变更请求状态（A / C 段、D 路径本次不做）。
 - 不新增工作树实现：创建 / 恢复只经 `ctx.worktrees`，不自己跑 `git worktree add`（INV-1）。
-- 不自动清理工作树 / 分支；宿主归档清理照旧，插件只显示与（后续）手动回收。
+- 不自动清理工作树 / 分支；宿主归档清理照旧，插件**只提供用户点击的「回收工作树 / 分支」**。
 - 不把 `client-ui-forge` 加进 `dsh.client.inject`，不对 forge 包声明包依赖。
 - 不改宿主文件、不要求宿主升级。
 
@@ -157,9 +159,9 @@ mergedAt: string | null
 5. 复核：任务详情的「开复核会话」按钮（仅冲突态可用）由用户点击后，才用
    `cwd = projectPath` 创建会话并投递「分支 / 目标 / 冲突文件 / 要求解决并提交」的简报；
    该会话在源检出里完成合并与提交，仍由人验收。
-6. 清理：B 段**不自动清理**工作树 / 分支；任务详情只显示路径 / 分支。合并后回收留到后续提案。
-   若后续加「手动回收」按钮，它是 `git worktree remove <path>` + `git branch -d <branch>`：只处理本插件
-   创建、已合并、干净、没有运行中会话的检出；不合并、不回滚，也不碰用户自己的工作树。
+6. 清理：B 段**不自动清理**工作树 / 分支；任务详情显示路径 / 分支，并在合并成功后提供「回收工作树 / 分支」按钮。
+   点击后才执行 `git worktree remove <path>` + `git branch -d <branch>`：只处理本插件创建、已合并、干净、
+   没有运行中会话的检出；不合并、不回滚，也不碰用户自己的工作树。回收后任务保留事实与 `worktreeRemovedAt`。
 
 ### 4.6 为什么不做自动合并（回答「怎么保证无冲突」）
 
@@ -198,7 +200,8 @@ mergedAt: string | null
 | 派单 | `src/host/capabilities/tasks/controller/operations.js` | `handoff` 可选 worktree 流程；失败不改任务、留空会话、稳定错误码 |
 | 并发 | `src/host/capabilities/tasks/controller/dispatcher.js`、`tracker.js` | 全局 8 + 同项目 3；tracker 增加按项目计数；开关关闭退回原口径 |
 | 数据 | `src/host/capabilities/tasks/model/task.js`、`task-brief.js` | `worktree` / `mergeStatus` / `mergeCommit` / `mergedAt`；简报要求完成前提交 |
-| 合并 | 新 `src/host/capabilities/tasks/controller/merge.js` + `operations` + 路由 | 前置检查、只读预检、`git merge --no-ff`、冲突 `--abort`、合并 / 复核操作；复用 operation 层 |
+| 合并 | 新 `src/host/capabilities/tasks/controller/worktree.js` + `operations` + 路由 | 工作树 adapter、前置检查、只读预检、`git merge --no-ff`、冲突 `--abort`、合并 / 复核 / 回收；复用 operation 层 |
+| git | 新 `src/host/kernel/git.js` | 项目初始化与任务合并共用 subprocess 适配（INV-1）；projects 的 git 文件改为 re-export |
 | client | `src/client/capabilities/tasks/view/task-detail.js` 等 | 分支 / 路径、合并按钮、冲突态、开复核会话按钮；样式走 D22 令牌 |
 | client 配置 | `src/client/capabilities/projects/view/settings-card.js`、`src/client/app.js`（或新增 `worktree-settings` 组件） | 插件配置卡新增「工作树」段：前置状态 / 灰置开关 / 并发上限；宿主服务不可用时不可开启 |
 | 设计稿 | `.vibe-studio/sketch/vibe-studio-worktree-task.html`、`--conflict.html`、`-settings.html` | 已出三份稿（正常 / 冲突 / 配置前置），等用户旁注；只读 HTML，插件不写 |
@@ -257,16 +260,25 @@ mergedAt: string | null
 
 **验收标准**：上述每条可判定；缺服务 / 开关关闭时既有功能零变化；合并冲突不污染源检出。
 
-## 9. 剩余待拍板
+## 9. 拍板结果（2026-11-15）
 
-- [ ] 合并目标：源检出当前分支（默认）还是专用集成分支？若选后者，需要额外的集成分支命名 / 切换规则。
-- [ ] 清理：B 段默认不自动清理；是否在合并成功后提供「手动回收工作树 / 分支」按钮？
-- [ ] 是否批准本提案（`approved`）并开始实施？批准前不改 `src/`。
+- [x] 合并目标：**源检出当前分支**；专用集成分支留作后续选项。
+- [x] 回收：**要手动回收按钮**；只在用户点击后执行，安全门见 §4.5 第 6 条。
+- [x] 批准本提案（`approved`）并开始实施。
 
 > 已拍板：默认关；必须先启用 DSH 工作树；冲突停在待复核；复核会话由人工点击创建；任务会话自行提交；
-> 全局 8 / 同项目 3；并入本提案。UI 设计稿见 `.vibe-studio/sketch/vibe-studio-worktree-*.html`。
+> 全局 8 / 同项目 3；合并到源检出当前分支；手动回收；并入本提案。UI 设计稿见
+> `.vibe-studio/sketch/vibe-studio-worktree-*.html`。
 
-## 10. 实施记录
+## 10. 实施记录（2026-11-15，v0.63.0）
 
-（未开工。2026-11-15 已出三份 UI 设计稿：任务正常态 / 冲突态 / 配置前置；待用户旁注与批准。
-置 `approved` 后在此登记实际改动、验证结果与偏差。）
+- 已实施 B 段：`worktreeMode` / `maxRunningPerSession` 配置、派单建树（失败不投递）、任务 `worktree` 与
+  `mergeStatus` 事实、同项目 3 / 全局 8、预检 / 合并 / 冲突回滚 / 复核会话 / 手动回收、任务详情工作树区、
+  配置卡前置（服务不可用时开关灰置）。
+- 合并目标按用户拍板固定为「源检出当前分支」；专用集成分支未实现。
+- 验证：`pnpm check` 全绿；host 探针新增工作树派单 / 合并 / 冲突 / 建树失败 / 回收断言；
+  client 探针新增工作树详情、预检 / 复核、配置卡四项写入断言。
+- 偏差：预检能在写源检出前发现冲突时，不执行 `git merge`，因此没有 `--abort`；真实合并失败路径仍有
+  `--abort` 兜底。两者都保证「不提交冲突」。
+- UI 设计稿（`.vibe-studio/sketch/vibe-studio-worktree-*.html`）按用户「现在的 UI 可以」保留；回收按钮在
+  合并成功态出现在任务详情。

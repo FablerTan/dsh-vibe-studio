@@ -165,6 +165,37 @@ const TASKS_STYLES = `
   box-shadow: none;
 }
 
+.vibe-task-worktree-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vibe-task-worktree-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.vibe-task-worktree-row .vibe-field-label {
+  flex: 0 0 48px;
+}
+.vibe-task-worktree-path {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.vibe-task-worktree-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.vibe-task-worktree-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 /* ---------- 任务卡（标题 / 优先级点 / 标签 / 项目短名 / 状态下拉） ---------- */
 .vibe-task-card {
   box-sizing: border-box;

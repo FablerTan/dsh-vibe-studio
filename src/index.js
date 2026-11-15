@@ -160,6 +160,9 @@ export function apply(ctx, config) {
                 ctx: routeCtx,
                 config: pluginConfig,
                 sessionControllerOf,
+                // R-32：工作树服务 / git 命令是可选服务；缺任意一个时工作树模式 fail-closed。
+                worktreesOf: () => optionalService(routeCtx, 'worktrees'),
+                subprocess,
                 warn,
               })
             } catch (error) {

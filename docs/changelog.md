@@ -7,6 +7,13 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.63.0**（2026-11-15）：**任务工作树并行编辑 + 手动合并（R-32 / 提案 0032 B 段）**——用户拍板「合并到源检出当前分支」「回收按钮要」「现在的 UI 可以」。
+  ①配置：`worktreeMode` 默认关；必须同时检测到宿主 `ctx.worktrees` 与 `ctx.subprocess`，否则配置卡开关灰置、host 保存 / 派单拒绝。`maxRunningSessions` 默认 3 → 8，新增 `maxRunningPerProject` 默认 3。
+  ②派单：建会话 → `resolveAgent` → `ctx.worktrees.create` → 投递简报；建树失败不投递、任务不变。任务新增 `worktree` / `mergeStatus` / `mergeCommit` / `mergedAt` / `mergeConflictFiles` / `worktreeRemovedAt`，简报要求任务会话完成前自行提交。
+  ③合并：只读预检（`git merge-tree`）+ 目标 SHA 复核 + 单项目锁；用户点击后 `git merge --no-ff` 到源检出当前分支；冲突 `--abort` 并停「待复核 / conflict」；复核会话只在用户点击后创建。
+  ④回收：「回收工作树 / 分支」按钮（`git worktree remove` + `git branch -d`），只处理本插件创建、已合并、干净、无运行会话的检出；不自动清理，不碰用户工作树。
+  ⑤UI：任务详情工作树区；配置卡派单 / 工作树段；三份设计稿保留，回收按钮出现在合并成功态。
+  ⑥探针 / 文档：host 新增工作树派单、合并、冲突、建树失败、回收断言；client 新增工作树详情、预检 / 复核、配置卡四项写入断言；提案 0032 `approved`，决策 D61。**需要重启该 profile 的 GUI**（client 与产物变了）。
 - **v0.62.1**（2026-11-15）：**工作台待办行回到一行：待办列 400 → 440，标题 / 项目名 / 快动作按钮并排，面板窄于 900 按容器宽度堆叠**——用户「如图，有一个与我预期不符的渲染，每一个待办都只显示一行，不要第二行……1. 稍微加宽待办的模块长度 2. 待办标题、项目名称、按钮三个模块显示在一行；如果标题内容太长了就只显示前段内容，后面用...表示」。
   ①复现（无头 Chromium + 真样式 + 真类名，面板宽 596 / 640 / 700 / 1000 / 1300）：400px 待办列里行高 77–93px——`.vibe-wb-row`（`flex-wrap: wrap`）把快动作按钮折到第二行、`.vibe-wb-row-main`（同样 wrap）把项目名折到第二行，所以同一个列表里能同时看到「标题+项目名 / 按钮」和「标题 / 项目名+按钮」两种折法（用户截图两种都在）。
   ②修法（`src/client/capabilities/projects/view/theme.js`）：两层都 `flex-wrap: nowrap`；`.vibe-wb-row--todo > .vibe-btn` 加 `flex: 0 0 auto`（按钮不收缩，宽度不够让文字去省略）；`.vibe-wb-row-project` 补 `flex: 0 1 auto` + `min-width: 0` + `overflow: hidden` + 省略号；`.vibe-wb-main` 待办列 `400px` → `440px`。修后同一骨架行高 52–53px，三项同行，长标题出省略号。
@@ -929,3 +936,12 @@
   ②`references/pitfalls.md`：**只收真的复发过的坑**，每条带 `症状 / 触发 / 根因 / 修法 / 自检 / 出处 / 状态`。首批两条：**P-1 瞬时提示不得进文档流**（用户 2026-11-14 反馈：提示插进交互容器导致按钮上下弹跳 → 浮层 + `role="status"` + 固定入射位）、**P-2 选中态不要用几何变化**（`font-weight` / `padding` / `scale` 改布局 → 用背景色 / 内阴影）。
   ③防膨胀：同一坑**第 2 次**反馈即晋升为 `design.md` 硬指标（条目转 `promoted`），未晋升条目约 20 条先合并再收；录入前先查重，由插件侧录入、项目内 AI 只提议。
   ④主文件 86 → 89 行仍守 `P2`；host 探针新增断言（两份 references 随包分发并被指路 / 坑条目 schema 齐全 / 晋升规则在位）。无运行代码改动，**实机需重启该 profile 的 GUI**。
+
+- **v0.58.0**（2026-11-15）：**点主页待办 → 弹层里的任务详情（`R-74` / [提案 0070](changes/0070-home-todo-detail-overlay.md)，路径 A）**——用户「为主页的待办实现添加一个点击动作，点击待办时弹出该待办的详细编辑面板。用弹层实现，复用待办面板的右侧详情面板」。
+  ①根因：主页待办行不可点，只有一列分组快动作；「查看」进的是主页自带的 `WorkbenchTaskDialog`（仅标题 / 正文 / 转就绪 / 保存），而完整详情 `TaskDetail`（173 行）只被看板以右侧抽屉用着——同一份任务库三处呈现、字段能力差一大截。
+  ②client：新增 `tasks/constants.js` 的 `OVERLAY_TASK = 'task-detail'` 与弹层宿主 `tasks/view/task-detail-panel.js`（`useTasks` + 挂载即 `openTask` 读单条 + `taskDraftOf` 初始化草稿，只在首次拿到该任务时同步，轮询不覆盖输入），渲染现成的 `TaskDetail`；`app.js` 加 `openTaskDetail(todo)` 与 `OVERLAY_TASK` 分派（`OverlayDialog size: 'detail'`），关闭时重拉主页，看板与详情两个弹层都让主页轮询让路；`TaskDetail` 只多一个可选 `role`（弹层里退成 `form` 地标，不嵌套两层 dialog）。
+  ③主页：待办行标题区改成按钮（`data-vibe-wb-open-task`），快动作按钮并列不嵌套（点快动作不会开弹层）；「待复核」组的「查看」按钮与整个 `WorkbenchTaskDialog`、`editor` 状态、`saveEditor` / `moveEditorReady` 一起退役（约 −90 行），`onReadTodo` / `onSaveTodo` 不再进主页（项目详情弹层仍在用）。
+  ④样式：`.vibe-overlay-card--detail`（`min(640px, 100%) × min(86vh, 100%)`）+ 弹层内把抽屉复位成等宽内容（去掉 absolute / 左边框 / 阴影 / 底色）。
+  ⑤探针：主页用例改成「点行 → `kind=task-detail` + `size=detail` + 复用 `data-vibe-task-drawer`」；新增「11.6 主页待办 → 任务详情弹层」一节（快动作不开弹层 / 保存只提交变化字段且不关弹层 / 状态下拉 move / 交给 DSH + 打开会话 / 删除切「已删除」再恢复 / 弹层打开时主页轮询让路、关掉即恢复）。**数据面零改动**，host 探针不变。
+  ⑥文档：结构树补 `task-detail-panel`、新增决策 D56（主页详情复用看板抽屉组件，不再自带第二编辑器）、台账新增 `tasks-detail-overlay` 单元。**需要重启该 profile 的 GUI**（client 与产物变了）。
+

@@ -98,12 +98,14 @@ function fakeCtx(services) {
         ...(services.subprocess === undefined ? {} : { subprocess: services.subprocess }),
         ...(services.loader === undefined ? {} : { loader: services.loader }),
         ...(services.workingDirectory === undefined ? {} : { workingDirectory: services.workingDirectory }),
+        ...(services.worktrees === undefined ? {} : { worktrees: services.worktrees }),
       })
       return { dispose() {} }
     },
   }
   // 会话服务（R-11）是可选服务：假 ctx 上直接挂属性，验证懒取与降级。
   if (services.sessionController !== undefined) ctx.sessionController = services.sessionController
+  if (services.worktrees !== undefined) ctx.worktrees = services.worktrees
   return ctx
 }
 
@@ -144,9 +146,9 @@ function fakeSkillRegistry() {
 }
 
 /** 起一个装配好的 host（返回路由表与 ctx）。config 用来模拟 volatile 配置引用。 */
-function boot({ projectParent, subprocess, config, sessionController, loader, skills } = {}) {
+function boot({ projectParent, subprocess, config, sessionController, loader, skills, worktrees } = {}) {
   const webServer = fakeWebServer()
-  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader, skills })
+  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader, skills, worktrees })
   apply(ctx, config === undefined ? (projectParent === undefined ? {} : { projectParent }) : config)
   return { ctx, routes: webServer.routes }
 }
@@ -230,8 +232,8 @@ console.log('1. 路由注册与降级')
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
   // projects canonical 8 条（能力命名空间；R-34 的 /operations/mcp 是写路由，R-70 的 /workbench 是读路由）
-  // + 旧插件级 alias 4 条 + tasks canonical 9 条 + sketches canonical 4 条（R-59 / 提案 0055 + R-76 删除）= 25 条。
-  assert.equal(routes.length, 25)
+  // + 旧插件级 alias 4 条 + tasks canonical 14 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条）+ sketches canonical 4 条 = 30 条。
+  assert.equal(routes.length, 30)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -257,15 +259,20 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/operations/delete',
       '/dsh-vibe-studio/tasks/operations/dispatch',
       '/dsh-vibe-studio/tasks/operations/handoff',
+      '/dsh-vibe-studio/tasks/operations/merge',
+      '/dsh-vibe-studio/tasks/operations/merge/preflight',
       '/dsh-vibe-studio/tasks/operations/move',
+      '/dsh-vibe-studio/tasks/operations/reclaim',
       '/dsh-vibe-studio/tasks/operations/restore',
+      '/dsh-vibe-studio/tasks/operations/review',
       '/dsh-vibe-studio/tasks/operations/update',
+      '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 25)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 30)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 8 + alias 4 + tasks 9 + sketches 4 条 exact 路由（页面 HTML + 旁注 + 删除），前缀正确、(kind, path) 唯一')
+  ok('canonical 8 + alias 4 + tasks 14 + sketches 4 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -296,7 +303,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 25)
+  assert.equal(strictRoutes.length, 30)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -326,7 +333,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 25)
+  assert.equal(proxyRoutes.length, 30)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -1552,16 +1559,20 @@ console.log('12. 插件配置入口（config.projectParent，v0.10.0）')
   assert.ok(JSON.stringify(Config.toJSON()).includes('projectParent'))
   ok('导出 Config schema：projectParent 按字符串校验、可序列化给设置表单（volatile 引用按 .get() 读）')
 
-  // R-26：自动派单开关与并发上限也在同一个根 Config 里（默认 true / 3）。
+  // R-26 / R-32：自动派单开关、并发上限与工作树模式在同一个根 Config 里（默认 true / 8 / 3 / 关）。
   const readConfigField = (value) => (
     typeof value === 'object' && value !== null && typeof value.get === 'function' ? value.get() : value
   )
   assert.equal(readConfigField(validated.value.autoDispatch), true)
-  assert.equal(readConfigField(validated.value.maxRunningSessions), 3)
+  assert.equal(readConfigField(validated.value.maxRunningSessions), 8)
+  assert.equal(readConfigField(validated.value.maxRunningPerProject), 3)
+  assert.equal(readConfigField(validated.value.worktreeMode), false)
   const configText = JSON.stringify(Config.toJSON())
   assert.ok(configText.includes('autoDispatch'))
   assert.ok(configText.includes('maxRunningSessions'))
-  ok('Config 追加 autoDispatch / maxRunningSessions（默认 true / 3，同一根 schema）')
+  assert.ok(configText.includes('maxRunningPerProject'))
+  assert.ok(configText.includes('worktreeMode'))
+  ok('Config 追加 autoDispatch / maxRunningSessions / maxRunningPerProject / worktreeMode（默认 true / 8 / 3 / 关，同一根 schema）')
 
   // volatile 字段在运行时是 { get() } 引用：Loader 只管提交新值，插件每次读取都要看最新值。
   const scoped = join(root, 'config-parent')
@@ -1817,7 +1828,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
   const listTasks = (query = '') => call(listRoute, { url: '/dsh-vibe-studio/tasks' + query })
   const itemOf = (id) => call(itemRoute, { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(id) })
 
-  // 1) 路由表：tasks 9 条 canonical 存在、无 alias；projects 8 canonical（R-34 加 /operations/mcp、R-70 加 /workbench）+ 4 alias。
+  // 1) 路由表：tasks 14 条 canonical 存在、无 alias；projects 8 canonical（R-34 加 /operations/mcp、R-70 加 /workbench）+ 4 alias。
   const taskRoutes = board.routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/tasks'))
   assert.deepEqual(
     taskRoutes.map((route) => route.path).sort(),
@@ -1828,15 +1839,20 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
       '/dsh-vibe-studio/tasks/operations/delete',
       '/dsh-vibe-studio/tasks/operations/dispatch',
       '/dsh-vibe-studio/tasks/operations/handoff',
+      '/dsh-vibe-studio/tasks/operations/merge',
+      '/dsh-vibe-studio/tasks/operations/merge/preflight',
       '/dsh-vibe-studio/tasks/operations/move',
+      '/dsh-vibe-studio/tasks/operations/reclaim',
       '/dsh-vibe-studio/tasks/operations/restore',
+      '/dsh-vibe-studio/tasks/operations/review',
       '/dsh-vibe-studio/tasks/operations/update',
+      '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 9)
+  assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 14)
   assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 8)
   assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias === true).length, 4)
-  ok('tasks 9 条 canonical 路由存在且无 alias；projects 8 canonical + 4 alias')
+  ok('tasks 14 条 canonical 路由存在且无 alias；projects 8 canonical + 4 alias')
 
   // 2) 建任务：最小入参 → 200、revision=1、backlog、活动 1 条。
   const createdTask = await createTask({ title: '  第一张任务卡  ' })
@@ -2047,6 +2063,9 @@ console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
       async prompt(request) {
         prompted.push(request)
         return { accepted: true }
+      },
+      async resolveAgent(sessionId) {
+        return { agent: { session: { id: sessionId } } }
       },
       async list() {
         return { items: sessions.map((item) => ({ ...item })) }
@@ -2299,6 +2318,231 @@ console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
   afterRestart.dispose()
 
   process.env.DSH_HOME = root
+}
+
+
+console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B 段）')
+{
+  const home = join(root, 'worktree-home')
+  await mkdir(home, { recursive: true })
+  process.env.DSH_HOME = home
+  const project = join(root, 'worktree-project')
+  await mkdir(project, { recursive: true })
+
+  /** 假 git：只覆盖工作树合并 / 回收读到的命令；其余命令按成功返回空。 */
+  function fakeGit({ mergeExit = 0, conflictFiles = [] } = {}) {
+    const calls = []
+    const target = 'a'.repeat(40)
+    const task = 'b'.repeat(40)
+    const merged = 'c'.repeat(40)
+    let isMerged = false
+    const output = (exitCode, stdout = '', stderr = '') => ({
+      done: Promise.resolve({ exitCode }),
+      collected: {
+        stdout: { readFrom: () => ({ text: stdout }) },
+        stderr: { readFrom: () => ({ text: stderr }) },
+      },
+    })
+    return {
+      calls,
+      spawn(spec) {
+        const command = spec.argv.slice(1).join(' ')
+        calls.push(command)
+        if (command === 'rev-parse --abbrev-ref HEAD') return output(0, 'main\n')
+        if (command === 'rev-parse HEAD') return output(0, (isMerged ? merged : target) + '\n')
+        if (command === 'status --porcelain') return output(0, '')
+        if (command === 'rev-parse -q --verify MERGE_HEAD') return output(1)
+        if (command.startsWith('rev-parse --verify refs/heads/')) return output(0, task + '\n')
+        if (command.startsWith('merge-base --is-ancestor')) return output(isMerged ? 0 : 1)
+        if (command.startsWith('merge-tree --write-tree')) {
+          if (mergeExit === 0) return output(0, 'tree\n')
+          return output(1, 'tree\n' + conflictFiles.join('\n') + '\n')
+        }
+        if (command.startsWith('diff --name-only --diff-filter=U')) return output(0, conflictFiles.join('\n'))
+        if (command === 'merge --abort') return output(0)
+        if (command.startsWith('merge --no-ff')) {
+          if (mergeExit === 0) { isMerged = true; return output(0) }
+          return output(1, '', 'CONFLICT (content)')
+        }
+        if (command.startsWith('worktree remove ') || command.startsWith('branch -d ')) return output(0)
+        return output(0)
+      },
+    }
+  }
+
+  function fakeWorktrees({ fail = false } = {}) {
+    const calls = []
+    return {
+      calls,
+      async create(agent, request) {
+        calls.push({ agent, request })
+        if (fail === true) throw new Error('模拟建树失败')
+        return {
+          path: join(project, '.agents', 'worktrees', 'vibe-task', 'abc12345'),
+          branch: 'vibe-task/abc12345',
+          baseCommit: 'b'.repeat(40),
+          repositoryRoot: project,
+        }
+      },
+    }
+  }
+
+  function fakeController() {
+    const created = []
+    const prompted = []
+    let counter = 0
+    return {
+      created,
+      prompted,
+      async create(request) {
+        counter += 1
+        created.push(request)
+        return { sessionId: 'session-worktree-' + String(counter) }
+      },
+      async prompt(request) {
+        prompted.push(request)
+        return { accepted: true }
+      },
+      async resolveAgent(sessionId) { return { agent: { session: { id: sessionId } } } },
+      async list() { return { items: [] } },
+    }
+  }
+
+  const config = {
+    autoDispatch: { get: () => false },
+    maxRunningSessions: { get: () => 8 },
+    maxRunningPerProject: { get: () => 3 },
+    worktreeMode: { get: () => true },
+  }
+
+  // 1) 状态路由 + 派单建树：cwd 仍是源检出（建树后由 worktrees 切走），简报带工作树与提交要求。
+  const controller = fakeController()
+  const worktrees = fakeWorktrees()
+  const git = fakeGit()
+  const live = boot({ config, sessionController: controller, worktrees, subprocess: git })
+  const statusRoute = routeAt(live.routes, '/dsh-vibe-studio/tasks/worktree/status')
+  const status = await call(statusRoute)
+  assert.equal(status.status, 200)
+  assert.equal(status.body.value.available, true)
+  assert.equal(status.body.value.enabled, true)
+  const createRoute = routeAt(live.routes, '/dsh-vibe-studio/tasks/operations/create')
+  const handoffRoute = routeAt(live.routes, '/dsh-vibe-studio/tasks/operations/handoff')
+  const preflightRoute = routeAt(live.routes, '/dsh-vibe-studio/tasks/operations/merge/preflight')
+  const mergeRoute = routeAt(live.routes, '/dsh-vibe-studio/tasks/operations/merge')
+  const reclaimRoute = routeAt(live.routes, '/dsh-vibe-studio/tasks/operations/reclaim')
+  const created = await call(createRoute, { method: 'POST', body: { title: '工作树任务', projectPath: project } })
+  assert.equal(created.status, 200)
+  const task = created.body.value.task
+  const handed = await call(handoffRoute, { method: 'POST', body: { id: task.id, revision: task.revision } })
+  assert.equal(handed.status, 200)
+  assert.equal(handed.body.value.session.delivered, true)
+  assert.equal(handed.body.value.task.worktree.branch, 'vibe-task/abc12345')
+  assert.equal(worktrees.calls.length, 1)
+  assert.equal(worktrees.calls[0].request.from, 'HEAD')
+  assert.ok(controller.prompted[0].content[0].text.includes('工作树'))
+  assert.ok(controller.prompted[0].content[0].text.includes('完成前把改动提交到当前工作树分支'))
+  // 模拟会话结束（否则 tracker 仍按「任务在跑」拒绝合并）；任务转待复核并推进 revision。
+  live.ctx.emit('session/event', { id: handed.body.value.session.sessionId }, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
+  await sleep(80)
+  const settled = await call(routeAt(live.routes, '/dsh-vibe-studio/tasks/item'), { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(task.id) })
+  const settledTask = settled.body.value.task
+  assert.equal(settledTask.statusGroup, 'review')
+  ok('工作树模式派单：先建树再投递，任务记录 path/branch/baseCommit，简报要求会话自行提交')
+
+  // 1.5) 同项目并行上限：工作树模式 3 张就绪、同项目上限 2 → 只派 2 个。
+  const capHome = join(root, 'worktree-home-cap')
+  await mkdir(capHome, { recursive: true })
+  process.env.DSH_HOME = capHome
+  const capController = fakeController()
+  const capConfig = { autoDispatch: { get: () => true }, maxRunningSessions: { get: () => 8 }, maxRunningPerProject: { get: () => 2 }, worktreeMode: { get: () => true } }
+  const capLive = boot({ config: capConfig, sessionController: capController, worktrees: fakeWorktrees(), subprocess: fakeGit() })
+  for (let index = 0; index < 3; index += 1) {
+    const response = await call(routeAt(capLive.routes, '/dsh-vibe-studio/tasks/operations/create'), {
+      method: 'POST',
+      body: { title: '同项目并行 ' + String(index + 1), statusGroup: 'ready', projectPath: project },
+    })
+    assert.equal(response.status, 200)
+  }
+  await sleep(900)
+  assert.equal(capController.created.length, 2)
+  const capList = await call(routeAt(capLive.routes, '/dsh-vibe-studio/tasks'))
+  assert.equal(capList.body.value.tasks.filter((item) => item.statusGroup === 'in_progress').length, 2)
+  assert.equal(capList.body.value.tasks.filter((item) => item.statusGroup === 'ready').length, 1)
+  ok('工作树模式同项目上限 2：3 张就绪只派 2 个，第 3 张留就绪')
+
+  // 2) 预检 + 合并 + 重复合并拒绝 + 回收。
+  const pre = await call(preflightRoute, { url: '/dsh-vibe-studio/tasks/operations/merge/preflight?id=' + encodeURIComponent(task.id) })
+  assert.equal(pre.status, 200)
+  assert.equal(pre.body.value.check.ok, true)
+  assert.equal(pre.body.value.check.targetBranch, 'main')
+  const mergedResponse = await call(mergeRoute, { method: 'POST', body: { id: task.id, revision: settledTask.revision } })
+  assert.equal(mergedResponse.status, 200)
+  assert.equal(mergedResponse.body.value.task.mergeStatus, 'merged')
+  assert.ok(git.calls.some((command) => command.startsWith('merge --no-ff')))
+  const mergedTask = mergedResponse.body.value.task
+  const again = await call(mergeRoute, { method: 'POST', body: { id: task.id, revision: mergedTask.revision } })
+  assert.equal(again.status, 409)
+  assert.equal(again.body.error.code, 'MERGE_ALREADY_DONE')
+  const reclaimed = await call(reclaimRoute, { method: 'POST', body: { id: task.id, revision: mergedTask.revision } })
+  assert.equal(reclaimed.status, 200)
+  assert.notEqual(reclaimed.body.value.task.worktreeRemovedAt, null)
+  assert.ok(git.calls.some((command) => command.startsWith('worktree remove ')))
+  assert.ok(git.calls.some((command) => command.startsWith('branch -d ')))
+  ok('手动合并：预检读目标分支 → merge --no-ff → 重复合并 409 → 回收工作树 + 分支并记录时间')
+
+  // 3) 冲突：merge-tree 报冲突 → 真实合并失败 → merge --abort → 任务停在 conflict。
+  const conflictHome = join(root, 'worktree-home-conflict')
+  await mkdir(conflictHome, { recursive: true })
+  process.env.DSH_HOME = conflictHome
+  const conflictGit = fakeGit({ mergeExit: 1, conflictFiles: ['src/conflict.js'] })
+  const conflictController = fakeController()
+  const conflictLive = boot({ config, sessionController: conflictController, worktrees: fakeWorktrees(), subprocess: conflictGit })
+  const conflictCreate = await call(routeAt(conflictLive.routes, '/dsh-vibe-studio/tasks/operations/create'), {
+    method: 'POST',
+    body: { title: '冲突任务', projectPath: project },
+  })
+  const conflictTask = conflictCreate.body.value.task
+  const conflictHandoff = await call(routeAt(conflictLive.routes, '/dsh-vibe-studio/tasks/operations/handoff'), {
+    method: 'POST',
+    body: { id: conflictTask.id, revision: conflictTask.revision },
+  })
+  conflictLive.ctx.emit('session/event', { id: conflictHandoff.body.value.session.sessionId }, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
+  await sleep(80)
+  const conflictSettled = await call(routeAt(conflictLive.routes, '/dsh-vibe-studio/tasks/item'), {
+    url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(conflictTask.id),
+  })
+  const conflictMerge = await call(routeAt(conflictLive.routes, '/dsh-vibe-studio/tasks/operations/merge'), {
+    method: 'POST',
+    body: { id: conflictTask.id, revision: conflictSettled.body.value.task.revision },
+  })
+  assert.equal(conflictMerge.status, 200)
+  assert.equal(conflictMerge.body.value.task.mergeStatus, 'conflict')
+  assert.deepEqual(conflictMerge.body.value.task.mergeConflictFiles, ['src/conflict.js'])
+  assert.equal(conflictGit.calls.includes('merge --no-ff'), false)
+  ok('合并冲突：预检在写源检出之前识别冲突 → 不执行 merge，任务留 conflict 并列出冲突文件')
+
+  // 4) 建树失败：会话已建但不投递、任务状态与 revision 不变。
+  const failHome = join(root, 'worktree-home-fail')
+  await mkdir(failHome, { recursive: true })
+  process.env.DSH_HOME = failHome
+  const failController = fakeController()
+  const failLive = boot({ config, sessionController: failController, worktrees: fakeWorktrees({ fail: true }), subprocess: fakeGit() })
+  const failCreate = await call(routeAt(failLive.routes, '/dsh-vibe-studio/tasks/operations/create'), {
+    method: 'POST',
+    body: { title: '建树失败任务', projectPath: project },
+  })
+  const failTask = failCreate.body.value.task
+  const failHandoff = await call(routeAt(failLive.routes, '/dsh-vibe-studio/tasks/operations/handoff'), {
+    method: 'POST',
+    body: { id: failTask.id, revision: failTask.revision },
+  })
+  assert.equal(failHandoff.status, 200)
+  assert.equal(failHandoff.body.value.session.delivered, false)
+  assert.equal(failHandoff.body.value.session.code, 'WORKTREE_CREATE_FAILED')
+  assert.equal(failController.prompted.length, 0)
+  assert.equal(failHandoff.body.value.task.worktree, null)
+  assert.equal(failHandoff.body.value.task.statusGroup, 'backlog')
+  ok('建树失败：会话保留但不投递，任务 worktree=null、状态与 revision 不变（可重试）')
 }
 
 console.log('16. 项目工作台读面（R-28 / v0.19.0）')

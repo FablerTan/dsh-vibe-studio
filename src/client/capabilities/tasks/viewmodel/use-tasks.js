@@ -31,6 +31,7 @@ function useTasks(options) {
     notice: '',
     detail: null,
     handoffSession: null,
+    mergeCheck: null,
   })
   const abortRef = useRef(null)
   const pollBusyRef = useRef(false)
@@ -237,6 +238,99 @@ function useTasks(options) {
     }
   }, [fetchImpl])
 
+  /** 合并预检（R-32，只读）：把冲突 / 可合并结果放到动作错误或提示里。 */
+  const preflightMerge = useCallback(async (task) => {
+    if (task === null || task === undefined) return null
+    setState((current) => ({ ...current, actionError: null, notice: '' }))
+    try {
+      const result = await preflightTaskMerge({ id: task.id, fetchImpl })
+      setState((current) => ({
+        ...current,
+        tasks: replaceTaskInList(current.tasks, result.task),
+        mergeCheck: result.check,
+        actionError: null,
+        notice: result.check.ok === true
+          ? '预检通过：可以合并到 ' + (result.check.targetBranch === '' ? '当前分支' : result.check.targetBranch) + '。'
+          : (result.check.conflictFiles.length === 0 ? (result.check.message || '预检未通过。') : '预检发现冲突：' + result.check.conflictFiles.join(' / ')),
+      }))
+      return result
+    } catch (error) {
+      setState((current) => ({ ...current, actionError: error, notice: '', mergeCheck: null }))
+      return null
+    }
+  }, [fetchImpl])
+
+  /** 手动合并（R-32）：成功 / 冲突都写回任务；冲突不弹 ErrorBox，停在可复核态。 */
+  const merge = useCallback(async (task) => {
+    if (task === null || task === undefined) return null
+    setState((current) => ({ ...current, actionError: null, notice: '' }))
+    try {
+      const result = await mergeTask({ id: task.id, revision: task.revision, fetchImpl })
+      setState((current) => ({
+        ...current,
+        tasks: replaceTaskInList(current.tasks, result.task),
+        mergeCheck: result.check,
+        actionError: null,
+        notice: result.task.mergeStatus === 'merged'
+          ? '已合并到源检出当前分支。确认后可把任务移到「已完成」。'
+          : '合并冲突，已回滚源检出；可点「开复核会话」处理。',
+      }))
+      return result
+    } catch (error) {
+      const code = error !== null && typeof error === 'object' ? asString(error.code) : ''
+      if (code === 'TASK_REVISION_CONFLICT' || code === 'STORE_STALE') {
+        await refreshAfterConflict('任务已被修改，已刷新。')
+        return null
+      }
+      setState((current) => ({ ...current, actionError: error, notice: '' }))
+      return null
+    }
+  }, [fetchImpl, refreshAfterConflict])
+
+  /** 回收工作树 / 分支（R-32，用户点击后）。 */
+  const reclaimWorktree = useCallback(async (task) => {
+    if (task === null || task === undefined) return null
+    setState((current) => ({ ...current, actionError: null, notice: '' }))
+    try {
+      const result = await reclaimTaskWorktree({ id: task.id, revision: task.revision, fetchImpl })
+      setState((current) => ({
+        ...current,
+        tasks: replaceTaskInList(current.tasks, result.task),
+        actionError: null,
+        notice: '工作树与任务分支已回收。',
+      }))
+      return result
+    } catch (error) {
+      const code = error !== null && typeof error === 'object' ? asString(error.code) : ''
+      if (code === 'TASK_REVISION_CONFLICT' || code === 'STORE_STALE') {
+        await refreshAfterConflict('任务已被修改，已刷新。')
+        return null
+      }
+      setState((current) => ({ ...current, actionError: error, notice: '' }))
+      return null
+    }
+  }, [fetchImpl, refreshAfterConflict])
+
+  /** 冲突态开复核会话（R-32）：只由用户点击触发。 */
+  const reviewConflict = useCallback(async (task) => {
+    if (task === null || task === undefined) return null
+    setState((current) => ({ ...current, actionError: null, notice: '' }))
+    try {
+      const result = await reviewTaskConflict({ id: task.id, revision: task.revision, fetchImpl })
+      setState((current) => ({
+        ...current,
+        tasks: replaceTaskInList(current.tasks, result.task),
+        actionError: null,
+        notice: result.session.delivered === true ? DISPATCH_TEXT.reviewOk : '复核会话已创建，但简报投递失败。',
+        handoffSession: result.session,
+      }))
+      return result
+    } catch (error) {
+      setState((current) => ({ ...current, actionError: error, notice: '' }))
+      return null
+    }
+  }, [fetchImpl])
+
   /** 暂停 / 继续自动派单：成功用 host 返回的 dispatch 元信息更新页头。 */
   const setPaused = useCallback(async (paused) => {
     const next = paused === true
@@ -255,6 +349,7 @@ function useTasks(options) {
     setState((current) => ({
       ...current,
       detail: { id: task.id, loading: true, task, activity: [], error: null },
+      mergeCheck: null,
     }))
     try {
       const item = await fetchTaskItem({ id: task.id, fetchImpl })
@@ -296,6 +391,7 @@ function useTasks(options) {
     notice: state.notice,
     detail: state.detail,
     handoffSession: state.handoffSession,
+    mergeCheck: state.mergeCheck,
     pollIntervalMs,
     reload: () => load(),
     create,
@@ -304,6 +400,10 @@ function useTasks(options) {
     remove,
     restore,
     handoff,
+    preflightMerge,
+    merge,
+    reclaimWorktree,
+    reviewConflict,
     setPaused,
     openTask,
     closeTask,

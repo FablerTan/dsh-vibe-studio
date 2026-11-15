@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.62.1**（**工作台待办行回到一行**：待办列 400 → 440，标题 / 项目名 / 快动作按钮三项并排、过长省略 · 版本历史见下）：
+> **当前版本 v0.63.0**（**任务工作树并行编辑 + 手动合并**：一个任务一个检出、同项目 3 / 全局 8、合并到源检出当前分支、冲突人工复核、合并后手动回收 · 版本历史见下）：
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
 > 主页卡片可**删除**页面（`<id>.html` + 同名旁注，`htmlDigest` 乐观并发校验 + 就地二次确认，INV-5 第二个收窄例外）。
@@ -13,6 +13,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > v0.61.1 只改「发送给会话」的提示词文本：默认落点仍是这一页的 HTML，但标注写着「实现到正式代码」时去改正式代码。
 > v0.61.2 补一处：已完成（`done`）的标注不再算悬空——用户标完成后删掉那个元素是常规操作，不该再让 AI「先问用户」。
 > v0.62.0 创建待办改走弹层（画布标注 `a-6`）；v0.62.1 待办行回到一行，面板窄于 900px 自动上下堆叠（按页面自身宽度，不按窗口）。
+> v0.63.0 任务派单可开「工作树模式」：每个任务独立分支 / 目录，任务详情手动合并、冲突停待复核；合并成功后可回收工作树 / 分支。
 > **需要重启该 profile 的 GUI**（client 与产物变了）。
 
 ## 这个插件要做什么（规划）
@@ -248,7 +249,7 @@ manifest 被删掉的项目会自动从清单与缓存里清掉。想让所有�
 原始 stderr + 日志尾**，面板停在失败态并给「打开交接会话」按钮。缺会话服务（或客户端缺 `uiWorkspace`）时
 任务照常收尾，面板显示「未交接：<原因>」，不影响任何现有功能；`plan` 与取消不交接。
 
-host 路由同样可直接调用（projects canonical 7 条 + 旧 alias 4 条；tasks canonical 9 条）：
+host 路由同样可直接调用（projects canonical 7 条 + 旧 alias 4 条；tasks canonical 14 条）：
 
 ```bash
 # 只读：项目清单 / 单项目详情（详情含差异计划）
@@ -333,7 +334,7 @@ dsh-vibe-studio/
 │   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥，v0.17.0）· skills-provider（v0.49.0 技能直发：cwd 门控 / rank 150 / invalidate）
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影；v0.28.0 条目带 revision）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
-│   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker）+ model（task / task-brief / task-store / activity）
+│   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（14 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker / worktree）+ model（task / task-brief / task-store / activity）
 │   │       └── sketches/ # 界面示意图能力（v0.29.0 / R-37）：index.js（3 条 canonical 路由）+ controller（handlers / operations）+ model（sketch：项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝；host 只存不解释文档语义）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板；v0.37.0 起加 UI/UX 第三面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
@@ -412,6 +413,12 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.63.0**（2026-11-15）：**任务工作树并行编辑 + 手动合并（`R-32` / [提案 0032](docs/changes/0032-forge-integration.md)，路径 B 已批准）**——用户「合并到源检出当前分支」「回收按钮要」「现在的 UI 可以」。
+  ①配置：`worktreeMode` 默认关；开启前必须检测到宿主 `ctx.worktrees` 与 `ctx.subprocess`，否则配置卡开关灰置、host 保存 / 派单拒绝；`maxRunningSessions` 默认 8，新增 `maxRunningPerProject` 默认 3。
+  ②派单：建会话 → `resolveAgent` → `ctx.worktrees.create` → 投递简报；建树失败不投递、任务不变。任务记 `worktree` 与 `mergeStatus` / `mergeCommit` / `mergedAt` / `mergeConflictFiles` / `worktreeRemovedAt`，简报要求任务会话完成前自行提交。
+  ③合并：只读预检（`git merge-tree`）+ 目标 SHA 复核 + 单项目锁；用户点击后 `git merge --no-ff` 到源检出当前分支，冲突 `--abort` 并停「待复核 / conflict」；复核会话只在用户点击后创建。合并成功后可点「回收工作树 / 分支」（`git worktree remove` + `git branch -d`，只处理本插件创建、已合并、干净、无运行会话的检出）。
+  ④UI：任务详情工作树区（分支 / 路径 / 基线 / 冲突文件 / 合并状态 / 合并 / 预检 / 开复核 / 回收）；配置卡新增派单与工作树段。
+  ⑤探针 / 文档：host 新增工作树派单、合并、冲突、建树失败、回收断言；client 新增工作树详情、预检 / 复核、配置卡四项写入断言；提案 0032 `approved`，决策 D61。**需要重启该 profile 的 GUI**（client 与产物变了）。
 - **v0.62.1**（2026-11-15）：**工作台待办行回到一行：待办列 440 + 标题 / 项目名 / 按钮并排，窄面板按容器宽度堆叠**——用户「每一个待办都只显示一行，不要第二行……稍微加宽待办的模块长度……待办标题、项目名称、按钮三个模块显示在一行；如果标题内容太长了就只显示前段内容，后面用...表示」。
   ①根因（无头 Chromium 按真样式复现）：`.vibe-wb-row` 与 `.vibe-wb-row-main` 两层都是 `flex-wrap: wrap`，固定 400px 的待办列里按钮被挤到第二行、项目名也被挤到第二行——同一个列表里能同时看到两种折法（用户截图两种都在）。
   ②修法（`projects/view/theme.js`）：两层都 `flex-wrap: nowrap`；快动作按钮 `flex: 0 0 auto`（宽度不够让文字去省略）；项目名 `flex: 0 1 auto` + `min-width: 0` + 省略号；待办列 400 → 440。
@@ -455,10 +462,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ③修法（双保险）：`tasks/model/task.js` 的 `taskDraftOf` 改防御式取值（`asRecord` + `taskStringListOf(labels)` + `projectPath` 空值判断）；`task-detail-panel.js` 先把种子 `normalizeTask` 再交给 `openTask`（`detail.task` 永远是完整形状），并把草稿同步拆两步——种子先画标题，详情回来（`loading=false`）且用户没动过字段时换成完整任务的值（否则慢网下会看到空的标签 / 优先级）。
   ④探针新增两条回归：`taskDraftOf({ id, title })` 不抛且 `labels=''`；「11.6」里加慢网首帧用例（清单 5ms / 详情 20ms 才回，逐帧 render + runEffects 断言不抛、种子先把详情画出来、详情回来再换值）。
   ⑤另：用真 React 18 + jsdom、以及 Chromium 真渲染 + 真实样式复现并验证了修复（弹层 640 宽、字段齐全、无异常）。**需要重启该 profile 的 GUI**（client 与产物变了）。
-- **v0.58.0**（2026-11-15）：**点主页待办 → 弹层里的任务详情（`R-74` / [提案 0070](docs/changes/0070-home-todo-detail-overlay.md)，路径 A）**——用户「为主页的待办实现添加一个点击动作，点击待办时弹出该待办的详细编辑面板。用弹层实现，复用待办面板的右侧详情面板」。
-  ①根因：主页待办行不可点，只有一列分组快动作；「查看」进的是主页自带的 `WorkbenchTaskDialog`（仅标题 / 正文 / 转就绪 / 保存），而完整详情 `TaskDetail`（173 行）只被看板以右侧抽屉用着——同一份任务库三处呈现、字段能力差一大截。
-  ②client：新增 `tasks/constants.js` 的 `OVERLAY_TASK = 'task-detail'` 与弹层宿主 `tasks/view/task-detail-panel.js`（`useTasks` + 挂载即 `openTask` 读单条 + `taskDraftOf` 初始化草稿，只在首次拿到该任务时同步，轮询不覆盖输入），渲染现成的 `TaskDetail`；`app.js` 加 `openTaskDetail(todo)` 与 `OVERLAY_TASK` 分派（`OverlayDialog size: 'detail'`），关闭时重拉主页，看板与详情两个弹层都让主页轮询让路；`TaskDetail` 只多一个可选 `role`（弹层里退成 `form` 地标，不嵌套两层 dialog）。
-  ③主页：待办行标题区改成按钮（`data-vibe-wb-open-task`），快动作按钮并列不嵌套（点快动作不会开弹层）；「待复核」组的「查看」按钮与整个 `WorkbenchTaskDialog`、`editor` 状态、`saveEditor` / `moveEditorReady` 一起退役（约 −90 行），`onReadTodo` / `onSaveTodo` 不再进主页（项目详情弹层仍在用）。
-  ④样式：`.vibe-overlay-card--detail`（`min(640px, 100%) × min(86vh, 100%)`）+ 弹层内把抽屉复位成等宽内容（去掉 absolute / 左边框 / 阴影 / 底色）。
-  ⑤探针：主页用例改成「点行 → `kind=task-detail` + `size=detail` + 复用 `data-vibe-task-drawer`」；新增「11.6 主页待办 → 任务详情弹层」一节（快动作不开弹层 / 保存只提交变化字段且不关弹层 / 状态下拉 move / 交给 DSH + 打开会话 / 删除切「已删除」再恢复 / 弹层打开时主页轮询让路、关掉即恢复）。**数据面零改动**，host 探针不变。
-  ⑥文档：结构树补 `task-detail-panel`、新增决策 D56（主页详情复用看板抽屉组件，不再自带第二编辑器）、台账新增 `tasks-detail-overlay` 单元。**需要重启该 profile 的 GUI**（client 与产物变了）。

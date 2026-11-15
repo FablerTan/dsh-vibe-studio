@@ -77,6 +77,8 @@ const TASK_CREATE_URL = '/dsh-vibe-studio/tasks/operations/create'
 const TASK_UPDATE_URL = '/dsh-vibe-studio/tasks/operations/update'
 const TASK_MOVE_URL = '/dsh-vibe-studio/tasks/operations/move'
 const TASK_HANDOFF_URL = '/dsh-vibe-studio/tasks/operations/handoff'
+const TASK_MERGE_PREFLIGHT = '/dsh-vibe-studio/tasks/operations/merge/preflight'
+const TASK_REVIEW = '/dsh-vibe-studio/tasks/operations/review'
 
 const EMPTY_GROUPS = { backlog: [], review: [], ready: [], in_progress: [], done: [], cancelled: [] }
 const ZERO_COUNTS = { backlog: 0, review: 0, ready: 0, in_progress: 0, done: 0, cancelled: 0 }
@@ -1231,7 +1233,16 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
     taskOf('t_a', 'backlog'),
     taskOf('t_b', 'ready'),
     taskOf('t_c', 'in_progress', { sessionIds: ['s1'] }),
-    taskOf('t_d', 'review'),
+    taskOf('t_d', 'review', {
+      worktree: {
+        path: '/tmp/vibe-projects/demo/.agents/worktrees/vibe-task/abc12345',
+        branch: 'vibe-task/abc12345',
+        baseCommit: 'b'.repeat(40),
+        repositoryRoot: '/tmp/vibe-projects/demo',
+      },
+      mergeStatus: 'conflict',
+      mergeConflictFiles: ['src/a.js'],
+    }),
     taskOf('t_e', 'done'),
     taskOf('t_f', 'cancelled'),
     taskOf('t_g', 'backlog', { deletedAt: '2026-11-14T10:00:00.000Z' }),
@@ -1303,7 +1314,16 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
       }
       if (target.startsWith(TASK_ITEM + '?')) {
         return responseOf({
-          task: taskOf('t_d', 'review'),
+          task: taskOf('t_d', 'review', {
+            worktree: {
+              path: '/tmp/vibe-projects/demo/.agents/worktrees/vibe-task/abc12345',
+              branch: 'vibe-task/abc12345',
+              baseCommit: 'b'.repeat(40),
+              repositoryRoot: '/tmp/vibe-projects/demo',
+            },
+            mergeStatus: 'conflict',
+            mergeConflictFiles: ['src/a.js'],
+          }),
           activity: [
             { id: 'act-1', taskId: 't_d', verb: 'create', field: '', from: '', to: '', at: '2026-11-14T09:00:00.000Z', revision: 1 },
           ],
@@ -1320,6 +1340,38 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
         return responseOf({
           task: taskOf('t_d', 'in_progress', { sessionIds: ['s9'], revision: 2 }),
           session: { delivered: true, sessionId: 's9', code: '', message: '' },
+        })
+      }
+      if (target.startsWith(TASK_MERGE_PREFLIGHT + '?')) {
+        return responseOf({
+          task: taskOf('t_d', 'review', {
+            worktree: {
+              path: '/tmp/vibe-projects/demo/.agents/worktrees/vibe-task/abc12345',
+              branch: 'vibe-task/abc12345',
+              baseCommit: 'b'.repeat(40),
+              repositoryRoot: '/tmp/vibe-projects/demo',
+            },
+            mergeStatus: 'conflict',
+            mergeConflictFiles: ['src/a.js'],
+          }),
+          check: { ok: false, code: 'MERGE_CONFLICT', message: '预检发现冲突', conflictFiles: ['src/a.js'], targetBranch: 'main', targetCommit: 'a'.repeat(40), taskCommit: 'b'.repeat(40) },
+        })
+      }
+      if (target === TASK_REVIEW) {
+        return responseOf({
+          task: taskOf('t_d', 'review', {
+            sessionIds: ['s-review'],
+            revision: 2,
+            worktree: {
+              path: '/tmp/vibe-projects/demo/.agents/worktrees/vibe-task/abc12345',
+              branch: 'vibe-task/abc12345',
+              baseCommit: 'b'.repeat(40),
+              repositoryRoot: '/tmp/vibe-projects/demo',
+            },
+            mergeStatus: 'conflict',
+            mergeConflictFiles: ['src/a.js'],
+          }),
+          session: { delivered: true, sessionId: 's-review', code: '', message: '' },
         })
       }
       if (target === TASK_DISPATCH) {
@@ -1412,7 +1464,21 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
     assert.ok(text.includes('创建'), '活动条目按 verb 渲染中文')
     const titleField = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'title')
     assert.equal(titleField.props.value, '任务t_d', '抽屉标题字段取单条任务')
-    ok('点卡片 → GET /tasks/item?id=… → 抽屉显示字段 / 活动时间线（创建）')
+    const worktreeBox = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-worktree'] === 't_d')
+    assert.ok(worktreeBox !== undefined, '有工作树事实的任务显示工作树区')
+    assert.ok(textOf(nodes).includes('vibe-task/abc12345'), '工作树区显示分支')
+    assert.ok(textOf(nodes).includes('有冲突'), '冲突态显示徽标')
+    const preflightBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-preflight'] === 't_d')
+    assert.ok(preflightBtn !== undefined, '冲突态有「重新预检」')
+    preflightBtn.props.onClick()
+    nodes = await settle(harness, mount)
+    assert.ok(requests.some((request) => request.url.startsWith(TASK_MERGE_PREFLIGHT + '?')), '预检发 GET 请求')
+    const reviewBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-review'] === 't_d')
+    assert.ok(reviewBtn !== undefined, '冲突态有「开复核会话」')
+    reviewBtn.props.onClick()
+    nodes = await settle(harness, mount)
+    assert.ok(requests.some((request) => request.url === TASK_REVIEW), '开复核会话发 POST review')
+    ok('点卡片 → 抽屉显示工作树 / 分支 / 冲突徽标；预检 GET + 开复核 POST')
 
     const handoffBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-handoff'] === 't_d')
     handoffBtn.props.onClick()
@@ -3098,6 +3164,12 @@ console.log('19. 「插件」页配置入口（config.projectParent，v0.10.0）
   ok('注册到「插件」页 plugins.bundle.config：key = bundle 包名，注入面带设置服务的配置 form')
 
   // —— 渲染 + 交互：当前值 → 编辑 → 保存 → 清除（写操作交给设置服务）——
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/tasks/worktree/status')) {
+      return responseOf({ enabled: false, available: true, service: true, subprocess: true, maxRunningSessions: 8, maxRunningPerProject: 3 })
+    }
+    throw new Error('未预期的请求：' + String(url))
+  }
   const card = h(entry.component, { view: 'page', form })
   const renderCard = () => harness.render(card)
   let nodes = flatten(await settle(harness, renderCard))
@@ -3119,6 +3191,34 @@ console.log('19. 「插件」页配置入口（config.projectParent，v0.10.0）
   assert.deepEqual(form.calls[1].ops, [{ op: 'unset', path: ['projectParent'] }])
   assert.ok(textOf(nodes).includes('已清除'))
   ok('配置卡片：显示当前值 → 保存发出 set（带 revision）→ 清除发出 unset，反馈文案可见')
+
+  // —— R-32：任务派单 / 工作树配置（服务可用才允许打开开关）——
+  assert.deepEqual(internals.worktreeSettingsOf({ value: { autoDispatch: false, maxRunningSessions: 8, maxRunningPerProject: 3, worktreeMode: true } }), {
+    autoDispatch: false,
+    maxRunningSessions: 8,
+    maxRunningPerProject: 3,
+    worktreeMode: true,
+  })
+  assert.deepEqual(internals.saveWorktreeOpsOf({ autoDispatch: true, maxRunningSessions: 8, maxRunningPerProject: 3, worktreeMode: false }), [
+    { op: 'set', path: ['autoDispatch'], value: true },
+    { op: 'set', path: ['maxRunningSessions'], value: 8 },
+    { op: 'set', path: ['maxRunningPerProject'], value: 3 },
+    { op: 'set', path: ['worktreeMode'], value: false },
+  ])
+  assert.equal(internals.normalizeWorktreeStatus({ available: true, enabled: true }).available, true)
+  assert.equal(internals.normalizeWorktreeStatus({ available: 'yes' }).available, false)
+  nodes = flatten(await settleAfter(harness, renderCard, 20))
+  const worktreeToggle = nodes.find((node) => node.type === 'input' && node.props['data-vibe-config-input'] === 'worktreeMode')
+  assert.ok(worktreeToggle !== undefined, '配置卡应出现工作树开关')
+  assert.equal(worktreeToggle.props.disabled, false, '服务可用时开关可点')
+  worktreeToggle.props.onChange({ target: { checked: true } })
+  nodes = flatten(await settle(harness, renderCard))
+  buttonByLabel(nodes, '保存派单设置').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderCard, 20))
+  const lastCall = form.calls[form.calls.length - 1]
+  assert.equal(lastCall.ops.length, 4, '保存派单设置写四项')
+  assert.equal(lastCall.ops[3].value, true, '工作树开关写入 true')
+  ok('配置卡：工作树服务可用时可开开关，保存派单设置一次写四项')
 
   // —— 非法输入不发写请求；loading / unavailable 有可读降级文案 ——
   const before = form.calls.length

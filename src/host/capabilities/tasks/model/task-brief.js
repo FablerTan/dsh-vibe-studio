@@ -49,9 +49,10 @@ function truncateBytes(text, maxBytes) {
 /**
  * 任务简报（新会话的首条消息）。
  * @param {any} task
+ * @param {{ worktree?: { path?: string, branch?: string } | null, baseBranch?: string }} [options]
  * @returns {string}
  */
-export function taskBriefTextOf(task) {
+export function taskBriefTextOf(task, options) {
   const record = asRecord(task) ?? {}
   const title = asString(record.title)
   const id = asString(record.id)
@@ -63,11 +64,20 @@ export function taskBriefTextOf(task) {
     : []
   const body = asString(record.body)
   const clipped = truncateBytes(body, TASK_BRIEF_BODY_MAX_BYTES)
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const worktree = settings.worktree !== null && typeof settings.worktree === 'object' ? settings.worktree : null
+  const worktreePath = asString(worktree?.path)
+  const worktreeBranch = asString(worktree?.branch)
+  const baseBranch = asString(settings.baseBranch)
   const lines = [
     '你被自动派单执行一个任务。',
     '任务：' + (title === '' ? '（未命名任务）' : title) + '（id: ' + id + '，优先级 ' + (PRIORITY_LABELS[priority] ?? priority) + '）',
     '项目：' + (projectName === '' ? '（未知）' : projectName) + '（路径：' + path + '）',
     '标签：' + (labels.length === 0 ? '（无）' : labels.join(' / ')),
+    ...(worktreePath === '' ? [] : [
+      '工作树：' + worktreePath + '（分支 ' + worktreeBranch + (baseBranch === '' ? '' : '，基线 ' + baseBranch) + '）',
+      '这是本任务专用的检出；源检出不在这里。完成前请在这个分支提交，不要改源检出的文件。',
+    ]),
     '',
     '## 任务正文',
     body.trim() === '' ? '（未填写正文；信息不足时先提问再动手。）' : clipped.text,
@@ -77,6 +87,10 @@ export function taskBriefTextOf(task) {
     '- 先读该目录的 AGENTS.md / README / 现有代码，再给计划；计划里写明要改的文件与验证方式。',
     '- 按该仓库纪律判断是否需要先写提案；需要提案时先落文档，不要直接大改。',
     '- 不要越过该目录改动其他项目；不要执行 git push / 安装全局依赖这类不可逆操作。',
+    ...(worktreePath === '' ? [] : [
+      '- 完成前把改动提交到当前工作树分支（`git add` 任务相关文件 + `git commit`）；插件不会替你提交。',
+      '- 合并由用户在任务详情手动触发；不要自己切回源检出做合并。',
+    ]),
     '- 完成后用一段话总结：改了什么、验证了什么、还剩什么；需要人类决定的地方直接说明并停下。',
   ]
   return lines.filter((line) => line !== '').join('\n')

@@ -11,6 +11,11 @@
  *   restore  POST /tasks/operations/restore  恢复（带 revision）
  *   handoff  POST /tasks/operations/handoff  派单：建会话 + 投递任务简报（带 revision，R-26）
  *   dispatch POST /tasks/operations/dispatch 暂停 / 继续自动派单（R-26）
+ *   worktreeStatus GET /tasks/worktree/status 工作树服务 / subprocess / 开关状态（R-32，只读）
+ *   mergePreflight GET /tasks/operations/merge/preflight?id= 只读冲突预检（R-32）
+ *   merge     POST /tasks/operations/merge     手动合并到源检出当前分支（R-32）
+ *   reclaim   POST /tasks/operations/reclaim   回收本插件创建的工作树 / 分支（R-32）
+ *   review    POST /tasks/operations/review    冲突态人工开复核会话（R-32）
  *
  * 请求体上限 64 KiB；非 GET / POST 一律 405 METHOD_NOT_ALLOWED，与 projects handlers 同风格。
  * 这里只做 HTTP 适配（查参 / 读体 / 信封），语义与错误码都在 operation 层。
@@ -70,6 +75,27 @@ export function createHandlers(options) {
     return undefined
   }
 
+  async function worktreeStatus(req, res) {
+    if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
+    try {
+      sendOk(res, await operations.worktreeStatus())
+    } catch (error) {
+      sendFailure(res, error)
+    }
+    return undefined
+  }
+
+  async function mergePreflight(req, res) {
+    if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
+    const params = requestUrl(req).searchParams
+    try {
+      sendOk(res, await operations.mergePreflight({ id: params.get('id') ?? '' }))
+    } catch (error) {
+      sendFailure(res, error)
+    }
+    return undefined
+  }
+
   async function item(req, res) {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const params = requestUrl(req).searchParams
@@ -104,6 +130,9 @@ export function createHandlers(options) {
   // R-26：手动派单与暂停 / 继续（自动调度器走同一 operation 层）。
   const handoff = writeOperation((record) => operations.handoff(record))
   const dispatch = writeOperation((record) => operations.dispatch(record))
+  const merge = writeOperation((record) => operations.merge(record))
+  const reclaim = writeOperation((record) => operations.reclaim(record))
+  const reviewSession = writeOperation((record) => operations.reviewSession(record))
 
-  return { list, item, create, update, move, remove, restore, handoff, dispatch }
+  return { list, item, create, update, move, remove, restore, handoff, dispatch, worktreeStatus, mergePreflight, merge, reclaim, reviewSession }
 }

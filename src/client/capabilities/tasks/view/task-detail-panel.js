@@ -133,6 +133,27 @@ function TaskDetailPanel(props) {
     const done = await source.restore(viewTask)
     if (done === true) setDraft(taskDraftOf(viewTask))
   }
+  const merge = async (task) => {
+    const result = await source.merge(task)
+    if (result !== null && result !== undefined && result.task !== null && result.task !== undefined) {
+      setDraft(taskDraftOf(result.task))
+    }
+  }
+  const preflight = async (task) => {
+    await source.preflightMerge(task)
+  }
+  const reclaim = async (task) => {
+    const result = await source.reclaimWorktree(task)
+    if (result !== null && result !== undefined && result.task !== null && result.task !== undefined) {
+      setDraft(taskDraftOf(result.task))
+    }
+  }
+  const review = async (task) => {
+    const result = await source.reviewConflict(task)
+    if (result !== null && result !== undefined && result.task !== null && result.task !== undefined) {
+      setDraft(taskDraftOf(result.task))
+    }
+  }
   const handoff = async () => {
     if (!taskReady) return
     const result = await source.handoff(viewTask)
@@ -204,6 +225,10 @@ function TaskDetailPanel(props) {
       onSave: save,
       onDelete: remove,
       onRestore: restore,
+      onMerge: merge,
+      onPreflight: preflight,
+      onReclaim: reclaim,
+      onReview: review,
       onClose: props.onClose,
     }),
   )

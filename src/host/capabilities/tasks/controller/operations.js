@@ -20,9 +20,12 @@ import { activityForTask, appendActivities, createActivityEntry } from '../model
 import {
   applyTaskDelete,
   applyTaskDispatch,
+  applyTaskMerge,
   applyTaskMove,
+  applyTaskReclaim,
   applyTaskRestore,
   applyTaskReview,
+  applyTaskReviewSession,
   applyTaskUpdate,
   createTaskRecord,
   isTaskId,
@@ -30,7 +33,9 @@ import {
   normalizeStatusGroup,
   sortTasksForList,
   validateUpdatePatch,
+  withTaskFacts,
 } from '../model/task.js'
+import { createWorktreeService } from './worktree.js'
 import { taskBriefTextOf } from '../model/task-brief.js'
 import { createTaskStore, tasksFilePathOf } from '../model/task-store.js'
 
@@ -74,7 +79,7 @@ function requireRevision(value) {
 function findTask(data, id) {
   const task = data.tasks.find((item) => item !== null && typeof item === 'object' && item.id === id)
   if (task === undefined) throw modelError('NOT_FOUND', '任务不存在或已被移除。')
-  return task
+  return withTaskFacts(task)
 }
 
 function assertRevision(task, revision) {
@@ -113,6 +118,14 @@ export function createOperations(options) {
   const tracker = record.tracker !== null && typeof record.tracker === 'object' ? record.tracker : null
   const state = record.state !== null && typeof record.state === 'object' ? record.state : { paused: false }
   const notify = typeof record.notify === 'function' ? record.notify : () => {}
+  // R-32：工作树 adapter / 合并 / 回收；缺 worktrees 或 subprocess 时方法返回稳定错误，不 crash。
+  const worktrees = createWorktreeService({
+    worktreesOf: record.worktreesOf,
+    subprocess: record.subprocess,
+    tracker,
+    now: record.now,
+    warn: record.warn,
+  })
 
   function timeNow() {
     if (typeof record.now === 'function') {
@@ -125,11 +138,37 @@ export function createOperations(options) {
 
   /** 派单元信息（list 响应增量字段，看板页头直接消费；R-26）。 */
   function dispatchMeta() {
+    const worktreeStatus = worktrees.status()
     return {
       enabled: config.autoDispatch !== false,
       paused: state.paused === true,
       running: tracker === null ? 0 : tracker.count(),
       limit: normalizeMaxRunningSessions(config.maxRunningSessions),
+      // R-32：客户端据此显示工作树状态；开关关闭时仍报告服务是否可用（配置卡要用）。
+      worktree: {
+        enabled: config.worktreeMode === true,
+        available: worktreeStatus.available && worktreeStatus.subprocess,
+        maxPerProject: config.maxRunningPerProject,
+      },
+    }
+  }
+
+  /** 派单并发门（R-32）：全局上限；工作树模式按同项目上限，普通模式保留同项目互斥。 */
+  function assertDispatchCapacity(projectPath) {
+    if (tracker === null) return
+    const limit = normalizeMaxRunningSessions(config.maxRunningSessions)
+    if (tracker.count() >= limit) {
+      throw modelError('TASK_CONCURRENCY_LIMIT', '派单会话已达全局上限 ' + String(limit) + '；等已有任务结束后再派。')
+    }
+    if (config.worktreeMode === true) {
+      const perProject = config.maxRunningPerProject
+      if (tracker.countByProject(projectPath) >= perProject) {
+        throw modelError('TASK_PROJECT_CONCURRENCY_LIMIT', '同一项目已有 ' + String(perProject) + ' 个派单会话在跑；等其中一个结束后再派。')
+      }
+      return
+    }
+    if (tracker.byProject(projectPath) !== undefined) {
+      throw modelError('TASK_ALREADY_RUNNING', '同一项目已有派单会话在跑；工作树模式关闭时一次只允许一个。')
     }
   }
 
@@ -167,7 +206,7 @@ export function createOperations(options) {
     const includeDeleted = params.includeDeleted === true
     const project = normalizeProjectFilter(params.project)
     const { data, warning } = await storeCall(() => store.read())
-    const visible = data.tasks.filter((task) => {
+    const visible = data.tasks.map((task) => withTaskFacts(task)).filter((task) => {
       if (!includeDeleted && task.deletedAt !== null && task.deletedAt !== undefined) return false
       if (project !== undefined && task.projectPath !== project) return false
       if (since !== '' && !(typeof task.updatedAt === 'string' && task.updatedAt > since)) return false
@@ -387,11 +426,32 @@ export function createOperations(options) {
     if (tracker !== null && tracker.byTask(task.id) !== undefined) {
       throw modelError('TASK_ALREADY_RUNNING', '该任务已有正在运行的会话；等它结束后再派单。')
     }
+    assertDispatchCapacity(projectPath)
     await assertProjectDirectory(projectPath)
     if (bridge === null || bridge.available() !== true) {
       throw modelError('SESSION_UNAVAILABLE', '宿主没有提供会话服务（sessionController）；无法创建会话。')
     }
-    const posted = await bridge.createAndPrompt({ cwd: projectPath, text: taskBriefTextOf(task) })
+    let createdWorktree = null
+    let baseBranch = ''
+    const prepare = async (sessionId) => {
+      if (config.worktreeMode !== true) return { ok: true }
+      if (worktrees.available() !== true) {
+        return { ok: false, code: 'WORKTREE_UNAVAILABLE', message: '工作树模式已开启，但宿主没有提供工作树服务；请先在插件页启用「变更请求与工作树」。' }
+      }
+      const agent = await bridge.resolveAgent(sessionId)
+      if (agent.ok !== true) return { ok: false, code: agent.code, message: agent.message }
+      // 记录源检出当前分支只用于简报展示；真实合并目标在合并时由用户当前 checkout 决定。
+      baseBranch = await worktrees.currentBranch(projectPath)
+      const created = await worktrees.createFor(agent.agent, task.id, baseBranch)
+      if (created.ok !== true) return { ok: false, code: created.code, message: created.message }
+      createdWorktree = created.worktree
+      return { ok: true, value: created.worktree }
+    }
+    const posted = await bridge.createAndPrompt({
+      cwd: projectPath,
+      text: (worktree) => taskBriefTextOf(task, { worktree: worktree ?? null, baseBranch }),
+      prepare,
+    })
     if (posted.delivered !== true) {
       if (posted.code === 'SESSION_CREATE_FAILED') {
         throw modelError('SESSION_CREATE_FAILED', posted.message === '' ? '创建会话失败；请稍后重试。' : posted.message)
@@ -410,7 +470,7 @@ export function createOperations(options) {
     const dispatched = await storeCall(() => store.mutate((snapshot) => {
       const fresh = findTask(snapshot, id)
       assertRevision(fresh, revision)
-      const applied = applyTaskDispatch(fresh, sessionId, { now: timeNow() })
+      const applied = applyTaskDispatch(fresh, sessionId, { now: timeNow(), worktree: createdWorktree })
       const entries = []
       if (applied.moved === true) {
         entries.push(createActivityEntry({
@@ -549,6 +609,175 @@ export function createOperations(options) {
     }))
   }
 
+  /**
+   * 只读预检（R-32）：用户点「重新预检」/ 合并前都可调用；不写任务库、不写源检出。
+   * @param {{ id?: unknown, revision?: unknown }} raw
+   */
+  async function mergePreflight(raw) {
+    const input = requireRecord(raw)
+    const id = requireTaskId(input.id)
+    const { data } = await storeCall(() => store.read())
+    const task = findTask(data, id)
+    return { task, check: await worktrees.preflight(task) }
+  }
+
+  /**
+   * 手动合并（R-32）：用户点击后才执行；冲突 `--abort` 并写 mergeStatus=conflict。
+   * @param {{ id?: unknown, revision?: unknown }} raw
+   */
+  async function merge(raw) {
+    const input = requireRecord(raw)
+    const id = requireTaskId(input.id)
+    const revision = requireRevision(input.revision)
+    const { data } = await storeCall(() => store.read())
+    const task = findTask(data, id)
+    assertRevision(task, revision)
+    const outcome = await worktrees.merge(task)
+    if (outcome.ok !== true && outcome.code !== 'MERGE_CONFLICT') {
+      throw modelError(outcome.code, outcome.message)
+    }
+    const updated = await storeCall(() => store.mutate((snapshot) => {
+      const fresh = findTask(snapshot, id)
+      assertRevision(fresh, revision)
+      const next = applyTaskMerge(fresh, {
+        status: outcome.ok === true ? 'merged' : 'conflict',
+        commit: outcome.ok === true ? outcome.commit : null,
+        conflictFiles: outcome.conflictFiles,
+      }, { now: timeNow() })
+      const entry = createActivityEntry({
+        taskId: fresh.id,
+        verb: outcome.ok === true ? 'merge' : 'merge_conflict',
+        field: 'mergeStatus',
+        from: fresh.mergeStatus,
+        to: next.mergeStatus,
+        revision: next.revision,
+        at: next.updatedAt,
+      })
+      return {
+        next: {
+          schema: 1,
+          tasks: snapshot.tasks.map((item) => (item.id === fresh.id ? next : item)),
+          activity: appendActivities(snapshot.activity, [entry]),
+        },
+        result: { task: next, check: outcome },
+      }
+    }))
+    notify()
+    return updated
+  }
+
+  /**
+   * 回收工作树 / 分支（R-32）：用户点击后才执行；只处理已合并、干净、无运行会话的本插件检出。
+   * @param {{ id?: unknown, revision?: unknown }} raw
+   */
+  async function reclaim(raw) {
+    const input = requireRecord(raw)
+    const id = requireTaskId(input.id)
+    const revision = requireRevision(input.revision)
+    const { data } = await storeCall(() => store.read())
+    const task = findTask(data, id)
+    assertRevision(task, revision)
+    const outcome = await worktrees.reclaim(task)
+    if (outcome.ok !== true) throw modelError(outcome.code, outcome.message)
+    const updated = await storeCall(() => store.mutate((snapshot) => {
+      const fresh = findTask(snapshot, id)
+      assertRevision(fresh, revision)
+      const next = applyTaskReclaim(fresh, { now: timeNow() })
+      const entry = createActivityEntry({
+        taskId: fresh.id,
+        verb: 'worktree_reclaim',
+        field: 'worktree',
+        to: outcome.path,
+        revision: next.revision,
+        at: next.updatedAt,
+      })
+      return {
+        next: {
+          schema: 1,
+          tasks: snapshot.tasks.map((item) => (item.id === fresh.id ? next : item)),
+          activity: appendActivities(snapshot.activity, [entry]),
+        },
+        result: { task: next },
+      }
+    }))
+    notify()
+    return updated
+  }
+
+  /**
+   * 开复核会话（R-32）：只在冲突态、用户点击后创建；cwd = 源检出，投递冲突简报后登记 sessionId。
+   * @param {{ id?: unknown, revision?: unknown }} raw
+   */
+  async function reviewSession(raw) {
+    const input = requireRecord(raw)
+    const id = requireTaskId(input.id)
+    const revision = requireRevision(input.revision)
+    const { data } = await storeCall(() => store.read())
+    const task = findTask(data, id)
+    assertRevision(task, revision)
+    if (task.mergeStatus !== 'conflict') {
+      throw modelError('MERGE_NOT_CONFLICT', '任务不在合并冲突态；不需要开复核会话。')
+    }
+    const projectPath = typeof task.projectPath === 'string' ? task.projectPath : ''
+    if (projectPath === '') throw modelError('TASK_PROJECT_REQUIRED', '任务未关联项目目录。')
+    if (bridge === null || bridge.available() !== true) {
+      throw modelError('SESSION_UNAVAILABLE', '宿主没有提供会话服务（sessionController）；无法创建复核会话。')
+    }
+    const files = Array.isArray(task.mergeConflictFiles) ? task.mergeConflictFiles : []
+    const text = [
+      '你被人工要求处理一次工作树合并冲突。',
+      '任务：' + task.title + '（id: ' + task.id + '）',
+      '源检出：' + projectPath,
+      '任务分支：' + (task.worktree?.branch ?? '（未知）') + '（工作树：' + (task.worktree?.path ?? '（未知）') + '）',
+      '冲突文件：' + (files.length === 0 ? '（未能列出；请查看 git status）' : files.join(' / ')),
+      '',
+      '要求：在源检出里重新合并该任务分支，解决冲突（保留双方意图），完成后提交这次合并；说明改了哪些文件、怎么验证。不要强推远端。',
+    ].join('\n')
+    const posted = await bridge.createAndPrompt({ cwd: projectPath, text })
+    if (posted.delivered !== true) {
+      if (posted.code === 'SESSION_CREATE_FAILED') {
+        throw modelError('SESSION_CREATE_FAILED', posted.message === '' ? '创建复核会话失败。' : posted.message)
+      }
+      return { task, session: { delivered: false, ...(posted.sessionId === undefined ? {} : { sessionId: posted.sessionId }), code: posted.code, message: posted.message } }
+    }
+    const updated = await storeCall(() => store.mutate((snapshot) => {
+      const fresh = findTask(snapshot, id)
+      assertRevision(fresh, revision)
+      const next = applyTaskReviewSession(fresh, posted.sessionId, { now: timeNow() })
+      const entry = createActivityEntry({
+        taskId: fresh.id,
+        verb: 'review_session',
+        field: 'sessionId',
+        to: posted.sessionId,
+        revision: next.revision,
+        at: next.updatedAt,
+      })
+      return {
+        next: {
+          schema: 1,
+          tasks: snapshot.tasks.map((item) => (item.id === fresh.id ? next : item)),
+          activity: appendActivities(snapshot.activity, [entry]),
+        },
+        result: { task: next, session: { delivered: true, sessionId: posted.sessionId } },
+      }
+    }))
+    notify()
+    return updated
+  }
+
+  /** 工作树 / subprocess / 开关状态（配置卡前置；不写盘）。 */
+  async function worktreeStatus() {
+    const status = worktrees.status()
+    return {
+      enabled: config.worktreeMode === true,
+      available: status.available === true && status.subprocess === true,
+      service: status.available === true,
+      subprocess: status.subprocess === true,
+      maxRunningSessions: normalizeMaxRunningSessions(config.maxRunningSessions),
+      maxRunningPerProject: config.maxRunningPerProject,
+    }
+  }
+
   return {
     file: store.file,
     list,
@@ -560,6 +789,11 @@ export function createOperations(options) {
     restore,
     handoff,
     dispatch,
+    worktreeStatus,
+    mergePreflight,
+    merge,
+    reclaim,
+    reviewSession,
     reviewFromSession,
     recordDispatchFailure,
   }

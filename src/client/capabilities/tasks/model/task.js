@@ -29,6 +29,18 @@ function taskPriorityOf(value) {
   return TASK_PRIORITIES.includes(priority) ? priority : 'none'
 }
 
+/** 工作树事实归一化：四个字段齐全才认，否则 null（旧 host / 旧任务天然没有）。 */
+function taskWorktreeOf(value) {
+  const record = asRecord(value)
+  if (record === undefined) return null
+  const path = asString(record.path).trim()
+  const branch = asString(record.branch).trim()
+  const baseCommit = asString(record.baseCommit).trim()
+  const repositoryRoot = asString(record.repositoryRoot).trim()
+  if (path === '' || branch === '' || baseCommit === '' || repositoryRoot === '') return null
+  return { path, branch, baseCommit, repositoryRoot }
+}
+
 /** 单条任务归一化；缺少 id 的坏条目返回 null（不让一条坏数据拖垮整板）。 */
 function normalizeTask(raw) {
   const record = asRecord(raw)
@@ -49,6 +61,12 @@ function normalizeTask(raw) {
     sessionIds: taskStringListOf(record.sessionIds),
     assetIds: taskStringListOf(record.assetIds),
     clientToken: asString(record.clientToken) || null,
+    worktree: taskWorktreeOf(record.worktree),
+    mergeStatus: ['none', 'pending', 'conflict', 'merged'].includes(asString(record.mergeStatus)) ? asString(record.mergeStatus) : 'none',
+    mergeCommit: asString(record.mergeCommit) || null,
+    mergedAt: asString(record.mergedAt) || null,
+    mergeConflictFiles: taskStringListOf(record.mergeConflictFiles),
+    worktreeRemovedAt: asString(record.worktreeRemovedAt) || null,
     revision: Number.isInteger(record.revision) && record.revision > 0 ? record.revision : 1,
     deletedAt: asString(record.deletedAt) === '' ? null : asString(record.deletedAt),
     createdAt: asString(record.createdAt),
@@ -110,6 +128,21 @@ function normalizeTaskList(payload) {
     updatedAt: asString(record.updatedAt),
     warning: asString(record.warning),
     dispatch: normalizeDispatch(record.dispatch),
+  }
+}
+
+/** 合并预检结果归一化（只读展示；冲突文件列表去空）。 */
+function normalizeMergeCheck(raw) {
+  const record = asRecord(raw)
+  if (record === undefined) return { ok: false, code: '', message: '', conflictFiles: [], targetBranch: '', targetCommit: '', taskCommit: '' }
+  return {
+    ok: record.ok === true,
+    code: asString(record.code),
+    message: asString(record.message),
+    conflictFiles: taskStringListOf(record.conflictFiles),
+    targetBranch: asString(record.targetBranch),
+    targetCommit: asString(record.targetCommit),
+    taskCommit: asString(record.taskCommit),
   }
 }
 

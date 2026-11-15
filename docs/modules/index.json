@@ -319,7 +319,7 @@
         "D35",
         "D48"
       ],
-      "updatedIn": "0.49.0",
+      "updatedIn": "0.63.0",
       "keywords": [
         "计划",
         "plan",
@@ -427,6 +427,36 @@
       "dependsOn": []
     },
     {
+      "id": "git-runner",
+      "side": "host",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "service",
+      "level": "stub",
+      "whenToUse": "要在 host 侧跑 git 命令（项目初始化 / 任务合并 / 回收）时",
+      "entry": "src/host/kernel/git.js",
+      "owns": [
+        "src/host/kernel/git.js"
+      ],
+      "exports": [
+        "createGitRunner"
+      ],
+      "dependsOn": [],
+      "guard": "只经宿主 ctx.subprocess.spawn 跑 argv，不拼 shell；缺 subprocess 时 available=false，由调用方降级",
+      "constraints": [
+        "INV-3",
+        "INV-4"
+      ],
+      "updatedIn": "0.63.0",
+      "keywords": [
+        "git",
+        "subprocess",
+        "命令",
+        "合并",
+        "回收"
+      ]
+    },
+    {
       "id": "task-store",
       "side": "host",
       "capability": "tasks",
@@ -510,7 +540,7 @@
         "session-bridge",
         "config"
       ],
-      "guard": "并发默认 3（只数本插件派单的会话）、同项目同时 1 个；失败不改任务、按 30s→5min 退避；缺 sessionController 时任务留就绪并提示",
+      "guard": "并发默认 8（只数本插件派单的会话）；工作树模式同项目 3、关闭时同项目 1；失败不改任务、按 30s→5min 退避；缺 sessionController 时任务留就绪并提示",
       "constraints": [
         "INV-5",
         "D28"
@@ -526,13 +556,50 @@
       ]
     },
     {
+      "id": "worktree-merge",
+      "side": "host",
+      "capability": "tasks",
+      "kind": "controller",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要让任务派单进 Git 工作树、预检 / 合并 / 冲突回滚 / 退回复核 / 回收工作树时",
+      "entry": "src/host/capabilities/tasks/controller/worktree.js",
+      "owns": [
+        "src/host/capabilities/tasks/controller/worktree.js"
+      ],
+      "exports": [
+        "createWorktreeService"
+      ],
+      "dependsOn": [
+        "git-runner",
+        "task-store",
+        "session-bridge"
+      ],
+      "guard": "创建只经 ctx.worktrees；合并目标固定为源检出当前分支，预检 + 目标 SHA 复核 + 单项目锁；冲突必须 --abort；回收只删本插件创建、已合并、干净、无运行会话的检出",
+      "constraints": [
+        "INV-1",
+        "INV-5",
+        "D61"
+      ],
+      "updatedIn": "0.63.0",
+      "keywords": [
+        "工作树",
+        "worktree",
+        "合并",
+        "merge",
+        "冲突",
+        "回收",
+        "reclaim"
+      ]
+    },
+    {
       "id": "tasks-controller",
       "side": "host",
       "capability": "tasks",
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给任务能力加 / 改 HTTP 端点（9 条 canonical）或派单操作时",
+      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收操作时",
       "entry": "src/host/capabilities/tasks/index.js",
       "owns": [
         "src/host/capabilities/tasks/index.js",

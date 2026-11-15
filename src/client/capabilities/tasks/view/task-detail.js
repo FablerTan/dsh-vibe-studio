@@ -12,6 +12,88 @@
  * 不写颜色值、不发请求（动作由 ViewModel / 组合根经 props 注入）。
  */
 
+/** 工作树 / 合并区（R-32）：只在任务真的有工作树事实时出现，旧任务 / 未开启时零渲染。 */
+function worktreeSectionOf(task, props) {
+  const worktree = task !== null && task !== undefined ? task.worktree : null
+  if (worktree === null || worktree === undefined) return null
+  const mergeStatus = asString(task.mergeStatus) === '' ? 'none' : asString(task.mergeStatus)
+  const conflictFiles = Array.isArray(task.mergeConflictFiles) ? task.mergeConflictFiles : []
+  const removed = asString(task.worktreeRemovedAt) !== ''
+  const onMerge = typeof props.onMerge === 'function' ? props.onMerge : null
+  const onPreflight = typeof props.onPreflight === 'function' ? props.onPreflight : null
+  const onReclaim = typeof props.onReclaim === 'function' ? props.onReclaim : null
+  const onReview = typeof props.onReview === 'function' ? props.onReview : null
+  const tone = mergeStatus === 'merged' ? 'ok' : (mergeStatus === 'conflict' ? 'warn' : 'muted')
+  const label = mergeStatus === 'merged' ? DISPATCH_TEXT.mergeMerged : (mergeStatus === 'conflict' ? DISPATCH_TEXT.mergeConflict : DISPATCH_TEXT.mergePending)
+  const confirmReclaim = () => {
+    if (typeof globalThis.confirm === 'function') {
+      if (globalThis.confirm('回收后工作树目录与任务分支会被删除（只处理已合并、干净、无运行会话的本插件检出）。继续？') !== true) return
+    }
+    if (onReclaim !== null) onReclaim(task)
+  }
+  return h('div', { className: 'vibe-task-field', 'data-vibe-task-worktree': task.id },
+    h('div', { className: 'vibe-task-worktree-head' },
+      h('h4', { className: 'vibe-section-title' }, DISPATCH_TEXT.worktreeTitle),
+      h('span', { className: 'vibe-badge', 'data-tone': tone, 'data-vibe-task-merge-status': mergeStatus }, label),
+      removed ? h('span', { className: 'vibe-field-hint' }, DISPATCH_TEXT.mergeReclaimed) : null,
+    ),
+    h('div', { className: 'vibe-task-worktree-row' },
+      h('span', { className: 'vibe-field-label' }, '分支'),
+      h('code', { className: 'vibe-code' }, worktree.branch),
+    ),
+    h('div', { className: 'vibe-task-worktree-row' },
+      h('span', { className: 'vibe-field-label' }, '工作树'),
+      h('code', { className: 'vibe-code vibe-task-worktree-path' }, worktree.path),
+    ),
+    h('div', { className: 'vibe-task-worktree-row' },
+      h('span', { className: 'vibe-field-label' }, '基线'),
+      h('code', { className: 'vibe-code' }, worktree.baseCommit.slice(0, 12)),
+    ),
+    conflictFiles.length === 0
+      ? null
+      : h('div', { className: 'vibe-task-worktree-conflicts', 'data-vibe-task-conflicts': String(conflictFiles.length) },
+        h('span', { className: 'vibe-field-label' }, '冲突文件'),
+        h('ul', { className: 'vibe-activity' }, conflictFiles.map((file) => h('li', { key: file, className: 'vibe-activity-row' }, file))),
+      ),
+    mergeStatus === 'merged' && task.mergeCommit !== null
+      ? h('div', { className: 'vibe-field-hint' }, '合并提交：' + String(task.mergeCommit).slice(0, 12))
+      : null,
+    h('div', { className: 'vibe-task-worktree-actions' },
+      mergeStatus === 'merged' || removed
+        ? (removed ? null : h('button', {
+          type: 'button',
+          className: buttonClass('secondary'),
+          'data-vibe-task-reclaim': task.id,
+          onClick: confirmReclaim,
+        }, DISPATCH_TEXT.mergeReclaim))
+        : (mergeStatus === 'conflict'
+          ? h('button', {
+            type: 'button',
+            className: buttonClass('primary'),
+            'data-vibe-task-review': task.id,
+            onClick: onReview === null ? undefined : () => onReview(task),
+          }, DISPATCH_TEXT.mergeReview)
+          : h('button', {
+            type: 'button',
+            className: buttonClass('primary'),
+            'data-vibe-task-merge': task.id,
+            onClick: onMerge === null ? undefined : () => onMerge(task),
+          }, DISPATCH_TEXT.merge)),
+      mergeStatus === 'merged' || removed
+        ? null
+        : h('button', {
+          type: 'button',
+          className: buttonClass('secondary'),
+          'data-vibe-task-preflight': task.id,
+          onClick: onPreflight === null ? undefined : () => onPreflight(task),
+        }, DISPATCH_TEXT.mergePreflight),
+      mergeStatus === 'conflict'
+        ? h('span', { className: 'vibe-field-hint' }, '冲突已回滚，源检出没有被写入；可自己处理，或开复核会话。')
+        : null,
+    ),
+  )
+}
+
 function TaskDetail(props) {
   const task = props.task
   const draft = props.draft
@@ -183,6 +265,7 @@ function TaskDetail(props) {
             : null,
         ),
     ),
+    creating ? null : worktreeSectionOf(task, props),
     creating ? null : h('div', { className: 'vibe-task-field' },
       h('h4', { className: 'vibe-section-title' }, '活动时间线'),
       activity.length === 0

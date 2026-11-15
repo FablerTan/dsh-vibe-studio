@@ -42,6 +42,61 @@ function clearParentOpsOf() {
   return [{ op: 'unset', path: [CONFIG_FIELD] }]
 }
 
+/** 任务派单 / 工作树配置（R-32）：从同一个 config form 快照读四项。 */
+function worktreeSettingsOf(snapshot) {
+  const value = snapshot !== null && snapshot !== undefined && typeof snapshot === 'object' && snapshot.value !== null
+    && typeof snapshot.value === 'object' && !Array.isArray(snapshot.value)
+    ? snapshot.value
+    : {}
+  const number = (input, fallback, max) => {
+    const parsed = Number(input)
+    if (!Number.isInteger(parsed) || parsed < 1) return fallback
+    return parsed > max ? max : parsed
+  }
+  return {
+    autoDispatch: value.autoDispatch !== false,
+    maxRunningSessions: number(value.maxRunningSessions, 8, 10),
+    maxRunningPerProject: number(value.maxRunningPerProject, 3, 10),
+    worktreeMode: value.worktreeMode === true,
+  }
+}
+
+/** 保存任务派单 / 工作树配置的设置写操作（一次 mutate 写四项）。 */
+function saveWorktreeOpsOf(settings) {
+  const record = settings !== null && typeof settings === 'object' ? settings : {}
+  return [
+    { op: 'set', path: ['autoDispatch'], value: record.autoDispatch === true },
+    { op: 'set', path: ['maxRunningSessions'], value: Number(record.maxRunningSessions) },
+    { op: 'set', path: ['maxRunningPerProject'], value: Number(record.maxRunningPerProject) },
+    { op: 'set', path: ['worktreeMode'], value: record.worktreeMode === true },
+  ]
+}
+
+/** 工作树运行时状态（host 的 /tasks/worktree/status；只读）。 */
+async function fetchWorktreeStatus(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const value = await requestEnvelope('/tasks/worktree/status', {
+    method: 'GET',
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '读取工作树服务状态失败。',
+  })
+  return normalizeWorktreeStatus(value)
+}
+
+/** 工作树状态归一化：坏值一律按「不可用」，避免把关闭误判成可以打开。 */
+function normalizeWorktreeStatus(raw) {
+  const record = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  return {
+    enabled: record.enabled === true,
+    available: record.available === true,
+    service: record.service === true,
+    subprocess: record.subprocess === true,
+    maxRunningSessions: Number.isInteger(record.maxRunningSessions) ? record.maxRunningSessions : 8,
+    maxRunningPerProject: Number.isInteger(record.maxRunningPerProject) ? record.maxRunningPerProject : 3,
+  }
+}
+
 /** 保存 / 清除结果 → 一句话反馈（null 表示尚未操作）。 */
 function configMessageOf(accepted, value) {
   if (accepted === true) {

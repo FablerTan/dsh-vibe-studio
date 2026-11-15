@@ -60,14 +60,38 @@ export function createSessionBridge(options = {}) {
   }
 
   /**
+   * 解析会话对应的 Agent（R-32：工作树创建要 Agent）。
+   * @param {string} sessionId
+   * @returns {Promise<{ ok: boolean, agent?: unknown, code?: string, message?: string }>}
+   */
+  async function resolveAgent(sessionId) {
+    const controller = controllerOf()
+    if (controller === undefined || typeof controller.resolveAgent !== 'function') {
+      return { ok: false, code: 'SESSION_AGENT_UNAVAILABLE', message: '宿主会话服务没有提供 resolveAgent；无法创建工作树。' }
+    }
+    try {
+      const found = await controller.resolveAgent(sessionId)
+      const record = asRecord(found) ?? {}
+      if (record.error !== undefined && record.error !== null) {
+        return { ok: false, code: 'SESSION_AGENT_UNAVAILABLE', message: messageOf(record.error) }
+      }
+      if (record.agent === undefined || record.agent === null) {
+        return { ok: false, code: 'SESSION_AGENT_UNAVAILABLE', message: '会话服务没有返回 Agent。' }
+      }
+      return { ok: true, agent: record.agent }
+    } catch (error) {
+      return { ok: false, code: 'SESSION_AGENT_UNAVAILABLE', message: messageOf(error) }
+    }
+  }
+
+  /**
    * 在 cwd 下建会话并投递一条文本（mode: queue）。
-   * @param {{ cwd: string, text: string, requestId?: string }} input
-   * @returns {Promise<{ delivered: boolean, sessionId?: string, code?: string, message?: string }>}
+   * @param {{ cwd: string, text: string | ((prepared: unknown) => string), requestId?: string, prepare?: (sessionId: string) => Promise<{ ok?: boolean, code?: string, message?: string, value?: unknown }> }} input
+   * @returns {Promise<{ delivered: boolean, sessionId?: string, code?: string, message?: string, prepared?: unknown }>}
    */
   async function createAndPrompt(input) {
     const request = asRecord(input) ?? {}
     const cwd = asString(request.cwd)
-    const text = asString(request.text)
     const controller = controllerOf()
     if (controller === undefined) {
       return {
@@ -85,6 +109,28 @@ export function createSessionBridge(options = {}) {
     } catch (error) {
       return { delivered: false, code: 'SESSION_CREATE_FAILED', message: messageOf(error) }
     }
+    let prepared = undefined
+    if (typeof request.prepare === 'function') {
+      let outcome
+      try {
+        outcome = await request.prepare(sessionId)
+      } catch (error) {
+        return { delivered: false, sessionId, code: 'SESSION_PREPARE_FAILED', message: messageOf(error) }
+      }
+      const record = asRecord(outcome) ?? {}
+      if (record.ok === false) {
+        return {
+          delivered: false,
+          sessionId,
+          code: asString(record.code) === '' ? 'SESSION_PREPARE_FAILED' : asString(record.code),
+          message: messageOf(record.message),
+        }
+      }
+      prepared = record.value
+    }
+    const text = typeof request.text === 'function'
+      ? asString(request.text(prepared))
+      : asString(request.text)
     try {
       await controller.prompt({
         requestId: asString(request.requestId) === '' ? randomUUID() : asString(request.requestId),
@@ -101,7 +147,7 @@ export function createSessionBridge(options = {}) {
         message: messageOf(error),
       }
     }
-    return { delivered: true, sessionId }
+    return { delivered: true, sessionId, ...(prepared === undefined ? {} : { prepared }) }
   }
 
   /**
@@ -136,7 +182,7 @@ export function createSessionBridge(options = {}) {
     return result
   }
 
-  return { available, createAndPrompt, listSessions }
+  return { available, resolveAgent, createAndPrompt, listSessions }
 }
 
 /**

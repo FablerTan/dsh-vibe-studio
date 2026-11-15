@@ -47,6 +47,15 @@ export function createDispatchTracker() {
     return undefined
   }
 
+  function countByProject(projectPath) {
+    if (typeof projectPath !== 'string' || projectPath === '') return 0
+    let count = 0
+    for (const entry of entries.values()) {
+      if (entry.projectPath === projectPath) count += 1
+    }
+    return count
+  }
+
   function list() {
     return [...entries.values()]
   }
@@ -65,5 +74,5 @@ export function createDispatchTracker() {
     entries.clear()
   }
 
-  return { register, get, byTask, byProject, list, count, settle, clear }
+  return { register, get, byTask, byProject, countByProject, list, count, settle, clear }
 }

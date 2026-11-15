@@ -35,6 +35,12 @@ const TASKS_PATHS = {
   // v0.17.0（R-26）：派单（建会话 + 投递简报）与全局暂停开关
   handoff: '/tasks/operations/handoff',
   dispatch: '/tasks/operations/dispatch',
+  // R-32（提案 0032 B 段）：工作树状态 / 合并预检 / 合并 / 回收 / 冲突复核
+  worktreeStatus: '/tasks/worktree/status',
+  mergePreflight: '/tasks/operations/merge/preflight',
+  merge: '/tasks/operations/merge',
+  reclaim: '/tasks/operations/reclaim',
+  review: '/tasks/operations/review',
 }
 
 /** 派单相关文案（呈现层；派单规则 / 简报内容在 host，client 只展示，INV-1）。 */
@@ -53,6 +59,18 @@ const DISPATCH_TEXT = {
   openSession: '打开会话',
   openSessionUnavailable: '宿主没有提供会话服务；可复制会话 id 手动打开。',
   dispatched: '已派单',
+  worktreeTitle: '工作树',
+  worktreeUnavailable: '宿主没有提供工作树服务；这条任务在项目目录里运行。',
+  merge: '合并到当前分支',
+  mergePreflight: '重新预检',
+  mergeMerged: '已合并',
+  mergeConflict: '有冲突',
+  mergePending: '待合并',
+  mergeReview: '开复核会话',
+  mergeManual: '我自己处理',
+  mergeReclaim: '回收工作树 / 分支',
+  mergeReclaimed: '工作树已回收',
+  reviewOk: '已创建复核会话：在源检出里解决冲突并提交。',
 }
 
 /** 默认 5 列（列只是视图；任务只存 statusGroup）。 */
@@ -104,5 +122,24 @@ const TASK_ERROR_HINTS = {
   TASK_PROJECT_REQUIRED: '任务还没有关联项目目录：在抽屉的项目下拉里选一个项目，再点「交给 DSH」。',
   TASK_PROJECT_UNAVAILABLE: '项目目录不存在或不是目录：检查路径后重试（派单不会创建目录）。',
   TASK_ALREADY_RUNNING: '该任务已有在跑的派单会话：等它结束（会自动转「待复核」），或先暂停派单。',
+  TASK_CONCURRENCY_LIMIT: '派单会话已达全局上限；等已有任务结束后再派。',
+  TASK_PROJECT_CONCURRENCY_LIMIT: '同一项目的并行派单会话已达上限；等其中一个结束后再派。',
+  WORKTREE_UNAVAILABLE: '宿主没有工作树服务：先在「插件」页启用「变更请求与工作树」，再开工作树模式。',
+  WORKTREE_CREATE_FAILED: '创建工作树失败：看提示里的原因；任务没有投递，可重试。',
+  WORKTREE_REQUIRED: '这条任务没有可合并 / 回收的工作树。',
+  WORKTREE_BRANCH_MISSING: '任务分支已不存在：可能已被回收或删除；重新派单可重建。',
+  WORKTREE_DIRTY: '任务工作树还有未提交改动：让会话先提交，再合并 / 回收。',
+  WORKTREE_NOT_MERGED: '任务分支还没有合并到当前分支，不能回收。',
+  WORKTREE_UNSAFE_PATH: '工作树路径不在源仓根下：拒绝回收。',
+  WORKTREE_PARTIAL: '工作树已删除，但分支删除失败；按提示手动检查。',
+  SOURCE_DIRTY: '源检出有未提交 / 未跟踪改动：先提交或清理，再合并。',
+  MERGE_IN_PROGRESS: '源检出里已有进行中的合并：先处理完再试。',
+  MERGE_CONFLICT: '合并冲突，已回滚源检出（不会提交冲突）。可开复核会话处理。',
+  MERGE_TARGET_MOVED: '源检存在预检后被推进：重新预检再合并。',
+  MERGE_ALREADY_DONE: '这条任务分支已经合并过。',
+  MERGE_NOT_CONFLICT: '任务不在合并冲突态，不需要开复核会话。',
+  GIT_UNAVAILABLE: '宿主没有 subprocess 服务，无法执行 git 合并 / 回收。',
+  GIT_FAILED: 'git 操作失败：看提示里的 stderr。',
+  SESSION_PREPARE_FAILED: '会话已创建，但投递前准备（工作树）失败；任务没有投递。',
 }
 registerErrorHints('tasks', TASK_ERROR_HINTS)

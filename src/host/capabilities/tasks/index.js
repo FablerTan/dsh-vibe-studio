@@ -33,6 +33,25 @@ export const TASK_ERROR_STATUS = {
   TASK_PROJECT_REQUIRED: 400,
   TASK_PROJECT_UNAVAILABLE: 409,
   TASK_ALREADY_RUNNING: 409,
+  TASK_CONCURRENCY_LIMIT: 409,
+  TASK_PROJECT_CONCURRENCY_LIMIT: 409,
+  WORKTREE_UNAVAILABLE: 503,
+  WORKTREE_CREATE_FAILED: 500,
+  WORKTREE_REQUIRED: 409,
+  WORKTREE_DIRTY: 409,
+  WORKTREE_BRANCH_MISSING: 409,
+  WORKTREE_NOT_MERGED: 409,
+  WORKTREE_UNSAFE_PATH: 409,
+  WORKTREE_PARTIAL: 500,
+  SOURCE_DIRTY: 409,
+  MERGE_IN_PROGRESS: 409,
+  MERGE_CONFLICT: 409,
+  MERGE_TARGET_MOVED: 409,
+  MERGE_ALREADY_DONE: 409,
+  MERGE_NOT_CONFLICT: 409,
+  GIT_UNAVAILABLE: 503,
+  GIT_FAILED: 500,
+  SESSION_PREPARE_FAILED: 500,
 }
 
 /** 缺 storage 时的兜底（正常组合根总会传入；这里只保证能力构造不抛到 boot）。 */
@@ -60,6 +79,9 @@ export function createTasksCapability(deps) {
     bridge,
     tracker,
     state,
+    worktreesOf: record.worktreesOf,
+    subprocess: record.subprocess,
+    warn: record.warn,
     notify: () => {
       try {
         holder.dispatcher?.notify?.()
@@ -107,6 +129,11 @@ export function createTasksCapability(deps) {
         { id: 'restore', method: 'POST', path: '/operations/restore', handler: handlers.restore },
         { id: 'handoff', method: 'POST', path: '/operations/handoff', handler: handlers.handoff },
         { id: 'dispatch', method: 'POST', path: '/operations/dispatch', handler: handlers.dispatch },
+        { id: 'worktreeStatus', method: 'GET', path: '/worktree/status', handler: handlers.worktreeStatus },
+        { id: 'mergePreflight', method: 'GET', path: '/operations/merge/preflight', handler: handlers.mergePreflight },
+        { id: 'merge', method: 'POST', path: '/operations/merge', handler: handlers.merge },
+        { id: 'reclaim', method: 'POST', path: '/operations/reclaim', handler: handlers.reclaim },
+        { id: 'reviewSession', method: 'POST', path: '/operations/review', handler: handlers.reviewSession },
       ],
       aliases: [],
     },

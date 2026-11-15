@@ -2,9 +2,9 @@
 
 > 状态：**调研稿**（2026-11-06，计划模式产出）。本文回答「`@deepseek-ai/dsh-experimental-forge-bundle`
 > 是什么、接到本插件代价多大、三条路径怎么选」；结论已转成 [提案 0032](changes/0032-forge-integration.md)
-> （`R-32`，状态 `draft`，用户 2026-11-06 明确「暂时还不做」）。本文只解释与取证，**不承载需求状态、不写实现**。
+> （`R-32`，2026-11-06 用户「暂时还不做」；2026-11-15 批准 B 段并 v0.63.0 实施）。本文只解释与取证，**不承载需求状态、不写实现**。
 > **2026-11-15 更新**：用户已选 **B（派单进 worktree + 手动合并）**，并入提案 0032；本文 §3 / §5 的选路建议是
-> 2026-11-06 的历史判断，最新口径与待批准项见提案 [0032](changes/0032-forge-integration.md) §0 / §9。
+> 2026-11-06 的历史判断，最新口径见提案 [0032](changes/0032-forge-integration.md) §0 / §10。
 > 事实来源：DSH 源码检出 `packages/experimental/**`（只读）+ 本机运行中的 desktop profile 实时服务目录
 > （`cordis_inspect_query` host/Service、`plugin_manager list_plugins`）。
 
@@ -177,7 +177,7 @@ INV-3（缺 `ctx.forge` / 缺 `subprocess` / 非 GitHub 项目 → 空态降级�
 
 1. **先 A**：只读、零写盘、不动任何 INV，做完就能回答「这套 forge 在本机（有 `gh`）到底有没有用」。
 2. **再做 C**：等任务真的产出 PR 时再接，成本低。
-3. **B 已并入 R-32 提案 0032（2026-11-15 用户选 B）**；开工前仍要先改 mainline（INV-5 例外 + D28）并批准提案——
+3. **B 已并入 R-32 提案 0032 并 v0.63.0 实施（2026-11-15 用户选 B / 批准）**；mainline §2 INV-5 例外与 D61 已同步——
    它改变的是「插件会不会往用户仓库里写」，这是本仓最敏感的一条边界。
 4. **不要做的事**：把 `client-ui-forge` 加进 `dsh.client.inject`（客户端模块图缺包会大声失败）、
    在 `package.json` 里对 forge 包声明依赖（R-B / R-C / INV-4）、或在插件里另写一套 PR 状态判定（INV-1）。

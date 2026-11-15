@@ -21,6 +21,40 @@ export const STATUS_GROUPS = ['backlog', 'ready', 'in_progress', 'review', 'done
 /** 5 个优先级（降序排序权重见 PRIORITY_RANK）。 */
 export const PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent']
 
+/** 合并状态（R-32 / 提案 0032 B 段）：只描述「这次任务分支有没有合回源检出」。 */
+export const MERGE_STATUSES = ['none', 'pending', 'conflict', 'merged']
+
+/** 工作树模式创建的分支前缀：回收时只认这个前缀，避免误删用户自己的分支。 */
+export const WORKTREE_BRANCH_PREFIX = 'vibe-task/'
+
+/** 工作树事实归一化：只接受本插件创建时记录的四个字段；缺字段返回 null。 */
+export function normalizeWorktreeFact(value) {
+  if (value === undefined || value === null) return null
+  if (typeof value !== 'object' || Array.isArray(value)) return null
+  const path = typeof value.path === 'string' ? value.path.trim() : ''
+  const branch = typeof value.branch === 'string' ? value.branch.trim() : ''
+  const baseCommit = typeof value.baseCommit === 'string' ? value.baseCommit.trim() : ''
+  const repositoryRoot = typeof value.repositoryRoot === 'string' ? value.repositoryRoot.trim() : ''
+  if (path === '' || branch === '' || baseCommit === '' || repositoryRoot === '') return null
+  return { path, branch, baseCommit, repositoryRoot }
+}
+
+/** 给旧任务补齐 R-32 执行事实（不改入参；字段不写回存储，直到下一次写操作）。 */
+export function withTaskFacts(task) {
+  if (task === null || typeof task !== 'object') return task
+  return {
+    ...task,
+    worktree: normalizeWorktreeFact(task.worktree),
+    mergeStatus: MERGE_STATUSES.includes(task.mergeStatus) ? task.mergeStatus : 'none',
+    mergeCommit: typeof task.mergeCommit === 'string' && task.mergeCommit !== '' ? task.mergeCommit : null,
+    mergedAt: typeof task.mergedAt === 'string' && task.mergedAt !== '' ? task.mergedAt : null,
+    mergeConflictFiles: Array.isArray(task.mergeConflictFiles)
+      ? task.mergeConflictFiles.filter((item) => typeof item === 'string' && item !== '')
+      : [],
+    worktreeRemovedAt: typeof task.worktreeRemovedAt === 'string' && task.worktreeRemovedAt !== '' ? task.worktreeRemovedAt : null,
+  }
+}
+
 /** 任务 id 形状（服务端生成）。 */
 export const TASK_ID_PATTERN = /^t_[0-9a-f-]{36}$/
 
@@ -41,10 +75,10 @@ export const TASK_LIMITS = {
 /** 优先级排序权重：数值越大越靠前。 */
 export const PRIORITY_RANK = { none: 0, low: 1, medium: 2, high: 3, urgent: 4 }
 
-/** 派单并发上限归一化（R-26）：1..10，非法值回落到 3。 */
+/** 派单并发上限归一化（R-26 / R-32）：1..10，非法值回落到 8。 */
 export function normalizeMaxRunningSessions(value) {
   const number = Number(value)
-  if (!Number.isInteger(number) || number < 1) return 3
+  if (!Number.isInteger(number) || number < 1) return 8
   return number > 10 ? 10 : number
 }
 
@@ -216,6 +250,12 @@ export function createTaskRecord(input, options = {}) {
     sessionIds: normalizeIdList(record.sessionIds, 'sessionIds'),
     assetIds: normalizeIdList(record.assetIds, 'assetIds'),
     clientToken: normalizeClientToken(record.clientToken),
+    worktree: null,
+    mergeStatus: 'none',
+    mergeCommit: null,
+    mergedAt: null,
+    mergeConflictFiles: [],
+    worktreeRemovedAt: null,
     revision: 1,
     deletedAt: null,
     createdAt: now,
@@ -354,7 +394,16 @@ export function applyTaskDispatch(task, sessionId, options = {}) {
     throw invalid('任务已删除，不能再派单。')
   }
   const now = typeof options.now === 'string' && options.now !== '' ? options.now : new Date().toISOString()
-  const next = { ...task, sessionIds: appendSessionId(task.sessionIds, sessionId.trim()) }
+  const next = { ...withTaskFacts(task), sessionIds: appendSessionId(task.sessionIds, sessionId.trim()) }
+  const worktree = normalizeWorktreeFact(options.worktree)
+  if (worktree !== null) {
+    next.worktree = worktree
+    next.mergeStatus = 'none'
+    next.mergeCommit = null
+    next.mergedAt = null
+    next.mergeConflictFiles = []
+    next.worktreeRemovedAt = null
+  }
   const moved = next.statusGroup !== 'in_progress'
   if (moved) next.statusGroup = 'in_progress'
   next.revision = task.revision + 1
@@ -377,6 +426,57 @@ export function applyTaskReview(task, reason, options = {}) {
     task: { ...task, statusGroup: 'review', revision: task.revision + 1, updatedAt: now },
     changed: true,
     reason: kind,
+  }
+}
+
+/**
+ * 合并成功 / 冲突回写（R-32）：只改合并执行事实，不替用户改状态组。
+ * @param {any} task
+ * @param {{ status: 'merged'|'conflict', commit?: string|null, at?: string, conflictFiles?: string[] }} result
+ */
+export function applyTaskMerge(task, result, options = {}) {
+  const record = result !== null && typeof result === 'object' ? result : {}
+  const status = record.status === 'merged' ? 'merged' : 'conflict'
+  const now = typeof options.now === 'string' && options.now !== '' ? options.now : new Date().toISOString()
+  const next = { ...withTaskFacts(task) }
+  next.mergeStatus = status
+  next.mergeConflictFiles = status === 'conflict'
+    ? (Array.isArray(record.conflictFiles) ? record.conflictFiles.filter((item) => typeof item === 'string' && item !== '') : [])
+    : []
+  if (status === 'merged') {
+    next.mergeCommit = typeof record.commit === 'string' && record.commit !== '' ? record.commit : null
+    next.mergedAt = now
+  } else {
+    next.mergeCommit = null
+    next.mergedAt = null
+  }
+  next.revision = task.revision + 1
+  next.updatedAt = now
+  return next
+}
+
+/** 回收工作树 / 分支成功：保留事实供追溯，只记「已回收」时间。 */
+export function applyTaskReclaim(task, options = {}) {
+  const now = typeof options.now === 'string' && options.now !== '' ? options.now : new Date().toISOString()
+  return {
+    ...withTaskFacts(task),
+    worktreeRemovedAt: now,
+    revision: task.revision + 1,
+    updatedAt: now,
+  }
+}
+
+/** 复核会话登记：只追加 sessionId，不把已停在「待复核」的任务拖回进行中。 */
+export function applyTaskReviewSession(task, sessionId, options = {}) {
+  if (typeof sessionId !== 'string' || sessionId.trim() === '') {
+    throw invalid('复核会话必须带会话 id（sessionId）。')
+  }
+  const now = typeof options.now === 'string' && options.now !== '' ? options.now : new Date().toISOString()
+  return {
+    ...withTaskFacts(task),
+    sessionIds: appendSessionId(task.sessionIds, sessionId.trim()),
+    revision: task.revision + 1,
+    updatedAt: now,
   }
 }
 

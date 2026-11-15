@@ -25,9 +25,9 @@ function asRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null
 }
 
-function clampLimit(value) {
+function clampLimit(value, fallback = 8) {
   const number = Number(value)
-  if (!Number.isInteger(number) || number < 1) return 3
+  if (!Number.isInteger(number) || number < 1) return fallback
   return number > 10 ? 10 : number
 }
 
@@ -85,7 +85,18 @@ export function createDispatcher(options = {}) {
   }
 
   function limitOf() {
-    return clampLimit(config.maxRunningSessions)
+    return clampLimit(config.maxRunningSessions, 8)
+  }
+
+  function worktreeMode() {
+    return config.worktreeMode === true
+  }
+
+  /** 同项目额度：工作树模式按配置上限；关闭时沿用「同项目 1 个」的旧口径。 */
+  function projectHasCapacity(projectPath) {
+    if (tracker === null) return true
+    if (worktreeMode() !== true) return tracker.byProject(projectPath) === undefined
+    return tracker.countByProject(projectPath) < clampLimit(config.maxRunningPerProject, 3)
   }
 
   function autoEnabled() {
@@ -169,7 +180,7 @@ export function createDispatcher(options = {}) {
         && typeof task.projectPath === 'string'
         && task.projectPath !== ''
         && tracker.byTask(task.id) === undefined
-        && tracker.byProject(task.projectPath) === undefined
+        && projectHasCapacity(task.projectPath)
         && backoffActive(task.id) === false
       ))
       if (candidates.length === 0) return

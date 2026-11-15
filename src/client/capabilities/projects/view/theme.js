@@ -148,6 +148,13 @@ const PROJECTS_STYLES = `
 /* ---------- 设置卡（「插件」页的本 bundle 配置卡片） ---------- */
 .vibe-settings { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
 .vibe-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vibe-settings-divider { width: 100%; margin: 4px 0; border: 0; border-top: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f); }
+.vibe-settings-check { display: flex; align-items: center; gap: 8px; color: var(--dsw-alias-label-secondary, #c7cbd1); font-size: 12px; line-height: 18px; }
+.vibe-settings-check input { flex: 0 0 auto; }
+.vibe-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.vibe-settings-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.vibe-config-callout { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l2, #ffffff1f); border-radius: var(--dsw-radius-md, 12px); background: var(--dsw-alias-bg-layer-1, #232324); color: var(--dsw-alias-label-secondary, #c7cbd1); font-size: 12px; line-height: 18px; }
+.vibe-config-callout strong { color: var(--dsw-alias-label-primary, #f9fafb); font-weight: 500; }
 
 /* ---------- 计划摘要（DSH 卡片里的「键 / 值」两列） ---------- */
 .vibe-panel {

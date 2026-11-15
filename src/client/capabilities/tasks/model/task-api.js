@@ -138,6 +138,70 @@ async function setDispatchPaused(options) {
   return normalizeDispatch(record.dispatch)
 }
 
+/** 工作树预检（只读）：返回 host 的 check 结果（clean / conflictFiles / targetBranch…）。 */
+async function preflightTaskMerge(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const id = asString(settings.id).trim()
+  if (id === '') throw apiErrorOf('缺少任务 id，无法预检合并。', 'INVALID_INPUT')
+  const value = await requestEnvelope(TASKS_PATHS.mergePreflight + '?id=' + encodeURIComponent(id), {
+    method: 'GET',
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '合并预检失败。',
+  })
+  const record = asRecord(value) ?? {}
+  const task = normalizeTask(record.task)
+  if (task === null) throw apiErrorOf('host 没有返回任务；请重试。', 'INVALID_RESPONSE')
+  return { task, check: normalizeMergeCheck(record.check) }
+}
+
+/** 手动合并到源检出当前分支（R-32）：冲突时 host 已 --abort，task.mergeStatus=conflict。 */
+async function mergeTask(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const value = await requestEnvelope(TASKS_PATHS.merge, {
+    method: 'POST',
+    body: { id: asString(settings.id), revision: settings.revision },
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '合并失败。',
+  })
+  const record = asRecord(value) ?? {}
+  const task = normalizeTask(record.task)
+  if (task === null) throw apiErrorOf('host 没有返回合并后的任务；请重试。', 'INVALID_RESPONSE')
+  return { task, check: normalizeMergeCheck(record.check) }
+}
+
+/** 合并后回收本插件创建的工作树 / 分支（R-32）。 */
+async function reclaimTaskWorktree(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const value = await requestEnvelope(TASKS_PATHS.reclaim, {
+    method: 'POST',
+    body: { id: asString(settings.id), revision: settings.revision },
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '回收工作树失败。',
+  })
+  const task = normalizeTask(asRecord(value)?.task)
+  if (task === null) throw apiErrorOf('host 没有返回回收后的任务；请重试。', 'INVALID_RESPONSE')
+  return { task }
+}
+
+/** 冲突态人工开复核会话（R-32）：只在用户点击后调用。 */
+async function reviewTaskConflict(options) {
+  const settings = options !== null && typeof options === 'object' ? options : {}
+  const value = await requestEnvelope(TASKS_PATHS.review, {
+    method: 'POST',
+    body: { id: asString(settings.id), revision: settings.revision },
+    fetchImpl: settings.fetchImpl,
+    signal: settings.signal,
+    failureMessage: '开复核会话失败。',
+  })
+  const record = asRecord(value) ?? {}
+  const task = normalizeTask(record.task)
+  if (task === null) throw apiErrorOf('host 没有返回任务；请重试。', 'INVALID_RESPONSE')
+  return { task, session: normalizeHandoffSession(record.session) }
+}
+
 /** 恢复软删除（host 回 { task }）。 */
 async function restoreTask(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}

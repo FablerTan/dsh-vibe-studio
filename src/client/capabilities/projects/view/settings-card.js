@@ -26,6 +26,28 @@ function ProjectParentCard(props) {
   const [draft, setDraft] = useState(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  // R-32：任务派单 / 工作树配置与运行时状态（工作树服务不可用时开关灰置）。
+  const [taskDraft, setTaskDraft] = useState(null)
+  const [taskMessage, setTaskMessage] = useState('')
+  const [taskBusy, setTaskBusy] = useState(false)
+  const [worktreeStatus, setWorktreeStatus] = useState(null)
+  const [statusError, setStatusError] = useState('')
+  useEffect(() => {
+    let live = true
+    const run = async () => {
+      try {
+        const status = await fetchWorktreeStatus({})
+        if (live) setWorktreeStatus(status)
+      } catch (error) {
+        if (live) {
+          setWorktreeStatus({ enabled: false, available: false, service: false, subprocess: false, maxRunningSessions: 8, maxRunningPerProject: 3 })
+          setStatusError(configErrorTextOf(error))
+        }
+      }
+    }
+    run()
+    return () => { live = false }
+  }, [])
 
   if (!usable) {
     return h('div', { className: 'vibe-field-hint', 'data-vibe-config': 'project-parent' },
@@ -37,6 +59,8 @@ function ProjectParentCard(props) {
   const value = draft === null ? saved : draft
   const writable = snapshot !== null && snapshot !== undefined && snapshot.writable === true
   const disabled = busy || !writable
+  const effectiveTaskSettings = taskDraft === null ? worktreeSettingsOf(snapshot) : taskDraft
+  const worktreeReady = worktreeStatus !== null && worktreeStatus.available === true
 
   const finish = (accepted, shownValue) => {
     setBusy(false)
@@ -118,5 +142,117 @@ function ProjectParentCard(props) {
       }, '清除配置'),
     ),
     message === '' ? null : h('div', { className: 'vibe-field-hint', role: 'status', 'data-vibe-config-message': '' }, message),
+    h('hr', { className: 'vibe-settings-divider' }),
+    h('div', { className: 'vibe-settings', 'data-vibe-config': 'tasks' },
+      h('span', { className: 'vibe-field-label' }, '任务派单'),
+      h('label', { className: 'vibe-settings-check' },
+        h('input', {
+          type: 'checkbox',
+          'data-vibe-config-input': 'autoDispatch',
+          checked: effectiveTaskSettings.autoDispatch,
+          disabled: taskBusy || !writable,
+          onChange: (event) => changeTaskSetting('autoDispatch', taskTargetOf(event).checked === true),
+        }),
+        h('span', null, '自动派单（就绪列自动建会话）'),
+      ),
+      h('div', { className: 'vibe-settings-grid' },
+        taskNumberField('全局并发上限（maxRunningSessions）', 'maxRunningSessions', 1, 10, effectiveTaskSettings.maxRunningSessions),
+        taskNumberField('同项目并发上限（maxRunningPerProject）', 'maxRunningPerProject', 1, 10, effectiveTaskSettings.maxRunningPerProject),
+      ),
+      h('span', { className: 'vibe-field-hint' },
+        '工作树模式关闭时同项目仍一次只允许 1 个；打开后按上面的同项目上限并行。'),
+      h('hr', { className: 'vibe-settings-divider' }),
+      h('div', { className: 'vibe-settings', 'data-vibe-config': 'worktree' },
+        h('div', { className: 'vibe-settings-check' },
+          h('input', {
+            type: 'checkbox',
+            'data-vibe-config-input': 'worktreeMode',
+            checked: effectiveTaskSettings.worktreeMode,
+            disabled: taskBusy || !writable || (worktreeReady !== true && effectiveTaskSettings.worktreeMode !== true),
+            onChange: (event) => changeTaskSetting('worktreeMode', taskTargetOf(event).checked === true),
+          }),
+          h('span', null, '工作树模式：一个任务一个检出，同项目多会话并行'),
+        ),
+        worktreeReady === true
+          ? h('span', { className: 'vibe-field-hint', 'data-vibe-worktree-ready': '' },
+            'DSH 工作树服务可用；打开后派单会创建独立分支与目录，合并由你在任务详情手动触发。')
+          : h('div', { className: 'vibe-config-callout', 'data-vibe-worktree-prerequisite': '' },
+            h('strong', null, '需要先启用 DSH 工作树'),
+            h('span', null, '当前没有检测到宿主工作树服务（或 subprocess）。先到「插件」页启用「变更请求与工作树」套件，再回来打开这个开关。'),
+            statusError === '' ? null : h('span', { className: 'vibe-field-hint' }, '状态读取失败：' + statusError),
+          ),
+        h('div', { className: 'vibe-settings-actions' },
+          h('button', {
+            type: 'button',
+            'data-vibe-config-save': 'tasks',
+            className: buttonClass('primary'),
+            disabled: taskBusy || !writable,
+            onClick: saveTaskSettings,
+          }, taskBusy ? '保存中…' : '保存派单设置'),
+        ),
+        taskMessage === '' ? null : h('div', { className: 'vibe-field-hint', role: 'status', 'data-vibe-config-message': 'tasks' }, taskMessage),
+      ),
+    ),
   )
+
+  function taskTargetOf(event) {
+    const target = event !== null && typeof event === 'object' ? event.target : undefined
+    return target !== undefined && target !== null ? target : {}
+  }
+
+  function changeTaskSetting(field, value) {
+    setTaskMessage('')
+    setTaskDraft((current) => ({ ...(current === null ? effectiveTaskSettings : current), [field]: value }))
+  }
+
+  function taskNumberField(label, field, min, max, value) {
+    return h('label', { className: 'vibe-settings-field' },
+      h('span', { className: 'vibe-field-label' }, label),
+      h('input', {
+        type: 'number',
+        min,
+        max,
+        className: 'vibe-input',
+        'data-vibe-config-input': field,
+        value,
+        disabled: taskBusy || !writable,
+        onChange: (event) => {
+          const parsed = Number(taskTargetOf(event).value)
+          changeTaskSetting(field, Number.isInteger(parsed) ? Math.min(max, Math.max(min, parsed)) : min)
+        },
+      }),
+    )
+  }
+
+  function saveTaskSettings() {
+    const next = taskDraft === null ? effectiveTaskSettings : taskDraft
+    if (next.worktreeMode === true && worktreeReady !== true) {
+      setTaskMessage('工作树服务不可用：先启用 DSH 工作树，再打开这个开关。')
+      return
+    }
+    setTaskBusy(true)
+    setTaskMessage('')
+    let pending
+    try {
+      pending = form.mutate(saveWorktreeOpsOf(next), snapshot.revision)
+    } catch (error) {
+      setTaskBusy(false)
+      setTaskMessage('保存失败：' + configErrorTextOf(error))
+      return
+    }
+    Promise.resolve(pending)
+      .then((accepted) => {
+        setTaskBusy(false)
+        if (accepted === true) {
+          setTaskDraft(null)
+          setTaskMessage('已保存：派单并发与工作树设置立即生效。')
+        } else {
+          setTaskMessage('保存未生效：配置可能刚被其他地方改过，请重试。')
+        }
+      })
+      .catch((error) => {
+        setTaskBusy(false)
+        setTaskMessage('保存失败：' + configErrorTextOf(error))
+      })
+  }
 }

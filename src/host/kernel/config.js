@@ -38,7 +38,11 @@ export function configSchemaOf() {
       projectParent: volatileOf(z.string()),
       // R-26：自动派单开关与并发上限（保存即生效，无需重启）。
       autoDispatch: volatileOf(z.boolean().default(true)),
-      maxRunningSessions: volatileOf(z.natural().min(1).max(10).default(3)),
+      maxRunningSessions: volatileOf(z.natural().min(1).max(10).default(8)),
+      // R-32（提案 0032 B 段）：同项目并行派单上限；只有工作树模式打开时生效。
+      maxRunningPerProject: volatileOf(z.natural().min(1).max(10).default(3)),
+      // R-32：工作树模式默认关；开启前必须检测到宿主工作树服务（host 保存 / 派单时再校验）。
+      worktreeMode: volatileOf(z.boolean().default(false)),
     })
   } catch {
     return undefined
@@ -81,11 +85,21 @@ export function normalizeConfig(config) {
       const value = rawOf('autoDispatch')
       return value === undefined || value === null ? true : value !== false
     },
-    /** 派单并发上限（R-26）：1..10，缺省 3。 */
+    /** 派单并发上限（R-26）：1..10，缺省 8（R-32 B 段）。 */
     get maxRunningSessions() {
       const number = Number(rawOf('maxRunningSessions'))
+      if (!Number.isInteger(number) || number < 1) return 8
+      return number > 10 ? 10 : number
+    },
+    /** 同项目派单并发上限（R-32）：1..10，缺省 3；工作树模式关闭时不生效。 */
+    get maxRunningPerProject() {
+      const number = Number(rawOf('maxRunningPerProject'))
       if (!Number.isInteger(number) || number < 1) return 3
       return number > 10 ? 10 : number
+    },
+    /** 工作树模式（R-32）：缺省关闭；只有显式 true 才开启。 */
+    get worktreeMode() {
+      return rawOf('worktreeMode') === true
     },
   }
 }
