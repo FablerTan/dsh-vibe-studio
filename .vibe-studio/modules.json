@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 67,
-  "updatedAt": "2026-11-15T14:22:16+08:00",
+  "revision": 68,
+  "updatedAt": "2026-11-15T20:19:11+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1593,7 +1593,7 @@
         "uiRowOfVsId",
         "uiInsertPositionOf"
       ],
-      "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）",
+      "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）",
       "constraints": [
         "INV-1",
         "INV-4",
@@ -1607,9 +1607,11 @@
         "悬空",
         "CSP",
         "预览",
-        "组件库"
+        "组件库",
+        "悬空判定",
+        "只算 open"
       ],
-      "updatedIn": "0.57.0"
+      "updatedIn": "0.61.2"
     },
     {
       "id": "ui-text-diff",
@@ -1701,7 +1703,7 @@
         "uiSessionPagePathOf",
         "uiSessionMessageOf"
       ],
-      "guard": "消息格式的唯一实现源（INV-1）：只读旁注条目、只列 status=open；纯函数不碰 DOM / 网络 / 宿主服务，探针直测；不把旁注文件当唯一事实（消息本身就是清单）；要求块不把「只改 HTML」写成硬边界，标注怎么写就怎么做",
+      "guard": "消息格式的唯一实现源（INV-1）：只读旁注条目、只列 status=open；纯函数不碰 DOM / 网络 / 宿主服务，探针直测；不把旁注文件当唯一事实（消息本身就是清单）；要求块不把「只改 HTML」写成硬边界，标注怎么写就怎么做；悬空提示只提 open 条目的（done 的目标消失是用户自己删了元素）",
       "constraints": [
         "INV-1"
       ],
@@ -1711,9 +1713,10 @@
         "会话消息",
         "页面位置",
         "标注优先",
-        "正式代码"
+        "正式代码",
+        "悬空条目"
       ],
-      "updatedIn": "0.61.1"
+      "updatedIn": "0.61.2"
     },
     {
       "id": "ui-panel-session",

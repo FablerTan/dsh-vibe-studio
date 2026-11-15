@@ -155,6 +155,9 @@ function uiAnnotationCountsOf(items) {
 /**
  * 悬空判定：target / parent 指向的 data-vs-id 已不在页面里。
  * 悬空条目不删除（保留原提示词，让用户决定重挂或删掉）。
+ *
+ * **只判 `open` 条目**（v0.61.2）：`done` 条目的目标消失多半是用户自己把元素删了
+ * （删元素前先标完成是常规操作），再报「悬空 / 先问用户」只会让用户去重挂一条早就做完的标注。
  * @param {Array<Record<string, any>>} items
  * @param {Iterable<string>} ids 页面当前全部 data-vs-id（含合成 body）
  */
@@ -162,6 +165,7 @@ function uiDanglingItems(items, ids) {
   const known = new Set(ids)
   const list = Array.isArray(items) ? items : []
   return list.filter((item) => {
+    if (uiAsString(item?.status) === UI_STATUS_DONE) return false
     const key = uiAsString(item?.kind) === UI_KIND_INSERT ? uiAsString(item?.parent) : uiAsString(item?.target)
     return key !== '' && !known.has(key)
   })

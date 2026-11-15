@@ -4778,6 +4778,16 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     id: 'a-3', kind: 'prompt', target: 'gone', prompt: 'x', status: 'open', createdAt: nowIso,
   }), ['shell', 'btn-new', 'body'])
   assert.deepEqual(dangling.map((item) => item.id), ['a-2', 'a-3'], '目标 / 父元素不存在 = 悬空，含 insert 的 parent')
+  const danglingDone = internals.uiDanglingItems([
+    { id: 'a-4', kind: 'prompt', target: 'gone-too', prompt: 'x', status: 'done' },
+    { id: 'a-5', kind: 'insert', parent: 'gone-bar', index: 0, component: 'card', prompt: 'y', status: 'done' },
+  ], ['body'])
+  assert.deepEqual(danglingDone, [], 'done 条目不算悬空：元素被用户删掉是常规操作，不再要求重挂 / 删除')
+  const danglingMixed = internals.uiDanglingItems([
+    { id: 'a-6', kind: 'prompt', target: 'gone-3', prompt: 'z', status: 'open' },
+    { id: 'a-7', kind: 'prompt', target: 'gone-4', prompt: 'w', status: 'done' },
+  ], ['body'])
+  assert.deepEqual(danglingMixed.map((item) => item.id), ['a-6'], '同一页里 open 照判、done 跳过')
   const normalized = internals.uiNormalizeAnnotations({
     format: 'ui-html-annotations/v1',
     page: 'demo',
@@ -4789,7 +4799,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   }, 'demo', 'd1')
   assert.equal(normalized.items.length, 1, '归一化丢掉坏 id / 坏 parent 的条目')
   assert.equal(normalized.baseHtmlDigest, 'd1')
-  ok('旁注模型：空文档 / 同元素只一条提示词 / 插入占位 / 悬空判定（含 insert parent）/ 计数 / 归一化丢坏条目')
+  ok('旁注模型：空文档 / 同元素只一条提示词 / 插入占位 / 悬空判定（含 insert parent、只算 open）/ 计数 / 归一化丢坏条目')
 
   // 27.5 行级差异。
   const diffRows = internals.uiDiffText('a\nb\nc', 'a\nB\nc\nd')
@@ -4882,13 +4892,14 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       { id: 'a-2', kind: 'insert', parent: 'bar', index: 1, component: 'card', prompt: '卡片', status: 'open' },
       { id: 'a-3', kind: 'prompt', target: 'done-one', prompt: '已完成', status: 'done' },
     ],
-    danglingIds: ['a-2'],
+    danglingIds: ['a-2', 'a-3'],
   })
   assert.ok(annotationsText.includes('页面：/tmp/p/.vibe-studio/sketch/demo.html（演示页）'), '消息要带页面绝对位置')
   assert.ok(annotationsText.includes('[提示词] btn-new：主按钮'))
   assert.ok(annotationsText.includes('[占位] 在 @bar 第 2 个元素前插入 卡片（card）：卡片'))
   assert.equal(annotationsText.includes('已完成'), false, '发给 AI 的清单只列 open')
   assert.ok(annotationsText.includes('1 条标注的目标元素已不在页面里（a-2）'), '悬空要显式提示 AI 先问用户')
+  assert.equal(annotationsText.includes('a-3'), false, 'done 条目的悬空不进消息：用户自己删了元素，不该让 AI 再问一遍')
   assert.ok(annotationsText.includes('不要改 .vibe-studio/sketch/<id>.annotations.json'), '明确不动旁注文件')
   assert.equal(annotationsText.includes('只改这一页的 HTML'), false, '不再把「只改这一页的 HTML」写成硬边界')
   assert.ok(annotationsText.includes('标注本身就是需求'), '帧住「按标注写的做」这句开场')
@@ -4897,7 +4908,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   const emptyAnnotationsText = internals.uiSessionMessageOf({ projectPath: '/tmp/p', pageId: 'demo', items: [] })
   assert.ok(emptyAnnotationsText.includes('没有待处理标注'), '没有 open 条目时给短说明而不是空消息')
   assert.equal(internals.uiSessionMessageOf({ projectPath: '/tmp/p', pageId: '' }), '', '没有页面 id 时不组装消息')
-  ok('标注清单：页面绝对位置 / open 提示词与占位 / 悬空提示 / 不动旁注 / 空清单短说明 / 要求不预设只改页面')
+  ok('标注清单：页面绝对位置 / open 提示词与占位 / 悬空提示（只算 open）/ 不动旁注 / 空清单短说明 / 要求不预设只改页面')
 
   // 27.8 视图：元素树 / 组件库 / 检查器（用一份新的假 React 实例真正渲染函数组件）。
   const viewRuntime = createRuntime()

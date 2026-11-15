@@ -81,7 +81,8 @@
 - `insert.parent: "body"` 表示文档 body（body 本身可没有 `data-vs-id`）。
 - 插件保存时把 `baseHtmlDigest` / `updatedAt` 改成服务端值；AI 不需要手写。
 - **悬空**：`target` / `parent` 在页面里找不到 → 画布标「悬空」并保留原提示词，**不静默删除**；
-  用户决定重挂或删除。
+  用户决定重挂或删除。**只判 `open` 条目**（v0.61.2）：`done` 条目的目标消失多是用户自己删了元素，
+  再报悬空 / 再让 AI「先问用户」只会绕回用户身上。
 - **并发**：页面被外部改过 → 409 `SKETCH_STALE`；旁注被别的窗口 / AI 改过 → 409 `SKETCH_ANNOTATIONS_STALE`；
   面板给「看差异 / 重新载入」，不自动覆盖。「检查更新」只把新版本放 `pending`，不覆盖本地草稿。
 

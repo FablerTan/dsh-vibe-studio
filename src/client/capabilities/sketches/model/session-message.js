@@ -8,7 +8,7 @@
  * 约定：
  *  - 只列 `status === open` 的条目（done 的不再让 AI 重复改）；
  *  - 占位条写「父元素 + 第几个位置 + 组件名」，提示词条写「data-vs-id + 提示词」；
- *  - 悬空条目单独提示 AI「先问用户，不要猜」；
+ *  - 悬空条目单独提示 AI「先问用户，不要猜」（只算 `open` 的：`done` 条目目标消失是用户自己删了元素）；
  *  - 不引用旁注文件内容作为唯一事实（消息本身就是清单），并明确要求 AI 不要改旁注文件；
  *  - 修改要求**不预设「只改页面」**（v0.61.1）：默认落点是这一页的 HTML，但标注怎么写就怎么做——
  *    用户常在元素上写「把这个内容实现到正式代码里」，那种标注就得改项目的正式代码。
@@ -34,8 +34,13 @@ function uiSessionMessageOf(input) {
   const pageTitle = uiAsString(record.pageTitle)
   const open = (Array.isArray(record.items) ? record.items : [])
     .filter((item) => uiAsString(item?.status) === UI_STATUS_OPEN)
+  const openIds = new Set(open.map((item) => uiAsString(item?.id)).filter((id) => id !== ''))
+  // 悬空清单只留**这次要让 AI 处理**的条目：done 条目目标消失多半是用户自己删了元素，
+  // 再让 AI「先问用户，不要猜」只会绕一圈回到用户身上（v0.61.2）。
   const danglingIds = new Set(
-    (Array.isArray(record.danglingIds) ? record.danglingIds : []).map((id) => uiAsString(id)).filter((id) => id !== ''),
+    (Array.isArray(record.danglingIds) ? record.danglingIds : [])
+      .map((id) => uiAsString(id))
+      .filter((id) => id !== '' && openIds.has(id)),
   )
 
   const lines = []
