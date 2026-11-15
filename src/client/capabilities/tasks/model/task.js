@@ -67,6 +67,8 @@ function normalizeTask(raw) {
     mergedAt: asString(record.mergedAt) || null,
     mergeConflictFiles: taskStringListOf(record.mergeConflictFiles),
     worktreeRemovedAt: asString(record.worktreeRemovedAt) || null,
+    // v0.65.0：冲突态复核会话（有值 = 按钮换成「打开复核会话」，不再允许重复创建）。
+    reviewSessionId: asString(record.reviewSessionId) || null,
     revision: Number.isInteger(record.revision) && record.revision > 0 ? record.revision : 1,
     deletedAt: asString(record.deletedAt) === '' ? null : asString(record.deletedAt),
     createdAt: asString(record.createdAt),
@@ -150,13 +152,15 @@ function normalizeMergeCheck(raw) {
 function normalizeHandoffSession(raw) {
   const record = asRecord(raw)
   if (record === undefined) {
-    return { delivered: false, sessionId: '', code: '', message: '' }
+    return { delivered: false, sessionId: '', code: '', message: '', reused: false }
   }
   return {
     delivered: record.delivered === true,
     sessionId: asString(record.sessionId),
     code: asString(record.code),
     message: asString(record.message),
+    // v0.65.0：重复点「开复核会话」时 host 回既有会话（reused=true），视图据此提示而不是当新建成功。
+    reused: record.reused === true,
   }
 }
 

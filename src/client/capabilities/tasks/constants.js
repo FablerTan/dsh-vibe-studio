@@ -67,10 +67,15 @@ const DISPATCH_TEXT = {
   mergeConflict: '有冲突',
   mergePending: '待合并',
   mergeReview: '开复核会话',
+  reviewOpen: '打开复核会话',
+  reviewBusy: '正在创建复核会话…',
+  reviewHint: '冲突已回滚，源检出没有被写入；可自己处理，或开复核会话。',
+  reviewCreatedHint: '已创建复核会话：解决冲突并提交这次合并后，任务会自动转为已完成。',
   mergeManual: '我自己处理',
   mergeReclaim: '回收工作树 / 分支',
   mergeReclaimed: '工作树已回收',
-  reviewOk: '已创建复核会话：在源检出里解决冲突并提交。',
+  reviewOk: '已创建复核会话：在源检出里解决冲突并提交，完成后任务会自动转为已完成。',
+  reviewReused: '已有复核会话：点「打开复核会话」继续处理。',
 }
 
 /** 默认 5 列（列只是视图；任务只存 statusGroup）。 */

@@ -35,6 +35,8 @@ function useTasks(options) {
   })
   const abortRef = useRef(null)
   const pollBusyRef = useRef(false)
+  // v0.65.0：复核会话创建是「只建一次」的写动作；同一任务请求未返回前忽略重复点击（host 还会幂等）。
+  const reviewBusyRef = useRef('')
 
   /** 重拉清单：quiet 时不清空已有卡片（刷新中保留旧数据，避免闪屏）。 */
   const load = useCallback(async (mode) => {
@@ -311,23 +313,33 @@ function useTasks(options) {
     }
   }, [fetchImpl, refreshAfterConflict])
 
-  /** 冲突态开复核会话（R-32）：只由用户点击触发。 */
+  /** 冲突态开复核会话（R-32）：只由用户点击触发；已有复核会话时 host 回既有会话（v0.65.0 幂等）。 */
   const reviewConflict = useCallback(async (task) => {
     if (task === null || task === undefined) return null
+    if (reviewBusyRef.current === task.id) return null
+    reviewBusyRef.current = task.id
     setState((current) => ({ ...current, actionError: null, notice: '' }))
     try {
       const result = await reviewTaskConflict({ id: task.id, revision: task.revision, fetchImpl })
+      const reused = result.session.reused === true
       setState((current) => ({
         ...current,
         tasks: replaceTaskInList(current.tasks, result.task),
+        detail: current.detail !== null && current.detail.id === task.id
+          ? { ...current.detail, task: result.task }
+          : current.detail,
         actionError: null,
-        notice: result.session.delivered === true ? DISPATCH_TEXT.reviewOk : '复核会话已创建，但简报投递失败。',
+        notice: reused
+          ? DISPATCH_TEXT.reviewReused
+          : (result.session.delivered === true ? DISPATCH_TEXT.reviewOk : '复核会话已创建，但简报投递失败；可打开会话手动处理。'),
         handoffSession: result.session,
       }))
       return result
     } catch (error) {
       setState((current) => ({ ...current, actionError: error, notice: '' }))
       return null
+    } finally {
+      if (reviewBusyRef.current === task.id) reviewBusyRef.current = ''
     }
   }, [fetchImpl])
 

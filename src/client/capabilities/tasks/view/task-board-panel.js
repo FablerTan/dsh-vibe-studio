@@ -38,6 +38,12 @@ function TaskBoardPanel(props) {
     ? null
     : (found === undefined ? detail.task : found)
   const drawerOpen = drawerTask !== null && drawerTask !== undefined
+  // v0.65.0：复核会话完成后 host 自动把任务转「已完成」；抽屉状态下拉跟任务库走，不停在旧值上。
+  const drawerStatus = drawerTask === null || drawerTask === undefined ? '' : asString(drawerTask.statusGroup)
+  useEffect(() => {
+    if (drawerOpen !== true || drawerStatus === '') return
+    setDrawerDraft((current) => (current.statusGroup === drawerStatus ? current : { ...current, statusGroup: drawerStatus }))
+  }, [drawerOpen, drawerStatus])
 
   // 无障碍：抽屉打开后焦点落到「关闭」按钮（拿不到真实 DOM 时静默跳过，探针不炸）。
   useEffect(() => {

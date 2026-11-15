@@ -1361,6 +1361,7 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
         return responseOf({
           task: taskOf('t_d', 'review', {
             sessionIds: ['s-review'],
+            reviewSessionId: 's-review',
             revision: 2,
             worktree: {
               path: '/tmp/vibe-projects/demo/.agents/worktrees/vibe-task/abc12345',
@@ -1371,7 +1372,7 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
             mergeStatus: 'conflict',
             mergeConflictFiles: ['src/a.js'],
           }),
-          session: { delivered: true, sessionId: 's-review', code: '', message: '' },
+          session: { delivered: true, sessionId: 's-review', code: '', message: '', reused: false },
         })
       }
       if (target === TASK_DISPATCH) {
@@ -1475,10 +1476,21 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
     assert.ok(requests.some((request) => request.url.startsWith(TASK_MERGE_PREFLIGHT + '?')), '预检发 GET 请求')
     const reviewBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-review'] === 't_d')
     assert.ok(reviewBtn !== undefined, '冲突态有「开复核会话」')
+    assert.equal(reviewBtn.props.disabled, false, '没在创建时按钮可用')
     reviewBtn.props.onClick()
     nodes = await settle(harness, mount)
-    assert.ok(requests.some((request) => request.url === TASK_REVIEW), '开复核会话发 POST review')
-    ok('点卡片 → 抽屉显示工作树 / 分支 / 冲突徽标；预检 GET + 开复核 POST')
+    const reviewCalls = requests.filter((request) => request.url === TASK_REVIEW)
+    assert.equal(reviewCalls.length, 1, '开复核会话发 POST review')
+    // v0.65.0：创建成功后同一个按钮换成「打开复核会话」，不再能重复创建。
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-review'] === 't_d'), false, '不再渲染「开复核会话」')
+    const openReviewBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open-review'] === 's-review')
+    assert.ok(openReviewBtn !== undefined, '创建后按钮换成「打开复核会话」')
+    assert.ok(textOf(nodes).includes('已创建复核会话'), '给出「解决并提交后自动完成」的提示')
+    openReviewBtn.props.onClick()
+    nodes = await settle(harness, mount)
+    assert.deepEqual(opened, ['s-review'], '打开复核会话走组合根注入的 openSession')
+    assert.equal(requests.filter((request) => request.url === TASK_REVIEW).length, 1, '再点也不会重复创建会话')
+    ok('点卡片 → 抽屉显示工作树 / 分支 / 冲突徽标；预检 GET + 开复核 POST；创建后按钮变「打开复核会话」')
 
     const handoffBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-handoff'] === 't_d')
     handoffBtn.props.onClick()
@@ -1490,7 +1502,7 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
     const openSessionBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open-session'] === 's9')
     assert.ok(openSessionBtn !== undefined, '抽屉会话小节给「打开会话」')
     openSessionBtn.props.onClick()
-    assert.deepEqual(opened, ['s9'], '打开会话走组合根注入的 openSession')
+    assert.deepEqual(opened, ['s-review', 's9'], '打开会话走组合根注入的 openSession（前面已打开过复核会话）')
     ok('抽屉「交给 DSH」→ POST handoff；成功后出现会话小节 → 打开会话（注入回调）')
 
     // 409：拖 t_b 到 done 时 host 回 TASK_REVISION_CONFLICT → 提示 + 自动重拉清单。
@@ -1528,7 +1540,13 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
     )
     const stable = internals.normalizeTask(taskOf('t_s', 'ready'))
     assert.equal(internals.taskPatchOf(internals.taskDraftOf(stable), stable), null, '无改动不发请求')
-    ok('Model 纯函数回归：groupByColumn 5/6 列 / filterTasks 搜索·项目·优先级 / 表单必填 / 无改动 null')
+    assert.equal(
+      internals.normalizeTask(taskOf('t_r', 'review', { reviewSessionId: 's-r' })).reviewSessionId,
+      's-r',
+      'v0.65.0：复核会话 id 随任务归一化保留',
+    )
+    assert.equal(internals.normalizeHandoffSession({ delivered: true, sessionId: 's-r', reused: true }).reused, true, 'reused 透传')
+    ok('Model 纯函数回归：groupByColumn 5/6 列 / filterTasks 搜索·项目·优先级 / 表单必填 / 无改动 null / reviewSessionId')
   }
 
   // D) 样式块：看板样式随能力注册，且带弹层宿主规则与 216px 列宽（R-71）。

@@ -52,6 +52,10 @@ export function withTaskFacts(task) {
       ? task.mergeConflictFiles.filter((item) => typeof item === 'string' && item !== '')
       : [],
     worktreeRemovedAt: typeof task.worktreeRemovedAt === 'string' && task.worktreeRemovedAt !== '' ? task.worktreeRemovedAt : null,
+    // v0.65.0：冲突态人工开过的复核会话（只记最近一次；旧任务天然没有，回落 null）。
+    reviewSessionId: typeof task.reviewSessionId === 'string' && task.reviewSessionId.trim() !== ''
+      ? task.reviewSessionId.trim()
+      : null,
   }
 }
 
@@ -256,6 +260,7 @@ export function createTaskRecord(input, options = {}) {
     mergedAt: null,
     mergeConflictFiles: [],
     worktreeRemovedAt: null,
+    reviewSessionId: null,
     revision: 1,
     deletedAt: null,
     createdAt: now,
@@ -403,6 +408,8 @@ export function applyTaskDispatch(task, sessionId, options = {}) {
     next.mergedAt = null
     next.mergeConflictFiles = []
     next.worktreeRemovedAt = null
+    // 重新派单建了新工作树：上一轮冲突复核会话不再指向本次分支。
+    next.reviewSessionId = null
   }
   const moved = next.statusGroup !== 'in_progress'
   if (moved) next.statusGroup = 'in_progress'
@@ -466,7 +473,7 @@ export function applyTaskReclaim(task, options = {}) {
   }
 }
 
-/** 复核会话登记：只追加 sessionId，不把已停在「待复核」的任务拖回进行中。 */
+/** 复核会话登记：追加 sessionId 与 reviewSessionId，不把已停在「待复核」的任务拖回进行中。 */
 export function applyTaskReviewSession(task, sessionId, options = {}) {
   if (typeof sessionId !== 'string' || sessionId.trim() === '') {
     throw invalid('复核会话必须带会话 id（sessionId）。')
@@ -475,9 +482,35 @@ export function applyTaskReviewSession(task, sessionId, options = {}) {
   return {
     ...withTaskFacts(task),
     sessionIds: appendSessionId(task.sessionIds, sessionId.trim()),
+    reviewSessionId: sessionId.trim(),
     revision: task.revision + 1,
     updatedAt: now,
   }
+}
+
+/**
+ * 复核会话解决合并后回写（v0.65.0）：只在「冲突态」时记成已合并且任务转「已完成」。
+ * 纯函数；调用方必须先经 git 事实确认任务分支已包含在源检出当前分支里（不猜完成）。
+ * @param {any} task
+ * @param {{ commit?: string|null, now?: string }} [options]
+ */
+export function applyTaskReviewResolved(task, options = {}) {
+  if (task.mergeStatus !== 'conflict') return { task, changed: false, moved: false }
+  const now = typeof options.now === 'string' && options.now !== '' ? options.now : new Date().toISOString()
+  const commit = typeof options.commit === 'string' && options.commit.trim() !== '' ? options.commit.trim() : null
+  const next = {
+    ...withTaskFacts(task),
+    mergeStatus: 'merged',
+    mergeCommit: commit,
+    mergedAt: now,
+    mergeConflictFiles: [],
+  }
+  // 合并已由复核会话提交：待复核不再有待办，转「已完成」；用户已手动移到其它组时不覆盖。
+  const moved = next.statusGroup === 'review'
+  if (moved) next.statusGroup = 'done'
+  next.revision = task.revision + 1
+  next.updatedAt = now
+  return { task: next, changed: true, moved }
 }
 
 /** list 排序：priority 降序 → updatedAt 降序（返回新数组，不改入参）。 */

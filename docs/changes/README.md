@@ -20,7 +20,7 @@
 
 ## 当前档位
 
-- 当前版本 **v0.64.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- 当前版本 **v0.65.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
 - **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你确认 §9 与批准；批 1 三份页面稿已落盘）、
   [0032](0032-forge-integration.md)（`approved`，2026-11-15 批准 B 段：worktree 派单 + 手动合并 + 回收）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，

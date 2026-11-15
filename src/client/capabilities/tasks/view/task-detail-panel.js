@@ -32,6 +32,8 @@ function TaskDetailPanel(props) {
   const [fullSynced, setFullSynced] = useState('')
   // 用户动过字段吗？动过就不再回填（不能拿网络回来的值覆盖正在输入的草稿）。
   const dirtyRef = useRef(false)
+  // v0.65.0：创建复核会话是异步动作，等 host 回来的这段时间按钮必须禁用（防连点建多个会话）。
+  const [reviewBusy, setReviewBusy] = useState(false)
   const closeRef = useRef(null)
 
   // 从主页行带过来的种子（待办投影只有 id / revision / 状态组 / 标题）：先渲染，再读单条补齐。
@@ -72,6 +74,13 @@ function TaskDetailPanel(props) {
     : loaded
   const detailLoading = detail === null || detail === undefined ? false : detail.loading === true
   const taskReady = loaded !== null && loaded !== undefined && detailId === taskId
+
+  // v0.65.0：复核会话完成后 host 自动把任务转「已完成」；状态下拉跟着任务库走，不停在旧值上。
+  const loadedStatus = loaded === null || loaded === undefined ? '' : asString(loaded.statusGroup)
+  useEffect(() => {
+    if (creating === true || loadedStatus === '') return
+    setDraft((current) => (current.statusGroup === loadedStatus ? current : { ...current, statusGroup: loadedStatus }))
+  }, [creating, loadedStatus])
 
   // 草稿同步分两步（v0.58.1）：
   //  ① 首帧先用手上这条（可能只是待办投影的四字段种子）把标题画出来；
@@ -149,9 +158,16 @@ function TaskDetailPanel(props) {
     }
   }
   const review = async (task) => {
-    const result = await source.reviewConflict(task)
-    if (result !== null && result !== undefined && result.task !== null && result.task !== undefined) {
-      setDraft(taskDraftOf(result.task))
+    // v0.65.0：正在创建时忽略重复点击；host 侧同样按 reviewSessionId 幂等（双保险）。
+    if (reviewBusy) return
+    setReviewBusy(true)
+    try {
+      const result = await source.reviewConflict(task)
+      if (result !== null && result !== undefined && result.task !== null && result.task !== undefined) {
+        setDraft(taskDraftOf(result.task))
+      }
+    } finally {
+      setReviewBusy(false)
     }
   }
   const handoff = async () => {
@@ -218,6 +234,7 @@ function TaskDetailPanel(props) {
       projects,
       openSession,
       handoffSession: source.handoffSession,
+      reviewBusy,
       closeRef,
       onChange: changeDraft,
       onHandoff: handoff,

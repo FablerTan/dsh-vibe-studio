@@ -19,6 +19,10 @@ function worktreeSectionOf(task, props) {
   const mergeStatus = asString(task.mergeStatus) === '' ? 'none' : asString(task.mergeStatus)
   const conflictFiles = Array.isArray(task.mergeConflictFiles) ? task.mergeConflictFiles : []
   const removed = asString(task.worktreeRemovedAt) !== ''
+  // v0.65.0：复核会话只建一次——有 reviewSessionId 时按钮从「开」换成「打开」。
+  const reviewSessionId = asString(task.reviewSessionId)
+  const reviewBusy = props.reviewBusy === true
+  const openSession = typeof props.openSession === 'function' ? props.openSession : null
   const onMerge = typeof props.onMerge === 'function' ? props.onMerge : null
   const onPreflight = typeof props.onPreflight === 'function' ? props.onPreflight : null
   const onReclaim = typeof props.onReclaim === 'function' ? props.onReclaim : null
@@ -67,12 +71,22 @@ function worktreeSectionOf(task, props) {
           onClick: confirmReclaim,
         }, DISPATCH_TEXT.mergeReclaim))
         : (mergeStatus === 'conflict'
-          ? h('button', {
-            type: 'button',
-            className: buttonClass('primary'),
-            'data-vibe-task-review': task.id,
-            onClick: onReview === null ? undefined : () => onReview(task),
-          }, DISPATCH_TEXT.mergeReview)
+          ? (reviewSessionId === ''
+            ? h('button', {
+              type: 'button',
+              className: buttonClass('primary'),
+              'data-vibe-task-review': task.id,
+              disabled: reviewBusy,
+              onClick: onReview === null || reviewBusy ? undefined : () => onReview(task),
+            }, reviewBusy ? DISPATCH_TEXT.reviewBusy : DISPATCH_TEXT.mergeReview)
+            : h('button', {
+              type: 'button',
+              className: buttonClass('primary'),
+              'data-vibe-task-open-review': reviewSessionId,
+              disabled: openSession === null,
+              title: openSession === null ? DISPATCH_TEXT.openSessionUnavailable : '打开已创建的复核会话',
+              onClick: openSession === null ? undefined : () => openSession(reviewSessionId),
+            }, DISPATCH_TEXT.reviewOpen))
           : h('button', {
             type: 'button',
             className: buttonClass('primary'),
@@ -88,7 +102,13 @@ function worktreeSectionOf(task, props) {
           onClick: onPreflight === null ? undefined : () => onPreflight(task),
         }, DISPATCH_TEXT.mergePreflight),
       mergeStatus === 'conflict'
-        ? h('span', { className: 'vibe-field-hint' }, '冲突已回滚，源检出没有被写入；可自己处理，或开复核会话。')
+        ? (reviewSessionId === ''
+          ? h('span', { className: 'vibe-field-hint' }, DISPATCH_TEXT.reviewHint)
+          : h('div', { className: 'vibe-field-hint', 'data-vibe-task-review-created': reviewSessionId },
+            DISPATCH_TEXT.reviewCreatedHint,
+            openSession === null
+              ? h('span', { className: 'vibe-field-hint' }, '（' + DISPATCH_TEXT.openSessionUnavailable + '会话：' + reviewSessionId + '）')
+              : null))
         : null,
     ),
   )

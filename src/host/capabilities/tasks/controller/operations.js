@@ -25,6 +25,7 @@ import {
   applyTaskReclaim,
   applyTaskRestore,
   applyTaskReview,
+  applyTaskReviewResolved,
   applyTaskReviewSession,
   applyTaskUpdate,
   createTaskRecord,
@@ -705,7 +706,8 @@ export function createOperations(options) {
   }
 
   /**
-   * 开复核会话（R-32）：只在冲突态、用户点击后创建；cwd = 源检出，投递冲突简报后登记 sessionId。
+   * 开复核会话（R-32 / v0.65.0）：只在冲突态、用户点击后创建；cwd = 源检出，投递冲突简报后登记会话。
+   * 已经登记过复核会话时**不再建第二个**（按钮会变成「打开复核会话」），直接返回既有会话。
    * @param {{ id?: unknown, revision?: unknown }} raw
    */
   async function reviewSession(raw) {
@@ -717,6 +719,10 @@ export function createOperations(options) {
     assertRevision(task, revision)
     if (task.mergeStatus !== 'conflict') {
       throw modelError('MERGE_NOT_CONFLICT', '任务不在合并冲突态；不需要开复核会话。')
+    }
+    // v0.65.0：复核会话只建一次——重复点击返回既有会话（client 据此把按钮换成「打开复核会话」）。
+    if (typeof task.reviewSessionId === 'string' && task.reviewSessionId !== '') {
+      return { task, session: { delivered: true, sessionId: task.reviewSessionId, reused: true } }
     }
     const projectPath = typeof task.projectPath === 'string' ? task.projectPath : ''
     if (projectPath === '') throw modelError('TASK_PROJECT_REQUIRED', '任务未关联项目目录。')
@@ -732,23 +738,26 @@ export function createOperations(options) {
       '冲突文件：' + (files.length === 0 ? '（未能列出；请查看 git status）' : files.join(' / ')),
       '',
       '要求：在源检出里重新合并该任务分支，解决冲突（保留双方意图），完成后提交这次合并；说明改了哪些文件、怎么验证。不要强推远端。',
+      '合并提交后本任务会自动转为已完成；如果无法解决，请说明卡在哪里，不要强推。',
     ].join('\n')
     const posted = await bridge.createAndPrompt({ cwd: projectPath, text })
-    if (posted.delivered !== true) {
+    const postedSessionId = typeof posted.sessionId === 'string' ? posted.sessionId : ''
+    if (postedSessionId === '') {
       if (posted.code === 'SESSION_CREATE_FAILED') {
         throw modelError('SESSION_CREATE_FAILED', posted.message === '' ? '创建复核会话失败。' : posted.message)
       }
-      return { task, session: { delivered: false, ...(posted.sessionId === undefined ? {} : { sessionId: posted.sessionId }), code: posted.code, message: posted.message } }
+      return { task, session: { delivered: false, code: posted.code, message: posted.message } }
     }
+    // 会话已建就登记（投递失败也登记）：此后按钮只负责打开它，不再允许反复创建。
     const updated = await storeCall(() => store.mutate((snapshot) => {
       const fresh = findTask(snapshot, id)
       assertRevision(fresh, revision)
-      const next = applyTaskReviewSession(fresh, posted.sessionId, { now: timeNow() })
+      const next = applyTaskReviewSession(fresh, postedSessionId, { now: timeNow() })
       const entry = createActivityEntry({
         taskId: fresh.id,
         verb: 'review_session',
         field: 'sessionId',
-        to: posted.sessionId,
+        to: postedSessionId,
         revision: next.revision,
         at: next.updatedAt,
       })
@@ -758,10 +767,83 @@ export function createOperations(options) {
           tasks: snapshot.tasks.map((item) => (item.id === fresh.id ? next : item)),
           activity: appendActivities(snapshot.activity, [entry]),
         },
-        result: { task: next, session: { delivered: true, sessionId: posted.sessionId } },
+        result: {
+          task: next,
+          session: {
+            delivered: posted.delivered === true,
+            sessionId: postedSessionId,
+            reused: false,
+            ...(posted.delivered === true ? {} : { code: posted.code, message: posted.message }),
+          },
+        },
       }
     }))
     notify()
+    return updated
+  }
+
+  /**
+   * 复核会话解决合并后回写（v0.65.0，内部 operation）：会话结束 / 对账时调用。
+   * 只认「reviewSessionId 匹配 + 仍冲突」的任务，并用 git 事实（任务分支已在源检出当前分支里）
+   * 作为「已完成」的唯一依据；不猜完成、不改用户文件。
+   * @param {{ sessionId?: unknown }} raw
+   */
+  async function reviewResolved(raw) {
+    const input = requireRecord(raw)
+    const sessionId = typeof input.sessionId === 'string' ? input.sessionId.trim() : ''
+    if (sessionId === '') return { task: null, changed: false }
+    const { data } = await storeCall(() => store.read())
+    const task = data.tasks.find((item) => (
+      item !== null
+      && typeof item === 'object'
+      && typeof item.reviewSessionId === 'string'
+      && item.reviewSessionId === sessionId
+    ))
+    if (task === undefined) return { task: null, changed: false }
+    const normalized = withTaskFacts(task)
+    if (normalized.mergeStatus !== 'conflict') return { task: normalized, changed: false }
+    if (normalized.deletedAt !== null && normalized.deletedAt !== undefined) return { task: normalized, changed: false }
+    const verified = await worktrees.mergedIntoSource(normalized)
+    if (verified.ok !== true || verified.merged !== true) return { task: normalized, changed: false }
+    const updated = await storeCall(() => store.mutate((snapshot) => {
+      const fresh = findTask(snapshot, normalized.id)
+      if (fresh.reviewSessionId !== sessionId || fresh.mergeStatus !== 'conflict') {
+        return { next: null, result: { task: fresh, changed: false } }
+      }
+      const applied = applyTaskReviewResolved(fresh, { commit: verified.commit, now: timeNow() })
+      if (applied.changed !== true) return { next: null, result: { task: applied.task, changed: false } }
+      const entries = [
+        createActivityEntry({
+          taskId: fresh.id,
+          verb: 'merge',
+          field: 'mergeStatus',
+          from: 'conflict',
+          to: 'merged',
+          revision: applied.task.revision,
+          at: applied.task.updatedAt,
+        }),
+        ...(applied.moved === true
+          ? [createActivityEntry({
+            taskId: fresh.id,
+            verb: 'move',
+            field: 'statusGroup',
+            from: 'review',
+            to: 'done',
+            revision: applied.task.revision,
+            at: applied.task.updatedAt,
+          })]
+          : []),
+      ]
+      return {
+        next: {
+          schema: 1,
+          tasks: snapshot.tasks.map((item) => (item.id === fresh.id ? applied.task : item)),
+          activity: appendActivities(snapshot.activity, entries),
+        },
+        result: { task: applied.task, changed: true },
+      }
+    }))
+    if (updated.changed === true) notify()
     return updated
   }
 
@@ -794,6 +876,7 @@ export function createOperations(options) {
     merge,
     reclaim,
     reviewSession,
+    reviewResolved,
     reviewFromSession,
     recordDispatchFailure,
   }

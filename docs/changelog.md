@@ -7,6 +7,12 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.65.0**（2026-11-16）：**合并复核会话只建一次 + 复核完成自动回写任务状态**——用户「这个按钮可以被反复点击创建多个会话，所以我需要你把这个按钮修改一下，改成创建一个会话之后会屏蔽再次创建……然后把这个按钮换成打开对应会话」「在复核会话修复合并之后，工作台的待办不会自动更新到正确状态」。
+  ①根因：`POST /tasks/operations/review` 每次都新建会话且只往 `sessionIds` 追加，任务没有「已开过复核会话」的事实，冲突态按钮永远渲染「开复核会话」；复核会话也不在派单 tracker 里，会话结束不会触发任何任务回写，任务卡在「待复核 / conflict」，工作台待办自然不更新。
+  ②按钮与幂等（client + host）：任务新增 `reviewSessionId`；host 已有 `reviewSessionId` 时直接回既有会话（`session.reused=true`）不再建第二个，会话已建但简报投递失败也登记；client 冲突态按 `reviewSessionId` 二选一——没有时渲染「开复核会话」（创建中禁用、`useTasks` 对同一任务在途请求去重），有值时换成「打开复核会话」并调已注入的 `openSession`。重复点最多打开同一个会话。
+  ③自动回写（host）：新增 `applyTaskReviewResolved`（冲突态 → `mergeStatus=merged` + `mergeCommit` / `mergedAt`，仍停在「待复核」则转「已完成」）与 `operations.reviewResolved`（只认 `reviewSessionId` 匹配且仍冲突的任务）；`worktree.mergedIntoSource` 只用只读 `git merge-base --is-ancestor <任务分支> <源检出 HEAD>` 判定，不猜完成、不写源检出。调度器在复核会话 `turn/end`、`session/disposed` 与 30s 对账时调用；会话还在跑或分支未合入都保持冲突态。
+  ④工作台：任务转 `done` 后主页 5s 轮询读到新分组，待办从「待复核」移出、计入「已完成」；详情弹层的状态下拉额外跟任务库同步（避免停在「待复核」）。合并成功后的「回收工作树 / 分支」照旧。
+  ⑤探针 / 文档：host 第 15.5 节新增「第一次只建一个 / 第二次回既有会话且不再建 / 未合入不猜完成 / 合入后 merged + done 且工作台待办移组」；client 11.5 新增「创建后按钮变打开复核会话 / 不再重复 POST / 点击走 openSession」与 `reviewSessionId` 归一化。README / changelog / roadmap / 决策 D63 / 工作树设计文档 / 功能台账同步。**host 与 client 都变了，需要重启该 profile 的 GUI**。
 - **v0.64.1**（2026-11-16）：**修派单 / 交接会话落「未分组」：建会话时按项目目录加入宿主 Workspace**——用户「当前由待办派发的会话不会显示在对应的项目目录里面，而是显示在未分组里面」。
   ①根因：宿主左栏的分组只认 `workspace.sessionIds`（`ctx.workspaceRegistry` 的记录），而 `sessionController.create({ cwd })` 只建会话、不加入任何 Workspace；派单 / 交接出来的会话要等宿主重启时按 header.cwd bootstrap 才补登记，所以一直停在「未分组」。工作树只改运行时工作目录（`working-directory/change`），header.cwd 仍是项目目录，不是本次根因。
   ②修法（`src/host/kernel/session.js`，INV-1 单点，派单 / 复核会话 / 项目交接共用）：`createAndPrompt` 建会话前按 `cwd` 的 `fs.realpath` 在 Workspace 注册表里找同路径记录，找到就用 `create({ workspaceId })`（宿主建会话时即 attach、cwd = workspace.path）；没有记录时按同一目录 idempotent 建一个（与 DSH 自身 webhook 建会话的做法一致）。

@@ -469,7 +469,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要建 / 改 / 移动 / 软删任务，或处理 revision 冲突时（任务看板与派单的共用底座）",
+      "whenToUse": "要建 / 改 / 移动 / 软删任务，或处理 revision 冲突、复核会话 id（reviewSessionId）与合并状态事实时（任务看板与派单的共用底座）",
       "entry": "src/host/capabilities/tasks/model/task-store.js",
       "owns": [
         "src/host/capabilities/tasks/model/task.js",
@@ -491,14 +491,16 @@
         "INV-10",
         "D27"
       ],
-      "updatedIn": "0.16.0",
+      "updatedIn": "0.65.0",
       "keywords": [
         "任务",
         "task",
         "看板",
         "revision",
         "软删除",
-        "状态组"
+        "状态组",
+        "复核会话",
+        "reviewSessionId"
       ],
       "detail": "docs/modules/task-store.md"
     },
@@ -534,7 +536,7 @@
       "kind": "controller",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要让就绪任务自动派单给 DSH 会话执行，或调并发上限 / 同项目互斥 / 失败退避 / 暂停 / 对账时",
+      "whenToUse": "要让就绪任务自动派单给 DSH 会话执行，或调并发上限 / 同项目互斥 / 失败退避 / 暂停 / 对账，或复核会话结束后按 git 事实回写任务时",
       "entry": "src/host/capabilities/tasks/controller/dispatcher.js",
       "owns": [
         "src/host/capabilities/tasks/controller/dispatcher.js",
@@ -546,7 +548,7 @@
         "session-bridge",
         "config"
       ],
-      "guard": "并发默认 8（只数本插件派单的会话）；工作树模式同项目 3、关闭时同项目 1；失败不改任务、按 30s→5min 退避；缺 sessionController 时任务留就绪并提示",
+      "guard": "并发默认 8（只数本插件派单的会话）；工作树模式同项目 3、关闭时同项目 1；失败不改任务、按 30s→5min 退避；缺 sessionController 时任务留就绪并提示；v0.65.0 起复核会话按 reviewSessionId 对账，分支已合入才写 merged + done，不猜完成",
       "constraints": [
         "INV-5",
         "D28"
@@ -558,8 +560,10 @@
         "dispatcher",
         "并发",
         "退避",
-        "待复核"
-      ]
+        "待复核",
+        "复核回写"
+      ],
+      "updatedIn": "0.65.0"
     },
     {
       "id": "worktree-merge",
@@ -568,7 +572,7 @@
       "kind": "controller",
       "role": "service",
       "level": "full",
-      "whenToUse": "要让任务派单进 Git 工作树、预检 / 合并 / 冲突回滚 / 退回复核 / 回收工作树时",
+      "whenToUse": "要让任务派单进 Git 工作树、预检 / 合并 / 冲突回滚 / 退回复核 / 回收工作树，或校验复核会话是否已把分支合入源检出时",
       "entry": "src/host/capabilities/tasks/controller/worktree.js",
       "owns": [
         "src/host/capabilities/tasks/controller/worktree.js"
@@ -581,13 +585,13 @@
         "task-store",
         "session-bridge"
       ],
-      "guard": "创建只经 ctx.worktrees；合并目标固定为源检出当前分支，预检 + 目标 SHA 复核 + 单项目锁；冲突必须 --abort；回收只删本插件创建、已合并、干净、无运行会话的检出",
+      "guard": "创建只经 ctx.worktrees；合并目标固定为源检出当前分支，预检 + 目标 SHA 复核 + 单项目锁；冲突必须 --abort；回收只删本插件创建、已合并、干净、无运行会话的检出；复核回写用只读 merge-base --is-ancestor，不写源检出",
       "constraints": [
         "INV-1",
         "INV-5",
         "D61"
       ],
-      "updatedIn": "0.63.0",
+      "updatedIn": "0.65.0",
       "keywords": [
         "工作树",
         "worktree",
@@ -595,7 +599,9 @@
         "merge",
         "冲突",
         "回收",
-        "reclaim"
+        "reclaim",
+        "合入校验",
+        "mergedIntoSource"
       ]
     },
     {
@@ -605,7 +611,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收操作时（v0.64.1 起派单建的会话按项目目录进宿主 Workspace 分组）",
+      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收 / 复核会话操作时（v0.65.0 起复核会话按 reviewSessionId 幂等，并支持会话结束回写）",
       "entry": "src/host/capabilities/tasks/index.js",
       "owns": [
         "src/host/capabilities/tasks/index.js",
@@ -616,7 +622,7 @@
         "kernel-contract",
         "task-store"
       ],
-      "guard": "CRUD 无 job；task 相关错误码稳定（409 revision 冲突等）；派单 / 复核会话都经 kernel 会话桥，归属缺失只降级不改任务",
+      "guard": "CRUD 无 job；task 相关错误码稳定（409 revision 冲突等）；派单 / 复核会话都经 kernel 会话桥，归属缺失只降级不改任务；复核会话只建一次，重复请求回既有会话；回写只按 git 事实",
       "constraints": [
         "INV-7",
         "D27"
@@ -626,9 +632,11 @@
         "端点",
         "handlers",
         "operations",
-        "canonical"
+        "canonical",
+        "复核会话",
+        "幂等"
       ],
-      "updatedIn": "0.64.1"
+      "updatedIn": "0.65.0"
     },
     {
       "id": "page-registry",
@@ -1056,7 +1064,7 @@
       "kind": "model",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要加 / 改弹层 kind（看板、单条详情、新建任务）或任务能力的 canonical 路由、列 / 状态 / 优先级文案时",
+      "whenToUse": "要加 / 改弹层 kind（看板、单条详情、新建任务）或任务能力的 canonical 路由、列 / 状态 / 优先级 / 复核会话文案时",
       "entry": "src/client/capabilities/tasks/constants.js",
       "owns": [
         "src/client/capabilities/tasks/constants.js"
@@ -1073,9 +1081,10 @@
         "路径常量",
         "看板文案",
         "注册",
-        "canonical"
+        "canonical",
+        "复核会话"
       ],
-      "updatedIn": "0.62.0"
+      "updatedIn": "0.65.0"
     },
     {
       "id": "tasks-domain",
@@ -1084,7 +1093,7 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要改任务领域派生（状态组 / 列归属 / 优先级排序 / 派单态 / 活动归一）时",
+      "whenToUse": "要改任务领域派生（状态组 / 列归属 / 优先级排序 / 派单态 / 复核会话字段 / 活动归一）时",
       "entry": "src/client/capabilities/tasks/model/task.js",
       "owns": [
         "src/client/capabilities/tasks/model/task.js"
@@ -1100,10 +1109,12 @@
         "看板列",
         "优先级",
         "派单态",
-        "活动"
+        "活动",
+        "reviewSessionId",
+        "复核会话"
       ],
       "dependsOn": [],
-      "updatedIn": "0.58.1"
+      "updatedIn": "0.65.0"
     },
     {
       "id": "tasks-board-state",
@@ -1144,7 +1155,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要改任务看板的加载 / 轮询 / 写动作编排（建卡·移动·软删·派单·暂停）时",
+      "whenToUse": "要改任务看板的加载 / 轮询 / 写动作编排（建卡·移动·软删·派单·暂停·复核会话）时",
       "entry": "src/client/capabilities/tasks/viewmodel/use-tasks.js",
       "owns": [
         "src/client/capabilities/tasks/viewmodel/use-tasks.js"
@@ -1153,11 +1164,16 @@
         "tasks-board-state",
         "tasks-domain"
       ],
-      "guard": "只经 Model 发请求；409 / STORE_STALE / NETWORK 自动重拉并给提示；轮询间隔与页面可见性由调用方注入，卸载清理 interval",
+      "guard": "只经 Model 发请求；409 / STORE_STALE / NETWORK 自动重拉并给提示；轮询间隔与页面可见性由调用方注入，卸载清理 interval；v0.65.0 起同一任务的复核创建请求在途时去重，重复响应按 reused 提示并同步 detail.task",
       "constraints": [
         "INV-2",
         "INV-5",
         "D27"
+      ],
+      "updatedIn": "0.65.0",
+      "keywords": [
+        "复核会话",
+        "reused"
       ]
     },
     {
@@ -1178,12 +1194,13 @@
         "tasks-board-filters",
         "tasks-board-detail"
       ],
-      "guard": "持有页面级局部状态（筛选 / 草稿 / 拖拽 / 抽屉）；不重算分组口径（Model 一处），写动作只调 ViewModel",
+      "guard": "持有页面级局部状态（筛选 / 草稿 / 拖拽 / 抽屉）；不重算分组口径（Model 一处），写动作只调 ViewModel；v0.65.0 起任务被 host 自动转「已完成」时抽屉状态下拉跟任务库同步",
       "constraints": [
         "INV-1",
         "D22",
         "D27"
-      ]
+      ],
+      "updatedIn": "0.65.0"
     },
     {
       "id": "tasks-detail-overlay",
@@ -1202,14 +1219,14 @@
         "tasks-board-detail",
         "tasks-board-view"
       ],
-      "guard": "弹层宿主：写动作与 409 自动重拉走同一个 useTasks（不新增写口径）；详情渲染复用 TaskDetail（字段 / 校验一份实现，INV-1）；v0.62.0 起 mode=create 走同一条路——不读单条、草稿从 emptyTaskDraft 起步、空标题先拦、成功后由组合根 onCreated 关弹层并重拉主页；草稿只在首次拿到该任务时同步，轮询不覆盖输入；新建态不轮询；页面可见性复用看板的 tasksPageHidden；抓不到 taskId 时渲染降级提示不抛",
+      "guard": "弹层宿主：写动作与 409 自动重拉走同一个 useTasks（不新增写口径）；详情渲染复用 TaskDetail（字段 / 校验一份实现，INV-1）；v0.62.0 起 mode=create 走同一条路——不读单条、草稿从 emptyTaskDraft 起步、空标题先拦、成功后由组合根 onCreated 关弹层并重拉主页；草稿只在首次拿到该任务时同步，轮询不覆盖输入；新建态不轮询；页面可见性复用看板的 tasksPageHidden；抓不到 taskId 时渲染降级提示不抛；v0.65.0 起复核会话创建中禁用按钮，任务被 host 自动转「已完成」时状态下拉跟任务库同步",
       "constraints": [
         "INV-1",
         "INV-3",
         "INV-5",
         "D22"
       ],
-      "updatedIn": "0.62.0",
+      "updatedIn": "0.65.0",
       "keywords": [
         "待办",
         "详情",
@@ -1304,7 +1321,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改任务详情本体（字段 / 活动时间线 / 删除与恢复 / 交给 DSH / 会话小节）时——看板右侧抽屉与主页详情弹层共用这一份",
+      "whenToUse": "要改任务详情本体（字段 / 活动时间线 / 删除与恢复 / 交给 DSH / 会话小节 / 合并与复核会话按钮）时——看板右侧抽屉与主页详情弹层共用这一份",
       "entry": "src/client/capabilities/tasks/view/task-detail.js",
       "owns": [
         "src/client/capabilities/tasks/view/task-detail.js"
@@ -1312,12 +1329,12 @@
       "dependsOn": [
         "tasks-domain"
       ],
-      "guard": "纯展示 + 受控字段：草稿由容器持有（看板 / 详情弹层），本组件只报告新值；不发请求、不写颜色值；role 可注入（看板里是 dialog，弹层里退成 form 地标，不嵌套两层对话框）；v0.62.0 起多一个 mode=create 新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」），字段仍是同一批",
+      "guard": "纯展示 + 受控字段：草稿由容器持有（看板 / 详情弹层），本组件只报告新值；不发请求、不写颜色值；role 可注入（看板里是 dialog，弹层里退成 form 地标，不嵌套两层对话框）；v0.62.0 起多一个 mode=create 新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」），字段仍是同一批；v0.65.0 起冲突态按 reviewSessionId 二选一：没有会话时「开复核会话」，有会话时「打开复核会话」",
       "constraints": [
         "INV-5",
         "D22"
       ],
-      "updatedIn": "0.62.0"
+      "updatedIn": "0.65.0"
     },
     {
       "id": "tasks-board-theme",
