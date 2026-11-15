@@ -3,7 +3,7 @@
  *
  * 第三个能力：只向 kernel 注册一份描述符（4 条 canonical 路由，无旧 URL alias）：
  *   list             GET  /sketches                              页面清单（只读）
- *   item             GET  /sketches/item                         单页 HTML + 旁注（只读）
+ *   item             GET  /sketches/item                         单页 HTML + 旁注 + 可引用技能（只读；R-77 增量）
  *   saveAnnotations  POST /sketches/operations/annotations/save  保存旁注（用户点击才写）
  *   deletePage       POST /sketches/operations/pages/delete      删除页面（R-76：HTML + 同名旁注，带 htmlDigest）
  *
@@ -31,8 +31,12 @@ export const SKETCH_ERROR_STATUS = {
 }
 
 /**
- * @param {{ projectRootOf?: (projectPath: unknown) => Promise<string> }} [deps]
+ * @param {{
+ *   projectRootOf?: (projectPath: unknown) => Promise<string>,
+ *   readSkills?: (projectRoot: string) => Promise<{ skills?: Array<Record<string, string>> }>,
+ * }} [deps]
  *   projectRootOf：projectPath → 项目根的可替换解析器（默认 = model 的绝对路径 / 存在 / 是目录校验）。
+ *   readSkills：项目技能读面（R-77；组合根从 projects 能力注入，本能力不 import 其它能力）。
  */
 export function createSketchesCapability(deps) {
   const record = deps !== null && typeof deps === 'object' ? deps : {}
@@ -46,7 +50,7 @@ export function createSketchesCapability(deps) {
     descriptor: {
       id: CAPABILITY_ID,
       label: '界面示意图',
-      version: 3,
+      version: 4,
       requires: ['webServer'],
       routes: [
         { id: 'list', method: 'GET', path: '', handler: handlers.list },

@@ -2755,13 +2755,16 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   //    （模板 + catalog 推导，不是项目里有什么）；落点目录里的旧副本只进 leftovers（提示可删）。
   const dshSkillIds = ['project-diagnose', 'project-modules', 'project-status', 'project-ui', 'vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-ship']
   const noSkills = await call(itemRoute, { url: itemUrlOf(target) })
-  assert.deepEqual(noSkills.body.value.skillsState, {
-    dir: '.agents/skills',
-    mode: 'provider',
-    installed: dshSkillIds,
-    leftovers: [],
-    error: '',
-  })
+  const noSkillsState = noSkills.body.value.skillsState
+  assert.equal(noSkillsState.dir, '.agents/skills')
+  assert.equal(noSkillsState.mode, 'provider')
+  assert.deepEqual(noSkillsState.installed, dshSkillIds)
+  assert.deepEqual(noSkillsState.leftovers, [])
+  assert.equal(noSkillsState.error, '')
+  // v0.64.0 / R-77：同一份 id 清单带上名称 / 说明（标注编辑的 `/` 检索读这一份，不各算一遍）。
+  assert.deepEqual(noSkillsState.skills.map((skill) => skill.id), dshSkillIds)
+  assert.ok(noSkillsState.skills.every((skill) => skill.description !== ''), '技能说明来自 SKILL.md frontmatter（不在 catalog 抄第二份）')
+  assert.ok(noSkillsState.skills.every((skill) => skill.name === skill.id), 'name 与目录 id 同值')
   await mkdir(join(target, '.agents', 'skills', 'project-status'), { recursive: true })
   await mkdir(join(target, '.agents', 'skills', 'project-modules'), { recursive: true })
   await mkdir(join(target, '.agents', 'skills', 'no-skill-md'), { recursive: true })
@@ -3287,6 +3290,33 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   assert.match(readBack.body.value.annotationsDigest, /^[a-f0-9]{64}$/)
   assert.equal(readBack.body.value.annotationsError, null)
   ok('item 返回 HTML 文本 / digest / 旁注 / annotationsDigest；空旁注文件正常返回')
+
+  // 4.1 R-77 / v0.64.0：item 增量返回「本项目可引用的技能」（标注输入里 `/` 检索的数据源）。
+  //     未纳管目录不猜清单（INV-10 同口径）；纳管目录按模板口径给 id + 名称 + 说明。
+  assert.deepEqual(readBack.body.value.skills, [], '未纳管目录：不知道模板就不猜技能清单')
+  assert.equal(readBack.body.value.skillsError, '')
+  const skillProj = join(uiParent, 'ui-skill-proj')
+  await mkdir(uiDir(skillProj), { recursive: true })
+  await writeFile(join(skillProj, 'vibe-studio.json'), JSON.stringify({
+    schema: 1,
+    id: 'ui-skill-proj',
+    displayName: '技能读面演示',
+    template: 'dsh-plugin',
+    skills: [],
+    git: { enabled: false, hooks: [] },
+    createdAt: '2026-11-15T00:00:00.000Z',
+  }, null, 2) + '\n', 'utf8')
+  await writeFile(pageFile(skillProj, 'skill-page'), html, 'utf8')
+  const skillRead = await call(itemRoute, { url: itemUrl(skillProj, 'skill-page') })
+  assert.equal(skillRead.status, 200)
+  const skillIds = skillRead.body.value.skills.map((skill) => skill.id)
+  assert.ok(skillIds.includes('project-ui'), 'dsh-plugin 项目带 project-ui（作者改这一页要用的技能）')
+  assert.ok(skillIds.includes('vibe-studio-plan'), '开发循环技能也在清单里')
+  assert.equal(skillIds.includes('obsidian-cli'), false, '按模板过滤：别的模板的技能不进这个项目')
+  assert.ok(skillRead.body.value.skills.every((skill) => typeof skill.description === 'string' && skill.description !== ''), '每条都带说明（下拉里显示，不用只认 id）')
+  assert.equal(skillRead.body.value.skillsError, '')
+  assert.equal(skillRead.body.value.page.id, 'skill-page', '技能读面不影响页面本身')
+  ok('item 增量返回 skills：按项目模板给「可引用技能」（id + 名称 + 说明），未纳管目录为空且不报错')
 
   // 5) 读面零写入：list / item 前后页面文件 mtime 与 size 不变。
   const beforeRead = await stat(pageFile(demo, 'project-list'))

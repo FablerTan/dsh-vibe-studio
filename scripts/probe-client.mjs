@@ -6239,6 +6239,241 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     ok('模块卡面：三令牌带 fallback / 四块外框 / 宽窄保底高度 / 下面板自滚')
   }
 
+  // 27.18 标注输入检索（R-77 / v0.64.0）：`/` 技能 / `@` 页面 —— 触发判据 / 候选 / 写回 / 视图 / VM。
+  {
+    // ① 触发判据：`/` `@` 必须在行首或空白之后；正文里的符号与空格之后的词都不算。
+    assert.deepEqual(internals.uiMentionOf('/pro', 4), { kind: 'skill', query: 'pro', start: 0, end: 4 })
+    assert.deepEqual(internals.uiMentionOf('看 /', 3), { kind: 'skill', query: '', start: 2, end: 3 })
+    assert.deepEqual(internals.uiMentionOf('看 @dash', 7), { kind: 'page', query: 'dash', start: 2, end: 7 })
+    assert.deepEqual(internals.uiMentionOf('用/pro', 5), { kind: 'skill', query: 'pro', start: 1, end: 5 }, '中文没有词间空格：贴着中文的 / 也触发')
+    assert.deepEqual(internals.uiMentionOf('看（/pro', 6), { kind: 'skill', query: 'pro', start: 2, end: 6 }, '中文标点后面同样触发')
+    assert.equal(internals.uiMentionOf('a/b', 3), null, '路径 / 分数里的斜杠不是检索')
+    assert.equal(internals.uiMentionOf('user@host', 9), null, '邮箱里的 @ 不是检索')
+    assert.equal(internals.uiMentionOf('https://x', 8), null, 'URL 里的斜杠不是检索')
+    assert.equal(internals.uiMentionOf('@dash 后面', 8), null, '打完空格就退出检索')
+    assert.equal(internals.uiMentionOf('', 0), null)
+    assert.deepEqual(internals.uiMentionOf('/技能', 3), { kind: 'skill', query: '技能', start: 0, end: 3 }, '中文关键词也认')
+    assert.deepEqual(internals.uiMentionOf('/pro 后面', 4), { kind: 'skill', query: 'pro', start: 0, end: 4 }, '光标在词中间时按光标截断')
+    assert.equal(internals.UI_MENTION_TRIGGER_SKILL, '/')
+    assert.equal(internals.UI_MENTION_TRIGGER_PAGE, '@')
+    ok('检索触发：`/` 技能 / `@` 页面在行首、空白或中文正文之后触发；路径 / 邮箱 / URL 与空格不触发')
+
+    // ② 候选：技能按 id / 名称 / 说明匹配并排序；页面只看同级「其他页面」。
+    const mentionSkills = [
+      { id: 'project-ui', name: 'project-ui', description: '维护 HTML 页面', whenToUse: '' },
+      { id: 'vibe-studio-plan', name: '计划模式', description: '只做讨论', whenToUse: '' },
+      { id: 'project-status', name: '状态库', description: '写项目状态', whenToUse: '' },
+    ]
+    const mentionPages = [
+      { id: 'dashboard', title: '看板' },
+      { id: 'settings', title: '设置' },
+      { id: 'demo', title: '当前页' },
+    ]
+    assert.deepEqual(
+      internals.uiMentionOptionsOf({ kind: 'skill', query: 'pro' }, { skills: mentionSkills }).map((option) => option.id),
+      ['project-ui', 'project-status'],
+      'id 前缀命中的排在前面（原有顺序稳定）',
+    )
+    assert.deepEqual(
+      internals.uiMentionOptionsOf({ kind: 'skill', query: '计划' }, { skills: mentionSkills }).map((option) => option.id),
+      ['vibe-studio-plan'],
+      '名称也能检索（中文）',
+    )
+    assert.deepEqual(
+      internals.uiMentionOptionsOf({ kind: 'skill', query: 'HTML' }, { skills: mentionSkills }).map((option) => option.id),
+      ['project-ui'],
+      '说明也参与匹配（记不住名字时按内容找）',
+    )
+    assert.deepEqual(
+      internals.uiMentionOptionsOf({ kind: 'page', query: '' }, { pages: mentionPages, currentPageId: 'demo' }).map((option) => option.id),
+      ['dashboard', 'settings'],
+      '同级「其他页面」不含当前页',
+    )
+    assert.deepEqual(
+      internals.uiMentionOptionsOf({ kind: 'page', query: '设置' }, { pages: mentionPages, currentPageId: 'demo' }).map((option) => option.label),
+      ['设置'],
+      '页面按标题检索',
+    )
+    const manySkills = Array.from({ length: 12 }, (_, index) => ({ id: 'skill-' + String(index), name: '技能' + String(index), description: '' }))
+    assert.equal(internals.uiMentionOptionsOf({ kind: 'skill', query: '' }, { skills: manySkills }).length, internals.UI_MENTION_LIMIT, '候选截断到上限')
+    assert.deepEqual(internals.uiMentionOptionsOf(null, { skills: mentionSkills }), [], '没在检索时没有候选')
+    ok('候选：技能按 id / 名称 / 说明匹配并排序、页面排除当前页、按标题检索、截断到上限')
+
+    // ③ 写回：只替换「触发符 … 光标」这一段，插入纯文本记号 + 空格。
+    assert.equal(internals.uiMentionTokenOf('skill', 'project-ui'), '/project-ui')
+    assert.equal(internals.uiMentionTokenOf('page', 'dashboard'), '@dashboard')
+    const applied = internals.uiMentionApplyOf('看 /pro', { kind: 'skill', start: 2, end: 6 }, { id: 'project-ui' })
+    assert.deepEqual(applied, { text: '看 /project-ui ', caret: 14 }, '插入 /技能id + 空格，光标落在空格之后')
+    assert.equal(internals.uiMentionApplyOf('/x', null, { id: 'a' }), null, '没有检索态就不写')
+    assert.equal(internals.uiMentionApplyOf('/x', { kind: 'skill', start: 0, end: 2 }, null), null, '没有候选就不写')
+    ok('写回：把触发区间换成纯文本 /技能id 或 @页面id，并给出新光标位置')
+
+    // ④ 读面：item 增量返回的技能被归一化（缺 id 的条目跳过，缺名称回落 id）。
+    const itemWithSkills = internals.normalizeUiPageItem({
+      page: { id: 'demo', html: goodHtml, digest: 'd1' },
+      skills: [{ id: 'project-ui', name: '', description: '维护页面' }, { nope: true }],
+      skillsError: '技能清单读取失败',
+    })
+    assert.deepEqual(itemWithSkills.skills, [{ id: 'project-ui', name: 'project-ui', description: '维护页面', whenToUse: '' }])
+    assert.equal(itemWithSkills.skillsError, '技能清单读取失败')
+    assert.equal(internals.normalizeUiSkill({ id: '' }), null, '缺 id 的技能条目直接跳过')
+    ok('读面：item 的 skills / skillsError 被归一化（坏条目跳过，页面读取不受影响）')
+
+    // ⑤ 视图：`/` 弹技能菜单、`@` 弹页面菜单；点击与键盘都走 ViewModel 的动作。
+    const mentionRuntime = createRuntime()
+    const mentionInternals = definition.factory(() => mentionRuntime.runtime).__internals
+    const renders2 = (vnode) => flatten(mentionRuntime.render(vnode))
+    const mentionCalls = []
+    const promptUi = {
+      selection: 'btn-new',
+      selectedRow: { tag: 'button', className: '', vsId: 'btn-new' },
+      promptOfSelection: '看 /',
+      setPrompt: (text) => mentionCalls.push(['setPrompt', text]),
+      save() {},
+      mention: { field: 'prompt', id: '', kind: 'skill', query: '', start: 2, end: 3 },
+      mentionOptions: [
+        { id: 'project-ui', label: 'project-ui', hint: '维护页面' },
+        { id: 'vibe-studio-plan', label: '计划模式', hint: '' },
+      ],
+      mentionIndex: 0,
+      mentionInput: (field, id, text, caret) => mentionCalls.push(['mentionInput', field, id, text, caret]),
+      mentionMove: (delta) => mentionCalls.push(['mentionMove', delta]),
+      mentionClose: () => mentionCalls.push(['mentionClose']),
+      applyMention: (at) => mentionCalls.push(['applyMention', at]),
+    }
+    let mentionNodes = renders2(mentionInternals.UiSelectionEditor({ ui: promptUi }))
+    const skillMenu = mentionNodes.find((node) => node.props?.['data-vibe-ui-mention'] === 'skill')
+    assert.ok(skillMenu !== undefined, '在 `/` 后面要弹出技能菜单')
+    assert.equal(skillMenu.props.role, 'listbox')
+    assert.deepEqual(
+      mentionNodes.filter((node) => node.props?.['data-vibe-ui-mention-option'] !== undefined).map((node) => node.props['data-vibe-ui-mention-option']),
+      ['project-ui', 'vibe-studio-plan'],
+      '候选按顺序渲染成可点行',
+    )
+    assert.equal(mentionNodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'project-ui').props['aria-selected'], 'true', '高亮项随 mentionIndex')
+    mentionNodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'project-ui').props.onClick()
+    assert.deepEqual(mentionCalls, [['applyMention', 0]], '点候选 → 同一个 applyMention（插入逻辑只在 VM）')
+    const prevented = []
+    const promptNode = mentionNodes.find((node) => node.props?.['data-vibe-ui-prompt'] !== undefined)
+    promptNode.props.onKeyDown({ key: 'ArrowDown', preventDefault: () => prevented.push('down') })
+    promptNode.props.onKeyDown({ key: 'Enter', preventDefault: () => prevented.push('enter') })
+    promptNode.props.onKeyDown({ key: 'Escape', preventDefault: () => prevented.push('escape') })
+    assert.deepEqual(mentionCalls.slice(1), [['mentionMove', 1], ['applyMention', 0], ['mentionClose']], '↑↓ 移动 / Enter 插入 / Esc 关闭')
+    assert.deepEqual(prevented, ['down', 'enter', 'escape'], '菜单吃掉这四个键（不落到输入框的换行 / 保存）')
+    promptNode.props.onInput({ target: { value: '看 /pr' } })
+    assert.deepEqual(mentionCalls.slice(-2), [['setPrompt', '看 /pr'], ['mentionInput', 'prompt', '', '看 /pr', 5]], '输入时把全文与光标位置一起报给 VM')
+    const emptyPromptUi = {
+      ...promptUi,
+      mentionOptions: [],
+      skillsError: '技能清单读取失败：`/` 检索暂时不可用。',
+    }
+    const emptyMentionNodes = renders2(mentionInternals.UiSelectionEditor({ ui: emptyPromptUi }))
+    assert.ok(emptyMentionNodes.some((node) => node.props?.['data-vibe-ui-mention-empty'] !== undefined), '没有候选时给空态文案，不是空框')
+    assert.ok(emptyMentionNodes.some((node) => node.props?.['data-vibe-ui-mention-note'] !== undefined), '技能读面降级说明（skillsError）在 `/` 菜单里可见')
+    const pageEmptyNodes = renders2(mentionInternals.UiSelectionEditor({
+      ui: { ...emptyPromptUi, mention: { ...promptUi.mention, kind: 'page' } },
+    }))
+    assert.equal(pageEmptyNodes.some((node) => node.props?.['data-vibe-ui-mention-note'] !== undefined), false, '`@` 菜单不显示技能读面错误（各管各的降级）')
+    const swallowed = []
+    const emptyKeyHandled = mentionInternals.uiMentionKeyOf(
+      { key: 'Tab', preventDefault: () => swallowed.push('tab') },
+      { kind: 'skill' },
+      { index: 0, move: () => {}, apply: () => false, close: () => {} },
+    )
+    assert.equal(emptyKeyHandled, false, '没有候选时 Enter / Tab 不算被菜单处理')
+    assert.deepEqual(swallowed, [], '没有候选时不吞 Tab（焦点能挪走）')
+    ok('选中元素编辑器：`/` 弹技能菜单（listbox + aria-selected），点击 / 键盘 / 输入都交给 VM；空候选与降级说明可读')
+
+    const insertUi = {
+      items: [{ id: 'a-2', kind: 'insert', parent: 'bar', index: 1, component: 'card', prompt: '@', status: 'open', createdAt: '' }],
+      dangling: [],
+      mention: { field: 'insert', id: 'a-2', kind: 'page', query: '', start: 0, end: 1 },
+      mentionOptions: [{ id: 'dashboard', label: '看板', hint: 'dashboard' }],
+      mentionIndex: 0,
+      mentionInput: (...args) => mentionCalls.push(['mentionInput', ...args]),
+      mentionMove: () => {},
+      mentionClose: () => {},
+      applyMention: (at) => mentionCalls.push(['applyMention', at]),
+      setItemPrompt: (id, text) => mentionCalls.push(['setItemPrompt', id, text]),
+      selectElement: () => {},
+      markDone: () => {},
+      reopenItem: () => {},
+      removeItem: () => {},
+    }
+    const insertNodes = renders2(mentionInternals.UiAnnotationList({ ui: insertUi }))
+    assert.ok(insertNodes.some((node) => node.props?.['data-vibe-ui-mention'] === 'page'), '占位输入框也要弹页面菜单')
+    insertNodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'dashboard').props.onClick()
+    assert.deepEqual(mentionCalls.slice(-1), [['applyMention', 0]], '占位输入框的候选同样走 applyMention')
+    ok('占位输入框：`@` 弹同级页面菜单，选中同样走 applyMention')
+
+    // ⑥ VM：技能来自 item 读面、页面来自清单；插入后提示词变成记号文本并关掉菜单。
+    {
+      const harness = createRuntime()
+      const vmFactory = definition.factory(() => harness.runtime)
+      const h3 = harness.runtime.createElement
+      const mentionDoc = {
+        page: { id: 'demo', title: '演示', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null },
+        annotations: {
+          format: 'ui-html-annotations/v1',
+          page: 'demo',
+          baseHtmlDigest: 'd1',
+          updatedAt: '',
+          items: [{ id: 'a-1', kind: 'prompt', target: 'btn-new', prompt: '', status: 'open', createdAt: '' }],
+        },
+        annotationsDigest: 'ad',
+        annotationsUpdatedAt: '',
+        annotationsError: null,
+        skills: [{ id: 'project-ui', name: 'project-ui', description: '维护页面', whenToUse: '' }],
+        skillsError: '',
+      }
+      const urls = []
+      const fetchImpl = async (url) => {
+        urls.push(url)
+        if (url.startsWith('/dsh-vibe-studio/sketches/item')) return { json: async () => ({ ok: true, value: mentionDoc }) }
+        return {
+          json: async () => ({
+            ok: true,
+            value: { pages: [{ id: 'demo', title: '演示' }, { id: 'other', title: '另一页' }] },
+          }),
+        }
+      }
+      let panel = null
+      const MentionProbe = () => {
+        panel = vmFactory.__internals.useUiPanel({ projectPath: '/tmp/p', fetchImpl })
+        return null
+      }
+      const paint = async () => {
+        await settle(harness, () => harness.render(h3(MentionProbe)))
+      }
+      await paint()
+      panel.openPage('demo')
+      await paint()
+      assert.deepEqual(panel.skills.map((skill) => skill.id), ['project-ui'], '技能来自 item 读面（不多发一次请求）')
+      assert.deepEqual(urls.filter((url) => url.startsWith('/dsh-vibe-studio/sketches/item')).length, 1)
+      panel.selectElement('btn-new')
+      await paint()
+      // 与实机同序：输入事件先写提示词，再把全文 + 光标报给检索（VM 插入时读的是提示词本身的文本）。
+      panel.setPrompt('看 /project')
+      panel.mentionInput('prompt', '', '看 /project', 10)
+      await paint()
+      assert.deepEqual(panel.mentionOptions.map((option) => option.id), ['project-ui'])
+      panel.applyMention(0)
+      await paint()
+      assert.equal(panel.promptOfSelection, '看 /project-ui ', '插入后提示词 = 记号文本（旁注契约不变）')
+      assert.equal(panel.mention, null, '插入后关掉菜单')
+      panel.setPrompt('对照 @')
+      panel.mentionInput('prompt', '', '对照 @', 4)
+      await paint()
+      assert.deepEqual(panel.mentionOptions.map((option) => option.id), ['other'], '`@` 只列同级其他页面')
+      panel.applyMention(0)
+      await paint()
+      assert.equal(panel.promptOfSelection, '对照 @other ')
+      assert.equal(panel.applyMention(0), false, '菜单关掉后再点候选不写盘')
+      ok('标注 VM：`/` 列本项目技能、`@` 列同级其他页面；插入后提示词变成记号文本并关掉菜单')
+    }
+  }
+
+
 }
 
 console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050）')

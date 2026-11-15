@@ -27,7 +27,7 @@ import {
 import { readProjectModules } from '../model/modules.js'
 import { DEFAULT_TEMPLATE, buildPlan } from '../model/plan.js'
 import { assertSafeRelPath, listTemplates, loadTemplateMeta } from '../model/template.js'
-import { detectInstalledSkills, loadSkillCatalog, skillsRootOf } from '../model/skills.js'
+import { detectInstalledSkills, loadSkillCatalog, skillEntriesOf, skillsRootOf } from '../model/skills.js'
 import { readProjectStatus } from '../model/status.js'
 import { buildProjectTodos } from '../model/todos.js'
 import { buildWorkbench } from '../model/workbench.js'
@@ -148,20 +148,52 @@ export function createOperations(options) {
     }
     const mode = meta.skills.mode === 'provider' ? 'provider' : 'copy'
     const detected = await detectInstalledSkills(join(target, dir))
-    if (mode === 'copy') {
-      return { dir, mode, installed: detected.installed, leftovers: [], error: detected.error }
-    }
-    // provider：能发什么由资产 + 模板决定（不是项目里有什么），残留副本只作提示。
-    let expected = []
-    let error = detected.error
+    // catalog 两种口径都要读一次：copy 模式下它是「名称 / 说明」的来源，provider 模式下它还决定能发什么。
+    let catalog = []
+    let catalogError = ''
     try {
-      const catalog = await loadSkillCatalog(skillsRoot)
-      expected = catalog.filter((skill) => Array.isArray(skill.templates) && skill.templates.includes(template)).map((skill) => skill.id)
+      catalog = await loadSkillCatalog(skillsRoot)
     } catch {
-      expected = []
-      if (error === '') error = '技能资产不可读，无法确认会发放哪些技能。'
+      catalog = []
+      catalogError = '技能资产不可读，无法确认会发放哪些技能。'
     }
-    return { dir, mode, installed: expected.sort(), leftovers: detected.installed, error }
+    let installed = detected.installed
+    let error = detected.error
+    let leftovers = []
+    if (mode === 'provider') {
+      // provider：能发什么由资产 + 模板决定（不是项目里有什么），残留副本只作提示。
+      installed = catalog
+        .filter((skill) => Array.isArray(skill.templates) && skill.templates.includes(template))
+        .map((skill) => skill.id)
+        .sort()
+      leftovers = detected.installed
+      if (error === '') error = catalogError
+    }
+    // v0.64.0（R-77）：`/` 检索下拉要的是「id + 名称 + 说明」，与状态面同一份 id 清单（不各算一遍）。
+    const skills = await skillEntriesOf(installed, catalog, join(target, dir))
+    return { dir, mode, installed, leftovers, error, skills }
+  }
+
+  /**
+   * 项目技能清单（只读，R-77 / v0.64.0）：UI/UX 标注编辑里 `/` 检索的数据源。
+   *
+   * 不新增路由（D16 / D20 / D30 口径：读面加字段是增量）：本项目**没有** HTTP 出口，
+   * 由组合根注入给 sketches 能力，随 `GET /sketches/item` 一起返回（见 `sketches/controller/operations.js`）。
+   * 未纳管目录（没有 manifest）→ 空清单：不知道模板就不猜「这个项目有哪些技能」（INV-10 同口径）。
+   * @param {{ path?: unknown }} input 项目目录绝对路径（与其它 operation 同款入参信封）
+   * @returns {Promise<{ path: string, template: string, mode: string, skills: Array<Record<string, string>>, error: string }>}
+   */
+  async function projectSkills(input) {
+    const request = asRecord(input) ?? {}
+    const target = assertAbsolutePath(request.path, 'path')
+    const found = await inspectProject({ target, parent: parentOf(config) })
+    if (found.manifest === null) return { path: target, template: '', mode: '', skills: [], error: '' }
+    const template = typeof found.manifest.template === 'string' && found.manifest.template !== ''
+      ? found.manifest.template
+      : DEFAULT_TEMPLATE
+    const state = await skillsStateOf(target, found)
+    if (state === null) return { path: target, template, mode: '', skills: [], error: '模板的技能落点不合法，无法列出技能。' }
+    return { path: target, template, mode: state.mode, skills: state.skills, error: state.error }
   }
 
   /**
@@ -469,5 +501,5 @@ export function createOperations(options) {
     return jobs.cancel(jobId)
   }
 
-  return { projects, workbench, project, projectMcp, run, jobState, cancelJob }
+  return { projects, workbench, project, projectSkills, projectMcp, run, jobState, cancelJob }
 }

@@ -48,6 +48,13 @@ const UI_LIMITS = {
   prompt: 2000,
 }
 
+/** 标注输入的检索触发符（R-77 / v0.64.0）：`/` 检索本项目技能，`@` 检索同级其他页面。 */
+const UI_MENTION_TRIGGER_SKILL = '/'
+const UI_MENTION_TRIGGER_PAGE = '@'
+
+/** 检索下拉最多列出的候选数：再多就靠继续输入收窄，不让人滚列表找。 */
+const UI_MENTION_LIMIT = 8
+
 /** 旁注种类 / 状态（与 host 校验同值）。 */
 const UI_KIND_PROMPT = 'prompt'
 const UI_KIND_INSERT = 'insert'
@@ -112,6 +119,16 @@ const UI_TEXT = {
     page: '整页',
     pageTitle: '把整页高度缩进预览框（一眼看全，不滚动）',
     widthTitle: '按这个宽度渲染页面再等比缩放（让页面走桌面断点）',
+  },
+  /** 标注输入的 `/` `@` 检索（R-77）：标题 / 空态 / 键位提示都在这，视图不写第二份文案。 */
+  mention: {
+    skillTitle: '本项目的技能',
+    pageTitle: '同级其他页面',
+    emptySkill: '没有匹配的技能：换个关键词；项目未纳管或没有可用技能时，这里会是空的。',
+    emptyPage: '没有匹配的页面：本项目其他页面里没有这一页。',
+    hint: '↑↓ 选择 · Enter 插入 · Esc 关闭',
+    skillHint: '技能名会以 /技能id 的形式写进提示词，AI 按它取用。',
+    pageHint: '页面名会以 @页面id 的形式写进提示词，方便 AI 对照同级页面。',
   },
   balls: { tree: '树', annotations: '注', palette: '＋' },
   ballTitles: { tree: '元素树', annotations: '标注', palette: '组件库' },

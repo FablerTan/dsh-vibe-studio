@@ -51,6 +51,17 @@ function useUiPanel(input) {
   const messageSeqRef = useRef(0)
   /** 发送的同步锁：按钮禁用依赖渲染后的 state，连点两次会在同一帧都读到 false（P-1 的重复提交）。 */
   const sendingRef = useRef(false)
+  /**
+   * 标注输入里的 `/` 技能 / `@` 页面检索（R-77 / v0.64.0）。
+   *
+   * `mention` = 正在检索的那一格：`{ field: 'prompt' | 'insert', id（占位旁注 id）, kind, query, start, end }`；
+   * `mentionIndex` 是键盘高亮的下标；`mentionCaret` 在插入后把光标放到记号之后（渲染层按 seq 执行一次）。
+   * 菜单是**用户按键拉起**的，关掉（Esc / 选中 / 换元素 / 换页）后不再自己弹回来。
+   */
+  const [mention, setMention] = useState(null)
+  const [mentionIndex, setMentionIndex] = useState(0)
+  const [mentionCaret, setMentionCaret] = useState({ seq: 0, field: '', id: '', at: 0 })
+  const mentionSeqRef = useRef(0)
 
   /** 弹一条瞬时提示（浮层 toast，不占文档流；`tone: 'error'` 停留更久且可手关）。 */
   const notify = useCallback((tone, text) => {
@@ -116,6 +127,7 @@ function useUiPanel(input) {
         setTree(null)
         setPending(null)
         setDiff(null)
+        setMention(null)
       })
       .catch((error) => {
         if (!alive) return
@@ -221,9 +233,10 @@ function useUiPanel(input) {
       })
   }, [projectPath, pageId, notify])
 
-  /** 选中元素（data-vs-id）；空串 = 取消选中。 */
+  /** 选中元素（data-vs-id）；空串 = 取消选中。换元素时关掉检索菜单（旧候选已不属于这一格）。 */
   const selectElement = useCallback((vsId) => {
     setSelection(uiAsString(vsId))
+    setMention(null)
   }, [])
 
   /** iframe 解析出的元素树（含真实 DOM 引用，高亮 / 占位用它）。 */
@@ -287,6 +300,68 @@ function useUiPanel(input) {
     setAnnotations((previous) => ({ ...previous, items: uiSetPrompt(previous.items, id, text) }))
     setDirty(true)
   }, [])
+
+  /**
+   * 项目可引用的技能：`item` 读面增量返回（R-77；缺读面 / 读失败时为空数组）。
+   * 用 `useMemo` 钉住引用：否则空数组每次渲染都是新引用，带着候选列表一起抖动。
+   */
+  const pageSkills = useMemo(() => (item !== null && Array.isArray(item.skills) ? item.skills : []), [item])
+  /** 当前检索态的候选（技能 = 本项目技能；页面 = 同级其他页面，不含当前页）。 */
+  const mentionOptions = useMemo(() => uiMentionOptionsOf(mention, {
+    skills: pageSkills,
+    pages: list.pages,
+    currentPageId: pageId,
+  }), [list.pages, mention, pageId, pageSkills])
+
+  /**
+   * 输入时刷新检索态（渲染层把 textarea 的全文与光标位置给进来）。
+   * 只有「`/` 或 `@` 在行首 / 空白之后」才算检索（判据在 model/mention.js，视图不自己判断）。
+   */
+  const mentionInput = useCallback((field, id, text, caret) => {
+    const next = uiMentionOf(text, caret)
+    setMention(next === null ? null : { ...next, field: uiAsString(field), id: uiAsString(id) })
+    setMentionIndex(0)
+  }, [])
+
+  /** 关掉检索菜单（Esc / 换页 / 换元素）。 */
+  const mentionClose = useCallback(() => {
+    setMention(null)
+    setMentionIndex(0)
+  }, [])
+
+  /** 键盘上下移动高亮项（到头回绕；没有候选时不动）。 */
+  const mentionMove = useCallback((delta) => {
+    const size = mentionOptions.length
+    if (size === 0) return
+    const step = Number.isInteger(delta) ? delta : 0
+    setMentionIndex((previous) => ((previous + step) % size + size) % size)
+  }, [mentionOptions.length])
+
+  /**
+   * 选中候选：把「触发符 … 光标」替换成 `/技能id` / `@页面id` 写回对应提示词，并记住新光标位置。
+   * 提示词仍是普通文本（旁注契约不变）；技能 / 页面引用就是这两个记号本身。
+   * @param {number} [index] 候选下标（缺省 = 当前高亮项）
+   * @returns {boolean} 是否真的写回了
+   */
+  const applyMention = useCallback((index) => {
+    const state = mention
+    if (state === null) return false
+    const option = mentionOptions[Number.isInteger(index) ? index : mentionIndex]
+    if (option === undefined) return false
+    const items = Array.isArray(annotations.items) ? annotations.items : []
+    const current = state.field === 'insert'
+      ? uiAsString(items.find((entry) => entry?.id === state.id)?.prompt)
+      : uiAsString(items.find((entry) => entry?.kind === UI_KIND_PROMPT && entry?.target === selection)?.prompt)
+    const applied = uiMentionApplyOf(current, state, option)
+    if (applied === null) return false
+    if (state.field === 'insert') setItemPrompt(state.id, applied.text)
+    else setPrompt(applied.text)
+    setMention(null)
+    setMentionIndex(0)
+    mentionSeqRef.current += 1
+    setMentionCaret({ seq: mentionSeqRef.current, field: state.field, id: state.id, at: applied.caret })
+    return true
+  }, [annotations.items, mention, mentionIndex, mentionOptions, selection, setItemPrompt, setPrompt])
 
   const clearMessage = useCallback(() => setMessage(null), [])
 
@@ -456,6 +531,17 @@ function useUiPanel(input) {
     annotations,
     items: annotations.items,
     counts,
+    // R-77：`/` 技能 / `@` 页面检索（标注输入用）
+    skills: pageSkills,
+    skillsError: item !== null ? uiAsString(item.skillsError) : '',
+    mention,
+    mentionOptions,
+    mentionIndex,
+    mentionCaret,
+    mentionInput,
+    mentionMove,
+    mentionClose,
+    applyMention,
     dirty,
     saving,
     sending,
