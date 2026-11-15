@@ -2,7 +2,7 @@
 status: draft
 created: 2026-11-06
 approved:
-scope: src/index.js, src/host/kernel/session.js, src/host/kernel/config.js, src/host/capabilities/tasks, src/client/capabilities/tasks, scripts/, docs/
+scope: src/index.js, src/host/kernel/session.js, src/host/kernel/config.js, src/host/capabilities/tasks, src/client/capabilities/tasks, src/client/capabilities/projects, scripts/, docs/
 requires: R-32
 issue: 让 dsh-vibe-studio 接入宿主 Git worktree：派单时一个任务一个检出、同项目多会话并行、任务详情手动合并；2026-11-15 用户选定 B 段，本提案按 B 扩写，待批准后实施
 ---
@@ -21,6 +21,7 @@ issue: 让 dsh-vibe-studio 接入宿主 Git worktree：派单时一个任务一�
 | 冲突处理 | 停在「待复核 / 冲突」；**人工点击**「开复核会话」才创建会话，不自动开 |
 | 提交责任 | 任务会话完成前**自行提交**；插件不代提交，合并门拒绝脏工作树 |
 | 并发 | 全局 `maxRunningSessions` = **8**；同项目 `maxRunningPerProject` = **3** |
+| 工作树开关 | **默认关**；必须先启用 DSH 自带工作树（`ctx.worktrees` 可用），否则开关灰置 + host 拒绝启用 |
 | 需求归属 | 并入本提案（R-32）的 B 段，不新开 `R-77` |
 
 > 2026-11-06 用户曾明确「暂时还不做，先写提案」；本提案保留 A / C 段作为后续可选，但**本次只实施 B**。
@@ -123,6 +124,9 @@ mergedAt: string | null
 - 新增 `maxRunningPerProject`：**默认 3**（1..10）；`dispatcher.js` 用 `tracker` 按项目计数，
   不再用「同项目有任意一个就拒绝」。
 - 开关关闭时：`cwd = projectPath`、同项目仍按旧口径（建议保留原互斥），行为与现状逐字一致。
+- **前置检测（2026-11-15 用户要求）**：只有 `ctx.worktrees` 可用时开关才可开。配置卡片里工作树段显示
+  「DSH 工作树服务：未检测到」+「去插件页启用」；开关灰置。host 侧在保存 / 派单时再校验一次（防手改配置或
+  服务中途消失）；缺服务时已开任务退回普通派单并提示，不半启用。
 - 8 个并发会话的资源压力要写进配置说明；用户可下调。
 
 ### 4.4 提交责任：会话提交 vs 插件代提交
@@ -146,13 +150,16 @@ mergedAt: string | null
 2. 预检：只读冲突检测（`git merge-tree` 或 `git merge --no-commit` 后立即 `--abort`），
    把「会不会冲突」先告诉用户；不先写再回滚。
 3. 执行：**用户点击**后 `git merge --no-ff <branch>`；成功记 `mergeCommit` / `mergedAt`，
-   任务可转「已完成」，仍由人确认（D28 口径）。
+   任务可转「已完成」，仍由人确认（D28 口径）。默认目标是**源检出当前分支**（干净且是预期基线）；
+   「专用集成分支」是后续选项（见 §9），B 段不实现。
 4. 冲突：`git merge --abort`，任务留「待复核」+ `mergeStatus = conflict`，列出冲突文件；
    **不自动开复核会话**。
 5. 复核：任务详情的「开复核会话」按钮（仅冲突态可用）由用户点击后，才用
    `cwd = projectPath` 创建会话并投递「分支 / 目标 / 冲突文件 / 要求解决并提交」的简报；
    该会话在源检出里完成合并与提交，仍由人验收。
 6. 清理：B 段**不自动清理**工作树 / 分支；任务详情只显示路径 / 分支。合并后回收留到后续提案。
+   若后续加「手动回收」按钮，它是 `git worktree remove <path>` + `git branch -d <branch>`：只处理本插件
+   创建、已合并、干净、没有运行中会话的检出；不合并、不回滚，也不碰用户自己的工作树。
 
 ### 4.6 为什么不做自动合并（回答「怎么保证无冲突」）
 
@@ -193,6 +200,8 @@ mergedAt: string | null
 | 数据 | `src/host/capabilities/tasks/model/task.js`、`task-brief.js` | `worktree` / `mergeStatus` / `mergeCommit` / `mergedAt`；简报要求完成前提交 |
 | 合并 | 新 `src/host/capabilities/tasks/controller/merge.js` + `operations` + 路由 | 前置检查、只读预检、`git merge --no-ff`、冲突 `--abort`、合并 / 复核操作；复用 operation 层 |
 | client | `src/client/capabilities/tasks/view/task-detail.js` 等 | 分支 / 路径、合并按钮、冲突态、开复核会话按钮；样式走 D22 令牌 |
+| client 配置 | `src/client/capabilities/projects/view/settings-card.js`、`src/client/app.js`（或新增 `worktree-settings` 组件） | 插件配置卡新增「工作树」段：前置状态 / 灰置开关 / 并发上限；宿主服务不可用时不可开启 |
+| 设计稿 | `.vibe-studio/sketch/vibe-studio-worktree-task.html`、`--conflict.html`、`-settings.html` | 已出三份稿（正常 / 冲突 / 配置前置），等用户旁注；只读 HTML，插件不写 |
 | 探针 | `scripts/probe-host.mjs`、`scripts/probe-client.mjs` | 假 `worktrees` / `agents` / `subprocess`：建树失败不投递、开关关闭退回、全局 / 项目并发、脏工作树拒绝、冲突回滚、复核会话仅在点击后创建 |
 | 闸门 | `scripts/build-client.mjs`、`docs/modules/index.json` | 新 client 文件登记 SOURCES 与台账 |
 | 文档 | `README.md`、`docs/mainline.md`、`docs/decisions.md`、`docs/roadmap.md`、本文、调研底稿、`AGENTS.md` | INV-5 例外、D28、非目标、版本历史、验收说明 |
@@ -230,19 +239,21 @@ mergedAt: string | null
 - `pnpm check` 全绿（含 `check-docs` / 台账 / 两个探针）。
 - host 探针：假 `worktrees.create` 成功 / 抛错 / 超时；断言「失败不投递」「任务字段正确」
   「开关关闭时 cwd 仍为 projectPath」「全局 8 / 同项目 3」「脏工作树拒绝合并」「冲突 `--abort` 且任务不变」
-  「复核会话只在点击后创建」「缺服务降级」。
-- client 探针：任务详情分支 / 路径、合并按钮三态、冲突态、开复核会话按钮、空态 / 错误态；不引第三方 UI。
+  「复核会话只在点击后创建」「缺服务降级」「缺 `worktrees` 时开关不可启用、派单退回普通模式」。
+- client 探针：任务详情分支 / 路径、合并按钮三态、冲突态、开复核会话按钮、空态 / 错误态；
+  配置卡前置状态与灰置开关；不引第三方 UI。
 - 文档闸门：`check-docs` 通过；新 client 文件登记 SOURCES 与台账。
 
 **实机验收（临时 git 仓库，不碰本仓）**：
 
-1. 打开开关，派两个任务改不同文件，预期两个 `.agents/worktrees/dsh-*`，同项目 2 个会话并行；
-2. 两个任务完成并各自提交，依次点合并，预期成功、源检出出现两个 merge commit / 或 fast-forward；
-3. 两个任务改同一行，第二个合并预检报冲突，点合并后 `--abort`，任务留「待复核 / 冲突」，
+1. 打开配置卡：未启用 DSH 工作树时开关灰置、显示「去插件页启用」；启用 DSH 工作树后开关可用；
+2. 打开开关，派两个任务改不同文件，预期两个 `.agents/worktrees/dsh-*`，同项目 2 个会话并行；
+3. 两个任务完成并各自提交，依次点合并，预期成功、源检出出现两个 merge commit / 或 fast-forward；
+4. 两个任务改同一行，第二个合并预检报冲突，点合并后 `--abort`，任务留「待复核 / 冲突」，
    点「开复核会话」才创建会话；
-4. 工作树未提交 / 源检出脏 / 任务仍在跑 → 合并被拒绝且原因可读；
-5. 关掉开关再派，预期回到 `.`，同项目互斥与现状一致；
-6. 全局 8 / 同项目 3：第 4 个同项目任务留「就绪」，跨项目第 9 个也留「就绪」。
+5. 工作树未提交 / 源检出脏 / 任务仍在跑 → 合并被拒绝且原因可读；
+6. 关掉开关再派，预期回到 `.`，同项目互斥与现状一致；
+7. 全局 8 / 同项目 3：第 4 个同项目任务留「就绪」，跨项目第 9 个也留「就绪」。
 
 **验收标准**：上述每条可判定；缺服务 / 开关关闭时既有功能零变化；合并冲突不污染源检出。
 
@@ -250,9 +261,12 @@ mergedAt: string | null
 
 - [ ] 合并目标：源检出当前分支（默认）还是专用集成分支？若选后者，需要额外的集成分支命名 / 切换规则。
 - [ ] 清理：B 段默认不自动清理；是否在合并成功后提供「手动回收工作树 / 分支」按钮？
-- [ ] worktree 开关默认值：建议默认关（用户显式开启），是否接受？
 - [ ] 是否批准本提案（`approved`）并开始实施？批准前不改 `src/`。
+
+> 已拍板：默认关；必须先启用 DSH 工作树；冲突停在待复核；复核会话由人工点击创建；任务会话自行提交；
+> 全局 8 / 同项目 3；并入本提案。UI 设计稿见 `.vibe-studio/sketch/vibe-studio-worktree-*.html`。
 
 ## 10. 实施记录
 
-（未开工。置 `approved` 后在此登记实际改动、验证结果与偏差。）
+（未开工。2026-11-15 已出三份 UI 设计稿：任务正常态 / 冲突态 / 配置前置；待用户旁注与批准。
+置 `approved` 后在此登记实际改动、验证结果与偏差。）
