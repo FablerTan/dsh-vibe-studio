@@ -29,7 +29,7 @@ export const PROJECT_ERROR_STATUS = {
 }
 
 /**
- * @param {{ routeBase: string, config: any, templatesRoot: string, jobs: any, subprocess?: unknown, recentStore?: unknown, sessionControllerOf?: () => unknown, readTasks?: (query: object) => Promise<any> }} deps
+ * @param {{ routeBase: string, config: any, templatesRoot: string, jobs: any, subprocess?: unknown, recentStore?: unknown, sessionControllerOf?: () => unknown, workspaceRegistryOf?: () => unknown, readTasks?: (query: object) => Promise<any> }} deps
  *   readTasks：任务读面（R-28 项目工作台待办用），由组合根注入；缺省时待办为空（v0.27.0 / R-35）。
  */
 export function createProjectsCapability(deps) {

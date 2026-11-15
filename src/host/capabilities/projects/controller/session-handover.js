@@ -17,12 +17,13 @@ function asRecord(value) {
 }
 
 /**
- * @param {{ sessionControllerOf?: () => unknown, timeoutMs?: number }} [options]
+ * @param {{ sessionControllerOf?: () => unknown, workspaceRegistryOf?: () => unknown, timeoutMs?: number }} [options]
  */
 export function createSessionHandover(options = {}) {
   const settings = asRecord(options)
   const bridge = createSessionBridge({
     sessionControllerOf: settings.sessionControllerOf,
+    workspaceRegistryOf: settings.workspaceRegistryOf,
     timeoutMs: settings.timeoutMs,
   })
 

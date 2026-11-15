@@ -7,6 +7,12 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.63.1**（2026-11-15）：**修派单 / 交接会话落「未分组」：建会话时按项目目录加入宿主 Workspace**——用户「当前由待办派发的会话不会显示在对应的项目目录里面，而是显示在未分组里面」。
+  ①根因：宿主左栏的分组只认 `workspace.sessionIds`（`ctx.workspaceRegistry` 的记录），而 `sessionController.create({ cwd })` 只建会话、不加入任何 Workspace；派单 / 交接出来的会话要等宿主重启时按 header.cwd bootstrap 才补登记，所以一直停在「未分组」。工作树只改运行时工作目录（`working-directory/change`），header.cwd 仍是项目目录，不是本次根因。
+  ②修法（`src/host/kernel/session.js`，INV-1 单点，派单 / 复核会话 / 项目交接共用）：`createAndPrompt` 建会话前按 `cwd` 的 `fs.realpath` 在 Workspace 注册表里找同路径记录，找到就用 `create({ workspaceId })`（宿主建会话时即 attach、cwd = workspace.path）；没有记录时按同一目录 idempotent 建一个（与 DSH 自身 webhook 建会话的做法一致）。
+  ③降级：`workspaceRegistry` 是可选服务，取不到 / list 失败 / create 失败都退回原 `create({ cwd })`；派单与交接不因归属能力缺失而失败（INV-3），只是会话暂不分组。
+  ④装配：`src/index.js` 新增 `workspaceRegistryOf` 并注入 tasks / projects；两能力的会话桥构造透传（tasks/index.js、projects/index.js、projects/controller/{operations,session-handover}.js）。
+  ⑤探针：host 第 15 节新增断言——已有 Workspace 时请求只带 workspaceId 且会话 cwd 仍是项目目录、缺 Workspace 时按目录建记录、补位会话同样入组；另加「缺 Workspace 注册表 → 退回 create({ cwd })」降级用例。**host 改动，需要重载 / 重启该 profile 的 GUI**。
 - **v0.63.0**（2026-11-15）：**任务工作树并行编辑 + 手动合并（R-32 / 提案 0032 B 段）**——用户拍板「合并到源检出当前分支」「回收按钮要」「现在的 UI 可以」。
   ①配置：`worktreeMode` 默认关；必须同时检测到宿主 `ctx.worktrees` 与 `ctx.subprocess`，否则配置卡开关灰置、host 保存 / 派单拒绝。`maxRunningSessions` 默认 3 → 8，新增 `maxRunningPerProject` 默认 3。
   ②派单：建会话 → `resolveAgent` → `ctx.worktrees.create` → 投递简报；建树失败不投递、任务不变。任务新增 `worktree` / `mergeStatus` / `mergeCommit` / `mergedAt` / `mergeConflictFiles` / `worktreeRemovedAt`，简报要求任务会话完成前自行提交。

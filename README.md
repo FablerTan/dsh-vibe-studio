@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.63.0**（**任务工作树并行编辑 + 手动合并**：一个任务一个检出、同项目 3 / 全局 8、合并到源检出当前分支、冲突人工复核、合并后手动回收 · 版本历史见下）：
+> **当前版本 v0.63.1**（**任务工作树并行编辑 + 手动合并**：一个任务一个检出、同项目 3 / 全局 8、合并到源检出当前分支、冲突人工复核、合并后手动回收 · 版本历史见下）：
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
 > 主页卡片可**删除**页面（`<id>.html` + 同名旁注，`htmlDigest` 乐观并发校验 + 就地二次确认，INV-5 第二个收窄例外）。
@@ -14,6 +14,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > v0.61.2 补一处：已完成（`done`）的标注不再算悬空——用户标完成后删掉那个元素是常规操作，不该再让 AI「先问用户」。
 > v0.62.0 创建待办改走弹层（画布标注 `a-6`）；v0.62.1 待办行回到一行，面板窄于 900px 自动上下堆叠（按页面自身宽度，不按窗口）。
 > v0.63.0 任务派单可开「工作树模式」：每个任务独立分支 / 目录，任务详情手动合并、冲突停待复核；合并成功后可回收工作树 / 分支。
+> v0.63.1 修派单会话归属：建会话时按项目目录加入宿主 Workspace，派单 / 复核 / 交接出来的会话直接进左栏对应项目目录，不再落「未分组」。
 > **需要重启该 profile 的 GUI**（client 与产物变了）。
 
 ## 这个插件要做什么（规划）
@@ -413,6 +414,11 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.63.1**（2026-11-15）：**修派单 / 交接会话落「未分组」：建会话时按项目目录加入宿主 Workspace**——用户「当前由待办派发的会话不会显示在对应的项目目录里面，而是显示在未分组里面」。
+  ①根因：宿主左栏分组只认 `workspace.sessionIds`，而 `sessionController.create({ cwd })` 只建会话、不加入任何 Workspace；工作树只改运行时 cwd（`header.cwd` 不变），所以派单会话要等宿主重启按 header.cwd bootstrap 才归组。
+  ②修法（`src/host/kernel/session.js` 单点）：建会话前按 `cwd` 的 realpath 找同路径 Workspace，找到就 `create({ workspaceId })`（创建即入组、cwd 由宿主取 `workspace.path`）；没有记录时按同一目录 idempotent 建一个。`workspaceRegistry` 是可选服务，缺服务 / 任何一步失败都退回原 `create({ cwd })`，派单与交接不因归属失败（INV-3）。
+  ③装配：组合根新增 `workspaceRegistryOf` 注入 tasks / projects；派单、复核会话、项目交接共用同一份会话桥。
+  ④探针：host 15 节断言「已有 Workspace 只带 workspaceId / 缺时按目录建记录 / 会话 cwd 仍是项目目录」与「缺注册表退回 cwd」降级用例。**host 改动，需要重载 / 重启该 profile 的 GUI**。
 - **v0.63.0**（2026-11-15）：**任务工作树并行编辑 + 手动合并（`R-32` / [提案 0032](docs/changes/0032-forge-integration.md)，路径 B 已批准）**——用户「合并到源检出当前分支」「回收按钮要」「现在的 UI 可以」。
   ①配置：`worktreeMode` 默认关；开启前必须检测到宿主 `ctx.worktrees` 与 `ctx.subprocess`，否则配置卡开关灰置、host 保存 / 派单拒绝；`maxRunningSessions` 默认 8，新增 `maxRunningPerProject` 默认 3。
   ②派单：建会话 → `resolveAgent` → `ctx.worktrees.create` → 投递简报；建树失败不投递、任务不变。任务记 `worktree` 与 `mergeStatus` / `mergeCommit` / `mergedAt` / `mergeConflictFiles` / `worktreeRemovedAt`，简报要求任务会话完成前自行提交。
@@ -456,9 +462,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ①client 侧整条删除：`PanelSettingsButton`、`.vibe-settings-dock` / `.vibe-settings-btn` 样式、`PanelShell` / `StudioFrame` 的 `settings` / `onSettings` 透传——外壳只剩「撑满 + 定位」，不再挂滚动层之外的浮动按钮；入口改为项目详情动作区「设置」（与「功能图 · N」同排，`data-vibe-open-settings`），进设置弹层复用同一份 detail 不重复请求，✕ 与「返回项目详情」都回详情，「没选中项目」的全局空态分支随之删除。
   ②按你选路保留 host：`POST /projects/operations/mcp`、`item.mcp` 读面、`.vibe-studio/mcp.json` 写能力一行未动，插件事实 / 补齐差异 / MCP 分配照旧可用（删按钮 ≠ 删功能）。
   ③探针：2.5 节改为「外壳不挂浮动入口 + 产物里无 dock 样式 / 属性」，21 节全部改走「详情 → 设置」，新增「没打开项目时主页无设置入口」；台账口径词同步。**需要重启该 profile 的 GUI**。
-- **v0.58.1**（2026-11-15）：**修复 v0.58.0 的慢网首帧崩溃：点待办后整块工作台面板变空白**——用户反馈「点击任务整个工作台页面就会变成空白，只有刷新页面才能回来」。
-  ①根因（控制台实测）：`TypeError: Cannot read properties of undefined (reading 'join')` at `taskDraftOf` → `slot entry crashed in 'main'`。详情弹层的首帧拿不到完整任务，`openTask` 会把**待办投影给的四字段种子**（`id / revision / statusGroup / title`，**没有 `labels`**）原样塞进 `detail.task`；草稿初始化对它调用 `taskDraftOf`，里面是 `task.labels.join(', ')` → 抛异常。宿主 `SlotErrorBoundary` 捕获后只渲染 `<div data-slot-error="main">`，所以面板一片空白、刷新才恢复。
-  ②为什么探针没拦住：假 fetch 在同一 tick 就返回清单，`useTasks` 的 `tasks` 总是先于草稿初始化到位，永远走不到「只有种子」那一帧；实机网络几十到几百毫秒，必现。
-  ③修法（双保险）：`tasks/model/task.js` 的 `taskDraftOf` 改防御式取值（`asRecord` + `taskStringListOf(labels)` + `projectPath` 空值判断）；`task-detail-panel.js` 先把种子 `normalizeTask` 再交给 `openTask`（`detail.task` 永远是完整形状），并把草稿同步拆两步——种子先画标题，详情回来（`loading=false`）且用户没动过字段时换成完整任务的值（否则慢网下会看到空的标签 / 优先级）。
-  ④探针新增两条回归：`taskDraftOf({ id, title })` 不抛且 `labels=''`；「11.6」里加慢网首帧用例（清单 5ms / 详情 20ms 才回，逐帧 render + runEffects 断言不抛、种子先把详情画出来、详情回来再换值）。
-  ⑤另：用真 React 18 + jsdom、以及 Chromium 真渲染 + 真实样式复现并验证了修复（弹层 640 宽、字段齐全、无异常）。**需要重启该 profile 的 GUI**（client 与产物变了）。

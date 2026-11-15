@@ -59,6 +59,7 @@ function optionalString(value) {
  *   subprocess?: unknown,
  *   recentStore?: { add: Function, list: Function, remove: Function },
  *   sessionControllerOf?: () => unknown,
+ *   workspaceRegistryOf?: () => unknown,
  *   loaderOf?: () => unknown,
  * }} options
  */
@@ -70,7 +71,10 @@ export function createOperations(options) {
   const git = createGitRunner({ subprocess: options.subprocess })
   const recentStore = options.recentStore
   // 会话交接（R-11）：会话服务懒取（宿主可能晚于路由注册就绪），缺服务时任务照常收尾。
-  const handover = createSessionHandover({ sessionControllerOf: options.sessionControllerOf })
+  const handover = createSessionHandover({
+    sessionControllerOf: options.sessionControllerOf,
+    workspaceRegistryOf: options.workspaceRegistryOf,
+  })
   // 项目工作台（R-28 / R-35）：任务读面由组合根注入（projects 不 import tasks 目录）；缺省时待办为空。
   const readTasks = typeof options.readTasks === 'function' ? options.readTasks : null
   // 宿主配置加载器（可选服务）：读全局 MCP 行用（R-34）；拿不到时读面给空清单 + 错误，不影响其它字段。
@@ -189,7 +193,10 @@ export function createOperations(options) {
         todosError = '任务库读取失败：待办为空。'
       }
     }
-    const sessionBridge = createSessionBridge({ sessionControllerOf: options.sessionControllerOf })
+    const sessionBridge = createSessionBridge({
+      sessionControllerOf: options.sessionControllerOf,
+      workspaceRegistryOf: options.workspaceRegistryOf,
+    })
     let sessions = []
     let sessionsError = ''
     if (!sessionBridge.available()) {
