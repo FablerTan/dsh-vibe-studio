@@ -6,7 +6,7 @@
   <style>
     :root {
       --app-bg: #101113; --rail-bg: #17181a; --panel: #1f2022; --panel-2: #26272a;
-      --line: #ffffff1f; --fg: #f1f2f4; --muted: #9aa1ad; --dim: #6f7683;
+      --line: #ffffff1f; --frame: #ffffff57; --fg: #f1f2f4; --muted: #9aa1ad; --dim: #6f7683;
       --accent: #4c8dff; --ok: #49c47a; --warn: #d9a441;
     }
     * { box-sizing: border-box; }
@@ -21,13 +21,15 @@
     .caption code { color: var(--dim); font-family: ui-monospace, monospace; }
 
     /* 宽态右栏（>=560px）：上一行预览通栏 + 下两列 */
+    /* 每块（头部 / 预览 / 元素树 / 检查器）各自带外框线，块间留 8px 缝隙露出底色，一眼看出分了四块 */
     .rail {
-      display: grid; grid-template-rows: auto minmax(0, 55%) minmax(0, 1fr);
+      display: grid; grid-template-rows: auto minmax(0, 48%) minmax(0, 1fr) auto;
+      gap: 8px; padding: 8px;
       height: 640px; border: 1px solid var(--line); border-radius: 12px;
-      background: var(--rail-bg); overflow: hidden;
+      background: var(--app-bg); overflow: hidden;
     }
 
-    .head { display: flex; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); }
+    .head { display: flex; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--frame); border-radius: 9px; background: var(--rail-bg); }
     .select { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); }
     .select-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .caret { color: var(--muted); }
@@ -36,7 +38,7 @@
     .count { padding: 0 6px; border-radius: 999px; background: #ffffff26; font-size: 10px; }
 
     /* 预览：通栏一行 */
-    .preview { position: relative; min-height: 0; padding: 10px; background: #131416; border-bottom: 1px solid var(--line); }
+    .preview { position: relative; min-height: 0; padding: 10px; background: #131416; border: 1px solid var(--frame); border-radius: 9px; }
     .doc { height: 100%; display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
     .doc-side { display: flex; flex-direction: column; gap: 6px; padding-right: 10px; border-right: 1px solid var(--line); }
     .doc-brand { color: var(--fg); font-size: 11px; font-weight: 500; }
@@ -54,9 +56,9 @@
     .sel-tag { position: absolute; right: 18px; bottom: 18px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 10px; }
 
     /* 下方两列：左树固定，右检查器 / 标注 / 组件 分段 */
-    .below { display: grid; grid-template-columns: 40% 1fr; min-height: 0; }
-    .col-left { min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
-    .col-right { min-height: 0; display: flex; flex-direction: column; }
+    .below { display: grid; grid-template-columns: 40% 1fr; gap: 8px; min-height: 0; }
+    .col-left { min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--frame); border-radius: 9px; background: var(--panel); overflow: hidden; }
+    .col-right { min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--frame); border-radius: 9px; background: var(--panel); overflow: hidden; }
     .col-head { padding: 6px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; }
     .tree { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px 8px 10px; }
     .node { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; color: var(--muted); }
@@ -72,17 +74,17 @@
     .seg { flex: 1 1 0; padding: 5px 0; text-align: center; border-radius: 7px; color: var(--muted); }
     .seg[aria-selected="true"] { background: var(--panel-2); color: var(--fg); }
     .seg .badge { margin-left: 4px; padding: 0 5px; border-radius: 999px; background: #d9a44126; color: var(--warn); font-size: 10px; }
-    .inspector { flex: 1 1 auto; min-height: 0; padding: 10px; background: var(--panel); }
+    .inspector { flex: 1 1 auto; min-height: 0; padding: 10px; }
     .sel-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
     .sel-name { color: var(--fg); font-family: ui-monospace, monospace; font-size: 12px; }
     .sel-kind { padding: 0 6px; border-radius: 999px; background: #ffffff14; color: var(--muted); font-size: 10px; }
-    .prompt { width: 100%; min-height: 88px; padding: 7px 9px; resize: none; border: 1px solid var(--line); border-radius: 8px; background: var(--rail-bg); color: var(--fg); font: inherit; }
+    .prompt { width: 100%; min-height: 88px; padding: 7px 9px; resize: none; border: 1px solid var(--line); border-radius: 8px; background: var(--app-bg); color: var(--fg); font: inherit; }
     .prompt::placeholder { color: var(--dim); }
     .acts { display: flex; gap: 6px; margin-top: 8px; }
     .btn { padding: 5px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--fg); font: inherit; }
     .btn.primary { border-color: transparent; background: var(--accent); color: #fff; }
     .btn.ghost { margin-left: auto; background: transparent; color: var(--muted); }
-    .foot { padding: 6px 8px; border-top: 1px solid var(--line); color: var(--dim); font-size: 10px; }
+    .foot { padding: 0 2px; color: var(--dim); font-size: 10px; }
   </style>
 </head>
 <body>
@@ -90,7 +92,7 @@
 
     <p class="caption" data-vs-id="caption">
       <span data-vs-id="caption-title"><strong>右栏 UI/UX 画布</strong> · 宽态（&ge; 560px）</span>
-      <code data-vs-id="caption-note" data-vs-nav="rightbar-ui">上：预览通栏 ~55% 高 · 下：元素树 | 检查器（分段）</code>
+      <code data-vs-id="caption-note" data-vs-nav="rightbar-ui">上：预览通栏 ~48% 高 · 下：元素树 | 检查器（分段）</code>
     </p>
 
     <section class="rail" data-vs-id="rail" data-vs-hint="宽态：上一行预览 + 下方两列">
