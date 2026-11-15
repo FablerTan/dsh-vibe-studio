@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.60.0（以 `package.json` 为准）· 最后更新 2026-11-15 · 已完成的老需求在
+> 当前版本 0.60.1（以 `package.json` 为准）· 最后更新 2026-11-15 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -37,7 +37,7 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
-| R-76 | UI/UX 项目主页：项目只跟会话 cwd、全部页面升为落点、主页删除页面 | ✅ v0.60.0 · [0072](changes/0072-ui-ux-project-home.md) |
+| R-76 | UI/UX 项目主页：项目只跟会话 cwd、全部页面升为落点、主页删除页面 | ✅ v0.60.0（v0.60.1 修主页卡片压扁）· [0072](changes/0072-ui-ux-project-home.md) |
 | R-75 | 面板左下角「设置」浮动按钮退役，入口搬进项目详情动作区 | ✅ v0.59.0 · [0071](changes/0071-settings-entry-into-project-detail.md) |
 | R-74 | 点主页待办 → 弹层里的单条任务详情（复用看板右侧抽屉） | ✅ v0.58.0（v0.58.1 修慢网首帧崩溃）· [0070](changes/0070-home-todo-detail-overlay.md) |
 | R-73 | 画布聚焦：选中父元素后预览只渲染它（镜头裁切 + 自适应缩放） | ✅ v0.57.1 · [0069](changes/0069-canvas-focus-mode.md) |

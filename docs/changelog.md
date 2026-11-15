@@ -7,6 +7,11 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.60.1**（2026-11-15）：**修复 v0.60.0 主页列表：页面数超过一屏后卡片被等比压扁、名称下半截被裁**——用户「在页面数量超过12个的时候，主页列表的名称下半部分会被切掉一截」。
+  ①根因（无头 Chromium 按真样式复现，量到数字）：`.vibe-ui-card` 是 `.vibe-ui-home-list`（`display: flex; flex-direction: column; overflow: hidden auto`）里的 flex 项，默认 `flex: 0 1 auto` 允许收缩；卡片自身又有 `overflow: hidden`，按 flex 规范「非 visible 溢出时自动最小尺寸为 0」——内容一超一屏，浏览器**不滚列表**，改把每张卡按比例压扁：8 张时卡片 49.75px、`list.scrollHeight == list.clientHeight`（列表根本没有滚动量）；12 张 31.17px、16 张 21.88px、20 张 16.31px，卡片内标题高度全部算成 0（`main.scrollHeight > main.clientHeight`，判为 clipped）。所以现象是「名称被切一截」而不是「能滚但名称断了」。
+  ②修法（一行属性 + 注释）：`.vibe-ui-card` 加 `flex: 0 0 auto`，卡片钉住自然高度，溢出交给列表自己的 `overflow-y: auto`；修后同样 20 张：卡片 77px、标题 19px、`list.scrollHeight` 1654px vs `clientHeight` 440px（真正滚动）。DOM 结构 / 数据面 / 路由 / 组件零改动，`.vibe-ui-card` 只被主页卡片使用，不影响别的列表（顺手核过 tasks 看板卡与 projects 清单：前者没有 `overflow: hidden`，后者不是 flex 项，同类压扁不成立）。
+  ③探针：client 27.9 新增三条样式表断言（主页列表是 flex 列容器 / 列表自己滚动 / `.vibe-ui-card` 不收缩），并把该节标签补上「卡片不收缩」；断言对修前样式会红、对修后样式绿（已实测两版 CSS）。
+  ④另：用无头 Chromium 按 404px 右栏 + 真样式渲染 20 张卡做了修前 / 修后对照（修前只剩每张卡的 meta 行、标题与文件名全被裁），图为一次性验证产物，未入库。**需要重启该 profile 的 GUI**（client 与产物变了）。
 - **v0.60.0**（2026-11-15）：**UI/UX 项目主页：项目只跟会话 cwd、全部页面升为落点、主页删除页面（`R-76` / [提案 0072](changes/0072-ui-ux-project-home.md)，路径 A）**——用户「仓库选择取消，直接根据当前会话的地址显示对应的项目仓库的内容就行；然后把全部页面改造成 UI/UX 页面的主页面，在该页面显示当前项目的所有前端设计页面；在主页面添加删除功能」。
   ①落点：`sketches` View 新增 `view/ui-home.js`（项目头：项目名 + `N 个页面 · M 条待处理` + 刷新 / 新建页面；全部页面卡片：标题 / 文件名 / 待处理数 / 时间 / 结构问题徽标 / 删除条），`view/ui-canvas.js` 拆掉清单态与旧 `UiCanvasHead`，页态顶栏改 `UiPageHead`（`← 主页` + 标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存）；`data-vibe-ui-view` 由 `list | page` 改成 `home | page`。
   ②项目解析收窄：`useUiCanvasProject` → `useUiCanvasCwd`（只读会话 `cwd` + 路径尾段当项目名），`GET /projects` 读面 / `managed` 未纳管拦截 / `manualProject` 手选 / `useUiCanvasPageMemory` 上次页记忆 / 座位 `fetchProjects` 注入全部退役（`registerUiCanvas(ctx)` 只接 `sidebarRight` / `sidebarRightTabs` / `sessions`）。

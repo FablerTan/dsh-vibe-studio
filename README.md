@@ -4,11 +4,12 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.60.0**（**UI/UX tab 的落点改成「项目主页」：项目只跟会话 cwd、全部前端页面一屏、主页可删页面**，`R-76` / [提案 0072](docs/changes/0072-ui-ux-project-home.md)）：
-> 顶栏的项目 / 页面两个下拉退役——项目只由当前会话的工作目录决定（`/projects` 读面、未纳管拦截、手选项目与「上次打开页」记忆一并退役），
-> 打开 tab 就是项目主页：项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片，点卡片进页态、页态「← 主页」回来。
-> 主页卡片可**删除**页面（`<id>.html` + 同名旁注，带 `htmlDigest` 乐观并发校验 + 就地二次确认）；这是 INV-5 的第二个收窄例外，
-> 「HTML 真源永不写」只在 `deletePage` 上开一个口子。**需要重启该 profile 的 GUI**（client 与产物变了）。
+> **当前版本 v0.60.1**（**修主页列表的压扁：页面超过一屏时卡片被等比压扁、名称下半截被裁**，`R-76` 回归 · 版本历史见下）：
+> v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
+> 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
+> 主页卡片可**删除**页面（`<id>.html` + 同名旁注，`htmlDigest` 乐观并发校验 + 就地二次确认，INV-5 第二个收窄例外）。
+> v0.60.1 只动一处样式：卡片是滚动容器里的 flex 项、自身又 `overflow: hidden`，自动最小高度退化成 0 之后就压扁了。
+> **需要重启该 profile 的 GUI**（client 与产物变了）。
 
 ## 这个插件要做什么（规划）
 
@@ -406,6 +407,10 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.60.1**（2026-11-15）：**修复主页列表「页面多起来后卡片被压扁、名称下半截被裁」**——用户「在页面数量超过12个的时候，主页列表的名称下半部分会被切掉一截」。
+  ①根因（无头 Chromium 按真样式复现）：`.vibe-ui-card` 是 `.vibe-ui-home-list`（`flex` 列 + `overflow: hidden auto`）里的 flex 项，默认 `flex: 0 1 auto` 可收缩；卡片自身又有 `overflow: hidden`，flex 自动最小高度因此退化成 0 —— 内容一超一屏，浏览器**不滚列表**，改把每张卡等比压扁（20 张时 49.75px → 21.88px，标题高度 0、判为 clipped；8 张时 `scrollHeight == clientHeight`，列表压根不滚）。
+  ②修法只有一行属性：`.vibe-ui-card` 加 `flex: 0 0 auto`，卡片钉住自然高度、溢出交给列表自己的 `overflow-y: auto` 滚动；DOM 结构 / 数据面 / 路由零改动。
+  ③探针：client 27.9 加三条样式表断言（主页列表是 flex 列容器 / 列表自己滚动 / `.vibe-ui-card` 不收缩），对修前样式会红、修后绿（已实测）。**需要重启该 profile 的 GUI**（client 与产物变了）。
 - **v0.60.0**（2026-11-15）：**UI/UX 项目主页：项目只跟会话 cwd、全部页面升为落点、主页删除页面（`R-76` / [提案 0072](docs/changes/0072-ui-ux-project-home.md)，路径 A）**——用户「仓库选择取消，直接根据当前会话的地址显示对应的项目仓库的内容……把全部页面改造成 UI/UX 页面的主页面……在主页面添加删除功能」。
   ①落点：右栏 tab 打开即**项目主页**（新增 `sketches/view/ui-home.js`：项目名 + `N 个页面 · M 条待处理` + 刷新 / 新建页面 + 全部页面卡片）；点卡片进页态，页态顶栏改 `UiPageHead`（`← 主页` + 页面标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存）——**项目 / 页面两个下拉退役**。
   ②项目解析收窄：`useUiCanvasProject` → `useUiCanvasCwd`（只读会话 `cwd`），`GET /projects` 读面、`managed` 未纳管拦截、`manualProject` 手选、`useUiCanvasPageMemory` 上次页记忆、座位上的 `fetchProjects` 注入一起退役（与 projects 能力彻底解耦）。
@@ -456,8 +461,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ③投递：座位装配注入 `uiCanvasSendToSession`，走宿主 client 的 `sessions.scope(id).get('conversation').send(text)`（与 composer 同一条路、queue）；缺服务 / 缺会话收敛成 rejected promise → toast，不抛穿画布。
   ④清理：删除无人调用的 `uiAnnotationsTextOf`（旧「复制清单」文本）；host 路由 / 数据面 / 旁注格式零变化。
   ⑤探针：消息内容 / 按钮状态与接线 / 座位投递与两级降级 / 「草稿 → 保存 → 投递」完整链路。**需要重启该 profile 的 GUI**。
-- **v0.55.0**（2026-11-14）：**任务管理以弹层回归：原五列看板复活（`R-71` / [提案 0067](docs/changes/0067-task-board-dialog.md)，路径 A）**——用户「原本的任务管理以弹层的形式加回来」：v0.54.0 把看板并进主页后，拖拽换列 / 列筛选 / 详情抽屉 / 派单条都失去了入口。
-  ①client：从 `7046689^` 原样取回被删的 8 个视图文件（看板 / 卡片 / 列 / 列内新建 / 筛选 / 详情抽屉 / `use-tasks` / 看板样式块，约 1410 行），`TaskBoardPanel` 挂进 `OverlayDialog` 新增的 `--board` 尺寸档（`min(1280px, 100vw-48px) × min(86vh, 100%)`）；列宽 176 → 216px，抽屉绝对定位基准改弹层卡片；不注册页面、不占左栏座位。
-  ②入口与轮询：工作台待办块头加「任务管理」按钮（`data-vibe-wb-open-tasks`，经 `projects/pages.js` 显式传给面板），主页待办块与快动作不变；看板弹层打开时主页 5s 轮询暂停，避免同一任务库双拉（`isHidden` 走 ref 读最新值）。
-  ③探针：client 新增「任务管理弹层」一节（入口 → `kind=tasks` + `size=board` → 5 列 → 遮罩关闭；看板直挂：派单条暂停 / 筛选与「显示已取消」/ 整卡拖拽 move / 列内新建 create / 抽屉与活动时间线 / 交给 DSH / 409 自动重拉；Model 纯函数与样式块回归），退役的看板用例按新容器口径补回。
-  ④文档 / 台账：提案 0067、roadmap `R-71`、新增 **D54**（修订 D53「看板下线」句）、`structure.md` §2、台账 8 条单元。数据面 / 路由 / `revision` 并发口径零变化。**需要重启该 profile 的 GUI**。

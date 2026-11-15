@@ -5076,7 +5076,15 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-list-loading'] !== undefined), '清单加载中给提示')
     nodes = paint(homeUiOf({ list: { status: 'error', pages: [], error: { code: 'INVALID_INPUT', message: '读失败' } } }))
     assert.ok(nodes.some((node) => node.props?.['data-vibe-error'] !== undefined), '读失败给 ErrorBox（不整页崩）')
-    ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 时间与计数 / 无下拉 / 空态加载错误态')
+
+    // v0.60.1：卡片是 `.vibe-ui-home-list`（flex 列滚动容器）里的 flex 项，必须显式不收缩。
+    // 卡片自身 `overflow: hidden` 会让 flex 自动最小高度退化成 0 —— 页面数超过一屏时不是列表滚动，
+    // 而是每张卡被等比压扁、标题被裁掉下半截。这类「属性在、语义错」的坑只能靠样式表断言守住。
+    const homeStyles = viewInternals.SKETCHES_STYLES
+    assert.ok(/\.vibe-ui-home-list\s*\{[^}]*flex-direction:\s*column/.test(homeStyles), '主页列表是 flex 列容器')
+    assert.ok(/\.vibe-ui-home-list\s*\{[^}]*overflow:\s*hidden auto/.test(homeStyles), '主页列表自己滚动（不用压扁卡片来腾地方）')
+    assert.ok(/\.vibe-ui-card\s*\{[^}]*flex:\s*0 0 auto/.test(homeStyles), '卡片不收缩：页面再多也保持自然高度、标题不被裁')
+    ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 时间与计数 / 无下拉 / 卡片不收缩 / 空态加载错误态')
   }
 
   // 27.9.1 发送给会话按钮（R-72 / 提案 0068）：页态才有，文案随 dirty / 数量变，禁用态可判定。
