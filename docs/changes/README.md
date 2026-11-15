@@ -20,9 +20,8 @@
 
 ## 当前档位
 
-- 当前版本 **v0.58.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- 当前版本 **v0.60.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
 - **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你确认 §9 与批准；批 1 三份页面稿已落盘）、
-  [0072](0072-ui-ux-project-home.md)（`approved`，实施中；路径 A / 物理删除 / 零下拉已拍板）、
   [0032](0032-forge-integration.md)（`draft`，等用户选路）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
@@ -105,7 +104,7 @@
 | [0069](0069-canvas-focus-mode.md) | 画布聚焦：选中父元素后预览只渲染它（`R-73`） | **done**（v0.57.1，路径 A + 标注收口） |
 | [0070](0070-home-todo-detail-overlay.md) | 点主页待办 → 任务详情弹层（复用看板右侧抽屉，主页编辑器退役）（`R-74`） | **done**（v0.58.0，路径 A） |
 | [0071](0071-settings-entry-into-project-detail.md) | 面板左下角「设置」浮动按钮退役，入口搬进项目详情动作区（`R-75`） | **done**（v0.59.0，路径 A） |
-| [0072](0072-ui-ux-project-home.md) | UI/UX 项目主页：项目只跟会话 cwd、全部页面升为落点、主页删除页面（`R-76`） | **approved**（路径 A，实施中） |
+| [0072](0072-ui-ux-project-home.md) | UI/UX 项目主页：项目只跟会话 cwd、全部页面升为落点、主页删除页面（`R-76`） | **done**（v0.60.0，路径 A） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

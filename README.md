@@ -4,10 +4,11 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.59.0**（**工作台面板左下角的「设置」浮动按钮退役，入口搬进项目详情动作区**，`R-75` / [提案 0071](docs/changes/0071-settings-entry-into-project-detail.md)）：
-> 画布标注 `a-5` 要去掉的那颗按钮连同壳层样式一起删除，`PanelShell` 只剩「撑满 + 定位」，外壳不再挂任何滚动层之外的浮动按钮；
-> 设置弹层（插件事实 / 只读补齐差异 / 本项目 MCP 分配）原样保留，只改由项目详情动作区「设置」进入——按你的选路，host 侧
-> `POST /projects/operations/mcp`、`item.mcp` 读面与 `.vibe-studio/mcp.json` 写能力一行未动。**需要重启该 profile 的 GUI**。
+> **当前版本 v0.60.0**（**UI/UX tab 的落点改成「项目主页」：项目只跟会话 cwd、全部前端页面一屏、主页可删页面**，`R-76` / [提案 0072](docs/changes/0072-ui-ux-project-home.md)）：
+> 顶栏的项目 / 页面两个下拉退役——项目只由当前会话的工作目录决定（`/projects` 读面、未纳管拦截、手选项目与「上次打开页」记忆一并退役），
+> 打开 tab 就是项目主页：项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片，点卡片进页态、页态「← 主页」回来。
+> 主页卡片可**删除**页面（`<id>.html` + 同名旁注，带 `htmlDigest` 乐观并发校验 + 就地二次确认）；这是 INV-5 的第二个收窄例外，
+> 「HTML 真源永不写」只在 `deletePage` 上开一个口子。**需要重启该 profile 的 GUI**（client 与产物变了）。
 
 ## 这个插件要做什么（规划）
 
@@ -405,6 +406,11 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.60.0**（2026-11-15）：**UI/UX 项目主页：项目只跟会话 cwd、全部页面升为落点、主页删除页面（`R-76` / [提案 0072](docs/changes/0072-ui-ux-project-home.md)，路径 A）**——用户「仓库选择取消，直接根据当前会话的地址显示对应的项目仓库的内容……把全部页面改造成 UI/UX 页面的主页面……在主页面添加删除功能」。
+  ①落点：右栏 tab 打开即**项目主页**（新增 `sketches/view/ui-home.js`：项目名 + `N 个页面 · M 条待处理` + 刷新 / 新建页面 + 全部页面卡片）；点卡片进页态，页态顶栏改 `UiPageHead`（`← 主页` + 页面标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存）——**项目 / 页面两个下拉退役**。
+  ②项目解析收窄：`useUiCanvasProject` → `useUiCanvasCwd`（只读会话 `cwd`），`GET /projects` 读面、`managed` 未纳管拦截、`manualProject` 手选、`useUiCanvasPageMemory` 上次页记忆、座位上的 `fetchProjects` 注入一起退役（与 projects 能力彻底解耦）。
+  ③删除（INV-5 第二个收窄例外，D58）：host 新增 `POST /sketches/operations/pages/delete`（`descriptor.version` 2→3），`model.deletePage` 只删 `.vibe-studio/sketch/<id>.html` + 同名旁注，带清单里的 `htmlDigest`（磁盘变了 409 `SKETCH_STALE`），不递归、不跟随符号链接；client 是**两步**——第一次点「删除」把卡片就地展开成确认条（`askDelete` / `confirmingId`，不发请求），第二次才 `deletePage`，成功后重读清单。确认态住在 ViewModel，主页 View 零 hooks。
+  ④探针：client 27.9 重写为主页（项目头 / 卡片进页 / 两步删除 / 空态加载错误态 / 无下拉 / 无保存按钮），27.10 加「← 主页返回 + 删除走 POST 并刷新清单」，并断言不再读 `/projects`、未纳管不再拦截；host 第 1 / 19 节路由数 24→25、新增删除用例（409 / 400 / 404 / 旁注一并删 / 不动同目录其它文件 / 符号链接拒绝）。`lib/client.js` 重新拼装，台账与结构文档同步。**需要重启该 profile 的 GUI**。
 - **v0.59.0**（2026-11-15）：**工作台面板左下角「设置」浮动按钮退役，入口搬进项目详情动作区（`R-75` / [提案 0071](docs/changes/0071-settings-entry-into-project-detail.md)，路径 A）**——画布标注 `a-5`「去掉这个按钮」。
   ①client 侧整条删除：`PanelSettingsButton`、`.vibe-settings-dock` / `.vibe-settings-btn` 样式、`PanelShell` / `StudioFrame` 的 `settings` / `onSettings` 透传——外壳只剩「撑满 + 定位」，不再挂滚动层之外的浮动按钮；入口改为项目详情动作区「设置」（与「功能图 · N」同排，`data-vibe-open-settings`），进设置弹层复用同一份 detail 不重复请求，✕ 与「返回项目详情」都回详情，「没选中项目」的全局空态分支随之删除。
   ②按你选路保留 host：`POST /projects/operations/mcp`、`item.mcp` 读面、`.vibe-studio/mcp.json` 写能力一行未动，插件事实 / 补齐差异 / MCP 分配照旧可用（删按钮 ≠ 删功能）。
@@ -455,8 +461,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ②入口与轮询：工作台待办块头加「任务管理」按钮（`data-vibe-wb-open-tasks`，经 `projects/pages.js` 显式传给面板），主页待办块与快动作不变；看板弹层打开时主页 5s 轮询暂停，避免同一任务库双拉（`isHidden` 走 ref 读最新值）。
   ③探针：client 新增「任务管理弹层」一节（入口 → `kind=tasks` + `size=board` → 5 列 → 遮罩关闭；看板直挂：派单条暂停 / 筛选与「显示已取消」/ 整卡拖拽 move / 列内新建 create / 抽屉与活动时间线 / 交给 DSH / 409 自动重拉；Model 纯函数与样式块回归），退役的看板用例按新容器口径补回。
   ④文档 / 台账：提案 0067、roadmap `R-71`、新增 **D54**（修订 D53「看板下线」句）、`structure.md` §2、台账 8 条单元。数据面 / 路由 / `revision` 并发口径零变化。**需要重启该 profile 的 GUI**。
-- **v0.54.0**（2026-11-14）：**工作台合成单页：跨项目待办 + 正在运行的会话（`R-70` / [提案 0066](docs/changes/0066-workbench-aggregate-home.md)，路径 A）**——用户标注「工作台不再区分项目……原本的子页面去掉，全部显示在这个主页」，随后拍板「主页取代任务面板 / 会话行只显示目录名 + 相对时间 / 设置与功能图弹层本轮不做新稿」。
-  ①host：新增 `GET /projects/workbench` 读面（项目清单 + 跨项目待办聚合 + 运行中会话），口径只在 `projects/model/workbench.js`（cwd 等于项目根或以「根 + 分隔符」开头才算归属，只收 running，按最近活动倒序；待办每组上限 30、会话 50，超出给 `hidden` 计数）；`kernel/session.js` 的 `listSessions()` 补 `updatedAt`；缺会话服务 / 任务读面时给空清单 + 可读说明（不 crash）。
-  ②client：`WorkbenchPanel` 两栏（右待办 / 左运行中 + 全部项目），待办分组 + 进行中 / 已完成折叠 + 行内动作（转就绪 / 查看 / 派单）+ 就地新建 + 任务弹层；会话行整行可点跳会话（`openSession`）；页面表收缩为只注册 `home`，创建 / 纳管 / 项目详情 / 功能图 / 设置改由组合根的弹层状态承载（点遮罩或 Esc 关闭）；移除任务面板座位与看板视图 / hook。
-  ③探针：host 新增「工作台主页读面」一节（清单 + 待办聚合 + 会话归属 / 排序 / 降级）；client 新增主页渲染与弹层流程断言，退役看板相关用例。
-  ④文档 / 台账同步（提案 0066、roadmap `R-70`、`docs/modules` 重划单元）。**需要重启该 profile 的 GUI**（host 与 client 都变了）。

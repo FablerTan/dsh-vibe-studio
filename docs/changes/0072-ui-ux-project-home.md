@@ -1,5 +1,5 @@
 ---
-status: approved           # draft | approved | done | rejected
+status: done               # draft | approved | done | rejected
 created: 2026-11-15
 approved: 2026-11-15       # 用户「按提案 72 开工」：路径 A / 物理删除 / 零下拉
 scope: src/client/capabilities/sketches, src/host/capabilities/sketches, src/client/app.js, scripts/probe-*.mjs, docs
@@ -195,4 +195,31 @@ INV-5 例外文本（批准后写进 mainline）：
 
 ## 12. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**实际改动（与 §7 清单一致，无范围外改动）**
+
+- host：`model/sketch.js` 增 `deletePage(projectRoot, id, htmlDigest)`；`controller/operations.js` / `handlers.js` 各加一条；
+  `index.js` 注册 `POST /operations/pages/delete`，`descriptor.version` 2 → 3。
+- client：新增 `view/ui-home.js`（项目头 + 卡片 + 两步确认，**零 hooks**）；`view/ui-canvas.js` 删 `UiCanvasList` / `UiCanvasPageCard`
+  与旧 head，页态顶栏改 `UiPageHead`（`← 主页`），`data-vibe-ui-view` = `home | page`；`viewmodel/use-ui-canvas.js`
+  改为 `useUiCanvasCwd`（只读 cwd，删 projects 拉取 / manual / managed / 上次页记忆）；`viewmodel/use-ui-panel.js`
+  加 `confirmingId` / `askDelete` / `cancelDelete` / `deletePage`；`model/ui-api.js` 加 `deleteUiPage`；`constants.js`
+  加 `UI_API_SUFFIX.deletePage` 与主页 / 删除文案（退役 `emptyUnmanaged`）；`view/theme.js` 换主页样式块；
+  `seats.js` / `app.js` 不再注入 `fetchProjects`。
+- 探针：client 27.9 / 27.9.1 / 27.10 / 27.11 / 27.12 / toast 节随新结构改写；host 第 1 节路由 24 → 25、第 19 节新增删除用例。
+- 文档：`mainline.md` INV-5 例外（R-76）、`decisions.md` D58、`structure.md`、`sketches.md`、`README.md` 横幅 + 版本历史、
+  `docs/changelog.md`、`docs/modules/index.json` + 本仓 `.vibe-studio/modules.json`、roadmap / 存档 / 本索引。
+
+**验证**
+
+- `node scripts/probe-client.mjs` → 通过（含主页两步删除、← 主页返回、删除走 POST 并刷新清单、未纳管不再拦截）；
+- `node scripts/probe-host.mjs` → 通过（含 409 / 400 / 404、旁注一并删、不动同目录其它文件、符号链接与链接目录拒绝）；
+- `node scripts/build-client.mjs` + `node --check lib/client.js`、`pnpm check` 全绿；
+- 实机：**待用户重启该 profile 的 GUI 后确认**（本机未重启 DSH）。
+
+**偏差与遗留**
+
+- 确认态原打算放 View 的 `useState`，实测探针的假 runtime 里两个视图的 hooks 数量不同会串槽（UiPreview 读不到自己的 state），
+  改为放 ViewModel（`confirmingId`）——主页 View 因此零 hooks，顺带更符合 MVVM。
+- 删除时旁注若为符号链接 / 非普通文件：跳过并回报 `annotations: false`（页面已删，不把结果变失败）；旁注删除失败同理。
+  这是提案 §6 的既定口径，不是新偏差。
+- 删掉页面后若正好停在那一页（理论不可达，删除入口只在主页）：`deletePage` 顺手 `setPageId('')` 回主页。
