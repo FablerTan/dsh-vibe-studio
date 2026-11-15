@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 65,
-  "updatedAt": "2026-11-15T10:34:27+08:00",
+  "revision": 67,
+  "updatedAt": "2026-11-15T14:22:16+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1688,7 +1688,7 @@
       "kind": "model",
       "role": "pure",
       "level": "full",
-      "whenToUse": "要改「发送给会话」的消息内容（页面绝对位置 / 待处理标注摘要 / 悬空提示 / 对 AI 的修改要求）时",
+      "whenToUse": "要改「发送给会话」的消息内容（页面绝对位置 / 待处理标注摘要 / 悬空提示 / 对 AI 的修改要求）时；要求块默认落页面但不预设「只改页面」（标注要求实现到正式代码就照做）",
       "entry": "src/client/capabilities/sketches/model/session-message.js",
       "owns": [
         "src/client/capabilities/sketches/model/session-message.js"
@@ -1701,7 +1701,7 @@
         "uiSessionPagePathOf",
         "uiSessionMessageOf"
       ],
-      "guard": "消息格式的唯一实现源（INV-1）：只读旁注条目、只列 status=open；纯函数不碰 DOM / 网络 / 宿主服务，探针直测；不把旁注文件当唯一事实（消息本身就是清单）",
+      "guard": "消息格式的唯一实现源（INV-1）：只读旁注条目、只列 status=open；纯函数不碰 DOM / 网络 / 宿主服务，探针直测；不把旁注文件当唯一事实（消息本身就是清单）；要求块不把「只改 HTML」写成硬边界，标注怎么写就怎么做",
       "constraints": [
         "INV-1"
       ],
@@ -1709,9 +1709,11 @@
         "发送给会话",
         "标注摘要",
         "会话消息",
-        "页面位置"
+        "页面位置",
+        "标注优先",
+        "正式代码"
       ],
-      "updatedIn": "0.56.0"
+      "updatedIn": "0.61.1"
     },
     {
       "id": "ui-panel-session",
@@ -1789,7 +1791,7 @@
         "UiCanvasToast",
         "uiToastHoldOf"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部",
       "constraints": [
         "INV-4",
         "D22",
@@ -1804,9 +1806,11 @@
         "组件库",
         "浮层 toast",
         "项目主页",
-        "删除页面"
+        "删除页面",
+        "模块卡面",
+        "卡面外框"
       ],
-      "updatedIn": "0.60.1"
+      "updatedIn": "0.61.0"
     },
     {
       "id": "ui-canvas-session",

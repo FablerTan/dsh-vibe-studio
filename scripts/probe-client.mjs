@@ -4890,10 +4890,14 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   assert.equal(annotationsText.includes('已完成'), false, '发给 AI 的清单只列 open')
   assert.ok(annotationsText.includes('1 条标注的目标元素已不在页面里（a-2）'), '悬空要显式提示 AI 先问用户')
   assert.ok(annotationsText.includes('不要改 .vibe-studio/sketch/<id>.annotations.json'), '明确不动旁注文件')
+  assert.equal(annotationsText.includes('只改这一页的 HTML'), false, '不再把「只改这一页的 HTML」写成硬边界')
+  assert.ok(annotationsText.includes('标注本身就是需求'), '帧住「按标注写的做」这句开场')
+  assert.ok(annotationsText.includes('实现到正式代码'), '标注要求落正式代码时要照做（页面不是唯一落点）')
+  assert.ok(annotationsText.includes('别把「只改页面」当成硬边界'), '明确禁止把改页面当唯一范围')
   const emptyAnnotationsText = internals.uiSessionMessageOf({ projectPath: '/tmp/p', pageId: 'demo', items: [] })
   assert.ok(emptyAnnotationsText.includes('没有待处理标注'), '没有 open 条目时给短说明而不是空消息')
   assert.equal(internals.uiSessionMessageOf({ projectPath: '/tmp/p', pageId: '' }), '', '没有页面 id 时不组装消息')
-  ok('标注清单：页面绝对位置 / open 提示词与占位 / 悬空提示 / 不动旁注 / 空清单短说明')
+  ok('标注清单：页面绝对位置 / open 提示词与占位 / 悬空提示 / 不动旁注 / 空清单短说明 / 要求不预设只改页面')
 
   // 27.8 视图：元素树 / 组件库 / 检查器（用一份新的假 React 实例真正渲染函数组件）。
   const viewRuntime = createRuntime()

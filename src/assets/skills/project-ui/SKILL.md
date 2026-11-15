@@ -1,6 +1,6 @@
 ---
 name: project-ui
-description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）与 <kebab>.annotations.json（用户提示词 / 占位标注）：页面是给 AI 的前端设计真源，用户在 dsh-vibe-studio 的「UI/UX」画布（宿主右栏 tab）里选中元素写提示词、拖入占位，你按标注改页面。只做前端页面，不写 CSS 框架 / 构建配置 / 后端。
+description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）与 <kebab>.annotations.json（用户提示词 / 占位标注）：页面是给 AI 的前端设计真源，用户在 dsh-vibe-studio 的「UI/UX」画布（宿主右栏 tab）里选中元素写提示词、拖入占位，你按标注改页面。默认只做前端页面，不写 CSS 框架 / 构建配置 / 后端；标注明确要求实现到正式代码时按标注接。
 whenToUse: 用户说「画个界面 / 新建一页 / 照这个截图做一版 HTML / 改了这页 / 按面板里的标注改页面」，或需要先读项目 .vibe-studio/sketch/*.html 再实现前端时。
 ---
 
@@ -47,6 +47,8 @@ whenToUse: 用户说「画个界面 / 新建一页 / 照这个截图做一版 HT
    - `status: "done"` 已完成，不要重复做。
 2. `target` / `parent` 在页面里找不到 = **悬空** → 先问用户挂到哪 / 是否删掉，不要猜一个位置硬塞。
 3. 改 HTML：新增元素补 `data-vs-id`；保持既有 id；不动用户没提到的区域；结构大改（换根容器 / 删整块）前先列要点确认。
+   **标注优先**：标注里写着「把这个内容实现到正式代码 / 真正接上功能」时，那就是在要正式代码——按标注去改项目实现
+   （页面作为设计真源可同步更新），别把它当成「只改页面」。
 4. 做过的条目改 `status: "done"`（保留条目，别删；用户可能在画布里回看）。
 5. **写完必须告诉用户怎么接上**：右栏「UI/UX」tab →「检查更新」→ 看差异 →「重新载入」。
    你改文件是普通文件写（不经插件）；用户正在标注时先别写盘，避免撞 `SKETCH_STALE`。

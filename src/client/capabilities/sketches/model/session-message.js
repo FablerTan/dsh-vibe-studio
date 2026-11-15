@@ -9,7 +9,9 @@
  *  - 只列 `status === open` 的条目（done 的不再让 AI 重复改）；
  *  - 占位条写「父元素 + 第几个位置 + 组件名」，提示词条写「data-vs-id + 提示词」；
  *  - 悬空条目单独提示 AI「先问用户，不要猜」；
- *  - 不引用旁注文件内容作为唯一事实（消息本身就是清单），并明确要求 AI 不要改旁注文件。
+ *  - 不引用旁注文件内容作为唯一事实（消息本身就是清单），并明确要求 AI 不要改旁注文件；
+ *  - 修改要求**不预设「只改页面」**（v0.61.1）：默认落点是这一页的 HTML，但标注怎么写就怎么做——
+ *    用户常在元素上写「把这个内容实现到正式代码里」，那种标注就得改项目的正式代码。
  */
 
 /** 页面绝对路径（projectPath + 项目内约定目录 + id.html；项目为空时退化成相对路径）。 */
@@ -45,7 +47,7 @@ function uiSessionMessageOf(input) {
     return lines.join('\n')
   }
 
-  lines.push('请按 UI/UX 画布里的标注修改并优化这个页面。')
+  lines.push('请按 UI/UX 画布里的标注修改并优化这个页面；标注本身就是需求，按标注写的做。')
   lines.push('')
   lines.push('页面：' + pagePath + (pageTitle === '' ? '' : '（' + pageTitle + '）'))
   lines.push('待处理标注（' + String(open.length) + ' 条）：')
@@ -69,8 +71,9 @@ function uiSessionMessageOf(input) {
   }
   lines.push('')
   lines.push('要求：')
-  lines.push('1) 只改这一页的 HTML（ui-html/v1）：内联样式，保持 data-vs-id 稳定，新元素补 data-vs-id，不写 <script>；')
-  lines.push('2) 按标注逐条修改 / 优化，保持与页面现有结构与视觉一致；')
-  lines.push('3) 不要改 ' + UI_STORE_DIR + '/<id>.annotations.json（标注状态由用户在画布维护）；改完用一两句话说明对应了哪些标注。')
+  lines.push('1) 标注优先，默认落点是这一页的 HTML（ui-html/v1）：内联样式，保持 data-vs-id 稳定，新元素补 data-vs-id，不写 <script>；')
+  lines.push('2) 某条标注若要求「把这个内容实现到正式代码 / 真正接上功能」，就按标注去改项目的正式代码，页面作为设计真源可同步更新——别把「只改页面」当成硬边界；')
+  lines.push('3) 按标注逐条修改 / 优化，其余部分保持与页面现有结构与视觉一致；')
+  lines.push('4) 不要改 ' + UI_STORE_DIR + '/<id>.annotations.json（标注状态由用户在画布维护）；改完用一两句话说明每条标注落在了哪里（页面 / 正式代码）。')
   return lines.join('\n')
 }
