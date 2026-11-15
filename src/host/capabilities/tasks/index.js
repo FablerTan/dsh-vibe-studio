@@ -8,6 +8,7 @@
  *  - storage：kernel createStoragePaths，任务库落在 <DSH_HOME>/storages/dsh-vibe-studio/tasks/；
  *  - config：kernel normalizeConfig（autoDispatch / maxRunningSessions 实时读，D21）；
  *  - sessionControllerOf：宿主会话服务（懒取；缺服务时派单降级，不 crash boot）；
+ *  - workspaceRegistryOf：宿主 Workspace 注册表（可选；有就派单会话直接归入项目目录分组，v0.64.1）；
  *  - ctx：订阅宿主会话事件（session/event 的 turn/end、api-session/status）；
  *  - now / timers / intervalMs：可选时钟与定时器注入（探针用，默认真实全局）；
  *  - warn：可选日志钩子；缺 storage 时降级为自建一份默认路径（不 crash boot）。
@@ -60,7 +61,7 @@ function fallbackStorage() {
 }
 
 /**
- * @param {{ storage?: any, now?: () => string | Date, config?: any, sessionControllerOf?: () => unknown, ctx?: any, warn?: Function, timers?: any, intervalMs?: number }} [deps]
+ * @param {{ storage?: any, now?: () => string | Date, config?: any, sessionControllerOf?: () => unknown, workspaceRegistryOf?: () => unknown, ctx?: any, warn?: Function, timers?: any, intervalMs?: number }} [deps]
  */
 export function createTasksCapability(deps) {
   const record = deps !== null && typeof deps === 'object' ? deps : {}
@@ -70,7 +71,10 @@ export function createTasksCapability(deps) {
   // R-26：派单共享件（跟踪表 / 运行时暂停状态 / 会话桥）先建，再交给 operations 与调度器。
   const tracker = createDispatchTracker()
   const state = { paused: false }
-  const bridge = createSessionBridge({ sessionControllerOf: record.sessionControllerOf })
+  const bridge = createSessionBridge({
+    sessionControllerOf: record.sessionControllerOf,
+    workspaceRegistryOf: record.workspaceRegistryOf,
+  })
   const holder = { dispatcher: null }
   const operations = createOperations({
     storage,

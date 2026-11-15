@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { chmod, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
@@ -106,6 +106,8 @@ function fakeCtx(services) {
   // 会话服务（R-11）是可选服务：假 ctx 上直接挂属性，验证懒取与降级。
   if (services.sessionController !== undefined) ctx.sessionController = services.sessionController
   if (services.worktrees !== undefined) ctx.worktrees = services.worktrees
+  // Workspace 注册表（v0.64.1）：有它时派单 / 交接的会话要带 workspaceId，缺它时退回 cwd。
+  if (services.workspaceRegistry !== undefined) ctx.workspaceRegistry = services.workspaceRegistry
   return ctx
 }
 
@@ -146,9 +148,9 @@ function fakeSkillRegistry() {
 }
 
 /** 起一个装配好的 host（返回路由表与 ctx）。config 用来模拟 volatile 配置引用。 */
-function boot({ projectParent, subprocess, config, sessionController, loader, skills, worktrees } = {}) {
+function boot({ projectParent, subprocess, config, sessionController, loader, skills, worktrees, workspaceRegistry } = {}) {
   const webServer = fakeWebServer()
-  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader, skills, worktrees })
+  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader, skills, worktrees, workspaceRegistry })
   apply(ctx, config === undefined ? (projectParent === undefined ? {} : { projectParent }) : config)
   return { ctx, routes: webServer.routes }
 }
@@ -2043,12 +2045,41 @@ console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
   await mkdir(dispatchHome, { recursive: true })
   process.env.DSH_HOME = dispatchHome
 
+  /** 假 Workspace 注册表：list / create 都只记账；create 按路径 idempotent（与宿主一致）。 */
+  function fakeWorkspaceRegistry() {
+    const workspaces = []
+    const createdPaths = []
+    return {
+      workspaces,
+      createdPaths,
+      list() {
+        return workspaces.map((workspace) => ({ ...workspace }))
+      },
+      async create(path, title) {
+        createdPaths.push(path)
+        const found = workspaces.find((workspace) => workspace.path === path)
+        if (found !== undefined) return { ...found }
+        const record = {
+          id: 'workspace-auto-' + String(workspaces.length + 1),
+          path,
+          title: title ?? path.split('/').filter(Boolean).pop() ?? '',
+        }
+        workspaces.push(record)
+        return { ...record }
+      },
+    }
+  }
+
   /** 假会话服务：create 返回自增 sessionId，list 返回可控 running（验证事件 + 对账双通道）。 */
-  function fakeSessionController() {
+  function fakeSessionController(registry) {
     const sessions = []
     const created = []
     const prompted = []
     let counter = 0
+    const pathOfWorkspace = (workspaceId) => {
+      const found = registry?.workspaces?.find((workspace) => workspace.id === workspaceId)
+      return found === undefined ? '' : found.path
+    }
     return {
       sessions,
       created,
@@ -2057,7 +2088,9 @@ console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
         counter += 1
         const sessionId = 'session-dispatch-' + String(counter)
         created.push(request)
-        sessions.push({ sessionId, running: true, cwd: request.cwd })
+        // 与宿主一致：带 workspaceId 时 cwd 就是该 Workspace 的规范路径。
+        const cwd = request.cwd ?? pathOfWorkspace(request.workspaceId)
+        sessions.push({ sessionId, running: true, cwd })
         return { sessionId }
       },
       async prompt(request) {
@@ -2113,8 +2146,12 @@ console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
   }
 
   const config = { autoDispatch: { get: () => true }, maxRunningSessions: { get: () => 3 } }
-  const controller = fakeSessionController()
-  const live = boardOf(boot({ config, sessionController: controller }))
+  // v0.64.1：项目目录已有 Workspace 时按 workspaceId 建会话（直接进左栏项目分组）；缺的按目录建。
+  const canonicalDirs = dirs.map((dir) => realpathSync(dir))
+  const registry = fakeWorkspaceRegistry()
+  registry.workspaces.push({ id: 'workspace-existing', path: canonicalDirs[0], title: 'p1' })
+  const controller = fakeSessionController(registry)
+  const live = boardOf(boot({ config, sessionController: controller, workspaceRegistry: registry }))
 
   // 1) 并发上限：4 张就绪、上限 3 → 自动派生 3 个会话，任务转进行中并留 dispatch 活动。
   const autoTasks = []
@@ -2132,9 +2169,14 @@ console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
   const dispatched = listed.body.value.tasks.filter((task) => task.statusGroup === 'in_progress')
   assert.equal(dispatched.length, 3)
   assert.equal(controller.created.length, 3)
-  const createdCwds = controller.created.map((entry) => entry.cwd)
-  assert.equal(new Set(createdCwds).size, 3)
-  assert.ok(createdCwds.every((cwd) => dirs.includes(cwd)))
+  // 会话按 Workspace 建：请求只带 workspaceId（cwd 由宿主取 workspace.path），会话 cwd 仍是项目目录。
+  const sessionCwds = controller.sessions.map((entry) => entry.cwd)
+  assert.equal(new Set(sessionCwds).size, 3)
+  assert.ok(sessionCwds.every((cwd) => canonicalDirs.includes(cwd)))
+  assert.ok(controller.created.every((request) => request.workspaceId !== undefined && request.cwd === undefined))
+  assert.equal(controller.created[0].workspaceId, 'workspace-existing')
+  assert.ok(registry.createdPaths.includes(canonicalDirs[1]))
+  assert.ok(registry.createdPaths.includes(canonicalDirs[2]))
   assert.ok(controller.prompted.every((entry) => entry.content[0].text.includes('工作约定')))
   assert.ok(controller.prompted.every((entry) => entry.content[0].text.includes('你被自动派单执行一个任务')))
   const dispatchEntries = await live.item(dispatched[0].id)
@@ -2168,6 +2210,7 @@ console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
   listed = await live.list()
   assert.equal(listed.body.value.tasks.filter((task) => task.statusGroup === 'in_progress').length, 3)
   assert.equal(controller.created.length, 4)
+  assert.equal(controller.created[3].workspaceId, registry.workspaces[3].id)
   ok('完成回流后自动补位下一张就绪任务（并发上限仍为 3）')
 
   // 5) 会话被销毁：不判完成、留在进行中，但额度释放（另一张能派出去）。
@@ -2179,6 +2222,35 @@ console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
   assert.equal(disposedAfter.body.value.task.statusGroup, 'in_progress')
   ok('session/disposed → 不猜完成，任务仍在进行中（只释放额度）')
   live.dispose()
+
+  // 5a) 项目交接同样走会话桥：交接会话也按目标目录入组（projects 的能力装配必须透传服务）。
+  const { createSessionHandover } = await import('../src/host/capabilities/projects/controller/session-handover.js')
+  const handoverRegistry = fakeWorkspaceRegistry()
+  const handoverController = fakeSessionController(handoverRegistry)
+  const handover = createSessionHandover({
+    sessionControllerOf: () => handoverController,
+    workspaceRegistryOf: () => handoverRegistry,
+  })
+  const deliveredHandover = await handover.deliver({ plan: { target: dirs[7] }, outcome: { changed: 1 } })
+  assert.equal(deliveredHandover.delivered, true)
+  assert.equal(handoverController.created.length, 1)
+  assert.equal(handoverController.created[0].workspaceId, handoverRegistry.workspaces[0].id)
+  assert.equal(handoverController.created[0].cwd, undefined)
+  ok('项目交接会话同样按目标目录入组（projects 侧透传 workspaceRegistryOf）')
+
+  // 5b) 缺 Workspace 注册表：退回 create({ cwd })，派单照常、只是会话不分组（INV-3 降级）。
+  await useHome('no-registry')
+  const plainController = fakeSessionController()
+  const plain = boardOf(boot({ config, sessionController: plainController }))
+  const plainTask = (await plain.create({ title: '缺 Workspace 服务', statusGroup: 'ready', projectPath: dirs[6] })).body.value.task
+  await sleep(900)
+  const plainList = await plain.list()
+  assert.equal(plainList.body.value.tasks.find((task) => task.id === plainTask.id).statusGroup, 'in_progress')
+  assert.equal(plainController.created.length, 1)
+  assert.equal(plainController.created[0].cwd, dirs[6])
+  assert.equal(plainController.created[0].workspaceId, undefined)
+  ok('缺 Workspace 注册表 → 退回 create({ cwd })（派单照常，只是会话不分组）')
+  plain.dispose()
 
   // 6) 手动派单的前置失败：未关联项目 / 目录不存在 / 缺会话服务 / 建会话失败。
   const manualConfig = { autoDispatch: { get: () => false }, maxRunningSessions: { get: () => 3 } }

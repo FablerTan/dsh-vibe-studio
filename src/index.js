@@ -118,6 +118,9 @@ export function apply(ctx, config) {
   // 会话交接（R-11）：会话服务是可选服务，懒取（宿主服务可能晚于路由注册就绪）。
   // 取不到时 operation 层把交接降级为 delivered=false，任务照常 done / failed（INV-3）。
   const sessionControllerOf = () => optionalService(ctx, 'sessionController')
+  // 会话归属（v0.64.1）：宿主 Workspace 注册表（可选）。有它在，派单 / 交接建的会话才会进入
+  // 左栏对应项目目录的分组；取不到时退回旧口径（create 只带 cwd，会话落「未分组」）。
+  const workspaceRegistryOf = () => optionalService(ctx, 'workspaceRegistry')
 
   ctx.effect(() => {
     const warn = warnOf(ctx)
@@ -160,6 +163,7 @@ export function apply(ctx, config) {
                 ctx: routeCtx,
                 config: pluginConfig,
                 sessionControllerOf,
+                workspaceRegistryOf,
                 // R-32：工作树服务 / git 命令是可选服务；缺任意一个时工作树模式 fail-closed。
                 worktreesOf: () => optionalService(routeCtx, 'worktrees'),
                 subprocess,
@@ -178,6 +182,7 @@ export function apply(ctx, config) {
                 subprocess,
                 recentStore,
                 sessionControllerOf,
+                workspaceRegistryOf,
                 // R-34：全局 MCP 行读面（项目设置页的「MCP」区块用）；缺 loader 时只给空清单 + 错误。
                 loaderOf: () => optionalService(routeCtx, 'loader'),
                 readTasks: tasksCapability === null ? undefined : (query) => tasksCapability.operations.list(query),

@@ -9,8 +9,16 @@
  *  - sessionController 是**可选**服务：取不到就返回 available()=false，调用方自行降级；
  *  - create / prompt / list 的任何异常与超时都收敛进返回值（code + message），不向上抛；
  *  - 本文件不碰任务 / 项目语义，也不生成任何文案；只做服务适配。
+ *
+ * 会话归属（v0.64.1）：宿主左栏的「项目目录」分组只看 `workspace.sessionIds`
+ * （`ctx.workspaceRegistry` 的记录），而 `sessionController.create({ cwd })` 只建会话、**不加入任何
+ * Workspace**；于是派单 / 交接出来的会话一直停在「未分组」，重启后才由 bootstrap 按 header.cwd 补登记。
+ * 这里在 create 前解析 cwd 对应的 Workspace（没有就按目录 idempotent 建一个，与 DSH 自身
+ * webhook 建会话的做法一致），改用 `create({ workspaceId })`：会话立即落在对应项目目录下，
+ * header.cwd 仍是该目录（工作树只改运行时工作目录，不改 header），所以工作树模式也不破坏归属。
  */
 import { randomUUID } from 'node:crypto'
+import { realpath } from 'node:fs/promises'
 
 /** create / prompt 的等待上限：交接或派单慢不该拖住调用方。 */
 const DEFAULT_TIMEOUT_MS = 15000
@@ -31,11 +39,13 @@ function messageOf(error) {
 
 /**
  * 会话桥：懒取会话服务，提供「建 + 投递」「列清单」两件事。
- * @param {{ sessionControllerOf?: () => unknown, timeoutMs?: number }} [options]
+ * @param {{ sessionControllerOf?: () => unknown, workspaceRegistryOf?: () => unknown, timeoutMs?: number }} [options]
+ *   workspaceRegistryOf：宿主 `ctx.workspaceRegistry`（可选；取不到就沿用 `create({ cwd })`，只是会话不分组）。
  */
 export function createSessionBridge(options = {}) {
   const settings = asRecord(options) ?? {}
   const sessionControllerOf = settings.sessionControllerOf
+  const workspaceRegistryOf = settings.workspaceRegistryOf
   const timeoutMs = typeof settings.timeoutMs === 'number' && settings.timeoutMs > 0
     ? settings.timeoutMs
     : DEFAULT_TIMEOUT_MS
@@ -52,6 +62,59 @@ export function createSessionBridge(options = {}) {
     if (service === null || typeof service !== 'object') return undefined
     if (typeof service.create !== 'function' || typeof service.prompt !== 'function') return undefined
     return service
+  }
+
+  /** 取可选 Workspace 注册表（懒取；缺服务时调用方退回 cwd 建会话）。 */
+  function workspaceRegistry() {
+    if (typeof workspaceRegistryOf !== 'function') return undefined
+    let registry
+    try {
+      registry = workspaceRegistryOf()
+    } catch {
+      return undefined
+    }
+    if (registry === null || typeof registry !== 'object') return undefined
+    if (typeof registry.list !== 'function') return undefined
+    return registry
+  }
+
+  /**
+   * 解析 cwd 对应的 Workspace id；没有记录时按同一目录 idempotent 建一个。
+   * 任何一步失败都返回空串（调用方退回「create({ cwd })」的旧路径），绝不因为这个可选能力抛给调用方。
+   * @param {string} cwd
+   * @returns {Promise<string>}
+   */
+  async function workspaceIdFor(cwd) {
+    if (cwd === '') return ''
+    const registry = workspaceRegistry()
+    if (registry === undefined) return ''
+    let canonical = ''
+    try {
+      canonical = await realpath(cwd)
+    } catch {
+      return ''
+    }
+    let workspaces = []
+    try {
+      const listed = registry.list()
+      workspaces = Array.isArray(listed) ? listed : []
+    } catch {
+      return ''
+    }
+    for (const workspace of workspaces) {
+      const record = asRecord(workspace)
+      if (record === null) continue
+      const path = asString(record.path)
+      const id = asString(record.id)
+      if (path !== '' && id !== '' && path === canonical) return id
+    }
+    if (typeof registry.create !== 'function') return ''
+    try {
+      const created = asRecord(await registry.create(canonical))
+      return created === null ? '' : asString(created.id)
+    } catch {
+      return ''
+    }
   }
 
   /** 会话服务是否可用（用于界面提示与调度器降级）。 */
@@ -101,8 +164,11 @@ export function createSessionBridge(options = {}) {
       }
     }
     let sessionId = ''
+    const workspaceId = await workspaceIdFor(cwd)
     try {
-      const created = await controller.create({ cwd })
+      // 有 Workspace 就按 workspaceId 建：会话创建即加入左栏对应项目目录（cwd 由宿主取 workspace.path）。
+      // 缺 Workspace 服务 / 建记录失败时退回旧路径，分组只是退化，不阻塞派单或交接。
+      const created = await controller.create(workspaceId === '' ? { cwd } : { workspaceId })
       const record = asRecord(created) ?? {}
       sessionId = asString(record.sessionId)
       if (sessionId === '') throw new Error('会话服务没有返回 sessionId')

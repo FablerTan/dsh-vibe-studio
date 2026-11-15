@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.64.0**（**标注输入里的 `/` 技能检索 + `@` 页面检索**：下拉选取本项目技能 / 同级其他页面，插入纯文本记号，技能清单随页面读面增量返回 · 版本历史见下）：
+> **当前版本 v0.64.1**（**派单 / 交接建的会话进项目目录分组**：建会话时按项目目录加入宿主 Workspace，左栏不再落「未分组」· 版本历史见下）：
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
 > 主页卡片可**删除**页面（`<id>.html` + 同名旁注，`htmlDigest` 乐观并发校验 + 就地二次确认，INV-5 第二个收窄例外）。
@@ -16,6 +16,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > v0.63.0 任务派单可开「工作树模式」：每个任务独立分支 / 目录，任务详情手动合并、冲突停待复核；合并成功后可回收工作树 / 分支。
 > v0.64.0 标注输入里打 `/` 弹本项目技能、打 `@` 弹同级其他页面（`↑↓` 选、`Enter` 插入、`Esc` 关），插入的是纯文本
 > `/技能id` / `@页面id`；技能清单随 `GET /sketches/item` 增量返回（`skills` / `skillsError`，不新增路由）。
+> v0.64.1 修派单会话归属：建会话时按项目目录加入宿主 Workspace，派单 / 复核 / 交接出来的会话直接进左栏对应项目目录，不再落「未分组」。
 > **需要重启该 profile 的 GUI**（client 与产物变了）。
 
 ## 这个插件要做什么（规划）
@@ -416,6 +417,10 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.64.1**（2026-11-16）：**修派单 / 交接会话落「未分组」：建会话时按项目目录加入宿主 Workspace**——用户「当前由待办派发的会话不会显示在对应的项目目录里面，而是显示在未分组里面」。
+  ①根因：宿主左栏分组只认 `workspace.sessionIds`，而 `sessionController.create({ cwd })` 只建会话、不入任何 Workspace；工作树只改运行时 cwd（`header.cwd` 不变），所以派单会话要等宿主重启按 header.cwd bootstrap 才归组。
+  ②修法（`src/host/kernel/session.js` 单点）：建会话前按 `cwd` realpath 找同路径 Workspace，找到就 `create({ workspaceId })`（创建即入组）；没有记录时按同一目录 idempotent 建一个。`workspaceRegistry` 是可选服务，缺服务 / 任何一步失败退回 `create({ cwd })`，派单与交接不因归属失败（INV-3）；组合根新增 `workspaceRegistryOf` 注入 tasks / projects。
+  ③探针：host 15 节断言「已有 Workspace 只带 workspaceId / 缺时按目录建记录 / 会话 cwd 仍是项目目录」与「缺注册表退回 cwd」降级用例。**host 改动，需要重载 / 重启该 profile 的 GUI**。
 - **v0.64.0**（2026-11-15）：**标注输入里的 `/` 技能检索与 `@` 页面检索（`R-77` / [提案 0073](docs/changes/0073-annotation-mentions.md)，路径 A）**——用户「可以通过 / 触发 skills 检索，通过下拉菜单选取对应项目的 skills」「可以通过 @ 触发页面检索，检索同级的其他页面」。
   ①输入：选中元素卡的提示词与占位旁注的提示词都接同一套检索——`/` 或 `@` 左侧是**行首、空白或中文正文**时触发（`a/b`、`user@host`、`https://x` 这类路径 / 邮箱 / URL 不弹），打完空格即退出；下拉带 `↑↓` / `Enter`（或 `Tab`）/ `Esc`，鼠标点也行。
   ②写回：选中候选把「触发符 … 光标」替换成**纯文本** `/技能id` 或 `@页面id`（+ 一个空格），光标落在记号之后；旁注契约 `ui-html-annotations/v1` 不变，仍是普通文本（D62）。
@@ -462,7 +467,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ②项目解析收窄：`useUiCanvasProject` → `useUiCanvasCwd`（只读会话 `cwd`），`GET /projects` 读面、`managed` 未纳管拦截、`manualProject` 手选、`useUiCanvasPageMemory` 上次页记忆、座位上的 `fetchProjects` 注入一起退役（与 projects 能力彻底解耦）。
   ③删除（INV-5 第二个收窄例外，D58）：host 新增 `POST /sketches/operations/pages/delete`（`descriptor.version` 2→3），`model.deletePage` 只删 `.vibe-studio/sketch/<id>.html` + 同名旁注，带清单里的 `htmlDigest`（磁盘变了 409 `SKETCH_STALE`），不递归、不跟随符号链接；client 是**两步**——第一次点「删除」把卡片就地展开成确认条（`askDelete` / `confirmingId`，不发请求），第二次才 `deletePage`，成功后重读清单。确认态住在 ViewModel，主页 View 零 hooks。
   ④探针：client 27.9 重写为主页（项目头 / 卡片进页 / 两步删除 / 空态加载错误态 / 无下拉 / 无保存按钮），27.10 加「← 主页返回 + 删除走 POST 并刷新清单」，并断言不再读 `/projects`、未纳管不再拦截；host 第 1 / 19 节路由数 24→25、新增删除用例（409 / 400 / 404 / 旁注一并删 / 不动同目录其它文件 / 符号链接拒绝）。`lib/client.js` 重新拼装，台账与结构文档同步。**需要重启该 profile 的 GUI**。
-- **v0.59.0**（2026-11-15）：**工作台面板左下角「设置」浮动按钮退役，入口搬进项目详情动作区（`R-75` / [提案 0071](docs/changes/0071-settings-entry-into-project-detail.md)，路径 A）**——画布标注 `a-5`「去掉这个按钮」。
-  ①client 侧整条删除：`PanelSettingsButton`、`.vibe-settings-dock` / `.vibe-settings-btn` 样式、`PanelShell` / `StudioFrame` 的 `settings` / `onSettings` 透传——外壳只剩「撑满 + 定位」，不再挂滚动层之外的浮动按钮；入口改为项目详情动作区「设置」（与「功能图 · N」同排，`data-vibe-open-settings`），进设置弹层复用同一份 detail 不重复请求，✕ 与「返回项目详情」都回详情，「没选中项目」的全局空态分支随之删除。
-  ②按你选路保留 host：`POST /projects/operations/mcp`、`item.mcp` 读面、`.vibe-studio/mcp.json` 写能力一行未动，插件事实 / 补齐差异 / MCP 分配照旧可用（删按钮 ≠ 删功能）。
-  ③探针：2.5 节改为「外壳不挂浮动入口 + 产物里无 dock 样式 / 属性」，21 节全部改走「详情 → 设置」，新增「没打开项目时主页无设置入口」；台账口径词同步。**需要重启该 profile 的 GUI**。
