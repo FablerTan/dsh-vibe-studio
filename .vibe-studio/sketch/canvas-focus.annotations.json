@@ -1,0 +1,24 @@
+{
+  "format": "ui-html-annotations/v1",
+  "page": "canvas-focus",
+  "baseHtmlDigest": "03c2a8b8896f8e3389f75ba52de48147e2870543fa34f3e4f0ff1dbed07bd0fd",
+  "updatedAt": "2026-11-14T17:38:25.203Z",
+  "items": [
+    {
+      "id": "a-1",
+      "kind": "prompt",
+      "target": "f3-focus-bar",
+      "prompt": "这个会挡住渲染的画面",
+      "status": "done",
+      "createdAt": "2026-11-14T17:04:29.197Z"
+    },
+    {
+      "id": "a-2",
+      "kind": "prompt",
+      "target": "f3-focus-target",
+      "prompt": "这个尽量让他居中，然后就是聚集的尺寸是根据什么决定的，感觉有点问题；\n还有一个是聚焦之后背景会是白色的，很不美观，我的想法是夜间显示为黑色背景，白天显示白色背景",
+      "status": "done",
+      "createdAt": "2026-11-14T17:05:01.407Z"
+    }
+  ]
+}

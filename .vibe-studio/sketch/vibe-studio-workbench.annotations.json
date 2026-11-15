@@ -1,17 +1,9 @@
 {
   "format": "ui-html-annotations/v1",
   "page": "vibe-studio-workbench",
-  "baseHtmlDigest": "3d38b952c50e0860ca5183ed8f657c5aed1d4b7f832309141078fe24f1f2a1b7",
-  "updatedAt": "2026-11-14T10:46:39.611Z",
+  "baseHtmlDigest": "edf02d3b098b725b671e4c8bd43d0acaf2873521ccf6bda14006a02073cb3304",
+  "updatedAt": "2026-11-15T12:49:56.815Z",
   "items": [
-    {
-      "id": "a-1",
-      "kind": "prompt",
-      "target": "body",
-      "prompt": "修改界面比例，预览界面固定成16:9左右的\n",
-      "status": "done",
-      "createdAt": "2026-11-14T10:39:33.160Z"
-    },
     {
       "id": "a-2",
       "kind": "prompt",
@@ -19,6 +11,38 @@
       "prompt": "待办页面放在右侧，然后左侧放其他内容",
       "status": "done",
       "createdAt": "2026-11-14T10:41:10.124Z"
+    },
+    {
+      "id": "a-3",
+      "kind": "prompt",
+      "target": "page",
+      "prompt": "将各个模块拆分出来，单独做成html示例\n比如待办拆分出来，正在运行的项目、全部项目分别做一个html示例",
+      "status": "done",
+      "createdAt": "2026-11-14T16:01:04.713Z"
+    },
+    {
+      "id": "a-4",
+      "kind": "prompt",
+      "target": "body",
+      "prompt": "这个实际页面的字体大小和预览是不是不匹配啊？我希望实际页面字体和当前示意一致",
+      "status": "done",
+      "createdAt": "2026-11-14T17:39:38.285Z"
+    },
+    {
+      "id": "a-5",
+      "kind": "prompt",
+      "target": "btn-settings",
+      "prompt": "去掉这个按钮，并且去掉对应的后端代码",
+      "status": "done",
+      "createdAt": "2026-11-14T18:58:12.636Z"
+    },
+    {
+      "id": "a-6",
+      "kind": "prompt",
+      "target": "btn-new-task",
+      "prompt": "当前这个按钮的功能是创建待办，我的想法是修改创建待办的逻辑，点击直接弹出原本任务详情的页面，直接用弹层进行待办创建，而不是当前这样嵌入式的",
+      "status": "done",
+      "createdAt": "2026-11-15T12:21:14.073Z"
     }
   ]
 }
