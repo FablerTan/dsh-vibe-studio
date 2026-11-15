@@ -85,6 +85,8 @@ export const SOURCES = [
   // → ViewModel（会话绑定 + 页面会话）→ View（theme 先于组件）→ 右栏座位装配
   'capabilities/sketches/constants.js',
   'capabilities/sketches/model/ui-html.js',
+  // R-77 / v0.64.0：标注输入的 `/` 技能 / `@` 页面检索（纯函数）
+  'capabilities/sketches/model/mention.js',
   'capabilities/sketches/model/text-diff.js',
   'capabilities/sketches/model/ui-api.js',
   'capabilities/sketches/model/session-message.js',

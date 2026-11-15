@@ -168,8 +168,9 @@ export function apply(ctx, config) {
             } catch (error) {
               warn('create tasks capability failed', error)
             }
+            let projectsCapability = null
             try {
-              capabilities.push(createProjectsCapability({
+              projectsCapability = createProjectsCapability({
                 routeBase: ROUTE_BASE,
                 config: pluginConfig,
                 templatesRoot,
@@ -180,15 +181,22 @@ export function apply(ctx, config) {
                 // R-34：全局 MCP 行读面（项目设置页的「MCP」区块用）；缺 loader 时只给空清单 + 错误。
                 loaderOf: () => optionalService(routeCtx, 'loader'),
                 readTasks: tasksCapability === null ? undefined : (query) => tasksCapability.operations.list(query),
-              }))
+              })
+              capabilities.push(projectsCapability)
             } catch (error) {
+              projectsCapability = null
               warn('create projects capability failed', error)
             }
             if (tasksCapability !== null) capabilities.push(tasksCapability)
             // R-37（提案 0037 A2）：界面示意图能力（项目内 .vibe-studio/sketch/** 存储 + 只读读面 + 显式保存）。
-            // 无外部依赖，构造失败只 warn，其余能力照常注册（INV-3）。
+            // R-77（v0.64.0）：项目技能读面由组合根注入（与 readTasks 同一口径：能力之间不 import）；
+            // 缺 projects 时只降级 `/` 检索，页面照常。构造失败只 warn，其余能力照常注册（INV-3）。
             try {
-              capabilities.push(createSketchesCapability({}))
+              capabilities.push(createSketchesCapability({
+                readSkills: projectsCapability === null
+                  ? undefined
+                  : (projectRoot) => projectsCapability.operations.projectSkills({ path: projectRoot }),
+              }))
             } catch (error) {
               warn('create sketches capability failed', error)
             }

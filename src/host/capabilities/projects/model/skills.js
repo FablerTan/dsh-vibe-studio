@@ -153,6 +153,48 @@ export async function loadSkillCatalog(skillsRoot) {
 }
 
 /**
+ * 技能 id 清单 → 下拉可展示条目（R-77 / v0.64.0：UI/UX 标注编辑里的 `/` 检索）。
+ *
+ * 元数据优先取插件技能包（与 skills provider / 创建面板同一份 catalog 口径，INV-1），
+ * 不在包里的 id 回落到**项目落点**里的 `SKILL.md`：老项目可能留着手工副本，
+ * 只存在于项目里的技能也要能显示名称 / 说明（读失败只给 id 兜底，不抛）。
+ *
+ * @param {string[]} ids 要展示的技能 id（顺序即展示顺序）
+ * @param {Array<{ id: string, name: string, description: string, whenToUse?: string, templates?: string[] }>} catalog 插件技能包目录（`loadSkillCatalog`）
+ * @param {string} localDir 项目技能落点绝对路径（不在 catalog 里的 id 从这里读元数据；空串 = 只给 id）
+ * @returns {Promise<Array<{ id: string, name: string, description: string, whenToUse: string }>>}
+ */
+export async function skillEntriesOf(ids, catalog, localDir) {
+  const byId = new Map()
+  for (const item of Array.isArray(catalog) ? catalog : []) {
+    const entry = asRecord(item)
+    const id = typeof entry.id === 'string' ? entry.id.trim() : ''
+    if (id === '' || byId.has(id)) continue
+    byId.set(id, {
+      id,
+      name: typeof entry.name === 'string' && entry.name.trim() !== '' ? entry.name.trim() : id,
+      description: typeof entry.description === 'string' ? entry.description.trim() : '',
+      whenToUse: typeof entry.whenToUse === 'string' ? entry.whenToUse.trim() : '',
+    })
+  }
+  const out = []
+  const seen = new Set()
+  const root = typeof localDir === 'string' ? localDir : ''
+  for (const raw of Array.isArray(ids) ? ids : []) {
+    const id = typeof raw === 'string' ? raw.trim() : ''
+    if (id === '' || seen.has(id)) continue
+    seen.add(id)
+    const known = byId.get(id)
+    if (known !== undefined) {
+      out.push(known)
+      continue
+    }
+    out.push(root === '' ? { id, name: id, description: '', whenToUse: '' } : await readSkillMeta(root, id))
+  }
+  return out
+}
+
+/**
  * 展开一个技能的文件（相对技能目录的路径 + 文本内容），排除缓存 / 依赖。
  * @param {string} skillsRoot
  * @param {string} id

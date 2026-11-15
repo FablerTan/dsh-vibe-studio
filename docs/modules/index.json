@@ -213,7 +213,7 @@
         "D35",
         "D39"
       ],
-      "updatedIn": "0.49.0",
+      "updatedIn": "0.64.0",
       "keywords": [
         "projects",
         "端点",
@@ -280,7 +280,7 @@
         "D19",
         "D48"
       ],
-      "updatedIn": "0.49.0",
+      "updatedIn": "0.64.0",
       "keywords": [
         "模板",
         "template",
@@ -289,6 +289,9 @@
         "skills",
         "复制",
         "落点"
+      ],
+      "exports": [
+        "skillEntriesOf"
       ]
     },
     {
@@ -1360,7 +1363,7 @@
         "装配",
         "index"
       ],
-      "updatedIn": "0.49.0"
+      "updatedIn": "0.64.0"
     },
     {
       "id": "client-composition-root",
@@ -1394,7 +1397,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.62.0"
+      "updatedIn": "0.64.0"
     },
     {
       "id": "project-mcp",
@@ -1518,7 +1521,7 @@
       "kind": "controller",
       "role": "service",
       "level": "full",
-      "whenToUse": "要加 / 改 sketches 能力的 operation 入参时（list / item / saveAnnotations / deletePage）",
+      "whenToUse": "要加 / 改 sketches 能力的 operation 入参时（list / item / saveAnnotations / deletePage；item 增量带项目可引用技能）",
       "entry": "src/host/capabilities/sketches/controller/operations.js",
       "owns": [
         "src/host/capabilities/sketches/controller/operations.js"
@@ -1540,7 +1543,7 @@
         "operation 层",
         "路径解析"
       ],
-      "updatedIn": "0.60.0"
+      "updatedIn": "0.64.0"
     },
     {
       "id": "sketches-handlers",
@@ -1606,7 +1609,7 @@
         "canonical 路由",
         "删除页面"
       ],
-      "updatedIn": "0.60.0"
+      "updatedIn": "0.64.0"
     },
     {
       "id": "ui-html-spec",
@@ -1705,7 +1708,7 @@
       "kind": "model",
       "role": "adapter",
       "level": "full",
-      "whenToUse": "要改页面清单 / 单页 / 保存旁注 / 删除页面的 HTTP 路径与归一化时",
+      "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
       "entry": "src/client/capabilities/sketches/model/ui-api.js",
       "owns": [
         "src/client/capabilities/sketches/model/ui-api.js"
@@ -1720,7 +1723,8 @@
         "fetchUiPageList",
         "fetchUiPageItem",
         "saveUiAnnotations",
-        "deleteUiPage"
+        "deleteUiPage",
+        "normalizeUiSkill"
       ],
       "dependsOn": [
         "sketches-constants"
@@ -1738,7 +1742,7 @@
         "409",
         "删除页面"
       ],
-      "updatedIn": "0.60.0"
+      "updatedIn": "0.64.0"
     },
     {
       "id": "ui-session-message",
@@ -1776,6 +1780,45 @@
       "updatedIn": "0.61.2"
     },
     {
+      "id": "ui-mention",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要给标注输入加 / 技能、@ 页面检索时（触发判据 / 候选排序 / 插入写回都是纯函数，探针直接测）；触发符边界也以它为准（中文正文可紧贴、路径 / 邮箱 / URL 不触发）",
+      "entry": "src/client/capabilities/sketches/model/mention.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/mention.js"
+      ],
+      "exports": [
+        "uiMentionKindOf",
+        "uiMentionSymbolOf",
+        "uiMentionOf",
+        "uiMentionTokenOf",
+        "uiMentionOptionsOf",
+        "uiMentionApplyOf"
+      ],
+      "dependsOn": [
+        "sketches-constants",
+        "ui-html-spec"
+      ],
+      "guard": "文本 / 光标 / 候选一律按形状兜底：缺字段返回 null 或空清单，不抛（菜单坏了不该让输入框崩）",
+      "constraints": [
+        "INV-1",
+        "D62"
+      ],
+      "keywords": [
+        "检索",
+        "mention",
+        "技能",
+        "页面引用",
+        "标注输入",
+        "中文边界"
+      ],
+      "updatedIn": "0.64.0"
+    },
+    {
       "id": "ui-panel-session",
       "side": "client",
       "capability": "sketches",
@@ -1794,7 +1837,8 @@
         "ui-html-spec",
         "ui-api",
         "ui-text-diff",
-        "sketches-constants"
+        "sketches-constants",
+        "ui-mention"
       ],
       "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题；发送给会话前若有未保存草稿先走 save()（避免 AI 改页面后草稿撞 SKETCH_STALE），投递失败只 toast、不抛；删除是两步状态机（askDelete → confirmingId → deletePage），digest 取清单条目、成功后清确认条并重读清单，失败只 toast 且保留确认条",
       "constraints": [
@@ -1812,7 +1856,7 @@
         "删除页面",
         "二次确认"
       ],
-      "updatedIn": "0.60.0"
+      "updatedIn": "0.64.0"
     },
     {
       "id": "ui-canvas-views",
@@ -1844,7 +1888,10 @@
         "UiCanvasNotices",
         "UiCanvasBanners",
         "UiCanvasToast",
-        "uiToastHoldOf"
+        "uiToastHoldOf",
+        "UiMentionMenu",
+        "uiMentionKeyOf",
+        "uiInputCaretOf"
       ],
       "dependsOn": [
         "ui-panel-session",
@@ -1870,7 +1917,7 @@
         "模块卡面",
         "卡面外框"
       ],
-      "updatedIn": "0.61.0"
+      "updatedIn": "0.64.0"
     },
     {
       "id": "ui-canvas-session",
@@ -1946,7 +1993,10 @@
         "UI_LAYOUT",
         "UI_CANVAS_PADDING_X",
         "UI_BALL_LIST",
-        "UI_TOAST"
+        "UI_TOAST",
+        "UI_MENTION_TRIGGER_SKILL",
+        "UI_MENTION_TRIGGER_PAGE",
+        "UI_MENTION_LIMIT"
       ],
       "dependsOn": [],
       "guard": "单一实现源（INV-1）：目录 / 上限 / 组件库 / 座位身份只在这里定义；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
@@ -1964,7 +2014,7 @@
         "主页文案",
         "删除页面"
       ],
-      "updatedIn": "0.60.0"
+      "updatedIn": "0.64.0"
     },
     {
       "id": "sketches-seats",

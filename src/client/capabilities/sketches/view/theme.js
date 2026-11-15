@@ -831,6 +831,101 @@ const SKETCHES_STYLES = `
   font-size: 11px;
   line-height: 16px;
 }
+/* 标注输入里的 / 技能与 @ 页面检索（R-77）：贴输入框往下的文档流菜单。
+   不绝对定位——画布下半区是滚动容器，浮层会被裁在容器边缘；列表自己限高滚动。 */
+.vibe-ui-mention {
+  margin-top: 6px;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
+  overflow: hidden;
+}
+.vibe-ui-mention-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 8px 4px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+}
+.vibe-ui-mention-title {
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-size: 11px;
+  font-weight: 500;
+}
+.vibe-ui-mention-count {
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+}
+.vibe-ui-mention-keys {
+  margin-left: auto;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 15px;
+}
+.vibe-ui-mention-list {
+  margin: 0;
+  padding: 4px;
+  max-height: 176px;
+  overflow: hidden auto;
+  list-style: none;
+}
+.vibe-ui-mention-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.vibe-ui-mention-option[data-active='true'] {
+  background: var(--dsw-alias-bg-layer-3, #333436);
+}
+.vibe-ui-mention-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-mention-id {
+  flex: 0 0 auto;
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  font-family: var(--dsh-font-family-code-default, ui-monospace, monospace);
+  font-size: 11px;
+}
+.vibe-ui-mention-hint {
+  flex: 0 0 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 15px;
+}
+.vibe-ui-mention-empty {
+  margin: 0;
+  padding: 8px;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 16px;
+}
+.vibe-ui-mention-foot {
+  margin: 0;
+  padding: 4px 8px 6px;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 15px;
+}
 .vibe-ui-palette {
   display: flex;
   flex-wrap: wrap;

@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.63.0**（**任务工作树并行编辑 + 手动合并**：一个任务一个检出、同项目 3 / 全局 8、合并到源检出当前分支、冲突人工复核、合并后手动回收 · 版本历史见下）：
+> **当前版本 v0.64.0**（**标注输入里的 `/` 技能检索 + `@` 页面检索**：下拉选取本项目技能 / 同级其他页面，插入纯文本记号，技能清单随页面读面增量返回 · 版本历史见下）：
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
 > 主页卡片可**删除**页面（`<id>.html` + 同名旁注，`htmlDigest` 乐观并发校验 + 就地二次确认，INV-5 第二个收窄例外）。
@@ -14,6 +14,8 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > v0.61.2 补一处：已完成（`done`）的标注不再算悬空——用户标完成后删掉那个元素是常规操作，不该再让 AI「先问用户」。
 > v0.62.0 创建待办改走弹层（画布标注 `a-6`）；v0.62.1 待办行回到一行，面板窄于 900px 自动上下堆叠（按页面自身宽度，不按窗口）。
 > v0.63.0 任务派单可开「工作树模式」：每个任务独立分支 / 目录，任务详情手动合并、冲突停待复核；合并成功后可回收工作树 / 分支。
+> v0.64.0 标注输入里打 `/` 弹本项目技能、打 `@` 弹同级其他页面（`↑↓` 选、`Enter` 插入、`Esc` 关），插入的是纯文本
+> `/技能id` / `@页面id`；技能清单随 `GET /sketches/item` 增量返回（`skills` / `skillsError`，不新增路由）。
 > **需要重启该 profile 的 GUI**（client 与产物变了）。
 
 ## 这个插件要做什么（规划）
@@ -52,7 +54,8 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   宿主**右栏「UI/UX」tab**（v0.45.0 / `R-60` 起；v0.37.0 ~ v0.44.0 曾占左栏，已退役；D38 模式级）。**数据真源 = 单文件 HTML**：项目内
   `.vibe-studio/sketch/<kebab>.html`（AI / 用户写，按 `ui-html/v1`：内联样式、语义标签、每个可标注元素带
   `data-vs-id`、不写 `<script>`），插件用**只读 iframe** 直出真实渲染并解析出 DOM 元素树——**不再有插件自绘的示意图**。
-  用户选中元素写提示词、从 8 个占位模板拖入「这里要加什么」，插件只写同名 `<kebab>.annotations.json`
+  用户选中元素写提示词（v0.64.0 起输入 `/` 检索本项目技能、`@` 检索同级其他页面，选中插入纯文本记号 / `R-77`）、
+  从 8 个占位模板拖入「这里要加什么」，插件只写同名 `<kebab>.annotations.json`
   （`ui-html-annotations/v1`；INV-5 收窄例外，两个 `baseDigest` 挡页面 / 旁注并发修改，409 `SKETCH_STALE` /
   `SKETCH_ANNOTATIONS_STALE` 不自动覆盖）。「检查更新」给 HTML 行级差异；悬空标注保留原提示词并显式标出。
   顶栏**发送给会话**（v0.56.0 / `R-72`）把页面绝对位置 + 待处理标注发到中栏会话，AI 据此改页面；
@@ -335,13 +338,13 @@ dsh-vibe-studio/
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影；v0.28.0 条目带 revision）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（14 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker / worktree）+ model（task / task-brief / task-store / activity）
-│   │       └── sketches/ # 界面示意图能力（v0.29.0 / R-37）：index.js（3 条 canonical 路由）+ controller（handlers / operations）+ model（sketch：项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝；host 只存不解释文档语义）
+│   │       └── sketches/ # 界面示意图能力（v0.29.0 / R-37）：index.js（4 条 canonical 路由）+ controller（handlers / operations；v0.64.0 起 item 增量带项目可引用技能）+ model（sketch：项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝；host 只存不解释文档语义）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板；v0.37.0 起加 UI/UX 第三面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
 │   │   ├── capabilities/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
-│   │   │   └── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP）· viewmodel（use-ui-panel 页面会话 + use-ui-canvas 会话 cwd → 项目 + 上次页面）· view（ui-canvas · ui-preview · ui-tree · ui-inspector · ui-palette · theme）· seats（两阶段注册 tab 类型 + body + 会话头部入口）
+│   │   │   └── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP / mention 输入检索）· viewmodel（use-ui-panel 页面会话 + use-ui-canvas 会话 cwd → 项目 + 上次页面）· view（ui-canvas · ui-preview · ui-tree · ui-inspector · ui-palette · theme）· seats（两阶段注册 tab 类型 + body + 会话头部入口）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环四件套（plan / modules / ship / docs））
@@ -413,6 +416,13 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.64.0**（2026-11-15）：**标注输入里的 `/` 技能检索与 `@` 页面检索（`R-77` / [提案 0073](docs/changes/0073-annotation-mentions.md)，路径 A）**——用户「可以通过 / 触发 skills 检索，通过下拉菜单选取对应项目的 skills」「可以通过 @ 触发页面检索，检索同级的其他页面」。
+  ①输入：选中元素卡的提示词与占位旁注的提示词都接同一套检索——`/` 或 `@` 左侧是**行首、空白或中文正文**时触发（`a/b`、`user@host`、`https://x` 这类路径 / 邮箱 / URL 不弹），打完空格即退出；下拉带 `↑↓` / `Enter`（或 `Tab`）/ `Esc`，鼠标点也行。
+  ②写回：选中候选把「触发符 … 光标」替换成**纯文本** `/技能id` 或 `@页面id`（+ 一个空格），光标落在记号之后；旁注契约 `ui-html-annotations/v1` 不变，仍是普通文本（D62）。
+  ③数据面（不新增路由，D16 / D20 / D30 口径）：projects 能力新增 `operations.projectSkills`（provider 模式 = 模板 + catalog 推导、copy 模式 = 项目落点副本；元数据优先取插件 catalog，只有项目里才有的 id 回落到落点 `SKILL.md`），组合根注入 sketches（与 `readTasks` 同口径），`GET /sketches/item` 增量返回 `skills` / `skillsError`（描述符 version 4）；页面清单直接用已发的 `GET /sketches` 的 `pages` 并排除当前页。
+  ④界面：下拉画在输入框之后的**文档流**里（画布下半区是滚动容器，绝对定位会被裁边），限高 176px 自滚；样式走 `.vibe-ui-mention*` + `--dsw-*` 令牌与 fallback。
+  ⑤降级：缺技能读面 / 读失败只让 `/` 为空并给 `skillsError`，页面照常可读；未纳管目录不猜模板 → 技能清单为空（INV-10 同口径）。
+  ⑥探针 / 文档：host 新增「item 增量返回按模板过滤的技能 + 未纳管为空」；client 新增 27.18 节（触发判据 / 候选排序与排除当前页 / 写回光标 / 视图 listbox 与键盘 / VM 全链路）；提案 0073、决策 D62、roadmap R-77、`sketches.md`、功能台账同步，`project-ui` 技能补一句「记号的语义」。**需要重启该 profile 的 GUI**（client 与产物变了）。
 - **v0.63.0**（2026-11-15）：**任务工作树并行编辑 + 手动合并（`R-32` / [提案 0032](docs/changes/0032-forge-integration.md)，路径 B 已批准）**——用户「合并到源检出当前分支」「回收按钮要」「现在的 UI 可以」。
   ①配置：`worktreeMode` 默认关；开启前必须检测到宿主 `ctx.worktrees` 与 `ctx.subprocess`，否则配置卡开关灰置、host 保存 / 派单拒绝；`maxRunningSessions` 默认 8，新增 `maxRunningPerProject` 默认 3。
   ②派单：建会话 → `resolveAgent` → `ctx.worktrees.create` → 投递简报；建树失败不投递、任务不变。任务记 `worktree` 与 `mergeStatus` / `mergeCommit` / `mergedAt` / `mergeConflictFiles` / `worktreeRemovedAt`，简报要求任务会话完成前自行提交。
@@ -456,9 +466,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ①client 侧整条删除：`PanelSettingsButton`、`.vibe-settings-dock` / `.vibe-settings-btn` 样式、`PanelShell` / `StudioFrame` 的 `settings` / `onSettings` 透传——外壳只剩「撑满 + 定位」，不再挂滚动层之外的浮动按钮；入口改为项目详情动作区「设置」（与「功能图 · N」同排，`data-vibe-open-settings`），进设置弹层复用同一份 detail 不重复请求，✕ 与「返回项目详情」都回详情，「没选中项目」的全局空态分支随之删除。
   ②按你选路保留 host：`POST /projects/operations/mcp`、`item.mcp` 读面、`.vibe-studio/mcp.json` 写能力一行未动，插件事实 / 补齐差异 / MCP 分配照旧可用（删按钮 ≠ 删功能）。
   ③探针：2.5 节改为「外壳不挂浮动入口 + 产物里无 dock 样式 / 属性」，21 节全部改走「详情 → 设置」，新增「没打开项目时主页无设置入口」；台账口径词同步。**需要重启该 profile 的 GUI**。
-- **v0.58.1**（2026-11-15）：**修复 v0.58.0 的慢网首帧崩溃：点待办后整块工作台面板变空白**——用户反馈「点击任务整个工作台页面就会变成空白，只有刷新页面才能回来」。
-  ①根因（控制台实测）：`TypeError: Cannot read properties of undefined (reading 'join')` at `taskDraftOf` → `slot entry crashed in 'main'`。详情弹层的首帧拿不到完整任务，`openTask` 会把**待办投影给的四字段种子**（`id / revision / statusGroup / title`，**没有 `labels`**）原样塞进 `detail.task`；草稿初始化对它调用 `taskDraftOf`，里面是 `task.labels.join(', ')` → 抛异常。宿主 `SlotErrorBoundary` 捕获后只渲染 `<div data-slot-error="main">`，所以面板一片空白、刷新才恢复。
-  ②为什么探针没拦住：假 fetch 在同一 tick 就返回清单，`useTasks` 的 `tasks` 总是先于草稿初始化到位，永远走不到「只有种子」那一帧；实机网络几十到几百毫秒，必现。
-  ③修法（双保险）：`tasks/model/task.js` 的 `taskDraftOf` 改防御式取值（`asRecord` + `taskStringListOf(labels)` + `projectPath` 空值判断）；`task-detail-panel.js` 先把种子 `normalizeTask` 再交给 `openTask`（`detail.task` 永远是完整形状），并把草稿同步拆两步——种子先画标题，详情回来（`loading=false`）且用户没动过字段时换成完整任务的值（否则慢网下会看到空的标签 / 优先级）。
-  ④探针新增两条回归：`taskDraftOf({ id, title })` 不抛且 `labels=''`；「11.6」里加慢网首帧用例（清单 5ms / 详情 20ms 才回，逐帧 render + runEffects 断言不抛、种子先把详情画出来、详情回来再换值）。
-  ⑤另：用真 React 18 + jsdom、以及 Chromium 真渲染 + 真实样式复现并验证了修复（弹层 640 宽、字段齐全、无异常）。**需要重启该 profile 的 GUI**（client 与产物变了）。

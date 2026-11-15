@@ -62,6 +62,19 @@ function normalizeUiPageList(value) {
   return { pages }
 }
 
+/** 归一化技能条目（R-77：`/` 检索下拉的数据源；缺 id 的条目跳过，不抛）。 */
+function normalizeUiSkill(raw) {
+  const record = uiIsObject(raw) ? raw : {}
+  const id = uiAsString(record.id).trim()
+  if (id === '') return null
+  return {
+    id,
+    name: uiAsString(record.name).trim() || id,
+    description: uiAsString(record.description).trim(),
+    whenToUse: uiAsString(record.whenToUse).trim(),
+  }
+}
+
 /** 归一化单页响应（坏旁注给 annotationsError；坏 HTML 仍返回文本 + invalid）。 */
 function normalizeUiPageItem(value) {
   const record = uiIsObject(value) ? value : {}
@@ -69,6 +82,11 @@ function normalizeUiPageItem(value) {
   const annotationsError = uiIsObject(record.annotationsError)
     ? { code: uiAsString(record.annotationsError.code) || 'SKETCH_INVALID', message: uiAsString(record.annotationsError.message) || '旁注结构不合法。' }
     : null
+  const skills = []
+  for (const item of Array.isArray(record.skills) ? record.skills : []) {
+    const skill = normalizeUiSkill(item)
+    if (skill !== null) skills.push(skill)
+  }
   return {
     page: {
       id: uiAsString(page.id),
@@ -84,6 +102,9 @@ function normalizeUiPageItem(value) {
     annotationsDigest: uiAsString(record.annotationsDigest),
     annotationsUpdatedAt: uiAsString(record.annotationsUpdatedAt),
     annotationsError,
+    // R-77：项目可引用的技能（缺读面 / 读失败时为空 + skillsError 说明；页面照常可读）。
+    skills,
+    skillsError: uiAsString(record.skillsError),
   }
 }
 
