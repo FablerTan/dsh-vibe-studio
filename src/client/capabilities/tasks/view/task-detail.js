@@ -6,12 +6,17 @@
  * 活动时间线（最近 10 条，来自 GET /tasks/item）/ 删除（软删）与恢复 / 关闭。
  * v0.17.0（R-26）：「交给 DSH」派单按钮（未关联项目 / 已删除时禁用并说明）、
  * 投递失败兜底（会话已创建但简报失败）、「会话」小节（最近 sessionId + 打开会话）。
+ * v0.62.0（画布标注 a-6）：多一个 `mode: 'create'` 的新建态——同一个组件、同一批字段，
+ * 标题改成「新建任务」，状态改草稿（不发 move），隐藏派单 / 会话 / 活动时间线，
+ * 主按钮换成「创建任务」+「取消」；不新增第二份新建表单（INV-1）。
  * 不写颜色值、不发请求（动作由 ViewModel / 组合根经 props 注入）。
  */
 
 function TaskDetail(props) {
   const task = props.task
   const draft = props.draft
+  // 新建态（a-6）：任务还不存在，删除 / 派单 / 会话 / 活动时间线都没有意义；字段与校验仍用这一份。
+  const creating = asString(props.mode) === 'create'
   const projects = Array.isArray(props.projects) ? props.projects : []
   const activity = Array.isArray(props.activity) ? props.activity : []
   const deleted = task.deletedAt !== null && task.deletedAt !== undefined
@@ -34,12 +39,15 @@ function TaskDetail(props) {
   )
   return h('aside', {
     className: 'vibe-task-drawer',
-    'data-vibe-task-drawer': task.id,
+    'data-vibe-task-drawer': creating ? 'new' : task.id,
+    ...(creating ? { 'data-vibe-task-create-mode': '' } : {}),
     role,
-    'aria-label': '任务详情：' + (task.title === '' ? '未命名任务' : task.title),
+    'aria-label': creating
+      ? '新建任务'
+      : '任务详情：' + (task.title === '' ? '未命名任务' : task.title),
   },
     h('div', { className: 'vibe-task-drawer-head' },
-      h('h3', { className: 'vibe-task-drawer-title' }, deleted ? '任务详情（已删除）' : '任务详情'),
+      h('h3', { className: 'vibe-task-drawer-title' }, creating ? '新建任务' : (deleted ? '任务详情（已删除）' : '任务详情')),
       h('button', {
         type: 'button',
         className: buttonClass('secondary'),
@@ -58,6 +66,7 @@ function TaskDetail(props) {
       'data-vibe-task-field': 'title',
       value: draft.title,
       disabled: deleted,
+      ...(creating ? { placeholder: '任务标题（必填）' } : {}),
       spellCheck: false,
       autoComplete: 'off',
       onChange: (event) => props.onChange('title', taskEventValueOf(event)),
@@ -84,7 +93,15 @@ function TaskDetail(props) {
         'data-vibe-task-field': 'status',
         value: draft.statusGroup,
         disabled: deleted,
-        onChange: (event) => props.onMove(task, taskEventValueOf(event)),
+        // 编辑态点状态 = 立刻 move（既有口径）；新建态只是草稿的初始分组，等「创建任务」一起提交。
+        onChange: (event) => {
+          const next = taskEventValueOf(event)
+          if (creating) {
+            props.onChange('statusGroup', next)
+            return
+          }
+          props.onMove(task, next)
+        },
       }, TASK_STATUS_GROUPS.map((group) => h('option', { key: group, value: group }, STATUS_LABELS[group])))),
     ),
     field('标签（逗号分隔）', h('input', {
@@ -105,7 +122,7 @@ function TaskDetail(props) {
       disabled: deleted,
       onChange: (event) => props.onChange('projectPath', taskEventValueOf(event)),
     }, projectOptions.map((option) => h('option', { key: option.value, value: option.value }, option.label)))),
-    h('div', { className: 'vibe-task-handoff' },
+    creating ? null : h('div', { className: 'vibe-task-handoff' },
       h('button', {
         type: 'button',
         className: buttonClass(deleted ? 'secondary' : 'primary'),
@@ -136,14 +153,18 @@ function TaskDetail(props) {
         : null,
     ),
     h('div', { className: 'vibe-task-actions' },
-      deleted
-        ? h('button', { type: 'button', className: buttonClass('primary'), 'data-vibe-task-restore': '', onClick: props.onRestore }, '恢复')
-        : h('button', { type: 'button', className: buttonClass('primary'), 'data-vibe-task-save': '', onClick: props.onSave }, '保存修改'),
-      deleted
-        ? null
-        : h('button', { type: 'button', className: buttonClass('secondary'), 'data-vibe-task-delete': '', onClick: props.onDelete }, '删除'),
+      creating
+        ? h('button', { type: 'button', className: buttonClass('primary'), 'data-vibe-task-create': '', onClick: props.onSave }, '创建任务')
+        : (deleted
+          ? h('button', { type: 'button', className: buttonClass('primary'), 'data-vibe-task-restore': '', onClick: props.onRestore }, '恢复')
+          : h('button', { type: 'button', className: buttonClass('primary'), 'data-vibe-task-save': '', onClick: props.onSave }, '保存修改')),
+      creating
+        ? h('button', { type: 'button', className: buttonClass('secondary'), 'data-vibe-task-cancel': '', onClick: props.onClose }, '取消')
+        : (deleted
+          ? null
+          : h('button', { type: 'button', className: buttonClass('secondary'), 'data-vibe-task-delete': '', onClick: props.onDelete }, '删除')),
     ),
-    h('div', { className: 'vibe-task-field', 'data-vibe-task-sessions': latestSessionId },
+    creating ? null : h('div', { className: 'vibe-task-field', 'data-vibe-task-sessions': latestSessionId },
       h('h4', { className: 'vibe-section-title' }, DISPATCH_TEXT.sessionsTitle),
       latestSessionId === ''
         ? h('span', { className: 'vibe-field-hint' }, DISPATCH_TEXT.noSessions)
@@ -162,7 +183,7 @@ function TaskDetail(props) {
             : null,
         ),
     ),
-    h('div', { className: 'vibe-task-field' },
+    creating ? null : h('div', { className: 'vibe-task-field' },
       h('h4', { className: 'vibe-section-title' }, '活动时间线'),
       activity.length === 0
         ? h('span', { className: 'vibe-field-hint' }, props.loading === true ? '正在读取活动…' : '（暂无活动）')

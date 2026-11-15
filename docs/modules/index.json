@@ -754,12 +754,12 @@
         "page-registry",
         "projects-client-views"
       ],
-      "guard": "组合根的 pageProps 新增字段必须在这里显式传给对应组件（漏传 = 按钮点了没反应）；R-71 起多传 onOpenTasks（任务管理弹层）",
+      "guard": "组合根的 pageProps 新增字段必须在这里显式传给对应组件（漏传 = 按钮点了没反应）；R-71 起多传 onOpenTasks（任务管理弹层）；v0.62.0 起 onNewTask = 打开任务详情弹层的新建模式（主页不再自己发 create 请求）",
       "constraints": [
         "INV-2",
         "D16"
       ],
-      "updatedIn": "0.59.0",
+      "updatedIn": "0.62.0",
       "keywords": [
         "页面",
         "页面 id",
@@ -955,13 +955,13 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "工作台待办块只发 onOpenTasks / onOpenTaskDetail 回调，不自己渲染看板或任务详情；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套，主页不再自带任务编辑器；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）",
+      "guard": "工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）",
       "constraints": [
         "INV-2",
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.59.0",
+      "updatedIn": "0.62.0",
       "keywords": [
         "界面",
         "页面",
@@ -983,7 +983,7 @@
       "kind": "model",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要改任务能力的 canonical 路径常量、看板中文文案或优先级标签时",
+      "whenToUse": "要加 / 改弹层 kind（看板、单条详情、新建任务）或任务能力的 canonical 路由、列 / 状态 / 优先级文案时",
       "entry": "src/client/capabilities/tasks/constants.js",
       "owns": [
         "src/client/capabilities/tasks/constants.js"
@@ -991,7 +991,7 @@
       "dependsOn": [
         "client-api"
       ],
-      "guard": "只放路径常量与呈现文案；R-71 起含 OVERLAY_TASKS（看板弹层 kind，不注册页面 / 座位）",
+      "guard": "枚举与判定归 host（INV-1），client 只做未知值回落与文案；overlay kind 是组合根分派的唯一事实（v0.62.0 起含 OVERLAY_TASK_CREATE，新建任务走详情弹层的新建模式）",
       "constraints": [
         "INV-1"
       ],
@@ -1002,7 +1002,7 @@
         "注册",
         "canonical"
       ],
-      "updatedIn": "0.55.0"
+      "updatedIn": "0.62.0"
     },
     {
       "id": "tasks-domain",
@@ -1119,7 +1119,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改主页待办行点开的单条任务详情弹层（打开即读单条 / 草稿同步 / 字段与写动作接线）时",
+      "whenToUse": "要改任务详情弹层（打开即读单条 / 草稿同步 / 字段与写动作接线），或「＋ 新建任务」的弹层新建模式时",
       "entry": "src/client/capabilities/tasks/view/task-detail-panel.js",
       "owns": [
         "src/client/capabilities/tasks/view/task-detail-panel.js"
@@ -1129,14 +1129,14 @@
         "tasks-board-detail",
         "tasks-board-view"
       ],
-      "guard": "弹层宿主：写动作与 409 自动重拉走同一个 useTasks（不新增写口径）；详情渲染复用 TaskDetail（字段 / 校验一份实现，INV-1）；草稿只在首次拿到该任务时同步，轮询不覆盖输入；页面可见性复用看板的 tasksPageHidden；抓不到 taskId 时渲染降级提示不抛",
+      "guard": "弹层宿主：写动作与 409 自动重拉走同一个 useTasks（不新增写口径）；详情渲染复用 TaskDetail（字段 / 校验一份实现，INV-1）；v0.62.0 起 mode=create 走同一条路——不读单条、草稿从 emptyTaskDraft 起步、空标题先拦、成功后由组合根 onCreated 关弹层并重拉主页；草稿只在首次拿到该任务时同步，轮询不覆盖输入；新建态不轮询；页面可见性复用看板的 tasksPageHidden；抓不到 taskId 时渲染降级提示不抛",
       "constraints": [
         "INV-1",
         "INV-3",
         "INV-5",
         "D22"
       ],
-      "updatedIn": "0.58.1",
+      "updatedIn": "0.62.0",
       "keywords": [
         "待办",
         "详情",
@@ -1239,12 +1239,12 @@
       "dependsOn": [
         "tasks-domain"
       ],
-      "guard": "纯展示 + 受控字段：草稿由容器持有（看板 / 详情弹层），本组件只报告新值；不发请求、不写颜色值；role 可注入（看板里是 dialog，弹层里退成 form 地标，不嵌套两层对话框）",
+      "guard": "纯展示 + 受控字段：草稿由容器持有（看板 / 详情弹层），本组件只报告新值；不发请求、不写颜色值；role 可注入（看板里是 dialog，弹层里退成 form 地标，不嵌套两层对话框）；v0.62.0 起多一个 mode=create 新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」），字段仍是同一批",
       "constraints": [
         "INV-5",
         "D22"
       ],
-      "updatedIn": "0.58.0"
+      "updatedIn": "0.62.0"
     },
     {
       "id": "tasks-board-theme",
@@ -1313,7 +1313,7 @@
         "client-capability-registry",
         "ui-components"
       ],
-      "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；看板与单条详情两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）",
+      "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）",
       "constraints": [
         "INV-3",
         "D29"
@@ -1327,7 +1327,7 @@
         "app",
         "设置入口"
       ],
-      "updatedIn": "0.59.0"
+      "updatedIn": "0.62.0"
     },
     {
       "id": "project-mcp",

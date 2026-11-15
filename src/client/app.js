@@ -102,7 +102,7 @@ function StudioPanel() {
   // v0.55.0（R-71 / 提案 0067）：任务看板 / 详情弹层都读任务库，与主页同时 5s 轮询会放大请求；
   // 它们打开时让主页轮询跳过（关闭后自动恢复）。用 ref 读最新值，避免每次渲染重建 interval。
   const taskOverlayRef = useRef(false)
-  taskOverlayRef.current = overlay === OVERLAY_TASKS || overlay === OVERLAY_TASK
+  taskOverlayRef.current = overlay === OVERLAY_TASKS || overlay === OVERLAY_TASK || overlay === OVERLAY_TASK_CREATE
   const workbenchHidden = useCallback(() => workbenchPageHidden() || taskOverlayRef.current === true, [])
   const workbench = useWorkbench({ isHidden: workbenchHidden })
   // 项目详情（弹层）：只读拉取选中项目的详情；路径变化时由 ViewModel 自动重取。
@@ -187,6 +187,12 @@ function StudioPanel() {
     })
     setOverlay(OVERLAY_TASK)
   }, [])
+  // v0.62.0（画布标注 a-6）：主页「＋ 新建任务」= 打开任务详情弹层的新建模式（不再在待办块里就地录标题）。
+  // 写请求、幂等 token 与错误提示都在弹层宿主里走同一个 useTasks().create，组合根只记住「这次是新建」。
+  const openNewTask = useCallback(() => {
+    setTaskDetail({ mode: 'create' })
+    setOverlay(OVERLAY_TASK_CREATE)
+  }, [])
   const backToWorkspace = useCallback(() => setOverlay(PAGE_WORKSPACE), [])
   const goAdoptFor = useCallback((path, skillIds) => {
     const target = asString(path)
@@ -264,7 +270,7 @@ function StudioPanel() {
     onOpenSession: openSession,
     onOpenTasks: openTasks,
     onOpenTaskDetail: openTaskDetail,
-    onNewTask: createTodo,
+    onNewTask: openNewTask,
     onMoveTodo: moveTodo,
     onHandoffTodo: handoffTodo,
   }
@@ -331,6 +337,7 @@ function StudioPanel() {
     const target = taskDetail === null || typeof taskDetail !== 'object' ? {} : taskDetail
     overlayNode = h(OverlayDialog, { kind: OVERLAY_TASK, label: '任务详情', onClose: closeOverlay, size: 'detail' },
       h(TaskDetailPanel, {
+        key: 'task-' + asString(target.taskId),
         taskId: asString(target.taskId),
         revision: target.revision,
         statusGroup: asString(target.statusGroup),
@@ -339,6 +346,23 @@ function StudioPanel() {
         projects: data === null || data.projects === undefined ? [] : data.projects,
         openSession,
         onClose: closeOverlay,
+      }),
+    )
+  } else if (overlay === OVERLAY_TASK_CREATE) {
+    // v0.62.0（画布标注 a-6）：新建任务 = 详情弹层的新建模式（同一个 TaskDetailPanel，不新增第二份表单）。
+    overlayNode = h(OverlayDialog, { kind: OVERLAY_TASK_CREATE, label: '新建任务', onClose: closeOverlay, size: 'detail' },
+      h(TaskDetailPanel, {
+        key: 'task-create',
+        mode: 'create',
+        projects: data === null || data.projects === undefined ? [] : data.projects,
+        openSession,
+        onClose: closeOverlay,
+        // 成功后关弹层（closeOverlay 里会重拉主页），并在主页给一句确认。
+        onCreated: (task) => {
+          const title = task !== null && task !== undefined ? asString(task.title) : ''
+          closeOverlay()
+          setHomeNotice(title === '' ? '已加入待办。' : '已加入待办：' + title)
+        },
       }),
     )
   }

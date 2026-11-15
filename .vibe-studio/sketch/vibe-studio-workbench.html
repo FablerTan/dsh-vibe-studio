@@ -10,6 +10,8 @@
        画布「预览比例」选 1280（或 1440）+「整页」即可整屏看到这个比例。
        各模块另有单独示例页（同结构、同视觉、同 data-vs-id）：
        vibe-studio-workbench--todos / --running / --all-projects。
+       待办创建（标注 a-6）：块头「＋ 新建任务」不再在块内展开输入行，点开的是**任务详情弹层（新建模式）**——
+       见 vibe-studio-workbench--task-create.html；弹层里一次填完标题 / 正文 / 优先级 / 状态 / 标签 / 项目。
 
        字号契约（标注 a-4）：本页字号 11 / 13 / 15 / 20（正文 13、页宽 1280）是设计目标，
        方向是「实机 → 稿子」，不要把稿子改成实机偏小的字号；偏差只在实机侧修。
@@ -179,7 +181,9 @@
           <h2 id="todos-heading">待办</h2>
           <span class="count" data-vs-id="todos-count">6</span>
           <div class="section-actions">
-            <button class="btn btn--quiet" type="button" data-vs-id="btn-new-task">＋ 新建任务</button>
+            <button class="btn btn--quiet" type="button" data-vs-id="btn-new-task"
+                    data-vs-nav="vibe-studio-workbench--task-create"
+                    data-vs-hint="打开任务详情弹层（新建模式）直接写待办：标题 / 正文 / 优先级 / 状态 / 标签 / 项目一处填完，块内不再展开输入行（a-6）">＋ 新建任务</button>
           </div>
         </div>
 
@@ -310,7 +314,7 @@
       </div>
     </div>
 
-    <p class="foot" data-vs-id="foot-note">待办 = 任务库跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。新建在本页弹层里，不再进子页。各模块另有单独示例页（待办 / 正在运行 / 全部项目）。</p>
+    <p class="foot" data-vs-id="foot-note">待办 = 任务库跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。新建都在弹层里：新建项目走创建向导；新建任务直接弹任务详情弹层（新建模式），块内不再展开输入行（a-6）。各模块另有单独示例页（待办 / 正在运行 / 全部项目）。</p>
   </main>
 </body>
 </html>

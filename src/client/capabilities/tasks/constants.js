@@ -16,6 +16,13 @@ const OVERLAY_TASKS = 'tasks'
  */
 const OVERLAY_TASK = 'task-detail'
 
+/**
+ * 新建任务弹层的 overlay kind（画布标注 a-6 / v0.62.0）。
+ * 工作台待办块头的「＋ 新建任务」点开的就是这个弹层：与详情弹层同一个 `TaskDetailPanel`，
+ * 只是 `mode: 'create'`（不再在待办块里就地展开输入行）。尺寸档复用 `--detail`。
+ */
+const OVERLAY_TASK_CREATE = 'task-create'
+
 /** 相对插件路由基址的 canonical 路径（与 host task operation 一一对应）。 */
 const TASKS_PATHS = {
   list: '/tasks',

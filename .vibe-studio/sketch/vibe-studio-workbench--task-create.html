@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>Vibe Studio · 新建任务（弹层）</title>
+  <style>
+    /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
+       本页 = 工作台待办块头「＋ 新建任务」点开的弹层（标注 a-6）：不再在块内展开输入行，
+       直接弹出原本的任务详情页（新建模式），标题 / 正文 / 优先级 / 状态 / 标签 / 项目一处填完。
+       背景页是 vibe-studio-workbench.html；弹层尺寸档 = detail（min(640px, 100%)）。 */
+    :root {
+      --surface-canvas: #17181a;
+      --surface-raised: #1f2022;
+      --surface-sunken: #131416;
+      --border-subtle: #ffffff1f;
+      --border-strong: #6f747c;
+      --label-primary: #f1f2f4;
+      --label-secondary: #b6bcc5;
+      --label-caption: #90969f;
+      --accent: #eceef2;
+      --on-accent: #101114;
+      --danger: #f25a5a;
+      --success: #4ed17e;
+      --warn: #f7ad31;
+      --focus-ring: #7aaaff;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+      --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px;
+      --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
+      --radius-sm: 8px; --radius-md: 12px;
+      --duration-fast: 160ms;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary);
+      font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 弹层态：遮罩铺满，对话框居中；宽度按详情档 640，高度超一屏时弹层自己滚。 */
+    .stage { position: relative; display: flex; align-items: center; justify-content: center;
+             min-height: 720px; padding: var(--space-5); }
+    .scrim { position: fixed; inset: 0; background: #000000a6; }
+    .dialog {
+      position: relative; display: flex; flex-direction: column; width: 640px; max-width: 100%;
+      max-height: calc(100vh - 48px); overflow: hidden;
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      background: var(--surface-raised); box-shadow: 0 24px 64px #00000080;
+    }
+    .dlg-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-3);
+                border-bottom: 1px solid var(--border-subtle); }
+    .dlg-title { flex: 1 1 auto; min-width: 0; }
+    h1 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+    .sub { margin: var(--space-1) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .btn {
+      height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
+      box-shadow: inset 0 0 0 0.5px var(--border-strong);
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    @media (hover: hover) { .btn:hover { background: #ffffff14; } }
+    .btn:active { background: #ffffff24; transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    @media (hover: hover) { .btn--primary:hover { background: #ffffff; } }
+    .btn--quiet { box-shadow: none; color: var(--label-secondary); }
+    @media (hover: hover) { .btn--quiet:hover { color: var(--label-primary); background: #ffffff14; } }
+    .btn--icon { width: 32px; padding: 0; font-size: var(--text-body); box-shadow: none; color: var(--label-secondary); }
+    @media (hover: hover) { .btn--icon:hover { color: var(--label-primary); background: #ffffff14; } }
+
+    .dlg-body { display: grid; gap: var(--space-3); padding: var(--space-4); overflow: auto; }
+    .field { display: grid; gap: var(--space-1); }
+    .field-label { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .input, .select, .textarea {
+      width: 100%; height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle); background: var(--surface-sunken); color: var(--label-primary);
+      font: inherit;
+      transition: border-color var(--duration-fast) ease;
+    }
+    .textarea { height: auto; min-height: 96px; padding: var(--space-2); resize: vertical; }
+    .input::placeholder, .textarea::placeholder { color: var(--label-caption); }
+    .input:focus-visible, .select:focus-visible, .textarea:focus-visible {
+      outline: 2px solid var(--focus-ring); outline-offset: 1px;
+    }
+    .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
+    @media (max-width: 560px) { .row2 { grid-template-columns: minmax(0, 1fr); } }
+    .hint { margin: 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .dlg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+                padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }
+    .dlg-foot .spacer { flex: 1 1 auto; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="stage" data-vs-id="stage">
+    <div class="scrim" data-vs-id="scrim" aria-hidden="true"></div>
+
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-vs-id="dialog"
+         data-vs-hint="工作台「＋ 新建任务」点开的就是这个弹层：复用任务详情页的新建模式，保存即写入任务库的「待办」（不自动派单）">
+      <header class="dlg-head" data-vs-id="head">
+        <div class="dlg-title">
+          <h1 id="dlg-title" data-vs-id="title">新建任务</h1>
+          <p class="sub" data-vs-id="subtitle">保存进任务库的「待办」；派单在任务详情里做。</p>
+        </div>
+        <button class="btn btn--icon" type="button" data-vs-id="btn-close" aria-label="关闭" data-vs-nav="vibe-studio-workbench">✕</button>
+      </header>
+
+      <div class="dlg-body" data-vs-id="form" role="form" aria-label="新建任务">
+        <div class="field">
+          <span class="field-label" data-vs-id="field-title-label">标题</span>
+          <input class="input" type="text" data-vs-id="field-title" placeholder="任务标题（必填）" autocomplete="off" spellcheck="false">
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-vs-id="field-body-label">正文（纯文本）</span>
+          <textarea class="textarea" data-vs-id="field-body" placeholder="补充上下文、验收标准、链接…"></textarea>
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <span class="field-label" data-vs-id="field-priority-label">优先级</span>
+            <select class="select" data-vs-id="field-priority">
+              <option>无</option>
+              <option>低</option>
+              <option>中</option>
+              <option>高</option>
+              <option>紧急</option>
+            </select>
+          </div>
+          <div class="field">
+            <span class="field-label" data-vs-id="field-status-label">状态</span>
+            <select class="select" data-vs-id="field-status">
+              <option selected>待办</option>
+              <option>就绪</option>
+              <option>进行中</option>
+              <option>待复核</option>
+              <option>已完成</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-vs-id="field-labels-label">标签（逗号分隔）</span>
+          <input class="input" type="text" data-vs-id="field-labels" placeholder="ui, bug, v0.16" autocomplete="off" spellcheck="false">
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-vs-id="field-project-label">项目</span>
+          <select class="select" data-vs-id="field-project">
+            <option selected>不关联项目</option>
+            <option>Vibe Studio（本插件仓库）</option>
+            <option>素材整理</option>
+          </select>
+        </div>
+
+        <p class="hint" data-vs-id="form-hint">必填只有标题；其余字段都可留空，之后在任务详情里继续补。保存不会自动派单。</p>
+      </div>
+
+      <footer class="dlg-foot" data-vs-id="actions">
+        <button class="btn btn--primary" type="button" data-vs-id="btn-create" data-vs-hint="写入任务库并关闭弹层，工作台待办块立刻出现这一条">创建任务</button>
+        <button class="btn" type="button" data-vs-id="btn-cancel" data-vs-nav="vibe-studio-workbench" data-vs-hint="关闭弹层，不写盘">取消</button>
+        <span class="spacer"></span>
+        <span class="hint" data-vs-id="foot-hint">Esc 或点遮罩同样关闭；本轮不发请求。</span>
+      </footer>
+    </div>
+  </div>
+</body>
+</html>

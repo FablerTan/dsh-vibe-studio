@@ -1149,20 +1149,7 @@ console.log('11. 渲染主页（工作台单页：待办 + 运行中 + 全部项
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workbench'] !== undefined), '主页保留在背后')
     ok('任务详情弹层可关闭，主页保留')
 
-    buttonByLabel(nodes, '＋ 新建任务').props.onClick()
-    nodes = flatten(await settle(harness, renderFn))
-    const composerTitle = nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-composer-title'] !== undefined)
-    assert.ok(composerTitle !== undefined, '点「新建任务」应出现就地输入')
-    composerTitle.props.onChange({ target: { value: '  新待办  ' } })
-    nodes = flatten(await settle(harness, renderFn))
-    buttonByLabel(nodes, '保存').props.onClick()
-    nodes = flatten(await settle(harness, renderFn))
-    const created = requests.find((request) => request.url === TASK_CREATE_URL)
-    assert.ok(created !== undefined, '保存应发 create 请求')
-    assert.equal(created.body.title, '新待办', '标题去首尾空白')
-    assert.equal(created.body.statusGroup, 'backlog')
-    assert.equal(created.body.projectPath, '')
-    ok('主页「＋ 新建任务」：就地录标题 → 写成任务库 backlog（不自动派单）')
+    // 主页「＋ 新建任务」→ 详情弹层的新建模式（画布标注 a-6）单独成节：见 11.7。
 
     buttonByLabel(nodes, '新建项目').props.onClick()
     nodes = flatten(await settle(harness, renderFn))
@@ -1728,6 +1715,174 @@ console.log('11.6 主页待办 → 任务详情弹层（R-74 / 提案 0070：复
     assert.ok(internals.PROJECTS_STYLES.includes('.vibe-wb-row-main'), '待办行标题区按钮有样式规则')
     assert.ok(internals.TASKS_STYLES.includes('.vibe-overlay-card--detail .vibe-task-drawer'), '弹层内抽屉复位规则进 tasks 样式块')
     ok('样式块：--detail 尺寸档 / 待办行按钮 / 弹层内抽屉复位')
+  }
+
+  workbenchFixture = null
+  globalThis.fetch = originalFetch
+}
+
+console.log('11.7 主页「＋ 新建任务」= 任务详情弹层的新建模式（画布标注 a-6）')
+{
+  const originalFetch = globalThis.fetch
+  const TASK_LIST_URL = '/dsh-vibe-studio/tasks'
+  const TASK_CREATE_URL = '/dsh-vibe-studio/tasks/operations/create'
+  const WORKBENCH_PROJECTS = [
+    { id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示插件', template: 'dsh-plugin', state: 'ready', recent: true },
+  ]
+  const todoOf = (taskId, title, statusGroup) => ({
+    id: 'task:' + taskId,
+    kind: 'task',
+    taskId,
+    title,
+    statusGroup,
+    revision: 1,
+    projectPath: '/tmp/vibe-projects/demo',
+    projectName: '演示插件',
+    updatedAt: '2026-11-14T09:00:00.000Z',
+  })
+  workbenchFixture = () => ({
+    parent: '/tmp/vibe-projects',
+    projects: WORKBENCH_PROJECTS,
+    templates: [],
+    skills: [],
+    todos: {
+      backlog: [todoOf('t1', '补齐空态文案', 'backlog')],
+      review: [],
+      ready: [],
+      in_progress: [todoOf('t4', '正在做的活', 'in_progress')],
+      done: [],
+      cancelled: [],
+    },
+    counts: { backlog: 1, review: 0, ready: 0, in_progress: 1, done: 0, cancelled: 0 },
+    sessions: [],
+    warnings: [],
+  })
+  // 新建态不读单条（只有 list）；create 回显提交上来的字段，便于断言「一次填完」。
+  const installFetch = () => {
+    const requests = []
+    globalThis.fetch = async (url, init) => {
+      const target = String(url)
+      const body = init !== undefined && init !== null && typeof init.body === 'string' ? JSON.parse(init.body) : null
+      requests.push({ url: target, body })
+      if (target === TASK_LIST_URL) {
+        return responseOf({
+          tasks: [],
+          updatedAt: '2026-11-14T10:00:00.000Z',
+          warning: '',
+          dispatch: { enabled: true, paused: false, running: 0, limit: 3 },
+        })
+      }
+      if (target === TASK_CREATE_URL) {
+        return responseOf({
+          task: {
+            id: 't9',
+            title: body.title,
+            body: body.body === undefined ? '' : body.body,
+            statusGroup: body.statusGroup,
+            priority: body.priority,
+            labels: body.labels,
+            projectPath: body.projectPath === undefined ? null : body.projectPath,
+            revision: 1,
+            deletedAt: null,
+          },
+          created: true,
+        })
+      }
+      throw new Error('未预期的请求：' + target)
+    }
+    return requests
+  }
+  const fieldOf = (nodes, name) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === name)
+
+  // A) 打开：弹层 = 详情组件的新建模式；主页待办块里不再有就地输入行，取消不写盘。
+  {
+    const requests = installFetch()
+    const { harness, renderFn } = harnessFor()
+    let nodes = flatten(await settle(harness, renderFn))
+    assert.equal(
+      nodes.some((node) => node.props !== undefined && node.props['data-vibe-wb-composer'] !== undefined),
+      false,
+      '主页待办块不该再有就地新建输入行（a-6）',
+    )
+    const entry = nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-new-task'] !== undefined)
+    assert.ok(entry !== undefined, '待办块头应有「＋ 新建任务」')
+    entry.props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    const overlay = nodes.find((node) => node.props !== undefined && node.props['data-vibe-overlay'] === 'task-create')
+    assert.ok(overlay !== undefined, '点「＋ 新建任务」应打开 kind=task-create 的弹层')
+    assert.equal(overlay.props['data-vibe-overlay-size'], 'detail', '新建弹层复用 detail 尺寸档')
+    const drawer = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-drawer'] === 'new')
+    assert.ok(drawer !== undefined, '弹层里是同一个详情组件（data-vibe-task-drawer=new）')
+    assert.equal(drawer.props.role, 'form', '新建弹层不嵌套第二层 dialog')
+    const heading = nodes.find((node) => node.props !== undefined && node.props.className === 'vibe-task-drawer-title')
+    assert.equal(textOf(flatten(heading.children)), '新建任务', '弹层标题是「新建任务」')
+    for (const name of ['title', 'body', 'priority', 'status', 'labels', 'project']) {
+      assert.ok(fieldOf(nodes, name) !== undefined, '新建态应给全字段：' + name)
+    }
+    assert.equal(fieldOf(nodes, 'title').props.value, '', '新建态标题为空')
+    assert.ok(String(fieldOf(nodes, 'title').props.placeholder).includes('必填'), '标题给「必填」占位提示')
+    assert.equal(fieldOf(nodes, 'status').props.value, 'backlog', '新建态默认进「待办」组')
+    assert.equal(
+      nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-handoff'] !== undefined),
+      false,
+      '新建态没有「交给 DSH」（任务还不存在）',
+    )
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-sessions'] !== undefined), false, '新建态没有「会话」小节')
+    assert.equal(textOf(nodes).includes('活动时间线'), false, '新建态没有活动时间线')
+    buttonByLabel(nodes, '取消').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(
+      nodes.some((node) => node.props !== undefined && node.props['data-vibe-overlay'] === 'task-create'),
+      false,
+      '「取消」应关掉弹层',
+    )
+    assert.equal(requests.find((request) => request.url === TASK_CREATE_URL), undefined, '取消不应发 create 请求')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workbench'] !== undefined), '主页保留在背后')
+    ok('「＋ 新建任务」→ 详情弹层新建模式（字段齐全、无派单 / 会话 / 活动时间线），取消不写盘')
+  }
+
+  // B) 空标题只提示；填完标题 / 优先级 / 标签 / 项目 → 一次提交并关弹层。
+  {
+    const requests = installFetch()
+    const { harness, renderFn } = harnessFor()
+    let nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '＋ 新建任务').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+
+    buttonByLabel(nodes, '创建任务').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(textOf(nodes).includes('先填标题。'), '空标题只提示「先填标题。」')
+    assert.equal(requests.find((request) => request.url === TASK_CREATE_URL), undefined, '空标题不发 create 请求')
+    ok('新建弹层空标题：只提示，不发请求')
+
+    fieldOf(nodes, 'title').props.onChange({ target: { value: '  新待办  ' } })
+    nodes = flatten(await settle(harness, renderFn))
+    fieldOf(nodes, 'priority').props.onChange({ target: { value: 'high' } })
+    nodes = flatten(await settle(harness, renderFn))
+    fieldOf(nodes, 'labels').props.onChange({ target: { value: 'ui, bug' } })
+    nodes = flatten(await settle(harness, renderFn))
+    fieldOf(nodes, 'project').props.onChange({ target: { value: '/tmp/vibe-projects/demo' } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(fieldOf(nodes, 'title').props.value, '  新待办  ', '输入原样留在草稿里（提交时才 trim）')
+    buttonByLabel(nodes, '创建任务').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+
+    const created = requests.find((request) => request.url === TASK_CREATE_URL)
+    assert.ok(created !== undefined, '点「创建任务」应发 create 请求')
+    assert.equal(created.body.title, '新待办', '标题去首尾空白')
+    assert.equal(created.body.statusGroup, 'backlog', '默认进「待办」组（不自动派单）')
+    assert.equal(created.body.priority, 'high', '优先级一起提交')
+    assert.deepEqual(created.body.labels, ['ui', 'bug'], '标签按逗号拆分')
+    assert.equal(created.body.projectPath, '/tmp/vibe-projects/demo', '项目一起提交')
+    assert.equal(created.body.body, undefined, '正文留空时不提交空字段')
+    assert.ok(typeof created.body.clientToken === 'string' && created.body.clientToken !== '', '带幂等 token（与看板 create 同一口径）')
+    assert.equal(
+      nodes.some((node) => node.props !== undefined && node.props['data-vibe-overlay'] === 'task-create'),
+      false,
+      '创建成功后弹层应关闭',
+    )
+    assert.ok(textOf(nodes).includes('已加入待办：新待办'), '主页给一句确认，实际：' + textOf(nodes))
+    ok('新建弹层：标题 / 优先级 / 标签 / 项目一次提交 → 任务库「待办」并关弹层')
   }
 
   workbenchFixture = null

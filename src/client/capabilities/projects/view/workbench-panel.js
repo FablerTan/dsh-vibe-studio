@@ -5,7 +5,10 @@
  * v0.55.0（R-71）：待办块头「任务管理」按钮打开完整看板弹层（这里只发一个回调，不自己渲染看板）。
  * v0.58.0（R-74）：待办行标题区本身就是按钮——点开单条详情弹层（详情只由 tasks 能力的 `TaskDetail` 渲染，
  * 主页自带的简化编辑器退役，这里不再持有任务草稿）；行内快动作仍只做本组动作。
- * 纯展示 + 页内局部状态（折叠 / 新建待办草稿 / 瞬时提示）；
+ * v0.62.0（画布标注 a-6）：块头「＋ 新建任务」不再在块内展开输入行，改成**打开任务详情弹层的新建模式**
+ * （同一份 `TaskDetail` / 同一份 `useTasks().create`）；`WorkbenchComposer` 与它的草稿状态一并退役，
+ * 这一页因此不再持有任何任务草稿，只发回调。
+ * 纯展示 + 页内局部状态（折叠 / 瞬时提示）；
  * 取数与刷新由 useWorkbench 注入（props.workbench），写动作全部经组合根注入的回调（能力之间零 import）。
  *
  * 纪律：不重算聚合口径（host 一处，INV-1）；跳会话 / 打开项目 / 新建都只调注入回调；
@@ -141,46 +144,6 @@ function WorkbenchProjectRow(props) {
   )
 }
 
-/** 新建待办：就地录标题（可选绑项目），写的是任务库（与 R-33 同口径，backlog 不自动派单）。 */
-function WorkbenchComposer(props) {
-  const draft = props.draft
-  const projects = props.projects
-  return h('div', { className: 'vibe-wb-composer', 'data-vibe-wb-composer': '' },
-    h('input', {
-      type: 'text',
-      className: 'vibe-input',
-      placeholder: '待办标题（保存进任务库的「待办」）',
-      value: draft.title,
-      spellCheck: false,
-      autoComplete: 'off',
-      'data-vibe-wb-composer-title': '',
-      onChange: (event) => props.onChange({ title: eventValueOf(event) }),
-    }),
-    h('select', {
-      className: 'vibe-select',
-      value: draft.projectPath,
-      'data-vibe-wb-composer-project': '',
-      onChange: (event) => props.onChange({ projectPath: eventValueOf(event) }),
-    },
-      [{ value: '', label: '不关联项目' }].concat(
-        projects.map((project) => ({ value: project.path, label: project.displayName })),
-      ).map((option) => h('option', { key: 'opt-' + (option.value === '' ? 'none' : option.value), value: option.value }, option.label)),
-    ),
-    h('div', { className: 'vibe-wb-composer-actions' },
-      h('button', { type: 'button', className: buttonClass('secondary'), onClick: props.onCancel }, '取消'),
-      h('button', {
-        type: 'button',
-        className: buttonClass('primary'),
-        disabled: draft.busy === true,
-        onClick: props.onSave,
-      }, draft.busy === true ? '保存中…' : '保存'),
-    ),
-    draft.error === '' || draft.error === undefined || draft.error === null
-      ? null
-      : h('p', { className: 'vibe-field-hint', role: 'alert' }, draft.error),
-  )
-}
-
 /** 工作台主页。 */
 function WorkbenchPanel(props) {
   const workbench = props.workbench
@@ -192,7 +155,6 @@ function WorkbenchPanel(props) {
   const refreshing = state.phase === 'refreshing'
   const emptyKind = data === null ? null : emptyKindOf(data)
   const [collapsedOpen, setCollapsedOpen] = useState(false)
-  const [composer, setComposer] = useState(null)
   const [busyTaskId, setBusyTaskId] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -230,28 +192,9 @@ function WorkbenchPanel(props) {
     }
   }
 
-  const saveComposer = async () => {
-    if (composer === null) return
-    const title = asString(composer.title).trim()
-    if (title === '') {
-      setComposer({ ...composer, error: '先填标题。' })
-      return
-    }
-    setComposer({ ...composer, busy: true, error: '' })
-    try {
-      await props.onNewTask({ title, projectPath: composer.projectPath })
-      setComposer(null)
-      setNotice('已加入待办。')
-      await reload()
-    } catch (error) {
-      setComposer({ ...composer, busy: false, error: failText(error, '新建待办失败。') })
-    }
-  }
-
   const counts = data === null ? {} : data.counts
   const hidden = data === null ? {} : data.hidden
   const todoSum = counts.backlog + counts.review + counts.ready
-  const projects = data === null ? [] : data.projects
 
   const header = h('div', { className: 'vibe-head' },
     h('div', { className: 'vibe-heading' },
@@ -311,24 +254,20 @@ function WorkbenchPanel(props) {
               if (typeof props.onOpenTasks === 'function') props.onOpenTasks()
             },
           }, '任务管理'),
+          // v0.62.0（画布标注 a-6）：不再就地展开输入行——点开任务详情弹层的新建模式，
+          // 标题 / 正文 / 优先级 / 状态 / 标签 / 项目一次填完（写请求与幂等 token 都在弹层里，这里只发回调）。
           h('button', {
             type: 'button',
             className: buttonClass('secondary'),
             'data-vibe-wb-new-task': '',
-            onClick: () => setComposer(composer === null ? { title: '', projectPath: '', busy: false, error: '' } : null),
+            title: '新建任务：弹层里一次填完标题 / 正文 / 优先级 / 状态 / 标签 / 项目',
+            onClick: () => {
+              if (typeof props.onNewTask === 'function') props.onNewTask()
+            },
           }, '＋ 新建任务'),
         ),
       ),
       data.todosError === '' ? null : h(WarningBar, { warnings: [data.todosError] }),
-      composer === null
-        ? null
-        : h(WorkbenchComposer, {
-          draft: composer,
-          projects,
-          onChange: (patch) => setComposer({ ...composer, ...patch, error: '' }),
-          onCancel: () => setComposer(null),
-          onSave: saveComposer,
-        }),
       WORKBENCH_VISIBLE_GROUPS.map((group) => {
         const items = data.todos[group.key]
         return h('div', { key: 'group-' + group.key, className: 'vibe-wb-group', 'data-vibe-wb-group': group.key },

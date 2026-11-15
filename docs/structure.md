@@ -40,7 +40,7 @@ dsh-vibe-studio/
 │       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（含 v0.26.0 mcp 归一化）· viewmodel（含 v0.26.0 use-project-mcp）· view（含 v0.26.0 mcp-section）· pages（四页注册进 kernel）
-│       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants（含 `OVERLAY_TASKS` / `OVERLAY_TASK`）· model · viewmodel（use-tasks：加载 / 轮询 / 写动作）· view（看板 / 卡片 / 列 / 列内新建 / 筛选 / 详情抽屉 task-detail / 弹层宿主 task-detail-panel / 样式块）；R-70 起不注册页面，R-71 起由工作台「任务管理」弹层承载，R-74 起主页待办行点开单条详情弹层（复用同一份 task-detail）
+│       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants（含 `OVERLAY_TASKS` / `OVERLAY_TASK` / `OVERLAY_TASK_CREATE`）· model · viewmodel（use-tasks：加载 / 轮询 / 写动作）· view（看板 / 卡片 / 列 / 列内新建 / 筛选 / 详情抽屉 task-detail / 弹层宿主 task-detail-panel / 样式块）；R-70 起不注册页面，R-71 起由工作台「任务管理」弹层承载，R-74 起主页待办行点开单条详情弹层（复用同一份 task-detail），v0.62.0 起「＋ 新建任务」也走它（新建模式）
 │       │   └── sketches/ # 界面页面能力（v0.29.0；v0.44.0 起 HTML 真源；v0.45.0 起进宿主**右栏 tab**）：constants（座位身份 + 契约取值）· model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP / session-message 会话消息）· viewmodel（use-ui-panel 页面会话：草稿 / 选中 / 保存 / 检查更新 / 两步删除；use-ui-canvas：会话 cwd → 项目，v0.60.0 起不再读 `/projects`、不再记上次页面）· view（ui-home 项目主页（全部页面 + 删除）/ ui-canvas 页态壳与摆放 / ui-preview / ui-tree / ui-inspector / ui-palette / theme）· seats（两阶段注册右栏 tab 类型 + body + 会话头部入口）
 │       └── app.js        # 组合根：一块面板的座位注册（main / sidebar.panellist：工作台）+ 面板外壳（PanelShell / StudioFrame）+ 页面注册表渲染 + **弹层分派**（`OverlayDialog`，尺寸档 default / narrow / page / board；v0.55.0 起含任务看板）+ 右栏画布注册（`registerUiCanvas`，项目 = 会话 cwd，不再跨能力注入项目读面）+ 契约导出；`app-probe.js`（v0.39.0）= 探针导出面（测试面与装配分离）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）

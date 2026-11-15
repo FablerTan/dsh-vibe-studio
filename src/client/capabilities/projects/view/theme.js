@@ -778,20 +778,6 @@ const PROJECTS_STYLES = `
   outline-offset: 2px;
 }
 .vibe-wb-toggle-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--dsw-alias-label-caption, #8b8f96); font-size: 11px; }
-.vibe-wb-composer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 12px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-md, 12px);
-  background: var(--dsw-alias-bg-layer-2, #202124);
-}
-.vibe-wb-composer .vibe-input { flex: 1 1 200px; }
-.vibe-wb-composer .vibe-select { max-width: 200px; }
-.vibe-wb-composer-actions { display: flex; gap: 8px; margin-left: auto; }
 .vibe-wb-field { display: grid; gap: 4px; margin-top: 12px; }
 .vibe-wb-textarea {
   height: auto;
