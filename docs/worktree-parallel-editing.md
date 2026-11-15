@@ -2,6 +2,8 @@
 
 > 状态：**调研稿**（2026-11-15，计划模式产出）。本文回答「能不能让同一个项目同时由多个 DSH 会话编辑，
 > 最后把代码合并回来」；只做事实核对与方案对比，**不登记需求、不写实现**。
+> **选路记录（2026-11-15）**：用户选 **B（派单隔离 + 手动合并）**，并入 [R-32 / 提案 0032](changes/0032-forge-integration.md)；
+> 本文路径 C / D 保留为后续候选，不在本次范围。
 > 事实来源：DSH 源码检出 `packages/experimental/worktree` / `tool-worktree` / `forge`、本机 desktop profile
 > 的实时服务与插件表（只读）、本插件源码（只读）。相关前作：[forge-integration.md](forge-integration.md)
 > §3 路径 B（只讲到「派单进 worktree」，没有讲合并）与 [提案 0032](changes/0032-forge-integration.md)。
@@ -88,33 +90,41 @@
 | 路径 | 做法 | 改动面 | 代价 / 风险 | 结论 |
 |---|---|---|---|---|
 | **A 纯手动** | 用户 / 会话自己调 `create_worktree` 干活，结束后自己 `git merge` | 零插件改动 | 不能自动并行派单；合并全靠人；模型是否记得开工作树不可控 | 只适合当前试验，不解决任务看板 |
-| **B 派单隔离 + 手动合并** | 派单时先建 worktree 再投递简报；任务记 `branch` / `path` / `baseCommit`；工作台 / 任务卡显示分支；合并仍由用户执行 | `kernel/session.js` + `tasks` 调度 / 数据形状 + client 展示 + 探针；mainline INV-5 例外 + D28 | 中。写用户仓库（新分支 + 目录），但**不改源检出工作区**；失败 / 取消要回滚；宿主不清理，需插件管 | **建议第一步** |
-| **C B + 插件合并门（半自动）** | 任务结束后：确保工作树已提交且干净 → 对源检出做只读冲突预检 → 用户在任务详情点「合并」→ `git merge --no-ff`；冲突则 `--abort` 并把任务标「待合并 / 冲突」 | B 的全部 + 新 host 合并 operation / 路由 + client 按钮 / 状态 + 探针 | 高。合并是写源检出；顺序、冲突、脏工作区、并发合并都要处理；不能自动解冲突 | **第二步，价值最高但必须显式点击** |
+| **B 派单隔离 + 手动合并** | 派单时先建 worktree 再投递简报；任务记 `branch` / `path` / `baseCommit`；工作台 / 任务卡显示分支；**合并按钮由用户点击**，插件做只读预检后执行 `git merge` | `kernel/session.js` + `tasks` 调度 / 数据形状 / 合并 operation + client 展示 / 按钮 + 探针；mainline INV-5 例外 + D28 + 配置上限 | 中。写用户仓库（新分支 + 目录），合并时写源检出；失败 / 冲突要回滚；宿主不清理，需插件管 | **本次已选；手动、不自动** |
+| **C B + 自动合并（半自动）** | 在 B 之上：预检无冲突且目标 HEAD 未变时自动 `git merge`；不满足则退回手动 | B 的全部 + 自动触发与并发锁 | 高。自动合并需要额外的静默写授权；**预检不能 100% 保证**，只能「冲突即 abort」，不能自动解冲突 | 后续候选；本次不选 |
 | **D C + PR 流程** | 每个工作树分支 push 到远端，开 PR，用 forge 面板 / `ctx.forge.merge` 合并 | C + 远端 / `gh` 依赖；R-32 的 A / C 段 | 高且依赖 GitHub；本仓虽有 `origin`，通用解不能假设远端存在；只适合有 PR 流程的项目 | 可选，不是通用解 |
 
 **不推荐的做法**：多个会话直接共用同一检出 + 文件分区 / 口头约定。DSH 没有跨会话文件锁，
 两个会话同时写同一文件时后写覆盖先写，`git status` 也分辨不出谁改的；「最后合并」时没有可合并的独立提交。
 
-### 4.1 为什么 B 必须先于 C
+### 4.1 为什么先 B、后 C
 
-- B 只新增「建工作树 + 记事实」，不改变合并语义；失败可以退回现状（`cwd = projectPath`），可回滚。
-- C 会**写源检出工作区**，风险等级与 INV-5 / 红线 R-D 同级；在 B 上跑出真实使用数据（脏工作区、未提交、
-  冲突比例）之后再开 C，才知道合并门要处理哪些状态。
+- B 已经覆盖「隔离 + 手动合并 + 冲突停待复核」，失败可以退回现状（`cwd = projectPath`），可回滚；
+  它只要求用户点击一次，不引入静默写源检出。
+- C 的自动合并要额外的静默写授权；而且预检只能降低冲突概率，**不能保证**（见 §4.2 末尾），
+  先跑 B 拿到脏工作区 / 未提交 / 冲突比例的真实数据，再决定是否值得开 C。
 
-### 4.2 合并门的推荐语义（C 段）
+### 4.2 B 段手动合并的语义（已选；C 若开再做自动）
 
 1. 前置：任务会话已结束（`turn/end` / 对账完成）、工作树 `git status` 干净、源检出不脏、源检出当前分支
    是预期基线；任一不满足 → 不合并，给明确原因。
 2. 预检：只读冲突检测（如 `git merge-tree` 或 `git merge --no-commit` 后立即 `--abort`），把「会不会冲突」
    先告诉用户；不要先写再回滚。
-3. 执行：用户点击后 `git merge --no-ff <branch>`；成功记 `mergeCommit` / `mergedAt`，任务可转「已完成」，
+3. 执行：**用户点击**后 `git merge --no-ff <branch>`；成功记 `mergeCommit` / `mergedAt`，任务可转「已完成」，
    **仍由人确认**（沿用 D28「完成人工确认」）。
 4. 冲突：`git merge --abort`，任务留在「待复核」并标 `mergeStatus = conflict`，列出冲突文件；
-   由用户处理，或新开一个复核会话在源检出里解冲突（不自动解）。
-5. 清理：合并成功后是否 `git worktree remove` + 删分支，必须单独拍板；宿主**不清理**，插件若清理也只能
-   处理自己创建的（`git worktree list` + 分支名前缀校验），不能碰用户自己的工作树。
+   **不自动开复核会话**——任务详情给一个「开复核会话」按钮，用户点击后才在源检出（`cwd = projectPath`）
+   创建会话并投递冲突简报，由该会话 / 人解冲突。
+5. 清理：合并成功后是否 `git worktree remove` + 删分支，必须单独拍板；B 段默认**不自动清理**，
+   只在任务详情显示路径 / 分支；宿主归档清理照旧。
 
-## 5. 若选 B / C：要改的文件与验证方式（计划，不是实现）
+> **自动合并为什么不能保证无冲突**：冲突是「目标分支 HEAD × 任务分支 HEAD」这一对提交的属性，
+> 只能在真实合并时最终判定。预检（`git merge-tree`）能发现绝大多数内容冲突，但过滤器 / CRLF / 子模块 /
+> 文件模式等仍可能在实际合并时出问题；预检通过后目标分支若被别的会话推进，结果也会变。
+> 所以 C 的「自动」只能是：**预检 + 记录目标 SHA + 单项目合并锁 + 实际合并失败即 `--abort`**，
+> 保证「不会把冲突提交进去」，不能保证「永远不需要人」。
+
+## 5. 若实施 B：要改的文件与验证方式（计划，不是实现）
 
 ### 5.1 文件级落点
 
@@ -123,10 +133,11 @@
 | 装配 | `src/index.js` | 组合根加 `worktreesOf` / `agentsOf` 可选懒取器，注入 tasks（照 `sessionControllerOf` 写法） |
 | 会话桥 | `src/host/kernel/session.js` | `createAndPrompt` 增加「建会话后、投递前」的钩子（或在 tasks 侧先 `create` → `prepare` → `prompt`）；失败时**不投递** |
 | 派单 | `src/host/capabilities/tasks/controller/operations.js` | `handoff` 改为可选 worktree 流程：建会话 → 取 Agent → `worktrees.create` → 校验 cwd → 投递；失败不改任务、留空会话并给出稳定错误码 |
-| 并发 | `src/host/capabilities/tasks/controller/dispatcher.js` | 同项目互斥改成「worktree 模式下按任务 / 检出」；全局上限保留；开关关闭时逐字保持现状 |
+| 并发 | `src/host/capabilities/tasks/controller/dispatcher.js`、`tracker.js` | 同项目互斥改成「全局 `maxRunningSessions`（默认 8）+ 每项目 `maxRunningPerProject`（默认 3）」；tracker 增加按项目计数；开关关闭时逐字保持现状 |
+| 配置 | `src/host/kernel/config.js`、`src/index.js` | `Config` 增加 `maxRunningPerProject`（1..10，默认 3）；`maxRunningSessions` 默认 3 → 8（仍 1..10）；插件页表单同步 |
 | 数据 | `src/host/capabilities/tasks/model/task.js` | 任务新增只读执行事实（如 `worktree: { path, branch, baseCommit, repositoryRoot }`）与合并状态；校验 / 版本兼容 / 活动记录同源 |
-| 合并 | 新 `tasks` operation + `controller`（如 `merge.js`）+ 路由 | 前置检查、只读预检、`git merge`、冲突回滚、活动记录；**必须复用现有 operation 层**（INV-7） |
-| client | `src/client/capabilities/tasks/view/task-detail.js` 等 | 分支 / 工作树字段、合并按钮、冲突态与空态；样式只走 DSH 令牌（D22） |
+| 合并 | 新 `tasks` operation + `controller`（如 `merge.js`）+ 路由 | **仅手动**：前置检查、只读预检、`git merge`、冲突回滚、冲突态；**不自动合并、不自动开复核会话**；复用现有 operation 层（INV-7） |
+| client | `src/client/capabilities/tasks/view/task-detail.js` 等 | 分支 / 工作树字段、合并按钮、冲突态、`开复核会话` 按钮；样式只走 DSH 令牌（D22） |
 | 探针 | `scripts/probe-host.mjs` / `scripts/probe-client.mjs` | 假 `worktrees` / 假 `agents` / 假 `subprocess`：成功、创建失败不投递、脏工作树拒绝合并、冲突回滚、开关关闭退回现状 |
 | 闸门 | `scripts/build-client.mjs`、`docs/modules/index.json` | 新 client 文件登记 SOURCES 与台账；跑 `pnpm check` |
 | 文档 | `docs/mainline.md`、`docs/decisions.md`、`docs/roadmap.md`、`README.md`、本文 / 0032 | INV-5 例外扩写、D28 补 worktree cwd 口径、需求状态与版本历史 |
@@ -173,21 +184,23 @@ controller.create({ cwd: projectPath })      // 只建会话，不启动首轮
 | 沙箱策略 | `worktrees.create` 用**调用 Agent 的写权限**；派单会话若只读 / 受限，建树失败 | 建树失败即不投递；任务留就绪并报可读错误 |
 | 工作树里的项目元数据 | `.vibe-studio` 的 `status.json` / `modules.json` / `mcp.json` / 旁注若未提交，不会出现在工作树；技能发放仍会从 worktree 向上找到项目根 manifest（`skills-provider.js` 最多上溯 8 层），但会话直接读这些文件会读不到 | 任务说明里写清；需要时由会话在 worktree 内重新生成，不要假设主检出状态 |
 | 会话 cwd / UI | 会话 header cwd 仍是项目根；本插件 `listSessions` 只拿会话摘要的 `cwd`（通常仍是项目根），所以工作台按前缀仍能归项目；若宿主把它更新为 worktree 路径，也仍在项目根之下 | 任务卡显示分支 / 路径；不要按 cwd 精确相等归项目 |
-| 并发上限 | 同项目多任务会一起吃全局 `maxRunningSessions`；可能把一个项目的活占满 | 保留全局上限；可选每项目上限；默认保守（如 2） |
+| 并发上限 | 同项目多任务会一起吃全局上限；8 个并发会话的 CPU / 内存 / 模型配额压力都不小 | 已定全局 8、同项目 3；保留配置项，用户可下调 |
 | 合并顺序 | 后合并的分支基于旧 HEAD，可能需要先合并基线再解冲突 | 顺序合并、冲突即停；不做自动 rebase / 强推 |
 | 远端 / PR | 本地合并不产生 PR；forge 合并要求 GitHub + `gh` | 本地合并为主；PR 作为可选路径 D |
 
-## 7. 待决问题（需要你拍板；拍板前不写实现）
+## 7. 已拍板（2026-11-15）与剩余
 
-1. **做到哪一步**：只要 B（隔离 + 手动合并），还是 B + C（插件合并门）？建议先 B，跑一轮再决定 C。
-2. **合并触发**：只允许用户在任务详情点击；还是「无冲突时自动合并」？（后者需要额外的静默写授权，不建议。）
-3. **合并目标**：源检出当前分支 / 专用集成分支 / 远端 PR？本仓虽有 `origin`，通用解仍应支持本地分支。
-4. **冲突处理**：停在「待复核 / 冲突」交人；还是自动开一个复核会话去解？后者仍要人确认最终提交。
-5. **提交责任**：任务会话完成前必须提交；还是插件在合并前代提交？代提交可能把无关文件带进去。
-6. **同项目并发**：允许多少个（沿用全局 3 / 每项目 2 / 仍 1）？开关默认关还是开？
-7. **清理责任**：合并后插件删工作树 / 分支，还是全部保留、只提供列表？宿主归档清理是否够用？
-8. **需求归属**：把 B / C 并入 [R-32 / 提案 0032](changes/0032-forge-integration.md) 的 B 段，还是新开
-   `R-77` + 提案 0073？本文只做调研，不替你选。
+| 题 | 结论 |
+|---|---|
+| 做到哪一步 | **B**：隔离 + 手动合并；C（自动合并）/ D（PR）本次不做 |
+| 自动合并怎么保证无冲突 | **不自动合并**；预检不能 100% 保证，B 只在用户点击后合并，冲突即 `--abort`（详见 §4.2） |
+| 冲突处理 | 停在「待复核 / 冲突」；**人工点击**「开复核会话」才创建会话，不自动开 |
+| 提交责任 | 任务会话完成前**自行提交**；插件不代提交，合并门拒绝脏工作树 |
+| 并发 | 全局 8、同项目 3 |
+| 需求归属 | 并入 [R-32 / 提案 0032](changes/0032-forge-integration.md) 的 B 段 |
+
+**剩余待拍板**：合并目标（源检出当前分支 / 专用集成分支）、清理责任（保留 / 回收）、worktree 开关默认值
+（建议默认关）、批准开工。本文与 0032 只记录口径，不代替批准。
 
 ## 8. 证据索引
 

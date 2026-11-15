@@ -2,166 +2,257 @@
 status: draft
 created: 2026-11-06
 approved:
-scope: src/host/capabilities/projects/model, src/client/capabilities/projects, docs/
+scope: src/index.js, src/host/kernel/session.js, src/host/kernel/config.js, src/host/capabilities/tasks, src/client/capabilities/tasks, scripts/, docs/
 requires: R-32
-issue: 让 dsh-vibe-studio 接入宿主实验性 forge 套装（变更请求状态 / Git worktree），把 PR 事实纳入项目工作台与任务；本轮只出提案与调研，不实施
+issue: 让 dsh-vibe-studio 接入宿主 Git worktree：派单时一个任务一个检出、同项目多会话并行、任务详情手动合并；2026-11-15 用户选定 B 段，本提案按 B 扩写，待批准后实施
 ---
 
-# 0032 forge 套装接入（变更请求状态 / worktree）
+# 0032 forge 套装接入（B 段：派单进 worktree + 手动合并）
 
 > 关联需求：[R-32](../roadmap.md) · 约束基线：[mainline.md](../mainline.md) · 结构基线：[structure.md](../structure.md)
-> 调研底稿：[forge-integration.md](../forge-integration.md)（套装功能 / 本机现状 / 三条路径的落点与证据）
+> 调研底稿：[forge-integration.md](../forge-integration.md)、[worktree-parallel-editing.md](../worktree-parallel-editing.md)
+
+## 0. 选路记录（2026-11-15）
+
+| 题 | 用户结论 |
+|---|---|
+| 做到哪一步 | **B**：派单隔离 + 手动合并；C（自动合并）/ D（PR）本次不做 |
+| 自动合并如何保证无冲突 | **不做自动合并**。预检不能 100% 保证；B 只在用户点击后合并，冲突即 `--abort` |
+| 冲突处理 | 停在「待复核 / 冲突」；**人工点击**「开复核会话」才创建会话，不自动开 |
+| 提交责任 | 任务会话完成前**自行提交**；插件不代提交，合并门拒绝脏工作树 |
+| 并发 | 全局 `maxRunningSessions` = **8**；同项目 `maxRunningPerProject` = **3** |
+| 需求归属 | 并入本提案（R-32）的 B 段，不新开 `R-77` |
+
+> 2026-11-06 用户曾明确「暂时还不做，先写提案」；本提案保留 A / C 段作为后续可选，但**本次只实施 B**。
 
 ## 1. 背景与问题
 
-**现状**：DSH 有一套装 `@deepseek-ai/dsh-experimental-forge-bundle`（插件页名「变更请求与工作树」），
-提供 `ctx.forge`（变更请求 provider 注册表 + 共享轮询）、`ctx.forgeSession`（变更请求 ↔ Session 绑定）、
-`ctx.forgePanel`（面板宿主 Remote）、`ctx.worktrees`（Git 检出服务）。
-它当前**已在 desktop profile 启用**（`forge` / `forge-github` / `forge-session` / `forge-worktree` / `forge-panel` 五行 active）。
+**现状**：DSH 有工作树能力 `ctx.worktrees`（`create` / `restore` / `cleanupOf`）与模型工具 `create_worktree`，
+已在 desktop profile 启用（`include:worktree` / `include:tool-worktree`）。它只负责「从本地提交建新分支 + 检出、
+把会话切进去、归档时按策略清理」，**不提供合并、删除分支或服务级清单**。
+forge 套装的 `ctx.forge.merge` 合并的是 GitHub PR，不是本地分支（证据见调研底稿 §1）。
 
-**问题**：这套事实只活在**宿主会话 UI**里——右侧栏面板、标题栏按钮、新会话的「工作树」勾选；
-本插件（工作台 / 任务看板）对此**零感知**：
+**问题**：
 
-1. 工作台看不到被管理项目的分支与 PR 状态，用户必须在「某个会话」里才看得到，且面板只覆盖该会话碰过的变更请求；
-2. 任务与变更请求没有关联，任务卡上无法回答「这个任务产出的 PR 现在什么状态」；
-3. 所有派单会话共用同一个检出（`cwd = 任务 projectPath`），并行任务会互相踩工作区。
+1. 本插件所有派单会话共用同一个检出（`cwd = 任务 projectPath`），同项目同时只允许 1 个派单会话；
+   并行任务会互相踩工作区，任务看板无法「同一项目多会话并行」。
+2. 任务只记 `sessionIds`，没有分支 / 检出字段，也没有「这个任务的改动在哪、合并没有」的事实。
+3. 即使会话被放进 worktree，宿主也没有「把分支合回源检出」的能力；合并必须由本插件新增手动操作。
 
-**证据**：套装装配 `packages/experimental/forge-bundle/cordis.patch.yml:1-17`；服务契约见本机
-`cordis_inspect_query`（host Service）；本插件派单 cwd `src/host/capabilities/tasks/controller/operations.js:394`；
-约束 `docs/mainline.md:65-76`（INV-5 例外）与决策 D28。
-
-**为什么现在只写提案不实施**：用户 2026-11-06 明确「暂时还不做，先写提案，后面看情况再做」。
-本提案的作用是把取舍与代价固定在案，等真要动时不必从零调研。
+**证据**：派单 cwd `src/host/capabilities/tasks/controller/operations.js:394`；同项目互斥
+`src/host/capabilities/tasks/controller/dispatcher.js:172`；工作树服务契约
+`packages/experimental/worktree/src/index.ts:164`；工具只创建
+`packages/experimental/tool-worktree/README.zh.md:86`；约束 `docs/mainline.md:81-86`（INV-5 例外）与 D28。
 
 ## 2. 目标与非目标
 
-**目标**（按路径逐级递增，最终取决于 §4 选路）：
+**目标（B 段）**：
 
-- A 段：项目工作台能只读看到被管理项目的分支与打开中的变更请求 / 检查状态；
-- C 段：任务卡能显示它关联的变更请求（只读，不建第二份 PR 台账）；
-- B 段：任务派单时把会话放进独立 Git worktree（`.agents/worktrees/`），并行任务互不踩工作区。
+- 派单时先建会话、取 Agent、`ctx.worktrees.create(agent, { from: 'HEAD' })`、再把任务简报投递到该会话；
+  **建树失败不投递**，任务状态不变。
+- 任务记录 `worktree: { path, branch, baseCommit, repositoryRoot }` 与合并状态；任务详情显示分支 / 路径。
+- 同项目最多 3 个派单会话、全局最多 8 个；每个任务一个工作树，互不覆盖。
+- 任务会话结束照旧转「待复核」；合并由用户在任务详情**手动点击**：
+  前置检查 → 只读冲突预检 → `git merge --no-ff` → 成功记 `mergeCommit` / `mergedAt`；
+  冲突则 `--abort`，任务留「待复核」+ `mergeStatus = conflict`，列出冲突文件。
+- 冲突态提供「开复核会话」按钮：**用户点击后**才在源检出（`cwd = projectPath`）创建会话并投递冲突简报；
+  不自动开、不自动解冲突。
+- 任务会话完成前自行提交到自己的 worktree 分支；合并门拒绝脏工作树。插件**不代提交**。
 
 **非目标**：
 
-- 不自建 PR / 检查 / 合并的判定逻辑（INV-1：口径只在宿主 provider）；
-- 不实现「在插件里合并 / 标记可评审 / 提交评审」等写动作（这些由宿主面板负责，插件不复制）；
-- 不新增变更请求的存储（不建台账、不做缓存文件；INV-10 同理）；
-- 不把 `client-ui-forge` 加进 `dsh.client.inject`，也不对 forge 包声明包依赖（见 §7 风险）；
-- 不改动宿主任何文件；不要求宿主升级。
+- **不做自动合并 / 自动解冲突**；预检通过也不等于永远无冲突（见 §4.6）。
+- 不做远端 push / PR / 变更请求状态（A / C 段、D 路径本次不做）。
+- 不新增工作树实现：创建 / 恢复只经 `ctx.worktrees`，不自己跑 `git worktree add`（INV-1）。
+- 不自动清理工作树 / 分支；宿主归档清理照旧，插件只显示与（后续）手动回收。
+- 不把 `client-ui-forge` 加进 `dsh.client.inject`，不对 forge 包声明包依赖。
+- 不改宿主文件、不要求宿主升级。
 
 ## 3. 约束自检（对照 mainline）
 
 | 约束 / 红线 | 是否触及 | 说明 |
 |---|---|---|
-| INV-1 规则单一实现源 | 是（有风险） | 「什么是打开中的 PR / 检查是否失败 / 能否合并」全部读 `ctx.forge` 的结果，插件只做展示与排序；禁止在 model 里重写状态机 |
-| INV-2 双半身单向契约 | 否 | client 仍只经本插件路由；host 只经 `ctx.forge` / `ctx.forgeSession` / `ctx.worktrees` 与 `node:` 内置 |
-| INV-3 永不 crash boot | 是 | 三个服务全部按 `optionalService` 软取；缺服务 / `gh` 未登录 / 非 GitHub 项目 → 空态，不影响既有功能 |
-| INV-4 零外部运行时依赖 | 否 | 不新增依赖；不 import forge 任何包（只经 ctx 服务） |
-| INV-5 副作用只在用户点击后 | **B 段触发** | A / C 段纯只读；B 段会在用户仓库里建分支 + 目录，**必须扩写 INV-5 例外**（见 §4.3） |
-| INV-6 长任务不阻塞 | 是（B 段） | 建 worktree 是外部命令，需走 job + 逐行日志或带超时的同步操作，不阻塞面板 |
-| INV-7 面板与工具共用 operation 层 | 是 | 若后续有 agent 工具读变更请求状态，必须复用同一 operation；本提案不新增工具 |
-| INV-8 文档与代码同变更 | 是 | 实施时同变更更新 README 版本历史 / 本文 / `forge-integration.md` / AGENTS 验收段 |
-| INV-9 先提案后代码 | 是 | 本提案即产物；选路并置 `approved` 前不动 `src/` |
-| INV-10 项目事实唯一锚点 | 是 | 变更请求状态是**派生读面**，不进入「是否被管理」判定、不落盘 |
-| 红线 R-B / R-C（不引依赖、host 只用内置） | 无 | 只消费 `ctx` 服务 |
-| 红线 R-D（不后台静默写用户目录） | **B 段触及** | 自动派单若建 worktree 即写用户仓库；需经用户显式开启并可在文档 / 界面说明 |
+| INV-1 规则单一实现源 | 是（有风险） | 工作树只经 `ctx.worktrees`；合并是 `git` 操作，不重写 forge / PR 状态机；分支 / 路径是任务执行事实，不做第二份「项目锚点」 |
+| INV-2 双半身单向契约 | 否 | client 仍只经本插件路由；host 只经 `ctx.worktrees` / `ctx.sessionController` / `ctx.subprocess` 与 `node:` 内置 |
+| INV-3 永不 crash boot | 是 | `worktrees` / `sessionController` / `subprocess` 全部按可选服务软取；缺服务 → 退回普通派单或按钮不可用 |
+| INV-4 零外部运行时依赖 | 否 | 不新增依赖；不 import worktree / forge 包 |
+| INV-5 副作用只在用户点击后 | **是** | 派单建 worktree 是后台写用户仓库（需显式开关）；合并与「开复核会话」都只在用户点击后发生；扩写 INV-5 例外（§4.7） |
+| INV-6 长任务不阻塞 | 是 | 建树 / 合并走 job + 日志或带超时的异步操作，不阻塞面板 |
+| INV-7 面板与工具共用 operation 层 | 是 | 合并检查 / 执行只在 tasks operation，面板只调用它 |
+| INV-8 文档与代码同变更 | 是 | 同期更新 README / mainline / decisions / roadmap / 本文 / 调研底稿 |
+| INV-9 先提案后代码 | 是 | 本提案即产物；置 `approved` 前不动 `src/` |
+| INV-10 项目事实唯一锚点 | 是 | 工作树 / 合并状态只是任务执行事实，不进入「是否被管理」判定 |
+| 红线 R-D（不后台静默写用户目录） | **是** | 自动派单建 worktree 必须由用户显式开启；合并必须点击，不静默 |
 | 红线 R-I（不跳提案） | 无 | 本提案 |
 | 红线 R-J（不自行 kill / 重启 DSH） | 无 | 宿主侧无需改动 |
 
-## 4. 实现路径调研（≥ 2 条，请选路；可叠加，不是互斥的四选一）
+## 4. 已选路径 B 的细节
 
-三条路径是**接入深度**，不是同一个目标的不同写法。可选组合：`A`、`A + C`、`A + C + B`。
+### 4.1 派单时序（必须是「建树在首轮之前」）
 
-| 路径 | 做法 / 关键位置 | 改动面 | 代价与风险 | 结论 |
-|---|---|---|---|---|
-| **A 只读状态**（推荐先做） | 组合根加 `forgeOf = () => optionalService(ctx,'forge')`；projects 新增薄适配 `model/forge.js`（收敛超时 / 异常）；用既有 `model/git.js:37-78` 的 runner 读 `remote -v` 与 HEAD 分支 → `repositoryFromRemote` → `findByHead` / `fetchChecks`；结果作为 `GET /projects/item` 的增量只读字段；client 加子页（照功能图页先例 `projects/pages.js:54-61`） | host：1 适配器 + 1 个读面字段；client：1 页 + 1 入口按钮 | 低。零写盘、不动调度、不改 INV。主要风险是「没数据」：非 GitHub / 无 remote / `gh` 掉登录要有明确空态；轮询必须挂在宿主共享轮询上，不自起定时器 | **推荐第一批** |
-| **C 任务 ↔ 变更请求（只读绑定）** | 用 D27 已预留的 `source` / `externalId` 承载变更请求标识；经 `sessions` 服务把 sessionId 换成 `Session` 对象 → `forgeSession.changeRequests(session)`；任务卡展示状态，读不到就是「未知」 | tasks：任务数据形状 + 读面 + 探针；client：任务卡 / 抽屉小段 | 中。纯只读，但改任务数据形状属改运行行为（探针 + 台账同步）；`forgeSession` 入参是 `Session` 对象而插件只存 sessionId，换不到要降级 | 第二批，可与 A 同批 |
-| **B 派单进 worktree** | `ctx.worktrees.create(agent, { from })`；Agent 需经 `sessionController.resolveAgent(sessionId)` 或 `ctx.agents.get(sessionId)` 取得；顺序必须是「建会话 → 建 worktree → 再投递简报」，否则首轮已在项目目录跑起来 | tasks 调度器 + 会话桥 + 任务数据形状（记录 branch / path）+ 探针；mainline 两条约束改写 | **最高**。会写用户仓库（新分支 + 新目录），宿主**不清理** worktree；失败 / 取消需回滚路径；同项目互斥要按检出重算 | **单独立项**（建议先只做「探测 + 手动触发」） |
+```text
+controller.create({ cwd: projectPath })      // 只建会话，不启动首轮
+  -> resolveAgent(sessionId)                 // 拿 Agent（worktrees.create 的入参）
+  -> worktrees.create(agent, { from: 'HEAD' })
+  -> 校验返回 path / 写入任务 worktree 事实
+  -> controller.prompt({ sessionId, ... })   // 首轮开始，已在 worktree 里
+```
 
-### 4.1 路径 A 的细节取舍（仍是二选一，实施时再定）
+- `createSession` 只创建 Agent 并 announce，首轮由 `prompt` 启动（`packages/api/session-controller/src/agent.ts:229-232`、`:436-450`）。
+- `worktrees.create` 失败：**不投递**，任务保持原状态；已建空会话留给用户打开 / 归档。
+- 投递失败但工作树已建：任务不变，记录失败；工作树保留供重试，说明里写清。
+- 开关关闭 / 缺 `worktrees` / 缺 Agent：退回现状（`cwd = projectPath`），不半启用。
 
-- A1：新增**独立子页**「分支 / 变更请求」，从工作台入口按钮进入（照功能图页先例，不碰 0023 的「工作台无页内 tab」决策）；
-- A2：把状态块直接**嵌进工作台主页**（少一次点击，但与 v0.19.1「单页只放项目自己的事实」口径有摩擦）。
+### 4.2 任务数据
 
-推荐 A1：不改既有页面结构决策，且读失败时可以整页降级。
+只加执行事实，不加第二个项目锚点：
 
-### 4.2 路径 C 的数据形状（草案，实施时再定）
+```js
+worktree: { path, branch, baseCommit, repositoryRoot } | null
+mergeStatus: 'none' | 'pending' | 'conflict' | 'merged'
+mergeCommit: string | null
+mergedAt: string | null
+```
 
-任务侧只加一个只读关联字段（候选：`changeRequests: [{ url, number, title, state }]`），
-**不落任务库**、每次读面现算；避免第二份 PR 事实（INV-10）。
+- 任务库 JSON 形状变化 → 探针 / 活动记录 / client 归一同步；旧任务缺字段按 `null` / `none`。
+- 不把工作树路径写进 `projectPath`；`worktree` 只描述「这次任务在哪跑」。
 
-### 4.3 路径 B 必须先改的两条约束（否则不许开工）
+### 4.3 并发与配置
 
-1. `docs/mainline.md:65-76` 的 **INV-5 例外**原文：「该授权**不涉及用户项目目录**：派单不写盘、不跑脚手架、**不创建目录**」。
-   自动建 worktree 直接违反，需扩写为「可创建 Git worktree，但不得修改工作区文件内容，且必须可由用户关闭 / 回滚」。
-2. **D28** 把派单语义钉死为 `cwd = 任务 projectPath`、目录必须已存在、不 mkdir；需新增一条决策说明 worktree 模式下的 cwd 来源与回退。
+- 现有 `maxRunningSessions` 默认 3、上限 10；改为 **默认 8**（仍 1..10）。
+- 新增 `maxRunningPerProject`：**默认 3**（1..10）；`dispatcher.js` 用 `tracker` 按项目计数，
+  不再用「同项目有任意一个就拒绝」。
+- 开关关闭时：`cwd = projectPath`、同项目仍按旧口径（建议保留原互斥），行为与现状逐字一致。
+- 8 个并发会话的资源压力要写进配置说明；用户可下调。
 
-> 这两条是**改约束**，不是改实现；按纪律要先改 mainline（记日期与理由）再写实施代码。
+### 4.4 提交责任：会话提交 vs 插件代提交
 
-## 5. 改动清单（按路径，未选路前不执行）
-
-| 路径 | 文件 | 改动 |
+| 维度 | 任务会话自行提交（**选这个**） | 插件合并前代提交（**不选**） |
 |---|---|---|
-| A | `src/index.js` | 组合根加 `forgeOf` 懒取器并注入 projects（照 `sessionControllerOf` 的既有写法） |
-| A | `src/host/capabilities/projects/model/forge.js`（新增） | 薄适配：仓库识别 + 变更请求查询 + 超时 / 异常收敛 |
-| A | `src/host/capabilities/projects/controller/operations.js` 等 | `GET /projects/item` 增量只读字段（不新增路由，D16 / D20 / D24 / D30 口径） |
-| A | `src/client/capabilities/projects/**` | 子页 + 入口按钮 + 空态 / 错误态；样式走 D22 令牌 |
-| A | `scripts/build-client.mjs`、`docs/modules/index.json` | 新 client 文件登记 SOURCES 与台账 |
-| C | `src/host/capabilities/tasks/**` | 任务读面附带变更请求关联（只读现算） |
-| C | `src/client/capabilities/tasks/**` | 任务卡 / 抽屉展示关联与状态 |
-| B | `src/host/kernel/session.js`、`tasks/controller/**` | 派单时先建 worktree 再投递；失败回退；任务记录 branch / path |
-| B | `docs/mainline.md` | 扩写 INV-5 例外 + 新增决策（§4.3） |
+| 提交者 / 作者 | 会话 / Agent，提交信息可带任务 id | 插件，作者是宿主进程 |
+| 内容边界 | 会话按任务范围 `git add` / `commit` | 插件只能 `git add -A` / `-u`，容易带进无关文件、生成物、敏感文件 |
+| 时机 | 任务完成前，工作树留下可合并提交 | 任务结束后、合并前，晚一步才发现问题 |
+| 可追溯 | 提交历史与任务一一对应 | 提交与任务的关系靠插件补记 |
+| 风险 | 会话可能忘记 / 提交噪声 → 合并门拒绝并给原因 | 静默写入 + 不可控内容，违反 INV-5 / R-D 的风险更高 |
+
+**结论**：任务简报明确要求「完成前提交到本工作树分支」；合并门前置检查 `git status` 必须干净，
+脏则拒绝并提示「回到会话提交 / 或手动处理」，**不自动 `git add -A`**。若以后要降低摩擦，
+可加「列出文件 + 用户确认」的**手动**代提交按钮，仍不是自动。
+
+### 4.5 手动合并语义（B 段）
+
+1. 前置：任务不在运行、工作树 `git status` 干净、源检出不脏、源检出当前分支是预期基线、无进行中的
+   merge / rebase；任一不满足 → 不合并，给可读原因。
+2. 预检：只读冲突检测（`git merge-tree` 或 `git merge --no-commit` 后立即 `--abort`），
+   把「会不会冲突」先告诉用户；不先写再回滚。
+3. 执行：**用户点击**后 `git merge --no-ff <branch>`；成功记 `mergeCommit` / `mergedAt`，
+   任务可转「已完成」，仍由人确认（D28 口径）。
+4. 冲突：`git merge --abort`，任务留「待复核」+ `mergeStatus = conflict`，列出冲突文件；
+   **不自动开复核会话**。
+5. 复核：任务详情的「开复核会话」按钮（仅冲突态可用）由用户点击后，才用
+   `cwd = projectPath` 创建会话并投递「分支 / 目标 / 冲突文件 / 要求解决并提交」的简报；
+   该会话在源检出里完成合并与提交，仍由人验收。
+6. 清理：B 段**不自动清理**工作树 / 分支；任务详情只显示路径 / 分支。合并后回收留到后续提案。
+
+### 4.6 为什么不做自动合并（回答「怎么保证无冲突」）
+
+**不能提前保证。** 冲突是「目标分支 HEAD × 任务分支 HEAD」这一对提交的属性，只能在真实合并时最终判定：
+
+- `git merge-tree` 预检能发现绝大多数内容冲突，但过滤器 / CRLF / 文件模式 / 子模块 / 二进制等
+  仍可能在实际合并时不同；预检通过后目标分支若被别的会话推进，结果也会变。
+- 因此「自动合并」只能做到：**预检 + 记录目标 HEAD SHA + 单项目合并锁 + 实际合并失败即 `--abort`**，
+  保证「不会把冲突提交进去」，不能保证「永远不需要人」。
+- 本次选 B：合并必须用户点击；冲突即停，人工触发复核。C 段若以后要做，先按上述护栏补提案，
+  并单独批准「自动写源检出」的授权。
+
+### 4.7 必须先改的约束（开工前）
+
+1. `docs/mainline.md:81-86` 的 **INV-5 例外**：扩写「自动派单可为任务创建 Git worktree（新分支 + 目录），
+   但不得修改源检出工作区文件；合并与开复核会话必须由用户显式点击」。
+2. **D28**：派单语义从「`cwd = 任务 projectPath`、同项目 1 个」改为「worktree 模式下 `cwd = 工作树`、
+   全局 8 / 同项目 3；开关关闭时退回原口径」，并补「任务会话自行提交」。
+3. `docs/roadmap.md:81` 的**非目标**「不做多任务并行 / 任务队列」需要收窄为「不做自动合并 / 自动解冲突」，
+   并把「多任务并行」从非目标移出（改为 B 段能力）。
+4. 新增 / 更新决策：worktree 模式与 cwd 来源、合并门前置条件、冲突复核由人触发。
+
+### 4.8 A / C / D 的处理
+
+- **A 只读状态**（分支 / PR 进工作台）与 **C 任务↔变更请求绑定**仍保留为后续可选，不在本次实施。
+- **D PR 流程**依赖远端 / `gh`，只适合有 PR 流程的项目，不作为通用解。
+- 本提案不再把 A 当「第一步」；用户 2026-11-15 已选 B。
+
+## 5. 改动清单（批准后执行）
+
+| 层 | 文件 | 改动 |
+|---|---|---|
+| 装配 | `src/index.js` | 组合根加 `worktreesOf` / `agentsOf` / `subprocessOf` 可选懒取器，注入 tasks；不新增业务逻辑 |
+| 配置 | `src/host/kernel/config.js` | `maxRunningSessions` 默认 8；新增 `maxRunningPerProject` 默认 3；`normalizeConfig` 实时 getter |
+| 会话桥 | `src/host/kernel/session.js` | `createAndPrompt` 增加「建会话后、投递前」的钩子（或拆成 `create` / `prompt` 两步）；失败不投递 |
+| 派单 | `src/host/capabilities/tasks/controller/operations.js` | `handoff` 可选 worktree 流程；失败不改任务、留空会话、稳定错误码 |
+| 并发 | `src/host/capabilities/tasks/controller/dispatcher.js`、`tracker.js` | 全局 8 + 同项目 3；tracker 增加按项目计数；开关关闭退回原口径 |
+| 数据 | `src/host/capabilities/tasks/model/task.js`、`task-brief.js` | `worktree` / `mergeStatus` / `mergeCommit` / `mergedAt`；简报要求完成前提交 |
+| 合并 | 新 `src/host/capabilities/tasks/controller/merge.js` + `operations` + 路由 | 前置检查、只读预检、`git merge --no-ff`、冲突 `--abort`、合并 / 复核操作；复用 operation 层 |
+| client | `src/client/capabilities/tasks/view/task-detail.js` 等 | 分支 / 路径、合并按钮、冲突态、开复核会话按钮；样式走 D22 令牌 |
+| 探针 | `scripts/probe-host.mjs`、`scripts/probe-client.mjs` | 假 `worktrees` / `agents` / `subprocess`：建树失败不投递、开关关闭退回、全局 / 项目并发、脏工作树拒绝、冲突回滚、复核会话仅在点击后创建 |
+| 闸门 | `scripts/build-client.mjs`、`docs/modules/index.json` | 新 client 文件登记 SOURCES 与台账 |
+| 文档 | `README.md`、`docs/mainline.md`、`docs/decisions.md`、`docs/roadmap.md`、本文、调研底稿、`AGENTS.md` | INV-5 例外、D28、非目标、版本历史、验收说明 |
 
 ## 6. 行为变化
 
-- A：工作台多一个只读子页；无变更请求 / 非 GitHub / `gh` 未登录时显示空态与原因。既有页面与路由集合不变。
-- C：任务卡 / 抽屉多一段只读关联信息；任务库 JSON 形状不变（关联现算）。
-- B：派单会话的工作目录变为 `.agents/worktrees/<分支>`（仅在开关打开时）；项目检出本身不被修改。
-  未开启开关时与现状逐字一致。
+- 开关**关闭**：与现状逐字一致（`cwd = projectPath`，同项目 1 个，无合并按钮）。
+- 开关**打开**：派单会话进入 `.agents/worktrees/<branch>`；同项目最多 3、全局 8；任务详情显示分支 / 路径；
+  任务结束后由用户点击合并；冲突停「待复核」，用户点击后才开复核会话。
+- 源检出只在用户点击合并 / 开复核会话时被写；派单本身只新增分支 + 工作树目录，不改源检出工作区文件。
+- A / C / D 的行为本次不出现。
 
 ## 7. 风险与回滚
 
-| 风险 | 影响 | 回滚方式 |
+| 风险 | 影响 | 回滚 / 缓解 |
 |---|---|---|
-| 把 `client-ui-forge` 加进 `dsh.client.inject` | 客户端模块图缺包会**大声失败**（不是降级），可能导致面板全挂 | 明确禁止；只用 `peerDependencies` optional + 软取（照 schemastery 先例） |
-| 自起轮询定时器 | 与宿主共享轮询重复、`gh` 配额翻倍 | 只用 `ctx.forge.watch` / `latest`；不自建 interval |
-| 在插件里重写 PR 状态判定 | 与宿主口径漂移（INV-1 / R-K） | 只透传宿主快照字段；插件只做排序与展示 |
-| B 段：worktree 堆积 | 用户仓库里残留分支与目录（宿主不清理） | 提供「列出 / 回收本插件创建的 worktree」；默认关闭开关 |
-| B 段：投递顺序错 | 首轮在项目目录跑、产出落在错误位置 | 严格「建会话 → 建 worktree → 投递」，失败即回退为普通派单 |
+| 建 worktree 写用户仓库 | 新分支 + 新目录；宿主不清理 | 开关默认关（建议）；失败不投递；文档写明；后续提供手动回收 |
+| 源检出脏 / 工作树未提交 | 合并前置失败，任务卡住 | 合并门拒绝并给原因；简报要求完成前提交；不自动代提交 |
+| 合并冲突 | 源检出可能留下 merge 状态 | 只读预检 + `--abort`；任务标 `conflict`；人工复核 |
+| 目标分支被推进 | 预检结果过期 | 记录目标 SHA；合并前重读；不一致就重预检 / 拒绝 |
+| 并发合并 | 两个合并同时写源检出 | 单项目合并锁 / job 串行；同一时刻只允许一个 merge |
+| 8 个并发会话 | CPU / 内存 / 模型配额压力 | 全局 / 项目上限可配置；文档提示 |
+| 工作树目录被主检出看到 | 未跟踪目录污染 `git status` | 合并前置要求干净；不自动改 `.gitignore`；文档写明 |
+| 归档清理与任务引用 | 工作树被宿主清理，路径失效 | 任务记录保留 `repositoryRoot` / `baseCommit`，可用 `worktrees.restore` 重建；或合并前不归档 |
+| 把 `client-ui-forge` 加进依赖 | 客户端模块图缺包大声失败 | 明确禁止；只软取 `ctx` |
+| 自起轮询 / 自写 worktree | 与宿主重复（INV-1） | 只用 `ctx.worktrees`；不自己 `git worktree add` |
 
-**整体回滚**：A / C 是纯增量读面与展示，删字段与页面即可；B 需保留开关，关掉即回到现状。
+**整体回滚**：开关关闭即回到现状；合并 / 复核是独立 operation，撤路由与按钮即停；已建工作树 / 分支保留，
+由用户手动处理，不自动删除。
 
 ## 8. 验证（实施时执行）
 
 **自动化**：
 
-- `pnpm check` 全绿（含 `check-docs` / 台账 / 两个探针）；
-- `scripts/probe-host.mjs` 补：缺 `forge` 服务 → 读面字段为 null 且不报错；有 `forge` 时字段形状正确；
-  非 Git 目录 / 无 remote / 查询失败 → 空态而非异常；
-- `scripts/probe-client.mjs` 补：子页三态（有数据 / 空态 / 读失败）、入口按钮、返回工作台；
-- B 段另补：worktree 创建失败 → 回退普通派单且任务状态不变；开关关闭 → 行为与现状一致。
+- `pnpm check` 全绿（含 `check-docs` / 台账 / 两个探针）。
+- host 探针：假 `worktrees.create` 成功 / 抛错 / 超时；断言「失败不投递」「任务字段正确」
+  「开关关闭时 cwd 仍为 projectPath」「全局 8 / 同项目 3」「脏工作树拒绝合并」「冲突 `--abort` 且任务不变」
+  「复核会话只在点击后创建」「缺服务降级」。
+- client 探针：任务详情分支 / 路径、合并按钮三态、冲突态、开复核会话按钮、空态 / 错误态；不引第三方 UI。
+- 文档闸门：`check-docs` 通过；新 client 文件登记 SOURCES 与台账。
 
-**实机**（需要用户执行，插件不自行重启 GUI）：
+**实机验收（临时 git 仓库，不碰本仓）**：
 
-1. 确认该 profile 已启用「变更请求与工作树」，`gh auth status` 已登录；
-2. 选一个**有 GitHub remote** 的被管理项目（本仓库 2026-11-15 复核已有 `origin`，但仍以被管理项目为准），打开工作台 → 子页，
-   预期看到当前分支与打开中的 PR；断网 / 退出 `gh` 登录后重进，预期是空态 + 原因；
-3. C 段：给任务关联一次会话并产出 PR 后，任务卡显示该 PR 状态；无法解析时显示「未知」；
-4. B 段：打开开关派一个任务，预期项目根出现 `.agents/worktrees/dsh-*`，主检出 `git status` 干净；
-   关掉开关再派，预期回到 `.`。
+1. 打开开关，派两个任务改不同文件，预期两个 `.agents/worktrees/dsh-*`，同项目 2 个会话并行；
+2. 两个任务完成并各自提交，依次点合并，预期成功、源检出出现两个 merge commit / 或 fast-forward；
+3. 两个任务改同一行，第二个合并预检报冲突，点合并后 `--abort`，任务留「待复核 / 冲突」，
+   点「开复核会话」才创建会话；
+4. 工作树未提交 / 源检出脏 / 任务仍在跑 → 合并被拒绝且原因可读；
+5. 关掉开关再派，预期回到 `.`，同项目互斥与现状一致；
+6. 全局 8 / 同项目 3：第 4 个同项目任务留「就绪」，跨项目第 9 个也留「就绪」。
 
-**验收标准**：上述每条都能给出可判定的结果（有数据 / 空态 / 回退），且缺服务时既有功能零变化。
+**验收标准**：上述每条可判定；缺服务 / 开关关闭时既有功能零变化；合并冲突不污染源检出。
 
-## 9. 需要你拍板
+## 9. 剩余待拍板
 
-- [ ] 选哪条路径：`A` / `A + C` / `A + C + B`（推荐先 `A`，B 单独立项）
-- [ ] A 段形态：独立子页（推荐）还是嵌进工作台主页（§4.1）
-- [ ] B 段是否接受「派单会在用户仓库里建分支与目录」；若接受，是否同时提供 worktree 回收入口
-- [ ] C 段是否等「任务真的以 PR 收尾」再启用，还是先做字段
-- [ ] 是否需要我先补一条 mainline 决策（forge 只读接入的口径），还是等实施时一并改
+- [ ] 合并目标：源检出当前分支（默认）还是专用集成分支？若选后者，需要额外的集成分支命名 / 切换规则。
+- [ ] 清理：B 段默认不自动清理；是否在合并成功后提供「手动回收工作树 / 分支」按钮？
+- [ ] worktree 开关默认值：建议默认关（用户显式开启），是否接受？
+- [ ] 是否批准本提案（`approved`）并开始实施？批准前不改 `src/`。
 
 ## 10. 实施记录
 
-（未开工。选路并置 `approved` 后在此登记实际改动、验证结果与偏差。）
-
-> 备注：用户 2026-11-06 明确「暂时还不做」，本提案保持 `draft`，不开工。
+（未开工。置 `approved` 后在此登记实际改动、验证结果与偏差。）

@@ -20,9 +20,9 @@
 
 ## 当前档位
 
-- 当前版本 **v0.60.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- 当前版本 **v0.62.1**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
 - **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你确认 §9 与批准；批 1 三份页面稿已落盘）、
-  [0032](0032-forge-integration.md)（`draft`，等用户选路）。
+  [0032](0032-forge-integration.md)（`draft`，2026-11-15 已选 B：worktree 派单 + 手动合并，待批准）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -64,7 +64,7 @@
 | [0029](0029-project-skill-install-state.md) | 技能安装判定按项目落点副本（`R-28` 修正） | **done**（v0.23.7） |
 | [0030](0030-adopt-preview-display-name.md) | 纳管预览带上显示名称（`R-30`） | **done**（v0.23.8） |
 | [0031](0031-conflict-overwrite.md) | 内容冲突提示与覆盖授权（`R-31`） | **done**（v0.24.0） |
-| [0032](0032-forge-integration.md) | forge 套装接入：只读状态 / 变更请求绑定 / worktree（`R-32`） | **draft**（等你选路：A / A+C / A+C+B） |
+| [0032](0032-forge-integration.md) | forge 套装接入：B 段 = 派单进 worktree + 手动合并（`R-32`） | **draft**（2026-11-15 已选 B；待批准） |
 | [0033](0033-todo-quick-add.md) | 工作台「新建待办」快捷录入（`R-33`） | **done**（v0.25.0） |
 | [0034](0034-mcp-management.md) | 按项目分配 MCP：白名单 + 会话级可见性过滤（`R-34`） | **done**（v0.26.0） |
 | [0035](0035-todo-task-projection.md) | 工作台「待办」改为任务投影（`R-35`） | **done**（v0.27.0） |
