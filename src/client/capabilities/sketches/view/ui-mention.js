@@ -66,14 +66,19 @@ function UiMentionMenu(props) {
   )
 }
 
-/** 把算式结果落成内联样式（数字 = px，React 与探针读同一份值）。 */
+/**
+ * 把算式结果落成内联样式（数字 = px，React 与探针读同一份值）。
+ * 朝上时钉 `bottom`、朝下时钉 `top`：菜单内容比上限矮时也贴着光标那一行（不留缝）。
+ */
 function uiMentionStyleOf(placement) {
-  return {
+  const style = {
     left: placement.left,
-    top: placement.top,
     width: placement.width,
     maxHeight: placement.maxHeight,
   }
+  if (placement.placement === 'above') style.bottom = placement.bottom
+  else style.top = placement.top
+  return style
 }
 
 /**
@@ -99,6 +104,13 @@ function uiMentionAnchorOf(node, at) {
   try {
     const rect = node.getBoundingClientRect()
     const base = canvas.getBoundingClientRect()
+    const canvasStyle = view.getComputedStyle(canvas)
+    // 绝对定位的包含块 = 画布的**内边距盒**：含 padding、不含 border，
+    // 所以只减画布的边框（不减 padding），左右上下才对得上 left / bottom。
+    const canvasBorderLeft = Number.parseFloat(canvasStyle.borderLeftWidth) || 0
+    const canvasBorderTop = Number.parseFloat(canvasStyle.borderTopWidth) || 0
+    const canvasBorderRight = Number.parseFloat(canvasStyle.borderRightWidth) || 0
+    const canvasBorderBottom = Number.parseFloat(canvasStyle.borderBottomWidth) || 0
     const style = view.getComputedStyle(node)
     const paddingLeft = Number.parseFloat(style.paddingLeft) || 0
     const paddingTop = Number.parseFloat(style.paddingTop) || 0
@@ -138,10 +150,13 @@ function uiMentionAnchorOf(node, at) {
     const offsetY = marker.offsetTop
     doc.body.removeChild(mirror)
     return {
-      x: rect.left - base.left + borderLeft + paddingLeft + offsetX - (node.scrollLeft || 0),
-      y: rect.top - base.top + borderTop + paddingTop + offsetY - (node.scrollTop || 0),
+      x: rect.left - (base.left + canvasBorderLeft) + borderLeft + paddingLeft + offsetX - (node.scrollLeft || 0),
+      y: rect.top - (base.top + canvasBorderTop) + borderTop + paddingTop + offsetY - (node.scrollTop || 0),
       lineHeight: lineHeight > 0 ? lineHeight : 18,
-      bounds: { width: base.width, height: base.height },
+      bounds: {
+        width: Math.max(base.width - canvasBorderLeft - canvasBorderRight, 0),
+        height: Math.max(base.height - canvasBorderTop - canvasBorderBottom, 0),
+      },
     }
   } catch {
     /* 量测失败只影响位置：浮层退回画布左上，输入与写回不受影响 */

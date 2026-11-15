@@ -6342,26 +6342,33 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     const mentionInternals = definition.factory(() => mentionRuntime.runtime).__internals
     const renders2 = (vnode) => flatten(mentionRuntime.render(vnode))
     const mentionCalls = []
+    // v0.65.1：默认朝上——输入框住在画布下半区，往上给的高度更多，一屏能看全更多候选。
+    const upper = mentionInternals.uiMentionPlacementOf({ caret: { x: 120, y: 320, lineHeight: 18 }, bounds: { width: 640, height: 480 } })
+    assert.deepEqual(
+      upper,
+      { left: 120, width: 320, maxHeight: 240, placement: 'above', top: null, bottom: 166 },
+      '两侧都放得下时朝上：只给 bottom（底边钉在光标上一行，菜单比上限矮也不留缝）',
+    )
+    const tall = mentionInternals.uiMentionPlacementOf({ caret: { x: 120, y: 160, lineHeight: 18 }, bounds: { width: 640, height: 480 } })
+    assert.equal(tall.placement, 'above', '上方够判据高度就朝上（不必等到快贴顶）')
+    assert.equal(tall.maxHeight, Math.min(240, 160 - 6 - 8), '朝上时高度取上方剩余空间')
+    assert.equal(tall.bottom, 480 - (160 - 6), '底边仍钉在光标上一行上')
     const placementAnchor = { x: 120, y: 80, lineHeight: 18, bounds: { width: 640, height: 480 } }
     assert.deepEqual(
       mentionInternals.uiMentionPlacementOf({ caret: placementAnchor, bounds: placementAnchor.bounds }),
-      { left: 120, top: 104, width: 320, maxHeight: 240, placement: 'below' },
-      '默认贴在光标下一行：left 跟光标、top = y + 行高 + 间距',
+      { left: 120, top: 104, width: 320, maxHeight: 240, placement: 'below', bottom: null },
+      '上方放不下（只剩 66px）时翻到光标下方：top = y + 行高 + 间距',
     )
     assert.deepEqual(
       mentionInternals.uiMentionPlacementOf({ caret: { x: 600, y: 80, lineHeight: 18 }, bounds: { width: 640, height: 480 } }),
-      { left: 312, top: 104, width: 320, maxHeight: 240, placement: 'below' },
+      { left: 312, top: 104, width: 320, maxHeight: 240, placement: 'below', bottom: null },
       '靠右时横向夹回画布内（不溢出）',
     )
-    const flipped = mentionInternals.uiMentionPlacementOf({ caret: { x: 120, y: 460, lineHeight: 18 }, bounds: { width: 640, height: 480 } })
-    assert.equal(flipped.placement, 'above', '下方放不下判据高度就翻到光标上方')
-    assert.equal(flipped.top, 214, '翻上去后底边贴着光标上一行')
-    const narrow = mentionInternals.uiMentionPlacementOf({ caret: { x: 10, y: 10, lineHeight: 18 }, bounds: { width: 220, height: 300 } })
-    assert.equal(narrow.width, 204, '画布很窄时宽度跟可用宽度收（220 - 两侧 8）')
-    assert.equal(narrow.left, 8)
+    assert.equal(mentionInternals.uiMentionPlacementOf({ caret: { x: 10, y: 10, lineHeight: 18 }, bounds: { width: 220, height: 300 } }).width, 204, '画布很窄时宽度跟可用宽度收（220 - 两侧 8）')
+    assert.equal(mentionInternals.uiMentionPlacementOf({ caret: { x: 10, y: 10, lineHeight: 18 }, bounds: { width: 220, height: 300 } }).left, 8)
     assert.equal(mentionInternals.UI_MENTION_WIDTH, 320)
     assert.equal(mentionInternals.UI_MENTION_MAX_HEIGHT, 240)
-    ok('浮层坐标：贴光标下一行、靠右夹回画布、下方放不下翻到上方、窄画布用最小宽度')
+    ok('浮层坐标：默认朝上（上方放不下才翻到下方）、靠右夹回画布、窄画布用最小宽度')
 
     // ⑥ 视图：两处输入框只知道「在检索」并把键盘 / 输入交给 VM；菜单本体是画布根上的浮层。
     const promptUi = {
@@ -6438,7 +6445,12 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       ...promptUi,
       mentionAnchor: { x: 120, y: 460, lineHeight: 18, bounds: { width: 640, height: 480 } },
     }).layer
-    assert.equal(aboveLayer.props['data-vibe-ui-mention-layer'], 'above', '光标在底部时浮层翻到上方')
+    assert.equal(aboveLayer.props['data-vibe-ui-mention-layer'], 'above', '默认朝上（属性值给样式与探针共用）')
+    assert.deepEqual(
+      aboveLayer.props.style,
+      { left: 120, bottom: 26, width: 320, maxHeight: 240 },
+      '朝上用 bottom 钉住底边（内容比上限矮时也不留缝），不用 top',
+    )
     const emptyPromptUi = {
       ...promptUi,
       mentionOptions: [],

@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 76,
-  "updatedAt": "2026-11-16T00:52:33+08:00",
+  "revision": 78,
+  "updatedAt": "2026-11-16T01:08:38+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1816,7 +1816,7 @@
       "kind": "model",
       "role": "pure",
       "level": "full",
-      "whenToUse": "要给标注输入加 / 技能、@ 页面检索时（触发判据 / 候选排序 / 插入写回都是纯函数，探针直接测）；或要调检索浮层的位置（贴光标 / 夹取 / 上下翻转 / 限高）时；触发符边界也以它为准（中文正文可紧贴、路径 / 邮箱 / URL 不触发）",
+      "whenToUse": "要给标注输入加 / 技能、@ 页面检索时（触发判据 / 候选排序 / 插入写回都是纯函数，探针直接测）；或要调检索浮层的位置（默认朝上 / 贴光标 / 夹取 / 限高）时；触发符边界也以它为准（中文正文可紧贴、路径 / 邮箱 / URL 不触发）",
       "entry": "src/client/capabilities/sketches/model/mention.js",
       "owns": [
         "src/client/capabilities/sketches/model/mention.js",
@@ -1853,7 +1853,7 @@
         "浮层坐标",
         "上下翻转"
       ],
-      "updatedIn": "0.65.0"
+      "updatedIn": "0.65.2"
     },
     {
       "id": "ui-panel-session",
@@ -1893,7 +1893,7 @@
         "删除页面",
         "二次确认"
       ],
-      "updatedIn": "0.65.0"
+      "updatedIn": "0.65.2"
     },
     {
       "id": "ui-canvas-views",
@@ -1958,7 +1958,7 @@
         "检索浮层",
         "光标量测"
       ],
-      "updatedIn": "0.65.0"
+      "updatedIn": "0.65.2"
     },
     {
       "id": "ui-canvas-session",
