@@ -4,11 +4,12 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.60.1**（**修主页列表的压扁：页面超过一屏时卡片被等比压扁、名称下半截被裁**，`R-76` 回归 · 版本历史见下）：
+> **当前版本 v0.61.0**（**画布分块：顶栏 / 预览 / 元素树 / 检查器各一块卡面**，按 UI/UX 画布标注 `a-1` 落地 · 版本历史见下）：
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
 > 主页卡片可**删除**页面（`<id>.html` + 同名旁注，`htmlDigest` 乐观并发校验 + 就地二次确认，INV-5 第二个收窄例外）。
-> v0.60.1 只动一处样式：卡片是滚动容器里的 flex 项、自身又 `overflow: hidden`，自动最小高度退化成 0 之后就压扁了。
+> v0.61.0 只动样式：每个模块一块「卡面底 + 外框 + 圆角」，块间 8px 缝露出宿主底色，「界面分了几块」一眼可见；
+> 宽栏内容格保底 72px、窄栏单列保底 96px，下面板超一屏时自己滚（不再把某块挤成空框 / 裁掉选中卡底部）。
 > **需要重启该 profile 的 GUI**（client 与产物变了）。
 
 ## 这个插件要做什么（规划）
@@ -407,6 +408,10 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.61.0**（2026-11-15）：**画布分块：顶栏 / 预览 / 元素树 / 检查器各一块卡面（画布标注 `a-1`）**——用户「这个模块和其他模块的分界线不明显，在边缘加上外框线，使整体能一眼看出界面分了几块，其他几个统计的模块也是同理」。
+  ①实现：设计稿 `rightbar-ui--wide.html` 那套卡面落进 `sketches/view/theme.js` 的样式块——三枚角色令牌 `--vibe-ui-card-bg`（`bg-layer-1`）/ `--vibe-ui-card-line`（`border-l3`）/ `--vibe-ui-card-radius`（`radius-md`），顶栏、预览舱、下方面板各块（元素树 / 分段内容 / 选中卡）各一条 0.5px 外框 + 圆角 + 卡面底；块间 8px 缝露出宿主底色。DOM / 数据面 / 路由零改动（同一份 DOM 三种摆放共用这套面）。
+  ②顺带收口两个边界：宽栏右列内容格 `minmax(72px, 1fr)`、窄栏单列 pane 保底 96px，下面板 `overflow: hidden auto`——以前内容一多就把标注压成一条空框、或把选中卡底部裁掉（无头 Chromium 按真样式量过宽 / 窄 / side / focus 四种摆放）。
+  ③探针：client 27.17 四条样式断言（令牌带 fallback / 三组外框规则 / 宽窄保底高度 / 下面板自滚），对着改前样式会红、改后绿（已实测）。**需要重启该 profile 的 GUI**（client 与产物变了）。
 - **v0.60.1**（2026-11-15）：**修复主页列表「页面多起来后卡片被压扁、名称下半截被裁」**——用户「在页面数量超过12个的时候，主页列表的名称下半部分会被切掉一截」。
   ①根因（无头 Chromium 按真样式复现）：`.vibe-ui-card` 是 `.vibe-ui-home-list`（`flex` 列 + `overflow: hidden auto`）里的 flex 项，默认 `flex: 0 1 auto` 可收缩；卡片自身又有 `overflow: hidden`，flex 自动最小高度因此退化成 0 —— 内容一超一屏，浏览器**不滚列表**，改把每张卡等比压扁（20 张时 49.75px → 21.88px，标题高度 0、判为 clipped；8 张时 `scrollHeight == clientHeight`，列表压根不滚）。
   ②修法只有一行属性：`.vibe-ui-card` 加 `flex: 0 0 auto`，卡片钉住自然高度、溢出交给列表自己的 `overflow-y: auto` 滚动；DOM 结构 / 数据面 / 路由零改动。
@@ -454,10 +459,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ④细节：元素树仍显示全量、范围外的行淡化；聚焦比例档叫「铺满 / 1:1」而非「自适应」（与 C 态档位控件区分）；`position: fixed` / sticky 层会随页面一起进裁剪区——**已知取舍**。
   ⑤探针：新增「画布聚焦」一节（换算三边界 / 自动退出规则 / 子树投影 / 聚焦条 / 双击与淡化 / 不可聚焦态 / 样式与装配）；host 零改动，`useUiPanel` 额外暴露 `notify`（自动退出提示用）。
   ⑥文档 / 台账：提案 0069、roadmap `R-73`、`sketches.md` §5、台账 5 条单元 `updatedIn`。**需要重启该 profile 的 GUI**（client 与产物变了）。
-
-- **v0.56.0**（2026-11-14）：**UI/UX 标注一键发送到当前会话（`R-72` / [提案 0068](docs/changes/0068-annotation-send-to-session.md)，路径 A）**——画布与会话同屏，标注却还要人肉复制 / 切窗口搬运。
-  ①纯函数 `uiSessionMessageOf`：页面绝对路径 + 只含 `status=open` 的提示词 / 占位摘要 + 悬空提示 + 「按标注改这一页、不动旁注」要求；无 open 条目给短说明。
-  ②按钮：页态顶栏「发送给会话（N）」；有未保存草稿时变「保存并发送」（先走既有保存协议，避免 AI 改完页面后草稿保存撞 `SKETCH_STALE`）；无标注 / 发送中禁用。
-  ③投递：座位装配注入 `uiCanvasSendToSession`，走宿主 client 的 `sessions.scope(id).get('conversation').send(text)`（与 composer 同一条路、queue）；缺服务 / 缺会话收敛成 rejected promise → toast，不抛穿画布。
-  ④清理：删除无人调用的 `uiAnnotationsTextOf`（旧「复制清单」文本）；host 路由 / 数据面 / 旁注格式零变化。
-  ⑤探针：消息内容 / 按钮状态与接线 / 座位投递与两级降级 / 「草稿 → 保存 → 投递」完整链路。**需要重启该 profile 的 GUI**。

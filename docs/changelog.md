@@ -7,6 +7,12 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.61.0**（2026-11-15）：**画布分块：顶栏 / 预览 / 元素树 / 检查器各一块卡面（画布标注 `a-1` 落地）**——用户原话「这个模块和其他模块的分界线不明显，在边缘加上外框线，使整体能一眼看出界面分了几块，其他几个统计的模块也是同理」。
+  ①起因与稿子：右栏画布以前只靠 8px 间距分块，预览是白页、面板是透底，宽栏下元素树 / 检查器 / 选中卡与宿主底色糊成一片。先把 `rightbar-ui--wide.html` 改成「每个模块一张带外框的卡」（`--frame` 令牌 + 8px 内边距 + 8px 缝，预览行 55%→48% 让底行按钮不被裁），用户验收后落到实机。
+  ②实机实现（只改 `src/client/capabilities/sketches/view/theme.js` 样式块）：`.vibe-ui-canvas` 上声明三枚角色令牌 `--vibe-ui-card-bg: var(--dsw-alias-bg-layer-1, #232324)` / `--vibe-ui-card-line: var(--dsw-alias-border-l3, #ffffff29)` / `--vibe-ui-card-radius: var(--dsw-radius-md, 12px)`；`.vibe-ui-canvas-head`、`.vibe-ui-stage-preview`、`.vibe-ui-stage-below > .vibe-ui-pane`、`.vibe-ui-stage-below > .vibe-ui-selection-card` 各 0.5px 外框 + 圆角 + 卡面底（预览舱 `overflow: hidden` 已有，圆角连 iframe 一起裁）。三种摆放共用同一份 DOM，所以 side / focus 里的元素树 / 标注 / 组件 / 选中卡也各是一张卡；抽屉本身已有框，卡面不额外渗进它内部（直接子元素选择器）。DOM / 数据面 / 路由 / hooks 零改动。
+  ③顺带收口（加卡面后才暴露的两个边界，用无头 Chromium 按真样式拼静态骨架量过宽 / 窄 / side / focus 四种摆放）：宽栏右列内容格改 `grid-template-rows: auto auto minmax(72px, 1fr) auto`（选中卡再高也不把标注压成一条空框），窄栏单列 `@container (max-width: 559px)` 给 pane 保底 96px，`.vibe-ui-stage-below` 基座加 `overflow: hidden auto`（内容超一屏时整列自己滚，不再裁掉选中卡底部）。
+  ④探针：client 新增 27.17「模块卡面」四条样式断言（三枚令牌带 fallback / 三组外框规则 + 直接子元素选择器 / 宽窄保底高度 / 下面板自滚），对着改前样式会红、改后绿（已实测）；client 全量 205 项断言通过。
+  ⑤文档 / 台账：`sketches.md` §5 增一条「模块卡面」；台账单元 `ui-canvas-views` 的 `updatedIn` → 0.61.0 并补 guard / keywords。**需要重启该 profile 的 GUI**（client 与 `lib/client.js` 变了）。
 - **v0.60.1**（2026-11-15）：**修复 v0.60.0 主页列表：页面数超过一屏后卡片被等比压扁、名称下半截被裁**——用户「在页面数量超过12个的时候，主页列表的名称下半部分会被切掉一截」。
   ①根因（无头 Chromium 按真样式复现，量到数字）：`.vibe-ui-card` 是 `.vibe-ui-home-list`（`display: flex; flex-direction: column; overflow: hidden auto`）里的 flex 项，默认 `flex: 0 1 auto` 允许收缩；卡片自身又有 `overflow: hidden`，按 flex 规范「非 visible 溢出时自动最小尺寸为 0」——内容一超一屏，浏览器**不滚列表**，改把每张卡按比例压扁：8 张时卡片 49.75px、`list.scrollHeight == list.clientHeight`（列表根本没有滚动量）；12 张 31.17px、16 张 21.88px、20 张 16.31px，卡片内标题高度全部算成 0（`main.scrollHeight > main.clientHeight`，判为 clipped）。所以现象是「名称被切一截」而不是「能滚但名称断了」。
   ②修法（一行属性 + 注释）：`.vibe-ui-card` 加 `flex: 0 0 auto`，卡片钉住自然高度，溢出交给列表自己的 `overflow-y: auto`；修后同样 20 张：卡片 77px、标题 19px、`list.scrollHeight` 1654px vs `clientHeight` 440px（真正滚动）。DOM 结构 / 数据面 / 路由 / 组件零改动，`.vibe-ui-card` 只被主页卡片使用，不影响别的列表（顺手核过 tasks 看板卡与 projects 清单：前者没有 `overflow: hidden`，后者不是 flex 项，同类压扁不成立）。

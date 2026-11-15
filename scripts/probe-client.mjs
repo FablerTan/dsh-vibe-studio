@@ -5925,6 +5925,50 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     ok('画布聚焦：换算三边界 / 自动退出规则 / 子树投影 / 聚焦条 / 双击与淡化 / 不可聚焦态 / 样式与装配')
   }
 
+  // 27.17 模块卡面（v0.61.0 / 画布标注 `a-1`）：每个模块一块面，分界线一眼可见。
+  {
+    const cardRuntime = createRuntime()
+    const cardInternals = definition.factory(() => cardRuntime.runtime).__internals
+    const styles = cardInternals.SKETCHES_STYLES
+
+    // ① 令牌只有一份来源，且都带 fallback（拿不到宿主令牌时仍是深色卡面，INV-4 / D22 不许写死主题色）。
+    assert.ok(
+      styles.includes('--vibe-ui-card-bg: var(--dsw-alias-bg-layer-1, #232324)'),
+      '卡面底色令牌用 bg-layer-1 并带 fallback',
+    )
+    assert.ok(
+      styles.includes('--vibe-ui-card-line: var(--dsw-alias-border-l3, #ffffff29)'),
+      '卡面外框令牌用 border-l3 并带 fallback',
+    )
+    assert.ok(
+      styles.includes('--vibe-ui-card-radius: var(--dsw-radius-md, 12px)'),
+      '卡面圆角令牌用 radius-md 并带 fallback',
+    )
+
+    // ② 三块各一组外框规则（顶栏 / 预览 / 下方面板各块）—— 少一组就退回「只靠间距分块」。
+    const frameRules = (styles.match(/border:\s*0\.5px solid var\(--vibe-ui-card-line\)/g) || []).length
+    assert.ok(frameRules >= 3, '顶栏 / 预览 / 下方面板各块都带外框线，实际 ' + String(frameRules) + ' 条')
+    assert.ok(
+      /\.vibe-ui-stage-below\s*>\s*\.vibe-ui-pane,\s*\.vibe-ui-stage-below\s*>\s*\.vibe-ui-selection-card\s*\{/.test(styles),
+      '元素树 / 分段内容 / 选中卡共用一条卡面规则（直接子元素选择器）',
+    )
+
+    // ③ 卡面把内容挤成「一条空框」的两个边界：宽栏内容格保底 72px、窄栏 pane 保底 96px。
+    assert.ok(
+      /grid-template-rows:\s*auto auto minmax\(72px, 1fr\) auto/.test(styles),
+      '宽栏右列：内容格保底 72px（选中卡再高也不把标注压成空框）',
+    )
+    assert.ok(
+      /@container \(max-width: 559px\)[\s\S]{0,200}min-height: 96px/.test(styles),
+      '窄栏单列：内容格保底 96px + 整列可滚',
+    )
+    assert.ok(
+      /\.vibe-ui-stage-below\s*\{[^}]*overflow:\s*hidden auto/.test(styles),
+      '下面板内容超一屏时自己滚（不裁掉选中卡底部）',
+    )
+    ok('模块卡面：三令牌带 fallback / 四块外框 / 宽窄保底高度 / 下面板自滚')
+  }
+
 }
 
 console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050）')
