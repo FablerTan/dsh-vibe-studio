@@ -13,6 +13,49 @@ function workbenchCountOf(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
 }
 
+/** 0–1 的比例兜底：0 是合法值（刚开始），坏值返回 null 让调用方决定退路。 */
+function workbenchFractionOf(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return value < 0 ? 0 : value > 1 ? 1 : value
+}
+
+/** 会话状态点（与 DSH 官方 StateDot 同名；host 目前给 ongoing / warning）。 */
+const WORKBENCH_SESSION_STATUSES = ['ongoing', 'warning', 'done', 'error', 'idle']
+
+/** 状态兜底：缺字段 / 坏值按运行中（工作台这块只收 running 会话）。 */
+function workbenchStatusOf(value) {
+  const status = asString(value)
+  return WORKBENCH_SESSION_STATUSES.includes(status) ? status : 'ongoing'
+}
+
+/**
+ * 时间线进度归一（R-79）：`{ value, status, parts, done, total, title }`。
+ * host 已经按官方权重算好；这里只做夹取 / 缺段兜底，不重算口径（INV-1）。
+ */
+function normalizeWorkbenchProgress(raw) {
+  const entry = asRecord(raw)
+  if (entry === null || entry === undefined) return null
+  const value = workbenchFractionOf(entry.value)
+  if (value === null) return null
+  const rawParts = asRecord(entry.parts)
+  const parts = rawParts === null || rawParts === undefined
+    ? null
+    : {
+      done: workbenchFractionOf(rawParts.done) ?? 0,
+      active: workbenchFractionOf(rawParts.active) ?? 0,
+      pending: workbenchFractionOf(rawParts.pending) ?? 0,
+      blocked: workbenchFractionOf(rawParts.blocked) ?? 0,
+    }
+  return {
+    value,
+    status: asString(entry.status) === '' ? 'pending' : asString(entry.status),
+    parts,
+    done: workbenchCountOf(entry.done),
+    total: workbenchCountOf(entry.total),
+    title: asString(entry.title).trim(),
+  }
+}
+
 /** 待办条目归一：taskId / 标题 / revision / 项目归属。 */
 function normalizeWorkbenchTodo(raw, group) {
   const entry = asRecord(raw)
@@ -30,15 +73,22 @@ function normalizeWorkbenchTodo(raw, group) {
   }
 }
 
-/** 会话条目归一：只信任 sessionId（cwd 用于展示目录名）。 */
+/** 会话条目归一：只信任 sessionId；R-79 起带上标题 / 状态 / 时间线进度。 */
 function normalizeWorkbenchSession(raw) {
   const entry = asRecord(raw)
-  if (entry === null) return null
+  if (entry === null || entry === undefined) return null
   const sessionId = asString(entry.sessionId).trim()
   if (sessionId === '') return null
   return {
     sessionId,
+    title: asString(entry.title).trim(),
     cwd: asString(entry.cwd),
+    // host 只给 running 会话；状态点沿用 DSH 官方语义（等待确认 = warning）。
+    status: workbenchStatusOf(entry.status),
+    pendingInput: Array.isArray(entry.pendingInput)
+      ? entry.pendingInput.filter((kind) => asString(kind) !== '')
+      : [],
+    progress: normalizeWorkbenchProgress(entry.progress),
     projectPath: asString(entry.projectPath),
     projectName: asString(entry.projectName),
     updatedAt: typeof entry.updatedAt === 'number' && Number.isFinite(entry.updatedAt) ? entry.updatedAt : 0,

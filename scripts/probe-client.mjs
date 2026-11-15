@@ -1037,8 +1037,37 @@ console.log('11. 渲染主页（工作台单页：待办 + 运行中 + 全部项
       cancelled: [],
     }
     const counts = { backlog: 1, review: 1, ready: 1, in_progress: 1, done: 0, cancelled: 0 }
+    // R-79：标题 / 状态 / 时间线进度都来自 host 读面；第二条会话故意没有标题与时间线。
     const sessions = [
-      { sessionId: 'sess-1', cwd: '/tmp/vibe-projects/demo', projectPath: '/tmp/vibe-projects/demo', projectName: '演示插件', updatedAt: Date.now() - 60000 },
+      {
+        sessionId: 'sess-1',
+        title: '整理素材索引',
+        status: 'warning',
+        pendingInput: ['approval'],
+        cwd: '/tmp/vibe-projects/demo',
+        projectPath: '/tmp/vibe-projects/demo',
+        projectName: '演示插件',
+        updatedAt: Date.now() - 60000,
+        progress: {
+          value: 0.625,
+          status: 'active',
+          title: '工作台重画',
+          done: 1,
+          total: 3,
+          parts: { done: 0.625, active: 0.125, pending: 0.25, blocked: 0 },
+        },
+      },
+      {
+        sessionId: 'sess-2',
+        title: '',
+        status: 'ongoing',
+        pendingInput: [],
+        cwd: '/tmp/vibe-projects/demo',
+        projectPath: '/tmp/vibe-projects/demo',
+        projectName: '演示插件',
+        updatedAt: Date.now() - 120000,
+        progress: null,
+      },
     ]
     workbenchFixture = () => ({ ...base, todos, counts, sessions })
 
@@ -1098,7 +1127,7 @@ console.log('11. 渲染主页（工作台单页：待办 + 运行中 + 全部项
     assert.ok(text.includes('扫描目录：/tmp/vibe-projects'), '实际渲染：' + text)
     assert.ok(text.includes('1 个项目'))
     assert.ok(text.includes('待办 3'), 'meta 行的待办数只数待办 / 待复核 / 就绪三组')
-    assert.ok(text.includes('运行中 1'))
+    assert.ok(text.includes('运行中 2'))
     ok('主页标题 + meta：扫描目录 / 项目数 / 待办数 / 运行中数')
 
     const projectRows = nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-wb-project'] === 'string')
@@ -1110,12 +1139,40 @@ console.log('11. 渲染主页（工作台单页：待办 + 运行中 + 全部项
     ok('「全部项目」整行可点：显示名 / 状态 / 模板 / 绝对路径')
 
     const sessionRows = nodes.filter((node) => node.props !== undefined && typeof node.props['data-vibe-wb-session'] === 'string')
-    assert.equal(sessionRows.length, 1)
-    assert.ok(text.includes('运行中'))
+    assert.equal(sessionRows.length, 2)
+    // 第一条：会话名替换目录名；运行中徽标退役为官方状态点；有 active 时间线才画进度条。
+    const rowOne = flatten(sessionRows[0].children)
+    const rowOneText = textOf(rowOne)
+    assert.ok(rowOneText.includes('整理素材索引'), '会话行优先显示会话名，实际：' + rowOneText)
+    assert.equal(rowOneText.includes('demo'), false, '有会话名时不再显示 cwd 目录名')
+    assert.equal(rowOneText.includes('运行中'), false, '行内不再出现「运行中」文字')
+    const dotOne = rowOne.find((node) => node.props !== undefined && node.props['data-vibe-wb-status'] !== undefined)
+    assert.ok(dotOne !== undefined, '行首有状态点')
+    assert.equal(dotOne.props['data-vibe-wb-status'], 'warning', '等待确认 → warning 状态点')
+    assert.equal(dotOne.props['data-state'], 'warning')
+    assert.equal(dotOne.props['aria-label'], '等待你确认')
+    const barOne = rowOne.find((node) => node.props !== undefined && node.props['data-vibe-wb-progress'] !== undefined)
+    assert.ok(barOne !== undefined, '有时间的会话要画进度条')
+    assert.equal(barOne.props.role, 'progressbar')
+    assert.equal(barOne.props['aria-valuenow'], 63, '0.625 → 四舍五入 63')
+    assert.ok(String(barOne.props['aria-label']).includes('63%'), '进度条读屏文案带百分比')
+    assert.ok(String(barOne.props['aria-label']).includes('1/3 个任务'), '进度条读屏文案带叶子完成数')
+    const segmentParts = rowOne
+      .filter((node) => node.props !== undefined && typeof node.props['data-part'] === 'string')
+      .map((node) => node.props['data-part'])
+    assert.deepEqual(segmentParts, ['done', 'active', 'pending'], '按 done / active / pending 顺序画有宽度的段')
+    // 第二条：没有标题退回目录名；没有时间线不渲染进度条；状态点是 ongoing。
+    const rowTwo = flatten(sessionRows[1].children)
+    const rowTwoText = textOf(rowTwo)
+    assert.ok(rowTwoText.includes('demo'), '没有会话标题时退回 cwd 目录名，实际：' + rowTwoText)
+    assert.equal(rowTwo.some((node) => node.props !== undefined && node.props['data-vibe-wb-progress'] !== undefined), false, '没有时间线时不渲染进度条')
+    const dotTwo = rowTwo.find((node) => node.props !== undefined && node.props['data-vibe-wb-status'] !== undefined)
+    assert.equal(dotTwo.props['data-state'], 'ongoing', '没有等待输入 → ongoing 状态点')
+    assert.equal(dotTwo.props['aria-label'], '运行中')
     assert.ok(text.includes('1 分钟前'), '会话行按最近活动给相对时间')
     sessionRows[0].props.onClick()
     assert.deepEqual(opened, ['sess-1'], '点会话行 → openSession(sessionId)')
-    ok('「正在运行」整行可点：运行中徽标 / 目录名 / 项目名 / 相对时间 → 打开会话')
+    ok('「正在运行」行：会话名 / 官方状态点 / 时间线进度条（无时间线不显示）/ 相对时间 → 打开会话')
 
     const actionOf = (taskId) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-task'] === taskId)
     const openOf = (taskId) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-open-task'] === taskId)

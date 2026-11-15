@@ -159,8 +159,24 @@
     }
     .badge--ok { background: #4ed17e1f; color: var(--success); }
     .badge--warn { background: #f7ad311f; color: var(--warn); }
-    .badge--run { background: #4ed17e1f; color: var(--success); }
-    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    /* R-79：会话行首状态点（跟宿主会话列表一样：运行中 = 旋转环，等待确认 = 琥珀点）；
+       会话名与项目名之间是时间线分段进度条，没有时间线的会话不画。 */
+    .state-dot { position: relative; display: inline-flex; align-items: center; justify-content: center;
+                 flex: none; width: 14px; height: 14px; color: var(--label-caption); }
+    .state-dot::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .state-dot--ongoing::after { width: 10px; height: 10px; background: transparent;
+                                 border: 1.5px solid currentColor; border-right-color: transparent;
+                                 animation: state-spin 1.5s linear infinite; }
+    .state-dot--warning { color: var(--warn); }
+    @keyframes state-spin { to { transform: rotate(360deg); } }
+    .row-progress { display: flex; flex: 0 1 112px; min-width: 56px; height: 6px;
+                    border: 0.5px solid var(--border-subtle); border-radius: 8px;
+                    background: var(--surface-sunken); overflow: hidden; }
+    .row-progress > span { display: block; flex: none; height: 100%; }
+    .row-progress-done { background: var(--success); }
+    .row-progress-active { background: var(--focus-ring); }
+    .row-progress-pending { background: var(--surface-sunken); }
+    .row-progress-blocked { background: repeating-linear-gradient(135deg, #b6bcc538 0 3px, var(--surface-sunken) 3px 6px); }
 
     .foot { margin-top: auto; padding-top: var(--space-5); color: var(--label-caption);
             font-size: var(--text-caption); line-height: var(--line-caption); }
@@ -274,8 +290,14 @@
           <ul class="rows" data-vs-id="session-rows">
             <li>
               <button class="row row--session" type="button" data-vs-id="session-1" data-vs-hint="点击跳到这个会话">
-                <span class="badge badge--run"><span class="dot" aria-hidden="true"></span>运行中</span>
+                <span class="state-dot state-dot--ongoing" role="img" aria-label="运行中"></span>
                 <span class="row-title">整理素材索引</span>
+                <span class="row-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"
+                      aria-label="时间线进度 60%" title="时间线「整理素材索引」进度 60%（3/5 个任务）">
+                  <span class="row-progress-done" style="width: 40%"></span>
+                  <span class="row-progress-active" style="width: 20%"></span>
+                  <span class="row-progress-pending" style="width: 40%"></span>
+                </span>
                 <span class="row-project">素材整理</span>
                 <span class="row-time">已运行 12 分钟</span>
                 <span class="row-go">打开会话 →</span>
@@ -283,8 +305,13 @@
             </li>
             <li>
               <button class="row row--session" type="button" data-vs-id="session-2" data-vs-hint="点击跳到这个会话">
-                <span class="badge badge--run"><span class="dot" aria-hidden="true"></span>运行中</span>
+                <span class="state-dot state-dot--warning" role="img" aria-label="等待你确认"></span>
                 <span class="row-title">按标注重画工作台</span>
+                <span class="row-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25"
+                      aria-label="时间线进度 25%" title="时间线「工作台重画」进度 25%（1/4 个任务）">
+                  <span class="row-progress-done" style="width: 25%"></span>
+                  <span class="row-progress-pending" style="width: 75%"></span>
+                </span>
                 <span class="row-project">Vibe Studio</span>
                 <span class="row-time">已运行 3 分钟</span>
                 <span class="row-go">打开会话 →</span>

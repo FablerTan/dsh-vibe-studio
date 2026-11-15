@@ -217,12 +217,19 @@ export function createSessionBridge(options = {}) {
   }
 
   /**
-   * 只读列出会话摘要（R-26 对账用；R-70 起也给工作台「正在运行」读面）。服务不支持 list 时返回 null（调用方退化为「只靠事件」）。
+   * 只读列出会话摘要（R-26 对账用；R-70 起也给工作台「正在运行」读面）。
+   * R-79 起 running 行额外带 `title` / `pendingInput` / `timeline`（工作台读面用）：
+   * 标题取列表摘要的 `projections.values.title`（随清单免费带出），等待确认取 `state().pendingInput`，
+   * 时间线取 `projections().values.timeline`（官方时间线投影声明 summary:false，只能逐会话读）。
+   * `options.enrich === true` 才做后两项逐会话补读——派单对账只要 id / running / cwd / updatedAt，
+   * 默认不补，避免每个对账周期多打 2N 次读。补充事实都是可选的：旧宿主 / 精简部署缺方法、
+   * 单会话读失败都按空值收敛，不影响清单本身。服务不支持 list 时返回 null（调用方退化为「只靠事件」）。
    * @param {AbortSignal} [signal]
-   * @returns {Promise<Array<{ sessionId: string, running: boolean, cwd: string, updatedAt: number }> | null>}
+   * @param {{ enrich?: boolean }} [options] 是否补读等待确认 / 时间线投影（工作台 = true）
+   * @returns {Promise<Array<{ sessionId: string, running: boolean, cwd: string, updatedAt: number, title: string, pendingInput: string[], timeline: unknown }> | null>}
    *   `updatedAt` 是宿主摘要里的最近活动时间（ms）；缺失按 0，调用方自行降级显示。
    */
-  async function listSessions(signal) {
+  async function listSessions(signal, options) {
     const controller = controllerOf()
     if (controller === undefined || typeof controller.list !== 'function') return null
     let value
@@ -243,9 +250,66 @@ export function createSessionBridge(options = {}) {
       const updatedAt = typeof entry.updatedAt === 'number' && Number.isFinite(entry.updatedAt) && entry.updatedAt > 0
         ? entry.updatedAt
         : 0
-      result.push({ sessionId, running: entry.running === true, cwd: asString(entry.cwd), updatedAt })
+      result.push({
+        sessionId,
+        running: entry.running === true,
+        cwd: asString(entry.cwd),
+        updatedAt,
+        title: titleOfSummary(entry),
+        pendingInput: [],
+        timeline: null,
+      })
     }
-    return result
+    // 工作台才需要状态点 / 时间线；对账（默认）只拿四个基础字段，不为每个会话多打两次读。
+    const settings = asRecord(options) ?? {}
+    if (settings.enrich !== true) return result
+    // 只有可能出现在「正在运行」块里的行才补读；非 running 行读面用不到。
+    return Promise.all(result.map(async (item) => {
+      if (item.running !== true) return item
+      const enrichment = await enrichmentOf(controller, item.sessionId, signal)
+      return { ...item, ...enrichment }
+    }))
+  }
+
+  /** 列表摘要里的会话标题（session-title 投影）；没有就是空串。 */
+  function titleOfSummary(entry) {
+    const projections = asRecord(entry.projections)
+    const values = projections === null ? null : asRecord(projections.values)
+    return values === null ? '' : asString(values.title).trim()
+  }
+
+  /** 一个 running 会话的补充事实；两项并行读，各自失败只丢自己。 */
+  async function enrichmentOf(controller, sessionId, signal) {
+    const [pendingInput, timeline] = await Promise.all([
+      readPendingInputOf(controller, sessionId, signal),
+      readTimelineOf(controller, sessionId, signal),
+    ])
+    return { pendingInput, timeline }
+  }
+
+  /** 等待用户确认的输入种类（approval / question / other）；旧宿主没 state 方法时为空。 */
+  async function readPendingInputOf(controller, sessionId, signal) {
+    if (typeof controller.state !== 'function') return []
+    try {
+      const state = asRecord(await controller.state({ sessionId }, signal ?? AbortSignal.timeout(timeoutMs)))
+      const pending = state === null ? null : state.pendingInput
+      return Array.isArray(pending) ? pending.filter((kind) => asString(kind) !== '') : []
+    } catch {
+      return []
+    }
+  }
+
+  /** 官方时间线插件的会话投影 wire view（trees / activeTreeId / reports …）；没装插件时 null。 */
+  async function readTimelineOf(controller, sessionId, signal) {
+    if (typeof controller.projections !== 'function') return null
+    try {
+      const value = asRecord(await controller.projections({ sessionId }, signal ?? AbortSignal.timeout(timeoutMs)))
+      const values = value === null ? null : asRecord(value.values)
+      if (values === null) return null
+      return values.timeline === undefined ? null : values.timeline
+    } catch {
+      return null
+    }
   }
 
   return { available, resolveAgent, createAndPrompt, listSessions }

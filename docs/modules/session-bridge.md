@@ -14,7 +14,25 @@
 |---|---|
 | `createSessionBridge({ sessionControllerOf, workspaceRegistryOf, timeoutMs })` | 懒取会话服务；返回 `available` / `resolveAgent` / `createAndPrompt` / `listSessions` |
 | `createAndPrompt({ cwd, text, requestId?, prepare? })` | 在 `cwd` 建会话（并归入对应项目目录分组）后投递一段文本；失败收敛成 `delivered=false` + 稳定 code |
+| `listSessions(signal, { enrich })` | 只读列会话摘要；`enrich: true` 时 running 行额外带 `title` / `pendingInput` / `timeline`（工作台用，见下节）；默认只给对账要的四个字段 |
 | `subscribeSessionEvents({ ctx, onStatus, onTurnEnd, onDisposed })` | 订阅宿主会话事件（`turn/end` 回流用）；返回幂等 dispose |
+
+## 工作台会话行读面（v0.66.0 / R-79）
+
+`listSessions(signal, { enrich: true })` 给工作台「正在运行」块提供三类展示事实（默认不传 `enrich` 时只有前一条标题，派单对账不付逐会话补读的成本）：
+
+1. `title`：来自 `sessionController.list()` 摘要的 `projections.values.title`
+   （`@deepseek-ai/dsh-session-title` 的 `title` 投影，summary 可见）。没有标题给空串，视图退回 cwd 目录名。
+2. `pendingInput`：running 会话逐条调 `sessionController.state({ sessionId })` 取 `pendingInput`
+   （`approval` / `question` / `other`）。非空 → 工作台显示 warning 琥珀点，否则 ongoing 旋转环。
+3. `timeline`：running 会话逐条调 `sessionController.projections({ sessionId })` 取 `values.timeline`
+   （`@deepseek-ai/dsh-timeline` 的 wire view）。它声明 `summary:false`，**不在列表摘要里**，只能这样读。
+
+补充读只对 `running === true` 的行发起；旧宿主缺 `state` / `projections` 方法、时间线插件未装、
+单会话读失败都只把对应字段收敛为空值（`''` / `[]` / `null`），**不影响清单本身**（INV-3）。
+进度解释（active tree、叶子 `done[0]/done[1]`、分组 `timeShare` 加权）在
+`projects/model/session-progress.js`，会话桥只负责把原始投影搬过来，不做业务口径。
+
 
 ## 会话归属（v0.64.1）
 
@@ -43,4 +61,5 @@
 - 想在这里读任务 / 项目数据：会引入 capability 之间的 import，违反能力零 import（D26）。
 - 别把 `create({ workspaceId })` 换成「先 create({ cwd }) 再 attach」：attach 又要求 header.cwd 与 workspace.path 完全相等，
   绕一圈还多一次写；带 workspaceId 建会话是宿主给的一次原子路径。
-- 实现演进：v0.12.0 由交接引入、v0.17.0 泛化到 kernel 供派单复用、v0.64.1 补会话归属——**再加一个调用方不要再复制一份**。
+- 实现演进：v0.12.0 由交接引入、v0.17.0 泛化到 kernel 供派单复用、v0.64.1 补会话归属、
+  v0.66.0 补工作台会话行的标题 / 状态 / 时间线读面——**再加一个调用方不要再复制一份**。

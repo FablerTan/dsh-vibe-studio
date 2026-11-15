@@ -7,10 +7,13 @@
  * 口径只在这里（INV-1）：
  *  - 待办 = 任务库按 `statusGroup` 分组（与 R-35 同源），条目带项目归属与项目名；
  *  - 「会话属于项目」= cwd 等于项目根，或在项目根之下（`/`/`\\` 前缀，防 `/a/bc` 误判成 `/a/b`）；
- *  - 只收 running 的会话；排序按最近活动倒序。
+ *  - 只收 running 的会话；排序按最近活动倒序；
+ *  - R-79 起会话行带展示事实：`title`（宿主 session-title 投影）、`status`（等待用户确认 = warning，
+ *    其余 = ongoing）、`progress`（官方 timeline 投影按权重算出的分段进度，没有时间线 = null）。
  *
  * 上限：每组 30 条 / 会话 50 条，超出记 `hidden` 计数交给视图提示，不静默丢。
  */
+import { timelineProgressOf } from './session-progress.js'
 
 /** 每组待办上限（与项目页 backlog 20 分开：主页是跨项目视图，容得下多一点）。 */
 export const WORKBENCH_TODO_LIMIT = 30
@@ -144,12 +147,21 @@ export function buildWorkbench(options = {}) {
     if (sessionId === '') continue
     const project = projectOfCwd(session.cwd, projects)
     if (project === null) continue
+    // R-79：只有 running 会话会进这一块；有等待用户确认的输入就从 ongoing 变 warning。
+    const pendingInput = Array.isArray(session.pendingInput)
+      ? session.pendingInput.filter((kind) => asString(kind) !== '')
+      : []
     sessions.push({
       sessionId,
+      title: asString(session.title).trim(),
       cwd: asString(session.cwd),
       updatedAt: typeof session.updatedAt === 'number' && Number.isFinite(session.updatedAt) && session.updatedAt > 0
         ? session.updatedAt
         : 0,
+      status: pendingInput.length > 0 ? 'warning' : 'ongoing',
+      pendingInput,
+      // 官方 timeline 投影只在装了该插件时有值；没有 = null（视图不画进度条）。
+      progress: timelineProgressOf(session.timeline),
       projectPath: asString(project.path),
       projectName: projectLabelOf(project),
     })

@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 78,
-  "updatedAt": "2026-11-16T01:08:38+08:00",
+  "revision": 79,
+  "updatedAt": "2026-11-16T01:21:51+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -15,7 +15,7 @@
       "kind": "kernel",
       "role": "service",
       "level": "full",
-      "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话或订阅会话事件时（交接 / 派单都走它）",
+      "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话（含工作台要的会话名 / 状态 / 时间线进度）或订阅会话事件时（交接 / 派单都走它）",
       "entry": "src/host/kernel/session.js",
       "owns": [
         "src/host/kernel/session.js"
@@ -28,7 +28,7 @@
         "createSessionBridge",
         "subscribeSessionEvents"
       ],
-      "guard": "缺 ctx.sessionController 时返回降级结果，调用方必须降级而不是抛错；ctx.workspaceRegistry 是可选服务，缺服务 / 解析失败退回 create({ cwd })（会话不分组但派单 / 交接照常）",
+      "guard": "缺 ctx.sessionController 时返回降级结果，调用方必须降级而不是抛错；ctx.workspaceRegistry 是可选服务，缺服务 / 解析失败退回 create({ cwd })（会话不分组但派单 / 交接照常）；v0.66.0 / R-79 起 listSessions 的补充读（title 投影 / state().pendingInput / projections().timeline）全部可选：缺方法或单会话失败只按空值降级",
       "constraints": [
         "INV-1",
         "INV-3",
@@ -44,10 +44,16 @@
         "Workspace",
         "分组",
         "未分组",
-        "workspaceId"
+        "workspaceId",
+        "会话名",
+        "标题",
+        "状态点",
+        "时间线",
+        "pendingInput",
+        "timeline"
       ],
       "detail": "docs/modules/session-bridge.md",
-      "updatedIn": "0.64.1"
+      "updatedIn": "0.66.0"
     },
     {
       "id": "job-runner",
@@ -376,15 +382,16 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要改项目工作台读面（状态库只读解析 / 待办投影 / 技能副本扫描）时；待办 = 纯任务投影（v0.27.0 / R-35：只收任务库 backlog / 待复核 / 就绪，backlog 只展示前 20 条 + hidden；未决决策与补齐差异不进待办）；v0.28.0 / R-36 起条目带 `revision`（行内编辑 / 转就绪做乐观并发），正文不投影；v0.54.0 / R-70 起同一口径也给工作台主页读面（跨项目聚合 + 运行中会话按 cwd 归属），聚合纯函数在 `workbench.js`",
+      "whenToUse": "要改项目工作台读面（状态库只读解析 / 待办投影 / 技能副本扫描）时；待办 = 纯任务投影（v0.27.0 / R-35：只收任务库 backlog / 待复核 / 就绪，backlog 只展示前 20 条 + hidden；未决决策与补齐差异不进待办）；v0.28.0 / R-36 起条目带 `revision`（行内编辑 / 转就绪做乐观并发），正文不投影；v0.54.0 / R-70 起同一口径也给工作台主页读面（跨项目聚合 + 运行中会话按 cwd 归属），聚合纯函数在 `workbench.js`；v0.66.0 / R-79 起同一读面还会话行带 title / status / progress（时间线进度纯函数在 `session-progress.js`）",
       "entry": "src/host/capabilities/projects/model/status.js",
       "owns": [
         "src/host/capabilities/projects/model/status.js",
         "src/host/capabilities/projects/model/todos.js",
-        "src/host/capabilities/projects/model/workbench.js"
+        "src/host/capabilities/projects/model/workbench.js",
+        "src/host/capabilities/projects/model/session-progress.js"
       ],
       "dependsOn": [],
-      "guard": "状态库插件只读、永不写；文件缺失 = 未初始化、损坏只给 statusError；缺任务读面时待办为空（不再拿决策 / 差异兜底）；待办排序与上限只在 `todos.js` 一处（backlog 最前、上限 20、hidden 交代剩余；v0.25.0 / R-33），且只收 `kind:'task'`（v0.27.0 / R-35），面板不重排；**条目只增量 `revision`（v0.28.0 / R-36）：正文不投影（编辑时按 taskId 取单条任务）；revision 缺失按 0，转就绪前拦截（编辑不依赖条目 revision，读单条任务时取新值）**；**v0.54.0 / R-70：跨项目待办与会话归属只在 `model/workbench.js` 一处**（cwd 等于项目根或以「根 + 分隔符」开头；只收 running；上限 30/50 条 + hidden 计数）",
+      "guard": "状态库插件只读、永不写；文件缺失 = 未初始化、损坏只给 statusError；缺任务读面时待办为空（不再拿决策 / 差异兜底）；待办排序与上限只在 `todos.js` 一处（backlog 最前、上限 20、hidden 交代剩余；v0.25.0 / R-33），且只收 `kind:'task'`（v0.27.0 / R-35），面板不重排；**条目只增量 `revision`（v0.28.0 / R-36）：正文不投影（编辑时按 taskId 取单条任务）；revision 缺失按 0，转就绪前拦截（编辑不依赖条目 revision，读单条任务时取新值）**；**v0.54.0 / R-70：跨项目待办与会话归属只在 `model/workbench.js` 一处**（cwd 等于项目根或以「根 + 分隔符」开头；只收 running；上限 30/50 条 + hidden 计数）；**v0.66.0 / R-79：会话行的状态点与时间线进度只在 `model/workbench.js` + `session-progress.js` 一处**（无 timeline 投影 / 无 active tree / 无叶子 → progress=null，不显示进度条；进度按官方 measureAll 口径算，不在面板重算）",
       "constraints": [
         "INV-1",
         "D30"
@@ -396,9 +403,14 @@
         "todos",
         "工作台",
         "风险",
-        "决策"
+        "决策",
+        "会话名",
+        "状态点",
+        "时间线",
+        "进度",
+        "timeline"
       ],
-      "updatedIn": "0.54.0"
+      "updatedIn": "0.66.0"
     },
     {
       "id": "project-module-graph",
@@ -1043,7 +1055,7 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）；v0.62.1 起工作台页同时是尺寸容器（`container-type: inline-size`，`@container (max-width: 900px)` 堆叠成待办在上），待办列 440，待办行三层（标题 / 项目名 / 快动作按钮）不折行、标题与项目名过长省略，瞬时提示挪到页容器外（contain: layout 会改 fixed 定位）",
+      "guard": "工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）；v0.62.1 起工作台页同时是尺寸容器（`container-type: inline-size`，`@container (max-width: 900px)` 堆叠成待办在上），待办列 440，待办行三层（标题 / 项目名 / 快动作按钮）不折行、标题与项目名过长省略，瞬时提示挪到页容器外（contain: layout 会改 fixed 定位）；v0.66.0 / R-79 起「正在运行」行首是官方语义状态点（`.vibe-wb-state`，ongoing 旋转环 / warning 琥珀点），行标题优先会话名，会话名与项目名之间是时间线分段进度条（`.vibe-wb-progress`，progress=null 时不渲染）；「运行中」徽标样式退役",
       "constraints": [
         "INV-2",
         "INV-4",
@@ -1060,9 +1072,13 @@
         "vibe-",
         "详情卡",
         "收起",
-        "mcp"
+        "mcp",
+        "会话行",
+        "状态点",
+        "时间线",
+        "进度条"
       ],
-      "updatedIn": "0.62.1"
+      "updatedIn": "0.66.0"
     },
     {
       "id": "tasks-client-constants",
@@ -2149,7 +2165,7 @@
       "kind": "model",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要改工作台主页的读面状态（加载 / 刷新 / 5s 轮询 / 降级）或读面归一（待办 / 会话 / 相对时间）时",
+      "whenToUse": "要改工作台主页的读面状态（加载 / 刷新 / 5s 轮询 / 降级）或读面归一（待办 / 会话标题 / 状态点 / 时间线进度 / 相对时间）时",
       "entry": "src/client/capabilities/projects/viewmodel/use-workbench.js",
       "owns": [
         "src/client/capabilities/projects/model/workbench.js",
@@ -2168,7 +2184,7 @@
         "workbenchDirNameOf",
         "useWorkbench"
       ],
-      "guard": "分组 / 会话归属 / 排序口径只在 host（INV-1），这里只归一与渲染；写动作全部经组合根注入（能力之间零 import）；瞬时提示走固定浮层（P-1），不挤动列表几何；5s 轮询在页面隐藏时跳过",
+      "guard": "分组 / 会话归属 / 排序口径只在 host（INV-1），这里只归一与渲染；写动作全部经组合根注入（能力之间零 import）；瞬时提示走固定浮层（P-1），不挤动列表几何；5s 轮询在页面隐藏时跳过；v0.66.0 / R-79 起会话条目归一 `title / status / pendingInput / progress`（progress 只夹取 0–1 与 parts 兜底，不重算官方 timeline 口径；坏值按 null 让视图不画进度条）",
       "constraints": [
         "INV-1",
         "INV-2",
@@ -2182,9 +2198,13 @@
         "会话",
         "跨项目",
         "workbench",
-        "轮询"
+        "轮询",
+        "会话名",
+        "状态点",
+        "时间线",
+        "进度"
       ],
-      "updatedIn": "0.54.0"
+      "updatedIn": "0.66.0"
     }
   ]
 }

@@ -234,7 +234,8 @@ export function createOperations(options) {
     if (!sessionBridge.available()) {
       sessionsError = '宿主没有提供会话服务：运行中会话不可用。'
     } else {
-      const listedSessions = await sessionBridge.listSessions(AbortSignal.timeout(WORKBENCH_SESSION_TIMEOUT_MS))
+      // R-79：工作台要会话名 / 状态点 / 时间线进度，只有这里显式开补充读。
+      const listedSessions = await sessionBridge.listSessions(AbortSignal.timeout(WORKBENCH_SESSION_TIMEOUT_MS), { enrich: true })
       if (listedSessions === null) {
         sessionsError = '会话清单读取失败：运行中会话不可用。'
       } else {

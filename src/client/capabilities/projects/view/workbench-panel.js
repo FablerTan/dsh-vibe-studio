@@ -11,6 +11,10 @@
  * 纯展示 + 页内局部状态（折叠 / 瞬时提示）；
  * 取数与刷新由 useWorkbench 注入（props.workbench），写动作全部经组合根注入的回调（能力之间零 import）。
  *
+ * v0.66.0（R-79 / 提案 0075）：「正在运行」行改成官方会话列表的口径——状态点（ongoing 旋转环 /
+ * warning 琥珀点）替代「运行中」徽标，标题优先显示会话名（无标题退回目录名），会话名与项目名之间
+ * 画一条时间线分段进度条；会话没有时间线（`progress === null`）就不渲染进度条。
+ *
  * 纪律：不重算聚合口径（host 一处，INV-1）；跳会话 / 打开项目 / 新建都只调注入回调；
  * 瞬时提示走浮层（坑库 P-1：提示不得改变既有元素的几何位置）；颜色 / 圆角走 theme.js 的令牌类名（D22）。
  */
@@ -101,9 +105,77 @@ function WorkbenchQuietRow(props) {
   )
 }
 
+/** 状态点的读屏 / 悬停文案（与 DSH 官方会话列表同义；未读态先留好，等读面支持再接）。 */
+const WORKBENCH_STATUS_LABELS = {
+  ongoing: '运行中',
+  warning: '等待你确认',
+  done: '已完成（未读）',
+  error: '运行失败（未读）',
+  idle: '空闲',
+}
+
+/** 行首状态点：ongoing 是官方同款旋转环，其余是实心点（颜色由 theme.js 的 data-state 规则给）。 */
+function WorkbenchSessionStatus(props) {
+  const state = asString(props.status) === '' ? 'ongoing' : asString(props.status)
+  const label = WORKBENCH_STATUS_LABELS[state] ?? '运行中'
+  return h('span', {
+    className: 'vibe-wb-state',
+    'data-state': state,
+    'data-vibe-wb-status': state,
+    role: 'img',
+    'aria-label': label,
+    title: label,
+  }, h('span', { className: 'vibe-wb-state-core', 'aria-hidden': 'true' }))
+}
+
+/**
+ * 时间线进度条（R-79）：host 已按官方时间线的权重口径算好 `value / parts`，
+ * 这里只把四段画出来；没有时间线时调用方根本不渲染本组件。
+ */
+function WorkbenchSessionProgress(props) {
+  const progress = props.progress
+  const percent = Math.round(progress.value * 100)
+  const counts = progress.total > 0
+    ? '（' + String(progress.done) + '/' + String(progress.total) + ' 个任务）'
+    : ''
+  const label = (progress.title === '' ? '时间线进度 ' : '时间线「' + progress.title + '」进度 ') +
+    String(percent) + '%' + counts
+  const parts = progress.parts ?? null
+  return h('span', {
+    className: 'vibe-wb-progress',
+    role: 'progressbar',
+    'data-vibe-wb-progress': progress.status,
+    'aria-valuemin': 0,
+    'aria-valuemax': 100,
+    'aria-valuenow': percent,
+    'aria-valuetext': label,
+    'aria-label': label,
+    title: label,
+  },
+    parts === null
+      ? h('span', {
+        className: 'vibe-wb-progress-fill',
+        style: { width: String(percent) + '%' },
+        'aria-hidden': 'true',
+      })
+      : ['done', 'active', 'pending', 'blocked'].map((key) => {
+        const width = parts[key]
+        return width <= 0 ? null : h('span', {
+          key,
+          'data-part': key,
+          style: { width: String(width * 100) + '%' },
+          'aria-hidden': 'true',
+        })
+      }),
+  )
+}
+
 function WorkbenchSessionRow(props) {
   const session = props.session
   const dirName = workbenchDirNameOf(session.cwd)
+  const fallback = dirName === '' ? session.sessionId : dirName
+  // R-79：有会话标题就显示标题；没有标题退回目录名（原行为），再退回 sessionId。
+  const title = asString(session.title) === '' ? fallback : session.title
   const relative = workbenchRelativeText(session.updatedAt)
   return h('li', null,
     h('button', {
@@ -113,10 +185,11 @@ function WorkbenchSessionRow(props) {
       title: session.cwd,
       onClick: () => props.onOpen(session),
     },
-      h('span', { className: 'vibe-wb-badge vibe-wb-badge--run' },
-        h('span', { className: 'vibe-wb-dot', 'aria-hidden': 'true' }),
-        '运行中'),
-      h('span', { className: 'vibe-wb-row-title' }, dirName === '' ? session.sessionId : dirName),
+      h(WorkbenchSessionStatus, { status: session.status }),
+      h('span', { className: 'vibe-wb-row-title', title }, title),
+      session.progress === null || session.progress === undefined
+        ? null
+        : h(WorkbenchSessionProgress, { progress: session.progress }),
       h('span', { className: 'vibe-wb-row-project' }, session.projectName === '' ? '未分配' : session.projectName),
       h('span', { className: 'vibe-wb-row-time' }, relative),
       h('span', { className: 'vibe-wb-go' }, '打开会话 →'),
