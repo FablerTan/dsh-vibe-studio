@@ -29,11 +29,12 @@ const UI_SESSION_ACTION_SLOT = 'conversation.session.header.actions'
 /** 会话头部按钮的注册 id。 */
 const UI_SESSION_ACTION_ID = 'ui-canvas'
 
-/** canonical 路由（相对 <base>/sketches）：读面两条 + 写面一条（只写旁注）。 */
+/** canonical 路由（相对 <base>/sketches）：读面两条 + 写面两条（跑注 / 删除页面）。 */
 const UI_API_SUFFIX = {
   list: '',
   item: '/item',
   saveAnnotations: '/operations/annotations/save',
+  deletePage: '/operations/pages/delete',
 }
 
 /** 项目内存储目录（相对项目根；与 host model 同一约定，INV-5 收窄例外）。 */
@@ -76,9 +77,32 @@ const UI_TEXT = {
   title: 'UI/UX',
   guide: '显示并标注正在和 agent 对齐的 HTML 页面',
   subtitle: '页面由 AI 直接写成单文件 HTML；选中元素写提示词、拖入占位，AI 按旁注改页面。',
-  emptyList: '这个项目还没有 HTML 页面。让 AI 按 ui-html/v1 规范新建一页，再回来打开。',
+  emptyList: '这个项目还没有前端页面。让 AI 按 ui-html/v1 规范新建一页，再回来刷新。',
   emptyNoProject: '这个会话没有工作目录：无法定位项目。打开一个在项目目录下的会话再试。',
-  emptyUnmanaged: '当前会话目录不是被纳管的项目：在顶栏选一个项目，或先在工作台纳管它。',
+  /** 主页（R-76 / 提案 0072）：项目头动作 + 删除措辞（删除是两步：展开确认 → 再点删除）。 */
+  home: {
+    refresh: '刷新',
+    refreshTitle: '重读页面清单（AI 刚写的页面立刻可见）',
+    newPage: '新建页面',
+    newPageTitle: '复制「让 AI 新建一页」的指令（不自动建文件）',
+    copyInstruction: '复制「让 AI 新建一页」的指令',
+    copied: '已复制指令：发给 AI 就会按 ui-html/v1 新建一页。',
+    copyFailed: '复制失败：请手动把规范与路径发给 AI。',
+    loading: '正在读取页面清单…',
+    foot: '删除会一并删掉同名旁注（' + UI_STORE_DIR + '/<id>.annotations.json）；页面真源在项目 git 里，可回滚。',
+  },
+  delete: {
+    action: '删除',
+    title: '删除这一页（HTML + 同名旁注）',
+    confirm: '连同旁注一起删掉？',
+    confirmTitle: '再点一次「删除」才真的删（不可撤销）',
+    cancel: '取消',
+    deleting: '删除中…',
+    done: '已删除页面：',
+  },
+  /** 页态顶栏的返回入口（R-76：页面下拉退役，回主页只能靠它）。 */
+  backHome: '主页',
+  backHomeTitle: '回到主页（这个会话项目的全部页面）',
   segments: { tree: '元素', annotations: '标注', palette: '组件' },
   list: '页面',
   emptyPage: '在左侧元素树或页面上选中一个元素，再写提示词。',

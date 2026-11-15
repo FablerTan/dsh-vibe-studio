@@ -35,6 +35,13 @@ function useUiPanel(input) {
   const [diff, setDiff] = useState(null)
   const [saving, setSaving] = useState(false)
   const [sending, setSending] = useState(false)
+  /** 正在删除的页面 id（空串 = 没有删除在跑）：主页据此把确认条切成「删除中…」并禁用。 */
+  const [deletingId, setDeletingId] = useState('')
+  /**
+   * 等待二次确认的页面 id（空串 = 没有确认条）。删除是**两步**（R-76）：第一次点只是把卡片变成
+   * 就地确认条（`askDelete`），第二次点才 `deletePage` 发请求——右栏窄，弹层会遮住「刚点的是哪张卡」。
+   */
+  const [confirmingId, setConfirmingId] = useState('')
   const savedAnnotationsDigestRef = useRef('')
   const projectPathRef = useRef(projectPath)
   /**
@@ -56,6 +63,7 @@ function useUiPanel(input) {
     if (projectPathRef.current === projectPath) return
     projectPathRef.current = projectPath
     setPageId('')
+    setConfirmingId('')
     setMessage(null)
     setPending(null)
     setDiff(null)
@@ -120,21 +128,76 @@ function useUiPanel(input) {
 
   /** 重读清单（AI 刚写的新页面立刻可见）。 */
   const reloadList = useCallback(() => {
+    setConfirmingId('')
     setListToken((token) => token + 1)
   }, [])
 
   /** 打开一页。 */
   const openPage = useCallback((id) => {
     setPageId(uiAsString(id))
+    setConfirmingId('')
     setMessage(null)
   }, [])
 
   /** 回清单。 */
   const closePage = useCallback(() => {
     setPageId('')
+    setConfirmingId('')
     setMessage(null)
     setListToken((token) => token + 1)
   }, [])
+
+  /** 第一步：把卡片展开成就地确认条（不发请求、不写盘）。 */
+  const askDelete = useCallback((id) => {
+    const target = uiAsString(id)
+    if (target === '') return
+    setConfirmingId(target)
+  }, [])
+
+  /** 取消确认（回到普通卡片）。 */
+  const cancelDelete = useCallback(() => setConfirmingId(''), [])
+
+  /**
+   * 删除一页（R-76 / 提案 0072）：物理删 `<id>.html` + 同名旁注，带 `htmlDigest` 乐观并发校验。
+   *
+   * 只在用户**两次点击**后调用（主页卡片「删除」→ 确认条「删除」）：ViewModel 不自己弹确认。
+   * digest 取自清单条目——清单是用户看到的东西，磁盘变了就 409 SKETCH_STALE，刷新后重试，
+   * 不会删掉 AI 刚写的新版本。失败只 toast（画布其余功能不受影响），返回 false 让视图保留确认条。
+   * @param {string} id 页面 id
+   * @returns {Promise<boolean>} 是否真的删掉了
+   */
+  const deletePage = useCallback((id) => {
+    const target = uiAsString(id)
+    if (target === '') return Promise.resolve(false)
+    if (deletingId !== '') return Promise.resolve(false)
+    if (list.status !== 'ready') {
+      notify('error', '清单还没读完：稍等一下再删。')
+      return Promise.resolve(false)
+    }
+    const entry = (Array.isArray(list.pages) ? list.pages : []).find((page) => uiAsString(page?.id) === target)
+    const digest = entry === undefined ? '' : uiAsString(entry.htmlDigest)
+    if (digest === '') {
+      notify('error', '清单里没有这一页的文件摘要：先点「刷新」再删。')
+      return Promise.resolve(false)
+    }
+    setDeletingId(target)
+    return deleteUiPage({ projectPath, id: target, htmlDigest: digest, fetchImpl })
+      .then((value) => {
+        setDeletingId('')
+        setConfirmingId('')
+        const deletedAnnotations = value !== null && value !== undefined && value.annotations === true
+        notify('ok', UI_TEXT.delete.done + target + '.html' + (deletedAnnotations ? '（含旁注）' : '（本来没有旁注）'))
+        if (pageId === target) setPageId('')
+        setListToken((token) => token + 1)
+        return true
+      })
+      .catch((error) => {
+        setDeletingId('')
+        const hint = errorHintOf(error)
+        notify('error', errorMessageOf(error, '删除页面失败') + (hint === '' ? '' : ' · ' + hint))
+        return false
+      })
+  }, [deletingId, fetchImpl, list.pages, list.status, notify, pageId, projectPath])
 
   /** 重新载入当前页（丢弃本地旁注草稿，按磁盘版本重读）。 */
   const reloadPage = useCallback(() => {
@@ -396,6 +459,8 @@ function useUiPanel(input) {
     dirty,
     saving,
     sending,
+    deletingId,
+    confirmingId,
     selection,
     selectedRow,
     selectedAnnotation,
@@ -407,6 +472,9 @@ function useUiPanel(input) {
     pending,
     diff,
     reloadList,
+    askDelete,
+    cancelDelete,
+    deletePage,
     openPage,
     closePage,
     reloadPage,

@@ -13,14 +13,14 @@
  * 三个宿主服务（`sidebarRight` / `sidebarRightTabs` / `sessions`）都走 `ctx.inject`：
  * 缺任何一个都只记 warn、不注册——绝不 crash boot（INV-3），也绝不半注册（没有 body 的 tab 类型会开空白页）。
  *
- * 能力之间零 import：项目读面（`fetchProjects`）由组合根注入（app.js 接线，同 D30 readTasks 口径）。
+ * 能力之间零 import：v0.60.0（R-76 / 提案 0072）起**不再需要项目读面**——项目 = 当前会话 cwd，
+ * 座位只接宿主的 `sidebarRight` / `sidebarRightTabs` / `sessions` 三个服务（与 `/projects` 彻底解耦）。
  */
 
 /** 宿主服务句柄（画布 body / 头部按钮共用；缺服务时全是 undefined，视图侧照常降级）。 */
 const uiCanvasSeats = {
   sidebarRight: undefined,
   sessions: undefined,
-  fetchProjects: null,
   registered: false,
 }
 
@@ -78,7 +78,6 @@ function UiCanvasSeat(props) {
   return h(UiCanvas, {
     sessionId: source.sessionId,
     sessions: uiCanvasSeats.sessions,
-    fetchProjects: uiCanvasSeats.fetchProjects,
     sendToSession,
   })
 }
@@ -116,12 +115,9 @@ function UiCanvasHeaderAction() {
 /**
  * 注册右栏画布（tab 类型 + body + 会话头部入口）。
  * @param {any} ctx client 组合根 context（Cordis）
- * @param {{ fetchProjects?: Function }} [deps] 组合根注入的项目读面
  * @returns {boolean} 是否发起了注册（服务缺失 / 形状不对时返回 false，不抛）
  */
-function registerUiCanvas(ctx, deps) {
-  const options = deps !== null && typeof deps === 'object' ? deps : {}
-  uiCanvasSeats.fetchProjects = typeof options.fetchProjects === 'function' ? options.fetchProjects : null
+function registerUiCanvas(ctx) {
   if (ctx === null || typeof ctx !== 'object') return false
   if (typeof ctx.inject !== 'function') return false
 

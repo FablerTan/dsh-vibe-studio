@@ -94,6 +94,8 @@ export const SOURCES = [
   'capabilities/sketches/view/ui-preview.js',
   'capabilities/sketches/view/ui-tree.js',
   'capabilities/sketches/view/ui-inspector.js',
+  // R-76 / v0.60.0：主页（项目头 + 全部页面 + 删除），ui-canvas 只留页态壳与摆放
+  'capabilities/sketches/view/ui-home.js',
   'capabilities/sketches/view/ui-canvas.js',
   'capabilities/sketches/seats.js',
   // 探针契约面（测试面，非运行行为）→ 组合根：座位注册 + 面板外壳（能力导航 + 页面渲染交给注册表）

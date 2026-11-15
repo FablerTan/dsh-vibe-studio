@@ -11,6 +11,8 @@
  *  - 读面（列表 / 单页 / 旁注）**零写入**：缺目录 = 空清单，绝不 mkdir、不刷新 mtime。
  *  - 写面只在用户点「保存」后发生（INV-5 例外，仅 `.vibe-studio/sketch/*.annotations.json`）：
  *    `.html` 永不写；目录 / 目标文件是符号链接一律拒绝；临时文件 + rename 原子写。
+ *  - 删除是 R-76（v0.60.0）新增的**第二个收窄例外**：用户两次点击后，删 `<id>.html` 与同名旁注，
+ *    带 `htmlDigest` 乐观并发校验（清单变了就 SKETCH_STALE），不递归、不跟随符号链接。
  *  - 两个 digest 是并发协议：`baseHtmlDigest` 对不上 → SKETCH_STALE（页面被 AI 改过）；
  *    `baseAnnotationsDigest` 对不上 → SKETCH_ANNOTATIONS_STALE（旁注被别的窗口 / AI 改过）。
  *  - 可预期失败一律 modelError(code, message)；message 面向用户、不含宿主绝对路径。
@@ -527,6 +529,53 @@ export async function saveAnnotations(projectRoot, id, annotations, baseHtmlDige
   }
   const updatedAt = info === null ? document.updatedAt : info.mtime.toISOString()
   return { id, digest: digestOf(bytes), updatedAt }
+}
+
+/**
+ * 删除一页（R-76 / 提案 0072；INV-5 例外扩一格：只在用户点「删除」并确认后调用）。
+ *
+ * 顺序即安全边界：
+ *  1. 目录链 `lstat`：`.vibe-studio` / `sketch` 是符号链接 → 拒绝（与写旁注同一口径，不写穿链接）；
+ *  2. 页面文件 `lstat`：不存在 → NOT_FOUND；符号链接 / 非普通文件 → INVALID_INPUT；
+ *  3. 读字节算 digest，与入参不一致 → SKETCH_STALE（清单是旧的，不能删掉 AI 刚写的新版本）；
+ *  4. `rm` 页面文件，再 `rm` 同名旁注（不存在 = 本来就没有；符号链接 / 非普通文件 → 跳过，不跟随）；
+ *  5. 不递归删除、不碰 `<项目根>/.vibe-studio/sketch/` 以外的任何路径。
+ *
+ * @param {string} projectRoot
+ * @param {string} id 已校验的页面 id
+ * @param {unknown} htmlDigest 清单里那一版的 sha256
+ * @returns {Promise<{ id: string, deleted: { html: true, annotations: boolean } }>}
+ */
+export async function deletePage(projectRoot, id, htmlDigest) {
+  if (typeof htmlDigest !== 'string' || htmlDigest === '') {
+    throw modelError('INVALID_INPUT', 'htmlDigest 必须是非空字符串（取页面清单里的摘要）。')
+  }
+  const pageFile = pagePathOf(projectRoot, id)
+  const dirState = await inspectWritableDir(projectRoot)
+  if (dirState === 'missing') throw modelError('NOT_FOUND', '该页面不存在。')
+  const { bytes } = await readPageFile(pageFile)
+  if (digestOf(bytes) !== htmlDigest) {
+    throw modelError('SKETCH_STALE', '页面已更新；请刷新清单后再删除（不会删掉新版本）。')
+  }
+  try {
+    await rm(pageFile)
+  } catch {
+    throw modelError('INVALID_INPUT', '删除页面失败；请检查项目目录权限。')
+  }
+  const annotationsFile = annotationsPathOf(projectRoot, id)
+  let annotationsDeleted = false
+  try {
+    const info = await lstat(annotationsFile)
+    // 旁注文件是符号链接 / 非普通文件：跳过（页面已删，不因为旁注这一步把结果变成失败）。
+    if (info.isFile() && !info.isSymbolicLink()) {
+      await rm(annotationsFile)
+      annotationsDeleted = true
+    }
+  } catch {
+    /* ENOENT = 本来就没有旁注；其余错误同样不改变「页面已删掉」这个事实 */
+    annotationsDeleted = false
+  }
+  return { id, deleted: { html: true, annotations: annotationsDeleted } }
 }
 
 /** 目录内页面数（只数普通 `<id>.html`；读不到按 0 计）。 */

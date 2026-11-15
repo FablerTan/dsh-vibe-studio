@@ -15,8 +15,11 @@
  * 所以这里不出现「窄栏一套、宽栏另一套」的重复定义（v0.45.1 修的正是这个：同文件里两份
  * `UiCanvas` 后面那份覆盖前面那份，而它的类名样式表里没有，预览里留出一大片空白）。
  *
- * 状态与协议在 viewmodel/use-ui-panel.js（页面 / 旁注 / 两个 digest）与
- * viewmodel/use-ui-canvas.js（会话 cwd → 项目 + 上次页面记忆）；本文件不取数、不校验。
+ * 状态与协议在 viewmodel/use-ui-panel.js（页面 / 旁注 / 两个 digest / 删除页面）与
+ * viewmodel/use-ui-canvas.js（会话 cwd → 项目）；本文件不取数、不校验。
+ *
+ * v0.60.0（R-76 / 提案 0072）起 tab 打开即**项目主页**（`view: 'home'`，全部前端页面 + 删除，见 ui-home.js），
+ * 点卡片才进页态；项目和页面两个顶栏下拉退役。
  *
  * v0.57.0（R-73 / 提案 0069）起多一层**聚焦**：选中一个元素（或双击元素树的一行）后预览只渲染它，
  * 状态就落在这个文件的 `focus` / `focusZoom` 上——聚焦不改摆放、不写盘、不记忆；
@@ -29,130 +32,28 @@
  * 那是用户点「检查更新 / 看差异」主动拉起的评审面，不是自发冒出来的状态。
  */
 
-/** 把文本复制到剪贴板（浏览器环境；失败静默返回 false，不阻断画布）。 */
-function uiCopyText(text) {
-  const value = uiAsString(text)
-  if (value === '') return Promise.resolve(false)
-  if (typeof navigator === 'undefined' || navigator === null || navigator.clipboard === undefined) return Promise.resolve(false)
-  try {
-    return Promise.resolve(navigator.clipboard.writeText(value)).then(() => true).catch(() => false)
-  } catch {
-    return Promise.resolve(false)
-  }
-}
-
-/** 「让 AI 新建一页」的指令文本（空态复制用；不自动创建文件）。 */
-function uiNewPageInstructionOf(projectPath) {
-  const base = uiAsString(projectPath)
-  return [
-    '请在项目 ' + (base === '' ? '' : base + '/') + UI_STORE_DIR + '/<new-page>.html 新建一页，按 ui-html/v1：',
-    '1) 单文件：内联 <style>，不引外部 CSS / JS / 字体，图片用 data: URI；',
-    '2) 语义 HTML + 真实 CSS 布局（不要坐标 / 绝对定位 hack）；',
-    '3) 每个可标注元素加 data-vs-id（小写 kebab-case，全页唯一），容器可加 data-vs-hint；',
-    '4) 不写 <script>；状态页另存为 <name>--empty.html 等；',
-    '5) 写完后告诉用户：在右栏 UI/UX 画布里点「刷新」→ 选这一页 → 选中元素写提示词。',
-  ].join('\n')
-}
-
-/** 清单里的单个页面卡片（右栏窄，卡片就是一行）。 */
-function UiCanvasPageCard(props) {
-  const page = uiIsObject(props.page) ? props.page : {}
-  const counts = uiIsObject(page.annotations) ? page.annotations : {}
-  return h('button', {
-    type: 'button',
-    className: 'vibe-ui-card',
-    'data-vibe-ui-page': uiAsString(page.id),
-    'data-invalid': page.invalid === true ? 'true' : 'false',
-    onClick: () => props.onOpen(uiAsString(page.id)),
-  },
-  h('span', { className: 'vibe-ui-card-main' },
-    h('span', { className: 'vibe-ui-card-title' }, uiAsString(page.title) !== '' ? page.title : page.id),
-    h('span', { className: 'vibe-ui-meta' },
-      h('span', null, uiAsString(page.id) + '.html'),
-      h('span', null, String(Number.isInteger(counts.open) ? counts.open : 0) + ' 条待处理'),
-      page.invalid === true ? h(Badge, { tone: 'warn' }, '结构问题') : null,
-    ),
-  ),
-  )
-}
-
 /**
- * 清单态 / 空态（没选页面时占满画布主体）。
- * @param {{ ui: Record<string, any>, canvas: Record<string, any> }} props
+ * 页态顶栏（R-76 / 提案 0072）：`← 主页` + 页面标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存。
+ *
+ * 项目 / 页面两个下拉已退役：项目 = 会话 cwd（主页头里只读显示），跨页切换回主页点卡片。
+ * v0.47.0（R-62）起不画「浮窗 / 回右栏」按钮：摆放已按页面比例自适应，浮窗只是把问题换个地方藏。
  */
-function UiCanvasList(props) {
+function UiPageHead(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
   const ui = uiIsObject(source.ui) ? source.ui : null
-  const canvas = uiIsObject(source.canvas) ? source.canvas : null
-  if (ui === null || canvas === null) return null
-  const projectPath = uiAsString(canvas.projectPath)
-  if (projectPath === '') {
-    return h('div', { className: 'vibe-ui-empty', 'data-vibe-ui-empty': 'no-project' }, UI_TEXT.emptyNoProject)
-  }
-  if (canvas.managed === false) {
-    return h('div', { className: 'vibe-ui-empty', 'data-vibe-ui-empty': 'unmanaged' }, UI_TEXT.emptyUnmanaged)
-  }
-  if (ui.list.status === 'loading') return h('p', { className: 'vibe-ui-hint', 'data-vibe-ui-list-loading': '' }, '正在读取页面清单…')
-  if (ui.list.status === 'error') return h(ErrorBox, { error: ui.list.error, title: '读取页面清单失败', fallback: '读取页面清单失败' })
-  const pages = Array.isArray(ui.list.pages) ? ui.list.pages : []
-  if (pages.length === 0) {
-    return h('div', { className: 'vibe-ui-empty', 'data-vibe-ui-empty': 'no-pages' },
-      h('p', null, UI_TEXT.emptyList),
-      h('p', { className: 'vibe-ui-meta' }, '路径：' + projectPath + '/' + UI_STORE_DIR + '/<kebab>.html'),
-      h('button', {
-        type: 'button',
-        className: buttonClass('secondary'),
-        'data-vibe-ui-copy-new': '',
-        onClick: () => uiCopyText(uiNewPageInstructionOf(projectPath)),
-      }, '复制「让 AI 新建一页」的指令'),
-    )
-  }
-  return h('div', { className: 'vibe-ui-list', 'data-vibe-ui-list': '' },
-    pages.map((page) => h(UiCanvasPageCard, { key: page.id, page, onOpen: ui.openPage })),
-  )
-}
-
-/**
- * 顶栏：项目（会话 cwd 默认，可手选）· 页面 · 刷新 · 检查更新 · 重新载入 · 保存。
- * v0.47.0（R-62）起不再画「浮窗 / 回右栏」按钮：摆放已经按页面比例自适应，浮窗反而把问题换个地方藏。
- */
-function UiCanvasHead(props) {
-  const source = props !== null && typeof props === 'object' ? props : {}
-  const ui = uiIsObject(source.ui) ? source.ui : null
-  const canvas = uiIsObject(source.canvas) ? source.canvas : null
-  if (ui === null || canvas === null) return null
-  const pages = ui.list.status === 'ready' && Array.isArray(ui.list.pages) ? ui.list.pages : []
-  const projects = Array.isArray(canvas.projects) ? canvas.projects : []
+  if (ui === null) return null
   const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
-  const inPage = ui.pageId !== ''
   return h('div', { className: 'vibe-ui-canvas-head', 'data-vibe-ui-head': '' },
     h('div', { className: 'vibe-ui-canvas-head-row' },
-      projects.length > 0
-        ? h('select', {
-          className: 'vibe-ui-select',
-          'data-vibe-ui-project-select': '',
-          value: uiAsString(canvas.projectPath),
-          title: '项目（默认跟随当前会话目录）',
-          onChange: (event) => {
-            const select = typeof canvas.selectProject === 'function' ? canvas.selectProject : uiNoop
-            select(event?.target?.value ?? '')
-          },
-        },
-        projects.map((project) => h('option', { key: uiAsString(project.path), value: uiAsString(project.path) },
-          uiAsString(project.displayName) !== '' ? project.displayName : (uiAsString(project.dirName) || uiAsString(project.path)),
-        )),
-        )
-        : h('span', { className: 'vibe-ui-canvas-project', 'data-vibe-ui-project': '' },
-          uiAsString(canvas.projectName) !== '' ? canvas.projectName : '（没有项目）'),
-      h('select', {
-        className: 'vibe-ui-select',
-        'data-vibe-ui-page-select': '',
-        value: ui.pageId,
-        title: '页面',
-        onChange: (event) => ui.openPage(event?.target?.value ?? ''),
-      },
-      h('option', { value: '' }, pages.length === 0 ? '（没有页面）' : '全部页面'),
-      pages.map((page) => h('option', { key: page.id, value: page.id }, uiAsString(page.title) !== '' ? page.title : page.id)),
+      h('button', {
+        type: 'button',
+        className: 'vibe-ui-mini vibe-ui-back',
+        'data-vibe-ui-home-link': '',
+        title: UI_TEXT.backHomeTitle,
+        onClick: () => ui.closePage(),
+      }, '\u2190 ' + UI_TEXT.backHome),
+      h('span', { className: 'vibe-ui-canvas-title', 'data-vibe-ui-page-title': '' },
+        uiAsString(ui.pageTitle) !== '' ? ui.pageTitle : '（未命名页面）',
       ),
       h('button', {
         type: 'button',
@@ -161,42 +62,36 @@ function UiCanvasHead(props) {
         title: '重读页面清单（AI 刚写的页面立刻可见）',
         onClick: () => ui.reloadList(),
       }, '刷新'),
-      inPage
-        ? h('button', {
-          type: 'button',
-          className: 'vibe-ui-mini',
-          'data-vibe-ui-check': '',
-          title: '读磁盘版本，变了先看差异',
-          onClick: () => ui.checkUpdates(),
-        }, '检查更新')
-        : null,
-      inPage
-        ? h('button', {
-          type: 'button',
-          className: 'vibe-ui-mini',
-          'data-vibe-ui-reload': '',
-          title: '丢弃本地草稿，按磁盘版本重读',
-          onClick: () => ui.reloadPage(),
-        }, '重新载入')
-        : null,
-      inPage
-        ? h('button', {
-          type: 'button',
-          className: 'vibe-ui-mini vibe-ui-send',
-          'data-vibe-ui-send': '',
-          disabled: counts.open === 0 || ui.sending === true || ui.saving === true,
-          // 未保存草稿时先保存再发送（按钮文案同步变「保存并发送」），避免 AI 改完页面后草稿保存撞 409。
-          title: counts.open === 0
-            ? '本页没有待处理标注：先选中元素写提示词'
-            : (ui.dirty === true
-              ? '先保存旁注，再把页面位置与标注发给中栏会话'
-              : '把页面位置与待处理标注发给中栏会话（AI 按标注改页面）'),
-          onClick: () => ui.sendAnnotations(),
-        },
-        ui.sending === true ? '发送中…' : (ui.dirty === true ? '保存并发送' : '发送给会话')
-          + (counts.open > 0 ? '（' + String(counts.open) + '）' : ''),
-        )
-        : null,
+      h('button', {
+        type: 'button',
+        className: 'vibe-ui-mini',
+        'data-vibe-ui-check': '',
+        title: '读磁盘版本，变了先看差异',
+        onClick: () => ui.checkUpdates(),
+      }, '检查更新'),
+      h('button', {
+        type: 'button',
+        className: 'vibe-ui-mini',
+        'data-vibe-ui-reload': '',
+        title: '丢弃本地草稿，按磁盘版本重读',
+        onClick: () => ui.reloadPage(),
+      }, '重新载入'),
+      h('button', {
+        type: 'button',
+        className: 'vibe-ui-mini vibe-ui-send',
+        'data-vibe-ui-send': '',
+        disabled: counts.open === 0 || ui.sending === true || ui.saving === true,
+        // 未保存草稿时先保存再发送（按钮文案同步变「保存并发送」），避免 AI 改完页面后草稿保存撞 409。
+        title: counts.open === 0
+          ? '本页没有待处理标注：先选中元素写提示词'
+          : (ui.dirty === true
+            ? '先保存旁注，再把页面位置与标注发给中栏会话'
+            : '把页面位置与待处理标注发给中栏会话（AI 按标注改页面）'),
+        onClick: () => ui.sendAnnotations(),
+      },
+      ui.sending === true ? '发送中…' : (ui.dirty === true ? '保存并发送' : '发送给会话')
+        + (counts.open > 0 ? '（' + String(counts.open) + '）' : ''),
+      ),
       h('button', {
         type: 'button',
         className: buttonClass('primary'),
@@ -399,21 +294,19 @@ function UiCanvasSegments(props) {
  *           ├── pane[palette]       （分段内容 / side 压一行 chip）
  *           └── selection-card      （底部常驻 / side 右列底行 / focus 抽屉底部）
  *   vibe-ui-balls                   （仅 focus：右下三个悬浮球）
- * @param {{ sessionId?: string, sessions?: any, fetchProjects?: Function, fetchImpl?: Function, sendToSession?: Function }} props
+ * @param {{ sessionId?: string, sessions?: any, fetchImpl?: Function, sendToSession?: Function }} props
  */
 function UiCanvas(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
-  const canvas = useUiCanvasProject({
+  const canvas = useUiCanvasCwd({
     sessionId: source.sessionId,
     sessions: source.sessions,
-    fetchProjects: source.fetchProjects,
   })
   const ui = useUiPanel({
     projectPath: canvas.projectPath,
     fetchImpl: source.fetchImpl,
     sendToSession: source.sendToSession,
   })
-  useUiCanvasPageMemory(canvas.projectPath, ui)
   const [segment, setSegment] = useState('tree')
   const [sheetOpen, setSheetOpen] = useState(false)
   const [zoom, setZoom] = useUiCanvasZoom()
@@ -561,7 +454,7 @@ function UiCanvas(props) {
     setSheetOpen(true)
   }
 
-  const view = ui.pageId === '' ? 'list' : 'page'
+  const view = ui.pageId === '' ? 'home' : 'page'
   const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
   const danglingCount = Array.isArray(ui.dangling) ? ui.dangling.length : 0
 
@@ -579,11 +472,20 @@ function UiCanvas(props) {
     'data-dirty': ui.dirty === true ? 'true' : 'false',
     ref: rootRef,
   },
-  h(UiCanvasHead, { ui, canvas }),
-  h(UiCanvasBanners, { ui }),
-  view === 'list'
-    ? h(UiCanvasList, { ui, canvas })
-    : h('div', { className: 'vibe-ui-stage', 'data-vibe-ui-stage': '' },
+  // 主页（R-76）：项目头 + 全部页面 + 删除；瞬时提示挂同一个浮层（`data-vibe-ui-toast`），不占文档流。
+  view === 'home'
+    ? h('div', { className: 'vibe-ui-home-wrap', 'data-vibe-ui-home-wrap': '' },
+      h(UiCanvasToast, { message: ui.message, onDismiss: ui.clearMessage }),
+      h(UiHome, {
+        ui,
+        projectPath: canvas.projectPath,
+        projectName: canvas.projectName,
+      }),
+    )
+    : h(UiPageHead, { ui }),
+  view === 'page' ? h(UiCanvasBanners, { ui }) : null,
+  view === 'page'
+    ? h('div', { className: 'vibe-ui-stage', 'data-vibe-ui-stage': '' },
       h('div', { className: 'vibe-ui-stage-preview', 'data-vibe-ui-preview-col': '' },
         // 瞬时提示浮层挂**在预览舱里**（不是画布根）：顶部一行是顶栏按钮，浮层不能盖住它们；
         // 提示说的也正是「这个页面刚发生了什么」，浮在页面内容顶部比浮在工具栏上更贴题。
@@ -648,7 +550,8 @@ function UiCanvas(props) {
           h(UiSelectionEditor, { ui, focus, onFocus: enterFocus, onExitFocus: exitFocus }),
         ),
       ),
-    ),
+    )
+    : null,
     // 竖状窄栏的三个悬浮球（CSS 只在 focus 态显示：同一份 DOM，不另做一套入口）。
     h('div', { className: 'vibe-ui-balls', 'data-vibe-ui-balls': '' },
       UI_BALL_LIST.map((ball) => h('button', {

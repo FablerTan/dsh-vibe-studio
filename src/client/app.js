@@ -524,9 +524,9 @@ const exportsObject = {
         warnOf(ctx, '注册工作台失败（降级，不致命）:', error)
       }
       // v0.45.0（R-60）：UI/UX 画布进宿主右栏 tab（类型 + body + 会话头部入口）。
-      // 项目读面由组合根跨能力接线（能力之间零 import，同 D30 的 readTasks 口径）；失败只降级。
+      // v0.60.0（R-76）：项目 = 会话 cwd，不再注入项目读面（与 projects 能力彻底解耦）；失败只降级。
       try {
-        registerUiCanvas(ctx, { fetchProjects })
+        registerUiCanvas(ctx)
       } catch (error) {
         warnOf(ctx, '注册右栏画布失败（降级，不致命）:', error)
       }

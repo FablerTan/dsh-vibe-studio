@@ -1,16 +1,17 @@
 /**
  * dsh-vibe-studio — sketches 能力（host 侧纵切模块，R-59 / 提案 0055 路径 A）
  *
- * 第三个能力：只向 kernel 注册一份描述符（3 条 canonical 路由，无旧 URL alias）：
+ * 第三个能力：只向 kernel 注册一份描述符（4 条 canonical 路由，无旧 URL alias）：
  *   list             GET  /sketches                              页面清单（只读）
  *   item             GET  /sketches/item                         单页 HTML + 旁注（只读）
  *   saveAnnotations  POST /sketches/operations/annotations/save  保存旁注（用户点击才写）
+ *   deletePage       POST /sketches/operations/pages/delete      删除页面（R-76：HTML + 同名旁注，带 htmlDigest）
  *
  * 纪律：
  *  - host 只存不解释语义（元素树 / 规范问题 / 悬空判定在 client 的 model/ui-html.js），
  *    这里只做 envelope、体积 / 条数上限与路径安全（INV-1 / INV-2）。
- *  - 写面是 INV-5 的收窄例外：仅 `.vibe-studio/sketch/*.annotations.json`、仅用户点击保存时；
- *    `.html` 真源永不写，读面零写入。
+ *  - 写面是 INV-5 的两个收窄例外：保存旁注（`.annotations.json`）与删除页面（`.html` + 同名旁注，
+ *    R-76 / D58，用户两次点击后）；其余时刻 `.html` 真源永不写，读面零写入。
  *  - 能力之间零 import；跨能力只经 kernel。单个能力构造失败只 warn（组合根兜住，INV-3）。
  */
 import { registerErrorStatus } from '../../kernel/http.js'
@@ -45,12 +46,13 @@ export function createSketchesCapability(deps) {
     descriptor: {
       id: CAPABILITY_ID,
       label: '界面示意图',
-      version: 2,
+      version: 3,
       requires: ['webServer'],
       routes: [
         { id: 'list', method: 'GET', path: '', handler: handlers.list },
         { id: 'item', method: 'GET', path: '/item', handler: handlers.item },
         { id: 'saveAnnotations', method: 'POST', path: '/operations/annotations/save', handler: handlers.saveAnnotations },
+        { id: 'deletePage', method: 'POST', path: '/operations/pages/delete', handler: handlers.deletePage },
       ],
       aliases: [],
     },

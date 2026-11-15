@@ -4,19 +4,16 @@
  * 另外两个纯函数（提案 0058 / R-62）在这里：「固有外框 → 竖 / 横」(`uiAspectOf`)、
  * 「竖横 + 右栏宽度 → 摆放」(uiCanvasLayoutOf)，以及预览舞台换算 `uiPreviewLayoutOf`。都是纯函数，探针直接测。
  *
- * 只负责两件与「宿主会话」有关的事，页面 / 旁注的数据与并发协议仍在 use-ui-panel.js：
- *
- *  1) 会话 → 项目：会话摘要的 `cwd` 就是工作目录（项目 = 目录），默认直接用它；
- *     不在被纳管清单里 → 画布给「未纳管」空态 + 顶栏手选（清单来自 `GET /projects`，
- *     由组合根注入 `fetchProjects`——能力之间零 import，跨能力接线只在组合根，同 D30 readTasks）。
- *  2) 「这个项目上次打开的页面」：模块级记忆，重开卡回到上次那页；不落浏览器存储。
+ * 只负责一件与「宿主会话」有关的事：会话摘要的 `cwd` 就是项目（项目 = 目录）。
+ * v0.60.0（R-76 / 提案 0072）起**不再读 `/projects` 清单**：没有「手选项目」、没有 `managed` 判定、
+ * 也没有「上次打开页」记忆——换会话就是换项目，tab 每次落在主页（全部页面）。
+ * 页面 / 旁注 / 删除的数据与协议在 use-ui-panel.js。
  *
  * 不碰 React 之外的宿主服务、不读写项目文件（INV-2 / INV-5）；缺服务一律安全降级。
  */
 
-/** 画布记忆（模块级；一次 GUI 会话内有效，切会话 / 重挂后回来还是同一页）。 */
+/** 画布记忆（模块级、一次 GUI 会话内有效）：只剩预览比例档（R-76 起不再记「上次打开的页面」）。 */
 const uiCanvasMemory = {
-  lastPage: Object.create(null),
   /** 预览比例（提案 0057）：`{ width: 'fit' | 1280 | 1440, page: boolean }`，不落盘。 */
   zoom: { width: 'fit', page: false },
 }
@@ -212,127 +209,29 @@ function uiSessionCwdOf(sessions, sessionId) {
     const summary = byId[id]
     return summary === null || summary === undefined || typeof summary !== 'object' ? '' : asString(summary.cwd)
   } catch {
-    /* 宿主服务形状漂移：按「没有 cwd」处理，画布退化为手选 */
+    /* 宿主服务形状漂移：按「没有 cwd」处理，主页给「没有工作目录」空态 */
     return ''
   }
 }
 
-/** 项目展示名（清单里取 displayName / dirName，否则取路径尾段）。 */
-function uiProjectNameOf(projects, projectPath) {
-  const target = asString(projectPath)
+/** 项目展示名 = 路径尾段（不再读 `/projects` 清单：项目就是会话 cwd）。 */
+function uiProjectNameOf(projectPath) {
+  const target = asString(projectPath).replace(/[\\/]+$/, '')
   if (target === '') return ''
-  for (const project of Array.isArray(projects) ? projects : []) {
-    if (asString(project.path) !== target) continue
-    const displayName = asString(project.displayName)
-    if (displayName !== '') return displayName
-    const dirName = asString(project.dirName)
-    if (dirName !== '') return dirName
-  }
-  const parts = target.split('/').filter((part) => part !== '')
+  const parts = target.split(/[\\/]/).filter((part) => part !== '')
   return parts.length > 0 ? parts[parts.length - 1] : target
 }
 
 /**
- * 路径是否在被纳管清单里；清单为空（还没读到）时返回 true（当作「未知」，避免误报未纳管）。
- * @param {Array<{ path?: string }>} projects
- * @param {string} projectPath
+ * 会话绑定：项目 = 当前会话的工作目录（R-76 / 提案 0072）。
+ *
+ * v0.59.0 之前这里还有「清单 → 手选覆盖 / managed 判定 / 上次打开页记忆」三件套；现在全部退役：
+ * 换会话就是换项目，主页每次都是落点（不再自动进上次那页）。
+ * @param {{ sessionId?: string, sessions?: any }} input
  */
-function uiProjectKnownOf(projects, projectPath) {
-  const list = Array.isArray(projects) ? projects : []
-  const target = asString(projectPath)
-  if (target === '' || list.length === 0) return true
-  return list.some((project) => asString(project.path) === target)
-}
-
-/**
- * 会话绑定：会话 cwd 作默认项目，用户可在顶栏改成清单里的其他项目。
- * @param {{ sessionId?: string, sessions?: any, fetchProjects?: Function }} input
- */
-function useUiCanvasProject(input) {
+function useUiCanvasCwd(input) {
   const settings = uiIsObject(input) ? input : {}
   const sessionId = uiAsString(settings.sessionId)
-  const sessions = settings.sessions
-  const fetchProjectsImpl = typeof settings.fetchProjects === 'function' ? settings.fetchProjects : null
-
-  const [projects, setProjects] = useState(() => [])
-  const [projectsStatus, setProjectsStatus] = useState(() => (fetchProjectsImpl === null ? 'unavailable' : 'idle'))
-  const [manualProject, setManualProject] = useState('')
-  const [projectsToken, setProjectsToken] = useState(0)
-
-  // 项目清单只读一次（顶栏手选要用）；失败不影响主流程，只记错误态。
-  useEffect(() => {
-    if (fetchProjectsImpl === null) return undefined
-    let alive = true
-    setProjectsStatus('loading')
-    Promise.resolve()
-      .then(() => fetchProjectsImpl({}))
-      .then((value) => {
-        if (!alive) return
-        const rows = value !== null && typeof value === 'object' && Array.isArray(value.projects) ? value.projects : []
-        setProjects(rows)
-        setProjectsStatus('ready')
-      })
-      .catch(() => {
-        if (!alive) return
-        setProjectsStatus('error')
-      })
-    return () => {
-      alive = false
-    }
-  }, [fetchProjectsImpl, projectsToken])
-
-  /** 会话 cwd：每次渲染读快照，便宜且幂等（会话切换时直接在下一帧生效）。 */
-  const cwd = uiSessionCwdOf(sessions, sessionId)
-  const projectPath = manualProject !== '' ? manualProject : cwd
-
-  const selectProject = useCallback((path) => {
-    setManualProject(asString(path))
-  }, [])
-
-  const reloadProjects = useCallback(() => {
-    setProjectsToken((token) => token + 1)
-  }, [])
-
-  return {
-    sessionId,
-    cwd,
-    projectPath,
-    projectName: uiProjectNameOf(projects, projectPath),
-    projects,
-    projectsStatus,
-    manual: manualProject !== '',
-    managed: uiProjectKnownOf(projects, projectPath),
-    selectProject,
-    reloadProjects,
-  }
-}
-
-/**
- * 记住「这个项目最近打开的那一页」，并在清单就绪后自动打开一次（重开卡回到上次那页）。
- * @param {string} projectPath
- * @param {Record<string, any>} ui useUiPanel() 的返回值
- */
-function useUiCanvasPageMemory(projectPath, ui) {
-  const item = ui === null || ui === undefined ? null : ui.item
-  const openedRef = useRef('')
-  const memory = uiCanvasMemory
-
-  useEffect(() => {
-    if (projectPath === '' || item === null || item === undefined || item.status !== 'ready') return
-    const id = asString(item.page === null || item.page === undefined ? '' : item.page.id)
-    if (id !== '') memory.lastPage[projectPath] = id
-  }, [item, projectPath])
-
-  useEffect(() => {
-    if (projectPath === '' || ui === null || ui === undefined) return
-    const list = ui.list
-    if (list === null || list === undefined || list.status !== 'ready') return
-    if (ui.pageId !== '') return
-    if (openedRef.current === projectPath) return
-    openedRef.current = projectPath
-    const last = asString(memory.lastPage[projectPath])
-    if (last === '') return
-    const exists = (Array.isArray(list.pages) ? list.pages : []).some((entry) => asString(entry.id) === last)
-    if (exists) ui.openPage(last)
-  }, [projectPath, ui])
+  const cwd = uiSessionCwdOf(settings.sessions, sessionId)
+  return { sessionId, projectPath: cwd, projectName: uiProjectNameOf(cwd) }
 }

@@ -8,6 +8,7 @@
  *   list             { projectPath }
  *   item             { projectPath, id }
  *   saveAnnotations  { projectPath, id, annotations, baseHtmlDigest, baseAnnotationsDigest }
+ *   deletePage       { projectPath, id, htmlDigest }（R-76：删 HTML + 同名旁注）
  *
  * 依赖注入：`projectRootOf(projectPath)` 负责 projectPath → 项目根（默认 = model 的
  * assertProjectRoot）；探针或后续工具可替换它，能力内部不硬编码。
@@ -16,6 +17,7 @@ import { asRecord } from '../../../kernel/http.js'
 import {
   assertPageId,
   assertProjectRoot,
+  deletePage as deletePageInStore,
   listPages,
   readPage,
   saveAnnotations as saveAnnotationsInStore,
@@ -57,5 +59,13 @@ export function createOperations(options) {
     )
   }
 
-  return { list, item, saveAnnotations }
+  /** 删除页面（写面，仅用户两次点击后调用；带 htmlDigest 乐观并发校验）。 */
+  async function deletePage(input) {
+    const request = asRecord(input) ?? {}
+    const projectRoot = await projectRootOf(request.projectPath)
+    const id = assertPageId(request.id)
+    return deletePageInStore(projectRoot, id, request.htmlDigest)
+  }
+
+  return { list, item, saveAnnotations, deletePage }
 }

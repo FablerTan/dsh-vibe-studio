@@ -74,6 +74,9 @@ host 只用 `node:` 内置模块；`lib/` 必须自包含；确需新增依赖�
 （MCP 白名单，schema 1）；**R-59 例外（2026-11-13，D46，收窄自 R-37 / D40）**：用户在 UI/UX 面板点「保存」时，
 插件可写项目内 `.vibe-studio/sketch/<kebab>.annotations.json`（旁注：提示词 / 占位）；页面真源
 `<kebab>.html` **永不写**。两处都**只**在用户显式点击保存时写；其余项目内文件（含 `status.json` / `modules.json`）仍只读（D30 / D34）。
+**R-76 例外（2026-11-15，D58）**：用户在 UI/UX **项目主页**点「删除」并确认后，插件可删项目内
+`.vibe-studio/sketch/<kebab>.html` 与同名 `<kebab>.annotations.json`（只这两个文件，不递归、不跟随符号链接，
+带 `htmlDigest` 乐观并发校验：清单对不上磁盘就 409 不删）；这是「HTML 真源永不写」的唯一缺口，`deletePage` 之外仍只读。
 
 **INV-5 例外（2026-11-05，R-26 / [提案 0020](changes/0020-task-auto-dispatch.md)）：任务看板的自动派单与自动复核回流。**
 「就绪」列即派单队列：用户把任务拖进该列、或在「插件」页开启自动派单，即视为对**插件自有任务库**

@@ -30,7 +30,7 @@
 | `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（含 `project-*` ×4 与开发循环四件套 `vibe-studio-*`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**技能只改这里**——v0.49.0 起由插件按会话 cwd 直发，项目与本仓都不再落副本 |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 零依赖拼装；**不手写**，产物随源码提交 |
 | `vibe-studio.json` | 项目锚点（本仓**自己**也被插件管理，作演示项目） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |
-| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（功能台账）+ `mcp.json`（MCP 分配）+ `sketch/<kebab>.html`（页面真源）+ `sketch/<kebab>.annotations.json`（旁注） | **可写两处**：`mcp.json`（用户在项目详情的设置弹层点保存，D39 / D57）与 `sketch/*.annotations.json`（用户在 UI/UX 画布点保存，D46 / INV-5 例外；`.html` 永不写）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由 `build-modules.mjs --emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |
+| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（功能台账）+ `mcp.json`（MCP 分配）+ `sketch/<kebab>.html`（页面真源）+ `sketch/<kebab>.annotations.json`（旁注） | **可写两处**：`mcp.json`（用户在项目详情的设置弹层点保存，D39 / D57）与 `sketch/*.annotations.json`（用户在 UI/UX 画布点保存，D46 / INV-5 例外；`.html` 只在主页删除时删，R-76 / D58）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由 `build-modules.mjs --emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [docs/README.md](./docs/README.md)；新增文档必须在索引登记；**活文档与历史快照分开**（见下三行） |
 | `docs/mainline.md` | **主线与硬约束（活文档）**：状态 / 目标 / INV / 推进顺序 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由；**§4 只指向决策表** |
 | `docs/decisions.md` · `docs/changelog.md` | **只追加档案**：决策登记 `D1…`（一条一行）/ 完整版本历史（README 只留最近十条） | 按编号 `grep` 一行，**别整份读**；只追加、不改旧行；不设体量预算 |

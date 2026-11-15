@@ -317,14 +317,14 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
   assert.equal(action.component, internals.UiCanvasHeaderAction)
   ok('右栏 tab：类型（id/kind/guide/keepMounted）+ body（key=id）+ 会话头部入口三处身份同值')
 
-  // body 座位的接线：sessionId 原样透传，宿主服务与组合根注入的项目读面随闭包进画布。
+  // body 座位的接线：sessionId 原样透传，宿主服务（sessions）随闭包进画布。
   const seatVNode = internals.UiCanvasSeat({ sessionId: 's1' })
   assert.equal(seatVNode.type, internals.UiCanvas)
   assert.equal(seatVNode.props.sessionId, 's1', '会话 id 必须透传给画布（项目绑定的唯一来源）')
   assert.equal(seatVNode.props.sessions, serviceScope.sessions, 'sessions 服务透传')
-  assert.equal(typeof seatVNode.props.fetchProjects, 'function', '项目读面由组合根注入（能力之间零 import）')
+  assert.equal(seatVNode.props.fetchProjects, undefined, '项目读面退役（R-76：项目 = 会话 cwd，与 projects 能力解耦）')
   assert.equal(typeof seatVNode.props.sendToSession, 'function', '会话投递由座位装配注入（R-72）')
-  ok('body 座位接线：sessionId / sessions / fetchProjects / sendToSession 透传给画布')
+  ok('body 座位接线：sessionId / sessions / sendToSession 透传给画布（不再注入项目读面）')
 
   // 发送接线（R-72 / 提案 0068）：走会话作用域的 conversation.send；缺服务 / 缺会话都收敛成 rejected promise。
   {
@@ -357,7 +357,7 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
   assert.equal(seatVNode.props.dockPane, undefined, '不再透传回右栏回调（按钮已下线）')
   assert.equal(seatVNode.props.useTabInfo, undefined, '不再读 tab 浮窗态（摆放与浮窗无关）')
   assert.equal(typeof sidebarRight.float, 'function', '宿主 float 能力仍在（只是本插件不用）')
-  ok('座位契约：只透传 sessionId / sessions / fetchProjects；浮窗按钮接线已移除')
+  ok('座位契约：只透传 sessionId / sessions / sendToSession；浮窗按钮与项目读面都已移除')
 
   // 会话头部按钮：从自身 DOM 位置反推 target 再开卡（不需要额外知道 sessionId）。
   const actionNodes = flatten(internals.UiCanvasHeaderAction({}))
@@ -4988,32 +4988,104 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     .some((node) => node.props?.['data-vibe-ui-no-annotations'] !== undefined), '没有标注时给空态')
   ok('标注列表：改占位提示词 / 标记完成 / 删除 / 选中元素 / 悬空标记 / 空态')
 
-  // 27.9 画布两态（清单 ↔ 页）：直接喂假 ui / canvas（不跑 hooks）。
-  const canvasMeta = { projectPath: '/tmp/p', managed: true, projects: [{ path: '/tmp/p', displayName: '演示项目' }], projectName: '演示项目' }
-  const listUi = {
-    pageId: '',
-    list: { status: 'ready', pages: [{ id: 'demo', title: '演示页', updatedAt: '', invalid: false, annotations: { count: 2, open: 1, digest: 'd' } }] },
-    openPage: (id) => actions.push(['openPage', id]),
-    reloadList: () => actions.push(['reloadList']),
-    projectPath: '/tmp/p',
+  // 27.9 项目主页（R-76 / 提案 0072）：项目头 / 全部页面卡片 / 删除两步 / 空态与错误态。
+  //      视图**零 hooks**：确认态由 ViewModel 给（ui.confirmingId + askDelete / cancelDelete / deletePage）。
+  {
+    const actions = []
+    const pages = [{
+      id: 'demo',
+      title: '演示页',
+      updatedAt: '2026-11-15T03:04:00.000Z',
+      htmlDigest: 'd1',
+      invalid: false,
+      annotations: { count: 2, open: 1, digest: 'd' },
+    }]
+    const homeUiOf = (patch) => ({
+      pageId: '',
+      list: { status: 'ready', pages, error: null },
+      confirmingId: '',
+      deletingId: '',
+      openPage: (id) => actions.push(['openPage', id]),
+      reloadList: () => actions.push(['reloadList']),
+      askDelete: (id) => actions.push(['askDelete', id]),
+      cancelDelete: () => actions.push(['cancelDelete']),
+      deletePage: (id) => {
+        actions.push(['deletePage', id])
+        return Promise.resolve(true)
+      },
+      notify: () => {},
+      save() {},
+      sendAnnotations() {},
+      ...patch,
+    })
+    const paint = (ui, extra) => renders(viewInternals.UiHome({
+      ui,
+      projectPath: '/tmp/p',
+      projectName: '演示项目',
+      ...extra,
+    }))
+
+    let nodes = paint(homeUiOf())
+    assert.equal(
+      nodes.find((node) => node.props?.['data-vibe-ui-project'] !== undefined).props.children,
+      '演示项目',
+      '主页头显示项目名（= 会话 cwd 尾段）',
+    )
+    assert.ok(textOf(nodes).includes('1 个页面 · 1 条待处理'), '项目头带页面数与待处理数')
+    assert.ok(nodes.every((node) => node.type !== 'select'), '主页没有任何下拉（项目 / 页面选择器退役）')
+    assert.ok(nodes.every((node) => node.props?.['data-vibe-ui-save'] === undefined), '主页不画页态的保存按钮')
+    assert.ok(textOf(nodes).includes('演示页'), '卡片显示页面标题')
+    assert.ok(textOf(nodes).includes('demo.html'), '卡片显示文件名')
+    nodes.find((node) => node.props?.['data-vibe-ui-page'] === 'demo').props.onClick()
+    assert.deepEqual(actions[actions.length - 1], ['openPage', 'demo'], '点卡片进页态')
+    nodes.find((node) => node.props?.['data-vibe-ui-refresh'] !== undefined).props.onClick()
+    assert.deepEqual(actions[actions.length - 1], ['reloadList'], '主页头有刷新')
+
+    // 删除是两步：第一步只把卡片变成就地确认条（askDelete），不发请求。
+    nodes.find((node) => node.props?.['data-vibe-ui-card-delete'] === 'demo').props.onClick()
+    assert.deepEqual(actions[actions.length - 1], ['askDelete', 'demo'], '点「删除」只请求展开确认条')
+    assert.equal(actions.filter((entry) => entry[0] === 'deletePage').length, 0, '第一步不发删除请求')
+
+    nodes = paint(homeUiOf({ confirmingId: 'demo' }))
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-confirm'] === 'true'), '确认态：卡片展开确认条')
+    assert.ok(textOf(nodes).includes(viewInternals.UI_TEXT.delete.confirm), '确认条写明「连同旁注一起删掉」')
+    assert.ok(
+      nodes.every((node) => node.props?.['data-vibe-ui-card-delete'] === undefined),
+      '确认态下普通的「删除」条收起（避免同一个动作两个入口）',
+    )
+    nodes.find((node) => node.props?.['data-vibe-ui-confirm-cancel'] === 'demo').props.onClick()
+    assert.deepEqual(actions[actions.length - 1], ['cancelDelete'], '取消走 ui.cancelDelete')
+    const busyNodes = paint(homeUiOf({ confirmingId: 'demo', deletingId: 'demo' }))
+    assert.ok(textOf(busyNodes).includes(viewInternals.UI_TEXT.delete.deleting), '删除进行中显示「删除中…」')
+    assert.equal(
+      busyNodes.find((node) => node.props?.['data-vibe-ui-confirm-delete'] === 'demo').props.disabled,
+      true,
+      '删除进行中确认按钮禁用（防连点）',
+    )
+    nodes = paint(homeUiOf({ confirmingId: 'demo' }))
+    nodes.find((node) => node.props?.['data-vibe-ui-confirm-delete'] === 'demo').props.onClick()
+    assert.deepEqual(actions.filter((entry) => entry[0] === 'deletePage'), [['deletePage', 'demo']], '第二步才发删除请求')
+
+    // 空态 / 加载 / 读失败（三种状态共用同一块 body 切换，不整页崩）。
+    nodes = paint(homeUiOf({ list: { status: 'ready', pages: [], error: null } }))
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-empty'] === 'no-pages'), '没有页面时给空态与新建指令')
+    nodes = paint(homeUiOf({ list: { status: 'ready', pages: [], error: null } }), { projectPath: '' })
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-empty'] === 'no-project'), '会话没有 cwd 时给引导')
+    assert.ok(nodes.every((node) => node.props?.['data-vibe-ui-new-page'] === undefined), '没有项目时不画「新建页面」')
+    nodes = paint(homeUiOf({ list: { status: 'loading', pages: [], error: null } }))
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-list-loading'] !== undefined), '清单加载中给提示')
+    nodes = paint(homeUiOf({ list: { status: 'error', pages: [], error: { code: 'INVALID_INPUT', message: '读失败' } } }))
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-error'] !== undefined), '读失败给 ErrorBox（不整页崩）')
+    ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 时间与计数 / 无下拉 / 空态加载错误态')
   }
-  const listNodes = renders(viewInternals.UiCanvasList({ ui: listUi, canvas: canvasMeta }))
-  assert.ok(listNodes.some((node) => node.props?.['data-vibe-ui-page'] === 'demo'), '清单态要画页面卡片')
-  listNodes.find((node) => node.props?.['data-vibe-ui-page'] === 'demo').props.onClick()
-  assert.deepEqual(actions[actions.length - 1], ['openPage', 'demo'])
-  assert.ok(renders(viewInternals.UiCanvasList({ ui: { list: { status: 'ready', pages: [] }, reloadList() {} }, canvas: { projectPath: '/tmp/p', managed: true } }))
-    .some((node) => node.props?.['data-vibe-ui-empty'] === 'no-pages'), '没有页面时给空态与新建指令')
-  assert.ok(renders(viewInternals.UiCanvasList({ ui: { list: { status: 'ready', pages: [] } }, canvas: { projectPath: '', managed: true } }))
-    .some((node) => node.props?.['data-vibe-ui-empty'] === 'no-project'), '会话没有 cwd 时给引导')
-  assert.ok(renders(viewInternals.UiCanvasList({ ui: { list: { status: 'ready', pages: [] } }, canvas: { projectPath: '/tmp/other', managed: false } }))
-    .some((node) => node.props?.['data-vibe-ui-empty'] === 'unmanaged'), '目录未纳管时给引导')
-  ok('清单态：页面卡片 / 无页面空态 / 无 cwd 空态 / 未纳管空态（三种空态文案不同）')
 
   // 27.9.1 发送给会话按钮（R-72 / 提案 0068）：页态才有，文案随 dirty / 数量变，禁用态可判定。
   {
     const sendActions = []
+    const backActions = []
     const pageUi = {
       pageId: 'demo',
+      pageTitle: '演示页',
       list: { status: 'ready', pages: [{ id: 'demo', title: '演示页' }] },
       counts: { count: 2, open: 1 },
       dirty: false,
@@ -5025,11 +5097,9 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       reloadPage() {},
       save() {},
       sendAnnotations: () => sendActions.push('send'),
+      closePage: () => backActions.push('back'),
     }
-    const headOf = (patch) => renders(viewInternals.UiCanvasHead({
-      ui: { ...pageUi, ...patch },
-      canvas: { projectPath: '/tmp/p', projects: [] },
-    }))
+    const headOf = (patch) => renders(viewInternals.UiPageHead({ ui: { ...pageUi, ...patch } }))
     const sendButton = (nodes) => nodes.find((node) => node.props?.['data-vibe-ui-send'] !== undefined)
     const clean = sendButton(headOf({}))
     assert.ok(clean !== undefined, '页态顶栏要有「发送给会话」按钮')
@@ -5042,9 +5112,14 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(sendButton(headOf({ counts: { count: 0, open: 0 } })).props.disabled, true, '没有待处理标注时禁用')
     assert.equal(sendButton(headOf({ sending: true })).props.disabled, true, '发送中禁用（防连点）')
     assert.equal(sendButton(headOf({ saving: true })).props.disabled, true, '保存中禁用（保存与发送共用一把锁）')
-    const listHead = renders(viewInternals.UiCanvasHead({ ui: listUi, canvas: canvasMeta }))
-    assert.equal(sendButton(listHead), undefined, '清单态不显示发送按钮')
-    ok('发送按钮：页态才有 / 文案随草稿与数量变 / 无标注与发送中禁用 / 点击接线')
+    const backButton = headOf({}).find((node) => node.props?.['data-vibe-ui-home-link'] !== undefined)
+    assert.ok(backButton !== undefined, '页态顶栏有「← 主页」返回入口（页面下拉退役后的唯一回法）')
+    assert.ok(String(backButton.props.children).includes(viewInternals.UI_TEXT.backHome), '返回入口的文案来自 UI_TEXT.backHome')
+    backButton.props.onClick()
+    assert.deepEqual(backActions, ['back'], '点「← 主页」调用 ui.closePage')
+    const titleNode = headOf({}).find((node) => node.props?.['data-vibe-ui-page-title'] !== undefined)
+    assert.equal(titleNode.props.children, '演示页', '页态顶栏显示当前页面标题（ui.pageTitle）')
+    ok('发送按钮：页态才有 / 文案随草稿与数量变 / 无标注与发送中禁用 / 点击接线 / ← 主页返回 / 标题')
   }
 
   // 27.10 画布装配（hooks）：会话 cwd → 项目 / 读清单 / 点卡片进页 / 记住上次页面。
@@ -5072,12 +5147,14 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       if (url.startsWith('/dsh-vibe-studio/sketches/operations/annotations/save')) {
         return { json: async () => ({ ok: true, value: { id: 'view-page', digest: 'd2', updatedAt: '' } }) }
       }
+      if (url.startsWith('/dsh-vibe-studio/sketches/operations/pages/delete')) {
+        return { json: async () => ({ ok: true, value: { id: 'view-page', deleted: { html: true, annotations: true } } }) }
+      }
       if (url.startsWith('/dsh-vibe-studio/sketches')) {
         return { json: async () => ({ ok: true, value: { pages: [{ id: 'view-page', title: '视图页', updatedAt: '', htmlDigest: 'd1', htmlBytes: 10, invalid: false, annotations: { count: 0, open: 0, digest: '' } }] } }) }
       }
       throw new Error('未预期的请求：' + url)
     }
-    const fetchProjects = async () => ({ projects: [{ id: 'demo', path: '/tmp/vibe-projects/demo', dirName: 'demo', displayName: '演示项目', state: 'ready' }] })
     const sessionsFor = (cwd) => ({ list: { getSnapshot: () => ({ byId: { s1: cwd === '' ? { id: 's1' } : { id: 's1', cwd } } }) } })
     const harness = createRuntime()
     const view = definition.factory(() => harness.runtime)
@@ -5086,7 +5163,6 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     const renderCanvas = (sessions) => harness.render(h2(internals2.UiCanvas, {
       sessionId: 's1',
       sessions,
-      fetchProjects,
       fetchImpl,
       sendToSession: (text) => {
         sentMessages.push(text)
@@ -5095,11 +5171,20 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     }))
     const paint = async (sessions) => flatten(await settle(harness, () => renderCanvas(sessions)))
 
-    internals2.uiCanvasMemory.lastPage['/tmp/vibe-projects/demo'] = ''
     let nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
-    const projectSelect = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-project-select'] !== undefined)
-    assert.ok(projectSelect !== undefined, '顶栏应有项目选择（默认 = 会话 cwd）')
-    assert.equal(projectSelect.props.value, '/tmp/vibe-projects/demo', '项目默认跟随当前会话 cwd')
+    const canvasHome = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-canvas'] !== undefined)
+    assert.equal(canvasHome.props['data-vibe-ui-view'], 'home', 'tab 打开即主页（不再自动进上次那页）')
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-home'] !== undefined), '主页要渲染出来')
+    assert.ok(
+      nodes.every((node) => node.props?.['data-vibe-ui-project-select'] === undefined),
+      '项目下拉退役：项目只跟会话 cwd',
+    )
+    assert.deepEqual(urls.filter((url) => url.startsWith('/dsh-vibe-studio/projects')), [], '不再读 /projects 清单（与 projects 能力解耦）')
+    assert.equal(
+      nodes.find((node) => node.props?.['data-vibe-ui-project'] !== undefined).props.children,
+      'demo',
+      '主页项目名 = 会话 cwd 的尾段',
+    )
     const pageCard = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-page'] === 'view-page')
     assert.ok(pageCard !== undefined, '要读到页面清单')
 
@@ -5110,7 +5195,6 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-stage'] !== undefined), '页态要有上预览 + 下方分区')
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-segments'] !== undefined), '窄栏分段控件（元素 / 标注 / 组件）')
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-no-preview'] !== undefined), '探针环境没有 DOM：预览降级提示而不是崩溃')
-    assert.equal(internals2.uiCanvasMemory.lastPage['/tmp/vibe-projects/demo'], 'view-page', '记住上次打开的页面')
     assert.ok(urls.some((url) => url.startsWith('/dsh-vibe-studio/sketches/item')), '打开页面要读单页')
 
     // 段切换（窄栏：元素 ↔ 标注）落成 data-segment，纯 CSS 据此显隐。
@@ -5140,8 +5224,34 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.ok(sentMessages[0].includes('按标注逐条修改'), '消息明确要求 AI 按标注改页面')
     ok('一键发送：已有标注 + 新占位草稿 → 先保存 → 投递页面位置与标注到当前会话')
 
+    // 27.10.2 返回主页 + 删除（R-76 / 提案 0072）：页态「← 主页」回主页；删除两步后 POST 到
+    //          /operations/pages/delete（带清单里的 htmlDigest），成功后重读清单。
+    nodes.find((node) => node.props?.['data-vibe-ui-home-link'] !== undefined).props.onClick()
+    nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    assert.equal(
+      nodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined).props['data-vibe-ui-view'],
+      'home',
+      '「← 主页」回到主页',
+    )
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-preview-col'] === undefined), '主页不画页态预览舱')
+    const listBefore = urls.filter((url) => url.startsWith('/dsh-vibe-studio/sketches?')).length
+    nodes.find((node) => node.props?.['data-vibe-ui-card-delete'] === 'view-page').props.onClick()
+    nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    assert.equal(urls.some((url) => url.includes('/operations/pages/delete')), false, '第一次点「删除」只展开确认条')
+    nodes.find((node) => node.props?.['data-vibe-ui-confirm-delete'] === 'view-page').props.onClick()
+    nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    assert.ok(urls.some((url) => url.startsWith('/dsh-vibe-studio/sketches/operations/pages/delete')), '确认后发删除请求')
+    assert.ok(
+      urls.filter((url) => url.startsWith('/dsh-vibe-studio/sketches?')).length > listBefore,
+      '删除成功后重读清单',
+    )
+    ok('主页 ↔ 页态：← 主页返回 / 删除两步后走 POST /operations/pages/delete 并刷新清单')
+
     // 27.11 布局自洽（v0.45.1）：预览舱要装得下 iframe、视图类名要有样式规则 —— 这两条以前只能靠肉眼。
     {
+      // 上一节（删除）把画面留在了主页：回到页态再查布局，断言的对象才是「页态那一份 DOM」。
+      nodes.find((node) => node.props?.['data-vibe-ui-page'] === 'view-page').props.onClick()
+      nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
       const styles = viewInternals.SKETCHES_STYLES
       assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-preview-col'] !== undefined), '页态要有预览舱')
       const paneIds = nodes.filter((node) => node.props?.['data-vibe-ui-pane'] !== undefined).map((node) => node.props['data-vibe-ui-pane'])
@@ -5178,12 +5288,13 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       ok('画布布局自洽：预览舱 flex 撑满 / iframe stretch / 分段舱不重复 / 视图类名都有样式规则')
     }
 
-    // 会话没有 cwd → 空态，不炸；未纳管目录 → 另一条空态文案。
+    // 会话没有 cwd → 空态，不炸；未纳管目录照样能看（R-76 起不再拦：项目 = 会话目录）。
     nodes = await paint(sessionsFor(''))
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-empty'] === 'no-project'))
     nodes = await paint(sessionsFor('/tmp/not-managed'))
-    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-ui-empty'] === 'unmanaged'))
-    ok('画布装配：会话 cwd → 项目 / 读清单 / 点卡片进页 / 记住上次页面 / 段切换 / 无 cwd 与未纳管空态')
+    assert.ok(nodes.every((node) => node.props?.['data-vibe-ui-empty'] !== 'unmanaged'), '「未纳管」拦截退役（只看会话目录）')
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-page'] === 'view-page'), '未纳管目录也能列出页面')
+    ok('画布装配：会话 cwd → 项目 / 主页 → 点卡片进页 / 段切换 / 无 cwd 空态 / 未纳管不再拦截')
 
   // 27.12 预览比例与浮窗（提案 0057 / R-61）：档位归一化 / 舞台换算 / 控件 / 顶栏按钮。
   {
@@ -5244,13 +5355,13 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       reloadPage() {},
       save() {},
     }
-    const headCanvas = { projectPath: '/tmp/p', managed: true, projects: [], projectName: '演示项目' }
     // 顶栏（v0.47.0 / R-62）：浮窗 / 回右栏按钮整体下线；就算调用方还塞回调也不画。
-    const headNodes = renders(viewInternals.UiCanvasHead({ ui: headUi, canvas: headCanvas }))
+    const headNodes = renders(viewInternals.UiPageHead({ ui: headUi }))
     assert.ok(headNodes.every((node) => node.props?.['data-vibe-ui-float'] === undefined), '顶栏不再有「浮窗」按钮')
     assert.ok(headNodes.every((node) => node.props?.['data-vibe-ui-dock'] === undefined), '顶栏不再有「回右栏」按钮')
-    const headWithLegacyCallbacks = renders(viewInternals.UiCanvasHead({ ui: headUi, canvas: headCanvas, onFloat: () => {}, onDock: () => {} }))
+    const headWithLegacyCallbacks = renders(viewInternals.UiPageHead({ ui: headUi, onFloat: () => {}, onDock: () => {} }))
     assert.ok(headWithLegacyCallbacks.every((node) => node.props?.['data-vibe-ui-float'] === undefined), '塞了旧回调也不画（已下线）')
+    assert.ok(headNodes.every((node) => node.type !== 'select'), '页态顶栏也没有任何下拉（项目 / 页面选择器退役）')
     ok('预览比例：档位归一化 / 舞台换算（自适应 / 1280 / 1440 / 整页 / 竖状固有宽）/ 控件回调 / 顶栏不再有浮窗按钮')
   }
 
@@ -5320,7 +5431,10 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(internals.UI_CANVAS_PADDING_X, 16, '画布左右 padding 之和（内宽判据要扣掉）')
 
     // ⑤ 画布默认（还没量到固有尺寸）= 横状摆放；球与抽屉把手在 DOM 里，由 CSS 按摆放显示。
-    const portraitNodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    let portraitNodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+    // tab 打开即主页（R-76）：先点一张卡进页态，再查「抽屉把手 / 悬浮球」这些页态 DOM。
+    portraitNodes.find((node) => node.props?.['data-vibe-ui-page'] !== undefined).props.onClick()
+    portraitNodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
     const canvasRoot = portraitNodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-canvas'] !== undefined)
     assert.equal(canvasRoot.props['data-vibe-ui-layout'], 'stack', '量不到固有尺寸时维持既有摆放（不猜）')
     assert.equal(canvasRoot.props['data-vibe-ui-aspect'], 'landscape')
@@ -5446,12 +5560,11 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(timers[0].cleared, true, '卸载时清掉计时器（不在卸载后回调）')
 
     // ⑦ 「未保存」不再占一行：挂到「保存」按钮上（黄点 + title），写提示词时布局零位移。
-    const headOf = (dirty) => flatten(toastRuntime.render(toastRuntime.runtime.createElement(toastInternals.UiCanvasHead, {
+    const headOf = (dirty) => flatten(toastRuntime.render(toastRuntime.runtime.createElement(toastInternals.UiPageHead, {
       ui: {
-        pageId: 'demo', list: { status: 'ready', pages: [] }, counts: { count: 1, open: 1 }, dirty, saving: false,
-        reloadList() {}, openPage() {}, checkUpdates() {}, reloadPage() {}, save() {},
+        pageId: 'demo', pageTitle: '演示页', list: { status: 'ready', pages: [] }, counts: { count: 1, open: 1 }, dirty, saving: false,
+        reloadList() {}, openPage() {}, closePage() {}, checkUpdates() {}, reloadPage() {}, save() {},
       },
-      canvas: { projectPath: '/tmp/p', managed: true, projects: [], projectName: '演示项目' },
     })))
     const dirtyHead = headOf(true)
     const saveButton = dirtyHead.find((node) => node.props?.['data-vibe-ui-save'] !== undefined)
@@ -5537,7 +5650,6 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
         throw new Error('未预期请求：' + url)
       }
       const sessions = { list: { getSnapshot: () => ({ byId: { s1: { id: 's1', cwd: '/tmp/vibe-projects/demo' } } }) } }
-      inner.uiCanvasMemory.lastPage['/tmp/vibe-projects/demo'] = ''
       const paint = async () => flatten(await settle(runtime, () => runtime.render(hh(inner.UiCanvas, { sessionId: 's1', sessions, fetchImpl }))))
 
       let nodes = await paint()
@@ -5574,7 +5686,6 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
         }
         throw new Error('未预期请求：' + url)
       }
-      validInner.uiCanvasMemory.lastPage['/tmp/vibe-projects/demo'] = ''
       const validPaint = async () => flatten(await settle(validRuntime, () => validRuntime.render(hv(validInner.UiCanvas, { sessionId: 's1', sessions, fetchImpl: validFetch }))))
       let validNodes = await validPaint()
       validNodes.find((node) => node.props?.['data-vibe-ui-page'] === 'notice-page').props.onClick()
@@ -5789,7 +5900,6 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
         throw new Error('未预期请求：' + url)
       }
       const sessions = { list: { getSnapshot: () => ({ byId: { s1: { id: 's1', cwd: '/tmp/vibe-projects/demo' } } }) } }
-      canvasInner.uiCanvasMemory.lastPage['/tmp/vibe-projects/demo'] = ''
       const paint = async () => flatten(await settle(canvasRuntime, () => canvasRuntime.render(hc(canvasInner.UiCanvas, { sessionId: 's1', sessions, fetchImpl }))))
       let nodes = await paint()
       const root = nodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined)

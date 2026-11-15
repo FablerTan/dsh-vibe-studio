@@ -36,31 +36,18 @@ const SKETCHES_STYLES = `
   align-items: center;
   gap: 6px;
 }
-.vibe-ui-canvas-project {
+/* 页态顶栏的页面标题（R-76：下拉退役，标题只读显示；返回入口是「← 主页」） */
+.vibe-ui-canvas-title {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   color: var(--dsw-alias-label-primary, #f9fafb);
   font-size: 12px;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.vibe-ui-select {
-  height: 26px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 0 6px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-sm, 8px);
-  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
-  color: var(--dsw-alias-label-primary, #f9fafb);
-  font: inherit;
-  font-size: 12px;
-}
-.vibe-ui-select option {
-  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
-  color: var(--dsw-alias-label-primary, #f9fafb);
-}
+.vibe-ui-back { flex: 0 0 auto; }
 /* 「会话头部」一键入口按钮（list 座位，纯文字 + 小图标） */
 .vibe-ui-seat-action {
   display: inline-flex;
@@ -428,19 +415,79 @@ const SKETCHES_STYLES = `
 .vibe-ui-canvas[data-vibe-ui-layout='focus']:not([data-sheet-open='true']) .vibe-ui-stage-below { pointer-events: none; }
 .vibe-ui-canvas[data-vibe-ui-layout='focus'] .vibe-ui-selection-card { max-height: 38%; }
 
-/* ---------- 清单 ---------- */
-.vibe-ui-list {
+/* ---------- 项目主页（R-76 / 提案 0072：tab 落点 = 全部前端页面） ---------- */
+.vibe-ui-home-wrap {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.vibe-ui-home {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.vibe-ui-home-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 8px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+}
+.vibe-ui-home-project {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.vibe-ui-home-name {
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-home-meta {
+  overflow: hidden;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-home-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+.vibe-ui-home-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   gap: 6px;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.vibe-ui-home-foot {
+  margin: 0;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 16px;
 }
 .vibe-ui-card {
   box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: stretch;
+  gap: 0;
   width: 100%;
-  padding: 10px 12px;
+  padding: 0;
+  overflow: hidden;
   border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
   border-radius: var(--dsw-radius-md, 12px);
   background: var(--dsw-alias-bg-layer-1, #232324);
@@ -448,18 +495,60 @@ const SKETCHES_STYLES = `
   font: inherit;
   font-size: 13px;
   text-align: left;
-  cursor: pointer;
   transition: border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (hover: hover) {
   .vibe-ui-card:hover { border-color: var(--dsw-alias-border-l4, #ffffff33); }
 }
 .vibe-ui-card[data-invalid='true'] { border-color: var(--dsw-alias-state-error-primary, #f25a5a); }
-.vibe-ui-card-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+/* 二次确认态：就地展开（右栏窄，弹层会遮住「刚点的是哪张卡」），危险色只落在边框与确认条 */
+.vibe-ui-card[data-vibe-ui-confirm='true'] {
+  flex-direction: column;
+  border-color: var(--dsw-alias-state-error-primary, #f25a5a);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #f25a5a) 12%, transparent);
+}
+.vibe-ui-card-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (hover: hover) {
+  .vibe-ui-card-main:hover { background: var(--dsw-alias-bg-layer-2, #2a2b2d); }
+}
+.vibe-ui-card-main:focus-visible,
+.vibe-ui-card-del:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary, #4c8dff);
+  outline-offset: -2px;
+}
+/* 确认态的卡身是静态块（点标题不该再「打开这一页」） */
+.vibe-ui-card-main-static {
+  cursor: default;
+  padding-bottom: 4px;
+}
+.vibe-ui-card-main-static:hover { background: transparent; }
 .vibe-ui-card-title {
   overflow: hidden;
   color: var(--dsw-alias-label-primary, #f9fafb);
   font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-card-file {
+  overflow: hidden;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-family: var(--dsh-font-family-code-default, ui-monospace, SFMono-Regular, monospace);
+  font-size: 11px;
+  line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -471,6 +560,51 @@ const SKETCHES_STYLES = `
   font-size: 11px;
   line-height: 16px;
 }
+.vibe-ui-meta [data-vibe-ui-page-open='true'] { color: var(--dsw-alias-state-warning-primary, #d9a441); }
+/* 卡片右侧的删除条：常驻（hover 才出现 = 触屏与发现性双输），点它只展开确认，不发请求 */
+.vibe-ui-card-del {
+  flex: 0 0 auto;
+  min-width: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-left: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  background: transparent;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (hover: hover) {
+  .vibe-ui-card-del:hover {
+    background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #f25a5a) 18%, transparent);
+    color: var(--dsw-alias-label-primary, #f9fafb);
+  }
+}
+.vibe-ui-card-confirm-text {
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-size: 11px;
+  line-height: 16px;
+}
+.vibe-ui-card-confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 12px 10px;
+}
+/* 危险动作：确认条里的「删除」（颜色来自宿主状态色，不写死） */
+.vibe-ui-danger {
+  border-color: transparent;
+  background: var(--dsw-alias-state-error-primary, #f25a5a);
+  color: var(--dsw-alias-label-primary-inverted, #17181a);
+  font-weight: 500;
+}
+@media (hover: hover) {
+  .vibe-ui-danger:hover { color: var(--dsw-alias-label-primary-inverted, #17181a); }
+}
+.vibe-ui-danger:disabled { opacity: 0.6; }
+.vibe-ui-new-page { flex: 0 0 auto; }
 .vibe-ui-empty {
   padding: 28px 20px;
   border: 0.5px dashed var(--dsw-alias-border-l4, #ffffff33);

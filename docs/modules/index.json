@@ -1391,7 +1391,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）时",
+      "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、或删页面（HTML + 同名旁注，带 htmlDigest）时",
       "entry": "src/host/capabilities/sketches/model/sketch.js",
       "owns": [
         "src/host/capabilities/sketches/model/sketch.js"
@@ -1418,13 +1418,14 @@
         "listPages",
         "readPage",
         "saveAnnotations",
-        "serializeSavableAnnotations"
+        "serializeSavableAnnotations",
+        "deletePage"
       ],
       "dependsOn": [
         "kernel-contract",
         "store-paths"
       ],
-      "guard": "`.html` 真源永不写；只有用户点保存时写 `.annotations.json`（INV-5 收窄例外）；读面零写入；两个 baseDigest 分别挡页面 / 旁注并发修改",
+      "guard": "`.html` 真源永不写；只有用户点保存时写 `.annotations.json`、只有用户两次点击删除后删 `<id>.html` + 同名旁注（INV-5 两个收窄例外，R-76 / D58）；读面零写入；删除带 htmlDigest 乐观并发校验，不递归、不跟随符号链接；两个 baseDigest 分别挡页面 / 旁注并发修改",
       "constraints": [
         "INV-1",
         "INV-2",
@@ -1438,9 +1439,10 @@
         "原子写",
         "符号链接",
         "digest",
-        "上限"
+        "上限",
+        "删除页面"
       ],
-      "updatedIn": "0.44.0"
+      "updatedIn": "0.60.0"
     },
     {
       "id": "sketches-operations",
@@ -1449,7 +1451,7 @@
       "kind": "controller",
       "role": "service",
       "level": "full",
-      "whenToUse": "要加 / 改 sketches 能力的 operation 入参时",
+      "whenToUse": "要加 / 改 sketches 能力的 operation 入参时（list / item / saveAnnotations / deletePage）",
       "entry": "src/host/capabilities/sketches/controller/operations.js",
       "owns": [
         "src/host/capabilities/sketches/controller/operations.js"
@@ -1461,7 +1463,7 @@
         "sketches-host-model",
         "kernel-contract"
       ],
-      "guard": "参数形状与错误码在这里收口（INV-7）；projectRootOf 可注入，不硬编码项目发现",
+      "guard": "参数形状与错误码在这里收口（INV-7）；projectRootOf 可注入，不硬编码项目发现；写面只有保存旁注与删除页面两条",
       "constraints": [
         "INV-3",
         "INV-7"
@@ -1471,7 +1473,7 @@
         "operation 层",
         "路径解析"
       ],
-      "updatedIn": "0.44.0"
+      "updatedIn": "0.60.0"
     },
     {
       "id": "sketches-handlers",
@@ -1480,7 +1482,7 @@
       "kind": "controller",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要加 / 改 sketches 的 HTTP 入参解析与错误出口时",
+      "whenToUse": "要加 / 改 sketches 的 HTTP 入参解析与错误出口时（含删除页面的 POST body）",
       "entry": "src/host/capabilities/sketches/controller/handlers.js",
       "owns": [
         "src/host/capabilities/sketches/controller/handlers.js"
@@ -1499,9 +1501,10 @@
       "keywords": [
         "草图路由",
         "HTTP 信封",
-        "状态码映射"
+        "状态码映射",
+        "删除页面"
       ],
-      "updatedIn": "0.44.0"
+      "updatedIn": "0.60.0"
     },
     {
       "id": "sketches-controller",
@@ -1525,7 +1528,7 @@
         "sketches-handlers",
         "kernel-contract"
       ],
-      "guard": "只向 kernel 注册一份描述符；错误码用 SKETCH_ERROR_STATUS 自述（D42）；缺 webServer 时组合根静默降级（INV-3）",
+      "guard": "只向 kernel 注册一份描述符（R-76 起 4 条：list / item / 保存旁注 / 删除页面）；错误码用 SKETCH_ERROR_STATUS 自述（D42）；缺 webServer 时组合根静默降级（INV-3）",
       "constraints": [
         "INV-3",
         "D38"
@@ -1533,9 +1536,10 @@
       "keywords": [
         "草图能力",
         "能力描述符",
-        "canonical 路由"
+        "canonical 路由",
+        "删除页面"
       ],
-      "updatedIn": "0.44.0"
+      "updatedIn": "0.60.0"
     },
     {
       "id": "ui-html-spec",
@@ -1632,7 +1636,7 @@
       "kind": "model",
       "role": "adapter",
       "level": "full",
-      "whenToUse": "要改页面清单 / 单页 / 保存旁注的 HTTP 路径与归一化时",
+      "whenToUse": "要改页面清单 / 单页 / 保存旁注 / 删除页面的 HTTP 路径与归一化时",
       "entry": "src/client/capabilities/sketches/model/ui-api.js",
       "owns": [
         "src/client/capabilities/sketches/model/ui-api.js"
@@ -1646,12 +1650,13 @@
         "normalizeUiPageItem",
         "fetchUiPageList",
         "fetchUiPageItem",
-        "saveUiAnnotations"
+        "saveUiAnnotations",
+        "deleteUiPage"
       ],
       "dependsOn": [
         "sketches-constants"
       ],
-      "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest，宿主 409 原样上抛，不自动重试 / 覆盖",
+      "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest、删除带 htmlDigest，宿主 409 原样上抛，不自动重试 / 覆盖",
       "constraints": [
         "INV-2",
         "INV-5"
@@ -1661,9 +1666,10 @@
         "保存旁注",
         "HTTP",
         "digest",
-        "409"
+        "409",
+        "删除页面"
       ],
-      "updatedIn": "0.44.0"
+      "updatedIn": "0.60.0"
     },
     {
       "id": "ui-session-message",
@@ -1704,7 +1710,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改右栏画布的页面会话（读清单 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话）时",
+      "whenToUse": "要改右栏画布的页面会话（读清单 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话 / 两步删除）时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-panel.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-panel.js"
@@ -1718,7 +1724,7 @@
         "ui-text-diff",
         "sketches-constants"
       ],
-      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题；发送给会话前若有未保存草稿先走 save()（避免 AI 改页面后草稿撞 SKETCH_STALE），投递失败只 toast、不抛",
+      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题；发送给会话前若有未保存草稿先走 save()（避免 AI 改页面后草稿撞 SKETCH_STALE），投递失败只 toast、不抛；删除是两步状态机（askDelete → confirmingId → deletePage），digest 取清单条目、成功后清确认条并重读清单，失败只 toast 且保留确认条",
       "constraints": [
         "INV-3",
         "INV-5",
@@ -1730,9 +1736,11 @@
         "检查更新",
         "pending",
         "冲突",
-        "瞬时提示"
+        "瞬时提示",
+        "删除页面",
+        "二次确认"
       ],
-      "updatedIn": "0.57.0"
+      "updatedIn": "0.60.0"
     },
     {
       "id": "ui-canvas-views",
@@ -1741,15 +1749,19 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏画布的排版（竖状 A/B 态 / 横状 C 态）、页面清单、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏「发送给会话」按钮时；或要改瞬时提示浮层（toast）与「未保存」提示时",
+      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 全部页面卡片 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）与「未保存」提示时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
       ],
       "exports": [
+        "UiHome",
+        "UiHomeCard",
+        "uiHomeMetaOf",
+        "uiShortTimeOf",
+        "uiCopyText",
+        "UiPageHead",
         "UiCanvas",
-        "UiCanvasList",
-        "UiCanvasHead",
         "UiCanvasSegments",
         "UiPreview",
         "UiTree",
@@ -1767,7 +1779,7 @@
         "ui-canvas-session",
         "ui-html-spec"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示（悬空 / 页面问题 / 旁注错误 / 结构问题）住在下方面板里，预览舱高度与提示条数无关；提示区限高内滚（宽栏 grid 的 auto 行固定 160px 上限，百分比基准不可靠）；待应用 / 差异留在顶部（用户主动拉起的评审面）；发送按钮只在页态出现，无待处理标注 / 发送中禁用，有草稿时文案变「保存并发送」",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求",
       "constraints": [
         "INV-4",
         "D22",
@@ -1780,9 +1792,11 @@
         "iframe 预览",
         "选中元素",
         "组件库",
-        "浮层 toast"
+        "浮层 toast",
+        "项目主页",
+        "删除页面"
       ],
-      "updatedIn": "0.57.1"
+      "updatedIn": "0.60.0"
     },
     {
       "id": "ui-canvas-session",
@@ -1791,13 +1805,13 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要改「右栏画布绑定哪个项目（会话 cwd）、上次打开的页面记忆、顶栏手选项目、摆放判定（页面固有比例 → A/B/C 三态）」时",
+      "whenToUse": "要改「右栏画布绑定哪个项目（= 会话 cwd）、项目名取自路径尾段、摆放判定（页面固有比例 → A/B/C 三态）与预览缩放记忆」时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js"
       ],
       "dependsOn": [],
-      "guard": "项目默认 = 当前会话 cwd（缺 cwd 给空态、未纳管给另一条空态）；清单为空时不当「未纳管」；记忆只在 GUI 会话内（模块级、不落浏览器存储）；不读写项目文件（INV-2 / INV-5）",
+      "guard": "项目 = 当前会话 cwd（缺 cwd 给空态）；R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；缩放档只在 GUI 会话内（模块级、不落浏览器存储）；不读写项目文件（INV-2 / INV-5）",
       "constraints": [
         "INV-3",
         "D47"
@@ -1805,18 +1819,24 @@
       "keywords": [
         "会话绑定",
         "右栏画布",
-        "上次页面",
         "cwd",
-        "项目记忆"
+        "项目名",
+        "摆放判定",
+        "缩放记忆"
       ],
-      "updatedIn": "0.57.0",
+      "updatedIn": "0.60.0",
       "exports": [
-        "uiCanvasMemory",
         "uiSessionCwdOf",
         "uiProjectNameOf",
-        "uiProjectKnownOf",
-        "useUiCanvasProject",
-        "useUiCanvasPageMemory"
+        "useUiCanvasCwd",
+        "uiCanvasMemory",
+        "uiZoomOf",
+        "useUiCanvasZoom",
+        "uiPreviewLayoutOf",
+        "uiAspectOf",
+        "uiCanvasLayoutOf",
+        "uiFocusStageOf",
+        "uiFocusAfterSelect"
       ]
     },
     {
@@ -1826,7 +1846,7 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要改 UI/UX 画布的页面目录 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 提示停留时长 / 能力错误码用户提示时",
+      "whenToUse": "要改 UI/UX 的页面目录 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
       "entry": "src/client/capabilities/sketches/constants.js",
       "owns": [
         "src/client/capabilities/sketches/constants.js"
@@ -1866,9 +1886,11 @@
         "旁注 format",
         "右栏 tab 身份",
         "错误码提示",
-        "停留时长"
+        "停留时长",
+        "主页文案",
+        "删除页面"
       ],
-      "updatedIn": "0.57.1"
+      "updatedIn": "0.60.0"
     },
     {
       "id": "sketches-seats",
@@ -1887,7 +1909,7 @@
         "ui-canvas-views",
         "ui-canvas-session"
       ],
-      "guard": "两阶段注册的身份必须同值（类型 id = body 座位 key）；sidebarRight / sidebarRightTabs / sessions 三服务齐才注册（半注册会开空白页）；缺服务只 warn 不抛（INV-3）；常量与能力错误码提示在 constants.js（INV-1 / D42）；发送只走会话作用域 conversation.send，缺 sessions / scope / conversation 一律收敛成 rejected promise",
+      "guard": "两阶段注册的身份必须同值（类型 id = body 座位 key）；sidebarRight / sidebarRightTabs / sessions 三服务齐才注册（半注册会开空白页）；缺服务只 warn 不抛（INV-3）；常量与能力错误码提示在 constants.js（INV-1 / D42）；发送只走会话作用域 conversation.send，缺 sessions / scope / conversation 一律收敛成 rejected promise；R-76 起不再注入项目读面（fetchProjects 退役，座位只接 sidebarRight / sidebarRightTabs / sessions）",
       "constraints": [
         "D38",
         "D47",
@@ -1900,7 +1922,7 @@
         "会话头部入口",
         "UI/UX"
       ],
-      "updatedIn": "0.56.0",
+      "updatedIn": "0.60.0",
       "exports": [
         "registerUiCanvas",
         "UiCanvasSeat",

@@ -5,6 +5,7 @@
  *   list             GET  /sketches                              页面清单（只读，不返回 HTML 全文）
  *   item             GET  /sketches/item?projectPath=&id=        单页 HTML + 旁注 + digest（只读）
  *   saveAnnotations  POST /sketches/operations/annotations/save  保存旁注（用户点保存才写盘）
+ *   deletePage       POST /sketches/operations/pages/delete      删除页面（HTML + 同名旁注，带 htmlDigest）
  *
  * 信封与 projects 同款：成功 `{ ok: true, value }`，失败 `{ ok: false, error: { code, message } }`。
  * 可预期失败的 code → 状态码由能力自述表（../index.js 的 SKETCH_ERROR_STATUS）+ kernel statusOfCode 决定；
@@ -31,7 +32,7 @@ function badInput(res, message) {
 }
 
 /**
- * @param {{ operations: { list: Function, item: Function, saveAnnotations: Function } }} options
+ * @param {{ operations: { list: Function, item: Function, saveAnnotations: Function, deletePage: Function } }} options
  */
 export function createHandlers(options) {
   const operations = options.operations
@@ -92,5 +93,17 @@ export function createHandlers(options) {
     return undefined
   }
 
-  return { list, item, saveAnnotations }
+  async function deletePage(req, res) {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    const record = await readBody(req, res)
+    if (record === undefined) return undefined
+    try {
+      sendOk(res, await operations.deletePage(record))
+    } catch (error) {
+      sendFailure(res, error)
+    }
+    return undefined
+  }
+
+  return { list, item, saveAnnotations, deletePage }
 }

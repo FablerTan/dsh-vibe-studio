@@ -9,6 +9,7 @@
  *   GET  <base>/sketches?projectPath=…                          页面清单（只读、不返回 HTML 全文）
  *   GET  <base>/sketches/item?projectPath&id=…                  单页 HTML + 旁注 + digest（只读）
  *   POST <base>/sketches/operations/annotations/save            保存旁注（带两个 baseDigest）
+ *   POST <base>/sketches/operations/pages/delete                删除页面（HTML + 旁注，带 htmlDigest）
  */
 
 /** 拼某条 operation 的地址（相对 ROUTE_BASE；requestEnvelope 会经 apiUrl 补前缀）。 */
@@ -128,5 +129,29 @@ function saveUiAnnotations(input) {
   }).then((value) => {
     const record = uiIsObject(value) ? value : {}
     return { id: uiAsString(record.id), digest: uiAsString(record.digest), updatedAt: uiAsString(record.updatedAt) }
+  })
+}
+
+/**
+ * 删除页面（R-76 / 提案 0072；INV-5 例外扩一格：只在用户两次点击后调用）。
+ *
+ * 带 `htmlDigest`（清单里那一版的摘要）：磁盘变了 → 409 SKETCH_STALE，刷新后重试，不会删掉 AI 刚写的新版本。
+ * @returns {Promise<{ id: string, annotations: boolean }>} annotations = 是否连旁注一起删了
+ */
+function deleteUiPage(input) {
+  const settings = uiIsObject(input) ? input : {}
+  return requestEnvelope(uiApiPath('deletePage'), {
+    method: 'POST',
+    body: {
+      projectPath: uiAsString(settings.projectPath),
+      id: uiAsString(settings.id),
+      htmlDigest: uiAsString(settings.htmlDigest),
+    },
+    fetchImpl: settings.fetchImpl,
+    failureMessage: '删除页面失败',
+  }).then((value) => {
+    const record = uiIsObject(value) ? value : {}
+    const deleted = uiIsObject(record.deleted) ? record.deleted : {}
+    return { id: uiAsString(record.id), annotations: deleted.annotations === true }
   })
 }

@@ -230,8 +230,8 @@ console.log('1. 路由注册与降级')
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
   // projects canonical 8 条（能力命名空间；R-34 的 /operations/mcp 是写路由，R-70 的 /workbench 是读路由）
-  // + 旧插件级 alias 4 条 + tasks canonical 9 条 + sketches canonical 3 条（R-59 / 提案 0055）= 24 条。
-  assert.equal(routes.length, 24)
+  // + 旧插件级 alias 4 条 + tasks canonical 9 条 + sketches canonical 4 条（R-59 / 提案 0055 + R-76 删除）= 25 条。
+  assert.equal(routes.length, 25)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -249,6 +249,7 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/sketches',
       '/dsh-vibe-studio/sketches/item',
       '/dsh-vibe-studio/sketches/operations/annotations/save',
+      '/dsh-vibe-studio/sketches/operations/pages/delete',
       '/dsh-vibe-studio/state',
       '/dsh-vibe-studio/tasks',
       '/dsh-vibe-studio/tasks/item',
@@ -261,10 +262,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/operations/update',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 24)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 25)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 8 + alias 4 + tasks 9 + sketches 3 条 exact 路由（页面 HTML + 旁注），前缀正确、(kind, path) 唯一')
+  ok('canonical 8 + alias 4 + tasks 9 + sketches 4 条 exact 路由（页面 HTML + 旁注 + 删除），前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -295,7 +296,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 24)
+  assert.equal(strictRoutes.length, 25)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -325,7 +326,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 24)
+  assert.equal(proxyRoutes.length, 25)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -1990,7 +1991,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
   assert.equal(afterStat.size, beforeStat.size)
   ok('读接口零写入：连续 list / item 前后文件 mtime / size 不变')
 
-  // 12) 缺 webServer：boot 不崩；tasks 路由注册失败不影响 projects（11 条）+ sketches（3 条）路由与读面。
+  // 12) 缺 webServer：boot 不崩；tasks 路由注册失败不影响 projects（12 条）+ sketches（4 条）路由与读面。
   const guardedRoutes = []
   const guardedCtx = {
     logger: () => ({ warn() {} }),
@@ -2009,14 +2010,14 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 15)
+  assert.equal(guardedRoutes.length, 16)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
   assert.equal(guardedList.status, 200)
   const bareTasks = fakeCtx({})
   apply(bareTasks, {})
-  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 3 条路由与读面照常')
+  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 4 条路由与读面照常')
 }
 
 console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
@@ -2982,7 +2983,7 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
     body: { projectPath: target, id, annotations, baseHtmlDigest, baseAnnotationsDigest },
   })
 
-  // 1) 路由形状：3 条 exact 路由，写面只到 annotations/save。
+  // 1) 路由形状：4 条 exact 路由，写面 = 保存旁注 + 删除页面（R-76）。
   const uiRoutes = board.routes.filter((route) => route.capability === 'sketches')
   assert.deepEqual(
     uiRoutes.map((route) => route.method + ' ' + route.path).sort(),
@@ -2990,10 +2991,11 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
       'GET /dsh-vibe-studio/sketches',
       'GET /dsh-vibe-studio/sketches/item',
       'POST /dsh-vibe-studio/sketches/operations/annotations/save',
+      'POST /dsh-vibe-studio/sketches/operations/pages/delete',
     ],
   )
   assert.ok(uiRoutes.every((route) => route.kind === 'exact' && route.operation !== undefined))
-  ok('routes 表：sketches 3 条 exact 路由（list / item / 保存旁注），前缀与 operation 正确')
+  ok('routes 表：sketches 4 条 exact 路由（list / item / 保存旁注 / 删除页面），前缀与 operation 正确')
 
   // 2) 读面缺目录：空清单且零写入；只有 .vibe-studio 没有 sketch 子目录也一样。
   const demo = join(uiParent, 'ui-demo')
@@ -3217,6 +3219,69 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   assert.equal(relative.body.error.code, 'INVALID_INPUT')
   assert.equal(existsSync(join(missingProject, '.vibe-studio')), false)
   ok('页面不存在 → 404；缺 id → 400；projectPath 不存在 / 非目录 / 相对路径 → 404 / 404 / 400，且不建目录')
+
+  // 16) 删除页面（R-76 / 提案 0072）：删 HTML + 同名旁注，带 htmlDigest 乐观并发校验；
+  //     非法 id / 缺摘要 / 符号链接都拒绝，且不碰同目录其它文件。
+  const delRoute = routeAt(board.routes, '/dsh-vibe-studio/sketches/operations/pages/delete')
+  const delOne = (target, id, digest) => call(delRoute, {
+    method: 'POST',
+    body: { projectPath: target, id, htmlDigest: digest },
+  })
+  const delProject = join(uiParent, 'ui-delete')
+  await mkdir(uiDir(delProject), { recursive: true })
+  await writeFile(pageFile(delProject, 'to-delete'), pageHtml('待删页', '<body></body>'), 'utf8')
+  await writeFile(annotationsFile(delProject, 'to-delete'), '{"format":"ui-html-annotations/v1","page":"to-delete","items":[]}\n', 'utf8')
+  await writeFile(pageFile(delProject, 'keep-me'), pageHtml('保留页', '<body></body>'), 'utf8')
+  await writeFile(join(uiDir(delProject), 'legacy.json'), '{}\n', 'utf8')
+  const delDigest = sha256(await readFile(pageFile(delProject, 'to-delete')))
+
+  const staleDelete = await delOne(delProject, 'to-delete', 'x'.repeat(64))
+  assert.equal(staleDelete.status, 409)
+  assert.equal(staleDelete.body.error.code, 'SKETCH_STALE')
+  assert.equal(existsSync(pageFile(delProject, 'to-delete')), true, '摘要不一致时不能删（防删掉 AI 刚写的新版本）')
+  assert.equal(existsSync(annotationsFile(delProject, 'to-delete')), true, '摘要不一致时旁注也不能动')
+
+  const emptyDigest = await delOne(delProject, 'to-delete', '')
+  assert.equal(emptyDigest.status, 400)
+  assert.equal(emptyDigest.body.error.code, 'INVALID_INPUT')
+  const escapeDelete = await delOne(delProject, '../escape', delDigest)
+  assert.equal(escapeDelete.status, 400)
+  assert.equal(escapeDelete.body.error.code, 'INVALID_INPUT')
+  assert.equal(existsSync(join(root, 'escape.html')), false)
+
+  const removed = await delOne(delProject, 'to-delete', delDigest)
+  assert.equal(removed.status, 200)
+  assert.deepEqual(removed.body.value, { id: 'to-delete', deleted: { html: true, annotations: true } })
+  assert.equal(existsSync(pageFile(delProject, 'to-delete')), false)
+  assert.equal(existsSync(annotationsFile(delProject, 'to-delete')), false)
+  assert.equal(existsSync(pageFile(delProject, 'keep-me')), true, '只删目标页，不碰同目录其它页面')
+  assert.equal(existsSync(join(uiDir(delProject), 'legacy.json')), true, '旁注以外的文件一律不动')
+  const afterDeleteList = await call(listRoute, { url: listUrl(delProject) })
+  assert.deepEqual(afterDeleteList.body.value.pages.map((page) => page.id), ['keep-me'])
+
+  const againDelete = await delOne(delProject, 'to-delete', delDigest)
+  assert.equal(againDelete.status, 404)
+  assert.equal(againDelete.body.error.code, 'NOT_FOUND')
+
+  const keepDigest = sha256(await readFile(pageFile(delProject, 'keep-me')))
+  const noAnnotations = await delOne(delProject, 'keep-me', keepDigest)
+  assert.equal(noAnnotations.status, 200)
+  assert.equal(noAnnotations.body.value.deleted.annotations, false, '本来没有旁注 → annotations: false（不是失败）')
+
+  // 符号链接：页面是链接 → 拒绝（不跟随、不删链接目标）；sketch 目录是链接 → 拒绝。
+  const outsidePage = join(root, 'ui-outside-page.html')
+  await writeFile(outsidePage, pageHtml('外链页', '<body></body>'), 'utf8')
+  const linkPageProject = join(uiParent, 'ui-delete-link')
+  await mkdir(uiDir(linkPageProject), { recursive: true })
+  await symlink(outsidePage, pageFile(linkPageProject, 'linked-page'))
+  const linkPageDelete = await delOne(linkPageProject, 'linked-page', sha256(await readFile(outsidePage)))
+  assert.equal(linkPageDelete.status, 400)
+  assert.equal(linkPageDelete.body.error.code, 'INVALID_INPUT')
+  assert.equal(existsSync(outsidePage), true, '不跟随符号链接删掉链接目标')
+  const linkDirDelete = await delOne(linkDirProject, 'linked', linkDirDigest)
+  assert.equal(linkDirDelete.status, 400)
+  assert.equal(existsSync(join(outsideDir, 'linked.html')), true, '链接目录不写穿')
+  ok('删除页面：摘要 409 / 缺摘要与非法 id 400 / 成功后 HTML + 旁注都删且不动其它文件 / 404 / 符号链接拒绝')
 }
 
 console.log('19.5 工作台主页读面（R-70 / 提案 0066）')
