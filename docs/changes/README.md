@@ -155,6 +155,7 @@ node scripts/integrate.mjs           # 顺延撞号、分配版本、重生成�
   另一个分支引用 base 里同号提案时不会被误改。
 - 版本：分支只写 `docs/changelog/pending-<slug>.md`（frontmatter 带 `summary:`），`integrate` 分配 `vX.Y.Z` 并改名为
   `docs/changelog/vX.Y.Z-<slug>.md`；`docs/changelog.md` 只是版本索引。
+- README 顶部横幅的正文也由 `integrate` 换成最新版本的 `summary`（更早版本的要点留在下面），不再手写。
 - 生成物（`lib/client.js` / `.vibe-studio/modules.json` / `docs/modules/index.json` / `docs/changelog.md`）在
   `.gitattributes` 里用 `merge=union` 降成可覆盖冲突；**合并后必须跑 `integrate`**（集成态闸门会拦住忘记）。
 
