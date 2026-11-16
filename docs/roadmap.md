@@ -71,6 +71,7 @@
 | R-25 | 局域网 / 手机网关 | 提案 [0083](changes/0083-remote-mobile-gateway.md) `draft`（路径 A 已选；待实施） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI |
 | R-32 | forge 套装接入（B 段：worktree 派单 + 手动合并） | **已交付 v0.63.0** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `approved`：同项目 3 / 全局 8、任务会话提交、冲突停待复核、人工开复核会话、合并到源检出当前分支、手动回收 |
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
+| R-87 | Xcode 开发循环技能：通用化 plan / ship / docs + 新增 `xcode-dev-loop` | 提案 [0085](changes/0085-xcode-dev-loop-skills.md) `draft`（方向 B；B1 / B2 待确认） | R-86 | 三个通用步骤挂 `xcode-app`；Xcode 构建 / 测试 / 模拟器 / 快照由新技能承担；`modules` 不通用化 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；

@@ -306,7 +306,7 @@ A 的 HTML 壳有两个长期成本：512KB / 单文件限制，以及「元素�
 | 快照页 HTML（截图 + 热点） | 符合 `ui-html/v1` | 否（生成脚本在 iOS 仓） |
 | 手写 `vibe-studio.json` 以获得 `project-ui` 技能 | 不必要：v0.76.0 起直接纳管并选 `xcode-app` | 否 |
 | `xcode-app` 模板（应用侧骨架 + 通用技能映射） | v0.76.0 已落地（[0084](changes/0084-xcode-app-template.md)） | 已批准 / 已实施 |
-| `project-xcode` 技能（构建 / 测试 / 快照 / id 约定，内容资产） | 当前没有；模板的 `AGENTS.md` 只把命令与约定写成文档 | **是**（另写提案；路径 C） |
+| `project-xcode` 技能（构建 / 测试 / 快照 / id 约定，内容资产） | 提案 [0085](changes/0085-xcode-dev-loop-skills.md) `draft`（R-87，方向 B；技能名定为 `xcode-dev-loop`） | **是**（已立提案；待选 B1 / B2） |
 | `ui-native/v1` 快照格式 | 当前没有 | **是**（另开提案） |
 | 插件直接跑构建 / 提供构建按钮 | 与「不接管命令行专属能力」冲突 | **不做** |
 | Xcode MCP 作为项目技能 / 文档 | 接法在 profile + 项目白名单，插件只展示 | 文档可补；代码不改 |
@@ -333,8 +333,8 @@ A 的 HTML 壳有两个长期成本：512KB / 单文件限制，以及「元素�
 
 - v0.76.0 已落地 `xcode-app` 模板（[提案 0084](changes/0084-xcode-app-template.md)）：只含 `AGENTS.md` / `README.md` / `.gitignore`，
   **不生成 Xcode 工程本身**，也不预置 `.vibe-studio/`；通用 `project-*` + `hci-design` 技能按模板发放。
-- 仍未做：`project-xcode` 内容资产技能（构建 / 测试 / 签名 / 模拟器 / 快照 / id 约定）与项目内脚本骨架；
-  这是路径 C，另写提案。
+- 仍未做：`xcode-dev-loop` 内容资产技能（构建 / 测试 / 签名 / 模拟器 / 快照 / id 约定）与项目内脚本骨架；
+  [提案 0085](changes/0085-xcode-dev-loop-skills.md) `draft`（R-87，方向 B）已登记，待确认 B1 / B2 后实施。
 - 注意 roadmap §4 的「不做通用脚手架平台」：Xcode App 已作为**第三个已登记模板**加入（R-86），仍不是任意语言生成器。
 
 **Phase 2（可选）**
