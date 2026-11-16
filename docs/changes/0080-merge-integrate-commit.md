@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-16
 approved: 2026-11-16
 scope: src/host/kernel/config.js, src/host/capabilities/tasks/controller/worktree.js, src/host/capabilities/tasks/controller/operations.js, src/client/capabilities/projects/{model/settings-form.js,view/settings-card.js}, scripts/integrate.mjs, scripts/probe-host.mjs, scripts/probe-client.mjs, docs/

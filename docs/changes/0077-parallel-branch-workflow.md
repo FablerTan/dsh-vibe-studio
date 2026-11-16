@@ -1,5 +1,5 @@
 ---
-status: approved         # draft | approved | done | rejected
+status: done             # draft | approved | done | rejected
 created: 2026-11-16
 approved: 2026-11-16   # 用户选定路径 A（分支申请号 + 合并点兜底）/ 拆分 / topic 文档可写；插件侧另立 0078
 scope: scripts/{next-id,integrate,check-docs,build-modules}.mjs, docs/{changes,changelog,modules,roadmap}*, README.md, AGENTS.md, docs/dev-loop-skills.md, src/assets/skills/vibe-studio-{plan,docs,ship}

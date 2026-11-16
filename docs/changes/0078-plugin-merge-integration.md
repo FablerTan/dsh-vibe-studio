@@ -1,5 +1,5 @@
 ---
-status: approved         # draft | approved | done | rejected
+status: done             # draft | approved | done | rejected
 created: 2026-11-16
 approved: 2026-11-16     # 用户批准后填写（日期）
 scope: src/host/capabilities/tasks/model/task-brief.js, src/host/capabilities/tasks/controller/worktree.js, src/host/capabilities/tasks/controller/operations.js, scripts/probe-host.mjs, docs/
