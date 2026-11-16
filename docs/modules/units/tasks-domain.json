@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "pure",
   "level": "stub",
-  "whenToUse": "要改任务领域派生（状态组 / 列归属 / 优先级排序 / 派单态 / 复核会话字段 / 活动归一）时",
+  "whenToUse": "要改任务领域派生（状态组 / 列归属 / 优先级排序 / 派单态 / 复核会话字段 / 活动归一）时；R-81 起含合并后集成回执归一与活动文案",
   "entry": "src/client/capabilities/tasks/model/task.js",
   "owns": [
     "src/client/capabilities/tasks/model/task.js"
@@ -23,9 +23,11 @@
     "派单态",
     "活动",
     "reviewSessionId",
-    "复核会话"
+    "复核会话",
+    "集成回执",
+    "integrate"
   ],
   "dependsOn": [],
-  "updatedIn": "0.65.1",
+  "updatedIn": "0.69.0",
   "order": 30
 }

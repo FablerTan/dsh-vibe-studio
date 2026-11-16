@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "pure",
   "level": "stub",
-  "whenToUse": "要给任务操作记一条活动审计（含 reason.kind）时",
+  "whenToUse": "要给任务操作记一条活动审计（含 reason.kind）时（R-81 起含合并后集成回执 integrate / integrate_failed）",
   "entry": "src/host/capabilities/tasks/model/activity.js",
   "owns": [
     "src/host/capabilities/tasks/model/activity.js"
@@ -19,8 +19,11 @@
     "审计",
     "activity",
     "时间线",
-    "reason"
+    "reason",
+    "集成回执",
+    "integrate"
   ],
   "dependsOn": [],
-  "order": 14
+  "order": 14,
+  "updatedIn": "0.69.0"
 }

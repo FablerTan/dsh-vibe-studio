@@ -5,7 +5,7 @@
   "kind": "viewmodel",
   "role": "service",
   "level": "stub",
-  "whenToUse": "要给任务库接读面与写动作（建卡 / 改 / 移动 / 软删 / 派单），或改请求形状时；v0.66.0 起含按项目读技能清单 `fetchTaskSkills`（任务正文 `/` 检索）",
+  "whenToUse": "要给任务库接读面与写动作（建卡 / 改 / 移动 / 软删 / 派单），或改请求形状时；v0.66.0 起含按项目读技能清单 `fetchTaskSkills`（任务正文 `/` 检索）；R-81 起合并响应里的集成回执也在这里归一化",
   "entry": "src/client/capabilities/tasks/model/task-api.js",
   "owns": [
     "src/client/capabilities/tasks/model/task-api.js"
@@ -27,9 +27,11 @@
     "409",
     "派单",
     "技能清单",
-    "tasks/skills"
+    "tasks/skills",
+    "集成回执",
+    "integrate"
   ],
   "exports": [],
-  "updatedIn": "0.66.0",
+  "updatedIn": "0.69.0",
   "order": 31
 }
