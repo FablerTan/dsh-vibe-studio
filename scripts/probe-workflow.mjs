@@ -154,6 +154,7 @@ function main() {
     check('pending 分片被分配成 v0.2.0 / v0.3.0 条目', existsSync(resolve(repo, 'docs/changelog/v0.2.0-a.md')) && existsSync(resolve(repo, 'docs/changelog/v0.3.0-b.md')))
     check('changelog 索引含两个新版本', read(repo, 'docs/changelog.md').includes('v0.3.0') && read(repo, 'docs/changelog.md').includes('v0.2.0'))
     check('README 横幅跟到 0.3.0', read(repo, 'README.md').includes('当前版本 v0.3.0'))
+    check('README 横幅正文 = 最新版本摘要（不再停留在上一版）', read(repo, 'README.md').includes('当前版本 v0.3.0**（B 变更的一句话'))
     check('README 版本历史插入新条目', read(repo, 'README.md').includes('v0.3.0'))
     check('提案索引补上 0002 / 0003', read(repo, 'docs/changes/README.md').includes('[0002](0002-a.md)') && read(repo, 'docs/changes/README.md').includes('[0003](0003-b.md)'))
     const after = runNode(repo, ['scripts/integrate.mjs', '--check'])

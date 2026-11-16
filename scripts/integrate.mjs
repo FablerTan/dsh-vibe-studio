@@ -348,6 +348,28 @@ function rewriteReadme(text, entries, version) {
   out = out.replace(/当前版本 \d+\.\d+\.\d+/, `当前版本 ${version}`)
   const newest = entries[0]
   if (newest == null || newest.version !== version || newest.summary === '') return out
+  // 横幅正文 = 最新版本摘要（否则升级版本号后横幅还在讲上一版，README 第一屏就撒谎）。
+  // 从「> **当前版本」行替换到「版本历史见下）：」收尾；没有收尾标记时只换横幅那一行，
+  // 更早版本的要点原样保留在下面。没有横幅（老仓 / 探针 fixture）时退回「只换版本号」。
+  const bannerLines = out.split('\n')
+  const bannerAt = bannerLines.findIndex((line) => (
+    /^>\s*\*\*当前版本 v\d+\.\d+\.\d+\*\*/.test(line) || /^>\s*当前版本 v\d+\.\d+\.\d+/.test(line)
+  ))
+  if (bannerAt >= 0) {
+    let stop = bannerAt
+    for (let i = bannerAt; i < bannerLines.length && bannerLines[i].startsWith('>'); i += 1) {
+      if (bannerLines[i].includes('版本历史见下')) {
+        stop = i
+        break
+      }
+    }
+    const head = `> **当前版本 v${version}**（${newest.summary}）`
+    const replacement = stop > bannerAt
+      ? [head, '> 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：']
+      : [head]
+    bannerLines.splice(bannerAt, stop - bannerAt + 1, ...replacement)
+    out = bannerLines.join('\n')
+  }
   if (out.includes(`- **v${version}**`)) return out
   const lines = out.split('\n')
   const start = lines.findIndex((line) => line.trim() === '## 版本历史')
