@@ -2617,7 +2617,7 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
   assert.notEqual(reclaimed.body.value.task.worktreeRemovedAt, null)
   assert.ok(git.calls.some((command) => command.startsWith('worktree remove ')))
   assert.ok(git.calls.some((command) => command.startsWith('branch -d ')))
-  ok('手动合并：预检读目标分支 → merge --no-ff → 重复合并 409 → 回收工作树 + 分支并记录时间')
+  ok('手动合并：预检 → merge --no-ff → 源检出跑一次 integrate 并记活动 → 重复合并 409 → 回收工作树 + 分支')
 
   // 3) 冲突：merge-tree 报冲突 → 真实合并失败 → merge --abort → 任务停在 conflict。
   const conflictHome = join(root, 'worktree-home-conflict')
