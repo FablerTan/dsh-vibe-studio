@@ -1067,7 +1067,7 @@
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.71.0",
+      "updatedIn": "0.73.0",
       "keywords": [
         "界面",
         "页面",
@@ -1116,7 +1116,7 @@
         "技能读面",
         "正文检索"
       ],
-      "updatedIn": "0.73.0"
+      "updatedIn": "0.72.0"
     },
     {
       "id": "tasks-domain",
@@ -1373,7 +1373,7 @@
         "INV-5",
         "D22"
       ],
-      "updatedIn": "0.73.0"
+      "updatedIn": "0.72.0"
     },
     {
       "id": "tasks-body-mention",
