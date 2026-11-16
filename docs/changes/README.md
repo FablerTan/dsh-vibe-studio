@@ -21,7 +21,7 @@
 ## 当前档位
 
 - 当前版本 **v0.70.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0077](0077-parallel-branch-workflow.md)（`approved`）、[0078](0078-plugin-merge-integration.md)（`approved`）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0077](0077-parallel-branch-workflow.md)（`approved`）、[0078](0078-plugin-merge-integration.md)（`approved`）、[0080](0080-merge-integrate-commit.md)（`approved`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -111,6 +111,7 @@
 | [0077](0077-parallel-branch-workflow.md) | 分支任务并行下的账本写入冲突治理：分片 + 生成 + 合并点编号（工程底座） | **approved**（等你选路 A / B / C / D） |
 | [0078](0078-plugin-merge-integration.md) | 插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（工作区写，不自动提交，`R-81`） | **approved**（2026-11-16 批准；v0.69.0 实施） |
 | [0079](0079-mention-trigger-anchor.md) | `/` 检索触发边界对齐 DSH 官方 composer（行首 / 空白 / 标点后），任务正文下拉改贴 `/` 弹出，预选行高亮可见（R-82） | **done** |
+| [0080](0080-merge-integrate-commit.md) | 合并 + 集成成功后自动提交集成产物（默认开、插件页可关；连续合并不再被脏工作区挡住，`R-83`） | **approved**（2026-11-16 批准；待合并） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
@@ -164,9 +165,10 @@ node scripts/integrate.mjs           # 顺延撞号、分配版本、重生成�
 
 - **派单就讲纪律**：工作树任务的会话简报在项目根有 `scripts/integrate.mjs` 时自带上面那张表的摘要
   （用 `next-id` 申请号 / 只写事实分片 / 别动共享账本与产物），普通项目不多说一句。
-- **合并就收尾**：用户在任务详情点「合并」成功后，插件在源检出跑一次 `node scripts/integrate.mjs`
-  （只写工作区、**不 `git commit`**），结果写进合并响应与任务活动（`integrate` / `integrate_failed`）；
-  集成失败不影响「已合并」的 git 事实，处理完后用户自己提交。
+- **合并就收尾**：用户在任务详情点「合并」成功后，插件在源检出跑一次 `node scripts/integrate.mjs`，
+  结果写进合并响应与任务活动（`integrate` / `integrate_failed`）；v0.71.0 起集成通过闸门后**连同集成产物一起提交**
+  （`chore(release): 集成 …`，默认开、插件页可关），源检出保持干净，可以直接合并下一个任务。
+  集成失败不提交、也不影响「已合并」的 git 事实，处理完后再提交。
 - **冲突复核也收尾**：复核会话的简报要求「解完冲突并提交后跑一次 `integrate`」。
 
 ## 不需要提案的改动

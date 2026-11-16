@@ -181,6 +181,19 @@ function ProjectParentCard(props) {
             h('span', null, '当前没有检测到宿主工作树服务（或 subprocess）。先到「插件」页启用「变更请求与工作树」套件，再回来打开这个开关。'),
             statusError === '' ? null : h('span', { className: 'vibe-field-hint' }, '状态读取失败：' + statusError),
           ),
+        h('div', { className: 'vibe-settings-check' },
+          h('input', {
+            type: 'checkbox',
+            'data-vibe-config-input': 'integrateCommit',
+            checked: effectiveTaskSettings.integrateCommit,
+            disabled: taskBusy || !writable || effectiveTaskSettings.worktreeMode !== true,
+            onChange: (event) => changeTaskSetting('integrateCommit', taskTargetOf(event).checked === true),
+          }),
+          h('span', null, '合并成功后自动提交集成结果（R-83）'),
+        ),
+        h('span', { className: 'vibe-field-hint' },
+          '开着：合并 → 集成 → 通过闸门后自动提交一条「chore(release): 集成 vX.Y.Z」，源检出保持干净、可以接着合并下一个任务。'
+          + '关掉：只写工作区，下次合并前需要你自己提交这些集成改动。'),
         h('div', { className: 'vibe-settings-actions' },
           h('button', {
             type: 'button',

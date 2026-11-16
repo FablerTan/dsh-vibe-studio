@@ -548,10 +548,16 @@ function main() {
   if (opts.commit) {
     const add = spawnSync('git', ['add', '-A'], { cwd: root, encoding: 'utf8' })
     if (add.status !== 0) fail(`git add 失败：${add.stderr}`)
-    const message = `chore(release): 集成入站变更并重生成账本（v${finalVersion}）`
-    const commit = spawnSync('git', ['commit', '-m', message], { cwd: root, encoding: 'utf8' })
-    if (commit.status !== 0) fail(`git commit 失败：${commit.stderr}`)
-    console.log(`✔ 已提交：${message}`)
+    // 已经集成过 / 本次没有任何产出的情形：没有暂存改动就不提交（否则空提交会被当成失败）。
+    const staged = spawnSync('git', ['diff', '--cached', '--quiet'], { cwd: root, encoding: 'utf8' })
+    if (staged.status === 0) {
+      console.log('· 工作区没有集成改动，跳过提交')
+    } else {
+      const message = `chore(release): 集成入站变更并重生成账本（v${finalVersion}）`
+      const commit = spawnSync('git', ['commit', '-m', message], { cwd: root, encoding: 'utf8' })
+      if (commit.status !== 0) fail(`git commit 失败：${commit.stderr}`)
+      console.log(`✔ 已提交：${message}`)
+    }
   }
 }
 

@@ -4,7 +4,7 @@
 > 本文件只放**本插件自己的入口与硬性纪律**（各目录用途、文档在哪、改完怎么验收）；
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
-> 本插件是：DSH 的 **vibe coding 工作台**插件（host + client 双半身；首个能力是项目初始化面板）。
+> 本插件是 DSH 的 **vibe coding 工作台**（host + client 双半身；首个能力是项目初始化面板）。
 > **当前版本 / 版本历史** 见 [README.md](./README.md)；**需求状态** 见 [docs/roadmap.md](./docs/roadmap.md)
 > （已完成的老需求在 [docs/roadmap-archive.md](./docs/roadmap-archive.md)，不必读）；硬约束见
 > [docs/mainline.md](./docs/mainline.md)，已拍板决策按编号查 [docs/decisions.md](./docs/decisions.md)。
@@ -24,7 +24,7 @@
 | 路径 | 用途 | 规则 |
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
-| `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config`（`projectParent` / `autoDispatch` / `maxRunningSessions`） | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter；teardown 逐个 `capability.dispose?.()` |
+| `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config` | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter；teardown 逐个 `capability.dispose?.()` |
 | `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件 · 检索交互（`/` `@` 纯函数 / 状态机 / 菜单，v0.66.0）+ `capabilities/{projects,tasks,sketches}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`；`sketches` 无 `pages`、走 `seats`（右栏 tab，D47）；view = `ui-canvas` / `ui-preview` / `ui-tree` / `ui-inspector` / `ui-palette` / `theme`）+ `app.js` 组合根（座位注册 · 面板外壳 · 弹层分派 · 能力过滤 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
 | `src/host/` | host 半身，按能力纵切：`kernel/`（能力注册表 · operations 注册表 · 路由挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` / `domainPathOf`）· config · paths · http（信封 / 通用错误码 + 能力自述码表）· errors · session 会话桥）+ `capabilities/{projects,tasks,sketches}/`（描述符 `index.js`（canonical 路由 + 旧 alias + 错误码表）· `controller/`（handlers · operations · 各能力专属）· `model/`） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配；`sketches` 与 client 共享的唯一事实是信封常量 `ANNOTATIONS_FORMAT`，**必须两侧同值**（漂移 = 保存全 400，client 探针有同值断言） |
 | `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（含 `project-*` ×4 与开发循环四件套 `vibe-studio-*`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**技能只改这里**——v0.49.0 起由插件按会话 cwd 直发，项目与本仓都不再落副本 |
@@ -40,7 +40,7 @@
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码；§7 只留**生效口径 + 一句话迁移史**，逐版本细节进提案与 changelog |
 | `docs/modules/` | **功能台账**：`units/*.json`（事实源）+ `index.json`（生成，`schema: 1`）+ `retrieval.json` + 高频条目详解 | 落功能前先查（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `build-modules.mjs --check` 承重 |
 | `docs/product-vision.md` · `docs/capability-architecture.md` · `docs/dev-loop-skills.md` · `docs/sketches.md` · `docs/project-diagnose.md` | 产品愿景 / 多能力架构规划 / 开发循环与闸门设计 / 界面页面格式（ui-html/v1 + 旁注）/ 诊断技能设计 | 排阶段、新增能力、定闸门、改格式、做体检前读；都是「机制说明」，不承载当前状态 |
-| `.agents/skills/` | **已退役**（v0.49.0 / R-64）：技能改由插件按会话 cwd 直发，项目内不再是技能落点 | 不要再往里复制副本；旧项目里残留的副本会被插件版本覆盖，工作台提示可删 |
+| `.agents/skills/` | **已退役**（v0.49.0 / R-64）：技能改由插件按会话 cwd 直发，项目内不再是技能落点 | 不要再复制副本；旧项目残留副本会被覆盖，工作台提示可删 |
 | `scripts/` | 自检 / 工具脚本：`check-docs.mjs`（文档闸门）· `build-modules.mjs`（台账校验）· `eval-modules.mjs`（台账检索自测）· `build-client.mjs`（拼装 client）· `probe-host.mjs` / `probe-client.mjs`（行为断言）· `next-id.mjs` / `integrate.mjs`（编号 / 集成） | 断言条数以探针输出为准，文档不复述；新增 client 源文件必须同步 `build-client.mjs` 的清单；闸门判据写在脚本头部注释，不在文档里抄第二份 |
 | `package.json` · `cordis.patch.yml` · `pnpm-workspace.yaml` | 包元数据 / bundle patch / pnpm 安装开关 | `main` → `src/`、`exports["./client"]` → `lib/client.js`；`peerDependencies` 只声明宿主提供的 `@deepseek-ai/schemastery`（D21）；插件目录**不安装**依赖 |
 | `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |
@@ -100,7 +100,7 @@
      `entry` ∈ `owns`、`constraints` 只引用真实存在的 `INV-n`（mainline）/ `Dn`（decisions）、`level: full` 完备性、
      `detail` 棘轮；`eval-modules.mjs` 守检索质量基线（hit@1 / hit@3）。
    - 任一环红 = 未完成。确属纯代码微调要豁免配对，用 `node scripts/check-docs.mjs --allow=<理由>`，
-     并在 commit message 带一行 `allow=<理由>`——豁免要留痕，回溯审计会查。
+     并在 commit message 带一行 `allow=<理由>`（审计按任务分支分组：代码 / 文档分两次提交不算违规）——豁免要留痕，回溯审计会查。
 4. **零外部依赖 / 永不 crash boot**：`lib/` 必须自包含；host 只用 `node:` 内置模块
    （唯一例外：配置 schema 用宿主自带的 `@deepseek-ai/schemastery`，在 `peerDependencies` 声明、
    由 profile 解析到宿主副本，**不打包、不安装第三方依赖**；取不到时降级为无 `Config`，见 `decisions.md` D21 / 提案 0009）；

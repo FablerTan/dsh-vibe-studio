@@ -16,6 +16,8 @@
  * R-81（提案 0078）：合并成功后的集成收尾。只对**项目根带 `scripts/integrate.mjs`**（分支账本工具链）
  * 的项目生效：合并后在源检出跑一次 `node scripts/integrate.mjs`，只写工作区、不 `git commit`。
  * 缺脚本 / 缺 subprocess / 超时 / 非零退出都只返回结果，不改「已合并」的 git 事实（INV-3 / INV-5 例外）。
+ * R-83（提案 0080）：配置 `integrateCommit`（默认开）为真时追加 `--commit`，集成通过闸门后提交集成产物，
+ * 源检出回到干净，下一次合并不会被 SOURCE_DIRTY 挡住；关掉即回到「只写工作区」。
  */
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -197,11 +199,13 @@ export function createWorktreeService(options = {}) {
   }
 
   /**
-   * 合并成功后跑一次集成（R-81）：只写源检出工作区、不提交；有超时与输出上限。
-   * 返回 `attempted=false` 表示该项目没有工具链 / 没有 subprocess（静默跳过，不算失败）。
+   * 合并成功后跑一次集成（R-81）：默认只写源检出工作区；`commit === true` 时连同集成产物一起提交（R-83）。
+   * 有超时与输出上限；返回 `attempted=false` 表示该项目没有工具链 / 没有 subprocess（静默跳过，不算失败）。
    * @param {unknown} task
+   * @param {{ commit?: boolean }} [options]
    */
-  async function integrateAfterMerge(task) {
+  async function integrateAfterMerge(task, options) {
+    const commit = options !== null && typeof options === 'object' && options.commit === true
     const project = trimOf(asRecord(task)?.projectPath)
     if (project === '') return { attempted: false, reason: 'project-missing' }
     if (await integratorAvailable(project) !== true) return { attempted: false, reason: 'script-missing' }
@@ -209,7 +213,7 @@ export function createWorktreeService(options = {}) {
     const startedAt = Date.now()
     try {
       const handle = spawn({
-        argv: ['node', INTEGRATE_SCRIPT],
+        argv: commit ? ['node', INTEGRATE_SCRIPT, '--commit'] : ['node', INTEGRATE_SCRIPT],
         cwd: project,
         stdio: {
           stdin: 'ignore',

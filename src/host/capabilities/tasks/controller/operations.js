@@ -691,7 +691,7 @@ export function createOperations(options) {
     notify()
     if (outcome.ok !== true) return updated
     // R-81：合并成功后由插件在源检出收尾（只写工作区、不提交）；结果记进活动，失败不回滚已合并。
-    const integrate = await worktrees.integrateAfterMerge(task)
+    const integrate = await worktrees.integrateAfterMerge(task, { commit: config.integrateCommit !== false })
     if (integrate.attempted !== true) return updated
     const recorded = await recordIntegrate(id, integrate)
     return { ...updated, ...(recorded.task === null ? {} : { task: recorded.task }), integrate }

@@ -3379,12 +3379,16 @@ console.log('19. 「插件」页配置入口（config.projectParent，v0.10.0）
     maxRunningSessions: 8,
     maxRunningPerProject: 3,
     worktreeMode: true,
+    // R-83：缺省开着自动提交（只有显式 false 才关）。
+    integrateCommit: true,
   })
+  assert.equal(internals.worktreeSettingsOf({ value: { integrateCommit: false } }).integrateCommit, false)
   assert.deepEqual(internals.saveWorktreeOpsOf({ autoDispatch: true, maxRunningSessions: 8, maxRunningPerProject: 3, worktreeMode: false }), [
     { op: 'set', path: ['autoDispatch'], value: true },
     { op: 'set', path: ['maxRunningSessions'], value: 8 },
     { op: 'set', path: ['maxRunningPerProject'], value: 3 },
     { op: 'set', path: ['worktreeMode'], value: false },
+    { op: 'set', path: ['integrateCommit'], value: true },
   ])
   assert.equal(internals.normalizeWorktreeStatus({ available: true, enabled: true }).available, true)
   assert.equal(internals.normalizeWorktreeStatus({ available: 'yes' }).available, false)
@@ -3392,14 +3396,27 @@ console.log('19. 「插件」页配置入口（config.projectParent，v0.10.0）
   const worktreeToggle = nodes.find((node) => node.type === 'input' && node.props['data-vibe-config-input'] === 'worktreeMode')
   assert.ok(worktreeToggle !== undefined, '配置卡应出现工作树开关')
   assert.equal(worktreeToggle.props.disabled, false, '服务可用时开关可点')
+  // R-83：自动提交只在工作树模式打开时可用。
+  const commitToggleBefore = nodes.find((node) => node.type === 'input' && node.props['data-vibe-config-input'] === 'integrateCommit')
+  assert.ok(commitToggleBefore !== undefined, '配置卡应出现「合并成功后自动提交集成结果」开关')
+  assert.equal(commitToggleBefore.props.disabled, true, '工作树模式关着时自动提交开关不可点')
   worktreeToggle.props.onChange({ target: { checked: true } })
+  nodes = flatten(await settle(harness, renderCard))
+  const commitToggle = nodes.find((node) => node.type === 'input' && node.props['data-vibe-config-input'] === 'integrateCommit')
+  assert.equal(commitToggle.props.disabled, false, '工作树模式打开后自动提交开关可点')
+  assert.equal(commitToggle.props.checked, true, '自动提交默认开着')
+  commitToggle.props.onChange({ target: { checked: false } })
+  nodes = flatten(await settle(harness, renderCard))
+  commitToggle.props.onChange({ target: { checked: true } })
   nodes = flatten(await settle(harness, renderCard))
   buttonByLabel(nodes, '保存派单设置').props.onClick()
   nodes = flatten(await settleAfter(harness, renderCard, 20))
   const lastCall = form.calls[form.calls.length - 1]
-  assert.equal(lastCall.ops.length, 4, '保存派单设置写四项')
+  assert.equal(lastCall.ops.length, 5, '保存派单设置写五项')
   assert.equal(lastCall.ops[3].value, true, '工作树开关写入 true')
-  ok('配置卡：工作树服务可用时可开开关，保存派单设置一次写四项')
+  assert.equal(lastCall.ops[4].path[0], 'integrateCommit')
+  assert.equal(lastCall.ops[4].value, true, '自动提交开关写入 true')
+  ok('配置卡：工作树服务可用时可开开关；自动提交默认开、随工作树开关可用，保存一次写五项')
 
   // —— 非法输入不发写请求；loading / unavailable 有可读降级文案 ——
   const before = form.calls.length
