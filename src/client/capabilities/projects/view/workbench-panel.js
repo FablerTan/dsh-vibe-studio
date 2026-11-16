@@ -15,6 +15,11 @@
  * warning 琥珀点）替代「运行中」徽标，标题优先显示会话名（无标题退回目录名），会话名与项目名之间
  * 画一条时间线分段进度条；会话没有时间线（`progress === null`）就不渲染进度条。
  *
+ * R-85（提案 0081）：「全部项目」的每一行可以拖（原生 HTML5 DnD，写法与任务看板同构）；
+ * 拖动期间待办块**整块变成投放区**（板内容退场，正中「拖到这里创建新待办」+ 将关联的项目名 + 取消方式）。
+ * 松手在待办块内 = 打开「新建任务」弹层并预选这个项目（只发 `onNewTask({ projectPath })`，弹层仍归组合根）；
+ * 松手在别处 / Esc / 拖回原处 = 取消，不弹层、不写盘。拖动本身零请求（INV-5），外来拖动（如桌面文件）不激活投放区。
+ *
  * 纪律：不重算聚合口径（host 一处，INV-1）；跳会话 / 打开项目 / 新建都只调注入回调；
  * 瞬时提示走浮层（坑库 P-1：提示不得改变既有元素的几何位置）；颜色 / 圆角走 theme.js 的令牌类名（D22）。
  */
@@ -29,6 +34,12 @@ function workbenchProjectNameOf(todo) {
   const name = asString(todo.projectName).trim()
   return name === '' ? '未分配' : name
 }
+
+/**
+ * 项目卡拖动的 DataTransfer MIME（R-85）：源（项目行）与落点（待办块）共用这一份常量。
+ * 落点只认这个类型——从桌面拖文件进来不会激活投放区，避免「这里能丢文件」的误读。
+ */
+const WORKBENCH_PROJECT_DRAG_MIME = 'application/x-vibe-studio-project'
 
 /** 分组：待办 / 待复核 / 就绪三组各画一个块；进行中 / 已完成 / 已取消只出计数。 */
 const WORKBENCH_VISIBLE_GROUPS = [
@@ -197,20 +208,96 @@ function WorkbenchSessionRow(props) {
   )
 }
 
+/**
+ * 拖动态投放区的插画（R-85）：两张斜放的项目卡 + 中间一个虚线「＋」，与宿主官方文件拖入提示同一套
+ * 视觉语言（官方是整屏遮罩 + 插画 + 一句主文案，这里收窄成待办块自己的投放区）。
+ * 纯装饰：`aria-hidden`，颜色走 currentColor，由 theme.js 的令牌类名决定（D22）。
+ */
+function WorkbenchDropIllustration() {
+  return h('svg', {
+    className: 'vibe-wb-dropzone-illustration',
+    viewBox: '0 0 96 72',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  },
+    h('g', { transform: 'rotate(-14 30 40)' },
+      h('rect', {
+        x: 7, y: 25, width: 40, height: 40, rx: 10,
+        fill: 'currentColor', fillOpacity: 0.18, stroke: 'currentColor', strokeOpacity: 0.4,
+      }),
+    ),
+    h('g', { transform: 'rotate(12 66 36)' },
+      h('rect', {
+        x: 47, y: 18, width: 38, height: 42, rx: 9,
+        fill: 'currentColor', fillOpacity: 0.1, stroke: 'currentColor', strokeOpacity: 0.2,
+      }),
+    ),
+    h('circle', {
+      cx: 48, cy: 41, r: 14,
+      fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: '3 3',
+    }),
+    h('path', {
+      d: 'M48 34v14M41 41h14',
+      stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round',
+    }),
+  )
+}
+
+/**
+ * 拖动态的投放区（R-85 / 提案 0081，设计稿 `.vibe-studio/sketch/vibe-studio-workbench--task-drag.html`）：
+ * 拖动项目卡期间**替换**待办板（A1），在流内撑住高度，松手取消后板原样回来。
+ * 纯展示：只报告 `over` 状态与项目名，落点动作在 WorkbenchPanel 的 drop 里。
+ */
+function WorkbenchDropZone(props) {
+  const projectName = asString(props.projectName).trim()
+  return h('div', {
+    className: 'vibe-wb-dropzone',
+    'data-vibe-wb-dropzone': props.over === true ? 'over' : 'ready',
+    role: 'status',
+    'aria-live': 'polite',
+  },
+    h(WorkbenchDropIllustration, null),
+    h('p', { className: 'vibe-wb-dropzone-title' }, '拖到这里创建新待办'),
+    h('p', { className: 'vibe-wb-dropzone-desc' },
+      '松手即打开「新建任务」，并自动关联 ',
+      h('span', { className: 'vibe-wb-dropzone-project', 'data-vibe-wb-drop-project': '' },
+        projectName === '' ? '这个项目' : projectName),
+    ),
+    h('p', { className: 'vibe-wb-dropzone-hint' }, '拖到其他位置松开或按 Esc 取消'),
+  )
+}
+
+/**
+ * 项目行（R-85 起可拖）：整行是「打开项目详情」的按钮，同时也是一张可拖动的项目卡——
+ * 按住拖到右侧待办块 = 用这个项目新建待办（松手才行动，拖动本身不写盘）。
+ * 拖动中的行：`data-dragging="true"`（样式在 theme.js）+ 「拖动中」徽标。
+ */
 function WorkbenchProjectRow(props) {
   const project = props.project
-  return h('li', null,
+  const dragging = props.dragging === true
+  return h('li', { 'data-vibe-wb-project-item': project.path },
     h('button', {
       type: 'button',
       className: 'vibe-wb-row vibe-wb-row--button vibe-wb-row--project',
       'data-vibe-wb-project': project.path,
       // 探针 / 调试定位用的稳定钩子（与旧项目卡同名，便于沿用既有断言）。
       'data-vibe-project': project.path,
-      title: '打开项目详情（状态 + 此项目待办）',
+      'data-dragging': dragging ? 'true' : 'false',
+      draggable: true,
+      title: '打开项目详情（状态 + 此项目待办）；按住拖到右侧待办 = 用这个项目新建待办',
       onClick: () => props.onOpen(project),
+      onDragStart: (event) => {
+        if (typeof props.onDragStart === 'function') props.onDragStart(project, event)
+      },
+      onDragEnd: () => {
+        if (typeof props.onDragEnd === 'function') props.onDragEnd()
+      },
     },
       h('span', { className: 'vibe-wb-row-title' }, project.displayName),
       h(Badge, { tone: project.state === 'ready' ? 'ok' : project.state === 'invalid' ? 'warn' : 'muted' }, project.stateLabel),
+      dragging
+        ? h('span', { className: 'vibe-badge vibe-wb-drag-badge', 'data-vibe-wb-dragging': '' }, '拖动中')
+        : null,
       project.template === '' ? null : h('code', { className: 'vibe-wb-code' }, project.template),
       h('span', { className: 'vibe-wb-row-path' }, project.path),
     ),
@@ -230,6 +317,10 @@ function WorkbenchPanel(props) {
   const [collapsedOpen, setCollapsedOpen] = useState(false)
   const [busyTaskId, setBusyTaskId] = useState('')
   const [notice, setNotice] = useState('')
+  // R-85：拖动中的项目卡（{ path, name }）；null = 没有拖动。纯前端状态，不发请求、不写盘。
+  // 拖动源与落点都在本页，落点判据是「块上的 dragover / drop」，不靠坐标（提案 0081 路径 A）。
+  const [dragProject, setDragProject] = useState(null)
+  const [dragOverTodos, setDragOverTodos] = useState(false)
 
   useEffect(() => {
     if (notice === '') return undefined
@@ -239,6 +330,67 @@ function WorkbenchPanel(props) {
       if (typeof clearTimeout === 'function') clearTimeout(timer)
     }
   }, [notice])
+
+  // R-85：拖动态的兜底清理——源行中途被重渲染、指针跑出窗口时，dragend 不一定落在源行上。
+  // 只在拖动期间挂监听；拿不到 document / window 时静默跳过（探针环境就是这样）。
+  useEffect(() => {
+    if (dragProject === null) return undefined
+    const doc = typeof document === 'undefined' ? null : document
+    const win = typeof window === 'undefined' ? null : window
+    const onKey = (event) => {
+      if (event !== null && typeof event === 'object' && event.key === 'Escape') setDragProject(null)
+    }
+    const onDragEnd = () => setDragProject(null)
+    if (doc !== null && typeof doc.addEventListener === 'function') doc.addEventListener('keydown', onKey)
+    if (win !== null && typeof win.addEventListener === 'function') win.addEventListener('dragend', onDragEnd)
+    return () => {
+      if (doc !== null && typeof doc.removeEventListener === 'function') doc.removeEventListener('keydown', onKey)
+      if (win !== null && typeof win.removeEventListener === 'function') win.removeEventListener('dragend', onDragEnd)
+    }
+  }, [dragProject])
+
+  // 起拖：写 MIME（Firefox 必须 setData 才真的开始拖），并记录这次拖的是哪个项目。
+  const startProjectDrag = (project, event) => {
+    const record = project !== null && typeof project === 'object' ? project : {}
+    const path = asString(record.path).trim()
+    if (path === '') return
+    const transfer = event !== null && typeof event === 'object' ? event.dataTransfer : null
+    if (transfer !== null && transfer !== undefined && typeof transfer.setData === 'function') {
+      transfer.setData(WORKBENCH_PROJECT_DRAG_MIME, path)
+      transfer.effectAllowed = 'copy'
+    }
+    setDragProject({ path, name: asString(record.displayName) })
+    setDragOverTodos(false)
+  }
+  const endProjectDrag = () => {
+    setDragProject(null)
+    setDragOverTodos(false)
+  }
+  // 落点：只有「本页正在拖项目卡」才认；外来拖动（例如从桌面拖文件）不 preventDefault，也不激活投放区。
+  const dragOverTodosOf = (event) => {
+    if (dragProject === null) return
+    if (event !== null && typeof event === 'object' && typeof event.preventDefault === 'function') event.preventDefault()
+    const transfer = event !== null && typeof event === 'object' ? event.dataTransfer : null
+    if (transfer !== null && transfer !== undefined) transfer.dropEffect = 'copy'
+    if (dragOverTodos !== true) setDragOverTodos(true)
+  }
+  const dragLeaveTodosOf = (event) => {
+    if (dragProject === null) return
+    const current = event !== null && typeof event === 'object' ? event.currentTarget : null
+    const next = event !== null && typeof event === 'object' ? event.relatedTarget : null
+    if (current !== null && current !== undefined && next !== null && next !== undefined
+      && typeof current.contains === 'function' && current.contains(next)) return
+    if (dragOverTodos === true) setDragOverTodos(false)
+  }
+  const dropOnTodos = (event) => {
+    if (event !== null && typeof event === 'object' && typeof event.preventDefault === 'function') event.preventDefault()
+    const dragged = dragProject
+    setDragProject(null)
+    setDragOverTodos(false)
+    if (dragged === null) return
+    // 组合根按项目路径打开「新建任务」弹层（同一个弹层 / 同一份 useTasks().create，不新增表单）。
+    if (typeof props.onNewTask === 'function') props.onNewTask({ projectPath: dragged.path })
+  }
 
   const failText = (error, fallback) => errorMessageOf(error, fallback)
 
@@ -312,16 +464,27 @@ function WorkbenchPanel(props) {
   } else if (loading) {
     body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取工作台…')
   } else if (data !== null) {
-    const todoBlock = h('section', { className: 'vibe-wb-block', 'data-vibe-wb-todos': '' },
+    // R-85：这一块同时是**项目卡的落点**（整块，含块头与下方空白）。拖动项目卡期间板内容退场、
+    // 换成居中投放区（设计稿 `.vibe-studio/sketch/vibe-studio-workbench--task-drag.html`）。
+    const todoBlock = h('section', {
+      className: 'vibe-wb-block',
+      'data-vibe-wb-todos': '',
+      'data-vibe-wb-drop': dragProject === null ? 'off' : (dragOverTodos === true ? 'over' : 'ready'),
+      onDragOver: dragOverTodosOf,
+      onDragLeave: dragLeaveTodosOf,
+      onDrop: dropOnTodos,
+    },
       h('div', { className: 'vibe-wb-block-head' },
         h('h3', { className: 'vibe-section-title' }, '待办'),
         h('span', { className: 'vibe-wb-count' }, String(todoSum)),
         h('div', { className: 'vibe-wb-block-actions' },
           // v0.55.0（R-71 / 提案 0067）：完整任务管理（五列看板 / 拖拽 / 筛选 / 详情抽屉 / 派单条）在弹层里。
+          // R-85：拖动中禁用——这两个按钮此刻点了没有意义，也不该抢走投放区的注意力。
           h('button', {
             type: 'button',
             className: buttonClass('secondary'),
             'data-vibe-wb-open-tasks': '',
+            disabled: dragProject !== null,
             title: '打开任务管理：看板 / 拖拽 / 筛选 / 详情（弹层）',
             onClick: () => {
               if (typeof props.onOpenTasks === 'function') props.onOpenTasks()
@@ -333,6 +496,7 @@ function WorkbenchPanel(props) {
             type: 'button',
             className: buttonClass('secondary'),
             'data-vibe-wb-new-task': '',
+            disabled: dragProject !== null,
             title: '新建任务：弹层里一次填完标题 / 正文 / 优先级 / 状态 / 标签 / 项目',
             onClick: () => {
               if (typeof props.onNewTask === 'function') props.onNewTask()
@@ -341,7 +505,10 @@ function WorkbenchPanel(props) {
         ),
       ),
       data.todosError === '' ? null : h(WarningBar, { warnings: [data.todosError] }),
-      WORKBENCH_VISIBLE_GROUPS.map((group) => {
+      dragProject !== null
+        ? h(WorkbenchDropZone, { over: dragOverTodos, projectName: dragProject.name })
+        : h(Fragment, null,
+          WORKBENCH_VISIBLE_GROUPS.map((group) => {
         const items = data.todos[group.key]
         return h('div', { key: 'group-' + group.key, className: 'vibe-wb-group', 'data-vibe-wb-group': group.key },
           h('div', { className: 'vibe-wb-group-head' },
@@ -363,18 +530,19 @@ function WorkbenchPanel(props) {
             ? h('p', { className: 'vibe-field-hint' }, '还有 ' + String(hidden[group.key]) + ' 条未展示（只在任务库里）。')
             : null,
         )
-      }),
-      h(WorkbenchCollapsedGroup, {
-        counts,
-        open: collapsedOpen,
-        onToggle: () => setCollapsedOpen(!collapsedOpen),
-      }),
-      collapsedOpen === true
-        ? h('ul', { className: 'vibe-wb-rows' },
-          data.todos.in_progress.concat(data.todos.done, data.todos.cancelled)
-            .map((todo) => h(WorkbenchQuietRow, { key: 'quiet-' + todo.taskId, todo })),
-        )
-        : null,
+          }),
+          h(WorkbenchCollapsedGroup, {
+            counts,
+            open: collapsedOpen,
+            onToggle: () => setCollapsedOpen(!collapsedOpen),
+          }),
+          collapsedOpen === true
+            ? h('ul', { className: 'vibe-wb-rows' },
+              data.todos.in_progress.concat(data.todos.done, data.todos.cancelled)
+                .map((todo) => h(WorkbenchQuietRow, { key: 'quiet-' + todo.taskId, todo })),
+            )
+            : null,
+        ),
     )
 
     const sessionBlock = h('section', { className: 'vibe-wb-block', 'data-vibe-wb-sessions': '' },
@@ -405,7 +573,11 @@ function WorkbenchPanel(props) {
         : h('ul', { className: 'vibe-wb-rows' }, data.projects.map((project) => h(WorkbenchProjectRow, {
           key: project.path,
           project,
+          // R-85：拖动源。拖动不改点击语义（没有位移的点击仍打开项目详情）。
+          dragging: dragProject !== null && dragProject.path === project.path,
           onOpen: props.onOpenProject,
+          onDragStart: startProjectDrag,
+          onDragEnd: endProjectDrag,
         }))),
       data.warnings.length === 0 ? null : h(WarningBar, { warnings: data.warnings }),
     )

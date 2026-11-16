@@ -189,8 +189,12 @@ function StudioPanel() {
   }, [])
   // v0.62.0（画布标注 a-6）：主页「＋ 新建任务」= 打开任务详情弹层的新建模式（不再在待办块里就地录标题）。
   // 写请求、幂等 token 与错误提示都在弹层宿主里走同一个 useTasks().create，组合根只记住「这次是新建」。
-  const openNewTask = useCallback(() => {
-    setTaskDetail({ mode: 'create' })
+  // R-85（提案 0081）：多一个可选 seed——把项目卡拖进待办块时带上 `{ projectPath }`，
+  // 弹层里的「项目」就预选成它（同一条路径、同一份表单，不新增第二个入口）。
+  const openNewTask = useCallback((seed) => {
+    const record = seed !== null && typeof seed === 'object' ? seed : {}
+    const projectPath = asString(record.projectPath).trim()
+    setTaskDetail(projectPath === '' ? { mode: 'create' } : { mode: 'create', projectPath })
     setOverlay(OVERLAY_TASK_CREATE)
   }, [])
   const backToWorkspace = useCallback(() => setOverlay(PAGE_WORKSPACE), [])
@@ -318,10 +322,13 @@ function StudioPanel() {
     )
   } else if (overlay === OVERLAY_TASK_CREATE) {
     // v0.62.0（画布标注 a-6）：新建任务 = 详情弹层的新建模式（同一个 TaskDetailPanel，不新增第二份表单）。
+    // R-85：拖项目卡进来的那次多带一个 `projectPath`——key 一起带上，换项目就等于换一份新草稿。
+    const createSeed = taskDetail === null || typeof taskDetail !== 'object' ? '' : asString(taskDetail.projectPath)
     overlayNode = h(OverlayDialog, { kind: OVERLAY_TASK_CREATE, label: '新建任务', onClose: closeOverlay, size: 'detail' },
       h(TaskDetailPanel, {
-        key: 'task-create',
+        key: 'task-create' + (createSeed === '' ? '' : ':' + createSeed),
         mode: 'create',
+        seedProjectPath: createSeed,
         projects: data === null || data.projects === undefined ? [] : data.projects,
         openSession,
         onClose: closeOverlay,

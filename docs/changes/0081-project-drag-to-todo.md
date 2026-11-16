@@ -1,7 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-11-16
-approved:
+approved: 2026-11-16
 scope: src/client/app.js, src/client/capabilities/projects/view, src/client/capabilities/tasks/view, scripts/probe-client.mjs, docs/modules/units, .vibe-studio/sketch
 requires: R-85
 summary: 工作台把项目卡拖到待办区即打开新建任务弹层并自动关联该项目；拖动期间待办区变成居中投放区
@@ -83,6 +83,10 @@ issue: 现在新建待办只能点「＋ 新建任务」再在下拉里挑项目
 >
 > 画稿：`--task-drag.html`（A1 + 指针在待办区内的高亮态）、`--task-drag-create.html`（松手后的弹层，项目已预选）。
 
+> **选路记录（2026-11-16，用户原话「A A1 固定进待办组」）**：实现路径 **A**（原生 HTML5 DnD）、
+> 视觉 **A1**（拖动期间板内容退场、投放区在流内替换）、松手**固定进「待办」组**（不按分组预设状态）。
+> 其余两项按画稿默认：保留「拖动中」徽标；键盘 / 触屏仍走「＋ 新建任务」（不新增按钮）。
+
 ## 5. 改动清单
 
 | 文件 | 改动 |
@@ -154,13 +158,40 @@ issue: 现在新建待办只能点「＋ 新建任务」再在下拉里挑项目
 
 ## 9. 需要你拍板
 
-- [ ] **选哪条实现路径**：A 原生 DnD（推荐）/ B 指针事件 / C 全屏遮罩
-- [ ] **视觉子选择**：A1 替换（已按此画稿）/ A2 淡化覆盖
-- [ ] 松手后的落点组：固定进「待办」（推荐，画稿如此）/ 按松手落在哪个分组预设状态
-- [ ] 是否保留「拖动中」文字徽标（画稿有；去掉则只靠变淡 + 虚线内框）
+- [x] **实现路径 A** 原生 DnD（2026-11-16 用户选定）
+- [x] **视觉 A1 替换**（2026-11-16 用户选定）
+- [x] **固定进「待办」组**（2026-11-16 用户选定）
+- [x] 保留「拖动中」文字徽标（按画稿默认）
 - [ ] 画布里的稿子确认：右栏「UI/UX」→「检查更新」→「重新载入」看
-      `vibe-studio-workbench--task-drag` 与 `--task-drag-create`，把要改的地方写成旁注
+      `vibe-studio-workbench--task-drag` 与 `--task-drag-create`；有要改的地方直接写旁注，实现已按稿落
+      （唯一偏差：弹层头部的「来自项目卡拖动」徽标与项目字段下的来源说明都在同一条 `data-vibe-task-seeded`
+      链上，位置按实现落成「标题右侧 + 字段下方」，与稿一致）
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+**实际改动**（2026-11-16，与 §5 一致）
+
+| 文件 | 实际改动 |
+|---|---|
+| `src/client/capabilities/projects/view/workbench-panel.js` | 新增 `WORKBENCH_PROJECT_DRAG_MIME` / `WorkbenchDropIllustration` / `WorkbenchDropZone`；`WorkbenchProjectRow` 加 `draggable` + `onDragStart` / `onDragEnd` + `data-dragging` + 「拖动中」徽标；`WorkbenchPanel` 加 `dragProject` / `dragOverTodos` 状态、拖动期间挂 `document`(Esc) 与 `window`(dragend) 兜底清理、待办块三个 drag 事件与 `data-vibe-wb-drop`，drag 时板内容换成投放区、块头按钮禁用 |
+| `src/client/capabilities/projects/view/theme.js` | 新增拖动态样式块：`.vibe-wb-row--project[data-dragging='true']`、`.vibe-wb-drag-badge`、`.vibe-wb-dropzone`（`min-height: 360px`）与 `[data-vibe-wb-dropzone='over']`、插画 / 主文案 / 说明 / 提示四档；颜色走 `--dsw-*` 令牌与 `color-mix`，不写死主题色 |
+| `src/client/app.js` | `openNewTask(seed?)` 收可选 `{ projectPath }` 写入 `taskDetail`；`OVERLAY_TASK_CREATE` 传 `seedProjectPath`，key 带上路径 |
+| `src/client/capabilities/tasks/view/task-detail-panel.js` | 新建态草稿初值 = `emptyTaskDraft('backlog')` + 可选 `seedProjectPath`；把它传给 `TaskDetail` |
+| `src/client/capabilities/tasks/view/task-detail.js` | 新建态标题旁「来自项目卡拖动」徽标（`data-vibe-task-seeded`）+ 项目字段下来源说明（`data-vibe-task-project-seeded`），`seeded` = 新建态且预选值未被改掉 |
+| `src/client/capabilities/tasks/view/theme.js` | `.vibe-task-seeded-note` 来源说明样式 |
+| `scripts/probe-client.mjs` | 新增第 33 节 6 组断言（拖动源 / 拖动态 / 高亮与落点 / 取消 / 外来拖动 / 降级与旧路径回归 / 样式块） |
+| `docs/modules/units/{projects-client-views,tasks-detail-overlay,tasks-board-detail,client-composition-root}.json` | `whenToUse` / `guard` / `keywords` 同步（`updatedIn` 暂记 0.74.0，合并点按实际版本校正） |
+| `docs/changelog/pending-project-drag-todo.md` | 版本分片（合并点分配版本号） |
+| `lib/client.js` | 由 `scripts/build-client.mjs` 重建（产物随源码提交） |
+
+**验证结果**：`node scripts/build-client.mjs --check` 一致（803731 字节）；`node --check lib/client.js` 通过；
+`node scripts/probe-client.mjs` 全绿（229 项，含新增 6 组）；`node scripts/probe-host.mjs` 全绿（192 项，host 零改动回归）；
+`node scripts/build-modules.mjs --check --allow-stale-index` 通过（63 条单元 / 122 个源码文件全覆盖）。
+
+**与提案的偏差**：① 设计稿里的「来自项目卡拖动」徽标落在 `TaskDetail` 的标题行（弹层外壳 `OverlayDialog` 不动），
+项目来源说明落在项目字段正下方——两处同一条件（`seeded`），效果与 `--task-drag-create.html` 一致；
+② 提案 §5 列的 `tasks-board-detail.json` 没有 `keywords` 字段，只更新 `guard` / `updatedIn`（不新增字段，避免台账结构漂移）；
+③ 编辑态（非新建）行为零变化，`seedProjectPath` 只在 `mode: 'create'` 下被读。
+
+**遗留项**：`docs/modules/index.json`、`docs/changes/README.md` 索引行与 README 版本历史由合并点的 `integrate` 生成；
+实机验收（拖动 / 取消 / 窄面板堆叠）需要用户重启该 profile 的 GUI 后手动过一遍（见 §8 手动步骤）。
