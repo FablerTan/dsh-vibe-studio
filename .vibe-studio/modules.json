@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 87,
-  "updatedAt": "2026-11-16T12:54:40+08:00",
+  "revision": 88,
+  "updatedAt": "2026-11-16T13:44:53+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1059,7 +1059,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改工作台主页渲染（待办块 / 运行中会话 / 全部项目）、项目详情（只剩状态块，待办栏已移除）/ 设置 / 功能图面板或弹层样式时；R-83 起配置卡的工作树区多一个自动提交开关",
+      "whenToUse": "要改工作台主页渲染（待办块 / 运行中会话 / 全部项目 / 项目卡拖动态）、项目详情（只剩状态块，待办栏已移除）/ 设置 / 功能图面板或弹层样式时；R-83 起配置卡的工作树区多一个自动提交开关；R-85 起项目行可拖到待办块建待办",
       "entry": "src/client/capabilities/projects/view/workspace-panel.js",
       "owns": [
         "src/client/capabilities/projects/view/*.js"
@@ -1068,7 +1068,7 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "项目详情弹层（WorkspacePanel）只剩项目状态块：本次起不再渲染待办块 / 待办行 / 「＋ 新建待办」/ 行内编辑 / 转就绪，组合根的 createTodo / readTodo / saveTodo 与 .vibe-ws-todos* / .vibe-workspace-grid / .vibe-ws-block-sub 样式随之退役；host 读面的 todos / todosError 仍返回，恢复只动视图（用户明确「暂时不需要」）；工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）；v0.62.1 起工作台页同时是尺寸容器（`container-type: inline-size`，`@container (max-width: 900px)` 堆叠成待办在上），待办列 440，待办行三层（标题 / 项目名 / 快动作按钮）不折行、标题与项目名过长省略，瞬时提示挪到页容器外（contain: layout 会改 fixed 定位）；v0.67.0 / R-80 起「正在运行」行首是官方语义状态点（`.vibe-wb-state`，ongoing 旋转环 / warning 琥珀点），行标题优先会话名，会话名与项目名之间是时间线分段进度条（`.vibe-wb-progress`，progress=null 时不渲染）；「运行中」徽标样式退役",
+      "guard": "项目详情弹层（WorkspacePanel）只剩项目状态块：本次起不再渲染待办块 / 待办行 / 「＋ 新建待办」/ 行内编辑 / 转就绪，组合根的 createTodo / readTodo / saveTodo 与 .vibe-ws-todos* / .vibe-workspace-grid / .vibe-ws-block-sub 样式随之退役；host 读面的 todos / todosError 仍返回，恢复只动视图（用户明确「暂时不需要」）；工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）；v0.62.1 起工作台页同时是尺寸容器（`container-type: inline-size`，`@container (max-width: 900px)` 堆叠成待办在上），待办列 440，待办行三层（标题 / 项目名 / 快动作按钮）不折行、标题与项目名过长省略，瞬时提示挪到页容器外（contain: layout 会改 fixed 定位）；v0.67.0 / R-80 起「正在运行」行首是官方语义状态点（`.vibe-wb-state`，ongoing 旋转环 / warning 琥珀点），行标题优先会话名，会话名与项目名之间是时间线分段进度条（`.vibe-wb-progress`，progress=null 时不渲染）；「运行中」徽标样式退役；R-85（提案 0081）：工作台「全部项目」的每一行 draggable（原生 HTML5 DnD，写法与任务看板同构），起拖写 `application/x-vibe-studio-project` MIME + effectAllowed=copy，落点是整块待办 `[data-vibe-wb-todos]`（含块头与下方空白）；拖动期间板内容整块不渲染（A1 替换）、换成 `.vibe-wb-dropzone` 居中投放区（`data-vibe-wb-dropzone` = ready / over，写明「拖到这里创建新待办」+ 将关联的项目名 + Esc 取消说明），块头两个按钮同时禁用；松手只发 `onNewTask({ projectPath })`（弹层仍归组合根），dragend / Esc / 松手在别处一律取消（不弹层、不写盘、零请求）；外来拖动（桌面文件等 MIME）不 preventDefault、不激活投放区；无 dataTransfer 时不抛错（防御式写法同 TaskColumn）",
       "constraints": [
         "INV-2",
         "INV-4",
@@ -1090,9 +1090,14 @@
         "状态点",
         "时间线",
         "进度条",
-        "项目详情"
+        "项目详情",
+        "拖动",
+        "拖拽",
+        "dropzone",
+        "投放区",
+        "项目卡"
       ],
-      "updatedIn": "0.73.0"
+      "updatedIn": "0.74.0"
     },
     {
       "id": "tasks-client-constants",
@@ -1254,7 +1259,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改任务详情弹层（打开即读单条 / 草稿同步 / 字段与写动作接线），或「＋ 新建任务」的弹层新建模式时",
+      "whenToUse": "要改任务详情弹层（打开即读单条 / 草稿同步 / 字段与写动作接线），或「＋ 新建任务」的弹层新建模式时；R-85 起新建态还要看「把项目卡拖进待办块」带来的 seedProjectPath",
       "entry": "src/client/capabilities/tasks/view/task-detail-panel.js",
       "owns": [
         "src/client/capabilities/tasks/view/task-detail-panel.js"
@@ -1264,7 +1269,7 @@
         "tasks-board-detail",
         "tasks-board-view"
       ],
-      "guard": "弹层宿主：写动作与 409 自动重拉走同一个 useTasks（不新增写口径）；详情渲染复用 TaskDetail（字段 / 校验一份实现，INV-1）；v0.62.0 起 mode=create 走同一条路——不读单条、草稿从 emptyTaskDraft 起步、空标题先拦、成功后由组合根 onCreated 关弹层并重拉主页；草稿只在首次拿到该任务时同步，轮询不覆盖输入；新建态不轮询；页面可见性复用看板的 tasksPageHidden；抓不到 taskId 时渲染降级提示不抛；v0.65.1 起复核会话创建中禁用按钮，任务被 host 自动转「已完成」时状态下拉跟任务库同步",
+      "guard": "弹层宿主：写动作与 409 自动重拉走同一个 useTasks（不新增写口径）；详情渲染复用 TaskDetail（字段 / 校验一份实现，INV-1）；v0.62.0 起 mode=create 走同一条路——不读单条、草稿从 emptyTaskDraft 起步、空标题先拦、成功后由组合根 onCreated 关弹层并重拉主页；草稿只在首次拿到该任务时同步，轮询不覆盖输入；新建态不轮询；页面可见性复用看板的 tasksPageHidden；抓不到 taskId 时渲染降级提示不抛；v0.65.1 起复核会话创建中禁用按钮，任务被 host 自动转「已完成」时状态下拉跟任务库同步；R-85（提案 0081）：新建态收可选 seedProjectPath（被拖进待办块的项目路径），草稿初值 = emptyTaskDraft('backlog') + 这个 projectPath（空串时行为与原来完全一致），并原样传给 TaskDetail 用于「来自项目卡拖动」徽标与来源说明；不新增第二个新建入口、不读单条、不发请求",
       "constraints": [
         "INV-1",
         "INV-3",
@@ -1278,9 +1283,12 @@
         "overlay",
         "任务",
         "抽屉",
-        "编辑"
+        "编辑",
+        "新建任务",
+        "seedProjectPath",
+        "拖动"
       ],
-      "updatedIn": "0.65.1"
+      "updatedIn": "0.74.0"
     },
     {
       "id": "tasks-board-column",
@@ -1377,12 +1385,12 @@
         "tasks-domain",
         "tasks-body-mention"
       ],
-      "guard": "纯展示 + 受控字段：草稿由容器持有（看板 / 详情弹层），本组件只报告新值；不发请求、不写颜色值；role 可注入（看板里是 dialog，弹层里退成 form 地标，不嵌套两层对话框）；v0.62.0 起多一个 mode=create 新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」），字段仍是同一批；v0.66.0 起正文交给 TaskBodyField（`/` 技能检索，`@` 暂不接）；v0.65.1 起冲突态按 reviewSessionId 二选一：没有会话时「开复核会话」，有会话时「打开复核会话」；R-84 起工作树区主按钮两段式：未合并时只发合并（不碰会话），合并成功后同位置换成「跳转会话」（取最近一次派单会话；没有会话 id 不渲染，宿主没有会话服务则禁用），合并那一下不再自动跳走",
+      "guard": "纯展示 + 受控字段：草稿由容器持有（看板 / 详情弹层），本组件只报告新值；不发请求、不写颜色值；role 可注入（看板里是 dialog，弹层里退成 form 地标，不嵌套两层对话框）；v0.62.0 起多一个 mode=create 新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」），字段仍是同一批；v0.66.0 起正文交给 TaskBodyField（`/` 技能检索，`@` 暂不接）；v0.65.1 起冲突态按 reviewSessionId 二选一：没有会话时「开复核会话」，有会话时「打开复核会话」；R-84 起工作树区主按钮两段式：未合并时只发合并（不碰会话），合并成功后同位置换成「跳转会话」（取最近一次派单会话；没有会话 id 不渲染，宿主没有会话服务则禁用），合并那一下不再自动跳走；R-85（提案 0081）：新建态多收可选 seedProjectPath——标题旁出现「来自项目卡拖动」徽标（data-vibe-task-seeded）、项目字段下写出「已按拖动自动关联 <路径>」（data-vibe-task-project-seeded）；只在 seeded（新建态 + 预选值未被改掉）时渲染，用户改选别的项目后两处自动收起",
       "constraints": [
         "INV-5",
         "D22"
       ],
-      "updatedIn": "0.72.0"
+      "updatedIn": "0.74.0"
     },
     {
       "id": "tasks-body-mention",
@@ -1493,7 +1501,7 @@
         "client-capability-registry",
         "ui-components"
       ],
-      "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）",
+      "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）；R-85 起 openNewTask 收可选 `{ projectPath }`（项目卡拖进待办块），把它写进 taskDetail 并作为 seedProjectPath 传给 TaskDetailPanel，弹层 key 带上这个路径（换项目 = 换一份新草稿）",
       "constraints": [
         "INV-3",
         "D29"
@@ -1505,9 +1513,11 @@
         "main",
         "panellist",
         "app",
-        "设置入口"
+        "设置入口",
+        "seed",
+        "拖动"
       ],
-      "updatedIn": "0.65.0"
+      "updatedIn": "0.74.0"
     },
     {
       "id": "project-mcp",

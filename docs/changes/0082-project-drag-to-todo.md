@@ -8,7 +8,7 @@ summary: 工作台把项目卡拖到待办区即打开新建任务弹层并自�
 issue: 现在新建待办只能点「＋ 新建任务」再在下拉里挑项目；跨项目工作时「这条待办属于我刚看的那个项目」没有顺手的入口
 ---
 
-# 0081 拖动项目卡到待办创建任务（R-85）
+# 0082 拖动项目卡到待办创建任务（R-85）
 
 > 并行分支纪律（v0.68.0）：本分支只写提案、`docs/changelog/pending-*` 分片、`.vibe-studio/sketch/` 页面稿与
 > `docs/modules/units/*` 分片；`README` / `package.json` / `docs/roadmap.md` / 各种索引 / `lib/` 产物由合并点统一收尾。

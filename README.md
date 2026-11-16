@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.74.0**（UI/UX 画布的项目改跟会话实际工作目录（workingDirectory 投影），工作树派单的任务会话不再停留在源检出）
+> **当前版本 v0.75.0**（工作台把项目卡拖到右边待办块即打开新建任务弹层并自动关联该项目；拖动期间待办块换成居中「拖到这里创建新待办」）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
@@ -420,6 +420,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.75.0**（2026-11-16）：工作台把项目卡拖到右边待办块即打开新建任务弹层并自动关联该项目；拖动期间待办块换成居中「拖到这里创建新待办」
 - **v0.74.0**（2026-11-16）：UI/UX 画布的项目改跟会话实际工作目录（workingDirectory 投影），工作树派单的任务会话不再停留在源检出
 - **v0.73.0**（2026-11-16）：项目详情弹层去掉待办栏（用户「暂时不需要」），状态块单列占满；宿主读面保留 todos
 - **v0.70.0**（2026-11-16）：插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（R-81 / 提案 0078）
@@ -443,7 +444,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ①v0.64.0 的下拉排在文档流里，一弹就把输入框下面的按钮行与标注列表整体顶下去，而且固定左上角、不跟光标。
   ②现在挂到**画布根**（不在滚动容器里）做绝对定位：坐标由输入框量出（镜像 div 复刻字体 / 宽度 / 换行，读零宽标记位置），夹取与上下翻转在纯函数 `model/mention-anchor.js`（宽度按可用宽度收、下方放不下翻上方、`max-height` 取剩余空间），量测失败退回画布左上（INV-3）。
   ③两处输入框共用画布根上的一个 `UiMentionLayer`；VM 记 `mentionAnchor`，关菜单 / 插入 / 换页 / 换元素一起清；`.vibe-ui-stage-below` 滚动时收起菜单（不让它飘在别的行旁边）。样式改成浮层（z-index 30 + `--dsw-shadow-lv3`，列表在菜单内滚）。**需要重启该 profile 的 GUI**。
-- **v0.64.1**（2026-11-16）：**修派单 / 交接会话落「未分组」：建会话时按项目目录加入宿主 Workspace**——用户「当前由待办派发的会话不会显示在对应的项目目录里面，而是显示在未分组里面」。
-  ①根因：宿主左栏分组只认 `workspace.sessionIds`，而 `sessionController.create({ cwd })` 只建会话、不入任何 Workspace；工作树只改运行时 cwd（`header.cwd` 不变），所以派单会话要等宿主重启按 header.cwd bootstrap 才归组。
-  ②修法（`src/host/kernel/session.js` 单点）：建会话前按 `cwd` realpath 找同路径 Workspace，找到就 `create({ workspaceId })`（创建即入组）；没有记录时按同一目录 idempotent 建一个。`workspaceRegistry` 是可选服务，缺服务 / 任何一步失败退回 `create({ cwd })`，派单与交接不因归属失败（INV-3）；组合根新增 `workspaceRegistryOf` 注入 tasks / projects。
-  ③探针：host 15 节断言「已有 Workspace 只带 workspaceId / 缺时按目录建记录 / 会话 cwd 仍是项目目录」与「缺注册表退回 cwd」降级用例。**host 改动，需要重载 / 重启该 profile 的 GUI**。
