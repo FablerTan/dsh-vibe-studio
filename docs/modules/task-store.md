@@ -14,6 +14,7 @@
 - 状态组 6 个（`backlog / ready / in_progress / review / done / cancelled`）是**语义**；
   看板 5 个默认列只是**视图**——不存 `columnId`，不建 `BoardView`。
 - 删除是**软删**（可恢复）；坏文件在下次写入前备份。
+- R-88 起任务可带可选 `origin`（来源项目 / 路径 / 会话 / 工具）；AI 工具发布的任务同时用 `source: "agent"` + `externalId` 做幂等，旧任务 / 手工任务 `origin: null`。
 
 ## 三条红线
 
@@ -23,6 +24,6 @@
 
 ## 常见坑
 
-- 想给任务加字段：先看 `source` / `externalId` 唯一键（R-23 预留），别复制一套新模型。
+- 想给任务加字段：先看 `source` / `externalId` 唯一键（R-23 预留）与 `origin`（R-88 来源），别复制一套新模型。
 - 想按列查任务：列是视图产物，按 `statusGroup` / `order` 派生，不要落库。
 - 想在这里读项目或会话：那是调用方（handlers / dispatcher）的事，store 只碰任务数据。

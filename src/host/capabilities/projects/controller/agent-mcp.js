@@ -15,6 +15,7 @@
  *  - 白名单粒度是 serverName；preset 内 scoped 注册的 MCP 行不归本机制管（restrict 只作用于全局工具，
  *    文档已说明）。
  */
+import { agentCwdOf } from '../../../kernel/session.js'
 import { readManifest } from '../model/manifest.js'
 import {
   listGlobalMcpServers,
@@ -35,29 +36,6 @@ function messageOf(error) {
   if (error === null || error === undefined) return ''
   if (typeof error === 'object' && typeof error.message === 'string' && error.message !== '') return error.message
   return String(error)
-}
-
-/**
- * 取 agent 的工作目录（只读）。优先 `workingDirectory.ensure`（宿主会话当前目录，含会话内改目录），
- * 退化为 session header 的 cwd；都拿不到 → 空串（不生效，不猜）。
- * @param {any} agent
- * @param {any} payload agent/created 的载荷（带 signal）
- * @param {() => any} workingDirectoryOf
- */
-async function cwdOf(agent, payload, workingDirectoryOf) {
-  const session = asRecord(agent.session) ?? {}
-  const header = asRecord(session.header) ?? {}
-  let cwd = asString(header.cwd)
-  const workingDirectory = workingDirectoryOf()
-  if (workingDirectory !== undefined && workingDirectory !== null && typeof workingDirectory.ensure === 'function') {
-    try {
-      const ensured = await workingDirectory.ensure(agent, asRecord(payload)?.signal)
-      if (typeof ensured === 'string' && ensured !== '') cwd = ensured
-    } catch {
-      /* 取不到当前目录：退回 session header 的 cwd */
-    }
-  }
-  return cwd
 }
 
 /**
@@ -138,7 +116,7 @@ async function applyToAgent(payload, deps) {
   const workingDirectoryOf = typeof deps.workingDirectoryOf === 'function' ? deps.workingDirectoryOf : () => undefined
   const loaderOf = typeof deps.loaderOf === 'function' ? deps.loaderOf : () => undefined
 
-  const cwd = await cwdOf(agent, record, workingDirectoryOf)
+  const cwd = await agentCwdOf(agent, workingDirectoryOf, asRecord(record)?.signal)
   if (cwd === '') return
   // 只对被管理项目生效：锚点仍是 vibe-studio.json（INV-10）；读不到 / 不合法都不生效。
   let found = null

@@ -38,6 +38,39 @@ function messageOf(error) {
 }
 
 /**
+ * 取 agent 的当前工作目录（只读）。
+ * 优先 `workingDirectory.ensure`（宿主会话当前目录，含会话内改目录），退化为 session header 的 cwd；
+ * 都拿不到 → 空串（不猜）。projects 的 MCP 过滤与 tasks 的发布工具共用（INV-1）。
+ * @param {any} agent
+ * @param {() => any} workingDirectoryOf
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<string>}
+ */
+export async function agentCwdOf(agent, workingDirectoryOf, signal) {
+  const session = asRecord(agent?.session) ?? {}
+  const header = asRecord(session.header) ?? {}
+  let cwd = asString(header.cwd)
+  const workingDirectory = typeof workingDirectoryOf === 'function' ? workingDirectoryOf() : undefined
+  if (workingDirectory !== undefined && workingDirectory !== null && typeof workingDirectory.get === 'function') {
+    try {
+      const current = workingDirectory.get(session)
+      if (typeof current === 'string' && current !== '') cwd = current
+    } catch {
+      /* 取不到当前目录：退回 session header 的 cwd */
+    }
+  }
+  if (cwd === '' && workingDirectory !== undefined && workingDirectory !== null && typeof workingDirectory.ensure === 'function') {
+    try {
+      const ensured = await workingDirectory.ensure(agent, signal)
+      if (typeof ensured === 'string' && ensured !== '') cwd = ensured
+    } catch {
+      /* 取不到当前目录：退回 session header 的 cwd */
+    }
+  }
+  return cwd
+}
+
+/**
  * 会话桥：懒取会话服务，提供「建 + 投递」「列清单」两件事。
  * @param {{ sessionControllerOf?: () => unknown, workspaceRegistryOf?: () => unknown, timeoutMs?: number }} [options]
  *   workspaceRegistryOf：宿主 `ctx.workspaceRegistry`（可选；取不到就沿用 `create({ cwd })`，只是会话不分组）。
@@ -117,7 +150,7 @@ export function createSessionBridge(options = {}) {
     }
   }
 
-  /** 会话服务是否可用（用于界面提示与调度器降级）。 */
+/** 会话服务是否可用（用于界面提示与调度器降级）。 */
   function available() {
     return controllerOf() !== undefined
   }

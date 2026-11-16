@@ -8,12 +8,13 @@
       "kind": "kernel",
       "role": "service",
       "level": "full",
-      "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话（含工作台要的会话名 / 状态 / 时间线进度）或订阅会话事件时（交接 / 派单都走它）",
+      "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话（含工作台要的会话名 / 状态 / 时间线进度）、取会话当前 cwd（发布工具 / MCP 过滤共用）或订阅会话事件时（交接 / 派单都走它）",
       "entry": "src/host/kernel/session.js",
       "owns": [
         "src/host/kernel/session.js"
       ],
       "exports": [
+        "agentCwdOf",
         "createSessionBridge",
         "subscribeSessionEvents"
       ],
@@ -28,7 +29,7 @@
         "D23",
         "D28"
       ],
-      "updatedIn": "0.67.0",
+      "updatedIn": "0.78.0",
       "keywords": [
         "会话",
         "session",
@@ -264,6 +265,44 @@
         "候选",
         "最近项目",
         "锚点"
+      ]
+    },
+    {
+      "id": "project-related",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要读项目 manifest 的 related 关联项目、从会话 cwd 向上找项目根、或解析「AI 该把待办发给谁」时（项目详情读面与 vibe_todo_* 工具共用）",
+      "entry": "src/host/capabilities/projects/model/related.js",
+      "owns": [
+        "src/host/capabilities/projects/model/related.js"
+      ],
+      "exports": [
+        "normalizeRelatedEntries",
+        "resolveRelatedTargets",
+        "findProjectOf",
+        "projectContextOf"
+      ],
+      "dependsOn": [
+        "project-anchor",
+        "kernel-contract"
+      ],
+      "guard": "纯读、容错：坏条目 / 不存在 / 未纳管 / id 不一致只记 issue；不写项目目录；关联声明是路由事实而不是安全边界",
+      "constraints": [
+        "INV-3",
+        "INV-10",
+        "D13"
+      ],
+      "updatedIn": "0.78.0",
+      "keywords": [
+        "关联项目",
+        "related",
+        "跨项目",
+        "转交",
+        "项目根",
+        "cwd"
       ]
     },
     {
@@ -635,7 +674,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收 / 复核会话操作时（v0.65.1 起复核会话按 reviewSessionId 幂等，并支持会话结束回写）；R-81 起，合并成功后自动跑 integrate 并把结果记进任务活动",
+      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收 / 复核会话操作时（v0.65.1 起复核会话按 reviewSessionId 幂等，并支持会话结束回写）；R-81 起，合并成功后自动跑 integrate 并把结果记进任务活动；R-88 起错误码表含 TODO_*（工具错误）",
       "entry": "src/host/capabilities/tasks/index.js",
       "owns": [
         "src/host/capabilities/tasks/index.js",
@@ -660,7 +699,7 @@
         "复核会话",
         "幂等"
       ],
-      "updatedIn": "0.71.0"
+      "updatedIn": "0.78.0"
     },
     {
       "id": "page-registry",
@@ -695,6 +734,86 @@
       ],
       "detail": "docs/modules/page-registry.md",
       "dependsOn": []
+    },
+    {
+      "id": "todo-publish",
+      "side": "host",
+      "capability": "tasks",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要归一化 AI 发布待办的入参、选关联目标、拼幂等键或过滤「本项目发布过哪些待办」时（vibe_todo_* 工具与探针共用）",
+      "entry": "src/host/capabilities/tasks/model/todo-publish.js",
+      "owns": [
+        "src/host/capabilities/tasks/model/todo-publish.js"
+      ],
+      "exports": [
+        "normalizePublishArgs",
+        "normalizeListArgs",
+        "selectTarget",
+        "externalIdOf",
+        "publishCreateInputOf",
+        "publishedTasksOf",
+        "renderPublishText",
+        "renderListText"
+      ],
+      "dependsOn": [
+        "task-store",
+        "kernel-contract"
+      ],
+      "guard": "纯函数：不读盘 / 不碰 ctx；目标必须健康且在 related 里；正文 16 KiB、dedupeKey 80；字段校验复用 task.js，不写第二套",
+      "constraints": [
+        "INV-1",
+        "INV-7",
+        "D27"
+      ],
+      "updatedIn": "0.78.0",
+      "keywords": [
+        "发布待办",
+        "todo",
+        "publish",
+        "幂等",
+        "dedupeKey",
+        "关联项目"
+      ]
+    },
+    {
+      "id": "tasks-agent-tool",
+      "side": "host",
+      "capability": "tasks",
+      "kind": "controller",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要改 AI 发布待办工具（vibe_todo_publish / vibe_todo_list）的 schema、可见性 when、来源记录、派单摘要或回执时",
+      "entry": "src/host/capabilities/tasks/controller/agent-tool.js",
+      "owns": [
+        "src/host/capabilities/tasks/controller/agent-tool.js"
+      ],
+      "exports": [
+        "createTodoTools"
+      ],
+      "dependsOn": [
+        "tasks-controller",
+        "todo-publish",
+        "session-bridge",
+        "kernel-contract"
+      ],
+      "guard": "只在被管理项目会话可见（when）；只写任务库、不写项目目录；目标必须来自 related；缺 tools / workingDirectory 静默不注册；派单仍走现有调度器",
+      "constraints": [
+        "INV-3",
+        "INV-5",
+        "INV-7",
+        "D28"
+      ],
+      "updatedIn": "0.78.0",
+      "keywords": [
+        "agent 工具",
+        "发布待办",
+        "vibe_todo_publish",
+        "vibe_todo_list",
+        "跨项目",
+        "when"
+      ]
     },
     {
       "id": "ui-components",
@@ -1449,7 +1568,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要改 host 组合根：能力装配顺序（projects / tasks / sketches）、技能直发装配（skills provider，v0.49.0）、kernel 构造、路由挂载、可选服务解析（含 v0.64.1 的 workspaceRegistry）、teardown 时",
+      "whenToUse": "要改 host 组合根：能力装配顺序（projects / tasks / sketches）、技能直发装配（skills provider，v0.49.0）、kernel 构造、路由挂载、能力构建与 webServer 解耦（R-88 起工具不依赖 GUI）、tools 注册、可选服务解析（含 v0.64.1 的 workspaceRegistry）、teardown 时",
       "entry": "src/index.js",
       "owns": [
         "src/index.js"
@@ -1458,7 +1577,7 @@
         "kernel-contract",
         "config"
       ],
-      "guard": "只做装配、不堆业务；取不到服务 / slot（含 skills）时静默返回，绝不 crash boot（INV-3）",
+      "guard": "只做装配、不堆业务；取不到服务 / slot（含 skills）时静默返回，绝不 crash boot（INV-3）；R-88 起能力先于 webServer 构建，工具缺 tools 服务时静默不注册",
       "constraints": [
         "INV-3",
         "D26",
@@ -1471,7 +1590,7 @@
         "装配",
         "index"
       ],
-      "updatedIn": "0.64.1"
+      "updatedIn": "0.78.0"
     },
     {
       "id": "client-composition-root",

@@ -66,6 +66,21 @@ export function taskBriefTextOf(task, options) {
     : []
   const body = asString(record.body)
   const clipped = truncateBytes(body, TASK_BRIEF_BODY_MAX_BYTES)
+  // R-88：AI 发布的跨项目待办要告诉接收方「谁发的、只改本项目」。
+  const origin = asRecord(record.origin)
+  const originProjectId = asString(origin?.sourceProjectId)
+  const originProjectPath = asString(origin?.sourceProjectPath)
+  const originSessionId = asString(origin?.sourceSessionId)
+  const originTool = asString(origin?.tool)
+  const originLines = origin === null || originProjectId === '' ? [] : [
+    '',
+    '## 来源',
+    '由项目「' + (originProjectPath === '' ? originProjectId : projectNameOf(originProjectPath))
+      + '」（id: ' + originProjectId + (originProjectPath === '' ? '' : '，路径：' + originProjectPath) + '）的会话'
+      + (originSessionId === '' ? '' : ' ' + originSessionId)
+      + ' 通过 ' + (originTool === '' ? 'agent 工具' : originTool) + ' 发布。',
+    '这是跨项目转交：本任务只改本项目；不要改来源项目，也不要假定来源会话会同步你的改动。',
+  ]
   const settings = options !== null && typeof options === 'object' ? options : {}
   const worktree = settings.worktree !== null && typeof settings.worktree === 'object' ? settings.worktree : null
   const worktreePath = asString(worktree?.path)
@@ -76,6 +91,7 @@ export function taskBriefTextOf(task, options) {
     '任务：' + (title === '' ? '（未命名任务）' : title) + '（id: ' + id + '，优先级 ' + (PRIORITY_LABELS[priority] ?? priority) + '）',
     '项目：' + (projectName === '' ? '（未知）' : projectName) + '（路径：' + path + '）',
     '标签：' + (labels.length === 0 ? '（无）' : labels.join(' / ')),
+    ...originLines,
     ...(worktreePath === '' ? [] : [
       '工作树：' + worktreePath + '（分支 ' + worktreeBranch + (baseBranch === '' ? '' : '，基线 ' + baseBranch) + '）',
       '这是本任务专用的检出；源检出不在这里。完成前请在这个分支提交，不要改源检出的文件。',

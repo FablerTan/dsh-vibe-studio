@@ -18,6 +18,8 @@ import { createProjectsCapability } from './host/capabilities/projects/index.js'
 import { installAgentMcp } from './host/capabilities/projects/controller/agent-mcp.js'
 import { createSketchesCapability } from './host/capabilities/sketches/index.js'
 import { createTasksCapability } from './host/capabilities/tasks/index.js'
+import { createTodoTools } from './host/capabilities/tasks/controller/agent-tool.js'
+import { projectContextOf } from './host/capabilities/projects/model/related.js'
 import { readManifest } from './host/capabilities/projects/model/manifest.js'
 import { createRecentStore } from './host/capabilities/projects/model/recent-store.js'
 import { loadSkillCatalog, skillsRootOf } from './host/capabilities/projects/model/skills.js'
@@ -142,75 +144,103 @@ export function apply(ctx, config) {
       warn,
     })
     /** 能力实例（teardown 时逐个 dispose：停调度器 / 退订事件）。 */
-    let capabilities = []
+    const capabilities = []
     let child = null
+    let toolsChild = null
+    // 能力不依赖 webServer：先建能力（root ctx / 可选服务），路由在 webServer 子 fiber 里只做挂载。
+    // R-88：工具也不依赖 GUI——没有 webServer 时 tasks / projects 能力与工具照常可用。
+    let projectsCapability = null
+    let tasksCapability = null
+    const subprocess = optionalService(ctx, 'subprocess')
+    // R-28 / R-79：tasks ↔ projects 的读面互相注入，用晚绑定闭包（能力之间零 import，INV-1）。
+    const readSkills = (projectRoot) => {
+      if (projectsCapability === null) throw new Error('projects capability unavailable')
+      return projectsCapability.operations.projectSkills({ path: projectRoot })
+    }
+    const readTasks = (query) => {
+      if (tasksCapability === null) throw new Error('tasks capability unavailable')
+      return tasksCapability.operations.list(query)
+    }
+    try {
+      tasksCapability = createTasksCapability({
+        storage,
+        ctx,
+        config: pluginConfig,
+        sessionControllerOf,
+        workspaceRegistryOf,
+        // R-32：工作树服务 / git 命令是可选服务；缺任意一个时工作树模式 fail-closed。
+        worktreesOf: () => optionalService(ctx, 'worktrees'),
+        subprocess,
+        readSkills,
+        warn,
+      })
+      capabilities.push(tasksCapability)
+    } catch (error) {
+      tasksCapability = null
+      warn('create tasks capability failed', error)
+    }
+    try {
+      projectsCapability = createProjectsCapability({
+        routeBase: ROUTE_BASE,
+        config: pluginConfig,
+        templatesRoot,
+        jobs,
+        subprocess,
+        recentStore,
+        sessionControllerOf,
+        workspaceRegistryOf,
+        // R-34：全局 MCP 行读面（项目设置页的「MCP」区块用）；缺 loader 时只给空清单 + 错误。
+        loaderOf: () => optionalService(ctx, 'loader'),
+        readTasks: tasksCapability === null ? undefined : readTasks,
+      })
+      capabilities.push(projectsCapability)
+    } catch (error) {
+      projectsCapability = null
+      warn('create projects capability failed', error)
+    }
+    // R-37（提案 0037 A2）：界面示意图能力（项目内 .vibe-studio/sketch/** 存储 + 只读读面 + 显式保存）。
+    // R-77（v0.64.0）：项目技能读面由组合根注入（与 readTasks 同一口径：能力之间不 import）；
+    // 缺 projects 时只降级 `/` 检索，页面照常。构造失败只 warn，其余能力照常注册（INV-3）。
+    try {
+      capabilities.push(createSketchesCapability({
+        readSkills: projectsCapability === null ? undefined : readSkills,
+      }))
+    } catch (error) {
+      warn('create sketches capability failed', error)
+    }
+    // R-88（提案 0086）：AI 发布待办工具。只在 tools 服务存在时注册；缺服务 / 重名只 warn（INV-3）。
+    if (tasksCapability !== null && typeof ctx.inject === 'function') {
+      try {
+        const todoTools = createTodoTools({
+          operations: tasksCapability.operations,
+          projectContextOf: (cwd) => projectContextOf(cwd),
+          workingDirectoryOf: () => optionalService(ctx, 'workingDirectory'),
+          warn,
+        })
+        if (todoTools.length > 0) {
+          toolsChild = ctx.inject(['tools'], (toolCtx) => {
+            try {
+              const tools = toolCtx?.tools
+              if (tools === null || tools === undefined || typeof tools.register !== 'function') return
+              for (const item of todoTools) {
+                const dispose = tools.register(item.definition, item.options)
+                if (typeof dispose === 'function') disposers.push(dispose)
+              }
+            } catch (error) {
+              warn('register todo tools failed', error)
+            }
+          })
+        }
+      } catch (error) {
+        warn('set up todo tools failed', error)
+      }
+    }
+    // 能力只声明描述符；canonical / alias 路由统一由 kernel 生成并挂载（只挂一次）。
     if (typeof ctx.inject === 'function') {
       try {
         child = ctx.inject(['webServer'], (routeCtx) => {
           // 回调里的异常会被 fiber 吞掉（表现为"路由静默为零"），这里自己兜住并记 warn。
           try {
-            // subprocess 是可选依赖：有就交给 git 步骤，没有则引擎降级。
-            const subprocess = optionalService(routeCtx, 'subprocess')
-            // 能力列表装配：每个能力只声明自己的描述符，组合根不认识其内部结构（R-E）。
-            // 单个能力构造失败只 warn，其余能力照常注册（INV-3）。
-            capabilities = []
-            // R-28：先建 tasks，再把它的只读 list 作为 readTasks 注入 projects（项目工作台待办）；
-            // 反向依赖不存在（tasks 不认识 projects），缺 tasks 时待办降级为空清单（R-35）。
-            // R-79：tasks 的技能读面反过来要 projects 已建好——用晚绑定闭包（请求时才读 projectsCapability）。
-            let projectsCapability = null
-            let tasksCapability = null
-            try {
-              tasksCapability = createTasksCapability({
-                storage,
-                ctx: routeCtx,
-                config: pluginConfig,
-                sessionControllerOf,
-                workspaceRegistryOf,
-                // R-32：工作树服务 / git 命令是可选服务；缺任意一个时工作树模式 fail-closed。
-                worktreesOf: () => optionalService(routeCtx, 'worktrees'),
-                subprocess,
-                readSkills: (projectRoot) => {
-                  if (projectsCapability === null) throw new Error('projects capability unavailable')
-                  return projectsCapability.operations.projectSkills({ path: projectRoot })
-                },
-                warn,
-              })
-            } catch (error) {
-              warn('create tasks capability failed', error)
-            }
-            try {
-              projectsCapability = createProjectsCapability({
-                routeBase: ROUTE_BASE,
-                config: pluginConfig,
-                templatesRoot,
-                jobs,
-                subprocess,
-                recentStore,
-                sessionControllerOf,
-                workspaceRegistryOf,
-                // R-34：全局 MCP 行读面（项目设置页的「MCP」区块用）；缺 loader 时只给空清单 + 错误。
-                loaderOf: () => optionalService(routeCtx, 'loader'),
-                readTasks: tasksCapability === null ? undefined : (query) => tasksCapability.operations.list(query),
-              })
-              capabilities.push(projectsCapability)
-            } catch (error) {
-              projectsCapability = null
-              warn('create projects capability failed', error)
-            }
-            if (tasksCapability !== null) capabilities.push(tasksCapability)
-            // R-37（提案 0037 A2）：界面示意图能力（项目内 .vibe-studio/sketch/** 存储 + 只读读面 + 显式保存）。
-            // R-77（v0.64.0）：项目技能读面由组合根注入（与 readTasks 同一口径：能力之间不 import）；
-            // 缺 projects 时只降级 `/` 检索，页面照常。构造失败只 warn，其余能力照常注册（INV-3）。
-            try {
-              capabilities.push(createSketchesCapability({
-                readSkills: projectsCapability === null
-                  ? undefined
-                  : (projectRoot) => projectsCapability.operations.projectSkills({ path: projectRoot }),
-              }))
-            } catch (error) {
-              warn('create sketches capability failed', error)
-            }
-            // 能力只声明描述符；canonical / alias 路由统一由 kernel 生成并挂载（只挂一次）。
             const registry = createCapabilityRegistry({ warn })
             for (const capability of capabilities) registry.register(capability.descriptor)
             disposers.push(...mountRoutes(routeCtx.webServer, { registry, routeBase: ROUTE_BASE, warn }))
@@ -241,6 +271,11 @@ export function apply(ctx, config) {
         } catch {
           /* 幂等清理 */
         }
+      }
+      try {
+        toolsChild?.dispose?.()
+      } catch {
+        /* 幂等清理 */
       }
       try {
         child?.dispose?.()

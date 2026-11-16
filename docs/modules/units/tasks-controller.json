@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "entry",
   "level": "stub",
-  "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收 / 复核会话操作时（v0.65.1 起复核会话按 reviewSessionId 幂等，并支持会话结束回写）；R-81 起，合并成功后自动跑 integrate 并把结果记进任务活动",
+  "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收 / 复核会话操作时（v0.65.1 起复核会话按 reviewSessionId 幂等，并支持会话结束回写）；R-81 起，合并成功后自动跑 integrate 并把结果记进任务活动；R-88 起错误码表含 TODO_*（工具错误）",
   "entry": "src/host/capabilities/tasks/index.js",
   "owns": [
     "src/host/capabilities/tasks/index.js",
@@ -30,6 +30,6 @@
     "复核会话",
     "幂等"
   ],
-  "updatedIn": "0.71.0",
+  "updatedIn": "0.78.0",
   "order": 17
 }

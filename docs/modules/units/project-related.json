@@ -1,0 +1,39 @@
+{
+  "id": "project-related",
+  "side": "host",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要读项目 manifest 的 related 关联项目、从会话 cwd 向上找项目根、或解析「AI 该把待办发给谁」时（项目详情读面与 vibe_todo_* 工具共用）",
+  "entry": "src/host/capabilities/projects/model/related.js",
+  "owns": [
+    "src/host/capabilities/projects/model/related.js"
+  ],
+  "exports": [
+    "normalizeRelatedEntries",
+    "resolveRelatedTargets",
+    "findProjectOf",
+    "projectContextOf"
+  ],
+  "dependsOn": [
+    "project-anchor",
+    "kernel-contract"
+  ],
+  "guard": "纯读、容错：坏条目 / 不存在 / 未纳管 / id 不一致只记 issue；不写项目目录；关联声明是路由事实而不是安全边界",
+  "constraints": [
+    "INV-3",
+    "INV-10",
+    "D13"
+  ],
+  "updatedIn": "0.78.0",
+  "keywords": [
+    "关联项目",
+    "related",
+    "跨项目",
+    "转交",
+    "项目根",
+    "cwd"
+  ],
+  "order": 7
+}

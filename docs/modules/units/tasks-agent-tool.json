@@ -1,0 +1,39 @@
+{
+  "id": "tasks-agent-tool",
+  "side": "host",
+  "capability": "tasks",
+  "kind": "controller",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要改 AI 发布待办工具（vibe_todo_publish / vibe_todo_list）的 schema、可见性 when、来源记录、派单摘要或回执时",
+  "entry": "src/host/capabilities/tasks/controller/agent-tool.js",
+  "owns": [
+    "src/host/capabilities/tasks/controller/agent-tool.js"
+  ],
+  "exports": [
+    "createTodoTools"
+  ],
+  "dependsOn": [
+    "tasks-controller",
+    "todo-publish",
+    "session-bridge",
+    "kernel-contract"
+  ],
+  "guard": "只在被管理项目会话可见（when）；只写任务库、不写项目目录；目标必须来自 related；缺 tools / workingDirectory 静默不注册；派单仍走现有调度器",
+  "constraints": [
+    "INV-3",
+    "INV-5",
+    "INV-7",
+    "D28"
+  ],
+  "updatedIn": "0.78.0",
+  "keywords": [
+    "agent 工具",
+    "发布待办",
+    "vibe_todo_publish",
+    "vibe_todo_list",
+    "跨项目",
+    "when"
+  ],
+  "order": 19
+}

@@ -25,6 +25,7 @@ import {
   writeProjectMcp,
 } from '../model/mcp.js'
 import { readProjectModules } from '../model/modules.js'
+import { resolveRelatedTargets } from '../model/related.js'
 import { DEFAULT_TEMPLATE, buildPlan } from '../model/plan.js'
 import { assertSafeRelPath, listTemplates, loadTemplateMeta } from '../model/template.js'
 import { detectInstalledSkills, loadSkillCatalog, skillEntriesOf, skillsRootOf } from '../model/skills.js'
@@ -277,13 +278,19 @@ export function createOperations(options) {
     const skillsState = await skillsStateOf(target, found)
     // R-34：项目 MCP 分配（全局 MCP 行脱敏清单 + 本项目白名单）；只读、坏文件只给 error（不限制）。
     const mcp = await readProjectMcpView(target, loaderOf())
+    // R-88：关联项目声明（只读；坏条目只进 relatedError，不影响详情其余字段）。
+    // raw 只用于解析 related，不随读面返回（响应不带整份 manifest 原文）。
+    const { raw: rawManifest, ...publicFound } = found
+    const relatedRead = await resolveRelatedTargets(target, rawManifest?.related)
     return {
-      ...found,
+      ...publicFound,
       plan,
       ...(warning === '' ? {} : { warning }),
       status: statusRead.status,
       statusError: statusRead.statusError,
       ...workbench,
+      related: relatedRead.related,
+      relatedError: relatedRead.relatedError,
       modules: modulesRead.modules,
       modulesError: modulesRead.modulesError,
       skillsState,

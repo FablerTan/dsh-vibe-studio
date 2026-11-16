@@ -225,6 +225,23 @@
         "skill-entries",
         "tasks-board-state"
       ]
+    },
+    {
+      "query": "我想让 AI 把子任务发布到关联项目，交给那边的会话来执行",
+      "expect": [
+        "tasks-agent-tool",
+        "todo-publish",
+        "project-related",
+        "tasks-controller",
+        "dispatch-scheduler"
+      ]
+    },
+    {
+      "query": "项目 A 怎么声明它关联了项目 B，AI 该把待办发给谁",
+      "expect": [
+        "project-related",
+        "project-anchor"
+      ]
     }
   ]
 }

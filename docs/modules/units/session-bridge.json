@@ -5,12 +5,13 @@
   "kind": "kernel",
   "role": "service",
   "level": "full",
-  "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话（含工作台要的会话名 / 状态 / 时间线进度）或订阅会话事件时（交接 / 派单都走它）",
+  "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话（含工作台要的会话名 / 状态 / 时间线进度）、取会话当前 cwd（发布工具 / MCP 过滤共用）或订阅会话事件时（交接 / 派单都走它）",
   "entry": "src/host/kernel/session.js",
   "owns": [
     "src/host/kernel/session.js"
   ],
   "exports": [
+    "agentCwdOf",
     "createSessionBridge",
     "subscribeSessionEvents"
   ],
@@ -25,7 +26,7 @@
     "D23",
     "D28"
   ],
-  "updatedIn": "0.67.0",
+  "updatedIn": "0.78.0",
   "keywords": [
     "会话",
     "session",

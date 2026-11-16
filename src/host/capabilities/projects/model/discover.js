@@ -152,6 +152,8 @@ export async function inspectProject(options) {
     path: target,
     managed: found !== null,
     manifest: found === null ? null : found.manifest,
+    // R-88：未知字段（如 related）原样带出，读面据此解析关联项目，不重复读盘。
+    raw: found === null ? null : found.raw,
     manifestError,
     dirName: target.split(sep).filter(Boolean).pop() ?? '',
   }

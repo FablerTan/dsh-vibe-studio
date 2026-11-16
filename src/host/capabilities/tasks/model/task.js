@@ -56,6 +56,8 @@ export function withTaskFacts(task) {
     reviewSessionId: typeof task.reviewSessionId === 'string' && task.reviewSessionId.trim() !== ''
       ? task.reviewSessionId.trim()
       : null,
+    // R-88：AI 发布待办的来源（旧任务没有，回落 null；坏值按 null 读，不拖垮列表）。
+    origin: sanitizeOrigin(task.origin),
   }
 }
 
@@ -74,6 +76,10 @@ export const TASK_LIMITS = {
   externalUrlMax: 2048,
   activityTextMax: 200,
   sessionIdsMax: 20,
+  originProjectIdMax: 80,
+  originProjectPathMax: 4096,
+  originSessionIdMax: 128,
+  originToolMax: 64,
 }
 
 /** 优先级排序权重：数值越大越靠前。 */
@@ -213,6 +219,40 @@ export function normalizeClientToken(value) {
   return normalizeOptionalText(value, 'clientToken', TASK_LIMITS.clientTokenMax)
 }
 
+/**
+ * R-88：任务来源（谁发布的）。只有 agent 工具会写；旧任务 / 手工任务为 null。
+ * 严格校验用于写入；读面用 `sanitizeOrigin` 容错。
+ * @param {unknown} value
+ * @returns {null | { kind: 'agent' | 'user', sourceProjectId: string, sourceProjectPath: string, sourceSessionId: string | null, tool: string | null }}
+ */
+export function normalizeOrigin(value) {
+  if (value === undefined || value === null) return null
+  if (typeof value !== 'object' || Array.isArray(value)) throw invalid('origin 必须是对象。')
+  const kind = value.kind === 'agent' || value.kind === 'user' ? value.kind : ''
+  if (kind === '') throw invalid('origin.kind 只能是 agent 或 user。')
+  const sourceProjectId = normalizeOptionalText(value.sourceProjectId, 'origin.sourceProjectId', TASK_LIMITS.originProjectIdMax)
+  const sourceProjectPath = normalizeOptionalText(value.sourceProjectPath, 'origin.sourceProjectPath', TASK_LIMITS.originProjectPathMax)
+  if (sourceProjectId === null || sourceProjectPath === null) {
+    throw invalid('origin 缺少来源项目 id / 路径。')
+  }
+  return {
+    kind,
+    sourceProjectId,
+    sourceProjectPath,
+    sourceSessionId: normalizeOptionalText(value.sourceSessionId, 'origin.sourceSessionId', TASK_LIMITS.originSessionIdMax),
+    tool: normalizeOptionalText(value.tool, 'origin.tool', TASK_LIMITS.originToolMax),
+  }
+}
+
+/** 读面容错版 origin：坏值一律 null（不因旧数据 / 外部写入拖垮列表）。 */
+export function sanitizeOrigin(value) {
+  try {
+    return normalizeOrigin(value)
+  } catch {
+    return null
+  }
+}
+
 /** 活动审计里 from / to 的字符串摘要（数组 / 对象走 JSON，过长截断）。 */
 export function summarizeActivityValue(value) {
   if (value === undefined || value === null) return ''
@@ -251,6 +291,7 @@ export function createTaskRecord(input, options = {}) {
     source,
     externalId,
     externalUrl: normalizeOptionalText(record.externalUrl, 'externalUrl', TASK_LIMITS.externalUrlMax),
+    origin: normalizeOrigin(record.origin),
     sessionIds: normalizeIdList(record.sessionIds, 'sessionIds'),
     assetIds: normalizeIdList(record.assetIds, 'assetIds'),
     clientToken: normalizeClientToken(record.clientToken),

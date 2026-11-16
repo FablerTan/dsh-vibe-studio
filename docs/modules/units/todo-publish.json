@@ -1,0 +1,43 @@
+{
+  "id": "todo-publish",
+  "side": "host",
+  "capability": "tasks",
+  "kind": "model",
+  "role": "pure",
+  "level": "full",
+  "whenToUse": "要归一化 AI 发布待办的入参、选关联目标、拼幂等键或过滤「本项目发布过哪些待办」时（vibe_todo_* 工具与探针共用）",
+  "entry": "src/host/capabilities/tasks/model/todo-publish.js",
+  "owns": [
+    "src/host/capabilities/tasks/model/todo-publish.js"
+  ],
+  "exports": [
+    "normalizePublishArgs",
+    "normalizeListArgs",
+    "selectTarget",
+    "externalIdOf",
+    "publishCreateInputOf",
+    "publishedTasksOf",
+    "renderPublishText",
+    "renderListText"
+  ],
+  "dependsOn": [
+    "task-store",
+    "kernel-contract"
+  ],
+  "guard": "纯函数：不读盘 / 不碰 ctx；目标必须健康且在 related 里；正文 16 KiB、dedupeKey 80；字段校验复用 task.js，不写第二套",
+  "constraints": [
+    "INV-1",
+    "INV-7",
+    "D27"
+  ],
+  "updatedIn": "0.78.0",
+  "keywords": [
+    "发布待办",
+    "todo",
+    "publish",
+    "幂等",
+    "dedupeKey",
+    "关联项目"
+  ],
+  "order": 18
+}

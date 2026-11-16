@@ -38,9 +38,11 @@ import {
   writeProjectMcp,
 } from '../src/host/capabilities/projects/model/mcp.js'
 import { BACKLOG_TODO_LIMIT, buildProjectTodos } from '../src/host/capabilities/projects/model/todos.js'
+import { normalizeRelatedEntries, resolveRelatedTargets } from '../src/host/capabilities/projects/model/related.js'
 import { templatesRootOf } from '../src/host/capabilities/projects/model/template.js'
 import { createJobRunner } from '../src/host/kernel/jobs.js'
 import { TASK_ERROR_STATUS, createTasksCapability } from '../src/host/capabilities/tasks/index.js'
+import { taskBriefTextOf } from '../src/host/capabilities/tasks/model/task-brief.js'
 import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
 import { GENERIC_STATUS_BY_CODE, statusOfCode } from '../src/host/kernel/http.js'
 import { createStoragePaths } from '../src/host/kernel/store.js'
@@ -66,7 +68,7 @@ function fakeWebServer() {
   }
 }
 
-/** 假 ctx：effect 立即执行并返回 dispose；inject 只认 webServer；on/emit 模拟宿主事件总线（R-26）。 */
+/** 假 ctx：effect 立即执行并返回 dispose；inject 按需给 webServer / skills / tools；on/emit 模拟宿主事件总线（R-26 / R-88）。 */
 function fakeCtx(services) {
   const listeners = new Map()
   const on = (event, handler) => {
@@ -91,10 +93,12 @@ function fakeCtx(services) {
       // 任一缺失只让那条不注册，不影响另一条。
       const wantWeb = names.includes('webServer') && services.webServer !== undefined
       const wantSkills = names.includes('skills') && services.skills !== undefined
-      if (!wantWeb && !wantSkills) return { dispose() {} }
+      const wantTools = names.includes('tools') && services.tools !== undefined
+      if (!wantWeb && !wantSkills && !wantTools) return { dispose() {} }
       callback({
         ...(wantWeb ? { webServer: services.webServer } : {}),
         ...(wantSkills ? { skills: services.skills } : {}),
+        ...(wantTools ? { tools: services.tools } : {}),
         on,
         ...(services.subprocess === undefined ? {} : { subprocess: services.subprocess }),
         ...(services.loader === undefined ? {} : { loader: services.loader }),
@@ -109,7 +113,42 @@ function fakeCtx(services) {
   if (services.worktrees !== undefined) ctx.worktrees = services.worktrees
   // Workspace 注册表（v0.64.1）：有它时派单 / 交接的会话要带 workspaceId，缺它时退回 cwd。
   if (services.workspaceRegistry !== undefined) ctx.workspaceRegistry = services.workspaceRegistry
+  // 能力构造已移到 webServer 之外（R-88）：可选服务要能经 optionalService(ctx, name) 取到。
+  if (services.subprocess !== undefined) ctx.subprocess = services.subprocess
+  if (services.loader !== undefined) ctx.loader = services.loader
+  if (services.skills !== undefined) ctx.skills = services.skills
+  if (services.tools !== undefined) ctx.tools = services.tools
+  if (services.workingDirectory !== undefined) ctx.workingDirectory = services.workingDirectory
   return ctx
+}
+
+/** 假 tools 服务：记录注册，返回可摘除的 disposer。 */
+function fakeTools() {
+  const registrations = []
+  return {
+    registrations,
+    register(definition, options) {
+      const entry = { definition, options }
+      registrations.push(entry)
+      return () => {
+        const at = registrations.indexOf(entry)
+        if (at >= 0) registrations.splice(at, 1)
+      }
+    },
+  }
+}
+
+/** 假 workingDirectory：ensure 返回固定目录（或按 agent.__cwd 覆盖，便于测多个会话）。 */
+function fakeWorkingDirectory(cwd = '') {
+  return {
+    ensure(agent) {
+      return Promise.resolve(typeof agent?.__cwd === 'string' ? agent.__cwd : cwd)
+    },
+    get(session) {
+      const fromHeader = typeof session?.header?.cwd === 'string' ? session.header.cwd : ''
+      return fromHeader === '' ? cwd : fromHeader
+    },
+  }
 }
 
 /** 假 subprocess：记录 spawn spec，git 命令一律成功（不真起进程）。 */
@@ -149,11 +188,11 @@ function fakeSkillRegistry() {
 }
 
 /** 起一个装配好的 host（返回路由表与 ctx）。config 用来模拟 volatile 配置引用。 */
-function boot({ projectParent, subprocess, config, sessionController, loader, skills, worktrees, workspaceRegistry } = {}) {
-  const webServer = fakeWebServer()
-  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader, skills, worktrees, workspaceRegistry })
+function boot({ projectParent, subprocess, config, sessionController, loader, skills, tools, workingDirectory, worktrees, workspaceRegistry, withWebServer = true } = {}) {
+  const webServer = withWebServer === true ? fakeWebServer() : undefined
+  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader, skills, tools, workingDirectory, worktrees, workspaceRegistry })
   apply(ctx, config === undefined ? (projectParent === undefined ? {} : { projectParent }) : config)
-  return { ctx, routes: webServer.routes }
+  return { ctx, routes: webServer === undefined ? [] : webServer.routes }
 }
 
 /** 等一小段（派单 kick 有 500ms 防抖，事件回写是异步的）。 */
@@ -4187,6 +4226,203 @@ console.log('20. 错误码状态表（A3 先行安全网，R-54 / 提案 0050）
     assert.equal(statusOfCode(code), status, code + ' 由能力注册后应可解析')
   }
   ok('kernel 通用表零能力词表；projects / tasks / sketches 自述的错误码在装配后可解析（A1）')
+}
+
+console.log('21. AI 发布待办：related + vibe_todo_publish / vibe_todo_list（R-88 / 提案 0086）')
+{
+  const projectA = join(parent, 'rel-a')
+  const projectB = join(parent, 'rel-b')
+  const projectC = join(parent, 'rel-c')
+  const projectD = join(parent, 'rel-d')
+  const projectE = join(parent, 'rel-e')
+  const unmanaged = join(parent, 'rel-unmanaged')
+  await mkdir(join(projectA, 'src', 'deep'), { recursive: true })
+  await mkdir(projectB, { recursive: true })
+  await mkdir(projectC, { recursive: true })
+  await mkdir(projectD, { recursive: true })
+  await mkdir(projectE, { recursive: true })
+  await mkdir(unmanaged, { recursive: true })
+  const manifestText = (id, displayName, related) => JSON.stringify({
+    schema: 1,
+    id,
+    displayName,
+    template: 'dsh-plugin',
+    skills: [],
+    git: { enabled: false, hooks: [] },
+    createdAt: '2026-11-16T00:00:00.000Z',
+    ...(related === undefined ? {} : { related }),
+  }, null, 2)
+  await writeFile(join(projectA, MANIFEST_FILENAME), manifestText('rel-a', '关联 A', [
+    { path: '../rel-b', id: 'rel-b', label: '关联 B' },
+    { path: '../rel-d', id: 'rel-d' },
+    { path: '../rel-c', id: 'wrong-id' },
+    { path: '../rel-unmanaged' },
+    { path: '../rel-a' },
+    { path: '../rel-b' },
+    { path: '' },
+  ]), 'utf8')
+  await writeFile(join(projectB, MANIFEST_FILENAME), manifestText('rel-b', '关联 B'), 'utf8')
+  await writeFile(join(projectC, MANIFEST_FILENAME), manifestText('rel-c', '关联 C'), 'utf8')
+  await writeFile(join(projectD, MANIFEST_FILENAME), manifestText('rel-d', '关联 D'), 'utf8')
+  await writeFile(join(projectE, MANIFEST_FILENAME), manifestText('rel-e', '关联 E', [{ path: '../rel-unmanaged' }]), 'utf8')
+
+  // 1) 关联模型：形状容错（空 path / 非对象跳过；重复 / 自己 / 未纳管 / id 不一致只记 issue）。
+  const normalized = normalizeRelatedEntries([{ path: '' }, 'bad', { path: '../rel-b' }, { path: '../rel-b', id: 'rel-b' }])
+  assert.equal(normalized.entries.length, 2)
+  assert.ok(normalized.issues.length >= 2)
+  const resolved = await resolveRelatedTargets(projectA, [
+    { path: '../rel-b', id: 'rel-b', label: 'B' },
+    { path: '../rel-c', id: 'wrong-id' },
+    { path: '../rel-unmanaged' },
+    { path: '../rel-a' },
+    { path: '../rel-b' },
+  ])
+  assert.equal(resolved.related.length, 3)
+  assert.equal(resolved.related[0].ok, true)
+  assert.equal(resolved.related[0].label, 'B')
+  assert.equal(resolved.related[1].ok, false)
+  assert.match(resolved.related[1].error, /id/)
+  assert.equal(resolved.related[2].ok, false)
+  assert.match(resolved.related[2].error, /vibe-studio\.json/)
+  assert.notEqual(resolved.relatedError, '')
+  ok('related 解析：空 / 非对象跳过；自己 / 重复跳过；id 不一致 / 未纳管只记 issue')
+
+  // 2) 项目详情读面增量：related 带健康状态；坏条目不让 item 失败。
+  const itemRoute = routeAt(boot({ projectParent: parent }).routes, '/dsh-vibe-studio/projects/item')
+  const itemResponse = await call(itemRoute, { url: '/dsh-vibe-studio/projects/item?path=' + encodeURIComponent(projectA) })
+  assert.equal(itemResponse.status, 200)
+  const relatedOfA = itemResponse.body.value.related
+  assert.equal(relatedOfA.length, 4)
+  assert.equal(relatedOfA.find((entry) => entry.id === 'rel-b').ok, true)
+  assert.equal(relatedOfA.find((entry) => entry.id === 'rel-d').ok, true)
+  assert.equal(relatedOfA.find((entry) => entry.id === 'rel-c').ok, false)
+  assert.notEqual(itemResponse.body.value.relatedError, '')
+  assert.equal('raw' in itemResponse.body.value, false)
+  ok('项目详情：related / relatedError 增量返回；坏条目不让详情失败；不泄漏 manifest 原文（D16 / D30）')
+
+  // 3) 工具注册 + when 门控：只对被管理项目可见；子目录向上找锚点。
+  const tools = fakeTools()
+  const board = boot({
+    projectParent: parent,
+    tools,
+    workingDirectory: fakeWorkingDirectory(projectA),
+  })
+  assert.equal(tools.registrations.length, 2)
+  const publishTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_todo_publish')
+  const listTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_todo_list')
+  assert.ok(publishTool !== undefined && listTool !== undefined)
+  const agentAt = (cwd) => ({ __cwd: cwd, session: { id: 'sess-a', header: { cwd } } })
+  assert.equal(await publishTool.options.when({ agent: agentAt(join(projectA, 'src', 'deep')) }), true)
+  assert.equal(await publishTool.options.when({ agent: agentAt(unmanaged) }), false)
+  assert.equal(await listTool.options.when({ agent: agentAt(unmanaged) }), false)
+  ok('工具注册两份（publish / list）；when 只对被管理项目（含子目录）返回 true')
+
+  // 4) 项目目录零写入快照（工具只写任务库）。
+  const snapshotOf = async (dir) => (await readdir(dir, { withFileTypes: true }))
+    .map((entry) => entry.name + (entry.isDirectory() ? '/' : ''))
+    .sort()
+  const beforeA = await snapshotOf(projectA)
+  const beforeB = await snapshotOf(projectB)
+  const beforeD = await snapshotOf(projectD)
+
+  // 5) 发布：目标健康 → 任务落目标项目 + 就绪 + 来源字段；同 dedupeKey 幂等。
+  const signal = AbortSignal.timeout(10000)
+  const publishArgs = {
+    target: 'rel-b',
+    title: '宿主侧加配对接口',
+    body: '在 DSH 宿主仓加配对接口；验收：插件侧能完成配对握手。',
+    priority: 'high',
+    labels: ['remote', 'api'],
+    dedupeKey: 'remote/api',
+  }
+  const firstPublish = await publishTool.definition.execute(publishArgs, { agent: agentAt(projectA), signal })
+  assert.match(firstPublish.taskId, /^t_[0-9a-f-]{36}$/)
+  assert.equal(firstPublish.created, true)
+  assert.equal(firstPublish.target.id, 'rel-b')
+  assert.equal(firstPublish.target.label, '关联 B')
+  assert.equal(firstPublish.statusGroup, 'ready')
+  assert.equal(firstPublish.queued, true)
+  assert.equal(firstPublish.dispatch.paused, false)
+  const secondPublish = await publishTool.definition.execute(publishArgs, { agent: agentAt(projectA), signal })
+  assert.equal(secondPublish.taskId, firstPublish.taskId)
+  assert.equal(secondPublish.created, false)
+
+  const taskList = await call(routeAt(board.routes, '/dsh-vibe-studio/tasks'), { url: '/dsh-vibe-studio/tasks' })
+  const publishedTask = taskList.body.value.tasks.find((task) => task.id === firstPublish.taskId)
+  assert.ok(publishedTask !== undefined)
+  assert.equal(publishedTask.projectPath, projectB)
+  assert.equal(publishedTask.statusGroup, 'ready')
+  assert.equal(publishedTask.source, 'agent')
+  assert.equal(publishedTask.externalId, 'todo:rel-a:rel-b:remote/api')
+  assert.equal(publishedTask.origin.kind, 'agent')
+  assert.equal(publishedTask.origin.sourceProjectId, 'rel-a')
+  assert.equal(publishedTask.origin.sourceProjectPath, projectA)
+  assert.equal(publishedTask.origin.sourceSessionId, 'sess-a')
+  assert.equal(publishedTask.origin.tool, 'vibe_todo_publish')
+  ok('发布待办：写目标项目任务、ready、source=agent、origin 完整；同 dedupeKey 只建一张')
+
+  // 6) 简报带来源段（接收方知道是跨项目转交）。
+  const brief = taskBriefTextOf(publishedTask, {})
+  assert.match(brief, /## 来源/)
+  assert.match(brief, /rel-a/)
+  assert.match(brief, /sess-a/)
+  assert.match(brief, /vibe_todo_publish/)
+  assert.match(brief, /只改本项目/)
+  ok('派单简报：origin 存在时带「## 来源」与「只改本项目」约束')
+
+  // 7) 目标校验：未知 / 不可用 / 多目标未指定 / 无关联 / 不在项目里。
+  const codeOf = async (run) => {
+    try {
+      await run()
+      return ''
+    } catch (error) {
+      return typeof error?.code === 'string' ? error.code : 'NO_CODE'
+    }
+  }
+  assert.equal(await codeOf(() => publishTool.definition.execute({ ...publishArgs, target: 'nope' }, { agent: agentAt(projectA), signal })), 'TODO_TARGET_UNKNOWN')
+  assert.equal(await codeOf(() => publishTool.definition.execute({ ...publishArgs, target: 'rel-c' }, { agent: agentAt(projectA), signal })), 'TODO_TARGET_UNHEALTHY')
+  assert.equal(await codeOf(() => publishTool.definition.execute({ title: 'x', body: 'y' }, { agent: agentAt(projectA), signal })), 'TODO_TARGET_REQUIRED')
+  assert.equal(await codeOf(() => publishTool.definition.execute({ title: 'x', body: 'y' }, { agent: agentAt(projectB), signal })), 'TODO_NO_RELATED')
+  assert.equal(await codeOf(() => publishTool.definition.execute({ title: 'x', body: 'y' }, { agent: agentAt(projectE), signal })), 'TODO_NO_HEALTHY_RELATED')
+  assert.equal(await codeOf(() => publishTool.definition.execute({ title: 'x', body: '   ' }, { agent: agentAt(projectA), signal })), 'INVALID_INPUT')
+  assert.equal(await codeOf(() => publishTool.definition.execute({ title: 'x', body: 'y' }, { agent: agentAt(unmanaged), signal })), 'TODO_NOT_IN_PROJECT')
+  ok('目标校验：未知 / 不可用 / 多目标未指定 / 无关联 / 全不可用 / 空正文 / 非项目各自稳定错误码')
+
+  // 8) 列表：只回本项目发布的；target / status / limit 过滤；带派单摘要。
+  await publishTool.definition.execute({ target: 'rel-d', title: '插件侧补配对调用', body: '调用宿主接口并处理错误。', dedupeKey: 'remote/call' }, { agent: agentAt(projectA), signal })
+  const allPublished = await listTool.definition.execute({}, { agent: agentAt(projectA), signal })
+  assert.equal(allPublished.tasks.length, 2)
+  assert.ok(allPublished.tasks.every((task) => task.targetProjectId === 'rel-b' || task.targetProjectId === 'rel-d'))
+  assert.equal(allPublished.dispatch.enabled, true)
+  const onlyB = await listTool.definition.execute({ target: 'rel-b' }, { agent: agentAt(projectA), signal })
+  assert.equal(onlyB.tasks.length, 1)
+  assert.equal(onlyB.tasks[0].targetProjectId, 'rel-b')
+  const limited = await listTool.definition.execute({ limit: 1 }, { agent: agentAt(projectA), signal })
+  assert.equal(limited.tasks.length, 1)
+  const fromB = await listTool.definition.execute({}, { agent: agentAt(projectB), signal })
+  assert.equal(fromB.tasks.length, 0)
+  ok('查询待办：只回本项目 agent 来源；target / limit 过滤；他项目查不到')
+
+  // 9) 项目目录零写入（工具只写任务库）。
+  assert.deepEqual(await snapshotOf(projectA), beforeA)
+  assert.deepEqual(await snapshotOf(projectB), beforeB)
+  assert.deepEqual(await snapshotOf(projectD), beforeD)
+  ok('项目目录零写入：发布 / 查询前后目录快照一致（INV-5）')
+
+  // 10) 工具不依赖 webServer：没有 webServer 仍注册；没有 tools 服务不抛。
+  const noWebTools = fakeTools()
+  const noWeb = boot({ projectParent: parent, tools: noWebTools, workingDirectory: fakeWorkingDirectory(projectA), withWebServer: false })
+  assert.equal(noWeb.routes.length, 0)
+  assert.equal(noWebTools.registrations.length, 2)
+  assert.doesNotThrow(() => boot({ projectParent: parent, workingDirectory: fakeWorkingDirectory(projectA), withWebServer: false }))
+  ok('组合根拆分：无 webServer 时工具仍注册；无 tools 服务时 apply 不抛（INV-3）')
+
+  // 11) 工具定义参数 / 输出契约基本形状（避免 schema 与 execute 漂移）。
+  assert.deepEqual(publishTool.definition.parameters.required, ['title', 'body'])
+  assert.deepEqual(listTool.definition.parameters.required, [])
+  assert.equal(typeof publishTool.definition.output.render, 'function')
+  assert.equal(typeof listTool.definition.output.render, 'function')
+  ok('工具定义：parameters 必填项 / output.render 齐备')
 }
 
 console.log('')

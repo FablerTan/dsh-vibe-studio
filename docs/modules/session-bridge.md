@@ -5,8 +5,8 @@
 
 ## 什么时候用它
 
-需要在 host 侧**建 DSH 会话、投递 prompt、列会话、订阅会话事件**时。目前两类调用方：
-执行结束的**交接**（D23，projects 能力）与就绪任务的**派单 + 冲突复核会话**（D28，tasks 能力）。
+需要在 host 侧**建 DSH 会话、投递 prompt、列会话、取会话当前 cwd、订阅会话事件**时。调用方：
+执行结束的**交接**（D23，projects 能力）、就绪任务的**派单 + 冲突复核会话**（D28，tasks 能力），以及按项目 cwd 收窄 MCP / AI 发布待办的工具（R-88）。
 
 ## 导出
 
@@ -15,6 +15,7 @@
 | `createSessionBridge({ sessionControllerOf, workspaceRegistryOf, timeoutMs })` | 懒取会话服务；返回 `available` / `resolveAgent` / `createAndPrompt` / `listSessions` |
 | `createAndPrompt({ cwd, text, requestId?, prepare? })` | 在 `cwd` 建会话（并归入对应项目目录分组）后投递一段文本；失败收敛成 `delivered=false` + 稳定 code |
 | `listSessions(signal, { enrich })` | 只读列会话摘要；`enrich: true` 时 running 行额外带 `title` / `pendingInput` / `timeline`（工作台用，见下节）；默认只给对账要的四个字段 |
+| `agentCwdOf(agent, workingDirectoryOf, signal?)` | 取 agent 的当前工作目录（`workingDirectory.ensure` 优先，退回 `session.header.cwd`）；MCP 过滤与发布待办共用 |
 | `subscribeSessionEvents({ ctx, onStatus, onTurnEnd, onDisposed })` | 订阅宿主会话事件（`turn/end` 回流用）；返回幂等 dispose |
 
 ## 工作台会话行读面（v0.67.0 / R-80）
