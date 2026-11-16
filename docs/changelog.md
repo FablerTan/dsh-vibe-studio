@@ -7,6 +7,10 @@
 > 根 README 的「版本历史」只留最近十条，更早的都在这份文件里——**历史数字只允许出现在这两处**
 > （断言条数 / 台账条数属于当时的快照，别的地方一律复述即红）。
 
+- **v0.67.0**（2026-11-16）：**工作台「正在运行」行：会话名 + 官方状态点 + 时间线进度条（`R-80` / [提案 0076](changes/0076-workbench-session-row.md)，路径 A）**——用户「将原本显示项目目录名称的内容，改成显示会话名称」「在会话名称和项目名称之间加上一个 dsh 官方插件时间线功能一样的进度条（如果会话没有就不显示）」「当前会话最左边始终显示运行中，改成会根据会话状态显示不同颜色的原点，具体参考 dsh 官方的会话前方显示的状态点」。
+  ①数据面（host）：会话桥 `listSessions()` 读列表摘要的 `projections.values.title`（session-title 投影）；对 running 会话并行补读 `sessionController.state()`（`pendingInput`）与 `projections()`（`timeline` 投影；该投影声明 `summary:false`，列表摘要拿不到）。任一项缺方法 / 读失败只该会话降级为空值，不影响清单本身（INV-3）。新增纯函数 `model/session-progress.js`，对齐官方 timeline `measureAll` 口径（叶子 `done[0]/done[1]`、分组 `timeShare` 加权、状态优先级 done > active > blocked > paused > pending），只认 activeTreeId 命中的树，无树 / 无叶子返回 null。
+  ②界面（client）：行首「运行中」徽标退役，改成官方语义状态点（ongoing 旋转环 / warning 琥珀点；done / error / idle 视觉与映射先预留，列表仍只收 running）；标题优先会话名（无标题退回目录名 / sessionId）；会话名与项目名之间画 6px 分段进度条（done / active / pending / blocked），没有时间线不渲染任何占位。主题块删 `.vibe-wb-badge*` / `.vibe-wb-dot`，新增 `.vibe-wb-state*` / `.vibe-wb-progress*`（`--dsw-*` + fallback，含 reduced-motion）。
+  ③探针 / 文档：host 工作台小节补标题 / warning / 0.625 加权进度 / 无时间线为 null / 缺 `state`·`projections` 降级；client 主页小节补会话名替换目录名 / 状态点 / 进度条显隐与 aria 值。提案 0076、决策 D67、roadmap `R-80`、会话桥详解、功能台账、设计稿 `vibe-studio-workbench.html` 同步。**需要重启该 profile 的 GUI**（client 与产物变了）。
 - **v0.66.0**（2026-11-16）：**检索交互抽成 kernel 模块，任务详情正文接入 `/` 技能检索（`R-79` / [提案 0075](changes/0075-mention-reuse-task-body.md)，路径 A；D66）**——用户「把 UI/UX 的 / 和 @ 检索和显示下拉菜单抽象成功能模块，然后为任务详情的正文部分添加这个功能……@ 检索 UI 示意图暂时不加」。
   ①kernel：`mention.js`（触发 / 候选 / 记号 / 写回 / 键盘 / 光标）、`mention-anchor.js`（画布浮层坐标）、`mention-field.js`（`useMentionField` 状态机）、`mention-view.js`（`UiMentionMenu`）从 sketches 上移；`kinds` 决定输入框开哪几个触发符，菜单文案可由能力整体覆盖；菜单基础样式进 kernel 基础块。
   ②sketches：VM 改调 `useMentionField`，画布只保留 `uiMentionAnchorOf` / `UiMentionLayer`；标注输入行为与文案不变。

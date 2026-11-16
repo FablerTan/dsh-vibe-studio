@@ -3763,17 +3763,59 @@ console.log('19.5 工作台主页读面（R-70 / 提案 0066）')
     body: { id: ready.body.value.task.id, revision: ready.body.value.task.revision, statusGroup: 'ready' },
   })
 
+  // R-79：标题来自列表摘要的 title 投影（summary 可见）；等待确认与时间线要逐会话读
+  // state().pendingInput / projections().values.timeline（timeline 投影声明 summary:false）。
+  const timelineView = {
+    trees: [
+      {
+        id: 'tree-1',
+        title: '工作台重画',
+        tasks: [
+          { id: 't1', parent: null, title: '设计', status: 'done', done: [1, 1], timeShare: 2 },
+          { id: 't2', parent: null, title: '实现', status: 'active', done: [1, 2], timeShare: 1 },
+          { id: 'g1', parent: null, title: '收尾', status: 'pending', done: [0, 1], timeShare: 1 },
+          { id: 't4', parent: 'g1', title: '文档', status: 'pending', done: [0, 1], timeShare: 1 },
+        ],
+      },
+    ],
+    annotations: [],
+    activeTreeId: 'tree-1',
+    reports: [],
+    error: null,
+  }
   const sessionController = {
     async create() { return { sessionId: 'unused' } },
     async prompt() { return { accepted: true } },
     async list() {
       return {
         items: [
-          { sessionId: 's-root', running: true, cwd: target, updatedAt: 2000 },
+          {
+            sessionId: 's-root',
+            running: true,
+            cwd: target,
+            updatedAt: 2000,
+            projections: { kind: 'sequenced', asOfSeq: 1, values: { title: '整理素材索引' } },
+          },
           { sessionId: 's-idle', running: false, cwd: target, updatedAt: 3000 },
           { sessionId: 's-sub', running: true, cwd: join(target, 'src'), updatedAt: 1000 },
           { sessionId: 's-other', running: true, cwd: '/tmp/elsewhere', updatedAt: 4000 },
         ],
+      }
+    },
+    async state(request) {
+      return {
+        cursor: 1,
+        active: true,
+        running: true,
+        queue: [],
+        pendingInput: request.sessionId === 's-root' ? ['approval'] : [],
+      }
+    },
+    async projections(request) {
+      return {
+        kind: 'sequenced',
+        asOfSeq: 1,
+        values: request.sessionId === 's-root' ? { timeline: timelineView } : {},
       }
     },
   }
@@ -3793,7 +3835,49 @@ console.log('19.5 工作台主页读面（R-70 / 提案 0066）')
   )
   assert.equal(value.sessions[0].projectPath, target)
   assert.equal(value.sessions[0].projectName, '工作台演示')
-  ok('待办跨项目聚合（绑定项目带名 / 未绑定为空）+ 运行中会话按 cwd 归属与最近活动过滤排序')
+  // R-79：会话名的来源是宿主 title 投影，不是目录名。
+  assert.equal(value.sessions[0].title, '整理素材索引')
+  assert.equal(value.sessions[1].title, '', '没有 title 投影时给空串，视图退回目录名')
+  assert.equal(value.sessions[0].status, 'warning', 'pendingInput 非空 → 等待确认（warning）')
+  assert.deepEqual(value.sessions[0].pendingInput, ['approval'])
+  assert.equal(value.sessions[1].status, 'ongoing', '没有等待输入 → 运行中')
+  const progress = value.sessions[0].progress
+  assert.ok(progress !== null, '有 active 时间线时给进度')
+  assert.equal(progress.total, 3)
+  assert.equal(progress.done, 1)
+  // 顶层加权：done 2/4 + active 0.5 的 1/4 + 收尾组（0）的 1/4 = 0.625。
+  assert.ok(Math.abs(progress.value - 0.625) < 1e-9, '进度按 timeShare 加权：' + String(progress.value))
+  assert.ok(Math.abs(progress.parts.done - 0.625) < 1e-9)
+  assert.ok(Math.abs(progress.parts.active - 0.125) < 1e-9)
+  assert.ok(Math.abs(progress.parts.pending - 0.25) < 1e-9)
+  assert.equal(progress.title, '工作台重画')
+  assert.equal(value.sessions[1].progress, null, '没有时间线 → progress 为 null（不显示进度条）')
+  ok('工作台会话行读面：会话名 / warning / 时间线分段进度（无时间线为 null）')
+
+  // 旧宿主 / 精简部署：没有 state / projections 方法时只丢补充事实，标题与过滤照常。
+  const plainController = {
+    async create() { return { sessionId: 'unused' } },
+    async prompt() { return { accepted: true } },
+    async list() {
+      return {
+        items: [{
+          sessionId: 's-plain',
+          running: true,
+          cwd: target,
+          updatedAt: 1500,
+          projections: { kind: 'sequenced', asOfSeq: 1, values: { title: '只有标题' } },
+        }],
+      }
+    },
+  }
+  const plain = boot({ projectParent: parent, sessionController: plainController })
+  const plainListed = await call(routeAt(plain.routes, workbenchUrl), { url: workbenchUrl })
+  assert.equal(plainListed.status, 200)
+  assert.equal(plainListed.body.value.sessions[0].title, '只有标题')
+  assert.equal(plainListed.body.value.sessions[0].status, 'ongoing')
+  assert.deepEqual(plainListed.body.value.sessions[0].pendingInput, [])
+  assert.equal(plainListed.body.value.sessions[0].progress, null)
+  ok('缺 state / projections 方法：标题照常，状态点按 ongoing，进度条不显示（INV-3 降级）')
 
   // 缺会话服务：读面照常给待办，只降级 sessions。
   const noSession = boot({ projectParent: parent })

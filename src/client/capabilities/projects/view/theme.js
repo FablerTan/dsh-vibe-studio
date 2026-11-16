@@ -757,24 +757,72 @@ const PROJECTS_STYLES = `
 @media (hover: hover) {
   .vibe-wb-row--button:hover .vibe-wb-go { color: var(--dsw-alias-label-primary, #f1f2f4); }
 }
-.vibe-wb-badge {
+/* v0.67.0（R-80 / 提案 0076）：行首状态点沿用 DSH 官方会话列表语义——
+   ongoing 是旋转环（label-tertiary），warning / done / error / idle 是实心点；
+   颜色只消费宿主令牌并带 fallback，不写死主题色（D22 / INV-4）。 */
+.vibe-wb-state {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 18px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: #ffffff14;
-  color: var(--dsw-alias-label-secondary, #b6bcc5);
-  font-size: 11px;
-  line-height: 16px;
-  white-space: nowrap;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--dsw-alias-label-tertiary, #8b8f96);
 }
-.vibe-wb-badge--run {
-  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #4ed17e) 16%, transparent);
-  color: var(--dsw-alias-state-success-primary, #4ed17e);
+.vibe-wb-state[data-state='warning'] { color: var(--dsw-alias-state-warn-primary, #f5b83d); }
+.vibe-wb-state[data-state='done'] { color: var(--dsw-alias-state-success-primary, #4ed17e); }
+.vibe-wb-state[data-state='error'] { color: var(--dsw-alias-state-error-primary, #f06a6a); }
+.vibe-wb-state[data-state='idle'] { color: var(--dsw-alias-state-idle-primary, #8b8f96); }
+.vibe-wb-state-core {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
-.vibe-wb-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+/* 运行中不用实心点，跟官方一样是一圈「呼吸」的旋转环。 */
+.vibe-wb-state[data-state='ongoing'] .vibe-wb-state-core {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  animation: vibe-wb-state-spin 1.5s linear infinite;
+}
+@keyframes vibe-wb-state-spin { to { transform: rotate(360deg); } }
+/* 时间线进度条：与官方 timeline 的 Progress 同款分段（done 绿 / active 蓝 / pending 底色 / blocked 斜纹），
+   夹在会话名与项目名之间；没有时间线时 DOM 里根本没有这个元素（R-80）。 */
+.vibe-wb-progress {
+  display: flex;
+  flex: 0 1 clamp(56px, 22%, 112px);
+  min-width: 56px;
+  height: 6px;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, #17181a);
+  overflow: hidden;
+  isolation: isolate;
+}
+.vibe-wb-progress > span {
+  display: block;
+  flex: none;
+  height: 100%;
+  transition: width 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.vibe-wb-progress > [data-part='done'] { background: var(--dsw-alias-state-success-primary, #4ed17e); }
+.vibe-wb-progress > [data-part='active'] {
+  background: var(--dsw-alias-state-business-primary, var(--dsw-alias-link, #7aaaff));
+}
+.vibe-wb-progress > [data-part='pending'] { background: var(--dsw-alias-bg-base, #121316); }
+.vibe-wb-progress > [data-part='blocked'] {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--dsw-alias-label-secondary, #b6bcc5) 22%, var(--dsw-alias-bg-base, #121316)) 0 3px,
+    var(--dsw-alias-bg-base, #121316) 3px 6px
+  );
+}
+.vibe-wb-progress-fill { background: var(--dsw-alias-link, #7aaaff); }
 .vibe-wb-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
@@ -884,6 +932,8 @@ const PROJECTS_STYLES = `
 }
 @media (prefers-reduced-motion: reduce) {
   .vibe-wb-row--button, .vibe-wb-row-main, .vibe-wb-toggle { transition: none; }
+  .vibe-wb-state[data-state='ongoing'] .vibe-wb-state-core { animation: none; }
+  .vibe-wb-progress > span { transition: none; }
   .vibe-toast { transition: none; }
 }
 

@@ -20,7 +20,7 @@
 
 ## 当前档位
 
-- 当前版本 **v0.66.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- 当前版本 **v0.67.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
 - **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你确认 §9 与批准；批 1 三份页面稿已落盘）、
   [0032](0032-forge-integration.md)（`approved`，2026-11-15 批准 B 段：worktree 派单 + 手动合并 + 回收）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
@@ -108,6 +108,7 @@
 | [0073](0073-annotation-mentions.md) | 标注输入里的 `/` 技能检索与 `@` 页面检索（`R-77`） | **done**（v0.64.0，路径 A） |
 | [0074](0074-mention-popover.md) | 标注检索菜单改悬浮层：贴触发符号弹出（`R-78`） | **done**（v0.65.0，路径 A；v0.65.2 默认朝上） |
 | [0075](0075-mention-reuse-task-body.md) | 检索交互抽成 kernel 模块，任务详情正文接入 `/` 技能检索（`R-79`） | **done**（v0.66.0，路径 A） |
+| [0076](0076-workbench-session-row.md) | 工作台运行中会话行：会话名 + 官方状态点 + 时间线进度条（`R-80`） | **done**（v0.67.0，路径 A；用户当轮指定具体项） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
