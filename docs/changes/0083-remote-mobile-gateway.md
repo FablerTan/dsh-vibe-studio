@@ -15,6 +15,7 @@ issue: 手机与 iPad 无法在局域网查看工作台；DSH 只监听回环且
 
 > 本提案是**计划模式的产物**：只落文档，不写实现、不画界面。用户 2026-11-16 已选路径 A，
 > 但要求先整理 Apple 开发技能（SwiftUI / Xcode / 签名 / ATS / Bonjour）后再实施；UI 稿同样后置。
+> Apple 开发循环与 SwiftUI 快照调研见 [xcode-dev-loop.md](../xcode-dev-loop.md)（2026-11-16，调研稿）。
 
 ## 1. 背景与问题
 

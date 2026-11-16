@@ -401,6 +401,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/forge-integration.md`](./docs/forge-integration.md) | **forge 套装接入调研（调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 的功能 / 本机现状 / 三条接入路径（只读状态、派单进 worktree、任务↔变更请求绑定）的落点与代价对比 |
 | [`docs/worktree-parallel-editing.md`](./docs/worktree-parallel-editing.md) | **工作树并行编辑与合并调研（调研稿）**：多个会话能否同时编辑一个项目、工作树隔离与合并门的路径对比、必须改的约束与待决问题 |
 | [`docs/parallel-branch-workflow.md`](./docs/parallel-branch-workflow.md) | **分支任务并行下的工作循环调研（调研稿）**：单主仓库纪律与分支派单的冲突面（账本 / 编号 / 派生件 / 闸门）、分片 + 生成 + 合并点编号的路径对比与待决问题 |
+| [`docs/xcode-dev-loop.md`](./docs/xcode-dev-loop.md) | **Xcode / SwiftUI 开发循环调研（调研稿）**：agent 如何跑 `xcodebuild` / `simctl` / `xcresulttool` 与沙箱边界、MCP（Xcode `mcpbridge` / MobileBuildMCP / Prefire）取舍、SwiftUI 截图 + AX 热点进 UI/UX 画布的路径与代价 |
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
 | [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查、计分阈值、与既有闸门及 `project-review` 的分工；设计稿 + 本仓校准记录（提案 [0048](./docs/changes/0048-project-diagnose-skill.md)） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |

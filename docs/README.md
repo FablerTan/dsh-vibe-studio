@@ -22,6 +22,7 @@
 | [forge-integration.md](forge-integration.md) | **forge 套装接入调研（2026-11-06，调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 是什么、本机现状、三条接入路径（只读状态 / 派单进 worktree / 任务↔变更请求绑定）的落点与代价对比；只出方案，不登记需求 |
 | [worktree-parallel-editing.md](worktree-parallel-editing.md) | **工作树并行编辑与合并调研（2026-11-15，调研稿）**：DSH 工作树只建不合并、本插件派单互斥与任务数据现状、隔离 / 合并门的路径对比与待决问题；只出方案，不登记需求 |
 | [parallel-branch-workflow.md](parallel-branch-workflow.md) | **分支任务并行下的工作循环调研（2026-11-16，调研稿）**：改代码的提交平均要动 4 份以上共享账本、四类冲突（文本 / 撞号 / 派生件 / 闸门口径）、分片 + 生成 + 合并点编号的路径对比；只出方案，不登记需求（提案 [0077](changes/0077-parallel-branch-workflow.md) 待选路） |
+| [xcode-dev-loop.md](xcode-dev-loop.md) | **Xcode / SwiftUI 开发循环调研（2026-11-16，调研稿）**：本机 Xcode 工具链实测、`xcodebuild` / `simctl` / `xcresulttool` / `swift-format` 的 agent 回路与沙箱边界、Xcode MCP / MobileBuildMCP / Prefire 的取舍、SwiftUI 截图 + AX 热点进 UI/UX 画布的路径对比与代价；只出方案，不登记需求 |
 | [dev-loop-skills.md](dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的分工边界、功能台账 `schema: 1`、事实归属与退役、闸门升级清单；A 阶段已落地，B 阶段 = `R-29`；v0.43.0 起四件套已通用化为内容资产，随 `dsh-plugin` 模板分发 |
 | [project-diagnose.md](project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查与计分阈值、与既有闸门及 `project-review` 的分工、本仓校准记录 |
 | [modules/](modules/index.json) | **功能台账**（`schema: 1`）：`whenToUse` / `role` / `constraints` / `owns`；落功能前先查（`D31`），条数与 `owns` 覆盖由 `scripts/build-modules.mjs --check` 承重；检索质量由 `scripts/eval-modules.mjs` + `retrieval.json` 守住 |
