@@ -5,7 +5,7 @@
   "kind": "view",
   "role": "ui",
   "level": "stub",
-  "whenToUse": "要改工作台主页渲染（待办块 / 运行中会话 / 全部项目）、项目详情 / 设置 / 功能图面板或弹层样式时",
+  "whenToUse": "要改工作台主页渲染（待办块 / 运行中会话 / 全部项目）、项目详情 / 设置 / 功能图面板或弹层样式时；R-83 起配置卡的工作树区多一个自动提交开关",
   "entry": "src/client/capabilities/projects/view/workspace-panel.js",
   "owns": [
     "src/client/capabilities/projects/view/*.js"
@@ -20,7 +20,7 @@
     "INV-4",
     "D22"
   ],
-  "updatedIn": "0.67.0",
+  "updatedIn": "0.71.0",
   "keywords": [
     "界面",
     "页面",

@@ -18,7 +18,7 @@
     "task-store",
     "session-bridge"
   ],
-  "guard": "创建只经 ctx.worktrees；合并目标固定为源检出当前分支，预检 + 目标 SHA 复核 + 单项目锁；冲突必须 --abort；回收只删本插件创建、已合并、干净、无运行会话的检出；复核回写用只读 merge-base --is-ancestor，不写源检出；R-81：只有项目根存在 scripts/integrate.mjs 才自动集成（缺脚本 / 缺 subprocess 静默跳过），只在合并成功后触发，只写源检出工作区、不 git commit，失败只回执 + 记活动、不改 merged",
+  "guard": "创建只经 ctx.worktrees；合并目标固定为源检出当前分支，预检 + 目标 SHA 复核 + 单项目锁；冲突必须 --abort；回收只删本插件创建、已合并、干净、无运行会话的检出；复核回写用只读 merge-base --is-ancestor，不写源检出；R-81：只有项目根存在 scripts/integrate.mjs 才自动集成（缺脚本 / 缺 subprocess 静默跳过），只在合并成功后触发；默认带 --commit（集成通过闸门后提交集成产物，R-83），关掉开关则只写工作区；失败只回执 + 记活动、不改 merged",
   "constraints": [
     "INV-1",
     "INV-3",
@@ -26,7 +26,7 @@
     "D61",
     "D69"
   ],
-  "updatedIn": "0.69.0",
+  "updatedIn": "0.71.0",
   "keywords": [
     "工作树",
     "worktree",
@@ -39,7 +39,9 @@
     "mergedIntoSource",
     "集成",
     "integrate",
-    "分支纪律"
+    "分支纪律",
+    "自动提交",
+    "integrateCommit"
   ],
   "order": 16
 }
