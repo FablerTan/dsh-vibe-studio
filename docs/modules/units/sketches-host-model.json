@@ -1,0 +1,61 @@
+{
+  "id": "sketches-host-model",
+  "side": "host",
+  "capability": "sketches",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、或删页面（HTML + 同名旁注，带 htmlDigest）时",
+  "entry": "src/host/capabilities/sketches/model/sketch.js",
+  "owns": [
+    "src/host/capabilities/sketches/model/sketch.js"
+  ],
+  "exports": [
+    "ANNOTATIONS_FORMAT",
+    "MAX_HTML_BYTES",
+    "MAX_ANNOTATIONS_BYTES",
+    "MAX_PAGES",
+    "MAX_ANNOTATIONS",
+    "PAGE_ID_PATTERN",
+    "SKETCH_DIR",
+    "SKETCH_SUBDIR",
+    "PAGE_EXT",
+    "ANNOTATIONS_EXT",
+    "digestOf",
+    "sketchDirOf",
+    "pagePathOf",
+    "annotationsPathOf",
+    "assertPageId",
+    "assertProjectRoot",
+    "inspectReadableHtml",
+    "titleOfHtml",
+    "listPages",
+    "readPage",
+    "saveAnnotations",
+    "serializeSavableAnnotations",
+    "deletePage"
+  ],
+  "dependsOn": [
+    "kernel-contract",
+    "store-paths"
+  ],
+  "guard": "`.html` 真源永不写；只有用户点保存时写 `.annotations.json`、只有用户两次点击删除后删 `<id>.html` + 同名旁注（INV-5 两个收窄例外，R-76 / D58）；读面零写入；删除带 htmlDigest 乐观并发校验，不递归、不跟随符号链接；两个 baseDigest 分别挡页面 / 旁注并发修改",
+  "constraints": [
+    "INV-1",
+    "INV-2",
+    "INV-3",
+    "INV-5",
+    "D40"
+  ],
+  "keywords": [
+    "页面存储",
+    "旁注",
+    "原子写",
+    "符号链接",
+    "digest",
+    "上限",
+    "删除页面"
+  ],
+  "updatedIn": "0.60.0",
+  "order": 46
+}

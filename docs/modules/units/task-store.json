@@ -1,0 +1,43 @@
+{
+  "id": "task-store",
+  "side": "host",
+  "capability": "tasks",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要建 / 改 / 移动 / 软删任务，或处理 revision 冲突、复核会话 id（reviewSessionId）与合并状态事实时（任务看板与派单的共用底座）",
+  "entry": "src/host/capabilities/tasks/model/task-store.js",
+  "owns": [
+    "src/host/capabilities/tasks/model/task.js",
+    "src/host/capabilities/tasks/model/task-store.js"
+  ],
+  "exports": [
+    "createTask",
+    "updateTask",
+    "moveTask",
+    "deleteTask",
+    "restoreTask",
+    "listTasks"
+  ],
+  "dependsOn": [
+    "store-paths"
+  ],
+  "guard": "落 <DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json（schema 1，不可重建）；坏文件下次写入前备份；CRUD 同步短写、不进 job 表",
+  "constraints": [
+    "INV-10",
+    "D27"
+  ],
+  "updatedIn": "0.65.1",
+  "keywords": [
+    "任务",
+    "task",
+    "看板",
+    "revision",
+    "软删除",
+    "状态组",
+    "复核会话",
+    "reviewSessionId"
+  ],
+  "detail": "docs/modules/task-store.md",
+  "order": 13
+}

@@ -1,0 +1,27 @@
+{
+  "id": "projects-config-card",
+  "side": "client",
+  "capability": "projects",
+  "kind": "model",
+  "role": "pure",
+  "level": "stub",
+  "whenToUse": "要在「插件」页读写本 bundle 配置（项目父目录 / 自动派单 / 并发上限）时",
+  "entry": "src/client/capabilities/projects/model/settings-form.js",
+  "owns": [
+    "src/client/capabilities/projects/model/settings-form.js"
+  ],
+  "guard": "只做纯函数：取值 / 校验 / 写操作形状；写盘与重载交给宿主设置服务（INV-2）",
+  "constraints": [
+    "INV-2",
+    "D21"
+  ],
+  "keywords": [
+    "配置卡片",
+    "projectParent",
+    "插件页",
+    "configForms",
+    "配置"
+  ],
+  "dependsOn": [],
+  "order": 27
+}

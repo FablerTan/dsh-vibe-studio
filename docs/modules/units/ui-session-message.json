@@ -1,0 +1,36 @@
+{
+  "id": "ui-session-message",
+  "side": "client",
+  "capability": "sketches",
+  "kind": "model",
+  "role": "pure",
+  "level": "full",
+  "whenToUse": "要改「发送给会话」的消息内容（页面绝对位置 / 待处理标注摘要 / 悬空提示 / 对 AI 的修改要求）时；要求块默认落页面但不预设「只改页面」（标注要求实现到正式代码就照做）",
+  "entry": "src/client/capabilities/sketches/model/session-message.js",
+  "owns": [
+    "src/client/capabilities/sketches/model/session-message.js"
+  ],
+  "exports": [
+    "uiSessionPagePathOf",
+    "uiSessionMessageOf"
+  ],
+  "dependsOn": [
+    "sketches-constants",
+    "ui-html-spec"
+  ],
+  "guard": "消息格式的唯一实现源（INV-1）：只读旁注条目、只列 status=open；纯函数不碰 DOM / 网络 / 宿主服务，探针直测；不把旁注文件当唯一事实（消息本身就是清单）；要求块不把「只改 HTML」写成硬边界，标注怎么写就怎么做；悬空提示只提 open 条目的（done 的目标消失是用户自己删了元素）",
+  "constraints": [
+    "INV-1"
+  ],
+  "keywords": [
+    "发送给会话",
+    "标注摘要",
+    "会话消息",
+    "页面位置",
+    "标注优先",
+    "正式代码",
+    "悬空条目"
+  ],
+  "updatedIn": "0.61.2",
+  "order": 53
+}

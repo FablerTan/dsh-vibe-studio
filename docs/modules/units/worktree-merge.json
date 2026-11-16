@@ -1,0 +1,40 @@
+{
+  "id": "worktree-merge",
+  "side": "host",
+  "capability": "tasks",
+  "kind": "controller",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要让任务派单进 Git 工作树、预检 / 合并 / 冲突回滚 / 退回复核 / 回收工作树，或校验复核会话是否已把分支合入源检出时",
+  "entry": "src/host/capabilities/tasks/controller/worktree.js",
+  "owns": [
+    "src/host/capabilities/tasks/controller/worktree.js"
+  ],
+  "exports": [
+    "createWorktreeService"
+  ],
+  "dependsOn": [
+    "git-runner",
+    "task-store",
+    "session-bridge"
+  ],
+  "guard": "创建只经 ctx.worktrees；合并目标固定为源检出当前分支，预检 + 目标 SHA 复核 + 单项目锁；冲突必须 --abort；回收只删本插件创建、已合并、干净、无运行会话的检出；复核回写用只读 merge-base --is-ancestor，不写源检出",
+  "constraints": [
+    "INV-1",
+    "INV-5",
+    "D61"
+  ],
+  "updatedIn": "0.65.1",
+  "keywords": [
+    "工作树",
+    "worktree",
+    "合并",
+    "merge",
+    "冲突",
+    "回收",
+    "reclaim",
+    "合入校验",
+    "mergedIntoSource"
+  ],
+  "order": 16
+}

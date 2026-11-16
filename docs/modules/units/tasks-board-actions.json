@@ -1,0 +1,29 @@
+{
+  "id": "tasks-board-actions",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "viewmodel",
+  "role": "service",
+  "level": "stub",
+  "whenToUse": "要改任务看板的加载 / 轮询 / 写动作编排（建卡·移动·软删·派单·暂停·复核会话）时",
+  "entry": "src/client/capabilities/tasks/viewmodel/use-tasks.js",
+  "owns": [
+    "src/client/capabilities/tasks/viewmodel/use-tasks.js"
+  ],
+  "dependsOn": [
+    "tasks-board-state",
+    "tasks-domain"
+  ],
+  "guard": "只经 Model 发请求；409 / STORE_STALE / NETWORK 自动重拉并给提示；轮询间隔与页面可见性由调用方注入，卸载清理 interval；v0.65.1 起同一任务的复核创建请求在途时去重，重复响应按 reused 提示并同步 detail.task",
+  "constraints": [
+    "INV-2",
+    "INV-5",
+    "D27"
+  ],
+  "updatedIn": "0.65.1",
+  "keywords": [
+    "复核会话",
+    "reused"
+  ],
+  "order": 32
+}

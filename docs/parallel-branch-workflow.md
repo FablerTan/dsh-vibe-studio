@@ -6,6 +6,9 @@
 > 事实来源：本仓 git 历史（含合并提交正文）、[dev-loop-skills.md](dev-loop-skills.md) §4、
 > [changes/README.md](changes/README.md)、`scripts/{check-docs,build-modules,build-client}.mjs`、
 > `src/host/capabilities/tasks/{controller/worktree.js,model/task-brief.js}`（只读）。
+> **选路记录（2026-11-16）**：用户选 **A**（事实分片 + 生成 + 合并点编号），编号用「分支申请（扫所有 ref）+ 合并点兜底」，
+> 同意拆分版本记录，topic 文档仍可由分支写；实施见 [提案 0077](changes/0077-parallel-branch-workflow.md)（v0.68.0），
+> 插件侧另立 [0078](changes/0078-plugin-merge-integration.md)（R-81）。
 > 相关前作：[worktree-parallel-editing.md](worktree-parallel-editing.md) 解决了「隔离 + 手动合并」，
 > **没回答「合并时账本怎么写」**；[forge-integration.md](forge-integration.md) §3 的 B 段是它的落点。
 

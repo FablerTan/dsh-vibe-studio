@@ -1,0 +1,31 @@
+{
+  "id": "tasks-domain",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "model",
+  "role": "pure",
+  "level": "stub",
+  "whenToUse": "要改任务领域派生（状态组 / 列归属 / 优先级排序 / 派单态 / 复核会话字段 / 活动归一）时",
+  "entry": "src/client/capabilities/tasks/model/task.js",
+  "owns": [
+    "src/client/capabilities/tasks/model/task.js"
+  ],
+  "guard": "只做归一与派生，不做枚举校验（判定在 host）；未知状态 / 优先级回落，不抛错",
+  "constraints": [
+    "INV-1",
+    "D27"
+  ],
+  "keywords": [
+    "任务派生",
+    "状态组",
+    "看板列",
+    "优先级",
+    "派单态",
+    "活动",
+    "reviewSessionId",
+    "复核会话"
+  ],
+  "dependsOn": [],
+  "updatedIn": "0.65.1",
+  "order": 30
+}

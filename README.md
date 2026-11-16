@@ -4,8 +4,10 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.67.0**（**工作台「正在运行」行显示会话名 + 官方状态点 + 时间线进度条**：标题取宿主会话名（无标题退回目录名），
-> 行首按会话状态显示 ongoing 旋转环 / warning 琥珀点，会话名与项目名之间画官方 timeline 同款分段进度条；会话没有时间线就不显示。v0.66.0 的任务正文 `/` 检索见下 · 版本历史见下）：
+> **当前版本 v0.68.0**（**分支任务并行下的账本治理（工程底座，[提案 0077](docs/changes/0077-parallel-branch-workflow.md)）**：分支只写事实分片
+> （提案 / `changelog/pending-*` / 台账单元），编号由 `scripts/next-id.mjs` 扫主仓 + 所有本地分支分配；合并后 `pnpm integrate`
+> 统一顺延撞号、分配版本、重生成索引 / 台账 / 产物，版本记录拆成 `docs/changelog/vX.Y.Z-*.md`；分支态闸门 `pnpm check:branch`。
+> v0.67.0 的会话行进度条见下 · 版本历史见下）：
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
 > 主页卡片可**删除**页面（`<id>.html` + 同名旁注，`htmlDigest` 乐观并发校验 + 就地二次确认，INV-5 第二个收窄例外）。
@@ -14,7 +16,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > v0.64.0 标注输入里打 `/` 弹本项目技能、打 `@` 弹同级其他页面（`↑↓` 选、`Enter` 插入、`Esc` 关），插入的是纯文本
 > `/技能id` / `@页面id`；技能清单随 `GET /sketches/item` 增量返回（`skills` / `skillsError`，不新增路由）。
 > v0.64.1 修派单会话归属：建会话时按项目目录加入宿主 Workspace，派单 / 复核 / 交接出来的会话直接进左栏对应项目目录，不再落「未分组」。
-> **需要重启该 profile 的 GUI**（client 与产物变了）。
+> **v0.67.0 需要重启该 profile 的 GUI**（client 与产物变了）；**v0.68.0 只动仓库工具链与文档，不需要重启**。
 
 ## 这个插件要做什么（规划）
 
@@ -415,6 +417,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.68.0**（2026-11-16）：分支任务并行下的账本治理：编号 / 集成脚本 + 台账 / 版本记录分片 + 闸门两态（工程底座，提案 0077）
 - **v0.67.0**（2026-11-16）：**工作台「正在运行」行：显示会话名 + 官方状态点 + 时间线进度条（`R-80` / [提案 0076](docs/changes/0076-workbench-session-row.md)，路径 A）**——用户「将原本显示项目目录名称的内容，改成显示会话名称」「在会话名称和项目名称之间加上一个 dsh 官方插件时间线功能一样的进度条（如果会话没有就不显示）」「当前会话最左边始终显示运行中，改成会根据会话状态显示不同颜色的原点」。
   ①数据面（host）：会话桥 `listSessions()` 读列表摘要的 `projections.values.title`，并对 running 会话并行补读 `sessionController.state()`（`pendingInput`）与 `projections()`（`timeline`）；任一项缺失 / 失败只该会话降级，不拖垮清单（INV-3）。新增纯函数 `model/session-progress.js`，按官方 timeline `measureAll` 口径算分段进度（叶子 `done[0]/done[1]`、分组 `timeShare` 加权），无 active tree / 无叶子返回 null。
   ②界面（client）：行首「运行中」徽标退役，改成官方语义状态点（ongoing 旋转环 / warning 琥珀点，done / error / idle 视觉先预留）；标题优先会话名（无标题退回目录名）；会话名与项目名之间画 6px 分段进度条，没时间线不渲染占位。主题块删旧徽标样式、加状态点与进度条（`--dsw-*` + fallback）。
@@ -458,8 +461,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ④同源收尾：瞬时提示（`position: fixed`）挪到页容器外——尺寸容器带 `contain: layout`，会把 fixed 改成相对页卡定位（提示会落到底部而不是视口底部）。稿子 `vibe-studio-workbench.html` / `--todos.html` 同步单行与 440。
   ⑤探针：client 新增第 30 节（两层不折行 / 按钮不收缩 / 项目名省略 / 440 + `@container` 堆叠 / 提示条在容器外），对改前源码会红、改后绿。
   ⑥对照截图（headless Chromium + 真样式 + 同构 DOM）：[修前 596](docs/changes/mockups/shots/wb-todo-before-596.png) · [修后 596 堆叠](docs/changes/mockups/shots/wb-todo-after-596.png) · [修后 1000 两栏](docs/changes/mockups/shots/wb-todo-after-1000.png)。**需要重启该 profile 的 GUI**（client 与产物变了）。
-- **v0.62.0**（2026-11-15）：**「＋ 新建任务」改成弹层创建：复用任务详情页的新建模式（画布标注 `a-6`）**——用户「修改创建待办的逻辑，点击直接弹出原本任务详情的页面，直接用弹层进行待办创建，而不是当前这样嵌入式的」。
-  ①页面稿：`btn-new-task` 改成「打开任务详情弹层（新建模式）」（`data-vs-nav`），新增 `vibe-studio-workbench--task-create.html`（640 宽详情档：标题 / 正文 / 优先级 + 状态 / 标签 / 项目 + 创建任务 / 取消），待办模块示例页同一句提示。
-  ②client：`TaskDetailPanel` 多一个 `mode: 'create'`（不读单条、草稿从 `emptyTaskDraft` 起步、空标题先拦），`TaskDetail` 多一个新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」）——字段与校验仍是同一份（INV-1），写请求仍是同一个 `useTasks().create`（幂等 token / 409 自动重拉不新开口径）。
-  ③组合根：新增 `OVERLAY_TASK_CREATE = 'task-create'` 与 `openNewTask`（`OverlayDialog size: 'detail'`），建成功关弹层 + 重拉主页 + 「已加入待办：…」确认；主页 `WorkbenchComposer`（就地输入行）、它的草稿状态与 `.vibe-wb-composer*` 样式一并退役，主页不再持有任务草稿。
-  ④探针：新增「11.7 主页「＋ 新建任务」= 弹层新建模式」（字段齐全 / 无派单会话活动 / 取消不写盘 / 空标题只提示 / 标题 + 优先级 + 标签 + 项目一次提交 / 关弹层 + 确认）。**需要重启该 profile 的 GUI**（client 与产物变了）。

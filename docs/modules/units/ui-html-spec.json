@@ -1,0 +1,63 @@
+{
+  "id": "ui-html-spec",
+  "side": "client",
+  "capability": "sketches",
+  "kind": "model",
+  "role": "pure",
+  "level": "full",
+  "whenToUse": "要改 HTML 页面规范（data-vs-id / 脚本 / 外链 / 上限）、预览加固（CSP / 去脚本）、元素树投影或旁注增删改 / 悬空判定时",
+  "entry": "src/client/capabilities/sketches/model/ui-html.js",
+  "owns": [
+    "src/client/capabilities/sketches/model/ui-html.js"
+  ],
+  "exports": [
+    "UI_HTML_FORMAT",
+    "UI_ANNOTATIONS_FORMAT",
+    "UI_PREVIEW_CSP",
+    "UI_COMPONENT_LIST",
+    "isUiKebab",
+    "uiPageTitleOf",
+    "uiElementIdsOf",
+    "uiPageProblemList",
+    "uiPreviewHtmlOf",
+    "uiNextAnnotationId",
+    "uiAnnotationCountsOf",
+    "uiDanglingItems",
+    "uiPageHtmlOf",
+    "uiEmptyAnnotations",
+    "uiNormalizeAnnotations",
+    "uiUpsertPrompt",
+    "uiAddInsert",
+    "uiSetPrompt",
+    "uiSetStatus",
+    "uiRemoveItem",
+    "uiComponentLabelOf",
+    "uiComponentPromptOf",
+    "uiBuildPageTree",
+    "uiRowOfVsId",
+    "uiInsertPositionOf"
+  ],
+  "dependsOn": [
+    "sketches-constants"
+  ],
+  "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）",
+  "constraints": [
+    "INV-1",
+    "INV-4",
+    "D40"
+  ],
+  "keywords": [
+    "ui-html",
+    "data-vs-id",
+    "元素树",
+    "旁注",
+    "悬空",
+    "CSP",
+    "预览",
+    "组件库",
+    "悬空判定",
+    "只算 open"
+  ],
+  "updatedIn": "0.61.2",
+  "order": 50
+}

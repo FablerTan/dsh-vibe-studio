@@ -1,0 +1,20 @@
+{
+  "id": "tasks-board-theme",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "view",
+  "role": "ui",
+  "level": "stub",
+  "whenToUse": "要改看板样式块（列宽 / 卡片 / 抽屉 / 派单条 / 弹层宿主适配 / 正文检索下拉定位）时",
+  "entry": "src/client/capabilities/tasks/view/theme.js",
+  "owns": [
+    "src/client/capabilities/tasks/view/theme.js"
+  ],
+  "guard": "经 registerStyleBlock(\"tasks\") 进插件唯一样式标签；颜色 / 圆角消费宿主 --dsw-* / --dsh-* 令牌并带 fallback；v0.66.0 起 `.vibe-task-mention` 只负责定位与限高，菜单本体样式在 kernel 基础块",
+  "constraints": [
+    "INV-4",
+    "D22"
+  ],
+  "updatedIn": "0.66.0",
+  "order": 41
+}

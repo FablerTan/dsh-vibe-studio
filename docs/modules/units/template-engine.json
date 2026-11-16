@@ -1,0 +1,40 @@
+{
+  "id": "template-engine",
+  "side": "host",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "stub",
+  "whenToUse": "要渲染模板文件、派生通用变量或按落点复制技能包时",
+  "entry": "src/host/capabilities/projects/model/template.js",
+  "owns": [
+    "src/host/capabilities/projects/model/template.js",
+    "src/host/capabilities/projects/model/template-variables.js",
+    "src/host/capabilities/projects/model/skills.js"
+  ],
+  "dependsOn": [
+    "store-paths"
+  ],
+  "guard": "模板差异不进引擎分支，元数据读 template.json；技能落点按模板的 skills.mode 分流（provider = 插件直发、项目不落副本；copy = 零覆盖复制 + 可选发现链接，建链失败降级）；技能装没装以插件会发放的技能为准，落点里只剩「残留副本」提示（v0.49.0 / D48）",
+  "constraints": [
+    "INV-1",
+    "D12",
+    "D18",
+    "D19",
+    "D48"
+  ],
+  "updatedIn": "0.64.0",
+  "keywords": [
+    "模板",
+    "template",
+    "变量",
+    "技能",
+    "skills",
+    "复制",
+    "落点"
+  ],
+  "exports": [
+    "skillEntriesOf"
+  ],
+  "order": 7
+}

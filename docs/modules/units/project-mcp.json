@@ -1,0 +1,28 @@
+{
+  "id": "project-mcp",
+  "side": "host",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "stub",
+  "whenToUse": "要做「按项目分配 MCP」时：项目内 .vibe-studio/mcp.json 白名单读写、全局 MCP 行（@deepseek-ai/dsh-mcp-client）脱敏枚举、工具名到 serverName 的归属解析、restrict / guard 过滤计划；会话级收窄在 controller/agent-mcp",
+  "entry": "src/host/capabilities/projects/model/mcp.js",
+  "owns": [
+    "src/host/capabilities/projects/model/mcp.js"
+  ],
+  "guard": "插件只写 .vibe-studio/mcp.json（用户点击保存才写，INV-5 例外）；缺文件 = 不限制、坏文件只给 error；不 import 宿主 mcp-client（零依赖、不接管连接）；收窄只在 agent/created 按 cwd 做",
+  "constraints": [
+    "INV-1",
+    "INV-5",
+    "D39"
+  ],
+  "keywords": [
+    "MCP",
+    "mcp.json",
+    "白名单",
+    "serverName",
+    "工具可见性"
+  ],
+  "dependsOn": [],
+  "order": 44
+}

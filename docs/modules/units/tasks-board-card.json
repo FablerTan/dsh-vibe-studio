@@ -1,0 +1,21 @@
+{
+  "id": "tasks-board-card",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "view",
+  "role": "ui",
+  "level": "stub",
+  "whenToUse": "要改任务卡（标题 / 优先级点 / 标签 / 项目短名 / 已派单标记 / 整卡拖拽）时",
+  "entry": "src/client/capabilities/tasks/view/task-card.js",
+  "owns": [
+    "src/client/capabilities/tasks/view/task-card.js"
+  ],
+  "dependsOn": [
+    "tasks-domain"
+  ],
+  "guard": "纯展示；优先级颜色走 CSS 变量与 data-priority，不写颜色值",
+  "constraints": [
+    "D22"
+  ],
+  "order": 36
+}

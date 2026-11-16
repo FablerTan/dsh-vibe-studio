@@ -1,7 +1,7 @@
 ---
-status: draft            # draft | approved | done | rejected
+status: approved         # draft | approved | done | rejected
 created: 2026-11-16
-approved:              # 用户批准后填写（日期）
+approved: 2026-11-16   # 用户选定路径 A（分支申请号 + 合并点兜底）/ 拆分 / topic 文档可写；插件侧另立 0078
 scope: scripts/{next-id,integrate,check-docs,build-modules}.mjs, docs/{changes,changelog,modules,roadmap}*, README.md, AGENTS.md, docs/dev-loop-skills.md, src/assets/skills/vibe-studio-{plan,docs,ship}
 requires: 无 R 编号（工程底座：纪律 / 工具链本身的改动，不占需求号；见 docs/changes/README.md 索引注）
 issue: 单主仓库的工作循环把所有「当前状态」写进同一批单文件；改成分支 + 工作树派单后，改代码的提交平均要动 4 份以上共享账本，合并必然冲突、编号必然撞车，只能人肉「整体顺延」。
@@ -157,4 +157,20 @@ issue: 单主仓库的工作循环把所有「当前状态」写进同一批单�
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+**2026-11-16 按路径 A 实施（v0.68.0）**：
+
+- 新增 `scripts/next-id.mjs`（proposal / requirement / decision / version，扫工作区 + 所有本地分支 ref；`--check` 占用校验）
+  与 `scripts/integrate.mjs`（撞号顺延入站侧、pending 版本落盘、重生成索引 / 台账 / 产物、集成态闸门；`--check` 只读）。
+- `scripts/check-docs.mjs` 增 `--branch` / `--integrated` 与 `--repo-root`（跨仓链接按源检出布局解析）；默认仍集成态，
+  加提案重号检测与 pending 残留检测。
+- `scripts/build-modules.mjs` 改为读 `docs/modules/units/*.json` 分片生成 `docs/modules/index.json`（`--emit-index`，
+  分支可用 `--allow-stale-index`）；63 条单元一次性迁移，index 字节级一致。
+- 版本记录拆分：113 条历史 + 新条目各一文件 `docs/changelog/vX.Y.Z-*.md`，`docs/changelog.md` 变生成索引；
+  分支写 `docs/changelog/pending-<slug>.md`，合并点分配版本。
+- 新增 `scripts/probe-workflow.mjs`（19 项断言：跨分支编号可见、双分支零文档冲突、集成前后闸门、撞号只顺延入站侧、真冲突只留源码）。
+- 文档：AGENTS §0/§2/§3、`docs/changes/README.md`「并行分支 / 工作树模式」、`docs/changes/template.md`、
+  `docs/dev-loop-skills.md` §4.1/§6、INV-8 口径（D68）、`.gitattributes`（生成物 `merge=union`）、
+  `package.json` scripts（`integrate` / `ids` / `check:branch` / `check:integrated`）。
+- 验证：`probe-workflow` 19/19；`pnpm check` 全绿（host / client 探针、台账、文档闸门）；`integrate --check` 绿。
+- 遗留（另立 [0078](0078-plugin-merge-integration.md) / R-81）：插件侧简报补充分支纪律、合并成功后自动调用 integrate；
+  roadmap 行 / 决策登记仍由合并点人工补（`integrate` 会打印清单）。

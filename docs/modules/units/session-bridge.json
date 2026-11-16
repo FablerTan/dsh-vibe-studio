@@ -1,0 +1,48 @@
+{
+  "id": "session-bridge",
+  "side": "host",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话（含工作台要的会话名 / 状态 / 时间线进度）或订阅会话事件时（交接 / 派单都走它）",
+  "entry": "src/host/kernel/session.js",
+  "owns": [
+    "src/host/kernel/session.js"
+  ],
+  "exports": [
+    "createSessionBridge",
+    "subscribeSessionEvents"
+  ],
+  "dependsOn": [
+    "config",
+    "kernel-contract"
+  ],
+  "guard": "缺 ctx.sessionController 时返回降级结果，调用方必须降级而不是抛错；ctx.workspaceRegistry 是可选服务，缺服务 / 解析失败退回 create({ cwd })（会话不分组但派单 / 交接照常）；v0.67.0 / R-80 起 listSessions 的补充读（title 投影 / state().pendingInput / projections().timeline）全部可选：缺方法或单会话失败只按空值降级",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "D23",
+    "D28"
+  ],
+  "updatedIn": "0.67.0",
+  "keywords": [
+    "会话",
+    "session",
+    "交接",
+    "派单",
+    "prompt",
+    "Workspace",
+    "分组",
+    "未分组",
+    "workspaceId",
+    "会话名",
+    "标题",
+    "状态点",
+    "时间线",
+    "pendingInput",
+    "timeline"
+  ],
+  "detail": "docs/modules/session-bridge.md",
+  "order": 0
+}

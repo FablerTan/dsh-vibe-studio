@@ -1,0 +1,32 @@
+{
+  "id": "config",
+  "side": "host",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "adapter",
+  "level": "full",
+  "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions）时",
+  "entry": "src/host/kernel/config.js",
+  "owns": [
+    "src/host/kernel/config.js"
+  ],
+  "exports": [
+    "normalizeConfig"
+  ],
+  "guard": "配置 schema 由宿主 @deepseek-ai/schemastery 提供，取不到时降级为无 Config；读取走实时 getter",
+  "constraints": [
+    "INV-4",
+    "D21"
+  ],
+  "updatedIn": "0.17.0",
+  "keywords": [
+    "配置",
+    "config",
+    "schema",
+    "volatile",
+    "项目父目录",
+    "并发上限"
+  ],
+  "dependsOn": [],
+  "order": 3
+}

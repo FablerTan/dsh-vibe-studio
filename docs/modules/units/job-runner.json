@@ -1,0 +1,38 @@
+{
+  "id": "job-runner",
+  "side": "host",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要跑一个会写盘的异步长任务并逐行吐日志、支持取消时（脚手架 apply / 外部命令）",
+  "entry": "src/host/kernel/jobs.js",
+  "owns": [
+    "src/host/kernel/jobs.js",
+    "src/host/kernel/job-table.js",
+    "src/host/kernel/log-buffer.js"
+  ],
+  "exports": [
+    "jobs",
+    "createJobId",
+    "logBuffer"
+  ],
+  "dependsOn": [
+    "kernel-contract"
+  ],
+  "guard": "同一时刻只允许一个写入任务；日志只留内存最近 N 行（INV-6 / D7）；job 表不落盘",
+  "constraints": [
+    "INV-6",
+    "D7"
+  ],
+  "updatedIn": "0.15.0",
+  "keywords": [
+    "任务",
+    "job",
+    "日志",
+    "取消",
+    "异步",
+    "jobId"
+  ],
+  "order": 1
+}

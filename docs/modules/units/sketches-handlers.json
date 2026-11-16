@@ -1,0 +1,32 @@
+{
+  "id": "sketches-handlers",
+  "side": "host",
+  "capability": "sketches",
+  "kind": "controller",
+  "role": "service",
+  "level": "stub",
+  "whenToUse": "要加 / 改 sketches 的 HTTP 入参解析与错误出口时（含删除页面的 POST body）",
+  "entry": "src/host/capabilities/sketches/controller/handlers.js",
+  "owns": [
+    "src/host/capabilities/sketches/controller/handlers.js"
+  ],
+  "exports": [
+    "createHandlers"
+  ],
+  "dependsOn": [
+    "sketches-operations",
+    "kernel-contract"
+  ],
+  "guard": "handler 只做信封与参数；可预期失败 400 / 404 / 409，未知异常一律 500 INTERNAL，绝不抛穿",
+  "constraints": [
+    "INV-3"
+  ],
+  "keywords": [
+    "草图路由",
+    "HTTP 信封",
+    "状态码映射",
+    "删除页面"
+  ],
+  "updatedIn": "0.60.0",
+  "order": 48
+}

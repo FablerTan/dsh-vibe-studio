@@ -1,0 +1,48 @@
+{
+  "id": "kernel-contract",
+  "side": "host",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "entry",
+  "level": "full",
+  "whenToUse": "要注册新能力、新增 canonical 路由、统一错误信封或请求体解析时",
+  "entry": "src/host/kernel/routes.js",
+  "owns": [
+    "src/host/kernel/capability.js",
+    "src/host/kernel/operations.js",
+    "src/host/kernel/routes.js",
+    "src/host/kernel/http.js",
+    "src/host/kernel/errors.js"
+  ],
+  "guard": "异常一律走 { ok:false, error:{ code, message, detail? } }；kernel 不 import 任何 capabilities/**；v0.39.0 起 kernel 不再持有能力专属错误码（通用码 + 能力 registerErrorStatus 自述 + 未注册 500 兜底）",
+  "constraints": [
+    "INV-3",
+    "INV-7",
+    "D26"
+  ],
+  "keywords": [
+    "路由",
+    "能力注册",
+    "operation",
+    "信封",
+    "错误码",
+    "canonical",
+    "别名",
+    "挂载"
+  ],
+  "exports": [
+    "createCapabilityRegistry",
+    "createOperationRegistry",
+    "createRouteTable",
+    "mountRoutes",
+    "sendOk",
+    "sendError",
+    "modelError",
+    "statusOfCode",
+    "registerErrorStatus",
+    "GENERIC_STATUS_BY_CODE"
+  ],
+  "updatedIn": "0.39.0",
+  "dependsOn": [],
+  "order": 4
+}

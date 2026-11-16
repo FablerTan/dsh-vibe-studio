@@ -1,0 +1,23 @@
+{
+  "id": "tasks-board-column",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "view",
+  "role": "ui",
+  "level": "stub",
+  "whenToUse": "要改看板列（列头 / 计数 / + 新建 / 拖拽放置目标 / 列内滚动）时",
+  "entry": "src/client/capabilities/tasks/view/task-column.js",
+  "owns": [
+    "src/client/capabilities/tasks/view/task-column.js"
+  ],
+  "dependsOn": [
+    "tasks-board-card",
+    "tasks-board-composer"
+  ],
+  "guard": "纯展示：拖拽只报告 dragover / drop，换列由看板调 ViewModel；不写颜色值",
+  "constraints": [
+    "D22",
+    "D27"
+  ],
+  "order": 35
+}

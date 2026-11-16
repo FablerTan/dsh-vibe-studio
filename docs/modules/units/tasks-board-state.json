@@ -1,0 +1,35 @@
+{
+  "id": "tasks-board-state",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "viewmodel",
+  "role": "service",
+  "level": "stub",
+  "whenToUse": "要给任务库接读面与写动作（建卡 / 改 / 移动 / 软删 / 派单），或改请求形状时；v0.66.0 起含按项目读技能清单 `fetchTaskSkills`（任务正文 `/` 检索）",
+  "entry": "src/client/capabilities/tasks/model/task-api.js",
+  "owns": [
+    "src/client/capabilities/tasks/model/task-api.js"
+  ],
+  "dependsOn": [
+    "client-api",
+    "tasks-domain"
+  ],
+  "guard": "改任务一律带 revision；409 / STORE_STALE / 网络失败由调用方重拉并给提示；v0.55.0 / R-71 起看板以工作台弹层回归，动作经 use-tasks（tasks-board-actions）调用",
+  "constraints": [
+    "INV-2",
+    "D27"
+  ],
+  "keywords": [
+    "任务读面",
+    "看板状态",
+    "轮询",
+    "revision",
+    "409",
+    "派单",
+    "技能清单",
+    "tasks/skills"
+  ],
+  "exports": [],
+  "updatedIn": "0.66.0",
+  "order": 31
+}

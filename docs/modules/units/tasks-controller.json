@@ -1,0 +1,35 @@
+{
+  "id": "tasks-controller",
+  "side": "host",
+  "capability": "tasks",
+  "kind": "controller",
+  "role": "entry",
+  "level": "stub",
+  "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收 / 复核会话操作时（v0.65.1 起复核会话按 reviewSessionId 幂等，并支持会话结束回写）",
+  "entry": "src/host/capabilities/tasks/index.js",
+  "owns": [
+    "src/host/capabilities/tasks/index.js",
+    "src/host/capabilities/tasks/controller/handlers.js",
+    "src/host/capabilities/tasks/controller/operations.js"
+  ],
+  "dependsOn": [
+    "kernel-contract",
+    "task-store"
+  ],
+  "guard": "CRUD 无 job；task 相关错误码稳定（409 revision 冲突等）；派单 / 复核会话都经 kernel 会话桥，归属缺失只降级不改任务；复核会话只建一次，重复请求回既有会话；回写只按 git 事实",
+  "constraints": [
+    "INV-7",
+    "D27"
+  ],
+  "keywords": [
+    "tasks",
+    "端点",
+    "handlers",
+    "operations",
+    "canonical",
+    "复核会话",
+    "幂等"
+  ],
+  "updatedIn": "0.65.1",
+  "order": 17
+}

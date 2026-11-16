@@ -1,0 +1,27 @@
+{
+  "id": "tasks-board-view",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "view",
+  "role": "ui",
+  "level": "stub",
+  "whenToUse": "要改看板页装配（页头 / 筛选 / 5 列 / 抽屉 / 派单条）或看板在弹层里的容器行为时",
+  "entry": "src/client/capabilities/tasks/view/task-board-panel.js",
+  "owns": [
+    "src/client/capabilities/tasks/view/task-board-panel.js"
+  ],
+  "dependsOn": [
+    "tasks-board-actions",
+    "tasks-board-column",
+    "tasks-board-filters",
+    "tasks-board-detail"
+  ],
+  "guard": "持有页面级局部状态（筛选 / 草稿 / 拖拽 / 抽屉）；不重算分组口径（Model 一处），写动作只调 ViewModel；v0.65.1 起任务被 host 自动转「已完成」时抽屉状态下拉跟任务库同步",
+  "constraints": [
+    "INV-1",
+    "D22",
+    "D27"
+  ],
+  "updatedIn": "0.65.1",
+  "order": 33
+}

@@ -1,0 +1,41 @@
+{
+  "id": "scaffold-engine",
+  "side": "host",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "stub",
+  "whenToUse": "要做计划预览、零覆盖执行、幂等校验或 git init / 提交前 hook 时",
+  "entry": "src/host/capabilities/projects/model/plan.js",
+  "owns": [
+    "src/host/capabilities/projects/model/plan.js",
+    "src/host/capabilities/projects/model/apply.js",
+    "src/host/capabilities/projects/model/git.js"
+  ],
+  "dependsOn": [
+    "template-engine",
+    "project-anchor"
+  ],
+  "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；provider 模板不写技能副本、只把 skills 写进 manifest 声明（v0.49.0 / D48）；缺 subprocess 时 git 步骤降级跳过",
+  "constraints": [
+    "INV-1",
+    "INV-5",
+    "D8",
+    "D11",
+    "D14",
+    "D35",
+    "D48"
+  ],
+  "updatedIn": "0.63.0",
+  "keywords": [
+    "计划",
+    "plan",
+    "执行",
+    "apply",
+    "幂等",
+    "零覆盖",
+    "git",
+    "hook"
+  ],
+  "order": 8
+}

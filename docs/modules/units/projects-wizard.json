@@ -1,0 +1,54 @@
+{
+  "id": "projects-wizard",
+  "side": "client",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要做创建 / 纳管向导（表单必填 → 计划预览 → 执行日志 → 完成交接），或加一种新的项目流程时",
+  "entry": "src/client/capabilities/projects/viewmodel/use-create-wizard.js",
+  "owns": [
+    "src/client/capabilities/projects/model/create-form.js",
+    "src/client/capabilities/projects/model/adopt-form.js",
+    "src/client/capabilities/projects/model/plan-preview.js",
+    "src/client/capabilities/projects/model/job.js",
+    "src/client/capabilities/projects/model/handover.js",
+    "src/client/capabilities/projects/viewmodel/job-tracker.js",
+    "src/client/capabilities/projects/viewmodel/use-create-wizard.js",
+    "src/client/capabilities/projects/viewmodel/use-adopt-wizard.js"
+  ],
+  "exports": [
+    "useCreateWizard",
+    "useAdoptWizard",
+    "trackJob",
+    "normalizePlan",
+    "planRows",
+    "startRun",
+    "fetchJobState",
+    "formIssuesOf",
+    "adoptIssuesOf",
+    "normalizeHandover",
+    "wizardStepOf"
+  ],
+  "dependsOn": [
+    "client-api"
+  ],
+  "guard": "只有用户点「生成计划 / 确认执行」才发写请求（INV-5）；预览与 apply 必须用同一份输入（模板 / 技能 / 合并标记 / 显示名称，D20 / R-30），否则摘要对不上必 PLAN_STALE；预览区分「内容一致 / 内容不一致（冲突）」并允许逐项勾选，勾选项才作为 apply 的 overwrite 白名单（R-31，默认不勾 = 零覆盖）；轮询统一走 trackJob，token 失效即丢结果；旧 host 不发 handover 就不显示",
+  "constraints": [
+    "INV-1",
+    "INV-5",
+    "INV-6",
+    "D35"
+  ],
+  "updatedIn": "0.24.0",
+  "keywords": [
+    "创建向导",
+    "纳管向导",
+    "表单校验",
+    "计划预览",
+    "执行日志",
+    "job 轮询",
+    "交接"
+  ],
+  "order": 25
+}

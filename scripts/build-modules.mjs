@@ -34,6 +34,13 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const INDEX_FILE = 'docs/modules/index.json'
 
+/**
+ * 台账单元分片（v0.68.0 / 提案 0077）：一条单元一个文件，分支只写自己的分片；
+ * `index.json` 变成**生成物**（`--emit-index`），下游（`--emit-project` / 功能图）仍读它。
+ * 分片里可带 `order`（迁移时写入，决定聚合顺序）；聚合时剥掉，保持 index 与原格式一致。
+ */
+const UNITS_DIR = 'docs/modules/units'
+
 /** 归属扫描范围：本插件的手写代码。内容资产（模板 / 技能文本）不是可复用代码，排除。 */
 const SCAN_ROOTS = ['src']
 const EXCLUDE_PREFIXES = ['src/assets/']
@@ -51,6 +58,65 @@ const ENUMS = {
   kind: ['kernel', 'controller', 'model', 'viewmodel', 'view', 'content-asset'],
   role: ['entry', 'service', 'adapter', 'pure', 'ui'],
   level: ['full', 'stub'],
+}
+
+/** 读分片目录；没有分片（或空）时返回 null，退回单文件台账（向后兼容）。 */
+function readUnits() {
+  const dir = resolve(ROOT, UNITS_DIR)
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return null
+  const names = readdirSync(dir).filter((name) => name.endsWith('.json')).sort()
+  if (names.length === 0) return null
+  const units = []
+  for (const name of names) {
+    let raw
+    try {
+      raw = readFileSync(resolve(dir, name), 'utf8')
+    } catch (err) {
+      fail([`${UNITS_DIR}/${name} 读不到：${err.message}`])
+    }
+    let unit
+    try {
+      unit = JSON.parse(raw)
+    } catch (err) {
+      fail([`${UNITS_DIR}/${name} 不是合法 JSON：${err.message}`])
+    }
+    if (unit === null || typeof unit !== 'object' || Array.isArray(unit)) {
+      fail([`${UNITS_DIR}/${name} 必须是一个单元对象`])
+    }
+    unit.__order = Number.isSafeInteger(unit.order) ? unit.order : Number.MAX_SAFE_INTEGER
+    delete unit.order
+    units.push(unit)
+  }
+  units.sort((a, b) => a.__order - b.__order || String(a.id).localeCompare(String(b.id)))
+  return units.map((unit) => {
+    const { __order, ...rest } = unit
+    return rest
+  })
+}
+
+function serializeIndex(units) {
+  return JSON.stringify({ schema: 1, units }, null, 2) + '\n'
+}
+
+function loadLedger() {
+  const units = readUnits()
+  if (units != null) return { schema: 1, units }
+  let raw
+  try {
+    raw = readFileSync(resolve(ROOT, INDEX_FILE), 'utf8')
+  } catch {
+    raw = null
+  }
+  if (raw == null) fail([`${INDEX_FILE} 不存在（功能台账缺失）`])
+  let doc
+  try {
+    doc = JSON.parse(raw)
+  } catch (err) {
+    fail([`${INDEX_FILE} 不是合法 JSON：${err.message}`])
+  }
+  if (doc.schema !== 1) fail([`${INDEX_FILE} 的 schema 必须是 1（当前 ${JSON.stringify(doc.schema)}）`])
+  if (!Array.isArray(doc.units) || doc.units.length === 0) fail([`${INDEX_FILE} 的 units 必须是非空数组`])
+  return doc
 }
 
 function fail(lines) {
@@ -181,33 +247,23 @@ function emitProjectLedger(units, opts) {
 
 function main() {
   const argv = process.argv.slice(2)
-  const opts = { json: argv.includes('--json'), emitProject: argv.includes('--emit-project'), stdout: argv.includes('--stdout') }
+  const opts = {
+    json: argv.includes('--json'),
+    emitProject: argv.includes('--emit-project'),
+    emitIndex: argv.includes('--emit-index'),
+    allowStaleIndex: argv.includes('--allow-stale-index'),
+    stdout: argv.includes('--stdout'),
+  }
   for (const arg of argv) {
-    if (arg === '--check' || arg === '--json' || arg === '--emit-project' || arg === '--stdout') continue
+    if (['--check', '--json', '--emit-project', '--emit-index', '--allow-stale-index', '--stdout'].includes(arg)) continue
     if (arg === '-h' || arg === '--help') {
-      console.log('用法：node scripts/build-modules.mjs [--check] [--json] [--emit-project [--stdout]]')
+      console.log('用法：node scripts/build-modules.mjs [--check] [--json] [--emit-index] [--allow-stale-index] [--emit-project [--stdout]]')
       process.exit(0)
     }
     fail([`未知参数：${arg}`])
   }
 
-  const raw = (() => {
-    try {
-      return readFileSync(resolve(ROOT, INDEX_FILE), 'utf8')
-    } catch {
-      return null
-    }
-  })()
-  if (raw == null) fail([`${INDEX_FILE} 不存在（功能台账缺失）`])
-
-  let doc
-  try {
-    doc = JSON.parse(raw)
-  } catch (err) {
-    fail([`${INDEX_FILE} 不是合法 JSON：${err.message}`])
-  }
-  if (doc.schema !== 1) fail([`${INDEX_FILE} 的 schema 必须是 1（当前 ${JSON.stringify(doc.schema)}）`])
-  if (!Array.isArray(doc.units) || doc.units.length === 0) fail([`${INDEX_FILE} 的 units 必须是非空数组`])
+  const doc = loadLedger()
 
   const problems = []
   const ids = new Set()
@@ -316,6 +372,28 @@ function main() {
       `详解 md 覆盖 ${withDetail} 条 < 基线 ${DETAIL_BASELINE}（棘轮只许上升）`,
       '要么把 detail 指向的 md 找回来，要么把 DETAIL_BASELINE 下调并写明理由。',
     ])
+  }
+
+  if (opts.emitIndex) {
+    writeFileSync(resolve(ROOT, INDEX_FILE), serializeIndex(doc.units), 'utf8')
+    console.log(`✔ 已生成 ${INDEX_FILE}（${doc.units.length} 条单元，来自 ${UNITS_DIR}/）`)
+    return
+  }
+
+  // 分片模式下 index.json 是生成物：与分片不一致 = 忘了跑 --emit-index（分支态可显式放行）。
+  if (readUnits() != null) {
+    let actual = null
+    try {
+      actual = readFileSync(resolve(ROOT, INDEX_FILE), 'utf8')
+    } catch {
+      actual = null
+    }
+    if (!opts.allowStaleIndex && actual !== serializeIndex(doc.units)) {
+      fail([
+        `${INDEX_FILE} 与 ${UNITS_DIR}/ 不一致 —— 这是生成物，别手改；跑 node scripts/build-modules.mjs --emit-index`,
+        '分支任务（还没合并）可以加 --allow-stale-index：索引由合并点的 scripts/integrate.mjs 统一重生成。',
+      ])
+    }
   }
 
   if (opts.emitProject) {

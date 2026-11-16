@@ -1,0 +1,64 @@
+{
+  "id": "ui-canvas-views",
+  "side": "client",
+  "capability": "sketches",
+  "kind": "view",
+  "role": "ui",
+  "level": "full",
+  "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 全部页面卡片 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
+  "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
+  "owns": [
+    "src/client/capabilities/sketches/view/*.js"
+  ],
+  "exports": [
+    "UiHome",
+    "UiHomeCard",
+    "uiHomeMetaOf",
+    "uiShortTimeOf",
+    "uiCopyText",
+    "UiPageHead",
+    "UiCanvas",
+    "UiCanvasSegments",
+    "UiPreview",
+    "UiTree",
+    "UiSelectionEditor",
+    "UiAnnotationList",
+    "UiPalette",
+    "SKETCHES_STYLES",
+    "UiCanvasNotices",
+    "UiCanvasBanners",
+    "UiCanvasToast",
+    "uiToastHoldOf",
+    "UiMentionLayer",
+    "uiMentionAnchorOf"
+  ],
+  "dependsOn": [
+    "ui-panel-session",
+    "ui-canvas-session",
+    "ui-html-spec",
+    "mention"
+  ],
+  "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部",
+  "constraints": [
+    "INV-4",
+    "D22",
+    "D47"
+  ],
+  "keywords": [
+    "右栏画布",
+    "页面比例",
+    "元素树",
+    "iframe 预览",
+    "选中元素",
+    "组件库",
+    "浮层 toast",
+    "项目主页",
+    "删除页面",
+    "模块卡面",
+    "卡面外框",
+    "检索浮层",
+    "光标量测"
+  ],
+  "updatedIn": "0.66.0",
+  "order": 57
+}

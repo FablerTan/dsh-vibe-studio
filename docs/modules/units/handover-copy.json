@@ -1,0 +1,26 @@
+{
+  "id": "handover-copy",
+  "side": "host",
+  "capability": "projects",
+  "kind": "model",
+  "role": "pure",
+  "level": "stub",
+  "whenToUse": "要生成执行结束后的结构化交接文案（成功 / 失败两种形状）时",
+  "entry": "src/host/capabilities/projects/model/handover.js",
+  "owns": [
+    "src/host/capabilities/projects/model/handover.js"
+  ],
+  "guard": "纯函数，不建会话、不写盘；投递由 session-bridge 负责",
+  "constraints": [
+    "D23"
+  ],
+  "keywords": [
+    "交接",
+    "handover",
+    "文案",
+    "失败阶段",
+    "stderr"
+  ],
+  "dependsOn": [],
+  "order": 9
+}
