@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-16
-approved:
+approved: 2026-11-16
 scope: src/index.js, src/host/kernel/**, src/host/capabilities/projects/**, src/host/capabilities/tasks/**, scripts/probe-host.mjs, docs
 requires: R-88
 summary: 给 AI 一套发布待办的工具（vibe_todo_publish / vibe_todo_list）：按 vibe-studio.json 的 related 把子任务发到关联项目，默认进就绪队列复用自动派单
@@ -222,7 +222,7 @@ exec.agent → cwd（workingDirectory，退回 session.header.cwd）
 | `docs/decisions.md` | **批准后**：追加 `D75`（关联声明 + 工具发布 + 就绪队列，以及为什么不做连接器 / 回执） |
 | `docs/roadmap.md` / `docs/changes/README.md` | 本提案已登记；实施后回填状态 |
 | `README.md` / `AGENTS.md` / `docs/structure.md` | 版本历史、目录地图 / 文件用途、工具与 `related` 说明 |
-| `vibe-studio.json` | 本仓演示：加 `related` 指向 DSH 宿主仓（实施时确认路径） |
+| `vibe-studio.json` | 本轮**不改**：DSH 宿主仓还没有 `vibe-studio.json`（未纳管）；先纳管目标项目再声明 `related`（见 §10） |
 
 **不改**：`src/client/**`、`lib/client.js`、任务 HTTP 路由、派单调度器主体。
 
@@ -274,11 +274,23 @@ exec.agent → cwd（workingDirectory，退回 session.header.cwd）
 - [x] 关联项目存放：**A（`vibe-studio.json` 的 `related`）**
 - [x] 发布后执行：**A（默认进就绪队列，复用自动派单）**
 - [x] 工具集合：**A（`vibe_todo_publish` + `vibe_todo_list`）**
-- [ ] 工具名是否就用 `vibe_todo_publish` / `vibe_todo_list`（默认是；全局唯一，带 `vibe_` 前缀）
-- [ ] 「来源」是否作为任务的一等字段 `origin`（默认是；替代方案是塞进 `labels` / 正文，不建议）
-- [ ] 是否接受 §5.4 的组合根拆分（默认接受；不接受则工具暂挂 webServer，代价是工具依赖 GUI）
-- [ ] 本仓 `vibe-studio.json` 的关联是否指向 `/Users/fabler/dsh/deepseek-harness`（默认是，实施时确认路径）
+- [x] 工具名就用 `vibe_todo_publish` / `vibe_todo_list`（全局唯一，带 `vibe_` 前缀）
+- [x] 「来源」作为任务的一等字段 `origin`（替代方案塞进 `labels` / 正文，不采用）
+- [x] 接受 §5.4 的组合根拆分（工具不依赖 webServer）
+- [x] 本仓 `vibe-studio.json` 的关联指向 `/Users/fabler/dsh/deepseek-harness`（相对路径 `../../../deepseek-harness`；实施时目标仓尚未纳管，故本轮未写入）
+- [x] **批准本提案**（2026-11-16 用户「执行」）
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**实施（v0.78.0，2026-11-16）**：按路径 A 落地，实际改动与 §5 / §6 一致（新增
+`projects/model/related.js`、`tasks/model/todo-publish.js`、`tasks/controller/agent-tool.js`；`inspectProject` 带出 `raw`；
+任务模型 / 简报加 `origin`；`kernel/session.js` 抽 `agentCwdOf` 供 MCP 过滤与工具共用；组合根把能力构建移出
+webServer inject，工具经 `ctx.inject(['tools'])` 注册；`GET /projects/item` 增量 `related` / `relatedError`）。
+
+**验证**：`pnpm check` 全绿（host 探针新增第 21 节，覆盖 related 解析 / item 增量 / 工具注册与 `when` / 发布与幂等 /
+目标校验 / 列表过滤 / 简报来源 / 项目目录零写入 / 无 webServer 仍注册 / 无 tools 不抛；client 探针无改动）。
+
+**与提案的偏差**：本仓 `vibe-studio.json` 未写入 `related`——目标 DSH 宿主仓当前没有 `vibe-studio.json`（未被纳管），
+写入只会得到一条不可用关联。用户先用「纳管已有项目」接入目标仓，再在 manifest 里加 `related` 即可。
+
+**遗留**：接收方回执 / 更新状态工具、关联项目编辑 UI、客户端来源徽标都不在本版（见 §2 非目标）。

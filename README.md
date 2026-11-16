@@ -4,8 +4,10 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.77.0**（Xcode 开发循环技能：`plan` / `ship` / `docs` 通用化 + `docs/` 骨架 + `xcode-dev-loop` 构建 / 测试 / 截图 / AX 快照）
+> **当前版本 v0.78.0**（AI 发布待办：`vibe-studio.json` 的 `related` 关联声明 + `vibe_todo_publish` / `vibe_todo_list`）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
+> v0.78.0 新增两个 agent 工具：在本项目会话里把子任务发布到**已声明的关联项目**，任务进目标项目「就绪」后由现有自动派单开跑；
+> `related` 写在 `vibe-studio.json`，目标必须已被插件管理；工具只写本机任务库、不写项目目录。**需要重启该 profile 的 GUI**（host 装配面变了）。
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
 > v0.76.0 新增 `xcode-app` 模板与 `project-status` / `project-modules` / `project-ui` / `hci-design` 的模板映射；
@@ -22,8 +24,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > v0.71.0 再补一步：集成通过闸门后**自动提交**这条集成提交（插件页「变更请求与工作树」有开关），源检出保持干净、能连着合并下一个任务。
 > v0.72.0 任务详情的「合并」改成两段式：第一次点只合并，成功后同一位置的按钮变**「跳转会话」**，第二次点才打开这条任务的会话（合并那一下不再自动跳走）。
 > v0.73.0 项目详情弹层去掉待办栏（用户「暂时不需要」），状态块单列占满；宿主读面仍返回 `todos`。
-> **v0.67.0 需要重启该 profile 的 GUI**（client 与产物变了）；**v0.68.0 只动仓库工具链与文档，不需要重启**；
-> **v0.71.0 / v0.72.0 改了 host 与 client，同样需要重启**。
+> **v0.67.0 / v0.71.0 / v0.72.0 / v0.78.0 改了 host 或 client，需要重启该 profile 的 GUI**；**v0.68.0 只动仓库工具链与文档，不需要重启**。
 
 ## 这个插件要做什么（规划）
 
@@ -77,6 +78,11 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   直接打开**单条详情弹层**（`--detail` 尺寸档，复用看板那份 `TaskDetail`：优先级 / 标签 / 项目 / 保存 / 删除恢复 /
   交给 DSH / 会话 / 活动时间线），主页不再自带第二份编辑器；块头「任务管理」打开**完整看板弹层**
   （五列 · 拖拽换列 · 筛选 · 详情抽屉 · 派单条），不占左栏座位。
+- **AI 发布待办（v0.78.0 / `R-88` / [提案 0086](docs/changes/0086-agent-todo-tools.md)）**：在本项目会话里，AI 可用
+  `vibe_todo_publish` 把子任务发布到**已声明的关联项目**（`vibe-studio.json` 的 `related`），任务落目标项目「就绪」列，
+  由现有自动派单开目标项目会话并投递带「来源」段的简报；`vibe_todo_list` 按来源项目回查发布过的待办与 `sessionId`。
+  目标必须已被插件管理；工具只写本机任务库（`origin` 记录来源 / `source=agent` / `dedupeKey` 幂等），**不写项目目录**；
+  工具只在被管理项目会话里可见。关联声明是路由事实，不是安全边界。
 - **执行模型（B）**：确定性步骤由宿主程序完成；结束后开一个绑定该项目目录的独立 DSH 会话
   投递交接，失败时携带失败阶段与原始 stderr 交给会话兜底。**v0.12.0 已落地**（R-11）：执行结束后
   host 自动建会话并投递结构化交接，成功后客户端自动跳转到该会话。
@@ -154,7 +160,14 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
   `INTERNAL`(500)；任务能力另有 `TASK_REVISION_CONFLICT`(409) · `STORE_STALE`(409) · `STORE_UNAVAILABLE`(503)。
 - 缺 `subprocess` 服务时 git 步骤降级（任务仍 `done`，结果标 `degraded`），不影响文件落盘。
 
-agent 工具规划为 `project_init`（复用同一 operation 层，R-13）。界面文案预留走 client locale
+agent 工具（v0.78.0 / `R-88`，host 侧 `ctx.tools.register`，按会话 cwd 只对被管理项目可见）：
+
+| 工具 | 作用 |
+| --- | --- |
+| `vibe_todo_publish` | 向关联项目发布待办：只写本机任务库，默认 `ready`；`dedupeKey` 幂等；目标必须来自 `related` |
+| `vibe_todo_list` | 回查本项目通过工具发布过的待办（标题 / 状态 / 目标项目 / 会话 id），只读 |
+
+`project_init`（R-13）仍是规划项，复用同一 operation 层。界面文案预留走 client locale
 服务（`label` 用 thunk，切语言不用重注册）。
 
 ## 用法
@@ -220,6 +233,16 @@ v0.19.2 起真入口，v0.23.6 起只在看板页）**已退役**：外壳不再
 页头显示「派单 N/M」并可**暂停 / 继续**；抽屉里也能对单张任务点「**交给 DSH**」手动派单（立即派，不受就绪列限制）；
 「已派单」卡片与抽屉「会话」小节可打开对应会话。派单失败不改任务（活动记 `dispatch_failed`，按 30s→5min 退避重试）；
 缺会话服务时任务留在就绪并提示原因。**注意**：自动派单会消耗模型调用，关掉开关或点暂停即可停。
+
+**AI 发布待办（v0.78.0 / R-88）**：项目要在自己的 `vibe-studio.json` 里声明关联项目：
+
+```json
+"related": [{ "path": "../other-project", "id": "other-project", "label": "对方项目" }]
+```
+
+`path` 相对项目根或绝对；目标目录必须有合法的 `vibe-studio.json`（先在「纳管已有项目」里接进来），否则该条只显示为不可用。
+声明后，在本项目会话里让 AI 发布待办即可：任务落目标项目「就绪」，自动派单开目标会话；用 `vibe_todo_list` 回查。
+**工具不写项目目录**；关联声明是路由事实，不是权限边界。
 
 **配置项目父目录**：左栏「插件」→ 打开 `dsh-vibe-studio` → 本 bundle 页面里的
 **「项目父目录（config.projectParent）」**卡片填绝对路径 → **保存**（写回当前 profile 的
@@ -348,7 +371,7 @@ dsh-vibe-studio/
 │   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥，v0.17.0）· skills-provider（v0.49.0 技能直发：cwd 门控 / rank 150 / invalidate）
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影；v0.28.0 条目带 revision）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
-│   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（14 条 canonical 路由）+ controller（handlers / operations / dispatcher / tracker / worktree）+ model（task / task-brief / task-store / activity）
+│   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单；v0.78.0 起含 AI 发布待办工具）：index.js（canonical 路由）+ controller（handlers / operations / dispatcher / tracker / worktree / agent-tool）+ model（task / task-brief / task-store / activity / todo-publish）
 │   │       └── sketches/ # 界面示意图能力（v0.29.0 / R-37）：index.js（4 条 canonical 路由）+ controller（handlers / operations；v0.64.0 起 item 增量带项目可引用技能）+ model（sketch：项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝；host 只存不解释文档语义）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板；v0.37.0 起加 UI/UX 第三面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
@@ -430,6 +453,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.78.0**（2026-11-16）：AI 发布待办：`vibe-studio.json` 的 `related` 关联声明 + `vibe_todo_publish` / `vibe_todo_list`；只写任务库、默认进就绪队列复用自动派单（R-88 / 提案 0086）
 - **v0.77.0**（2026-11-16）：Xcode 开发循环技能：`vibe-studio-plan` / `ship` / `docs` 通用化并挂 `xcode-app`，模板补 `docs/` 骨架；新增 `xcode-dev-loop`（构建 / 测试 / 模拟器 / 截图 / AX 快照）；`modules` 不通用化（R-87 / 提案 0085）
 - **v0.76.0**（2026-11-16）：新增 Xcode App 模板（`xcode-app`）+ 通用 `project-*` 技能映射；Xcode 先建项目，插件「纳管」接入状态 / 台账 / UI/UX 工作流，不再注入 JS 插件骨架
 - **v0.75.0**（2026-11-16）：工作台把项目卡拖到右边待办块即打开新建任务弹层并自动关联该项目；拖动期间待办块换成居中「拖到这里创建新待办」
@@ -445,6 +469,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ①kernel：触发 / 候选 / 写回 / 键盘等纯函数 + `useMentionField` 状态机 + `UiMentionMenu` 菜单从 sketches 上移，sketches 与 tasks 共用一份（`kinds` 收窄可触发的符号）；菜单基础样式进 kernel 基础块。
   ②tasks：正文改由 `TaskBodyField` 承载，输入 `/` 弹任务所属项目技能，`↑↓` / `Enter` / `Tab` / `Esc` 与写回（纯文本 `/技能id + 空格`）复用 kernel；`@` 在正文里不触发。数据面新增只读 `GET /tasks/skills?project=`（组合根把 projects 的 `projectSkills` 注入 tasks；缺注入 / 读失败回 200 + `skillsError`，不阻断正文）。
   ③探针：client 新增「触发种类收窄 / 任务技能 Model / 正文 `/` 选候选写回 / 没关联项目空态说明」；host 新增「项目技能 200 / 缺 project 400 / 缺注入降级」。**需要重启该 profile 的 GUI**（host 与 client 都变了）。
-- **v0.65.2**（2026-11-16）：**检索浮层默认朝上弹出（`R-78` 口径调整）**——用户「把下拉菜单改成往上弹出，往下显示的内容有点少了」。
-  ①输入框住在画布下半区，朝下只够两三行；改成上方剩 ≥96px 就朝上，否则看下方，两侧都够时朝上。
-  ②朝上用 `bottom` 钉底边（内容比上限矮也不在光标上方留缝），坐标改回画布内边距盒（上一版多减一次 padding，整体偏 8px）。**需要重启该 profile 的 GUI**。

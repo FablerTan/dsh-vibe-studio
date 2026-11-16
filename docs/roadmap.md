@@ -22,12 +22,11 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-87`（v0.77.0 / [提案 0085](changes/0085-xcode-dev-loop-skills.md)）把 `plan` / `ship` / `docs` 改成项目无关步骤并挂
-  `xcode-app`，给模板补 `docs/` 骨架，新增 `xcode-dev-loop`（构建 / 测试 / 模拟器 / 截图 / AX 快照）；`modules` 仍只挂 dsh。
-  上一轮 `R-86`（v0.76.0 / [提案 0084](changes/0084-xcode-app-template.md)）新增 Xcode App 模板与 `project-*` 映射：Xcode 先建项目，
-  插件用「纳管」补齐工作流，不再把 JS 插件骨架注入 iOS 仓。再往前 `R-83`（v0.71.0）补上集成通过闸门后自动提交，
-  `R-81`（v0.70.0）把分支纪律写进工作树简报；`R-82`（v0.69.0）对齐 `/` 检索触发边界，
-  `R-80`（v0.67.0）工作台会话行 = 会话名 + 官方状态点 + 时间线进度条。
+- **刚完成**：`R-88`（v0.78.0 / [提案 0086](changes/0086-agent-todo-tools.md)）给 AI 两个发布待办的工具
+  （`vibe_todo_publish` / `vibe_todo_list`）：`vibe-studio.json` 的 `related` 关联声明 + 只写本机任务库 +
+  默认进「就绪」复用自动派单。上一轮 `R-87`（v0.77.0 / [提案 0085](changes/0085-xcode-dev-loop-skills.md)）把
+  `plan` / `ship` / `docs` 改成项目无关步骤并挂 `xcode-app`，新增 `xcode-dev-loop`；再往前 `R-86`（v0.76.0）新增
+  Xcode App 模板与 `project-*` 映射，`R-83`（v0.71.0）补上集成通过闸门后自动提交，`R-81`（v0.70.0）把分支纪律写进工作树简报。
 - **顺带收口（不占号）**：v0.61.0 画布分块样式（画布标注 `a-1`）、v0.61.1「发送给会话」的提示词不再把「只改 HTML」写成硬边界
   （标注要求实现到正式代码就照做，技能 `project-ui` 同口径）、v0.61.2 悬空判定只算 `open` 条目（`done` 的目标消失不再报）、
   v0.62.0 主页「＋ 新建任务」改成弹层创建（画布标注 `a-6`，复用任务详情页的新建模式，就地输入行退役）、
@@ -51,12 +50,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
+| R-88 | AI 发布待办：按 `related` 把子任务发到关联项目（`vibe_todo_publish` / `vibe_todo_list`） | ✅ v0.78.0 · [0086](changes/0086-agent-todo-tools.md) |
 | R-87 | Xcode 开发循环技能：通用化 plan / ship / docs + `docs/` 骨架 + 新增 `xcode-dev-loop` | ✅ v0.77.0 · [0085](changes/0085-xcode-dev-loop-skills.md) |
 | R-86 | 新增 Xcode App 模板（`xcode-app`）+ 通用 `project-*` 技能映射；Xcode 先建项目，插件「纳管」接入工作流 | ✅ v0.76.0 · [0084](changes/0084-xcode-app-template.md) |
 | R-83 | 合并 + 集成成功后自动提交集成产物（默认开、插件页可关） | ✅ v0.71.0 · [0080](changes/0080-merge-integrate-commit.md) |
 | R-81 | 插件侧接入分支工作流：工作树简报补分支纪律 + 合并成功后自动集成 | ✅ v0.70.0 · [0078](changes/0078-plugin-merge-integration.md) |
 | R-82 | `/` 检索触发边界对齐 DSH 官方 composer；任务正文下拉贴 `/` 弹出、预选可见 | ✅ v0.69.0 · [0079](changes/0079-mention-trigger-anchor.md) |
-| R-80 | 工作台运行中会话行：显示会话名 + 官方状态点 + 时间线进度条（无时间线不显示） | ✅ v0.67.0 · [0076](changes/0076-workbench-session-row.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
@@ -69,7 +68,6 @@
 | R-25 | 局域网 / 手机网关 | 提案 [0083](changes/0083-remote-mobile-gateway.md) `draft`（路径 A 已选；待实施） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI |
 | R-32 | forge 套装接入（B 段：worktree 派单 + 手动合并） | **已交付 v0.63.0** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `approved`：同项目 3 / 全局 8、任务会话提交、冲突停待复核、人工开复核会话、合并到源检出当前分支、手动回收 |
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
-| R-88 | AI 发布待办：按 `related` 把子任务发到关联项目 | 提案 [0086](changes/0086-agent-todo-tools.md) `draft`（路径 A / 就绪队列 / 两工具已选，等实施批准） | R-22 / R-26 | `vibe-studio.json` 关联声明 + `vibe_todo_publish` / `vibe_todo_list`；只写任务库、进就绪队列复用自动派单 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；

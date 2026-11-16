@@ -15,7 +15,7 @@
 （不占座位，D54）、宿主右栏的 UI/UX 画布 tab（D47：伴随视图不占左栏座位；v0.56.0 起可一键把标注发给当前会话）均已落地；
 本次变更起项目详情弹层去掉待办栏（用户「暂时不需要」，只剩状态块单列；host 读面保留 `todos`，恢复只补视图）；
 工程形态是 host / client 双半身、按能力纵切（`kernel` + `capabilities/{projects,tasks,sketches}`，
-见 [structure.md](structure.md)）。**逐版本变化见 [README 版本历史](../README.md#版本历史)，
+见 [structure.md](structure.md)）；v0.78.0 起新增 AI 发布待办工具（`vibe_todo_publish` / `vibe_todo_list`，R-88 / D75）。**逐版本变化见 [README 版本历史](../README.md#版本历史)，
 需求状态见 [roadmap.md](roadmap.md)（已完成的老需求在 [roadmap-archive.md](roadmap-archive.md)）**——
 本文不复述这两者。
 
@@ -98,6 +98,12 @@ host 只用 `node:` 内置模块；`lib/` 必须自包含；确需新增依赖�
 插件可在同一动作内提交这批集成产物（固定提交说明 `chore(release): 集成 …`，默认开启、插件页可关）；
 集成失败不提交。仍不自动合并、不自动解冲突、不替任务会话提交工作树分支。
 
+**R-88 例外（2026-11-16，D75 / [提案 0086](changes/0086-agent-todo-tools.md)）**：项目在 `vibe-studio.json` 声明 `related` 后，
+AI 会话可通过 `vibe_todo_publish` 向**关联项目**发布待办：只写**插件自有任务库**（不写任何项目目录、不跑脚手架、不建目录），
+默认置「就绪」并由 R-26 的自动派单开目标项目会话（受同一套开关 / 暂停 / 并发上限 / 工作树约束）；
+`vibe_todo_list` 只读回查本项目发布过的待办。关联声明是路由事实、不是安全边界；工具只在被管理项目会话里可见，
+不支持发布到自己；发布目标必须是被管理项目。
+
 **INV-6 长任务不阻塞。**
 写盘任务走异步 job + `jobId` 轮询（进程内异步；git 等外部命令经 `ctx.subprocess`），日志逐行产出；
 轮询有界（内存里只保留最近 N 行 + 行号上限），同一时刻只允许一个写入任务；
@@ -152,6 +158,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
    工作台待办行内动作：改任务内容 + 转就绪（R-36）✅ v0.28.0（[提案 0036](changes/0036-workspace-task-actions.md) 路径 A；见 D30 增量）；
    诊断 → 解耦（R-53 首跑 → R-54）✅ v0.39.0（[提案 0050](changes/0050-decoupling.md) 路径 A1 + B1 + A3 先行断言：kernel 词表外置、组合根业务下沉，行为零变化，诊断复跑 0 分）；
    任务工作树并行编辑与手动合并（R-32）✅ v0.63.0（[提案 0032](changes/0032-forge-integration.md) 路径 B；见 D61）；
+   AI 发布待办（R-88）✅ v0.78.0（[提案 0086](changes/0086-agent-todo-tools.md) 路径 A；见 D75）；
    外部监测 → 提案（R-23）、素材库与图片加工（R-24）、局域网 / 手机网关（R-25）待提案。
 
 完成定义（每个能力都适用）：功能可用 + 缺服务可降级 + 自动化与实机验收通过 +
@@ -208,6 +215,10 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 - **任务看板**：14 条 canonical 任务路由可 curl 跑通；建 / 改 / 移动 / 软删 / 恢复与 `revision` 冲突（409）有稳定错误码；活动审计有上限；
   重启 GUI 后任务仍在；读接口零写入（坏文件只在下次写入前备份）；任务不写项目 manifest（INV-10）。
   由 `scripts/probe-host.mjs` / `scripts/probe-client.mjs` 断言覆盖；实机步骤见提案 0017 §8.4。
+- **AI 发布待办（R-88 / v0.78.0）**：`vibe-studio.json` 的 `related` 解析（坏条目只给 issue）、
+  `GET /projects/item` 增量 `related` / `relatedError`；`vibe_todo_publish` 只写任务库（`origin` + `source=agent` +
+  `externalId` 幂等）并置 `ready`，`vibe_todo_list` 按来源项目回查；工具用 `when` 只对被管理项目会话可见；
+  无 webServer 时能力与工具照常装配；项目目录零写入。由 host 探针第 21 节覆盖。
 - **项目工作台（R-28 / v0.19.0，v0.19.1 起单页，v0.19.2 起差异进设置页，v0.24.1 起布局调整，待办栏移除）**：点项目卡进项目详情弹层，**没有页内 tab**——
   只剩一个「项目状态（AI 维护）」块，单列占满（v0.24.1 起曾把待办块放在右栏；本次按用户「暂时不需要」移除，
   host 读面仍返回 `todos` / `todosError`，恢复时只补视图）；
