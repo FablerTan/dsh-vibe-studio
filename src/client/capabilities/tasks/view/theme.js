@@ -344,6 +344,18 @@ const TASKS_STYLES = `
   line-height: 22px;
 }
 .vibe-task-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* R-85（提案 0081）：预选项目的来源说明（项目卡拖进待办块带来的）。与看板同色调，不写死主题色（D22）。 */
+.vibe-task-seeded-note {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 12%, transparent);
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.vibe-task-seeded-note .vibe-code { color: var(--dsw-alias-label-primary, #f9fafb); }
 .vibe-task-field .vibe-input,
 .vibe-task-field .vibe-select { height: 30px; font-size: 12px; }
 .vibe-task-body-input {

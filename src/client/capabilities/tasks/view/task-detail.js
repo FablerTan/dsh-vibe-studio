@@ -12,6 +12,9 @@
  * 不写颜色值、不发请求（动作由 ViewModel / 组合根经 props 注入）。
  * R-84：工作树区的主按钮两段式——未合并时点它只合并（不碰会话）；合并成功后同一位置换成
  * 「跳转会话」，第二次点才打开这条任务的会话（合并完不再自动跳走）。
+ * R-85（提案 0081）：新建态多一个可选 `seedProjectPath`（= 被拖进待办块的那个项目）：
+ * 标题旁出现「来自项目卡拖动」徽标、项目字段下写出「已按拖动自动关联 <路径>」；用户把项目改选成别的值后
+ * 这两处自动收起。纯展示，不发请求、不新增表单（INV-1）。
  */
 
 /** 工作树 / 合并区（R-32）：只在任务真的有工作树事实时出现，旧任务 / 未开启时零渲染。 */
@@ -148,6 +151,10 @@ function TaskDetail(props) {
   const projectOptions = [{ value: '', label: '不关联项目' }].concat(
     projects.map((project) => ({ value: project.path, label: project.displayName })),
   )
+  // R-85（提案 0081）：这次新建是被「把项目卡拖进待办块」带进来的吗？只在新建态、且预选值还没被改掉时
+  // 才算 seeded——用户把项目改选成别的，来源说明与徽标一起自动收起（不留一句与现状矛盾的话）。
+  const seededProjectPath = asString(props.seedProjectPath).trim()
+  const seeded = creating && seededProjectPath !== '' && asString(draft.projectPath) === seededProjectPath
   // 容器不同、语义不同（R-74）：看板里是页内抽屉（dialog），详情弹层里卡片本身就是 dialog，
   // 这层退成带名字的 form 地标——不嵌套两层对话框，字段与布局完全不变。
   const role = asString(props.role) === '' ? 'dialog' : asString(props.role)
@@ -166,6 +173,9 @@ function TaskDetail(props) {
   },
     h('div', { className: 'vibe-task-drawer-head' },
       h('h3', { className: 'vibe-task-drawer-title' }, creating ? '新建任务' : (deleted ? '任务详情（已删除）' : '任务详情')),
+      seeded
+        ? h('span', { className: 'vibe-badge', 'data-tone': 'muted', 'data-vibe-task-seeded': '' }, '来自项目卡拖动')
+        : null,
       h('button', {
         type: 'button',
         className: buttonClass('secondary'),
@@ -231,13 +241,20 @@ function TaskDetail(props) {
       autoComplete: 'off',
       onChange: (event) => props.onChange('labels', taskEventValueOf(event)),
     })),
-    field('项目', h('select', {
-      className: 'vibe-select',
-      'data-vibe-task-field': 'project',
-      value: draft.projectPath,
-      disabled: deleted,
-      onChange: (event) => props.onChange('projectPath', taskEventValueOf(event)),
-    }, projectOptions.map((option) => h('option', { key: option.value, value: option.value }, option.label)))),
+    field('项目', h(Fragment, null,
+      h('select', {
+        className: 'vibe-select',
+        'data-vibe-task-field': 'project',
+        value: draft.projectPath,
+        disabled: deleted,
+        onChange: (event) => props.onChange('projectPath', taskEventValueOf(event)),
+      }, projectOptions.map((option) => h('option', { key: option.value, value: option.value }, option.label))),
+      // 预选值不是用户自己挑的，就必须写清来源（设计稿 --task-drag-create.html 的 link-note）。
+      seeded
+        ? h('p', { className: 'vibe-task-seeded-note', 'data-vibe-task-project-seeded': '' },
+          '已按拖动自动关联 ', h('code', { className: 'vibe-code' }, seededProjectPath), '；改选别的项目即可')
+        : null,
+    )),
     creating ? null : h('div', { className: 'vibe-task-handoff' },
       h('button', {
         type: 'button',

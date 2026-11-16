@@ -774,6 +774,62 @@ const PROJECTS_STYLES = `
   outline-offset: 2px;
 }
 .vibe-wb-toggle-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--dsw-alias-label-caption, #8b8f96); font-size: 11px; }
+/* ---------- 拖动态（R-85 / 提案 0081，稿子 vibe-studio-workbench--task-drag.html） ----------
+   ① 拖动中的项目行：整行变淡 + 虚线内框 + grabbing（行高不变，列表不抖）；
+   ② 待办块在拖动期间换成居中投放区（A1「替换」）：板内容整块不渲染，投放区在流内用 min-height 撑住，
+      松手取消后板原样回来。指针进入待办区 → 虚线变实线 + 底色加深。
+   颜色全走宿主令牌（D22），底色用带透明度的 currentColor 近似稿子的 #ffffff05 / #7aaaff14。 */
+.vibe-wb-row--project[data-dragging='true'] {
+  opacity: 0.55;
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-link, #7aaaff);
+  cursor: grabbing;
+}
+/* 拖动中徽标：只是提示「这一行正在被拖」，不改行高（.vibe-badge 自带 18px 高度）。 */
+.vibe-wb-drag-badge {
+  background: color-mix(in srgb, var(--dsw-alias-link, #7aaaff) 22%, transparent);
+  color: var(--dsw-alias-link, #7aaaff);
+}
+.vibe-wb-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 360px;
+  margin-top: 12px;
+  padding: 24px;
+  border: 1px dashed var(--dsw-alias-link, #7aaaff);
+  border-radius: var(--dsw-radius-l, 12px);
+  background: color-mix(in srgb, var(--dsw-alias-link, #7aaaff) 6%, transparent);
+  color: var(--dsw-alias-link, #7aaaff);
+  text-align: center;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.vibe-wb-dropzone[data-vibe-wb-dropzone='over'] {
+  border-style: solid;
+  background: color-mix(in srgb, var(--dsw-alias-link, #7aaaff) 14%, transparent);
+}
+.vibe-wb-dropzone-illustration { width: 96px; height: 72px; }
+.vibe-wb-dropzone-title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary, #f1f2f4);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.vibe-wb-dropzone-desc {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary, #b6bcc5);
+  font-size: 13px;
+  line-height: 20px;
+}
+.vibe-wb-dropzone-project { color: var(--dsw-alias-label-primary, #f1f2f4); font-weight: 500; }
+.vibe-wb-dropzone-hint {
+  margin: 4px 0 0;
+  color: var(--dsw-alias-label-caption, #8b8f96);
+  font-size: 11px;
+  line-height: 16px;
+}
 .vibe-wb-field { display: grid; gap: 4px; margin-top: 12px; }
 .vibe-wb-textarea {
   height: auto;

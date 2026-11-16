@@ -7034,4 +7034,235 @@ console.log('32. 合并工作树只做合并，成功后按钮才变「跳转会
 }
 
 console.log('')
+console.log('33. 项目卡拖到待办创建任务（R-85 / 提案 0081）')
+{
+  const originalFetch = globalThis.fetch
+  const TASK_LIST_URL = '/dsh-vibe-studio/tasks'
+  const TASK_CREATE_URL = '/dsh-vibe-studio/tasks/operations/create'
+  // MIME 字面量钉在这里：源（项目行）与落点（待办块）漂移就红。
+  const DRAG_MIME = 'application/x-vibe-studio-project'
+  const PROJECT_PATH = '/tmp/vibe-projects/demo'
+  const PROJECT_NAME = '演示插件'
+  const OTHER_PATH = '/tmp/vibe-projects/notes'
+  workbenchFixture = () => ({
+    parent: '/tmp/vibe-projects',
+    projects: [
+      { id: 'demo', path: PROJECT_PATH, dirName: 'demo', displayName: PROJECT_NAME, template: 'dsh-plugin', state: 'ready', recent: true },
+      { id: 'notes', path: OTHER_PATH, dirName: 'notes', displayName: '素材整理', template: '', state: 'ready', recent: false },
+    ],
+    templates: [],
+    skills: [],
+    todos: {
+      backlog: [{
+        id: 'task:t1', kind: 'task', taskId: 't1', title: '补齐空态文案', statusGroup: 'backlog', revision: 1,
+        projectPath: PROJECT_PATH, projectName: PROJECT_NAME, updatedAt: '2026-11-16T09:00:00.000Z',
+      }],
+      review: [],
+      ready: [],
+      in_progress: [],
+      done: [],
+      cancelled: [],
+    },
+    counts: { backlog: 1, review: 0, ready: 0, in_progress: 0, done: 0, cancelled: 0 },
+    sessions: [],
+    warnings: [],
+  })
+  const installFetch = () => {
+    const requests = []
+    globalThis.fetch = async (url, init) => {
+      const target = String(url)
+      const body = init !== undefined && init !== null && typeof init.body === 'string' ? JSON.parse(init.body) : null
+      requests.push({ url: target, body })
+      if (target === TASK_LIST_URL) {
+        return responseOf({
+          tasks: [],
+          updatedAt: '2026-11-16T10:00:00.000Z',
+          warning: '',
+          dispatch: { enabled: true, paused: false, running: 0, limit: 3 },
+        })
+      }
+      if (target === TASK_CREATE_URL) {
+        return responseOf({
+          task: {
+            id: 't9', title: body.title, body: body.body, statusGroup: body.statusGroup,
+            priority: body.priority, labels: body.labels, projectPath: body.projectPath ?? null, revision: 1, deletedAt: null,
+          },
+          created: true,
+        })
+      }
+      throw new Error('未预期的请求：' + target)
+    }
+    return requests
+  }
+  const transferOf = () => ({
+    data: {},
+    dropEffect: 'none',
+    effectAllowed: 'none',
+    setData(type, value) { this.data[type] = value },
+  })
+  const rowOf = (nodes) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-project'] === PROJECT_PATH)
+  const todosOf = (nodes) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-todos'] !== undefined)
+  const zoneOf = (nodes) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-dropzone'] !== undefined)
+  const hasOverlay = (nodes) => nodes.some((node) => node.props !== undefined && node.props['data-vibe-overlay'] === 'task-create')
+
+  // A) 拖动源 + 拖动态：板内容退场（A1 替换），投放区写明将关联的项目；拖动本身零请求。
+  {
+    const requests = installFetch()
+    const { harness, renderFn } = harnessFor()
+    let nodes = flatten(await settle(harness, renderFn))
+    assert.equal(rowOf(nodes).props.draggable, true, '「全部项目」的行可拖')
+    assert.equal(rowOf(nodes).props['data-dragging'], 'false', '没在拖动时行不是拖动态')
+    const transfer = transferOf()
+    rowOf(nodes).props.onDragStart({ dataTransfer: transfer })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(transfer.data[DRAG_MIME], PROJECT_PATH, '起拖把项目路径写进自定义 MIME')
+    assert.equal(transfer.effectAllowed, 'copy', '起拖声明 copy 语义（不是移动项目）')
+    assert.equal(rowOf(nodes).props['data-dragging'], 'true', '拖动中的行标拖动态')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-wb-dragging'] !== undefined), '拖动中的行有「拖动中」徽标')
+    assert.ok(zoneOf(nodes) !== undefined, '拖动期间待办块渲染投放区')
+    assert.equal(zoneOf(nodes).props['data-vibe-wb-dropzone'], 'ready', '指针还没进待办区 = ready')
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-wb-group'] !== undefined), false, '拖动期间板内容退场（A1 替换）')
+    const zoneText = textOf(flatten(zoneOf(nodes).children))
+    assert.ok(zoneText.includes('拖到这里创建新待办'), '投放区主文案，实际：' + zoneText)
+    assert.ok(zoneText.includes(PROJECT_NAME), '投放区写明将关联的项目名，实际：' + zoneText)
+    assert.ok(zoneText.includes('Esc'), '投放区说明取消方式，实际：' + zoneText)
+    assert.equal(nodes.find((node) => node.props !== undefined && node.props['data-vibe-wb-new-task'] !== undefined).props.disabled, true, '拖动中块头「＋ 新建任务」禁用')
+    assert.equal(requests.length, 0, '拖动本身零请求（INV-5）')
+    ok('拖动态：项目行可拖 + 待办板换成居中投放区（写明项目名与取消方式），零请求')
+  }
+
+  // B) 高亮 → 落点：松手打开同一个新建弹层，项目预选 + 来源说明；改选别的项目后说明收起。
+  {
+    const requests = installFetch()
+    const { harness, renderFn } = harnessFor()
+    let nodes = flatten(await settle(harness, renderFn))
+    const transfer = transferOf()
+    rowOf(nodes).props.onDragStart({ dataTransfer: transfer })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(todosOf(nodes).props['data-vibe-wb-drop'], 'ready', '拖动中待办块是 ready 落点')
+    let prevented = 0
+    todosOf(nodes).props.onDragOver({ dataTransfer: transfer, preventDefault() { prevented += 1 } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(prevented, 1, '待办块接受项目拖动（preventDefault）')
+    assert.equal(todosOf(nodes).props['data-vibe-wb-drop'], 'over', '指针进入待办区 = over')
+    assert.equal(zoneOf(nodes).props['data-vibe-wb-dropzone'], 'over', '投放区跟着变成高亮态')
+    assert.equal(transfer.dropEffect, 'copy', '落点声明 copy 光标')
+    todosOf(nodes).props.onDragLeave({ currentTarget: { contains: () => false }, relatedTarget: null })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(todosOf(nodes).props['data-vibe-wb-drop'], 'ready', '指针离开待办区 → 回到 ready')
+
+    todosOf(nodes).props.onDrop({ dataTransfer: transfer, preventDefault() {} })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(hasOverlay(nodes), '松手在待办区 = 打开新建任务弹层')
+    assert.equal(zoneOf(nodes), undefined, '弹层打开后拖动态收起')
+    const projectField = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'project')
+    assert.equal(projectField.props.value, PROJECT_PATH, '项目字段预选为被拖的项目')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-project-seeded'] !== undefined), '项目字段下写明来源')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-seeded'] !== undefined), '标题旁有「来自项目卡拖动」徽标')
+    assert.ok(overlayTextOf(nodes, 'task-create').includes('已按拖动自动关联'), '来源说明是给人话看的，不是只有属性')
+    const statusField = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'status')
+    assert.equal(statusField.props.value, 'backlog', '落点固定进「待办」组（不按分组预设状态）')
+    projectField.props.onChange({ target: { value: OTHER_PATH } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-project-seeded'] !== undefined), false, '改选别的项目后来源说明收起')
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-seeded'] !== undefined), false, '改选别的项目后徽标也收起')
+    assert.equal(requests.find((request) => request.url === TASK_CREATE_URL), undefined, '打开弹层 / 改字段都不发创建请求')
+    ok('落点：松手打开同一个新建弹层（项目已预选 + 来源说明 + 固定进待办组），改选项目后说明收起、零写请求')
+  }
+
+  // C) 取消：dragend（= 松手在别处 / 拖回原处）与 Esc；都不弹层、不写盘，板内容原样回来。
+  {
+    const requests = installFetch()
+    const { harness, renderFn } = harnessFor()
+    let nodes = flatten(await settle(harness, renderFn))
+    rowOf(nodes).props.onDragStart({ dataTransfer: transferOf() })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(zoneOf(nodes) !== undefined, '先进入拖动态')
+    rowOf(nodes).props.onDragEnd()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(zoneOf(nodes), undefined, 'dragend 收起投放区')
+    assert.equal(hasOverlay(nodes), false, 'dragend 不弹层（松手在别处 = 取消）')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-wb-group'] !== undefined), '取消后板内容原样回来')
+    assert.equal(requests.length, 0, '取消路径零请求')
+
+    // Esc：实现只在拖动期间挂 keydown，探针给一个只记监听器的假 document 才断言得到。
+    const originalDocument = globalThis.document
+    const listeners = new Map()
+    globalThis.document = {
+      hidden: false,
+      addEventListener(type, handler) { listeners.set(type, handler) },
+      removeEventListener(type, handler) { if (listeners.get(type) === handler) listeners.delete(type) },
+    }
+    try {
+      rowOf(nodes).props.onDragStart({ dataTransfer: transferOf() })
+      nodes = flatten(await settle(harness, renderFn))
+      assert.ok(zoneOf(nodes) !== undefined, '再进入拖动态')
+      const onKey = listeners.get('keydown')
+      assert.equal(typeof onKey, 'function', '拖动期间挂 Esc 监听')
+      onKey({ key: 'Escape' })
+      nodes = flatten(await settle(harness, renderFn))
+      assert.equal(zoneOf(nodes), undefined, 'Esc 取消拖动态')
+      assert.equal(hasOverlay(nodes), false, 'Esc 不弹层')
+      assert.equal(requests.length, 0, 'Esc 取消零请求')
+      // 这套假 hook 运行器只在 unmount 时跑 cleanup（真 React 在依赖变化时也跑），
+      // 所以「监听会摘掉、不常驻」按卸载验：cleanup 必须真的 removeEventListener。
+      harness.unmount()
+      assert.equal(listeners.has('keydown'), false, '拖动结束后把 Esc 监听摘掉（不常驻）')
+    } finally {
+      if (originalDocument === undefined) delete globalThis.document
+      else globalThis.document = originalDocument
+    }
+    ok('取消三条路（dragend / Esc）：投放区收起、板内容回来、不弹层、零请求')
+  }
+
+  // D) 外来拖动（例如从桌面拖文件）不激活投放区，也不吞掉默认行为。
+  {
+    installFetch()
+    const { harness, renderFn } = harnessFor()
+    let nodes = flatten(await settle(harness, renderFn))
+    assert.equal(todosOf(nodes).props['data-vibe-wb-drop'], 'off', '没拖项目卡时待办块是 off')
+    let prevented = 0
+    todosOf(nodes).props.onDragOver({ dataTransfer: { types: ['Files'] }, preventDefault() { prevented += 1 } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(prevented, 0, '外来拖动不 preventDefault（不误认为能收文件）')
+    assert.equal(zoneOf(nodes), undefined, '外来拖动不出现投放区')
+    ok('外来拖动（桌面文件）不激活投放区，待办块保持 off')
+  }
+
+  // E) 降级与旧路径回归：没有 dataTransfer 不炸；点「＋ 新建任务」进来的仍是「不关联项目」且没有拖动痕迹。
+  {
+    installFetch()
+    const { harness, renderFn } = harnessFor()
+    let nodes = flatten(await settle(harness, renderFn))
+    let threw = false
+    try {
+      rowOf(nodes).props.onDragStart()
+    } catch {
+      threw = true
+    }
+    assert.equal(threw, false, '事件对象缺 dataTransfer 时不抛错（探针 / 老浏览器）')
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(zoneOf(nodes) !== undefined, '拿不到 dataTransfer 也能进拖动态（源行自己知道拖的是哪个项目）')
+    rowOf(nodes).props.onDragEnd()
+    nodes = flatten(await settle(harness, renderFn))
+    buttonByLabel(nodes, '＋ 新建任务').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    const projectField = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'project')
+    assert.equal(projectField.props.value, '', '点按钮进来的新建态仍是不关联项目')
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-project-seeded'] !== undefined), false, '旧路径没有来源说明')
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-seeded'] !== undefined), false, '旧路径没有拖动徽标')
+    ok('降级与回归：缺 dataTransfer 不炸；「＋ 新建任务」旧路径行为不变')
+  }
+
+  // F) 样式块随能力注册（漂移即红）。
+  assert.ok(internals.PROJECTS_STYLES.includes('.vibe-wb-dropzone'), '投放区样式进 projects 样式块')
+  assert.ok(internals.PROJECTS_STYLES.includes(".vibe-wb-row--project[data-dragging='true']"), '拖动中的项目行有样式规则')
+  assert.ok(internals.TASKS_STYLES.includes('.vibe-task-seeded-note'), '预选项目的来源说明进 tasks 样式块')
+  ok('样式块：投放区 / 拖动中的行 / 来源说明都随能力注册')
+
+  workbenchFixture = null
+  globalThis.fetch = originalFetch
+}
+
+console.log('')
 console.log('✔ client probe 通过：' + passed + ' 项断言')

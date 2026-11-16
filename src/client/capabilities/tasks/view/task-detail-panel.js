@@ -11,6 +11,8 @@
  * 草稿从 `emptyTaskDraft` 起步，「创建任务」调同一个 `useTasks().create`（幂等 token / 错误提示照旧），
  * 成功后由组合根关弹层并重拉主页。主页待办块里的就地输入行（`WorkbenchComposer`）随之退役。
  * 新建是任务库里真实存在的一条，所以状态 / 优先级 / 标签 / 项目一次就能填完，不必先建后改。
+ * R-85（提案 0081）：新建态多收一个可选 `seedProjectPath`——把项目卡拖进待办块时由组合根带上，
+ * 草稿一开局就预选这个项目；空串时行为与原来完全一致（不新增第二个新建入口）。
  *
  * 与相邻文件的分工：本文件是**弹层宿主**（持有 hooks 与动作接线），
  * `task-detail.js` 是纯展示 + 受控字段，`task-board-panel.js` 是把同一个展示组件放进看板抽屉的那层。
@@ -24,7 +26,13 @@ function TaskDetailPanel(props) {
   const openSession = typeof props.openSession === 'function' ? props.openSession : null
   // 新建态不轮询任务清单（没有任何东西要靠刷新看）；编辑态保持看板那套 5s 静默重拉。
   const source = useTasks({ pollIntervalMs: creating ? 0 : props.pollIntervalMs, isHidden: tasksPageHidden })
-  const [draft, setDraft] = useState(emptyTaskDraft('backlog'))
+  // R-85（提案 0081）：把项目卡拖进待办块时，组合根带上 `seedProjectPath`——新建态的草稿一开局就把它
+  // 填进「项目」，用户不用再在下拉里找一次。空串（点「＋ 新建任务」进来的）与原来完全一致。
+  const seedProjectPath = asString(props.seedProjectPath).trim()
+  const [draft, setDraft] = useState(() => {
+    const base = emptyTaskDraft('backlog')
+    return seedProjectPath === '' ? base : { ...base, projectPath: seedProjectPath }
+  })
   const [loadedId, setLoadedId] = useState('')
   // 新建态的本地表单提示（标题必填）；host 判定失败（长度 / 枚举）走 source.actionError 的 ErrorBox。
   const [issue, setIssue] = useState('')
@@ -194,6 +202,7 @@ function TaskDetailPanel(props) {
         // 弹层卡片本身已是 role="dialog"：里面这层退成带名字的 form 地标，不嵌套两层对话框。
         role: 'form',
         mode: 'create',
+        seedProjectPath,
         activity: [],
         loading: false,
         error: null,

@@ -16,7 +16,7 @@
     "client-capability-registry",
     "ui-components"
   ],
-  "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）",
+  "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）；R-85 起 openNewTask 收可选 `{ projectPath }`（项目卡拖进待办块），把它写进 taskDetail 并作为 seedProjectPath 传给 TaskDetailPanel，弹层 key 带上这个路径（换项目 = 换一份新草稿）",
   "constraints": [
     "INV-3",
     "D29"
@@ -28,8 +28,10 @@
     "main",
     "panellist",
     "app",
-    "设置入口"
+    "设置入口",
+    "seed",
+    "拖动"
   ],
-  "updatedIn": "0.65.0",
+  "updatedIn": "0.74.0",
   "order": 43
 }
