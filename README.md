@@ -4,10 +4,8 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.68.0**（**分支任务并行下的账本治理（工程底座，[提案 0077](docs/changes/0077-parallel-branch-workflow.md)）**：分支只写事实分片
-> （提案 / `changelog/pending-*` / 台账单元），编号由 `scripts/next-id.mjs` 扫主仓 + 所有本地分支分配；合并后 `pnpm integrate`
-> 统一顺延撞号、分配版本、重生成索引 / 台账 / 产物，版本记录拆成 `docs/changelog/vX.Y.Z-*.md`；分支态闸门 `pnpm check:branch`。
-> v0.67.0 的会话行进度条见下 · 版本历史见下）：
+> **当前版本 v0.70.0**（插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（R-81 / 提案 0078））
+> 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
 > 主页卡片可**删除**页面（`<id>.html` + 同名旁注，`htmlDigest` 乐观并发校验 + 就地二次确认，INV-5 第二个收窄例外）。
@@ -417,6 +415,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.70.0**（2026-11-16）：插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（R-81 / 提案 0078）
 - **v0.68.0**（2026-11-16）：分支任务并行下的账本治理：编号 / 集成脚本 + 台账 / 版本记录分片 + 闸门两态（工程底座，提案 0077）
 - **v0.67.0**（2026-11-16）：**工作台「正在运行」行：显示会话名 + 官方状态点 + 时间线进度条（`R-80` / [提案 0076](docs/changes/0076-workbench-session-row.md)，路径 A）**——用户「将原本显示项目目录名称的内容，改成显示会话名称」「在会话名称和项目名称之间加上一个 dsh 官方插件时间线功能一样的进度条（如果会话没有就不显示）」「当前会话最左边始终显示运行中，改成会根据会话状态显示不同颜色的原点」。
   ①数据面（host）：会话桥 `listSessions()` 读列表摘要的 `projections.values.title`，并对 running 会话并行补读 `sessionController.state()`（`pendingInput`）与 `projections()`（`timeline`）；任一项缺失 / 失败只该会话降级，不拖垮清单（INV-3）。新增纯函数 `model/session-progress.js`，按官方 timeline `measureAll` 口径算分段进度（叶子 `done[0]/done[1]`、分组 `timeShare` 加权），无 active tree / 无叶子返回 null。
@@ -454,10 +453,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ③合并：只读预检（`git merge-tree`）+ 目标 SHA 复核 + 单项目锁；用户点击后 `git merge --no-ff` 到源检出当前分支，冲突 `--abort` 并停「待复核 / conflict」；复核会话只在用户点击后创建。合并成功后可点「回收工作树 / 分支」（`git worktree remove` + `git branch -d`，只处理本插件创建、已合并、干净、无运行会话的检出）。
   ④UI：任务详情工作树区（分支 / 路径 / 基线 / 冲突文件 / 合并状态 / 合并 / 预检 / 开复核 / 回收）；配置卡新增派单与工作树段。
   ⑤探针 / 文档：host 新增工作树派单、合并、冲突、建树失败、回收断言；client 新增工作树详情、预检 / 复核、配置卡四项写入断言；提案 0032 `approved`，决策 D61。**需要重启该 profile 的 GUI**（client 与产物变了）。
-- **v0.62.1**（2026-11-15）：**工作台待办行回到一行：待办列 440 + 标题 / 项目名 / 按钮并排，窄面板按容器宽度堆叠**——用户「每一个待办都只显示一行，不要第二行……稍微加宽待办的模块长度……待办标题、项目名称、按钮三个模块显示在一行；如果标题内容太长了就只显示前段内容，后面用...表示」。
-  ①根因（无头 Chromium 按真样式复现）：`.vibe-wb-row` 与 `.vibe-wb-row-main` 两层都是 `flex-wrap: wrap`，固定 400px 的待办列里按钮被挤到第二行、项目名也被挤到第二行——同一个列表里能同时看到两种折法（用户截图两种都在）。
-  ②修法（`projects/view/theme.js`）：两层都 `flex-wrap: nowrap`；快动作按钮 `flex: 0 0 auto`（宽度不够让文字去省略）；项目名 `flex: 0 1 auto` + `min-width: 0` + 省略号；待办列 400 → 440。
-  ③顺带修掉同面板的旧 bug：断点原来用 `@media`，量的是**窗口**而不是插件面板——面板被拖窄时窗口没变，两栏永远不堆叠，左栏被压到几十像素（截图里左栏被裁就是这个）。改成 `.vibe-page.vibe-wb { container-type: inline-size }` + `@container (max-width: 900px)`：面板 ≤900 时待办吃满一列、正在运行 / 全部项目排在下面。
-  ④同源收尾：瞬时提示（`position: fixed`）挪到页容器外——尺寸容器带 `contain: layout`，会把 fixed 改成相对页卡定位（提示会落到底部而不是视口底部）。稿子 `vibe-studio-workbench.html` / `--todos.html` 同步单行与 440。
-  ⑤探针：client 新增第 30 节（两层不折行 / 按钮不收缩 / 项目名省略 / 440 + `@container` 堆叠 / 提示条在容器外），对改前源码会红、改后绿。
-  ⑥对照截图（headless Chromium + 真样式 + 同构 DOM）：[修前 596](docs/changes/mockups/shots/wb-todo-before-596.png) · [修后 596 堆叠](docs/changes/mockups/shots/wb-todo-after-596.png) · [修后 1000 两栏](docs/changes/mockups/shots/wb-todo-after-1000.png)。**需要重启该 profile 的 GUI**（client 与产物变了）。

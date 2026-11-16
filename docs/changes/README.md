@@ -20,7 +20,7 @@
 
 ## 当前档位
 
-- 当前版本 **v0.68.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- 当前版本 **v0.70.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
 - **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0077](0077-parallel-branch-workflow.md)（`approved`）、[0078](0078-plugin-merge-integration.md)（`approved`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
@@ -110,6 +110,7 @@
 | [0076](0076-workbench-session-row.md) | 工作台运行中会话行：会话名 + 官方状态点 + 时间线进度条（`R-80`） | **done**（v0.67.0，路径 A；用户当轮指定具体项） |
 | [0077](0077-parallel-branch-workflow.md) | 分支任务并行下的账本写入冲突治理：分片 + 生成 + 合并点编号（工程底座） | **approved**（等你选路 A / B / C / D） |
 | [0078](0078-plugin-merge-integration.md) | 插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（工作区写，不自动提交，`R-81`） | **approved**（2026-11-16 批准；v0.69.0 实施） |
+| [0079](0079-mention-trigger-anchor.md) | `/` 检索触发边界对齐 DSH 官方 composer（行首 / 空白 / 标点后），任务正文下拉改贴 `/` 弹出，预选行高亮可见（R-82） | **done** |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

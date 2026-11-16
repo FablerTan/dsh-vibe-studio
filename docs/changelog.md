@@ -6,6 +6,8 @@
 
 ## 索引
 
+- [v0.70.0](changelog/v0.70.0-plugin-merge-integration.md)（2026-11-16）
+- [v0.69.0](changelog/v0.69.0-mention-trigger-anchor.md)（2026-11-16）
 - [v0.68.0](changelog/v0.68.0-parallel-branch-workflow.md)（2026-11-16）
 - [v0.67.0](changelog/v0.67.0.md)（2026-11-16）
 - [v0.66.0](changelog/v0.66.0.md)（2026-11-16）

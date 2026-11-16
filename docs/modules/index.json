@@ -1376,7 +1376,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要给任务正文加 `/` 技能检索时（输入框 + 下拉菜单 + 键盘 + 写回 + 光标复位），或改「正文按哪个项目的技能清单检索、没关联项目 / 读失败怎么降级」时；`@` 页面检索仍暂不接",
+      "whenToUse": "要给任务正文加 `/` 技能检索时（输入框 + 下拉菜单 + 键盘 + 写回 + 光标复位），或改「正文按哪个项目的技能清单检索、没关联项目 / 读失败怎么降级」「菜单贴在 `/` 那一行还是退回输入框下方」时；`@` 页面检索仍暂不接",
       "entry": "src/client/capabilities/tasks/view/task-body-field.js",
       "owns": [
         "src/client/capabilities/tasks/view/task-body-field.js",
@@ -1392,7 +1392,7 @@
         "mention",
         "skill-entries"
       ],
-      "guard": "只开 `skill`（`@` 在正文里是普通字符）；候选来自任务草稿的 projectPath（GET /tasks/skills），换项目时先清旧候选；没关联项目 / 读面不可用 → 空清单 + 菜单说明，不阻断正文与保存；菜单绝对定位在输入框下方，不占文档流",
+      "guard": "只开 `skill`（`@` 在正文里是普通字符）；候选来自任务草稿的 projectPath（GET /tasks/skills），换项目时先清旧候选；没关联项目 / 读面不可用 → 空清单 + 菜单说明，不阻断正文与保存；菜单贴 `/` 那一行绝对定位（包含块 = 输入框壳，裁剪盒 = 任务抽屉），形不成锚点时按 data-vibe-task-mention-place=\"none\" 退回输入框下方整宽",
       "constraints": [
         "INV-1",
         "INV-3",
@@ -1404,9 +1404,10 @@
         "斜杠",
         "下拉菜单",
         "TaskBodyField",
-        "项目技能"
+        "项目技能",
+        "贴符号弹出"
       ],
-      "updatedIn": "0.66.0"
+      "updatedIn": "0.69.0"
     },
     {
       "id": "tasks-board-theme",
@@ -1420,12 +1421,12 @@
       "owns": [
         "src/client/capabilities/tasks/view/theme.js"
       ],
-      "guard": "经 registerStyleBlock(\"tasks\") 进插件唯一样式标签；颜色 / 圆角消费宿主 --dsw-* / --dsh-* 令牌并带 fallback；v0.66.0 起 `.vibe-task-mention` 只负责定位与限高，菜单本体样式在 kernel 基础块",
+      "guard": "经 registerStyleBlock(\"tasks\") 进插件唯一样式标签；颜色 / 圆角消费宿主 --dsw-* / --dsh-* 令牌并带 fallback；v0.66.0 起 `.vibe-task-mention` 只负责定位，v0.69.0 起位置由 kernel 量测写内联样式（只剩定位壳 + data-vibe-task-mention-place=\"none\" 的兜底规则），菜单本体样式在 kernel 基础块",
       "constraints": [
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.66.0"
+      "updatedIn": "0.69.0"
     },
     {
       "id": "host-composition-root",
@@ -1879,10 +1880,11 @@
       "kind": "kernel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要在任意输入框加 / 技能、@ 页面检索时（标注提示词 / 任务正文都走它）：触发判据 / 候选排序 / 插入写回 / 键盘 / 光标复位是纯函数 + 共享 hook，下拉菜单本体也是同一份；或要调检索浮层位置（默认朝上 / 贴光标 / 夹取 / 限高）时。触发符边界以它为准（中文正文可紧贴、路径 / 邮箱 / URL 不触发），`kinds` 决定这个输入框开哪几个符号",
+      "whenToUse": "要在任意输入框加 / 技能、@ 页面检索时（标注提示词 / 任务正文都走它）：触发判据 / 候选排序 / 插入写回 / 键盘 / 光标复位是纯函数 + 共享 hook，下拉菜单本体也是同一份；或要调检索浮层位置（贴光标 / 夹取 / 限高 / 上下翻转）时。触发符边界以它为准：`/` 只在行首、空白或标点之后触发（字母 / 数字 / 下划线含中文紧贴时不弹，对齐 DSH 官方 composer），`//` 与紧跟非空白 `:` 的斜杠不弹；`@` 仍按 ASCII 记号集判边界；`kinds` 决定这个输入框开哪几个符号",
       "entry": "src/client/kernel/mention.js",
       "owns": [
         "src/client/kernel/mention.js",
+        "src/client/kernel/mention-caret.js",
         "src/client/kernel/mention-anchor.js",
         "src/client/kernel/mention-field.js",
         "src/client/kernel/mention-view.js"
@@ -1905,12 +1907,16 @@
         "useMentionField",
         "UiMentionMenu",
         "UI_MENTION_WIDTH",
-        "UI_MENTION_MAX_HEIGHT"
+        "UI_MENTION_MAX_HEIGHT",
+        "uiMentionCaretOf",
+        "uiMentionLayerOf",
+        "MENTION_WORD_CHAR",
+        "MENTION_AT_MARKER"
       ],
       "dependsOn": [
         "client-api"
       ],
-      "guard": "文本 / 光标 / 候选一律按形状兜底：缺字段返回 null 或空清单，不抛（菜单坏了不该让输入框崩）；`kinds` 没给 = 两种都开、给空数组 = 一种都不开；菜单只在有检索态时渲染，量测失败由调用方退回无锚点",
+      "guard": "文本 / 光标 / 候选一律按形状兜底：缺字段返回 null 或空清单，不抛（菜单坏了不该让输入框崩）；`kinds` 没给 = 两种都开、给空数组 = 一种都不开；菜单只在有检索态时渲染；`uiMentionCaretOf` 在无 DOM / 缺包含块 / 量测异常时返回 null，调用方退回无锚点（菜单仍可用）；预选行必须看得见（品牌色底 + 左侧指示条 + 高亮行滚进可视区）",
       "constraints": [
         "INV-1",
         "INV-3",
@@ -1924,12 +1930,15 @@
         "页面引用",
         "任务正文",
         "标注输入",
-        "中文边界",
         "浮层坐标",
         "上下翻转",
-        "下拉菜单"
+        "下拉菜单",
+        "word-boundary",
+        "贴光标",
+        "预选高亮",
+        "可视裁剪盒"
       ],
-      "updatedIn": "0.66.0"
+      "updatedIn": "0.69.0"
     },
     {
       "id": "skill-entries",
@@ -2044,7 +2053,7 @@
         "ui-html-spec",
         "mention"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）",
       "constraints": [
         "INV-4",
         "D22",
@@ -2065,7 +2074,7 @@
         "检索浮层",
         "光标量测"
       ],
-      "updatedIn": "0.66.0"
+      "updatedIn": "0.69.0"
     },
     {
       "id": "ui-canvas-session",
