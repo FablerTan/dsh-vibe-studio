@@ -13,7 +13,7 @@
  * 三个宿主服务（`sidebarRight` / `sidebarRightTabs` / `sessions`）都走 `ctx.inject`：
  * 缺任何一个都只记 warn、不注册——绝不 crash boot（INV-3），也绝不半注册（没有 body 的 tab 类型会开空白页）。
  *
- * 能力之间零 import：v0.60.0（R-76 / 提案 0072）起**不再需要项目读面**——项目 = 当前会话 cwd，
+ * 能力之间零 import：v0.60.0（R-76 / 提案 0072）起**不再需要项目读面**——项目 = 当前会话的实际工作目录（R-85），
  * 座位只接宿主的 `sidebarRight` / `sidebarRightTabs` / `sessions` 三个服务（与 `/projects` 彻底解耦）。
  */
 

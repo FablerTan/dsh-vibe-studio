@@ -5553,6 +5553,166 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     ok('预览比例：档位归一化 / 舞台换算（自适应 / 1280 / 1440 / 整页 / 竖状固有宽）/ 控件回调 / 顶栏不再有浮窗按钮')
   }
 
+  // 27.12.1 UI/UX 项目跟随会话的**实际工作目录**（R-85 / 提案 0081）：
+  //   工作树模式派单的会话 header cwd 仍是源检出（DSH 会话 header 不可变），宿主工作树服务只改
+  //   `workingDirectory` 投影；画布读这个投影，页面清单与「发送给会话」才会落在工作树。
+  {
+    const urls = []
+    const sent = []
+    const doc = {
+      page: { id: 'view-page', title: '视图页', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null },
+      annotations: {
+        format: 'ui-html-annotations/v1',
+        page: 'view-page',
+        baseHtmlDigest: 'd1',
+        updatedAt: '',
+        items: [{ id: 'a-1', kind: 'prompt', target: 'btn-new', prompt: '按钮改成主色', status: 'open', createdAt: '' }],
+      },
+      annotationsDigest: 'ann-1',
+      annotationsUpdatedAt: '',
+      annotationsError: null,
+    }
+    const fetchImpl = async (url) => {
+      urls.push(url)
+      if (url.startsWith('/dsh-vibe-studio/sketches/item')) return { json: async () => ({ ok: true, value: doc }) }
+      if (url.startsWith('/dsh-vibe-studio/sketches/operations/annotations/save')) {
+        return { json: async () => ({ ok: true, value: { id: 'view-page', digest: 'd2', updatedAt: '' } }) }
+      }
+      if (url.startsWith('/dsh-vibe-studio/sketches')) {
+        return {
+          json: async () => ({
+            ok: true,
+            value: {
+              pages: [{
+                id: 'view-page', title: '视图页', updatedAt: '', htmlDigest: 'd1', htmlBytes: 10, invalid: false,
+                annotations: { count: 1, open: 1, digest: 'ann-1' },
+              }],
+            },
+          }),
+        }
+      }
+      throw new Error('未预期的请求：' + url)
+    }
+    /** 假 workingDirectory 投影（宿主 `faceOf(key)` 的 ObservableSnapshot 形状 + 手动 emit）。 */
+    const faceOf = (initial) => {
+      const listeners = new Set()
+      let value = initial
+      return {
+        getSnapshot: () => value,
+        subscribe: (fn) => {
+          listeners.add(fn)
+          return () => listeners.delete(fn)
+        },
+        emit(next) {
+          value = next
+          for (const fn of [...listeners]) fn(next)
+        },
+        listeners,
+      }
+    }
+    const worktreePath = '/tmp/proj/.agents/worktrees/vibe-task/t1'
+    const face = faceOf(worktreePath)
+    const listListeners = new Set()
+    const sessions = {
+      list: {
+        getSnapshot: () => ({ byId: { s1: { id: 's1', cwd: '/tmp/proj' } }, projectionsBySession: {} }),
+        subscribe: (fn) => {
+          listListeners.add(fn)
+          return () => listListeners.delete(fn)
+        },
+      },
+      binding: (id) => (id === 's1'
+        ? { session: { projections: { faceOf: (key) => (key === 'workingDirectory' ? face : undefined) } } }
+        : undefined),
+    }
+    const pureOnly = { list: sessions.list }
+    assert.equal(internals.uiSessionProjectPathOf(sessions, 's1'), worktreePath, '项目 = 工作目录投影（工作树），不是 header cwd（源检出）')
+    assert.equal(internals.uiSessionProjectPathOf(pureOnly, 's1'), '/tmp/proj', '旧宿主没有 binding → 回退 header cwd（与 v0.60.0 一致）')
+    assert.equal(
+      internals.uiSessionProjectPathOf({
+        list: {
+          getSnapshot: () => ({
+            byId: { s1: { id: 's1', cwd: '/tmp/proj' } },
+            projectionsBySession: { s1: { values: { workingDirectory: worktreePath } } },
+          }),
+        },
+      }, 's1'),
+      worktreePath,
+      '没有 binding 时从列表快照的 workingDirectory 投影拿到工作树（第二来源）',
+    )
+    assert.equal(
+      internals.uiSessionProjectedCwdOf({
+        list: { getSnapshot: () => ({ byId: {}, projectionsBySession: { s1: { values: { workingDirectory: '/w' } } } }) },
+      }, 's1'),
+      '/w',
+      '列表快照里的投影值可读',
+    )
+    assert.equal(
+      internals.uiSessionProjectPathOf({
+        list: sessions.list,
+        binding: () => ({ session: { projections: { faceOf: () => ({ getSnapshot: () => null }) } } }),
+      }, 's1'),
+      '/tmp/proj',
+      '投影为空（还没同步 / 读坏）也回退 header cwd',
+    )
+    assert.equal(
+      internals.uiSessionProjectPathOf({ list: sessions.list, binding: () => { throw new Error('boom') } }, 's1'),
+      '/tmp/proj',
+      'binding 抛错只降级、不炸',
+    )
+
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h2 = harness.runtime.createElement
+    const renderCanvas = () => harness.render(h2(view.__internals.UiCanvas, {
+      sessionId: 's1',
+      sessions,
+      fetchImpl,
+      sendToSession: (text) => {
+        sent.push(text)
+        return Promise.resolve()
+      },
+    }))
+    const paint = async () => flatten(await settle(harness, renderCanvas))
+    let nodes = await paint()
+    assert.ok(
+      urls.some((url) => url.startsWith('/dsh-vibe-studio/sketches?') && url.includes('projectPath=' + encodeURIComponent(worktreePath))),
+      '清单请求的 projectPath = 工作树（会话实际工作目录）',
+    )
+    assert.equal(
+      nodes.find((node) => node.props?.['data-vibe-ui-project'] !== undefined).props.children,
+      't1',
+      '主页项目名 = 工作树目录名',
+    )
+
+    nodes.find((node) => node.props?.['data-vibe-ui-page'] === 'view-page').props.onClick()
+    nodes = await paint()
+    nodes.find((node) => node.props?.['data-vibe-ui-send'] !== undefined).props.onClick()
+    nodes = await paint()
+    assert.equal(sent.length, 1, '只投递一条标注消息')
+    assert.ok(
+      sent[0].includes(worktreePath + '/.vibe-studio/sketch/view-page.html'),
+      '标注消息的页面绝对路径 = 工作树页面（不能指回源检出）',
+    )
+
+    // 会话切回源检出（工作树回收 / 手动切目录）：画布自动跟回去，不用关开 tab。
+    face.emit('/tmp/proj')
+    nodes = await paint()
+    assert.ok(
+      urls.some((url) => url.includes('projectPath=' + encodeURIComponent('/tmp/proj'))),
+      '投影变化后按源检出重读清单',
+    )
+    assert.equal(
+      nodes.find((node) => node.props?.['data-vibe-ui-project'] !== undefined).props.children,
+      'proj',
+      '主页项目名跟回源检出目录名',
+    )
+    harness.unmount()
+    assert.equal(face.listeners.size, 0, '卸载后取消 workingDirectory 投影订阅（不留监听）')
+    assert.equal(listListeners.size, 0, '卸载后取消会话列表订阅（不留监听）')
+    ok('UI/UX 项目跟随会话实际工作目录：投影优先 / 旧宿主回退 header cwd / 订阅后自动换项目 / 标注消息落在工作树')
+  }
+
   // 27.13 摆放跟随页面比例（提案 0058 / R-62）：固有外框量测 / 竖横判据 / 三态选择 / 球与抽屉。
   {
     /** 假 document：只有 uiIntrinsicBoxOf 会用到的那几个形状（body.children + getComputedStyle）。 */

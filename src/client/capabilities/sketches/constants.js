@@ -4,7 +4,7 @@
  * 只放「页面 / 路由 / 存储约定 / 组件库 / 座位身份」这类取值；规范判定与树投影在
  * model/ui-html.js（唯一实现源），HTTP 在 model/ui-api.js，行级差异在 model/text-diff.js。
  * v0.45.0（R-60）起本能力**不再占左栏座位**：界面以宿主右栏 tab 承载（`sidebar.right.pane.tab`，
- * keyed/session、risk=none，纯增量注册），与当前会话同屏；项目默认跟随会话 `cwd`。
+ * keyed/session、risk=none，纯增量注册），与当前会话同屏；项目跟随会话的**实际工作目录**（工作树派单 = 工作树检出，R-85）。
  */
 
 /** 能力 id（与 host 能力 id / 路由前缀同名）。client 侧不再注册能力描述符（不占座位），路由仍按它拼。 */
