@@ -33,8 +33,10 @@ export const SOURCES = [
   'kernel/constants.js',
   'kernel/api.js',
   // R-79 / v0.66.0：跨能力共用的技能条目归一化 + `/` `@` 检索（纯函数 / 状态机 / 菜单）
+  // R-82 / v0.69.0：光标点量测（镜像 div + 可视裁剪盒）上移 kernel，画布与任务正文共用
   'kernel/skills.js',
   'kernel/mention.js',
+  'kernel/mention-caret.js',
   'kernel/mention-anchor.js',
   'kernel/mention-field.js',
   'kernel/mention-view.js',

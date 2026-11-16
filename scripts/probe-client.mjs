@@ -2095,9 +2095,20 @@ console.log('11.8 任务正文的 `/` 技能检索（R-79 / 提案 0075）')
     const bodyOf = (nodes) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'body')
     let nodes = flatten(await settle(harness, renderFn))
     assert.ok(bodyOf(nodes) !== undefined, '正文仍是同一个受控 textarea（data-vibe-task-field=body）')
+    // v0.69.0 / R-82：触发边界与 DSH 官方一致——紧贴中文的 `/` 不弹，空格 + `/` 才弹。
+    bodyOf(nodes).props.onChange({ target: { value: '看/', selectionStart: 2 } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(
+      nodes.some((node) => node.props?.['data-vibe-ui-mention'] !== undefined),
+      false,
+      '紧贴中文的 `看/` 不弹菜单（先打一个空格）',
+    )
     bodyOf(nodes).props.onChange({ target: { value: '看 /', selectionStart: 4 } })
     nodes = flatten(await settle(harness, renderFn))
-    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-mention'] === 'skill'), '输入 `/` 弹技能菜单')
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-mention'] === 'skill'), '空格 + `/` 弹技能菜单')
+    const taskMentionShell = nodes.find((node) => node.props?.['data-vibe-task-mention'] !== undefined)
+    assert.equal(taskMentionShell.props['data-vibe-task-mention-place'], 'none', '探针没有真实 DOM：菜单退回「输入框下方整宽」兜底')
+    assert.equal(taskMentionShell.props.style, null, '兜底分支不写内联定位（交给样式块的 top/left/right）')
     assert.deepEqual(
       nodes.filter((node) => node.props?.['data-vibe-ui-mention-option'] !== undefined).map((node) => node.props['data-vibe-ui-mention-option']),
       ['project-ui', 'vibe-studio-plan'],
@@ -6413,22 +6424,33 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
 
   // 27.18 标注输入检索（R-77 / v0.64.0）：`/` 技能 / `@` 页面 —— 触发判据 / 候选 / 写回 / 视图 / VM。
   {
-    // ① 触发判据：`/` `@` 必须在行首或空白之后；正文里的符号与空格之后的词都不算。
-    assert.deepEqual(internals.uiMentionOf('/pro', 4), { kind: 'skill', query: 'pro', start: 0, end: 4 })
-    assert.deepEqual(internals.uiMentionOf('看 /', 3), { kind: 'skill', query: '', start: 2, end: 3 })
+    // ① 触发判据（R-82 起 `/` = DSH 官方 composer 的 word-boundary）：`/` 只在行首 / 空白 / 标点之后触发，
+    //    左侧是字母 / 数字 / 下划线（含中文）时不触发；`@` 口径不变（仍是上一版的 ASCII 记号集）。
+    assert.deepEqual(internals.uiMentionOf('/pro', 4), { kind: 'skill', query: 'pro', start: 0, end: 4 }, '行首的 / 触发')
+    assert.deepEqual(internals.uiMentionOf('看 /', 3), { kind: 'skill', query: '', start: 2, end: 3 }, '空格 + / 触发（用户点名的那条）')
+    assert.deepEqual(internals.uiMentionOf('看\n/pro', 6), { kind: 'skill', query: 'pro', start: 2, end: 6 }, '换行之后同样触发')
+    assert.deepEqual(internals.uiMentionOf('看　/pro', 6), { kind: 'skill', query: 'pro', start: 2, end: 6 }, '全角空格之后同样触发')
     assert.deepEqual(internals.uiMentionOf('看 @dash', 7), { kind: 'page', query: 'dash', start: 2, end: 7 })
-    assert.deepEqual(internals.uiMentionOf('用/pro', 5), { kind: 'skill', query: 'pro', start: 1, end: 5 }, '中文没有词间空格：贴着中文的 / 也触发')
-    assert.deepEqual(internals.uiMentionOf('看（/pro', 6), { kind: 'skill', query: 'pro', start: 2, end: 6 }, '中文标点后面同样触发')
+    assert.equal(internals.uiMentionOf('用/pro', 5), null, '贴着中文的 / 不再触发（v0.69.0 收紧：先打一个空格）')
+    assert.equal(internals.uiMentionOf('steps 1/2', 9), null, '数字后不触发（分数 / 序号）')
+    assert.equal(internals.uiMentionOf('a_/pro', 6), null, '下划线后不触发')
+    assert.deepEqual(internals.uiMentionOf('看（/pro', 6), { kind: 'skill', query: 'pro', start: 2, end: 6 }, '中文标点后面同样触发（与官方一致）')
     assert.equal(internals.uiMentionOf('a/b', 3), null, '路径 / 分数里的斜杠不是检索')
+    assert.equal(internals.uiMentionOf('a:/pro', 6), null, '紧跟非空白 : 的斜杠是协议分隔符，不触发')
+    assert.deepEqual(internals.uiMentionOf('看 :/pro', 7), { kind: 'skill', query: 'pro', start: 3, end: 7 }, '空白之后的 :/ 仍算一次检索')
+    assert.deepEqual(internals.uiMentionOf('看（/美', 4), { kind: 'skill', query: '美', start: 2, end: 4 }, '标点后的中文关键词也认')
+    assert.deepEqual(internals.uiMentionOf('看@dash', 6), { kind: 'page', query: 'dash', start: 1, end: 6 }, '@ 口径不变：中文正文后面直接写 @ 仍然触发')
     assert.equal(internals.uiMentionOf('user@host', 9), null, '邮箱里的 @ 不是检索')
+    assert.equal(internals.uiMentionOf('a.b@c', 5), null, '点号后的 @ 仍按记号字符处理（邮箱 / 域名）')
     assert.equal(internals.uiMentionOf('https://x', 8), null, 'URL 里的斜杠不是检索')
+    assert.equal(internals.uiMentionOf('看 https://x/pro', 15), null, 'URL 尾巴上的 /pro 也不触发（两个 URL 特例都挡住）')
     assert.equal(internals.uiMentionOf('@dash 后面', 8), null, '打完空格就退出检索')
     assert.equal(internals.uiMentionOf('', 0), null)
     assert.deepEqual(internals.uiMentionOf('/技能', 3), { kind: 'skill', query: '技能', start: 0, end: 3 }, '中文关键词也认')
     assert.deepEqual(internals.uiMentionOf('/pro 后面', 4), { kind: 'skill', query: 'pro', start: 0, end: 4 }, '光标在词中间时按光标截断')
     assert.equal(internals.UI_MENTION_TRIGGER_SKILL, '/')
     assert.equal(internals.UI_MENTION_TRIGGER_PAGE, '@')
-    ok('检索触发：`/` 技能 / `@` 页面在行首、空白或中文正文之后触发；路径 / 邮箱 / URL 与空格不触发')
+    ok('检索触发：`/` 只在行首 / 空白 / 标点之后开菜单（中文与词字符后不弹）；`@` 口径不变；路径 / 邮箱 / URL 不触发')
     // R-79：任务正文只开 `skill`，`@` 在那里就是普通字符。
     assert.deepEqual(internals.uiMentionOf('/pro', 4, { kinds: ['skill'] }), { kind: 'skill', query: 'pro', start: 0, end: 4 })
     assert.equal(internals.uiMentionOf('@dash', 5, { kinds: ['skill'] }), null, '只开 skill 时 @ 不触发检索')
@@ -6530,6 +6552,50 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(mentionInternals.UI_MENTION_WIDTH, 320)
     assert.equal(mentionInternals.UI_MENTION_MAX_HEIGHT, 240)
     ok('浮层坐标：默认朝上（上方放不下才翻到下方）、靠右夹回画布、窄画布用最小宽度')
+
+    // v0.69.0 / R-82：落位算式多了「可视裁剪盒（inset）」与「包含块尺寸（container）」——
+    // 任务正文的菜单挂在输入框壳里，但要按抽屉（裁剪盒）算朝上 / 朝下与限高。
+    assert.deepEqual(
+      mentionInternals.uiMentionPlacementOf({
+        caret: { x: 50, y: 60, lineHeight: 18 },
+        bounds: { width: 400, height: 500 },
+        inset: { left: 10, top: -40 },
+        container: { width: 400, height: 120 },
+      }),
+      { left: 50, width: 320, maxHeight: 240, placement: 'below', top: 84, bottom: null },
+      '裁剪盒可以比包含块更大 / 更靠上（inset 为负）：横向按裁剪盒夹取，纵向按裁剪盒算空间',
+    )
+    assert.deepEqual(
+      mentionInternals.uiMentionPlacementOf({
+        caret: { x: 40, y: 300, lineHeight: 18 },
+        bounds: { width: 400, height: 500 },
+        inset: { left: 0, top: -200 },
+        container: { width: 400, height: 400 },
+      }),
+      { left: 40, width: 320, maxHeight: 240, placement: 'above', top: null, bottom: 106 },
+      '朝上的 bottom 从包含块底边算（与裁剪盒无关），底边仍钉在光标上一行',
+    )
+    assert.equal(
+      mentionInternals.uiMentionPlacementOf({
+        caret: { x: 0, y: 40, lineHeight: 18 },
+        bounds: { width: 300, height: 200 },
+        inset: { left: 20, top: 0 },
+      }).left,
+      28,
+      '横向夹取按裁剪盒左边界 + 内边距（不是包含块的 0）',
+    )
+    const layered = mentionInternals.uiMentionLayerOf({ x: 120, y: 320, lineHeight: 18, bounds: { width: 640, height: 480 } })
+    assert.equal(layered.place, 'above', 'uiMentionLayerOf：朝上')
+    assert.deepEqual(Object.keys(layered.style).sort(), ['bottom', 'left', 'maxHeight', 'width'], '朝上钉 bottom，不给 top')
+    const layeredBelow = mentionInternals.uiMentionLayerOf({ x: 120, y: 80, lineHeight: 18, bounds: { width: 640, height: 480 } })
+    assert.deepEqual(Object.keys(layeredBelow.style).sort(), ['left', 'maxHeight', 'top', 'width'], '朝下钉 top，不给 bottom')
+    const layeredNull = mentionInternals.uiMentionLayerOf(null)
+    assert.equal(typeof layeredNull.style.width, 'number', '没有锚点也不炸（调用方自己决定要不要渲染）')
+    assert.equal(typeof layeredNull.style.maxHeight, 'number')
+    assert.equal(internals.uiMentionCaretOf(null, 0, '[data-vibe-ui-canvas]'), null, '没有节点 = 量不出锚点（探针 / 非浏览器）')
+    assert.equal(internals.uiMentionCaretOf({}, 0, '[data-vibe-ui-canvas]'), null, '节点缺 closest / 矩形时同样返回 null，不抛')
+    assert.equal(internals.uiMentionCaretOf({ getBoundingClientRect: () => ({}) }, 0, ''), null, '选择器为空时不量测')
+    ok('浮层落位：裁剪盒（inset / container）参与夹取与限高；uiMentionLayerOf 朝上钉 bottom / 朝下钉 top；无 DOM 时返回 null')
 
     // ⑥ 视图：两处输入框只知道「在检索」并把键盘 / 输入交给 VM；菜单本体是画布根上的浮层。
     const promptUi = {
@@ -6909,6 +6975,30 @@ console.log('30. 工作台待办行单行显示（v0.62.1：待办列 440 / 不�
   const toastInsidePage = findNode(pages.children, (node) => node.props?.['data-vibe-wb-notice'] !== undefined)
   assert.equal(toastInsidePage, null, '提示条不在尺寸容器里（contain: layout 会让 fixed 落到底部而不是视口底部）')
   ok('瞬时提示挪到页容器外：fixed 定位不被 contain: layout 改变')
+}
+
+console.log('31. `/` 检索菜单的预选与定位（v0.69.0 / R-82）')
+{
+  // 用户反馈三条：触发太宽、菜单不贴 `/`、预选看不出选中。触发与落位在上面 27.18 / 11.8 断言，
+  // 这里锁「样式面」的最后两条：预选一眼可辨（品牌色底 + 左侧指示条），任务正文只留定位壳，
+  // 没有锚点时靠 data-vibe-task-mention-place="none" 退回「输入框下方整宽」。
+  const ruleOf = (css, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const match = String(css).match(new RegExp(escaped + ' \\{([^}]*)\\}'))
+    return match === null ? '' : match[1]
+  }
+  const active = ruleOf(internals.BASE_STYLES, ".vibe-ui-mention-option[data-active='true']")
+  assert.ok(active.includes('color-mix'), '预选行给品牌色混色底（不再只换 bg-layer-3，深色主题里看不出来），实际：' + active.trim())
+  assert.ok(active.includes('--dsw-alias-state-business-primary'), '预选配色走宿主令牌（不写死颜色），实际：' + active.trim())
+  assert.ok(active.includes('box-shadow') && active.includes('inset'), '预选行带左侧指示条（inset 阴影），实际：' + active.trim())
+  const shell = ruleOf(internals.TASKS_STYLES, '.vibe-task-mention')
+  assert.equal(shell.includes('top:'), false, '定位壳不再钉死 top（位置由 kernel 量测后写内联样式），实际：' + shell.trim())
+  assert.ok(shell.includes('position: absolute'), '仍是绝对定位（不占文档流、不顶动表单）')
+  const fallback = ruleOf(internals.TASKS_STYLES, ".vibe-task-mention[data-vibe-task-mention-place='none']")
+  assert.ok(fallback.includes('top: calc(100% + 4px)'), '量不到锚点时退回输入框下方，实际：' + fallback.trim())
+  assert.ok(fallback.includes('left: 0') && fallback.includes('right: 0'), '兜底分支仍是整宽展开')
+  assert.ok(internals.TASKS_STYLES.includes(".vibe-task-mention[data-vibe-task-mention-place='none']"), '兜底分支挂在属性上（有锚点时不吃这些规则）')
+  ok('菜单预选：品牌色底 + 左侧指示条；任务正文只留定位壳，量不到锚点时按属性退回输入框下方')
 }
 
 console.log('')
