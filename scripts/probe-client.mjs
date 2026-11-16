@@ -24,9 +24,9 @@
  * 18. 没配扫描目录时主页仍显示最近创建 / 纳管的项目（带说明，不落回空态）；
  * 19. 「插件」页配置入口（config.projectParent）；
  * 20. 会话交接（R-11）；
- * 21. 项目工作台（R-28，原 R-12 详情子页）：v0.19.1 起单页（无页内 tab）、v0.24.1 起上排两栏 =
- *     状态 + 待办（插件事实整块移入「设置」页，v0.19.2 起补齐差异也在那里）、状态库空 / 坏降级、
- *     技能补齐预填、刷新 / 转纳管、失败与计划不可用降级。
+ * 21. 项目工作台（R-28，原 R-12 详情子页）：v0.19.1 起单页（无页内 tab）、只剩项目状态块（待办块已按
+ *     用户要求移除，宿主仍返回 todos 但视图忽略；插件事实整块移入「设置」页，v0.19.2 起补齐差异也在那里）、
+ *     状态库空 / 坏降级、技能补齐预填、刷新 / 转纳管、失败与计划不可用降级。
  * 22. 入口合并（R-20）：主页只剩「新建项目」，创建 / 纳管页头用模式切换互达；设置入口在项目详情动作区
  *     （v0.59.0 / R-75 起外壳不再挂左下角浮动按钮）。
  * 23. 能力导航与任务看板（R-22 / v0.16.0）：项目 / 任务导航切换、5 列分组、筛选、新建 / 移动 /
@@ -3803,61 +3803,13 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   }
   const calls = []
   let detailOk = true
-  // v0.25.0（R-33）：工作台「＋ 新建待办」→ POST tasks create（backlog + 当前项目），成功后重拉详情。
-  const TASK_CREATE_URL = '/dsh-vibe-studio/tasks/operations/create'
-  const createdTodoCalls = []
-  let todoCreateOk = true
-  // v0.28.0（R-36）：行内编辑 / 转就绪要用的 tasks 读面与写面（单条任务 / update / move）。
-  const TASK_ITEM_URL = '/dsh-vibe-studio/tasks/item'
-  const TASK_UPDATE_URL = '/dsh-vibe-studio/tasks/operations/update'
-  const TASK_MOVE_URL = '/dsh-vibe-studio/tasks/operations/move'
-  const todoActionCalls = []
-  let todoItemOk = true
-  let todoUpdateConflict = false
-  let todoMoveOk = true
-  let todoMoveConflict = false
-  const todoTaskRecord = { id: 't0', title: '补一版 README', body: '旧正文', statusGroup: 'backlog', revision: 3 }
+  // 项目详情弹层只读：待办写回调随视图退役后，这里只保留清单 / 详情两个读面。
   globalThis.fetch = async (url, init) => {
     calls.push({
       url,
       method: init !== undefined && typeof init.method === 'string' ? init.method : 'GET',
       body: init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : null,
     })
-    if (url === TASK_CREATE_URL) {
-      const body = init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : {}
-      createdTodoCalls.push({ method: init?.method, body })
-      if (!todoCreateOk) return failureResponse('INVALID_INPUT', '标题不能为空。')
-      return responseOf({
-        task: {
-          id: 't9',
-          title: body.title,
-          statusGroup: 'backlog',
-          projectPath: body.projectPath,
-          revision: 1,
-        },
-        created: true,
-      })
-    }
-    if (url.startsWith(TASK_ITEM_URL + '?')) {
-      todoActionCalls.push({ kind: 'read', method: init !== undefined && typeof init.method === 'string' ? init.method : 'GET', url })
-      if (!todoItemOk) return failureResponse('NOT_FOUND', '任务不存在；可能已被删除。')
-      return responseOf({ task: { ...todoTaskRecord }, activity: [] })
-    }
-    if (url === TASK_UPDATE_URL) {
-      const body = init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : {}
-      todoActionCalls.push({ kind: 'update', method: init?.method, body })
-      if (todoUpdateConflict) return failureResponse('TASK_REVISION_CONFLICT', '任务已被其他窗口修改（当前 revision 9）；请刷新后重试。')
-      Object.assign(todoTaskRecord, body.patch, { revision: body.revision + 1 })
-      return responseOf({ task: { ...todoTaskRecord } })
-    }
-    if (url === TASK_MOVE_URL) {
-      const body = init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : {}
-      todoActionCalls.push({ kind: 'move', method: init?.method, body })
-      if (todoMoveConflict) return failureResponse('TASK_REVISION_CONFLICT', '任务已被其他窗口修改（当前 revision 9）；请刷新后重试。')
-      if (!todoMoveOk) return failureResponse('STORE_UNAVAILABLE', '任务库暂时不可用。')
-      todoTaskRecord.statusGroup = body.statusGroup
-      return responseOf({ task: { ...todoTaskRecord, revision: body.revision + 1 } })
-    }
     if (url === LIST_URL) {
       return responseOf({
         parent: '/tmp/vibe-projects',
@@ -3899,19 +3851,20 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
     false,
     '绝对路径属于插件事实，v0.24.1 起只在设置页展示（主页「全部项目」行里的路径不算工作台）',
   )
-  // 单页：没有任何页内 tab；v0.24.1 起上排两栏 = 状态 + 待办，插件事实整块移入设置页。
+  // 单页：没有任何页内 tab；项目详情只画状态块（用户明确「暂时不需要」待办栏，宿主仍返回 todos）。
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-tabs'] !== undefined), false)
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-tab'] !== undefined), false)
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'ready'), true)
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-page'] === 'project-workspace'), true)
-  const todoBlock = nodes.find((node) => node.props !== undefined && node.props['data-vibe-workspace-panel'] === 'todos')
-  assert.ok(todoBlock !== undefined, '待办应是右栏的区块')
-  const todoBlockClass = todoBlock.props !== undefined && typeof todoBlock.props.className === 'string' ? todoBlock.props.className : ''
-  assert.ok(todoBlockClass.includes('vibe-ws-block'), '待办块应与状态块同排（网格里的 vibe-ws-block），实际：' + todoBlockClass)
   assert.equal(
-    nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-todos-section'] !== undefined),
+    nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-panel'] === 'todos'),
     false,
-    '待办不再是页面底部的整宽 section（v0.24.1）',
+    '项目详情不应再渲染待办块',
+  )
+  assert.equal(
+    nodes.some((node) => node.props !== undefined && node.props['data-vibe-todo'] !== undefined),
+    false,
+    '待办行随待办块一起退役（宿主的 todos 读面仍在，视图忽略）',
   )
   assert.equal(
     nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] !== undefined),
@@ -3927,208 +3880,17 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(text.includes('插件事实'), false, '主页不再有「插件事实」区块')
   assert.equal(text.includes('DSH 插件（dsh-plugin）'), false, '主页不再展示 manifest 模板事实')
   assert.equal(text.includes('启用（hooks: pre-commit）'), false, '主页不再展示 manifest git 事实')
+  const workspaceText = overlayTextOf(nodes, 'workspace')
+  assert.equal(workspaceText.includes('待办'), false, '项目详情不再有待办块文案（含「＋ 新建待办」/ 副标题 / 行内动作）')
   assert.ok(text.includes('项目里还没有 project-status 技能'))
   assert.equal(calls.some((call) => call.url === PLAN_URL || call.url === APPLY_URL), false)
-  assert.ok(calls.every((call) => call.method === 'GET' && call.body === null), '工作台只允许无 body 的 GET')
-  ok('点项目卡 → 工作台单页：状态块 + 待办块两栏同排（无 tab；插件事实与差异都不在主页），全程零写请求')
-
-  const todoRows = nodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo'] !== undefined)
-  assert.equal(todoRows.length, 2, '旧 host 多给的 decision / diff 不再画成待办行（R-35）')
-  assert.deepEqual(todoRows.map((node) => node.props['data-vibe-todo']), ['task', 'task'])
-  assert.ok(text.includes('补一版 README'))
-  assert.ok(text.includes('在「任务」面板继续编辑或派单'), 'backlog 待办的去处提示指向任务面板')
-  assert.ok(text.includes('验收工作台'))
-  assert.ok(text.includes('在「任务」面板验收'))
-  assert.equal(text.includes('让 DSH 决定后写回状态库'), false, '决策不再进待办（R-35）')
-  assert.equal(text.includes('补齐 1 个缺失文件'), false, '差异不再进待办（R-35）')
-  assert.equal(text.includes('去「设置」页看补齐差异'), false)
-  // v0.27.0（R-35）副标题：交代待办的事实源是任务面板。
-  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-todos-sub'] !== undefined), '待办块应有副标题')
-  assert.ok(text.includes('全部来自「任务」面板'))
-  assert.ok(text.includes('决策见左侧状态块，补齐差异在设置页'))
-  assert.equal(todoRows[0].props['data-vibe-todo'], 'task')
-  assert.ok(text.indexOf('补一版 README') < text.indexOf('验收工作台'), '自己记的待办排在最前（v0.25.0）')
-  ok('待办在右栏与状态同排：只画任务投影（待办 / 待复核 / 就绪）+ 副标题交代事实源（R-35）')
-
-  // v0.28.0（R-36）：待办行内动作「编辑 / 转就绪」——只经组合根注入的 tasks 回调，写操作都带待办条目里的 revision。
-  const todoActionNode = (key) => nodes.find((node) => node.props !== undefined && node.props[key] !== undefined)
-  // a) 编辑：先读单条任务（正文不在待办投影里）→ 表单回填 → 只提交变化字段 → 重拉详情。
-  let editButton = todoActionNode('data-vibe-todo-edit')
-  assert.ok(editButton !== undefined, 'backlog / review 行应有「编辑」按钮')
-  const readsBefore = todoActionCalls.filter((call) => call.kind === 'read').length
-  editButton.props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  assert.equal(todoActionCalls.filter((call) => call.kind === 'read').length, readsBefore + 1, '编辑先读单条任务拿正文与 revision')
-  assert.ok(todoActionCalls.some((call) => call.kind === 'read' && call.url.startsWith(TASK_ITEM_URL + '?id=t0')), '按 taskId 读单条任务')
-  assert.equal(todoActionNode('data-vibe-todo-edit-title').props.value, '补一版 README')
-  assert.equal(todoActionNode('data-vibe-todo-edit-body').props.value, '旧正文')
-  todoActionNode('data-vibe-todo-edit-title').props.onChange({ target: { value: '  补一版 README（改）  ' } })
-  nodes = flatten(await settle(harness, renderFn))
-  const itemsBeforeSave = itemCallCount()
-  todoActionNode('data-vibe-todo-save').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const updateCalls = todoActionCalls.filter((call) => call.kind === 'update')
-  assert.equal(updateCalls.length, 1, '保存发一次 update')
-  assert.deepEqual(updateCalls[0].body, { id: 't0', revision: 3, patch: { title: '补一版 README（改）' } }, '只带变化字段 + 待办条目里的 revision（标题去首尾空格）')
-  assert.equal(itemCallCount(), itemsBeforeSave + 1, '保存成功后重拉工作台详情')
-  assert.ok(textOf(nodes).includes('已保存任务内容。'))
-  assert.equal(todoActionNode('data-vibe-todo-editor'), undefined, '保存成功后编辑器收起')
-  ok('待办行内编辑：读单条任务 → 只提交变化字段 + revision → 成功提示并重拉（v0.28.0 / R-36）')
-
-  // b) 无改动 / 空标题都不发写请求；c) 409 → 提示已刷新且草稿不合并；d) 读失败只提示。
-  todoActionNode('data-vibe-todo-edit').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  todoActionNode('data-vibe-todo-save').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  assert.equal(todoActionCalls.filter((call) => call.kind === 'update').length, 1, '无改动不发 update')
-  assert.ok(textOf(nodes).includes('没有改动。'))
-  assert.equal(todoActionNode('data-vibe-todo-editor'), undefined, '无改动直接收起')
-  todoActionNode('data-vibe-todo-edit').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  todoActionNode('data-vibe-todo-edit-title').props.onChange({ target: { value: '   ' } })
-  nodes = flatten(await settle(harness, renderFn))
-  todoActionNode('data-vibe-todo-save').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  assert.equal(todoActionCalls.filter((call) => call.kind === 'update').length, 1, '空标题不发 update')
-  assert.ok(textOf(nodes).includes('请填写任务标题。'))
-  assert.ok(todoActionNode('data-vibe-todo-editor') !== undefined, '空标题时编辑区保留')
-  todoActionNode('data-vibe-todo-edit-cancel').props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  todoActionNode('data-vibe-todo-edit').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  todoActionNode('data-vibe-todo-edit-title').props.onChange({ target: { value: '被别处改过' } })
-  nodes = flatten(await settle(harness, renderFn))
-  todoUpdateConflict = true
-  const beforeConflictReload = itemCallCount()
-  todoActionNode('data-vibe-todo-save').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  todoUpdateConflict = false
-  assert.ok(textOf(nodes).includes('该任务已被修改，已刷新。'), '409 给「已刷新」提示')
-  assert.equal(itemCallCount(), beforeConflictReload + 1, '409 后重拉详情')
-  assert.equal(todoActionNode('data-vibe-todo-editor'), undefined, '409 后草稿不合并（编辑器收起）')
-  todoItemOk = false
-  todoActionNode('data-vibe-todo-edit').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  todoItemOk = true
-  assert.ok(textOf(nodes).includes('任务不存在；可能已被删除。'), '读失败原样展示 host 文案')
-  assert.equal(todoActionNode('data-vibe-todo-editor'), undefined, '读失败不出编辑器')
-  ok('待办行内编辑失败路径：无改动 / 空标题不发请求；409 提示已刷新且草稿不合并；读失败只提示（INV-3）')
-
-  // e) 转就绪：二次确认（说明派单后果）→ move 到 ready（带 revision）→ 提示并重拉；取消 / 失败都不白屏。
-  todoActionNode('data-vibe-todo-ready').props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  assert.ok(todoActionNode('data-vibe-todo-confirm') !== undefined, '点「转就绪」先出确认条')
-  assert.ok(textOf(nodes).includes('就绪列会被自动派单给 DSH'), '确认条说明派单后果')
-  assert.equal(todoActionCalls.filter((call) => call.kind === 'move').length, 0, '确认前不发 move')
-  const beforeMoveReload = itemCallCount()
-  todoActionNode('data-vibe-todo-confirm-yes').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const moveCalls = todoActionCalls.filter((call) => call.kind === 'move')
-  assert.equal(moveCalls.length, 1)
-  assert.deepEqual(moveCalls[0].body, { id: 't0', revision: 3, statusGroup: 'ready' }, 'move 带 revision + 目标就绪（不是 handoff）')
-  assert.ok(textOf(nodes).includes('已转就绪。'), '成功后给提示')
-  assert.equal(itemCallCount(), beforeMoveReload + 1, '成功后重拉详情')
-  todoActionNode('data-vibe-todo-ready').props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  todoActionNode('data-vibe-todo-confirm-cancel').props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  assert.equal(todoActionCalls.filter((call) => call.kind === 'move').length, 1, '取消不发 move')
-  assert.equal(todoActionNode('data-vibe-todo-confirm'), undefined)
-  todoMoveOk = false
-  todoActionNode('data-vibe-todo-ready').props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  todoActionNode('data-vibe-todo-confirm-yes').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  todoMoveOk = true
-  assert.ok(textOf(nodes).includes('任务库暂时不可用。'), 'move 失败原样展示 host 文案')
-  ok('「转就绪」：二次确认说明派单后果 → move 到 ready（带 revision）→ 提示并重拉；取消 / 失败都不白屏（v0.28.0 / R-36）')
-
-  // f) revision 缺失（旧 host / 坏读面）：转就绪在确认时被拦，不发 move。
-  detailPayload.todos.items[0].revision = 0
-  buttonByLabel(nodes, '刷新').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const movesBeforeMissingRevision = todoActionCalls.filter((call) => call.kind === 'move').length
-  todoActionNode('data-vibe-todo-ready').props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  todoActionNode('data-vibe-todo-confirm-yes').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  assert.equal(todoActionCalls.filter((call) => call.kind === 'move').length, movesBeforeMissingRevision, 'revision 缺失不发 move')
-  assert.ok(textOf(nodes).includes('读不到任务版本'), 'revision 缺失给可执行提示')
-  detailPayload.todos.items[0].revision = 3
-  buttonByLabel(nodes, '刷新').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  // g) move 409：与编辑同口径——提示「已刷新」+ 重拉，不猜结果。
-  todoMoveConflict = true
-  todoActionNode('data-vibe-todo-ready').props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  const beforeMoveConflictReload = itemCallCount()
-  todoActionNode('data-vibe-todo-confirm-yes').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  todoMoveConflict = false
-  assert.ok(textOf(nodes).includes('该任务已被修改，已刷新。'), 'move 409 同口径提示')
-  assert.equal(itemCallCount(), beforeMoveConflictReload + 1, 'move 409 后重拉详情')
-  ok('「转就绪」边界：revision 缺失时拦住不发请求；409 提示已刷新并重拉（v0.28.0 / R-36）')
-
-  // v0.25.0（R-33）：待办块「＋ 新建待办」→ 就地录标题 → 建 backlog 任务（自动绑定当前项目）→ 重拉详情。
-  let addButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-add'] !== undefined)
-  assert.ok(addButton !== undefined, '待办块头应有「＋ 新建待办」按钮')
-  assert.ok(text.includes('＋ 新建待办'))
-  addButton.props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  let todoInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-input'] !== undefined)
-  assert.ok(todoInput !== undefined, '点「＋ 新建待办」后出现行内输入框')
-  assert.equal(todoInput.props.placeholder.includes('回车保存'), true)
-  const submitTodo = () => nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-submit'] !== undefined)
-  // 空标题：只提示，不发请求（INV-1：只判有没有填，长度 / 合法字符交给 host）。
-  submitTodo().props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  assert.equal(createdTodoCalls.length, 0, '空标题不发创建请求')
-  assert.ok(textOf(nodes).includes('先填一句待办标题'))
-  // 填标题 → 回车提交：POST tasks create（backlog + 当前项目 + clientToken），成功后重拉详情并收起表单。
-  todoInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-input'] !== undefined)
-  todoInput.props.onChange({ target: { value: '  补一版 README  ' } })
-  nodes = flatten(await settle(harness, renderFn))
-  todoInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-input'] !== undefined)
-  const itemsBefore = itemCallCount()
-  todoInput.props.onKeyDown({ key: 'Enter', preventDefault() {} })
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  assert.equal(createdTodoCalls.length, 1, '回车应提交一次创建请求')
-  const createdTodo = createdTodoCalls[0]
-  assert.equal(createdTodo.method, 'POST')
-  assert.equal(createdTodo.body.title, '补一版 README', '标题去首尾空格')
-  assert.equal(createdTodo.body.statusGroup, 'backlog', '新建待办落在 backlog（不会自动派单）')
-  assert.equal(createdTodo.body.projectPath, project.path, '自动绑定当前项目绝对路径')
-  assert.equal(typeof createdTodo.body.clientToken, 'string', '带 clientToken（创建幂等）')
-  assert.equal(itemCallCount(), itemsBefore + 1, '创建成功后重拉详情')
-  assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-todo-form'] !== undefined), false, '保存成功后表单收起')
-  // host 拒绝：显示 host 文案、表单不收起、不白屏。
-  todoCreateOk = false
-  addButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-add'] !== undefined)
-  addButton.props.onClick()
-  nodes = flatten(await settle(harness, renderFn))
-  todoInput = nodes.find((node) => node.props !== undefined && node.props['data-vibe-todo-input'] !== undefined)
-  todoInput.props.onChange({ target: { value: '会失败的一条' } })
-  nodes = flatten(await settle(harness, renderFn))
-  submitTodo().props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  const errorText = textOf(nodes)
-  assert.ok(errorText.includes('标题不能为空。'), '失败时原样展示 host 文案')
-  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-todo-form'] !== undefined), '失败后表单保留，便于修改重试')
-  todoCreateOk = true
-  // 超出上限：host 只画前 N 条并给 hidden，视图必须把「还有 N 条」说出来（不静默丢）。
-  detailPayload.todos.hidden = 2
-  buttonByLabel(nodes, '刷新').props.onClick()
-  nodes = flatten(await settleAfter(harness, renderFn, 100))
-  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-todo-hidden'] === '2'))
-  assert.ok(textOf(nodes).includes('还有 2 条待办没展示'))
-  detailPayload.todos.hidden = 0
-  text = textOf(nodes)
-  ok('「＋ 新建待办」：行内录标题 → POST tasks create（backlog / 当前项目 / clientToken）→ 成功重拉并收起；空标题与失败都不白屏；超出上限给「还有 N 条」')
+  assert.ok(calls.every((call) => call.method === 'GET' && call.body === null), '项目详情只允许无 body 的 GET（待办写回调随视图退役）')
+  ok('点项目卡 → 项目详情：只剩状态块（待办块已移除；插件事实与差异都不在主页），全程零写请求')
 
   // v0.19.2：补齐差异整个模块搬进「设置」页，主页不再展示。
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff'] !== undefined), false)
-  assert.equal(text.includes('补齐差异（只读预览'), false, '主页不应再出现补齐差异模块（待办文案里的去处提示除外）')
+  assert.equal(text.includes('补齐差异（只读预览'), false, '主页不应再出现补齐差异模块（入口在设置弹层）')
   assert.equal(
     nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
     false,
@@ -4244,7 +4006,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   globalThis.fetch = originalFetchInner
   ok('没有全局设置入口：没打开项目时主页无设置按钮，也不为此多发详情请求')
 
-  // —— 渲染 B：状态库未初始化（空态 + 待办空态 + 差异 0 项）——
+  // —— 渲染 B：状态库未初始化（空态 + 差异 0 项；待办块已移除）——
   globalThis.fetch = async (url) => {
     if (url === LIST_URL) {
       return responseOf({ parent: '/tmp/vibe-projects', projects: [project], candidates: [], templates: [], skills: [], warnings: [] })
@@ -4273,8 +4035,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   const textEmpty = textOf(nodesEmpty)
   assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-status'] === 'empty'))
   assert.ok(textEmpty.includes('状态库还没有初始化'))
-  assert.ok(textEmpty.includes('这个项目还没有任务'))
-  assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-todos'] !== undefined), false)
+  assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-panel'] === 'todos'), false, '待办块已移除（状态库空态不再叠加待办空态）')
   assert.equal(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-workspace-diff-section'] !== undefined), false)
   assert.equal(
     nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-settings'] !== undefined),
@@ -4287,7 +4048,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] === 'ready'), '状态库未初始化不影响设置页的插件事实')
   assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
   assert.ok(textOf(nodesEmpty).includes('host 暂时无法生成补齐计划'))
-  ok('状态库未初始化：主页给「未初始化」空态、待办空态；设置弹层给「无法生成补齐计划」（不报错）')
+  ok('状态库未初始化：主页给「未初始化」空态（没有待办块）；设置弹层给「无法生成补齐计划」（不报错）')
 
   // —— 渲染 C：状态库损坏 → 只报 statusError，其余照常 ——
   globalThis.fetch = async (url) => {
@@ -4322,14 +4083,14 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
     false,
     '插件事实块不在主页（v0.24.1）',
   )
-  assert.ok(textBroken.includes('验收工作台'), '状态库坏了也不影响待办')
+  assert.equal(textBroken.includes('验收工作台'), false, '待办块已移除，状态库坏了也不再渲染待办清单')
   // 插件事实虽不在主页，但在设置页照常读得出（状态库坏了不牵连 manifest 读面）。
   nodesBroken.find((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined).props.onClick()
   nodesBroken = flatten(await settleAfter(harnessBroken, renderBroken, 100))
   const textBrokenSettings = textOf(nodesBroken)
   assert.ok(textBrokenSettings.includes('插件事实'))
   assert.ok(textBrokenSettings.includes('DSH 插件（dsh-plugin）'), '状态库坏了也不影响插件事实')
-  ok('状态库损坏：主页只显示 statusError + 重建提示，待办照常；插件事实在设置弹层照常（INV-3）')
+  ok('状态库损坏：主页只显示 statusError + 重建提示（没有待办块）；插件事实在设置弹层照常（INV-3）')
 
   // —— 渲染 D：计划不可用（plan=null）→ 差异子页原样展示 host warning ——
   globalThis.fetch = async (url) => {
@@ -4754,57 +4515,6 @@ console.log('21.5 项目功能图（R-29 段二 / v0.23.0）')
   assert.equal(backFromRegistry, 1, 'ModulesPanel 的「返回工作台」必须走 onBack')
   ok('弹层接线：工作台入口可点（onModules）、功能图可返回（onBack）（v0.23.4 回归）')
 
-  // 12.5) v0.28.0（R-36）：缺注入时待办行不渲染「编辑 / 转就绪」（降级，不是点了没反应）；
-  //       注入后每行都能「编辑」，但已是「就绪」的行不再给「转就绪」。
-  const todoWorkspaceProps = (callbacks) => ({
-    detail: sourceOf(detailOf({
-      todos: {
-        items: [
-          { id: 'task:t0', kind: 'task', taskId: 't0', title: '一条待办', statusGroup: 'backlog', revision: 2 },
-          { id: 'task:t1', kind: 'task', taskId: 't1', title: '一条就绪任务', statusGroup: 'ready', revision: 1 },
-        ],
-        counts: { todo: 1, review: 0, ready: 1 },
-        hidden: 0,
-      },
-    })),
-    templates: [],
-    onBack: () => {},
-    onAdopt: () => {},
-    onModules: () => {},
-    ...callbacks,
-  })
-  const noInjectionNodes = flatten(
-    await settle(harness, () => harness.render(h(internals.WorkspacePanel, todoWorkspaceProps({})))),
-  )
-  assert.equal(
-    noInjectionNodes.some((node) => node.props !== undefined && node.props['data-vibe-todo-edit'] !== undefined),
-    false,
-    '缺注入时不渲染「编辑」',
-  )
-  assert.equal(
-    noInjectionNodes.some((node) => node.props !== undefined && node.props['data-vibe-todo-ready'] !== undefined),
-    false,
-    '缺注入时不渲染「转就绪」',
-  )
-  assert.ok(textOf(noInjectionNodes).includes('一条待办'), '任务本身仍然展示')
-  const injectedNodes = flatten(
-    await settle(harness, () => harness.render(h(internals.WorkspacePanel, todoWorkspaceProps({
-      onReadTodo: async () => ({}),
-      onSaveTodo: async () => ({}),
-      onMoveTodo: async () => ({}),
-    })))),
-  )
-  assert.deepEqual(
-    injectedNodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo-edit'] !== undefined).map((node) => node.props['data-vibe-todo-edit']),
-    ['t0', 't1'],
-    '注入后每行都能「编辑」',
-  )
-  assert.deepEqual(
-    injectedNodes.filter((node) => node.props !== undefined && node.props['data-vibe-todo-ready'] !== undefined).map((node) => node.props['data-vibe-todo-ready']),
-    ['t0'],
-    '已是就绪的行不再给「转就绪」',
-  )
-  ok('待办行内动作渲染：缺注入不出按钮（降级）；注入后只有非就绪行才有「转就绪」（v0.28.0 / R-36）')
 
   // 13) v0.23.5 回归：功能图页 / 工作台的可滚内容必须落在 `.vibe-root`（外壳不滚）。
   //     v0.23.6 起功能图页根改为 `.vibe-mod-shell`（滚动层 + 底部固定详情卡两个兄弟节点），

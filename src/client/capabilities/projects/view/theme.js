@@ -292,8 +292,9 @@ const PROJECTS_STYLES = `
 .vibe-tree::-webkit-scrollbar-track,
 .vibe-log::-webkit-scrollbar-track { background: transparent; }
 
-/* ---------- 项目工作台（R-28；v0.19.1 起单页 + 差异子页：状态块 / 区块标题 / 待办清单） ----------
- * v0.24.1：上排两栏 = 状态块 + 待办块（待办不再整宽），插件事实块移到「设置」页。 */
+/* ---------- 项目工作台（R-28；v0.19.1 起单页 + 差异子页：状态块 / 区块标题） ----------
+ * v0.24.1：上排两栏 = 状态块 + 待办块（待办不再整宽），插件事实块移到「设置」页。
+ * 待办栏已移除（用户明确「暂时不需要」）：状态块单列占满，待办清单样式一并退役。 */
 .vibe-ws-section-head {
   display: flex;
   align-items: center;
@@ -301,25 +302,11 @@ const PROJECTS_STYLES = `
   gap: 12px;
   margin-bottom: 8px;
 }
-/* v0.27.0（R-35）：待办块副标题——交代清单只来自「任务」面板，决策 / 差异各有原位。 */
-.vibe-ws-block-sub {
-  margin: 0 0 10px;
-  color: var(--dsw-alias-label-tertiary, #adb2b8);
-  font-size: 12px;
-  line-height: 18px;
-}
 .vibe-ws-diff-line {
   margin: 0;
   color: var(--dsw-alias-label-tertiary, #adb2b8);
   font-size: 13px;
   line-height: 20px;
-}
-.vibe-workspace-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 12px;
-  margin-top: 12px;
-  align-items: start;
 }
 .vibe-ws-block {
   box-sizing: border-box;
@@ -330,7 +317,7 @@ const PROJECTS_STYLES = `
   background: var(--dsw-alias-bg-layer-1, #232324);
 }
 .vibe-ws-block-head { display: flex; align-items: center; gap: 8px; }
-/* v0.24.1：事实块（设置页）里「标题 + 摘要行」的间距；待办块沿用 .vibe-ws-section-head 的头。 */
+/* v0.24.1：事实块（设置页）里「标题 + 摘要行」的间距。 */
 .vibe-ws-block .vibe-summary { margin-top: 8px; }
 .vibe-ws-rows { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .vibe-ws-row {
@@ -371,74 +358,6 @@ const PROJECTS_STYLES = `
 .vibe-mcp-list { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
 .vibe-mcp-list .vibe-field-hint { margin-top: 2px; }
 .vibe-mcp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.vibe-ws-todos { display: flex; flex-direction: column; gap: 6px; }
-.vibe-ws-todo {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  /* v0.25.1：边框加深一档（l1 → l2），避免待办条目和块背景糊在一起（用户反馈「太淡」）。 */
-  border: 0.5px solid var(--dsw-alias-border-l2, #ffffff24);
-  border-radius: var(--dsw-radius-md, 12px);
-  background: var(--dsw-alias-bg-layer-1, #232324);
-  font-size: 13px;
-  line-height: 20px;
-}
-.vibe-ws-todo-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--dsw-alias-label-primary, #f9fafb);
-}
-.vibe-ws-todo-hint {
-  color: var(--dsw-alias-label-caption, #81858c);
-  font-size: 11px;
-  line-height: 16px;
-  white-space: nowrap;
-}
-/* v0.28.0（R-36）：待办行内动作（编辑 / 转就绪）与行内编辑表单。 */
-.vibe-ws-todo-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 0 auto; }
-.vibe-ws-todo-line { display: flex; align-items: baseline; gap: 8px; }
-.vibe-ws-todo-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border: 0.5px dashed var(--dsw-alias-border-l3, #ffffff29);
-  border-radius: var(--dsw-radius-md, 12px);
-  color: var(--dsw-alias-label-secondary, #c2c6cc);
-  font-size: 12px;
-  line-height: 18px;
-}
-.vibe-ws-todo-editor { display: flex; flex-direction: column; gap: 8px; }
-.vibe-ws-todo-editor-fields { display: flex; flex-direction: column; gap: 6px; }
-.vibe-ws-todo-editor-fields .vibe-input { width: 100%; box-sizing: border-box; }
-.vibe-ws-todo-body { min-height: 56px; resize: vertical; font-family: inherit; }
-.vibe-ws-todo-editor-actions { display: flex; gap: 8px; }
-/* v0.25.0（R-33）：待办快捷录入 —— 块头按钮组 / 行内输入 / 超出上限提示。 */
-.vibe-ws-todos-head-actions { display: flex; align-items: center; gap: 8px; }
-.vibe-ws-todo-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 2px 0 8px;
-}
-.vibe-ws-todo-form .vibe-input { flex: 1 1 220px; min-width: 0; }
-.vibe-ws-todo-error {
-  flex: 1 1 100%;
-  margin: 0;
-  color: var(--dsw-alias-state-error-primary, #f25a5a);
-  font-size: 12px;
-  line-height: 18px;
-}
-.vibe-ws-todo-more {
-  margin: 8px 0 0;
-  color: var(--dsw-alias-label-caption, #81858c);
-  font-size: 12px;
-  line-height: 18px;
-}
 
 /* v0.23.0（R-29 段二）：功能图页 —— 分栏 / 能力分组 / 单元卡 / 选中详情。 */
 .vibe-ws-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }

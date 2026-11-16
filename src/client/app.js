@@ -214,37 +214,8 @@ function StudioPanel() {
     setOverlay(PAGE_ADOPT)
   }, [adopt.reset])
 
-  // v0.25.0（R-33）：主页待办快捷录入 —— 复用 tasks 能力的 create（能力之间零 import，只经组合根接线）。
-  // 写的是本机任务库（D27），不写项目目录；只有用户点「保存」才发请求（INV-5）；backlog 不会被自动派单。
-  const createTodo = useCallback((input) => {
-    const record = input !== null && typeof input === 'object' ? input : {}
-    // 主页待办块传 projectPath，项目详情弹层里的待办块传 path（同一份实现，两种调用形状都收）。
-    const projectPath = asString(record.projectPath).trim() !== ''
-      ? asString(record.projectPath).trim()
-      : asString(record.path).trim()
-    return createTask({
-      title: asString(record.title).trim(),
-      statusGroup: 'backlog',
-      projectPath,
-      clientToken: newClientToken(),
-    }, {})
-  }, [])
-
-  // v0.28.0（R-36）：待办行内动作 —— 复用 tasks 能力的 item / update / move（能力之间零 import）。
-  const readTodo = useCallback((input) => {
-    const record = input !== null && typeof input === 'object' ? input : {}
-    return fetchTaskItem({ id: asString(record.taskId).trim() }).then((item) => (
-      item !== null && typeof item === 'object' ? item.task : null
-    ))
-  }, [])
-  const saveTodo = useCallback((input) => {
-    const record = input !== null && typeof input === 'object' ? input : {}
-    return updateTask({
-      id: asString(record.taskId).trim(),
-      revision: record.revision,
-      patch: record.patch !== null && typeof record.patch === 'object' ? record.patch : {},
-    })
-  }, [])
+  // 项目详情弹层不再有待办栏（用户明确「暂时不需要」），因此它的创建 / 编辑回调已随视图一并退役；
+  // 主页待办仍用下面的 moveTodo / handoffTodo（能力之间零 import，只经组合根接线）。
   const moveTodo = useCallback((input) => {
     const record = input !== null && typeof input === 'object' ? input : {}
     return moveTask({
@@ -304,9 +275,6 @@ function StudioPanel() {
         onModules: openModules,
         // v0.59.0（R-75 / 提案 0071）：设置入口在这个弹层的动作区（原外壳左下角浮动按钮退役）。
         onSettings: openSettings,
-        onCreateTodo: createTodo,
-        onReadTodo: readTodo,
-        onSaveTodo: saveTodo,
         onMoveTodo: moveTodo,
       }),
     )
