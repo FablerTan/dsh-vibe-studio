@@ -76,6 +76,9 @@ const DISPATCH_TEXT = {
   mergeManual: '我自己处理',
   mergeReclaim: '回收工作树 / 分支',
   mergeReclaimed: '工作树已回收',
+  // R-84：合并那一下只做合并；成功后主按钮换成「跳转会话」，第二次点才打开该任务的会话。
+  mergeOpenSession: '跳转会话',
+  mergeOpenSessionTitle: '合并已完成：点这里打开这条任务的会话（合并时不再自动跳转）',
   reviewOk: '已创建复核会话：在源检出里解决冲突并提交，完成后任务会自动转为已完成。',
   reviewReused: '已有复核会话：点「打开复核会话」继续处理。',
 }
