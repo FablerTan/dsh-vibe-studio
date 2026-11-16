@@ -15,7 +15,34 @@ xcrun simctl list devices available
 - 首次使用先确认 license 已接受、模拟器 runtime 已下载；这两步由用户在 Xcode / 系统里完成。
 - 沙箱会话只应写工作区：所有构建产物显式指到仓内 `.build/`。
 
+## 0.5 DSH 沙箱下的宏插件（Xcode 26.5 实测）
+
+DSH 会话在 `workspace-write` 下跑 `xcodebuild` 时，可能遇到：
+
+```text
+error: external macro implementation type 'PreviewsMacros.SwiftUIView' could not be found
+for macro 'Preview(_:body:)'; .../swift-plugin-server produced malformed response
+sandbox-exec: sandbox_apply: Operation not permitted
+```
+
+- 原因：Xcode 的 `swift-plugin-server` 会在自己的子进程沙箱里再套一层 `sandbox-exec`；
+  DSH 的文件沙箱已经在外层限制，嵌套申请被拒。`#Preview`、Observation / SwiftData 等宏都可能触发。
+- 已验证的重试：给 Swift 编译加 `-disable-sandbox`（只关 Swift 子进程沙箱，不关 DSH 文件权限）：
+
+```bash
+xcodebuild -project <App.xcodeproj> -scheme <Scheme> \
+  -destination 'platform=iOS Simulator,id=<UDID>' \
+  -derivedDataPath .build/DerivedData \
+  -resultBundlePath .build/Build.xcresult \
+  OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox' build
+```
+
+- 这是**沙箱内构建**的兼容开关，不是项目配置；不要把它写进 `.xcconfig` 提交。
+- 若报错不是 `sandbox_apply`，不要用这个开关掩盖；先按 §7 的普通构建失败处理。
+- 更稳的路径：让用户在 Xcode GUI 构建，或给该会话更宽的文件权限；agent 不自行改会话权限。
+
 ## 1. 发现 project / workspace / scheme
+
 
 ```bash
 xcodebuild -list -json

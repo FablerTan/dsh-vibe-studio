@@ -167,5 +167,9 @@ pnpm check                      # 全绿；文档 / 台账 / 检索自测
 - 偏差：模板保留最短 Xcode 命令（未删空），完整参数与失败处理交给 `xcode-dev-loop`；
   `docs/` 只给三件轻量骨架，不加 decisions / changelog 账本。
 - 验证：`node scripts/probe-host.mjs` 197 项断言通过；`pnpm check` 全绿（client 230 / workflow 23）。
-- 遗留：没有在真实 Xcode 工程上跑手动验收；`xcode-dev-loop` 的命令按 Xcode 26.5 实测口径整理，
-  旧版本 `xcresulttool` 差异已在 references 标注。
+- 实机：2026-11-16 在 `~/dsh/xcode/vibe-studio` 上 `xcodebuild -list` 得到 target / scheme 均为 `vibe-studio`；
+  首次 build 因 `#Preview` 宏的 `sandbox_apply: Operation not permitted` 失败，加
+  `OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'` 后 `BUILD SUCCEEDED`。该工程尚无 test target，
+  `xcodebuild test`、截图与 AX 快照未跑。
+- 遗留：`xcode-dev-loop` 的命令按 Xcode 26.5 口径整理，旧版本 `xcresulttool` 差异已在 references 标注；
+  Xcode 工程需要 test target 才能走完整 test 闸门。

@@ -72,9 +72,7 @@ xcrun simctl io <UDID> screenshot .build/shot.png --type=png
 - 截图后用 `read_image` 看结果；崩溃 / 黑屏先 `simctl launch --console` 或限时 `log stream` 取原因。
 - 原始截图只作素材；要进 UI/UX 画布时按 `references/snapshot.md` 生成 `data:` 内嵌页。
 - 不提交 `.build/`、`DerivedData/`、`xcuserdata/` 与原始截图目录。
-
 ## 5. SwiftUI 界面快照（按需）
-
 1. 在 UI test target 里遍历 `app.descendants(matching: .any)`，导出
    `identifier` / `label` / `elementType` / `frame` / `isHittable` 为 JSON。
 2. 用截图作 `data:` 背景，按 AX frame 生成透明热点；热点 `data-vs-id` 必须等于
@@ -89,6 +87,8 @@ xcrun simctl io <UDID> screenshot .build/shot.png --type=png
 | 构建 / 测试失败 | 读退出码、`error:` 行与结果包摘要 | 跳过失败 target、贴整份日志 |
 | 模拟器起不来 | `simctl list` / `bootstatus`，让用户开 Simulator | 自动删设备 / 重置 runtime |
 | 签名 / 权限失败 | 报告缺的证书 / 团队 / 权限 | 索要 Apple ID、自动登录 |
+| 宏 / `#Preview` 报 `sandbox_apply` | 加 `OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'` 重试；详见 references | 删宏掩盖、反复全量重试 |
+
 | 截图 / AX 不可用 | 报告缺的 target / 权限，退回静态设计稿 | 伪造 id / 坐标 |
 ## 7. 格式化、收尾与出口
 - `xcrun swift-format lint --recursive <源码目录> <测试目录>`；修复用 `format --in-place`。

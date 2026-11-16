@@ -148,6 +148,11 @@ DSH 会话默认可能跑在 `workspace-write`：**只能写会话工作区**。
    agent 只做「已准备好之后」的循环。
 6. **网络**：SPM 解析、Prefire / MCP 下载都需要网络；离线时先 `-disableAutomaticPackageResolution`
    用已解析的 `Package.resolved`，或让用户先解析。
+7. **宏插件嵌套沙箱（2026-11-16 实测）**：`#Preview` 等宏在 DSH `workspace-write` 下可能报
+   `sandbox-exec: sandbox_apply: Operation not permitted` / `swift-plugin-server produced malformed response`。
+   这是 Xcode 的 plugin server 试图再套一层 sandbox；构建时加
+   `OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'` 已实测能让 build 通过（只关 Swift 子进程沙箱，
+   不关 DSH 文件权限）。更稳的路径是让用户在 Xcode GUI 里构建。
 
 建议第一天按这个顺序验一遍（把结果记进 iOS 仓 `AGENTS.md` 的「环境事实」）：
 
