@@ -6,6 +6,9 @@
 
 ## 索引
 
+- [v0.73.0](changelog/v0.73.0-project-detail-drop-todos.md)（2026-11-16）
+- [v0.72.0](changelog/v0.72.0-merge-then-jump.md)（2026-11-16）
+- [v0.71.0](changelog/v0.71.0-integrate-commit.md)（2026-11-16）
 - [v0.70.0](changelog/v0.70.0-plugin-merge-integration.md)（2026-11-16）
 - [v0.69.0](changelog/v0.69.0-mention-trigger-anchor.md)（2026-11-16）
 - [v0.68.0](changelog/v0.68.0-parallel-branch-workflow.md)（2026-11-16）

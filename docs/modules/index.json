@@ -1052,7 +1052,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改工作台主页渲染（待办块 / 运行中会话 / 全部项目）、项目详情 / 设置 / 功能图面板或弹层样式时；R-83 起配置卡的工作树区多一个自动提交开关",
+      "whenToUse": "要改工作台主页渲染（待办块 / 运行中会话 / 全部项目）、项目详情（只剩状态块，待办栏已移除）/ 设置 / 功能图面板或弹层样式时；R-83 起配置卡的工作树区多一个自动提交开关",
       "entry": "src/client/capabilities/projects/view/workspace-panel.js",
       "owns": [
         "src/client/capabilities/projects/view/*.js"
@@ -1061,7 +1061,7 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）；v0.62.1 起工作台页同时是尺寸容器（`container-type: inline-size`，`@container (max-width: 900px)` 堆叠成待办在上），待办列 440，待办行三层（标题 / 项目名 / 快动作按钮）不折行、标题与项目名过长省略，瞬时提示挪到页容器外（contain: layout 会改 fixed 定位）；v0.67.0 / R-80 起「正在运行」行首是官方语义状态点（`.vibe-wb-state`，ongoing 旋转环 / warning 琥珀点），行标题优先会话名，会话名与项目名之间是时间线分段进度条（`.vibe-wb-progress`，progress=null 时不渲染）；「运行中」徽标样式退役",
+      "guard": "项目详情弹层（WorkspacePanel）只剩项目状态块：本次起不再渲染待办块 / 待办行 / 「＋ 新建待办」/ 行内编辑 / 转就绪，组合根的 createTodo / readTodo / saveTodo 与 .vibe-ws-todos* / .vibe-workspace-grid / .vibe-ws-block-sub 样式随之退役；host 读面的 todos / todosError 仍返回，恢复只动视图（用户明确「暂时不需要」）；工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）；v0.62.1 起工作台页同时是尺寸容器（`container-type: inline-size`，`@container (max-width: 900px)` 堆叠成待办在上），待办列 440，待办行三层（标题 / 项目名 / 快动作按钮）不折行、标题与项目名过长省略，瞬时提示挪到页容器外（contain: layout 会改 fixed 定位）；v0.67.0 / R-80 起「正在运行」行首是官方语义状态点（`.vibe-wb-state`，ongoing 旋转环 / warning 琥珀点），行标题优先会话名，会话名与项目名之间是时间线分段进度条（`.vibe-wb-progress`，progress=null 时不渲染）；「运行中」徽标样式退役",
       "constraints": [
         "INV-2",
         "INV-4",
@@ -1083,7 +1083,8 @@
         "会话行",
         "状态点",
         "时间线",
-        "进度条"
+        "进度条",
+        "项目详情"
       ]
     },
     {
@@ -1093,7 +1094,7 @@
       "kind": "model",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要加 / 改弹层 kind（看板、单条详情、新建任务）或任务能力的 canonical 路由（含 v0.66.0 的技能读面 `GET /tasks/skills`）、列 / 状态 / 优先级 / 复核会话 / 正文检索文案时",
+      "whenToUse": "要加 / 改弹层 kind（看板、单条详情、新建任务）或任务能力的 canonical 路由（含 v0.66.0 的技能读面 `GET /tasks/skills`）、列 / 状态 / 优先级 / 复核会话 / 合并（含「跳转会话」）/ 正文检索文案时",
       "entry": "src/client/capabilities/tasks/constants.js",
       "owns": [
         "src/client/capabilities/tasks/constants.js"
@@ -1101,7 +1102,7 @@
       "dependsOn": [
         "client-api"
       ],
-      "guard": "枚举与判定归 host（INV-1），client 只做未知值回落与文案；overlay kind 是组合根分派的唯一事实（v0.62.0 起含 OVERLAY_TASK_CREATE，新建任务走详情弹层的新建模式）",
+      "guard": "枚举与判定归 host（INV-1），client 只做未知值回落与文案；overlay kind 是组合根分派的唯一事实（v0.62.0 起含 OVERLAY_TASK_CREATE，新建任务走详情弹层的新建模式）；v0.73.0 起补「跳转会话」两段式合并文案（合并成功后主按钮，含禁用时的说明标题）",
       "constraints": [
         "INV-1"
       ],
@@ -1115,7 +1116,7 @@
         "技能读面",
         "正文检索"
       ],
-      "updatedIn": "0.66.0"
+      "updatedIn": "0.73.0"
     },
     {
       "id": "tasks-domain",
@@ -1358,7 +1359,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改任务详情本体（字段 / 正文检索入口 / 活动时间线 / 删除与恢复 / 交给 DSH / 会话小节 / 合并与复核会话按钮）时——看板右侧抽屉与主页详情弹层共用这一份",
+      "whenToUse": "要改任务详情本体（字段 / 正文检索入口 / 活动时间线 / 删除与恢复 / 交给 DSH / 会话小节 / 合并 → 跳转会话的两段式主按钮 / 复核会话按钮）时——看板右侧抽屉与主页详情弹层共用这一份",
       "entry": "src/client/capabilities/tasks/view/task-detail.js",
       "owns": [
         "src/client/capabilities/tasks/view/task-detail.js"
@@ -1367,12 +1368,12 @@
         "tasks-domain",
         "tasks-body-mention"
       ],
-      "guard": "纯展示 + 受控字段：草稿由容器持有（看板 / 详情弹层），本组件只报告新值；不发请求、不写颜色值；role 可注入（看板里是 dialog，弹层里退成 form 地标，不嵌套两层对话框）；v0.62.0 起多一个 mode=create 新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」），字段仍是同一批；v0.66.0 起正文交给 TaskBodyField（`/` 技能检索，`@` 暂不接）；v0.65.1 起冲突态按 reviewSessionId 二选一：没有会话时「开复核会话」，有会话时「打开复核会话」",
+      "guard": "纯展示 + 受控字段：草稿由容器持有（看板 / 详情弹层），本组件只报告新值；不发请求、不写颜色值；role 可注入（看板里是 dialog，弹层里退成 form 地标，不嵌套两层对话框）；v0.62.0 起多一个 mode=create 新建态（标题「新建任务」、状态改草稿、隐藏派单 / 会话 / 活动时间线、主按钮「创建任务」+「取消」），字段仍是同一批；v0.66.0 起正文交给 TaskBodyField（`/` 技能检索，`@` 暂不接）；v0.65.1 起冲突态按 reviewSessionId 二选一：没有会话时「开复核会话」，有会话时「打开复核会话」；R-84 起工作树区主按钮两段式：未合并时只发合并（不碰会话），合并成功后同位置换成「跳转会话」（取最近一次派单会话；没有会话 id 不渲染，宿主没有会话服务则禁用），合并那一下不再自动跳走",
       "constraints": [
         "INV-5",
         "D22"
       ],
-      "updatedIn": "0.66.0"
+      "updatedIn": "0.73.0"
     },
     {
       "id": "tasks-body-mention",
