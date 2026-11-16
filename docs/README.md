@@ -29,6 +29,7 @@
 | [modules/](modules/index.json) | **功能台账**（`schema: 1`）：`whenToUse` / `role` / `constraints` / `owns`；落功能前先查（`D31`），条数与 `owns` 覆盖由 `scripts/build-modules.mjs --check` 承重；检索质量由 `scripts/eval-modules.mjs` + `retrieval.json` 守住 |
 | [../AGENTS.md](../AGENTS.md) | 入口与硬性纪律：各目录用途、文档在哪、验收命令（动手前必读） |
 | [../scripts/next-id.mjs](../scripts/next-id.mjs) · [integrate.mjs](../scripts/integrate.mjs) | **分支工作流工具**：编号分配（扫主仓 + 所有本地分支）· 合并点集成（撞号顺延 / 分配版本 / 重生成索引）；用法见 [changes/README.md](changes/README.md)「并行分支 / 工作树模式」 |
+| [plugin-config.md](plugin-config.md) | **安装后的配置 / 上手 / 排错帮助**：六个配置键怎么填、怎么组合、配完怎么用、没生效先查哪里。 |
 
 > 结构图：当前以 [structure.md](structure.md) §2 的目录树与 §3 的依赖方向为准，**不另维护图形文件**；
 > 需要给外部读者画分层图时再补 `architecture.canvas`，并在同一次变更里与 structure.md 对齐。

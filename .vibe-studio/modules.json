@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 89,
-  "updatedAt": "2026-11-16T13:44:59+08:00",
+  "revision": 93,
+  "updatedAt": "2026-11-16T23:46:25+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -999,7 +999,7 @@
         "canonical",
         "页面接线"
       ],
-      "updatedIn": "0.62.0"
+      "updatedIn": "0.79.0"
     },
     {
       "id": "projects-board",
@@ -1216,7 +1216,7 @@
         "投放区",
         "项目卡"
       ],
-      "updatedIn": "0.74.0"
+      "updatedIn": "0.79.0"
     },
     {
       "id": "tasks-client-constants",
@@ -2455,6 +2455,90 @@
         "进度"
       ],
       "updatedIn": "0.67.0"
+    },
+    {
+      "id": "remote-gateway",
+      "side": "host",
+      "capability": "remote",
+      "kind": "controller",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要让 iPhone / iPad 在局域网只读看工作台，或要加 / 改远程端点、配对、设备撤销、开关与端口时",
+      "entry": "src/host/capabilities/remote/index.js",
+      "owns": [
+        "src/host/capabilities/remote/**"
+      ],
+      "dependsOn": [
+        "kernel-contract"
+      ],
+      "exports": [
+        "createRemoteCapability",
+        "createGateway",
+        "createPairing",
+        "createStateStore",
+        "createDevicesStore",
+        "REMOTE_ROUTES",
+        "REMOTE_ERROR_STATUS",
+        "isPrivateAddress",
+        "digestOf"
+      ],
+      "guard": "只读白名单透传宿主读面，不新增聚合口径；默认关闭；只接受私有网段 + Bearer token；admin 路由只认回环；上游 origin 取宿主 getOrigin()（旧 .origin 兼容，抛错按未就绪 502）；开关与端口只写 remote/state.v1.json（D76）",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-5",
+        "D76"
+      ],
+      "keywords": [
+        "手机访问",
+        "局域网",
+        "远程",
+        "配对",
+        "token",
+        "网关",
+        "只读"
+      ],
+      "updatedIn": "0.79.1"
+    },
+    {
+      "id": "remote-client",
+      "side": "client",
+      "capability": "remote",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要改桌面「手机访问」弹层（开关 / 局域网地址 / 配对码倒计时 / 设备撤销）或它的错误提示时",
+      "entry": "src/client/capabilities/remote/view/remote-panel.js",
+      "owns": [
+        "src/client/capabilities/remote/**"
+      ],
+      "dependsOn": [
+        "client-api",
+        "remote-gateway"
+      ],
+      "exports": [
+        "useRemote",
+        "RemotePanel",
+        "RemoteOverlay",
+        "normalizeRemoteStatus",
+        "remoteUrlOf",
+        "pairingCountdownOf",
+        "REMOTE_TEXT",
+        "REMOTE_STYLES"
+      ],
+      "guard": "只经 kernel requestEnvelope 调 /remote 路由；写动作只在用户点击后发（INV-5）；不占座位、不注册页面（弹层由组合根分派）",
+      "constraints": [
+        "INV-2",
+        "INV-5"
+      ],
+      "keywords": [
+        "手机访问",
+        "配对码",
+        "设备撤销",
+        "弹层",
+        "局域网地址"
+      ],
+      "updatedIn": "0.79.0"
     }
   ]
 }

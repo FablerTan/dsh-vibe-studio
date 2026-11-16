@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.79.1**（手机访问：局域网只读网关 `/remote/v1` + 桌面配对弹层，宿主默认关闭、只放行白名单读面；v0.79.1 修上游取址，改用宿主 `ctx.webServer.getOrigin()`）
+> **当前版本 v0.79.1**（修复手机访问网关取上游地址：改用宿主 ctx.webServer.getOrigin()（旧 .origin 兼容），真机上 /remote/v1 读接口不再恒 502）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.79.1 修复手机访问在真机上的 502：网关上游取址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），
 > 配对 / 鉴权 / 设备库不变。**需要重启该 profile 的 GUI**（host 装配面变了）。
