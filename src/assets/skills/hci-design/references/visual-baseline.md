@@ -1,29 +1,14 @@
-# 视觉基线：页面该长什么样
+# 视觉基线：角色令牌、固定档与控件状态
 
-> 本文只管**视觉**——层级 / 字阶 / 间距 / 角色名 / 状态 / 可及性 / 动效。
-> **页面结构**（单文件、不执行脚本、`data-vs-id`、体积与数量上限、问题码）以 [format.md](format.md)
-> 与插件实现为准，两边冲突看那边。
-> 来源：Apple Human Interface Guidelines 的三条主线（清晰 / 让步 / 深度、Clarity / Deference / Depth），
-> 用本仓的话重写成本项目可执行的口径。**只摘原则**，不搬原文、表格与截图；需要原文按 §8 自己去看。
+> 从 `project-ui` 的视觉基线迁入，统一由本技能维护；页面**结构契约**（`ui-html/v1`、`data-vs-id`、旁注、上限、
+> 画布问题码）看 `project-ui` 的 `format.md`。本技能管「样子」，`project-ui` 管「能不能被画布接受」。
+> 来源：Apple HIG 的 Layout / Typography / Color / Motion / Accessibility；只摘原则，不搬原文、表格与截图。
 
-## 1. 八条原则
-
-| 原则 | 落到页面上是什么 |
-|---|---|
-| **一页一个主操作** | 强调色只给一个按钮；并列操作按重要性降级成次要按钮 / 文字按钮 |
-| **即时反馈** | hover / active / focus 立刻可见（≤ 100ms）；超过 1s 的动作给进度或先禁用 |
-| **直接操纵** | 能原地改（行内编辑、就地展开）就别跳页；页面就是状态 |
-| **渐进披露** | 复杂藏进展开区 / 弹层 / 二级页；首屏只放「现在要决策的东西」 |
-| **可原谅** | 破坏性操作配 `danger` 且二次确认；给取消或撤销 |
-| **一致** | 同类信息同一种排版，同一动作在同一位置，相同元素的圆角与间距一致 |
-| **可及** | §3 硬指标一条都不跳 |
-| **内容优先** | 层级靠留白、字重、位置，不靠渐变、阴影堆叠、满屏图标 |
-
-## 2. 角色表（**只有名字，没有色值**）
+## 1. 角色表（**只有名字，没有色值**）
 
 页面 `:root` 里只写这些角色名；值由这一页自己定（项目风格自由），**不要自创角色名**。
 
-| 角色 | 用途 | 本插件自己的页面怎么取值 |
+| 角色 | 用途 | 画 dsh-vibe-studio 自身界面时怎么取值 |
 |---|---|---|
 | `--surface-canvas` / `--surface-raised` / `--surface-sunken` | 底色 / 卡片 / 凹陷区 | 宿主令牌 `--dsw-alias-bg-layer-*` |
 | `--border-subtle` / `--border-strong` | 分隔线 / 轮廓 | `--dsw-alias-border-l3` 等 |
@@ -43,7 +28,7 @@
 | `--duration-fast` | 120 ~ 200 ms | 所有过渡 |
 
 ```css
-/* 本项目自己的页面（值自填）；给 dsh-vibe-studio 画插件自身界面时，值换成上表的 --dsw-* */
+/* 项目自己的页面（值自填）；画 dsh-vibe-studio 插件自身界面时，值换成上表的 --dsw-* */
 :root {
   --surface-canvas: …; --surface-raised: …; --surface-sunken: …;
   --border-subtle: …; --border-strong: …;
@@ -55,7 +40,7 @@
 }
 ```
 
-## 3. 硬指标（全部可肉眼判定，写完逐条过）
+## 2. 硬指标（全部可肉眼判定，写完逐条过）
 
 | 项 | 指标 | 违反长什么样 |
 |---|---|---|
@@ -71,7 +56,7 @@
 | 表意 | 不靠颜色单独表意 | 只有一个小红点表示失败，没有文字或图标 |
 | 布局 | flex / grid + 断点；不产生横向滚动 | 绝对定位拼版、窄屏把内容挤出视口 |
 
-## 4. 交互控件的五态（务必写全）
+## 3. 交互控件的五态（务必写全）
 
 ```css
 .btn { padding: 6px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);
@@ -87,7 +72,7 @@ input:invalid { border-color: var(--danger); }        /* 表单非法态：必�
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 ```
 
-## 5. 常见错误 → 修法
+## 4. 常见错误 → 修法
 
 | 错误 | 修法 |
 |---|---|
@@ -98,7 +83,7 @@ input:invalid { border-color: var(--danger); }        /* 表单非法态：必�
 | 空态只有一句「暂无数据」 | 说明 + 一个明确的主操作 |
 | 弹层自己写一套圆角与间距 | 复用 `--radius-md` / `--space-*`，与页面同源 |
 
-## 6. 写完自检（视觉侧，逐条答「是」）
+## 5. 写完自检（视觉侧，逐条答「是」）
 
 1. 一页只有一处强调色？四个字阶之内？间距全落在 `space-*`？
 2. 每个可点的东西都有 hover / active / focus-visible / disabled？
@@ -107,7 +92,7 @@ input:invalid { border-color: var(--danger); }        /* 表单非法态：必�
 5. 状态除了颜色还有文字或图标？
 6. 窄屏（≤ 560px）不横向滚动、主操作仍在首屏？
 
-## 7. 整页骨架（可直接抄，按项目品牌换值）
+## 6. 整页骨架（可直接抄，按项目品牌换值）
 
 ```html
 <!doctype html>
@@ -159,15 +144,22 @@ input:invalid { border-color: var(--danger); }        /* 表单非法态：必�
 </html>
 ```
 
-这份骨架同时演示：单文件 + 内联样式 + 角色令牌 + 四档字号（20 / 13 / 11）+ space 档位 + 五态 + 焦点环 + 动效降级 + `data-vs-id`。
+这份骨架同时演示：单文件 + 内联样式 + 角色令牌 + 四档字号（20 / 13 / 11）+ space 档位 + 五态 + 焦点环 + 动效降级。
+骨架里的 `data-vs-id` 是 UI/UX 工具的要求（格式细则看 `project-ui` 的 `format.md`）；本文只看视觉。
 
-## 8. 结构契约在别处
+## 7. 结构契约在别处
 
-页面骨架的**强制**部分（`data-vs-id` / `data-vs-hint` / `data-vs-nav`、旁注字段、悬空与冲突、画布问题码）：[format.md](format.md)。
-本文与它分工——**本文只管样子，它管能不能被画布接受**；两边冲突以 `format.md` 与插件实现为准。
+页面骨架的**强制**部分（`data-vs-id` / `data-vs-hint` / `data-vs-nav`、旁注字段、悬空与冲突、画布问题码）：
+`project-ui` 技能的 `references/format.md`。本技能与它分工——**本技能管样子，它管能不能被画布接受**；
+两边冲突以 `format.md` 与插件实现为准。
+
+## 8. 复发过的坑
+
+写之前与评审时扫一眼 `pitfalls.md`：只收真的复发过的问题（如瞬时提示进文档流、选中态用几何变化），
+每条都有「一眼可判」的自检；能变成通用硬指标的会晋升到本文或 `foundations.md`。
 
 ## 9. 来源
 
 - Apple Human Interface Guidelines — `https://developer.apple.com/design/human-interface-guidelines/`
-  （重点读 Clarity / Deference / Depth，以及 Layout、Typography、Color、Accessibility 几节）
-- dsh-vibe-studio 插件自身界面用的是宿主设计令牌（`--dsw-*`）：对应关系见本文 §2 右列。
+  （重点读 Layout、Typography、Color、Accessibility 几节）
+- dsh-vibe-studio 插件自身界面用的是宿主设计令牌（`--dsw-*`）：对应关系见本文 §1 右列。

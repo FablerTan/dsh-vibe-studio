@@ -4,8 +4,8 @@
 > `src/client/capabilities/sketches/model/ui-html.js`）。本文只是把它讲给项目内 AI 的**投影**；
 > 两者冲突时以插件实现为准，不要在这里另造字段或校验规则。
 >
-> **只管结构**：字号 / 间距 / 颜色角色 / 状态 / 可及性等「样子」问题看 [design.md](design.md)——
-> 那边与本文冲突时，以本文与插件实现为准。
+> **只管结构**：字号 / 间距 / 颜色角色 / 状态 / 可及性 / 评审等「设计与样子」问题看 `hci-design`
+> （它的 `references/visual-baseline.md` 与 `review.md`）——那边与本文冲突时，以本文与插件实现为准。
 
 ## 1. 存储
 
@@ -33,6 +33,25 @@
 | 语义（可选） | `data-vs-hint="一句人话"`：这块是什么、点了会怎样 |
 | 跨页（可选） | `data-vs-nav="<页面 id>"`：点击应跳到哪一页 |
 | 不写 | 密钥 / token / 真实用户数据；为画布服务的绝对定位 hack |
+
+### 2.1 最小结构骨架（只保证能被画布接受；视觉按 `hci-design`）
+
+```html
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>页面名</title>
+  <style>/* 布局与视觉按 hci-design；这里只保证单文件内联 */</style>
+</head>
+<body>
+  <main data-vs-id="page">…</main>
+</body>
+</html>
+```
+
+- 骨架只演示工具契约：doctype / `lang` / `meta charset` / `title` / 内联 `<style>` / 根 `data-vs-id`。
+- 字号、间距、颜色、五态、焦点环、动效降级等**不在本文件**，按 `hci-design` 的 `visual-baseline.md` 写。
 
 ## 3. 旁注文档
 

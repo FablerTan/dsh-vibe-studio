@@ -312,9 +312,9 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 ## 技能（设计 / 计划模式 / 开发循环）
 
 界面设计与评审用 [`hci-design`](./src/assets/skills/hci-design/SKILL.md)（两个模板都挂）：把 Apple HIG
-提炼成「五问定场景 → 八原则取舍 → 五条硬门槛 → 三步评审」，细则在 `references/`（原则 / 视觉 /
-交互模式 / 组件 / 可及 / 评审）。它与 `project-ui` 分工：`hci-design` 管「为什么这样设计、该用哪种模式」，
-`project-ui` 管 HTML 页面的格式与文件规则。
+提炼成「五问定场景 → 八原则取舍 → 五条硬门槛 → 三步评审」，细节在 `references/`（原则 / 视觉 /
+交互模式 / 组件 / 可及 / 视觉基线 / 坑库 / 评审）。它与 `project-ui` 分工：`hci-design` 管「为什么这样设计、
+该用哪种模式、怎么评审」，`project-ui` **只**管 UI/UX 工具契约（`ui-html/v1` 格式、`data-vs-id`、旁注、画布问题码）。
 
 开发循环四件套已通用化为内容资产（[`src/assets/skills/`](./src/assets/skills/catalog.json)，仅挂 `dsh-plugin` 模板）。
 **v0.49.0 起由插件直接发放**：本插件注册一个 skill provider，按会话 cwd 决定发哪些（cwd 里有 `vibe-studio.json` 才提供），
@@ -406,8 +406,8 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
 | [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发；v0.49.0 起由插件直发；v0.50.0 起含三阶段 + `references/`）：只讨论 / 调研 / 写文档，不写实现 |
 | [`src/assets/skills/vibe-studio-modules/SKILL.md`](./src/assets/skills/vibe-studio-modules/SKILL.md) · [`ship`](./src/assets/skills/vibe-studio-ship/SKILL.md) · [`docs`](./src/assets/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能（同上）：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
-| [`src/assets/skills/project-ui/`](./src/assets/skills/project-ui/SKILL.md) | **界面页面技能（`project-ui`，v0.44.0 起）**：随项目分发，给项目内 AI 讲 `ui-html/v1` 规范与旁注协作回路（读 `status=open` 的标注改页面、保持 `data-vs-id` 稳定、改完标 done，细则 `references/format.md`） |
-| [`src/assets/skills/hci-design/`](./src/assets/skills/hci-design/SKILL.md) | **人机交互设计技能（`hci-design`，内容资产）**：把 Apple HIG 提炼成可执行的界面设计与评审判断（五问 / 八原则 / 五条硬门槛 / 三步评审），细则六份 `references/`；与 `project-ui` 按「方案 vs 页面格式」分工，两个模板都挂 |
+| [`src/assets/skills/project-ui/`](./src/assets/skills/project-ui/SKILL.md) | **界面页面技能（`project-ui`，v0.44.0 起）**：随项目分发，只给项目内 AI 讲 UI/UX 工具的契约（`ui-html/v1`、`data-vs-id`、旁注协作、画布问题码、上限；细则 `references/format.md`）；设计与评审交给 `hci-design` |
+| [`src/assets/skills/hci-design/`](./src/assets/skills/hci-design/SKILL.md) | **人机交互设计技能（`hci-design`，内容资产）**：把 Apple HIG 提炼成可执行的界面设计与评审判断（五问 / 八原则 / 五条硬门槛 / 三步评审），细则八份 `references/`（含视觉基线、坑库）；与 `project-ui` 按「设计判断 vs 工具契约」分工，两个模板都挂 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |
 | [`../../docs/dsh-ui-render-tree.md`](../../docs/dsh-ui-render-tree.md) | 渲染树 / UI 选座速查（面板占座时先读） |

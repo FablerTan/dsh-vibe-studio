@@ -7,7 +7,8 @@
 > 约束：[mainline.md](mainline.md)（INV-5 收窄例外）·
 > 决策：[decisions.md](decisions.md) D46（数据形态）/ D47（座位：宿主右栏 tab，不占左栏）
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
-> 技能：`project-ui`（`src/assets/skills/project-ui/`；v0.49.0 起由插件按会话 cwd 直发，不再有本仓副本）
+> 技能：`project-ui`（`src/assets/skills/project-ui/`；v0.49.0 起由插件按会话 cwd 直发，不再有本仓副本）+
+> `hci-design`（设计与评审；2026-11-16 起 project-ui 只留工具契约）
 > 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.html` + `.annotations.json`（自身工作台的页面）
 
 **一句话**：AI 直接写**单文件 HTML 页面**（真实 CSS，按 `ui-html/v1` 规范），插件用只读 iframe 直出，
@@ -218,11 +219,11 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 ## 6. 与 AI 协作（`project-ui` 技能）
 
 契约在插件里，但写页面的 AI 运行在被管理项目里，看不见本文件。所以内容资产技能
-[`project-ui`](../src/assets/skills/project-ui/SKILL.md)（`SKILL.md` 讲页面规范与协作；references 四份：`format.md` 结构与契约 / `design.md` 视觉基线 / `review.md` 评审顺序（行为 → 视觉 → 可及）/ `pitfalls.md` 复发过的坑）
+[`project-ui`](../src/assets/skills/project-ui/SKILL.md)（只讲 UI/UX 工具契约：怎么找 / 读页面、`ui-html/v1` 格式、`data-vs-id`、旁注协作、画布问题码；细则只有 `references/format.md`）
 随项目分发、由插件直发；正文在 [`src/assets/skills/project-ui/`](../src/assets/skills/project-ui/SKILL.md)。
-设计 / 评审方案另用 [`hci-design`](../src/assets/skills/hci-design/SKILL.md)（Apple HIG 提炼：五问定场景 /
-八原则取舍 / 五条硬门槛 / 交互模式 / 组件 / 可及 / 三步评审）。两者分工：`hci-design` 定「为什么这样做、该用哪种模式」，
-`project-ui` 定 HTML 页面的格式与文件规则。
+设计 / 评审 / 视觉基线 / 坑库在 [`hci-design`](../src/assets/skills/hci-design/SKILL.md)（Apple HIG 提炼：五问定场景 /
+八原则取舍 / 五条硬门槛 / 交互模式 / 组件 / 可及 / 三步评审 / 视觉基线 / 坑库）。两者分工：`hci-design` 定
+「为什么这样做、该用哪种模式、怎么评审」，`project-ui` 只定工具契约；同时适用时先按 `hci-design` 定方案，再落页面。
 
 固定回路：
 

@@ -735,52 +735,24 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   }
   ok('计划模式三阶段：主文件 ≤ 100 行并指路两个 references，细则文件随技能分发（R-65）')
 
-  // 0062 / R-66：project-ui 视觉基线——主文件守 P2、design.md 随包分发、角色表不给色值、硬指标在包里。
+  // 2026-11-16：project-ui 收敛为 UI/UX 工具契约——设计 / 评审 / 坑库迁到 hci-design，主文件只指路 format.md。
   const uiSkillDir = new URL('../src/assets/skills/project-ui/', import.meta.url)
   const uiSkillText = await readFile(new URL('SKILL.md', uiSkillDir), 'utf8')
   const uiSkillLines = uiSkillText.trimEnd().split('\n').length
   assert.ok(uiSkillLines <= 100, `project-ui/SKILL.md 应 ≤ 100 行（实际 ${uiSkillLines}）`)
-  assert.ok(uiSkillText.includes('references/design.md'), 'project-ui 主文件应指路 references/design.md')
+  assert.ok(uiSkillText.includes('references/format.md'), 'project-ui 主文件应指路 references/format.md')
+  assert.ok(uiSkillText.includes('hci-design'), 'project-ui 应把设计与评审指给 hci-design')
+  for (const rel of ['design.md', 'review.md', 'pitfalls.md']) {
+    assert.equal(existsSync(new URL(`references/${rel}`, uiSkillDir)), false, `project-ui 不再承载 references/${rel}`)
+  }
   const uiFormatText = await readFile(new URL('references/format.md', uiSkillDir), 'utf8')
-  assert.ok(uiFormatText.includes('design.md'), 'format.md 应指路 design.md（结构 vs 视觉的分工）')
-  assert.equal(
-    existsSync(new URL('references/design.md', uiSkillDir)),
-    true,
-    '视觉基线 references/design.md 应随技能分发',
-  )
-  const uiDesignText = await readFile(new URL('references/design.md', uiSkillDir), 'utf8')
-  const roleSection = uiDesignText.slice(uiDesignText.indexOf('## 2.'), uiDesignText.indexOf('## 3.'))
-  assert.ok(roleSection.length > 0, 'design.md 应含角色表小节（## 2.）')
-  assert.equal(/#[0-9a-fA-F]{3,6}\b/.test(roleSection), false, '角色表只给名字、不该写死色值')
-  for (const rule of ['一页一个主操作', 'prefers-reduced-motion', 'focus-visible', '--space-1']) {
-    assert.ok(uiDesignText.includes(rule), `design.md 硬指标缺：${rule}`)
+  assert.ok(uiFormatText.includes('hci-design'), 'format.md 应把样子 / 评审指给 hci-design')
+  for (const rule of ['ui-html/v1', 'data-vs-id', 'SKETCH_STALE']) {
+    assert.ok(uiFormatText.includes(rule), `format.md 的工具契约缺：${rule}`)
   }
-  ok('project-ui 视觉基线：主文件 ≤ 100 行并指路 design.md，角色表无色值、硬指标随包分发（R-66）')
+  ok('project-ui 只保留 UI/UX 工具契约：主文件 ≤ 100 行、只指路 format.md，设计 / 评审 / 坑库交给 hci-design')
 
-  // 0063 / R-68：评审程序与坑库并入 project-ui；坑条目必须带齐 schema 字段，主文件守 P2。
-  for (const rel of ['review.md', 'pitfalls.md']) {
-    assert.equal(
-      existsSync(new URL(`references/${rel}`, uiSkillDir)),
-      true,
-      `project-ui 的 references/${rel} 应随技能分发`,
-    )
-    assert.ok(uiSkillText.includes(`references/${rel}`), `主文件应指路 references/${rel}`)
-  }
-  const uiReviewText = await readFile(new URL('references/review.md', uiSkillDir), 'utf8')
-  assert.ok(/画布.*不执行脚本|不执行脚本/.test(uiReviewText), 'review.md 应说明画布评审不了行为与时序')
-  assert.ok(uiReviewText.includes('几何位置'), 'review.md 应给出「瞬时信息不改几何位置」的判据')
-  const uiPitfallsText = await readFile(new URL('references/pitfalls.md', uiSkillDir), 'utf8')
-  const pitfallEntries = uiPitfallsText.split(/^### P-/m).slice(1)
-  assert.ok(pitfallEntries.length >= 2, `坑库应至少含两条已发生的条目（实际 ${pitfallEntries.length}）`)
-  for (const entry of pitfallEntries) {
-    for (const field of ['症状', '触发', '根因', '修法', '自检', '出处', '状态']) {
-      assert.ok(entry.includes(`**${field}**`), `坑条目缺字段 ${field}`)
-    }
-  }
-  assert.ok(uiPitfallsText.includes('第 2 次'), '坑库应写明「第 2 次反馈即晋升」的规则')
-  ok(`project-ui 评审与坑库：review.md 补行为与状态追问，pitfalls.md 含 ${pitfallEntries.length} 条带齐 schema 的条目（R-68）`)
-
-  // 2026-11-16：hci-design——HIG 提炼的界面设计与评审技能；主文件守 P2、六份 references 随包分发。
+  // 2026-11-16：hci-design——设计 / 评审 / 视觉基线 / 坑库的唯一来源；主文件守 P2、八份 references 随包分发。
   const hciSkill = catalog.find((skill) => skill.id === 'hci-design')
   assert.ok(hciSkill !== undefined, '技能目录应含 hci-design（HIG 内容资产）')
   assert.ok(hciSkill.name !== '' && hciSkill.description !== '' && hciSkill.whenToUse !== '')
@@ -789,7 +761,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   const hciSkillText = await readFile(new URL('SKILL.md', hciSkillDir), 'utf8')
   const hciLines = hciSkillText.trimEnd().split('\n').length
   assert.ok(hciLines <= 100, `hci-design/SKILL.md 应 ≤ 100 行（实际 ${hciLines}）`)
-  const hciRefs = ['principles.md', 'foundations.md', 'interaction.md', 'components.md', 'accessibility.md', 'review.md']
+  const hciRefs = ['principles.md', 'foundations.md', 'visual-baseline.md', 'interaction.md', 'components.md', 'accessibility.md', 'pitfalls.md', 'review.md']
   for (const rel of hciRefs) {
     assert.equal(
       existsSync(new URL(`references/${rel}`, hciSkillDir)),
@@ -802,9 +774,27 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   assert.ok(hciFoundationText.includes('prefers-reduced-motion'), 'foundations.md 应写动效降级')
   const hciA11yText = await readFile(new URL('references/accessibility.md', hciSkillDir), 'utf8')
   assert.ok(hciA11yText.includes('4.5:1'), 'accessibility.md 应给对比度硬指标')
+  const hciVisualText = await readFile(new URL('references/visual-baseline.md', hciSkillDir), 'utf8')
+  const hciRoleSection = hciVisualText.slice(hciVisualText.indexOf('## 1.'), hciVisualText.indexOf('## 2.'))
+  assert.ok(hciRoleSection.length > 0, 'visual-baseline.md 应含角色表小节')
+  assert.equal(/#[0-9a-fA-F]{3,6}\b/.test(hciRoleSection), false, '角色表只给名字、不该写死色值')
+  for (const rule of ['prefers-reduced-motion', 'focus-visible', '--space-1']) {
+    assert.ok(hciVisualText.includes(rule), `visual-baseline.md 硬指标缺：${rule}`)
+  }
+  const hciPitfallsText = await readFile(new URL('references/pitfalls.md', hciSkillDir), 'utf8')
+  const pitfallEntries = hciPitfallsText.split(/^### P-/m).slice(1)
+  assert.ok(pitfallEntries.length >= 2, `坑库应至少含两条已发生的条目（实际 ${pitfallEntries.length}）`)
+  for (const entry of pitfallEntries) {
+    for (const field of ['症状', '触发', '根因', '修法', '自检', '出处', '状态']) {
+      assert.ok(entry.includes(`**${field}**`), `坑条目缺字段 ${field}`)
+    }
+  }
+  assert.ok(hciPitfallsText.includes('第 2 次'), '坑库应写明「第 2 次反馈即晋升」的规则')
   const hciReviewText = await readFile(new URL('references/review.md', hciSkillDir), 'utf8')
   assert.ok(hciReviewText.includes('P0') && hciReviewText.includes('P1'), 'review.md 应给问题分级')
-  ok('技能目录含 hci-design：主文件 ≤ 100 行并指路六份 references，原则 / 视觉 / 交互 / 组件 / 可及 / 评审随包分发')
+  assert.ok(hciReviewText.includes('几何位置'), 'review.md 应给出「瞬时信息不改几何位置」的判据')
+  assert.ok(/画布.*不执行脚本|不执行脚本/.test(hciReviewText), 'review.md 应说明画布评审不了行为与时序')
+  ok(`hci-design 是设计 / 评审 / 视觉基线 / 坑库的唯一来源：主文件 ≤ 100 行、八份 references 随包分发（坑库 ${pitfallEntries.length} 条）`)
 
   ok('技能目录含开发循环四件套：frontmatter 齐全，仅挂 dsh-plugin，正文已去掉本项目特指内容')
 

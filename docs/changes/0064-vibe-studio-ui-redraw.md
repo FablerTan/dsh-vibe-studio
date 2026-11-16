@@ -4,15 +4,15 @@ created: 2026-11-14
 approved:                # 用户批准后填写（日期）
 scope: .vibe-studio/sketch, src/client/kernel, src/client/capabilities/projects, scripts/probe-client.mjs
 requires: R-67
-issue: 工作台 6 页的视觉与交互细节偏离 project-ui 基线（字号与间距不成档、五态与动效降级缺失、瞬时提示进文档流），且没有页面稿作为视觉单一源；按「先稿后码」自举重画，并补上可机械判定的档位断言
+issue: 工作台 6 页的视觉与交互细节偏离 hci-design 视觉基线（字号与间距不成档、五态与动效降级缺失、瞬时提示进文档流），且没有页面稿作为视觉单一源；按「先稿后码」自举重画，并补上可机械判定的档位断言
 ---
 
-# 0064 工作台 6 页自举重画（对齐 `project-ui` 视觉基线与坑库）
+# 0064 工作台 6 页自举重画（对齐 `hci-design` 视觉基线与坑库）
 
 > 关联需求：[R-67](../roadmap.md) · 约束基线：[mainline.md](../mainline.md) · 结构基线：[structure.md](../structure.md)
-> 视觉判据：[design.md](../../src/assets/skills/project-ui/references/design.md)（D50 角色表 + 硬指标）、
-> [review.md](../../src/assets/skills/project-ui/references/review.md)（行为与状态先查）、
-> [pitfalls.md](../../src/assets/skills/project-ui/references/pitfalls.md)（P-1 / P-2）
+> 视觉判据：[visual-baseline.md](../../src/assets/skills/hci-design/references/visual-baseline.md)（D50 角色表 + 硬指标）、
+> [review.md](../../src/assets/skills/hci-design/references/review.md)（行为与状态先查）、
+> [pitfalls.md](../../src/assets/skills/hci-design/references/pitfalls.md)（P-1 / P-2）
 
 ## 1. 背景与问题
 
@@ -46,7 +46,7 @@ issue: 工作台 6 页的视觉与交互细节偏离 project-ui 基线（字号�
 **目标**
 
 1. **6 份页面稿**：看板 / 创建 / 纳管 / 项目工作台 / 功能图 / 设置各一份 `ui-html/v1` 页面，`data-vs-id` 稳定、
-   角色令牌只用 `design.md` §2 的名字；作为本轮与以后改版的视觉单一源。
+   角色令牌只用 `visual-baseline.md` §1 的名字；作为本轮与以后改版的视觉单一源。
 2. **实现侧归位**：`kernel/theme.js` 立角色令牌层（`--vibe-*` → 宿主 `--dsw-*` + fallback），
    字号只用 **11 / 13 / 15 / 20**、间距只用 **4 / 8 / 12 / 16 / 24 / 32**、圆角 **8 / 12**、动效 **160ms**。
 3. **交互细节**：交互控件写全 hover / active / focus-visible / disabled；`prefers-reduced-motion` 分支；
@@ -80,7 +80,7 @@ issue: 工作台 6 页的视觉与交互细节偏离 project-ui 基线（字号�
 | 红线 R-A ~ R-J | 无 | 不复制规则、不引依赖、不自行重启 DSH |
 
 **D22 / D50 自检**：样式仍集中在 `theme.js` → 一个 `<style data-dsh-vibe-studio-style>` 标签；
-类名仍 `vibe-*`；颜色仍消费 `--dsw-*` 并带 fallback；角色名与 `design.md` §2 一致，**不新造角色**。
+类名仍 `vibe-*`；颜色仍消费 `--dsw-*` 并带 fallback；角色名与 `visual-baseline.md` §1 一致，**不新造角色**。
 
 ## 4. 实现路径（≥ 2 条，已选 A）
 
@@ -92,7 +92,7 @@ issue: 工作台 6 页的视觉与交互细节偏离 project-ui 基线（字号�
 
 **横向口径（随路径一起定）**
 
-- **字号档位：甲案（11 / 13 / 15 / 20）**，与 `design.md` §3 硬指标同源，可机械断言。
+- **字号档位：甲案（11 / 13 / 15 / 20）**，与 `visual-baseline.md` §2 硬指标同源，可机械断言。
   代价：现有 12px（面板里用得最多的一档）整体降为 11px，密度变紧，需实机核对可读性（§9 复查项）。
 - 间距 **4 / 8 / 12 / 16 / 24 / 32**，圆角 **8 / 12**，动效 **160ms**，点击区桌面 **≥ 32×32**。
 
@@ -151,7 +151,7 @@ issue: 工作台 6 页的视觉与交互细节偏离 project-ui 基线（字号�
 | 风险 | 影响 | 回滚方式 |
 |---|---|---|
 | 视觉回归无自动化兜底 | 布局可能挤 / 换行 | 逐页实机走查（§8），单批 `git revert` |
-| 12px → 11px 密度变紧 | 可读性下降 | 实机若不可接受，按 §9 复查项改回 12 并同步 `design.md` 例外（走新提案） |
+| 12px → 11px 密度变紧 | 可读性下降 | 实机若不可接受，按 §9 复查项改回 12 并同步 `visual-baseline.md` 例外（走新提案） |
 | **涟漪半径：kernel 共用类** | 任务面板 / 画布的基础元素（按钮 / 输入 / 提示）会跟着变 | 共享类归位无法只改一半；其余私有块不动，实机顺带看一眼任务面板 |
 | 页面稿 `data-vs-id` 漂移 | 画布标注悬空 | 改稿时保持既有 id；新增元素才加新 id |
 | 浮层遮挡内容 | 短时遮挡约 40px | 浮层挂在内容区顶部、4s 自动消失；必要时调 `top` |
@@ -185,7 +185,7 @@ node scripts/probe-client.mjs               # 新增一节断言通过，既有�
 - [ ] **字号口径**：已选甲案（11 / 13 / 15 / 20）。
 - [ ] **P-1 浮层范围**：只改 projects（推荐）还是连任务看板的 notice 一起改？
 - [ ] **搜索 / 筛选**：看板稿里画过但代码没有——本轮不做（推荐，另立 `R` 号）；还是本轮顺带补？
-- [ ] **11px 密度**：实机看过若不可接受，是否允许把 12px 保留为「caption 例外」并同步改 `design.md`？
+- [ ] **11px 密度**：实机看过若不可接受，是否允许把 12px 保留为「caption 例外」并同步改 `visual-baseline.md`？
 
 ## 10. 实施记录
 

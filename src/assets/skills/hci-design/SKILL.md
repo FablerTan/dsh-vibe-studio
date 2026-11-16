@@ -10,8 +10,8 @@ whenToUse: 要设计或改造一个界面（草图 / 前端页面 / 桌面或移
 再定结构与控件，最后把状态、反馈、可及性一次写全。只摘原则、不搬原文与截图；
 面向 Web / 桌面 / 移动的通用界面，平台专属组件名只作参照。
 
-> **与页面实现技能的分工**：本技能管「为什么这样设计、该用哪种模式、哪里会出错」；
-> 单文件 HTML 设计页（`ui-html/v1`）的格式与文件规则看 `project-ui`（项目里有这个技能时）。
+> **与页面实现技能的分工**：本技能管设计与评审——「为什么这样设计、该用哪种模式、哪里会出错」；
+> `project-ui` 只管 UI/UX 工具的契约（`ui-html/v1` 格式、`data-vs-id`、旁注、画布问题码、文件上限）。
 > 两者同时适用时，先用本技能定方案，再用 `project-ui` 落页面。
 
 ## 0. 动笔前先答五个问题
@@ -63,9 +63,11 @@ whenToUse: 要设计或改造一个界面（草图 / 前端页面 / 桌面或移
 |---|---|
 | 原则之间冲突、方案取舍、平台差异 | `references/principles.md` |
 | 布局 / 字阶 / 颜色 / 深色模式 / 动效 / 文案 | `references/foundations.md` |
+| 角色令牌 / 固定档 / 控件五态 / 整页骨架 | `references/visual-baseline.md` |
 | 反馈 / 加载 / 弹层 / 引导 / 搜索 / 设置 / 录入 / 撤销 / 拖放 | `references/interaction.md` |
 | 该用按钮还是菜单、单选还是下拉、表格还是卡片 | `references/components.md` |
 | 键盘 / 读屏 / 对比度 / 缩放 / 减弱动效 | `references/accessibility.md` |
+| 复发过的坑（toast 重排 / 选中态位移…） | `references/pitfalls.md` |
 | 交付前评审、问题分级、给修法 | `references/review.md` |
 
 ## 5. 评审出口（做完 / 看完都要能判定）

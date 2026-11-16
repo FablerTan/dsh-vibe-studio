@@ -1,14 +1,18 @@
 ---
 name: project-ui
-description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）与 <kebab>.annotations.json（用户提示词 / 占位标注）：页面是给 AI 的前端设计真源，用户在 dsh-vibe-studio 的「UI/UX」画布（宿主右栏 tab）里选中元素写提示词、拖入占位，你按标注改页面。默认只做前端页面，不写 CSS 框架 / 构建配置 / 后端；标注明确要求实现到正式代码时按标注接。
-whenToUse: 用户说「画个界面 / 新建一页 / 照这个截图做一版 HTML / 改了这页 / 按面板里的标注改页面」，或需要先读项目 .vibe-studio/sketch/*.html 再实现前端时。
+description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）与 <kebab>.annotations.json（用户提示词 / 占位标注）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、旁注协作、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
+whenToUse: 用户说「新建 / 改动 sketch 页面」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填」时；要定设计方案或做评审时改用 hci-design。
 ---
 
-# 界面页面（ui-html/v1）
+# 界面页面：UI/UX 工具契约（ui-html/v1）
 
 项目里的 `.vibe-studio/sketch/<kebab>.html` 是**给 AI 的前端设计真源**：你直接写真实 HTML + CSS，
 用户在 dsh-vibe-studio 的「UI/UX」画布（宿主右栏 tab，与会话同屏）里看真实渲染、选中元素写提示词、
 从组件库拖入「这里要加什么」的占位；插件只读 HTML，**只写同名的 `.annotations.json`**（用户点保存时）。
+
+> **职责边界**：本技能只管 UI/UX 工具能接受什么——文件格式、`data-vs-id`、旁注、画布问题码、上限、组件占位。
+> **设计 / 视觉 / 交互 / 可及 / 评审**看 `hci-design`；两者同时适用时，先按它定方案，再按本技能落页面。
+> 本技能不写第二份设计规范。
 
 ```
 需求 --> 写 sketch/<kebab>.html（本技能） --> 用户在画布里标注 --> 改 HTML、把标注标 done --> 前端实现
@@ -26,18 +30,15 @@ whenToUse: 用户说「画个界面 / 新建一页 / 照这个截图做一版 HT
 - **单文件**：内联 `<style>`；不引外部 CSS / JS / 字体；图片用 `data:` URI。
 - **不写 `<script>`**：预览不执行脚本，页面是静态设计稿。
 - **可标注元素必须写 `data-vs-id`**（kebab-case、全页唯一）；可选 `data-vs-hint="一句人话"` / `data-vs-nav="<页面 id>"`。
-- **真 CSS 布局**：flex / grid + `:root` 角色令牌，不给元素写「为了让画布好看」的绝对定位 hack。
+- **真 CSS 布局**：flex / grid；不给元素写「为了让画布好看」的绝对定位 hack。
 - 不写密钥 / token / 真实用户数据（页面随项目进 git）。
 - `data-vs-id` 是用户标注的锚点：**改页面时保持稳定**，重构别整页重写 id。
 
-## 3. 视觉基线（样子；细则与自检见 `references/design.md`）
+## 3. 设计输入（不在这里重复规范）
 
-- **一页一个主操作**：强调色只给一个按钮；层级靠留白、字重、位置，不靠渐变与阴影堆叠。
-- `:root` 只写**角色名**（`--surface-*` / `--border-*` / `--label-*` / `--accent` / `--danger` / `--focus-ring`），值自己定；
-  间距与字号只用固定档：space 4 / 8 / 12 / 16 / 24 / 32，字号 11 / 13 / 15 / 20。
-- 交互控件写全五态（hover / active / focus-visible / disabled），**焦点环必须可见**，不许 `outline: none` 裸奔。
-- 可及硬指标：正文对比度 ≥ 4.5:1、点击区桌面 ≥ 32×32（触屏页 ≥ 44×44）、动效 ≤ 200ms 且必写 `prefers-reduced-motion`。
-- 风格自由（品牌色由项目定），但**不要照抄 dsh-vibe-studio 插件自己的样式**。
+- 新建 / 改版前先按 `hci-design` 的「五问」定场景，再按它的 `references/visual-baseline.md` 选角色令牌、
+  字阶 / 间距档位与控件五态；视觉自检看 `hci-design` 的 `references/visual-baseline.md` §5，整体评审看它的 `references/review.md`。
+- 页面结构、上限与画布问题码以 `references/format.md` 与插件实现为准；两处冲突时以实现为准。
 
 ## 4. 与用户协作：按旁注改页面
 
@@ -56,39 +57,15 @@ whenToUse: 用户说「画个界面 / 新建一页 / 照这个截图做一版 HT
 5. **写完必须告诉用户怎么接上**：右栏「UI/UX」tab →「检查更新」→ 看差异 →「重新载入」。
    你改文件是普通文件写（不经插件）；用户正在标注时先别写盘，避免撞 `SKETCH_STALE`。
 
-## 5. 最小骨架（控件五态一次写全；整页骨架见 `references/design.md` §7）
-
-```html
-<style>
-  :root { --surface-canvas: …; --surface-raised: …; --surface-sunken: …; --border-subtle: …;
-          --label-primary: …; --accent: …; --on-accent: …; --focus-ring: …;
-          --space-3: 12px; --radius-sm: 8px; --duration-fast: 160ms; }
-  .btn { padding: 6px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle);
-         background: var(--surface-raised); color: var(--label-primary);
-         transition: background var(--duration-fast) ease; }
-  .btn:hover { background: var(--surface-sunken); }
-  .btn:active { transform: translateY(1px); }
-  .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-  .btn:disabled { opacity: .5; cursor: not-allowed; }
-  .btn--primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-</style>
-```
-
-值按项目品牌填，**角色名保持不变**（换主题 / 换实现时只动值）。
-
-## 6. 组件库（插入占位时用到）
+## 5. 组件库（插入占位时用到）
 
 `card` 卡片 · `list` 列表 · `table` 表格 · `form` 表单 · `nav` 导航 · `toolbar` 工具条 · `empty` 空态 · `modal` 弹层。
-组件只是占位语义：落到真实页面按项目自己的样式写。
+组件只是占位语义：落到真实页面按项目自己的样式写；字段与默认提示词见 `references/format.md` §4。
 
-## 7. 写完自检（结构 → 视觉 → 行为）
+## 6. 写完自检（只查工具契约）
 
 1. 结构：`<!doctype html>` / `<title>` / 内联 `<style>` 齐；无 `<script>` / 外链 / `<base>` / `<iframe>`；`data-vs-id` 全页唯一。
-2. 视觉：逐条过 `references/design.md` §6（四档字号 / space 档位 / 五态 / 焦点 / 动效降级 / 窄屏不横滚）。
-3. **行为与状态**（画布只渲染静态一帧，这一半只能在纸面推演）：照 `references/review.md` §1 答四问——0 / 1 / 100 / 10000 条数据、
-   慢网与失败、重复提交、文案长 3 倍。**判据：任何瞬时提示都不得改变既有元素的几何位置**。
-4. 坑库：写之前扫一眼 `references/pitfalls.md`（复发过的坑，如 P-1 瞬时提示进文档流、P-2 选中态用加粗）。
-   撞上新坑 → **告诉用户「这个值得进坑库」**，由插件侧录入；你只提议，不自己写。
-5. 旁注：仍 `open` 的要么已完成、要么原样保留（悬空条目单独告诉用户）。
-6. 细则四份：结构 `references/format.md` · 样子 `references/design.md` · 怎么查 `references/review.md` · 坑 `references/pitfalls.md`。
+2. 上限：页数 / 单页体积 / 旁注条数 / 提示词长度都在 `references/format.md` §1 内。
+3. 旁注：`open` 要么已完成、要么原样保留；悬空条目单独告诉用户；**不写 `annotations.json`**。
+4. 交付：说清页面 id / title、改了哪些 `data-vs-id`、用户下一步点哪里刷新。
+5. 设计与评审：按 `hci-design` 的 `references/review.md` 走一遍（本技能不重复设计清单）。
