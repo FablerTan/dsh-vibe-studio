@@ -1,0 +1,10 @@
+{
+  "id": "xcode-app",
+  "label": "Xcode App",
+  "description": "仅用于纳管已有 Xcode 工程：补 AGENTS / README / .gitignore 与项目锚点；不生成 Xcode 工程，也不注入 JS 插件骨架。",
+  "variables": {},
+  "skills": {
+    "dir": ".agents/skills",
+    "mode": "provider"
+  }
+}

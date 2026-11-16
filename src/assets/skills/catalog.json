@@ -5,7 +5,8 @@
       "id": "hci-design",
       "templates": [
         "dsh-plugin",
-        "obsidian-plugin"
+        "obsidian-plugin",
+        "xcode-app"
       ]
     },
     {
@@ -36,7 +37,8 @@
       "id": "project-modules",
       "templates": [
         "dsh-plugin",
-        "obsidian-plugin"
+        "obsidian-plugin",
+        "xcode-app"
       ]
     },
     {
@@ -49,14 +51,16 @@
       "id": "project-ui",
       "templates": [
         "dsh-plugin",
-        "obsidian-plugin"
+        "obsidian-plugin",
+        "xcode-app"
       ]
     },
     {
       "id": "project-status",
       "templates": [
         "dsh-plugin",
-        "obsidian-plugin"
+        "obsidian-plugin",
+        "xcode-app"
       ]
     },
     {

@@ -1,0 +1,15 @@
+# Xcode
+DerivedData/
+build/
+.build/
+*.xcresult
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+
+# dsh-vibe-studio：原始截图只作素材，页面里用 data: 内嵌
+.vibe-studio/sketch/shots/
+
+# macOS
+.DS_Store

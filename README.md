@@ -1,11 +1,13 @@
 # dsh-vibe-studio
 
 DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + client 双半身）：在 GUI 里
-**看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
+**看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.75.0**（工作台把项目卡拖到右边待办块即打开新建任务弹层并自动关联该项目；拖动期间待办块换成居中「拖到这里创建新待办」）
+> **当前版本 v0.76.0**（新增 Xcode App 模板：Xcode 先建项目，插件「纳管」补齐项目锚点 / 状态 / 台账 / UI/UX 工作流；不再注入 JS 插件骨架）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
+> v0.76.0 新增 `xcode-app` 模板与 `project-status` / `project-modules` / `project-ui` / `hci-design` 的模板映射；
+> Xcode 根目录先用 kebab-case（如 `my-app`），纳管时选「Xcode App」；`.vibe-studio/` 由技能 / 画布首次写入时创建。
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
 > 主页卡片可**删除**页面（`<id>.html` + 同名旁注，`htmlDigest` 乐观并发校验 + 就地二次确认，INV-5 第二个收窄例外）。
@@ -224,8 +226,7 @@ Cordis patch，volatile 就地生效，**不用重启 GUI**）；「清除配置
 host 侧为 `Config` schema，见提案 0009 / D21）。
 
 主页右上角**新建项目**进入创建子页（R-9 / R-4；页头提供「新建项目 / 纳管已有项目」模式切换，v0.14.0）：
-**选模板**（默认 DSH 插件；可选 Obsidian 插件，生成其构建配置与
-docs 骨架）→ **选技能**（可选；按模板过滤，勾选后复制进项目）→ 填项目名称 / 显示名称（配了 `config.projectParent` 时目标位置按「父目录 + 项目名称」预览，
+**选模板**（默认 DSH 插件；可选 Obsidian 插件，生成其构建配置与 docs 骨架；**纳管 Xcode 工程**时选 Xcode App，根目录先用 kebab-case，生成 AGENTS / README / .gitignore 与项目锚点，不写 JS 插件骨架）→ **选技能**（可选；按模板过滤，勾选后复制进项目）→ 填项目名称 / 显示名称（配了 `config.projectParent` 时目标位置按「父目录 + 项目名称」预览，
 没配则填父目录绝对路径）→ 是否启用 git → **生成计划**（只读，`plan` 任务）→ 看到目标目录、模板、
 将写入 / 跳过的文件树、manifest 与 git 动作、计划摘要 → **确认执行**（`apply` 带同一份摘要与 `createdAt`）
 → 逐行日志 + 取消 → 完成态（写入 / 跳过统计）。
@@ -311,7 +312,7 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 
 ## 技能（设计 / 计划模式 / 开发循环）
 
-界面设计与评审用 [`hci-design`](./src/assets/skills/hci-design/SKILL.md)（两个模板都挂）：把 Apple HIG
+界面设计与评审用 [`hci-design`](./src/assets/skills/hci-design/SKILL.md)（`dsh-plugin` / `obsidian-plugin` / `xcode-app` 三个模板都挂）：把 Apple HIG
 提炼成「五问定场景 → 八原则取舍 → 五条硬门槛 → 三步评审」，细节在 `references/`（原则 / 视觉 /
 交互模式 / 组件 / 可及 / 视觉基线 / 坑库 / 评审）。它与 `project-ui` 分工：`hci-design` 管「为什么这样设计、
 该用哪种模式、怎么评审」，`project-ui` **只**管 UI/UX 工具契约（`ui-html/v1` 格式、`data-vs-id`、旁注、画布问题码）。
@@ -355,7 +356,7 @@ dsh-vibe-studio/
 │   │   │   └── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP / mention 输入检索）· viewmodel（use-ui-panel 页面会话 + use-ui-canvas 会话 cwd → 项目 + 上次页面）· view（ui-canvas · ui-preview · ui-tree · ui-inspector · ui-palette · theme）· seats（两阶段注册 tab 类型 + body + 会话头部入口）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
-│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环四件套（plan / modules / ship / docs）、2026-11-16 起含 hci-design（人机交互设计与评审））
+│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH 插件 / Obsidian 插件 / Xcode App 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环四件套（plan / modules / ship / docs）、2026-11-16 起含 hci-design（人机交互设计与评审））
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -401,14 +402,14 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/forge-integration.md`](./docs/forge-integration.md) | **forge 套装接入调研（调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 的功能 / 本机现状 / 三条接入路径（只读状态、派单进 worktree、任务↔变更请求绑定）的落点与代价对比 |
 | [`docs/worktree-parallel-editing.md`](./docs/worktree-parallel-editing.md) | **工作树并行编辑与合并调研（调研稿）**：多个会话能否同时编辑一个项目、工作树隔离与合并门的路径对比、必须改的约束与待决问题 |
 | [`docs/parallel-branch-workflow.md`](./docs/parallel-branch-workflow.md) | **分支任务并行下的工作循环调研（调研稿）**：单主仓库纪律与分支派单的冲突面（账本 / 编号 / 派生件 / 闸门）、分片 + 生成 + 合并点编号的路径对比与待决问题 |
-| [`docs/xcode-dev-loop.md`](./docs/xcode-dev-loop.md) | **Xcode / SwiftUI 开发循环调研（调研稿）**：agent 如何跑 `xcodebuild` / `simctl` / `xcresulttool` 与沙箱边界、MCP（Xcode `mcpbridge` / MobileBuildMCP / Prefire）取舍、SwiftUI 截图 + AX 热点进 UI/UX 画布的路径与代价 |
+| [`docs/xcode-dev-loop.md`](./docs/xcode-dev-loop.md) | **Xcode / SwiftUI 开发循环调研（调研稿）**：agent 如何跑 `xcodebuild` / `simctl` / `xcresulttool` 与沙箱边界、MCP（Xcode `mcpbridge` / MobileBuildMCP / Prefire）取舍、SwiftUI 截图 + AX 热点进 UI/UX 画布的路径与代价；v0.76.0 起 `xcode-app` 模板已落地，构建 / 截图技能仍待后续 |
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
 | [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查、计分阈值、与既有闸门及 `project-review` 的分工；设计稿 + 本仓校准记录（提案 [0048](./docs/changes/0048-project-diagnose-skill.md)） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
 | [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发；v0.49.0 起由插件直发；v0.50.0 起含三阶段 + `references/`）：只讨论 / 调研 / 写文档，不写实现 |
 | [`src/assets/skills/vibe-studio-modules/SKILL.md`](./src/assets/skills/vibe-studio-modules/SKILL.md) · [`ship`](./src/assets/skills/vibe-studio-ship/SKILL.md) · [`docs`](./src/assets/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能（同上）：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
 | [`src/assets/skills/project-ui/`](./src/assets/skills/project-ui/SKILL.md) | **界面页面技能（`project-ui`，v0.44.0 起）**：随项目分发，只给项目内 AI 讲 UI/UX 工具的契约（`ui-html/v1`、`data-vs-id`、旁注协作、画布问题码、上限；细则 `references/format.md`）；设计与评审交给 `hci-design` |
-| [`src/assets/skills/hci-design/`](./src/assets/skills/hci-design/SKILL.md) | **人机交互设计技能（`hci-design`，内容资产）**：把 Apple HIG 提炼成可执行的界面设计与评审判断（五问 / 八原则 / 五条硬门槛 / 三步评审），细则八份 `references/`（含视觉基线、坑库）；与 `project-ui` 按「设计判断 vs 工具契约」分工，两个模板都挂 |
+| [`src/assets/skills/hci-design/`](./src/assets/skills/hci-design/SKILL.md) | **人机交互设计技能（`hci-design`，内容资产）**：把 Apple HIG 提炼成可执行的界面设计与评审判断（五问 / 八原则 / 五条硬门槛 / 三步评审），细则八份 `references/`（含视觉基线、坑库）；与 `project-ui` 按「设计判断 vs 工具契约」分工，三个模板都挂 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |
 | [`../../docs/dsh-ui-render-tree.md`](../../docs/dsh-ui-render-tree.md) | 渲染树 / UI 选座速查（面板占座时先读） |
@@ -427,6 +428,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.76.0**（2026-11-16）：新增 Xcode App 模板（`xcode-app`）+ 通用 `project-*` 技能映射；Xcode 先建项目，插件「纳管」接入状态 / 台账 / UI/UX 工作流，不再注入 JS 插件骨架
 - **v0.75.0**（2026-11-16）：工作台把项目卡拖到右边待办块即打开新建任务弹层并自动关联该项目；拖动期间待办块换成居中「拖到这里创建新待办」
 - **v0.74.0**（2026-11-16）：UI/UX 画布的项目改跟会话实际工作目录（workingDirectory 投影），工作树派单的任务会话不再停留在源检出
 - **v0.73.0**（2026-11-16）：项目详情弹层去掉待办栏（用户「暂时不需要」），状态块单列占满；宿主读面保留 todos
@@ -447,7 +449,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ①按钮（client）：冲突态按 `task.reviewSessionId` 二选一——没有时「开复核会话」（创建中禁用 + 在途去重），有值时换「打开复核会话」走注入的 `openSession`；host 对重复请求幂等（回既有会话，`session.reused=true`），会话已建但简报投递失败也登记。
   ②自动回写（host）：复核会话 `turn/end` / `session/disposed` / 30s 对账时，只读 `git merge-base --is-ancestor <任务分支> <源检出 HEAD>` 判定真合入；合入才写 `merged` + `mergeCommit` / `mergedAt` 并把仍「待复核」的任务转「已完成」（工作台待办随之移组），未合入保持冲突态、不猜完成。
   ③探针：host 新增「只建一次 / 第二次回既有会话 / 未合入不猜完成 / 合入后 merged+done 且待办移组」；client 新增「创建后按钮变打开、不再重复 POST、点击走 openSession、reviewSessionId 归一化」。**需要重启该 profile 的 GUI**（host 与 client 都变了）。
-- **v0.65.0**（2026-11-16）：**标注检索菜单改悬浮层（`R-78` / [提案 0074](docs/changes/0074-mention-popover.md)，路径 A）**——用户「只是渲染优化，现在的 / 和 @ 触发的内容会挤进原内容里，我的想法是悬浮下拉菜单在输入符号的位置」。
-  ①v0.64.0 的下拉排在文档流里，一弹就把输入框下面的按钮行与标注列表整体顶下去，而且固定左上角、不跟光标。
-  ②现在挂到**画布根**（不在滚动容器里）做绝对定位：坐标由输入框量出（镜像 div 复刻字体 / 宽度 / 换行，读零宽标记位置），夹取与上下翻转在纯函数 `model/mention-anchor.js`（宽度按可用宽度收、下方放不下翻上方、`max-height` 取剩余空间），量测失败退回画布左上（INV-3）。
-  ③两处输入框共用画布根上的一个 `UiMentionLayer`；VM 记 `mentionAnchor`，关菜单 / 插入 / 换页 / 换元素一起清；`.vibe-ui-stage-below` 滚动时收起菜单（不让它飘在别的行旁边）。样式改成浮层（z-index 30 + `--dsw-shadow-lv3`，列表在菜单内滚）。**需要重启该 profile 的 GUI**。

@@ -582,7 +582,7 @@ console.log('3.5 多模板与模板元数据（R-3）')
   const obsidian = listed.body.value.templates.find((item) => item.id === 'obsidian-plugin')
   assert.equal(obsidian.label, 'Obsidian 插件')
   assert.ok(obsidian.description.length > 0)
-  ok('GET /projects 返回模板清单（label / description），含 dsh-plugin 与 obsidian-plugin')
+  ok('GET /projects 返回模板清单（label / description），含 dsh-plugin / obsidian-plugin / xcode-app')
 
   const target = join(parent, 'demo-obsidian')
   const planned = await call(run, {
@@ -640,6 +640,92 @@ console.log('3.5 多模板与模板元数据（R-3）')
   assert.equal(joinedText.includes('plugin-scaffold'), false)
   ok('Obsidian 模板技能口径统一：真实目录 + .dsh/skills 相对链接，无旧脚手架残留')
 
+  const xcode = listed.body.value.templates.find((item) => item.id === 'xcode-app')
+  assert.ok(xcode !== undefined, '模板清单应含 xcode-app')
+  assert.equal(xcode.label, 'Xcode App')
+  assert.ok(xcode.description.length > 0)
+  ok('GET /projects 模板清单含 Xcode App（label / description）')
+
+  const xcodeTarget = join(parent, 'demo-xcode')
+  const xcodePlanned = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-xcode', displayName: 'Demo Xcode', template: 'xcode-app', skills: ['project-status', 'project-modules', 'project-ui', 'hci-design'] } },
+  })
+  assert.equal(xcodePlanned.status, 202)
+  const xcodePlanJob = await waitJob(routes, xcodePlanned.body.value.jobId)
+  assert.equal(xcodePlanJob.status, 'done')
+  const xcodePlan = xcodePlanJob.result.plan
+  assert.equal(xcodePlan.template, 'xcode-app')
+  assert.equal(xcodePlan.templateLabel, 'Xcode App')
+  assert.deepEqual(xcodePlan.skills, ['project-status', 'project-modules', 'project-ui', 'hci-design'])
+  const xcodeRels = xcodePlan.files.map((file) => file.rel)
+  for (const rel of ['AGENTS.md', 'README.md', '.gitignore']) {
+    assert.ok(xcodeRels.includes(rel), `xcode-app 计划应含 ${rel}`)
+  }
+  assert.equal(xcodeRels.some((rel) => rel.startsWith('.vibe-studio/')), false, '模板引擎跳过隐藏目录；.vibe-studio 由技能 / 画布首次写入创建')
+  for (const rel of ['package.json', 'src/index.js', 'scripts/check.mjs', 'cordis.patch.yml', 'template.json']) {
+    assert.equal(xcodeRels.includes(rel), false, `xcode-app 不应注入 ${rel}`)
+  }
+  assert.equal(xcodeRels.some((rel) => rel.startsWith('.agents/skills/')), false, 'provider 模式不写技能副本')
+  ok('Xcode App 计划：含 AGENTS / README / .gitignore，不注入 JS 插件文件')
+
+  const xcodeApplied = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'create',
+      input: { id: 'demo-xcode', displayName: 'Demo Xcode', template: 'xcode-app', skills: ['project-status', 'project-modules', 'project-ui', 'hci-design'], planDigest: xcodePlan.digest, createdAt: xcodePlan.variables.createdAt },
+    },
+  })
+  const xcodeApplyJob = await waitJob(routes, xcodeApplied.body.value.jobId)
+  assert.equal(xcodeApplyJob.status, 'done')
+  const xcodeManifest = await readManifest(xcodeTarget)
+  assert.equal(xcodeManifest.manifest.template, 'xcode-app')
+  assert.equal(xcodeManifest.manifest.displayName, 'Demo Xcode')
+  const xcodeAgents = await readFile(join(xcodeTarget, 'AGENTS.md'), 'utf8')
+  for (const token of ['xcodebuild', 'simctl', 'project-status', 'project-ui', 'data-vs-id']) {
+    assert.ok(xcodeAgents.includes(token), `Xcode AGENTS 应含 ${token}`)
+  }
+  for (const token of ['<displayName>', '<createdAt>', '<skillsMode>', '<skillsSource>']) {
+    assert.equal(xcodeAgents.includes(token), false, `Xcode AGENTS 不应残留占位符 ${token}`)
+  }
+  const xcodeReadme = await readFile(join(xcodeTarget, 'README.md'), 'utf8')
+  assert.ok(xcodeReadme.includes('Demo Xcode'))
+  assert.equal(xcodeReadme.includes('<displayName>'), false)
+  assert.equal(existsSync(join(xcodeTarget, '.vibe-studio')), false, '纳管不预置空 .vibe-studio；由技能 / 画布创建')
+  ok('apply 渲染 Xcode App 模板：manifest / AGENTS / README 正确，不预置隐藏数据目录')
+
+  const adoptTarget = join(parent, 'demo-xcode-adopt')
+  await mkdir(join(adoptTarget, 'Demo.xcodeproj'), { recursive: true })
+  await writeFile(join(adoptTarget, 'Demo.xcodeproj', 'project.pbxproj'), '// user pbxproj\n')
+  await writeFile(join(adoptTarget, 'README.md'), '# 用户 README\n')
+  const adoptPlanned = await call(run, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'adopt', input: { path: adoptTarget, template: 'xcode-app' } },
+  })
+  assert.equal(adoptPlanned.status, 202)
+  const adoptPlanJob = await waitJob(routes, adoptPlanned.body.value.jobId)
+  assert.equal(adoptPlanJob.status, 'done')
+  const adoptPlan = adoptPlanJob.result.plan
+  assert.equal(adoptPlan.id, 'demo-xcode-adopt')
+  assert.equal(adoptPlan.template, 'xcode-app')
+  assert.ok(adoptPlan.files.some((file) => file.rel === 'README.md' && file.action === 'conflict'), '已有 README 应标 conflict')
+  assert.equal(adoptPlan.files.some((file) => file.rel.startsWith('Demo.xcodeproj/')), false, '工程文件不进模板计划')
+  const adoptApplied = await call(run, {
+    method: 'POST',
+    body: {
+      action: 'apply',
+      kind: 'adopt',
+      input: { path: adoptTarget, template: 'xcode-app', planDigest: adoptPlan.digest, createdAt: adoptPlan.variables.createdAt },
+    },
+  })
+  const adoptApplyJob = await waitJob(routes, adoptApplied.body.value.jobId)
+  assert.equal(adoptApplyJob.status, 'done')
+  assert.equal(await readFile(join(adoptTarget, 'README.md'), 'utf8'), '# 用户 README\n')
+  assert.equal(await readFile(join(adoptTarget, 'Demo.xcodeproj', 'project.pbxproj'), 'utf8'), '// user pbxproj\n')
+  assert.equal((await readManifest(adoptTarget)).manifest.template, 'xcode-app')
+  ok('Xcode App 纳管：保留 .xcodeproj / 已有 README（默认零覆盖），只补应用侧文件')
+
   const unknown = await call(run, {
     method: 'POST',
     body: { action: 'plan', kind: 'create', input: { id: 'unknown-template', displayName: '未知模板', template: 'nope-template' } },
@@ -665,9 +751,9 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   const uiSkill = catalog.find((skill) => skill.id === 'project-ui')
   assert.ok(uiSkill !== undefined, '技能目录应含 project-ui（R-59 内容资产）')
   assert.ok(uiSkill.name !== '' && uiSkill.description !== '' && uiSkill.whenToUse !== '')
-  assert.deepEqual([...uiSkill.templates].sort(), ['dsh-plugin', 'obsidian-plugin'])
+  assert.deepEqual([...uiSkill.templates].sort(), ['dsh-plugin', 'obsidian-plugin', 'xcode-app'])
   assert.equal(catalog.some((skill) => skill.id === 'project-sketch'), false, 'project-sketch 退役，不再分发')
-  ok('技能目录含 project-ui（HTML 页面 + 旁注）：名称 / 说明 / whenToUse 来自 frontmatter，两个模板都适用')
+  ok('技能目录含 project-ui（HTML 页面 + 旁注）：名称 / 说明 / whenToUse 来自 frontmatter，三个模板都适用')
 
   const uiPlan = await call(run, {
     method: 'POST',
@@ -756,7 +842,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   const hciSkill = catalog.find((skill) => skill.id === 'hci-design')
   assert.ok(hciSkill !== undefined, '技能目录应含 hci-design（HIG 内容资产）')
   assert.ok(hciSkill.name !== '' && hciSkill.description !== '' && hciSkill.whenToUse !== '')
-  assert.deepEqual([...hciSkill.templates].sort(), ['dsh-plugin', 'obsidian-plugin'])
+  assert.deepEqual([...hciSkill.templates].sort(), ['dsh-plugin', 'obsidian-plugin', 'xcode-app'])
   const hciSkillDir = new URL('../src/assets/skills/hci-design/', import.meta.url)
   const hciSkillText = await readFile(new URL('SKILL.md', hciSkillDir), 'utf8')
   const hciLines = hciSkillText.trimEnd().split('\n').length

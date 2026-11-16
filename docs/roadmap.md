@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.75.0（以 `package.json` 为准）· 最后更新 2026-11-16 · 已完成的老需求在
+> 当前版本 0.76.0（以 `package.json` 为准）· 最后更新 2026-11-16 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -22,8 +22,10 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-83`（v0.71.0 / [提案 0080](changes/0080-merge-integrate-commit.md)）补上「集成通过闸门后自动提交
-  集成产物（默认开、插件页可关）」，连续合并不再被脏工作区挡住；上一轮 `R-81`（v0.70.0 / [提案 0078](changes/0078-plugin-merge-integration.md)）
+- **刚完成**：`R-86`（v0.76.0 / [提案 0084](changes/0084-xcode-app-template.md)）新增 Xcode App 模板（`xcode-app`）与
+  `project-status` / `project-modules` / `project-ui` / `hci-design` 的模板映射：Xcode 先建项目，插件用「纳管」补齐工作流，
+  不再把 JS 插件骨架注入 iOS 仓。上一轮 `R-83`（v0.71.0 / [提案 0080](changes/0080-merge-integrate-commit.md)）补上「集成通过闸门后自动提交
+  集成产物（默认开、插件页可关）」，连续合并不再被脏工作区挡住；再往前 `R-81`（v0.70.0 / [提案 0078](changes/0078-plugin-merge-integration.md)）
   把分支纪律写进工作树简报，合并成功后自动跑 `integrate` 并把结果记进任务活动。
   再往前 `R-82`（v0.69.0 / [提案 0079](changes/0079-mention-trigger-anchor.md)）把 `/` 检索触发边界对齐 DSH 官方 composer，
   任务正文下拉改贴 `/` 弹出、预选可见；`R-80`（v0.67.0 / [提案 0076](changes/0076-workbench-session-row.md)）工作台会话行
@@ -51,12 +53,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
+| R-86 | 新增 Xcode App 模板（`xcode-app`）+ 通用 `project-*` 技能映射；Xcode 先建项目，插件「纳管」接入工作流 | ✅ v0.76.0 · [0084](changes/0084-xcode-app-template.md) |
 | R-83 | 合并 + 集成成功后自动提交集成产物（默认开、插件页可关） | ✅ v0.71.0 · [0080](changes/0080-merge-integrate-commit.md) |
 | R-81 | 插件侧接入分支工作流：工作树简报补分支纪律 + 合并成功后自动集成 | ✅ v0.70.0 · [0078](changes/0078-plugin-merge-integration.md) |
 | R-82 | `/` 检索触发边界对齐 DSH 官方 composer；任务正文下拉贴 `/` 弹出、预选可见 | ✅ v0.69.0 · [0079](changes/0079-mention-trigger-anchor.md) |
 | R-80 | 工作台运行中会话行：显示会话名 + 官方状态点 + 时间线进度条（无时间线不显示） | ✅ v0.67.0 · [0076](changes/0076-workbench-session-row.md) |
 | R-79 | 检索交互抽成 kernel 模块，任务详情正文接入 `/` 技能检索（`@` 暂不接） | ✅ v0.66.0 · [0075](changes/0075-mention-reuse-task-body.md) |
-| R-78 | 标注检索菜单改悬浮层：贴触发符号弹出（v0.65.1 起默认朝上），不再顶掉输入框下面的内容 | ✅ v0.65.0（v0.65.2 默认朝上）· [0074](changes/0074-mention-popover.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
@@ -79,7 +81,7 @@
 
 ## 4. 非目标（v1 明确不做）
 
-- **不做通用脚手架平台**：只覆盖已登记模板——首版 DSH 插件（R-2）、第二批 Obsidian 插件（R-3）；
+- **不做通用脚手架平台**：只覆盖已登记模板——DSH 插件（R-2）、Obsidian 插件（R-3）、Xcode App（R-86）；
   不做任意语言 / 框架的项目生成器。
 - **不复制脚手架规则**：模板、校验、id 推导、版本一致性只有插件这一份实现（INV-1）；
   仓库技能与文档不得再写第二份（红线 R-K）。
@@ -89,7 +91,7 @@
 - **不引入运行时依赖**：host 只用 `node:` 内置；不把宿主包打进产物（INV-4）。
 - **不做自动合并 / 自动解冲突**：并行任务可以同时跑（worktree 模式），但合并必须用户点击，冲突停待复核；
   写盘任务仍按 INV-6 串行。
-- **不做移动端 / 非 web 平台专项**：client 只面向 web GUI。
+- **不做移动端 / 非 web 平台专项**：client 只面向 web GUI；Xcode App 是**被管理项目**，不是 DSH 客户端。
 - **不引入外部规格引擎**：需求与提案只走 `docs/roadmap.md` + `docs/changes/`；需要时再评估。
 - **不自行 kill / 重启 DSH**：装配类改动由用户重启 profile 的 GUI 生效（红线 R-J）。
 

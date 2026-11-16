@@ -27,8 +27,9 @@ dsh-vibe-studio/
 │   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
 │   │   ├── templates/    # 项目模板：<template-id>/（占位符变量 + template.json 元数据，由引擎渲染）
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
-│   │   │   └── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
-│   │   └── skills/       # v0.9.0 已落地：技能包 <skill-id>/ + catalog.json；v0.49.0 起 dsh-plugin 模板按 provider **直发**（项目内不落副本），Obsidian 模板仍复制；v0.44.0 起含 project-ui（ui-html/v1 + 旁注；SKILL.md + references/format.md）；v0.38.0 起含 project-diagnose（SKILL.md + references/checks.md + report-template.md + scripts/diagnose.mjs）
+│   │   │   ├── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
+│   │   │   └── xcode-app/         # v0.76.0 已落地：Xcode App 应用侧骨架（无 package.json / src）
+│   │   └── skills/       # v0.9.0 已落地：技能包 <skill-id>/ + catalog.json；v0.49.0 起 dsh-plugin 模板按 provider **直发**（项目内不落副本），v0.76.0 起 xcode-app 同为 provider，Obsidian 模板仍复制；v0.44.0 起含 project-ui（ui-html/v1 + 旁注；SKILL.md + references/format.md）；v0.38.0 起含 project-diagnose（SKILL.md + references/checks.md + report-template.md + scripts/diagnose.mjs）
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
 │   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）· skills-provider（v0.49.0 技能直发：cwd 门控 + rank 150 + invalidate）
 │   │   └── capabilities/

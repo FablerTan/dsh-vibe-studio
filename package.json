@@ -1,6 +1,6 @@
 {
   "name": "dsh-vibe-studio",
-  "version": "0.75.0",
+  "version": "0.76.0",
   "private": true,
   "description": "为 DeepSeek Harness（DSH）提供 vibe coding 工作台：在 GUI 内看见 / 创建 / 纳管插件项目、看项目状态与功能图、跑任务看板、用 HTML 页面 + 元素树标注做界面设计（ui-html），并把任务派给 DSH 会话执行；host + client 双半身、按能力纵切、零外部运行时依赖。逐版本变化见 README「版本历史」与 docs/changelog.md",
   "type": "module",

@@ -16,9 +16,8 @@
    用户在右栏画布选中元素写标注，agent 按 `accessibilityIdentifier` 改 SwiftUI。
    **热点 `data-vs-id` = SwiftUI `.accessibilityIdentifier` = 设计稿 `data-vs-id`**，三处同值。
 3. **工程边界**：Xcode 工程放**独立仓**（0083 已定：`dsh-vibe-studio-ios`），不要放进本仓；
-   本仓只提供画布与网关。另有一个产品缺口：插件目前没有 Xcode / iOS 模板，纳管时不要用不匹配的
-   模板点「补齐」；短期用未纳管会话 + 项目内脚本/技能，长期另写提案加 `xcode-app` 模板与
-   `project-xcode` 技能。
+   本仓只提供画布与网关。v0.76.0 起已有 `xcode-app` 模板（[提案 0084](changes/0084-xcode-app-template.md)）：
+   Xcode 先建项目、插件用「纳管」补齐应用侧工作流；`project-xcode` 构建 / 快照技能仍是后续项。
 
 最短路径：
 
@@ -62,10 +61,11 @@ agent 按 data-vs-id 找到 SwiftUI 的 .accessibilityIdentifier(...) → 改代
   `src/client/capabilities/sketches/viewmodel/use-ui-canvas.js:284`）。
   → 一个**未纳管**的 Xcode 仓，只要开一条 cwd 指向它的会话，就能用右栏 UI/UX 画布。
 - **技能发放按模板**：`skills-provider.js:190` 只发放 catalog 里声明了该 `template` 的技能；
-  当前 catalog 只覆盖 `dsh-plugin` / `obsidian-plugin`。
+  v0.76.0 起 `xcode-app` 已映射 `project-status` / `project-modules` / `project-ui` / `hci-design`，
+  仍不含 `project-diagnose` 与开发循环四件套（它们假设 dsh-plugin 的 `src/` / pnpm 闸门）。
 - **纳管会带模板文件**：adopt 的 plan 会把模板所有文件列进写入清单（`plan.js:332`）；
-  用 `dsh-plugin` 模板纳管 Xcode 仓再点「补齐」，会往 iOS 仓加 `package.json` / `cordis.patch.yml`
-  等不相关文件。**不要这么做。**
+  v0.76.0 起纳管 Xcode 仓选「Xcode App」模板；**不要**再用 `dsh-plugin` 模板，否则会往 iOS 仓加
+  `package.json` / `cordis.patch.yml` 等不相关文件。
 - **MCP 是「全局行 + 项目白名单」**：profile 里的 `@deepseek-ai/dsh-mcp-client` 行负责连接，
   项目内 `.vibe-studio/mcp.json` 只存可见的 `serverName` 白名单（D39）；插件不启动 MCP server。
 - **非目标**：不接管命令行专属能力、不做通用脚手架、不做移动端 client 半身
@@ -191,7 +191,7 @@ xcodebuild ... -resultBundlePath .build/Test.xcresult test      # 是否能跑�
 | `App.xcodeproj` + 共享 scheme + `Package.resolved` | 工程真源；文件夹组织；不要提交 `xcuserdata` / DerivedData |
 | `.xcconfig` | 构建设置；agent 可安全编辑的纯文本 |
 | `.vibe-studio/sketch/` | 设计稿 HTML + 生成的 SwiftUI 快照页（见 §3） |
-| `.agents/skills/`（临时） | 在 `xcode-app` 模板落地前，可放一份 `project-ui` 技能副本；模板落地后删掉 |
+| `.agents/skills/`（可选） | `xcode-app` 是 provider 模板，技能由插件直发；这里默认空，只在离线导出时使用 |
 
 ## 3. SwiftUI 界面怎么进 UI/UX 画布
 
@@ -304,8 +304,9 @@ A 的 HTML 壳有两个长期成本：512KB / 单文件限制，以及「元素�
 | iOS 仓的 `scripts/` / `AGENTS.md` / `.vibe-studio/sketch` | 项目自有文件 | 否 |
 | 未纳管会话用 UI/UX 画布 | 画布只跟 cwd，已支持 | 否 |
 | 快照页 HTML（截图 + 热点） | 符合 `ui-html/v1` | 否（生成脚本在 iOS 仓） |
-| 手写 `vibe-studio.json` 以获得 `project-ui` 技能 | 可行但模板语义不对；工作台「补齐」有风险 | 否（临时）；建议尽快换模板 |
-| `xcode-app` 模板 + `project-xcode` 技能（内容资产） | 当前没有；catalog 无 xcode 模板 | **是**（新提案；不改运行逻辑也要走模板/技能资产） |
+| 手写 `vibe-studio.json` 以获得 `project-ui` 技能 | 不必要：v0.76.0 起直接纳管并选 `xcode-app` | 否 |
+| `xcode-app` 模板（应用侧骨架 + 通用技能映射） | v0.76.0 已落地（[0084](changes/0084-xcode-app-template.md)） | 已批准 / 已实施 |
+| `project-xcode` 技能（构建 / 测试 / 快照 / id 约定，内容资产） | 当前没有；模板的 `AGENTS.md` 只把命令与约定写成文档 | **是**（另写提案；路径 C） |
 | `ui-native/v1` 快照格式 | 当前没有 | **是**（另开提案） |
 | 插件直接跑构建 / 提供构建按钮 | 与「不接管命令行专属能力」冲突 | **不做** |
 | Xcode MCP 作为项目技能 / 文档 | 接法在 profile + 项目白名单，插件只展示 | 文档可补；代码不改 |
@@ -328,14 +329,13 @@ A 的 HTML 壳有两个长期成本：512KB / 单文件限制，以及「元素�
    `<screen>--ios.html`；截图 + 热点进画布，走通「选元素 → 标注 → 改 SwiftUI → 重建 → 重载」。
 6. 用 iPhone / iPad 各一屏验证坐标、体积、旁注；把结论回写 `AGENTS.md`。
 
-**Phase 1（跑通一轮后，另写提案）**
+**Phase 1（部分已落地）**
 
-- 新增 `xcode-app`（或 `ios-app`）模板：只含 `AGENTS.md` 骨架、`scripts/` 骨架、`.gitignore`、
-  `.vibe-studio` 约定，**不生成 Xcode 工程本身**；同时新增 `project-xcode` 内容资产技能
-  （构建 / 测试 / 签名 / 模拟器 / 快照 / id 约定），在 catalog 里只发给该模板。
-- 这样纳管 iOS 仓时不会注入 JS 插件文件，`project-ui` 也能随模板发放；不需要新座位。
-- 注意 roadmap §4 的「不做通用脚手架平台」：这里只加**已登记的 Xcode 项目类型**，不是任意语言生成器；
-  若用户同意，先改 mainline / roadmap 的口径再实施。
+- v0.76.0 已落地 `xcode-app` 模板（[提案 0084](changes/0084-xcode-app-template.md)）：只含 `AGENTS.md` / `README.md` / `.gitignore`，
+  **不生成 Xcode 工程本身**，也不预置 `.vibe-studio/`；通用 `project-*` + `hci-design` 技能按模板发放。
+- 仍未做：`project-xcode` 内容资产技能（构建 / 测试 / 签名 / 模拟器 / 快照 / id 约定）与项目内脚本骨架；
+  这是路径 C，另写提案。
+- 注意 roadmap §4 的「不做通用脚手架平台」：Xcode App 已作为**第三个已登记模板**加入（R-86），仍不是任意语言生成器。
 
 **Phase 2（可选）**
 
@@ -385,7 +385,6 @@ A 的 HTML 壳有两个长期成本：512KB / 单文件限制，以及「元素�
 
 - [ ] 确认范围：本文默认「0083 的 iOS 独立仓」；如果你指的是另一个 Xcode 工程，我再按同样的回路改文档。
 - [ ] Phase 0 是否按 A + 脚本先跑一轮（推荐）；设计稿用 B 同步起。
-- [ ] iOS 仓短期怎么拿 `project-ui` 技能：未纳管会话 + 项目内技能副本（临时）/ 手写 manifest（临时）/
-  等 `xcode-app` 模板（干净，但要提案）。我建议先临时，跑通后立刻提案换模板。
-- [ ] 是否要现在写 `xcode-app` 模板 + `project-xcode` 技能的提案（需要你选路后才动代码/资产）。
+- [x] iOS 仓怎么拿 `project-ui` 技能：v0.76.0 起用 `xcode-app` 模板纳管（provider 直发），不写副本、不手写 manifest。
+- [ ] 是否要另写 `project-xcode` 技能（构建 / 测试 / 快照）的提案（路径 C）。
 - [ ] MCP 先不接 / 接 Xcode MCP / 接 Prefire / 接 MobileBuildMCP（可以后置，脚本先跑）。
