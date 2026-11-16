@@ -1,0 +1,41 @@
+{
+  "id": "remote-client",
+  "side": "client",
+  "capability": "remote",
+  "kind": "view",
+  "role": "ui",
+  "level": "stub",
+  "whenToUse": "要改桌面「手机访问」弹层（开关 / 局域网地址 / 配对码倒计时 / 设备撤销）或它的错误提示时",
+  "entry": "src/client/capabilities/remote/view/remote-panel.js",
+  "owns": [
+    "src/client/capabilities/remote/**"
+  ],
+  "dependsOn": [
+    "client-api",
+    "remote-gateway"
+  ],
+  "guard": "只经 kernel requestEnvelope 调 /remote 路由；写动作只在用户点击后发（INV-5）；不占座位、不注册页面（弹层由组合根分派）",
+  "constraints": [
+    "INV-2",
+    "INV-5"
+  ],
+  "keywords": [
+    "手机访问",
+    "配对码",
+    "设备撤销",
+    "弹层",
+    "局域网地址"
+  ],
+  "updatedIn": "0.79.0",
+  "exports": [
+    "useRemote",
+    "RemotePanel",
+    "RemoteOverlay",
+    "normalizeRemoteStatus",
+    "remoteUrlOf",
+    "pairingCountdownOf",
+    "REMOTE_TEXT",
+    "REMOTE_STYLES"
+  ],
+  "order": 64
+}

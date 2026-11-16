@@ -427,6 +427,16 @@ function WorkbenchPanel(props) {
       h('p', { className: 'vibe-subtitle' }, '跨项目一屏：左侧是正在运行的会话与项目，右侧是待办。'),
     ),
     h('div', { className: 'vibe-actions' },
+      // R-25（提案 0083）：手机访问入口（局域网只读网关的桌面配对 / 开关；弹层，不占座位）。
+      h('button', {
+        type: 'button',
+        className: buttonClass('secondary'),
+        'data-vibe-wb-remote': '',
+        onClick: () => {
+          if (typeof props.onOpenRemote === 'function') props.onOpenRemote()
+        },
+        title: '手机访问：在 iPhone / iPad 上只读查看工作台（局域网配对）',
+      }, '手机访问'),
       h('button', {
         type: 'button',
         className: buttonClass('secondary'),

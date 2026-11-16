@@ -20,6 +20,8 @@ const PROJECT_PAGES = [
       onOpenSession: props.onOpenSession,
       // v0.55.0（R-71）：任务管理弹层（原五列看板回归）。
       onOpenTasks: props.onOpenTasks,
+      // R-25（提案 0083）：手机访问弹层（局域网只读网关的开关 / 配对 / 撤销）。
+      onOpenRemote: props.onOpenRemote,
       // v0.58.0（R-74）：点待办行 → 单条详情弹层（详情由 tasks 能力渲染；主页不再自带编辑器，
       // 所以这里不再需要 onReadTodo / onSaveTodo —— 读单条与保存都在弹层宿主里走 useTasks）。
       onOpenTaskDetail: props.onOpenTaskDetail,

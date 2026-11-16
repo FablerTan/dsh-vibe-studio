@@ -55,6 +55,7 @@ import { ANNOTATIONS_FORMAT as HOST_ANNOTATIONS_FORMAT } from '../src/host/capab
 import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
 import { PROJECT_ERROR_STATUS } from '../src/host/capabilities/projects/index.js'
 import { TASK_ERROR_STATUS } from '../src/host/capabilities/tasks/index.js'
+import { REMOTE_ERROR_STATUS } from '../src/host/capabilities/remote/model/protocol.js'
 import { GENERIC_STATUS_BY_CODE } from '../src/host/kernel/http.js'
 
 const built = buildClient()
@@ -6720,7 +6721,7 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
   // A3（R-54）：跨半身同值断言 —— client 能力自述的提示码集必须与 host 能力自述的状态码集对得上，
   // 且任何能力码都不许再出现在 kernel 通用表里。加码只改一侧 → 这里直接红。
   const snapshot = internals.errorHintsSnapshot()
-  assert.deepEqual(Object.keys(snapshot).sort(), ['projects', 'sketches', 'tasks'], '能力提示表按能力分组注册')
+  assert.deepEqual(Object.keys(snapshot).sort(), ['projects', 'remote', 'sketches', 'tasks'], '能力提示表按能力分组注册')
   // client 独有的合成码（host 不产出）：目标目录无法生成补齐计划时由 ViewModel 造。
   const CLIENT_ONLY_PROJECT_CODES = ['PLAN_UNAVAILABLE']
   // host 有状态码、但不需要专门用户提示（走通用兜底）的项目码。
@@ -6730,7 +6731,8 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
   assert.deepEqual(clientProjectCodes, hostProjectCodes, 'projects 的 client 提示码集 == host 状态码集（除白名单）')
   assert.deepEqual(Object.keys(snapshot.tasks).sort(), Object.keys(TASK_ERROR_STATUS).sort(), 'tasks 的 client 提示码集 == host 状态码集')
   assert.deepEqual(Object.keys(snapshot.sketches).sort(), Object.keys(SKETCH_ERROR_STATUS).sort(), 'sketches 的 client 提示码集 == host 状态码集')
-  const capabilityCodes = [...Object.keys(snapshot.projects), ...Object.keys(snapshot.tasks), ...Object.keys(snapshot.sketches)].filter((code) => !CLIENT_ONLY_PROJECT_CODES.includes(code))
+  assert.deepEqual(Object.keys(snapshot.remote).sort(), Object.keys(REMOTE_ERROR_STATUS).sort(), 'remote 的 client 提示码集 == host 状态码集（R-25）')
+  const capabilityCodes = [...Object.keys(snapshot.projects), ...Object.keys(snapshot.tasks), ...Object.keys(snapshot.sketches), ...Object.keys(snapshot.remote)].filter((code) => !CLIENT_ONLY_PROJECT_CODES.includes(code))
   for (const code of capabilityCodes) {
     assert.equal(GENERIC_STATUS_BY_CODE[code], undefined, code + ' 属能力词表，不应留在 kernel 通用表')
   }
@@ -7262,6 +7264,149 @@ console.log('33. 项目卡拖到待办创建任务（R-85 / 提案 0081）')
 
   workbenchFixture = null
   globalThis.fetch = originalFetch
+}
+
+console.log('34. 手机访问弹层（R-25 / 提案 0083）')
+{
+  // 34.0 Model 纯函数：地址 / 倒计时 / 状态归一化。
+  assert.equal(
+    internals.remoteUrlOf({ addresses: [{ address: '192.168.1.23' }], port: 47800, listeningPort: 47800 }),
+    'http://192.168.1.23:47800',
+    '地址取第一条局域网地址 + 真实监听端口',
+  )
+  assert.equal(internals.remoteUrlOf({ addresses: [], port: 47800, listeningPort: 0 }), '', '没有局域网地址时给空串（视图据此显示引导）')
+  const expiresAt = '2026-11-16T22:02:00.000Z'
+  assert.equal(internals.pairingCountdownOf(expiresAt, Date.parse('2026-11-16T22:00:30.000Z')), '1:30')
+  assert.equal(internals.pairingCountdownOf(expiresAt, Date.parse('2026-11-16T22:02:00.000Z')), '', '到点即空（过期不显示负倒计时）')
+  assert.equal(internals.pairingCountdownOf('', Date.now()), '', '没有 expiresAt 给空串')
+  const normalized = internals.normalizeRemoteStatus({
+    enabled: true,
+    port: 47800,
+    listening: true,
+    addresses: [{ address: '192.168.1.23', label: 'en0' }, { address: '  ' }],
+    pairing: { active: true, expiresAt, remainingMs: 90000, attemptsLeft: 5 },
+    devices: [
+      { id: 'dev-aaaaaaaa', name: 'iPhone 15 Pro', platform: 'ios', revoked: false },
+      { name: '没有 id 的设备' },
+    ],
+  })
+  assert.equal(normalized.addresses.length, 1, '坏地址条目跳过')
+  assert.equal(normalized.devices.length, 1, '没有 id 的设备跳过（没法撤销）')
+  assert.equal(normalized.devices[0].name, 'iPhone 15 Pro')
+  assert.equal(normalized.pairing.active, true)
+  assert.equal(normalized.pairing.remainingMs, 90000)
+  assert.equal(internals.normalizeRemoteStatus({ pairing: { active: true } }).pairing.active, false, '没有 expiresAt 视为没有活动码')
+  ok('Model：地址 / 倒计时 / 读面归一（坏条目跳过、缺 expiresAt 不算活动码）')
+
+  assert.equal(internals.REMOTE_STYLES.includes('.vibe-remote-url'), true)
+  assert.equal(internals.REMOTE_STYLES.includes('.vibe-remote-code-value'), true)
+  assert.equal(internals.REMOTE_TEXT.pairingIdle.includes('120 秒'), true, '文案写明有效期（与 host TTL 同口径）')
+  ok('样式块与文案随能力注册（地址 / 配对码 / 设备行都有规则）')
+
+  // 34.1 渲染与交互：主页入口 → 弹层 → 开启 → 生成配对码 → 撤销设备。
+  const REMOTE_URL = '/dsh-vibe-studio/remote'
+  const REMOTE_ENABLE_URL = '/dsh-vibe-studio/remote/operations/enable'
+  const REMOTE_PAIRING_URL = '/dsh-vibe-studio/remote/operations/pairing'
+  const REMOTE_REVOKE_URL = '/dsh-vibe-studio/remote/operations/revoke'
+  const device = {
+    id: 'dev-1234abcd',
+    name: 'iPhone 15 Pro',
+    platform: 'ios',
+    createdAt: '2026-11-16T12:20:00.000Z',
+    lastSeenAt: '',
+    revoked: false,
+    revokedAt: '',
+  }
+  const statusPayload = (patch) => ({
+    protocol: 1,
+    enabled: false,
+    port: 47800,
+    defaultPort: 47800,
+    listening: false,
+    listeningPort: 0,
+    addresses: [{ address: '192.168.1.23', label: 'en0' }],
+    pairing: { active: false, expiresAt: '', remainingMs: 0, attemptsLeft: 5 },
+    devices: [device],
+    error: '',
+    stateError: '',
+    devicesError: '',
+    ...(patch !== null && typeof patch === 'object' ? patch : {}),
+  })
+  const enableBodies = []
+  const revokeBodies = []
+  let pairingCalls = 0
+  fetchStub = async (url, init) => {
+    const method = init === undefined || init === null ? 'GET' : (init.method ?? 'GET')
+    if (url === REMOTE_URL) return responseOf(statusPayload())
+    if (url === REMOTE_ENABLE_URL && method === 'POST') {
+      const body = JSON.parse(init.body)
+      enableBodies.push(body)
+      return responseOf({
+        enabled: body.enabled === true,
+        listening: body.enabled === true,
+        port: 47800,
+        error: '',
+        state: statusPayload({ enabled: body.enabled === true, listening: body.enabled === true, listeningPort: body.enabled === true ? 47800 : 0 }),
+      })
+    }
+    if (url === REMOTE_PAIRING_URL && method === 'POST') {
+      pairingCalls += 1
+      return responseOf({ code: '123456', expiresAt: new Date(Date.now() + 120000).toISOString(), ttlMs: 120000 })
+    }
+    if (url === REMOTE_REVOKE_URL && method === 'POST') {
+      const body = JSON.parse(init.body)
+      revokeBodies.push(body)
+      return responseOf({ revoked: 1, all: false, devices: [{ ...device, revoked: true, revokedAt: new Date().toISOString() }] })
+    }
+    throw new Error('未预期请求：' + method + ' ' + url)
+  }
+  workbenchFixture = () => ({})
+  const { harness, renderFn } = harnessFor()
+  let nodes = flatten(await settle(harness, renderFn))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props !== null && node.props['data-vibe-wb-remote'] !== undefined), '主页页头有「手机访问」入口')
+  buttonByLabel(nodes, '手机访问').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  const overlay = nodesInOverlay(nodes, 'remote')
+  assert.ok(overlay.length > 0, '点入口应打开手机访问弹层')
+  let text = textOf(overlay)
+  assert.ok(text.includes('已关闭'), '默认关闭态可读：' + text)
+  assert.ok(text.includes('http://192.168.1.23:47800'), '弹层显示 App 要填的地址')
+  assert.ok(text.includes('iPhone 15 Pro'), '已配对设备出现在列表')
+  assert.ok(text.includes('只读'), '弹层写明只读边界')
+  const generateButton = buttonByLabel(nodes, '生成配对码')
+  assert.equal(generateButton.props.disabled, true, '网关没开时「生成配对码」禁用')
+  ok('弹层渲染：默认关闭 + 局域网地址 + 设备列表 + 只读说明，未开启时不能生成码')
+
+  // 开启：写请求只发一次，状态换成已开启。
+  buttonByLabel(nodes, '开启').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.deepEqual(enableBodies, [{ enabled: true }], '开启只发 { enabled: true }')
+  text = textOf(nodesInOverlay(nodes, 'remote'))
+  assert.ok(text.includes('已开启'), '开启后状态文案跟着变：' + text)
+  assert.equal(buttonByLabel(nodes, '生成配对码').props.disabled, false, '开启且监听后可以生成配对码')
+  ok('开关：点「开启」只发一次 enable 写请求，状态与按钮跟着变')
+
+  // 生成配对码：显示 6 位码 + 倒计时。
+  buttonByLabel(nodes, '生成配对码').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.equal(pairingCalls, 1)
+  text = textOf(nodesInOverlay(nodes, 'remote'))
+  assert.ok(text.includes('123456'), '弹层显示 6 位配对码：' + text)
+  assert.ok(text.includes('剩余'), '配对码带倒计时')
+  ok('生成配对码：显示 6 位码与倒计时（TTL 由 1s tick 展示）')
+
+  // 撤销设备：写请求带 deviceId，行变已撤销。
+  buttonByLabel(nodes, '撤销').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.deepEqual(revokeBodies, [{ deviceId: 'dev-1234abcd' }], '撤销写请求带 deviceId')
+  text = textOf(nodesInOverlay(nodes, 'remote'))
+  assert.ok(text.includes('已撤销'), '撤销后行上有「已撤销」标记：' + text)
+  assert.equal(buttonByLabel(nodes, '撤销'), undefined, '已撤销的行不再有撤销按钮')
+  ok('撤销设备：只发 { deviceId }，成功后行标「已撤销」且按钮消失')
+
+  harness.unmount()
+  workbenchFixture = null
+  fetchStub = null
 }
 
 console.log('')

@@ -93,6 +93,13 @@ export const SOURCES = [
   'capabilities/tasks/view/task-board-panel.js',
   // R-74（v0.58.0）：主页待办行的单条详情弹层宿主（复用上两个：TaskDetail 展示 + useTasks 写面）
   'capabilities/tasks/view/task-detail-panel.js',
+  // remote 能力（R-25 / 提案 0083）：常量 → Model → ViewModel → 样式块 → 弹层
+  // （不注册页面 / 座位；桌面「手机访问」弹层由组合根分派）
+  'capabilities/remote/constants.js',
+  'capabilities/remote/model/remote-api.js',
+  'capabilities/remote/viewmodel/use-remote.js',
+  'capabilities/remote/view/theme.js',
+  'capabilities/remote/view/remote-panel.js',
   // sketches 能力（R-60 / v0.45.0）：常量 → 规范 / 旁注 / 树 → 行级差异 → HTTP
   // → ViewModel（会话绑定 + 页面会话）→ View（theme 先于组件）→ 右栏座位装配
   'capabilities/sketches/constants.js',

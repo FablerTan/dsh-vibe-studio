@@ -176,6 +176,8 @@ function StudioPanel() {
   const openModules = useCallback(() => setOverlay(PAGE_MODULES), [])
   // v0.55.0（R-71）：任务管理弹层（原五列看板复活；不占左栏座位——D38 功能级工具进所属面板的弹层）。
   const openTasks = useCallback(() => setOverlay(OVERLAY_TASKS), [])
+  // R-25（提案 0083）：手机访问弹层（开关 / 局域网地址 / 配对码 / 设备）。功能级工具进所属面板的弹层（D38）。
+  const openRemote = useCallback(() => setOverlay(OVERLAY_REMOTE), [])
   // v0.58.0（R-74 / 提案 0070）：主页待办行 → 单条详情弹层（复用看板抽屉组件；不占座位、零契约变化）。
   const openTaskDetail = useCallback((todo) => {
     const record = todo !== null && typeof todo === 'object' ? todo : {}
@@ -244,6 +246,7 @@ function StudioPanel() {
     onOpenProject: openProject,
     onOpenSession: openSession,
     onOpenTasks: openTasks,
+    onOpenRemote: openRemote,
     onOpenTaskDetail: openTaskDetail,
     onNewTask: openNewTask,
     onMoveTodo: moveTodo,
@@ -296,6 +299,11 @@ function StudioPanel() {
         onBackWorkspace: backToWorkspace,
         mcp: projectMcp,
       }),
+    )
+  } else if (overlay === OVERLAY_REMOTE) {
+    // R-25：手机访问弹层（窄尺寸，只读网关的桌面入口；契约见 docs/remote-protocol.md）。
+    overlayNode = h(OverlayDialog, { kind: OVERLAY_REMOTE, label: '手机访问', onClose: closeOverlay, size: 'narrow' },
+      h(RemoteOverlay, null),
     )
   } else if (overlay === OVERLAY_TASKS) {
     overlayNode = h(OverlayDialog, { kind: OVERLAY_TASKS, label: '任务管理', onClose: closeOverlay, size: 'board' },
@@ -541,6 +549,7 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
   exportsObject.__internals = probeInternalsOf({
     CapabilityNav,
     OVERLAY_TASKS,
+    OVERLAY_REMOTE,
     OVERLAY_TASK,
     TaskBoardPanel,
     TaskDetail,
@@ -551,6 +560,10 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     TaskComposer,
     useTasks,
     TASKS_STYLES,
+    useRemote,
+    RemotePanel,
+    RemoteOverlay,
+    REMOTE_TEXT,
     PanelShell,
     StudioFrame,
     StudioPanel,
