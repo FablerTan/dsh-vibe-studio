@@ -1,9 +1,10 @@
 # 界面页面（ui-html/v1 + ui-html-annotations/v1）
 
 > 需求：`R-59`（HTML 真源 + 元素树标注）+ `R-60`（搬进右栏 tab，v0.45.0）+ `R-62`（摆放跟随页面比例，v0.47.0）+
-> `R-73`（画布聚焦，v0.57.1）· 提案：[0055](changes/0055-html-ui-canvas.md) /
+> `R-73`（画布聚焦，v0.57.1）+ `R-85`（项目随访会实际工作目录，工作树派单）· 提案：[0055](changes/0055-html-ui-canvas.md) /
 > [0056](changes/0056-rightbar-ui-canvas.md) / [0058](changes/0058-canvas-adaptive-layout.md) /
-> [0069](changes/0069-canvas-focus-mode.md) · 约束：[mainline.md](mainline.md)（INV-5 收窄例外）·
+> [0069](changes/0069-canvas-focus-mode.md) / [0081](changes/0081-ui-canvas-worktree-session.md) ·
+> 约束：[mainline.md](mainline.md)（INV-5 收窄例外）·
 > 决策：[decisions.md](decisions.md) D46（数据形态）/ D47（座位：宿主右栏 tab，不占左栏）
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
 > 技能：`project-ui`（`src/assets/skills/project-ui/`；v0.49.0 起由插件按会话 cwd 直发，不再有本仓副本）
@@ -105,9 +106,16 @@
 - 会话头部动作条的「UI/UX」按钮（一键在当前会话右栏打开）。
 
 **打开即是这个会话所属项目的「项目主页」**（v0.60.0 / R-76 / [提案 0072](changes/0072-ui-ux-project-home.md)）：
-项目**只由当前会话的工作目录（`cwd`）决定**，没有项目下拉、也没有项目清单（`/projects`）依赖——
+项目**只由当前会话的实际工作目录决定**，没有项目下拉、也没有项目清单（`/projects`）依赖——
 换会话就是换项目；会话没有工作目录才给空态。主页列出这个项目的全部前端设计页面，点卡片进页态、页态「← 主页」回来；
 **页面下拉也一并退役**（跨页切换 = 回主页点卡片）。
+
+**「实际工作目录」的口径（v0.74.0 / `R-85` / [提案 0081](changes/0081-ui-canvas-worktree-session.md)）**：
+client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).session.projections.faceOf('workingDirectory')`），
+**不是**会话摘要的 `cwd`——DSH 的会话 header 是不可变的「原始项目目录」，工作树模式派单的会话 header 仍是源检出，
+工作树服务只改运行时目录。所以工作树派单的任务会话里，画布、页面清单、新建页面提示词与「发送给会话」的页面路径
+全部落在**工作树检出**（会话真正在干活的那份），任务提交 / 合并后才回到主线；投影缺失（旧宿主 / 会话未 materialize）
+回退 `cwd`，普通会话行为不变。投影变化时画布自动换项目（不用关开 tab）。
 
 ```
 +----------------------------------------------------------------------+

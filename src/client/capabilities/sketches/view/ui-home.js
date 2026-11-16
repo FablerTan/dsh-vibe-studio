@@ -1,7 +1,7 @@
 /**
  * dsh-vibe-studio — client View：UI/UX **项目主页**（R-76 / 提案 0072）
  *
- * 右栏 tab 打开后的落点：**项目（= 当前会话 cwd）· 全部前端设计页面 · 删除**。
+ * 右栏 tab 打开后的落点：**项目（= 当前会话的实际工作目录）· 全部前端设计页面 · 删除**。
  * v0.60.0 之前这里是「没选页面时的兜底清单」（`UiCanvasList`），页面 / 项目各有一个顶栏下拉；
  * 现在下拉全部退役，主页自己带项目头与动作，点卡片进页态、页态用「← 主页」回来。
  *
@@ -9,7 +9,7 @@
  * 取数、**确认态**（`confirmingId`）、删除协议与清单状态都在 viewmodel/use-ui-panel.js
  * （`askDelete` → `cancelDelete` / `deletePage`，带 `htmlDigest` 乐观并发）；本文件**零 hooks**，
  * 只按 ui 状态出 DOM（视图不认识 HTTP，也不自己攒状态）。
- * 「项目从哪来」在 viewmodel/use-ui-canvas.js（会话 cwd，不再读 `/projects`）。
+ * 「项目从哪来」在 viewmodel/use-ui-canvas.js（会话实际工作目录，不再读 `/projects`）。
  *
  * 删除是**两个动作**：先点卡片右侧「删除」（把它变成就地确认条），再点确认条里的「删除」才发请求——
  * 右栏窄，弹层会遮住「我刚点的是哪张卡」，所以确认就地展开（提案 0072 §5）。
