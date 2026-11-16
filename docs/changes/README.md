@@ -21,7 +21,7 @@
 ## 当前档位
 
 - 当前版本 **v0.77.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`draft`）、[0084](0084-xcode-app-template.md)（`approved`，已实施 v0.76.0）、[0085](0085-xcode-dev-loop-skills.md)（`approved`，已实施 v0.77.0）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`，实施中）、[0084](0084-xcode-app-template.md)（`approved`，已实施 v0.76.0）、[0085](0085-xcode-dev-loop-skills.md)（`approved`，已实施 v0.77.0）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -114,7 +114,7 @@
 | [0080](0080-merge-integrate-commit.md) | 合并 + 集成成功后自动提交集成产物（默认开、插件页可关；连续合并不再被脏工作区挡住，`R-83`） | **done**（v0.71.0） |
 | [0081](0081-ui-canvas-worktree-session.md) | UI/UX 画布的项目改跟会话的**实际工作目录**（workingDirectory 投影），工作树派单会话不再停留在源检出（R-85） | **done** |
 | [0082](0082-project-drag-to-todo.md) | 工作台把项目卡拖到待办区即打开新建任务弹层并自动关联该项目；拖动期间待办区变成居中投放区 | **approved** |
-| [0083](0083-remote-mobile-gateway.md) | 局域网只读远程网关 + 原生 iOS 工作台（配对 / 设备 token / 窄 API，`R-25`） | **draft**（路径 A 已选；待 Apple 技能整理后实施） |
+| [0083](0083-remote-mobile-gateway.md) | 局域网只读远程网关 + 原生 iOS 工作台（配对 / 设备 token / 窄 API，`R-25`） | **approved**（实施中；协议见 [remote-protocol.md](../remote-protocol.md)） |
 | [0084](0084-xcode-app-template.md) | 新增 Xcode App 模板（`xcode-app`）+ `project-status` / `project-modules` / `project-ui` / `hci-design` 映射；Xcode 先建项目，插件「纳管」接入工作流（R-86） | **approved**（v0.76.0） |
 | [0085](0085-xcode-dev-loop-skills.md) | 通用化 `vibe-studio-plan` / `ship` / `docs` 并挂 `xcode-app`；补 `docs/` 骨架；新增 `xcode-dev-loop`（构建 / 测试 / 模拟器 / 截图 / AX 快照）；`modules` 不通用化（R-87） | **approved**（v0.77.0） |
 | [0086](0086-agent-todo-tools.md) | AI 发布待办：`vibe-studio.json` 的 `related` 关联声明 + `vibe_todo_publish` / `vibe_todo_list`；只写任务库、默认进就绪队列复用自动派单（`R-88`） | **done**（v0.78.0） |

@@ -65,7 +65,7 @@
 | R-14 | locale 双语 + 错误分级 | 未立项（后置） | R-9 | 切语言即时刷新；字段级 / 任务级 / 系统性三级错误 |
 | R-23 | 外部监测 → 提案 | 待提案 | R-22 | GitHub issues / PR 先行；连接器 / 去重 / 重试 / 投递审计 |
 | R-24 | 素材库与图片加工 | 待提案 | R-21 | 内容寻址账本 / recipe 缓存 / 加工 seam / 安全限制 |
-| R-25 | 局域网 / 手机网关 | 提案 [0083](changes/0083-remote-mobile-gateway.md) `draft`（路径 A 已选；待实施） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI |
+| R-25 | 局域网 / 手机网关 | **实施中** · [0083](changes/0083-remote-mobile-gateway.md) `approved`（M1 协议 → M2 网关 → M3 桌面弹层 → M4 iOS） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI；协议见 [remote-protocol.md](remote-protocol.md) |
 | R-32 | forge 套装接入（B 段：worktree 派单 + 手动合并） | **已交付 v0.63.0** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `approved`：同项目 3 / 全局 8、任务会话提交、冲突停待复核、人工开复核会话、合并到源检出当前分支、手动回收 |
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
 

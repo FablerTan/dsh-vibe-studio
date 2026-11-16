@@ -1,8 +1,8 @@
 ---
-status: draft            # draft | approved | done | rejected
+status: approved         # draft | approved | done | rejected
 created: 2026-11-16
-approved:                # 用户 2026-11-16 已选路径 A；实施暂缓，等 Apple 开发技能整理后再批准执行
-scope: src/host/capabilities/remote, src/client/capabilities/remote, src/index.js, src/host/kernel/config.js, scripts, docs
+approved: 2026-11-16      # 用户选路径 A；Apple 技能整理完成后（v0.77.0）批准进入实施
+scope: src/host/capabilities/remote, src/client/capabilities/remote, src/index.js, scripts, docs
 requires: R-25
 summary: 局域网只读远程网关（配对 + 设备 token + 白名单代理）+ 原生 iOS 工作台（SwiftUI，iPhone / iPad）
 issue: 手机与 iPad 无法在局域网查看工作台；DSH 只监听回环且插件路由没有鉴权，直接改绑定会把写路由暴露出去
@@ -13,9 +13,10 @@ issue: 手机与 iPad 无法在局域网查看工作台；DSH 只监听回环且
 > 关联需求：[R-25](../roadmap.md) · 约束基线：[mainline.md](../mainline.md) · 结构基线：[structure.md](../structure.md)
 > 能力边界：[capability-architecture.md §5.5](../capability-architecture.md) · 前端基线：[sketches.md](../sketches.md)（本轮不画 UI）
 
-> 本提案是**计划模式的产物**：只落文档，不写实现、不画界面。用户 2026-11-16 已选路径 A，
-> 但要求先整理 Apple 开发技能（SwiftUI / Xcode / 签名 / ATS / Bonjour）后再实施；UI 稿同样后置。
-> Apple 开发循环与 SwiftUI 快照调研见 [xcode-dev-loop.md](../xcode-dev-loop.md)（2026-11-16，调研稿）。
+> 本提案是**计划模式的产物**：最初只落文档、不写实现、不画界面。用户 2026-11-16 先选路径 A，
+> 要求等 Apple 开发技能整理后再实施；该前提已在 v0.77.0（[0085](0085-xcode-dev-loop-skills.md)）满足，
+> 同日批准进入实施。协议契约见 [remote-protocol.md](../remote-protocol.md)（实施时以它为准）。
+> Apple 开发循环与 SwiftUI 快照调研见 [xcode-dev-loop.md](../xcode-dev-loop.md)。
 
 ## 1. 背景与问题
 
@@ -106,8 +107,8 @@ issue: 手机与 iPad 无法在局域网查看工作台；DSH 只监听回环且
 | host admin | `src/host/capabilities/remote/controller/admin.js` | 回环-only 路由：状态 / 生成配对码 / 设备列表 / 撤销 |
 | host model | `src/host/capabilities/remote/model/devices-store.js` | `remote/devices.v1.json`（schema 1，原子写，坏文件降级；按 tasks 的写入口径，不 import tasks） |
 | host model | `src/host/capabilities/remote/model/protocol.js` | `/remote/v1` 协议版本、错误码、信封；白名单路径表 |
-| host 配置 | `src/host/kernel/config.js` | 根 Config 增加扁平字段 `remoteEnabled`（默认 false）/ `remotePort`（默认 47800）/ `remoteBindHost`（默认 `0.0.0.0`），沿用 D21 的 volatile 口径 |
-| host 装配 | `src/index.js` | 创建 `remote` 能力；注入 `webServer.port` / `storage` / `config`；teardown 调 `dispose()`；单能力失败只 `warn` |
+| host 状态 | `src/host/capabilities/remote/model/state-store.js` | `remote/state.v1.json`（`schema 1`：`enabled` / `port`，原子写，坏文件降级为默认关）；**不新增 Config 字段**（D76） |
+| host 装配 | `src/index.js` | 创建 `remote` 能力；注入 `webServer`（懒取 origin）/ `storage`；teardown 调 `dispose()` 关 listener；单能力失败只 `warn` |
 | client 能力 | `src/client/capabilities/remote/**` | `constants` / `model`（admin 路由调用）/ `viewmodel` / `view`（配对弹层：开关 / 地址 / 配对码 / 设备列表 / 撤销） |
 | client 装配 | `src/client/app.js` | 工作台页头注入「手机访问」按钮；`OverlayDialog` 增加 remote 分派；能力之间零 import |
 | client 样式 | `src/client/kernel/theme.js` 或能力自带 `registerStyleBlock` | 新弹层样式块，类名 `vibe-*`，消费 DSH 设计令牌（INV-4 / D10） |
@@ -179,17 +180,22 @@ issue: 手机与 iPad 无法在局域网查看工作台；DSH 只监听回环且
 ## 9. 需要你拍板
 
 - [x] 选哪条实现路径：**A**（用户 2026-11-16 已选；B 作为后续抽包目标，C 只用于验证）
-- [ ] 能力 id：`remote`（推荐）/ `mobile`（架构文档里的旧名）
-- [ ] 默认端口：`47800`（推荐）/ 其他
-- [ ] 配对码参数：6 位 / 120 秒 / 5 次（推荐）
-- [ ] token 有效期：长期 + 撤销（推荐 v1）/ 90 天轮换
-- [ ] Bonjour：v2（推荐）/ v1 就做
-- [ ] 实施顺序：先网关、iOS 后置（推荐；等 Apple 开发技能整理）
-- [ ] iOS：最低 17 / Xcode 直装 / bundle id（推荐）
-- [ ] 远程写操作：明确 v2 另开提案（推荐）
-- [ ] UI 稿：本轮不画（用户 2026-11-16 要求）；桌面弹层与 iOS 界面后置
+- [x] 能力 id：`remote`（推荐）
+- [x] 默认端口：`47800`
+- [x] 配对码参数：6 位 / 120 秒 / 5 次
+- [x] token 有效期：长期 + 撤销（v1）
+- [x] Bonjour：v2
+- [x] 实施顺序：先网关（M1 协议 → M2 网关 → M3 桌面弹层），iOS 后置（M4）
+- [x] iOS：Xcode 直装；部署目标 v0 保持工程现值 26.5（0083 的 iOS 17+ 作分发目标，降版本再改）
+- [x] 远程写操作：v2 另开提案
+- [x] UI 稿：桌面弹层按 `project-ui` 画布后置，iOS 用本文 ASCII 线框；本轮不阻塞 M1 / M2
+- [x] 开关落点：`remote/state.v1.json`（D76），不加 Config 字段
 
 ## 10. 实施记录
 
 - **2026-11-16**：计划模式讨论；用户选路径 A（插件内 `remote` 能力 + 配对 token + 局域网只读 + SwiftUI）。
   用户要求：**写完提案先不画 UI**，待整理 Apple 开发技能后再实施。提案保持 `draft`，未写任何实现代码。
+- **2026-11-16（实施批准）**：Apple 技能已就绪（v0.76.0 模板 / v0.77.0 `xcode-dev-loop`）。用户批准实施并选
+  「先插件网关、再 iOS」「iOS 走工作台派单到 `Xcode-Vibe-Studio`」「部署目标保持 26.5」。
+  登记 D76：开关与端口只存 `remote/state.v1.json`，不加 Config 字段（避免出现第二个开关事实源）。
+  协议契约先落 [remote-protocol.md](../remote-protocol.md)，M2 / M3 / M4 按它实现。
