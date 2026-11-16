@@ -6,8 +6,8 @@
  * 本文件不承载任何业务规则（structure.md §3 组合根一行）。
  *
  * 一个子 fiber，按服务门控：
- *  - ctx.inject(['webServer']) → 注册能力路由：projects canonical 7 条 + 旧插件级 alias 4 条，
- *    tasks canonical 9 条（无 alias），sketches canonical 3 条（无 alias）；缺 webServer 时不注册，
+ *  - ctx.inject(['webServer']) → 注册能力路由：projects canonical 8 条 + 旧插件级 alias 4 条，
+ *    tasks canonical 15 条、sketches 4 条、remote 5 条（后三者无 alias）；缺 webServer 时不注册，
  *    插件照常加载。
  *  - subprocess 是**可选**服务（只有 git 步骤需要）：拿不到就降级（任务标 degraded），
  *    不因此不注册路由，也不等待一个可能永远不出现的服务。
@@ -15,6 +15,7 @@
  * 永不 crash boot（INV-3）：取不到服务就静默返回；注册失败只记 warn；dispose 幂等。
  */
 import { createProjectsCapability } from './host/capabilities/projects/index.js'
+import { createRemoteCapability } from './host/capabilities/remote/index.js'
 import { installAgentMcp } from './host/capabilities/projects/controller/agent-mcp.js'
 import { createSketchesCapability } from './host/capabilities/sketches/index.js'
 import { createTasksCapability } from './host/capabilities/tasks/index.js'
@@ -207,6 +208,20 @@ export function apply(ctx, config) {
       }))
     } catch (error) {
       warn('create sketches capability failed', error)
+    }
+    // R-25（提案 0083）：局域网只读网关 + 桌面配对 admin。默认关闭（状态文件缺省 false），
+    // 端口占用 / 绑定失败只 warn；listener 由能力的 dispose 关掉（INV-3）。
+    let remoteCapability = null
+    try {
+      remoteCapability = createRemoteCapability({
+        storage,
+        webServerOf: () => optionalService(ctx, 'webServer'),
+        warn,
+      })
+      capabilities.push(remoteCapability)
+    } catch (error) {
+      remoteCapability = null
+      warn('create remote capability failed', error)
     }
     // R-88（提案 0086）：AI 发布待办工具。只在 tools 服务存在时注册；缺服务 / 重名只 warn（INV-3）。
     if (tasksCapability !== null && typeof ctx.inject === 'function') {

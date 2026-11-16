@@ -44,6 +44,8 @@ import { createJobRunner } from '../src/host/kernel/jobs.js'
 import { TASK_ERROR_STATUS, createTasksCapability } from '../src/host/capabilities/tasks/index.js'
 import { taskBriefTextOf } from '../src/host/capabilities/tasks/model/task-brief.js'
 import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
+import { createGateway } from '../src/host/capabilities/remote/controller/gateway.js'
+import { createRemoteCapability } from '../src/host/capabilities/remote/index.js'
 import { GENERIC_STATUS_BY_CODE, statusOfCode } from '../src/host/kernel/http.js'
 import { createStoragePaths } from '../src/host/kernel/store.js'
 
@@ -201,12 +203,14 @@ function sleep(ms) {
 }
 
 /** 调一条路由：假 req / 假 res，返回状态码与解析后的信封。 */
-function call(route, { method = 'GET', url, body } = {}) {
+function call(route, { method = 'GET', url, body, socketAddress = '127.0.0.1' } = {}) {
   const chunks = body === undefined ? [] : [Buffer.from(JSON.stringify(body))]
   const req = Readable.from(chunks)
   req.method = method
   req.url = url ?? route.path
   req.headers = {}
+  // R-25：remote 的 admin 路由只认回环来源，假请求带一个本机 socket。
+  req.socket = { remoteAddress: socketAddress }
   let status = 0
   let text = ''
   const res = {
@@ -274,8 +278,9 @@ console.log('1. 路由注册与降级')
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
   // projects canonical 8 条（能力命名空间；R-34 的 /operations/mcp 是写路由，R-70 的 /workbench 是读路由）
-  // + 旧插件级 alias 4 条 + tasks canonical 15 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条、R-79 加技能读面）+ sketches canonical 4 条 = 31 条。
-  assert.equal(routes.length, 31)
+  // + 旧插件级 alias 4 条 + tasks canonical 15 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条、R-79 加技能读面）
+  // + sketches canonical 4 条 + remote canonical 5 条（R-25 手机访问）= 36 条。
+  assert.equal(routes.length, 36)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -289,6 +294,11 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/projects/operations/mcp',
       '/dsh-vibe-studio/projects/operations/plan',
       '/dsh-vibe-studio/projects/workbench',
+      '/dsh-vibe-studio/remote',
+      '/dsh-vibe-studio/remote/operations/enable',
+      '/dsh-vibe-studio/remote/operations/pairing',
+      '/dsh-vibe-studio/remote/operations/pairing/cancel',
+      '/dsh-vibe-studio/remote/operations/revoke',
       '/dsh-vibe-studio/run',
       '/dsh-vibe-studio/sketches',
       '/dsh-vibe-studio/sketches/item',
@@ -312,10 +322,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 31)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 36)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 8 + alias 4 + tasks 15 + sketches 4 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 8 + alias 4 + tasks 15 + sketches 4 + remote 5 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -346,7 +356,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 31)
+  assert.equal(strictRoutes.length, 36)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -376,7 +386,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 31)
+  assert.equal(proxyRoutes.length, 36)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -2244,14 +2254,14 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 16)
+  assert.equal(guardedRoutes.length, 21)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
   assert.equal(guardedList.status, 200)
   const bareTasks = fakeCtx({})
   apply(bareTasks, {})
-  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 4 条路由与读面照常')
+  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 4 条 + remote 5 条路由与读面照常')
 }
 
 console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
@@ -4423,6 +4433,316 @@ console.log('21. AI 发布待办：related + vibe_todo_publish / vibe_todo_list�
   assert.equal(typeof publishTool.definition.output.render, 'function')
   assert.equal(typeof listTool.definition.output.render, 'function')
   ok('工具定义：parameters 必填项 / output.render 齐备')
+}
+
+console.log('22. 局域网只读网关（R-25 / 提案 0083）')
+{
+  // 独立 DSH_HOME：远程状态 / 设备库与前面用例隔离。
+  const remoteHome = join(root, 'remote-home')
+  await mkdir(remoteHome, { recursive: true })
+  process.env.DSH_HOME = remoteHome
+  const remoteDir = join(remoteHome, 'storages', 'dsh-vibe-studio', 'remote')
+
+  /** 假 http 监听：listen / close 立即回调；error 可手工触发（模拟端口占用）。 */
+  function fakeRemoteServer(handler) {
+    const listeners = new Map()
+    const server = {
+      handler,
+      port: 0,
+      listening: false,
+      listen(port, host, callback) {
+        server.port = port
+        server.host = host
+        server.listening = true
+        if (typeof callback === 'function') callback()
+      },
+      close(callback) {
+        server.listening = false
+        if (typeof callback === 'function') callback()
+      },
+      on(event, fn) {
+        listeners.set(event, fn)
+      },
+      emit(event, payload) {
+        const fn = listeners.get(event)
+        if (fn !== undefined) fn(payload)
+      },
+      address() {
+        return { port: server.port }
+      },
+    }
+    return server
+  }
+
+  let clock = Date.parse('2026-11-16T22:00:00.000Z')
+  const upstreamCalls = []
+  const upstream = { mode: 'ok' }
+  let currentServer = null
+
+  const capability = createRemoteCapability({
+    storage: createStoragePaths({ pluginName: 'dsh-vibe-studio' }),
+    webServerOf: () => ({ origin: 'http://127.0.0.1:51999' }),
+    warn: () => {},
+    now: () => clock,
+    createServer: (handler) => {
+      currentServer = fakeRemoteServer(handler)
+      return currentServer
+    },
+    upstreamRequest: async ({ url }) => {
+      upstreamCalls.push(url)
+      if (upstream.mode === 'timeout') return { error: 'timeout' }
+      if (upstream.mode === 'down') return { error: 'unavailable' }
+      if (upstream.mode === 'garbage') return { status: 200, body: 'not-json' }
+      return { status: 200, body: JSON.stringify({ ok: true, value: { url, marker: 'upstream' } }) }
+    },
+    lanAddressesOf: () => [{ address: '192.168.1.23', label: 'en0' }],
+  })
+
+  /** 调一次远端端点：假 req / 假 res，可选 token / 来源地址 / JSON 体。 */
+  function remoteCall({ gateway = capability.gateway, method = 'GET', path, token, body, address = '192.168.1.50' } = {}) {
+    const chunks = body === undefined ? [] : [Buffer.from(JSON.stringify(body))]
+    const req = Readable.from(chunks)
+    req.method = method
+    req.url = path
+    req.headers = token === undefined ? {} : { authorization: 'Bearer ' + token }
+    req.socket = { remoteAddress: address }
+    let status = 0
+    let text = ''
+    const res = {
+      writeHead(code) {
+        status = code
+      },
+      end(chunk) {
+        if (chunk !== undefined && chunk !== null) text += Buffer.from(chunk).toString('utf8')
+      },
+    }
+    return Promise.resolve(gateway.handle(req, res)).then(() => ({
+      status,
+      body: text === '' ? null : JSON.parse(text),
+    }))
+  }
+
+  // 1) 默认关闭：不监听、不落盘、不产生新网络面。
+  const initial = await capability.operations.status()
+  assert.equal(initial.enabled, false)
+  assert.equal(initial.listening, false)
+  assert.equal(initial.protocol, 1)
+  assert.equal(currentServer, null)
+  assert.equal(existsSync(remoteDir), false)
+  ok('默认关闭：状态缺省 false、boot 不监听、不创建远端数据目录')
+
+  // 2) 打开开关：状态落盘 + 起监听 + 读面带局域网地址。
+  const enabled = await capability.operations.enable({ enabled: true })
+  assert.equal(enabled.listening, true)
+  assert.equal(currentServer.port, 47800)
+  assert.equal(currentServer.host, '0.0.0.0')
+  const stateText = await readFile(join(remoteDir, 'state.v1.json'), 'utf8')
+  assert.equal(JSON.parse(stateText).enabled, true)
+  assert.equal(JSON.parse(stateText).schema, 1)
+  assert.equal(enabled.state.addresses[0].address, '192.168.1.23')
+  assert.equal(enabled.state.pairing.active, false)
+  ok('打开开关：状态落盘、监听 0.0.0.0:47800、读面带局域网地址')
+
+  // 3) health 不需要 token，也不泄露数据。
+  const health = await remoteCall({ path: '/remote/v1/health' })
+  assert.equal(health.status, 200)
+  assert.equal(health.body.value.protocol, 1)
+  assert.equal(Object.hasOwn(health.body.value, 'projects'), false)
+  ok('health 免鉴权：只回协议版本 / 插件版本 / 时间')
+
+  // 4) 来源校验：公网地址一律 403。
+  const publicSource = await remoteCall({ path: '/remote/v1/health', address: '8.8.8.8' })
+  assert.equal(publicSource.status, 403)
+  assert.equal(publicSource.body.error.code, 'REMOTE_FORBIDDEN')
+  ok('来源校验：公网来源 403 REMOTE_FORBIDDEN')
+
+  // 5) 读面需要 token。
+  const noToken = await remoteCall({ path: '/remote/v1/overview' })
+  assert.equal(noToken.status, 401)
+  assert.equal(noToken.body.error.code, 'REMOTE_UNAUTHORIZED')
+  ok('没有 token 访问读面 → 401 REMOTE_UNAUTHORIZED')
+
+  // 6) 配对：错码 401，正确码换 43 字符 token，设备名归一。
+  const pairStart = await capability.operations.startPairing()
+  assert.match(pairStart.code, /^\d{6}$/)
+  assert.equal((await capability.operations.status()).pairing.active, true)
+  const badCode = pairStart.code === '000000' ? '000001' : '000000'
+  const wrongPair = await remoteCall({ method: 'POST', path: '/remote/v1/pair', body: { code: badCode, deviceName: 'x' } })
+  assert.equal(wrongPair.status, 401)
+  assert.equal(wrongPair.body.error.code, 'REMOTE_PAIR_INVALID')
+  const paired = await remoteCall({
+    method: 'POST',
+    path: '/remote/v1/pair',
+    body: { code: pairStart.code, deviceName: '  iPhone   15 Pro ', platform: 'ios' },
+  })
+  assert.equal(paired.status, 200)
+  const token = paired.body.value.token
+  assert.equal(token.length, 43)
+  assert.equal(paired.body.value.device.name, 'iPhone 15 Pro')
+  assert.equal(paired.body.value.device.platform, 'ios')
+  assert.equal((await capability.operations.status()).pairing.active, false)
+  ok('配对：错码 401、正确码换 43 字符 token、设备名归一、码一次性作废')
+
+  // 7) 设备库只存摘要（文件里出现明文 token 就是泄漏）。
+  const devicesText = await readFile(join(remoteDir, 'devices.v1.json'), 'utf8')
+  assert.equal(devicesText.includes(token), false)
+  const storedDevices = JSON.parse(devicesText)
+  assert.equal(storedDevices.devices.length, 1)
+  assert.match(storedDevices.devices[0].digest, /^[a-f0-9]{64}$/)
+  const adminStatus = await call({ path: '/dsh-vibe-studio/remote', handler: capability.handlers.status })
+  assert.equal(adminStatus.status, 200)
+  assert.equal(JSON.stringify(adminStatus.body).includes(token), false)
+  assert.equal(adminStatus.body.value.devices[0].revoked, false)
+  ok('设备库只存 sha256 摘要：文件与 admin 读面都不含明文 token')
+
+  // 8) 白名单透传：路径映射、查询串保留、上游信封原样。
+  const overview = await remoteCall({ path: '/remote/v1/overview?x=1', token })
+  assert.equal(overview.status, 200)
+  assert.equal(overview.body.value.marker, 'upstream')
+  assert.equal(upstreamCalls.at(-1), 'http://127.0.0.1:51999/dsh-vibe-studio/projects/workbench?x=1')
+  ok('白名单透传：overview → /projects/workbench，查询串保留、信封原样')
+
+  // 9) 白名单之外（未知路径 / 写方法）一律 403。
+  const unknownPath = await remoteCall({ path: '/remote/v1/run', token })
+  assert.equal(unknownPath.status, 403)
+  assert.equal(unknownPath.body.error.code, 'REMOTE_PATH_NOT_ALLOWED')
+  const wrongMethod = await remoteCall({ method: 'POST', path: '/remote/v1/overview', token })
+  assert.equal(wrongMethod.status, 403)
+  ok('白名单之外（未知路径 / 写方法）一律 403 REMOTE_PATH_NOT_ALLOWED')
+
+  // 10) 上游异常：超时 504、不可用 502、非 JSON 502。
+  upstream.mode = 'timeout'
+  assert.equal((await remoteCall({ path: '/remote/v1/tasks', token })).status, 504)
+  upstream.mode = 'down'
+  assert.equal((await remoteCall({ path: '/remote/v1/tasks', token })).status, 502)
+  upstream.mode = 'garbage'
+  assert.equal((await remoteCall({ path: '/remote/v1/tasks', token })).status, 502)
+  upstream.mode = 'ok'
+  ok('上游异常：超时 504 / 不可用 502 / 非 JSON 502')
+
+  // 11) admin 只认回环：局域网来源 403，本机 200。
+  const statusRoute = { path: '/dsh-vibe-studio/remote', handler: capability.handlers.status }
+  const lanAdmin = await call(statusRoute, { socketAddress: '192.168.1.50' })
+  assert.equal(lanAdmin.status, 403)
+  assert.equal(lanAdmin.body.error.code, 'REMOTE_FORBIDDEN')
+  assert.equal((await call(statusRoute)).status, 200)
+  const remoteEnable = await call(
+    { path: '/dsh-vibe-studio/remote/operations/enable', handler: capability.handlers.enable },
+    { method: 'POST', body: { enabled: true }, socketAddress: '10.1.2.3' },
+  )
+  assert.equal(remoteEnable.status, 403)
+  ok('admin 路由只认回环：局域网来源 403，本机可读写')
+
+  // 12) 撤销：命中后原 token 立刻 401；未知设备给稳定错误码。
+  const deviceId = paired.body.value.device.id
+  const revoked = await call(
+    { path: '/dsh-vibe-studio/remote/operations/revoke', handler: capability.handlers.revoke },
+    { method: 'POST', body: { deviceId } },
+  )
+  assert.equal(revoked.status, 200)
+  assert.equal(revoked.body.value.revoked, 1)
+  assert.equal((await remoteCall({ path: '/remote/v1/overview', token })).status, 401)
+  const unknownDevice = await call(
+    { path: '/dsh-vibe-studio/remote/operations/revoke', handler: capability.handlers.revoke },
+    { method: 'POST', body: { deviceId: 'dev-00000000' } },
+  )
+  assert.equal(unknownDevice.status, 404)
+  assert.equal(unknownDevice.body.error.code, 'REMOTE_DEVICE_UNKNOWN')
+  ok('撤销设备：原 token 立刻 401；未知设备 404 REMOTE_DEVICE_UNKNOWN')
+
+  // 13) 配对码尝试上限：5 次后锁死，必须回桌面重新生成。
+  const pairSecond = await capability.operations.startPairing()
+  const wrongCode = pairSecond.code === '000000' ? '000001' : '000000'
+  let lastAttempt = null
+  for (let index = 0; index < 5; index += 1) {
+    lastAttempt = await remoteCall({
+      method: 'POST',
+      path: '/remote/v1/pair',
+      body: { code: wrongCode, deviceName: 'x' },
+      address: '192.168.1.51',
+    })
+  }
+  assert.equal(lastAttempt.status, 429)
+  assert.equal(lastAttempt.body.error.code, 'REMOTE_PAIR_ATTEMPTS')
+  assert.equal((await capability.operations.status()).pairing.active, false)
+  ok('配对码尝试用尽：5 次后 429 REMOTE_PAIR_ATTEMPTS 并锁死')
+
+  // 14) 配对码过期：TTL 120 秒。
+  const pairThird = await capability.operations.startPairing()
+  clock += 121_000
+  const expired = await remoteCall({
+    method: 'POST',
+    path: '/remote/v1/pair',
+    body: { code: pairThird.code, deviceName: 'x' },
+    address: '192.168.1.52',
+  })
+  assert.equal(expired.status, 410)
+  assert.equal(expired.body.error.code, 'REMOTE_PAIR_EXPIRED')
+  ok('配对码过期：TTL 120 秒后 410 REMOTE_PAIR_EXPIRED')
+
+  // 15) 限流：同一来源 30 次/分钟（未鉴权档）。
+  for (let index = 0; index < 30; index += 1) {
+    await remoteCall({ path: '/remote/v1/health', address: '192.168.1.60' })
+  }
+  const limited = await remoteCall({ path: '/remote/v1/health', address: '192.168.1.60' })
+  assert.equal(limited.status, 429)
+  assert.equal(limited.body.error.code, 'REMOTE_RATE_LIMITED')
+  assert.equal((await remoteCall({ path: '/remote/v1/health', address: '192.168.1.61' })).status, 200)
+  ok('限流：单来源 30 次/分钟后 429，换来源不受影响')
+
+  // 16) 端口占用：只记原因、保持关闭，不抛到调用方。
+  const busyGateway = createGateway({
+    stateOf: async () => ({ enabled: true, port: 47801 }),
+    devices: capability.devices,
+    pairing: capability.pairing,
+    upstreamOriginOf: () => 'http://127.0.0.1:51999',
+    warn: () => {},
+    createServer: (handler) => {
+      const server = fakeRemoteServer(handler)
+      server.listen = () => {
+        server.emit('error', Object.assign(new Error('listen EADDRINUSE'), { code: 'EADDRINUSE' }))
+      }
+      return server
+    },
+  })
+  const busyApplied = await busyGateway.apply()
+  assert.equal(busyApplied.listening, false)
+  assert.match(busyApplied.error, /47801/)
+  await busyGateway.dispose()
+  ok('端口占用：listening=false + 可读原因（含端口号），不抛错')
+
+  // 17) 上游未就绪：origin 取不到时给 502（鉴权通过之后才探测上游）。
+  const pairFourth = await capability.operations.startPairing()
+  const pairedAgain = await remoteCall({
+    method: 'POST',
+    path: '/remote/v1/pair',
+    body: { code: pairFourth.code, deviceName: 'iPad', platform: 'ipados' },
+    address: '192.168.1.80',
+  })
+  assert.equal(pairedAgain.status, 200)
+  const token2 = pairedAgain.body.value.token
+  const noOriginGateway = createGateway({
+    stateOf: async () => ({ enabled: true, port: 47802 }),
+    devices: capability.devices,
+    pairing: capability.pairing,
+    upstreamOriginOf: () => undefined,
+    warn: () => {},
+    createServer: (handler) => fakeRemoteServer(handler),
+  })
+  await noOriginGateway.apply()
+  const noOrigin = await remoteCall({ gateway: noOriginGateway, path: '/remote/v1/tasks', token: token2, address: '192.168.1.80' })
+  assert.equal(noOrigin.status, 502)
+  assert.equal(noOrigin.body.error.code, 'REMOTE_UPSTREAM_UNAVAILABLE')
+  const noOriginNoToken = await remoteCall({ gateway: noOriginGateway, path: '/remote/v1/tasks', address: '192.168.1.80' })
+  assert.equal(noOriginNoToken.status, 401)
+  await noOriginGateway.dispose()
+  ok('上游未就绪：鉴权通过后 502 UPSTREAM_UNAVAILABLE；无 token 仍先 401')
+
+  // 18) dispose：关 listener，且状态仍为开启（重启后可恢复）。
+  await capability.dispose()
+  assert.equal(capability.gateway.isListening(), false)
+  assert.equal((await capability.stateStore.read()).enabled, true)
+  ok('dispose 关闭 listener 并作废配对码；开关状态保留（重启后恢复）')
 }
 
 console.log('')

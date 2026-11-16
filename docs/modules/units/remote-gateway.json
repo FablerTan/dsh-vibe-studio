@@ -1,0 +1,45 @@
+{
+  "id": "remote-gateway",
+  "side": "host",
+  "capability": "remote",
+  "kind": "controller",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要让 iPhone / iPad 在局域网只读看工作台，或要加 / 改远程端点、配对、设备撤销、开关与端口时",
+  "entry": "src/host/capabilities/remote/index.js",
+  "owns": [
+    "src/host/capabilities/remote/**"
+  ],
+  "dependsOn": [
+    "kernel-contract"
+  ],
+  "guard": "只读白名单透传宿主读面，不新增聚合口径；默认关闭；只接受私有网段 + Bearer token；admin 路由只认回环；开关与端口只写 remote/state.v1.json（D76）",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "INV-5",
+    "D76"
+  ],
+  "keywords": [
+    "手机访问",
+    "局域网",
+    "远程",
+    "配对",
+    "token",
+    "网关",
+    "只读"
+  ],
+  "updatedIn": "0.79.0",
+  "exports": [
+    "createRemoteCapability",
+    "createGateway",
+    "createPairing",
+    "createStateStore",
+    "createDevicesStore",
+    "REMOTE_ROUTES",
+    "REMOTE_ERROR_STATUS",
+    "isPrivateAddress",
+    "digestOf"
+  ],
+  "order": 63
+}
