@@ -4,8 +4,10 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.79.0**（手机访问：局域网只读网关 `/remote/v1` + 桌面配对弹层；宿主默认关闭、只放行白名单读面）
+> **当前版本 v0.79.1**（手机访问：局域网只读网关 `/remote/v1` + 桌面配对弹层，宿主默认关闭、只放行白名单读面；v0.79.1 修上游取址，改用宿主 `ctx.webServer.getOrigin()`）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
+> v0.79.1 修复手机访问在真机上的 502：网关上游取址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），
+> 配对 / 鉴权 / 设备库不变。**需要重启该 profile 的 GUI**（host 装配面变了）。
 > v0.78.0 新增两个 agent 工具：在本项目会话里把子任务发布到**已声明的关联项目**，任务进目标项目「就绪」后由现有自动派单开跑；
 > `related` 写在 `vibe-studio.json`，目标必须已被插件管理；工具只写本机任务库、不写项目目录。**需要重启该 profile 的 GUI**（host 装配面变了）。
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
@@ -24,7 +26,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > v0.71.0 再补一步：集成通过闸门后**自动提交**这条集成提交（插件页「变更请求与工作树」有开关），源检出保持干净、能连着合并下一个任务。
 > v0.72.0 任务详情的「合并」改成两段式：第一次点只合并，成功后同一位置的按钮变**「跳转会话」**，第二次点才打开这条任务的会话（合并那一下不再自动跳走）。
 > v0.73.0 项目详情弹层去掉待办栏（用户「暂时不需要」），状态块单列占满；宿主读面仍返回 `todos`。
-> **v0.67.0 / v0.71.0 / v0.72.0 / v0.78.0 改了 host 或 client，需要重启该 profile 的 GUI**；**v0.68.0 只动仓库工具链与文档，不需要重启**。
+> **v0.71.0 / v0.72.0 / v0.78.0 / v0.79.0 / v0.79.1 改了 host 或 client，需要重启该 profile 的 GUI**；**v0.68.0 只动仓库工具链与文档，不需要重启**。
 
 ## 这个插件要做什么（规划）
 
@@ -181,7 +183,8 @@ agent 工具（v0.78.0 / `R-88`，host 侧 `ctx.tools.register`，按会话 cwd 
 可开关一个**只读**局域网网关（默认端口 `47800`，不改 DSH 自己的 `127.0.0.1` 绑定）、看 App 里要填的地址
 （`http://<局域网IP>:47800`）、生成 6 位一次性配对码（120 秒 / 最多 5 次）、查看并撤销已配对设备。
 默认关闭；打开后局域网上的 `/remote/v1/*` 需要 Bearer 设备令牌（服务端只存 `sha256`），
-只放行工作台 / 项目 / 任务 / 页面这几条读路由，写路由一律 404/403。协议契约见
+只放行工作台 / 项目 / 任务 / 页面这几条读路由，写路由一律 404/403。网关从宿主
+`ctx.webServer.getOrigin()` 取回环上游地址（v0.79.1 修：此前读不存在的 `.origin`，真机上读接口恒 502）。协议契约见
 [`docs/remote-protocol.md`](docs/remote-protocol.md)；iOS 客户端在独立仓 `Xcode-Vibe-Studio`（走同一份协议）。
 
 **「设置」入口在项目详情动作区**（v0.59.0 / `R-75` / [提案 0071](docs/changes/0071-settings-entry-into-project-detail.md)）：
@@ -460,6 +463,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.79.1**（2026-11-16）：修复手机访问真机 502：`remote` 网关取上游地址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），配对 / 鉴权 / 设备库不变（R-25）
 - **v0.79.0**（2026-11-16）：手机访问：host 新增 `remote` 能力（局域网只读网关 `/remote/v1` + 配对码 + 设备令牌 + 白名单透传），工作台页头新增「手机访问」弹层（开关 / 地址 / 配对码 / 撤销设备）；默认关闭，写路由一律拒绝（R-25 / 提案 0083 / D76）
 - **v0.78.0**（2026-11-16）：AI 发布待办：`vibe-studio.json` 的 `related` 关联声明 + `vibe_todo_publish` / `vibe_todo_list`；只写任务库、默认进就绪队列复用自动派单（R-88 / 提案 0086）
 - **v0.77.0**（2026-11-16）：Xcode 开发循环技能：`vibe-studio-plan` / `ship` / `docs` 通用化并挂 `xcode-app`，模板补 `docs/` 骨架；新增 `xcode-dev-loop`（构建 / 测试 / 模拟器 / 截图 / AX 快照）；`modules` 不通用化（R-87 / 提案 0085）
@@ -469,11 +473,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.73.0**（2026-11-16）：项目详情弹层去掉待办栏（用户「暂时不需要」），状态块单列占满；宿主读面保留 todos
 - **v0.70.0**（2026-11-16）：插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（R-81 / 提案 0078）
 - **v0.68.0**（2026-11-16）：分支任务并行下的账本治理：编号 / 集成脚本 + 台账 / 版本记录分片 + 闸门两态（工程底座，提案 0077）
-- **v0.67.0**（2026-11-16）：**工作台「正在运行」行：显示会话名 + 官方状态点 + 时间线进度条（`R-80` / [提案 0076](docs/changes/0076-workbench-session-row.md)，路径 A）**——用户「将原本显示项目目录名称的内容，改成显示会话名称」「在会话名称和项目名称之间加上一个 dsh 官方插件时间线功能一样的进度条（如果会话没有就不显示）」「当前会话最左边始终显示运行中，改成会根据会话状态显示不同颜色的原点」。
-  ①数据面（host）：会话桥 `listSessions()` 读列表摘要的 `projections.values.title`，并对 running 会话并行补读 `sessionController.state()`（`pendingInput`）与 `projections()`（`timeline`）；任一项缺失 / 失败只该会话降级，不拖垮清单（INV-3）。新增纯函数 `model/session-progress.js`，按官方 timeline `measureAll` 口径算分段进度（叶子 `done[0]/done[1]`、分组 `timeShare` 加权），无 active tree / 无叶子返回 null。
-  ②界面（client）：行首「运行中」徽标退役，改成官方语义状态点（ongoing 旋转环 / warning 琥珀点，done / error / idle 视觉先预留）；标题优先会话名（无标题退回目录名）；会话名与项目名之间画 6px 分段进度条，没时间线不渲染占位。主题块删旧徽标样式、加状态点与进度条（`--dsw-*` + fallback）。
-  ③探针 / 文档：host 工作台小节补标题 / warning / 加权进度 / 无时间线为 null / 缺 `state`·`projections` 降级；client 主页小节补会话名替换目录名 / 状态点 / 进度条显隐与 aria 值。提案 0076、决策 D67、roadmap `R-80`、会话桥详解 / 功能台账 / 设计稿同步。**需要重启该 profile 的 GUI**（client 与产物变了）。
-- **v0.66.0**（2026-11-16）：**检索交互抽成 kernel 模块，任务详情正文接入 `/` 技能检索（`R-79` / [提案 0075](docs/changes/0075-mention-reuse-task-body.md)，路径 A）**——用户「把 UI/UX 的 / 和 @ 检索和显示下拉菜单抽象成功能模块，然后为任务详情的正文部分添加这个功能……@ 检索 UI 示意图暂时不加」。
-  ①kernel：触发 / 候选 / 写回 / 键盘等纯函数 + `useMentionField` 状态机 + `UiMentionMenu` 菜单从 sketches 上移，sketches 与 tasks 共用一份（`kinds` 收窄可触发的符号）；菜单基础样式进 kernel 基础块。
-  ②tasks：正文改由 `TaskBodyField` 承载，输入 `/` 弹任务所属项目技能，`↑↓` / `Enter` / `Tab` / `Esc` 与写回（纯文本 `/技能id + 空格`）复用 kernel；`@` 在正文里不触发。数据面新增只读 `GET /tasks/skills?project=`（组合根把 projects 的 `projectSkills` 注入 tasks；缺注入 / 读失败回 200 + `skillsError`，不阻断正文）。
-  ③探针：client 新增「触发种类收窄 / 任务技能 Model / 正文 `/` 选候选写回 / 没关联项目空态说明」；host 新增「项目技能 200 / 缺 project 400 / 缺注入降级」。**需要重启该 profile 的 GUI**（host 与 client 都变了）。

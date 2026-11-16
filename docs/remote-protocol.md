@@ -103,6 +103,9 @@ POST /remote/v1/pair
 - 透传**保形**：上游的 `ok` / `value` / `error` 原样返回（状态码也取上游的，仅以下例外换码）：
   上游连不上 → `502 REMOTE_UPSTREAM_UNAVAILABLE`；超时 → `504 REMOTE_UPSTREAM_TIMEOUT`。
 - 网关**不改写** `value`。客户端要的新字段先加在插件读面，不在这里补丁式拼装（INV-1）。
+- 上游地址取自宿主 `ctx.webServer.getOrigin()`（v0.79.1 起；旧对象的 `.origin` 兼容保留）：
+  `getOrigin()` 在 DSH 监听端口绑定前会抛，网关按「上游未就绪」返回 `502 REMOTE_UPSTREAM_UNAVAILABLE`，
+  不阻塞启动、也不改 DSH 的绑定。
 - 响应上限 4 MB、上游超时 8 秒；上游返回非 JSON 时按 `502` 处理。
 
 ## 5. 鉴权、来源与限流

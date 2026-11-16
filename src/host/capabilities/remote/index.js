@@ -71,10 +71,11 @@ export function createRemoteCapability(deps) {
     }
     if (server === null || server === undefined) return undefined
     try {
-      const origin = server.origin
+      // 宿主契约是 getOrigin()（listener 绑定前会抛）；旧对象上的 .origin 仅作兼容保留。
+      const origin = typeof server.getOrigin === 'function' ? server.getOrigin() : server.origin
       return typeof origin === 'string' && origin !== '' ? origin : undefined
     } catch {
-      // origin 在 listener 绑定前会抛：按「还没就绪」处理。
+      // getOrigin() 在 listener 绑定前会抛：按「还没就绪」处理。
       return undefined
     }
   }

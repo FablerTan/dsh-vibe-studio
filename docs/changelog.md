@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.79.1](changelog/v0.79.1-web-server-origin.md)（2026-11-16）
 - [v0.79.0](changelog/v0.79.0-remote-gateway.md)（2026-11-16）
 - [v0.78.0](changelog/v0.78.0-agent-todo-tools.md)（2026-11-16）
 - [v0.77.0](changelog/v0.77.0-xcode-dev-loop-skills.md)（2026-11-16）

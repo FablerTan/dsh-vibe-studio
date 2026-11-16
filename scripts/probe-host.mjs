@@ -4479,9 +4479,11 @@ console.log('22. 局域网只读网关（R-25 / 提案 0083）')
   const upstream = { mode: 'ok' }
   let currentServer = null
 
+  // 宿主契约：ctx.webServer 只暴露 getOrigin()；.origin 是旧对象，保留一个诱惑值证明取址不读它。
+  let fakeHost = { getOrigin: () => 'http://127.0.0.1:51999', origin: 'http://127.0.0.1:59777' }
   const capability = createRemoteCapability({
     storage: createStoragePaths({ pluginName: 'dsh-vibe-studio' }),
-    webServerOf: () => ({ origin: 'http://127.0.0.1:51999' }),
+    webServerOf: () => fakeHost,
     warn: () => {},
     now: () => clock,
     createServer: (handler) => {
@@ -4738,7 +4740,23 @@ console.log('22. 局域网只读网关（R-25 / 提案 0083）')
   await noOriginGateway.dispose()
   ok('上游未就绪：鉴权通过后 502 UPSTREAM_UNAVAILABLE；无 token 仍先 401')
 
-  // 18) dispose：关 listener，且状态仍为开启（重启后可恢复）。
+  // 18) 上游地址：优先 getOrigin()（宿主契约）；旧对象 .origin 兼容；getOrigin 抛错按未就绪。
+  const beforeLegacyCalls = upstreamCalls.length
+  fakeHost = { origin: 'http://127.0.0.1:51999' }
+  const legacyOrigin = await remoteCall({ path: '/remote/v1/tasks', token: token2, address: '192.168.1.82' })
+  assert.equal(legacyOrigin.status, 200)
+  assert.equal(upstreamCalls.length, beforeLegacyCalls + 1)
+  assert.equal(upstreamCalls.at(-1), 'http://127.0.0.1:51999/dsh-vibe-studio/tasks')
+  const beforeThrowCalls = upstreamCalls.length
+  fakeHost = { getOrigin() { throw new Error('listener not bound') } }
+  const throwingOrigin = await remoteCall({ path: '/remote/v1/tasks', token: token2, address: '192.168.1.82' })
+  assert.equal(throwingOrigin.status, 502)
+  assert.equal(throwingOrigin.body.error.code, 'REMOTE_UPSTREAM_UNAVAILABLE')
+  assert.equal(upstreamCalls.length, beforeThrowCalls)
+  fakeHost = { getOrigin: () => 'http://127.0.0.1:51999' }
+  ok('上游地址：优先 getOrigin()、旧 .origin 兼容；getOrigin 抛错按未就绪 502 且不发上游请求')
+
+  // 19) dispose：关 listener，且状态仍为开启（重启后可恢复）。
   await capability.dispose()
   assert.equal(capability.gateway.isListening(), false)
   assert.equal((await capability.stateStore.read()).enabled, true)

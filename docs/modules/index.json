@@ -2461,7 +2461,7 @@
       "dependsOn": [
         "kernel-contract"
       ],
-      "guard": "只读白名单透传宿主读面，不新增聚合口径；默认关闭；只接受私有网段 + Bearer token；admin 路由只认回环；开关与端口只写 remote/state.v1.json（D76）",
+      "guard": "只读白名单透传宿主读面，不新增聚合口径；默认关闭；只接受私有网段 + Bearer token；admin 路由只认回环；上游 origin 取宿主 getOrigin()（旧 .origin 兼容，抛错按未就绪 502）；开关与端口只写 remote/state.v1.json（D76）",
       "constraints": [
         "INV-1",
         "INV-3",
@@ -2477,7 +2477,7 @@
         "网关",
         "只读"
       ],
-      "updatedIn": "0.79.0",
+      "updatedIn": "0.79.1",
       "exports": [
         "createRemoteCapability",
         "createGateway",
