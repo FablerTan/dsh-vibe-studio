@@ -1138,6 +1138,7 @@ console.log('11. 渲染主页（工作台单页：待办 + 运行中 + 全部项
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'priority'), '弹层有优先级字段（主页旧编辑器没有）')
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'labels'), '弹层有标签字段')
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'project'), '弹层有项目字段')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-body'] !== undefined), '正文走带 `/` 检索的 TaskBodyField（R-79）')
     assert.ok(textOf(nodes).includes('活动时间线'), '弹层有活动时间线')
     ok('点待办行 → 弹层 kind=task-detail + size=detail → 复用 TaskDetail（优先级 / 标签 / 项目 / 活动时间线）')
 
@@ -1971,6 +1972,85 @@ console.log('11.7 主页「＋ 新建任务」= 任务详情弹层的新建模�
 
   workbenchFixture = null
   globalThis.fetch = originalFetch
+}
+
+console.log('11.8 任务正文的 `/` 技能检索（R-79 / 提案 0075）')
+{
+  const originalFetch = globalThis.fetch
+  try {
+    const requests = []
+    globalThis.fetch = async (url) => {
+      const target = String(url)
+      requests.push(target)
+      if (target.startsWith('/dsh-vibe-studio/tasks/skills?')) {
+        return responseOf({
+          path: '/tmp/vibe-projects/demo',
+          skills: [
+            { id: 'project-ui', name: 'project-ui', description: '维护 HTML 页面' },
+            { id: 'vibe-studio-plan', name: '计划模式', description: '只做讨论' },
+            { nope: true },
+          ],
+          skillsError: '',
+        })
+      }
+      throw new Error('未预期的请求：' + target)
+    }
+
+    // ① Model：按项目读技能（坏条目跳过、名称回落 id），空项目不发请求。
+    const fetched = await internals.fetchTaskSkills({ projectPath: '/tmp/vibe-projects/demo' })
+    assert.equal(fetched.skills.length, 2)
+    assert.deepEqual(fetched.skills.map((skill) => skill.id), ['project-ui', 'vibe-studio-plan'])
+    assert.equal(fetched.skillsError, '')
+    assert.ok(requests.some((url) => url.startsWith('/dsh-vibe-studio/tasks/skills?project=')), '按项目读技能走 GET /tasks/skills')
+    await assert.rejects(() => internals.fetchTaskSkills({ projectPath: '' }), /缺少项目目录/)
+    ok('任务技能 Model：GET /tasks/skills 归一化坏条目；空项目先拦（不发请求）')
+
+    // ② View：正文输入 `/` → 菜单列本项目技能 → 选中写回 `/技能id + 空格`，菜单关闭。
+    const harness = createRuntime()
+    const view = definition.factory(() => harness.runtime)
+    const h = harness.runtime.createElement
+    const changes = []
+    let value = ''
+    let projectPath = '/tmp/vibe-projects/demo'
+    const renderFn = () => harness.render(h(view.__internals.TaskBodyField, {
+      value,
+      projectPath,
+      onChange: (text) => {
+        value = text
+        changes.push(text)
+      },
+    }))
+    const bodyOf = (nodes) => nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-field'] === 'body')
+    let nodes = flatten(await settle(harness, renderFn))
+    assert.ok(bodyOf(nodes) !== undefined, '正文仍是同一个受控 textarea（data-vibe-task-field=body）')
+    bodyOf(nodes).props.onChange({ target: { value: '看 /', selectionStart: 4 } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-mention'] === 'skill'), '输入 `/` 弹技能菜单')
+    assert.deepEqual(
+      nodes.filter((node) => node.props?.['data-vibe-ui-mention-option'] !== undefined).map((node) => node.props['data-vibe-ui-mention-option']),
+      ['project-ui', 'vibe-studio-plan'],
+      '候选来自任务所属项目的技能',
+    )
+    assert.equal(nodes.some((node) => node.props?.['data-vibe-ui-mention'] === 'page'), false, '任务正文不弹 @ 页面菜单')
+    nodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'project-ui').props.onClick()
+    nodes = flatten(await settle(harness, renderFn))
+    assert.equal(changes[changes.length - 1], '看 /project-ui ', '选中后把触发区间换成 /技能id + 空格')
+    assert.equal(nodes.some((node) => node.props?.['data-vibe-ui-mention'] !== undefined), false, '选中后关菜单')
+    ok('任务正文 `/`：技能候选来自项目 → 选中插入纯文本记号 → 关菜单')
+
+    // ③ 降级：没关联项目时不发请求，菜单给「先关联项目」说明；正文与保存不受影响。
+    value = ''
+    projectPath = ''
+    nodes = flatten(await settle(harness, renderFn))
+    bodyOf(nodes).props.onChange({ target: { value: '/', selectionStart: 1 } })
+    nodes = flatten(await settle(harness, renderFn))
+    assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-mention-empty'] !== undefined), '没有候选时给空态，不是空框')
+    const note = nodes.find((node) => node.props?.['data-vibe-ui-mention-note'] !== undefined)
+    assert.ok(note !== undefined && textOf(flatten(note.children)).includes('先给任务关联项目'), '没关联项目时说明原因')
+    ok('任务正文降级：没关联项目 → 空态 + 说明，不阻断输入')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 }
 
 console.log('12. 渲染创建子页（生成计划 → 确认执行）')
@@ -5579,7 +5659,9 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       for (const match of bundle.matchAll(/'((?:vibe-ui-[a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+vibe-ui-[a-z0-9]+(?:-[a-z0-9]+)*)*)'/g)) {
         for (const token of match[1].split(/\s+/)) used.add(token)
       }
-      const missing = [...used].filter((token) => !new RegExp('\\.' + token + '(?![a-z0-9-])').test(styles))
+      // v0.66.0 / R-79：检索菜单与通用组件在 kernel 基础块，画布只留浮层定位；合起来查类名。
+      const styleSurface = viewInternals.BASE_STYLES + '\n' + styles
+      const missing = [...used].filter((token) => !new RegExp('\\.' + token + '(?![a-z0-9-])').test(styleSurface))
       assert.deepEqual(missing, [], '视图类名必须在样式块里有规则，缺：' + missing.join(', '))
       ok('画布布局自洽：预览舱 flex 撑满 / iframe stretch / 分段舱不重复 / 视图类名都有样式规则')
     }
@@ -6275,6 +6357,13 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(internals.UI_MENTION_TRIGGER_SKILL, '/')
     assert.equal(internals.UI_MENTION_TRIGGER_PAGE, '@')
     ok('检索触发：`/` 技能 / `@` 页面在行首、空白或中文正文之后触发；路径 / 邮箱 / URL 与空格不触发')
+    // R-79：任务正文只开 `skill`，`@` 在那里就是普通字符。
+    assert.deepEqual(internals.uiMentionOf('/pro', 4, { kinds: ['skill'] }), { kind: 'skill', query: 'pro', start: 0, end: 4 })
+    assert.equal(internals.uiMentionOf('@dash', 5, { kinds: ['skill'] }), null, '只开 skill 时 @ 不触发检索')
+    assert.deepEqual(internals.uiMentionOf('@ 后面的 /pro', 10, { kinds: ['skill'] }), { kind: 'skill', query: 'pro', start: 6, end: 10 }, '未开启的符号不挡后面的 skill')
+    assert.equal(internals.uiMentionOf('a/b', 3, { kinds: ['skill'] }), null)
+    ok('触发种类收窄：任务正文只开 `/` 时 `@` 不弹，路径仍不误触')
+
 
     // ② 候选：技能按 id / 名称 / 说明匹配并排序；页面只看同级「其他页面」。
     const mentionSkills = [

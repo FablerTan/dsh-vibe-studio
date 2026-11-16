@@ -398,6 +398,109 @@ html[data-platform='darwin'] .vibe-shell {
 .vibe-root::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--dsw-alias-scrollbar-bg-l2, #545557); }
 .vibe-root::-webkit-scrollbar-thumb:hover { background: var(--dsw-alias-scrollbar-hover-l2, #65676b); }
 .vibe-root::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- 检索下拉菜单（R-79：kernel 共享；sketches 画布浮层与 tasks 正文都用它） ----------
+   菜单本体不负责定位：画布浮层的 .vibe-ui-mention-layer 在 sketches 样式块里，
+   任务正文的 .vibe-task-mention 在 tasks 样式块里；这里只管菜单自己的卡面 / 列表 / 行。 */
+.vibe-ui-mention {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* 高度上限由外部浮层 / 下拉壳的内联 max-height 决定，列表在里面自己滚 */
+  max-height: inherit;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
+  box-shadow: var(--dsw-shadow-lv3, 0 8px 24px #00000059);
+  overflow: hidden;
+}
+.vibe-ui-mention-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 8px 4px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+}
+.vibe-ui-mention-title {
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-size: 11px;
+  font-weight: 500;
+}
+.vibe-ui-mention-count {
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+}
+.vibe-ui-mention-keys {
+  margin-left: auto;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 15px;
+}
+.vibe-ui-mention-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  overflow: hidden auto;
+  list-style: none;
+}
+.vibe-ui-mention-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.vibe-ui-mention-option[data-active='true'] {
+  background: var(--dsw-alias-bg-layer-3, #333436);
+}
+.vibe-ui-mention-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-mention-id {
+  flex: 0 0 auto;
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  font-family: var(--dsh-font-family-code-default, ui-monospace, monospace);
+  font-size: 11px;
+}
+.vibe-ui-mention-hint {
+  flex: 0 0 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 15px;
+}
+.vibe-ui-mention-empty {
+  margin: 0;
+  padding: 8px;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 16px;
+}
+.vibe-ui-mention-foot {
+  margin: 0;
+  padding: 4px 8px 6px;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 15px;
+}
 `
 
 /** 当前注入的 <style> 节点（document 变化时按 data 属性重新查找，不缓存跨文档节点）。 */

@@ -32,6 +32,12 @@ export const SOURCES = [
   // client kernel：插件身份 / HTTP 信封 / 页面注册表 / 能力导航 / 样式注入 / 通用组件
   'kernel/constants.js',
   'kernel/api.js',
+  // R-79 / v0.66.0：跨能力共用的技能条目归一化 + `/` `@` 检索（纯函数 / 状态机 / 菜单）
+  'kernel/skills.js',
+  'kernel/mention.js',
+  'kernel/mention-anchor.js',
+  'kernel/mention-field.js',
+  'kernel/mention-view.js',
   'kernel/pages.js',
   'kernel/capabilities.js',
   'kernel/theme.js',
@@ -72,11 +78,15 @@ export const SOURCES = [
   'capabilities/tasks/model/task.js',
   'capabilities/tasks/model/task-api.js',
   'capabilities/tasks/viewmodel/use-tasks.js',
+  // v0.66.0 / R-79：任务正文按项目读技能（`/` 检索的数据源）
+  'capabilities/tasks/viewmodel/use-task-skills.js',
   'capabilities/tasks/view/theme.js',
   'capabilities/tasks/view/task-card.js',
   'capabilities/tasks/view/task-column.js',
   'capabilities/tasks/view/task-composer.js',
   'capabilities/tasks/view/task-filters.js',
+  // v0.66.0 / R-79：正文输入 + 共享检索菜单（TaskDetail 用它，看板抽屉 / 详情弹层共用）
+  'capabilities/tasks/view/task-body-field.js',
   'capabilities/tasks/view/task-detail.js',
   'capabilities/tasks/view/task-board-panel.js',
   // R-74（v0.58.0）：主页待办行的单条详情弹层宿主（复用上两个：TaskDetail 展示 + useTasks 写面）
@@ -85,10 +95,7 @@ export const SOURCES = [
   // → ViewModel（会话绑定 + 页面会话）→ View（theme 先于组件）→ 右栏座位装配
   'capabilities/sketches/constants.js',
   'capabilities/sketches/model/ui-html.js',
-  // R-77 / v0.64.0：标注输入的 `/` 技能 / `@` 页面检索（纯函数）
-  'capabilities/sketches/model/mention.js',
-  // R-78 / v0.65.0：检索浮层坐标（贴触发符号，夹取 / 翻转）
-  'capabilities/sketches/model/mention-anchor.js',
+  // R-77 / v0.64.0：标注输入的 `/` 技能 / `@` 页面检索（R-79 起纯函数 / 状态机 / 菜单在 kernel）
   'capabilities/sketches/model/text-diff.js',
   'capabilities/sketches/model/ui-api.js',
   'capabilities/sketches/model/session-message.js',

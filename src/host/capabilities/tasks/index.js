@@ -1,7 +1,7 @@
 /**
  * dsh-vibe-studio — tasks 能力（host 侧纵切模块，R-22 / v0.16.0；R-26 起含自动派单调度器）
  *
- * 第二个能力：只向 kernel 注册一份描述符（9 条 canonical 路由，无旧 URL alias）。
+ * 第二个能力：只向 kernel 注册一份描述符（canonical 路由，无旧 URL alias）。
  * controller / model 全在本目录内；跨能力只经 kernel（本能力不 import projects）。
  *
  * 依赖由组合根显式注入：
@@ -11,7 +11,9 @@
  *  - workspaceRegistryOf：宿主 Workspace 注册表（可选；有就派单会话直接归入项目目录分组，v0.64.1）；
  *  - ctx：订阅宿主会话事件（session/event 的 turn/end、api-session/status）；
  *  - now / timers / intervalMs：可选时钟与定时器注入（探针用，默认真实全局）；
- *  - warn：可选日志钩子；缺 storage 时降级为自建一份默认路径（不 crash boot）。
+ *  - warn：可选日志钩子；缺 storage 时降级为自建一份默认路径（不 crash boot）；
+ *  - readSkills：可选的项目技能读面（R-79；组合根从 projects 能力注入，task 正文 `/` 检索用，
+ *    本能力不 import projects；缺注入只降级成空清单 + skillsError）。
  */
 import { registerErrorStatus } from '../../kernel/http.js'
 import { createSessionBridge } from '../../kernel/session.js'
@@ -85,6 +87,8 @@ export function createTasksCapability(deps) {
     state,
     worktreesOf: record.worktreesOf,
     subprocess: record.subprocess,
+    // R-79：与 sketches 同一口径——技能从 projects 能力读，tasks 只消费注入的读面。
+    readSkills: record.readSkills,
     warn: record.warn,
     notify: () => {
       try {
@@ -121,11 +125,13 @@ export function createTasksCapability(deps) {
     descriptor: {
       id: CAPABILITY_ID,
       label: '任务',
-      version: 2,
+      version: 3,
       requires: ['webServer'],
       routes: [
         { id: 'list', method: 'GET', path: '', handler: handlers.list },
         { id: 'item', method: 'GET', path: '/item', handler: handlers.item },
+        // R-79：任务正文 `/` 技能检索的项目技能清单（只读）
+        { id: 'skills', method: 'GET', path: '/skills', handler: handlers.skills },
         { id: 'create', method: 'POST', path: '/operations/create', handler: handlers.create },
         { id: 'update', method: 'POST', path: '/operations/update', handler: handlers.update },
         { id: 'move', method: 'POST', path: '/operations/move', handler: handlers.move },

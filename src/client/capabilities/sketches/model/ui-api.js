@@ -62,17 +62,12 @@ function normalizeUiPageList(value) {
   return { pages }
 }
 
-/** 归一化技能条目（R-77：`/` 检索下拉的数据源；缺 id 的条目跳过，不抛）。 */
+/**
+ * 归一化技能条目（R-77：`/` 检索下拉的数据源）。
+ * v0.66.0 / R-79 起实际逻辑在 kernel `skills.js`（与 tasks 共用同一份条目形状），这里只留能力内别名。
+ */
 function normalizeUiSkill(raw) {
-  const record = uiIsObject(raw) ? raw : {}
-  const id = uiAsString(record.id).trim()
-  if (id === '') return null
-  return {
-    id,
-    name: uiAsString(record.name).trim() || id,
-    description: uiAsString(record.description).trim(),
-    whenToUse: uiAsString(record.whenToUse).trim(),
-  }
+  return normalizeSkillEntry(raw)
 }
 
 /** 归一化单页响应（坏旁注给 annotationsError；坏 HTML 仍返回文本 + invalid）。 */
@@ -82,11 +77,7 @@ function normalizeUiPageItem(value) {
   const annotationsError = uiIsObject(record.annotationsError)
     ? { code: uiAsString(record.annotationsError.code) || 'SKETCH_INVALID', message: uiAsString(record.annotationsError.message) || '旁注结构不合法。' }
     : null
-  const skills = []
-  for (const item of Array.isArray(record.skills) ? record.skills : []) {
-    const skill = normalizeUiSkill(item)
-    if (skill !== null) skills.push(skill)
-  }
+  const skills = normalizeSkillList(record.skills)
   return {
     page: {
       id: uiAsString(page.id),

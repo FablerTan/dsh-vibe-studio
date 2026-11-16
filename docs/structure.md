@@ -36,7 +36,7 @@ dsh-vibe-studio/
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（9 条 canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker）+ model（task · task-brief · task-store · activity）
 │   │       └── sketches/ # 界面页面能力（v0.29.0 / R-37；v0.44.0 / R-59 起 HTML 真源；v0.60.0 / R-76 起可删页面）：index.js（4 条 canonical 路由 + SKETCH_ERROR_STATUS）+ controller（handlers · operations）+ model（sketch：页面 HTML 只读 + 旁注原子写 / 删除页面（HTML + 旁注，带 htmlDigest）/ 两个 digest / 上限 / 符号链接拒绝；host 只存不解释语义）
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.55.0 起只剩工作台一块面板，任务看板改弹层；由 scripts/build-client.mjs 拼装）
-│       ├── kernel/       # 插件身份常量（PANEL_KEY / ROUTE_BASE / 配置命名空间）· api（信封 / 请求 / 通用错误提示 + 能力自述提示表，v0.39.0）· pages（页面注册表）
+│       ├── kernel/       # 插件身份常量 · api（信封 / 请求 / 错误提示）· skills（技能条目归一化）· mention（`/` `@` 检索：纯函数 / 状态机 / 菜单，v0.66.0）· pages（页面注册表）
 │       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（含 v0.26.0 mcp 归一化）· viewmodel（含 v0.26.0 use-project-mcp）· view（含 v0.26.0 mcp-section）· pages（四页注册进 kernel）
@@ -92,7 +92,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | View | React 组件、样式、可访问性 | 业务逻辑、网络请求、直接读写宿主服务 |
 | Controller（host） | 工具 schema、入参校验、错误信封、调用 Model | 把脚手架细节写进工具定义、把业务逻辑塞进 `execute` |
 | 组合根 | 插件契约（`name` / `apply`）、注册与销毁、依赖装配 | 承载任何业务逻辑 |
-| kernel（host / client） | 跨能力契约：能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表；client kernel 另含能力注册表（`capabilities`，含 panel 归属）、样式注入与基础样式块（`theme`）、通用组件（`ui`） | import 任何 `capabilities/**`；写业务规则；错误码 / 用户文案词表由能力自述、kernel 只留通用码与兜底（v0.39.0 / D42） |
+| kernel（host / client） | 跨能力契约：能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表；client kernel 另含能力注册表（`capabilities`，含 panel 归属）、样式注入与基础样式块（`theme`）、通用组件（`ui`）、检索交互（`mention`） | import 任何 `capabilities/**`；写业务规则；错误码 / 用户文案词表由能力自述、kernel 只留通用码与兜底（v0.39.0 / D42） |
 
 - **落位四问**：与 UI 无关且可单测 → Model；描述界面呈现态 / 用户能做什么 → ViewModel；
   只负责画出来 → View；模型可见的工具入口 / 校验 / 错误信封 → host Controller；启动装配 → 组合根。

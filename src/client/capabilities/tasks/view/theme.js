@@ -362,6 +362,20 @@ const TASKS_STYLES = `
   line-height: 18px;
   white-space: pre-wrap;
 }
+.vibe-task-body-field { position: relative; min-width: 0; }
+/* v0.66.0 / R-79：正文的技能检索下拉（输入斜杠触发）——绝对定位挂在输入框下方，不占文档流、不顶动表单。
+   菜单本体样式在 kernel 基础块（.vibe-ui-mention*），这里只管定位与限高。 */
+.vibe-task-mention {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 240px;
+}
 .vibe-task-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .vibe-task-row > .vibe-task-field { flex: 1 1 140px; }
 .vibe-task-body-text {

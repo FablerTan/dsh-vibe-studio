@@ -48,12 +48,13 @@ const UI_LIMITS = {
   prompt: 2000,
 }
 
-/** 标注输入的检索触发符（R-77 / v0.64.0）：`/` 检索本项目技能，`@` 检索同级其他页面。 */
-const UI_MENTION_TRIGGER_SKILL = '/'
-const UI_MENTION_TRIGGER_PAGE = '@'
+/** 标注输入的检索触发符（R-77 / v0.64.0；v0.66.0 / R-79 起共享实现在 kernel）。
+ *  这里只留能力内别名：`/` 检索本项目技能，`@` 检索同级其他页面。 */
+const UI_MENTION_TRIGGER_SKILL = MENTION_SYMBOLS.skill
+const UI_MENTION_TRIGGER_PAGE = MENTION_SYMBOLS.page
 
-/** 检索下拉最多列出的候选数：再多就靠继续输入收窄，不让人滚列表找。 */
-const UI_MENTION_LIMIT = 8
+/** 检索下拉最多列出的候选数（与 kernel 同一份上限）。 */
+const UI_MENTION_LIMIT = MENTION_LIMIT
 
 /** 旁注种类 / 状态（与 host 校验同值）。 */
 const UI_KIND_PROMPT = 'prompt'

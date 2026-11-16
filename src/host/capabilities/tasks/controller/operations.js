@@ -108,7 +108,7 @@ function normalizeProjectFilter(value) {
 }
 
 /**
- * @param {{ storage: any, now?: () => string | Date, config?: any, bridge?: any, tracker?: any, state?: { paused: boolean }, notify?: Function }} options
+ * @param {{ storage: any, now?: () => string | Date, config?: any, bridge?: any, tracker?: any, state?: { paused: boolean }, notify?: Function, readSkills?: (projectRoot: string) => Promise<{ skills?: Array<Record<string, string>> }> }} options
  */
 export function createOperations(options) {
   const record = options !== null && typeof options === 'object' ? options : {}
@@ -119,6 +119,8 @@ export function createOperations(options) {
   const tracker = record.tracker !== null && typeof record.tracker === 'object' ? record.tracker : null
   const state = record.state !== null && typeof record.state === 'object' ? record.state : { paused: false }
   const notify = typeof record.notify === 'function' ? record.notify : () => {}
+  // R-79：项目技能读面（组合根从 projects 能力注入；tasks 不 import projects）。
+  const readSkills = typeof record.readSkills === 'function' ? record.readSkills : null
   // R-32：工作树 adapter / 合并 / 回收；缺 worktrees 或 subprocess 时方法返回稳定错误，不 crash。
   const worktrees = createWorktreeService({
     worktreesOf: record.worktreesOf,
@@ -232,6 +234,26 @@ export function createOperations(options) {
     const { data } = await storeCall(() => store.read())
     const task = findTask(data, id)
     return { task, activity: activityForTask(data.activity, id, 10) }
+  }
+
+  /**
+   * 任务正文可引用的项目技能（只读、零写入；v0.66.0 / R-79）。
+   * 与 sketches 的 `skillsOf` 同口径：缺注入 / 读失败只给 `skillsError`，不把任务详情打成失败。
+   * @param {{ project?: unknown }} raw 项目目录绝对路径
+   * @returns {Promise<{ path: string, skills: Array<Record<string, string>>, skillsError: string }>}
+   */
+  async function skills(raw) {
+    const request = requireRecord(raw)
+    const project = assertAbsolutePath(request.project, 'project')
+    if (readSkills === null) {
+      return { path: project, skills: [], skillsError: '技能读面不可用（本部署缺 projects 能力）：`/` 检索暂时不可用。' }
+    }
+    try {
+      const value = await readSkills(project)
+      return { path: project, skills: Array.isArray(value?.skills) ? value.skills : [], skillsError: '' }
+    } catch {
+      return { path: project, skills: [], skillsError: '技能清单读取失败：`/` 检索暂时不可用。' }
+    }
   }
 
   /** create：clientToken 幂等（未删除任务）；外部来源按 source + externalId 幂等。 */
@@ -864,6 +886,7 @@ export function createOperations(options) {
     file: store.file,
     list,
     item,
+    skills,
     create,
     update,
     move,
