@@ -1,7 +1,7 @@
 ---
-status: draft            # draft | approved | done | rejected
+status: approved         # draft | approved | done | rejected
 created: 2026-11-16
-approved:              # 用户批准后填写（日期）
+approved: 2026-11-16     # 用户批准后填写（日期）
 scope: src/host/capabilities/tasks/model/task-brief.js, src/host/capabilities/tasks/controller/worktree.js, src/host/capabilities/tasks/controller/operations.js, scripts/probe-host.mjs, docs/
 requires: R-81
 summary: 插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（工作区写，不自动提交）
@@ -57,7 +57,7 @@ v0.68.0（[0077](0077-parallel-branch-workflow.md)）把账本写入收敛成两
 
 | 路径 | 做法 | 改动面 | 代价 / 风险 | 结论 |
 |---|---|---|---|---|
-| **A（推荐）简报 + 合并后自动集成** | ① 简报：工作树模式且项目有 `scripts/integrate.mjs` 时追加三条（用 `next-id` 申请号 / 只写分片 / 合并后由插件收尾）；② 合并成功后 host 异步跑 `integrate`（只写工作区），把 `ok / code / 输出尾` 记进任务活动；③ 复核会话简报补「解完冲突后跑 integrate」 | `task-brief.js`（文案 + 可选探测）、`worktree.js`（合并后钩子）、`operations.js`（活动记录 / 结果字段）、host 探针、文档 | 中：要在合并返回前不阻塞；`integrate` 失败要有可读回执；写源检出工作区需扩 INV-5 一句话 | **推荐**；先做 ①，再加 ②（可拆两次提交） |
+| **A（已选）简报 + 合并后自动集成** | ① 简报：工作树模式且项目有 `scripts/integrate.mjs` 时追加三条（用 `next-id` 申请号 / 只写分片 / 合并后由插件收尾）；② 合并成功后 host 异步跑 `integrate`（只写工作区），把 `ok / code / 输出尾` 记进任务活动；③ 复核会话简报补「解完冲突后跑 integrate」 | `task-brief.js`（文案 + 可选探测）、`worktree.js`（合并后钩子）、`operations.js`（活动记录 / 结果字段）、host 探针、文档 | 中：要在合并返回前不阻塞；`integrate` 失败要有可读回执；写源检出工作区需扩 INV-5 一句话 | **已选**：①②③ 一起落（见 §10） |
 | **B 只补简报** | 只做 ①③（文案），合并后仍由用户 / 复核会话手动跑 `pnpm integrate` | 一个文件 + 文案断言 | 最低；「忘了集成」仍然发生，只是简报提了一句 | 可作为 A 的第一步；单独立项价值不足 |
 | **C 只在合并后自动集成** | 只做 ②：合并成功 → 跑 integrate | `worktree.js` + 活动记录 | 中；但会话仍会手改账本（根因没治），撞号依旧由 integrate 兜 | 不单独推荐 |
 | **D 连自动提交一起做** | A + `integrate --commit` 自动提交 | 写 git 历史 | 高：自动提交用户仓库、要再扩 INV-5；审计与回滚都变重 | 不做（用户拍板前不引入） |
@@ -66,12 +66,14 @@ v0.68.0（[0077](0077-parallel-branch-workflow.md)）把账本写入收敛成两
 
 | 文件 | 改动 |
 |---|---|
-| `src/host/capabilities/tasks/model/task-brief.js` | 工作树分支追加「分支纪律」段（条件：项目根有 `scripts/integrate.mjs`，只读探测一次并缓存）；复核简报追加「解完冲突跑 integrate」；保持纯函数 + 注入文本，不在 Model 里读盘 |
-| `src/host/capabilities/tasks/controller/worktree.js` | 合并成功分支触发 `afterMerge` 钩子（异步、超时、输出截断）；失败只返回 `integrate: { ok:false, code, tail }`，**不改变 `status:'merged'`** |
-| `src/host/capabilities/tasks/controller/operations.js` | 把 `integrate` 结果记进任务活动（`reason.kind='integrate'`）与合并响应；重启 / 对账不重跑 |
-| `src/index.js` | 组合根注入 `integratorOf`（可缺省；缺子进程 / 缺脚本时静默） |
-| `scripts/probe-host.mjs` | 假 subprocess 断言：合并成功才调用；命令 / cwd 正确；缺失脚本不调用；失败不改 merged、活动有记录；简报含 / 不含纪律段两种 |
-| `docs/mainline.md` · `docs/decisions.md` · `docs/changes/README.md` · `README.md` | INV-5 例外一句话、D 编号、R-81 状态、版本历史与插件说明 |
+| `src/host/capabilities/tasks/model/task-brief.js` | 工作树分支追加「分支纪律」三条（用 `next-id` 申请号 / 只写事实分片 / 别动共享账本与产物），条件由调用方注入 `integrator: true`；保持纯函数，不在 Model 里读盘 |
+| `src/host/capabilities/tasks/controller/worktree.js` | 新增 `integratorAvailable`（`stat` 探测 `scripts/integrate.mjs`，按项目缓存一次）与 `integrateAfterMerge`（`node scripts/integrate.mjs`，cwd = 源检出，120s 超时 / 64 KiB 输出上限 / 回执只留末行）；缺脚本或缺 subprocess 返回 `attempted:false` |
+| `src/host/capabilities/tasks/controller/operations.js` | 合并成功且集成尝试过时调 `integrateAfterMerge`，把结果记进任务活动（`integrate` / `integrate_failed`，**不推进 revision、不改 `mergeStatus`**）并随响应返回；派单 / 复核简报按同一判据注入 |
+| `src/host/capabilities/tasks/model/activity.js` | 动词白名单补 `integrate` / `integrate_failed` |
+| `src/index.js` | **不改**：`subprocess` 已经注入 tasks，集成复用它（不新增服务 / 不新增路由） |
+| `src/client/capabilities/tasks/{model/task.js,model/task-api.js,viewmodel/use-tasks.js}` | 合并响应归一 `integrate`；合并提示写清「集成完成 / 失败原因」；活动时间线翻译这两个动词 |
+| `scripts/probe-host.mjs` · `scripts/probe-client.mjs` | 假 subprocess 断言：合并成功才调用、命令 / cwd 正确、缺脚本不调用、失败不改 merged 且活动有记录、简报含 / 不含纪律段；client 断言回执归一与活动文案 |
+| `docs/mainline.md` · `docs/decisions.md` · `docs/changes/README.md` · `README.md` · 台账单元 | INV-5 例外一句话（D69）、R-81 状态、`updatedIn` 与守卫文案、版本历史由合并点 `integrate` 生成 |
 
 ## 6. 行为变化
 
@@ -84,7 +86,7 @@ v0.68.0（[0077](0077-parallel-branch-workflow.md)）把账本写入收敛成两
 | 风险 | 影响 | 回滚方式 |
 |---|---|---|
 | 自动集成写坏索引 | 账本被错误重写 | `integrate` 本身幂等，且只写工作区；`git checkout -- .` 可退；失败只记录 |
-| 合并响应被集成拖慢 | 用户以为卡住 | 异步执行、立刻返回 merged；结果稍后回填 |
+| 合并响应被集成拖慢 | 用户以为卡住 | 合并动作内串行执行 + 120s 超时；实测 1~3 秒，比异步回填少一次并发写库与 revision 竞争 |
 | 非本工具链项目被误判 | 多一段错误简报 | 只按「项目根存在 `scripts/integrate.mjs`」判定，缺失即跳过 |
 | 与 D61「不自动合并」混淆 | 误以为自动合并 | 文案与文档写清「只自动收尾，不自动合并 / 不自动提交」 |
 
@@ -98,13 +100,26 @@ v0.68.0（[0077](0077-parallel-branch-workflow.md)）把账本写入收敛成两
    `pnpm check` 绿；不开工作树模式 / 老项目行为不变。
 4. `integrate` 失败注入（假 subprocess 返回 1）→ 任务仍显示已合并、活动里有可读原因。
 
-## 9. 需要你拍板
+## 9. 已拍板（2026-11-16）
 
-- [ ] 选哪条路径：**A（推荐）/ B / C**；D（自动提交）本次不做。
-- [ ] `integrate` 失败时是否要在任务详情显示「重跑集成」按钮（建议：先只显示原因，不加重试入口）。
-- [ ] 简报纪律段是「只对带 `scripts/integrate.mjs` 的项目」还是「所有工作树任务都写通用一句」（建议：前者）。
-- [ ] 是否接受扩写 INV-5 的 R-32 例外（合并的同一动作内写源检出工作区，不提交）。
+- [x] 路径：**A**（简报纪律 + 合并后自动集成）；D（自动提交）本轮不做。
+- [x] 集成失败先只回执原因 + 记任务活动，**不加「重跑集成」按钮**（重跑 = 用户在源检出自己跑一次）。
+- [x] 简报纪律段只对「项目根有 `scripts/integrate.mjs`」的项目写，普通项目不多说一句。
+- [x] 接受扩写 INV-5 的 R-32 例外（合并的同一动作内写源检出工作区，不 `git commit`），记 D69。
 
-## 10. 实施记录
+## 10. 实施记录（2026-11-16）
 
-（批准后填写。）
+- **路径 A 全部落地**（v0.69.0，`src/` 侧）：`worktree.js` 增 `integratorAvailable` / `integrateAfterMerge`
+  （`node scripts/integrate.mjs`，cwd = 源检出，`graceMs` 120s、stdout / stderr 各 64 KiB、回执只留最后一条非空行）；
+  `operations.merge` 在 `merged` 写入之后调用它，把结果记成活动 `integrate` / `integrate_failed`
+  （`field: 'integrate'`，`to` = 回执末行），**不推进 revision、不改 `mergeStatus`**；写活动失败只 warn。
+  派单简报（工作树模式 + 有脚本）补三条纪律，复核会话简报补「解完冲突跑 integrate」。client 侧归一 `integrate`、
+  合并提示带集成结论、活动时间线翻译两个动词。
+- **与 §4 描述的差异（有意）**：① 没在 `src/index.js` 新增 `integratorOf` 注入——`subprocess` 本来就注入 tasks，
+  集成复用它，少一层装配；② 集成**在合并动作内串行执行**（不是后台异步回填）：合并响应会等它结束（实测 1~3 秒），
+  换来「合并结果 + 集成结果 + 活动记录」一次成型，少一次并发写库与 revision 竞争；超时 120s 兜底。
+- **验证**：`probe-host` 新增第 15.5 节两小节（集成成功 / 失败 / 普通项目三分支）与简报断言；
+  `probe-client` 新增回执归一与活动文案断言；`pnpm check:branch` 全绿（工作树里跑闸门要带
+  `DSH_PLUGIN_REPO_ROOT=<上级仓根>`）。
+- **未做**：自动合并 / 自动解冲突 / 自动提交（D61 / D64 / 本轮不做）；roadmap / 决策行按分支纪律留给合并点
+  （`pnpm integrate` 会打印清单）。

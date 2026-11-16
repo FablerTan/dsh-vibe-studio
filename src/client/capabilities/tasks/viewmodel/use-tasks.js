@@ -273,9 +273,7 @@ function useTasks(options) {
         tasks: replaceTaskInList(current.tasks, result.task),
         mergeCheck: result.check,
         actionError: null,
-        notice: result.task.mergeStatus === 'merged'
-          ? '已合并到源检出当前分支。确认后可把任务移到「已完成」。'
-          : '合并冲突，已回滚源检出；可点「开复核会话」处理。',
+        notice: mergeNoticeOf(result),
       }))
       return result
     } catch (error) {
@@ -421,4 +419,21 @@ function useTasks(options) {
     closeTask,
     clearNotice,
   }
+}
+
+/** 合并回执 → 提示：合并成功时把「集成」结论一起说清（R-81；未尝试集成 = 老项目 / 普通项目）。 */
+function mergeNoticeOf(result) {
+  const record = result !== null && typeof result === 'object' ? result : {}
+  const task = record.task
+  if (task === null || task === undefined || task.mergeStatus !== 'merged') {
+    return '合并冲突，已回滚源检出；可点「开复核会话」处理。'
+  }
+  const base = '已合并到源检出当前分支。'
+  const integrate = record.integrate
+  if (integrate === null || integrate === undefined || integrate.attempted !== true) {
+    return base + '确认后可把任务移到「已完成」。'
+  }
+  const tail = asString(integrate.tail)
+  if (integrate.ok === true) return base + '集成完成' + (tail === '' ? '' : '：' + tail)
+  return base + '但集成失败' + (tail === '' ? '' : '：' + tail) + '；请在源检出处理后再提交。'
 }

@@ -2429,10 +2429,14 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
   process.env.DSH_HOME = home
   const project = join(root, 'worktree-project')
   await mkdir(project, { recursive: true })
+  // R-81：分支账本工具链的唯一判据 = 项目根有 scripts/integrate.mjs（只判脚本在不在）。
+  await mkdir(join(project, 'scripts'), { recursive: true })
+  await writeFile(join(project, 'scripts', 'integrate.mjs'), '// 假集成脚本（探针里由假 subprocess 接住）\n', 'utf8')
 
-  /** 假 git：只覆盖工作树合并 / 回收读到的命令；其余命令按成功返回空。 */
-  function fakeGit({ mergeExit = 0, conflictFiles = [] } = {}) {
+  /** 假 git / 假 node：只覆盖工作树合并 / 回收 / 合并后集成读到的命令；其余命令按成功返回空。 */
+  function fakeGit({ mergeExit = 0, conflictFiles = [], integrateExit = 0 } = {}) {
     const calls = []
+    const integrateCalls = []
     const target = 'a'.repeat(40)
     const task = 'b'.repeat(40)
     const merged = 'c'.repeat(40)
@@ -2446,6 +2450,7 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
     })
     return {
       calls,
+      integrateCalls,
       /** v0.65.0：复核会话在源检出里提交合并后，让 merge-base --is-ancestor 返回 0。 */
       markMerged() {
         isMerged = true
@@ -2453,6 +2458,13 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
       spawn(spec) {
         const command = spec.argv.slice(1).join(' ')
         calls.push(command)
+        if (command === 'scripts/integrate.mjs') {
+          integrateCalls.push({ argv: spec.argv, cwd: spec.cwd })
+          if (integrateExit === 0) {
+            return output(0, '· 重生成 docs/changelog.md\n· 重生成 lib/client.js\n✔ 集成完成（版本 0.69.0）。\n')
+          }
+          return output(integrateExit, '· 重生成 docs/changelog.md\n', '✖ 集成后闸门未通过：check-docs --integrated\n')
+        }
         if (command === 'rev-parse --abbrev-ref HEAD') return output(0, 'main\n')
         if (command === 'rev-parse HEAD') return output(0, (isMerged ? merged : target) + '\n')
         if (command === 'status --porcelain') return output(0, '')
@@ -2546,6 +2558,9 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
   assert.equal(worktrees.calls[0].request.from, 'HEAD')
   assert.ok(controller.prompted[0].content[0].text.includes('工作树'))
   assert.ok(controller.prompted[0].content[0].text.includes('完成前把改动提交到当前工作树分支'))
+  // R-81：带分支账本工具链（scripts/integrate.mjs）的项目，工作树简报补「分支纪律」。
+  assert.ok(controller.prompted[0].content[0].text.includes('scripts/next-id.mjs'), '简报含「用 next-id 申请编号」')
+  assert.ok(controller.prompted[0].content[0].text.includes('只写自己那份事实分片'), '简报含「只写分片、别动共享账本」')
   // 模拟会话结束（否则 tracker 仍按「任务在跑」拒绝合并）；任务转待复核并推进 revision。
   live.ctx.emit('session/event', { id: handed.body.value.session.sessionId }, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
   await sleep(80)
@@ -2584,6 +2599,15 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
   assert.equal(mergedResponse.status, 200)
   assert.equal(mergedResponse.body.value.task.mergeStatus, 'merged')
   assert.ok(git.calls.some((command) => command.startsWith('merge --no-ff')))
+  // R-81：合并成功后在同一动作里于源检出跑一次 integrate（只写工作区），结果进响应 + 活动。
+  assert.equal(git.integrateCalls.length, 1, '合并成功才调用 integrate（一次）')
+  assert.deepEqual(git.integrateCalls[0].argv, ['node', 'scripts/integrate.mjs'])
+  assert.equal(git.integrateCalls[0].cwd, project, 'integrate 的 cwd = 源检出')
+  assert.equal(mergedResponse.body.value.integrate.ok, true)
+  assert.ok(mergedResponse.body.value.integrate.tail.includes('集成完成（版本 0.69.0）'), '集成回执带脚本文本末行')
+  const mergedItem = await call(routeAt(live.routes, '/dsh-vibe-studio/tasks/item'), { url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(task.id) })
+  assert.ok(mergedItem.body.value.activity.some((entry) => entry.verb === 'integrate'), '集成结果记进任务活动')
+  assert.equal(mergedResponse.body.value.task.revision, mergedItem.body.value.task.revision, '记集成不推进任务 revision')
   const mergedTask = mergedResponse.body.value.task
   const again = await call(mergeRoute, { method: 'POST', body: { id: task.id, revision: mergedTask.revision } })
   assert.equal(again.status, 409)
@@ -2695,6 +2719,72 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
   assert.equal(failHandoff.body.value.task.worktree, null)
   assert.equal(failHandoff.body.value.task.statusGroup, 'backlog')
   ok('建树失败：会话保留但不投递，任务 worktree=null、状态与 revision 不变（可重试）')
+
+  /** 建一条任务 → 派单 → 等会话结束 → 合并，返回响应（R-81 的两种项目各跑一遍）。 */
+  async function mergedTaskOf(live, projectPath, title) {
+    const created = await call(routeAt(live.routes, '/dsh-vibe-studio/tasks/operations/create'), {
+      method: 'POST',
+      body: { title, projectPath },
+    })
+    const task = created.body.value.task
+    const handed = await call(routeAt(live.routes, '/dsh-vibe-studio/tasks/operations/handoff'), {
+      method: 'POST',
+      body: { id: task.id, revision: task.revision },
+    })
+    live.ctx.emit('session/event', { id: handed.body.value.session.sessionId }, { type: 'turn/end', data: { reason: { kind: 'completed' } } })
+    await sleep(80)
+    const settled = await call(routeAt(live.routes, '/dsh-vibe-studio/tasks/item'), {
+      url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(task.id),
+    })
+    const merged = await call(routeAt(live.routes, '/dsh-vibe-studio/tasks/operations/merge'), {
+      method: 'POST',
+      body: { id: task.id, revision: settled.body.value.task.revision },
+    })
+    return { task, merged }
+  }
+
+  // 5) 集成失败：合并照常成功（mergeStatus=merged），只回执失败原因 + 活动记 integrate_failed。
+  const integrateFailHome = join(root, 'worktree-home-integrate-fail')
+  await mkdir(integrateFailHome, { recursive: true })
+  process.env.DSH_HOME = integrateFailHome
+  const integrateFailGit = fakeGit({ integrateExit: 1 })
+  const integrateFailLive = boot({
+    config,
+    sessionController: fakeController(),
+    worktrees: fakeWorktrees(),
+    subprocess: integrateFailGit,
+  })
+  const integrateFailRun = await mergedTaskOf(integrateFailLive, project, '集成失败任务')
+  assert.equal(integrateFailRun.merged.status, 200, '集成失败不影响合并响应')
+  assert.equal(integrateFailRun.merged.body.value.task.mergeStatus, 'merged', '集成失败不改「已合并」')
+  assert.equal(integrateFailRun.merged.body.value.integrate.ok, false)
+  assert.ok(integrateFailRun.merged.body.value.integrate.tail.includes('闸门未通过'), '失败回执带脚本错误末行')
+  const integrateFailItem = await call(routeAt(integrateFailLive.routes, '/dsh-vibe-studio/tasks/item'), {
+    url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(integrateFailRun.task.id),
+  })
+  assert.ok(integrateFailItem.body.value.activity.some((entry) => entry.verb === 'integrate_failed'), '失败也记进活动')
+  ok('合并后集成失败：git 事实仍是 merged，响应带失败原因，活动记 integrate_failed')
+
+  // 6) 普通项目（没有 scripts/integrate.mjs）：简报不讲纪律、合并后不跑集成。
+  const plainProject = join(root, 'worktree-project-plain')
+  await mkdir(plainProject, { recursive: true })
+  const plainHome = join(root, 'worktree-home-plain')
+  await mkdir(plainHome, { recursive: true })
+  process.env.DSH_HOME = plainHome
+  const plainGit = fakeGit()
+  const plainController = fakeController()
+  const plainLive = boot({ config, sessionController: plainController, worktrees: fakeWorktrees(), subprocess: plainGit })
+  const plainRun = await mergedTaskOf(plainLive, plainProject, '普通项目任务')
+  assert.equal(plainRun.merged.status, 200)
+  assert.equal(plainRun.merged.body.value.task.mergeStatus, 'merged')
+  assert.equal(plainGit.integrateCalls.length, 0, '没有 integrate 脚本 → 不调用')
+  assert.equal('integrate' in plainRun.merged.body.value, false, '没尝试集成就不回执 integrate 字段')
+  assert.equal(plainController.prompted[0].content[0].text.includes('scripts/next-id.mjs'), false, '普通项目简报不讲分支纪律')
+  const plainItem = await call(routeAt(plainLive.routes, '/dsh-vibe-studio/tasks/item'), {
+    url: '/dsh-vibe-studio/tasks/item?id=' + encodeURIComponent(plainRun.task.id),
+  })
+  assert.equal(plainItem.body.value.activity.some((entry) => entry.verb === 'integrate' || entry.verb === 'integrate_failed'), false, '普通项目不产集成活动')
+  ok('普通项目：简报不含分支纪律，合并后静默跳过集成（不写源检出）')
 }
 
 console.log('16. 项目工作台读面（R-28 / v0.19.0）')

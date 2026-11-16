@@ -1604,6 +1604,21 @@ console.log('11.5 任务管理弹层（R-71 / 提案 0067：原五列看板以�
       'v0.65.0：复核会话 id 随任务归一化保留',
     )
     assert.equal(internals.normalizeHandoffSession({ delivered: true, sessionId: 's-r', reused: true }).reused, true, 'reused 透传')
+    // R-81：合并后集成回执（老 host / 普通项目没有该字段 = 未尝试）+ 活动时间线文案。
+    assert.deepEqual(
+      internals.normalizeIntegrate({ attempted: true, ok: false, exitCode: 1, tail: '✖ 集成后闸门未通过', durationMs: 8 }),
+      { attempted: true, ok: false, exitCode: 1, tail: '✖ 集成后闸门未通过', durationMs: 8 },
+    )
+    assert.equal(internals.normalizeIntegrate(undefined).attempted, false, '缺 integrate 字段 → 未尝试')
+    assert.equal(
+      internals.activityTextOf({ verb: 'integrate', field: 'integrate', to: '✔ 集成完成（版本 0.69.0）。' }),
+      '合并后集成：✔ 集成完成（版本 0.69.0）。',
+    )
+    assert.equal(
+      internals.activityTextOf({ verb: 'integrate_failed', field: 'integrate', to: '✖ 集成后闸门未通过' }),
+      '合并后集成失败：✖ 集成后闸门未通过',
+    )
+    ok('Model 纯函数回归（R-81）：集成回执归一化（缺字段 = 未尝试）+ 活动文案「合并后集成 / 失败」')
     ok('Model 纯函数回归：groupByColumn 5/6 列 / filterTasks 搜索·项目·优先级 / 表单必填 / 无改动 null / reviewSessionId')
   }
 

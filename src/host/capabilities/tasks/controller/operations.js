@@ -119,6 +119,7 @@ export function createOperations(options) {
   const tracker = record.tracker !== null && typeof record.tracker === 'object' ? record.tracker : null
   const state = record.state !== null && typeof record.state === 'object' ? record.state : { paused: false }
   const notify = typeof record.notify === 'function' ? record.notify : () => {}
+  const warn = typeof record.warn === 'function' ? record.warn : () => {}
   // R-79：项目技能读面（组合根从 projects 能力注入；tasks 不 import projects）。
   const readSkills = typeof record.readSkills === 'function' ? record.readSkills : null
   // R-32：工作树 adapter / 合并 / 回收；缺 worktrees 或 subprocess 时方法返回稳定错误，不 crash。
@@ -456,6 +457,8 @@ export function createOperations(options) {
     }
     let createdWorktree = null
     let baseBranch = ''
+    // R-81：项目带分支账本工具链时才在简报里补纪律（只读探测一次，不猜仓库名）。
+    const integrator = config.worktreeMode === true ? await worktrees.integratorAvailable(projectPath) : false
     const prepare = async (sessionId) => {
       if (config.worktreeMode !== true) return { ok: true }
       if (worktrees.available() !== true) {
@@ -472,7 +475,7 @@ export function createOperations(options) {
     }
     const posted = await bridge.createAndPrompt({
       cwd: projectPath,
-      text: (worktree) => taskBriefTextOf(task, { worktree: worktree ?? null, baseBranch }),
+      text: (worktree) => taskBriefTextOf(task, { worktree: worktree ?? null, baseBranch, integrator }),
       prepare,
     })
     if (posted.delivered !== true) {
@@ -686,7 +689,43 @@ export function createOperations(options) {
       }
     }))
     notify()
-    return updated
+    if (outcome.ok !== true) return updated
+    // R-81：合并成功后由插件在源检出收尾（只写工作区、不提交）；结果记进活动，失败不回滚已合并。
+    const integrate = await worktrees.integrateAfterMerge(task)
+    if (integrate.attempted !== true) return updated
+    const recorded = await recordIntegrate(id, integrate)
+    return { ...updated, ...(recorded.task === null ? {} : { task: recorded.task }), integrate }
+  }
+
+  /**
+   * 把集成结果记进任务活动（R-81）：不推进 revision、不改 mergeStatus（集成不是任务状态）。
+   * 写活动失败只 warn —— 合并的 git 事实已成立，不能因为审计写不进去就报合并失败。
+   */
+  async function recordIntegrate(taskId, integrate) {
+    try {
+      return await storeCall(() => store.mutate((snapshot) => {
+        const fresh = findTask(snapshot, taskId)
+        const entry = createActivityEntry({
+          taskId: fresh.id,
+          verb: integrate.ok === true ? 'integrate' : 'integrate_failed',
+          field: 'integrate',
+          to: integrate.tail,
+          revision: fresh.revision,
+          at: timeNow(),
+        })
+        return {
+          next: {
+            schema: 1,
+            tasks: snapshot.tasks,
+            activity: appendActivities(snapshot.activity, [entry]),
+          },
+          result: { task: fresh },
+        }
+      }))
+    } catch (error) {
+      warn('record integrate activity failed', error)
+      return { task: null }
+    }
   }
 
   /**
@@ -752,6 +791,8 @@ export function createOperations(options) {
       throw modelError('SESSION_UNAVAILABLE', '宿主没有提供会话服务（sessionController）；无法创建复核会话。')
     }
     const files = Array.isArray(task.mergeConflictFiles) ? task.mergeConflictFiles : []
+    // R-81：项目带分支账本工具链时，复核会话也要负责「解完冲突后集成」。
+    const integrator = await worktrees.integratorAvailable(projectPath)
     const text = [
       '你被人工要求处理一次工作树合并冲突。',
       '任务：' + task.title + '（id: ' + task.id + '）',
@@ -760,6 +801,9 @@ export function createOperations(options) {
       '冲突文件：' + (files.length === 0 ? '（未能列出；请查看 git status）' : files.join(' / ')),
       '',
       '要求：在源检出里重新合并该任务分支，解决冲突（保留双方意图），完成后提交这次合并；说明改了哪些文件、怎么验证。不要强推远端。',
+      ...(integrator ? [
+        '合并提交后，在源检出跑一次 `node scripts/integrate.mjs`（只写工作区、不自动提交）：它会把分支带来的提案撞号 / 版本记录 / 索引收尾；闸门红就把失败原因一起说明。',
+      ] : []),
       '合并提交后本任务会自动转为已完成；如果无法解决，请说明卡在哪里，不要强推。',
     ].join('\n')
     const posted = await bridge.createAndPrompt({ cwd: projectPath, text })

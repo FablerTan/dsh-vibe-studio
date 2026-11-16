@@ -192,7 +192,8 @@ async function mergeTask(options) {
   const record = asRecord(value) ?? {}
   const task = normalizeTask(record.task)
   if (task === null) throw apiErrorOf('host 没有返回合并后的任务；请重试。', 'INVALID_RESPONSE')
-  return { task, check: normalizeMergeCheck(record.check) }
+  // R-81：合并成功时 host 会顺带在源检出跑 integrate；老 host 没有这个字段 = 未尝试。
+  return { task, check: normalizeMergeCheck(record.check), integrate: normalizeIntegrate(record.integrate) }
 }
 
 /** 合并后回收本插件创建的工作树 / 分支（R-32）。 */

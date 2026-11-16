@@ -73,6 +73,7 @@ function probeInternalsOf(assembly) {
     emptyDispatch,
     normalizeDispatch,
     normalizeHandoffSession,
+    normalizeIntegrate,
     latestSessionIdOf,
     taskDispatchedOf,
     DISPATCH_TEXT,

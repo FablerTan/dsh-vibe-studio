@@ -21,7 +21,7 @@
 ## 当前档位
 
 - 当前版本 **v0.68.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0077](0077-parallel-branch-workflow.md)（`approved`）、[0078](0078-plugin-merge-integration.md)（`draft`）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0077](0077-parallel-branch-workflow.md)（`approved`）、[0078](0078-plugin-merge-integration.md)（`approved`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -109,7 +109,7 @@
 | [0075](0075-mention-reuse-task-body.md) | 检索交互抽成 kernel 模块，任务详情正文接入 `/` 技能检索（`R-79`） | **done**（v0.66.0，路径 A） |
 | [0076](0076-workbench-session-row.md) | 工作台运行中会话行：会话名 + 官方状态点 + 时间线进度条（`R-80`） | **done**（v0.67.0，路径 A；用户当轮指定具体项） |
 | [0077](0077-parallel-branch-workflow.md) | 分支任务并行下的账本写入冲突治理：分片 + 生成 + 合并点编号（工程底座） | **approved**（等你选路 A / B / C / D） |
-| [0078](0078-plugin-merge-integration.md) | 插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（工作区写，不自动提交） | **draft** |
+| [0078](0078-plugin-merge-integration.md) | 插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（工作区写，不自动提交，`R-81`） | **approved**（2026-11-16 批准；v0.69.0 实施） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
@@ -157,6 +157,15 @@ node scripts/integrate.mjs           # 顺延撞号、分配版本、重生成�
   `docs/changelog/vX.Y.Z-<slug>.md`；`docs/changelog.md` 只是版本索引。
 - 生成物（`lib/client.js` / `.vibe-studio/modules.json` / `docs/modules/index.json` / `docs/changelog.md`）在
   `.gitattributes` 里用 `merge=union` 降成可覆盖冲突；**合并后必须跑 `integrate`**（集成态闸门会拦住忘记）。
+
+### 插件替你记这两步（v0.69.0 / R-81）
+
+- **派单就讲纪律**：工作树任务的会话简报在项目根有 `scripts/integrate.mjs` 时自带上面那张表的摘要
+  （用 `next-id` 申请号 / 只写事实分片 / 别动共享账本与产物），普通项目不多说一句。
+- **合并就收尾**：用户在任务详情点「合并」成功后，插件在源检出跑一次 `node scripts/integrate.mjs`
+  （只写工作区、**不 `git commit`**），结果写进合并响应与任务活动（`integrate` / `integrate_failed`）；
+  集成失败不影响「已合并」的 git 事实，处理完后用户自己提交。
+- **冲突复核也收尾**：复核会话的简报要求「解完冲突并提交后跑一次 `integrate`」。
 
 ## 不需要提案的改动
 

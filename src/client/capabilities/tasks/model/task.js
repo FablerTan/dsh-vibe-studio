@@ -148,6 +148,19 @@ function normalizeMergeCheck(raw) {
   }
 }
 
+/** 合并后集成回执归一化（R-81；缺字段 / 老 host = 未尝试）。 */
+function normalizeIntegrate(raw) {
+  const record = asRecord(raw)
+  if (record === undefined) return { attempted: false, ok: false, exitCode: 0, tail: '', durationMs: 0 }
+  return {
+    attempted: record.attempted === true,
+    ok: record.ok === true,
+    exitCode: Number.isInteger(record.exitCode) ? record.exitCode : 0,
+    tail: asString(record.tail),
+    durationMs: Number.isFinite(record.durationMs) ? record.durationMs : 0,
+  }
+}
+
 /** 派单会话结果归一化（200 也算成功；delivered=false 表示会话建成但简报投递失败）。 */
 function normalizeHandoffSession(raw) {
   const record = asRecord(raw)
@@ -375,10 +388,14 @@ function activityTextOf(activity) {
             : verb === 'dispatch' ? '派单'
               : verb === 'dispatch_failed' ? '派单失败'
                 : verb === 'completed' ? '完成回流'
-                  : verb
+                  : verb === 'integrate' ? '合并后集成'
+                    : verb === 'integrate_failed' ? '合并后集成失败'
+                      : verb
   const field = asString(activity.field)
   const from = STATUS_LABELS[asString(activity.from)] ?? asString(activity.from)
   const to = STATUS_LABELS[asString(activity.to)] ?? asString(activity.to)
+  // R-81：集成回执的 to 是脚本最后一行（版本 / 失败原因），直接缀在文案后。
+  if (verb === 'integrate' || verb === 'integrate_failed') return label + (to === '' ? '' : '：' + to)
   if (verb === 'move' || field === 'statusGroup') {
     return label + '：' + (from === '' ? '—' : from) + ' → ' + (to === '' ? '—' : to)
   }

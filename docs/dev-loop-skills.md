@@ -233,7 +233,7 @@
 | 步骤 | 要求 |
 |---|---|
 | **断言** | 新行为 → 落在对应探针的哪一节；host 数据面 / 引擎 / 降级进 `probe-host.mjs`，注册契约 / 渲染 / 交互进 `probe-client.mjs`；**断言数变化要如实写进交付说明** |
-| **闸门** | `pnpm check` 全绿（拼装 + 语法 + 双探针 + 文档闸门）；分支任务跑 `pnpm check:branch`（索引 / 台账 index 交给合并点），合并后跑 `pnpm integrate` 再跑 `pnpm check`；`--allow` 只豁免配对，索引 / 链接 / 版本结构性错误不接受豁免 |
+| **闸门** | `pnpm check` 全绿（拼装 + 语法 + 双探针 + 文档闸门）；分支任务跑 `pnpm check:branch`（索引 / 台账 index 交给合并点），合并后跑 `pnpm integrate` 再跑 `pnpm check`（v0.69.0 起工作树任务合并成功后插件会先自动跑一次 `integrate`，只写工作区、不提交）；`--allow` 只豁免配对，索引 / 链接 / 版本结构性错误不接受豁免 |
 | **提交** | 一个操作一个提交；Conventional Commits + 中文 subject（`docs:` 提案 → `feat:` 实施 → `test:` 补断言是既有节奏）；产物 `lib/client.js` 随源码提交 |
 | **交付** | 改了什么 / **是否需要用户重启该 profile 的 GUI**（红线 R-J）/ 实机验收步骤（可执行清单）/ 回滚方式 / 红线 R-A…R-K 自检结论 |
 
