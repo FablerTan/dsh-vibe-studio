@@ -26,13 +26,13 @@
   撤销 / 拖放 / 通知）/ `components.md`（先语义后外观的组件选择）/ `accessibility.md`（四类能力 + 走查）/
   `pitfalls.md`（复发过的坑 + 晋升规则）/ `review.md`（三步评审 + 分级）。**不搬 HIG 原文与截图**；
   与 `project-ui` 分工：本技能管「为什么这样设计、该用哪种模式、怎么评审」，`project-ui` 只负责 UI/UX
-  工具契约（格式 / `data-vs-id` / 旁注 / 画布问题码）。适用于两个模板。
+  工具契约（格式 / `data-vs-id` / 旁注 / 画布问题码）。适用于三个模板。
 - `project-ui`（v0.44.0 起）：维护项目内 `.vibe-studio/sketch/<kebab>.html` 与同名旁注；**只讲 UI/UX
   工具契约**——怎么找 / 读页面、`ui-html/v1` 格式、`data-vs-id`、旁注协作、画布问题码与上限，
-  细则只有 `references/format.md`；设计与评审交给 `hci-design`。适用于两个模板。
+  细则只有 `references/format.md`；设计与评审交给 `hci-design`。适用于三个模板。
 - `project-status`（2026-11-05，R-28 / [提案 0022](../../../docs/changes/0022-project-workspace.md)）：
   维护项目内 `.vibe-studio/status.json` 状态库，供项目工作台只读展示（阶段 / 健康度 / 摘要 /
-  下一步 / 风险 / 待决决策）。**不来自上游**，随本插件演进；适用于两个模板。
+  下一步 / 风险 / 待决决策）。**不来自上游**，随本插件演进；适用于三个模板。
 - `project-diagnose`（2026-11-11，R-53 / [提案 0048](../../../docs/changes/0048-project-diagnose-skill.md)）：
   只读诊断 DSH 插件项目的结构 / 源码与文档一致性 / 功能耦合，耦合偏高时产出解耦提案（≥ 2 条路径）；
   含零依赖扫描器 `scripts/diagnose.mjs`（只补既有闸门盲区：依赖方向 / 契约双写 / 组合根 / 文档事实对账 / 涟漪半径）。
@@ -40,8 +40,11 @@
 - 开发循环四件套（2026-11-12，由本仓 `.agents/skills/` 通用化而来）：
   `vibe-studio-plan`（只讨论 / 调研 / 写文档，不写实现）/ `vibe-studio-modules`（复用 → 升级 → 新建 + 台账）/
   `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/ `vibe-studio-docs`（事实归属与退役）。
-  技能正文只保留通用步骤与判断点，项目特指内容（具体 INV / 决策编号 / 探针脚本名 / 台账路径）
-  由目标项目的 `AGENTS.md` 与 `docs/` 承载；**仅挂 `dsh-plugin` 模板**。
+  技能正文只保留通用步骤与判断点，项目特指内容由目标项目的 `AGENTS.md` 与 `docs/` 承载；
+  **plan / ship / docs 挂 `dsh-plugin` 与 `xcode-app`（2026-11-16 / v0.77.0），modules 仅挂 `dsh-plugin`**。
+- `xcode-dev-loop`（2026-11-16，v0.77.0 / 提案 0085）：Xcode 工程的开发循环——scheme / destination 发现、
+  `xcodebuild` build / test + `.xcresult` 摘要、`simctl` 启动与截图、XCUITest AX frame → 透明热点 HTML、
+  `data-vs-id` = `.accessibilityIdentifier`；主文件 ≤ 100 行，命令与快照细节在 `references/`。**仅挂 `xcode-app`**。
 
 ## 新增技能
 

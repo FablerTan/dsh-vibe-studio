@@ -8,9 +8,11 @@
 > - 状态：**A 阶段已落地**（3 个技能 + 本文）· **B 阶段已落地**（项目内台账 + 工作台渲染，`R-29` / v0.23.0 起，见 §9）
 > - 落地日期：2026-11-05 · 决策登记：[mainline.md](mainline.md) **D31**
 > - 变的范围：纯文档 / 工作约定，**零运行行为变更**（不动 `src/`、`lib/`、装配面、闸门）
-> - **2026-11-12 起**：四件套已**通用化**为内容资产（[`src/assets/skills/`](../src/assets/skills/catalog.json) + catalog，仅挂 `dsh-plugin`），
+> - **2026-11-12 起**：四件套已**通用化**为内容资产（[`src/assets/skills/`](../src/assets/skills/catalog.json) + catalog），
 >   随项目模板分发；**2026-11-14（v0.49.0）起由插件按会话 cwd 直发**（D48），本仓 `.agents/skills/` 副本与「副本一致」闸门退役。
->   项目特指约定（INV / 决策编号 / 探针 / 闸门路径）留在本仓文档，技能只给通用步骤；下文的设计取舍仍成立。
+>   **2026-11-16（v0.77.0 / D74）起**：`plan` / `ship` / `docs` 扩到 `xcode-app`（模板带 `docs/` 骨架），新增
+>   `xcode-dev-loop`；`modules` 仍只挂 `dsh-plugin`。项目特指约定（INV / 决策编号 / 探针 / 闸门路径）留在各项目文档，
+>   技能只给通用步骤；下文的设计取舍仍成立。
 
 ## 1. 为什么需要这套东西（现状证据）
 
@@ -41,6 +43,9 @@
 | [`vibe-studio-modules`](../src/assets/skills/vibe-studio-modules/SKILL.md) | 要落地一个功能，动笔前 | 台账（或目录枚举） | 复用 / 升级 / 新建的判定 + 台账更新 | 交付说明写明判定与影响面 | 人审交付说明 |
 | [`vibe-studio-ship`](../src/assets/skills/vibe-studio-ship/SKILL.md) | 实现完成、准备提交 | diff、新行为 | 断言 + 全绿闸门 + 提交 + 交付说明 | `pnpm check` 全绿 + 断言计数更新 | 机器闸门 |
 | [`vibe-studio-docs`](../src/assets/skills/vibe-studio-docs/SKILL.md) | 提交前（`ship` 第 4 步内部） | 本次变更 | 事实归类 + 落位 + 退役旧说法 | 归属表逐条对齐 + 交付说明列点 | 机器闸门 + 人审 |
+| [`xcode-dev-loop`](../src/assets/skills/xcode-dev-loop/SKILL.md) | Xcode 工程里要 build / test / 模拟器 / 截图 / AX 快照 | scheme / destination / 项目约定 | 构建 / 测试结果、截图、可标注热点页 | 退出码 + `.xcresult` 摘要 + 失败停机表 | 项目闸门 + 结果包 |
+
+**模板发放**：`plan` / `ship` / `docs` 挂 `dsh-plugin` 与 `xcode-app`；`modules` 只挂 `dsh-plugin`；`xcode-dev-loop` 只挂 `xcode-app`。
 
 **边界互斥原则**：一个技能只在**一个确定时刻**必须加载；两个技能同时适用 = 边界没切好。
 

@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.77.0](changelog/v0.77.0-xcode-dev-loop-skills.md)（2026-11-16）
 - [v0.76.0](changelog/v0.76.0-xcode-app-template.md)（2026-11-16）
 - [v0.75.0](changelog/v0.75.0-project-drag-todo.md)（2026-11-16）
 - [v0.74.0](changelog/v0.74.0-ui-canvas-worktree-session.md)（2026-11-16）

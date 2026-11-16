@@ -1,6 +1,6 @@
 # Xcode / SwiftUI 开发循环调研
 
-> 调研日期：2026-11-16 · 状态：**调研稿**（只出方案，不登记需求、不改代码）
+> 调研日期：2026-11-16 · 状态：**调研稿**（方案已由 [0085](changes/0085-xcode-dev-loop-skills.md) 落地，本文保留调研与取舍）
 > 关联：`R-25` / [提案 0083](changes/0083-remote-mobile-gateway.md)（iOS 独立仓；等 Apple 开发技能整理后实施）
 > 本机实测：macOS 26.5.2 · Xcode 26.5（17F42）· Swift 6.3.2 · iOS 26.5 模拟器
 > 本文回答两件事：**① agent 怎么编译 / 校验 Xcode 工程；② SwiftUI 界面怎么进 UI/UX 画布。**
@@ -17,7 +17,7 @@
    **热点 `data-vs-id` = SwiftUI `.accessibilityIdentifier` = 设计稿 `data-vs-id`**，三处同值。
 3. **工程边界**：Xcode 工程放**独立仓**（0083 已定：`dsh-vibe-studio-ios`），不要放进本仓；
    本仓只提供画布与网关。v0.76.0 起已有 `xcode-app` 模板（[提案 0084](changes/0084-xcode-app-template.md)）：
-   Xcode 先建项目、插件用「纳管」补齐应用侧工作流；`project-xcode` 构建 / 快照技能仍是后续项。
+   Xcode 先建项目、插件用「纳管」补齐应用侧工作流；v0.77.0 起 `xcode-dev-loop` 补上构建 / 测试 / 截图 / AX 快照。
 
 最短路径：
 
@@ -61,8 +61,9 @@ agent 按 data-vs-id 找到 SwiftUI 的 .accessibilityIdentifier(...) → 改代
   `src/client/capabilities/sketches/viewmodel/use-ui-canvas.js:284`）。
   → 一个**未纳管**的 Xcode 仓，只要开一条 cwd 指向它的会话，就能用右栏 UI/UX 画布。
 - **技能发放按模板**：`skills-provider.js:190` 只发放 catalog 里声明了该 `template` 的技能；
-  v0.76.0 起 `xcode-app` 已映射 `project-status` / `project-modules` / `project-ui` / `hci-design`，
-  仍不含 `project-diagnose` 与开发循环四件套（它们假设 dsh-plugin 的 `src/` / pnpm 闸门）。
+  v0.77.0 起 `xcode-app` 映射 `project-status` / `project-modules` / `project-ui` / `hci-design`，
+  以及通用 `vibe-studio-plan` / `ship` / `docs` 与 `xcode-dev-loop`；仍不含 `project-diagnose` 与
+  `vibe-studio-modules`（前者只做 dsh 诊断，后者是 JS 模块台账）。
 - **纳管会带模板文件**：adopt 的 plan 会把模板所有文件列进写入清单（`plan.js:332`）；
   v0.76.0 起纳管 Xcode 仓选「Xcode App」模板；**不要**再用 `dsh-plugin` 模板，否则会往 iOS 仓加
   `package.json` / `cordis.patch.yml` 等不相关文件。
@@ -306,7 +307,7 @@ A 的 HTML 壳有两个长期成本：512KB / 单文件限制，以及「元素�
 | 快照页 HTML（截图 + 热点） | 符合 `ui-html/v1` | 否（生成脚本在 iOS 仓） |
 | 手写 `vibe-studio.json` 以获得 `project-ui` 技能 | 不必要：v0.76.0 起直接纳管并选 `xcode-app` | 否 |
 | `xcode-app` 模板（应用侧骨架 + 通用技能映射） | v0.76.0 已落地（[0084](changes/0084-xcode-app-template.md)） | 已批准 / 已实施 |
-| `project-xcode` 技能（构建 / 测试 / 快照 / id 约定，内容资产） | 提案 [0085](changes/0085-xcode-dev-loop-skills.md) `draft`（R-87，方向 B；技能名定为 `xcode-dev-loop`） | **是**（已立提案；待选 B1 / B2） |
+| `xcode-dev-loop` 技能（构建 / 测试 / 快照 / id 约定，内容资产） | v0.77.0 已落地（[0085](changes/0085-xcode-dev-loop-skills.md) / D74，R-87） | 已批准 / 已实施 |
 | `ui-native/v1` 快照格式 | 当前没有 | **是**（另开提案） |
 | 插件直接跑构建 / 提供构建按钮 | 与「不接管命令行专属能力」冲突 | **不做** |
 | Xcode MCP 作为项目技能 / 文档 | 接法在 profile + 项目白名单，插件只展示 | 文档可补；代码不改 |
@@ -331,10 +332,11 @@ A 的 HTML 壳有两个长期成本：512KB / 单文件限制，以及「元素�
 
 **Phase 1（部分已落地）**
 
-- v0.76.0 已落地 `xcode-app` 模板（[提案 0084](changes/0084-xcode-app-template.md)）：只含 `AGENTS.md` / `README.md` / `.gitignore`，
-  **不生成 Xcode 工程本身**，也不预置 `.vibe-studio/`；通用 `project-*` + `hci-design` 技能按模板发放。
-- 仍未做：`xcode-dev-loop` 内容资产技能（构建 / 测试 / 签名 / 模拟器 / 快照 / id 约定）与项目内脚本骨架；
-  [提案 0085](changes/0085-xcode-dev-loop-skills.md) `draft`（R-87，方向 B）已登记，待确认 B1 / B2 后实施。
+- v0.76.0 已落地 `xcode-app` 模板（[提案 0084](changes/0084-xcode-app-template.md)）：`AGENTS.md` / `README.md` /
+  `.gitignore`；v0.77.0 补 `docs/` 三件骨架。**不生成 Xcode 工程本身**，也不预置 `.vibe-studio/`；通用 `project-*` +
+  `hci-design` 技能按模板发放。
+- v0.77.0（[提案 0085](changes/0085-xcode-dev-loop-skills.md) / D74）补 `docs/` 骨架与 `xcode-dev-loop`（构建 / 测试 /
+  模拟器 / 截图 / AX 快照），`plan` / `ship` / `docs` 也挂到 `xcode-app`；项目内脚本骨架仍建议按项目需要自建。
 - 注意 roadmap §4 的「不做通用脚手架平台」：Xcode App 已作为**第三个已登记模板**加入（R-86），仍不是任意语言生成器。
 
 **Phase 2（可选）**
@@ -386,5 +388,5 @@ A 的 HTML 壳有两个长期成本：512KB / 单文件限制，以及「元素�
 - [ ] 确认范围：本文默认「0083 的 iOS 独立仓」；如果你指的是另一个 Xcode 工程，我再按同样的回路改文档。
 - [ ] Phase 0 是否按 A + 脚本先跑一轮（推荐）；设计稿用 B 同步起。
 - [x] iOS 仓怎么拿 `project-ui` 技能：v0.76.0 起用 `xcode-app` 模板纳管（provider 直发），不写副本、不手写 manifest。
-- [ ] 是否要另写 `project-xcode` 技能（构建 / 测试 / 快照）的提案（路径 C）。
+- [x] `xcode-dev-loop` 技能已按 0085 / B2 落地（v0.77.0），不再另立路径 C。
 - [ ] MCP 先不接 / 接 Xcode MCP / 接 Prefire / 接 MobileBuildMCP（可以后置，脚本先跑）。

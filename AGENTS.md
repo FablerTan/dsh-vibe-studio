@@ -12,8 +12,8 @@
 > （内容冲突需显式授权覆盖） / git / hook 引擎、`Config`）与 client（左栏「工作台」一个入口、宿主右栏「UI/UX」tab、
 > 「插件」页配置卡片、按项目 MCP 分配）两半身均已落地，分别由 `scripts/probe-host.mjs` /
 > `scripts/probe-client.mjs` 覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
-> 项目技能：开发循环四件套（计划 / 复用 / 收尾 / 文档归属，v0.43.0 起为通用内容资产，随 dsh-plugin 模板分发）+
-> 内容资产技能 `project-status` / `project-modules` / `project-ui` / `project-diagnose`；
+> 项目技能：开发循环四件套（计划 / 复用 / 收尾 / 文档归属；plan/ship/docs 随 dsh 与 xcode 分发，modules 仅 dsh）+
+> 内容资产 `project-status` / `project-modules` / `project-ui` / `project-diagnose` / `xcode-dev-loop`；
 > **v0.49.0 起由插件按会话 cwd 直发**（[`src/host/kernel/skills-provider.js`](./src/host/kernel/skills-provider.js)），本仓不再留副本。
 
 ## 0. 各目录 / 文件用途（快速地图）
@@ -27,7 +27,7 @@
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config` | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter；teardown 逐个 `capability.dispose?.()` |
 | `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件 · 检索交互（`/` `@` 纯函数 / 状态机 / 菜单，v0.66.0）+ `capabilities/{projects,tasks,sketches}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`；`sketches` 无 `pages`、走 `seats`（右栏 tab，D47）；view = `ui-canvas` / `ui-preview` / `ui-tree` / `ui-inspector` / `ui-palette` / `theme`）+ `app.js` 组合根（座位注册 · 面板外壳 · 弹层分派 · 能力过滤 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
 | `src/host/` | host 半身，按能力纵切：`kernel/`（能力注册表 · operations 注册表 · 路由挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` / `domainPathOf`）· config · paths · http（信封 / 通用错误码 + 能力自述码表）· errors · session 会话桥）+ `capabilities/{projects,tasks,sketches}/`（描述符 `index.js`（canonical 路由 + 旧 alias + 错误码表）· `controller/`（handlers · operations · 各能力专属）· `model/`） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配；`sketches` 与 client 共享的唯一事实是信封常量 `ANNOTATIONS_FORMAT`，**必须两侧同值**（漂移 = 保存全 400，client 探针有同值断言） |
-| `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（含 `project-*` ×4 与开发循环四件套 `vibe-studio-*`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**技能只改这里**——v0.49.0 起由插件按会话 cwd 直发，项目与本仓都不再落副本 |
+| `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（`project-*` ×4、`vibe-studio-*`、`xcode-dev-loop`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**技能只改这里**——v0.49.0 起由插件按会话 cwd 直发，项目与本仓都不再落副本 |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 零依赖拼装；**不手写**，产物随源码提交 |
 | `vibe-studio.json` | 项目锚点（本仓**自己**也被插件管理，作演示项目） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |
 | `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（功能台账）+ `mcp.json`（MCP 分配）+ `sketch/<kebab>.html`（页面真源）+ `sketch/<kebab>.annotations.json`（旁注） | **可写两处**：`mcp.json`（用户在项目详情的设置弹层点保存，D39 / D57）与 `sketch/*.annotations.json`（用户在 UI/UX 画布点保存，D46 / INV-5 例外；`.html` 只在主页删除时删，R-76 / D58）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由 `build-modules.mjs --emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |

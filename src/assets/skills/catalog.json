@@ -66,7 +66,8 @@
     {
       "id": "vibe-studio-docs",
       "templates": [
-        "dsh-plugin"
+        "dsh-plugin",
+        "xcode-app"
       ]
     },
     {
@@ -78,13 +79,21 @@
     {
       "id": "vibe-studio-plan",
       "templates": [
-        "dsh-plugin"
+        "dsh-plugin",
+        "xcode-app"
       ]
     },
     {
       "id": "vibe-studio-ship",
       "templates": [
-        "dsh-plugin"
+        "dsh-plugin",
+        "xcode-app"
+      ]
+    },
+    {
+      "id": "xcode-dev-loop",
+      "templates": [
+        "xcode-app"
       ]
     }
   ]

@@ -32,6 +32,8 @@ xcrun xcresulttool get test-results summary --path .build/Test.xcresult
 - `.vibe-studio/sketch/*.html`：UI/UX 页面真源，由技能 `project-ui` 维护；画布读这个目录。
 - `.vibe-studio/sketch/*.annotations.json`：画布旁注，只由插件写。
 - `.vibe-studio/mcp.json`：按项目分配的 MCP 白名单（没有就是不限）。
+- `docs/`：项目文档账本（索引 / 需求 / 提案）；计划与提案写这里，技能 `vibe-studio-plan` / `ship` / `docs` 按它工作。
+- `AGENTS.md`：接手顺序、工作流约定、Xcode 命令与提交边界；构建 / 测试 / 截图细节用 `xcode-dev-loop`。
 
 纳管时不会预置空的 `.vibe-studio/`；上表文件由技能 / 画布首次写入时创建。
 纳管后先在 DSH 会话里跑一遍 `project-status` / `project-modules` / `project-ui`，把状态、功能图和第一张页面建立起来。
@@ -44,6 +46,7 @@ xcrun xcresulttool get test-results summary --path .build/Test.xcresult
 ├── App.xcodeproj/              # Xcode 工程
 ├── App/                        # Swift / SwiftUI 源码（按项目实际）
 ├── AppTests/                   # 测试（按项目实际）
+├── docs/                       # 文档账本：索引 / 路线图 / 提案
 ├── .vibe-studio/               # 插件数据：状态 / 台账 / 页面 / 旁注 / MCP
 ├── vibe-studio.json            # 项目锚点（不要删）
 ├── AGENTS.md                   # 给 agent 的项目指令

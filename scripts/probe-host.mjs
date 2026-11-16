@@ -659,7 +659,7 @@ console.log('3.5 多模板与模板元数据（R-3）')
   assert.equal(xcodePlan.templateLabel, 'Xcode App')
   assert.deepEqual(xcodePlan.skills, ['project-status', 'project-modules', 'project-ui', 'hci-design'])
   const xcodeRels = xcodePlan.files.map((file) => file.rel)
-  for (const rel of ['AGENTS.md', 'README.md', '.gitignore']) {
+  for (const rel of ['AGENTS.md', 'README.md', '.gitignore', 'docs/README.md', 'docs/roadmap.md', 'docs/changes/template.md']) {
     assert.ok(xcodeRels.includes(rel), `xcode-app 计划应含 ${rel}`)
   }
   assert.equal(xcodeRels.some((rel) => rel.startsWith('.vibe-studio/')), false, '模板引擎跳过隐藏目录；.vibe-studio 由技能 / 画布首次写入创建')
@@ -667,7 +667,7 @@ console.log('3.5 多模板与模板元数据（R-3）')
     assert.equal(xcodeRels.includes(rel), false, `xcode-app 不应注入 ${rel}`)
   }
   assert.equal(xcodeRels.some((rel) => rel.startsWith('.agents/skills/')), false, 'provider 模式不写技能副本')
-  ok('Xcode App 计划：含 AGENTS / README / .gitignore，不注入 JS 插件文件')
+  ok('Xcode App 计划：含 AGENTS / README / .gitignore / docs 骨架，不注入 JS 插件文件')
 
   const xcodeApplied = await call(run, {
     method: 'POST',
@@ -692,8 +692,33 @@ console.log('3.5 多模板与模板元数据（R-3）')
   const xcodeReadme = await readFile(join(xcodeTarget, 'README.md'), 'utf8')
   assert.ok(xcodeReadme.includes('Demo Xcode'))
   assert.equal(xcodeReadme.includes('<displayName>'), false)
+  for (const rel of ['docs/README.md', 'docs/roadmap.md', 'docs/changes/template.md']) {
+    assert.equal(existsSync(join(xcodeTarget, rel)), true, `apply 后应存在 ${rel}`)
+  }
+  const xcodeRoadmap = await readFile(join(xcodeTarget, 'docs/roadmap.md'), 'utf8')
+  assert.ok(xcodeRoadmap.includes('## 1. 当前阶段'), 'docs/roadmap 应有当前阶段')
+  assert.equal(xcodeRoadmap.includes('<createdAt>'), false, 'docs/roadmap 不应残留 createdAt 占位符')
   assert.equal(existsSync(join(xcodeTarget, '.vibe-studio')), false, '纳管不预置空 .vibe-studio；由技能 / 画布创建')
-  ok('apply 渲染 Xcode App 模板：manifest / AGENTS / README 正确，不预置隐藏数据目录')
+  ok('apply 渲染 Xcode App 模板：manifest / AGENTS / README / docs 骨架正确，不预置隐藏数据目录')
+
+  const xcodeItem = await call(routeAt(routes, '/dsh-vibe-studio/projects/item'), {
+    url: '/dsh-vibe-studio/projects/item?path=' + encodeURIComponent(xcodeTarget),
+  })
+  assert.equal(xcodeItem.status, 200)
+  const xcodeInstalled = xcodeItem.body.value.skillsState.installed
+  assert.deepEqual([...xcodeInstalled].sort(), [
+    'hci-design',
+    'project-modules',
+    'project-status',
+    'project-ui',
+    'vibe-studio-docs',
+    'vibe-studio-plan',
+    'vibe-studio-ship',
+    'xcode-dev-loop',
+  ])
+  assert.equal(xcodeInstalled.includes('vibe-studio-modules'), false, 'Xcode 不发放 JS 模块台账技能')
+  assert.equal(xcodeInstalled.includes('project-diagnose'), false, 'Xcode 不发放 dsh-plugin 诊断技能')
+  ok('Xcode 项目按模板发放 plan / ship / docs / xcode-dev-loop，modules 与 diagnose 不发放')
 
   const adoptTarget = join(parent, 'demo-xcode-adopt')
   await mkdir(join(adoptTarget, 'Demo.xcodeproj'), { recursive: true })
@@ -724,7 +749,10 @@ console.log('3.5 多模板与模板元数据（R-3）')
   assert.equal(await readFile(join(adoptTarget, 'README.md'), 'utf8'), '# 用户 README\n')
   assert.equal(await readFile(join(adoptTarget, 'Demo.xcodeproj', 'project.pbxproj'), 'utf8'), '// user pbxproj\n')
   assert.equal((await readManifest(adoptTarget)).manifest.template, 'xcode-app')
-  ok('Xcode App 纳管：保留 .xcodeproj / 已有 README（默认零覆盖），只补应用侧文件')
+  for (const rel of ['docs/README.md', 'docs/roadmap.md', 'docs/changes/template.md']) {
+    assert.equal(existsSync(join(adoptTarget, rel)), true, `纳管已有工程应补 ${rel}`)
+  }
+  ok('Xcode App 纳管：保留 .xcodeproj / 已有 README（默认零覆盖），补应用侧文件与 docs 骨架')
 
   const unknown = await call(run, {
     method: 'POST',
@@ -788,11 +816,18 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   ok('project-diagnose 不再复制进项目：正文与脚本仍随插件资产分发（provider 的 resourceBase 指过去）')
 
   const devSkillIds = ['vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-ship']
-  for (const id of devSkillIds) {
+  const devTemplates = {
+    'vibe-studio-docs': ['dsh-plugin', 'xcode-app'],
+    'vibe-studio-modules': ['dsh-plugin'],
+    'vibe-studio-plan': ['dsh-plugin', 'xcode-app'],
+    'vibe-studio-ship': ['dsh-plugin', 'xcode-app'],
+    'xcode-dev-loop': ['xcode-app'],
+  }
+  for (const [id, templates] of Object.entries(devTemplates)) {
     const entry = catalog.find((skill) => skill.id === id)
     assert.ok(entry !== undefined, `技能目录应含 ${id}（开发循环内容资产）`)
     assert.ok(entry.name !== '' && entry.description !== '' && entry.whenToUse !== '')
-    assert.deepEqual([...entry.templates].sort(), ['dsh-plugin'])
+    assert.deepEqual([...entry.templates].sort(), [...templates].sort())
     const text = await readFile(new URL(`../src/assets/skills/${id}/SKILL.md`, import.meta.url), 'utf8')
     assert.equal(
       /(?:dsh-vibe-studio|本插件|\bINV-\d+\b|\bD\d+\b|\bprobe-(?:host|client)\b|\bbuild-client\b|\bcheck-docs\b)/.test(text),
@@ -803,6 +838,16 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
       /\]\(\.\.\/\.\.\/\.\.\/docs\/(?:mainline|decisions|changelog|roadmap-archive)\.md\)/.test(text),
       false,
       `${id} 仍硬链本项目专有文档`,
+    )
+    if (id !== 'vibe-studio-modules') {
+      assert.ok(text.trimEnd().split('\n').length <= 100, `${id}/SKILL.md 应 ≤ 100 行`)
+    }
+  }
+  for (const rel of ['references/commands.md', 'references/snapshot.md']) {
+    assert.equal(
+      existsSync(new URL(`../src/assets/skills/xcode-dev-loop/${rel}`, import.meta.url)),
+      true,
+      `xcode-dev-loop 的 ${rel} 应随技能分发`,
     )
   }
   // 0061 / R-65：计划模式三阶段落在主文件骨架 + references；主文件守 P2（≤ 100 行）且必须指路。
@@ -882,7 +927,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   assert.ok(/画布.*不执行脚本|不执行脚本/.test(hciReviewText), 'review.md 应说明画布评审不了行为与时序')
   ok(`hci-design 是设计 / 评审 / 视觉基线 / 坑库的唯一来源：主文件 ≤ 100 行、八份 references 随包分发（坑库 ${pitfallEntries.length} 条）`)
 
-  ok('技能目录含开发循环四件套：frontmatter 齐全，仅挂 dsh-plugin，正文已去掉本项目特指内容')
+  ok('开发循环技能：plan / ship / docs 挂 dsh 与 xcode，modules 只挂 dsh，xcode-dev-loop 只挂 xcode；正文无本项目特指内容')
 
   const devPlan = await call(run, {
     method: 'POST',

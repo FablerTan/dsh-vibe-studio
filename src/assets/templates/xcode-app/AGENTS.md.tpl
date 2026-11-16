@@ -6,7 +6,7 @@
 
 ## 0. 接手先确认现状
 
-1. 读 `vibe-studio.json`（项目锚点，不要删）与 `.vibe-studio/status.json` / `.vibe-studio/modules.json`；没有就按第 2 节初始化。
+1. 读 `vibe-studio.json`（项目锚点，不要删）与 `.vibe-studio/status.json` / `.vibe-studio/modules.json`；没有就按第 3 节初始化。
 2. 看 `.vibe-studio/sketch/` 有没有页面稿；有就先读页面，再改 SwiftUI 或接实现。
 3. 跑 `git status --short`；不要覆盖用户未提交的改动，不要自行 `git reset` / `git clean`。
 
@@ -22,16 +22,32 @@
 - 技能由 dsh-vibe-studio 按 `vibe-studio.json` 的 `template` 直接发放，不在项目里复制副本。
   本模板声明的技能：<skillsMode>；当前 manifest 的技能声明：<skillsSource>。
 
-## 2. 初始化顺序（新纳管项目先做）
+## 2. 工作流约定（技能按这段适配项目）
+
+- **文档账本**：`docs/` 是项目文档根；`docs/README.md` 是索引，`docs/roadmap.md` 记需求状态，
+  `docs/changes/` 放会改运行行为的提案（模板 `docs/changes/template.md`）。已有 `docs/` 就沿用，
+  不要另建一套平行账本。
+- **计划 / 提案**：用 `vibe-studio-plan`，产物写 `docs/`；不要写到 `.vibe-studio/plan/`。
+  已有项目若没有 `docs/`，先按本段补最小骨架，再开始计划。
+- **验证闸门**：构建 `xcodebuild ... build`，测试 `xcodebuild ... test`；提交前至少跑 build +
+  相关测试。命令口径与失败处理用 `xcode-dev-loop`，不在本文件重复。
+- **文档归属**：用法 / 结构写 `README.md`；接手顺序 / 命令 / 边界写本文件；阶段 / 焦点 / 风险写
+  `.vibe-studio/status.json`；功能单元写 `.vibe-studio/modules.json`；历史版本进 README「版本历史」。
+- **范围**：不在仓库根目录放散落 md；不把 `.vibe-studio/` 当文档目录；不复制 `docs/` 已有文档再改一份。
+
+## 3. 初始化顺序（新纳管项目先做）
 
 1. 在工作台确认项目卡已经出现，并且模板是 **Xcode App**。
 2. 让 AI 依次跑 `project-status`、`project-modules`、`project-ui`：先写一份真实状态，再登记已有功能单元，
-   最后画第一张关键页面（没有页面就从首页 / 主流程开始）。
+   最后画第一张关键页面（没有页面就从首页 / 主流程开始）。要改运行行为时先用 `vibe-studio-plan`
+   在 `docs/changes/` 出提案，批准后再动手。
 3. 跑一次 `xcodebuild` 与测试，把结果写进状态库的「下一步」或「风险」；不要只写「已完成」。
+   构建 / 测试 / 截图 / AX 快照的步骤见 `xcode-dev-loop`。
 
-## 3. Xcode 开发循环
+## 4. Xcode 开发循环
 
 命令都在工程根执行；`App.xcodeproj` / `App` 是示例，换成你的工程名与 scheme。
+完整命令、结果包摘要与常见失败处理见 `xcode-dev-loop` 技能；这里只留项目每天要用的最短命令。
 
 ```bash
 xcodebuild -list                       # 看 project / target / scheme
@@ -55,7 +71,7 @@ xcodebuild -project App.xcodeproj -scheme App \
 - `.xcodeproj/project.pbxproj` 能不动就不动：优先用 Xcode 的 synchronized folder（「Create folders」/
   「Convert to Folder」）加文件；必须改工程文件时，一次只改一件事，并在状态库写明原因。
 
-## 4. SwiftUI 与 UI/UX 画布
+## 5. SwiftUI 与 UI/UX 画布
 
 - 页面真源是单文件 HTML：`.vibe-studio/sketch/home.html`。要求：内联 CSS、**不写 script 标签**、
   图片只用 `data:` URI、单文件不超过 512 KB。
@@ -65,7 +81,7 @@ xcodebuild -project App.xcodeproj -scheme App \
   把截图作为 `data:` 背景、每个 `data-vs-id` 按 AX frame 定位。不要依赖画布执行脚本。
 - 页面和 SwiftUI 不一致时，先改页面还是先改代码由用户决定；在状态库记下这个取舍，不要静默改两边。
 
-## 5. 提交与边界
+## 6. 提交与边界
 
 - 会改变运行行为的改动先出方案 / 提案，再动手；不要以「顺手」名义夹带重构。
 - 提交前至少跑一次 build 与相关测试；失败就停在失败处，不要用 `--no-verify` 绕过。

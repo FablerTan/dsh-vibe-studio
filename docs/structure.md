@@ -28,8 +28,8 @@ dsh-vibe-studio/
 │   │   ├── templates/    # 项目模板：<template-id>/（占位符变量 + template.json 元数据，由引擎渲染）
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
 │   │   │   ├── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
-│   │   │   └── xcode-app/         # v0.76.0 已落地：Xcode App 应用侧骨架（无 package.json / src）
-│   │   └── skills/       # v0.9.0 已落地：技能包 <skill-id>/ + catalog.json；v0.49.0 起 dsh-plugin 模板按 provider **直发**（项目内不落副本），v0.76.0 起 xcode-app 同为 provider，Obsidian 模板仍复制；v0.44.0 起含 project-ui（ui-html/v1 + 旁注；SKILL.md + references/format.md）；v0.38.0 起含 project-diagnose（SKILL.md + references/checks.md + report-template.md + scripts/diagnose.mjs）
+│   │   │   └── xcode-app/         # v0.76.0 已落地；v0.77.0 补 docs/ 骨架（无 package.json / src）
+│   │   └── skills/       # v0.9.0 已落地：技能包 <skill-id>/ + catalog.json；v0.49.0 起 dsh-plugin 模板按 provider **直发**（项目内不落副本），v0.76.0 起 xcode-app 同为 provider，Obsidian 模板仍复制；v0.44.0 起含 project-ui（ui-html/v1 + 旁注；SKILL.md + references/format.md）；v0.38.0 起含 project-diagnose（SKILL.md + references/checks.md + report-template.md + scripts/diagnose.mjs）；v0.77.0 起含 xcode-dev-loop（SKILL.md + references/commands.md + snapshot.md）
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
 │   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥：建会话 + 投递 + 事件订阅，v0.17.0）· skills-provider（v0.49.0 技能直发：cwd 门控 + rank 150 + invalidate）
 │   │   └── capabilities/
@@ -54,7 +54,7 @@ dsh-vibe-studio/
 │   ├── roadmap-archive.md # 需求存档（历史快照）：已交付 R-<n> 一行一条，平时不必读
 │   ├── structure.md      # 本文件：目录布局与分层纪律的单一来源
 │   ├── sketches.md       # 界面页面格式（ui-html/v1 + ui-html-annotations/v1：规范 / 元素树 / 旁注 / 面板交互 / 错误码）
-│   ├── dev-loop-skills.md # 开发循环技能体系（4 个工作技能 + 台账 + 闸门清单）
+│   ├── dev-loop-skills.md # 开发循环技能体系（plan/ship/docs + modules + xcode-dev-loop + 台账 / 闸门）
 │   ├── capability-architecture.md # 多能力架构规划（纵切 / 内核契约 / 拆分阈值）
 │   ├── forge-integration.md # forge 套装接入调研（2026-11-06，调研稿）
 │   ├── project-diagnose.md # 项目诊断技能设计（R-53 / v0.38.0）
@@ -167,7 +167,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
    - v0.26.0 项目 MCP（[0034](changes/0034-mcp-management.md)）、v0.34.x / v0.36.0 示意图契约与画布（[0039](changes/0039-sketch-element-model.md) /
      [0042](changes/0042-merge-size-and-fill.md) / [0045](changes/0045-sketch-canvas-fit.md)）、v0.39.0 解耦（[0050](changes/0050-decoupling.md)）、
      v0.42.0 `sketches` 的 View 按职责拆段（[0053](changes/0053-sketches-view-split.md)：段文件在前、入口文件只做装配）、
-     v0.43.0 开发循环四件套通用化并迁入 `src/assets/skills/`（内容资产，仅挂 `dsh-plugin`）、
+     v0.43.0 开发循环四件套通用化并迁入 `src/assets/skills/`（内容资产；v0.77.0 起 plan/ship/docs 挂 dsh 与 xcode，modules 仅 dsh）、
      v0.49.0 技能改由插件按会话 cwd 直发（[0060](changes/0060-skills-via-provider.md)：本仓 `.agents/skills/` 副本与「副本逐字节一致」闸门退役）、
      v0.44.0 `sketches` 数据形态反转（[0055](changes/0055-html-ui-canvas.md)：HTML 真源 + 旁注，原契约 / 投影 / 画布 / 编辑器整体退役；
      分层口径不变，仍是 constants · model · viewmodel · view · pages）、
