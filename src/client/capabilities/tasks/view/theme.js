@@ -363,17 +363,22 @@ const TASKS_STYLES = `
   white-space: pre-wrap;
 }
 .vibe-task-body-field { position: relative; min-width: 0; }
-/* v0.66.0 / R-79：正文的技能检索下拉（输入斜杠触发）——绝对定位挂在输入框下方，不占文档流、不顶动表单。
-   菜单本体样式在 kernel 基础块（.vibe-ui-mention*），这里只管定位与限高。 */
+/* 正文的技能检索下拉（v0.66.0 / R-79）不占文档流、不顶动表单。
+   v0.69.0 / R-82：菜单改「贴 / 那一行」弹出——left / width / maxHeight / top|bottom 由 kernel
+   量测后写成内联样式（uiMentionLayerOf），本块只留定位壳；菜单本体样式在 kernel 基础块
+   （.vibe-ui-mention*）。量不到锚点（探针 / 老浏览器）时 data-vibe-task-mention-place="none"
+   退回「输入框下方整宽」，行为与 v0.68.0 相同。 */
 .vibe-task-mention {
   position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
   z-index: 30;
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+.vibe-task-mention[data-vibe-task-mention-place='none'] {
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
   max-height: 240px;
 }
 .vibe-task-row { display: flex; flex-wrap: wrap; gap: 8px; }

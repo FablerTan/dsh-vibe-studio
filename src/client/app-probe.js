@@ -280,6 +280,8 @@ function probeInternalsOf(assembly) {
     MENTION_LIMIT,
     MENTION_SYMBOLS,
     uiMentionAnchorOf,
+    uiMentionCaretOf,
+    uiMentionLayerOf,
     uiMentionPlacementOf,
     UI_MENTION_WIDTH,
     UI_MENTION_MAX_HEIGHT,

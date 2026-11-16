@@ -6,10 +6,13 @@
  * （INV-1）：sketches 标注输入与 tasks 任务正文都消费它，各能力只决定「启用哪些触发符、候选从哪来、
  * 写回哪一段文本」。
  *
- * 口径：
- *  - 触发符左侧必须是「行首 / 空白 / 非 ASCII 的正文」（`/`、`@`）：中文没有词间空格，
- *    `用/project-ui 的口径` 这种紧贴中文的写法也要能弹；而 `a/b`、`user@host`、`https://x` 这类
- *    **路径 / 邮箱 / URL** 里的符号不弹（左侧是 ASCII 记号字符）；
+ * 口径（v0.69.0 / R-82 收紧 `/`，对齐 DSH 官方 composer 的 word-boundary 判据）：
+ *  - `/` 只在「行首 / 空白之后 / 非词字符（标点、括号、引号）之后」开菜单；左侧是字母 / 数字 /
+ *    下划线（含中文等 `\p{L}` 文字）时**不弹**——`用/project-ui` 那种紧贴中文的写法不再触发，
+ *    要弹就先打一个空格（用户 2026-11-16 派单：「只在光标位置的 / 才会触发，且要保证前面无字符，
+ *    空格 + / 也能触发」）。另加两个 URL 特例：`//` 的第二个斜杠、紧跟在非空白 `:` 之后的 `/` 不弹；
+ *  - `@` 的口径不变（仍按 ASCII 记号集判边界）：页面引用常直接写在中文正文里，`看@dash` 仍触发，
+ *    而 `user@host`、`a.b@c` 这类邮箱 / URL 里的 `@` 不弹；
  *  - 触发符到光标之间不允许空白（含中文全角空格）：打完一个词按空格就退出检索；
  *  - 候选种类由调用方按需开启：任务正文只开 `skill`，`@` 在那里就是普通字符；
  *  - 选中后插入的是**纯文本** `/技能id` / `@页面id`——它同时是人类可读的提示词与 AI 可读的引用，
@@ -24,6 +27,18 @@ const MENTION_KIND_LIST = ['skill', 'page']
 
 /** 检索下拉最多列出的候选数：再多就靠继续输入收窄，不让人滚列表找。 */
 const MENTION_LIMIT = 8
+
+/**
+ * 词字符：字母 / 数字 / 下划线（`\p{L}` 也含中文、日文等文字）。
+ * 左侧是词字符 = `/` 属于这个词的一部分（`用/`、`a/b`、`路/径`），不开检索。
+ */
+const MENTION_WORD_CHAR = /[\p{L}\p{N}_]/u
+
+/**
+ * `@` 左侧的记号字符（ASCII 字母数字与 `_.:/\\@-`）：邮箱 / URL / 路径里的 `@` 不算检索。
+ * `@` 沿用上一版口径、也**不**套用 `/` 的 word-boundary：中文正文里直接写 `看@dash` 仍要能弹。
+ */
+const MENTION_AT_MARKER = /[A-Za-z0-9_.:/\\@-]/
 
 /**
  * 共享菜单的默认文案（能力可整体覆盖；sketches 用自己的 `UI_TEXT.mention`，
@@ -77,12 +92,29 @@ function uiMentionSpaceOf(char) {
 }
 
 /**
- * 触发符左侧能不能是 `char`：行首 / 空白 / 非 ASCII 正文都行（中文没有词间空格），
- * 但路径 / 邮箱 / URL 里的 `a/b`、`user@host`、`https://x` 不弹（左侧是 ASCII 记号字符）。
+ * 触发符左侧能不能是 `char`：行首 / 空白 / 标点都行，**词字符（字母 / 数字 / 下划线，含中文）之后不行**。
+ *
+ * `/` 用这套判据（对齐 DSH 官方 composer `ui-input-trigger` 的 word-boundary：WordChar 阻断，
+ * 另留 `slash` 的两个 URL 特例）；`@` 仍是上一版的 ASCII 记号集口径（见 `MENTION_AT_MARKER`），
+ * 因为页面引用常紧贴中文写在提示词里，本次只收紧用户点名的 `/`。
+ *
+ * @param {string} value 输入框全文
+ * @param {number} index 触发符下标
+ * @param {string} char 触发符本身
+ * @returns {boolean} 这个位置算不算「一次检索的开头」
  */
-function uiMentionBoundaryOf(char) {
-  if (uiMentionSpaceOf(char)) return true
-  return !/[A-Za-z0-9_.:/\\@-]/.test(char)
+function uiMentionBoundaryOf(value, index, char) {
+  if (index <= 0) return true
+  const prev = value.charAt(index - 1)
+  if (uiMentionSpaceOf(prev)) return true
+  if (char === '/') {
+    if (MENTION_WORD_CHAR.test(prev)) return false
+    // URL / 路径写着写着出现的斜杠不算一次检索：`//` 的第二个、`https:/` 这种协议分隔符。
+    if (prev === '/') return false
+    if (prev === ':' && index >= 2 && !uiMentionSpaceOf(value.charAt(index - 2))) return false
+    return true
+  }
+  return !MENTION_AT_MARKER.test(prev)
 }
 
 /**
@@ -106,8 +138,9 @@ function uiMentionOf(text, caret, options) {
     if (kind === '') continue
     // 这个符号在当前场景没开（例如任务正文只开 `/`）：它不是检索的一部分。
     if (!allowed.includes(kind)) return null
-    // 左侧是 ASCII 记号字符 = 路径 / 邮箱 / URL 的一部分，不是检索。
-    if (!uiMentionBoundaryOf(index === 0 ? '' : value[index - 1])) return null
+    // 左侧是词字符 / URL 记号 = 这个符号属于正文（路径、分数、邮箱、URL），不是检索的开头；
+    // 继续往左扫，让更早的那个 `/` 有机会成立（与 DSH 官方 detectTrigger 的扫描口径一致）。
+    if (!uiMentionBoundaryOf(value, index, char)) continue
     return { kind, query: value.slice(index + 1, end), start: index, end }
   }
   return null

@@ -463,7 +463,10 @@ html[data-platform='darwin'] .vibe-shell {
   cursor: pointer;
 }
 .vibe-ui-mention-option[data-active='true'] {
-  background: var(--dsw-alias-bg-layer-3, #333436);
+  /* 预选必须一眼可辨（v0.69.0 / R-82）：只换 bg-layer-3 在深色主题里几乎看不出来，
+     现在给品牌色 16% 底 + 左侧 2px 指示条，两处输入的菜单共用这一条口径。 */
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 16%, transparent);
+  box-shadow: inset 2px 0 0 var(--dsw-alias-state-business-primary, #7aaaff);
 }
 .vibe-ui-mention-label {
   flex: 1 1 auto;
