@@ -19,6 +19,13 @@
 
 ## 内置技能（本插件自有）
 
+- `hci-design`（2026-11-16）：把 Apple HIG 的原则提炼成可执行的界面设计与评审判断——五问定场景、
+  八原则做取舍、五条硬门槛兜底，细则分 `references/principles.md`（原则与冲突排序）/
+  `foundations.md`（布局 / 排版 / 颜色 / 深色模式 / 动效 / 文案）/ `interaction.md`（反馈 / 加载 /
+  弹层 / 引导 / 搜索 / 设置 / 录入 / 撤销 / 拖放 / 通知）/ `components.md`（先语义后外观的组件选择）/
+  `accessibility.md`（四类能力 + 走查）/ `review.md`（三步评审 + 分级）。**不搬 HIG 原文与截图**；
+  与 `project-ui` 分工：本技能管「为什么这样设计、该用哪种模式」，`project-ui` 管页面格式与文件规则。
+  适用于两个模板。
 - `project-status`（2026-11-05，R-28 / [提案 0022](../../../docs/changes/0022-project-workspace.md)）：
   维护项目内 `.vibe-studio/status.json` 状态库，供项目工作台只读展示（阶段 / 健康度 / 摘要 /
   下一步 / 风险 / 待决决策）。**不来自上游**，随本插件演进；适用于两个模板。

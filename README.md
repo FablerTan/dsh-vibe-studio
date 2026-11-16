@@ -309,7 +309,12 @@ cat ~/.dsh/profiles/<name>/package.json     # dependencies + dsh.profile.bundles
 dsh plugin --profile <name> remove dsh-vibe-studio
 ```
 
-## 技能（计划模式与开发循环）
+## 技能（设计 / 计划模式 / 开发循环）
+
+界面设计与评审用 [`hci-design`](./src/assets/skills/hci-design/SKILL.md)（两个模板都挂）：把 Apple HIG
+提炼成「五问定场景 → 八原则取舍 → 五条硬门槛 → 三步评审」，细则在 `references/`（原则 / 视觉 /
+交互模式 / 组件 / 可及 / 评审）。它与 `project-ui` 分工：`hci-design` 管「为什么这样设计、该用哪种模式」，
+`project-ui` 管 HTML 页面的格式与文件规则。
 
 开发循环四件套已通用化为内容资产（[`src/assets/skills/`](./src/assets/skills/catalog.json)，仅挂 `dsh-plugin` 模板）。
 **v0.49.0 起由插件直接发放**：本插件注册一个 skill provider，按会话 cwd 决定发哪些（cwd 里有 `vibe-studio.json` 才提供），
@@ -350,7 +355,7 @@ dsh-vibe-studio/
 │   │   │   └── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP / mention 输入检索）· viewmodel（use-ui-panel 页面会话 + use-ui-canvas 会话 cwd → 项目 + 上次页面）· view（ui-canvas · ui-preview · ui-tree · ui-inspector · ui-palette · theme）· seats（两阶段注册 tab 类型 + body + 会话头部入口）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
-│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环四件套（plan / modules / ship / docs））
+│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH / Obsidian 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环四件套（plan / modules / ship / docs）、2026-11-16 起含 hci-design（人机交互设计与评审））
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -402,6 +407,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发；v0.49.0 起由插件直发；v0.50.0 起含三阶段 + `references/`）：只讨论 / 调研 / 写文档，不写实现 |
 | [`src/assets/skills/vibe-studio-modules/SKILL.md`](./src/assets/skills/vibe-studio-modules/SKILL.md) · [`ship`](./src/assets/skills/vibe-studio-ship/SKILL.md) · [`docs`](./src/assets/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能（同上）：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
 | [`src/assets/skills/project-ui/`](./src/assets/skills/project-ui/SKILL.md) | **界面页面技能（`project-ui`，v0.44.0 起）**：随项目分发，给项目内 AI 讲 `ui-html/v1` 规范与旁注协作回路（读 `status=open` 的标注改页面、保持 `data-vs-id` 稳定、改完标 done，细则 `references/format.md`） |
+| [`src/assets/skills/hci-design/`](./src/assets/skills/hci-design/SKILL.md) | **人机交互设计技能（`hci-design`，内容资产）**：把 Apple HIG 提炼成可执行的界面设计与评审判断（五问 / 八原则 / 五条硬门槛 / 三步评审），细则六份 `references/`；与 `project-ui` 按「方案 vs 页面格式」分工，两个模板都挂 |
 | [`AGENTS.md`](./AGENTS.md) | 各目录 / 文件用途地图、文档位置、硬性纪律、验收命令 |
 | [`../../AGENTS.md`](../../AGENTS.md) | 仓库级纪律：范围约束、提交纪律、链接加载 |
 | [`../../docs/dsh-ui-render-tree.md`](../../docs/dsh-ui-render-tree.md) | 渲染树 / UI 选座速查（面板占座时先读） |

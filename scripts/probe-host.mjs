@@ -780,6 +780,32 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   assert.ok(uiPitfallsText.includes('第 2 次'), '坑库应写明「第 2 次反馈即晋升」的规则')
   ok(`project-ui 评审与坑库：review.md 补行为与状态追问，pitfalls.md 含 ${pitfallEntries.length} 条带齐 schema 的条目（R-68）`)
 
+  // 2026-11-16：hci-design——HIG 提炼的界面设计与评审技能；主文件守 P2、六份 references 随包分发。
+  const hciSkill = catalog.find((skill) => skill.id === 'hci-design')
+  assert.ok(hciSkill !== undefined, '技能目录应含 hci-design（HIG 内容资产）')
+  assert.ok(hciSkill.name !== '' && hciSkill.description !== '' && hciSkill.whenToUse !== '')
+  assert.deepEqual([...hciSkill.templates].sort(), ['dsh-plugin', 'obsidian-plugin'])
+  const hciSkillDir = new URL('../src/assets/skills/hci-design/', import.meta.url)
+  const hciSkillText = await readFile(new URL('SKILL.md', hciSkillDir), 'utf8')
+  const hciLines = hciSkillText.trimEnd().split('\n').length
+  assert.ok(hciLines <= 100, `hci-design/SKILL.md 应 ≤ 100 行（实际 ${hciLines}）`)
+  const hciRefs = ['principles.md', 'foundations.md', 'interaction.md', 'components.md', 'accessibility.md', 'review.md']
+  for (const rel of hciRefs) {
+    assert.equal(
+      existsSync(new URL(`references/${rel}`, hciSkillDir)),
+      true,
+      `hci-design 的 references/${rel} 应随技能分发`,
+    )
+    assert.ok(hciSkillText.includes(`references/${rel}`), `hci-design 主文件应指路 references/${rel}`)
+  }
+  const hciFoundationText = await readFile(new URL('references/foundations.md', hciSkillDir), 'utf8')
+  assert.ok(hciFoundationText.includes('prefers-reduced-motion'), 'foundations.md 应写动效降级')
+  const hciA11yText = await readFile(new URL('references/accessibility.md', hciSkillDir), 'utf8')
+  assert.ok(hciA11yText.includes('4.5:1'), 'accessibility.md 应给对比度硬指标')
+  const hciReviewText = await readFile(new URL('references/review.md', hciSkillDir), 'utf8')
+  assert.ok(hciReviewText.includes('P0') && hciReviewText.includes('P1'), 'review.md 应给问题分级')
+  ok('技能目录含 hci-design：主文件 ≤ 100 行并指路六份 references，原则 / 视觉 / 交互 / 组件 / 可及 / 评审随包分发')
+
   ok('技能目录含开发循环四件套：frontmatter 齐全，仅挂 dsh-plugin，正文已去掉本项目特指内容')
 
   const devPlan = await call(run, {
@@ -932,6 +958,7 @@ console.log('3.7 技能直发（R-64 / 提案 0060）')
 
   const listed = await entry.provider.list({ cwd: nested })
   assert.deepEqual(listed.map((candidate) => candidate.name).sort(), [
+    'hci-design',
     'project-diagnose',
     'project-modules',
     'project-status',
@@ -3012,7 +3039,7 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
 
   // 9) 技能状态（0060 / R-64）：dsh-plugin 的技能由插件直发 → installed = 会被发放的技能
   //    （模板 + catalog 推导，不是项目里有什么）；落点目录里的旧副本只进 leftovers（提示可删）。
-  const dshSkillIds = ['project-diagnose', 'project-modules', 'project-status', 'project-ui', 'vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-ship']
+  const dshSkillIds = ['hci-design', 'project-diagnose', 'project-modules', 'project-status', 'project-ui', 'vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-ship']
   const noSkills = await call(itemRoute, { url: itemUrlOf(target) })
   const noSkillsState = noSkills.body.value.skillsState
   assert.equal(noSkillsState.dir, '.agents/skills')
@@ -3569,6 +3596,7 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   const skillRead = await call(itemRoute, { url: itemUrl(skillProj, 'skill-page') })
   assert.equal(skillRead.status, 200)
   const skillIds = skillRead.body.value.skills.map((skill) => skill.id)
+  assert.ok(skillIds.includes('hci-design'), 'dsh-plugin 项目带 hci-design（设计与评审方案要用）')
   assert.ok(skillIds.includes('project-ui'), 'dsh-plugin 项目带 project-ui（作者改这一页要用的技能）')
   assert.ok(skillIds.includes('vibe-studio-plan'), '开发循环技能也在清单里')
   assert.equal(skillIds.includes('obsidian-cli'), false, '按模板过滤：别的模板的技能不进这个项目')

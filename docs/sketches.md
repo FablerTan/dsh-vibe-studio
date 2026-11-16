@@ -220,6 +220,9 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 契约在插件里，但写页面的 AI 运行在被管理项目里，看不见本文件。所以内容资产技能
 [`project-ui`](../src/assets/skills/project-ui/SKILL.md)（`SKILL.md` 讲页面规范与协作；references 四份：`format.md` 结构与契约 / `design.md` 视觉基线 / `review.md` 评审顺序（行为 → 视觉 → 可及）/ `pitfalls.md` 复发过的坑）
 随项目分发、由插件直发；正文在 [`src/assets/skills/project-ui/`](../src/assets/skills/project-ui/SKILL.md)。
+设计 / 评审方案另用 [`hci-design`](../src/assets/skills/hci-design/SKILL.md)（Apple HIG 提炼：五问定场景 /
+八原则取舍 / 五条硬门槛 / 交互模式 / 组件 / 可及 / 三步评审）。两者分工：`hci-design` 定「为什么这样做、该用哪种模式」，
+`project-ui` 定 HTML 页面的格式与文件规则。
 
 固定回路：
 
