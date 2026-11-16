@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "service",
   "level": "stub",
-  "whenToUse": "要加 / 改弹层 kind（看板、单条详情、新建任务）或任务能力的 canonical 路由（含 v0.66.0 的技能读面 `GET /tasks/skills`）、列 / 状态 / 优先级 / 复核会话 / 正文检索文案时",
+  "whenToUse": "要加 / 改弹层 kind（看板、单条详情、新建任务）或任务能力的 canonical 路由（含 v0.66.0 的技能读面 `GET /tasks/skills`）、列 / 状态 / 优先级 / 复核会话 / 合并（含「跳转会话」）/ 正文检索文案时",
   "entry": "src/client/capabilities/tasks/constants.js",
   "owns": [
     "src/client/capabilities/tasks/constants.js"
@@ -13,7 +13,7 @@
   "dependsOn": [
     "client-api"
   ],
-  "guard": "枚举与判定归 host（INV-1），client 只做未知值回落与文案；overlay kind 是组合根分派的唯一事实（v0.62.0 起含 OVERLAY_TASK_CREATE，新建任务走详情弹层的新建模式）",
+  "guard": "枚举与判定归 host（INV-1），client 只做未知值回落与文案；overlay kind 是组合根分派的唯一事实（v0.62.0 起含 OVERLAY_TASK_CREATE，新建任务走详情弹层的新建模式）；v0.73.0 起补「跳转会话」两段式合并文案（合并成功后主按钮，含禁用时的说明标题）",
   "constraints": [
     "INV-1"
   ],
@@ -27,6 +27,6 @@
     "技能读面",
     "正文检索"
   ],
-  "updatedIn": "0.66.0",
+  "updatedIn": "0.73.0",
   "order": 29
 }

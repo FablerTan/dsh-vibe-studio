@@ -2458,7 +2458,7 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
       spawn(spec) {
         const command = spec.argv.slice(1).join(' ')
         calls.push(command)
-        if (command === 'scripts/integrate.mjs') {
+        if (spec.argv.includes('scripts/integrate.mjs')) {
           integrateCalls.push({ argv: spec.argv, cwd: spec.cwd })
           if (integrateExit === 0) {
             return output(0, '· 重生成 docs/changelog.md\n· 重生成 lib/client.js\n✔ 集成完成（版本 0.69.0）。\n')
@@ -2601,7 +2601,7 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
   assert.ok(git.calls.some((command) => command.startsWith('merge --no-ff')))
   // R-81：合并成功后在同一动作里于源检出跑一次 integrate（只写工作区），结果进响应 + 活动。
   assert.equal(git.integrateCalls.length, 1, '合并成功才调用 integrate（一次）')
-  assert.deepEqual(git.integrateCalls[0].argv, ['node', 'scripts/integrate.mjs'])
+  assert.deepEqual(git.integrateCalls[0].argv, ['node', 'scripts/integrate.mjs', '--commit'], '默认自动提交集成产物（R-83）')
   assert.equal(git.integrateCalls[0].cwd, project, 'integrate 的 cwd = 源检出')
   assert.equal(mergedResponse.body.value.integrate.ok, true)
   assert.ok(mergedResponse.body.value.integrate.tail.includes('集成完成（版本 0.69.0）'), '集成回执带脚本文本末行')
@@ -2785,6 +2785,23 @@ console.log('15.5 任务工作树并行与手动合并（R-32 / 提案 0032 B �
   })
   assert.equal(plainItem.body.value.activity.some((entry) => entry.verb === 'integrate' || entry.verb === 'integrate_failed'), false, '普通项目不产集成活动')
   ok('普通项目：简报不含分支纪律，合并后静默跳过集成（不写源检出）')
+
+  // 7) 关掉「自动提交集成」（R-83）：集成照跑，但 argv 不带 --commit（只写工作区）。
+  const commitOffHome = join(root, 'worktree-home-commit-off')
+  await mkdir(commitOffHome, { recursive: true })
+  process.env.DSH_HOME = commitOffHome
+  const commitOffGit = fakeGit()
+  const commitOffLive = boot({
+    config: { ...config, integrateCommit: { get: () => false } },
+    sessionController: fakeController(),
+    worktrees: fakeWorktrees(),
+    subprocess: commitOffGit,
+  })
+  const commitOffRun = await mergedTaskOf(commitOffLive, project, '关掉自动提交的任务')
+  assert.equal(commitOffRun.merged.body.value.task.mergeStatus, 'merged')
+  assert.equal(commitOffRun.merged.body.value.integrate.ok, true)
+  assert.deepEqual(commitOffGit.integrateCalls[0].argv, ['node', 'scripts/integrate.mjs'], '关掉自动提交后不传 --commit')
+  ok('关掉自动提交：仍跑集成，但不带 --commit（源检出留未提交改动，交回人工）')
 }
 
 console.log('16. 项目工作台读面（R-28 / v0.19.0）')

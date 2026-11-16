@@ -43,6 +43,8 @@ export function configSchemaOf() {
       maxRunningPerProject: volatileOf(z.natural().min(1).max(10).default(3)),
       // R-32：工作树模式默认关；开启前必须检测到宿主工作树服务（host 保存 / 派单时再校验）。
       worktreeMode: volatileOf(z.boolean().default(false)),
+      // R-83（提案 0080）：合并后集成成功即自动提交集成产物（默认开；关掉 = 只写工作区）。
+      integrateCommit: volatileOf(z.boolean().default(true)),
     })
   } catch {
     return undefined
@@ -100,6 +102,11 @@ export function normalizeConfig(config) {
     /** 工作树模式（R-32）：缺省关闭；只有显式 true 才开启。 */
     get worktreeMode() {
       return rawOf('worktreeMode') === true
+    },
+    /** 合并后自动提交集成产物（R-83）：缺省开启；只有显式 false 才关闭。 */
+    get integrateCommit() {
+      const value = rawOf('integrateCommit')
+      return value === undefined || value === null ? true : value !== false
     },
   }
 }

@@ -3379,12 +3379,16 @@ console.log('19. 「插件」页配置入口（config.projectParent，v0.10.0）
     maxRunningSessions: 8,
     maxRunningPerProject: 3,
     worktreeMode: true,
+    // R-83：缺省开着自动提交（只有显式 false 才关）。
+    integrateCommit: true,
   })
+  assert.equal(internals.worktreeSettingsOf({ value: { integrateCommit: false } }).integrateCommit, false)
   assert.deepEqual(internals.saveWorktreeOpsOf({ autoDispatch: true, maxRunningSessions: 8, maxRunningPerProject: 3, worktreeMode: false }), [
     { op: 'set', path: ['autoDispatch'], value: true },
     { op: 'set', path: ['maxRunningSessions'], value: 8 },
     { op: 'set', path: ['maxRunningPerProject'], value: 3 },
     { op: 'set', path: ['worktreeMode'], value: false },
+    { op: 'set', path: ['integrateCommit'], value: true },
   ])
   assert.equal(internals.normalizeWorktreeStatus({ available: true, enabled: true }).available, true)
   assert.equal(internals.normalizeWorktreeStatus({ available: 'yes' }).available, false)
@@ -3392,14 +3396,27 @@ console.log('19. 「插件」页配置入口（config.projectParent，v0.10.0）
   const worktreeToggle = nodes.find((node) => node.type === 'input' && node.props['data-vibe-config-input'] === 'worktreeMode')
   assert.ok(worktreeToggle !== undefined, '配置卡应出现工作树开关')
   assert.equal(worktreeToggle.props.disabled, false, '服务可用时开关可点')
+  // R-83：自动提交只在工作树模式打开时可用。
+  const commitToggleBefore = nodes.find((node) => node.type === 'input' && node.props['data-vibe-config-input'] === 'integrateCommit')
+  assert.ok(commitToggleBefore !== undefined, '配置卡应出现「合并成功后自动提交集成结果」开关')
+  assert.equal(commitToggleBefore.props.disabled, true, '工作树模式关着时自动提交开关不可点')
   worktreeToggle.props.onChange({ target: { checked: true } })
+  nodes = flatten(await settle(harness, renderCard))
+  const commitToggle = nodes.find((node) => node.type === 'input' && node.props['data-vibe-config-input'] === 'integrateCommit')
+  assert.equal(commitToggle.props.disabled, false, '工作树模式打开后自动提交开关可点')
+  assert.equal(commitToggle.props.checked, true, '自动提交默认开着')
+  commitToggle.props.onChange({ target: { checked: false } })
+  nodes = flatten(await settle(harness, renderCard))
+  commitToggle.props.onChange({ target: { checked: true } })
   nodes = flatten(await settle(harness, renderCard))
   buttonByLabel(nodes, '保存派单设置').props.onClick()
   nodes = flatten(await settleAfter(harness, renderCard, 20))
   const lastCall = form.calls[form.calls.length - 1]
-  assert.equal(lastCall.ops.length, 4, '保存派单设置写四项')
+  assert.equal(lastCall.ops.length, 5, '保存派单设置写五项')
   assert.equal(lastCall.ops[3].value, true, '工作树开关写入 true')
-  ok('配置卡：工作树服务可用时可开开关，保存派单设置一次写四项')
+  assert.equal(lastCall.ops[4].path[0], 'integrateCommit')
+  assert.equal(lastCall.ops[4].value, true, '自动提交开关写入 true')
+  ok('配置卡：工作树服务可用时可开开关；自动提交默认开、随工作树开关可用，保存一次写五项')
 
   // —— 非法输入不发写请求；loading / unavailable 有可读降级文案 ——
   const before = form.calls.length
@@ -6709,6 +6726,151 @@ console.log('31. `/` 检索菜单的预选与定位（v0.69.0 / R-82）')
   assert.ok(fallback.includes('left: 0') && fallback.includes('right: 0'), '兜底分支仍是整宽展开')
   assert.ok(internals.TASKS_STYLES.includes(".vibe-task-mention[data-vibe-task-mention-place='none']"), '兜底分支挂在属性上（有锚点时不吃这些规则）')
   ok('菜单预选：品牌色底 + 左侧指示条；任务正文只留定位壳，量不到锚点时按属性退回输入框下方')
+}
+
+console.log('32. 合并工作树只做合并，成功后按钮才变「跳转会话」（R-84）')
+{
+  const originalFetch = globalThis.fetch
+  const TASK_LIST_URL = '/dsh-vibe-studio/tasks'
+  const TASK_ITEM = '/dsh-vibe-studio/tasks/item'
+  const TASK_MERGE = '/dsh-vibe-studio/tasks/operations/merge'
+  const worktreeOf = () => ({
+    path: '/tmp/vibe-projects/demo/.agents/worktrees/vibe-task/abc12345',
+    branch: 'vibe-task/abc12345',
+    baseCommit: 'b'.repeat(40),
+    repositoryRoot: '/tmp/vibe-projects/demo',
+  })
+  const taskOf = (patch) => ({
+    id: 't_m',
+    title: '待合并任务',
+    body: '',
+    statusGroup: 'review',
+    priority: 'none',
+    labels: [],
+    projectPath: '/tmp/vibe-projects/demo',
+    revision: 1,
+    deletedAt: null,
+    sessionIds: ['s-work'],
+    createdAt: '2026-11-14T09:00:00.000Z',
+    updatedAt: '2026-11-14T09:00:00.000Z',
+    ...(patch ?? {}),
+  })
+  const pendingTaskOf = () => taskOf({ worktree: worktreeOf(), mergeStatus: 'none' })
+  const mergedTaskOf = (patch) => taskOf({
+    worktree: worktreeOf(),
+    mergeStatus: 'merged',
+    mergeCommit: 'c'.repeat(40),
+    mergedAt: '2026-11-14T10:00:00.000Z',
+    revision: 2,
+    ...(patch ?? {}),
+  })
+  /** 装一份假 host：list / item 给 before，merge 回 merged；都记录请求。 */
+  const installFetch = (before, after) => {
+    const requests = []
+    globalThis.fetch = async (url, init) => {
+      const target = String(url)
+      const body = init !== undefined && init !== null && typeof init.body === 'string' ? JSON.parse(init.body) : null
+      requests.push({ url: target, body })
+      if (target === TASK_LIST_URL) {
+        return responseOf({
+          tasks: [before],
+          updatedAt: '2026-11-14T10:00:00.000Z',
+          warning: '',
+          dispatch: { enabled: true, paused: false, running: 0, limit: 3 },
+        })
+      }
+      if (target.startsWith(TASK_ITEM + '?')) return responseOf({ task: before, activity: [] })
+      if (target === TASK_MERGE) {
+        return responseOf({
+          task: after,
+          check: {
+            ok: true,
+            code: '',
+            message: '',
+            conflictFiles: [],
+            targetBranch: 'main',
+            targetCommit: 'a'.repeat(40),
+            taskCommit: 'b'.repeat(40),
+          },
+          integrate: { attempted: false, ok: null, exitCode: null, tail: '', durationMs: 0 },
+        })
+      }
+      throw new Error('未预期的请求：' + target)
+    }
+    return requests
+  }
+  const detailProps = (openSession) => ({
+    taskId: 't_m',
+    revision: 1,
+    statusGroup: 'review',
+    title: '待合并任务',
+    projects: [{ path: '/tmp/vibe-projects/demo', displayName: '演示插件' }],
+    pollIntervalMs: 0,
+    onClose: () => {},
+    ...(openSession === undefined ? {} : { openSession }),
+  })
+  const mountOf = (harness, h, view, props) => () => flatten(harness.render(h(view.__internals.TaskDetailPanel, props)))
+  const buttonOf = (nodes, attr) => nodes.find((node) => node.props !== undefined && typeof node.props[attr] === 'string')
+
+  // A) 合并按钮只合并：点它发 POST merge，不打开任何会话；成功后同一位置换成「跳转会话」。
+  {
+    const requests = installFetch(pendingTaskOf(), mergedTaskOf())
+    const { harness, h, view } = harnessFor()
+    const opened = []
+    const mount = mountOf(harness, h, view, detailProps((sessionId) => { opened.push(sessionId) }))
+    let nodes = await settle(harness, mount)
+    const mergeBtn = buttonOf(nodes, 'data-vibe-task-merge')
+    assert.ok(mergeBtn !== undefined, '未合并的任务应给「合并到当前分支」')
+    assert.equal(textOf(flatten(mergeBtn.children)), '合并到当前分支', '主按钮文案还是合并')
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-open-merged-session'] !== undefined), false,
+      '还没合并时不该有「跳转会话」')
+    mergeBtn.props.onClick()
+    nodes = await settle(harness, mount)
+    const mergeCall = requests.find((request) => request.url === TASK_MERGE)
+    assert.ok(mergeCall !== undefined, '点「合并到当前分支」应发 POST merge')
+    assert.equal(mergeCall.body.id, 't_m')
+    assert.deepEqual(opened, [], '合并这一下不打开会话（R-84：不再合并完就跳走）')
+    const jumpBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open-merged-session'] === 's-work')
+    assert.ok(jumpBtn !== undefined, '合并成功后应出现「跳转会话」')
+    assert.equal(textOf(flatten(jumpBtn.children)), '跳转会话', '第二次点的按钮文案是「跳转会话」')
+    assert.equal(jumpBtn.props.disabled, false, '宿主提供会话服务时按钮可点')
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-merge'] !== undefined), false,
+      '合并完成后「合并」主按钮退场（不会重复合并）')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-reclaim'] !== undefined),
+      '合并后仍保留「回收工作树 / 分支」')
+    jumpBtn.props.onClick()
+    nodes = await settle(harness, mount)
+    assert.deepEqual(opened, ['s-work'], '第二次点才打开这条任务的会话（取最近一次派单会话）')
+    ok('第一次点只合并（POST merge、不跳会话）；成功后按钮变「跳转会话」，第二次点才 openSession')
+  }
+
+  // B) 合并完成但没有会话 id → 不给「跳转会话」（不渲染死按钮），回收照旧。
+  {
+    installFetch(mergedTaskOf({ sessionIds: [] }), mergedTaskOf({ sessionIds: [] }))
+    const { harness, h, view } = harnessFor()
+    const mount = mountOf(harness, h, view, detailProps(() => {}))
+    const nodes = await settle(harness, mount)
+    assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-open-merged-session'] !== undefined), false,
+      '没有会话 id 时不渲染「跳转会话」')
+    assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-task-reclaim'] !== undefined), '回收按钮仍在')
+    ok('合并后任务没有会话 id：不渲染「跳转会话」，只留回收')
+  }
+
+  // C) 宿主没有会话服务 → 「跳转会话」禁用并说明（与其他会话按钮同口径）。
+  {
+    installFetch(mergedTaskOf(), mergedTaskOf())
+    const { harness, h, view } = harnessFor()
+    const mount = mountOf(harness, h, view, detailProps(undefined))
+    const nodes = await settle(harness, mount)
+    const jumpBtn = nodes.find((node) => node.props !== undefined && node.props['data-vibe-task-open-merged-session'] === 's-work')
+    assert.ok(jumpBtn !== undefined, '没有会话服务时按钮仍在（说明为什么点不了）')
+    assert.equal(jumpBtn.props.disabled, true, '没有会话服务时禁用')
+    assert.equal(jumpBtn.props.onClick, undefined, '禁用时不给回调')
+    assert.ok(String(jumpBtn.props.title).includes('会话服务'), '标题说明宿主机没有会话服务，实际：' + jumpBtn.props.title)
+    ok('宿主没有会话服务：「跳转会话」禁用并说明原因')
+  }
+
+  globalThis.fetch = originalFetch
 }
 
 console.log('')

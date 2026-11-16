@@ -176,6 +176,17 @@ function main() {
     check('base 的 0002-a.md 未被误改', existsSync(resolve(repo, 'docs/changes/0002-a.md')))
     check('版本条目继续递增到 0.4.0', existsSync(resolve(repo, 'docs/changelog/v0.4.0-c.md')))
 
+    // 4.5 R-83：--commit 在无新产物时跳过提交，有新分片时分配版本后自动提交、工作区回到干净。
+    git(repo, ['add', '-A'])
+    git(repo, ['commit', '-q', '-m', '集成结果落盘'])
+    const commitNoop = runNode(repo, ['scripts/integrate.mjs', '--commit', '--no-gate', '--date', '2026-02-03'])
+    check('无新产物时 --commit 跳过提交且不报错', commitNoop.code === 0 && commitNoop.out.includes('跳过提交'), commitNoop.out)
+    write(repo, 'docs/changelog/pending-e.md', pendingText('e', 'E 变更的一句话'))
+    commit(repo, 'task e 记录')
+    const commitRun = runNode(repo, ['scripts/integrate.mjs', '--commit', '--no-gate', '--date', '2026-02-04'])
+    check('--commit 分配版本后自动提交', commitRun.code === 0 && commitRun.out.includes('已提交'), commitRun.out)
+    check('自动提交后工作区干净', git(repo, ['status', '--porcelain']).out === '', git(repo, ['status', '--porcelain']).out)
+
     // 5. 真冲突仍由 git 报，且冲突只应有源码
     git(repo, ['checkout', '-q', '-b', 'd'])
     write(repo, 'src/x.js', 'export const value = 40\n')

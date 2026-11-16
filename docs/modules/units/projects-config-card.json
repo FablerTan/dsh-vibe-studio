@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "pure",
   "level": "stub",
-  "whenToUse": "要在「插件」页读写本 bundle 配置（项目父目录 / 自动派单 / 并发上限）时",
+  "whenToUse": "要在「插件」页读写本 bundle 配置（项目父目录 / 自动派单 / 并发上限）时；R-83 起沿用同一快照读写「合并后自动提交集成」开关",
   "entry": "src/client/capabilities/projects/model/settings-form.js",
   "owns": [
     "src/client/capabilities/projects/model/settings-form.js"
@@ -23,5 +23,6 @@
     "配置"
   ],
   "dependsOn": [],
-  "order": 27
+  "order": 27,
+  "updatedIn": "0.71.0"
 }

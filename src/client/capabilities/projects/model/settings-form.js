@@ -58,6 +58,8 @@ function worktreeSettingsOf(snapshot) {
     maxRunningSessions: number(value.maxRunningSessions, 8, 10),
     maxRunningPerProject: number(value.maxRunningPerProject, 3, 10),
     worktreeMode: value.worktreeMode === true,
+    // R-83（提案 0080）：合并后集成成功即自动提交集成产物；只有显式 false 才关。
+    integrateCommit: value.integrateCommit !== false,
   }
 }
 
@@ -69,6 +71,7 @@ function saveWorktreeOpsOf(settings) {
     { op: 'set', path: ['maxRunningSessions'], value: Number(record.maxRunningSessions) },
     { op: 'set', path: ['maxRunningPerProject'], value: Number(record.maxRunningPerProject) },
     { op: 'set', path: ['worktreeMode'], value: record.worktreeMode === true },
+    { op: 'set', path: ['integrateCommit'], value: record.integrateCommit !== false },
   ]
 }
 

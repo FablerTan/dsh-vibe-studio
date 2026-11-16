@@ -10,6 +10,8 @@
  * 标题改成「新建任务」，状态改草稿（不发 move），隐藏派单 / 会话 / 活动时间线，
  * 主按钮换成「创建任务」+「取消」；不新增第二份新建表单（INV-1）。
  * 不写颜色值、不发请求（动作由 ViewModel / 组合根经 props 注入）。
+ * R-84：工作树区的主按钮两段式——未合并时点它只合并（不碰会话）；合并成功后同一位置换成
+ * 「跳转会话」，第二次点才打开这条任务的会话（合并完不再自动跳走）。
  */
 
 /** 工作树 / 合并区（R-32）：只在任务真的有工作树事实时出现，旧任务 / 未开启时零渲染。 */
@@ -21,6 +23,8 @@ function worktreeSectionOf(task, props) {
   const removed = asString(task.worktreeRemovedAt) !== ''
   // v0.65.1：复核会话只建一次——有 reviewSessionId 时按钮从「开」换成「打开」。
   const reviewSessionId = asString(task.reviewSessionId)
+  // R-84：合并那一下只做合并；合并完成后主按钮换成「跳转会话」（第二次点才开会话，不自动跳）。
+  const mergedSessionId = mergeStatus === 'merged' ? latestSessionIdOf(task) : ''
   const reviewBusy = props.reviewBusy === true
   const openSession = typeof props.openSession === 'function' ? props.openSession : null
   const onMerge = typeof props.onMerge === 'function' ? props.onMerge : null
@@ -63,6 +67,43 @@ function worktreeSectionOf(task, props) {
       ? h('div', { className: 'vibe-field-hint' }, '合并提交：' + String(task.mergeCommit).slice(0, 12))
       : null,
     h('div', { className: 'vibe-task-worktree-actions' },
+      // 第一段：未合并 → 主按钮「合并到当前分支」，只发合并、不碰会话（R-84）。
+      mergeStatus === 'merged'
+        ? (mergedSessionId === ''
+          ? null
+          : h('button', {
+            type: 'button',
+            className: buttonClass('primary'),
+            'data-vibe-task-open-merged-session': mergedSessionId,
+            disabled: openSession === null,
+            title: openSession === null ? DISPATCH_TEXT.openSessionUnavailable : DISPATCH_TEXT.mergeOpenSessionTitle,
+            onClick: openSession === null ? undefined : () => openSession(mergedSessionId),
+          }, DISPATCH_TEXT.mergeOpenSession))
+        : (removed
+          ? null
+          : (mergeStatus === 'conflict'
+            ? (reviewSessionId === ''
+              ? h('button', {
+                type: 'button',
+                className: buttonClass('primary'),
+                'data-vibe-task-review': task.id,
+                disabled: reviewBusy,
+                onClick: onReview === null || reviewBusy ? undefined : () => onReview(task),
+              }, reviewBusy ? DISPATCH_TEXT.reviewBusy : DISPATCH_TEXT.mergeReview)
+              : h('button', {
+                type: 'button',
+                className: buttonClass('primary'),
+                'data-vibe-task-open-review': reviewSessionId,
+                disabled: openSession === null,
+                title: openSession === null ? DISPATCH_TEXT.openSessionUnavailable : '打开已创建的复核会话',
+                onClick: openSession === null ? undefined : () => openSession(reviewSessionId),
+              }, DISPATCH_TEXT.reviewOpen))
+            : h('button', {
+              type: 'button',
+              className: buttonClass('primary'),
+              'data-vibe-task-merge': task.id,
+              onClick: onMerge === null ? undefined : () => onMerge(task),
+            }, DISPATCH_TEXT.merge))),
       mergeStatus === 'merged' || removed
         ? (removed ? null : h('button', {
           type: 'button',
@@ -70,31 +111,6 @@ function worktreeSectionOf(task, props) {
           'data-vibe-task-reclaim': task.id,
           onClick: confirmReclaim,
         }, DISPATCH_TEXT.mergeReclaim))
-        : (mergeStatus === 'conflict'
-          ? (reviewSessionId === ''
-            ? h('button', {
-              type: 'button',
-              className: buttonClass('primary'),
-              'data-vibe-task-review': task.id,
-              disabled: reviewBusy,
-              onClick: onReview === null || reviewBusy ? undefined : () => onReview(task),
-            }, reviewBusy ? DISPATCH_TEXT.reviewBusy : DISPATCH_TEXT.mergeReview)
-            : h('button', {
-              type: 'button',
-              className: buttonClass('primary'),
-              'data-vibe-task-open-review': reviewSessionId,
-              disabled: openSession === null,
-              title: openSession === null ? DISPATCH_TEXT.openSessionUnavailable : '打开已创建的复核会话',
-              onClick: openSession === null ? undefined : () => openSession(reviewSessionId),
-            }, DISPATCH_TEXT.reviewOpen))
-          : h('button', {
-            type: 'button',
-            className: buttonClass('primary'),
-            'data-vibe-task-merge': task.id,
-            onClick: onMerge === null ? undefined : () => onMerge(task),
-          }, DISPATCH_TEXT.merge)),
-      mergeStatus === 'merged' || removed
-        ? null
         : h('button', {
           type: 'button',
           className: buttonClass('secondary'),

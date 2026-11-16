@@ -302,20 +302,47 @@ function checkAllowAudit() {
     .filter(Boolean)
   if (shas.length === 0) return []
 
+  /** 每个提交改过的文件（只读一次，下面按组判定复用）。 */
+  const filesCache = new Map()
+  const filesOf = (sha) => {
+    if (filesCache.has(sha)) return filesCache.get(sha)
+    const raw = gitOut(['show', '--name-only', '--format=%B%x00', sha])
+    let files = []
+    if (raw != null) {
+      const [, ...rest] = raw.split('\u0000')
+      files = (rest.join('\u0000') ?? '').split('\n').map((f) => f.trim()).filter(Boolean)
+    }
+    filesCache.set(sha, files)
+    return files
+  }
+  const isDocs = (file) => file === 'README.md' || file.startsWith('docs/')
+
+  // 一次任务 = 一条分支 = 一组合并提交之间的提交（R-83 配套）：代码与文档分两次提交不再算违规。
+  // 直接落在主线上（不属于任何合并分支组）的提交仍逐条查；组里没动过文档的照样报。
+  const docsInGroup = new Map()
+  const merges = (gitOut(['rev-list', '--first-parent', '--merges', '--max-count', String(MAX_AUDIT_COMMITS), range]) ?? '')
+    .split('\n').map((line) => line.trim()).filter(Boolean)
+  for (const merge of merges) {
+    const group = (gitOut(['rev-list', '--no-merges', `${merge}^1..${merge}`]) ?? '')
+      .split('\n').map((line) => line.trim()).filter(Boolean)
+    if (group.length === 0) continue
+    if (!group.some((sha) => filesOf(sha).some(isDocs))) continue
+    for (const sha of group) docsInGroup.set(sha, true)
+  }
+
   const problems = []
   for (const sha of shas) {
-    const raw = gitOut(['show', '--name-only', '--format=%B%x00', sha])
-    if (raw == null) continue
-    const [bodyRaw, ...rest] = raw.split('\u0000')
-    const files = (rest.join('\u0000') ?? '').split('\n').map((f) => f.trim()).filter(Boolean)
+    const raw = gitOut(['show', '--format=%B%x00', '-s', sha])
+    const bodyRaw = raw == null ? '' : (raw.split('\u0000')[0] ?? '')
+    const files = filesOf(sha)
     const touchedSource = files.some(
       (file) =>
         !GENERATED.includes(file) &&
         (file.startsWith('src/') || PAIRING_SOURCE.includes(file)),
     )
-    const touchedDocs = files.some((file) => file === 'README.md' || file.startsWith('docs/'))
-    if (!touchedSource || touchedDocs) continue
-    if (/allow=/i.test(bodyRaw ?? '')) continue
+    const touchedDocs = files.some(isDocs)
+    if (!touchedSource || touchedDocs || docsInGroup.get(sha) === true) continue
+    if (/allow=/i.test(bodyRaw)) continue
     problems.push(
       `提交 ${sha} 改了源码却没同步任何文档，且 message 里没有 allow=<理由> —— ` +
         `豁免要留痕，否则没人能复核（补文档，或在提交说明里写清为什么不需要）`,

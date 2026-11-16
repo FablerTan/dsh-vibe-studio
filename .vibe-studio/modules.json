@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 83,
-  "updatedAt": "2026-11-16T11:16:23+08:00",
+  "revision": 84,
+  "updatedAt": "2026-11-16T12:19:01+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -136,7 +136,7 @@
       "kind": "kernel",
       "role": "adapter",
       "level": "full",
-      "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions）时",
+      "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions / worktreeMode / integrateCommit）时",
       "entry": "src/host/kernel/config.js",
       "owns": [
         "src/host/kernel/config.js"
@@ -145,7 +145,7 @@
       "exports": [
         "normalizeConfig"
       ],
-      "guard": "配置 schema 由宿主 @deepseek-ai/schemastery 提供，取不到时降级为无 Config；读取走实时 getter",
+      "guard": "配置 schema 由宿主 @deepseek-ai/schemastery 提供，取不到时降级为无 Config；读取走实时 getter；R-83 起含 integrateCommit（缺省 true，只有显式 false 才关）",
       "constraints": [
         "INV-4",
         "D21"
@@ -156,9 +156,11 @@
         "schema",
         "volatile",
         "项目父目录",
-        "并发上限"
+        "并发上限",
+        "工作树模式",
+        "自动提交集成"
       ],
-      "updatedIn": "0.17.0"
+      "updatedIn": "0.71.0"
     },
     {
       "id": "kernel-contract",
@@ -607,7 +609,7 @@
       "exports": [
         "createWorktreeService"
       ],
-      "guard": "创建只经 ctx.worktrees；合并目标固定为源检出当前分支，预检 + 目标 SHA 复核 + 单项目锁；冲突必须 --abort；回收只删本插件创建、已合并、干净、无运行会话的检出；复核回写用只读 merge-base --is-ancestor，不写源检出；R-81：只有项目根存在 scripts/integrate.mjs 才自动集成（缺脚本 / 缺 subprocess 静默跳过），只在合并成功后触发，只写源检出工作区、不 git commit，失败只回执 + 记活动、不改 merged",
+      "guard": "创建只经 ctx.worktrees；合并目标固定为源检出当前分支，预检 + 目标 SHA 复核 + 单项目锁；冲突必须 --abort；回收只删本插件创建、已合并、干净、无运行会话的检出；复核回写用只读 merge-base --is-ancestor，不写源检出；R-81：只有项目根存在 scripts/integrate.mjs 才自动集成（缺脚本 / 缺 subprocess 静默跳过），只在合并成功后触发；默认带 --commit（集成通过闸门后提交集成产物，R-83），关掉开关则只写工作区；失败只回执 + 记活动、不改 merged",
       "constraints": [
         "INV-1",
         "INV-3",
@@ -627,9 +629,11 @@
         "mergedIntoSource",
         "集成",
         "integrate",
-        "分支纪律"
+        "分支纪律",
+        "自动提交",
+        "integrateCommit"
       ],
-      "updatedIn": "0.69.0"
+      "updatedIn": "0.71.0"
     },
     {
       "id": "tasks-controller",
@@ -649,7 +653,7 @@
         "kernel-contract",
         "task-store"
       ],
-      "guard": "CRUD 无 job；task 相关错误码稳定（409 revision 冲突等）；派单 / 复核会话都经 kernel 会话桥，归属缺失只降级不改任务；复核会话只建一次，重复请求回既有会话；回写只按 git 事实；R-81：合并成功才触发集成，结果记活动（integrate / integrate_failed）但不推进 revision、不改 mergeStatus；写活动失败只 warn",
+      "guard": "CRUD 无 job；task 相关错误码稳定（409 revision 冲突等）；派单 / 复核会话都经 kernel 会话桥，归属缺失只降级不改任务；复核会话只建一次，重复请求回既有会话；回写只按 git 事实；R-81：合并成功才触发集成（默认连同集成产物一起提交，R-83），结果记活动（integrate / integrate_failed）但不推进 revision、不改 mergeStatus；写活动失败只 warn",
       "constraints": [
         "INV-7",
         "D27"
@@ -663,7 +667,7 @@
         "复核会话",
         "幂等"
       ],
-      "updatedIn": "0.69.0"
+      "updatedIn": "0.71.0"
     },
     {
       "id": "page-registry",
@@ -1028,7 +1032,7 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要在「插件」页读写本 bundle 配置（项目父目录 / 自动派单 / 并发上限）时",
+      "whenToUse": "要在「插件」页读写本 bundle 配置（项目父目录 / 自动派单 / 并发上限）时；R-83 起沿用同一快照读写「合并后自动提交集成」开关",
       "entry": "src/client/capabilities/projects/model/settings-form.js",
       "owns": [
         "src/client/capabilities/projects/model/settings-form.js"
@@ -1045,7 +1049,8 @@
         "插件页",
         "configForms",
         "配置"
-      ]
+      ],
+      "updatedIn": "0.71.0"
     },
     {
       "id": "projects-client-views",
@@ -1054,7 +1059,7 @@
       "kind": "view",
       "role": "ui",
       "level": "stub",
-      "whenToUse": "要改工作台主页渲染（待办块 / 运行中会话 / 全部项目）、项目详情 / 设置 / 功能图面板或弹层样式时",
+      "whenToUse": "要改工作台主页渲染（待办块 / 运行中会话 / 全部项目）、项目详情 / 设置 / 功能图面板或弹层样式时；R-83 起配置卡的工作树区多一个自动提交开关",
       "entry": "src/client/capabilities/projects/view/workspace-panel.js",
       "owns": [
         "src/client/capabilities/projects/view/*.js"
@@ -1086,7 +1091,7 @@
         "时间线",
         "进度条"
       ],
-      "updatedIn": "0.67.0"
+      "updatedIn": "0.71.0"
     },
     {
       "id": "tasks-client-constants",
