@@ -4,11 +4,11 @@
 > 本文件只放**本插件自己的入口与硬性纪律**（各目录用途、文档在哪、改完怎么验收）；
 > 仓库级规则见上级 [`../../AGENTS.md`](../../AGENTS.md)，功能 / 用法 / 版本历史见 [`README.md`](./README.md)。
 >
-> 本插件是 DSH 的 **vibe coding 工作台**（host + client 双半身；首个能力是项目初始化面板）。
+> 本插件是 DSH 的 **vibe coding 工作台**（host+client 双半身）。
 > **当前版本 / 版本历史** 见 [README.md](./README.md)；**需求状态** 见 [docs/roadmap.md](./docs/roadmap.md)
 > （已完成的老需求在 [docs/roadmap-archive.md](./docs/roadmap-archive.md)，不必读）；硬约束见
 > [docs/mainline.md](./docs/mainline.md)，已拍板决策按编号查 [docs/decisions.md](./docs/decisions.md)。
-> 一句话现状：host（projects / tasks / sketches 三个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行 / git / hook 引擎、`Config`）与 client（左栏「工作台」一个入口、宿主右栏「UI/UX」tab、
+> 一句话现状：host（projects / tasks / sketches / remote 四个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行 / git / hook 引擎、`Config`）与 client（左栏「工作台」一个入口、宿主右栏「UI/UX」tab、
 > 「插件」页配置卡片、按项目 MCP 分配、AI 发布待办工具（R-88））两半身均已落地，分别由 `scripts/probe-host.mjs` /
 > `scripts/probe-client.mjs` 覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
 > 项目技能：开发循环四件套（计划 / 复用 / 收尾 / 文档归属；plan/ship/docs 随 dsh 与 xcode 分发，modules 仅 dsh）+
@@ -24,8 +24,8 @@
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config` | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter；teardown 逐个 `capability.dispose?.()` |
-| `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件 · 检索交互（`/` `@` 纯函数 / 状态机 / 菜单，v0.66.0）+ `capabilities/{projects,tasks,sketches}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`；`sketches` 无 `pages`、走 `seats`（右栏 tab，D47）；view = `ui-canvas` / `ui-preview` / `ui-tree` / `ui-inspector` / `ui-palette` / `theme`）+ `app.js` 组合根（座位注册 · 面板外壳 · 弹层分派 · 能力过滤 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
-| `src/host/` | host 半身，按能力纵切：`kernel/`（能力注册表 · operations 注册表 · 路由挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` / `domainPathOf`）· config · paths · http（信封 / 通用错误码 + 能力自述码表）· errors · session 会话桥）+ `capabilities/{projects,tasks,sketches}/`（描述符 `index.js`（canonical 路由 + 旧 alias + 错误码表）· `controller/`（handlers · operations · 各能力专属：`related` / `agent-tool` / `todo-publish`）· `model/`） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配；`sketches` 与 client 共享的唯一事实是信封常量 `ANNOTATIONS_FORMAT`，**必须两侧同值**（漂移 = 保存全 400，client 探针有同值断言） |
+| `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件 · 检索交互（`/` `@` 纯函数 / 状态机 / 菜单，v0.66.0）+ `capabilities/{projects,tasks,sketches,remote}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`；`sketches` 无 `pages`、走 `seats`（右栏 tab，D47）；`remote` 不注册页面、走工作台弹层；view = `ui-canvas` / `ui-preview` / `ui-tree` / `ui-inspector` / `ui-palette` / `theme`）+ `app.js` 组合根（座位注册 · 面板外壳 · 弹层分派 · 能力过滤 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
+| `src/host/` | host 半身，按能力纵切：`kernel/`（能力注册表 · operations 注册表 · 路由挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` / `domainPathOf`）· config · paths · http（信封 / 通用错误码 + 能力自述码表）· errors · session 会话桥）+ `capabilities/{projects,tasks,sketches,remote}/`（描述符 `index.js`（canonical 路由 + 旧 alias + 错误码表）· `controller/`（handlers · operations · 各能力专属：`related` / `agent-tool` / `todo-publish` / `gateway`）· `model/`） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配；`sketches` 与 client 共享的唯一事实是信封常量 `ANNOTATIONS_FORMAT`，**必须两侧同值**（漂移 = 保存全 400，client 探针有同值断言） |
 | `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（`project-*` ×4、`vibe-studio-*`、`xcode-dev-loop`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**技能只改这里**——v0.49.0 起由插件按会话 cwd 直发，项目与本仓都不再落副本 |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 零依赖拼装；**不手写**，产物随源码提交 |
 | `vibe-studio.json` | 项目锚点（本仓亦被管理）+ 可选 `related` 关联项目（R-88） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |

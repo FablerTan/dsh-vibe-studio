@@ -159,7 +159,8 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
    诊断 → 解耦（R-53 首跑 → R-54）✅ v0.39.0（[提案 0050](changes/0050-decoupling.md) 路径 A1 + B1 + A3 先行断言：kernel 词表外置、组合根业务下沉，行为零变化，诊断复跑 0 分）；
    任务工作树并行编辑与手动合并（R-32）✅ v0.63.0（[提案 0032](changes/0032-forge-integration.md) 路径 B；见 D61）；
    AI 发布待办（R-88）✅ v0.78.0（[提案 0086](changes/0086-agent-todo-tools.md) 路径 A；见 D75）；
-   外部监测 → 提案（R-23）、素材库与图片加工（R-24）、局域网 / 手机网关（R-25）待提案。
+   局域网只读网关 + 桌面配对（R-25 / 提案 [0083](changes/0083-remote-mobile-gateway.md) 路径 A）✅ v0.79.0（协议 [remote-protocol.md](remote-protocol.md)；见 D76；iOS 客户端在独立仓）；
+   外部监测 → 提案（R-23）、素材库与图片加工（R-24）待提案。
 
 完成定义（每个能力都适用）：功能可用 + 缺服务可降级 + 自动化与实机验收通过 +
 文档（README / roadmap / mainline 决策 / structure）同步。
