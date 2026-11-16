@@ -20,7 +20,7 @@
 
 ## 当前档位
 
-- 当前版本 **v0.73.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- 当前版本 **v0.74.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
 - **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
@@ -112,6 +112,7 @@
 | [0078](0078-plugin-merge-integration.md) | 插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（工作区写，不自动提交，`R-81`） | **done**（v0.70.0） |
 | [0079](0079-mention-trigger-anchor.md) | `/` 检索触发边界对齐 DSH 官方 composer（行首 / 空白 / 标点后），任务正文下拉改贴 `/` 弹出，预选行高亮可见（R-82） | **done** |
 | [0080](0080-merge-integrate-commit.md) | 合并 + 集成成功后自动提交集成产物（默认开、插件页可关；连续合并不再被脏工作区挡住，`R-83`） | **done**（v0.71.0） |
+| [0081](0081-ui-canvas-worktree-session.md) | UI/UX 画布的项目改跟会话的**实际工作目录**（workingDirectory 投影），工作树派单会话不再停留在源检出（R-85） | **done** |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件与 Obsidian 插件项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.73.0**（项目详情弹层去掉待办栏（用户「暂时不需要」），状态块单列占满；宿主读面保留 todos）
+> **当前版本 v0.74.0**（UI/UX 画布的项目改跟会话实际工作目录（workingDirectory 投影），工作树派单的任务会话不再停留在源检出）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.60.0 起 UI/UX tab 的落点是**项目主页**——顶栏的项目 / 页面两个下拉退役，项目只由当前会话的工作目录决定，
 > 打开 tab 就是「项目名 + 页面 / 待处理计数 + 全部前端设计页面卡片」，点卡片进页态、页态「← 主页」回来；
@@ -420,6 +420,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.74.0**（2026-11-16）：UI/UX 画布的项目改跟会话实际工作目录（workingDirectory 投影），工作树派单的任务会话不再停留在源检出
 - **v0.73.0**（2026-11-16）：项目详情弹层去掉待办栏（用户「暂时不需要」），状态块单列占满；宿主读面保留 todos
 - **v0.70.0**（2026-11-16）：插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（R-81 / 提案 0078）
 - **v0.68.0**（2026-11-16）：分支任务并行下的账本治理：编号 / 集成脚本 + 台账 / 版本记录分片 + 闸门两态（工程底座，提案 0077）
@@ -446,10 +447,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
   ①根因：宿主左栏分组只认 `workspace.sessionIds`，而 `sessionController.create({ cwd })` 只建会话、不入任何 Workspace；工作树只改运行时 cwd（`header.cwd` 不变），所以派单会话要等宿主重启按 header.cwd bootstrap 才归组。
   ②修法（`src/host/kernel/session.js` 单点）：建会话前按 `cwd` realpath 找同路径 Workspace，找到就 `create({ workspaceId })`（创建即入组）；没有记录时按同一目录 idempotent 建一个。`workspaceRegistry` 是可选服务，缺服务 / 任何一步失败退回 `create({ cwd })`，派单与交接不因归属失败（INV-3）；组合根新增 `workspaceRegistryOf` 注入 tasks / projects。
   ③探针：host 15 节断言「已有 Workspace 只带 workspaceId / 缺时按目录建记录 / 会话 cwd 仍是项目目录」与「缺注册表退回 cwd」降级用例。**host 改动，需要重载 / 重启该 profile 的 GUI**。
-- **v0.64.0**（2026-11-15）：**标注输入里的 `/` 技能检索与 `@` 页面检索（`R-77` / [提案 0073](docs/changes/0073-annotation-mentions.md)，路径 A）**——用户「可以通过 / 触发 skills 检索，通过下拉菜单选取对应项目的 skills」「可以通过 @ 触发页面检索，检索同级的其他页面」。
-  ①输入：选中元素卡的提示词与占位旁注的提示词都接同一套检索——`/` 或 `@` 左侧是**行首、空白或中文正文**时触发（`a/b`、`user@host`、`https://x` 这类路径 / 邮箱 / URL 不弹），打完空格即退出；下拉带 `↑↓` / `Enter`（或 `Tab`）/ `Esc`，鼠标点也行。
-  ②写回：选中候选把「触发符 … 光标」替换成**纯文本** `/技能id` 或 `@页面id`（+ 一个空格），光标落在记号之后；旁注契约 `ui-html-annotations/v1` 不变，仍是普通文本（D62）。
-  ③数据面（不新增路由，D16 / D20 / D30 口径）：projects 能力新增 `operations.projectSkills`（provider 模式 = 模板 + catalog 推导、copy 模式 = 项目落点副本；元数据优先取插件 catalog，只有项目里才有的 id 回落到落点 `SKILL.md`），组合根注入 sketches（与 `readTasks` 同口径），`GET /sketches/item` 增量返回 `skills` / `skillsError`（描述符 version 4）；页面清单直接用已发的 `GET /sketches` 的 `pages` 并排除当前页。
-  ④界面：下拉画在输入框之后的**文档流**里（画布下半区是滚动容器，绝对定位会被裁边），限高 176px 自滚；样式走 `.vibe-ui-mention*` + `--dsw-*` 令牌与 fallback。
-  ⑤降级：缺技能读面 / 读失败只让 `/` 为空并给 `skillsError`，页面照常可读；未纳管目录不猜模板 → 技能清单为空（INV-10 同口径）。
-  ⑥探针 / 文档：host 新增「item 增量返回按模板过滤的技能 + 未纳管为空」；client 新增 27.18 节（触发判据 / 候选排序与排除当前页 / 写回光标 / 视图 listbox 与键盘 / VM 全链路）；提案 0073、决策 D62、roadmap R-77、`sketches.md`、功能台账同步，`project-ui` 技能补一句「记号的语义」。**需要重启该 profile 的 GUI**（client 与产物变了）。
