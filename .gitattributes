@@ -1,0 +1,6 @@
+# 生成物（由 scripts/ 重生成）：合并时用 union 把「确定性文本冲突」降成可覆盖的并集，
+# 合并 / 集成后必须立刻跑 `pnpm integrate` 覆盖成唯一正确内容（闸门会拦住忘记的情况）。
+lib/client.js merge=union
+.vibe-studio/modules.json merge=union
+docs/modules/index.json merge=union
+docs/changelog.md merge=union

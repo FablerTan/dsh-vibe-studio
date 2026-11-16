@@ -1,0 +1,31 @@
+{
+  "id": "git-runner",
+  "side": "host",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "service",
+  "level": "stub",
+  "whenToUse": "要在 host 侧跑 git 命令（项目初始化 / 任务合并 / 回收）时",
+  "entry": "src/host/kernel/git.js",
+  "owns": [
+    "src/host/kernel/git.js"
+  ],
+  "exports": [
+    "createGitRunner"
+  ],
+  "dependsOn": [],
+  "guard": "只经宿主 ctx.subprocess.spawn 跑 argv，不拼 shell；缺 subprocess 时 available=false，由调用方降级",
+  "constraints": [
+    "INV-3",
+    "INV-4"
+  ],
+  "updatedIn": "0.63.0",
+  "keywords": [
+    "git",
+    "subprocess",
+    "命令",
+    "合并",
+    "回收"
+  ],
+  "order": 12
+}

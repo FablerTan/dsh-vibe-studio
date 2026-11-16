@@ -11,7 +11,7 @@
 |---|---|
 | [mainline.md](mainline.md) | **主线与硬约束（活文档）**：当前状态与目标、不变量（INV）、推进顺序、走偏红线、验收门槛；§4 只指向决策表；新需求先对照这里 |
 | [decisions.md](decisions.md) | **决策登记（档案，D1…）**：一条一行 = 结论 + 理由 + 日期；**按编号 grep 一条**，别整份读；旧文档里的「mainline D38」就是这里 |
-| [changelog.md](changelog.md) | **完整版本历史（档案）**：README 只留最近十条，更早的版本都在这里；只追加、需要时按版本号查 |
+| [changelog.md](changelog.md) | **版本索引（生成）**：每条版本记录在 [`changelog/`](changelog/) 下一个文件（`vX.Y.Z-*.md`，只追加）；README 只留最近十条 |
 | [roadmap.md](roadmap.md) | **需求账本（活文档）**：当前阶段、最近六项已完成（滚动窗口）、未开工、非目标与维护规则；**只写「到哪一步」**，细节在提案与版本历史 |
 | [roadmap-archive.md](roadmap-archive.md) | **需求存档（历史快照）**：已交付 `R-<n>` 的编号 / 名称 / 落地版本 / 提案链接，一行一条；**平时不必读**，查老需求时才翻 |
 | [changes/](changes/README.md) | **变更提案**：改运行行为前先写（含 ≥ 2 条实现路径对比），用户选路后再执行；含模板与编号索引 |
@@ -21,10 +21,12 @@
 | [capability-architecture.md](capability-architecture.md) | **多能力架构规划**：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿；第一个新能力 = 任务看板，落地前按 INV-9 写提案） |
 | [forge-integration.md](forge-integration.md) | **forge 套装接入调研（2026-11-06，调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 是什么、本机现状、三条接入路径（只读状态 / 派单进 worktree / 任务↔变更请求绑定）的落点与代价对比；只出方案，不登记需求 |
 | [worktree-parallel-editing.md](worktree-parallel-editing.md) | **工作树并行编辑与合并调研（2026-11-15，调研稿）**：DSH 工作树只建不合并、本插件派单互斥与任务数据现状、隔离 / 合并门的路径对比与待决问题；只出方案，不登记需求 |
+| [parallel-branch-workflow.md](parallel-branch-workflow.md) | **分支任务并行下的工作循环调研（2026-11-16，调研稿）**：改代码的提交平均要动 4 份以上共享账本、四类冲突（文本 / 撞号 / 派生件 / 闸门口径）、分片 + 生成 + 合并点编号的路径对比；只出方案，不登记需求（提案 [0077](changes/0077-parallel-branch-workflow.md) 待选路） |
 | [dev-loop-skills.md](dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的分工边界、功能台账 `schema: 1`、事实归属与退役、闸门升级清单；A 阶段已落地，B 阶段 = `R-29`；v0.43.0 起四件套已通用化为内容资产，随 `dsh-plugin` 模板分发 |
 | [project-diagnose.md](project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查与计分阈值、与既有闸门及 `project-review` 的分工、本仓校准记录 |
 | [modules/](modules/index.json) | **功能台账**（`schema: 1`）：`whenToUse` / `role` / `constraints` / `owns`；落功能前先查（`D31`），条数与 `owns` 覆盖由 `scripts/build-modules.mjs --check` 承重；检索质量由 `scripts/eval-modules.mjs` + `retrieval.json` 守住 |
 | [../AGENTS.md](../AGENTS.md) | 入口与硬性纪律：各目录用途、文档在哪、验收命令（动手前必读） |
+| [../scripts/next-id.mjs](../scripts/next-id.mjs) · [integrate.mjs](../scripts/integrate.mjs) | **分支工作流工具**：编号分配（扫主仓 + 所有本地分支）· 合并点集成（撞号顺延 / 分配版本 / 重生成索引）；用法见 [changes/README.md](changes/README.md)「并行分支 / 工作树模式」 |
 
 > 结构图：当前以 [structure.md](structure.md) §2 的目录树与 §3 的依赖方向为准，**不另维护图形文件**；
 > 需要给外部读者画分层图时再补 `architecture.canvas`，并在同一次变更里与 structure.md 对齐。

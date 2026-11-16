@@ -1,0 +1,38 @@
+{
+  "id": "workspace-read",
+  "side": "host",
+  "capability": "projects",
+  "kind": "model",
+  "role": "pure",
+  "level": "stub",
+  "whenToUse": "要改项目工作台读面（状态库只读解析 / 待办投影 / 技能副本扫描）时；待办 = 纯任务投影（v0.27.0 / R-35：只收任务库 backlog / 待复核 / 就绪，backlog 只展示前 20 条 + hidden；未决决策与补齐差异不进待办）；v0.28.0 / R-36 起条目带 `revision`（行内编辑 / 转就绪做乐观并发），正文不投影；v0.54.0 / R-70 起同一口径也给工作台主页读面（跨项目聚合 + 运行中会话按 cwd 归属），聚合纯函数在 `workbench.js`；v0.67.0 / R-80 起同一读面还会话行带 title / status / progress（时间线进度纯函数在 `session-progress.js`）",
+  "entry": "src/host/capabilities/projects/model/status.js",
+  "owns": [
+    "src/host/capabilities/projects/model/status.js",
+    "src/host/capabilities/projects/model/todos.js",
+    "src/host/capabilities/projects/model/workbench.js",
+    "src/host/capabilities/projects/model/session-progress.js"
+  ],
+  "guard": "状态库插件只读、永不写；文件缺失 = 未初始化、损坏只给 statusError；缺任务读面时待办为空（不再拿决策 / 差异兜底）；待办排序与上限只在 `todos.js` 一处（backlog 最前、上限 20、hidden 交代剩余；v0.25.0 / R-33），且只收 `kind:'task'`（v0.27.0 / R-35），面板不重排；**条目只增量 `revision`（v0.28.0 / R-36）：正文不投影（编辑时按 taskId 取单条任务）；revision 缺失按 0，转就绪前拦截（编辑不依赖条目 revision，读单条任务时取新值）**；**v0.54.0 / R-70：跨项目待办与会话归属只在 `model/workbench.js` 一处**（cwd 等于项目根或以「根 + 分隔符」开头；只收 running；上限 30/50 条 + hidden 计数）；**v0.67.0 / R-80：会话行的状态点与时间线进度只在 `model/workbench.js` + `session-progress.js` 一处**（无 timeline 投影 / 无 active tree / 无叶子 → progress=null，不显示进度条；进度按官方 measureAll 口径算，不在面板重算）",
+  "constraints": [
+    "INV-1",
+    "D30"
+  ],
+  "keywords": [
+    "状态库",
+    "status",
+    "待办",
+    "todos",
+    "工作台",
+    "风险",
+    "决策",
+    "会话名",
+    "状态点",
+    "时间线",
+    "进度",
+    "timeline"
+  ],
+  "updatedIn": "0.67.0",
+  "dependsOn": [],
+  "order": 10
+}

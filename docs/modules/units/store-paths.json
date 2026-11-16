@@ -1,0 +1,38 @@
+{
+  "id": "store-paths",
+  "side": "host",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要在本机存插件数据（缓存 / 任务库 / 活动审计）或定位数据目录 / 资产根（模板与技能）时",
+  "entry": "src/host/kernel/store.js",
+  "owns": [
+    "src/host/kernel/store.js",
+    "src/host/kernel/paths.js"
+  ],
+  "exports": [
+    "pathOf",
+    "domainPathOf",
+    "assetsRoot"
+  ],
+  "guard": "本机数据只在 <DSH_HOME 或 ~/.dsh>/storages/<插件名>/ 下；DSH_HOME 缺失时回退 ~/.dsh",
+  "constraints": [
+    "INV-10",
+    "D13",
+    "D17",
+    "D27"
+  ],
+  "updatedIn": "0.16.0",
+  "keywords": [
+    "存储",
+    "路径",
+    "数据目录",
+    "storages",
+    "DSH_HOME",
+    "缓存",
+    "本机数据"
+  ],
+  "dependsOn": [],
+  "order": 2
+}

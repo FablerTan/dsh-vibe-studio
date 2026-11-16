@@ -20,9 +20,8 @@
 
 ## 当前档位
 
-- 当前版本 **v0.67.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你确认 §9 与批准；批 1 三份页面稿已落盘）、
-  [0032](0032-forge-integration.md)（`approved`，2026-11-15 批准 B 段：worktree 派单 + 手动合并 + 回收）。
+- 当前版本 **v0.68.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0077](0077-parallel-branch-workflow.md)（`approved`）、[0078](0078-plugin-merge-integration.md)（`approved`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -109,6 +108,8 @@
 | [0074](0074-mention-popover.md) | 标注检索菜单改悬浮层：贴触发符号弹出（`R-78`） | **done**（v0.65.0，路径 A；v0.65.2 默认朝上） |
 | [0075](0075-mention-reuse-task-body.md) | 检索交互抽成 kernel 模块，任务详情正文接入 `/` 技能检索（`R-79`） | **done**（v0.66.0，路径 A） |
 | [0076](0076-workbench-session-row.md) | 工作台运行中会话行：会话名 + 官方状态点 + 时间线进度条（`R-80`） | **done**（v0.67.0，路径 A；用户当轮指定具体项） |
+| [0077](0077-parallel-branch-workflow.md) | 分支任务并行下的账本写入冲突治理：分片 + 生成 + 合并点编号（工程底座） | **approved**（等你选路 A / B / C / D） |
+| [0078](0078-plugin-merge-integration.md) | 插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（工作区写，不自动提交，`R-81`） | **approved**（2026-11-16 批准；v0.69.0 实施） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
@@ -124,6 +125,48 @@ draft（待批准） ──► approved（已批准，执行中） ──► don
 - 批准后开工前填 `approved` 日期；实施完补「实施记录」并改 `done`。
 - 批准后选定路径若实质变化：追加「变更记录」、退回 `draft` 重新确认。
 - 暂缓的需求留在 [roadmap.md](../roadmap.md) 标 `⏸`（或已移入存档），提案状态改 `rejected`（附理由），不删文件。
+
+## 并行分支 / 工作树模式（v0.68.0 / 提案 0077）
+
+任务按「一个任务一个 worktree 分支」派单后，**分支只写事实分片，不写共享账本**（索引 / 版本记录 / 台账 index /
+产物都由合并点生成）。否则两条改不同代码的分支也会在同一批文件上撞车（编号撞车更贵：要人工「整体顺延」）。
+
+| 角色 | 可以写 | 不要写 |
+|---|---|---|
+| 分支任务 | 自己的提案 `NNNN-*.md`、topic 文档、`docs/modules/units/<id>.json`、`docs/changelog/pending-<slug>.md` | `README.md` / `package.json` / `docs/roadmap.md` / `docs/changelog.md` / `docs/changes/README.md` / `docs/decisions.md` / `docs/modules/index.json` / `lib/client.js` |
+| 合并点（源检出） | 全部账本与产物；由 `node scripts/integrate.mjs` 统一重生成 | —— |
+
+分支开工时：
+
+```bash
+node scripts/next-id.mjs --kind proposal     # 扫主仓 + 所有本地分支，拿下一个没人占的号
+node scripts/next-id.mjs --kind version      # 版本号同理（版本只在合并点最终定，分支可先不占）
+node scripts/check-docs.mjs --branch         # 分支态闸门（索引缺行 / 台账 index 由合并点补）
+```
+
+合并成功后（源检出）：
+
+```bash
+node scripts/integrate.mjs --check   # 还需要集成吗（撞号 / pending / 索引过期）
+node scripts/integrate.mjs           # 顺延撞号、分配版本、重生成索引 / 台账 / 产物、跑集成态闸门
+```
+
+- 撞号由 `integrate` 只顺延**入站一侧**（base 的历史不动），文件名与入站文件里的自身引用一起改；
+  另一个分支引用 base 里同号提案时不会被误改。
+- 版本：分支只写 `docs/changelog/pending-<slug>.md`（frontmatter 带 `summary:`），`integrate` 分配 `vX.Y.Z` 并改名为
+  `docs/changelog/vX.Y.Z-<slug>.md`；`docs/changelog.md` 只是版本索引。
+- README 顶部横幅的正文也由 `integrate` 换成最新版本的 `summary`（更早版本的要点留在下面），不再手写。
+- 生成物（`lib/client.js` / `.vibe-studio/modules.json` / `docs/modules/index.json` / `docs/changelog.md`）在
+  `.gitattributes` 里用 `merge=union` 降成可覆盖冲突；**合并后必须跑 `integrate`**（集成态闸门会拦住忘记）。
+
+### 插件替你记这两步（v0.69.0 / R-81）
+
+- **派单就讲纪律**：工作树任务的会话简报在项目根有 `scripts/integrate.mjs` 时自带上面那张表的摘要
+  （用 `next-id` 申请号 / 只写事实分片 / 别动共享账本与产物），普通项目不多说一句。
+- **合并就收尾**：用户在任务详情点「合并」成功后，插件在源检出跑一次 `node scripts/integrate.mjs`
+  （只写工作区、**不 `git commit`**），结果写进合并响应与任务活动（`integrate` / `integrate_failed`）；
+  集成失败不影响「已合并」的 git 事实，处理完后用户自己提交。
+- **冲突复核也收尾**：复核会话的简报要求「解完冲突并提交后跑一次 `integrate`」。
 
 ## 不需要提案的改动
 

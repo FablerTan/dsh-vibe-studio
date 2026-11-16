@@ -1,0 +1,47 @@
+{
+  "id": "ui-components",
+  "side": "client",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "ui",
+  "level": "full",
+  "whenToUse": "要画徽标 / 图标 / 空态 / 表单控件 / 提示条 / 开关时（别自己再造一个）",
+  "entry": "src/client/kernel/ui.js",
+  "owns": [
+    "src/client/kernel/ui.js"
+  ],
+  "exports": [
+    "Badge",
+    "Icon",
+    "PanelIcon",
+    "EmptyState",
+    "Field",
+    "Select",
+    "NoticeBar",
+    "WarningBar",
+    "ErrorBox",
+    "Toggle",
+    "PanelSettingsButton",
+    "SketchesPanelIcon"
+  ],
+  "guard": "只负责画出来：不取数、不发请求、不读宿主服务；颜色走 theme 的 vibe-* 类名",
+  "constraints": [
+    "INV-4",
+    "D22"
+  ],
+  "updatedIn": "0.59.0",
+  "keywords": [
+    "组件",
+    "按钮",
+    "空态",
+    "徽标",
+    "表单控件",
+    "提示条",
+    "图标",
+    "graph",
+    "收起",
+    "chevron"
+  ],
+  "dependsOn": [],
+  "order": 19
+}

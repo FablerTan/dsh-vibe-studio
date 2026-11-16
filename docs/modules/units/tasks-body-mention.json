@@ -1,0 +1,40 @@
+{
+  "id": "tasks-body-mention",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "view",
+  "role": "ui",
+  "level": "full",
+  "whenToUse": "要给任务正文加 `/` 技能检索时（输入框 + 下拉菜单 + 键盘 + 写回 + 光标复位），或改「正文按哪个项目的技能清单检索、没关联项目 / 读失败怎么降级」时；`@` 页面检索仍暂不接",
+  "entry": "src/client/capabilities/tasks/view/task-body-field.js",
+  "owns": [
+    "src/client/capabilities/tasks/view/task-body-field.js",
+    "src/client/capabilities/tasks/viewmodel/use-task-skills.js"
+  ],
+  "exports": [
+    "TaskBodyField",
+    "useTaskSkills"
+  ],
+  "dependsOn": [
+    "tasks-client-constants",
+    "tasks-domain",
+    "mention",
+    "skill-entries"
+  ],
+  "guard": "只开 `skill`（`@` 在正文里是普通字符）；候选来自任务草稿的 projectPath（GET /tasks/skills），换项目时先清旧候选；没关联项目 / 读面不可用 → 空清单 + 菜单说明，不阻断正文与保存；菜单绝对定位在输入框下方，不占文档流",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "D22"
+  ],
+  "keywords": [
+    "任务正文",
+    "技能检索",
+    "斜杠",
+    "下拉菜单",
+    "TaskBodyField",
+    "项目技能"
+  ],
+  "updatedIn": "0.66.0",
+  "order": 40
+}

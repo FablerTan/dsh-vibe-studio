@@ -1,0 +1,33 @@
+{
+  "id": "project-anchor",
+  "side": "host",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "stub",
+  "whenToUse": "要判断某个目录「是不是被管理的项目」、扫描目录或维护最近项目缓存时",
+  "entry": "src/host/capabilities/projects/model/manifest.js",
+  "owns": [
+    "src/host/capabilities/projects/model/manifest.js",
+    "src/host/capabilities/projects/model/discover.js",
+    "src/host/capabilities/projects/model/recent-store.js"
+  ],
+  "dependsOn": [
+    "store-paths"
+  ],
+  "guard": "唯一锚点是项目内 vibe-studio.json；本机缓存只是发现入口，读不到 manifest 即清理",
+  "constraints": [
+    "INV-10",
+    "D13",
+    "D17"
+  ],
+  "keywords": [
+    "manifest",
+    "发现",
+    "扫描",
+    "候选",
+    "最近项目",
+    "锚点"
+  ],
+  "order": 6
+}

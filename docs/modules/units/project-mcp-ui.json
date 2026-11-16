@@ -1,0 +1,29 @@
+{
+  "id": "project-mcp-ui",
+  "side": "client",
+  "capability": "projects",
+  "kind": "view",
+  "role": "ui",
+  "level": "stub",
+  "whenToUse": "要在项目详情的设置弹层里改「MCP（本项目）」区块时：服务器清单勾选、开始分配 / 保存 / 恢复不限制、错误与保存提示、写请求形状（POST /projects/operations/mcp）；model / viewmodel / view 三个文件",
+  "entry": "src/client/capabilities/projects/model/mcp.js",
+  "owns": [
+    "src/client/capabilities/projects/model/mcp.js",
+    "src/client/capabilities/projects/viewmodel/use-project-mcp.js"
+  ],
+  "guard": "只展示 host 的读面结论、不重算白名单规则（INV-1）；只有用户点击才发写请求（INV-5）；stale server 不进草稿",
+  "constraints": [
+    "INV-1",
+    "INV-5",
+    "D38"
+  ],
+  "keywords": [
+    "MCP",
+    "设置弹层",
+    "勾选",
+    "白名单",
+    "项目"
+  ],
+  "dependsOn": [],
+  "order": 45
+}

@@ -1,0 +1,49 @@
+{
+  "id": "projects-workbench",
+  "side": "client",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "stub",
+  "whenToUse": "要改工作台主页的读面状态（加载 / 刷新 / 5s 轮询 / 降级）或读面归一（待办 / 会话标题 / 状态点 / 时间线进度 / 相对时间）时",
+  "entry": "src/client/capabilities/projects/viewmodel/use-workbench.js",
+  "owns": [
+    "src/client/capabilities/projects/model/workbench.js",
+    "src/client/capabilities/projects/viewmodel/use-workbench.js"
+  ],
+  "exports": [
+    "normalizeWorkbench",
+    "fetchWorkbench",
+    "workbenchRelativeText",
+    "workbenchDirNameOf",
+    "useWorkbench"
+  ],
+  "dependsOn": [
+    "client-api",
+    "projects-board",
+    "ui-components",
+    "theme-tokens"
+  ],
+  "guard": "分组 / 会话归属 / 排序口径只在 host（INV-1），这里只归一与渲染；写动作全部经组合根注入（能力之间零 import）；瞬时提示走固定浮层（P-1），不挤动列表几何；5s 轮询在页面隐藏时跳过；v0.67.0 / R-80 起会话条目归一 `title / status / pendingInput / progress`（progress 只夹取 0–1 与 parts 兜底，不重算官方 timeline 口径；坏值按 null 让视图不画进度条）",
+  "constraints": [
+    "INV-1",
+    "INV-2",
+    "INV-3"
+  ],
+  "updatedIn": "0.67.0",
+  "keywords": [
+    "工作台",
+    "主页",
+    "待办",
+    "运行中",
+    "会话",
+    "跨项目",
+    "workbench",
+    "轮询",
+    "会话名",
+    "状态点",
+    "时间线",
+    "进度"
+  ],
+  "order": 62
+}

@@ -1,0 +1,29 @@
+{
+  "id": "ui-text-diff",
+  "side": "client",
+  "capability": "sketches",
+  "kind": "model",
+  "role": "pure",
+  "level": "stub",
+  "whenToUse": "「检查更新」要展示 HTML 行级差异时",
+  "entry": "src/client/capabilities/sketches/model/text-diff.js",
+  "owns": [
+    "src/client/capabilities/sketches/model/text-diff.js"
+  ],
+  "exports": [
+    "uiDiffText",
+    "uiDiffSummaryOf"
+  ],
+  "dependsOn": [],
+  "guard": "超过 800 行退化为整段删除 + 新增，绝不为了让 diff 好看而 O(n*m) 卡住面板；只读、不合并",
+  "constraints": [
+    "INV-1"
+  ],
+  "keywords": [
+    "差异",
+    "diff",
+    "检查更新"
+  ],
+  "updatedIn": "0.44.0",
+  "order": 51
+}

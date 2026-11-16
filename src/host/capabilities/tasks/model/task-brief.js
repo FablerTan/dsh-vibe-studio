@@ -49,7 +49,9 @@ function truncateBytes(text, maxBytes) {
 /**
  * 任务简报（新会话的首条消息）。
  * @param {any} task
- * @param {{ worktree?: { path?: string, branch?: string } | null, baseBranch?: string }} [options]
+ * @param {{ worktree?: { path?: string, branch?: string } | null, baseBranch?: string, integrator?: boolean }} [options]
+ *  - integrator：项目是否带分支账本工具链（`scripts/integrate.mjs`），由 controller 只读探测后注入；
+ *    本函数不读盘、不认识路径。
  * @returns {string}
  */
 export function taskBriefTextOf(task, options) {
@@ -90,6 +92,11 @@ export function taskBriefTextOf(task, options) {
     ...(worktreePath === '' ? [] : [
       '- 完成前把改动提交到当前工作树分支（`git add` 任务相关文件 + `git commit`）；插件不会替你提交。',
       '- 合并由用户在任务详情手动触发；不要自己切回源检出做合并。',
+    ]),
+    ...(worktreePath === '' || settings.integrator !== true ? [] : [
+      '- 本仓库带分支账本工具链：新提案 / 需求 / 决策号用 `node scripts/next-id.mjs --kind <proposal|requirement|decision>` 申请，不要手写序号。',
+      '- 只写自己那份事实分片（提案文件、`docs/changelog/pending-<slug>.md`、`docs/modules/units/<id>.json`、主题文档）；`README` / `package.json` / `roadmap` / 各种索引 / `lib/` 产物由合并点统一收尾，别动。',
+      '- 合并与集成由插件在源检出收尾：不要在任务里合并，也不要在工作树里跑 `integrate`。',
     ]),
     '- 完成后用一段话总结：改了什么、验证了什么、还剩什么；需要人类决定的地方直接说明并停下。',
   ]

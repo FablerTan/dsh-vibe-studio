@@ -1,0 +1,19 @@
+{
+  "id": "tasks-board-composer",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "view",
+  "role": "ui",
+  "level": "stub",
+  "whenToUse": "要改列内新建草稿卡（回车保存 / 必填提示）时",
+  "entry": "src/client/capabilities/tasks/view/task-composer.js",
+  "owns": [
+    "src/client/capabilities/tasks/view/task-composer.js"
+  ],
+  "guard": "只提示必填，长度 / 枚举规则由 host 判定（INV-1）",
+  "constraints": [
+    "INV-1",
+    "D22"
+  ],
+  "order": 37
+}

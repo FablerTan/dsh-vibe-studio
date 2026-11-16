@@ -64,11 +64,12 @@
 |---|---|---|
 | 当前版本号 | `README.md` 顶部横幅（`mainline` / `roadmap` 头部只留一行版本基线） | structure / AGENTS 头部 |
 | 当前阶段 / 焦点一句话 | [roadmap.md](roadmap.md) §1 | README / mainline 正文 |
-| 版本历史流水 | `README.md`「版本历史」（**最近十条**）+ [changelog.md](changelog.md)（完整档案，只追加） | 其余任何文件 |
+| 版本历史流水 | `README.md`「版本历史」（**最近十条**）+ [changelog.md](changelog.md)（版本索引）+ `docs/changelog/vX.Y.Z-*.md`（每条一文件，只追加） | 其余任何文件 |
 | 硬约束 INV / 红线 R | [mainline.md](mainline.md) §2 / §5 | 技能、提案正文（只引用不复制） |
 | 已拍板决策 D | [decisions.md](decisions.md)（一条一行，只追加、不改旧行） | mainline（§4 只留指针）/ 技能正文 |
 | 目录 / 分层 / 产物边界 | [structure.md](structure.md) | AGENTS.md 地图只留「去哪看」 |
 | 提案状态 | 提案 frontmatter + [changes/README.md](changes/README.md) | roadmap |
+| 索引 / 版本记录 / 台账 index | **生成视图**（`scripts/integrate.mjs` / `build-modules.mjs --emit-index`），不是手写归属地 | 分支任务手改这些文件（并行会撞车） |
 | 需求状态（活跃 / 已交付） | [roadmap.md](roadmap.md) §2 §3 / [roadmap-archive.md](roadmap-archive.md) | README |
 | 断言计数 / 台账条数 | `scripts/probe-*.mjs` / `build-modules.mjs --check` 的**实际输出**为唯一事实；文档只在版本历史处引用 | 描述「现在的系统」的结构性文档（AGENTS / structure / mainline / README 结构树 / 索引行） |
 
@@ -232,7 +233,7 @@
 | 步骤 | 要求 |
 |---|---|
 | **断言** | 新行为 → 落在对应探针的哪一节；host 数据面 / 引擎 / 降级进 `probe-host.mjs`，注册契约 / 渲染 / 交互进 `probe-client.mjs`；**断言数变化要如实写进交付说明** |
-| **闸门** | `pnpm check` 全绿（拼装 + 语法 + 双探针 + 文档闸门）；`--allow` 只豁免配对，索引 / 链接 / 版本结构性错误不接受豁免 |
+| **闸门** | `pnpm check` 全绿（拼装 + 语法 + 双探针 + 文档闸门）；分支任务跑 `pnpm check:branch`（索引 / 台账 index 交给合并点），合并后跑 `pnpm integrate` 再跑 `pnpm check`（v0.69.0 起工作树任务合并成功后插件会先自动跑一次 `integrate`，只写工作区、不提交）；`--allow` 只豁免配对，索引 / 链接 / 版本结构性错误不接受豁免 |
 | **提交** | 一个操作一个提交；Conventional Commits + 中文 subject（`docs:` 提案 → `feat:` 实施 → `test:` 补断言是既有节奏）；产物 `lib/client.js` 随源码提交 |
 | **交付** | 改了什么 / **是否需要用户重启该 profile 的 GUI**（红线 R-J）/ 实机验收步骤（可执行清单）/ 回滚方式 / 红线 R-A…R-K 自检结论 |
 

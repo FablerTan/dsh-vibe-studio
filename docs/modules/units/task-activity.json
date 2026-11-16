@@ -1,0 +1,29 @@
+{
+  "id": "task-activity",
+  "side": "host",
+  "capability": "tasks",
+  "kind": "model",
+  "role": "pure",
+  "level": "stub",
+  "whenToUse": "要给任务操作记一条活动审计（含 reason.kind）时（R-81 起含合并后集成回执 integrate / integrate_failed）",
+  "entry": "src/host/capabilities/tasks/model/activity.js",
+  "owns": [
+    "src/host/capabilities/tasks/model/activity.js"
+  ],
+  "guard": "审计有上限；只追加不改历史",
+  "constraints": [
+    "D27"
+  ],
+  "keywords": [
+    "活动",
+    "审计",
+    "activity",
+    "时间线",
+    "reason",
+    "集成回执",
+    "integrate"
+  ],
+  "dependsOn": [],
+  "order": 14,
+  "updatedIn": "0.69.0"
+}

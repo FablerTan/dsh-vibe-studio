@@ -1,0 +1,37 @@
+{
+  "id": "dispatch-scheduler",
+  "side": "host",
+  "capability": "tasks",
+  "kind": "controller",
+  "role": "service",
+  "level": "stub",
+  "whenToUse": "要让就绪任务自动派单给 DSH 会话执行，或调并发上限 / 同项目互斥 / 失败退避 / 暂停 / 对账，或复核会话结束后按 git 事实回写任务时；R-81 起，工作树派单简报还会补一段「分支纪律」（项目根有 scripts/integrate.mjs 时才讲）",
+  "entry": "src/host/capabilities/tasks/controller/dispatcher.js",
+  "owns": [
+    "src/host/capabilities/tasks/controller/dispatcher.js",
+    "src/host/capabilities/tasks/controller/tracker.js",
+    "src/host/capabilities/tasks/model/task-brief.js"
+  ],
+  "dependsOn": [
+    "task-store",
+    "session-bridge",
+    "config"
+  ],
+  "guard": "并发默认 8（只数本插件派单的会话）；工作树模式同项目 3、关闭时同项目 1；失败不改任务、按 30s→5min 退避；缺 sessionController 时任务留就绪并提示；v0.65.1 起复核会话按 reviewSessionId 对账，分支已合入才写 merged + done，不猜完成；R-81：简报的分支纪律只在「工作树模式 + 项目有 scripts/integrate.mjs」时注入，普通项目不多说一句",
+  "constraints": [
+    "INV-5",
+    "D28"
+  ],
+  "keywords": [
+    "派单",
+    "调度",
+    "dispatch",
+    "dispatcher",
+    "并发",
+    "退避",
+    "待复核",
+    "复核回写"
+  ],
+  "updatedIn": "0.69.0",
+  "order": 15
+}

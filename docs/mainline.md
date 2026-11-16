@@ -89,6 +89,10 @@ host 只用 `node:` 内置模块；`lib/` 必须自包含；确需新增依赖�
 都必须由用户在任务详情点击，冲突一律 `--abort`。复核会话只建一次（`reviewSessionId`），会话结束 / 对账时
 插件只按 git 事实校验分支是否已合入源检出；合入才回写**插件任务库**（`merged` + 已完成），不写用户文件。
 关闭工作树模式即回到「派单不写盘」的旧口径。
+**R-81 例外（2026-11-16，D69 / [提案 0078](changes/0078-plugin-merge-integration.md)）**：工作树模式下用户点「合并」成功后，
+插件可在**同一动作**内于源检出工作区跑一次项目自带的 `node scripts/integrate.mjs`（只写索引 / 版本记录 / 台账 / 产物，
+**不 `git commit`**；有超时与输出上限）。缺该脚本 / 缺 subprocess / 脚本非零退出都只回执并记任务活动，
+**不改变「已合并」的 git 事实**；关闭工作树模式即无此动作。
 
 **INV-6 长任务不阻塞。**
 写盘任务走异步 job + `jobId` 轮询（进程内异步；git 等外部命令经 `ctx.subprocess`），日志逐行产出；
@@ -102,7 +106,9 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 **INV-8 文档与代码同变更。**
 行为 / 交互 / 工具 schema / 路由 / 设置项 / 版本号 / 装配面变化 → 同一次变更里同步
 [README.md](../README.md)（版本历史）+ `docs/` 对应文档 + [AGENTS.md](../AGENTS.md)，
-`pnpm check` 全绿才提交。
+`pnpm check` 全绿才提交。**并行分支（v0.68.0 / 提案 0077，D68）**：分支只写自己的事实分片
+（提案 / `docs/changelog/pending-*` / `docs/modules/units/*`）；索引、版本记录、台账 index 与产物
+由合并点的 `node scripts/integrate.mjs` 统一生成（单写者），分支不手改共享账本。
 
 **INV-9 先提案后代码，一个能力一份提案。**
 会改变运行行为的改动（功能 / BUG / 优化）先去 [roadmap.md](roadmap.md) 登记 `R-<n>`，

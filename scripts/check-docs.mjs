@@ -34,7 +34,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -129,12 +129,14 @@ function checkHeaderFlow() {
   return { problems, notes }
 }
 
-/** ---------- 提案状态一致性（frontmatter ↔ changes/README 索引行） ---------- */
-
+/**
+ * 提案状态一致性（frontmatter ↔ changes/README 索引行）
+ * `--branch`：索引行由合并点（scripts/integrate.mjs）补，缺行只提醒不报错；状态漂移仍然报。
+ */
 const PROPOSAL_INDEX = 'docs/changes/README.md'
 const PROPOSAL_DIR = 'docs/changes'
 
-function checkProposalStatus() {
+function checkProposalStatus(branchMode = false) {
   const problems = []
   const index = readOrNull(PROPOSAL_INDEX)
   if (index == null) return [`${PROPOSAL_INDEX} 不存在（提案索引缺失）`]
@@ -149,6 +151,7 @@ function checkProposalStatus() {
   for (const name of names) {
     const id = name.slice(0, 4)
     if (!index.includes(`](${name})`)) {
+      if (branchMode) continue
       problems.push(`${PROPOSAL_INDEX} 未登记提案 ${name}（新提案必须补一行）`)
       continue
     }
@@ -173,6 +176,50 @@ function checkProposalStatus() {
       problems.push(
         `提案 ${name} 的 frontmatter 写 ${status}，${PROPOSAL_INDEX} 索引行写 ${cell.slice(0, 16) || '(空)'} —— 两处状态不许漂`,
       )
+    }
+  }
+  return problems
+}
+
+/** 提案重号：分支各自申请的号可能撞车，合并前就应该发现（合并点由 integrate 顺延）。 */
+function checkProposalNumbers() {
+  const problems = []
+  let names = []
+  try {
+    names = readdirSync(resolve(ROOT, PROPOSAL_DIR))
+      .filter((name) => /^\d{4}-[\w-]+\.md$/.test(name))
+      .sort()
+  } catch {
+    return []
+  }
+  const byId = new Map()
+  for (const name of names) {
+    const id = name.slice(0, 4)
+    if (!byId.has(id)) byId.set(id, [])
+    byId.get(id).push(name)
+  }
+  for (const [id, files] of byId) {
+    if (files.length > 1) {
+      problems.push(`提案编号 ${id} 被 ${files.length} 份文件占用（${files.join(' / ')}）—— 合并点会顺延，提交前先改号`)
+    }
+  }
+  return problems
+}
+
+/** 合并态不允许残留 pending 分片（integrate 没跑）。 */
+function checkPendingFiles() {
+  const problems = []
+  for (const dir of ['docs/changelog', 'docs/changes']) {
+    let names = []
+    try {
+      names = readdirSync(resolve(ROOT, dir))
+    } catch {
+      continue
+    }
+    for (const name of names) {
+      if (/^pending-[\w-]+\.md$/.test(name)) {
+        problems.push(`${dir}/${name} 是分支态分片 —— 合并后先跑 node scripts/integrate.mjs 分配编号 / 版本再提交`)
+      }
     }
   }
   return problems
@@ -395,16 +442,20 @@ function git(args) {
 }
 
 function parseArgs(argv) {
-  const out = { staged: false, base: null, files: null, allow: null, allowError: null }
+  const autoRoot = existsSync(resolve(ROOT, '../..', 'AGENTS.md')) ? resolve(ROOT, '../..') : null
+  const out = { staged: false, base: null, files: null, allow: null, allowError: null, branch: false, repoRoot: process.env.DSH_PLUGIN_REPO_ROOT ?? autoRoot }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--staged') out.staged = true
+    else if (arg === '--branch') out.branch = true
+    else if (arg === '--integrated') out.branch = false
+    else if (arg === '--repo-root') out.repoRoot = resolve(argv[++i] ?? fail('--repo-root 需要一个目录参数'))
     else if (arg === '--allow') out.allowError = '--allow 必须带理由：--allow=<为什么这次不需要文档>'
     else if (arg.startsWith('--allow=')) out.allow = arg.slice('--allow='.length).trim()
     else if (arg === '--base') out.base = argv[++i] ?? fail('--base 需要一个 ref 参数')
     else if (arg === '--files') out.files = (argv[++i] ?? fail('--files 需要一个逗号分隔的列表')).split(',').map((s) => s.trim()).filter(Boolean)
     else if (arg === '-h' || arg === '--help') {
-      console.log('用法：node scripts/check-docs.mjs [--staged] [--base <ref>] [--files a,b] [--allow=<理由>]')
+      console.log('用法：node scripts/check-docs.mjs [--branch | --integrated] [--repo-root <上级仓根>] [--staged] [--base <ref>] [--files a,b] [--allow=<理由>]')
       process.exit(0)
     } else fail(`未知参数：${arg}`)
   }
@@ -467,7 +518,21 @@ function checkIndex(docsIndex) {
 }
 
 /** 链接：索引与顶层文档里的相对链接目标必须存在（跳过 http / mailto / 锚点 / 绝对路径）。 */
-function checkLinks() {
+/**
+ * 跨仓链接解析（v0.68.0 / 提案 0077）：`../../AGENTS.md` 这类链接只在「插件目录在 self-made/ 下」成立，
+ * 任务工作树（.agents/worktrees/...）里深度不同、必然悬空。给了 `--repo-root`（上级仓根）时，
+ * 把逃出 ROOT 的目标按「相对源检出布局的同一位置」映射过去，检出放哪都能校验。
+ */
+function externalTargetOf(baseDir, target, repoRoot) {
+  const direct = resolve(baseDir, target)
+  if (repoRoot == null) return [direct]
+  const sourceBase = resolve(ROOT, '../..')
+  const relFromSourceBase = relative(sourceBase, direct).split('\\').join('/')
+  if (relFromSourceBase.startsWith('..')) return [direct]
+  return [direct, resolve(repoRoot, relFromSourceBase)]
+}
+
+function checkLinks(repoRoot = null) {
   const problems = []
   for (const rel of LINK_CHECK_FILES) {
     const text = readOrNull(rel)
@@ -481,7 +546,8 @@ function checkLinks() {
       if (!target || /^(https?:|mailto:|tel:|#|\/)/.test(target)) continue
       target = target.split('#')[0].split('?')[0]
       if (!target) continue
-      if (!existsSync(resolve(baseDir, target))) {
+      const candidates = externalTargetOf(baseDir, target, repoRoot)
+      if (!candidates.some((candidate) => existsSync(candidate))) {
         problems.push(`${rel} → ${target} 链接悬空（目标不存在）`)
       }
     }
@@ -535,18 +601,24 @@ function main() {
   }
 
   // 索引覆盖 + 链接不悬空（结构性问题，不接受 --allow 豁免）。
+  // 分支态（--branch）：索引行 / 台账 index 由合并点 integrate 统一生成，这里只验分片本身。
+  const branchMode = opts.branch === true
   const docsIndex = readOrNull(INDEX_FILE)
   if (docsIndex == null) hardErrors.push(`${INDEX_FILE} 不存在（文档索引缺失）`)
-  else hardErrors.push(...checkIndex(docsIndex))
-  hardErrors.push(...checkLinks())
+  else if (!branchMode) hardErrors.push(...checkIndex(docsIndex))
+  hardErrors.push(...checkLinks(opts.repoRoot))
 
   // 头部版本流水棘轮（结构性问题，不接受 --allow 豁免）。
   const headerFlow = checkHeaderFlow()
   hardErrors.push(...headerFlow.problems)
 
-  // 提案状态一致 / 能力精确配对 / 易变计数禁令（结构性问题，不接受 --allow 豁免）。
-  hardErrors.push(...checkProposalStatus())
-  hardErrors.push(...checkCapabilityLedger(changed))
+  // 提案重号（两种模式都查）/ 状态一致 / 能力精确配对 / 易变计数禁令。
+  hardErrors.push(...checkProposalNumbers())
+  hardErrors.push(...checkProposalStatus(branchMode))
+  if (!branchMode) {
+    hardErrors.push(...checkCapabilityLedger(changed))
+    hardErrors.push(...checkPendingFiles())
+  }
   hardErrors.push(...checkVolatileCounts())
   hardErrors.push(...checkAllowAudit())
 
@@ -564,7 +636,7 @@ function main() {
       console.warn(`  commit message 必须带一行 「allow=${opts.allow}」，否则下次运行 check-docs 会报这条提交`)
     }
     console.log(
-      `✔ 文档校验通过（变更 ${changed.length} 个文件，版本 ${pkg.version}）`,
+      `✔ 文档校验通过（${branchMode ? '分支态' : '集成态'}，变更 ${changed.length} 个文件，版本 ${pkg.version}）`,
     )
     return
   }

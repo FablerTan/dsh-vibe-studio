@@ -1,0 +1,36 @@
+{
+  "id": "tasks-detail-overlay",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "view",
+  "role": "ui",
+  "level": "stub",
+  "whenToUse": "要改任务详情弹层（打开即读单条 / 草稿同步 / 字段与写动作接线），或「＋ 新建任务」的弹层新建模式时",
+  "entry": "src/client/capabilities/tasks/view/task-detail-panel.js",
+  "owns": [
+    "src/client/capabilities/tasks/view/task-detail-panel.js"
+  ],
+  "dependsOn": [
+    "tasks-board-actions",
+    "tasks-board-detail",
+    "tasks-board-view"
+  ],
+  "guard": "弹层宿主：写动作与 409 自动重拉走同一个 useTasks（不新增写口径）；详情渲染复用 TaskDetail（字段 / 校验一份实现，INV-1）；v0.62.0 起 mode=create 走同一条路——不读单条、草稿从 emptyTaskDraft 起步、空标题先拦、成功后由组合根 onCreated 关弹层并重拉主页；草稿只在首次拿到该任务时同步，轮询不覆盖输入；新建态不轮询；页面可见性复用看板的 tasksPageHidden；抓不到 taskId 时渲染降级提示不抛；v0.65.1 起复核会话创建中禁用按钮，任务被 host 自动转「已完成」时状态下拉跟任务库同步",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "INV-5",
+    "D22"
+  ],
+  "updatedIn": "0.65.1",
+  "keywords": [
+    "待办",
+    "详情",
+    "弹层",
+    "overlay",
+    "任务",
+    "抽屉",
+    "编辑"
+  ],
+  "order": 34
+}

@@ -1,0 +1,59 @@
+{
+  "id": "sketches-constants",
+  "side": "client",
+  "capability": "sketches",
+  "kind": "model",
+  "role": "pure",
+  "level": "stub",
+  "whenToUse": "要改 UI/UX 的页面目录 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
+  "entry": "src/client/capabilities/sketches/constants.js",
+  "owns": [
+    "src/client/capabilities/sketches/constants.js"
+  ],
+  "exports": [
+    "SKETCHES_CAPABILITY_ID",
+    "UI_API_SUFFIX",
+    "UI_STORE_DIR",
+    "UI_LIMITS",
+    "UI_KIND_PROMPT",
+    "UI_KIND_INSERT",
+    "UI_STATUS_OPEN",
+    "UI_STATUS_DONE",
+    "UI_ANNOTATIONS_FORMAT",
+    "UI_COMPONENT_LIST",
+    "UI_TEXT",
+    "UI_CANVAS_TAB_ID",
+    "UI_CANVAS_TAB_KIND",
+    "UI_CANVAS_TAB_SLOT",
+    "UI_SESSION_ACTION_SLOT",
+    "UI_SESSION_ACTION_ID",
+    "SKETCH_ERROR_HINTS",
+    "UI_LAYOUT",
+    "UI_CANVAS_PADDING_X",
+    "UI_BALL_LIST",
+    "UI_TOAST",
+    "UI_MENTION_TRIGGER_SKILL",
+    "UI_MENTION_TRIGGER_PAGE",
+    "UI_MENTION_LIMIT"
+  ],
+  "dependsOn": [
+    "mention"
+  ],
+  "guard": "单一实现源（INV-1）：目录 / 上限 / 组件库 / 座位身份只在这里定义；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
+  "constraints": [
+    "INV-1",
+    "D42"
+  ],
+  "keywords": [
+    "画布常量",
+    "组件库清单",
+    "旁注 format",
+    "右栏 tab 身份",
+    "错误码提示",
+    "停留时长",
+    "主页文案",
+    "删除页面"
+  ],
+  "updatedIn": "0.66.0",
+  "order": 59
+}

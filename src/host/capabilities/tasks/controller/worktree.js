@@ -12,12 +12,27 @@
  *  - 合并目标就是源检出当前分支（用户拍板：合并到源检出当前分支）；
  *  - 预检记录目标 / 任务 HEAD，真实合并前再读一次，目标被推进就拒绝（不做「过期合并」）；
  *  - 同一项目同时只允许一个 merge（进程内锁）；冲突一律 `git merge --abort`，不提交冲突。
+ *
+ * R-81（提案 0078）：合并成功后的集成收尾。只对**项目根带 `scripts/integrate.mjs`**（分支账本工具链）
+ * 的项目生效：合并后在源检出跑一次 `node scripts/integrate.mjs`，只写工作区、不 `git commit`。
+ * 缺脚本 / 缺 subprocess / 超时 / 非零退出都只返回结果，不改「已合并」的 git 事实（INV-3 / INV-5 例外）。
  */
+import { stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { modelError } from '../../../kernel/errors.js'
 import { createGitRunner } from '../../../kernel/git.js'
 import { MERGE_STATUSES, WORKTREE_BRANCH_PREFIX } from '../model/task.js'
 
 const DEFAULT_MERGE_MESSAGE_PREFIX = '合并任务'
+
+/** 分支账本工具链的集成脚本（相对项目根；缺失即视为普通项目，不自动集成）。 */
+export const INTEGRATE_SCRIPT = 'scripts/integrate.mjs'
+/** 集成脚本超时：写索引 + 跑集成态闸门通常 1~3 秒，留足余量但不无限等。 */
+const INTEGRATE_TIMEOUT_MS = 120000
+/** 集成输出上限（只用来截尾行给人看，不整段回传）。 */
+const INTEGRATE_OUTPUT_MAX_BYTES = 64 * 1024
+/** 回执尾行上限：前端 / 活动时间线里一句话放得下。 */
+const INTEGRATE_TAIL_MAX = 300
 
 function asRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null
@@ -44,6 +59,14 @@ function gitFailure(result, fallback) {
   return failure('GIT_FAILED', detail === '' ? fallback : fallback + '：' + detail)
 }
 
+/** 集成回执：取输出最后一条非空行（成功取 stdout，失败优先 stderr），截到一句话长度。 */
+function tailLineOf(text) {
+  const lines = linesOf(text)
+  if (lines.length === 0) return ''
+  const last = lines[lines.length - 1]
+  return last.length > INTEGRATE_TAIL_MAX ? last.slice(0, INTEGRATE_TAIL_MAX) : last
+}
+
 /**
  * @param {{ worktreesOf?: () => unknown, subprocess?: unknown, tracker?: any, now?: () => string, warn?: Function }} options
  */
@@ -51,11 +74,17 @@ export function createWorktreeService(options = {}) {
   const settings = asRecord(options) ?? {}
   const worktreesOf = settings.worktreesOf
   const git = createGitRunner({ subprocess: settings.subprocess })
+  /** 集成脚本用的同一份 subprocess 服务（可选；缺了只是不自动集成）。 */
+  const spawn = settings.subprocess !== null && typeof settings.subprocess === 'object' && typeof settings.subprocess.spawn === 'function'
+    ? settings.subprocess.spawn.bind(settings.subprocess)
+    : null
   const tracker = settings.tracker !== null && typeof settings.tracker === 'object' ? settings.tracker : null
   const warn = typeof settings.warn === 'function' ? settings.warn : () => {}
   const now = typeof settings.now === 'function' ? settings.now : () => new Date().toISOString()
   /** projectPath → 正在执行的 merge Promise（单项目串行）。 */
   const mergeLocks = new Map()
+  /** projectPath → 是否有 scripts/integrate.mjs（只读探测一次并缓存；分支任务的工作树共用源检出）。 */
+  const integratorCache = new Map()
 
   function worktrees() {
     if (typeof worktreesOf !== 'function') return undefined
@@ -145,6 +174,74 @@ export function createWorktreeService(options = {}) {
   async function mergeInProgress(directory) {
     const result = await git.run(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], directory)
     return result.available === true && result.exitCode === 0
+  }
+
+  /**
+   * 项目是否带分支账本工具链（只读探测 `scripts/integrate.mjs`，按项目缓存一次）。
+   * 简报纪律段与合并后集成共用这一个判据（不猜、不看仓库名）。
+   * @param {unknown} projectPath
+   */
+  async function integratorAvailable(projectPath) {
+    const directory = trimOf(projectPath)
+    if (directory === '') return false
+    if (integratorCache.has(directory)) return integratorCache.get(directory) === true
+    let available = false
+    try {
+      const info = await stat(join(directory, INTEGRATE_SCRIPT))
+      available = typeof info.isFile === 'function' ? info.isFile() === true : true
+    } catch {
+      available = false
+    }
+    integratorCache.set(directory, available)
+    return available
+  }
+
+  /**
+   * 合并成功后跑一次集成（R-81）：只写源检出工作区、不提交；有超时与输出上限。
+   * 返回 `attempted=false` 表示该项目没有工具链 / 没有 subprocess（静默跳过，不算失败）。
+   * @param {unknown} task
+   */
+  async function integrateAfterMerge(task) {
+    const project = trimOf(asRecord(task)?.projectPath)
+    if (project === '') return { attempted: false, reason: 'project-missing' }
+    if (await integratorAvailable(project) !== true) return { attempted: false, reason: 'script-missing' }
+    if (spawn === null) return { attempted: false, reason: 'subprocess-unavailable' }
+    const startedAt = Date.now()
+    try {
+      const handle = spawn({
+        argv: ['node', INTEGRATE_SCRIPT],
+        cwd: project,
+        stdio: {
+          stdin: 'ignore',
+          stdout: { maxBytes: INTEGRATE_OUTPUT_MAX_BYTES },
+          stderr: { maxBytes: INTEGRATE_OUTPUT_MAX_BYTES },
+        },
+        graceMs: INTEGRATE_TIMEOUT_MS,
+      })
+      const outcome = await handle.done
+      const stdout = handle?.collected?.stdout?.readFrom(0)?.text ?? ''
+      const stderr = handle?.collected?.stderr?.readFrom(0)?.text ?? ''
+      const exitCode = outcome !== null && typeof outcome === 'object' && Number.isInteger(outcome.exitCode)
+        ? outcome.exitCode
+        : -1
+      const ok = exitCode === 0
+      return {
+        attempted: true,
+        ok,
+        exitCode,
+        tail: tailLineOf(ok ? stdout : (stderr === '' ? stdout : stderr)) || (ok ? '集成完成。' : '集成脚本退出码 ' + String(exitCode)),
+        durationMs: Date.now() - startedAt,
+      }
+    } catch (error) {
+      // 超时 / 起不来：只回执，不抛（合并的 git 事实已经成立）。
+      return {
+        attempted: true,
+        ok: false,
+        exitCode: -1,
+        tail: '集成脚本执行失败：' + trimOf(error?.message ?? String(error)),
+        durationMs: Date.now() - startedAt,
+      }
+    }
   }
 
   /** 只读预检：不写源检出、不写工作树。 */
@@ -341,5 +438,17 @@ export function createWorktreeService(options = {}) {
     }
   }
 
-  return { available, status, currentBranch, createFor, preflight, merge, reclaim, worktreeOf, mergedIntoSource }
+  return {
+    available,
+    status,
+    currentBranch,
+    createFor,
+    preflight,
+    merge,
+    reclaim,
+    worktreeOf,
+    mergedIntoSource,
+    integratorAvailable,
+    integrateAfterMerge,
+  }
 }

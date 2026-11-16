@@ -1,0 +1,35 @@
+{
+  "id": "client-composition-root",
+  "side": "client",
+  "capability": "kernel",
+  "kind": "controller",
+  "role": "entry",
+  "level": "stub",
+  "whenToUse": "要改面板座位 / 页面渲染 / 能力接线 / 会话交接 / 工作台与任务两个面板的装配，接新能力的页面与回调，或调整探针契约面时",
+  "entry": "src/client/app.js",
+  "owns": [
+    "src/client/app.js",
+    "src/client/app-probe.js"
+  ],
+  "dependsOn": [
+    "page-registry",
+    "client-capability-registry",
+    "ui-components"
+  ],
+  "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）",
+  "constraints": [
+    "INV-3",
+    "D29"
+  ],
+  "keywords": [
+    "组合根",
+    "面板",
+    "座位",
+    "main",
+    "panellist",
+    "app",
+    "设置入口"
+  ],
+  "updatedIn": "0.65.0",
+  "order": 43
+}

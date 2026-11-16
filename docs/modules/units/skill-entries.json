@@ -1,0 +1,34 @@
+{
+  "id": "skill-entries",
+  "side": "client",
+  "capability": "kernel",
+  "kind": "model",
+  "role": "pure",
+  "level": "full",
+  "whenToUse": "要归一化 host 返回的技能条目（sketches 随页面读面、tasks 走 /tasks/skills）时；缺 id 跳过、缺名称回落 id 的口径只在这里",
+  "entry": "src/client/kernel/skills.js",
+  "owns": [
+    "src/client/kernel/skills.js"
+  ],
+  "exports": [
+    "normalizeSkillEntry",
+    "normalizeSkillList"
+  ],
+  "dependsOn": [
+    "client-api"
+  ],
+  "guard": "非对象 / 缺 id 的条目直接跳过，不抛；调用方拿到的永远是 { id, name, description, whenToUse } 四字段",
+  "constraints": [
+    "INV-1",
+    "INV-3"
+  ],
+  "keywords": [
+    "技能条目",
+    "skill",
+    "归一化",
+    "技能清单",
+    "下拉候选"
+  ],
+  "updatedIn": "0.66.0",
+  "order": 55
+}

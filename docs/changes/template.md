@@ -3,11 +3,15 @@ status: draft          # draft | approved | done | rejected
 created: 2026-11-04
 approved:              # 用户批准后填写（日期）
 scope:                 # 涉及目录，如 src/host/controller, src/client/viewmodel
-requires: R-<n>        # 对应 docs/roadmap.md 的需求编号（未开工时先登记）
+requires: R-<n>        # 对应 docs/roadmap.md 的需求编号（工程底座写「无 R 编号」）
+summary:               # 一句话（会进 changes 索引；合并点集成用它补索引行）
 issue: 一句话说明改动要解决什么问题
 ---
 
 # NNNN 标题
+
+> 并行分支纪律（v0.68.0）：分支只写本提案与分片，不要改 `README` / `package.json` / `roadmap` / 索引 / 台账 index；
+> 版本条目写成 `docs/changelog/pending-<slug>.md`，由合并点的 `node scripts/integrate.mjs` 分配版本号。
 
 > 关联需求：[R-<n>](../roadmap.md) · 约束基线：[mainline.md](../mainline.md) · 结构基线：[structure.md](../structure.md)
 

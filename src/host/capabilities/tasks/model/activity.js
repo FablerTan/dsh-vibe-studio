@@ -12,8 +12,8 @@ import { randomUUID } from 'node:crypto'
 /** 活动上限：保留最近 2000 条。 */
 export const ACTIVITY_LIMIT = 2000
 
-/** 合法动词（与任务操作一一对应）。 */
-export const ACTIVITY_VERBS = ['create', 'update', 'move', 'delete', 'restore', 'dispatch', 'dispatch_failed', 'completed']
+/** 合法动词（与任务操作一一对应；integrate 系为 R-81 合并后集成回执）。 */
+export const ACTIVITY_VERBS = ['create', 'update', 'move', 'delete', 'restore', 'dispatch', 'dispatch_failed', 'completed', 'integrate', 'integrate_failed']
 
 /** 活动 id：a_ + uuid-v4。 */
 export function newActivityId() {

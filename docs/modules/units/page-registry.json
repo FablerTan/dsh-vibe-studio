@@ -1,0 +1,35 @@
+{
+  "id": "page-registry",
+  "side": "client",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "entry",
+  "level": "full",
+  "whenToUse": "要新增 / 改页面（页面 id、切页、页面渲染映射）或排查「某页点不进去」时",
+  "entry": "src/client/kernel/pages.js",
+  "owns": [
+    "src/client/kernel/pages.js"
+  ],
+  "exports": [
+    "registerPage",
+    "getPage",
+    "listPages"
+  ],
+  "guard": "缺页 / 未注册 → 渲染降级为空，不白屏（INV-3）",
+  "constraints": [
+    "INV-3",
+    "D24"
+  ],
+  "updatedIn": "0.19.2",
+  "keywords": [
+    "页面",
+    "page",
+    "注册",
+    "切页",
+    "子页",
+    "工作台"
+  ],
+  "detail": "docs/modules/page-registry.md",
+  "dependsOn": [],
+  "order": 18
+}

@@ -38,10 +38,10 @@
 | `docs/roadmap-archive.md` | **需求存档（历史快照）**：已交付 `R-<n>` 一行一条（名称 / 落地版本 / 提案） | 只追加、不重编；**平时不必读**；不参与「描述现在」的对账 |
 | `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施；索引行只写状态，不写实施叙事 |
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码；§7 只留**生效口径 + 一句话迁移史**，逐版本细节进提案与 changelog |
-| `docs/modules/` | **功能台账**：`index.json`（`schema: 1`）+ `retrieval.json` + 高频条目详解 | 落功能前先查（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `build-modules.mjs --check` 承重 |
+| `docs/modules/` | **功能台账**：`units/*.json`（事实源）+ `index.json`（生成，`schema: 1`）+ `retrieval.json` + 高频条目详解 | 落功能前先查（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `build-modules.mjs --check` 承重 |
 | `docs/product-vision.md` · `docs/capability-architecture.md` · `docs/dev-loop-skills.md` · `docs/sketches.md` · `docs/project-diagnose.md` | 产品愿景 / 多能力架构规划 / 开发循环与闸门设计 / 界面页面格式（ui-html/v1 + 旁注）/ 诊断技能设计 | 排阶段、新增能力、定闸门、改格式、做体检前读；都是「机制说明」，不承载当前状态 |
 | `.agents/skills/` | **已退役**（v0.49.0 / R-64）：技能改由插件按会话 cwd 直发，项目内不再是技能落点 | 不要再往里复制副本；旧项目里残留的副本会被插件版本覆盖，工作台提示可删 |
-| `scripts/` | 自检 / 工具脚本：`check-docs.mjs`（文档闸门）· `build-modules.mjs`（台账校验）· `eval-modules.mjs`（台账检索自测）· `build-client.mjs`（拼装 client）· `probe-host.mjs` / `probe-client.mjs`（行为断言） | 断言条数以探针输出为准，文档不复述；新增 client 源文件必须同步 `build-client.mjs` 的清单；闸门判据写在脚本头部注释，不在文档里抄第二份 |
+| `scripts/` | 自检 / 工具脚本：`check-docs.mjs`（文档闸门）· `build-modules.mjs`（台账校验）· `eval-modules.mjs`（台账检索自测）· `build-client.mjs`（拼装 client）· `probe-host.mjs` / `probe-client.mjs`（行为断言）· `next-id.mjs` / `integrate.mjs`（编号 / 集成） | 断言条数以探针输出为准，文档不复述；新增 client 源文件必须同步 `build-client.mjs` 的清单；闸门判据写在脚本头部注释，不在文档里抄第二份 |
 | `package.json` · `cordis.patch.yml` · `pnpm-workspace.yaml` | 包元数据 / bundle patch / pnpm 安装开关 | `main` → `src/`、`exports["./client"]` → `lib/client.js`；`peerDependencies` 只声明宿主提供的 `@deepseek-ai/schemastery`（D21）；插件目录**不安装**依赖 |
 | `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |
 | `README.md` · `AGENTS.md` | 总览 / 用法 / 版本历史 · 本文件（入口与硬性纪律） | 行为与版本变化同变更更新；结构 / 验收方式变化时更新本文件 |
@@ -116,6 +116,7 @@
    [`docs/changes/template.md`](./docs/changes/template.md) 写提案（含 ≥ 2 条实现路径对比）→
    用户选路（提案 `approved`）→ 再按提案执行；「顺手一起做」视为违规。
    只改文档 / 注释 / 格式，或用户当轮已明确指定具体项，不在此列。
+   分支任务只写分片、不写共享账本；合并后跑 `pnpm integrate`。
 10. **View 样式统一走 DSH 设计令牌**：v0.16.0 起样式注入器与基础块在 `src/client/kernel/theme.js`，
     各能力只 `registerStyleBlock('<id>', css)` 注册自己的片段（projects 一块；v0.54.0 起任务看板无专属样式，单 `<style data-dsh-vibe-studio-style>` 标签）；
     类名统一 `vibe-*`，颜色 / 圆角 / 字体消费宿主 `--dsw-*` / `--dsh-*` 变量并带 fallback；
@@ -128,6 +129,7 @@ pnpm check                        # 拼装产物 + 语法 + host / client 探针
 node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/client.js，零第三方依赖；先查源码清单覆盖 + 顶层声明判重）
 node scripts/build-modules.mjs --check   # 功能台账：src/**/*.js 是否全部有归属（漏登记即红）
 node scripts/build-modules.mjs --emit-project   # 派生本仓的 .vibe-studio/modules.json（演示台账，唯一写盘路径）
+node scripts/build-modules.mjs --emit-index     # 由 docs/modules/units/ 生成 docs/modules/index.json
 node scripts/eval-modules.mjs            # 台账检索自测：hit@1 / hit@3 低于基线即红（--verbose 看每条 top3）
 node scripts/probe-host.mjs       # 只跑 host 探针（假 ctx / 假 webServer / 假 subprocess，零联网）
 node scripts/probe-client.mjs     # 只跑 client 探针（假 ModuleLoader / 假 React + hook 运行器，不装真实 React、零联网）

@@ -1,0 +1,28 @@
+{
+  "id": "client-capability-registry",
+  "side": "client",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "entry",
+  "level": "stub",
+  "whenToUse": "要新增能力 / 面板归属，或排查某入口没出现在左栏时",
+  "entry": "src/client/kernel/capabilities.js",
+  "owns": [
+    "src/client/kernel/capabilities.js"
+  ],
+  "guard": "能力之间零 import，只经 kernel；单能力面板不渲染能力导航",
+  "constraints": [
+    "D26",
+    "D29"
+  ],
+  "keywords": [
+    "能力",
+    "capability",
+    "面板",
+    "panel",
+    "左栏",
+    "座位"
+  ],
+  "dependsOn": [],
+  "order": 22
+}

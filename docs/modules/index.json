@@ -523,7 +523,7 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要给任务操作记一条活动审计（含 reason.kind）时",
+      "whenToUse": "要给任务操作记一条活动审计（含 reason.kind）时（R-81 起含合并后集成回执 integrate / integrate_failed）",
       "entry": "src/host/capabilities/tasks/model/activity.js",
       "owns": [
         "src/host/capabilities/tasks/model/activity.js"
@@ -537,9 +537,12 @@
         "审计",
         "activity",
         "时间线",
-        "reason"
+        "reason",
+        "集成回执",
+        "integrate"
       ],
-      "dependsOn": []
+      "dependsOn": [],
+      "updatedIn": "0.69.0"
     },
     {
       "id": "dispatch-scheduler",
@@ -548,7 +551,7 @@
       "kind": "controller",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要让就绪任务自动派单给 DSH 会话执行，或调并发上限 / 同项目互斥 / 失败退避 / 暂停 / 对账，或复核会话结束后按 git 事实回写任务时",
+      "whenToUse": "要让就绪任务自动派单给 DSH 会话执行，或调并发上限 / 同项目互斥 / 失败退避 / 暂停 / 对账，或复核会话结束后按 git 事实回写任务时；R-81 起，工作树派单简报还会补一段「分支纪律」（项目根有 scripts/integrate.mjs 时才讲）",
       "entry": "src/host/capabilities/tasks/controller/dispatcher.js",
       "owns": [
         "src/host/capabilities/tasks/controller/dispatcher.js",
@@ -560,7 +563,7 @@
         "session-bridge",
         "config"
       ],
-      "guard": "并发默认 8（只数本插件派单的会话）；工作树模式同项目 3、关闭时同项目 1；失败不改任务、按 30s→5min 退避；缺 sessionController 时任务留就绪并提示；v0.65.1 起复核会话按 reviewSessionId 对账，分支已合入才写 merged + done，不猜完成",
+      "guard": "并发默认 8（只数本插件派单的会话）；工作树模式同项目 3、关闭时同项目 1；失败不改任务、按 30s→5min 退避；缺 sessionController 时任务留就绪并提示；v0.65.1 起复核会话按 reviewSessionId 对账，分支已合入才写 merged + done，不猜完成；R-81：简报的分支纪律只在「工作树模式 + 项目有 scripts/integrate.mjs」时注入，普通项目不多说一句",
       "constraints": [
         "INV-5",
         "D28"
@@ -575,7 +578,7 @@
         "待复核",
         "复核回写"
       ],
-      "updatedIn": "0.65.1"
+      "updatedIn": "0.69.0"
     },
     {
       "id": "worktree-merge",
@@ -584,7 +587,7 @@
       "kind": "controller",
       "role": "service",
       "level": "full",
-      "whenToUse": "要让任务派单进 Git 工作树、预检 / 合并 / 冲突回滚 / 退回复核 / 回收工作树，或校验复核会话是否已把分支合入源检出时",
+      "whenToUse": "要让任务派单进 Git 工作树、预检 / 合并 / 冲突回滚 / 退回复核 / 回收工作树，或校验复核会话是否已把分支合入源检出时；R-81 起，合并成功后还要在源检出跑一次项目自带的 `scripts/integrate.mjs` 收尾",
       "entry": "src/host/capabilities/tasks/controller/worktree.js",
       "owns": [
         "src/host/capabilities/tasks/controller/worktree.js"
@@ -597,13 +600,15 @@
         "task-store",
         "session-bridge"
       ],
-      "guard": "创建只经 ctx.worktrees；合并目标固定为源检出当前分支，预检 + 目标 SHA 复核 + 单项目锁；冲突必须 --abort；回收只删本插件创建、已合并、干净、无运行会话的检出；复核回写用只读 merge-base --is-ancestor，不写源检出",
+      "guard": "创建只经 ctx.worktrees；合并目标固定为源检出当前分支，预检 + 目标 SHA 复核 + 单项目锁；冲突必须 --abort；回收只删本插件创建、已合并、干净、无运行会话的检出；复核回写用只读 merge-base --is-ancestor，不写源检出；R-81：只有项目根存在 scripts/integrate.mjs 才自动集成（缺脚本 / 缺 subprocess 静默跳过），只在合并成功后触发，只写源检出工作区、不 git commit，失败只回执 + 记活动、不改 merged",
       "constraints": [
         "INV-1",
+        "INV-3",
         "INV-5",
-        "D61"
+        "D61",
+        "D69"
       ],
-      "updatedIn": "0.65.1",
+      "updatedIn": "0.69.0",
       "keywords": [
         "工作树",
         "worktree",
@@ -613,7 +618,10 @@
         "回收",
         "reclaim",
         "合入校验",
-        "mergedIntoSource"
+        "mergedIntoSource",
+        "集成",
+        "integrate",
+        "分支纪律"
       ]
     },
     {
@@ -623,7 +631,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收 / 复核会话操作时（v0.65.1 起复核会话按 reviewSessionId 幂等，并支持会话结束回写）",
+      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收 / 复核会话操作时（v0.65.1 起复核会话按 reviewSessionId 幂等，并支持会话结束回写）；R-81 起，合并成功后自动跑 integrate 并把结果记进任务活动",
       "entry": "src/host/capabilities/tasks/index.js",
       "owns": [
         "src/host/capabilities/tasks/index.js",
@@ -634,7 +642,7 @@
         "kernel-contract",
         "task-store"
       ],
-      "guard": "CRUD 无 job；task 相关错误码稳定（409 revision 冲突等）；派单 / 复核会话都经 kernel 会话桥，归属缺失只降级不改任务；复核会话只建一次，重复请求回既有会话；回写只按 git 事实",
+      "guard": "CRUD 无 job；task 相关错误码稳定（409 revision 冲突等）；派单 / 复核会话都经 kernel 会话桥，归属缺失只降级不改任务；复核会话只建一次，重复请求回既有会话；回写只按 git 事实；R-81：合并成功才触发集成，结果记活动（integrate / integrate_failed）但不推进 revision、不改 mergeStatus；写活动失败只 warn",
       "constraints": [
         "INV-7",
         "D27"
@@ -648,7 +656,7 @@
         "复核会话",
         "幂等"
       ],
-      "updatedIn": "0.65.1"
+      "updatedIn": "0.69.0"
     },
     {
       "id": "page-registry",
@@ -1111,7 +1119,7 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要改任务领域派生（状态组 / 列归属 / 优先级排序 / 派单态 / 复核会话字段 / 活动归一）时",
+      "whenToUse": "要改任务领域派生（状态组 / 列归属 / 优先级排序 / 派单态 / 复核会话字段 / 活动归一）时；R-81 起含合并后集成回执归一与活动文案",
       "entry": "src/client/capabilities/tasks/model/task.js",
       "owns": [
         "src/client/capabilities/tasks/model/task.js"
@@ -1129,10 +1137,12 @@
         "派单态",
         "活动",
         "reviewSessionId",
-        "复核会话"
+        "复核会话",
+        "集成回执",
+        "integrate"
       ],
       "dependsOn": [],
-      "updatedIn": "0.65.1"
+      "updatedIn": "0.69.0"
     },
     {
       "id": "tasks-board-state",
@@ -1141,7 +1151,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要给任务库接读面与写动作（建卡 / 改 / 移动 / 软删 / 派单），或改请求形状时；v0.66.0 起含按项目读技能清单 `fetchTaskSkills`（任务正文 `/` 检索）",
+      "whenToUse": "要给任务库接读面与写动作（建卡 / 改 / 移动 / 软删 / 派单），或改请求形状时；v0.66.0 起含按项目读技能清单 `fetchTaskSkills`（任务正文 `/` 检索）；R-81 起合并响应里的集成回执也在这里归一化",
       "entry": "src/client/capabilities/tasks/model/task-api.js",
       "owns": [
         "src/client/capabilities/tasks/model/task-api.js"
@@ -1163,10 +1173,12 @@
         "409",
         "派单",
         "技能清单",
-        "tasks/skills"
+        "tasks/skills",
+        "集成回执",
+        "integrate"
       ],
       "exports": [],
-      "updatedIn": "0.66.0"
+      "updatedIn": "0.69.0"
     },
     {
       "id": "tasks-board-actions",
@@ -1175,7 +1187,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要改任务看板的加载 / 轮询 / 写动作编排（建卡·移动·软删·派单·暂停·复核会话）时",
+      "whenToUse": "要改任务看板的加载 / 轮询 / 写动作编排（建卡·移动·软删·派单·暂停·复核会话）时；R-81 起合并提示要带上集成结论（成功 / 失败原因）",
       "entry": "src/client/capabilities/tasks/viewmodel/use-tasks.js",
       "owns": [
         "src/client/capabilities/tasks/viewmodel/use-tasks.js"
@@ -1184,13 +1196,13 @@
         "tasks-board-state",
         "tasks-domain"
       ],
-      "guard": "只经 Model 发请求；409 / STORE_STALE / NETWORK 自动重拉并给提示；轮询间隔与页面可见性由调用方注入，卸载清理 interval；v0.65.1 起同一任务的复核创建请求在途时去重，重复响应按 reused 提示并同步 detail.task",
+      "guard": "只经 Model 发请求；409 / STORE_STALE / NETWORK 自动重拉并给提示；轮询间隔与页面可见性由调用方注入，卸载清理 interval；v0.65.1 起同一任务的复核创建请求在途时去重，重复响应按 reused 提示并同步 detail.task；R-81：合并回执带 integrate 时提示写清「已合并 + 集成完成 / 失败」，未尝试则维持原文案",
       "constraints": [
         "INV-2",
         "INV-5",
         "D27"
       ],
-      "updatedIn": "0.65.1",
+      "updatedIn": "0.69.0",
       "keywords": [
         "复核会话",
         "reused"

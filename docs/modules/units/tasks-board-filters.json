@@ -1,0 +1,18 @@
+{
+  "id": "tasks-board-filters",
+  "side": "client",
+  "capability": "tasks",
+  "kind": "view",
+  "role": "ui",
+  "level": "stub",
+  "whenToUse": "要改看板筛选栏（搜索 / 项目 / 优先级 / 显示已取消 / 刷新）时",
+  "entry": "src/client/capabilities/tasks/view/task-filters.js",
+  "owns": [
+    "src/client/capabilities/tasks/view/task-filters.js"
+  ],
+  "guard": "受控组件：筛选值由看板持有，过滤在 Model 里做（client 侧过滤，不额外发请求）",
+  "constraints": [
+    "D22"
+  ],
+  "order": 38
+}

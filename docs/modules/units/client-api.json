@@ -1,0 +1,41 @@
+{
+  "id": "client-api",
+  "side": "client",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "adapter",
+  "level": "stub",
+  "whenToUse": "要在 client 侧发一个 HTTP 请求、解信封、加宿主身份常量，或注册能力自己的错误码用户提示时",
+  "entry": "src/client/kernel/api.js",
+  "owns": [
+    "src/client/kernel/api.js",
+    "src/client/kernel/constants.js"
+  ],
+  "dependsOn": [
+    "kernel-contract"
+  ],
+  "guard": "只经 fetch 调 host 路由；非 ok 信封统一转错误态；不读写文件（INV-2）；v0.39.0 起 kernel 只保留通用码提示（网络 / 信封 / job / 会话桥），能力专属码由能力 registerErrorHints 自述（R-54）",
+  "constraints": [
+    "INV-2",
+    "INV-3"
+  ],
+  "keywords": [
+    "请求",
+    "信封",
+    "api",
+    "fetch",
+    "路由前缀",
+    "常量"
+  ],
+  "updatedIn": "0.39.0",
+  "exports": [
+    "requestEnvelope",
+    "apiUrl",
+    "errorMessageOf",
+    "errorHintOf",
+    "registerErrorHints",
+    "errorHintsSnapshot",
+    "StudioApiError"
+  ],
+  "order": 21
+}

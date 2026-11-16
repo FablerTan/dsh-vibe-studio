@@ -1,0 +1,36 @@
+{
+  "id": "projects-board",
+  "side": "client",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要在主页列出项目、改项目状态文案 / 色调，或处理清单读取失败与刷新时",
+  "entry": "src/client/capabilities/projects/model/projects.js",
+  "owns": [
+    "src/client/capabilities/projects/model/projects.js"
+  ],
+  "exports": [
+    "normalizeProjects",
+    "fetchProjects",
+    "stateMeta"
+  ],
+  "dependsOn": [
+    "client-api"
+  ],
+  "guard": "坏条目跳过，不让一条坏数据拖垮整页；取不到 host 走空态 / 错误态；工作台读面复用这里的清单归一（v0.54.0 / R-70）",
+  "constraints": [
+    "INV-1",
+    "INV-2"
+  ],
+  "updatedIn": "0.54.0",
+  "keywords": [
+    "看板",
+    "项目清单",
+    "项目列表",
+    "状态文案",
+    "刷新",
+    "dashboard"
+  ],
+  "order": 24
+}

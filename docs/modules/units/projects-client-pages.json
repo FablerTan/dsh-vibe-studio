@@ -1,0 +1,34 @@
+{
+  "id": "projects-client-pages",
+  "side": "client",
+  "capability": "projects",
+  "kind": "view",
+  "role": "entry",
+  "level": "stub",
+  "whenToUse": "要改工作台页面表（v0.54.0 / R-70 起只剩主页）、页面 id 或 canonical 路由常量时",
+  "entry": "src/client/capabilities/projects/pages.js",
+  "owns": [
+    "src/client/capabilities/projects/constants.js",
+    "src/client/capabilities/projects/pages.js"
+  ],
+  "dependsOn": [
+    "page-registry",
+    "projects-client-views"
+  ],
+  "guard": "组合根的 pageProps 新增字段必须在这里显式传给对应组件（漏传 = 按钮点了没反应）；R-71 起多传 onOpenTasks（任务管理弹层）；v0.62.0 起 onNewTask = 打开任务详情弹层的新建模式（主页不再自己发 create 请求）",
+  "constraints": [
+    "INV-2",
+    "D16"
+  ],
+  "updatedIn": "0.62.0",
+  "keywords": [
+    "页面",
+    "页面 id",
+    "路由常量",
+    "注册",
+    "pages",
+    "canonical",
+    "页面接线"
+  ],
+  "order": 23
+}
