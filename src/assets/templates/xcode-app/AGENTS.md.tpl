@@ -27,7 +27,7 @@
 - **文档账本**：`docs/` 是项目文档根；`docs/README.md` 是索引，`docs/roadmap.md` 记需求状态，
   `docs/changes/` 放会改运行行为的提案（模板 `docs/changes/template.md`）。已有 `docs/` 就沿用，
   不要另建一套平行账本。
-- **计划 / 提案**：用 `vibe-studio-plan`，产物写 `docs/`；不要写到 `.vibe-studio/plan/`。
+- **计划 / 提案**：计划用 `vibe-studio-plan`，成文用 `vibe-studio-proposal`；产物写 `docs/`，不要写到 `.vibe-studio/plan/`。
   已有项目若没有 `docs/`，先按本段补最小骨架，再开始计划。
 - **验证闸门**：构建 `xcodebuild ... build`，测试 `xcodebuild ... test`；提交前至少跑 build +
   相关测试。命令口径与失败处理用 `xcode-dev-loop`，不在本文件重复。

@@ -29,7 +29,7 @@ dsh-vibe-studio/
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
 │   │   │   ├── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
 │   │   │   └── xcode-app/         # v0.76.0 已落地；v0.77.0 补 docs/ 骨架（无 package.json / src）
-│   │   └── skills/       # 技能包 <skill-id>/ + catalog.json（v0.9.0）；dsh-plugin / xcode-app 按 provider **直发**、Obsidian 仍复制（v0.49.0 / v0.76.0）；含 project-* ×4、vibe-studio-plan/ship/docs/modules、xcode-dev-loop、hci-design
+│   │   └── skills/       # 技能包 <skill-id>/ + catalog.json（v0.9.0）；dsh-plugin / xcode-app 按 provider **直发**、Obsidian 仍复制（v0.49.0 / v0.76.0）；含 project-* ×4、vibe-studio-*、xcode-dev-loop、hci-design
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
 │   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥）· skills-provider（技能直发）
 │   │   └── capabilities/
@@ -56,7 +56,7 @@ dsh-vibe-studio/
 │   ├── roadmap-archive.md # 需求存档（历史快照）：已交付 R-<n> 一行一条，平时不必读
 │   ├── structure.md      # 本文件：目录布局与分层纪律的单一来源
 │   ├── sketches.md       # 界面页面格式（ui-html/v1 + ui-html-annotations/v1：规范 / 元素树 / 旁注 / 面板交互 / 错误码）
-│   ├── dev-loop-skills.md # 开发循环技能体系（plan/ship/docs + modules + xcode-dev-loop + 台账 / 闸门）
+│   ├── dev-loop-skills.md # 开发循环技能体系（plan/proposal/ship/docs + modules + xcode-dev-loop + 台账 / 闸门）
 │   ├── capability-architecture.md # 多能力架构规划（纵切 / 内核契约 / 拆分阈值）
 │   ├── forge-integration.md # forge 套装接入调研（2026-11-06，调研稿）
 │   ├── project-diagnose.md # 项目诊断技能设计（R-53 / v0.38.0）

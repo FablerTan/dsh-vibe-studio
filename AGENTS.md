@@ -11,7 +11,7 @@
 > 一句话现状：host（projects / tasks / sketches / remote 四个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行 / git / hook 引擎、`Config`）与 client（左栏「工作台」一个入口、宿主右栏「UI/UX」tab、
 > 「插件」页配置卡片、按项目 MCP 分配、AI 发布待办工具（R-88））两半身均已落地，分别由 `scripts/probe-host.mjs` /
 > `scripts/probe-client.mjs` 覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
-> 项目技能：开发循环四件套（计划 / 复用 / 收尾 / 文档归属；plan/ship/docs 随 dsh 与 xcode 分发，modules 仅 dsh）+
+> 项目技能：开发循环五件（计划/提案/复用/收尾/文档归属；plan/proposal/ship/docs 随 dsh 与 xcode，modules 仅 dsh）+
 > 内容资产 `project-status` / `project-modules` / `project-ui` / `project-diagnose` / `xcode-dev-loop`；
 > **v0.49.0 起由插件按会话 cwd 直发**（[`src/host/kernel/skills-provider.js`](./src/host/kernel/skills-provider.js)），本仓不再留副本。
 

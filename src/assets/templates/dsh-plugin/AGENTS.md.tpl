@@ -21,8 +21,8 @@
 - 总览与用法：`README.md`
 - 长期文档：`docs/`（索引 `docs/README.md`；需求账本 `docs/roadmap.md`；提案 `docs/changes/`；结构 `docs/structure.md`）
 - 技能：由 dsh-vibe-studio 插件直接提供（项目里不落副本，随插件升版）；可用 `/技能名` 或按描述触发。
-  开发循环推荐四件套（创建时勾选）：`vibe-studio-plan`（计划）→ `vibe-studio-modules`（复用判断）→
-  `vibe-studio-ship`（收尾）→ `vibe-studio-docs`（文档归属）
+  开发循环推荐五件套（创建时勾选）：`vibe-studio-plan`（计划姿态）→ `vibe-studio-proposal`（提案成文）→
+  `vibe-studio-modules`（复用判断）→ `vibe-studio-ship`（收尾）→ `vibe-studio-docs`（文档归属）
 
 ## 2. 硬性纪律
 

@@ -43,8 +43,7 @@ UI 变化、新路由或 schema、删改 ≥ 2 个模块 → 走对齐全流程�
 
 | 这一轮要做什么 | 读哪里 |
 |---|---|
-| 需求对齐（2.1 方案 → 2.2 前端 → 2.3 后端 → 2.4 影响面） | `references/alignment.md` |
-| 写成提案（draft → approved） | `references/change-brief.md` |
+| 需求对齐 + 提案成文（2.1 方案 → 2.4 影响面，draft → approved） | 加载 `vibe-studio-proposal` |
 | 判断新工具 / 新能力落位 | `references/placement.md` |
 | 复用 / 升级 / 新建 | `vibe-studio-modules` |
 | 收尾 / 提交 / 文档归属 | `vibe-studio-ship` / `vibe-studio-docs` |

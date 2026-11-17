@@ -32,7 +32,7 @@ issue: plan 主文件 100 行顶格且混装 5 类职责，与 modules 触发双
 | 整包体积 | 主文件 + `references/alignment.md`（2187 字）+ `references/change-brief.md`（1856 字）≈ 7711 字 |
 | 内容分层 | 每轮必读的「姿态 / 边界 / 进入 / 收尾 / 退出」= 38 行；仅特定时刻用的「三阶段（16）、文档产出（11）、落位（6）」= 33 行；「项目约定 + 相关」= 18 行 |
 | 重复① | `§1 项目工作流约定`（15 行）与 [ship §1](../../src/assets/skills/vibe-studio-ship/SKILL.md)、[docs §2](../../src/assets/skills/vibe-studio-docs/SKILL.md) 三份同义 |
-| 重复② | `§2` 的 2.1–2.4 与 [alignment.md](../../src/assets/skills/vibe-studio-plan/references/alignment.md) 逐条重复（主文件前半句写「细则见 references」，后半句又把细则抄了一遍） |
+| 重复② | `§2` 的 2.1–2.4 与 [alignment.md](../../src/assets/skills/vibe-studio-proposal/references/alignment.md) 逐条重复（主文件前半句写「细则见 references」，后半句又把细则抄了一遍） |
 | 重复③ | `§6 文档产出`（11 行）与 [docs 的事实归属表](../../src/assets/skills/vibe-studio-docs/SKILL.md) 重复 |
 | 触发双命中 | plan 的 description 写「准备新增工具 / 能力 / 入口时」，modules 的 whenToUse 写「新增文件 / 新增能力 / 拆目录前」——同一时刻两个技能同时适用，违反 [dev-loop-skills.md](../dev-loop-skills.md) §3 的边界互斥原则 |
 | 指针漂移 | 落位判据在 plan 的 `§9`，但三处仍写「§7」：[AGENTS.md](../../AGENTS.md) 索引行、[modules §4](../../src/assets/skills/vibe-studio-modules/SKILL.md)、[decisions D38](../decisions.md) |
@@ -142,4 +142,28 @@ issue: plan 主文件 100 行顶格且混装 5 类职责，与 modules 触发双
 
 ## 10. 实施记录
 
-（approved 后填写：实际改动、偏差、遗留。）
+### A1 · 瘦身与收口
+
+- `vibe-studio-plan/SKILL.md`：100 → **50 行**（姿态 / 门禁 / 讨论姿态 / 规模判定 + 四段收尾 / 读法路由）。
+- 新增 `references/placement.md`（32 行）：由原 §9 展开（三问 + 模式级 / 功能级判据 + 契约先行 + 反模式）。
+- `vibe-studio-modules`：whenToUse 限定为「方案已定、开始落代码前」；§4 的「plan §7」改为「`vibe-studio-plan` 的『能力落位』判据」。
+- `AGENTS.md` §1 的「技能 §7 给通用判据」改为指 `references/placement.md`。
+- `docs/dev-loop-skills.md` §2 与 §3 P2 同步。
+
+### A2 · 拆出 proposal
+
+- 新增 `vibe-studio-proposal/SKILL.md`（59 行）+ `git mv` 迁入 `references/alignment.md` / `change-brief.md`（保留历史）。
+- `vibe-studio-plan` 的读法路由把「对齐 + 成文」指向 `vibe-studio-proposal`。
+- `catalog.json` 增 `vibe-studio-proposal`（`dsh-plugin` / `xcode-app`）。
+- host 探针：`plan` 断言改为 ≤ 60 行 + 指路 `placement.md` / `proposal`；新增 `proposal` 断言（≤ 100 行、指路两份 references、正文无本项目特指内容）；技能目录 / 发放清单补一项。
+- 模板：`dsh-plugin`（AGENTS.tpl / README）与 `xcode-app`（AGENTS.tpl / README）改「四件套」为五件并点名 `proposal`。
+- 文档：`AGENTS.md` 头部技能句、`docs/dev-loop-skills.md`（技能表 / 发放 / 边界互斥 / P3）、`docs/structure.md` 技能清单行、`README.md` 目录树与两处文档索引、`src/assets/skills/README.md`。
+- 决策：追加 `D77`（拆分 + P3 修订 + D38 指针按锚点读）；版本条目 `docs/changelog/pending-plan-skill-split.md`。
+
+### 偏差与待办
+
+1. **`AGENTS.md` / `docs/structure.md` 已顶到体量预算**（实测各余 17 / 9 字节）：AGENTS 用「五件」等长改写（净增 0）；structure 的技能枚举收成 `vibe-studio-*`（净减）。两处都未扩容预算。
+2. **合并点待办**：`docs/roadmap.md` 补 `R-90` 行、`docs/changes/README.md` 补 0089 索引、`README.md` 版本横幅与版本历史由 `pnpm integrate` 生成。
+3. **未做**：host / client 运行代码、路由、数据形状、配置均未动；`D38` 旧行未改（只追加档案），指针由 `D77` 承接。
+4. **历史快照不追改**：`docs/changes/0061-plan-mode-phases.md` 里的旧 `references/` 路径是当时的记录，不参与链接闸门，保留原样。
+5. **实机核对**：用 `createSkillsProvider` 以本仓为 cwd 列出 10 个技能，`vibe-studio-proposal` 已出现；`plan` 正文 43 行、`proposal` 53 行（strip frontmatter 后），`plan` 指向 `proposal`、`proposal` 指向两份 references。
