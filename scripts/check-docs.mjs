@@ -7,6 +7,8 @@
  *      若改了源码 / 装配面却没有同步触碰对应的面向读者的文档，则失败退出。
  *   2. 索引覆盖：`docs/*.md` 必须登记在 `docs/README.md` 的索引表里（新增文档不在索引 = 失败）。
  *   3. 链接：索引与顶层文档里的相对链接必须不悬空（目标存在；`changes/NNNN-*.md` 提案正文不查）。
+ *      上级仓根优先取 `DSH_PLUGIN_REPO_ROOT`，否则由 `git rev-parse --git-common-dir` 回推插件根
+ *      再取上一级——任务 worktree 比主检出深两层，写死 `ROOT/../..` 会把 `../../AGENTS.md` 判悬空（R-89）。
  *   4. 版本一致：`README.md` 顶部横幅的「当前版本 vX.Y.Z」必须等于 `package.json` 的 version（v0.45.1 起收紧了
  *      「出现过就算过」的旧判据——横幅曾落后两个版本仍全绿）。
  *   5. 头部流水棘轮：`mainline / structure / roadmap` 的版本 / 日期流水行不得超过预算（只许持平或下降）。
@@ -468,8 +470,22 @@ function git(args) {
   return res.stdout.split('\0').filter(Boolean)
 }
 
+/**
+ * 上级仓（dsh-plugin）根：`DSH_PLUGIN_REPO_ROOT` 显式优先，否则由 `git-common-dir` 回推插件根
+ * （linked worktree 与主检出共用同一个 `.git`），再取它的上一级。git 不可用 / 非仓库时退回脚本目录的上一级。
+ */
+function detectRepoRoot() {
+  const explicit = (process.env.DSH_PLUGIN_REPO_ROOT ?? '').trim()
+  if (explicit !== '') return resolve(explicit)
+  const res = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8' })
+  const common = res.status === 0 ? (res.stdout ?? '').trim() : ''
+  const pluginRoot = common === '' ? ROOT : resolve(ROOT, common, '..')
+  const candidate = resolve(pluginRoot, '..', '..')
+  return existsSync(resolve(candidate, 'AGENTS.md')) ? candidate : null
+}
+
 function parseArgs(argv) {
-  const autoRoot = existsSync(resolve(ROOT, '../..', 'AGENTS.md')) ? resolve(ROOT, '../..') : null
+  const autoRoot = detectRepoRoot()
   const out = { staged: false, base: null, files: null, allow: null, allowError: null, branch: false, repoRoot: process.env.DSH_PLUGIN_REPO_ROOT ?? autoRoot }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]

@@ -1,0 +1,37 @@
+#!/bin/sh
+# 由 dsh-vibe-studio 写入：提交前跑项目的检查闸门（D14 / R-89）。
+#
+# 这份文件是钩子的唯一正文：插件纳管 / 创建项目时把它原样装到 .git/hooks/pre-commit，
+# 模板更新后用 `pnpm hooks:install` 重新同步（.git/hooks 下的副本不入库）。
+#
+# 分支态：在 git linked worktree 里提交、且项目声明了 check:branch 时改跑 check:branch——
+# 共享账本（索引 / 版本号 / 构建产物）归合并点，worktree 只验自己的分片；其余情况仍跑 check。
+# 想改检查内容就直接改这个文件；想临时跳过请用 git commit --no-verify 并说明原因。
+set -e
+
+if [ ! -f package.json ]; then
+  exit 0
+fi
+
+gate=check
+GIT_DIR_PATH=$(git rev-parse --git-dir 2>/dev/null || true)
+GIT_COMMON_PATH=$(git rev-parse --git-common-dir 2>/dev/null || true)
+if [ -n "$GIT_DIR_PATH" ] && [ -n "$GIT_COMMON_PATH" ]; then
+  # 归一化成绝对路径再比：worktree 的 git-dir 在 .git/worktrees/<name>，主检出则是 .git 本身。
+  GIT_DIR_PATH=$(cd "$GIT_DIR_PATH" 2>/dev/null && pwd || true)
+  GIT_COMMON_PATH=$(cd "$GIT_COMMON_PATH" 2>/dev/null && pwd || true)
+  if [ -n "$GIT_DIR_PATH" ] && [ -n "$GIT_COMMON_PATH" ] && [ "$GIT_DIR_PATH" != "$GIT_COMMON_PATH" ]; then
+    if grep -q '"check:branch"' package.json 2>/dev/null; then
+      gate=check:branch
+      echo "[pre-commit] 分支态（linked worktree）：跑 pnpm check:branch（共享账本归合并点）"
+    fi
+  fi
+fi
+
+if command -v pnpm >/dev/null 2>&1; then
+  exec pnpm "$gate"
+fi
+if [ -f src/index.js ]; then
+  exec node --check src/index.js
+fi
+exit 0
