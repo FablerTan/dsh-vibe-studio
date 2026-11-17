@@ -39,23 +39,25 @@
 
 | 技能 | 唯一触发时刻 | 输入 | 产出 | 出口（可判定） | 兜底 |
 |---|---|---|---|---|---|
-| [`vibe-studio-plan`](../src/assets/skills/vibe-studio-plan/SKILL.md) | 需求讨论 / 方案对比 / 写提案 / 加工具的落位判断（模式级 vs 功能级，D38）；**v0.50.0 起含三阶段**：需求对齐（方案 → 前端 → 后端 → 影响面）→ 成文（细则在 `references/`，D49） | 需求、现状文档 | 提案（≥ 2 路径）+ roadmap 登记 | 用户选路、提案 `approved` | 人 |
+| [`vibe-studio-plan`](../src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式姿态：进入 / 退出、能不能写代码、讨论姿态、每轮四段收尾、读法路由；**主文件 ≤ 60 行**（2026-11-17 收紧，D49 / D77），落位细则在 `references/placement.md`（D38） | 需求、现状 | 判断：何时成文、何时停 | 用户明确退出或转 `proposal` | 人 |
+| [`vibe-studio-proposal`](../src/assets/skills/vibe-studio-proposal/SKILL.md) | 已对齐、要成文时（或需求需要逐段对齐）：规模判定 → 2.1–2.4 → 提案 draft → approved（D77；`references/alignment.md` / `change-brief.md` 随它分发） | 需求、现状文档 | 提案（≥ 2 路径）+ roadmap 登记 | 提案 `approved` 且用户已选路 | 人 |
 | [`vibe-studio-modules`](../src/assets/skills/vibe-studio-modules/SKILL.md) | 要落地一个功能，动笔前 | 台账（或目录枚举） | 复用 / 升级 / 新建的判定 + 台账更新 | 交付说明写明判定与影响面 | 人审交付说明 |
 | [`vibe-studio-ship`](../src/assets/skills/vibe-studio-ship/SKILL.md) | 实现完成、准备提交 | diff、新行为 | 断言 + 全绿闸门 + 提交 + 交付说明 | `pnpm check` 全绿 + 断言计数更新 | 机器闸门 |
 | [`vibe-studio-docs`](../src/assets/skills/vibe-studio-docs/SKILL.md) | 提交前（`ship` 第 4 步内部） | 本次变更 | 事实归类 + 落位 + 退役旧说法 | 归属表逐条对齐 + 交付说明列点 | 机器闸门 + 人审 |
 | [`xcode-dev-loop`](../src/assets/skills/xcode-dev-loop/SKILL.md) | Xcode 工程里要 build / test / 模拟器 / 截图 / AX 快照 | scheme / destination / 项目约定 | 构建 / 测试结果、截图、可标注热点页 | 退出码 + `.xcresult` 摘要 + 失败停机表 | 项目闸门 + 结果包 |
 
-**模板发放**：`plan` / `ship` / `docs` 挂 `dsh-plugin` 与 `xcode-app`；`modules` 只挂 `dsh-plugin`；`xcode-dev-loop` 只挂 `xcode-app`。
+**模板发放**：`plan` / `proposal` / `ship` / `docs` 挂 `dsh-plugin` 与 `xcode-app`；`modules` 只挂 `dsh-plugin`；`xcode-dev-loop` 只挂 `xcode-app`。
 
 **边界互斥原则**：一个技能只在**一个确定时刻**必须加载；两个技能同时适用 = 边界没切好。
+**唯一的主从组合**：`plan`（主，讨论 / 决策）→ `proposal`（从，成文）——成文时由 `plan` 的路由表显式加载 `proposal`；其余技能两两互斥。
 
 ## 3. 技能设计原则
 
 - **P1 只写步骤与判断点，不复述规则。** 技能里抄一遍 INV / 目录树 = 第二份实现源，与 INV-1、红线 R-K 同构，必然漂移。规则只链接。
 - **P2 渐进披露。** `SKILL.md` ≤ 100 行（frontmatter 触发语 + 步骤 + 判断点 + 链接），细则进 `references/`。
-  （`vibe-studio-plan` 原有 126 行属历史例外，v0.50.0 / R-65 起已收敛到 100 行并把细则移入 `references/`；新增技能一律守 100 行。）
+  （`vibe-studio-plan` 原有 126 行属历史例外，v0.50.0 / R-65 起已收敛到 100 行；2026-11-17 起主文件再收敛到 ≤ 60 行，只留姿态 / 门禁 / 读法，细则全部进 `references/`；新增技能一律守 100 行。）
   **技能本身也要按"模块台账"的标准设计**：`SKILL.md` 就是索引条目，`references/` 就是按需加载的详情。
-- **P3 数量 ≤ 4，边界互斥。** catalog 里的 `description` 是常驻上下文：4 × ~80 token 可接受，8 个以上开始互相干扰。
+- **P3 数量 ≤ 5，主题互斥；同一时刻最多「主 + 从」两个。** catalog 里的 `description` 是常驻上下文：5 × ~80 token 仍可接受；超过 5 就说明边界没切好。`plan ↔ proposal` 是唯一允许的主从组合，其余技能不得在同一时刻同时适用。
 - **P4 每条规则标注兜底方式。** 要么"机器闸门覆盖"，要么明确写"仅自查、靠交付说明"——否则分不清哪些是纸老虎。
 - **P5 出口必须可判定。** 没有明确完成条件的技能等于建议书。
 

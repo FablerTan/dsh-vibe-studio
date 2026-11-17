@@ -84,6 +84,13 @@
       ]
     },
     {
+      "id": "vibe-studio-proposal",
+      "templates": [
+        "dsh-plugin",
+        "xcode-app"
+      ]
+    },
+    {
       "id": "vibe-studio-ship",
       "templates": [
         "dsh-plugin",

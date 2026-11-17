@@ -11,7 +11,7 @@
 > 一句话现状：host（projects / tasks / sketches / remote 四个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行 / git / hook 引擎、`Config`）与 client（左栏「工作台」一个入口、宿主右栏「UI/UX」tab、
 > 「插件」页配置卡片、按项目 MCP 分配、AI 发布待办工具（R-88））两半身均已落地，分别由 `scripts/probe-host.mjs` /
 > `scripts/probe-client.mjs` 覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
-> 项目技能：开发循环四件套（计划 / 复用 / 收尾 / 文档归属；plan/ship/docs 随 dsh 与 xcode 分发，modules 仅 dsh）+
+> 项目技能：开发循环五件（计划/提案/复用/收尾/文档归属；plan/proposal/ship/docs 随 dsh 与 xcode，modules 仅 dsh）+
 > 内容资产 `project-status` / `project-modules` / `project-ui` / `project-diagnose` / `xcode-dev-loop`；
 > **v0.49.0 起由插件按会话 cwd 直发**（[`src/host/kernel/skills-provider.js`](./src/host/kernel/skills-provider.js)），本仓不再留副本。
 
@@ -60,7 +60,7 @@
 | 改运行行为的提案流程与模板 | [`docs/changes/`](./docs/changes/README.md) | 动手改功能 / BUG 前 |
 | 目录布局 / 分层与依赖方向 / 迁移路线 | [`docs/structure.md`](./docs/structure.md) | 新增文件、拆目录、接构建链前 |
 | 多能力架构规划 / 拆分阈值 / 迁移阶段 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 新增能力、拆包、定接口前 |
-| 计划模式（只讨论 / 调研 / 写文档） | [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 需求讨论、方案对比、写提案前；**加工具 / 新能力先判模式级 vs 功能级**（D38；技能 §7 给通用判据） |
+| 计划模式（只讨论 / 调研 / 写文档） | [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 需求讨论、方案对比、写提案前；**加工具 / 新能力先判模式级 vs 功能级**（D38；技能 `references/placement.md`） |
 | 开发循环（复用判断 / 收尾 / 文档归属） | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) + [`src/assets/skills/`](./src/assets/skills/vibe-studio-modules/SKILL.md) | 落功能前（modules）、提交前（ship / docs） |
 | 功能台账：有什么可复用的 / 能不能升级 / 用它的红线 | [`docs/modules/index.json`](./docs/modules/index.json) | 落功能前先查（复用优先，D31） |
 | 机制细节 / 设计取舍 / 已知问题 | `docs/`（一文档一主题，kebab-case） | 读写机制、改行为前 |

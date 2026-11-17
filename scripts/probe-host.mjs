@@ -552,10 +552,10 @@ console.log('3. 执行落盘与幂等')
   assert.ok(agentsText.includes('.agents/skills'), 'AGENTS 应写明技能落点')
   assert.ok(agentsText.includes('由 dsh-vibe-studio 插件直接提供'), 'AGENTS 应写明技能由插件直发（0060 / R-64）')
   assert.ok(agentsText.includes('.vibe-studio'), 'AGENTS 应写明技能维护的项目数据目录')
-  for (const skillId of ['vibe-studio-plan', 'vibe-studio-modules', 'vibe-studio-ship', 'vibe-studio-docs']) {
+  for (const skillId of ['vibe-studio-plan', 'vibe-studio-proposal', 'vibe-studio-modules', 'vibe-studio-ship', 'vibe-studio-docs']) {
     assert.ok(agentsText.includes(skillId), `AGENTS 应推荐开发循环技能 ${skillId}`)
   }
-  ok('dsh-plugin AGENTS：不含已废弃的 openspec，写明锚点 / 技能落点 / 项目数据目录 / 开发循环四件套')
+  ok('dsh-plugin AGENTS：不含已废弃的 openspec，写明锚点 / 技能落点 / 项目数据目录 / 开发循环五件套')
 
   const dshRels = plan.files.map((file) => file.rel)
   for (const rel of [
@@ -782,12 +782,13 @@ console.log('3.5 多模板与模板元数据（R-3）')
     'project-ui',
     'vibe-studio-docs',
     'vibe-studio-plan',
+    'vibe-studio-proposal',
     'vibe-studio-ship',
     'xcode-dev-loop',
   ])
   assert.equal(xcodeInstalled.includes('vibe-studio-modules'), false, 'Xcode 不发放 JS 模块台账技能')
   assert.equal(xcodeInstalled.includes('project-diagnose'), false, 'Xcode 不发放 dsh-plugin 诊断技能')
-  ok('Xcode 项目按模板发放 plan / ship / docs / xcode-dev-loop，modules 与 diagnose 不发放')
+  ok('Xcode 项目按模板发放 plan / proposal / ship / docs / xcode-dev-loop，modules 与 diagnose 不发放')
 
   const adoptTarget = join(parent, 'demo-xcode-adopt')
   await mkdir(join(adoptTarget, 'Demo.xcodeproj'), { recursive: true })
@@ -884,11 +885,12 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   }
   ok('project-diagnose 不再复制进项目：正文与脚本仍随插件资产分发（provider 的 resourceBase 指过去）')
 
-  const devSkillIds = ['vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-ship']
+  const devSkillIds = ['vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-proposal', 'vibe-studio-ship']
   const devTemplates = {
     'vibe-studio-docs': ['dsh-plugin', 'xcode-app'],
     'vibe-studio-modules': ['dsh-plugin'],
     'vibe-studio-plan': ['dsh-plugin', 'xcode-app'],
+    'vibe-studio-proposal': ['dsh-plugin', 'xcode-app'],
     'vibe-studio-ship': ['dsh-plugin', 'xcode-app'],
     'xcode-dev-loop': ['xcode-app'],
   }
@@ -919,21 +921,32 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
       `xcode-dev-loop 的 ${rel} 应随技能分发`,
     )
   }
-  // 0061 / R-65：计划模式三阶段落在主文件骨架 + references；主文件守 P2（≤ 100 行）且必须指路。
+  // 0061 / R-65 + 0089 / R-90：plan 主文件只留姿态 / 门禁 / 读法（≤ 60 行），落位细则进 references；
+  // 三阶段对齐与成文归 vibe-studio-proposal（references 随它分发）。
   const planSkillPath = new URL('../src/assets/skills/vibe-studio-plan/SKILL.md', import.meta.url)
   const planText = await readFile(planSkillPath, 'utf8')
   const planLines = planText.trimEnd().split('\n').length
-  assert.ok(planLines <= 100, `vibe-studio-plan/SKILL.md 应 ≤ 100 行（实际 ${planLines}）`)
-  assert.ok(planText.includes('references/alignment.md'), '主文件应指路 references/alignment.md')
-  assert.ok(planText.includes('references/change-brief.md'), '主文件应指路 references/change-brief.md')
+  assert.ok(planLines <= 60, `vibe-studio-plan/SKILL.md 应 ≤ 60 行（实际 ${planLines}）`)
+  assert.ok(planText.includes('references/placement.md'), '主文件应指路 references/placement.md')
+  assert.ok(planText.includes('vibe-studio-proposal'), '成文应指路 vibe-studio-proposal')
+  assert.equal(
+    existsSync(new URL('../src/assets/skills/vibe-studio-plan/references/placement.md', import.meta.url)),
+    true,
+    'references/placement.md 应随技能分发',
+  )
+  const proposalSkillPath = new URL('../src/assets/skills/vibe-studio-proposal/SKILL.md', import.meta.url)
+  const proposalText = await readFile(proposalSkillPath, 'utf8')
+  const proposalLines = proposalText.trimEnd().split('\n').length
+  assert.ok(proposalLines <= 100, `vibe-studio-proposal/SKILL.md 应 ≤ 100 行（实际 ${proposalLines}）`)
   for (const rel of ['alignment.md', 'change-brief.md']) {
+    assert.ok(proposalText.includes(`references/${rel}`), `proposal 主文件应指路 references/${rel}`)
     assert.equal(
-      existsSync(new URL(`../src/assets/skills/vibe-studio-plan/references/${rel}`, import.meta.url)),
+      existsSync(new URL(`../src/assets/skills/vibe-studio-proposal/references/${rel}`, import.meta.url)),
       true,
       `references/${rel} 应随技能分发`,
     )
   }
-  ok('计划模式三阶段：主文件 ≤ 100 行并指路两个 references，细则文件随技能分发（R-65）')
+  ok(`计划模式拆分：plan ≤ 60 行只留姿态 / 门禁 / 读法（${planLines} 行）并指路 proposal，proposal ≤ 100 行承接对齐与成文`)
 
   // 2026-11-16：project-ui 收敛为 UI/UX 工具契约——设计 / 评审 / 坑库迁到 hci-design，主文件只指路 format.md。
   const uiSkillDir = new URL('../src/assets/skills/project-ui/', import.meta.url)
@@ -1156,6 +1169,7 @@ console.log('3.7 技能直发（R-64 / 提案 0060）')
     'vibe-studio-docs',
     'vibe-studio-modules',
     'vibe-studio-plan',
+    'vibe-studio-proposal',
     'vibe-studio-ship',
   ])
   assert.ok(listed.every((candidate) => candidate.rank === 150), 'rank 150 低于项目根（200）：插件版本赢')
@@ -1164,7 +1178,7 @@ console.log('3.7 技能直发（R-64 / 提案 0060）')
     listed.every((candidate) => candidate.resourceBase?.kind === 'directory' && candidate.resourceBase.path.includes('/src/assets/skills/')),
     'resourceBase 指向插件包内的技能目录',
   )
-  ok('provider 按 cwd 发放：子目录向上找到 manifest，8 个技能 rank 150 + resourceBase 指包内资产')
+  ok('provider 按 cwd 发放：子目录向上找到 manifest，9 个技能 rank 150 + resourceBase 指包内资产')
 
   const unmanaged = join(parent, 'unmanaged-demo')
   await mkdir(unmanaged, { recursive: true })
@@ -3229,7 +3243,7 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
 
   // 9) 技能状态（0060 / R-64）：dsh-plugin 的技能由插件直发 → installed = 会被发放的技能
   //    （模板 + catalog 推导，不是项目里有什么）；落点目录里的旧副本只进 leftovers（提示可删）。
-  const dshSkillIds = ['hci-design', 'project-diagnose', 'project-modules', 'project-status', 'project-ui', 'vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-ship']
+  const dshSkillIds = ['hci-design', 'project-diagnose', 'project-modules', 'project-status', 'project-ui', 'vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-proposal', 'vibe-studio-ship']
   const noSkills = await call(itemRoute, { url: itemUrlOf(target) })
   const noSkillsState = noSkills.body.value.skillsState
   assert.equal(noSkillsState.dir, '.agents/skills')

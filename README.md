@@ -391,7 +391,7 @@ dsh-vibe-studio/
 │   │   │   └── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP / mention 输入检索）· viewmodel（use-ui-panel 页面会话 + use-ui-canvas 会话 cwd → 项目 + 上次页面）· view（ui-canvas · ui-preview · ui-tree · ui-inspector · ui-palette · theme）· seats（两阶段注册 tab 类型 + body + 会话头部入口）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
-│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH 插件 / Obsidian 插件 / Xcode App 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环四件套（plan / modules / ship / docs）、2026-11-16 起含 hci-design（人机交互设计与评审）与 xcode-dev-loop（Xcode 构建 / 测试 / 截图 / AX 快照））
+│   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH 插件 / Obsidian 插件 / Xcode App 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环五件套（plan / proposal / modules / ship / docs）、2026-11-16 起含 hci-design（人机交互设计与评审）与 xcode-dev-loop（Xcode 构建 / 测试 / 截图 / AX 快照））
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：索引 + 主线 + 路线图 + 结构 + 提案（见 docs/README.md）
 │   ├── README.md         # 文档索引 + 维护约定
@@ -402,7 +402,7 @@ dsh-vibe-studio/
 │   ├── roadmap-archive.md # 需求存档（历史快照：已交付 R-<n> 一行一条，平时不必读）
 │   ├── structure.md      # 结构约束单一来源（目录 / 分层 / 产物边界 / 迁移）
 │   ├── sketches.md       # 界面页面格式（ui-html/v1 + 旁注：规范 / 元素树 / 面板交互 / 协作回路）
-│   ├── dev-loop-skills.md # 开发循环技能体系（4 个技能边界 + 台账 schema + 闸门清单）
+│   ├── dev-loop-skills.md # 开发循环技能体系（5 个技能边界 + 台账 schema + 闸门清单）
 │   ├── modules/          # 功能台账：index.json（schema 1）+ 高频条目详解（v0.20.0）
 │   ├── product-vision.md # 产品愿景（初步设想）：四页结构 / 执行模型 / 数据锚点
 │   ├── capability-architecture.md # 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段
@@ -438,7 +438,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/worktree-parallel-editing.md`](./docs/worktree-parallel-editing.md) | **工作树并行编辑与合并调研（调研稿）**：多个会话能否同时编辑一个项目、工作树隔离与合并门的路径对比、必须改的约束与待决问题 |
 | [`docs/parallel-branch-workflow.md`](./docs/parallel-branch-workflow.md) | **分支任务并行下的工作循环调研（调研稿）**：单主仓库纪律与分支派单的冲突面（账本 / 编号 / 派生件 / 闸门）、分片 + 生成 + 合并点编号的路径对比与待决问题 |
 | [`docs/xcode-dev-loop.md`](./docs/xcode-dev-loop.md) | **Xcode / SwiftUI 开发循环调研（调研稿）**：agent 如何跑 `xcodebuild` / `simctl` / `xcresulttool` 与沙箱边界、MCP（Xcode `mcpbridge` / MobileBuildMCP / Prefire）取舍、SwiftUI 截图 + AX 热点进 UI/UX 画布的路径与代价；v0.76.0 起 `xcode-app` 模板已落地；v0.77.0 起构建 / 测试 / 截图 / AX 快照由 `xcode-dev-loop` 承担（[0085](docs/changes/0085-xcode-dev-loop-skills.md)） |
-| [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：4 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
+| [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：5 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
 | [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查、计分阈值、与既有闸门及 `project-review` 的分工；设计稿 + 本仓校准记录（提案 [0048](./docs/changes/0048-project-diagnose-skill.md)） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
 | [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发；v0.49.0 起由插件直发；v0.50.0 起含三阶段 + `references/`）：只讨论 / 调研 / 写文档，不写实现 |
