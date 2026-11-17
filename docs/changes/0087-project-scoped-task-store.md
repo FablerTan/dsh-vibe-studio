@@ -1,5 +1,5 @@
 ---
-status: draft
+status: rejected
 created: 2026-11-17
 approved:
 scope: src/host/kernel, src/host/capabilities/tasks, src/host/capabilities/projects, src/client/capabilities, scripts, docs
@@ -173,14 +173,33 @@ node scripts/build-modules.mjs --check # 台账单元覆盖不被打破
 - 迁移可重复执行且幂等（第二次执行为空操作）；
 - 聚合读的对外 JSON 形状与改造前逐字段一致（除新增 `storeMigration`）。
 
-## 9. 需要你拍板
+## 9. 拍板记录（已否决）
 
-- [ ] 迁移时机：**① 用户点击**（推荐，合规 INV-5） / ② 升级后首次启动自动搬（需放宽 INV-5，属静默写用户目录）
-- [ ] 文件名：`.vibe-studio/tasks.v1.json`（推荐，与 `status.json` / `modules.json` 同层扁平） / `.vibe-studio/tasks/tasks.v1.json`（多一层目录）
-- [ ] 项目库可写的前置：仅「已纳管」（存在 `vibe-studio.json`）才建目录并写（推荐） / 任何 `projectPath` 都写
-- [ ] 是否需要同时给模板（dsh-plugin / xcode-app）加 `.gitignore` 行，让新项目默认不提交 `tasks.v1.json`
-- [ ] 是否在本次一并做「跨 profile 写冲突」的告警（否则维持已知限制不提示）
+用户先选 **A（每项目一库）+ A2（保留收件库）+ B1（AI 只许写 tasks.v1.json）+ 迁移时机 ②（升级后首次启动自动搬）**，
+实现与探针一度全绿；随后用户撤回：
 
-## 10. 实施记录
+> 2026-11-17：「算了，还是按原来的存储方案吧」
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**结论：本提案不落地，D27 保持原样**（任务库仍是机器级单库 `<DSH_HOME>/storages/dsh-vibe-studio/tasks/tasks.v1.json`），
+`R-89` 不登记、INV-5 不加例外、`AGENTS` / `structure` / `mainline` 的「可写两处」口径不变。
+
+否决时已确认过的取舍（下次再提时不必重问）：
+
+- 无项目归属任务：保留机器级收件库（`tasks/unscoped.v1.json`）。
+- AI 写授权：允许写目标项目的 `tasks.v1.json` 一个文件，不建其它文件。
+- 迁移时机：升级后首次启动自动搬（需放宽 INV-5，属静默写用户项目目录）。
+- 不入库建议：只在文档里提示 `tasks.v1.json` 不提交，插件不改用户 `.gitignore`。
+
+## 10. 试点记录（已回滚，留作成本参考）
+
+2026-11-17 曾按 A / A2 / B1 / ② 完整实现并验证，随后整批回滚（工作区已恢复干净）：
+
+- 新增 `tasks/model/store-migration.js`；改 `kernel/store.js`（`projectDataPathOf`）、`task-store.js`（库集合 + 收件库）、
+  `tasks/controller/operations.js`（按 `projectPath` 解析库、聚合读、换项目两阶段搬移、迁移 operation）、
+  `projects/controller/operations.js`（`projectPaths` / `isManagedProject` / `todosWarning`）、`src/index.js`（装配 + 自动迁移）、
+  client 工作台（`todosWarning` 提示条）。
+- 探针：host 新增一整节（项目库 / 收件库 / 换项目搬移 / 单库坏隔离 / 迁移幂等 / boot 自动迁移）并改写坏文件与
+  「发布写盘边界」断言；client 探针不变。
+- 观感结论：**改动面比预估大**——它同时改写存储层、任务操作、跨项目聚合读、派单候选、AI 发布、client 读面与 6 份文档，
+  且把「D27 单库」换成「N 个库 + 收件库 + 迁移」后，坏库隔离、换库搬移、跨 profile 并发、项目被移除纳管后的可见性
+  都要各自有断言与降级说明。若日后重启此需求，建议直接复用本节清单，从「先只改落点、聚合读照旧」的小步走起。
