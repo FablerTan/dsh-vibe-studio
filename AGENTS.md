@@ -83,7 +83,7 @@
    `README.md`（版本历史）与 `docs/` 对应文档（含 `docs/roadmap.md` 的活跃窗口与
    `docs/roadmap-archive.md` 的存档行），不留「先写代码、文档后补」的债。
    **活文档只写「现在」，历史段落进档案（`roadmap-archive` / `changelog` / `decisions`）**——混装是它们长到几十 KB 的唯一原因。
-3. **提交前跑 `pnpm check`**：闸门 = `node --check src/index.js` + `node scripts/build-client.mjs`
+3. **提交前跑 `pnpm check`**（任务 worktree 的钩子自动改跑 `pnpm check:branch`）：闸门 = `node --check src/index.js` + `node scripts/build-client.mjs`
    + `node --check lib/client.js` + `node scripts/probe-host.mjs` + `node scripts/probe-client.mjs`
    + `node scripts/check-docs.mjs` + `node scripts/build-modules.mjs --check`（+ `eval-modules.mjs`）。
    - **两个探针是行为测试**：host 覆盖数据面 / 引擎 / 计划与执行 / 路径安全 / 降级 / 任务调度 / 工作台读面 / 按项目 MCP；
@@ -124,17 +124,17 @@
 ## 3. 自检 / 验收（改完跑一遍）
 
 ```bash
-pnpm check                        # 拼装产物 + 语法 + host / client 探针 + 文档配对 / 索引 / 链接 / 版本一致
-node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/client.js，零第三方依赖；先查源码清单覆盖 + 顶层声明判重）
+pnpm check                        # 拼装 + 语法 + 双探针 + 文档配对 / 索引 / 链接 / 版本一致
+node scripts/build-client.mjs     # 只拼装 client（src/client/** → lib/client.js，零第三方依赖；先查清单覆盖 + 顶层判重）
 node scripts/build-modules.mjs --check   # 功能台账：src/**/*.js 是否全部有归属（漏登记即红）
-node scripts/build-modules.mjs --emit-project   # 派生本仓的 .vibe-studio/modules.json（演示台账，唯一写盘路径）
-node scripts/build-modules.mjs --emit-index     # 由 docs/modules/units/ 生成 docs/modules/index.json
-node scripts/eval-modules.mjs            # 台账检索自测：hit@1 / hit@3 低于基线即红（--verbose 看每条 top3）
-node scripts/probe-host.mjs       # 只跑 host 探针（假 ctx / 假 webServer / 假 subprocess，零联网）
+node scripts/build-modules.mjs --emit-project   # 派生本仓的 .vibe-studio/modules.json（唯一写盘路径）
+node scripts/build-modules.mjs --emit-index     # 由 units/ 生成 modules/index.json
+node scripts/eval-modules.mjs            # 台账检索自测：hit@1 / hit@3 低于基线即红（--verbose 看 top3）
+node scripts/probe-host.mjs       # 只跑 host 探针（假 ctx / webServer / subprocess，零联网）
 node scripts/probe-client.mjs     # 只跑 client 探针（假 ModuleLoader / 假 React + hook 运行器，不装真实 React、零联网）
 node --check src/index.js && node --check lib/client.js
 node -e "import('./src/index.js').then(m => console.log(m.name))"   # 应输出 dsh-vibe-studio
-git status --short                # 确认没有把源码写进 lib/、没有未同步文档
+git status --short                # 确认没把源码写进 lib/、没有未同步文档
 ```
 
 > host 探针会验证配置 schema（`Config`），解析 `@deepseek-ai/schemastery` 依赖仓库根

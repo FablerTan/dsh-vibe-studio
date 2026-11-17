@@ -32,13 +32,30 @@ function check(name, condition, detail = '') {
   console.error(`  ✗ ${name}${detail === '' ? '' : ` —— ${detail}`}`)
 }
 
+/**
+ * 钩子（pre-commit）会带 GIT_DIR 进来；临时仓里的 git / node 命令必须跑在临时仓里，
+ * 不能被环境变量打回本仓（否则临时仓提交会跑本仓钩子、甚至改到本仓 index）。
+ */
+const CLEAN_GIT_ENV = { ...process.env }
+for (const key of [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_COMMON_DIR',
+  'GIT_INDEX_FILE',
+  'GIT_PREFIX',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+]) {
+  delete CLEAN_GIT_ENV[key]
+}
+
 function git(repo, args) {
-  const res = spawnSync('git', args, { cwd: repo, encoding: 'utf8' })
+  const res = spawnSync('git', args, { cwd: repo, encoding: 'utf8', env: CLEAN_GIT_ENV })
   return { code: res.status, out: `${res.stdout ?? ''}${res.stderr ?? ''}`.trim() }
 }
 
 function runNode(repo, args) {
-  const res = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8' })
+  const res = spawnSync(process.execPath, args, { cwd: repo, encoding: 'utf8', env: CLEAN_GIT_ENV })
   return { code: res.status, out: `${res.stdout ?? ''}${res.stderr ?? ''}`.trim() }
 }
 

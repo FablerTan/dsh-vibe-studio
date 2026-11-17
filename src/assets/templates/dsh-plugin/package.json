@@ -22,7 +22,8 @@
   ],
   "scripts": {
     "check": "node scripts/check.mjs",
-    "check:staged": "node scripts/check.mjs --staged"
+    "check:staged": "node scripts/check.mjs --staged",
+    "hooks:install": "sh scripts/install-hooks.sh"
   },
   "license": "MIT"
 }

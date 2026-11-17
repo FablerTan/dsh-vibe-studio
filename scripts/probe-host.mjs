@@ -47,6 +47,7 @@ import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
 import { createGateway } from '../src/host/capabilities/remote/controller/gateway.js'
 import { createRemoteCapability } from '../src/host/capabilities/remote/index.js'
 import { GENERIC_STATUS_BY_CODE, statusOfCode } from '../src/host/kernel/http.js'
+import { installPreCommitHook, preCommitHookText } from '../src/host/capabilities/projects/model/git.js'
 import { createStoragePaths } from '../src/host/kernel/store.js'
 
 let passed = 0
@@ -587,6 +588,25 @@ console.log('3. 执行落盘与幂等')
     '闸门报错应指出缺失的 docs/roadmap.md',
   )
   ok('反向：docs 骨架缺一篇时闸门变红并指名文件（不是空跑）')
+
+  // R-89 / 提案 0088：钩子正文只有模板资产一份；.git/hooks 副本、项目内副本、模板资产三处必须字节一致。
+  const hookAssetPath = join(templatesRootOf(), 'dsh-plugin', 'scripts', 'githooks', 'pre-commit')
+  assert.equal(existsSync(hookAssetPath), true, '模板资产应含 scripts/githooks/pre-commit（钩子正文的唯一事实源）')
+  const hookAssetText = await readFile(hookAssetPath, 'utf8')
+  assert.equal(hookAssetText, await preCommitHookText(), '宿主读到的钩子正文必须就是模板资产')
+  assert.ok(hookAssetText.includes('check:branch'), '钩子应能在 linked worktree 里切到分支态闸门')
+  assert.ok(hookAssetText.includes('pnpm check'), '钩子默认闸门仍是 pnpm check')
+  const installedHookPath = join(target, '.git', 'hooks', 'pre-commit')
+  assert.equal(await readFile(installedHookPath, 'utf8'), hookAssetText, '.git/hooks 副本必须与模板资产字节一致')
+  assert.equal(
+    await readFile(join(target, 'scripts', 'githooks', 'pre-commit'), 'utf8'),
+    hookAssetText,
+    '生成项目里的钩子副本必须与模板资产字节一致',
+  )
+  assert.equal(existsSync(join(target, 'scripts', 'install-hooks.sh')), true, '生成项目应带 hooks:install 同步脚本')
+  assert.ok((await readFile(join(target, 'package.json'), 'utf8')).includes('"hooks:install"'), '模板应声明 hooks:install')
+  ok('钩子正文单一来源：模板资产 / 生成项目副本 / .git/hooks 三处字节一致（R-89）')
+
   assert.equal(existsSync(join(target, '.git', 'hooks', 'pre-commit')), true)
   const manifest = await readManifest(target)
   assert.equal(manifest.manifest.id, 'demo-create')
@@ -4761,6 +4781,79 @@ console.log('22. 局域网只读网关（R-25 / 提案 0083）')
   assert.equal(capability.gateway.isListening(), false)
   assert.equal((await capability.stateStore.read()).enabled, true)
   ok('dispose 关闭 listener 并作废配对码；开关状态保留（重启后恢复）')
+}
+
+console.log('23. 提交前钩子按工作树切闸门（R-89 / 提案 0088）')
+{
+  const repoRoot = await mkdtemp(join(tmpdir(), 'vibe-hook-'))
+  const worktreePath = join(repoRoot, 'wt')
+  const binDir = join(repoRoot, 'bin')
+  await mkdir(binDir, { recursive: true })
+  // 假 pnpm：只回显收到的脚本名，验证钩子选了哪个闸门（不联网、不装依赖）。
+  const pnpmShim = join(binDir, 'pnpm')
+  await writeFile(pnpmShim, '#!/bin/sh\necho "PNPM:$@"\nexit 0\n', 'utf8')
+  await chmod(pnpmShim, 0o755)
+  const packageJsonText = (scripts) => JSON.stringify({ name: 'hook-demo', scripts }, null, 2) + '\n'
+  const writeRoot = (text) => writeFile(join(repoRoot, 'package.json'), text, 'utf8')
+  await writeRoot(packageJsonText({ check: 'echo INTEGRATED', 'check:branch': 'echo BRANCH' }))
+  await mkdir(join(repoRoot, 'src'), { recursive: true })
+  await writeFile(join(repoRoot, 'src', 'index.js'), 'export const name = "hook-demo"\n', 'utf8')
+
+  // 钩子是被 git 调起的，环境里带着 GIT_DIR（指向本仓的工作树 gitdir）；不清掉的话，
+  // 临时仓库里的 git 命令会被打回本仓（真实踩过：会改到本仓的 index / config），钩子也会误判成分支态。
+  const gitEnv = { ...process.env }
+  for (const key of [
+    'GIT_DIR',
+    'GIT_WORK_TREE',
+    'GIT_COMMON_DIR',
+    'GIT_INDEX_FILE',
+    'GIT_PREFIX',
+    'GIT_OBJECT_DIRECTORY',
+    'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  ]) {
+    delete gitEnv[key]
+  }
+  Object.assign(gitEnv, {
+    GIT_AUTHOR_NAME: 'probe',
+    GIT_AUTHOR_EMAIL: 'probe@example.com',
+    GIT_COMMITTER_NAME: 'probe',
+    GIT_COMMITTER_EMAIL: 'probe@example.com',
+  })
+  const git = (...args) => spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8', env: gitEnv })
+  assert.equal(git('init', '-q').status, 0, '探针需要临时 git 仓库（真实 git，不联网）')
+  assert.equal(git('add', '-A').status, 0)
+  assert.equal(git('commit', '-q', '-m', 'init').status, 0)
+
+  const hookPath = await installPreCommitHook(repoRoot)
+  const runHook = (cwd) =>
+    spawnSync('/bin/sh', [hookPath], { cwd, encoding: 'utf8', env: { ...gitEnv, PATH: binDir + ':' + process.env.PATH } })
+  const linesOf = (result) => (result.stdout ?? '').split('\n').map((line) => line.trim())
+
+  const mainRun = runHook(repoRoot)
+  assert.equal(mainRun.status, 0, `主检出里钩子应通过：\n${mainRun.stdout}\n${mainRun.stderr}`)
+  assert.ok(linesOf(mainRun).includes('PNPM:check'), '主检出应跑集成态 check，实际：' + mainRun.stdout)
+
+  assert.equal(git('worktree', 'add', '-q', worktreePath).status, 0)
+  const worktreeRun = runHook(worktreePath)
+  assert.equal(worktreeRun.status, 0, `worktree 里钩子应通过：\n${worktreeRun.stdout}\n${worktreeRun.stderr}`)
+  assert.ok(
+    linesOf(worktreeRun).includes('PNPM:check:branch'),
+    'linked worktree 应改跑 check:branch，实际：' + worktreeRun.stdout,
+  )
+  ok('钩子按 linked worktree 切闸门：主检出 check / 任务工作树 check:branch')
+
+  // 分支态脚本不存在时不许「找不到就放行」：仍回到集成态闸门。
+  await writeFile(
+    join(worktreePath, 'package.json'),
+    packageJsonText({ check: 'echo INTEGRATED' }),
+    'utf8',
+  )
+  const plainRun = runHook(worktreePath)
+  assert.equal(plainRun.status, 0, `无 check:branch 时钩子应通过：\n${plainRun.stdout}\n${plainRun.stderr}`)
+  const plainLines = linesOf(plainRun)
+  assert.ok(plainLines.includes('PNPM:check'), '没有 check:branch 时 worktree 仍跑 check，实际：' + plainRun.stdout)
+  assert.ok(!plainLines.includes('PNPM:check:branch'), '没有 check:branch 时不许切分支态')
+  ok('worktree 缺 check:branch 脚本时仍跑集成态 check（不静默放行）')
 }
 
 console.log('')

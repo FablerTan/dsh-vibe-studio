@@ -21,6 +21,8 @@ dsh plugin --profile <name> add link:<本目录绝对路径>
 - `src/index.js`：host 组合根（只做装配）
 - `docs/`：长期文档——`README.md`（索引）、`roadmap.md`（需求账本）、`changes/`（改代码前的提案）、`structure.md`（结构约定）
 - `scripts/check.mjs`：提交前检查，`pnpm check` 的实现（零依赖，只用 `node:` 内置）
+- `scripts/githooks/pre-commit`：提交前钩子正文（在 linked worktree 里提交时自动改跑 `check:branch`）；
+  `pnpm hooks:install` 把它同步到 `.git/hooks/`（幂等，`.git/hooks` 下的副本不入库）
 - `vibe-studio.json`：dsh-vibe-studio 的项目锚点（不要删）
 - `.agents/skills/`：**可选导出落点**（默认空）——技能由插件直接提供，需要离线 / 换 profile 时再导出；推荐四件套 `vibe-studio-plan` /
   `vibe-studio-modules` / `vibe-studio-ship` / `vibe-studio-docs`
@@ -33,6 +35,7 @@ dsh plugin --profile <name> add link:<本目录绝对路径>
 ```bash
 pnpm check                       # 完整闸门：src 下每个 .js 语法 + 入口契约 + package.json + 零依赖 + docs 索引 / 死链
 node scripts/check.mjs --staged  # 额外检查暂存集（不许提交 .DS_Store / node_modules / 技能缓存）
+pnpm hooks:install               # 模板更新后重新安装提交前钩子（幂等）
 ```
 
 新增 `src/**` 文件不用改检查脚本：它按目录扫描，写坏一个就红。要加新的判据，直接改
