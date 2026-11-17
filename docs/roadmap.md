@@ -22,13 +22,15 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-89`（v0.80.0 / [提案 0088](changes/0088-pre-commit-hook-branch-aware.md)）提交前钩子按 linked
+- **刚完成**：`R-90`（v0.81.0 / [提案 0089](changes/0089-plan-skill-split.md)）把 `vibe-studio-plan` 拆成
+  「计划模式壳 + `vibe-studio-proposal`」：主文件 100 → 50 行，落位判据下沉 `references/placement.md`，
+  工作技能上限修订为「≤ 5 + 主从」。上一轮 `R-89`（v0.80.0 / [提案 0088](changes/0088-pre-commit-hook-branch-aware.md)）提交前钩子按 linked
   worktree 自动改跑 `pnpm check:branch`（钩子正文只有模板资产一份，附 `hooks:install` 幂等同步），文档闸门改用
-  `git-common-dir` 推导上级仓根。上一轮 `R-88`（v0.78.0 / [提案 0086](changes/0086-agent-todo-tools.md)）给 AI 两个
+  `git-common-dir` 推导上级仓根。再往前 `R-88`（v0.78.0 / [提案 0086](changes/0086-agent-todo-tools.md)）给 AI 两个
   发布待办的工具（`vibe_todo_publish` / `vibe_todo_list`）：`related` 关联声明 + 只写本机任务库 + 默认进「就绪」；
-  再往前 `R-87`（v0.77.0 / [提案 0085](changes/0085-xcode-dev-loop-skills.md)）把
-  `plan` / `ship` / `docs` 改成项目无关步骤并挂 `xcode-app`，新增 `xcode-dev-loop`；再往前 `R-86`（v0.76.0）新增
-  Xcode App 模板与 `project-*` 映射，`R-83`（v0.71.0）补上集成通过闸门后自动提交，`R-81`（v0.70.0）把分支纪律写进工作树简报。
+  `R-87`（v0.77.0 / [提案 0085](changes/0085-xcode-dev-loop-skills.md)）把
+  `plan` / `ship` / `docs` 改成项目无关步骤并挂 `xcode-app`，新增 `xcode-dev-loop`；
+  `R-86`（v0.76.0）新增 Xcode App 模板与 `project-*` 映射，`R-83`（v0.71.0）补上集成通过闸门后自动提交。
 - **顺带收口（不占号）**：v0.61.0 画布分块样式（画布标注 `a-1`）、v0.61.1「发送给会话」的提示词不再把「只改 HTML」写成硬边界
   （标注要求实现到正式代码就照做，技能 `project-ui` 同口径）、v0.61.2 悬空判定只算 `open` 条目（`done` 的目标消失不再报）、
   v0.62.0 主页「＋ 新建任务」改成弹层创建（画布标注 `a-6`，复用任务详情页的新建模式，就地输入行退役）、
@@ -54,12 +56,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
+| R-90 | 计划模式按主题拆分：plan 只留姿态 / 门禁 / 读法，新增 `vibe-studio-proposal` 承接对齐与成文；P3 放宽到「≤ 5 + 主从」 | ✅ v0.81.0 · [0089](changes/0089-plan-skill-split.md) |
 | R-89 | 提交前钩子按 linked worktree 改跑 `check:branch`；钩子正文进 `dsh-plugin` 模板资产 + `hooks:install`；文档闸门按 `git-common-dir` 推上级仓根 | ✅ v0.80.0 · [0088](changes/0088-pre-commit-hook-branch-aware.md) |
 | R-88 | AI 发布待办：按 `related` 把子任务发到关联项目（`vibe_todo_publish` / `vibe_todo_list`） | ✅ v0.78.0 · [0086](changes/0086-agent-todo-tools.md) |
 | R-87 | Xcode 开发循环技能：通用化 plan / ship / docs + `docs/` 骨架 + 新增 `xcode-dev-loop` | ✅ v0.77.0 · [0085](changes/0085-xcode-dev-loop-skills.md) |
 | R-86 | 新增 Xcode App 模板（`xcode-app`）+ 通用 `project-*` 技能映射；Xcode 先建项目，插件「纳管」接入工作流 | ✅ v0.76.0 · [0084](changes/0084-xcode-app-template.md) |
 | R-83 | 合并 + 集成成功后自动提交集成产物（默认开、插件页可关） | ✅ v0.71.0 · [0080](changes/0080-merge-integrate-commit.md) |
-| R-81 | 插件侧接入分支工作流：工作树简报补分支纪律 + 合并成功后自动集成 | ✅ v0.70.0 · [0078](changes/0078-plugin-merge-integration.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
