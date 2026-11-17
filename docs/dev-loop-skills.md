@@ -39,7 +39,7 @@
 
 | 技能 | 唯一触发时刻 | 输入 | 产出 | 出口（可判定） | 兜底 |
 |---|---|---|---|---|---|
-| [`vibe-studio-plan`](../src/assets/skills/vibe-studio-plan/SKILL.md) | 需求讨论 / 方案对比 / 写提案 / 加工具的落位判断（模式级 vs 功能级，D38）；**v0.50.0 起含三阶段**：需求对齐（方案 → 前端 → 后端 → 影响面）→ 成文（细则在 `references/`，D49） | 需求、现状文档 | 提案（≥ 2 路径）+ roadmap 登记 | 用户选路、提案 `approved` | 人 |
+| [`vibe-studio-plan`](../src/assets/skills/vibe-studio-plan/SKILL.md) | 需求讨论 / 方案对比 / 写提案 / 加工具的落位判断（模式级 vs 功能级，D38）；**主文件只留姿态 / 门禁 / 读法**，三阶段与落位细则在 `references/`（`alignment.md` / `change-brief.md` / `placement.md`；D49，2026-11-17 收紧） | 需求、现状文档 | 提案（≥ 2 路径）+ roadmap 登记 | 用户选路、提案 `approved` | 人 |
 | [`vibe-studio-modules`](../src/assets/skills/vibe-studio-modules/SKILL.md) | 要落地一个功能，动笔前 | 台账（或目录枚举） | 复用 / 升级 / 新建的判定 + 台账更新 | 交付说明写明判定与影响面 | 人审交付说明 |
 | [`vibe-studio-ship`](../src/assets/skills/vibe-studio-ship/SKILL.md) | 实现完成、准备提交 | diff、新行为 | 断言 + 全绿闸门 + 提交 + 交付说明 | `pnpm check` 全绿 + 断言计数更新 | 机器闸门 |
 | [`vibe-studio-docs`](../src/assets/skills/vibe-studio-docs/SKILL.md) | 提交前（`ship` 第 4 步内部） | 本次变更 | 事实归类 + 落位 + 退役旧说法 | 归属表逐条对齐 + 交付说明列点 | 机器闸门 + 人审 |
@@ -53,7 +53,7 @@
 
 - **P1 只写步骤与判断点，不复述规则。** 技能里抄一遍 INV / 目录树 = 第二份实现源，与 INV-1、红线 R-K 同构，必然漂移。规则只链接。
 - **P2 渐进披露。** `SKILL.md` ≤ 100 行（frontmatter 触发语 + 步骤 + 判断点 + 链接），细则进 `references/`。
-  （`vibe-studio-plan` 原有 126 行属历史例外，v0.50.0 / R-65 起已收敛到 100 行并把细则移入 `references/`；新增技能一律守 100 行。）
+  （`vibe-studio-plan` 原有 126 行属历史例外，v0.50.0 / R-65 起已收敛到 100 行；2026-11-17 起主文件再收敛到 ≤ 60 行，只留姿态 / 门禁 / 读法，细则全部进 `references/`；新增技能一律守 100 行。）
   **技能本身也要按"模块台账"的标准设计**：`SKILL.md` 就是索引条目，`references/` 就是按需加载的详情。
 - **P3 数量 ≤ 4，边界互斥。** catalog 里的 `description` 是常驻上下文：4 × ~80 token 可接受，8 个以上开始互相干扰。
 - **P4 每条规则标注兜底方式。** 要么"机器闸门覆盖"，要么明确写"仅自查、靠交付说明"——否则分不清哪些是纸老虎。
