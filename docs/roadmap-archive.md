@@ -97,3 +97,4 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 > [roadmap.md](roadmap.md) §3。更早的逐版本叙事（用户原话、选路、偏差）在各提案正文与
 > [README 版本历史](../README.md#版本历史) 里。
 | R-80 | 工作台运行中会话行：显示会话名 + 官方状态点 + 时间线进度条（无时间线不显示） | v0.67.0 · [0076](changes/0076-workbench-session-row.md) |
+| R-82 | `/` 检索触发边界对齐 DSH 官方 composer；任务正文下拉贴 `/` 弹出、预选可见 | ✅ v0.69.0 · [0079](changes/0079-mention-trigger-anchor.md) |

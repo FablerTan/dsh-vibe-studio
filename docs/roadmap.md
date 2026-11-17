@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.79.1（以 `package.json` 为准）· 最后更新 2026-11-16 · 已完成的老需求在
+> 当前版本 0.80.0（以 `package.json` 为准）· 最后更新 2026-11-17 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -22,9 +22,11 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-88`（v0.78.0 / [提案 0086](changes/0086-agent-todo-tools.md)）给 AI 两个发布待办的工具
-  （`vibe_todo_publish` / `vibe_todo_list`）：`vibe-studio.json` 的 `related` 关联声明 + 只写本机任务库 +
-  默认进「就绪」复用自动派单。上一轮 `R-87`（v0.77.0 / [提案 0085](changes/0085-xcode-dev-loop-skills.md)）把
+- **刚完成**：`R-89`（v0.80.0 / [提案 0088](changes/0088-pre-commit-hook-branch-aware.md)）提交前钩子按 linked
+  worktree 自动改跑 `pnpm check:branch`（钩子正文只有模板资产一份，附 `hooks:install` 幂等同步），文档闸门改用
+  `git-common-dir` 推导上级仓根。上一轮 `R-88`（v0.78.0 / [提案 0086](changes/0086-agent-todo-tools.md)）给 AI 两个
+  发布待办的工具（`vibe_todo_publish` / `vibe_todo_list`）：`related` 关联声明 + 只写本机任务库 + 默认进「就绪」；
+  再往前 `R-87`（v0.77.0 / [提案 0085](changes/0085-xcode-dev-loop-skills.md)）把
   `plan` / `ship` / `docs` 改成项目无关步骤并挂 `xcode-app`，新增 `xcode-dev-loop`；再往前 `R-86`（v0.76.0）新增
   Xcode App 模板与 `project-*` 映射，`R-83`（v0.71.0）补上集成通过闸门后自动提交，`R-81`（v0.70.0）把分支纪律写进工作树简报。
 - **顺带收口（不占号）**：v0.61.0 画布分块样式（画布标注 `a-1`）、v0.61.1「发送给会话」的提示词不再把「只改 HTML」写成硬边界
@@ -52,12 +54,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
+| R-89 | 提交前钩子按 linked worktree 改跑 `check:branch`；钩子正文进 `dsh-plugin` 模板资产 + `hooks:install`；文档闸门按 `git-common-dir` 推上级仓根 | ✅ v0.80.0 · [0088](changes/0088-pre-commit-hook-branch-aware.md) |
 | R-88 | AI 发布待办：按 `related` 把子任务发到关联项目（`vibe_todo_publish` / `vibe_todo_list`） | ✅ v0.78.0 · [0086](changes/0086-agent-todo-tools.md) |
 | R-87 | Xcode 开发循环技能：通用化 plan / ship / docs + `docs/` 骨架 + 新增 `xcode-dev-loop` | ✅ v0.77.0 · [0085](changes/0085-xcode-dev-loop-skills.md) |
 | R-86 | 新增 Xcode App 模板（`xcode-app`）+ 通用 `project-*` 技能映射；Xcode 先建项目，插件「纳管」接入工作流 | ✅ v0.76.0 · [0084](changes/0084-xcode-app-template.md) |
 | R-83 | 合并 + 集成成功后自动提交集成产物（默认开、插件页可关） | ✅ v0.71.0 · [0080](changes/0080-merge-integrate-commit.md) |
 | R-81 | 插件侧接入分支工作流：工作树简报补分支纪律 + 合并成功后自动集成 | ✅ v0.70.0 · [0078](changes/0078-plugin-merge-integration.md) |
-| R-82 | `/` 检索触发边界对齐 DSH 官方 composer；任务正文下拉贴 `/` 弹出、预选可见 | ✅ v0.69.0 · [0079](changes/0079-mention-trigger-anchor.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 

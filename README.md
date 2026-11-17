@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.79.1**（修复手机访问网关取上游地址：改用宿主 ctx.webServer.getOrigin()（旧 .origin 兼容），真机上 /remote/v1 读接口不再恒 502）
+> **当前版本 v0.80.0**（提交前钩子按 linked worktree 自动改跑 check:branch，钩子正文落进 dsh-plugin 模板资产并附 hooks:install；文档闸门改用 git-common-dir 推导上级仓根）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.79.1 修复手机访问在真机上的 502：网关上游取址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），
 > 配对 / 鉴权 / 设备库不变。**需要重启该 profile 的 GUI**（host 装配面变了）。
@@ -463,6 +463,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.80.0**（2026-11-17）：提交前钩子按 linked worktree 自动改跑 check:branch，钩子正文落进 dsh-plugin 模板资产并附 hooks:install；文档闸门改用 git-common-dir 推导上级仓根
 - **v0.79.1**（2026-11-16）：修复手机访问真机 502：`remote` 网关取上游地址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），配对 / 鉴权 / 设备库不变（R-25）
 - **v0.79.0**（2026-11-16）：手机访问：host 新增 `remote` 能力（局域网只读网关 `/remote/v1` + 配对码 + 设备令牌 + 白名单透传），工作台页头新增「手机访问」弹层（开关 / 地址 / 配对码 / 撤销设备）；默认关闭，写路由一律拒绝（R-25 / 提案 0083 / D76）
 - **v0.78.0**（2026-11-16）：AI 发布待办：`vibe-studio.json` 的 `related` 关联声明 + `vibe_todo_publish` / `vibe_todo_list`；只写任务库、默认进就绪队列复用自动派单（R-88 / 提案 0086）
@@ -472,4 +473,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.74.0**（2026-11-16）：UI/UX 画布的项目改跟会话实际工作目录（workingDirectory 投影），工作树派单的任务会话不再停留在源检出
 - **v0.73.0**（2026-11-16）：项目详情弹层去掉待办栏（用户「暂时不需要」），状态块单列占满；宿主读面保留 todos
 - **v0.70.0**（2026-11-16）：插件侧接入分支工作流：工作树简报补纪律 + 合并成功后自动集成（R-81 / 提案 0078）
-- **v0.68.0**（2026-11-16）：分支任务并行下的账本治理：编号 / 集成脚本 + 台账 / 版本记录分片 + 闸门两态（工程底座，提案 0077）

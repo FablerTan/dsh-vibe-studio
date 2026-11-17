@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-17
 approved: 2026-11-17
 scope: src/host/capabilities/projects/model, src/assets/templates/dsh-plugin, scripts
@@ -105,3 +105,4 @@ git-dir 在 `.git/worktrees/<name>`，主检出则是 `.git` 本身）；脚本�
 
 - 2026-11-17：用户选**路径 B**（A + 钩子按 linked worktree 切闸门），并要求把钩子正文同步进 `dsh-plugin` 模板资产
   （而非只留在插件 JS 里）。C 的版本化 / 漂移检测不做，留作后续需求。
+- 2026-11-17：合并入 `main`，随 v0.80.0 发布（`pnpm integrate` 分配版本）。
