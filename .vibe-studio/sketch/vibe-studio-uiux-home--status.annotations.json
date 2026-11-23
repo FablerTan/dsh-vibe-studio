@@ -1,16 +1,24 @@
 {
   "format": "ui-html-annotations/v1",
   "page": "vibe-studio-uiux-home--status",
-  "baseHtmlDigest": "d3cf4ab3233f2184a521173fe8199c319a1c3342f15881dfc2a7fa7c1a13e811",
-  "updatedAt": "2026-11-23T13:03:04.853Z",
+  "baseHtmlDigest": "e1c81b6f3682f7164a0ad2ae0a3823a057b3d38ddaa1cfa3730912568ec81c64",
+  "updatedAt": "2026-11-23T13:18:07.085Z",
   "items": [
     {
       "id": "a-1",
       "kind": "prompt",
       "target": "chip-obsolete",
       "prompt": "已失效的默认不在主列表（全部）里面显示，将已失效的改成单独的一个列表",
-      "status": "open",
+      "status": "done",
       "createdAt": "2026-11-23T13:02:00.816Z"
+    },
+    {
+      "id": "a-2",
+      "kind": "prompt",
+      "target": "obsolete-block",
+      "prompt": "这个不要放在主页，你可以当作是这个页面的子页面，只有在点击已失效按钮的时候才会显示在主页",
+      "status": "done",
+      "createdAt": "2026-11-23T13:07:42.632Z"
     }
   ]
 }
