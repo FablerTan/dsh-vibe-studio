@@ -51,7 +51,7 @@ import { readFileSync } from 'node:fs'
 import { buildClient } from './build-client.mjs'
 // 跨半身一致性：host 的写面信封校验值与 client 契约的 `format` 必须同值，
 // 漂移 = 每次「保存旁注」都被 host 拒绝（400 SKETCH_INVALID），这里直接断言两个常量相等。
-import { ANNOTATIONS_FORMAT as HOST_ANNOTATIONS_FORMAT } from '../src/host/capabilities/sketches/model/sketch.js'
+import { ANNOTATIONS_FORMAT as HOST_ANNOTATIONS_FORMAT, INDEX_FILE as HOST_INDEX_FILE, INDEX_FORMAT as HOST_INDEX_FORMAT } from '../src/host/capabilities/sketches/model/sketch.js'
 import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
 import { PROJECT_ERROR_STATUS } from '../src/host/capabilities/projects/index.js'
 import { TASK_ERROR_STATUS } from '../src/host/capabilities/tasks/index.js'
@@ -4896,6 +4896,8 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
 
   // 27.1 跨半身常量：host 写面信封与 client 契约必须同值。
   assert.equal(HOST_ANNOTATIONS_FORMAT, internals.UI_ANNOTATIONS_FORMAT, 'host / client 的旁注 format 漂移：保存会被 host 拒绝')
+  assert.equal(HOST_INDEX_FILE, internals.UI_INDEX_FILE, 'host / client 的目录文件名漂移：新建指令会指错文件')
+  assert.equal(HOST_INDEX_FORMAT, internals.UI_INDEX_FORMAT, 'host / client 的目录 format 漂移：技能 / 新建指令会写错格式')
   assert.equal(internals.UI_HTML_FORMAT, 'ui-html/v1')
   ok('跨半身同值：host / client 的 ui-html-annotations/v1 一致；页面规范标识 = ui-html/v1')
 
