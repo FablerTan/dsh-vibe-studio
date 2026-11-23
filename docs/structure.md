@@ -35,7 +35,7 @@ dsh-vibe-studio/
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover · agent-mcp）+ model（manifest · discover · recent-store · template · template-variables · skills · skill-text · skill-ops（v0.82.0）· handover · plan · apply · git · status · todos · modules · mcp · related（v0.78.0））
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker · agent-tool（v0.78.0））+ model（task · task-brief · task-store · activity · todo-publish（v0.78.0））
-│   │       ├── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 HTML 真源；v0.60.0 可删页面）：index.js（4 条 canonical 路由 + SKETCH_ERROR_STATUS）+ controller（handlers · operations）+ model（sketch：页面 HTML 只读 + 旁注原子写 / 删除页面（HTML + 旁注，带 htmlDigest）/ 两个 digest / 上限 / 符号链接拒绝；host 只存不解释语义）
+│   │       ├── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 HTML 真源；v0.60.0 可删页面）：index.js（4 条 canonical 路由 + SKETCH_ERROR_STATUS）+ controller（handlers · operations）+ model（sketch：页面 HTML 只读 + 旁注原子写 / 删除页面（HTML + 旁注，带 htmlDigest）/ 两个 digest / 上限 / 符号链接拒绝；index.json 只读；host 只存不解释语义）
 │   │       └── remote/   # 局域网只读网关（v0.79.0 / R-25）：index.js（5 条 admin 路由）+ controller（gateway · pairing · operations · handlers）+ model（protocol · state-store · devices-store）；默认关闭，只白名单透传读面
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.55.0 起只剩工作台一块面板，任务看板改弹层；由 scripts/build-client.mjs 拼装）
 │       ├── kernel/       # 插件身份常量 · api（信封 / 请求 / 错误提示）· skills（技能条目归一化）· mention（`/` `@` 检索：纯函数 / 状态机 / 菜单，v0.66.0）· pages（页面注册表）
@@ -43,7 +43,7 @@ dsh-vibe-studio/
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（mcp）· viewmodel（use-project-mcp）· view（mcp-section）· pages（四页注册进 kernel）
 │       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants（含 `OVERLAY_TASKS` / `OVERLAY_TASK` / `OVERLAY_TASK_CREATE`）· model · viewmodel（use-tasks：加载 / 轮询 / 写动作）· view（看板 / 卡片 / 列 / 列内新建 / 筛选 / 详情抽屉 task-detail / 弹层宿主 task-detail-panel / 样式块）；R-70 起不注册页面；R-71 起由工作台弹层承载（R-74 详情 / v0.62.0 新建模式）
-│       │   ├── sketches/ # 界面页面能力（v0.29.0；v0.44.0 起 HTML 真源；v0.45.0 起进宿主**右栏 tab**）：constants（座位身份 + 契约取值）· model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP / session-message 会话消息）· viewmodel（use-ui-panel 页面会话：草稿 / 选中 / 保存 / 检查更新 / 两步删除；use-ui-canvas：会话 cwd → 项目，v0.60.0 起不再读 `/projects`、不再记上次页面）· view（ui-home 项目主页（全部页面 + 删除）/ ui-canvas 页态壳与摆放 / ui-preview / ui-tree / ui-inspector / ui-palette / theme）· seats（两阶段注册右栏 tab 类型 + body + 会话头部入口）
+│       │   ├── sketches/ # 界面页面能力（v0.29.0；v0.44.0 起 HTML 真源；v0.45.0 进右栏 tab）：constants（座位身份 + 契约取值）· model（ui-html 规范 / 旁注 / 元素树 / page-tree / 行级差异 / HTTP / session-message 会话消息）· viewmodel（use-ui-panel 页面会话：草稿 / 选中 / 保存 / 检查更新 / 两步删除；use-ui-canvas：会话 cwd → 项目，v0.60.0 起不再读 `/projects`、不再记上次页面）· view（ui-home 项目主页（目录树 + 删除）/ ui-canvas 页态壳与摆放 / ui-preview / ui-tree / ui-inspector / ui-palette / theme）· seats（两阶段注册右栏 tab 类型 + body + 会话头部入口）
 │       │   └── remote/   # 手机访问弹层（v0.79.0 / R-25）：constants（路径 / 文案 / 错误提示）· model（remote-api 请求与读面归一）· viewmodel（use-remote）· view（remote-panel · theme）；不注册页面、不占座位
 │       └── app.js        # 组合根：一块面板的座位注册（main / sidebar.panellist：工作台）+ 面板外壳（PanelShell / StudioFrame）+ 页面注册表渲染 + **弹层分派**（`OverlayDialog`，尺寸档 default / narrow / page / board；v0.55.0 起含任务看板）+ 右栏画布注册（`registerUiCanvas`，项目 = 会话 cwd，不再跨能力注入项目读面）+ 契约导出；`app-probe.js`（v0.39.0）= 探针导出面（测试面与装配分离）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）

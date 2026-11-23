@@ -1,9 +1,10 @@
 # 界面页面（ui-html/v1 + ui-html-annotations/v1）
 
 > 需求：`R-59`（HTML 真源 + 元素树标注）+ `R-60`（搬进右栏 tab，v0.45.0）+ `R-62`（摆放跟随页面比例，v0.47.0）+
-> `R-73`（画布聚焦，v0.57.1）+ `R-85`（项目随访会实际工作目录，工作树派单）· 提案：[0055](changes/0055-html-ui-canvas.md) /
+> `R-73`（画布聚焦，v0.57.1）+ `R-85`（项目随访会实际工作目录，工作树派单）+
+> `R-92`（目录按入口分级，v0.83.0）· 提案：[0055](changes/0055-html-ui-canvas.md) /
 > [0056](changes/0056-rightbar-ui-canvas.md) / [0058](changes/0058-canvas-adaptive-layout.md) /
-> [0069](changes/0069-canvas-focus-mode.md) / [0081](changes/0081-ui-canvas-worktree-session.md) ·
+> [0069](changes/0069-canvas-focus-mode.md) / [0081](changes/0081-ui-canvas-worktree-session.md) / [0091](changes/0091-ui-page-hierarchy.md) ·
 > 约束：[mainline.md](mainline.md)（INV-5 收窄例外）·
 > 决策：[decisions.md](decisions.md) D46（数据形态）/ D47（座位：宿主右栏 tab，不占左栏）
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
@@ -29,6 +30,7 @@
 
 ```
 <项目根>/.vibe-studio/sketch/
+  index.json                    目录清单（入口 → 子页；AI / 用户写，插件只读）
   <kebab>.html                  页面真源（AI / 用户写；插件只读、只在主页删除时删掉）
   <kebab>.annotations.json      旁注（插件只在用户点「保存」时写）
   <kebab>.json                  旧 ui-sketch/v3：不读不删，需要时由 AI 转成 HTML
@@ -41,6 +43,9 @@
 - **删除（R-76 / D58）**：用户在主页点「删除」并二次确认后，删 `<kebab>.html` + 同名 `<kebab>.annotations.json`：
   带清单里的 `htmlDigest` 做乐观并发校验（磁盘变了 → 409 `SKETCH_STALE`，不会删掉 AI 刚写的新版本），
   不递归、不跟随符号链接、不碰目录里其它文件；这是「HTML 永不写」的唯一缺口，没有回收站（项目在 git 里，可回滚）。
+- **目录清单（R-92）**：`index.json`（`ui-html-index/v1`）用 `parents` 扁平映射声明「子页 id → 父页 id」；
+  **没有登记 = 一级页（入口）**。只做 envelope 与 64 KB 上限；缺文件 / 坏 JSON / 超限 / 符号链接只给 `indexError`，
+  页面照常列出。删除页面不删条目：悬空条目由客户端忽略，AI 下次改目录时顺手清。
 - 旧 JSON 不参与清单；混在同一目录里互不干扰（按扩展名区分）。
 - 状态页 / 弹层不建模成结构：各写一份 HTML（`<name>--empty.html` / `<name>--modal.html` 等），
   跨页用 `data-vs-nav="<页面 id>"` 说明跳转；面板只按文件列。
@@ -123,10 +128,11 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 | UI/UX                                                            |
 | vibe-studio  6 个页面 · 3 条待处理        [刷新] [新建页面]            |
 +----------------------------------------------------------------------+
-| 卡片：标题 / <kebab>.html / 待处理数 / 时间 / [删除]（结构问题带徽标） |
-| 删除是两步：卡片就地展开「连同旁注一起删掉？取消 / 删除」→ 才发请求     |
+| 一级卡片（入口）：标题 / <kebab>.html / 子页数 / 折叠箭头 / 待处理数 |
+| 子页卡片：按层级缩进；删除是两步：就地确认「连同旁注一起删掉？」→ 才发 |
+| 入口页的确认条额外提示「其 N 个子页会变成一级页」                     |
 +----------------------------------------------------------------------+
-| 页态：← 主页  标题    [刷新][检查更新][重新载入][发送给会话][保存]      |
+| 页态：← 主页  父级 / 当前页    [刷新][检查更新][重新载入][发送][保存]  |
 +----------------------------------------------------------------------+
 | A 态（竖状 + 右栏内宽 >= 660）    B 态（竖状 + 右栏内宽 < 660）         |
 | +---------------------+---------+  +--------------------------------+  |
@@ -142,6 +148,12 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 | 问题：缺 id / 重复 id / 脚本 / 外链；悬空提示；差异（检查更新后）        |
 +----------------------------------------------------------------------+
 ```
+
+**目录分级（v0.83.0 / `R-92` / [提案 0091](changes/0091-ui-page-hierarchy.md)）**：主页按
+`.vibe-studio/sketch/index.json` 的 `parents` 渲染「入口 → 子页」树——入口页卡带折叠箭头与子页数，
+子页按 `depth` 缩进；没有 `index.json` / 坏 JSON / 超限时退回平铺并给一条非阻断提示，页面一个都不隐藏。
+页态标题显示「父级 / 当前页」，父级可点回。目录只影响展示，不改页面 id / 旁注 / 保存 / 删除 / 发送。
+折叠只在当前 tab 内存，重开回默认展开。
 
 **判据是页面自身的固有比例**（v0.47.0 / `R-62` / [提案 0058](changes/0058-canvas-adaptive-layout.md)）：用隐藏的测量用 iframe
 把页面按 1280px 宽渲染，量**正文内容固有外框**（`body` 子元素外框 ∪ + `body` padding；排除 `script` / `style` / `link` / `meta`）
@@ -228,7 +240,7 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 固定回路：
 
 ```
-AI 写 / 改 sketch/<kebab>.html
+AI 写 / 改 sketch/<kebab>.html（新增 / 改名 / 删除子页时同步 index.json 的 parents）
   --> 用户在右栏打开「UI/UX」tab（或点会话头部按钮）→ 刷新 → 选页面 → 选中元素写提示词 / 拖入占位 → 保存（只写旁注）
   --> 用户点「发送给会话」：中栏收到页面路径 + 待处理标注 + 修改要求（有草稿先保存）
   --> AI 按标注改 sketch/<kebab>.html：只处理 open；悬空先问用户；不写旁注文件
@@ -238,6 +250,7 @@ AI 写 / 改 sketch/<kebab>.html
 
 - **发送不是新会话**：消息投给右栏画布所属的那条会话（`conversation.send`，queue 模式）；不新建 / 不切换会话。
 - AI **不改** `.annotations.json`：标注状态由用户在画布维护；AI 改完说明每条标注落在了哪里（页面 / 正式代码）。
+- **目录由 AI 维护**：新建子页后登记 `parents`；删页后悬空条目可留（客户端忽略），AI 下次改目录时顺手清。
 
 - 保持 `data-vs-id` 稳定是协作能持续的前提；整页重写 = 所有标注悬空。
 - 用户正在标注时 AI 先别写盘，否则用户保存会撞 `SKETCH_STALE`。
@@ -259,18 +272,23 @@ AI 写 / 改 sketch/<kebab>.html
 host 的错误码用 `SKETCH_ERROR_STATUS` 自述（D42），client 在 `constants.js` 用 `registerErrorHints('sketches', …)`
 注册用户提示；两侧码集由探针断言对齐。
 
+**目录清单读失败**（`GET /sketches` 的 `indexError`，R-92）不是请求级错误：坏 JSON / 错 format / 超限 /
+符号链接 → `parents: {}` + `{ code, message }`，页面照常列出，主页给一条非阻断提示；单条边不合法只丢那一条。
+
 ## 8. 非目标
 
 - 不做像素级设计工具 / Figma 替代：没有自由坐标与图层；布局就是真实 CSS。
 - 不做「插件写 HTML」：新建页面、插入真实结构、补 `data-vs-id` 都由 AI / 用户改文件完成；面板只写旁注。
 - v1 不执行 `<script>`、不跑 dev server、不接真实项目的活页面；交互预览（脚本、多步跳转）后置为二期。
 - 不做多页流程图 / 状态机：一页一个文件，状态页另存文件。
+- 不做面板内拖动 / 改父级 / 手工排序：目录由 AI 写 `index.json`；v1 不为它新增写入口。
 - 不做多人协作 / 版本历史 / 云同步；草图的差异只读，逐条接受后置。
 - 不改 `status.json` / `modules.json` 的只读口径，不动 MCP 分配（D39）与任务库（D27）。
 
 ## 9. 旧格式与迁移
 
 - `.vibe-studio/sketch/*.json`（`ui-sketch/v3`）**不读不删**，面板不列出；本仓两份演示 JSON 留在原地。
+  `index.json` 是目录清单（`ui-html-index/v1`），单独读取，不属于旧格式。
 - 需要迁移时，让项目内 AI 按 `project-ui` 技能把旧 JSON 的意图（原语 / 文案 / 层级 / 布局）翻成一页 HTML：
   旧 `role` → 语义标签 / ARIA，旧 `actions` → 真实链接或 `data-vs-nav`，旧 `data` → 真实表格 / 列表，
   旧 `states` → 单独的状态页。插件不提供自动迁移（两套模型之间没有一一映射）。

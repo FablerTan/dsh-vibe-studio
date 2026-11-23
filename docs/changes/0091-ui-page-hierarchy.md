@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-23
 approved: 2026-11-23
 scope: src/host/capabilities/sketches, src/client/capabilities/sketches, src/assets/skills/project-ui, docs
@@ -218,4 +218,14 @@ pnpm check
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+- 2026-11-23 按路径 C 实施（v0.83.0）：
+  - host：`sketch.js` 增加 `index.json` 只读解析与 `parents` / `indexError` 读面增量；缺 / 坏 / 超限 / 符号链接降级，
+    页面清单不受影响；删除仍不写目录。
+  - client：`ui-api` 归一 `parents` / `indexError`；新增 `model/page-tree.js`（父子 / 未知父 / 环 / 深度 / 折叠行 / 祖先链）；
+    `use-ui-panel` 派生树与折叠态；`ui-home` 入口分组、子页缩进、折叠箭头、子页数、坏目录提示、删入口页提示；
+    `ui-canvas` 页态面包屑；`theme` / `constants` 同步。
+  - 内容资产：`project-ui` 升 1.1.0（index.json 契约与命名 / 登记规则），本仓副本同步；本仓 `sketch/index.json` 作为自举样例。
+  - 文档：`docs/sketches.md` / `structure.md` / `AGENTS.md` / `decisions.md` D79 / 台账单元；README 与 changelog 由集成脚本落版本。
+  - 断言：host 覆盖缺 / 合法 / 坏边 / 坏 JSON / 错 format / 超限 / 符号链接；client 覆盖树纯函数、主页目录树、
+    折叠、坏目录提示、面包屑。
+  - 偏差：无（按提案 C；排序按 title + id；删页不写 index.json）。
