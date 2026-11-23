@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>UI/UX 状态视图 · 已失效（右栏）</title>
+  <style>
+    :root {
+      --surface-canvas: #101113;
+      --surface-raised: #1b1c1f;
+      --surface-sunken: #24262a;
+      --border-subtle: #ffffff1a;
+      --border-strong: #ffffff2e;
+      --label-primary: #f1f2f4;
+      --label-secondary: #9aa1ad;
+      --label-tertiary: #6f7683;
+      --accent: #4c8dff;
+      --on-accent: #08111f;
+      --focus-ring: #7fb0ff;
+      --ok: #58cf8a;
+      --ok-bg: #12301f;
+      --ok-line: #2d6b45;
+      --warn: #e0b45c;
+      --warn-bg: #2e2514;
+      --warn-line: #6b5624;
+      --info: #8fb0ff;
+      --info-bg: #182642;
+      --info-line: #33518f;
+      --muted: #b3b9c4;
+      --muted-bg: #24262a;
+      --muted-line: #3a3d44;
+      --danger: #d98b84;
+      --danger-bg: #2a1c1b;
+      --danger-line: #5a3330;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 24px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --duration-fast: 160ms;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: var(--space-5);
+      background: #0b0c0e;
+      color: var(--label-primary);
+      font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+    .stage { width: 100%; max-width: 404px; }
+    .caption {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin: 0 2px var(--space-3);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .caption strong { color: var(--label-primary); font-size: 13px; font-weight: 500; }
+    .caption code { color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    .rail {
+      display: flex;
+      flex-direction: column;
+      height: 560px;
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--surface-canvas);
+    }
+
+    .home-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: var(--space-3);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .home-project { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .home-project-name {
+      font-size: 15px;
+      line-height: 22px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .home-project-meta { color: var(--label-secondary); font-size: 11px; line-height: 16px; }
+    .home-head-actions { display: flex; align-items: center; gap: var(--space-1); flex: 0 0 auto; }
+
+    .btn {
+      min-height: 28px;
+      padding: 0 10px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      color: var(--label-primary);
+      font: inherit;
+      line-height: 16px;
+      cursor: pointer;
+      transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    .btn:hover { background: var(--surface-sunken); border-color: var(--border-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn--primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 500; }
+    .btn--primary:hover { background: #6ba1ff; border-color: transparent; }
+    .btn--ghost { background: transparent; border-color: transparent; color: var(--label-secondary); }
+    .btn--ghost:hover { background: var(--surface-sunken); color: var(--label-primary); border-color: transparent; }
+
+    .status-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px var(--space-3) 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .status-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 32px;
+      padding: 0 9px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--label-secondary);
+      font: inherit;
+      font-size: 11px;
+      line-height: 16px;
+      cursor: pointer;
+      transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    .chip:hover { border-color: var(--border-strong); color: var(--label-primary); }
+    .chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .chip.is-active { border-color: #4c8dff80; background: #4c8dff1f; color: var(--label-primary); }
+    .chip-count { color: var(--label-secondary); font-variant-numeric: tabular-nums; }
+    .chip.is-active .chip-count { color: #a9c6ff; }
+    .status-note { margin: 0; color: var(--label-secondary); font-size: 11px; line-height: 16px; }
+
+    .view {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .view-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: 10px var(--space-3) 4px;
+    }
+    .view-kicker { display: block; color: var(--label-tertiary); font-size: 10px; line-height: 14px; }
+    .view-title { min-width: 0; }
+    .view-title strong { display: block; font-size: 15px; line-height: 22px; font-weight: 600; }
+    .view-count { color: var(--label-secondary); font-size: 12px; font-weight: 400; }
+    .view-note { margin: 0; padding: 0 var(--space-3) 10px; color: var(--label-secondary); font-size: 11px; line-height: 16px; border-bottom: 1px solid var(--border-subtle); }
+
+    .flat-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      margin: 0;
+      padding: var(--space-3);
+      list-style: none;
+      overflow-y: auto;
+    }
+    .card {
+      display: flex;
+      align-items: stretch;
+      min-height: 44px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      overflow: hidden;
+      transition: border-color var(--duration-fast) ease, opacity var(--duration-fast) ease;
+      opacity: .86;
+    }
+    .card:hover { border-color: var(--border-strong); opacity: 1; }
+    .card-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 10px 12px;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background var(--duration-fast) ease;
+    }
+    .card-main:hover { background: var(--surface-sunken); }
+    .card-main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+    .card-title-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .card-title {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-crumb {
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-crumb .sep { margin: 0 3px; color: var(--label-tertiary); }
+    .card-file {
+      color: var(--label-secondary);
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      line-height: 16px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .card-del {
+      flex: 0 0 auto;
+      min-width: 36px;
+      padding: 0 8px;
+      border: 0;
+      border-left: 1px solid var(--border-subtle);
+      background: transparent;
+      color: var(--label-tertiary);
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    .card-del:hover { background: var(--danger-bg); color: var(--danger); }
+    .card-del:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+    .status {
+      flex: 0 0 auto;
+      padding: 0 7px;
+      border: 1px solid;
+      border-radius: 999px;
+      font-size: 10px;
+      line-height: 18px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .status--obsolete { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-line); }
+
+    .list-end { margin: 0; padding: 4px 2px; color: var(--label-secondary); font-size: 11px; line-height: 16px; }
+    .status-summary {
+      margin-top: 4px;
+      padding: 10px 12px;
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .status-summary strong { display: block; color: var(--label-primary); font-weight: 500; }
+    .status-summary p { margin: 2px 0 0; }
+
+    .home-foot {
+      flex: 0 0 auto;
+      margin: 0;
+      padding: 10px var(--space-3);
+      border-top: 1px solid var(--border-subtle);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .home-foot strong { color: var(--label-primary); font-weight: 500; }
+    .home-foot code { font-family: ui-monospace, SFMono-Regular, monospace; }
+    .home-foot .line + .line { margin-top: 3px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <p class="caption">
+      <strong>UI/UX · 状态视图</strong>
+      <code>已失效 · 平铺</code>
+    </p>
+
+    <main class="rail" data-vs-id="page" data-vs-hint="点「已失效」chip 后才进入：只列已失效页，从主目录树移出，不再实现">
+      <header class="home-head" data-vs-id="home-head">
+        <div class="home-project" data-vs-id="home-project">
+          <span class="home-project-name" data-vs-id="project-name">vibe-studio</span>
+          <span class="home-project-meta" data-vs-id="project-meta">8 个页面 · 5 条待处理标注</span>
+        </div>
+        <div class="home-head-actions" data-vs-id="home-actions">
+          <button class="btn btn--ghost" type="button" data-vs-id="btn-refresh" title="重读页面清单">刷新</button>
+          <button class="btn btn--primary" type="button" data-vs-id="btn-new-page" title="复制「让 AI 新建一页」的指令">新建页面</button>
+        </div>
+      </header>
+
+      <section class="status-bar" data-vs-id="status-bar" data-vs-hint="筛选仍可见；当前选中已失效">
+        <div class="status-chips" role="group" aria-label="按页面状态筛选">
+          <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-all" data-vs-nav="vibe-studio-uiux-home--status">全部 <span class="chip-count">8</span></button>
+          <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-upgrade" data-vs-nav="vibe-studio-uiux-home--status-filter">待实现 <span class="chip-count">2</span></button>
+          <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-new">待新增 <span class="chip-count">1</span></button>
+          <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-draft">草稿 <span class="chip-count">1</span></button>
+          <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-aligned">已对齐 <span class="chip-count">2</span></button>
+          <button class="chip is-active" type="button" aria-pressed="true" data-vs-id="chip-obsolete" data-vs-hint="当前视图；已失效页不参与实现，只保留对照">已失效 <span class="chip-count">1</span></button>
+          <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-unset">未标注 <span class="chip-count">1</span></button>
+        </div>
+        <p class="status-note" data-vs-id="status-note">状态由 <code>index.json</code> 的 <code>statuses</code> 维护，插件只读；已失效页不参与实现。</p>
+      </section>
+
+      <section class="view" data-vs-id="obsolete-block">
+        <div class="view-head" data-vs-id="obsolete-view-head">
+          <div class="view-title" data-vs-id="obsolete-view-title">
+            <span class="view-kicker" data-vs-id="obsolete-view-kicker">按状态查看</span>
+            <strong>已失效 <span class="view-count" data-vs-id="obsolete-view-count">1 页</span></strong>
+          </div>
+          <button class="btn btn--ghost" type="button" data-vs-id="btn-back-tree" data-vs-nav="vibe-studio-uiux-home--status" title="回到目录树（与「全部」等价）">回目录</button>
+        </div>
+        <p class="view-note" data-vs-id="obsolete-view-note">已失效页已从主目录树移出，只在这里查阅；保留是为了对照历史，不再实现。</p>
+
+        <ul class="flat-list" data-vs-id="obsolete-list">
+          <li class="card" data-vs-id="card-settings" data-status="obsolete">
+            <button class="card-main" type="button" data-vs-id="card-settings-open" data-vs-hint="旧设置页：保留可查阅，不再实现">
+              <span class="card-title-line">
+                <span class="card-title" data-vs-id="title-settings">插件设置（旧版）</span>
+                <span class="status status--obsolete" data-vs-id="status-settings" title="已被取代或放弃，不再实现">已失效</span>
+              </span>
+              <span class="card-crumb" data-vs-id="crumb-settings">工作台<span class="sep">›</span>项目详情</span>
+              <span class="card-file" data-vs-id="file-settings">vibe-studio-worktree-settings.html</span>
+              <span class="card-meta" data-vs-id="meta-settings"><span>0 条待处理标注</span><span>11-12 09:12</span><span>保留对照</span></span>
+            </button>
+            <button class="card-del" type="button" data-vs-id="delete-settings" aria-label="删除页面 vibe-studio-worktree-settings">删除</button>
+          </li>
+
+          <p class="list-end" data-vs-id="obsolete-list-end">共 1 页 · 不再实现，只保留对照。</p>
+
+          <div class="status-summary" data-vs-id="obsolete-summary">
+            <strong data-vs-id="obsolete-summary-title">已失效 = 不再实现，不是删除</strong>
+            <p data-vs-id="obsolete-summary-body">确认不再需要时，从卡片右侧删除页面；会连同旁注一起删。</p>
+          </div>
+        </ul>
+      </section>
+
+      <footer class="home-foot" data-vs-id="home-foot">
+        <div class="line" data-vs-id="foot-view"><strong>状态视图</strong>：只列当前状态的页面；面包屑保留位置，不改目录。</div>
+        <div class="line" data-vs-id="foot-back"><strong>已失效</strong>：默认不进主列表；点「全部」或「回目录」回目录树。</div>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

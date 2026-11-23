@@ -131,7 +131,7 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 `rightbar-ui`（窄态）/ `rightbar-ui--wide`（宽态）/ `canvas-focus`（聚焦）/ `canvas-layout-adaptive`（摆放）。
 主页的入口 / 子页卡、页态的「← 主页 / 父级 / 当前页」动作条、A/B/C 三态与问题提示都以这些页面为准；
 下面只列行为与判据，不在这里拼布局。页面状态稿见 [0092](changes/0092-ui-page-status.md)：
-`vibe-studio-uiux-home--status` / `--status-filter` / `rightbar-ui--status`。
+`vibe-studio-uiux-home--status` / `--status-filter`（待实现）/ `--status-obsolete`（已失效）/ `rightbar-ui--status`。
 
 **目录分级（v0.83.0 / `R-92` / [提案 0091](changes/0091-ui-page-hierarchy.md)）**：主页按
 `.vibe-studio/sketch/index.json` 的 `parents` 渲染「入口 → 子页」树——入口页卡带折叠箭头与子页数，

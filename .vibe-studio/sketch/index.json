@@ -17,6 +17,7 @@
     "canvas-layout-adaptive": "rightbar-ui",
     "vibe-studio-uiux-home--status": "vibe-studio-uiux-home",
     "vibe-studio-uiux-home--status-filter": "vibe-studio-uiux-home--status",
+    "vibe-studio-uiux-home--status-obsolete": "vibe-studio-uiux-home--status",
     "rightbar-ui--status": "rightbar-ui"
   }
 }
