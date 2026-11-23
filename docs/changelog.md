@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.85.0](changelog/v0.85.0-settings-tabs.md)（2026-11-23）
 - [v0.84.1](changelog/v0.84.1-ui-home-compact-rows.md)（2026-11-23）
 - [v0.84.0](changelog/v0.84.0-ui-page-status.md)（2026-11-23）
 - [v0.83.0](changelog/v0.83.0-ui-page-hierarchy.md)（2026-11-23）
