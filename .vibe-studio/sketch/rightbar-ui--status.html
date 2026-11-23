@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>右栏 UI/UX 画布 · 页态状态徽标</title>
+  <style>
+    :root {
+      --surface-canvas: #101113;
+      --surface-raised: #1b1c1f;
+      --surface-sunken: #24262a;
+      --border-subtle: #ffffff1a;
+      --border-strong: #ffffff2e;
+      --label-primary: #f1f2f4;
+      --label-secondary: #9aa1ad;
+      --label-tertiary: #6f7683;
+      --accent: #4c8dff;
+      --on-accent: #08111f;
+      --focus-ring: #7fb0ff;
+      --warn: #e0b45c;
+      --warn-bg: #2e2514;
+      --warn-line: #6b5624;
+      --ok: #58cf8a;
+      --ok-bg: #12301f;
+      --ok-line: #2d6b45;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 24px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --duration-fast: 160ms;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: var(--space-5);
+      background: #0b0c0e;
+      color: var(--label-primary);
+      font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+    .stage { width: 100%; max-width: 404px; }
+    .caption {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin: 0 2px var(--space-3);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .caption strong { color: var(--label-primary); font-size: 13px; font-weight: 500; }
+    .caption code { color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    .rail {
+      display: flex;
+      flex-direction: column;
+      height: 400px;
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--surface-canvas);
+    }
+
+    /* 页态头：第一行「返回 + 面包屑 + 状态」；第二行动作 */
+    .head { padding: 10px var(--space-3) 8px; border-bottom: 1px solid var(--border-subtle); }
+    .head-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .back { flex: 0 0 auto; }
+    .crumb { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1 1 auto; }
+    .crumb-link {
+      color: var(--label-secondary);
+      font-size: 12px;
+      line-height: 18px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .crumb-sep { color: var(--label-tertiary); font-size: 12px; }
+    .crumb-current { color: var(--label-primary); font-size: 13px; line-height: 20px; font-weight: 500; white-space: nowrap; }
+    .head-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+
+    .btn {
+      min-height: 28px;
+      padding: 0 10px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      color: var(--label-primary);
+      font: inherit;
+      line-height: 16px;
+      cursor: pointer;
+      transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    .btn:hover { background: var(--surface-sunken); border-color: var(--border-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn--primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 500; }
+    .btn--primary:hover { background: #6ba1ff; border-color: transparent; }
+    .btn--ghost { background: transparent; border-color: transparent; color: var(--label-secondary); }
+    .btn--ghost:hover { background: var(--surface-sunken); color: var(--label-primary); border-color: transparent; }
+
+    .status {
+      flex: 0 0 auto;
+      padding: 0 7px;
+      border: 1px solid var(--warn-line);
+      border-radius: 999px;
+      background: var(--warn-bg);
+      color: var(--warn);
+      font-size: 10px;
+      line-height: 18px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .status-note {
+      margin: 0;
+      padding: 7px var(--space-3);
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .status-note code { color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    /* 预览舱：只示意「页面内容不变，状态只在头」 */
+    .preview {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: var(--space-3);
+      padding: 10px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+      overflow: hidden;
+    }
+    .preview-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: 0 0 auto; }
+    .preview-file {
+      flex: 1 1 auto;
+      min-width: 0;
+      color: var(--label-secondary);
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 10px;
+      line-height: 14px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .preview-tag {
+      flex: 0 0 auto;
+      padding: 0 6px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      color: var(--label-tertiary);
+      font-size: 10px;
+      line-height: 16px;
+    }
+    .doc-head { font-size: 14px; line-height: 20px; font-weight: 600; }
+    .doc-sub { color: var(--label-secondary); font-size: 11px; line-height: 16px; }
+    .doc-list { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+    .doc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 8px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      background: var(--surface-sunken);
+    }
+    .doc-title { font-size: 11px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .doc-meta { color: var(--label-secondary); font-size: 10px; line-height: 14px; white-space: nowrap; }
+
+    .foot {
+      flex: 0 0 auto;
+      margin: 0;
+      padding: 8px var(--space-3);
+      border-top: 1px solid var(--border-subtle);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .foot strong { color: var(--label-primary); font-weight: 500; }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <p class="caption">
+      <strong>右栏 UI/UX · 页态状态</strong>
+      <code>工作台 / 待办</code>
+    </p>
+
+    <main class="rail" data-vs-id="page" data-vs-hint="页态头：父级 / 当前页 + 状态徽标；页面内容与保存 / 发送不变">
+      <header class="head" data-vs-id="page-head">
+        <div class="head-top" data-vs-id="head-top">
+          <button class="btn btn--ghost back" type="button" data-vs-id="btn-home" data-vs-nav="vibe-studio-uiux-home--status" title="回到项目主页">← 主页</button>
+          <nav class="crumb" data-vs-id="breadcrumb" aria-label="页面位置">
+            <span class="crumb-link" data-vs-id="crumb-parent" data-vs-nav="vibe-studio-workbench">工作台</span>
+            <span class="crumb-sep" aria-hidden="true">/</span>
+            <span class="crumb-current" data-vs-id="crumb-current">待办</span>
+            <span class="status" data-vs-id="status-current" title="现有页面待升级：当前前端还是旧版；状态由 index.json 的 statuses 维护，插件只读">待实现</span>
+          </nav>
+        </div>
+        <div class="head-actions" data-vs-id="head-actions">
+          <button class="btn btn--ghost" type="button" data-vs-id="btn-check">检查更新</button>
+          <button class="btn btn--ghost" type="button" data-vs-id="btn-reload">重新载入</button>
+          <button class="btn btn--primary" type="button" data-vs-id="btn-send">发送给会话</button>
+          <button class="btn" type="button" data-vs-id="btn-save">保存</button>
+        </div>
+      </header>
+
+      <p class="status-note" data-vs-id="status-note">状态只在标题旁显示，不改变保存 / 检查更新 / 发送 / 删除协议。</p>
+
+      <section class="preview" data-vs-id="preview" data-vs-hint="页面内容照常，状态只进页态头">
+        <div class="preview-bar" data-vs-id="preview-bar">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="preview-file" data-vs-id="preview-file">vibe-studio-workbench--todos.html</span>
+          <span class="preview-tag" data-vs-id="preview-tag">只读预览</span>
+        </div>
+        <div class="doc-head" data-vs-id="doc-head">待办</div>
+        <div class="doc-sub" data-vs-id="doc-sub">当前项目 · 3 条</div>
+        <div class="doc-list" data-vs-id="doc-list">
+          <div class="doc-row" data-vs-id="doc-row-1"><span class="doc-title">整理工作台空态</span><span class="doc-meta">今天</span></div>
+          <div class="doc-row" data-vs-id="doc-row-2"><span class="doc-title">补齐任务详情抽屉</span><span class="doc-meta">昨天</span></div>
+          <div class="doc-row" data-vs-id="doc-row-3"><span class="doc-title">检查窄栏断点</span><span class="doc-meta">11-14</span></div>
+        </div>
+      </section>
+
+      <footer class="foot" data-vs-id="page-foot">
+        <strong>状态</strong>：只描述这一页，不向上汇总；未标注不显示徽标。
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

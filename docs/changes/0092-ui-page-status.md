@@ -185,8 +185,9 @@ C 把同一批 key 拆成两份，错误面更大；D 直接破坏 id 稳定性�
 
 ## 7. 显示设计
 
-> 本节只定信息层级；页面稿在实施时用 UI/UX 工具直接落 `.vibe-studio/sketch/`（如 `vibe-studio-uiux-home--status` / `--status-filter`），
-> 不再用 ASCII 画布局。评审以画布里的真实页面为准。
+> 页面稿已用 UI/UX 工具落盘，可在画布直接打开：`vibe-studio-uiux-home--status.html`（状态目录）、
+> `vibe-studio-uiux-home--status-filter.html`（状态视图）、`rightbar-ui--status.html`（页态状态徽标）。
+> 本节只定信息层级，评审以这三张真实页面为准。
 
 ### 7.1 主页头部：计数 + 筛选
 
@@ -256,7 +257,7 @@ C 把同一批 key 拆成两份，错误面更大；D 直接破坏 id 稳定性�
 | `scripts/probe-host.mjs` | 断言：合法状态 / 非法值 / 非对象 / 与 parents 坏项并存 / 缺 statuses / 未知页面 id / 空清单形状；页面清单不受影响。 |
 | `scripts/probe-client.mjs` | 断言：状态归一 / 计数 / 筛选 / 排序 / 树默认视图 / 状态平铺面包屑 / 徽标与淡化 / 页态徽标 / 跨半身状态 id 同值。 |
 | `src/assets/skills/project-ui/SKILL.md` + `references/format.md` | 登记 `statuses` 契约与生命周期；新建页默认 `draft`；改稿 / 落地 / 放弃时同步；版本 1.3.0。 |
-| `.vibe-studio/sketch/vibe-studio-uiux-home--status*.html` | 实施时用 UI/UX 工具画状态主页 / 状态视图（`ui-html/v1`），不用 ASCII 线框。 |
+| `.vibe-studio/sketch/vibe-studio-uiux-home--status.html` · `...--status-filter.html` · `rightbar-ui--status.html` | 已用 UI/UX 工具画好（`ui-html/v1`）：状态目录 / 状态视图 / 页态徽标；不再用 ASCII 线框。 |
 | `.agents/skills/project-ui/**` | 同步项目副本。 |
 | `docs/sketches.md` | 存储 / 主页 / 页态 / 协作回路 / 错误降级 / 非目标补状态口径。 |
 | `docs/structure.md` · `AGENTS.md` · `README.md` · `docs/decisions.md` | 新文件、`statuses` 只读口径、功能说明、D80；README 版本历史待发布时补。 |
@@ -296,6 +297,7 @@ C 把同一批 key 拆成两份，错误面更大；D 直接破坏 id 稳定性�
 
 **手动（重启该 profile 的 GUI 后）**
 
+0. 先打开三张页面稿（`vibe-studio-uiux-home--status` / `--status-filter` / `rightbar-ui--status`），确认信息层级；它们只画设计，不改运行行为。
 1. 在 `index.json` 给「工作台」写 `aligned`、给「待办」写 `upgrade`、给一个子页写 `new`、给一个旧页写 `obsolete`，刷新主页。
 2. 主页卡片标题旁出现对应徽标；`obsolete` 卡片淡化；头部 chip 计数正确。
 3. 点「待实现」chip → 平铺出待实现页，卡片显示「工作台 › 待办」；点「回目录」回树。
