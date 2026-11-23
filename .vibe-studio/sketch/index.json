@@ -10,6 +10,7 @@
     "vibe-studio-worktree-task": "vibe-studio-workbench--todos",
     "vibe-studio-worktree-task--conflict": "vibe-studio-worktree-task",
     "vibe-studio-worktree-settings": "vibe-studio-workbench--project",
+    "vibe-studio-workbench--project--settings": "vibe-studio-workbench--project",
     "vibe-studio-uiux-home--empty": "vibe-studio-uiux-home",
     "rightbar-ui": "vibe-studio-uiux-home",
     "rightbar-ui--wide": "rightbar-ui",
@@ -40,6 +41,7 @@
     "vibe-studio-workbench--task-drag-create": "aligned",
     "vibe-studio-worktree-task": "aligned",
     "vibe-studio-worktree-task--conflict": "aligned",
-    "vibe-studio-worktree-settings": "aligned"
+    "vibe-studio-worktree-settings": "aligned",
+    "vibe-studio-workbench--project--settings": "aligned"
   }
 }
