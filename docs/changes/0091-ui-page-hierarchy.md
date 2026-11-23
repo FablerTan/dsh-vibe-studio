@@ -1,7 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-11-23
-approved:
+approved: 2026-11-23
 scope: src/host/capabilities/sketches, src/client/capabilities/sketches, src/assets/skills/project-ui, docs
 requires: R-92
 summary: UI/UX 页面主页按「页面入口 → 子页」分级，项目内 sketch/index.json 声明父子关系，插件只读并渲染目录树
