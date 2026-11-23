@@ -11,7 +11,7 @@
 ├── styles.css                      # 插件样式（只用主题变量）
 ├── scripts/                        # 开发工具：check / hooks / skills 链接
 ├── docs/                           # 本目录：索引、roadmap、changes 提案、结构说明
-├── skills/ · .dsh/skills/          # 技能真实目录（创建 / 纳管时拷入）+ 指向它的相对链接
+├── .agents/skills/                 # 技能副本（创建 / 纳管拷入；工作台「设置 → 技能」管理）
 └── main.js                         # esbuild 产物（默认不入库，随 Release 发布）
 ```
 

@@ -1,18 +1,20 @@
 /**
- * dsh-vibe-studio — 可复制技能包（host Model 层，0008 / D19）
+ * dsh-vibe-studio — 可复制技能包与项目副本状态（host projects Model 层，0008 / D19；0090 / R-91 改写）
  *
  * 技能来源是内容资产 `src/assets/skills/`（随插件分发，D12）：
- *  - `catalog.json` 声明有哪些技能、适用哪些模板；
- *  - 名称 / 说明从各 `SKILL.md` 的 frontmatter 读取（不在 catalog 抄第二份）；
+ *  - `catalog.json` 声明有哪些基础技能、默认适用哪些模板；
+ *  - 名称 / 说明 / **版本**从各 `SKILL.md` 的 frontmatter 读取（不在 catalog 抄第二份，INV-1）；
  *  - 复制时排除 `data/cache` / `node_modules`（缓存大且可再生）。
  *
- * 本文件只做只读解析与文件展开；落盘由 apply.js 按计划执行（INV-5 零覆盖）。
+ * 0090 起技能复制进项目 `.agents/skills/<id>/`，项目副本是**发放事实**；
+ * 本文件负责「基础库解析 + 副本状态 + 内容摘要」，落盘由 skill-ops.js 执行（INV-5 点击后写）。
  */
-import { readFile, readdir, stat } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { lstat, readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { assetsRootOf } from '../../../kernel/paths.js'
-// frontmatter 的唯一解析实现在 kernel（技能直发也用同一份，不各写一份）。
-import { parseFrontmatter } from '../../../kernel/skills-provider.js'
+// frontmatter 的唯一解析实现（0090 起从 kernel 迁入本目录，不各写一份）。
+import { parseFrontmatter } from './skill-text.js'
 
 /** 技能资产根目录（始终相对资产根解析）。 */
 export function skillsRootOf() {
@@ -27,7 +29,13 @@ const EXCLUDED_PATHS = ['data/cache']
 const MAX_INSTALLED_SKILLS = 100
 
 /** 技能 id 形态（与模板 id / 项目 id 一致的小写 kebab-case）。 */
-const SKILL_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
+export const SKILL_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
+
+/** 基础库版本形态：`1.0.0`。 */
+const SKILL_VERSION_PATTERN = /^\d+\.\d+\.\d+$/
+
+/** 项目定制版本形态：`<manifest.id>+<基线版本>`（例 `dsh-video-studio+1.0.0`）。 */
+const FORK_VERSION_PATTERN = /^([a-z0-9][a-z0-9-]*)\+(\d+\.\d+\.\d+)$/
 
 function asRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {}
@@ -67,10 +75,53 @@ async function isDirectorySKill(dir) {
 }
 
 /**
+ * 解析技能版本：基础版 `1.0.0` / 项目定制版 `<id>+1.0.0` / 不可识别。
+ * 版本只做追溯与漂移提示，**不参与优先级**（0090 §6.2）。
+ * @param {unknown} raw
+ * @returns {{ kind: 'base' | 'fork' | 'unknown', projectId: string, version: string }}
+ */
+export function parseSkillVersion(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : ''
+  if (SKILL_VERSION_PATTERN.test(value)) return { kind: 'base', projectId: '', version: value }
+  const fork = value.match(FORK_VERSION_PATTERN)
+  if (fork !== null) return { kind: 'fork', projectId: fork[1], version: fork[2] }
+  return { kind: 'unknown', projectId: '', version: '' }
+}
+
+/** semver 三段比较：左小返回 -1，相等 0，左大 1（非法输入按 0.0.0）。 */
+export function compareVersions(left, right) {
+  const a = String(left).split('.').map((part) => Number.parseInt(part, 10) || 0)
+  const b = String(right).split('.').map((part) => Number.parseInt(part, 10) || 0)
+  for (let index = 0; index < 3; index += 1) {
+    if (a[index] !== b[index]) return a[index] < b[index] ? -1 : 1
+  }
+  return 0
+}
+
+/** 技能目录内容摘要：按相对路径排序后对 `rel\0content\0` 取 sha256（乐观并发用）。 */
+export function digestOfSkillFiles(files) {
+  const hash = createHash('sha256')
+  const ordered = [...(Array.isArray(files) ? files : [])].sort((left, right) => left.rel.localeCompare(right.rel))
+  for (const file of ordered) {
+    hash.update(file.rel)
+    hash.update('\0')
+    hash.update(file.content)
+    hash.update('\0')
+  }
+  return hash.digest('hex')
+}
+
+/** 读一个技能目录的内容摘要；目录缺失返回空串。 */
+export async function readSkillDigest(skillsRoot, id) {
+  const files = await expandSkillFiles(skillsRoot, id)
+  return files.length === 0 ? '' : digestOfSkillFiles(files)
+}
+
+/**
  * 项目内已安装的技能副本（只读）：落点目录下有 `SKILL.md` 的子目录即视为安装。
  *
  * 发现规则与插件资产目录（readSkillDirs）一致，但对象是**项目自己的落点**：
- * 副本可能由纳管子页复制，也可能被手工补齐（本仓演示项目就是后一种，v0.23.7），
+ * 副本可能由创建 / 纳管或技能区块写入，也可能被手工补齐，
  * 所以「装没装」必须以目录里的副本为准，不能拿 manifest.skills 的声明反推。
  * 目录不存在 = 没装（不是错误）；读失败给 error，让调用方按「未知」降级而不是猜（INV-3）。
  *
@@ -98,7 +149,7 @@ export async function detectInstalledSkills(dir) {
 }
 
 /**
- * 读技能元数据（id + 名称 / 说明）。SKILL.md 不可读时用 id 兜底，不阻断。
+ * 读技能元数据（id + 名称 / 说明 / 版本）。SKILL.md 不可读时用 id 兜底，不阻断。
  * @param {string} skillsRoot
  * @param {string} id
  */
@@ -115,6 +166,7 @@ export async function readSkillMeta(skillsRoot, id) {
     name: typeof front.name === 'string' && front.name.trim() !== '' ? front.name.trim() : id,
     description: typeof front.description === 'string' ? front.description.trim() : '',
     whenToUse: typeof front.whenToUse === 'string' ? front.whenToUse.trim() : '',
+    version: typeof front.version === 'string' ? front.version.trim() : '',
   }
 }
 
@@ -155,14 +207,14 @@ export async function loadSkillCatalog(skillsRoot) {
 /**
  * 技能 id 清单 → 下拉可展示条目（R-77 / v0.64.0：UI/UX 标注编辑里的 `/` 检索）。
  *
- * 元数据优先取插件技能包（与 skills provider / 创建面板同一份 catalog 口径，INV-1），
+ * 元数据优先取插件技能包（与技能区块同一份 catalog 口径，INV-1），
  * 不在包里的 id 回落到**项目落点**里的 `SKILL.md`：老项目可能留着手工副本，
  * 只存在于项目里的技能也要能显示名称 / 说明（读失败只给 id 兜底，不抛）。
  *
  * @param {string[]} ids 要展示的技能 id（顺序即展示顺序）
- * @param {Array<{ id: string, name: string, description: string, whenToUse?: string, templates?: string[] }>} catalog 插件技能包目录（`loadSkillCatalog`）
+ * @param {Array<{ id: string, name: string, description: string, whenToUse?: string, version?: string, templates?: string[] }>} catalog 插件技能包目录（`loadSkillCatalog`）
  * @param {string} localDir 项目技能落点绝对路径（不在 catalog 里的 id 从这里读元数据；空串 = 只给 id）
- * @returns {Promise<Array<{ id: string, name: string, description: string, whenToUse: string }>>}
+ * @returns {Promise<Array<{ id: string, name: string, description: string, whenToUse: string, version: string }>>}
  */
 export async function skillEntriesOf(ids, catalog, localDir) {
   const byId = new Map()
@@ -175,6 +227,7 @@ export async function skillEntriesOf(ids, catalog, localDir) {
       name: typeof entry.name === 'string' && entry.name.trim() !== '' ? entry.name.trim() : id,
       description: typeof entry.description === 'string' ? entry.description.trim() : '',
       whenToUse: typeof entry.whenToUse === 'string' ? entry.whenToUse.trim() : '',
+      version: typeof entry.version === 'string' ? entry.version.trim() : '',
     })
   }
   const out = []
@@ -189,9 +242,125 @@ export async function skillEntriesOf(ids, catalog, localDir) {
       out.push(known)
       continue
     }
-    out.push(root === '' ? { id, name: id, description: '', whenToUse: '' } : await readSkillMeta(root, id))
+    out.push(root === '' ? { id, name: id, description: '', whenToUse: '', version: '' } : await readSkillMeta(root, id))
   }
   return out
+}
+
+/**
+ * 一个已安装副本的状态：`missing`（基础库里但没装）/ `synced` / `outdated` / `modified` /
+ * `foreign` / `unverified` / `custom`（不在基础库里的项目自有技能）。
+ * @param {{ skillsRoot: string, dir: string, id: string, base: Record<string, any> | undefined, projectId: string }} input
+ */
+async function installedEntryOf(input) {
+  const meta = await readSkillMeta(input.dir, input.id)
+  const files = await expandSkillFiles(input.dir, input.id)
+  const digest = files.length === 0 ? '' : digestOfSkillFiles(files)
+  const baseVersion = input.base !== undefined && typeof input.base.version === 'string' ? input.base.version : ''
+  let status = 'custom'
+  if (input.base !== undefined) {
+    const parsed = parseSkillVersion(meta.version)
+    if (parsed.kind === 'fork' && parsed.projectId === input.projectId) {
+      status = 'modified'
+    } else if (parsed.kind === 'fork') {
+      status = 'foreign'
+    } else if (parsed.kind === 'base' && baseVersion !== '') {
+      const order = compareVersions(parsed.version, baseVersion)
+      if (order < 0) {
+        status = 'outdated'
+      } else if (order > 0) {
+        status = 'unverified'
+      } else {
+        const baseFiles = await expandSkillFiles(input.skillsRoot, input.id)
+        status = digest !== '' && digest === digestOfSkillFiles(baseFiles) ? 'synced' : 'unverified'
+      }
+    } else {
+      status = 'unverified'
+    }
+  }
+  return {
+    id: input.id,
+    name: meta.name,
+    description: meta.description,
+    whenToUse: meta.whenToUse,
+    version: meta.version,
+    baseVersion,
+    status,
+    digest,
+    installed: true,
+  }
+}
+
+/**
+ * 技能区块读面：基础库全部条目 + 项目副本状态（union，按 id 排序）。
+ * 未安装的基础库技能也给条目（status = missing），这样面板能直接展示「可安装」。
+ * @param {{ skillsRoot: string, dir: string, catalog: Array<Record<string, any>>, projectId: string }} input
+ */
+export async function skillEntriesStateOf(input) {
+  const detected = await detectInstalledSkills(input.dir)
+  const catalog = Array.isArray(input.catalog) ? input.catalog : []
+  const byId = new Map()
+  for (const item of catalog) {
+    const id = typeof item?.id === 'string' ? item.id.trim() : ''
+    if (id !== '' && !byId.has(id)) byId.set(id, item)
+  }
+  const entries = []
+  for (const id of detected.installed) {
+    entries.push(await installedEntryOf({ skillsRoot: input.skillsRoot, dir: input.dir, id, base: byId.get(id), projectId: input.projectId }))
+  }
+  for (const [id, base] of byId.entries()) {
+    if (detected.installed.includes(id)) continue
+    entries.push({
+      id,
+      name: typeof base.name === 'string' && base.name.trim() !== '' ? base.name : id,
+      description: typeof base.description === 'string' ? base.description : '',
+      whenToUse: typeof base.whenToUse === 'string' ? base.whenToUse : '',
+      version: '',
+      baseVersion: typeof base.version === 'string' ? base.version : '',
+      status: 'missing',
+      digest: '',
+      installed: false,
+    })
+  }
+  entries.sort((left, right) => left.id.localeCompare(right.id))
+  return { installed: detected.installed, entries, error: detected.error }
+}
+
+/**
+ * 旧口径遗留（只读提示，不自动清理）：`.dsh/skills/<id>` 相对链接（rank 100，会压过 `.agents/skills`）
+ * 与项目根 `skills/<id>/` 真实副本（v0.82.0 之前 Obsidian 模板的落点）。
+ * @param {string} target 项目根
+ */
+export async function detectLegacySkillLinks(target) {
+  const links = []
+  const linkDir = join(target, '.dsh', 'skills')
+  try {
+    const entries = await readdir(linkDir, { withFileTypes: true })
+    for (const entry of entries) {
+      if (entry.name.startsWith('.') || !SKILL_ID_PATTERN.test(entry.name)) continue
+      let info = null
+      try {
+        info = await lstat(join(linkDir, entry.name))
+      } catch {
+        info = null
+      }
+      if (info !== null && info.isSymbolicLink()) links.push(entry.name)
+    }
+  } catch {
+    /* 没有遗留目录不是错误 */
+  }
+  const copies = []
+  const legacyDir = join(target, 'skills')
+  try {
+    const entries = await readdir(legacyDir, { withFileTypes: true })
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.name.startsWith('.') || !SKILL_ID_PATTERN.test(entry.name)) continue
+      if (await isDirectorySKill(join(legacyDir, entry.name))) copies.push(entry.name)
+    }
+  } catch {
+    /* 没有遗留目录不是错误 */
+  }
+  return { links: links.sort(), copies: copies.sort() }
 }
 
 /**

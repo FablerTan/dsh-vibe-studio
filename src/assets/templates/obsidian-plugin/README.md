@@ -14,12 +14,10 @@
 ├── src/main.ts                     # 组合根：注册命令 / ribbon / 设置页
 ├── scripts/
 │   ├── check.mjs                   # 提交前检查（npm run check）
-│   ├── link-skills.mjs             # 同步 .dsh/skills 链接（npm run skills:link）
 │   ├── install-hooks.sh            # 安装 pre-commit 钩子（npm install 自动执行）
 │   └── githooks/pre-commit         # 钩子模板
 ├── docs/                           # 项目文档：索引 / roadmap / changes 提案 / 结构说明
-├── skills/                         # 给 agent 的技能：真实目录（创建 / 纳管时拷入，可独立分发）
-└── .dsh/skills/                    # 指向 ../../skills/<技能名> 的相对链接（DSH 发现目录）
+└── .agents/skills/                 # 给 agent 的技能副本：真实目录（创建 / 纳管拷入，可在工作台设置页管理）
 ```
 
 ## 开发
@@ -28,7 +26,7 @@
 npm install          # 安装依赖，并自动装好 pre-commit 钩子
 npm run dev          # 监听 src/，改动后自动重建 main.js
 npm run build        # 类型检查 + 生产构建（必须无错误）
-npm run check        # 提交前检查（版本一致 / manifest 合规 / 类型 / main.js 与源码一致 / 技能链接 / docs 索引与链接）
+npm run check        # 提交前检查（版本一致 / manifest 合规 / 类型 / main.js 与源码一致 / docs 索引与链接）
 npm run lint         # 官方 eslint-plugin-obsidianmd
 npm version patch    # 同步 manifest.json + versions.json 的版本号（然后 npm run build）
 ```
@@ -42,10 +40,9 @@ npm version patch    # 同步 manifest.json + versions.json 的版本号（然�
 
 ## 技能
 
-`skills/` 里是给 AI agent 的技能（每个子目录一个 `SKILL.md`），由 **dsh-vibe-studio 在创建 / 纳管时拷入真实目录**，
-项目可独立分发 / 换机器；`.dsh/skills/<名>` 是指向 `../../skills/<名>` 的相对链接（DSH 发现目录），不放真实文件。
-增删技能后跑 `npm run skills:link`；`npm run check` 校验「每个技能都有链接、且链接不悬空」。
-详见 [skills/README.md](skills/README.md)。
+`.agents/skills/` 里是给 AI agent 的技能副本（每个子目录一个 `SKILL.md`），由 **dsh-vibe-studio 在创建 / 纳管时拷入真实目录**，
+项目可独立分发 / 换机器。技能由插件的**基础库**提供，安装 / 更新 / 删除在工作台的「设置 → 技能」里做；
+副本的 `version` 记录基线版本，本项目改动后写成 `<项目 id>+<基线>`（不会被更新覆盖）。
 
 ## 文档
 

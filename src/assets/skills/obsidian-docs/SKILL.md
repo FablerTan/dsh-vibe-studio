@@ -1,5 +1,6 @@
 ---
 name: obsidian-docs
+version: 1.0.0
 description: 检索 Obsidian 官方文档：中文帮助（obsidian.md/zh/help）、英文帮助（obsidian.md/help）、开发者文档（docs.obsidian.md，含 TypeScript API 272 个类）。离线目录索引 + 在线抓取正文，中文优先、必要时回退英文。
 whenToUse: 需要回答 Obsidian 的功能/设置/Markdown 语法/同步/Publish/Bases/插件使用问题，或开发、调试、审查 Obsidian 插件（Plugin 生命周期、ItemView、Vault/文件 API、Workspace、命令、设置、样式、构建发布、API 签名）时。
 ---

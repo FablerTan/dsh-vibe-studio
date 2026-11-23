@@ -28,7 +28,8 @@ import { readProjectModules } from '../model/modules.js'
 import { resolveRelatedTargets } from '../model/related.js'
 import { DEFAULT_TEMPLATE, buildPlan } from '../model/plan.js'
 import { assertSafeRelPath, listTemplates, loadTemplateMeta } from '../model/template.js'
-import { detectInstalledSkills, loadSkillCatalog, skillEntriesOf, skillsRootOf } from '../model/skills.js'
+import { detectLegacySkillLinks, loadSkillCatalog, skillEntriesOf, skillEntriesStateOf, skillsRootOf } from '../model/skills.js'
+import { deleteSkill, installSkill, markSkillCustom, updateSkill } from '../model/skill-ops.js'
 import { readProjectStatus } from '../model/status.js'
 import { buildProjectTodos } from '../model/todos.js'
 import { buildWorkbench } from '../model/workbench.js'
@@ -132,10 +133,12 @@ export function createOperations(options) {
   }
 
   /**
-   * 项目技能状态（只读，0060 / R-64 起按模板两种口径）：
-   *  - `mode = provider`（dsh-plugin）：技能由插件按会话 cwd 直发，`installed` = **会被发放的技能**
-   *    （模板 + catalog 推导，与 provider 同源）；落点目录里若还有旧副本，单列到 `leftovers` 提示可删。
-   *  - `mode = copy`（Obsidian）：仍是「落点目录里按 SKILL.md 发现副本」（v0.23.7 口径不变）。
+   * 项目技能状态（只读；0090 / R-91 起项目副本即发放事实）：
+   *  - 基础库 = `src/assets/skills` 的 catalog（名称 / 说明 / 版本都从 SKILL.md frontmatter 读，INV-1）；
+   *  - 项目副本 = 模板落点目录下的 `<id>/`；`entries` 是「基础库 ∪ 副本」的并集，
+   *    状态 missing / synced / outdated / modified / foreign / unverified / custom；
+   *  - 旧口径遗留（`.dsh/skills` 链接 / 根 `skills/` 副本）只提示，不自动清理（INV-5 最小写面）；
+   *  - `skills` 是 `/` 检索要的「id + 名称 + 说明」（与状态面同一份 id 清单，不各算一遍）。
    * 模板元数据缺失 / 落点路径越界 → null（未知）；目录不可读 → 带 error 的形状（INV-1 / INV-3）。
    * @param {string} target
    * @param {{ manifest: Record<string, any> | null }} found
@@ -151,32 +154,34 @@ export function createOperations(options) {
     } catch {
       return null
     }
-    const mode = meta.skills.mode === 'provider' ? 'provider' : 'copy'
-    const detected = await detectInstalledSkills(join(target, dir))
-    // catalog 两种口径都要读一次：copy 模式下它是「名称 / 说明」的来源，provider 模式下它还决定能发什么。
+    const projectId = found.manifest !== null && typeof found.manifest.id === 'string' ? found.manifest.id : ''
     let catalog = []
     let catalogError = ''
     try {
       catalog = await loadSkillCatalog(skillsRoot)
     } catch {
       catalog = []
-      catalogError = '技能资产不可读，无法确认会发放哪些技能。'
+      catalogError = '技能资产不可读，无法读取基础库版本。'
     }
-    let installed = detected.installed
-    let error = detected.error
-    let leftovers = []
-    if (mode === 'provider') {
-      // provider：能发什么由资产 + 模板决定（不是项目里有什么），残留副本只作提示。
-      installed = catalog
-        .filter((skill) => Array.isArray(skill.templates) && skill.templates.includes(template))
-        .map((skill) => skill.id)
-        .sort()
-      leftovers = detected.installed
-      if (error === '') error = catalogError
-    }
+    const skillDir = join(target, dir)
+    const state = await skillEntriesStateOf({ skillsRoot, dir: skillDir, catalog, projectId })
+    const legacy = await detectLegacySkillLinks(target)
+    const defaults = catalog
+      .filter((skill) => Array.isArray(skill.templates) && skill.templates.includes(template))
+      .map((skill) => skill.id)
+      .sort()
     // v0.64.0（R-77）：`/` 检索下拉要的是「id + 名称 + 说明」，与状态面同一份 id 清单（不各算一遍）。
-    const skills = await skillEntriesOf(installed, catalog, join(target, dir))
-    return { dir, mode, installed, leftovers, error, skills }
+    const skills = await skillEntriesOf(state.installed, catalog, skillDir)
+    return {
+      dir,
+      mode: 'copy',
+      installed: state.installed,
+      entries: state.entries,
+      defaults,
+      legacy,
+      skills,
+      error: state.error !== '' ? state.error : catalogError,
+    }
   }
 
   /**
@@ -199,6 +204,71 @@ export function createOperations(options) {
     const state = await skillsStateOf(target, found)
     if (state === null) return { path: target, template, mode: '', skills: [], error: '模板的技能落点不合法，无法列出技能。' }
     return { path: target, template, mode: state.mode, skills: state.skills, error: state.error }
+  }
+
+  /**
+   * 技能管理写动作（0090 / R-91；INV-5 新例外：只在用户于技能区块点击时写）：
+   *  - install：从基础库复制一份新副本（已存在 → SKILL_EXISTS）；
+   *  - update / reset：更新到基础库当前版本（摘要不一致 → SKILL_STALE；已定制 → 需 reset）；
+   *  - delete：删副本目录（幂等）；
+   *  - mark：把版本改成 `<manifest.id>+<基线>`，声明本项目定制。
+   * 成功返回该项目刷新后的整份技能状态（与 `GET /projects/item` 的 `skillsState` 同形状）。
+   * @param {{ path?: unknown, action?: unknown, id?: unknown, digest?: unknown }} request
+   */
+  async function projectSkillSync(request) {
+    const input = asRecord(request)
+    const target = assertAbsolutePath(input.path, 'path')
+    const action = typeof input.action === 'string' ? input.action.trim() : ''
+    const id = typeof input.id === 'string' ? input.id.trim() : ''
+    if (action !== 'install-defaults' && id === '') throw modelError('INVALID_INPUT', '缺少技能 id。')
+    const found = await inspectProject({ target, parent: parentOf(config) })
+    if (found.manifest === null) {
+      throw modelError('NOT_A_PROJECT', '该目录不是被管理的项目（找不到合法的 vibe-studio.json）。')
+    }
+    const template = typeof found.manifest.template === 'string' && found.manifest.template !== ''
+      ? found.manifest.template
+      : DEFAULT_TEMPLATE
+    const meta = await loadTemplateMeta(templatesRoot, template)
+    let dir = ''
+    try {
+      dir = assertSafeRelPath(meta.skills.dir)
+    } catch {
+      throw modelError('SKILL_DIR_INVALID', '模板的技能落点不合法，无法写入技能。')
+    }
+    const skillDir = join(target, dir)
+    const projectId = found.manifest.id
+    const digest = typeof input.digest === 'string' ? input.digest.trim() : ''
+    const catalog = await loadSkillCatalog(skillsRoot)
+    const base = catalog.find((skill) => skill.id === id)
+    if (action === 'install') {
+      if (base === undefined) throw modelError('INVALID_INPUT', '基础库里没有这个技能，无法安装。')
+      await installSkill({ skillsRoot, dir: skillDir, id })
+    } else if (action === 'install-defaults') {
+      // 老项目迁移入口：把模板映射里还没装的技能一次补齐（已有副本不动）。
+      const defaults = catalog
+        .filter((skill) => Array.isArray(skill.templates) && skill.templates.includes(template))
+        .map((skill) => skill.id)
+      const current = await skillEntriesStateOf({ skillsRoot, dir: skillDir, catalog, projectId })
+      const missing = current.entries
+        .filter((entry) => entry.status === 'missing' && defaults.includes(entry.id))
+        .map((entry) => entry.id)
+      for (const missingId of missing) {
+        await installSkill({ skillsRoot, dir: skillDir, id: missingId })
+      }
+    } else if (action === 'update' || action === 'reset') {
+      if (base === undefined) throw modelError('INVALID_INPUT', '基础库里没有这个技能，无法更新。')
+      await updateSkill({ skillsRoot, dir: skillDir, id, digest, projectId, overwrite: action === 'reset' })
+    } else if (action === 'delete') {
+      await deleteSkill({ dir: skillDir, id })
+    } else if (action === 'mark') {
+      if (base === undefined) throw modelError('INVALID_INPUT', '只有基础库里的技能才能标记定制版本。')
+      await markSkillCustom({ dir: skillDir, id, projectId, digest, baseVersion: base.version })
+    } else {
+      throw modelError('INVALID_INPUT', 'action 只能是 install / update / reset / delete / mark。')
+    }
+    const state = await skillsStateOf(target, found)
+    if (state === null) throw modelError('SKILL_DIR_INVALID', '模板的技能落点不合法，无法读取技能状态。')
+    return { path: target, action, id, ...state }
   }
 
   /**
@@ -516,5 +586,5 @@ export function createOperations(options) {
     return jobs.cancel(jobId)
   }
 
-  return { projects, workbench, project, projectSkills, projectMcp, run, jobState, cancelJob }
+  return { projects, workbench, project, projectSkills, projectSkillSync, projectMcp, run, jobState, cancelJob }
 }

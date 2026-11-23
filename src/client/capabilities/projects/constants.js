@@ -28,6 +28,8 @@ const PROJECTS_PATHS = {
   apply: '/projects/operations/apply',
   // R-34（提案 0034）：保存项目 MCP 分配的写路由（读面在 item 的 mcp 字段，不新增读路由）。
   mcp: '/projects/operations/mcp',
+  // R-91（提案 0090）：技能副本安装 / 更新 / 重置 / 删除 / 标记定制（读面在 item 的 skillsState 字段）。
+  skills: '/projects/operations/skills',
   jobs: '/projects/jobs',
   cancel: '/projects/jobs/cancel',
 }
@@ -43,5 +45,13 @@ const PROJECT_ERROR_HINTS = {
   TARGET_EXISTS: '目标目录已存在且非空：换一个项目名称，或改用「纳管已有项目」。',
   NOT_A_PROJECT: '该路径不是目录：请填写项目目录的绝对路径。',
   TEMPLATE_NOT_FOUND: '宿主暂不可用或模板缺失；请稍后重试，或重新生成计划。',
+  // 0090 / R-91：技能副本管理（点击写）。
+  SKILL_EXISTS: '项目里已经有这个技能的副本：请用「更新 / 重置」，不要重复安装。',
+  SKILL_STALE: '技能副本在读取后被改过：刷新项目详情后再操作。',
+  SKILL_LOCAL_CHANGED: '这个副本已被本项目定制（版本带项目前缀）：要覆盖请用「重置为插件版本」。',
+  SKILL_NOT_FOUND: '项目或基础库里没有这个技能：刷新后重试。',
+  SKILL_INVALID: '这个副本没有可用的基线版本，不能标记为定制。',
+  SKILL_DIR_INVALID: '技能落点路径不合法：检查模板声明的 skills.dir。',
+  SKILL_WRITE_FAILED: '写技能副本失败：检查目录权限后重试。',
 }
 registerErrorHints('projects', PROJECT_ERROR_HINTS)

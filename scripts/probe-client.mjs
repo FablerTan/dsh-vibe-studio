@@ -484,8 +484,8 @@ console.log('4. 数据契约（GET /projects）')
     { id: 'obsidian-plugin', label: 'Obsidian 插件', description: '' },
   ])
   assert.deepEqual(data.skills, [
-    { id: 'obsidian-cli', name: 'obsidian-cli', description: 'CLI 技能', whenToUse: '', templates: ['obsidian-plugin'] },
-    { id: 'project-guide', name: 'project-guide', description: '结构指南', whenToUse: '', templates: ['obsidian-plugin'] },
+    { id: 'obsidian-cli', name: 'obsidian-cli', description: 'CLI 技能', whenToUse: '', version: '', templates: ['obsidian-plugin'] },
+    { id: 'project-guide', name: 'project-guide', description: '结构指南', whenToUse: '', version: '', templates: ['obsidian-plugin'] },
   ])
   ok('skills 归一化：id 缺失 / 坏条目跳过（名称 / 说明来自 SKILL.md frontmatter）')
   assert.deepEqual(data.warnings, ['项目 broken 的 manifest 不合法：x'])
@@ -605,8 +605,8 @@ console.log('7. 创建表单 Model')
   ok('技能入参：选中技能才传 skills 数组；空选择不传字段')
 
   const catalog = [
-    { id: 'a', name: 'a', description: '', whenToUse: '', templates: ['obsidian-plugin'] },
-    { id: 'b', name: 'b', description: '', whenToUse: '', templates: [] },
+    { id: 'a', name: 'a', description: '', whenToUse: '', version: '', templates: ['obsidian-plugin'] },
+    { id: 'b', name: 'b', description: '', whenToUse: '', version: '', templates: [] },
   ]
   assert.deepEqual(internals.filterSkillsForTemplate(catalog, 'obsidian-plugin').map((skill) => skill.id), ['a', 'b'])
   assert.deepEqual(internals.filterSkillsForTemplate(catalog, '').map((skill) => skill.id), ['b'])
@@ -3715,20 +3715,59 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
     dir: '.agents/skills',
     mode: 'copy',
     installed: ['project-status'],
-    leftovers: [],
+    entries: [],
+    defaults: [],
+    legacy: { links: [], copies: [] },
     error: '',
   })
-  // 0060 / R-64：provider 模式归一化保留 mode 与 leftovers（工作台据此提示旧副本可删）。
+  // 0090 / R-91：副本条目归一化（版本 / 状态 / 摘要 / 旧口径遗留）。
   const providerSkills = internals.normalizeProjectDetail({
     path: '/tmp/vibe-projects/demo-plugin',
     dirName: 'demo-plugin',
     managed: true,
     manifest: { schema: 1, id: 'demo-plugin', displayName: '演示插件', template: 'dsh-plugin', skills: ['project-status'], git: { enabled: true, hooks: [] }, createdAt: '2026-11-04T00:00:00.000Z' },
-    skillsState: { dir: '.agents/skills', mode: 'provider', installed: ['project-status', 'vibe-studio-plan'], leftovers: ['project-status'], error: '' },
+    skillsState: {
+      dir: '.agents/skills',
+      mode: 'copy',
+      installed: ['project-status'],
+      entries: [
+        { id: 'project-status', name: 'project-status', description: '状态库', version: 'demo-plugin+1.0.0', baseVersion: '1.0.0', status: 'modified', digest: 'abc', installed: true },
+        { id: 'vibe-studio-plan', name: 'vibe-studio-plan', status: 'bogus' },
+        { id: '' },
+      ],
+      defaults: ['project-status', 'vibe-studio-plan'],
+      legacy: { links: ['project-status'], copies: ['project-guide'] },
+      error: '',
+    },
   })
-  assert.equal(providerSkills.skillsState.mode, 'provider')
-  assert.deepEqual(providerSkills.skillsState.installed, ['project-status', 'vibe-studio-plan'])
-  assert.deepEqual(providerSkills.skillsState.leftovers, ['project-status'])
+  assert.equal(providerSkills.skillsState.mode, 'copy')
+  assert.deepEqual(providerSkills.skillsState.installed, ['project-status'])
+  assert.equal(providerSkills.skillsState.entries.length, 2, '缺 id 的条目跳过')
+  assert.equal(providerSkills.skillsState.entries[0].status, 'modified')
+  assert.equal(providerSkills.skillsState.entries[0].version, 'demo-plugin+1.0.0')
+  assert.equal(providerSkills.skillsState.entries[1].status, 'unverified', '坏状态值按未确认降级，不猜成已同步')
+  assert.deepEqual(providerSkills.skillsState.defaults, ['project-status', 'vibe-studio-plan'])
+  assert.deepEqual(providerSkills.skillsState.legacy, { links: ['project-status'], copies: ['project-guide'] })
+
+  // 0090 / R-91：状态映射 / 动作 / 版本说明 / 写请求形状（纯函数 + 假 fetch，不联网）。
+  assert.equal(internals.skillStatusMetaOf('modified').label, '已定制')
+  assert.equal(internals.skillStatusMetaOf('bogus').label, '未安装')
+  assert.equal(internals.skillVersionTextOf({ version: 'demo+1.0.0', baseVersion: '1.0.0' }), 'demo+1.0.0（基础库 1.0.0）')
+  assert.equal(internals.skillVersionTextOf({ version: '', baseVersion: '1.0.0' }), '未安装（基础库 1.0.0）')
+  assert.deepEqual(internals.skillActionsOf({ status: 'missing' }).map((action) => action.action), ['install'])
+  assert.deepEqual(internals.skillActionsOf({ status: 'outdated' }).map((action) => action.action), ['update', 'mark', 'delete'])
+  assert.deepEqual(internals.skillActionsOf({ status: 'modified' }).map((action) => action.action), ['reset', 'delete'])
+  assert.ok(internals.skillActionNoticeOf('install', 'project-status').includes('已安装'))
+  let seenSkillRequest = null
+  const skillFetch = async (url, init) => {
+    seenSkillRequest = { url, body: JSON.parse(init.body) }
+    return { json: async () => ({ ok: true, value: { dir: '.agents/skills', mode: 'copy', installed: ['project-status'], entries: [], defaults: [], legacy: { links: [], copies: [] }, error: '' } }) }
+  }
+  const syncedSkill = await internals.syncProjectSkill({ path: '/tmp/demo', action: 'update', id: 'project-status', digest: 'abc', fetchImpl: skillFetch })
+  assert.ok(seenSkillRequest.url.endsWith('/projects/operations/skills'), '写路由用 canonical 路径')
+  assert.deepEqual(seenSkillRequest.body, { path: '/tmp/demo', action: 'update', id: 'project-status', digest: 'abc' })
+  assert.equal(syncedSkill.installed[0], 'project-status')
+  ok('技能区块 Model：状态徽章 / 版本说明 / 动作与确认 / 写请求形状（POST /operations/skills）')
   assert.equal(internals.normalizeProjectDetail({ path: '/tmp/x', dirName: 'x', managed: true }).skillsState, null)
   ok('工作台 Model：manifest 归一化 / 状态库与待办展示口径 / 相对时间 / 新鲜度 / 技能安装状态判定')
 
@@ -3903,16 +3942,16 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   )
   ok('主页不再展示补齐差异（模块移到设置弹层）；外壳无浮动「设置」，入口在项目详情动作区')
 
-  // —— 概览「补齐技能」→ 纳管子页预填路径 + 预选 project-status（不写盘）——
-  buttonByLabel(nodes, '去纳管子页补齐技能').props.onClick()
+  // —— 概览「去设置安装」→ 设置弹层技能区块（0090：副本管理不再跳纳管页）——
+  buttonByLabel(nodes, '去「设置 → 技能」安装').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   text = textOf(nodes)
-  assert.equal(titleOf(nodes), '纳管已有项目')
-  assert.equal(fieldByKey(nodes, 'path').props.value, project.path)
-  const statusSkillBox = nodes.find((node) => node.props !== undefined && node.props['data-vibe-skill'] === 'project-status')
-  assert.ok(statusSkillBox !== undefined, '纳管页应出现 project-status 技能复选框')
-  assert.equal(statusSkillBox.props.checked, true)
-  ok('「去纳管子页补齐技能」→ 纳管页预填路径并预选 project-status（写盘仍要确认）')
+  assert.equal(titleOf(nodes), '设置')
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-skills-section'] !== undefined), '设置弹层应有技能区块')
+  ok('状态块缺技能 → 去「设置 → 技能」安装（不再跳纳管页）')
+  buttonByLabel(nodes, '返回项目详情').props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.equal(titleOf(nodes), '项目工作台')
 
   // —— 项目详情动作区「设置」→ 设置弹层（项目级补齐差异放在这里；复用同一份 detail：
   //     切页不重新请求，刷新才拉）。v0.59.0（R-75 / 提案 0071）：入口从外壳左下角搬到详情动作区。 ——

@@ -19,8 +19,8 @@
 - **界面设计**：用 `project-ui` 技能写 `.vibe-studio/sketch/home.html`（`ui-html/v1`）；
   设计判断、组件选择与可及性评审用 `hci-design`。
 - **旁注**：`.vibe-studio/sketch/home.annotations.json` 只由 UI/UX 画布写；不要手改，也不要把旁注当成需求正文。
-- 技能由 dsh-vibe-studio 按 `vibe-studio.json` 的 `template` 直接发放，不在项目里复制副本。
-  本模板声明的技能：<skillsMode>；当前 manifest 的技能声明：<skillsSource>。
+- 技能由 dsh-vibe-studio 复制进 `.agents/skills/`（工作台「设置 → 技能」安装 / 更新 / 删除）。
+  本次初始化：<skillsMode>；当前 manifest 的技能声明：<skillsSource>。
 
 ## 2. 工作流约定（技能按这段适配项目）
 

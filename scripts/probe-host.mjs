@@ -56,6 +56,17 @@ function ok(label) {
   console.log('  ✓ ' + label)
 }
 
+/**
+ * 技能行数按**正文**计：frontmatter 是元数据（name / version / description / whenToUse），
+ * 不占「主文件 ≤ 100 行」的提示词预算（0090 / R-91 给每个技能加了 version 行）。
+ * @param {string} text
+ */
+function skillBodyLineCount(text) {
+  const match = String(text ?? '').match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/)
+  const body = match === null ? String(text ?? '') : String(text ?? '').slice(match[0].length)
+  return body.trimEnd().split('\n').length
+}
+
 /** 假 webServer：记录路由并返回可摘除的 disposer。 */
 function fakeWebServer() {
   const routes = []
@@ -278,10 +289,10 @@ console.log('1. 路由注册与降级')
 {
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
-  // projects canonical 8 条（能力命名空间；R-34 的 /operations/mcp 是写路由，R-70 的 /workbench 是读路由）
+  // projects canonical 9 条（能力命名空间；R-34 的 /operations/mcp、R-91 的 /operations/skills 是写路由，R-70 的 /workbench 是读路由）
   // + 旧插件级 alias 4 条 + tasks canonical 15 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条、R-79 加技能读面）
-  // + sketches canonical 4 条 + remote canonical 5 条（R-25 手机访问）= 36 条。
-  assert.equal(routes.length, 36)
+  // + sketches canonical 4 条 + remote canonical 5 条（R-25 手机访问）= 37 条。
+  assert.equal(routes.length, 37)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -294,6 +305,7 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/projects/operations/apply',
       '/dsh-vibe-studio/projects/operations/mcp',
       '/dsh-vibe-studio/projects/operations/plan',
+      '/dsh-vibe-studio/projects/operations/skills',
       '/dsh-vibe-studio/projects/workbench',
       '/dsh-vibe-studio/remote',
       '/dsh-vibe-studio/remote/operations/enable',
@@ -323,10 +335,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 36)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 37)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 8 + alias 4 + tasks 15 + sketches 4 + remote 5 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 9 + alias 4 + tasks 15 + sketches 4 + remote 5 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -357,7 +369,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 36)
+  assert.equal(strictRoutes.length, 37)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -387,7 +399,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 36)
+  assert.equal(proxyRoutes.length, 37)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -402,7 +414,7 @@ console.log('1.5 canonical 与 alias 双入口（R-21 / 路径 B）')
   await mkdir(isoParent, { recursive: true })
   const { routes } = boot({ projectParent: isoParent })
 
-  // 1) canonical 命名空间：/projects 下 8 条 operation（R-70 加 /workbench 读路由）
+  // 1) canonical 命名空间：/projects 下 9 条 operation（R-70 加 /workbench 读路由，R-91 加 /operations/skills 写路由）
   const canonical = routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/projects'))
   assert.deepEqual(
     canonical.map((route) => route.path).sort(),
@@ -414,14 +426,15 @@ console.log('1.5 canonical 与 alias 双入口（R-21 / 路径 B）')
       '/dsh-vibe-studio/projects/operations/apply',
       '/dsh-vibe-studio/projects/operations/mcp',
       '/dsh-vibe-studio/projects/operations/plan',
+      '/dsh-vibe-studio/projects/operations/skills',
       '/dsh-vibe-studio/projects/workbench',
     ],
   )
   assert.deepEqual(
     canonical.map((route) => route.method).sort(),
-    ['GET', 'GET', 'GET', 'GET', 'POST', 'POST', 'POST', 'POST'],
+    ['GET', 'GET', 'GET', 'GET', 'POST', 'POST', 'POST', 'POST', 'POST'],
   )
-  ok('canonical 8 条 operation 挂在 /dsh-vibe-studio/projects 下（方法齐全）')
+  ok('canonical 9 条 operation 挂在 /dsh-vibe-studio/projects 下（方法齐全）')
 
   // 2) 详情 parity：canonical /projects/item 与旧 /project 是同一 handler，响应逐字段一致
   const parityTarget = join(isoParent, 'parity-demo')
@@ -550,7 +563,7 @@ console.log('3. 执行落盘与幂等')
   assert.equal(agentsText.includes('openspec'), false)
   assert.ok(agentsText.includes('vibe-studio.json'), 'AGENTS 应写明项目锚点（删了会掉出插件管理）')
   assert.ok(agentsText.includes('.agents/skills'), 'AGENTS 应写明技能落点')
-  assert.ok(agentsText.includes('由 dsh-vibe-studio 插件直接提供'), 'AGENTS 应写明技能由插件直发（0060 / R-64）')
+  assert.ok(agentsText.includes('工作台「设置 → 技能」'), 'AGENTS 应写明技能副本由工作台技能区块管理（0090 / R-91）')
   assert.ok(agentsText.includes('.vibe-studio'), 'AGENTS 应写明技能维护的项目数据目录')
   for (const skillId of ['vibe-studio-plan', 'vibe-studio-proposal', 'vibe-studio-modules', 'vibe-studio-ship', 'vibe-studio-docs']) {
     assert.ok(agentsText.includes(skillId), `AGENTS 应推荐开发循环技能 ${skillId}`)
@@ -700,14 +713,16 @@ console.log('3.5 多模板与模板元数据（R-3）')
   ok('apply 渲染 Obsidian 模板：manifest / 类名 / 版本正确，无占位符残留')
 
   const templateTexts = []
-  for (const rel of ['AGENTS.md', 'README.md', 'docs/architecture.md', 'skills/README.md']) {
+  for (const rel of ['AGENTS.md', 'README.md', 'docs/architecture.md']) {
     templateTexts.push(await readFile(join(target, rel), 'utf8'))
   }
   const joinedText = templateTexts.join('\n')
   assert.equal(joinedText.includes('--copy-skills'), false)
   assert.equal(joinedText.includes('软链接安装'), false)
   assert.equal(joinedText.includes('plugin-scaffold'), false)
-  ok('Obsidian 模板技能口径统一：真实目录 + .dsh/skills 相对链接，无旧脚手架残留')
+  assert.equal(joinedText.includes('.dsh/skills'), false, 'Obsidian 模板不再写 .dsh/skills 链接')
+  assert.ok(joinedText.includes('.agents/skills'), 'Obsidian 模板技能落点统一到 .agents/skills')
+  ok('Obsidian 模板技能口径统一：真实目录进 .agents/skills，不再有 .dsh 链接与旧脚手架残留')
 
   const xcode = listed.body.value.templates.find((item) => item.id === 'xcode-app')
   assert.ok(xcode !== undefined, '模板清单应含 xcode-app')
@@ -735,8 +750,8 @@ console.log('3.5 多模板与模板元数据（R-3）')
   for (const rel of ['package.json', 'src/index.js', 'scripts/check.mjs', 'cordis.patch.yml', 'template.json']) {
     assert.equal(xcodeRels.includes(rel), false, `xcode-app 不应注入 ${rel}`)
   }
-  assert.equal(xcodeRels.some((rel) => rel.startsWith('.agents/skills/')), false, 'provider 模式不写技能副本')
-  ok('Xcode App 计划：含 AGENTS / README / .gitignore / docs 骨架，不注入 JS 插件文件')
+  assert.ok(xcodeRels.includes('.agents/skills/project-status/SKILL.md'), 'Xcode App 也复制技能副本')
+  ok('Xcode App 计划：含 AGENTS / README / .gitignore / docs 骨架与技能副本，不注入 JS 插件文件')
 
   const xcodeApplied = await call(run, {
     method: 'POST',
@@ -775,7 +790,14 @@ console.log('3.5 多模板与模板元数据（R-3）')
   })
   assert.equal(xcodeItem.status, 200)
   const xcodeInstalled = xcodeItem.body.value.skillsState.installed
+  // 0090：副本即事实——只装创建时勾选的 4 个（不再按模板全量推导）。
   assert.deepEqual([...xcodeInstalled].sort(), [
+    'hci-design',
+    'project-modules',
+    'project-status',
+    'project-ui',
+  ])
+  assert.deepEqual(xcodeItem.body.value.skillsState.defaults, [
     'hci-design',
     'project-modules',
     'project-status',
@@ -785,10 +807,10 @@ console.log('3.5 多模板与模板元数据（R-3）')
     'vibe-studio-proposal',
     'vibe-studio-ship',
     'xcode-dev-loop',
-  ])
-  assert.equal(xcodeInstalled.includes('vibe-studio-modules'), false, 'Xcode 不发放 JS 模块台账技能')
-  assert.equal(xcodeInstalled.includes('project-diagnose'), false, 'Xcode 不发放 dsh-plugin 诊断技能')
-  ok('Xcode 项目按模板发放 plan / proposal / ship / docs / xcode-dev-loop，modules 与 diagnose 不发放')
+  ], 'defaults 仍按 xcode 模板映射给全集')
+  assert.equal(xcodeInstalled.includes('vibe-studio-modules'), false, '未勾选 JS 模块台账技能就不落副本')
+  assert.equal(xcodeInstalled.includes('project-diagnose'), false, '未勾选 dsh-plugin 诊断技能就不落副本')
+  ok('Xcode 项目副本 = 创建时勾选集合；defaults 仍按模板映射给全集')
 
   const adoptTarget = join(parent, 'demo-xcode-adopt')
   await mkdir(join(adoptTarget, 'Demo.xcodeproj'), { recursive: true })
@@ -862,9 +884,10 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   const uiPlanValue = uiPlanJob.result.plan
   const uiRels = uiPlanValue.files.map((file) => file.rel)
   assert.deepEqual(uiPlanValue.skills, ['project-ui'])
-  assert.equal(uiRels.some((rel) => rel.startsWith('.agents/skills/')), false, 'skills.mode=provider 时计划不许写技能副本')
+  assert.ok(uiRels.includes('.agents/skills/project-ui/SKILL.md'), 'dsh-plugin 计划应复制技能副本')
+  assert.ok(uiRels.includes('.agents/skills/project-ui/references/format.md'), '副本应含 references')
   assert.equal(uiRels.some((rel) => rel.includes('data/cache')), false)
-  ok('dsh-plugin 技能改由插件直发：计划只声明 manifest.skills，不复制 .agents/skills 副本')
+  ok('dsh-plugin 计划复制 .agents/skills 副本（0090 / R-91），并排除缓存')
 
   const diagnoseSkill = catalog.find((skill) => skill.id === 'project-diagnose')
   assert.ok(diagnoseSkill !== undefined, '技能目录应含 project-diagnose（R-53 内容资产）')
@@ -879,11 +902,12 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   const diagnoseJob = await waitJob(routes, diagnosePlan.body.value.jobId)
   assert.equal(diagnoseJob.status, 'done')
   const diagnoseRels = diagnoseJob.result.plan.files.map((file) => file.rel)
-  assert.equal(diagnoseRels.some((rel) => rel.startsWith('.agents/skills/')), false, 'provider 模式不落副本')
+  assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/SKILL.md'), '副本应写进 .agents/skills')
+  assert.ok(diagnoseRels.includes('.agents/skills/project-diagnose/scripts/diagnose.mjs'), '脚本随副本一起复制')
   for (const rel of ['SKILL.md', 'references/checks.md', 'references/report-template.md', 'scripts/diagnose.mjs']) {
     assert.equal(existsSync(new URL(`../src/assets/skills/project-diagnose/${rel}`, import.meta.url)), true, `资产应仍随插件分发：${rel}`)
   }
-  ok('project-diagnose 不再复制进项目：正文与脚本仍随插件资产分发（provider 的 resourceBase 指过去）')
+  ok('project-diagnose 复制进项目 .agents/skills（正文 / references / 脚本），基础库仍随插件资产分发')
 
   const devSkillIds = ['vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-proposal', 'vibe-studio-ship']
   const devTemplates = {
@@ -911,7 +935,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
       `${id} 仍硬链本项目专有文档`,
     )
     if (id !== 'vibe-studio-modules') {
-      assert.ok(text.trimEnd().split('\n').length <= 100, `${id}/SKILL.md 应 ≤ 100 行`)
+      assert.ok(skillBodyLineCount(text) <= 100, `${id}/SKILL.md 正文应 ≤ 100 行`)
     }
   }
   for (const rel of ['references/commands.md', 'references/snapshot.md']) {
@@ -925,7 +949,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   // 三阶段对齐与成文归 vibe-studio-proposal（references 随它分发）。
   const planSkillPath = new URL('../src/assets/skills/vibe-studio-plan/SKILL.md', import.meta.url)
   const planText = await readFile(planSkillPath, 'utf8')
-  const planLines = planText.trimEnd().split('\n').length
+  const planLines = skillBodyLineCount(planText)
   assert.ok(planLines <= 60, `vibe-studio-plan/SKILL.md 应 ≤ 60 行（实际 ${planLines}）`)
   assert.ok(planText.includes('references/placement.md'), '主文件应指路 references/placement.md')
   assert.ok(planText.includes('vibe-studio-proposal'), '成文应指路 vibe-studio-proposal')
@@ -936,7 +960,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   )
   const proposalSkillPath = new URL('../src/assets/skills/vibe-studio-proposal/SKILL.md', import.meta.url)
   const proposalText = await readFile(proposalSkillPath, 'utf8')
-  const proposalLines = proposalText.trimEnd().split('\n').length
+  const proposalLines = skillBodyLineCount(proposalText)
   assert.ok(proposalLines <= 100, `vibe-studio-proposal/SKILL.md 应 ≤ 100 行（实际 ${proposalLines}）`)
   for (const rel of ['alignment.md', 'change-brief.md']) {
     assert.ok(proposalText.includes(`references/${rel}`), `proposal 主文件应指路 references/${rel}`)
@@ -951,7 +975,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   // 2026-11-16：project-ui 收敛为 UI/UX 工具契约——设计 / 评审 / 坑库迁到 hci-design，主文件只指路 format.md。
   const uiSkillDir = new URL('../src/assets/skills/project-ui/', import.meta.url)
   const uiSkillText = await readFile(new URL('SKILL.md', uiSkillDir), 'utf8')
-  const uiSkillLines = uiSkillText.trimEnd().split('\n').length
+  const uiSkillLines = skillBodyLineCount(uiSkillText)
   assert.ok(uiSkillLines <= 100, `project-ui/SKILL.md 应 ≤ 100 行（实际 ${uiSkillLines}）`)
   assert.ok(uiSkillText.includes('references/format.md'), 'project-ui 主文件应指路 references/format.md')
   assert.ok(uiSkillText.includes('hci-design'), 'project-ui 应把设计与评审指给 hci-design')
@@ -972,7 +996,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   assert.deepEqual([...hciSkill.templates].sort(), ['dsh-plugin', 'obsidian-plugin', 'xcode-app'])
   const hciSkillDir = new URL('../src/assets/skills/hci-design/', import.meta.url)
   const hciSkillText = await readFile(new URL('SKILL.md', hciSkillDir), 'utf8')
-  const hciLines = hciSkillText.trimEnd().split('\n').length
+  const hciLines = skillBodyLineCount(hciSkillText)
   assert.ok(hciLines <= 100, `hci-design/SKILL.md 应 ≤ 100 行（实际 ${hciLines}）`)
   const hciRefs = ['principles.md', 'foundations.md', 'visual-baseline.md', 'interaction.md', 'components.md', 'accessibility.md', 'pitfalls.md', 'review.md']
   for (const rel of hciRefs) {
@@ -1020,8 +1044,9 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   const devPlanValue = devJob.result.plan
   const devRels = devPlanValue.files.map((file) => file.rel)
   assert.deepEqual([...devPlanValue.skills].sort(), [...devSkillIds].sort())
-  assert.equal(devRels.some((rel) => rel.startsWith('.agents/skills/')), false)
-  ok('开发循环四件套只进 manifest 声明（技能由插件直发），计划不写技能文件')
+  assert.ok(devRels.includes('.agents/skills/vibe-studio-plan/SKILL.md'), '开发循环技能也要复制成副本')
+  assert.ok(devRels.includes('.agents/skills/vibe-studio-plan/references/placement.md'), 'references 一并复制')
+  ok('开发循环四件套复制进 .agents/skills（副本即事实，references 一并复制）')
 
   const target = join(parent, 'demo-skills')
   const planned = await call(run, {
@@ -1033,15 +1058,13 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   const plan = planJob.result.plan
   assert.deepEqual(plan.skills, ['obsidian-cli', 'project-guide'])
   const rels = plan.files.map((file) => file.rel)
-  assert.ok(rels.includes('skills/obsidian-cli/SKILL.md'))
-  assert.ok(rels.includes('skills/project-guide/SKILL.md'))
+  assert.ok(rels.includes('.agents/skills/obsidian-cli/SKILL.md'))
+  assert.ok(rels.includes('.agents/skills/project-guide/SKILL.md'))
   assert.equal(rels.some((rel) => rel.includes('data/cache')), false)
   assert.equal(rels.some((rel) => rel.includes('node_modules')), false)
-  assert.equal(plan.links.length, 2)
-  assert.deepEqual(plan.links.map((link) => link.rel).sort(), ['.dsh/skills/obsidian-cli', '.dsh/skills/project-guide'])
-  assert.ok(plan.links.every((link) => link.target === '../../skills/' + link.rel.split('/').pop()))
+  assert.equal(plan.links.length, 0, 'Obsidian 不再建 .dsh/skills 链接（0090 统一 .agents）')
   assert.equal(existsSync(target), false)
-  ok('计划含技能文件与 .dsh/skills 相对链接（排除缓存），plan 仍零写入')
+  ok('计划含 .agents/skills 技能副本（排除缓存）、不建发现链接，plan 仍零写入')
 
   const applied = await call(run, {
     method: 'POST',
@@ -1053,19 +1076,20 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   })
   const applyJob = await waitJob(routes, applied.body.value.jobId)
   assert.equal(applyJob.status, 'done')
-  assert.equal(existsSync(join(target, 'skills', 'obsidian-cli', 'SKILL.md')), true)
-  assert.equal(existsSync(join(target, '.dsh', 'skills', 'obsidian-cli')), true)
-  assert.equal(await readlink(join(target, '.dsh', 'skills', 'obsidian-cli')), '../../skills/obsidian-cli')
+  assert.equal(existsSync(join(target, '.agents', 'skills', 'obsidian-cli', 'SKILL.md')), true)
+  assert.equal(existsSync(join(target, '.dsh', 'skills', 'obsidian-cli')), false, '不再建旧链接')
+  const copiedSkill = await readFile(join(target, '.agents', 'skills', 'obsidian-cli', 'SKILL.md'), 'utf8')
+  assert.ok(/^---\nname: obsidian-cli\nversion: 1\.0\.0\n/.test(copiedSkill), '副本带基础库版本')
   const manifestAfter = await readManifest(target)
   assert.deepEqual(manifestAfter.manifest.skills, ['obsidian-cli', 'project-guide'])
-  ok('apply 拷贝真实目录 + 建相对链接，manifest.skills 记录所选技能')
+  ok('apply 拷贝真实目录到 .agents/skills（带版本），manifest.skills 记录所选技能')
 
   const replan = await call(run, { method: 'POST', body: { action: 'plan', kind: 'adopt', input: { path: target } } })
   const replanJob = await waitJob(routes, replan.body.value.jobId)
   assert.equal(replanJob.result.plan.manifest.action, 'skip')
   assert.ok(replanJob.result.plan.files.every((file) => file.action === 'skip'))
-  assert.ok(replanJob.result.plan.links.every((link) => link.action === 'skip'))
-  ok('重复纳管：技能文件与链接全部 skip，manifest 保持不变（零覆盖）')
+  assert.equal(replanJob.result.plan.links.length, 0)
+  ok('重复纳管：技能副本全部 skip，manifest 保持不变（零覆盖）')
 
   const mergePlan = await call(run, {
     method: 'POST',
@@ -1087,7 +1111,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   assert.equal(mergeApplyJob.status, 'done')
   const mergedManifest = await readManifest(target)
   assert.deepEqual(mergedManifest.manifest.skills, ['obsidian-cli', 'project-guide', 'obsidian-docs'])
-  assert.equal(existsSync(join(target, 'skills', 'obsidian-docs', 'SKILL.md')), true)
+  assert.equal(existsSync(join(target, '.agents', 'skills', 'obsidian-docs', 'SKILL.md')), true)
   ok('纳管勾选 mergeManifest：manifest 标 update 并合并 skills，新技能目录补齐（B 加强版）')
 
   const skipPlan = await call(run, {
@@ -1097,7 +1121,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   const skipJob = await waitJob(routes, skipPlan.body.value.jobId)
   assert.equal(skipJob.result.plan.manifest.action, 'skip')
   assert.ok(skipJob.result.plan.warnings.some((warning) => warning.includes('manifest')))
-  assert.ok(skipJob.result.plan.files.some((file) => file.rel === 'skills/project-review/SKILL.md'))
+  assert.ok(skipJob.result.plan.files.some((file) => file.rel === '.agents/skills/project-review/SKILL.md'))
   ok('纳管默认不合并 manifest：标 skip + 明确警告（B 加强版默认口）')
 
   const digestA = (await waitJob(routes, (await call(run, {
@@ -1132,75 +1156,23 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
     url: '/dsh-vibe-studio/project?path=' + encodeURIComponent(previewTarget) + '&template=obsidian-plugin&skills=obsidian-cli',
   })
   assert.equal(preview.status, 200)
-  assert.ok(preview.body.value.plan.files.some((file) => file.rel === 'skills/obsidian-cli/SKILL.md'))
-  assert.ok(preview.body.value.plan.links.some((link) => link.rel === '.dsh/skills/obsidian-cli'))
-  ok('纳管预览（GET /project）带技能时给出技能文件与 .dsh 链接（预览与执行同一输入）')
+  assert.ok(preview.body.value.plan.files.some((file) => file.rel === '.agents/skills/obsidian-cli/SKILL.md'))
+  assert.equal(preview.body.value.plan.links.length, 0)
+  ok('纳管预览（GET /project）带技能时给出 .agents/skills 副本（预览与执行同一输入）')
 }
 
-console.log('3.7 技能直发（R-64 / 提案 0060）')
+console.log('3.7 技能直发 provider 退役（R-91 / 提案 0090）')
 {
   const registry = fakeSkillRegistry()
   const { ctx } = boot({ projectParent: parent, skills: registry })
-  assert.ok(registry.providers.has('dsh-vibe-studio'), '装配后应向 skills 注册 provider')
-  const entry = registry.providers.get('dsh-vibe-studio')
-  assert.equal(entry.provider.name, 'dsh-vibe-studio')
-
-  // 被管理项目（dsh-plugin）+ 子目录：从子目录也要能定位项目根（向上找 manifest，最多 8 层）。
-  const project = join(parent, 'provider-demo')
-  const nested = join(project, 'src', 'host')
-  await mkdir(nested, { recursive: true })
-  await writeFile(join(project, MANIFEST_FILENAME), JSON.stringify({
-    schema: 1,
-    id: 'provider-demo',
-    displayName: '技能直发演示',
-    template: 'dsh-plugin',
-    skills: ['project-status', 'vibe-studio-plan'],
-    git: { enabled: false, hooks: [] },
-    createdAt: '2026-11-14T00:00:00.000Z',
-  }, null, 2) + '\n', 'utf8')
-
-  const listed = await entry.provider.list({ cwd: nested })
-  assert.deepEqual(listed.map((candidate) => candidate.name).sort(), [
-    'hci-design',
-    'project-diagnose',
-    'project-modules',
-    'project-status',
-    'project-ui',
-    'vibe-studio-docs',
-    'vibe-studio-modules',
-    'vibe-studio-plan',
-    'vibe-studio-proposal',
-    'vibe-studio-ship',
-  ])
-  assert.ok(listed.every((candidate) => candidate.rank === 150), 'rank 150 低于项目根（200）：插件版本赢')
-  assert.ok(listed.every((candidate) => candidate.provider === 'dsh-vibe-studio'))
-  assert.ok(
-    listed.every((candidate) => candidate.resourceBase?.kind === 'directory' && candidate.resourceBase.path.includes('/src/assets/skills/')),
-    'resourceBase 指向插件包内的技能目录',
-  )
-  ok('provider 按 cwd 发放：子目录向上找到 manifest，9 个技能 rank 150 + resourceBase 指包内资产')
-
-  const unmanaged = join(parent, 'unmanaged-demo')
-  await mkdir(unmanaged, { recursive: true })
-  assert.deepEqual(await entry.provider.list({ cwd: unmanaged }), [], '非被管理目录不发技能')
-  assert.deepEqual(await entry.provider.list({ cwd: '' }), [], '空 cwd 不发技能')
-  ok('非被管理目录 / 空 cwd 不发技能（不把 project-* 塞进无关仓库）')
-
-  const planSkill = listed.find((candidate) => candidate.name === 'vibe-studio-plan')
-  const loaded = await entry.provider.get(planSkill)
-  assert.equal(loaded.name, 'vibe-studio-plan')
-  assert.ok(loaded.content.startsWith('# 计划模式'), '正文应是 SKILL.md 去掉 frontmatter 后的内容')
-  assert.equal(loaded.content.includes('\nstatus:'), false, '正文不应带 frontmatter')
-  assert.equal(await entry.provider.get({ ...planSkill, name: 'renamed-skill' }), undefined, '发现与加载之间改名 → 过期选择')
-  ok('get() 每次重读正文并剥 frontmatter；名称漂移返回 undefined（交给注册表重新发现）')
-
-  ctx.dispose?.()
-  ok('provider 装配可幂等释放（watcher / fiber 一并关掉）')
+  assert.equal(registry.providers.size, 0, '装配不再注册 dsh-vibe-studio provider')
+  ok('技能直发 provider 退役：插件不再向宿主 skills 服务注册 provider（副本由宿主文件系统 provider 读取）')
 
   const plain = boot({ projectParent: parent, subprocess: fakeSubprocess() })
   assert.ok(plain.routes.length > 0, '缺 skills 服务时路由照常注册')
   plain.ctx.dispose?.()
-  ok('缺 skills 服务时静默空转：路由照常注册、不抛（INV-3）')
+  ctx.dispose?.()
+  ok('缺 skills 服务不影响路由与面板：不再直发后连注入都不需要（INV-3）')
 }
 
 console.log('4. 纳管零覆盖')
@@ -1483,10 +1455,10 @@ console.log('4.6 内容冲突与覆盖授权（R-31 / 提案 0031 / D35）')
   assert.equal(await readFile(outside, 'utf8'), 'OUTSIDE AGENTS\n')
   ok('(g) 符号链接占位 → conflict + writable:false；列入 overwrite 被拒，执行后仍是链接（不写穿）')
 
-  // (i) 技能文件（skills/<id>/SKILL.md）走同一套判定与覆盖授权。
+  // (i) 技能副本文件（.agents/skills/<id>/SKILL.md）走同一套判定与覆盖授权。
   const skillTarget = join(parent, 'conflict-skills')
   await createProject({ id: 'conflict-skills', displayName: '技能冲突', template: 'obsidian-plugin', skills: ['obsidian-cli'] })
-  const skillRel = 'skills/obsidian-cli/SKILL.md'
+  const skillRel = '.agents/skills/obsidian-cli/SKILL.md'
   const skillFile = join(skillTarget, skillRel)
   const skillText = await readFile(skillFile, 'utf8')
   const mutatedSkill = skillText.replace(/^---/, '###')
@@ -1502,7 +1474,7 @@ console.log('4.6 内容冲突与覆盖授权（R-31 / 提案 0031 / D35）')
   assert.equal(skillJob.result.overwritten, 1)
   assert.equal(await readFile(skillFile, 'utf8'), skillText)
   assert.ok(logsOf(skillJob).includes('覆盖 ' + skillRel))
-  ok('(i) 技能文件冲突（skills/<id>/SKILL.md）走同一套判定与覆盖授权')
+  ok('(i) 技能副本冲突（.agents/skills/<id>/SKILL.md）走同一套判定与覆盖授权')
 
   // (j) 大小不同的冲突项也带 existingSha256：预览后改成同大小别的内容 → 仍 PLAN_STALE（D35 护栏）。
   const sizeTarget = join(parent, 'conflict-size')
@@ -2086,9 +2058,9 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     ],
   )
   assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 15)
-  assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 8)
+  assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 9)
   assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias === true).length, 4)
-  ok('tasks 15 条 canonical 路由存在且无 alias；projects 8 canonical + 4 alias')
+  ok('tasks 15 条 canonical 路由存在且无 alias；projects 9 canonical + 4 alias')
 
   // 1.5) R-79：任务正文的技能读面（只读）——正常返回项目技能；缺 project 400；缺注入降级成空清单。
   const skillsRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/skills')
@@ -2288,7 +2260,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 21)
+  assert.equal(guardedRoutes.length, 22)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
@@ -3241,34 +3213,86 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   assert.deepEqual(throwOut.todos.counts, { todo: 0, review: 0, ready: 0 })
   ok('任务读面抛错：待办为空、状态库照常（INV-3）')
 
-  // 9) 技能状态（0060 / R-64）：dsh-plugin 的技能由插件直发 → installed = 会被发放的技能
-  //    （模板 + catalog 推导，不是项目里有什么）；落点目录里的旧副本只进 leftovers（提示可删）。
+  // 9) 技能状态（0090 / R-91）：项目副本即发放事实；没有副本 → missing，defaults = 模板映射全集。
   const dshSkillIds = ['hci-design', 'project-diagnose', 'project-modules', 'project-status', 'project-ui', 'vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-proposal', 'vibe-studio-ship']
   const noSkills = await call(itemRoute, { url: itemUrlOf(target) })
   const noSkillsState = noSkills.body.value.skillsState
   assert.equal(noSkillsState.dir, '.agents/skills')
-  assert.equal(noSkillsState.mode, 'provider')
-  assert.deepEqual(noSkillsState.installed, dshSkillIds)
-  assert.deepEqual(noSkillsState.leftovers, [])
+  assert.equal(noSkillsState.mode, 'copy')
+  assert.deepEqual(noSkillsState.installed, [])
+  assert.deepEqual(noSkillsState.defaults, dshSkillIds)
+  assert.ok(noSkillsState.entries.every((entry) => entry.status === 'missing'))
+  assert.deepEqual(noSkillsState.skills, [])
   assert.equal(noSkillsState.error, '')
-  // v0.64.0 / R-77：同一份 id 清单带上名称 / 说明（标注编辑的 `/` 检索读这一份，不各算一遍）。
-  assert.deepEqual(noSkillsState.skills.map((skill) => skill.id), dshSkillIds)
-  assert.ok(noSkillsState.skills.every((skill) => skill.description !== ''), '技能说明来自 SKILL.md frontmatter（不在 catalog 抄第二份）')
-  assert.ok(noSkillsState.skills.every((skill) => skill.name === skill.id), 'name 与目录 id 同值')
-  await mkdir(join(target, '.agents', 'skills', 'project-status'), { recursive: true })
-  await mkdir(join(target, '.agents', 'skills', 'project-modules'), { recursive: true })
-  await mkdir(join(target, '.agents', 'skills', 'no-skill-md'), { recursive: true })
-  await writeFile(join(target, '.agents', 'skills', 'project-status', 'SKILL.md'), '---\nname: project-status\n---\n', 'utf8')
-  await writeFile(join(target, '.agents', 'skills', 'project-modules', 'SKILL.md'), '---\nname: project-modules\n---\n', 'utf8')
-  const installed = await call(itemRoute, { url: itemUrlOf(target) })
-  const skillsState = installed.body.value.skillsState
-  assert.equal(skillsState.dir, '.agents/skills')
-  assert.equal(skillsState.mode, 'provider')
-  assert.equal(skillsState.error, '')
-  assert.deepEqual(skillsState.installed, dshSkillIds, 'installed 由资产 + 模板推导，不随项目里有没有副本变化')
-  assert.deepEqual(skillsState.leftovers, ['project-modules', 'project-status'], '残留副本单列，供「可删除」提示')
-  assert.equal(installed.body.value.managed, false, '技能状态不影响「是否被管理」判定')
-  ok('技能状态：provider 模式按模板 + catalog 报「会发放哪些」，项目里的旧副本只作 leftovers 提示')
+  ok('技能状态：没有副本时全部 missing，defaults 按模板映射给全集')
+
+  // 10) 技能管理写动作（0090）：安装 / 更新 / 标记定制 / 重置 / 删除 / 一键默认 / 路径安全。
+  const skillDemo = join(parent, 'skill-manage-demo')
+  await mkdir(skillDemo)
+  await writeFile(join(skillDemo, MANIFEST_FILENAME), JSON.stringify({
+    schema: 1,
+    id: 'skill-manage-demo',
+    displayName: '技能管理演示',
+    template: 'dsh-plugin',
+    skills: [],
+    git: { enabled: false, hooks: [] },
+    createdAt: '2026-11-23T00:00:00.000Z',
+  }, null, 2) + '\n', 'utf8')
+  const syncRoute = routeAt(board.routes, '/dsh-vibe-studio/projects/operations/skills')
+  const sync = (body) => call(syncRoute, { method: 'POST', body: { path: skillDemo, ...body } })
+  const skillOf = (state, id) => state.entries.find((entry) => entry.id === id)
+
+  const installedOne = await sync({ action: 'install', id: 'project-status' })
+  assert.equal(installedOne.status, 200)
+  assert.equal(existsSync(join(skillDemo, '.agents', 'skills', 'project-status', 'SKILL.md')), true)
+  const copyText = await readFile(join(skillDemo, '.agents', 'skills', 'project-status', 'SKILL.md'), 'utf8')
+  assert.ok(copyText.includes('version: 1.0.0'))
+  assert.equal(skillOf(installedOne.body.value, 'project-status').status, 'synced')
+  assert.deepEqual(installedOne.body.value.installed, ['project-status'])
+  ok('安装：复制基础库到 .agents/skills（带版本），读面状态 synced')
+
+  const duplicate = await sync({ action: 'install', id: 'project-status' })
+  assert.equal(duplicate.status, 409)
+  assert.equal(duplicate.body.error.code, 'SKILL_EXISTS')
+  const entry = skillOf(installedOne.body.value, 'project-status')
+  const stale = await sync({ action: 'update', id: 'project-status', digest: 'deadbeef' })
+  assert.equal(stale.status, 409)
+  assert.equal(stale.body.error.code, 'SKILL_STALE')
+  ok('重复安装 409 SKILL_EXISTS；摘要不匹配 409 SKILL_STALE')
+
+  const marked = await sync({ action: 'mark', id: 'project-status', digest: entry.digest })
+  assert.equal(marked.status, 200)
+  const markedEntry = skillOf(marked.body.value, 'project-status')
+  assert.equal(markedEntry.status, 'modified')
+  assert.equal(markedEntry.version, 'skill-manage-demo+1.0.0')
+  const blocked = await sync({ action: 'update', id: 'project-status', digest: markedEntry.digest })
+  assert.equal(blocked.status, 409)
+  assert.equal(blocked.body.error.code, 'SKILL_LOCAL_CHANGED')
+  ok('标记定制：版本写成 <项目 id>+<基线>，update 被 SKILL_LOCAL_CHANGED 挡住')
+
+  const reset = await sync({ action: 'reset', id: 'project-status', digest: markedEntry.digest })
+  assert.equal(reset.status, 200)
+  assert.equal(skillOf(reset.body.value, 'project-status').status, 'synced')
+  const deleted = await sync({ action: 'delete', id: 'project-status' })
+  assert.equal(deleted.status, 200)
+  assert.equal(existsSync(join(skillDemo, '.agents', 'skills', 'project-status')), false)
+  assert.equal(skillOf(deleted.body.value, 'project-status').status, 'missing')
+  ok('重置：覆盖定制回基础库；删除：副本消失、状态回 missing')
+
+  const traversal = await sync({ action: 'delete', id: '../evil' })
+  assert.equal(traversal.status, 400)
+  assert.equal(traversal.body.error.code, 'INVALID_INPUT')
+  const legacyLinks = join(skillDemo, '.dsh', 'skills')
+  await mkdir(legacyLinks, { recursive: true })
+  await symlink('../../.agents/skills/project-status', join(legacyLinks, 'project-status'))
+  const withLegacy = await call(itemRoute, { url: itemUrlOf(skillDemo) })
+  assert.deepEqual(withLegacy.body.value.skillsState.legacy.links, ['project-status'])
+  ok('路径穿越被拒；旧 .dsh/skills 链接只进 legacy 提示')
+
+  const defaultsInstalled = await sync({ action: 'install-defaults' })
+  assert.equal(defaultsInstalled.status, 200)
+  assert.deepEqual(defaultsInstalled.body.value.installed, [...dshSkillIds].sort())
+  ok('一键安装模板默认技能：缺失项补齐，已有不改')
 }
 
 console.log('17. 项目功能台账（R-29 / v0.23.0 / 提案 0028）')
@@ -3797,17 +3821,19 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
     createdAt: '2026-11-15T00:00:00.000Z',
   }, null, 2) + '\n', 'utf8')
   await writeFile(pageFile(skillProj, 'skill-page'), html, 'utf8')
+  const emptySkillRead = await call(itemRoute, { url: itemUrl(skillProj, 'skill-page') })
+  assert.deepEqual(emptySkillRead.body.value.skills, [], '没有副本就没有可引用技能：不按模板猜（0090）')
+  await mkdir(join(skillProj, '.agents', 'skills', 'project-ui'), { recursive: true })
+  await writeFile(join(skillProj, '.agents', 'skills', 'project-ui', 'SKILL.md'), '---\nname: project-ui\nversion: 1.0.0\n---\n正文\n', 'utf8')
   const skillRead = await call(itemRoute, { url: itemUrl(skillProj, 'skill-page') })
   assert.equal(skillRead.status, 200)
   const skillIds = skillRead.body.value.skills.map((skill) => skill.id)
-  assert.ok(skillIds.includes('hci-design'), 'dsh-plugin 项目带 hci-design（设计与评审方案要用）')
-  assert.ok(skillIds.includes('project-ui'), 'dsh-plugin 项目带 project-ui（作者改这一页要用的技能）')
-  assert.ok(skillIds.includes('vibe-studio-plan'), '开发循环技能也在清单里')
-  assert.equal(skillIds.includes('obsidian-cli'), false, '按模板过滤：别的模板的技能不进这个项目')
-  assert.ok(skillRead.body.value.skills.every((skill) => typeof skill.description === 'string' && skill.description !== ''), '每条都带说明（下拉里显示，不用只认 id）')
+  assert.deepEqual(skillIds, ['project-ui'], '只有装了的副本才进 `/` 检索')
+  assert.equal(skillIds.includes('obsidian-cli'), false, '别的模板的技能不会因为目录里有就出现')
+  assert.ok(skillRead.body.value.skills.every((skill) => typeof skill.description === 'string' && skill.description !== ''), '名称 / 说明来自基础库 catalog（不在项目里抄第二份）')
   assert.equal(skillRead.body.value.skillsError, '')
   assert.equal(skillRead.body.value.page.id, 'skill-page', '技能读面不影响页面本身')
-  ok('item 增量返回 skills：按项目模板给「可引用技能」（id + 名称 + 说明），未纳管目录为空且不报错')
+  ok('item 增量返回 skills：只列已安装副本（id + 名称 + 说明），未安装 / 未纳管为空且不报错')
 
   // 5) 读面零写入：list / item 前后页面文件 mtime 与 size 不变。
   const beforeRead = await stat(pageFile(demo, 'project-list'))

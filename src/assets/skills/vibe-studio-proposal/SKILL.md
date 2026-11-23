@@ -1,5 +1,6 @@
 ---
 name: vibe-studio-proposal
+version: 1.0.0
 description: 把已对齐的需求写成提案 / 计划稿：规模判定、方案对比（≥ 2 条）、前端与后端对齐、影响面处置、draft → approved；只写文档，不写实现代码。
 whenToUse: 要把方案落成提案或计划稿时；需求需要逐段对齐（方案 → 前端 → 后端 → 影响面）时；提案 draft 要定稿或补实施记录时。还在讨论、没到成文时用 vibe-studio-plan。
 ---

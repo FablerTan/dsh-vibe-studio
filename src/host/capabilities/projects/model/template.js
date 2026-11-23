@@ -108,8 +108,8 @@ export async function loadTemplateMeta(templatesRoot, id) {
     : {}
   const skillsRaw = record.skills !== null && typeof record.skills === 'object' && !Array.isArray(record.skills) ? record.skills : {}
   const dir = typeof skillsRaw.dir === 'string' && skillsRaw.dir.trim() !== '' ? skillsRaw.dir.trim() : '.agents/skills'
-  // 落点语义（0060 / R-64）：copy = 复制真实目录（Obsidian 模板）；provider = 由插件直接发放，项目内不落副本。
-  const mode = skillsRaw.mode === 'provider' ? 'provider' : 'copy'
+  // 落点语义（0090 / R-91）：三个模板统一 copy（真实目录进项目）；旧 provider 字段读到时按 copy 处理。
+  const mode = 'copy'
   const linkDir = typeof skillsRaw.linkDir === 'string' && skillsRaw.linkDir.trim() !== '' ? skillsRaw.linkDir.trim() : ''
   const linkTarget = typeof skillsRaw.linkTarget === 'string' && skillsRaw.linkTarget.trim() !== '' ? skillsRaw.linkTarget.trim() : ''
   return {

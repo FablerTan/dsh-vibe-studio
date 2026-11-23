@@ -10,7 +10,6 @@
 		"check": "node scripts/check.mjs",
 		"lint": "eslint src",
 		"hooks:install": "sh scripts/install-hooks.sh",
-		"skills:link": "node scripts/link-skills.mjs",
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
 		"postinstall": "sh scripts/install-hooks.sh"
 	},

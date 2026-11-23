@@ -1,5 +1,6 @@
 ---
 name: project-status
+version: 1.0.0
 description: 维护项目内的状态库 .vibe-studio/status.json（阶段 / 健康度 / 摘要 / 当前焦点 / 下一步 / 风险 / 待决决策），供 dsh-vibe-studio 的项目工作台读取展示；只写判断，不抄 manifest 事实、不抄任务列表。
 whenToUse: 用户要求「更新项目状态 / 写一份项目状态」，完成一个阶段或一次交付，或收尾会话时；以及项目工作台提示「状态库未初始化」或「可能过期」时。
 ---

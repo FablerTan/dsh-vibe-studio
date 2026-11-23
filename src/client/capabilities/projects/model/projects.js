@@ -79,6 +79,7 @@ function normalizeProjects(payload) {
       name: asString(entry.name) || id,
       description: asString(entry.description),
       whenToUse: asString(entry.whenToUse),
+      version: asString(entry.version),
       templates: asStringList(entry.templates),
     })
   }

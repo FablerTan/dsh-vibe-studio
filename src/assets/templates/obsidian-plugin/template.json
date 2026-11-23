@@ -11,8 +11,7 @@
     "isDesktopOnly": "false"
   },
   "skills": {
-    "dir": "skills",
-    "linkDir": ".dsh/skills",
-    "linkTarget": "../../skills"
+    "dir": ".agents/skills",
+    "mode": "copy"
   }
 }

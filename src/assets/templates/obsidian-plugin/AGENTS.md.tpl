@@ -8,7 +8,7 @@
 2. [docs/README.md](docs/README.md)：需求账本 [docs/roadmap.md](docs/roadmap.md) → 提案状态 [docs/changes/](docs/changes/README.md) → 结构 [docs/architecture.md](docs/architecture.md)；
 3. 需要动代码前：确认改的是哪个域、放在哪个文件（见第 1 节）；
 4. Obsidian 自身 API（Plugin / ItemView / Vault / requestUrl…）**不要靠猜**：用项目里
-   `skills/` 下的官方文档检索技能查（先看 `skills/README.md`）。
+   用 `obsidian-docs` 技能查（技能副本在 `.agents/skills/`）。
 
 ## 1. 目录约定
 
@@ -18,16 +18,15 @@
 | `src/main.ts` | 组合根：注册命令 / ribbon / 状态栏 / 设置页 | 不写业务逻辑，按域拆文件 |
 | `styles.css` | 插件样式 | 用主题变量 `var(--...)`，不硬编码颜色 / 尺寸 |
 | `main.js` | esbuild 产物 | **禁止手改**，只能由 `npm run build` 生成；默认不入库（随 GitHub Release 发布） |
-| `scripts/` | 开发工具（check / hooks / skills 链接） | 不放运行时逻辑 |
+| `scripts/` | 开发工具（check / hooks） | 不放运行时逻辑 |
 | `docs/` | 项目文档：`README.md` 索引、`roadmap.md` 需求账本、`architecture.md` 结构 | 新文档必须登记进 `docs/README.md`；`npm run check` 校验索引覆盖与相对链接（范围：索引 + 顶层文档） |
 | `docs/changes/` | 代码改动前的提案（draft → approved → done） | **未批准前不要改代码**；每个需求一份，含 ≥ 2 条实现路径对比 |
-| `skills/<name>` | **真实技能目录**（dsh-vibe-studio 创建 / 纳管时拷入） | 随项目入库；不存指向仓库外部的绝对链接 |
-| `.dsh/skills/<name>` | 指向 `../../skills/<name>` 的相对链接 | 不放真实文件 |
+| `.agents/skills/<name>` | **技能副本**（dsh-vibe-studio 创建 / 纳管时拷入；安装 / 更新 / 删除走工作台「设置 → 技能」） | 随项目入库；不存指向仓库外部的绝对链接；改动正文要把 `version` 改成 `<项目 id>+<基线>` |
 | `node_modules/` / `data.json` / `.DS_Store` | 依赖 / Obsidian 运行时设置 / 系统文件 | 不入版本库 |
 
 根目录只应包含：插件运行必需文件（`main.js` / `manifest.json` / `styles.css` / `versions.json`）、
 构建配置（`package.json` / `tsconfig.json` / `esbuild.config.mjs` / `eslint.config.mjs`）、
-说明（`README.md` / `AGENTS.md` / `LICENSE` / `.gitignore`）与 `src/`、`scripts/`、`docs/`、`skills/`、`.dsh/`。
+说明（`README.md` / `AGENTS.md` / `LICENSE` / `.gitignore`）与 `src/`、`scripts/`、`docs/`、`.agents/`。
 
 ## 2. 硬规则
 
@@ -39,9 +38,9 @@
 4. **manifest 保持社区目录合规**：`id` 小写连字符、不含 `obsidian`、不以 `plugin` 结尾；`name` 不含 Obsidian / Plugin；
    `description` ASCII、≤250 字符、以 `.` 结尾；这些由 `npm run check` 校验。
 5. **样式**：写进 `styles.css`，用 Obsidian 主题变量，不硬编码颜色 / 尺寸。
-6. **技能以真实目录入库**：`skills/<name>` 是真实技能目录（由 dsh-vibe-studio 创建 / 纳管时拷入），
-   `.dsh/skills/<name>` 是指向 `../../skills/<name>` 的**相对**链接；增删技能后跑 `npm run skills:link`，
-   `npm run check` 会校验链接一致性。技能随项目入库，不要放缓存（`data/cache`）或 `node_modules`。
+6. **技能以真实目录入库**：`.agents/skills/<name>` 是技能副本（由 dsh-vibe-studio 创建 / 纳管时拷入），
+   安装 / 更新 / 删除在工作台「设置 → 技能」里做（不要手工维护链接）；副本随项目入库，不要放缓存（`data/cache`）或 `node_modules`。
+   改过副本正文就把版本写成 `<项目 id>+<基线>`，这样「更新」不会覆盖本项目定制。
 7. **不提交**：`.DS_Store`、`data.json`、`node_modules/`、`skills/*/data/cache/`、临时文件。
 8. **提交前检查**：`npm run check` 必须通过（`pre-commit` 钩子跑同一脚本）；不要用 `SKIP_COMMIT_CHECK` 绕过，除非在提交信息里写明理由。
 9. **提交信息**：Conventional Commits，`<type>: <一句话>`，例如 `feat: 增加设置页`、`fix: 修正命令 id`。
@@ -57,7 +56,7 @@
 
 ```bash
 npm run build        # 类型检查 + 生产构建，必须无错误
-npm run check        # 版本 / manifest / 类型 / main.js 一致 / 技能链接 / docs 索引与链接 / 暂存集
+npm run check        # 版本 / manifest / 类型 / main.js 一致 / docs 索引与链接 / 暂存集
 npm run lint         # 官方 eslint 规则，0 error（warning 不阻断）
 ```
 

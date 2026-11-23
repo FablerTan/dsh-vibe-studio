@@ -45,22 +45,52 @@ function normalizeDetailManifest(raw) {
   }
 }
 
+/** 技能状态枚举（host 判定；坏值按 unverified，不猜成「已同步」）。 */
+const SKILL_STATUS_VALUES = ['missing', 'synced', 'outdated', 'modified', 'foreign', 'unverified', 'custom']
+
+/** 单个技能条目归一化（0090 / R-91：版本 + 状态 + 摘要）。 */
+function normalizeSkillStateEntry(raw) {
+  const record = asRecord(raw)
+  if (record === undefined) return null
+  const id = asString(record.id).trim()
+  if (id === '') return null
+  const status = asString(record.status)
+  return {
+    id,
+    name: asString(record.name).trim() || id,
+    description: asString(record.description),
+    version: asString(record.version),
+    baseVersion: asString(record.baseVersion),
+    status: SKILL_STATUS_VALUES.includes(status) ? status : 'unverified',
+    digest: asString(record.digest),
+    installed: record.installed === true,
+  }
+}
+
 /**
- * 技能副本状态（v0.23.7）：host 只读扫描项目技能落点后的结果（`{ dir, installed, error }`）。
- * 缺字段 / 坏形状给 null（未知）——**不拿 manifest.skills 反推安装状态**，
- * 声明与副本是两件事（副本可手工补齐）；视图只按 host 的扫描结论决定是否提示补齐。
+ * 技能副本状态（0090 / R-91）：host 的 `skillsState` 是「基础库 ∪ 项目副本 + 版本状态 + 旧口径遗留」。
+ * 缺字段 / 坏形状给 null（未知）——**不拿 manifest.skills 反推安装状态**：
+ * 声明是创建时的记录，副本才是发放事实；视图只按 host 的结论决定提示与动作。
  */
 function normalizeSkillsState(raw) {
   const record = asRecord(raw)
   if (record === undefined) return null
+  const entries = []
+  for (const item of Array.isArray(record.entries) ? record.entries : []) {
+    const entry = normalizeSkillStateEntry(item)
+    if (entry !== null) entries.push(entry)
+  }
+  const legacy = asRecord(record.legacy)
   return {
     dir: asString(record.dir),
-    // 0060 / R-64：provider = 技能由插件直发（installed 是「会被发放的技能」）；
-    // copy = 模板把技能复制进项目（installed 是落点里发现的副本）。
-    mode: asString(record.mode) === 'provider' ? 'provider' : 'copy',
+    mode: 'copy',
     installed: detailStringsOf(record.installed),
-    // provider 模式下落点目录里的残留副本：只作「可删除」提示，不参与「装没装」的判定。
-    leftovers: detailStringsOf(record.leftovers),
+    entries,
+    defaults: detailStringsOf(record.defaults),
+    legacy: {
+      links: legacy === undefined ? [] : detailStringsOf(legacy.links),
+      copies: legacy === undefined ? [] : detailStringsOf(legacy.copies),
+    },
     error: asString(record.error),
   }
 }

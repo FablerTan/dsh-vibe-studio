@@ -16,7 +16,7 @@
     "template-engine",
     "project-anchor"
   ],
-  "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；provider 模板不写技能副本、只把 skills 写进 manifest 声明（v0.49.0 / D48）；缺 subprocess 时 git 步骤降级跳过；提交前钩子正文只取模板资产 scripts/githooks/pre-commit，linked worktree 里自动切 check:branch（R-89）",
+  "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；三个模板统一把所选技能复制进 .agents/skills（R-91 / D78），不再有 provider 分支；缺 subprocess 时 git 步骤降级跳过；提交前钩子正文只取模板资产 scripts/githooks/pre-commit，linked worktree 里自动切 check:branch（R-89）",
   "constraints": [
     "INV-1",
     "INV-5",
@@ -24,7 +24,7 @@
     "D11",
     "D14",
     "D35",
-    "D48"
+    "D78"
   ],
   "updatedIn": "0.80.0",
   "keywords": [

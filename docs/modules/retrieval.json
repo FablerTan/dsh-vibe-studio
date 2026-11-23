@@ -185,11 +185,11 @@
       ]
     },
     {
-      "query": "技能怎么随插件更新，不再复制到每个项目里",
+      "query": "技能怎么在项目里安装、更新，项目改过的怎么标记版本",
       "expect": [
-        "skill-provider",
-        "template-engine",
-        "scaffold-engine"
+        "skill-copies",
+        "skill-copies-ui",
+        "template-engine"
       ]
     },
     {

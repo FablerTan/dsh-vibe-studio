@@ -116,6 +116,14 @@ function StudioPanel() {
       : projectDetail.state.detail.mcp ?? null,
     onSaved: () => projectDetail.reload(),
   })
+  // R-91（提案 0090）：项目技能副本的安装 / 更新 / 删除（读面来自同一份 detail.skillsState）。
+  const projectSkills = useProjectSkills({
+    path: detailPath,
+    skillsState: projectDetail.state.detail === null || projectDetail.state.detail === undefined
+      ? null
+      : projectDetail.state.detail.skillsState,
+    onSaved: () => projectDetail.reload(),
+  })
   const data = workbench.state.data
   const configuredParent = data === null || data.parent === null ? '' : data.parent
   const templates = data === null || data.templates === undefined ? [] : data.templates
@@ -157,7 +165,7 @@ function StudioPanel() {
     setHomeNotice('已纳管「' + projectLabelOf(plan) + '」：已加入全部项目。')
   }, [reload])
 
-  const wizard = useCreateWizard({ configuredParent, onCreated, openSession: openSessionNow })
+  const wizard = useCreateWizard({ configuredParent, onCreated, openSession: openSessionNow, catalogSkills: skills })
   const adopt = useAdoptWizard({ onAdopted, openSession: openSessionNow })
 
   // 点「全部项目」的一行 → 打开项目详情弹层（同一项目再点显式刷新）。
@@ -207,13 +215,19 @@ function StudioPanel() {
     setOverlay(PAGE_ADOPT)
   }, [adopt.prefill])
 
-  // R-28：新项目默认勾选项目状态技能（只在技能目录里真的有它时预选；用户可取消）。
-  const defaultCreateSkillKey = skills.some((skill) => skill.id === STATUS_SKILL_ID) ? STATUS_SKILL_ID : ''
+  // R-91：新项目默认勾选模板映射的全集（与旧口径实际发放集合一致），用户可取消；
+  // 技能在表单里切模板时会按新模板重算（见 useCreateWizard.setTemplate）。
   const openNew = useCallback(() => {
-    wizard.reset({ defaultSkills: defaultCreateSkillKey === '' ? [] : [defaultCreateSkillKey] })
+    const defaults = skills
+      .filter((skill) => {
+        const templates = Array.isArray(skill.templates) ? skill.templates : []
+        return templates.length === 0 || templates.includes('dsh-plugin')
+      })
+      .map((skill) => skill.id)
+    wizard.reset({ defaultSkills: defaults })
     setHomeNotice('')
     setOverlay(PAGE_CREATE)
-  }, [wizard.reset, defaultCreateSkillKey])
+  }, [skills, wizard.reset])
   const openAdopt = useCallback(() => {
     adopt.reset()
     setHomeNotice('')
@@ -298,6 +312,7 @@ function StudioPanel() {
         onAdopt: goAdoptFor,
         onBackWorkspace: backToWorkspace,
         mcp: projectMcp,
+        skills: projectSkills,
       }),
     )
   } else if (overlay === OVERLAY_REMOTE) {

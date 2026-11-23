@@ -9,7 +9,6 @@
  *   - package.json 只有 devDependencies（不引入运行时依赖）
  *   - tsc -noEmit -skipLibCheck 通过
  *   - main.js 与当前源码的 esbuild 生产构建逐字节一致
- *   - skills/ 里每个技能都有 .dsh/skills/ 下的链接（且没有悬空链接）
  *   - docs/ 完整（索引 / roadmap / changes 模板）；索引覆盖所有顶层文档，索引与顶层文档的相对链接不悬空
  *   - 暂存集不含 .DS_Store / data.json / node_modules / 技能缓存
  *   - 源码或构建配置变动时，main.js 必须一起暂存且是最新构建
@@ -17,7 +16,7 @@
  * 只读检查：构建在内存中完成（write: false），不会改写 main.js。
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -132,54 +131,6 @@ function checkTypes() {
 	}
 }
 
-/** skills/<name> 指向的目录里有没有 SKILL.md（真实目录与符号链接都解析）。 */
-function isSkillEntry(full) {
-	try {
-		if (!statSync(full).isDirectory()) return false;
-	} catch {
-		return false; // 悬空链接
-	}
-	return existsSync(path.join(full, 'SKILL.md'));
-}
-
-/** skills/<name> ↔ .dsh/skills/<name> 链接一致性（增删技能后跑 npm run skills:link）。 */
-function checkSkillsLinks() {
-	const skillsDir = path.join(root, 'skills');
-	const linkDir = path.join(root, '.dsh', 'skills');
-	if (!existsSync(skillsDir)) return 0;
-
-	const names = [];
-	const broken = [];
-	for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {
-		const full = path.join(skillsDir, entry.name);
-		if (isSkillEntry(full)) names.push(entry.name);
-		else if (lstatSync(full).isSymbolicLink()) broken.push(entry.name);
-	}
-	assert(
-		broken.length === 0,
-		`以下 skills/ 条目是悬空链接（目标不存在）：${broken.join(', ')}（重新链到真实技能目录，或重新选择技能补齐副本）`,
-	);
-
-	const missing = names.filter((name) => !existsSync(path.join(linkDir, name)));
-	assert(missing.length === 0, `以下技能缺少 .dsh/skills 链接（跑 npm run skills:link）：${missing.join(', ')}`);
-
-	if (!existsSync(linkDir)) return names.length;
-	const dangling = readdirSync(linkDir, { withFileTypes: true })
-		.filter((entry) => !existsSync(path.join(linkDir, entry.name)))
-		.map((entry) => entry.name);
-	assert(dangling.length === 0, `以下 .dsh/skills 条目指向不存在的目录（跑 npm run skills:link）：${dangling.join(', ')}`);
-
-	for (const name of names) {
-		const entry = path.join(linkDir, name);
-		if (!lstatSync(entry).isSymbolicLink()) continue; // Windows 无符号链接权限时的复制回退
-		const target = readlinkSync(entry);
-		assert(
-			target === path.posix.join('..', '..', 'skills', name),
-			`${name} 的链接目标应为 ../../skills/${name}，实际 ${target}`,
-		);
-	}
-	return names.length;
-}
 
 /** docs/ 一致性：必需文件在、docs/README.md 索引覆盖所有顶层文档、索引与顶层文档的相对 Markdown 链接不悬空（changes/ 提案不查链接）。 */
 function checkDocs() {
@@ -392,9 +343,6 @@ async function main() {
 
 	checkTypes();
 	console.log('[check] tsc -noEmit -skipLibCheck 通过');
-
-	const skillCount = checkSkillsLinks();
-	console.log(`[check] skills 链接一致（${skillCount} 个技能）`);
 
 	const docCount = checkDocs();
 	if (docCount !== null) console.log(`[check] docs 索引与链接一致（顶层文档 ${docCount} 篇）`);

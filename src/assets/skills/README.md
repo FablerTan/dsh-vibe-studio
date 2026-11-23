@@ -1,11 +1,26 @@
-# skills/ — 可复制技能包（内容资产）
+# skills/ — 技能基础库（内容资产）
 
-这些技能随插件分发（D12），由引擎在创建 / 纳管项目时**按用户选择拷贝**进目标项目：
+这些技能随插件分发（D12），是**基础库**；创建 / 纳管项目时按用户选择把技能**复制成真实目录**进项目
+`<skills.dir>`（三个模板统一 `.agents/skills/`），之后由项目详情的「设置 → 技能」区块管理安装 / 更新 / 删除：
 
 - 每个技能 = 一个子目录（`<id>/SKILL.md` + 附属文件）；
-- `catalog.json` 只声明目录清单与适用模板（`{ schema, skills: [{ id, templates }] }`）；
-  技能的显示名 / 说明从各 `SKILL.md` frontmatter（`name` / `description`）读取，不在 catalog 里抄第二份；
-- 复制时排除 `data/cache` 与 `node_modules`（缓存大且可再生）。
+- `catalog.json` 只声明目录清单与默认适用模板（`{ schema, skills: [{ id, templates }] }`）；
+  技能的显示名 / 说明 / **版本**从各 `SKILL.md` frontmatter（`name` / `version` / `description`）读取，不在 catalog 里抄第二份；
+- 复制时排除 `data/cache` 与 `node_modules`（缓存大且可再生）；
+- 项目副本即发放事实；旧口径 `.dsh/skills` 链接与根 `skills/` 副本已退役（工作台读面只提示清理）。
+
+## 版本与项目定制
+
+```
+基础库：version: 1.0.0                       # 本文件里的版本；改行为就 bump
+项目副本未改：与基础库一致（原样复制）
+项目副本已改：version: <manifest.id>+1.0.0   # 例 dsh-video-studio+1.0.0
+```
+
+- 版本只做**追溯与漂移提示**，不参与技能优先级（优先级只由「副本是否存在」决定）；
+- 项目要改某个技能：在工作台「设置 → 技能」里点「标记为定制」（或手改 `SKILL.md` 的 version 行），
+  此后「更新」不会覆盖它，只能显式「重置为插件版本」；
+- 基础库改行为后要 bump 对应技能的 `version`；各项目的副本在技能区块里按需更新（不会自动同步）。
 
 ## 来源
 
@@ -48,6 +63,6 @@
 
 ## 新增技能
 
-1. 在 `src/assets/skills/<新-id>/` 放 `SKILL.md`（frontmatter 至少含 `name` / `description`）；
+1. 在 `src/assets/skills/<新-id>/` 放 `SKILL.md`（frontmatter 至少含 `name` / `version` / `description`；新技能从 `1.0.0` 起）；
 2. 在 `catalog.json` 的 `skills` 里加一行（`id` + `templates`）；
 3. 跑 `pnpm check`（host 探针会断言目录与 catalog 一致）。

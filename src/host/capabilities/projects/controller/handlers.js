@@ -7,6 +7,7 @@
  *   plan     POST /projects/operations/plan  起 plan 任务，返回 jobId
  *   apply    POST /projects/operations/apply 起 apply 任务，返回 jobId
  *   mcp      POST /projects/operations/mcp   保存项目 MCP 分配（写项目内 .vibe-studio/mcp.json，R-34）
+ *   skills   POST /projects/operations/skills 技能副本安装 / 更新 / 重置 / 删除 / 标记定制（0090 / R-91）
  *   jobState GET  /projects/jobs?job=&since= 任务状态 + 增量日志
  *   cancel   POST /projects/jobs/cancel      取消任务
  *
@@ -135,6 +136,22 @@ export function createHandlers(options) {
     return undefined
   }
 
+  /**
+   * 技能管理（写，0090 / R-91）：`{ path, action, id, digest? }`。
+   * 读面随 `GET /projects/item` 的 `skillsState` 返回；这里只在用户点击动作时调用。
+   */
+  async function skillsSync(req, res) {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    const record = await readBody(req, res)
+    if (record === undefined) return undefined
+    try {
+      sendOk(res, await operations.projectSkillSync(record))
+    } catch (error) {
+      sendFailure(res, error)
+    }
+    return undefined
+  }
+
   /** 旧 /run：保留 action 字段，语义与搬迁前逐字一致。 */
   async function legacyRun(req, res) {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
@@ -178,5 +195,5 @@ export function createHandlers(options) {
     return undefined
   }
 
-  return { list, workbench, item, plan, apply, mcp, jobState, cancel, legacyRun }
+  return { list, workbench, item, plan, apply, mcp, skillsSync, jobState, cancel, legacyRun }
 }

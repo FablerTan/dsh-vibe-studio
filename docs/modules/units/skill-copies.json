@@ -1,0 +1,49 @@
+{
+  "id": "skill-copies",
+  "side": "host",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要改项目技能副本的安装 / 更新 / 重置 / 删除 / 标记定制，或版本解析、内容摘要、路径安全时",
+  "entry": "src/host/capabilities/projects/model/skill-ops.js",
+  "owns": [
+    "src/host/capabilities/projects/model/skill-text.js",
+    "src/host/capabilities/projects/model/skill-ops.js"
+  ],
+  "exports": [
+    "parseFrontmatter",
+    "stripFrontmatter",
+    "withVersion",
+    "installSkill",
+    "updateSkill",
+    "deleteSkill",
+    "markSkillCustom"
+  ],
+  "dependsOn": [
+    "template-engine"
+  ],
+  "guard": "只在用户点击后写（INV-5）；目标必须是模板声明的技能落点内、id 必须是 kebab-case；安装零覆盖（已存在 409），更新 / 删除带内容摘要乐观并发（不一致 409），已定制副本只能显式 reset 覆盖；frontmatter 自解析、零依赖；失败包成稳定错误码，不抛裸异常",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "INV-4",
+    "INV-5",
+    "D38",
+    "D78"
+  ],
+  "keywords": [
+    "技能",
+    "skills",
+    "副本",
+    "安装",
+    "更新",
+    "删除",
+    "定制",
+    "版本",
+    "摘要",
+    "frontmatter"
+  ],
+  "updatedIn": "0.82.0",
+  "order": 65
+}

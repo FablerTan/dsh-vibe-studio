@@ -26,6 +26,14 @@ export const PROJECT_ERROR_STATUS = {
   TEMPLATE_INVALID: 500,
   MANIFEST_INVALID: 409,
   MANIFEST_UNREADABLE: 500,
+  // 0090 / R-91：技能副本管理（点击写；摘要守卫 / 零覆盖 / 定制保护）。
+  SKILL_NOT_FOUND: 404,
+  SKILL_EXISTS: 409,
+  SKILL_STALE: 409,
+  SKILL_LOCAL_CHANGED: 409,
+  SKILL_INVALID: 500,
+  SKILL_DIR_INVALID: 500,
+  SKILL_WRITE_FAILED: 500,
 }
 
 /**
@@ -58,6 +66,8 @@ export function createProjectsCapability(deps) {
         { id: 'apply', method: 'POST', path: '/operations/apply', handler: handlers.apply },
         // R-34（提案 0034）：保存项目 MCP 分配（写项目内 .vibe-studio/mcp.json；只读面在 item 的 mcp 字段）。
         { id: 'mcp', method: 'POST', path: '/operations/mcp', handler: handlers.mcp },
+        // R-91（提案 0090）：技能副本安装 / 更新 / 重置 / 删除 / 标记定制（读面在 item 的 skillsState 字段）。
+        { id: 'skills', method: 'POST', path: '/operations/skills', handler: handlers.skillsSync },
         { id: 'jobState', method: 'GET', path: '/jobs', handler: handlers.jobState },
         { id: 'cancel', method: 'POST', path: '/jobs/cancel', handler: handlers.cancel },
       ],

@@ -5,6 +5,6 @@
   "variables": {},
   "skills": {
     "dir": ".agents/skills",
-    "mode": "provider"
+    "mode": "copy"
   }
 }

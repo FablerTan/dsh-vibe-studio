@@ -44,6 +44,20 @@ function useCreateWizard(options) {
     setIssues((current) => (current.length === 0 ? current : []))
   }
 
+  /**
+   * 切模板：技能选择按新模板重算（模板映射的全集）。
+   * R-91 起技能是真实副本，选错模板会把别的生态的技能拷进项目；这里只保留新模板可用的选择。
+   */
+  function setTemplate(value) {
+    const templateId = asString(value)
+    setForm((current) => {
+      const available = filterSkillsForTemplate(settings.catalogSkills, templateId).map((skill) => skill.id)
+      const kept = (Array.isArray(current.skills) ? current.skills : []).filter((id) => available.includes(id))
+      return { ...current, template: templateId, skills: kept.length > 0 ? kept : available }
+    })
+    setIssues((current) => (current.length === 0 ? current : []))
+  }
+
   function setGit(enabled) {
     setForm((current) => ({ ...current, git: enabled !== false }))
   }
@@ -177,6 +191,7 @@ function useCreateWizard(options) {
   return {
     form,
     setField,
+    setTemplate,
     setGit,
     toggleSkill,
     phase,

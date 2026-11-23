@@ -66,7 +66,7 @@ function AdoptFormSection(props) {
         skills: filterSkillsForTemplate(props.skills, form.template),
         selected: form.skills,
         label: '技能（可选）',
-        hint: '技能由插件直接提供（dsh-plugin 不再补齐副本），勾选只更新 manifest 的声明；已有 manifest 时默认不改 manifest，勾选合并才写 skills。',
+        hint: '勾选会把技能复制成真实副本到 .agents/skills；已有 manifest 时默认不改 manifest，勾选合并才写 skills。',
         onToggle: wizard.toggleSkill,
       }),
     ),

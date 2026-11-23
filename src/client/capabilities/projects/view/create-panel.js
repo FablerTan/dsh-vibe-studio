@@ -40,13 +40,13 @@ function CreateFormSection(props) {
         templates: props.templates,
         value: form.template,
         hint: '模板内容与文件规则由引擎与资产决定（INV-1）；默认 DSH 插件，选 Obsidian 插件会生成其骨架与 docs。',
-        onChange: (value) => wizard.setField('template', value),
+        onChange: (value) => wizard.setTemplate(value),
       }),
       h(SkillPicker, {
         skills: filterSkillsForTemplate(props.skills, form.template),
         selected: form.skills,
         label: '技能（可选）',
-        hint: '技能由插件直接提供（dsh-plugin 项目里不再落副本），这里的勾选只写进 manifest.skills 作为声明；Obsidian 模板仍按勾选复制真实目录 + .dsh/skills 相对链接。',
+        hint: '勾选会把技能复制成真实副本到项目的 .agents/skills（随项目入库）；创建后可在项目详情的「设置 → 技能」里安装 / 更新 / 删除。',
         onToggle: wizard.toggleSkill,
       }),
       parentConfigured

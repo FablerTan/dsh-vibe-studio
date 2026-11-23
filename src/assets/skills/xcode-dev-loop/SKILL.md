@@ -1,5 +1,6 @@
 ---
 name: xcode-dev-loop
+version: 1.0.0
 description: 在 Xcode / SwiftUI 工程里跑开发循环：发现 scheme 与模拟器，构建、测试、读 xcresult 摘要、启动模拟器截图，并把运行界面做成可标注的 AX 热点页；失败时停在失败处报告，不猜参数。
 whenToUse: 会话在一个 Xcode 工程里，需要编译 / 跑测试 / 启动模拟器 / 截图 / 生成 SwiftUI 界面快照，或构建失败需要定位时。纯文档 / 纯设计讨论不需要。
 ---

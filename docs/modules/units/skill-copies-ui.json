@@ -1,0 +1,48 @@
+{
+  "id": "skill-copies-ui",
+  "side": "client",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要改设置弹层「技能（本项目）」的状态映射、动作按钮或写请求形状（POST /projects/operations/skills）时",
+  "entry": "src/client/capabilities/projects/model/skill-sync.js",
+  "owns": [
+    "src/client/capabilities/projects/model/skill-state.js",
+    "src/client/capabilities/projects/model/skill-sync.js",
+    "src/client/capabilities/projects/viewmodel/use-project-skills.js"
+  ],
+  "exports": [
+    "skillStatusMetaOf",
+    "skillVersionTextOf",
+    "skillActionsOf",
+    "skillActionNoticeOf",
+    "syncProjectSkill",
+    "useProjectSkills"
+  ],
+  "dependsOn": [
+    "client-api",
+    "project-mcp-ui"
+  ],
+  "guard": "只展示 host 判定的六种状态与版本，不在 client 重算状态（INV-1）；只有用户点击才发写请求（INV-5）；二次确认只对删除 / 重置；动作进行中禁用整块按钮；失败走统一错误提示与 hint",
+  "constraints": [
+    "INV-1",
+    "INV-2",
+    "INV-5",
+    "D22",
+    "D38"
+  ],
+  "keywords": [
+    "技能",
+    "skills",
+    "设置弹层",
+    "安装",
+    "更新",
+    "重置",
+    "标记定制",
+    "版本",
+    "副本"
+  ],
+  "updatedIn": "0.82.0",
+  "order": 66
+}

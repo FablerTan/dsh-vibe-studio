@@ -13,9 +13,8 @@
  * 默认仍零覆盖：计划只给事实，覆盖与否由用户在预览里逐项勾选、apply 带白名单决定。
  *
  * 技能（0008 / D19，0060 / R-64 起按模板分两种口径）：
- *  - `skills.mode = provider`（dsh-plugin）：**不往项目里拷贝**，技能由插件按会话 cwd 直发；
- *    manifest.skills 仍只作声明，落点目录仅作为可选的「导出副本」位置（`leftovers` 由此读）。
- *  - `skills.mode = copy`（Obsidian）：复制真实目录（排除缓存）+ `.dsh/skills/<id> -> ../../skills/<id>` 链接。
+ *  - 0090 / R-91 起三个模板都 `copy`：把所选技能复制成真实目录（排除缓存），项目副本即发放事实；
+ *    模板若声明 `skills.linkDir` 仍会建相对发现链接（当前没有模板使用）。
  * 纳管已有 manifest 的项目默认不动 manifest（skip），只有用户显式 `mergeManifest: true` 时才合并 skills（计划标 update）。
  */
 import { createHash } from 'node:crypto'
@@ -266,9 +265,8 @@ export async function buildPlan(options) {
   const loaded = await loadTemplate(options.templatesRoot, template)
   const meta = loaded.meta
   const skillsDir = meta.skills.dir
-  // 落点语义（0060 / R-64）：provider 模板不往项目里拷技能，技能由插件按 cwd 直发；
-  // copy 模板仍走原来的「真实目录 + 可选发现链接」。
-  const skillsProvider = meta.skills.mode === 'provider'
+  // 落点语义（0090 / R-91）：三个模板都复制真实目录（项目副本即发放事实）；
+  // 模板若声明 linkDir 仍会建发现链接（当前没有模板使用，保留通用支持）。
   const linkDir = typeof meta.skills.linkDir === 'string' ? meta.skills.linkDir : ''
   const linkBase = typeof meta.skills.linkTarget === 'string' && meta.skills.linkTarget !== ''
     ? meta.skills.linkTarget
@@ -321,11 +319,9 @@ export async function buildPlan(options) {
   variables.skillsSource = installSkills.length === 0 ? '（未选择技能）' : 'dsh-vibe-studio 内置技能（src/assets/skills）'
   variables.skillsMode = installSkills.length === 0
     ? '（未安装）'
-    : skillsProvider
-      ? '由插件直接提供（项目内不落副本，随插件升版）'
-      : linkDir === ''
-        ? '拷贝真实目录（随项目入库）'
-        : '拷贝真实目录 + ' + linkDir + ' 相对链接'
+    : linkDir === ''
+      ? '拷贝真实目录（随项目入库）'
+      : '拷贝真实目录 + ' + linkDir + ' 相对链接'
 
   const contents = new Map()
   const files = []
@@ -335,8 +331,8 @@ export async function buildPlan(options) {
     files.push({ rel: file.rel, ...(await describeExistingFile(join(target, file.rel), rendered)) })
   }
 
-  // —— 技能文件（仅 copy 模板：真实目录拷贝，排除缓存；与模板文件同一套零覆盖 / 冲突判定）——
-  for (const skillId of skillsProvider ? [] : installSkills) {
+  // —— 技能文件（真实目录拷贝，排除缓存；与模板文件同一套零覆盖 / 冲突判定）——
+  for (const skillId of installSkills) {
     const expanded = await expandSkillFiles(skillsRoot, skillId)
     if (expanded.length === 0) {
       warnings.push('技能 ' + skillId + ' 没有可复制文件（目录缺失或为空），已跳过。')
@@ -359,7 +355,7 @@ export async function buildPlan(options) {
 
   // —— 技能发现链接（模板声明 linkDir 时；相对链接，项目整体移动不悬空）——
   const links = []
-  if (!skillsProvider && linkDir !== '') {
+  if (linkDir !== '') {
     for (const skillId of installSkills) {
       const rel = linkDir + '/' + skillId
       const linkTarget = linkBase + '/' + skillId
