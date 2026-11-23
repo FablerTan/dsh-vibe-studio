@@ -12,6 +12,7 @@
       --border-strong: #ffffff2e;
       --label-primary: #f1f2f4;
       --label-secondary: #9aa1ad;
+      --label-tertiary: #6f7683;
       --accent: #4c8dff;
       --on-accent: #08111f;
       --focus-ring: #7fb0ff;
@@ -20,7 +21,6 @@
       --space-3: 12px;
       --space-4: 16px;
       --space-5: 24px;
-      --space-6: 32px;
       --radius-sm: 8px;
       --radius-md: 12px;
       --duration-fast: 160ms;
@@ -52,85 +52,83 @@
     .rail {
       display: flex;
       flex-direction: column;
-      height: 640px;
+      gap: var(--space-2);
+      height: 460px;
+      padding: var(--space-3);
       overflow: hidden;
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-md);
       background: var(--surface-canvas);
     }
+
     .home-head {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: var(--space-3);
-      padding: var(--space-3);
+      padding: 2px 2px var(--space-2);
       border-bottom: 1px solid var(--border-subtle);
     }
     .home-project { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .home-project-name { font-size: 15px; line-height: 22px; font-weight: 600; }
+    .home-project-name {
+      overflow: hidden;
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .home-project-meta {
+      overflow: hidden;
       color: var(--label-secondary);
       font-size: 11px;
       line-height: 16px;
-      font-family: ui-monospace, SFMono-Regular, monospace;
-      overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
     .home-head-actions { display: flex; align-items: center; gap: var(--space-1); flex: 0 0 auto; }
 
-    .btn {
-      min-height: 28px;
-      padding: 0 10px;
+    .mini {
+      display: inline-flex;
+      align-items: center;
+      min-height: 20px;
+      padding: 2px 6px;
       border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-sm);
-      background: var(--surface-raised);
-      color: var(--label-primary);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--label-secondary);
       font: inherit;
-      line-height: 16px;
+      font-size: 10px;
+      line-height: 14px;
       cursor: pointer;
-      transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease;
+      transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease, background var(--duration-fast) ease;
     }
-    .btn:hover { background: var(--surface-sunken); border-color: var(--border-strong); }
-    .btn:active { transform: translateY(1px); }
-    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-    .btn:disabled { opacity: .5; cursor: not-allowed; }
-    .btn--primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 500; }
-    .btn--primary:hover { background: #6ba1ff; border-color: transparent; }
-    .btn--ghost { background: transparent; border-color: transparent; color: var(--label-secondary); }
-    .btn--ghost:hover { background: var(--surface-sunken); color: var(--label-primary); border-color: transparent; }
+    .mini:hover { color: var(--label-primary); border-color: var(--border-strong); }
+    .mini:active { color: var(--label-primary); }
+    .mini:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-    /* 空态：一句话 + 路径 + 一个主操作（不堆插画） */
+    /* 空态：一句说明 + 页面应放的路径 + 复制新建指令；虚线盒，不堆插画 */
     .empty {
-      flex: 1 1 auto;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: var(--space-2);
-      padding: var(--space-5) var(--space-4);
-      text-align: left;
+      padding: 28px 20px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      color: var(--label-secondary);
+      font-size: 13px;
+      line-height: 20px;
+      text-align: center;
     }
-    .empty-title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
-    .empty-text { margin: 0; color: var(--label-secondary); font-size: 13px; line-height: 20px; }
+    .empty p { margin: 0 0 10px; }
+    .empty p:last-of-type { margin-bottom: 0; }
     .empty-path {
-      margin: 0;
       color: var(--label-secondary);
       font-family: ui-monospace, SFMono-Regular, monospace;
       font-size: 11px;
       line-height: 16px;
       word-break: break-all;
     }
-    .empty-actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+    .empty-actions { display: flex; justify-content: center; margin-top: 10px; }
 
-    .home-foot {
-      margin: 0;
-      padding: var(--space-3);
-      border-top: 1px solid var(--border-subtle);
-      color: var(--label-secondary);
-      font-size: 11px;
-      line-height: 16px;
-    }
+    .home-foot { margin: 0; color: var(--label-secondary); font-size: 11px; line-height: 16px; }
     .home-foot code { font-family: ui-monospace, SFMono-Regular, monospace; }
 
     @media (prefers-reduced-motion: reduce) {
@@ -142,31 +140,34 @@
   <div class="stage">
     <p class="caption">
       <strong>UI/UX · 项目主页（空）</strong>
-      <code>右栏 tab ≈404px</code>
+      <code>右栏 tab ≈404px · 0 个页面</code>
     </p>
 
-    <main class="rail" data-vs-id="page" data-vs-hint="项目还没有页面时的主页：一句说明 + 路径 + 复制新建指令">
+    <main class="rail" data-vs-id="page" data-vs-hint="项目还没有页面时的主页：项目头仍是 0 个页面 + 刷新 / 新建页面；正文是虚线空态盒 + 路径 + 复制新建指令">
       <header class="home-head" data-vs-id="home-head">
         <div class="home-project" data-vs-id="home-project">
           <span class="home-project-name" data-vs-id="project-name">vibe-studio</span>
-          <span class="home-project-meta" data-vs-id="project-meta">.vibe-studio/sketch</span>
+          <span class="home-project-meta" data-vs-id="project-meta">0 个页面 · 0 条待处理标注</span>
         </div>
         <div class="home-head-actions" data-vs-id="home-actions">
-          <button class="btn btn--ghost" type="button" data-vs-id="btn-refresh" title="重读页面清单">刷新</button>
+          <button class="mini" type="button" data-vs-id="btn-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
+          <button class="mini" type="button" data-vs-id="btn-new-page" title="复制「让 AI 新建一页」的指令（不自动建文件）">新建页面</button>
         </div>
       </header>
 
       <div class="empty" data-vs-id="empty-state">
-        <h2 class="empty-title" data-vs-id="empty-title">这个项目还没有前端页面</h2>
-        <p class="empty-text" data-vs-id="empty-text">页面由 AI 直接写成单文件 HTML（ui-html/v1）；写好回这里刷新就能打开、标注。</p>
+        <p data-vs-id="empty-text">这个项目还没有前端页面。让 AI 按 ui-html/v1 规范新建一页，再回来刷新。</p>
         <p class="empty-path" data-vs-id="empty-path">/home/…/dsh-vibe-studio/.vibe-studio/sketch/&lt;kebab&gt;.html</p>
         <div class="empty-actions" data-vs-id="empty-actions">
-          <button class="btn btn--primary" type="button" data-vs-id="btn-copy-instruction">复制「让 AI 新建一页」的指令</button>
+          <button class="mini" type="button" data-vs-id="btn-copy-instruction" title="复制「让 AI 新建一页」的指令（不自动建文件）">复制「让 AI 新建一页」的指令</button>
         </div>
       </div>
 
       <p class="home-foot" data-vs-id="home-foot">
-        会话目录就是项目：换一个会话就换一个项目，不需要在这里选。<code>data-vs-id</code> 是标注锚点。
+        目录按 <code>.vibe-studio/sketch/index.json</code> 的 <code>parents</code> 分组；未登记的页面作为一级页。删除会一并删掉同名旁注（<code>.vibe-studio/sketch/&lt;id&gt;.annotations.json</code>）；页面真源在项目 git 里，可回滚。
+      </p>
+      <p class="home-foot" data-vs-id="status-foot">
+        状态按 <code>.vibe-studio/sketch/index.json</code> 的 <code>statuses</code> 只读显示；没有徽标 = 未标注；已失效默认不进主树，点「已失效」查看。
       </p>
     </main>
   </div>

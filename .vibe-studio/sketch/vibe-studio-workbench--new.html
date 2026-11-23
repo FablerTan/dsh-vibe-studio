@@ -5,8 +5,10 @@
   <title>Vibe Studio · 新建项目（弹层）</title>
   <style>
     /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
-       本页 = 工作台主页上的「新建项目」弹层态：背景页是 vibe-studio-workbench.html（压暗），
-       弹层里合并了原「创建子页 / 纳管子页」两个入口（tab 切换）。计划预览 / 执行日志各写独立页面。 */
+       本页 = 工作台主页「＋ 新建项目」弹层态（OverlayDialog size=page，960px），
+       背景页是 vibe-studio-workbench.html（压暗）。创建 / 纳管是同一个弹层里的两个 tab：
+       本页画「新建项目」tab；切到「纳管已有项目」后是另一套表单（候选目录 / 目标目录 /
+       显示名称 / 模板 / 技能 / 生成差异预览），本稿没有单独纳管页。 */
     :root {
       --surface-canvas: #17181a;
       --surface-raised: #1f2022;
@@ -34,21 +36,23 @@
       font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
-    /* 弹层态：遮罩铺满，对话框居中；背景内容不属于本页 */
+    /* 弹层态：遮罩铺满，对话框居中；背景内容不属于本页。 */
     .stage { position: relative; display: flex; align-items: center; justify-content: center;
              min-height: 720px; padding: var(--space-5); }
     .scrim { position: fixed; inset: 0; background: #000000a6; }
     .dialog {
-      position: relative; display: flex; flex-direction: column; width: 760px; max-width: 100%;
+      position: relative; display: flex; flex-direction: column; width: 960px; max-width: 100%;
       max-height: calc(100vh - 48px); overflow: hidden;
       border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
       background: var(--surface-raised); box-shadow: 0 24px 64px #00000080;
     }
-    .dlg-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-3);
-                border-bottom: 1px solid var(--border-subtle); }
-    .dlg-title { flex: 1 1 auto; min-width: 0; }
-    h1 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
-    .sub { margin: var(--space-1) 0 0; color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); }
+    /* 实际内容 = .vibe-page（最大 960、页头 20/28），弹层卡片只给 16px 内边距。 */
+    .page { display: flex; flex-direction: column; min-height: 0; padding: var(--space-4); overflow: auto; }
+    .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+    .heading { flex: 1 1 260px; min-width: 0; }
+    h1 { margin: 0; font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
+    .sub { margin: var(--space-1) 0 0; color: var(--label-secondary); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
     .btn {
       height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
       background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
@@ -63,9 +67,7 @@
     @media (hover: hover) { .btn--primary:hover { background: #ffffff; } }
     .btn--quiet { box-shadow: none; color: var(--label-secondary); }
     @media (hover: hover) { .btn--quiet:hover { color: var(--label-primary); background: #ffffff14; } }
-    .btn--icon { width: 32px; padding: 0; font-size: var(--text-body); box-shadow: none; color: var(--label-secondary); }
-    @media (hover: hover) { .btn--icon:hover { color: var(--label-primary); background: #ffffff14; } }
-    /* 分段控件：选中只换底色与前景，不加粗、不改内边距（坑库 P-2） */
+    /* 分段控件：新建 / 纳管（选中只换底色与前景，不加粗、不改内边距） */
     .switch { display: inline-flex; padding: var(--space-1); gap: var(--space-1); border-radius: var(--radius-sm);
               background: var(--surface-sunken); box-shadow: inset 0 0 0 0.5px var(--border-subtle); }
     .switch button {
@@ -75,17 +77,19 @@
     }
     .switch button[aria-selected="true"] { background: var(--surface-raised); color: var(--label-primary); }
     .switch button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-    .dlg-body { padding: var(--space-4); overflow: auto; }
+
     /* 步骤条：当前步只换底色，几何不变 */
-    .steps { display: flex; align-items: center; gap: var(--space-2); }
+    .steps { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); }
     .step { padding: var(--space-1) var(--space-2); border-radius: 999px; color: var(--label-caption);
             font-size: var(--text-caption); line-height: var(--line-caption); }
     .step[data-active="true"] { background: #ffffff14; color: var(--label-primary); }
     .arrow { color: var(--label-caption); font-size: var(--text-caption); }
-    .form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); margin-top: var(--space-4); }
+
+    /* 表单：实际是单列、最大 640、字段间距 14（不是两栏）。 */
+    .body { margin-top: var(--space-5); }
+    .form { display: flex; flex-direction: column; gap: var(--space-3); max-width: 640px; }
     .field { display: grid; gap: var(--space-1); min-width: 0; }
-    .field--wide { grid-column: 1 / -1; }
-    .label { color: var(--label-secondary); }
+    .label { color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); font-weight: 500; }
     .input, .select {
       height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong); background: var(--surface-canvas); color: var(--label-primary);
@@ -99,10 +103,8 @@
     .check-label { color: var(--label-primary); }
     .mono { color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
             font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
+    .form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
     code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
-    .dlg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
-                padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }
-    .dlg-foot .spacer { flex: 1 1 auto; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
 </head>
@@ -111,22 +113,24 @@
     <div class="scrim" data-vs-id="scrim" aria-hidden="true"></div>
 
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-vs-id="dialog"
-         data-vs-hint="弹层：创建 / 纳管合成一个入口；写盘只发生在确认执行之后">
-      <header class="dlg-head" data-vs-id="head">
-        <div class="dlg-title">
-          <h1 id="dlg-title" data-vs-id="title">新建项目</h1>
-          <p class="sub" data-vs-id="subtitle">填表 → 计划预览（只读）→ 确认执行；写盘只发生在你确认之后。</p>
-        </div>
-        <div class="switch" role="tablist" aria-label="项目入口" data-vs-id="switch">
-          <button type="button" role="tab" aria-selected="true" data-vs-id="switch-create">新建</button>
-          <button type="button" role="tab" aria-selected="false" data-vs-id="switch-adopt"
-                  data-vs-hint="切到纳管：扫描目录 → 勾选已有项目 → 补齐差异（计划预览同源）">纳管已有</button>
-        </div>
-        <button class="btn btn--icon" type="button" data-vs-id="btn-close" aria-label="关闭" data-vs-nav="vibe-studio-workbench">✕</button>
-      </header>
+         data-vs-hint="弹层：新建 / 纳管两个 tab 共用同一个入口；写盘只发生在确认执行之后">
+      <div class="page" data-vs-id="page">
+        <header class="head" data-vs-id="head">
+          <div class="heading">
+            <h1 id="dlg-title" data-vs-id="title">新建项目</h1>
+            <p class="sub" data-vs-id="subtitle">填表 → 计划预览（只读）→ 确认执行并逐行看日志；写盘只发生在你确认之后。</p>
+          </div>
+          <div class="actions" data-vs-id="actions">
+            <div class="switch" role="tablist" aria-label="项目入口" data-vs-id="switch">
+              <button type="button" role="tab" aria-selected="true" data-vs-id="switch-create">新建项目</button>
+              <button type="button" role="tab" aria-selected="false" data-vs-id="switch-adopt"
+                      data-vs-hint="切到纳管：候选目录清单 → 目标目录 / 显示名称 / 模板 / 技能 → 生成差异预览（默认只补缺失，冲突项需勾选覆盖）">纳管已有项目</button>
+            </div>
+            <button class="btn" type="button" data-vs-id="btn-back" data-vs-nav="vibe-studio-workbench" data-vs-hint="关闭弹层，回到工作台（不写盘）">返回看板</button>
+          </div>
+        </header>
 
-      <div class="dlg-body">
-        <div class="steps" data-vs-id="steps" data-vs-hint="三步：填表 → 计划预览 → 执行日志">
+        <div class="steps" data-vs-id="steps" data-vs-hint="三步：填表 → 计划预览 → 执行日志；提交计划时步骤 2、执行时步骤 3">
           <span class="step" data-active="true" data-vs-id="step-form">填表</span>
           <span class="arrow" aria-hidden="true">›</span>
           <span class="step" data-vs-id="step-preview">计划预览</span>
@@ -134,68 +138,70 @@
           <span class="step" data-vs-id="step-run">执行日志</span>
         </div>
 
-        <form class="form" data-vs-id="form" data-vs-hint="基础信息 + 模板 / 技能 + 目标位置 + git">
-          <label class="field">
-            <span class="label" data-vs-id="label-id">项目名称</span>
-            <input class="input" type="text" value="my-plugin" data-vs-id="input-id">
-            <span class="hint" data-vs-id="hint-id">目录名 = 包名 = 插件 id；规则由引擎校验，面板不重复实现。</span>
-          </label>
+        <div class="body">
+          <form class="form" data-vs-id="form" data-vs-hint="基础信息 + 模板 / 技能 + 目标位置 + git；必填只有项目名称、显示名称与（未配置父目录时的）父目录，格式由引擎校验。必填不满足时表单底部多一个红色 issues 列表；计划 / 执行失败时另有错误框与逐行日志">
+            <label class="field">
+              <span class="label" data-vs-id="label-id">项目名称</span>
+              <input class="input" type="text" value="my-plugin" placeholder="my-plugin" data-vs-id="input-id">
+              <span class="hint" data-vs-id="hint-id">目录名 = 包名 = 插件 id；格式由引擎校验（小写 kebab-case），面板不重复实现规则。</span>
+            </label>
 
-          <label class="field">
-            <span class="label" data-vs-id="label-display-name">显示名称</span>
-            <input class="input" type="text" value="我的插件" data-vs-id="input-display-name">
-            <span class="hint" data-vs-id="hint-display-name">只写进 manifest 作展示名，不污染项目元数据。</span>
-          </label>
+            <label class="field">
+              <span class="label" data-vs-id="label-display-name">显示名称</span>
+              <input class="input" type="text" value="我的插件" placeholder="我的插件" data-vs-id="input-display-name">
+              <span class="hint" data-vs-id="hint-display-name">只写进 manifest 用作卡片展示名，不污染项目元数据。</span>
+            </label>
 
-          <label class="field">
-            <span class="label" data-vs-id="label-template">模板</span>
-            <select class="select" data-vs-id="select-template">
-              <option>dsh-plugin（DSH 插件）</option>
-              <option>obsidian-plugin（Obsidian 插件）</option>
-            </select>
-            <span class="hint" data-vs-id="hint-template">模板内容与文件规则由引擎与资产决定（INV-1）。</span>
-          </label>
+            <label class="field">
+              <span class="label" data-vs-id="label-template">模板</span>
+              <select class="select" data-vs-id="select-template">
+                <option selected>DSH 插件（dsh-plugin）</option>
+                <option>Obsidian 插件（obsidian-plugin）</option>
+                <option>Xcode App（xcode-app）</option>
+              </select>
+              <span class="hint" data-vs-id="hint-template">模板内容与文件规则由引擎与资产决定（INV-1）；默认 DSH 插件，选 Obsidian 插件会生成其骨架与 docs。</span>
+            </label>
 
-          <div class="field">
-            <span class="label" data-vs-id="label-skills">技能（可选）</span>
-            <label class="check-row">
-              <input type="checkbox" checked data-vs-id="skill-project-status">
+            <div class="field" data-vs-hint="技能清单来自项目读面的 skills（按模板过滤）；dsh-plugin 当前共 10 项、默认全部勾选，本稿只列前两项">
+              <span class="label" data-vs-id="label-skills">技能（可选）</span>
+              <label class="check-row">
+                <input type="checkbox" checked data-vs-id="skill-project-status">
+                <span>
+                  <span class="check-label">project-status</span>
+                  <span class="hint">维护项目内的状态库 .vibe-studio/status.json（阶段 / 健康度 / 摘要 / 当前焦点 / 下一步 / 风险 / 待决决策），供 dsh-vibe-studio 的项目工作台读取展示；只写判断，不抄 manifest 事实、不抄任务列表。</span>
+                </span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" checked data-vs-id="skill-project-modules">
+                <span>
+                  <span class="check-label">project-modules</span>
+                  <span class="hint">维护项目内的功能台账 .vibe-studio/modules.json（功能单元清单 / 什么时候用它 / 依赖关系），供 dsh-vibe-studio 的项目工作台「功能图」页面只读渲染，并据此算出「有多少代码文件还没归到任何功能单元」；只记结构与取用契约，不抄实现细节、不抄文件清单。</span>
+                </span>
+              </label>
+              <span class="hint" data-vs-id="hint-skills">勾选会把技能复制成真实副本到项目的 .agents/skills（随项目入库）；创建后可在项目详情的「设置 → 技能」里安装 / 更新 / 删除。</span>
+            </div>
+
+            <div class="field" data-vs-hint="这里画的是「已配置父目录」的形态：只显示路径预览。没配置父目录时换成一个可填写的「目标位置（父目录绝对路径）」输入框，placeholder /Users/me/projects">
+              <span class="label" data-vs-id="label-target">目标位置</span>
+              <div class="mono" data-vs-id="target-preview">/home/me/projects/my-plugin</div>
+              <span class="hint" data-vs-id="hint-target">父目录取自「插件」页里的配置（config.projectParent，保存立即生效）；目录名 = 项目名称。</span>
+            </div>
+
+            <label class="check-row" data-vs-id="toggle-git">
+              <input type="checkbox" checked>
               <span>
-                <span class="check-label">project-status</span>
-                <span class="hint">维护状态库；工作台「项目详情」的状态块就是它写的。</span>
+                <span class="check-label">启用 git（git init + 提交前检查 hook）</span>
+                <span class="hint">默认启用；hook 直接写入 .git/hooks/pre-commit，不入库。</span>
               </span>
             </label>
-            <label class="check-row">
-              <input type="checkbox" data-vs-id="skill-project-modules">
-              <span>
-                <span class="check-label">project-modules</span>
-                <span class="hint">维护功能台账，项目详情里的「功能图」读它。</span>
-              </span>
-            </label>
-          </div>
 
-          <div class="field field--wide">
-            <span class="label" data-vs-id="label-target">目标位置</span>
-            <div class="mono" data-vs-id="target-preview">/home/me/projects/my-plugin</div>
-            <span class="hint" data-vs-id="hint-target">父目录取自「插件」页配置（config.projectParent）；目录名 = 项目名称。</span>
-          </div>
-
-          <label class="check-row field--wide" data-vs-id="toggle-git">
-            <input type="checkbox" checked>
-            <span>
-              <span class="check-label">启用 git（git init + 提交前检查 hook）</span>
-              <span class="hint">默认启用；hook 直接写入 .git/hooks/pre-commit，不入库。</span>
-            </span>
-          </label>
-        </form>
+            <div class="form-foot" data-vs-id="form-actions">
+              <button class="btn btn--primary" type="button" data-vs-id="btn-plan">生成计划</button>
+              <button class="btn" type="button" data-vs-id="btn-cancel" data-vs-nav="vibe-studio-workbench">取消</button>
+            </div>
+          </form>
+        </div>
       </div>
-
-      <footer class="dlg-foot" data-vs-id="actions">
-        <span class="hint" data-vs-id="foot-hint">只读预览，不写盘。</span>
-        <span class="spacer"></span>
-        <button class="btn" type="button" data-vs-id="btn-cancel" data-vs-nav="vibe-studio-workbench">取消</button>
-        <button class="btn btn--primary" type="button" data-vs-id="btn-plan">生成计划</button>
-      </footer>
     </div>
   </div>
 </body>

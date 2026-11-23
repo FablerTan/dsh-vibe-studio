@@ -2,35 +2,20 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>画布聚焦：选中父元素后只渲染它（设计稿 v1）</title>
+<title>画布聚焦：选中元素后只渲染它（设计稿 v2）</title>
 <style>
   /* 设计稿：UI/UX 画布「聚焦」的四个面（F1 未聚焦 → F2 竖状聚焦 → F3 横状聚焦 → F4 不可聚焦的边界）。
-     讨论用，不是可运行原型：ui-html/v1 禁止脚本，真机上「点聚焦 → 裁切 → 缩放」是插件行为，
-     这份只负责「长什么样 / 哪里要改 / 哪些要拍板」。 */
+     讨论用，不是可运行原型：ui-html/v1 禁止脚本，真机上「点聚焦 → 裁切 → 缩放」是插件行为。 */
   :root {
-    --app-bg: #101113; --rail-bg: #17181a; --panel: #1f2022; --panel-2: #26272a;
-    --line: #ffffff1f; --line-soft: #ffffff12; --chip-bg: #ffffff14;
-    --fg: #f1f2f4; --muted: #9aa1ad; --dim: #6f7683;
-    --accent: #4c8dff; --ok: #49c47a; --warn: #d9a441; --danger: #e06666; --radius: 10px;
-    /* 预览舱 / 聚焦窗口的背景跟随主题：夜间近黑、白天白（标注：聚焦后大片白底很刺眼）。 */
-    --stage-bg: #131416; --window-bg: #0d0e10; --hatch: #ffffff08;
-    --bar-bg: #232324e0; --window-line: #ffffff2e; --shadow: 0 8px 22px #00000059;
-    --chip-on-bg: #333436;
-  }
-  /* 亮色主题：同一份页面在白天用白底（宿主切换主题时跟着走，不是写死的夜店风）。 */
-  @media (prefers-color-scheme: light) {
-    :root {
-      --app-bg: #f4f5f7; --rail-bg: #eceef1; --panel: #ffffff; --panel-2: #f6f7f9;
-      --line: #00000024; --line-soft: #00000012; --chip-bg: #0000000f;
-      --fg: #1b1d21; --muted: #5b6270; --dim: #8a909b;
-      --stage-bg: #e8eaee; --window-bg: #ffffff; --hatch: #00000007;
-      --bar-bg: #ffffffe6; --window-line: #00000033; --shadow: 0 8px 22px #0000001f;
-      --chip-on-bg: #dfe3e8;
-    }
+    --app-bg: #101113; --rail-bg: #17181a; --card: #232324; --panel: #2a2b2d; --panel-3: #333436;
+    --line: #ffffff29; --line-1: #ffffff1f; --fg: #f9fafb; --muted: #cfd3d6; --dim: #81858c;
+    --accent: #4c8dff; --ok: #58cf8a; --warn: #d9a441; --danger: #f25a5a;
+    /* 聚焦舱背景 = 宿主 bg-base（夜间近黑 / 白天白）；窗口里才是页面自己 */
+    --focus-bg: #151517; --window-line: #ffffff1f; --shadow: 0 8px 22px #00000059;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; padding: 22px; background: var(--app-bg); color: var(--fg);
+    margin: 0; padding: 22px; background: #0b0c0e; color: var(--fg);
     font: 12px/18px system-ui, -apple-system, "PingFang SC", sans-serif;
   }
   .board { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
@@ -38,427 +23,397 @@
   .board-note { flex: 1 0 100%; margin: 0 0 6px; color: var(--muted); font-size: 11.5px; line-height: 19px; max-width: 940px; }
   .board-note code { color: var(--accent); font: 10.5px ui-monospace, monospace; }
 
-  /* 每个状态 = 说明条 + 那一栏本身 */
   .state { display: flex; flex-direction: column; gap: 8px; }
   .state-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .state-head strong { font-size: 12.5px; font-weight: 600; }
-  .state-head code {
-    padding: 1px 6px; border-radius: 999px; background: #4c8dff1f; color: var(--accent);
-    font: 10.5px ui-monospace, monospace;
-  }
+  .state-head code { padding: 1px 6px; border-radius: 999px; background: #4c8dff1f; color: var(--accent); font: 10.5px ui-monospace, monospace; }
   .state-head .hint { color: var(--dim); font-size: 11px; }
-  .state-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 17px; max-width: 640px; }
+  .state-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 17px; max-width: 660px; }
+  .state-note code { color: var(--accent); font: 10.5px ui-monospace, monospace; }
 
-  /* 栏（被画的右栏） */
-  .rail {
-    display: flex; flex-direction: column; overflow: hidden;
-    border: 1px solid var(--line); border-radius: 12px; background: var(--rail-bg);
-  }
-  .rail-b { width: 384px; height: 470px; }
-  .rail-c { width: 640px; height: 470px; }
+  /* 画布根：抬头 + 预览（+ B 态的绝对定位抽屉 / 悬浮球），8px padding */
+  .rail { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 8px; overflow: hidden; border: 1px solid var(--line-1); border-radius: 12px; background: var(--app-bg); }
+  .rail-b { width: 384px; height: 560px; }
+  .rail-b-tall { width: 384px; height: 700px; }
+  .rail-c { width: 640px; height: 900px; }
 
-  /* 顶栏（各态一致：项目 / 页面 / 刷新 / 保存；聚焦条不在这里，在预览舱里） */
-  .head { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
-  .select {
-    flex: 1 1 auto; min-width: 0; padding: 5px 8px; border: 1px solid var(--line);
-    border-radius: 8px; background: var(--panel); color: var(--fg); font-size: 11px;
-    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  }
-  .icon-btn {
-    flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center;
-    border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--muted); font-size: 12px;
-  }
-  .save {
-    flex: 0 0 auto; padding: 5px 10px; border-radius: 8px; background: var(--accent);
-    color: #fff; font-size: 11px; font-weight: 500;
-  }
-  .save .count { margin-left: 4px; padding: 0 5px; border-radius: 999px; background: #ffffff33; font-size: 10px; }
+  /* 顶栏：← 主页 + 标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存 */
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 0.5px solid var(--line); border-radius: 12px; background: var(--card); }
+  .mini { flex: 0 0 auto; padding: 2px 6px; border: 0.5px solid var(--line-1); border-radius: 999px; background: transparent; color: var(--dim); font: 10px/14px inherit; white-space: nowrap; }
+  .mini.send { border-color: #4c8dff8c; color: var(--accent); }
+  .mini.send[data-disabled="true"] { opacity: .45; }
+  .title-line { display: flex; flex: 1 1 100px; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+  .title { overflow: hidden; color: var(--fg); font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .status { flex: 0 0 auto; padding: 0 6px; border: 0.5px solid #58cf8a8c; border-radius: 999px; background: #58cf8a1f; color: var(--ok); font-size: 10px; line-height: 16px; white-space: nowrap; }
+  .save { flex: 0 0 auto; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--fg); color: #0f1115; font: 13px/20px inherit; font-weight: 500; white-space: nowrap; }
+  .save[data-disabled="true"] { opacity: .4; }
 
-  /* 预览舱 */
-  .fill { flex: 1 1 auto; min-height: 0; padding: 8px; display: flex; }
-  .stage {
-    position: relative; display: flex; flex-direction: column; flex: 1 1 auto;
-    min-width: 0; min-height: 0;
-    border: 1px solid var(--line); border-radius: 9px; background: var(--stage-bg); overflow: hidden;
-  }
-
-  /* 被预览的「页面」（未聚焦：整页缩进舱内，字很小 —— 正是病象） */
-  .doc { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; padding: 10px; }
+  /* 预览舱：card 面；未聚焦时页面整页缩进来 */
+  .stage { position: relative; flex: 1 1 auto; min-height: 120px; display: flex; overflow: hidden; border: 0.5px solid var(--line); border-radius: 12px; background: var(--card); }
+  .doc { flex: 1 1 auto; display: flex; flex-direction: column; gap: 7px; margin: 8px; padding: 9px; border: 1px solid var(--line-1); border-radius: 8px; background: var(--app-bg); overflow: hidden; }
   .doc-bar { display: flex; align-items: center; gap: 6px; }
-  .doc-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+  .doc-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
   .doc-title { color: var(--fg); font-size: 11px; font-weight: 600; }
   .doc-sub { margin-left: auto; color: var(--dim); font-size: 9px; }
-  .doc-field {
-    padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px;
-    background: var(--panel); color: var(--dim); font-size: 10px;
-  }
-  .doc-card {
-    display: flex; flex-direction: column; gap: 5px; padding: 7px;
-    border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
-  }
+  .doc-card { display: flex; flex-direction: column; gap: 5px; padding: 7px; border: 1px solid var(--line-1); border-radius: 8px; background: var(--card); }
   .doc-card .dc-head { display: flex; align-items: center; gap: 6px; }
   .doc-card .dc-head b { font-size: 10px; font-weight: 600; }
   .doc-card .dc-head span { margin-left: auto; color: var(--dim); font-size: 9px; }
-  .doc-line { height: 5px; border-radius: 3px; background: var(--line-soft); }
+  .doc-line { height: 5px; border-radius: 3px; background: var(--line-1); }
   .doc-line.w70 { width: 70%; }
   .doc-line.w45 { width: 45%; }
-  .doc-btn {
-    align-self: flex-start; margin-top: 2px; padding: 3px 9px; border-radius: 6px;
-    background: var(--accent); color: #fff; font-size: 9px;
-  }
+  .doc-btn { align-self: flex-start; margin-top: 2px; padding: 3px 9px; border-radius: 6px; background: var(--accent); color: #fff; font-size: 9px; }
   .doc-ghost { color: var(--dim); font-size: 9px; text-align: center; }
 
-  /* 聚焦条：**在流里**占一行（不再浮在画面上）——标注「这个会挡住渲染的画面」。
-     形制沿用档位胶囊，退出 / 目标 / 尺寸 / 比例四项一字排开。 */
-  .focus-bar {
-    display: flex; flex: 0 0 auto; align-items: center; gap: 4px;
-    margin: 6px 6px 0; padding: 3px 4px 3px 8px;
-    border: 0.5px solid #4c8dff66; border-radius: 999px;
-    background: var(--bar-bg); font-size: 10px; color: var(--muted);
-  }
-  .focus-bar .back { padding: 1px 7px 1px 5px; border-radius: 999px; background: #4c8dff; color: #fff; font-weight: 500; }
-  .focus-bar .fid { color: var(--accent); font: 10px ui-monospace, monospace; }
-  .focus-bar .ftag { color: var(--dim); font: 9.5px ui-monospace, monospace; }
-  .focus-bar .fsize { color: var(--dim); font-size: 9.5px; }
-  .focus-bar .ratio { margin-left: auto; display: flex; gap: 2px; }
-  .focus-bar .r {
-    padding: 1px 6px; border-radius: 999px; background: var(--chip-bg); color: var(--muted); font-size: 9.5px;
-  }
-  .focus-bar .r[data-on="true"] { background: var(--chip-on-bg); color: var(--fg); }
+  /* 聚焦条：预览舱的**第一行**（在流里，不压画面），可折行 */
+  .focus-bar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 6px 0; padding: 3px 4px 3px 3px; border: 0.5px solid #4c8dff7a; border-radius: 12px; background: var(--panel); color: var(--muted); font-size: 10px; line-height: 14px; }
+  .focus-bar .fback { flex: 0 0 auto; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 500; }
+  .focus-bar .fid { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--accent); font: 10px ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
+  .focus-bar .ftag { flex: 0 0 auto; color: var(--dim); font: 9.5px ui-monospace, monospace; }
+  .focus-bar .fsize { flex: 0 0 auto; color: var(--dim); font-size: 9.5px; }
+  .focus-bar .fscale { flex: 0 0 auto; padding: 0 5px; border-radius: 999px; background: #4c8dff29; color: var(--accent); font-size: 9.5px; line-height: 14px; }
+  .focus-bar .ratio { display: flex; flex: 0 0 auto; gap: 2px; margin-left: auto; }
+  .focus-bar .r { padding: 1px 7px; border-radius: 999px; color: var(--muted); font-size: 9.5px; line-height: 14px; }
+  .focus-bar .r[data-on="true"] { background: var(--panel-3); color: var(--fg); }
 
-  /* 聚焦窗口：元素 + 12px 留白，**在舱里水平垂直居中**；底色跟主题走（夜间近黑 / 白天白），
-     不再把页面原来的白底直接露出来。斜纹 = 已移出可见区的页面其余部分。 */
-  .focus-window {
-    display: flex; flex: 1 1 auto; align-items: center; justify-content: center;
-    min-height: 0; margin: 6px; border-radius: 8px;
-    background:
-      repeating-linear-gradient(45deg, var(--hatch) 0 6px, transparent 6px 12px);
-  }
-  /* 虚线框 = 裁剪窗口的边界（元素外框 + 两侧 12px 留白），一眼看清「窗口多大、元素多大」。 */
-  .focus-frame {
-    display: flex; align-items: center; justify-content: center;
-    max-width: 100%; max-height: 100%; padding: 12px;
-    border: 1px dashed var(--window-line); border-radius: 12px;
-  }
-  .focus-target {
-    display: flex; flex-direction: column; gap: 7px;
-    border: 1px solid #4c8dff88; border-radius: 10px; background: var(--panel);
-    box-shadow: var(--shadow);
-  }
-  .focus-target[data-shape="card"] { width: 100%; padding: 12px; }
-  /* 横条元素（工具条 / 表头）：一行排开，宽度铺满窗口，高度按内容 */
-  .focus-target[data-shape="wide"] { flex-direction: row; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; }
-  .focus-target .ft-field {
-    flex: 1 1 auto; min-width: 0; padding: 5px 8px;
-    border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2);
-    color: var(--dim); font-size: 10px; text-align: left;
-    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  }
+  /* 聚焦中：舱变竖排、底色跟主题（bg-base），窗口在剩下的空间里居中；窗口只加半像素边界 */
+  .stage.is-focusing { flex-direction: column; align-items: center; background: var(--focus-bg); }
+  .focus-center { margin: auto; border-radius: 2px; background: var(--app-bg); box-shadow: 0 0 0 0.5px var(--window-line); overflow: hidden; }
+  .focus-target { display: flex; flex-direction: column; gap: 7px; padding: 12px; background: var(--card); }
+  .focus-target[data-shape="card"] { width: 100%; }
+  .focus-target[data-shape="wide"] { flex-direction: row; align-items: center; gap: 8px; padding: 8px 10px; }
+  .focus-target .ft-field { flex: 1 1 auto; min-width: 0; padding: 5px 8px; border: 1px solid var(--line-1); border-radius: 7px; background: var(--panel); color: var(--dim); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .focus-target .ft-count { flex: 0 0 auto; color: var(--dim); font-size: 9.5px; }
   .focus-target .ft-top { display: flex; align-items: center; gap: 6px; }
   .focus-target .ft-top b { font-size: 12px; font-weight: 600; }
-  .focus-target .ft-top span { margin-left: auto; padding: 0 6px; border-radius: 999px; background: #49c47a26; color: var(--ok); font-size: 9px; }
-  .focus-target .ft-row { display: flex; align-items: center; gap: 6px; padding: 6px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); }
+  .focus-target .ft-top span { margin-left: auto; padding: 0 6px; border-radius: 999px; background: #58cf8a1f; color: var(--ok); font-size: 9px; }
+  .focus-target .ft-row { display: flex; align-items: center; gap: 6px; padding: 6px 7px; border: 1px solid var(--line-1); border-radius: 7px; background: var(--panel); }
   .focus-target .ft-row b { font-size: 10.5px; font-weight: 500; }
   .focus-target .ft-row em { margin-left: auto; color: var(--dim); font-size: 9px; font-style: normal; }
   .focus-target .ft-btn { padding: 4px 11px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 10px; white-space: nowrap; }
   .focus-target .ft-hint { color: var(--dim); font-size: 9px; }
 
-  /* 尺寸说明条：把「窗口多大 / 比例怎么来的」写在画布上（标注：聚焦尺寸是根据什么决定的，感觉有点问题）。 */
-  .focus-meta {
-    display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: baseline; gap: 6px;
-    margin: 0 6px 6px; padding: 5px 8px;
-    border: 0.5px solid var(--line); border-radius: 8px;
-    background: var(--panel); color: var(--dim); font-size: 9.5px; line-height: 15px;
-  }
-  .focus-meta code { color: var(--accent); font: 9.5px ui-monospace, monospace; }
-  .focus-meta b { color: var(--muted); font-weight: 500; }
-
-  /* 选中卡（含聚焦按钮） */
-  .sel-card { flex: 0 0 auto; margin: 0 8px 8px; padding: 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
-  .sel-card .sc-top { display: flex; align-items: center; gap: 5px; color: var(--dim); font-size: 10px; }
-  .sel-card .sc-top code { color: var(--accent); font: 10px ui-monospace, monospace; }
-  .sel-card .sc-meta { margin-left: auto; color: var(--dim); font-size: 9px; }
-  .sel-card .sc-input {
-    margin-top: 5px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 6px;
-    background: var(--rail-bg); color: var(--dim); font-size: 9.5px;
-  }
-  .sel-card .sc-actions { display: flex; align-items: center; gap: 5px; margin-top: 5px; }
-  .focus-btn {
-    padding: 3px 9px; border-radius: 7px; border: 1px solid #4c8dff66;
-    background: #4c8dff1f; color: var(--accent); font-size: 9.5px; font-weight: 500;
-  }
+  /* 选中元素卡（在抽屉底部 / 窄栏底部 / 宽栏右列底部） */
+  .sel-card { flex: 0 0 auto; padding: 8px; border: 0.5px solid var(--line); border-radius: 12px; background: var(--card); }
+  .sel-card .section-title { margin: 0 0 6px; color: var(--dim); font-size: 11px; font-weight: 500; line-height: 16px; letter-spacing: .04em; text-transform: uppercase; }
+  .element { padding: 8px; border: 0.5px solid var(--line-1); border-radius: 8px; background: var(--panel); }
+  .element code { color: var(--accent); font: 12px ui-monospace, monospace; }
+  .el-meta { color: var(--dim); font-size: 11px; }
+  .prompt { width: 100%; min-height: 48px; margin-top: 6px; padding: 8px; resize: none; border: 0.5px solid var(--line-1); border-radius: 8px; background: var(--panel); color: var(--fg); font: 12px/18px inherit; }
+  .acts { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .focus-btn { padding: 2px 8px; border: 1px solid #4c8dff8c; border-radius: 999px; color: var(--accent); font-size: 10px; line-height: 14px; }
   .focus-btn[data-state="on"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .focus-btn[data-disabled="true"] { border-color: var(--line); background: #ffffff0f; color: var(--dim); }
-  .mini-hint { color: var(--dim); font-size: 9px; line-height: 13px; }
+  .focus-btn[data-disabled="true"] { border-color: var(--line-1); background: #ffffff0f; color: var(--dim); opacity: .45; }
+  .hint { margin: 6px 0 0; color: var(--dim); font-size: 11px; line-height: 16px; }
 
-  /* 元素树 / 分段 / 悬浮球 / 抽屉（只画与聚焦相关的部分） */
-  .tree { display: flex; flex-direction: column; gap: 2px; padding: 6px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-  .tree-head { display: flex; align-items: baseline; gap: 6px; color: var(--dim); font-size: 10px; }
-  .tree-head b { color: var(--muted); font-weight: 500; }
-  .node { display: flex; align-items: center; gap: 5px; padding: 1px 3px; border-radius: 5px; color: var(--muted); font-size: 10px; }
-  .node .tag { padding: 0 4px; border-radius: 4px; background: var(--chip-bg); color: var(--dim); font: 9px ui-monospace, monospace; }
-  .node .id { font: 10px ui-monospace, monospace; }
-  .node.sel { background: #4c8dff26; color: var(--fg); }
-  .node.sel .id { color: var(--accent); }
-  .node.out { opacity: 0.42; }
-  .balls { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 7px; z-index: 2; }
-  .ball {
-    width: 30px; height: 30px; display: grid; place-items: center; position: relative;
-    border: 1px solid var(--line); border-radius: 50%; background: var(--panel); color: var(--muted); font-size: 11px;
-  }
-  .ball .dot { position: absolute; top: -3px; right: -3px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 8px; }
+  /* 元素树 / 标注 / 组件（抽屉里与宽栏右列共用） */
+  .segments { display: flex; flex: 0 0 auto; gap: 4px; }
+  .seg { flex: 1 1 0; padding: 4px 0; text-align: center; border: 0.5px solid var(--line-1); border-radius: 8px; color: var(--dim); font-size: 11px; }
+  .seg[data-on="true"] { background: var(--panel-3); color: var(--fg); }
+  .pane { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 56px; padding: 8px; overflow: hidden; border: 0.5px solid var(--line); border-radius: 12px; background: var(--card); }
+  .pane-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 4px; color: var(--dim); font-size: 11px; }
+  .pane-head b { color: var(--muted); font-weight: 500; }
+  .pane-head .hint { margin-left: auto; font-size: 10px; }
+  .node { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 18px; white-space: nowrap; }
+  .node .tag { color: var(--accent); font: 11px ui-monospace, monospace; }
+  .node .id { color: var(--fg); font: 11px ui-monospace, monospace; }
+  .node .cls { color: var(--dim); font-size: 11px; }
+  .node.sel { background: #4c8dff2e; color: var(--fg); }
+  .node.out { opacity: .42; }
+  .node.no-id { color: var(--dim); }
+  .node.no-id .tag { color: var(--dim); }
+  .anno { padding: 7px 8px; border: 0.5px solid var(--line-1); border-radius: 8px; background: var(--panel); font-size: 11px; line-height: 16px; }
+  .anno .a-top { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+  .anno code { color: var(--fg); font: 11px ui-monospace, monospace; }
+  .anno .badge { margin-left: auto; padding: 0 6px; border: 0.5px solid var(--line-1); border-radius: 999px; color: var(--dim); font-size: 10px; line-height: 16px; }
+  .anno p { margin: 4px 0 0; color: var(--muted); }
+  .a-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .a-actions .mini { color: var(--dim); }
 
-  /* C 态：上预览 + 下两列 */
-  .col { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; padding: 8px; }
-  /* C 态预览舱给下限：下半的树 / 标注再有内容，也不许把聚焦窗口挤成一条缝。 */
-  .prev-c { flex: 1 1 55%; min-height: 118px; display: flex; }
-  .below-c { display: flex; flex: 1 1 45%; gap: 6px; min-height: 0; overflow: hidden; }
-  .below-c > * { min-height: 0; }
-  .taxi { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 6px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
-  .anno { padding: 5px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); }
-  .anno .a-top { display: flex; align-items: center; gap: 5px; }
-  .anno code { color: var(--accent); font: 9.5px ui-monospace, monospace; }
-  .anno .badge { margin-left: auto; padding: 0 5px; border-radius: 999px; background: #d9a44126; color: var(--warn); font-size: 9px; }
-  .anno p { margin: 1px 0 0; color: var(--muted); font-size: 9.5px; line-height: 14px; }
+  /* B 态抽屉：绝对定位贴底，高 66%（上限 560），收起时整体移出可视区 */
+  .sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 7; height: 66%; max-height: 560px; display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden; border: 0.5px solid var(--line-1); border-radius: 12px; background: #232324f0; box-shadow: 0 -10px 28px #00000066; }
+  .sheet-head { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; padding: 0 2px 4px; }
+  .sheet-head .grip { width: 26px; height: 3px; border-radius: 999px; background: #ffffff3d; }
+  .sheet-head .t { flex: 1 1 auto; color: var(--dim); font-size: 11px; }
+  .sheet-head .x { flex: 0 0 auto; width: 22px; height: 20px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); font-size: 12px; }
 
-  /* 边界态：不可聚焦 */
-  .boundary { display: flex; flex-direction: column; gap: 7px; padding: 9px; }
-  .notice {
-    display: flex; gap: 6px; padding: 7px 8px; border: 1px solid #d9a44166; border-radius: 8px;
-    background: #d9a44114; color: var(--warn); font-size: 10px; line-height: 15px;
-  }
+  /* 悬浮球：只在 B 态、抽屉收起时可见（34px 圆，右下 10px，竖排 gap 8） */
+  .balls { position: absolute; right: 10px; bottom: 10px; z-index: 6; display: flex; flex-direction: column; gap: 8px; }
+  .ball { position: relative; width: 34px; height: 34px; display: grid; place-items: center; border: 0.5px solid var(--line-1); border-radius: 50%; background: var(--panel); color: var(--muted); font-size: 13px; line-height: 1; box-shadow: 0 4px 14px #00000055; }
+  .ball .dot { position: absolute; top: -2px; right: -2px; min-width: 15px; height: 15px; padding: 0 4px; display: grid; place-items: center; border-radius: 999px; background: var(--warn); color: #1a1a1a; font-size: 9px; font-weight: 700; }
+
+  /* C 态：上预览 + 下方两列（左树常驻，右列分段内容 + 选中卡） */
+  .col { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; min-height: 0; }
+  .prev-c { flex: 1 1 55%; min-height: 0; display: flex; }
+  .below-c { display: grid; grid-template-columns: minmax(160px, 38%) minmax(0, 1fr); gap: 8px; flex: 1 1 45%; min-height: 0; }
+  .col-left { display: flex; flex-direction: column; min-height: 0; padding: 8px; overflow: hidden; border: 0.5px solid var(--line); border-radius: 12px; background: var(--card); }
+  .col-right { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; }
 </style>
 </head>
 <body>
 <main class="board">
-  <h1 class="board-title">画布聚焦：选中父元素后，预览只渲染它</h1>
-  <p class="board-note" data-vs-id="board-note" data-vs-hint="设计稿的读法：先在下面这些块上写提示词 / 拖占位，再决定 §9 的取舍">
-    病象：右栏只有 360~500px，整页缩进来之后，页面里的一块卡片 / 表单 / 工具条被缩到几十像素高，字看不清。
-    想做的事：选中那块（父元素）→ 点「聚焦」→ 预览舱<strong>只显示这一块</strong>并按它的大小自适应缩放；
-    聚焦条常驻说明「现在只看 <code>#id</code>」，<code>Esc</code> 一键回整页。页面文件、旁注、选中 / 保存 / 发送语义都不变。
-    请在 F1~F4 里选中具体元素写旁注。本轮按标注改了三处：聚焦条<strong>进流不挡画面</strong>、
-    聚焦元素<strong>在舱里居中</strong>并加了「窗口 / 比例怎么算」的说明条、预览底色<strong>跟主题</strong>（夜间近黑 / 白天白）。
+  <h1 class="board-title">画布聚焦：选中元素后，预览只渲染它</h1>
+  <p class="board-note" data-vs-id="board-note" data-vs-hint="读法：先在下面这些块上写提示词 / 拖占位，再对照实现">
+    病象：右栏只有 360~500px，整页缩进来之后页面里的一块卡片 / 工具条被缩到几十像素高，字看不清。
+    现在的做法：选中那块元素 → 点「<code>⤢ 聚焦</code>」（或双击元素树一行）→ 预览舱<strong>只显示它</strong>并按它的大小缩放；
+    聚焦条常驻说明「现在只看 <code>#id</code>」，<code>Esc</code> 一键回整页。页面文件、旁注、保存 / 发送语义都不变。
+    聚焦不改摆放：竖状窄栏（B 态）仍是抽屉 + 悬浮球，横状（C 态）仍是上预览 + 下两列；比例读数与算式挂在聚焦条的胶囊上。
   </p>
 
-  <!-- ============ F1：未聚焦（竖状 B 态）============ -->
-  <section class="state" data-vs-id="state-f1" data-vs-hint="F1 未聚焦：现状 + 选中卡上多一个「聚焦」按钮">
+  <!-- ============ F1：未聚焦（竖状 B 态，抽屉被「选中元素」自动拉起）============ -->
+  <section class="state" data-vs-id="state-f1" data-vs-hint="F1 未聚焦：选中元素后抽屉自动拉到「标注」，聚焦入口在抽屉底部的选中卡">
     <header class="state-head" data-vs-id="f1-head-top">
-      <strong>F1 · 未聚焦</strong><code>竖状 B 态 384</code><span class="hint">现状不变，只是选中卡多了「聚焦」</span>
+      <strong>F1 · 未聚焦</strong><code>竖状 B 态 384</code><span class="hint">选中元素 → 抽屉自动开在「标注」</span>
     </header>
-    <div class="rail rail-b" data-vs-id="f1-rail">
+    <div class="rail rail-b-tall" data-vs-id="f1-rail">
       <div class="head" data-vs-id="f1-head">
-        <div class="select" data-vs-id="f1-select">rightbar-ui.html</div>
-        <div class="icon-btn" data-vs-id="f1-refresh">⟳</div>
-        <div class="save" data-vs-id="f1-save">保存 <span class="count">2</span></div>
+        <button class="mini" type="button" data-vs-id="f1-home" title="回到主页">← 主页</button>
+        <span class="title-line"><span class="title" data-vs-id="f1-title">右栏 UI/UX 画布</span><span class="status" data-vs-id="f1-status">已对齐</span></span>
+        <button class="mini" type="button" data-vs-id="f1-refresh" title="重读页面清单">刷新</button>
+        <button class="mini" type="button" data-vs-id="f1-check" title="读磁盘版本，变了先看差异">检查更新</button>
+        <button class="mini" type="button" data-vs-id="f1-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>
+        <button class="mini send" type="button" data-vs-id="f1-send" title="把页面位置与待处理标注发给会话">发送给会话（1）</button>
+        <button class="save" type="button" data-vs-id="f1-save" data-disabled="true" title="只写 .annotations.json">保存<span>（1）</span></button>
       </div>
-      <div class="fill" data-vs-id="f1-fill">
-        <div class="stage" data-vs-id="f1-stage">
-          <div class="doc" data-vs-id="f1-doc">
-            <div class="doc-bar" data-vs-id="f1-doc-bar"><span class="doc-dot"></span><span class="doc-title">右栏面板</span><span class="doc-sub">整页缩 · 58%</span></div>
-            <div class="doc-field" data-vs-id="f1-doc-search">搜索…</div>
-            <div class="doc-card" data-vs-id="f1-doc-card">
-              <div class="dc-head"><b>任务 A</b><span>2 分前</span></div>
-              <div class="doc-line"></div>
-              <div class="doc-line w70"></div>
-              <div class="doc-btn" data-vs-id="f1-doc-card-btn">处理</div>
-            </div>
+      <div class="stage" data-vs-id="f1-stage">
+        <div class="doc" data-vs-id="f1-doc">
+          <div class="doc-bar" data-vs-id="f1-doc-bar"><span class="doc-dot"></span><span class="doc-title">右栏面板</span><span class="doc-sub">整页缩</span></div>
+          <div class="doc-card" data-vs-id="f1-doc-card">
+            <div class="dc-head"><b>任务 A</b><span>2 分前</span></div>
             <div class="doc-line"></div>
-            <div class="doc-line w45"></div>
-            <div class="doc-ghost" data-vs-id="f1-doc-ghost">…整页后面的内容被缩到看不清…</div>
+            <div class="doc-line w70"></div>
+            <div class="doc-btn" data-vs-id="f1-doc-card-btn">处理</div>
           </div>
-          <div class="balls" data-vs-id="f1-balls">
-            <div class="ball" data-vs-id="f1-ball-tree" title="元素树">树</div>
-            <div class="ball" data-vs-id="f1-ball-annotations" title="标注">注<span class="dot">2</span></div>
-            <div class="ball" data-vs-id="f1-ball-palette" title="组件库">＋</div>
-          </div>
+          <div class="doc-line"></div>
+          <div class="doc-line w45"></div>
+          <div class="doc-ghost" data-vs-id="f1-doc-ghost">…整页后面的内容被缩到看不清…</div>
         </div>
       </div>
-      <div class="sel-card" data-vs-id="f1-sel-card" data-vs-hint="选中卡：聚焦按钮放这里">
-        <div class="sc-top">选中 <code>#doc-card</code><span class="sc-meta">&lt;div&gt; 404×132</span></div>
-        <div class="sc-input" data-vs-id="f1-sel-input">写提示词：这里要什么、改成什么…</div>
-        <div class="sc-actions" data-vs-id="f1-sel-actions">
-          <div class="focus-btn" data-vs-id="f1-focus-enter" data-vs-hint="点它 → F2">⤢ 聚焦</div>
-          <span class="mini-hint" data-vs-id="f1-focus-tip">只渲染这个元素；双击树行同样可以</span>
+      <div class="sheet" data-vs-id="f1-sheet" data-vs-hint="抽屉 = 同一份 DOM 换位置：把手 + 标题 + ✕ / 分段 / 分段内容 / 选中卡">
+        <div class="sheet-head" data-vs-id="f1-sheet-head"><span class="grip"></span><span class="t">元素 / 标注 / 组件</span><span class="x" data-vs-id="f1-sheet-close" title="收起抽屉">✕</span></div>
+        <nav class="segments" data-vs-id="f1-segments">
+          <span class="seg" data-vs-id="f1-seg-tree">元素</span>
+          <span class="seg" data-vs-id="f1-seg-annotations" data-on="true">标注 1</span>
+          <span class="seg" data-vs-id="f1-seg-palette">组件</span>
+        </nav>
+        <div class="pane" data-vs-id="f1-annotations">
+          <p class="section-title" style="margin:0 0 6px;color:var(--dim);font-size:11px;">本页标注（1）</p>
+          <div class="anno" data-vs-id="f1-anno-1">
+            <div class="a-top"><span class="badge">提示词</span><code>doc-card</code></div>
+            <p>把这两条待办合成一条，标题改成「本周」</p>
+            <div class="a-actions"><span class="mini">选中元素</span><span class="mini">标记完成</span><span class="mini">删除</span></div>
+          </div>
+        </div>
+        <div class="sel-card" data-vs-id="f1-sel-card" data-vs-hint="选中卡：聚焦按钮放在提示词下面">
+          <p class="section-title">选中元素</p>
+          <div class="element">
+            <div><code data-vs-id="f1-sel-name">doc-card</code></div>
+            <div class="el-meta" data-vs-id="f1-sel-kind">&lt;div&gt; .doc-card</div>
+            <textarea class="prompt" data-vs-id="f1-sel-input" placeholder="写提示词：这里要什么、改成什么、别动什么">把这两条待办合成一条，标题改成「本周」</textarea>
+            <div class="acts" data-vs-id="f1-sel-actions">
+              <span class="focus-btn" data-vs-id="f1-focus-enter" data-vs-hint="点它 → F2">⤢ 聚焦</span>
+            </div>
+            <p class="hint" data-vs-id="f1-focus-tip">空着 = 删除这条提示词；保存后写在 .annotations.json，页面 HTML 不变。</p>
+          </div>
         </div>
       </div>
     </div>
     <p class="state-note" data-vs-id="state-f1-note">
-      已定：入口 = 选中卡这一行 + <strong>双击元素树的一行</strong>（不做双击页面元素）；按钮文案「聚焦」。
-      仍可加旁注：双击是不是够隐蔽，要不要在树头写一句「双击聚焦」？
+      入口 = 选中卡这一行 + <strong>双击元素树的一行</strong>（树头写着「双击聚焦」）。选中页面元素会顺手把抽屉拉到「标注」，
+      所以选中卡就在抽屉底部；点球 / ✕ 收起抽屉后只剩右下三个悬浮球（树 / 注 / ＋）。
     </p>
   </section>
 
   <!-- ============ F2：竖状聚焦中 ============ -->
-  <section class="state" data-vs-id="state-f2" data-vs-hint="F2 竖状聚焦：预览舱只剩选中的那一块 + 顶部聚焦条">
+  <section class="state" data-vs-id="state-f2" data-vs-hint="F2 竖状聚焦：预览舱只剩选中的那一块 + 顶部聚焦条；抽屉收起时球仍在">
     <header class="state-head" data-vs-id="f2-head-top">
       <strong>F2 · 竖状聚焦中</strong><code>裁切 + 铺满</code><span class="hint">四周 12px 留白，其余移出可见区</span>
     </header>
     <div class="rail rail-b" data-vs-id="f2-rail">
       <div class="head" data-vs-id="f2-head">
-        <div class="select" data-vs-id="f2-select">rightbar-ui.html</div>
-        <div class="icon-btn" data-vs-id="f2-refresh">⟳</div>
-        <div class="save" data-vs-id="f2-save">保存 <span class="count">2</span></div>
+        <button class="mini" type="button" data-vs-id="f2-home" title="回到主页">← 主页</button>
+        <span class="title-line"><span class="title" data-vs-id="f2-title">右栏 UI/UX 画布</span><span class="status" data-vs-id="f2-status">已对齐</span></span>
+        <button class="mini" type="button" data-vs-id="f2-refresh" title="重读页面清单">刷新</button>
+        <button class="mini" type="button" data-vs-id="f2-check" title="读磁盘版本，变了先看差异">检查更新</button>
+        <button class="mini" type="button" data-vs-id="f2-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>
+        <button class="mini send" type="button" data-vs-id="f2-send" title="把页面位置与待处理标注发给会话">发送给会话（1）</button>
+        <button class="save" type="button" data-vs-id="f2-save" data-disabled="true" title="只写 .annotations.json">保存<span>（1）</span></button>
       </div>
-      <div class="fill" data-vs-id="f2-fill">
-        <div class="stage" data-vs-id="f2-stage">
-          <div class="focus-bar" data-vs-id="f2-focus-bar" data-vs-hint="聚焦条：退出 + 目标 + 尺寸 + 比例">
-            <span class="back" data-vs-id="f2-focus-back">← 整页</span>
-            <span class="fid" data-vs-id="f2-focus-id">#doc-card</span>
-            <span class="ftag" data-vs-id="f2-focus-tag">&lt;div&gt;</span>
-            <span class="fsize" data-vs-id="f2-focus-size">404×132</span>
-            <span class="ratio" data-vs-id="f2-focus-ratio">
-              <span class="r" data-vs-id="f2-ratio-fit" data-on="true">铺满</span>
-              <span class="r" data-vs-id="f2-ratio-1x">1:1</span>
-            </span>
-          </div>
-          <div class="focus-window" data-vs-id="f2-focus-window" data-vs-hint="窗口在舱里居中；底色跟主题（夜间近黑 / 白天白），斜纹 = 已移出可见区的页面其余部分">
-            <div class="focus-frame" data-vs-id="f2-focus-frame" data-vs-hint="虚线框 = 裁剪窗口：元素外框 + 两侧 12px 留白">
-              <div class="focus-target" data-vs-id="f2-focus-target" data-shape="card">
-                <div class="ft-top"><b>任务 A</b><span>就绪</span></div>
-                <div class="ft-row"><b>等待复核</b><em>2 分前</em></div>
-                <div class="ft-row"><b>补一版设计稿</b><em>8 分前</em></div>
-                <div class="ft-btn" data-vs-id="f2-focus-target-btn">处理</div>
-                <div class="ft-hint" data-vs-id="f2-focus-target-hint">这块在整页里约 0.43×，聚焦后 0.86×，文字能读了</div>
-              </div>
-            </div>
-          </div>
-          <div class="focus-meta" data-vs-id="f2-focus-meta" data-vs-hint="聚焦尺寸怎么来的：窗口 = 元素 + 留白；比例取宽高两个方向的较小者，再夹在 0.2×～2×">
-            <b>窗口</b><code>404×132 + 12px 留白 = 428×156</code>
-            <b>比例</b><code>min(366/428, 300/156) = 0.86×</code>
-            <span>窄栏里 404 宽的卡片不可能被放大，只能「少缩」；整页时约 0.43×，聚焦后视觉大 2 倍</span>
+      <div class="stage is-focusing" data-vs-id="f2-stage">
+        <div class="focus-bar" data-vs-id="f2-focus-bar" data-vs-hint="聚焦条：退出 + 目标 + 标签 + 尺寸 + 比例读数 + 比例档">
+          <span class="fback" data-vs-id="f2-focus-back" title="回到整页预览（Esc）">← 整页</span>
+          <code class="fid" data-vs-id="f2-focus-id">#doc-card</code>
+          <span class="ftag" data-vs-id="f2-focus-tag">&lt;div&gt;</span>
+          <span class="fsize" data-vs-id="f2-focus-size">404×132</span>
+          <span class="fscale" data-vs-id="f2-focus-scale" title="比例 = min(舱宽 ÷ 窗口宽, 舱高 ÷ 窗口高)；窗口 = 元素外框 + 两侧 12px 留白，再夹在 20%–200%">86%</span>
+          <span class="ratio" data-vs-id="f2-focus-ratio">
+            <span class="r" data-vs-id="f2-ratio-fit" data-on="true" title="按预览舱大小缩放这个元素（放大上限 2×）">铺满</span>
+            <span class="r" data-vs-id="f2-ratio-1x" title="按真实像素显示这个元素（不缩放）">1:1</span>
+          </span>
+        </div>
+        <div class="focus-center" data-vs-id="f2-focus-window" data-vs-hint="裁剪窗口 = 元素外框 + 两侧 12px 留白；在舱里上下左右居中">
+          <div class="focus-target" data-vs-id="f2-focus-target" data-shape="card">
+            <div class="ft-top"><b>任务 A</b><span>就绪</span></div>
+            <div class="ft-row"><b>等待复核</b><em>2 分前</em></div>
+            <div class="ft-row"><b>补一版设计稿</b><em>8 分前</em></div>
+            <div class="ft-btn" data-vs-id="f2-focus-target-btn">处理</div>
+            <div class="ft-hint" data-vs-id="f2-focus-target-hint">这块在整页里约 0.43×，聚焦后 0.86×，文字能读了</div>
           </div>
         </div>
       </div>
-      <div class="sel-card" data-vs-id="f2-sel-card">
-        <div class="sc-top">选中 <code>#doc-card</code><span class="sc-meta">聚焦中</span></div>
-        <div class="sc-input" data-vs-id="f2-sel-input">写提示词：这里要什么、改成什么…</div>
-        <div class="sc-actions" data-vs-id="f2-sel-actions">
-          <div class="focus-btn" data-vs-id="f2-focus-exit" data-state="on" data-vs-hint="再点一次 = 回整页">⤡ 退出聚焦</div>
-          <span class="mini-hint" data-vs-id="f2-focus-hint">选中范围外的元素会自动退出</span>
-        </div>
+      <div class="balls" data-vs-id="f2-balls" data-vs-hint="抽屉收起时只剩三个球：树 / 注（角标 = 本页标注总数）/ ＋">
+        <span class="ball" data-vs-id="f2-ball-tree" title="元素树">树</span>
+        <span class="ball" data-vs-id="f2-ball-annotations" title="标注">注<span class="dot">1</span></span>
+        <span class="ball" data-vs-id="f2-ball-palette" title="组件库">＋</span>
       </div>
     </div>
     <p class="state-note" data-vs-id="state-f2-note">
-      按标注改的：<strong>聚焦条进流占一行</strong>（不再压住画面）·<strong>元素在舱里居中</strong>·
-      <strong>虚线窗框 + 尺寸说明条</strong>写明「窗口 = 元素 + 12px 留白，比例取宽高较小者，夹在 0.2×～2×」·
-      窗口底色<strong>跟主题</strong>（夜间近黑 / 白天白，不再露页面白底）。
-      仍可加旁注：窄栏里「只能少缩不能放大」这个结果可接受吗，还是希望加一档「溢出滚动看原尺寸」？
+      聚焦条<strong>进流占一行</strong>（不压画面）· 元素在舱里<strong>居中</strong> · 窗口只加 0.5px 边界（没有虚线框）·
+      舱底色跟主题（<code>bg-base</code>：夜间近黑 / 白天白）· 比例读数 <code>86%</code> 的算式挂在它的 title 上，
+      夹在 20%–200% 之间 —— 窄栏里 404 宽的卡片不可能放大，只能「少缩」。退出：<code>← 整页</code> 或 <code>Esc</code>；
+      选中聚焦范围外的元素 / 切页 / 重新载入 / 元素被删都会自动退出。
     </p>
   </section>
 
   <!-- ============ F3：横状聚焦中 ============ -->
-  <section class="state" data-vs-id="state-f3" data-vs-hint="F3 横状聚焦：C 态的档位控件被聚焦条接管，摆放不变">
+  <section class="state" data-vs-id="state-f3" data-vs-hint="F3 横状聚焦：摆放不变（上预览 + 下两列），档位控件让位给聚焦条">
     <header class="state-head" data-vs-id="f3-head-top">
       <strong>F3 · 横状聚焦中</strong><code>C 态 640</code><span class="hint">档位控件让位给聚焦条，摆放不动</span>
     </header>
     <div class="rail rail-c" data-vs-id="f3-rail">
       <div class="head" data-vs-id="f3-head">
-        <div class="select" data-vs-id="f3-select">vibe-studio-workbench.html</div>
-        <div class="icon-btn" data-vs-id="f3-refresh">⟳</div>
-        <div class="save" data-vs-id="f3-save">保存 <span class="count">1</span></div>
+        <button class="mini" type="button" data-vs-id="f3-home" title="回到主页">← 主页</button>
+        <span class="title-line"><span class="title" data-vs-id="f3-title">工作台 · 待办</span><span class="status" data-vs-id="f3-status">已对齐</span></span>
+        <button class="mini" type="button" data-vs-id="f3-refresh" title="重读页面清单">刷新</button>
+        <button class="mini" type="button" data-vs-id="f3-check" title="读磁盘版本，变了先看差异">检查更新</button>
+        <button class="mini" type="button" data-vs-id="f3-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>
+        <button class="mini send" type="button" data-vs-id="f3-send" title="把页面位置与待处理标注发给会话">发送给会话（1）</button>
+        <button class="save" type="button" data-vs-id="f3-save" data-disabled="true" title="只写 .annotations.json">保存<span>（1）</span></button>
       </div>
       <div class="col" data-vs-id="f3-col">
         <div class="prev-c" data-vs-id="f3-prev">
-          <div class="stage" data-vs-id="f3-stage">
+          <div class="stage is-focusing" data-vs-id="f3-stage">
             <div class="focus-bar" data-vs-id="f3-focus-bar">
-              <span class="back" data-vs-id="f3-focus-back">← 整页</span>
-              <span class="fid" data-vs-id="f3-focus-id">#toolbar</span>
+              <span class="fback" data-vs-id="f3-focus-back">← 整页</span>
+              <code class="fid" data-vs-id="f3-focus-id">#toolbar</code>
               <span class="ftag" data-vs-id="f3-focus-tag">&lt;header&gt;</span>
               <span class="fsize" data-vs-id="f3-focus-size">1104×56</span>
+              <span class="fscale" data-vs-id="f3-focus-scale" title="比例 = min(舱宽 ÷ 窗口宽, 舱高 ÷ 窗口高)">55%</span>
               <span class="ratio" data-vs-id="f3-focus-ratio">
                 <span class="r" data-vs-id="f3-ratio-fit" data-on="true">铺满</span>
                 <span class="r" data-vs-id="f3-ratio-1x">1:1</span>
               </span>
             </div>
-            <div class="focus-window" data-vs-id="f3-focus-window" data-vs-hint="窗口水平垂直居中；底色跟主题走">
-              <div class="focus-frame" data-vs-id="f3-focus-frame" data-vs-hint="虚线框 = 裁剪窗口：1104×56 + 12px 留白">
-                <div class="focus-target" data-vs-id="f3-focus-target" data-shape="wide">
-                  <span class="ft-field" data-vs-id="f3-focus-target-search">搜索项目…</span>
-                  <span class="ft-count" data-vs-id="f3-focus-target-count">12 个</span>
-                  <span class="ft-btn" data-vs-id="f3-focus-target-btn">＋ 新建项目</span>
-                </div>
+            <div class="focus-center" data-vs-id="f3-focus-window">
+              <div class="focus-target" data-vs-id="f3-focus-target" data-shape="wide">
+                <span class="ft-field" data-vs-id="f3-focus-target-search">搜索项目…</span>
+                <span class="ft-count" data-vs-id="f3-focus-target-count">12 个</span>
+                <span class="ft-btn" data-vs-id="f3-focus-target-btn">＋ 新建项目</span>
               </div>
-            </div>
-            <div class="focus-meta" data-vs-id="f3-focus-meta" data-vs-hint="横条元素按宽度铺满，上下留白就是剩余高度">
-              <b>窗口</b><code>1104×56 + 12px 留白 = 1128×80</code>
-              <b>比例</b><code>min(622/1128, 168/80) = 0.55×</code>
-              <span data-vs-id="f3-focus-target-hint">宽元素按宽度铺满，上下留白 = 剩余高度（不是元素被拉高）；要真实像素就切 1:1</span>
             </div>
           </div>
         </div>
         <div class="below-c" data-vs-id="f3-below">
-          <div class="taxi" data-vs-id="f3-tree">
-            <div class="tree-head"><b>元素树</b><span>范围外淡化</span></div>
-            <div class="node out" data-vs-id="f3-node-1"><span class="tag">div</span><span class="id">app</span></div>
-            <div class="node out" data-vs-id="f3-node-2"><span class="tag">main</span><span class="id">main</span></div>
-            <div class="node sel" data-vs-id="f3-node-3"><span class="tag">header</span><span class="id">toolbar</span></div>
-            <div class="node" data-vs-id="f3-node-4"><span class="tag">button</span><span class="id">btn-new</span></div>
+          <div class="col-left" data-vs-id="f3-tree">
+            <div class="pane-head"><b>元素树</b><span>4 个元素</span><span class="hint">双击聚焦</span></div>
+            <div class="node out" data-vs-id="f3-node-1"><span class="tag">&lt;div&gt;</span><span class="id">app</span></div>
+            <div class="node out" data-vs-id="f3-node-2"><span class="tag">&lt;main&gt;</span><span class="id">main</span></div>
+            <div class="node sel" data-vs-id="f3-node-3"><span class="tag">&lt;header&gt;</span><span class="id">toolbar</span></div>
+            <div class="node" data-vs-id="f3-node-4"><span class="tag">&lt;button&gt;</span><span class="id">btn-new</span><span class="cls">.btn</span></div>
           </div>
-          <div class="taxi" data-vs-id="f3-annos">
-            <div class="tree-head"><b>标注</b><span>1</span></div>
-            <div class="anno" data-vs-id="f3-anno-1">
-              <div class="a-top"><code>#toolbar</code><span class="badge">open</span></div>
-              <p>搜索框再宽一点，主按钮右对齐</p>
+          <div class="col-right" data-vs-id="f3-right">
+            <nav class="segments" data-vs-id="f3-segments">
+              <span class="seg" data-vs-id="f3-seg-annotations" data-on="true">标注 1</span>
+              <span class="seg" data-vs-id="f3-seg-palette">组件</span>
+            </nav>
+            <div class="pane" data-vs-id="f3-annos">
+              <p class="section-title" style="margin:0 0 6px;color:var(--dim);font-size:11px;">本页标注（1）</p>
+              <div class="anno" data-vs-id="f3-anno-1">
+                <div class="a-top"><span class="badge">提示词</span><code>toolbar</code></div>
+                <p>搜索框再宽一点，主按钮右对齐</p>
+                <div class="a-actions"><span class="mini">选中元素</span><span class="mini">标记完成</span><span class="mini">删除</span></div>
+              </div>
             </div>
-          </div>
-        </div>
-        <div class="sel-card" data-vs-id="f3-sel-card">
-          <div class="sc-top">选中 <code>#toolbar</code><span class="sc-meta">聚焦中</span></div>
-          <div class="sc-input" data-vs-id="f3-sel-input">写提示词：这里要什么、改成什么…</div>
-          <div class="sc-actions" data-vs-id="f3-sel-actions">
-            <div class="focus-btn" data-vs-id="f3-focus-exit" data-state="on">⤡ 退出聚焦</div>
-            <span class="mini-hint" data-vs-id="f3-focus-hint">档位「自适应 / 1280 / 1440」在聚焦期间让位给它</span>
+            <div class="sel-card" data-vs-id="f3-sel-card">
+              <p class="section-title">选中元素</p>
+              <div class="element">
+                <div><code data-vs-id="f3-sel-name">toolbar</code></div>
+                <div class="el-meta" data-vs-id="f3-sel-kind">&lt;header&gt; .toolbar</div>
+                <textarea class="prompt" data-vs-id="f3-sel-input" placeholder="写提示词：这里要什么、改成什么、别动什么">搜索框再宽一点，主按钮右对齐</textarea>
+                <div class="acts" data-vs-id="f3-sel-actions">
+                  <span class="focus-btn" data-vs-id="f3-focus-exit" data-state="on" title="回到整页预览（Esc）">⤡ 退出聚焦</span>
+                </div>
+                <p class="hint" data-vs-id="f3-focus-hint">空着 = 删除这条提示词；保存后写在 .annotations.json，页面 HTML 不变。</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
     <p class="state-note" data-vs-id="state-f3-note">
-      按标注改的：聚焦条进流 →<strong>不挡画面</strong>；宽元素<strong>上下居中</strong>，留白是「剩余高度」而不是被拉高；
-      尺寸说明条写清 <code>min(舱宽/窗宽, 舱高/窗高)</code> 的算法与「1:1」出口；底色跟主题。
-      仍可加旁注：横条元素上下空这么多，是要「贴顶对齐」还是继续居中？
+      横状页面聚焦不改摆放：上面预览、下面元素树 + 标注册分段内容 + 选中卡都还在；
+      聚焦期间<strong>右上角的比例档（自适应 / 1280px / 1440px / 整页）隐藏</strong>，退出后原档位回来。
+      宽条元素按宽度铺满，上下留白 = 剩余高度（不是元素被拉高）；要真实像素就切 <code>1:1</code>。
     </p>
   </section>
 
   <!-- ============ F4：边界态（不可聚焦）============ -->
-  <section class="state" data-vs-id="state-f4" data-vs-hint="F4 边界：body / 没有 data-vs-id 的元素不能聚焦">
+  <section class="state" data-vs-id="state-f4" data-vs-hint="F4 边界：选中 body 时聚焦按钮禁用；没有 data-vs-id 的行是灰行，点了只清空选中">
     <header class="state-head" data-vs-id="f4-head-top">
-      <strong>F4 · 不可聚焦</strong><code>边界态</code><span class="hint">按钮禁用 + 一句怎么修</span>
+      <strong>F4 · 不可聚焦</strong><code>边界态</code><span class="hint">按钮禁用 + 原因写在 title</span>
     </header>
-    <div class="rail rail-b" data-vs-id="f4-rail">
+    <div class="rail rail-b-tall" data-vs-id="f4-rail">
       <div class="head" data-vs-id="f4-head">
-        <div class="select" data-vs-id="f4-select">rightbar-ui.html</div>
-        <div class="icon-btn" data-vs-id="f4-refresh">⟳</div>
-        <div class="save" data-vs-id="f4-save">保存 <span class="count">2</span></div>
+        <button class="mini" type="button" data-vs-id="f4-home" title="回到主页">← 主页</button>
+        <span class="title-line"><span class="title" data-vs-id="f4-title">右栏 UI/UX 画布</span><span class="status" data-vs-id="f4-status">已对齐</span></span>
+        <button class="mini" type="button" data-vs-id="f4-refresh" title="重读页面清单">刷新</button>
+        <button class="mini" type="button" data-vs-id="f4-check" title="读磁盘版本，变了先看差异">检查更新</button>
+        <button class="mini" type="button" data-vs-id="f4-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>
+        <button class="mini send" type="button" data-vs-id="f4-send" data-disabled="true" title="本页没有待处理标注">发送给会话</button>
+        <button class="save" type="button" data-vs-id="f4-save" data-disabled="true" title="只写 .annotations.json">保存</button>
       </div>
-      <div class="fill" data-vs-id="f4-fill">
-        <div class="stage" data-vs-id="f4-stage">
-          <div class="boundary" data-vs-id="f4-boundary">
-            <div class="notice" data-vs-id="f4-notice" data-vs-hint="不可聚焦的两种情形：选中的是 body，或元素没有 data-vs-id">
-              <span>⚠</span>
-              <span data-vs-id="f4-notice-text">这个元素没有 <code>data-vs-id</code>，不能聚焦也不能标注：让 AI 给它加一个（kebab-case，全页唯一）。</span>
-            </div>
-            <div class="doc-card" data-vs-id="f4-doc-card">
-              <div class="dc-head"><b>元素本身照常显示</b><span>整页</span></div>
-              <div class="doc-line"></div>
-              <div class="doc-line w70"></div>
-            </div>
-            <div class="doc-ghost" data-vs-id="f4-ghost">整页预览 = 聚焦不了的兜底（也是量不到外框时的降级）</div>
+      <div class="stage" data-vs-id="f4-stage">
+        <div class="doc" data-vs-id="f4-doc">
+          <div class="doc-bar"><span class="doc-dot"></span><span class="doc-title">元素本身照常显示</span><span class="doc-sub">整页</span></div>
+          <div class="doc-card">
+            <div class="dc-head"><b>任务 A</b><span>2 分前</span></div>
+            <div class="doc-line"></div>
+            <div class="doc-line w70"></div>
           </div>
+          <div class="doc-ghost" data-vs-id="f4-ghost">整页预览 = 聚焦不了时的兜底（也是量不到外框时的降级）</div>
         </div>
       </div>
-      <div class="sel-card" data-vs-id="f4-sel-card">
-        <div class="sc-top">选中 <code>（无 id）</code><span class="sc-meta">&lt;span&gt;</span></div>
-        <div class="sc-input" data-vs-id="f4-sel-input">写提示词：这里要什么、改成什么…</div>
-        <div class="sc-actions" data-vs-id="f4-sel-actions">
-          <div class="focus-btn" data-vs-id="f4-focus-disabled" data-disabled="true" title="这个元素没有 data-vs-id">⤢ 聚焦</div>
-          <span class="mini-hint" data-vs-id="f4-focus-hint">选中 body 时同样不可聚焦</span>
+      <div class="sheet" data-vs-id="f4-sheet">
+        <div class="sheet-head" data-vs-id="f4-sheet-head"><span class="grip"></span><span class="t">元素 / 标注 / 组件</span><span class="x" data-vs-id="f4-sheet-close" title="收起抽屉">✕</span></div>
+        <nav class="segments" data-vs-id="f4-segments">
+          <span class="seg" data-vs-id="f4-seg-tree" data-on="true">元素</span>
+          <span class="seg" data-vs-id="f4-seg-annotations">标注</span>
+          <span class="seg" data-vs-id="f4-seg-palette">组件</span>
+        </nav>
+        <div class="pane" data-vs-id="f4-tree">
+          <div class="pane-head"><b>元素树</b><span>3 个元素</span><span class="hint">双击聚焦</span></div>
+          <div class="node sel" data-vs-id="f4-node-body"><span class="tag">&lt;body&gt;</span><span class="id">body</span><span class="cls">（合成 id，可选中但不能聚焦）</span></div>
+          <div class="node" data-vs-id="f4-node-1"><span class="tag">&lt;div&gt;</span><span class="id">app</span></div>
+          <div class="node no-id" data-vs-id="f4-node-no-id"><span class="tag">&lt;span&gt;</span><span class="cls">没有 data-vs-id：灰行</span></div>
+        </div>
+        <div class="sel-card" data-vs-id="f4-sel-card">
+          <p class="section-title">选中元素</p>
+          <div class="element">
+            <div><code data-vs-id="f4-sel-name">body</code></div>
+            <div class="el-meta" data-vs-id="f4-sel-kind">&lt;body&gt;</div>
+            <textarea class="prompt" data-vs-id="f4-sel-input" placeholder="写提示词：这里要什么、改成什么、别动什么"></textarea>
+            <div class="acts" data-vs-id="f4-sel-actions">
+              <span class="focus-btn" data-vs-id="f4-focus-disabled" data-disabled="true" title="body 不能聚焦：先在页面里选中一块再聚焦。">⤢ 聚焦</span>
+            </div>
+            <p class="hint" data-vs-id="f4-focus-hint">选中 body 时按钮置灰；没有 data-vs-id 的元素在树里是灰行。</p>
+          </div>
         </div>
       </div>
     </div>
     <p class="state-note" data-vs-id="state-f4-note">
-      已定：不可聚焦时按钮<strong>禁用置灰</strong>（不隐藏，入口不忽隐忽现），原因写在按钮 <code>title</code> 里；
-      无 <code>data-vs-id</code> 与选中 <code>body</code> 两种情形共用一条提示。
+      不可聚焦的两种情形：选中的是 <code>body</code>（合成 id），或选中的 id 已不在树里。按钮<strong>禁用置灰</strong>（不隐藏），原因只写在
+      <code>title</code> 里（body = 「先在页面里选中一块」，其余 = 「让 AI 给元素加 data-vs-id」）。
+      没有 <code>data-vs-id</code> 的元素在树里是灰行，点它只会清空选中——实现里没有额外提示；完全没选中时选中卡不渲染，所以画不出禁用按钮。
     </p>
   </section>
 </main>

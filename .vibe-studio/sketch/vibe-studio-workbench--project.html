@@ -5,8 +5,10 @@
   <title>Vibe Studio · 项目详情（弹层）</title>
   <style>
     /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
-       本页 = 工作台「全部项目」里点某个项目打开的详情弹层：左「项目状态」+ 右「此项目待办」，
-       功能图 / 设置是弹层底部的下一层入口（各自单独画稿）。 */
+       本页 = 工作台「全部项目」里点某个项目打开的详情弹层（OverlayDialog size=page，960px）：
+       页头（项目工作台 + 返回看板 / 刷新）→ 动作区（功能图 / 设置）→ 项目状态块。
+       v0.73.0 起**没有待办栏**（用户「暂时不需要」）；插件事实 / 补齐差异 / MCP / 技能都在
+       下一层「设置」弹层里，不在本页。 */
     :root {
       --surface-canvas: #17181a;
       --surface-raised: #1f2022;
@@ -34,22 +36,24 @@
       font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
-    /* 弹层态：遮罩铺满，对话框居中；背景页是 vibe-studio-workbench.html */
+    /* 弹层态：遮罩铺满，对话框居中；背景页是 vibe-studio-workbench.html。
+       尺寸档 = page（实际 960px）；内容区自带滚动。 */
     .stage { position: relative; display: flex; align-items: center; justify-content: center;
              min-height: 720px; padding: var(--space-5); }
     .scrim { position: fixed; inset: 0; background: #000000a6; }
     .dialog {
-      position: relative; display: flex; flex-direction: column; width: 880px; max-width: 100%;
+      position: relative; display: flex; flex-direction: column; width: 960px; max-width: 100%;
       max-height: calc(100vh - 48px); overflow: hidden;
       border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
       background: var(--surface-raised); box-shadow: 0 24px 64px #00000080;
     }
-    .dlg-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-3);
-                border-bottom: 1px solid var(--border-subtle); }
-    .dlg-title { flex: 1 1 auto; min-width: 0; }
-    h1 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+    .page { display: flex; flex-direction: column; min-height: 0; padding: var(--space-4); overflow: auto; }
+    .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+    .heading { flex: 1 1 260px; min-width: 0; }
+    h1 { margin: 0; font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
     .sub { margin: var(--space-1) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption);
            overflow-wrap: anywhere; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
     .btn {
       height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
       background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
@@ -60,37 +64,37 @@
     .btn:active { background: #ffffff24; transform: translateY(1px); }
     .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
     .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    @media (hover: hover) { .btn--primary:hover { background: #ffffff; } }
     .btn--quiet { box-shadow: none; color: var(--label-secondary); }
     @media (hover: hover) { .btn--quiet:hover { color: var(--label-primary); background: #ffffff14; } }
-    .btn--icon { width: 32px; padding: 0; font-size: var(--text-body); box-shadow: none; color: var(--label-secondary); }
-    @media (hover: hover) { .btn--icon:hover { color: var(--label-primary); background: #ffffff14; } }
-    .badge { display: inline-flex; align-items: center; height: 18px; padding: 0 var(--space-2);
+    .badge { display: inline-flex; align-items: center; gap: var(--space-1); height: 18px; padding: 0 var(--space-2);
              border-radius: 999px; background: #ffffff14; color: var(--label-secondary);
              font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
     .badge--ok { background: #4ed17e1f; color: var(--success); }
     .badge--warn { background: #f7ad311f; color: var(--warn); }
-    .dlg-body { padding: var(--space-4); overflow: auto; }
-    .grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-    @media (max-width: 720px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
-    .block-head { display: flex; align-items: baseline; gap: var(--space-2); }
+
+    /* 动作区（v0.59.0 / R-75）：功能图 / 设置都在这里，不放页脚。 */
+    .ws-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-4) 0 var(--space-3); }
+
+    /* 项目状态块：卡片，单列占满（v0.73.0 去掉待办栏后不再套两栏网格）。 */
+    .status {
+      padding: var(--space-3) var(--space-4);
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      background: var(--surface-canvas);
+    }
+    .block-head { display: flex; align-items: center; gap: var(--space-2); }
     h2 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
-    .block-head .spacer { flex: 1 1 auto; }
-    .rows { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; }
-    .row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--space-2); align-items: start; }
+    .rows { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0 0; }
+    .row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-3); align-items: start; }
     .row dt { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
-    .row dd { margin: 0; min-width: 0; }
+    .row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     .list { margin: 0; padding-left: var(--space-4); display: grid; gap: var(--space-1); }
+    .risk { display: flex; align-items: baseline; gap: var(--space-2); }
     .hint { margin: var(--space-1) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
-    .todos { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
-    .todo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
-            padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
-    .todo:first-child { border-top: 0; }
-    .todo-text { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
-    .todo-hint { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
     code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
-    .dlg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
-                padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }
-    .dlg-foot .spacer { flex: 1 1 auto; }
+
+    .foot { margin-top: var(--space-5); }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
 </head>
@@ -99,79 +103,58 @@
     <div class="scrim" data-vs-id="scrim" aria-hidden="true"></div>
 
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-vs-id="dialog"
-         data-vs-hint="点「全部项目」里的某一行打开：只读状态 + 此项目待办；功能图 / 设置是下一层入口">
-      <header class="dlg-head" data-vs-id="head">
-        <div class="dlg-title">
-          <h1 id="dlg-title" data-vs-id="title">Vibe Studio（本插件仓库）</h1>
-          <p class="sub" data-vs-id="subtitle"><code>dsh-plugin</code> · /home/me/projects/dsh-vibe-studio</p>
-        </div>
-        <span class="badge badge--ok" data-vs-id="project-state">就绪</span>
-        <button class="btn btn--icon" type="button" data-vs-id="btn-close" aria-label="关闭" data-vs-nav="vibe-studio-workbench">✕</button>
-      </header>
+         data-vs-hint="点「全部项目」里的某一行打开：只读项目状态库；v0.73.0 起没有待办栏，插件事实 / 补齐差异 / MCP / 技能都在下一层「设置」里。页态：刷新失败 / manifest 坏 / 未纳管时，页头下方多一条提示条；本页画的是健康态。">
+      <div class="page" data-vs-id="page">
+        <header class="head" data-vs-id="head">
+          <div class="heading">
+            <h1 id="dlg-title" data-vs-id="title">项目工作台</h1>
+            <p class="sub" data-vs-id="subtitle">Vibe Studio（本插件仓库）（dsh-vibe-studio）</p>
+          </div>
+          <div class="actions" data-vs-id="actions">
+            <button class="btn" type="button" data-vs-id="btn-back" data-vs-nav="vibe-studio-workbench" data-vs-hint="关闭项目详情弹层，回到工作台">返回看板</button>
+            <button class="btn" type="button" data-vs-id="btn-refresh" data-vs-hint="重新读取项目状态与补齐差异（只读）；加载 / 刷新中禁用，文案换成「刷新中…」">刷新</button>
+          </div>
+        </header>
 
-      <div class="dlg-body">
-        <div class="grid2" data-vs-id="overview">
-          <section data-vs-id="status" data-vs-hint="AI 维护的状态库（只读）；没初始化时给技能补齐入口">
-            <div class="block-head">
-              <h2>项目状态</h2>
-              <span class="spacer"></span>
-              <span class="badge" title="由 AI 通过 project-status 技能维护；插件只读">AI 维护</span>
-            </div>
-            <dl class="rows">
-              <div class="row"><dt>阶段</dt><dd data-vs-id="status-stage">验收</dd></div>
-              <div class="row"><dt>健康度</dt><dd data-vs-id="status-health"><span class="badge badge--ok">正常</span></dd></div>
-              <div class="row"><dt>摘要</dt><dd data-vs-id="status-summary">v0.53.0：画布状态提示移入面板，等实机复核。</dd></div>
-              <div class="row"><dt>当前焦点</dt><dd data-vs-id="status-focus">按标注重排工作台：待办右置 + 16:9 设计视图。</dd></div>
-              <div class="row"><dt>下一步</dt><dd data-vs-id="status-next">
-                <ul class="list">
-                  <li>工作台单页改造等选路</li>
-                  <li>R-67 重画其余页面稿</li>
-                </ul>
-              </dd></div>
-              <div class="row"><dt>风险</dt><dd data-vs-id="status-risks">
-                <ul class="list">
-                  <li><span class="badge">中</span>样式无自动化兜底，视觉回归靠实机</li>
-                  <li><span class="badge">低</span>会话标题宿主 list 不返回</li>
-                </ul>
-              </dd></div>
-              <div class="row"><dt>更新于</dt><dd data-vs-id="status-updated">2026-11-14 10:40（今天）· revision 15</dd></div>
-            </dl>
-          </section>
-
-          <section data-vs-id="todos" data-vs-hint="任务库的只读投影：只收本项目的待办 / 待复核 / 就绪">
-            <div class="block-head">
-              <h2>此项目待办</h2>
-              <span class="spacer"></span>
-              <span class="badge" data-vs-id="todos-count">3 条</span>
-            </div>
-            <p class="hint" data-vs-id="todos-source">来自任务库（不自动派单）；全项目的待办在工作台右栏。</p>
-            <ul class="todos" data-vs-id="todo-items">
-              <li class="todo">
-                <span class="badge badge--warn">待复核</span>
-                <span class="todo-text">验收工作台空态文案</span>
-              </li>
-              <li class="todo">
-                <span class="badge">待办</span>
-                <span class="todo-text">把「刷新」按钮的 title 补成「重读清单，不写盘」</span>
-              </li>
-              <li class="todo">
-                <span class="badge badge--ok">就绪</span>
-                <span class="todo-text">补 project-diagnose 的校准记录</span>
-                <span class="todo-hint">等 DSH 接单</span>
-              </li>
-            </ul>
-          </section>
+        <div class="ws-actions" data-vs-id="ws-actions" data-vs-hint="页内动作区：功能图 / 设置都在这里，不放页脚">
+          <button class="btn" type="button" data-vs-id="btn-modules"
+                  data-vs-hint="打开功能图弹层（下一层，未画稿）：只读渲染 .vibe-studio/modules.json；未登记时文案是「功能图（未登记）」">功能图 · 71 个单元 · 覆盖率 94%</button>
+          <button class="btn" type="button" data-vs-id="btn-settings"
+                  data-vs-hint="打开设置弹层（下一层，未画稿）：插件事实 / 只读补齐差异 / 本项目 MCP 分配 / 技能副本">设置</button>
         </div>
+
+        <section class="status" data-vs-id="status" data-vs-hint="AI 维护的状态库（只读）；三态：有内容 / 未初始化 / 读取失败。缺字段的行不渲染（当前焦点 / 下一步 / 风险 / 决策为空时整行省略）">
+          <div class="block-head">
+            <h2>项目状态</h2>
+            <span class="badge" title="由 AI 通过 project-status 技能维护；插件只读">AI 维护</span>
+          </div>
+          <dl class="rows">
+            <div class="row"><dt>阶段</dt><dd data-vs-id="status-stage">验收</dd></div>
+            <div class="row"><dt>健康度</dt><dd data-vs-id="status-health"><span class="badge badge--ok">正常</span></dd></div>
+            <div class="row"><dt>摘要</dt><dd data-vs-id="status-summary">v0.84.0：UI/UX 页面稿按实际前端重审，工作台相关页面改到与实现一致。</dd></div>
+            <div class="row"><dt>当前焦点</dt><dd data-vs-id="status-focus">工作台 / 任务弹层 / 项目详情三类页面稿对齐 v0.84.0。</dd></div>
+            <div class="row"><dt>下一步</dt><dd data-vs-id="status-next">
+              <ul class="list">
+                <li>页面稿自检：无脚本 / 无外链 / data-vs-id 唯一</li>
+                <li>项目详情去掉待办栏后的入口与文案复核</li>
+              </ul>
+            </dd></div>
+            <div class="row"><dt>风险</dt><dd data-vs-id="status-risks">
+              <ul class="list">
+                <li class="risk"><span class="badge">中</span>页面稿没有视觉回归兜底，仍靠画布抽查</li>
+                <li class="risk"><span class="badge">低</span>宿主不返回会话标题时退回目录名 / sessionId</li>
+              </ul>
+            </dd></div>
+            <div class="row"><dt>决策</dt><dd data-vs-id="status-decisions">
+              <ul class="list">
+                <li class="risk"><span class="badge">已定</span>项目详情只留状态库，待办栏不恢复（v0.73.0）</li>
+                <li class="risk"><span class="badge badge--warn">待定</span>任务管理入口是否也进项目详情动作区</li>
+              </ul>
+            </dd></div>
+            <div class="row"><dt>更新于</dt><dd data-vs-id="status-updated">2026-11-14T04:40:00.000Z（9 天前） · revision 14</dd></div>
+          </dl>
+        </section>
       </div>
-
-      <footer class="dlg-foot" data-vs-id="actions">
-        <button class="btn btn--quiet" type="button" data-vs-id="btn-modules"
-                data-vs-hint="功能图：下一层弹层（未画稿），只读渲染 .vibe-studio/modules.json">功能图 · 42 个单元</button>
-        <button class="btn btn--quiet" type="button" data-vs-id="btn-settings"
-                data-vs-hint="设置：下一层弹层（未画稿），插件事实 / 补齐差异 / MCP">设置</button>
-        <span class="spacer"></span>
-        <span class="hint" data-vs-id="foot-hint">只读；写操作在任务面板与设置弹层里。</span>
-      </footer>
     </div>
   </div>
 </body>

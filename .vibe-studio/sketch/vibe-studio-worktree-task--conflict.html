@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <title>Vibe Studio · 任务详情（工作树 · 有冲突）</title>
   <style>
-    /* 设计稿：B 段任务详情的冲突态。
-       与正常态同一布局，只替换「合并到主线」面板：冲突文件 + 已回滚说明 + 人工开复核会话。
-       不自动开复核会话；按钮只在冲突态出现，点击后才在源检出创建会话。 */
+    /* 页面稿：任务详情弹层的「工作树合并冲突」状态（v0.84.0）。
+       与可合并态同一份组件、同一字段顺序，只有工作树区不同：
+       徽标换成「有冲突」，多出冲突文件清单；主操作从「合并」换成「开复核会话」，次操作仍是「重新预检」。
+       冲突不改状态组（停在原列，常见是待复核）；只有 mergeStatus / mergeConflictFiles 变化。 */
     :root {
       --surface-canvas: #17181a;
       --surface-raised: #1f2022;
@@ -22,10 +23,10 @@
       --success: #4ed17e;
       --warn: #f7ad31;
       --focus-ring: #7aaaff;
-      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
-      --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px;
-      --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
-      --radius-sm: 8px; --radius-md: 12px;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
+      --text-caption: 11px; --text-body: 13px;
+      --line-caption: 16px; --line-body: 20px;
+      --radius-sm: 8px; --radius-md: 12px; --radius-lg: 20px;
       --duration-fast: 160ms;
     }
     * { box-sizing: border-box; }
@@ -34,55 +35,46 @@
       font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
       -webkit-font-smoothing: antialiased;
     }
-    .stage { position: relative; display: flex; align-items: center; justify-content: center;
-             min-height: 720px; padding: var(--space-5); }
+    .stage { position: relative; display: flex; align-items: center; justify-content: center; min-height: 820px; padding: var(--space-5); }
     .scrim { position: fixed; inset: 0; background: #000000a6; }
     .dialog {
-      position: relative; display: flex; flex-direction: column; width: 680px; max-width: 100%;
-      max-height: calc(100vh - 48px); overflow: hidden;
-      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      position: relative; display: flex; flex-direction: column; width: min(640px, 100%);
+      height: min(86vh, 100%); max-height: 100%; overflow: hidden;
+      border: 0.5px solid var(--border-subtle); border-radius: var(--radius-lg);
       background: var(--surface-raised); box-shadow: 0 24px 64px #00000080;
     }
-    .dlg-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-3);
-                border-bottom: 1px solid var(--border-subtle); }
-    .dlg-title { flex: 1 1 auto; min-width: 0; }
-    h1 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
-    .sub { margin: var(--space-1) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .dlg-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-4) 10px; }
+    .dlg-head h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 14px; line-height: 22px; font-weight: 500; }
+    .dlg-body { display: flex; flex-direction: column; gap: 10px; padding: 0 var(--space-4) var(--space-4); overflow: auto; }
     .btn {
-      height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
-      background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
-      box-shadow: inset 0 0 0 0.5px var(--border-strong);
+      box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+      height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md);
+      background: transparent; color: var(--label-primary); font: inherit; font-size: var(--text-body); line-height: var(--line-body);
+      white-space: nowrap; cursor: pointer; box-shadow: inset 0 0 0 0.5px var(--border-strong);
       transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
     }
     @media (hover: hover) { .btn:hover { background: #ffffff14; } }
-    .btn:active { background: #ffffff24; transform: translateY(1px); }
+    .btn:active { background: #ffffff24; }
     .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-    .btn:disabled { opacity: .4; cursor: not-allowed; }
-    .btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    .btn--primary { background: var(--accent); color: var(--on-accent); font-weight: 500; box-shadow: none; }
     @media (hover: hover) { .btn--primary:hover { background: #ffffff; } }
-    .btn--quiet { box-shadow: none; color: var(--label-secondary); }
-    @media (hover: hover) { .btn--quiet:hover { color: var(--label-primary); background: #ffffff14; } }
-    .btn--icon { width: 32px; padding: 0; font-size: var(--text-body); box-shadow: none; color: var(--label-secondary); }
-    .dlg-body { display: grid; gap: var(--space-3); padding: var(--space-4); overflow: auto; }
-    .field { display: grid; gap: var(--space-1); }
-    .field-label { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+    .field-label { color: var(--label-secondary); font-size: 12px; font-weight: 500; line-height: 18px; }
     .input, .select, .textarea {
-      width: 100%; height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-sm);
-      border: 1px solid var(--border-subtle); background: var(--surface-sunken); color: var(--label-primary);
-      font: inherit;
+      width: 100%; height: 30px; padding: 0 10px; border-radius: var(--radius-md);
+      border: 0.5px solid var(--border-strong); background: var(--surface-sunken); color: var(--label-primary);
+      font: inherit; font-size: 12px; line-height: 18px;
     }
-    .textarea { height: auto; min-height: 72px; padding: var(--space-2); resize: vertical; }
-    .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); }
-    @media (max-width: 560px) { .row2 { grid-template-columns: minmax(0, 1fr); } }
+    .textarea { height: auto; min-height: 96px; padding: var(--space-2) 10px; resize: vertical; white-space: pre-wrap; }
+    .input::placeholder, .textarea::placeholder { color: var(--label-caption); }
+    .input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+    .row2 { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .row2 > .field { flex: 1 1 140px; }
     .hint { margin: 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
-    .panel {
-      display: grid; gap: var(--space-2); padding: var(--space-3);
-      border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
-      background: var(--surface-sunken);
-    }
-    .panel--danger { border-color: #f25a5a66; background: #f25a5a14; }
-    .panel-head { display: flex; align-items: center; gap: var(--space-2); }
-    .panel-head h2, .section-title { margin: 0; font-size: var(--text-body); line-height: var(--line-body); font-weight: 500; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+    .group-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .section-title { margin: 0; font-size: 15px; font-weight: 500; line-height: 22px; }
     .badge {
       display: inline-flex; align-items: center; gap: var(--space-1);
       padding: 0 var(--space-2); height: 24px; border-radius: 999px;
@@ -90,30 +82,25 @@
       font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap;
     }
     .badge--ok { color: var(--success); border-color: #4ed17e55; }
-    .badge--danger { color: var(--danger); border-color: #f25a5a55; }
+    .badge--warn { color: var(--warn); border-color: #f7ad3155; }
     .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-    .kv { display: grid; gap: var(--space-1); margin: 0; }
-    .kv-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-2); align-items: baseline; }
-    .kv dt { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
-    .kv dd { margin: 0; min-width: 0; }
+    .meta-rows { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+    .meta-row { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+    .meta-row .field-label { flex: 0 0 48px; }
+    .meta-row > code { min-width: 0; }
     code {
       display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom;
-      padding: 0 var(--space-1); border-radius: 4px; background: #ffffff10;
-      color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 1px 5px; border-radius: 4px; background: #ffffff14;
+      color: var(--label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap;
     }
-    code.code-path { display: block; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
-    .conflict-list { margin: 0; padding: 0 0 0 var(--space-4); color: var(--label-secondary); }
-    .conflict-list li { margin: var(--space-1) 0; }
-    .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-    .note {
-      padding: var(--space-2) var(--space-3); border-left: 2px solid var(--focus-ring);
-      background: #7aaaff14; color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption);
-    }
-    .dlg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
-                padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }
-    .dlg-foot .spacer { flex: 1 1 auto; }
-    .danger-quiet { color: var(--danger); box-shadow: none; }
+    code.code-path { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+    .conflict-files { display: flex; flex-direction: column; gap: var(--space-1); }
+    .conflict-list { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+    .conflict-row { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
+    .session-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+    .activity { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+    .activity-row { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
 </head>
@@ -122,73 +109,98 @@
     <div class="scrim" data-vs-id="scrim" aria-hidden="true"></div>
 
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-vs-id="dialog"
-         data-vs-hint="任务详情冲突态：预检发现冲突 → 已回滚 → 停在待复核；只有用户点「开复核会话」才创建会话">
+         data-vs-hint="任务详情冲突态：点「合并」时先跑只读预检（git merge-tree），预检判定冲突就不执行真实合并、源检出保持原样；真实合并若仍冲突会 git merge --abort 再记 conflict。任务停在原来的状态组（常见待复核），只有用户点「开复核会话」才创建会话（cwd = 项目目录，只建一次）">
       <header class="dlg-head" data-vs-id="head">
-        <div class="dlg-title">
-          <h1 id="dlg-title" data-vs-id="title">任务详情（待复核 · 有冲突）</h1>
-          <p class="sub" data-vs-id="subtitle">t_1332… · 合并没有执行 · 源检出干净</p>
-        </div>
-        <button class="btn btn--icon" type="button" data-vs-id="btn-close" aria-label="关闭" data-vs-nav="vibe-studio-workbench">✕</button>
+        <h1 id="dlg-title" data-vs-id="title">任务详情</h1>
+        <button class="btn" type="button" data-vs-id="btn-close" data-vs-nav="vibe-studio-workbench" data-vs-hint="关闭弹层；打开时焦点先落到这个按钮">关闭</button>
       </header>
 
       <div class="dlg-body" data-vs-id="body">
-        <p class="note" data-vs-id="design-note">
-          设计说明：冲突态只替换「合并到主线」面板；主操作从「合并」变成「开复核会话」，且只在用户点击后创建。
-        </p>
+        <div class="field" data-vs-id="field-title">
+          <span class="field-label" data-vs-id="field-title-label">标题</span>
+          <input class="input" type="text" value="调研工作树功能" autocomplete="off" spellcheck="false" data-vs-id="input-title">
+        </div>
 
-        <section class="panel" data-vs-id="worktree" data-vs-hint="工作树仍保留；分支与提交都在，冲突不会丢改动">
-          <div class="panel-head">
-            <h2 data-vs-id="worktree-title">工作树</h2>
-            <span class="badge badge--ok" data-vs-id="worktree-badge"><span class="dot"></span>已提交</span>
-          </div>
-          <dl class="kv">
-            <div class="kv-row"><dt>分支</dt><dd><code data-vs-id="worktree-branch">dsh-6b1f02c4-9a3e</code></dd></div>
-            <div class="kv-row"><dt>检出目录</dt><dd><code class="code-path" data-vs-id="worktree-path">…/.agents/worktrees/dsh-6b1f02c4-9a3e</code></dd></div>
-            <div class="kv-row"><dt>基准提交</dt><dd><code data-vs-id="worktree-base">3f9c2a1</code></dd></div>
-          </dl>
-          <p class="hint" data-vs-id="worktree-hint">合并失败不会删除工作树或分支；改动仍在，可修复后重新预检。</p>
-        </section>
+        <div class="field" data-vs-id="field-body">
+          <span class="field-label" data-vs-id="field-body-label">正文（纯文本）</span>
+          <textarea class="textarea" data-vs-id="textarea-body" placeholder="补充上下文、验收标准、链接…（输入 / 可检索本项目技能）">是否可以让项目同时由多个会话编辑，然后合并代码。</textarea>
+        </div>
 
-        <section class="panel panel--danger" data-vs-id="merge-conflict" data-vs-hint="冲突态：已 --abort，源检出没有半合并状态；不自动开复核会话">
-          <div class="panel-head">
-            <h2 data-vs-id="merge-title">合并到主线</h2>
-            <span class="badge badge--danger" data-vs-id="merge-badge"><span class="dot"></span>有冲突</span>
+        <div class="row2" data-vs-id="row-priority-status">
+          <div class="field" data-vs-id="field-priority">
+            <span class="field-label" data-vs-id="field-priority-label">优先级</span>
+            <select class="select" data-vs-id="select-priority"><option selected>无</option><option>低</option><option>中</option><option>高</option><option>紧急</option></select>
           </div>
-          <div data-vs-id="conflict-summary">
-            预检发现 <strong>2 个冲突文件</strong>，合并已停止并回滚。源检出保持原样。
+          <div class="field" data-vs-id="field-status">
+            <span class="field-label" data-vs-id="field-status-label">状态</span>
+            <select class="select" data-vs-id="select-status" data-vs-hint="冲突回写只改 mergeStatus / mergeConflictFiles，不替你改状态组；这里停在待复核是派单会话结束后的自动回流"><option>待办</option><option>就绪</option><option>进行中</option><option selected>待复核</option><option>已完成</option><option>已取消</option></select>
           </div>
-          <ul class="conflict-list" data-vs-id="conflict-files">
-            <li><code>src/host/capabilities/tasks/controller/operations.js</code></li>
-            <li><code>docs/roadmap.md</code></li>
-          </ul>
-          <p class="hint" data-vs-id="conflict-hint">可以自己处理，也可以让一个复核会话在源检出里解决冲突并提交；会话由你点击后创建，不自动开。</p>
+        </div>
+
+        <div class="field" data-vs-id="field-labels">
+          <span class="field-label" data-vs-id="field-labels-label">标签（逗号分隔）</span>
+          <input class="input" type="text" value="worktree, v0.84" placeholder="ui, bug, v0.16" autocomplete="off" spellcheck="false" data-vs-id="input-labels">
+        </div>
+
+        <div class="field" data-vs-id="field-project">
+          <span class="field-label" data-vs-id="field-project-label">项目</span>
+          <select class="select" data-vs-id="select-project"><option>不关联项目</option><option selected>Vibe Studio（本插件仓库）</option><option>素材整理</option></select>
+        </div>
+
+        <div class="group" data-vs-id="handoff" data-vs-hint="与可合并态同一条派单入口：在项目目录创建 DSH 会话并投递任务简报；未关联项目 / 已删除时禁用">
           <div class="actions">
-            <button class="btn btn--primary" type="button" data-vs-id="btn-review" data-vs-hint="用户点击后才创建 cwd=projectPath 的会话，投递冲突文件与分支信息">开复核会话</button>
-            <button class="btn" type="button" data-vs-id="btn-preflight">重新预检</button>
-            <button class="btn btn--quiet" type="button" data-vs-id="btn-manual">我自己处理</button>
+            <button class="btn btn--primary" type="button" data-vs-id="btn-handoff">交给 DSH</button>
           </div>
-        </section>
+        </div>
 
-        <section class="panel" data-vs-id="session" data-vs-hint="原任务会话已经结束；复核会话是另一条，不要混在一起">
-          <div class="panel-head"><h2 data-vs-id="session-title">原任务会话</h2></div>
-          <div class="actions">
-            <code data-vs-id="session-id">session-6b1f02c4</code>
+        <div class="actions" data-vs-id="actions">
+          <button class="btn btn--primary" type="button" data-vs-id="btn-save">保存修改</button>
+          <button class="btn" type="button" data-vs-id="btn-delete">删除</button>
+        </div>
+
+        <div class="group" data-vs-id="session" data-vs-hint="原任务会话（冲突不会删它）；复核会话是另一条，创建后出现在工作树区的提示里">
+          <h2 class="section-title" data-vs-id="session-title">会话</h2>
+          <div class="session-row">
+            <code data-vs-id="session-id">session-1d419cae-ad49-43e8-a984-5e41554b6081</code>
             <button class="btn" type="button" data-vs-id="btn-open-session">打开会话</button>
           </div>
+        </div>
+
+        <section class="group" data-vs-id="worktree" data-vs-hint="冲突态的工作树区：分支 / 工作树 / 基线都还在，改动没丢；合并失败不删除工作树或分支">
+          <div class="group-head">
+            <h2 class="section-title" data-vs-id="worktree-title">工作树</h2>
+            <span class="badge badge--warn" data-vs-id="worktree-badge" data-vs-hint="mergeStatus = conflict 时徽标是「有冲突」，色调用 warn（不是错误红）"><span class="dot"></span>有冲突</span>
+          </div>
+          <div class="meta-rows">
+            <div class="meta-row" data-vs-id="worktree-branch-row"><span class="field-label">分支</span><code data-vs-id="worktree-branch">vibe-task/6b1f02c4</code></div>
+            <div class="meta-row" data-vs-id="worktree-path-row"><span class="field-label">工作树</span><code class="code-path" data-vs-id="worktree-path">/home/fabler/projects/vibe-studio/.agents/worktrees/vibe-task/6b1f02c4</code></div>
+            <div class="meta-row" data-vs-id="worktree-base-row"><span class="field-label">基线</span><code data-vs-id="worktree-base">3f9c2a1b7c4d</code></div>
+          </div>
+
+          <div class="conflict-files" data-vs-id="worktree-conflicts" data-vs-hint="标签是「冲突文件」，路径来自实机 merge 的冲突文件列表；数量记在 data-vibe-task-conflicts 上">
+            <span class="field-label" data-vs-id="worktree-conflicts-label">冲突文件</span>
+            <ul class="conflict-list" data-vs-id="conflict-list">
+              <li class="conflict-row" data-vs-id="conflict-file-1">src/host/capabilities/tasks/controller/operations.js</li>
+              <li class="conflict-row" data-vs-id="conflict-file-2">docs/roadmap.md</li>
+            </ul>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn--primary" type="button" data-vs-id="btn-review" data-vs-hint="点击才创建复核会话（cwd = 项目目录，投递冲突文件与分支信息）；创建中按钮禁用并显示「正在创建复核会话…」；已创建后换成「打开复核会话」+ 一行「已创建复核会话…」提示">开复核会话</button>
+            <button class="btn" type="button" data-vs-id="btn-preflight" data-vs-hint="只读预检，可反复点；用户自己改完冲突后点它重新判断">重新预检</button>
+          </div>
+          <p class="hint" data-vs-id="review-hint">冲突已回滚，源检出没有被写入；可自己处理，或开复核会话。</p>
         </section>
 
-        <div class="field" data-vs-id="activity">
+        <div class="group" data-vs-id="activity" data-vs-hint="最近 10 条，新的在上；merge_conflict 这类动词当前没有中文映射，会原样显示动词名">
           <h2 class="section-title" data-vs-id="activity-title">活动时间线</h2>
-          <p class="hint">最近活动：合并冲突 · 2026-11-15 22:40 · 已回滚</p>
+          <ul class="activity" data-vs-id="activity-list">
+            <li class="activity-row" data-vs-id="activity-1">merge_conflict · mergeStatus · 2026-11-23T14:05:31.000Z</li>
+            <li class="activity-row" data-vs-id="activity-2">移动：进行中 → 待复核 · 2026-11-23T13:20:05.000Z</li>
+            <li class="activity-row" data-vs-id="activity-3">派单 · 2026-11-23T13:02:44.000Z</li>
+          </ul>
         </div>
       </div>
-
-      <footer class="dlg-foot" data-vs-id="actions">
-        <button class="btn" type="button" data-vs-id="btn-save">保存修改</button>
-        <button class="btn danger-quiet" type="button" data-vs-id="btn-delete">删除</button>
-        <span class="spacer"></span>
-        <span class="hint" data-vs-id="foot-hint">冲突未解决前不提供「合并」按钮。</span>
-      </footer>
     </div>
   </div>
 </body>

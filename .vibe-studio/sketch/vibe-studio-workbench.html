@@ -8,18 +8,16 @@
        稿内只画插件自己的内容区：左栏导航与外壳由宿主框架提供，不属于本页。
        设计视图 = 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。
        画布「预览比例」选 1280（或 1440）+「整页」即可整屏看到这个比例。
-       各模块另有单独示例页（同结构、同视觉、同 data-vs-id）：
-       vibe-studio-workbench--todos / --running / --all-projects。
+       待办模块另有单独示例页（同结构、同视觉、同 data-vs-id）：vibe-studio-workbench--todos。
+       页头动作（v0.79.0 起）：手机访问 / 刷新 / ＋ 新建项目；待办块头：任务管理 / ＋ 新建任务。
        待办创建（标注 a-6）：块头「＋ 新建任务」不再在块内展开输入行，点开的是**任务详情弹层（新建模式）**——
        见 vibe-studio-workbench--task-create.html；弹层里一次填完标题 / 正文 / 优先级 / 状态 / 标签 / 项目。
 
        字号契约（标注 a-4）：本页字号 11 / 13 / 15 / 20（正文 13、页宽 1280）是设计目标，
        方向是「实机 → 稿子」，不要把稿子改成实机偏小的字号；偏差只在实机侧修。
-       已知实机偏差（这一页不改，留给实机那一单）：
-         · .vibe-page max-width 960 → 1280（稿 -）
-         · .vibe-meta 12px/18 → 11px/16（稿 .meta）
-         · 小节标题 .vibe-section-title 14px → 15px（稿 h2）
-         · .vibe-field-hint 12px/18 → 11px/16（稿里同类次要文案）
+       已对齐（v0.57.3 / v0.62.1 实机侧落地）：.vibe-page 1280、.vibe-meta 11/16、
+       .vibe-section-title 15/22、.vibe-field-hint 11/16 现在都与本稿一致。
+       后续若实机再改字号，仍按「实机 → 稿子」的方向回写本页。
        画布预览是把整页按 transform: scale() 缩进预览舱，看着比 1:1 实机小属正常；
        想核对真实字号，画布「预览比例」选 1280（或 960）+「整页」。 */
     :root {
@@ -57,6 +55,7 @@
       display: flex; flex-direction: column;
       max-width: var(--design-width); min-height: var(--design-height);
       margin: 0 auto; padding: var(--space-5);
+      container-type: inline-size;
     }
     /* 页头：一页一个主操作（只有「新建项目」用强调色） */
     .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
@@ -82,9 +81,8 @@
     code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
 
     /* 两栏：左栏放正在运行 + 全部项目，右栏固定 440 放待办（a-2）。
-       窄屏（<1024）折成单列，待办在前、其余在后。
-       v0.62.1 实机差异：待办列 400 → 440，且实机按**面板自身宽度**（@container ≤ 900px）
-       堆叠——本稿只画 1280 宽的两栏态，堆叠态不画。 */
+       v0.62.1 起按**面板自身宽度**堆叠：容器 ≤ 900px 时待办在上、其余在下（@container）；
+       视口 <1024 也兜底折成单列。本稿画 1280 宽的两栏态。 */
     .main {
       display: grid; grid-template-columns: minmax(0, 1fr) 440px;
       grid-template-areas: "rail todos"; gap: var(--space-5);
@@ -93,6 +91,9 @@
     .col--rail { grid-area: rail; display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
     .col--todos { grid-area: todos; min-width: 0; }
     @media (max-width: 1023px) {
+      .main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "todos" "rail"; }
+    }
+    @container (max-width: 900px) {
       .main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "todos" "rail"; }
     }
 
@@ -119,6 +120,19 @@
     /* v0.62.1：待办 / 待复核 / 就绪行钉死一行——标题（过长省略）/ 项目名 / 快动作按钮并排。
        会话行与项目行（button.row，靠 .row-path 独占一行）不在此列，仍然允许折行。 */
     li.row { flex-wrap: nowrap; }
+    /* v0.58.0（R-74）：待办行标题区本身就是「打开任务详情」的按钮；快动作是它的兄弟，两个可点元素不嵌套。
+       行容器不再给左内边距，改由按钮吃满（点标题区即开详情）。 */
+    .row--todo { padding-left: 0; padding-right: var(--space-2); }
+    .row-main {
+      display: flex; align-items: center; flex-wrap: nowrap; gap: var(--space-2);
+      flex: 1 1 auto; min-width: 0; padding: var(--space-2) var(--space-3);
+      border: 0; border-radius: var(--radius-md); background: transparent; color: inherit;
+      font: inherit; text-align: left; cursor: pointer;
+      transition: background var(--duration-fast) ease;
+    }
+    @media (hover: hover) { .row-main:hover { background: #ffffff0d; } }
+    .row-main:active { background: var(--surface-sunken); }
+    .row-main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
     .row-title { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .row-project {
       flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
@@ -126,7 +140,7 @@
     }
     .row-time { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
     .row-path { flex: 1 1 100%; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
-    .row-actions { margin-left: auto; display: flex; gap: var(--space-1); }
+    .row-actions { margin-left: auto; display: flex; flex: none; gap: var(--space-1); }
 
     /* 会话行：整行是一个按钮（点击 = 跳到该会话），行内不再嵌套第二个可点元素 */
     .row--session, .row--project { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -185,29 +199,32 @@
   </style>
 </head>
 <body>
-  <main class="page" data-vs-id="page" data-vs-hint="设计视图 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。画布比例选 1280 + 整页看全貌。字号以本页为准（11 / 13 / 15 / 20，页宽 1280），实机偏小按此对齐（a-4）。">
+  <main class="page" data-vs-id="page" data-vs-hint="设计视图 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。画布比例选 1280 + 整页看全貌。字号以本页为准（11 / 13 / 15 / 20，页宽 1280），实机偏小按此对齐（a-4）。页态：加载中只显示「正在读取工作台…」；首读失败显示「读不到工作台数据」错误框；刷新失败在内容上方多一行 stale 提示；从创建 / 纳管弹层回来时内容上方多一条成功提示条（NoticeBar）；项目为空时「全部项目」块内换成空态（未配扫描目录 / 还没有被管理的项目）；操作结果用底部居中 toast，不推移布局。">
     <header class="head" data-vs-id="head">
       <div class="heading">
         <h1 data-vs-id="title">工作台</h1>
         <p class="sub" data-vs-id="subtitle">跨项目一屏：左侧是正在运行的会话与项目，右侧是待办。</p>
       </div>
       <div class="actions" data-vs-id="actions">
-        <button class="btn" type="button" data-vs-id="btn-refresh" data-vs-hint="重读待办与会话，不写盘">刷新</button>
-        <button class="btn btn--primary" type="button" data-vs-id="btn-new" data-vs-nav="vibe-studio-workbench--new" data-vs-hint="打开新建弹层：创建新项目或纳管已有目录（原两个子页合并为一个）">＋ 新建项目</button>
+        <button class="btn" type="button" data-vs-id="btn-remote" data-vs-hint="打开「手机访问」弹层（v0.79.0）：局域网只读网关的桌面配对 / 开关 / 配对码 / 撤销设备；当前没有对应页面稿">手机访问</button>
+        <button class="btn" type="button" data-vs-id="btn-refresh" data-vs-hint="重读待办与会话（只读）；加载 / 刷新中禁用，文案换成「刷新中…」">刷新</button>
+        <button class="btn btn--primary" type="button" data-vs-id="btn-new" data-vs-nav="vibe-studio-workbench--new" data-vs-hint="打开新建项目弹层：创建新项目或切到「纳管已有项目」">＋ 新建项目</button>
       </div>
     </header>
 
-    <p class="meta" data-vs-id="meta">扫描目录 /home/me/projects · 2 个项目 · 待办 6 · 运行中 2</p>
+    <p class="meta" data-vs-id="meta" data-vs-hint="待办 = 待办 + 待复核 + 就绪三组之和（不含折叠组）。未配置扫描目录时文案换成「未配置扫描目录（config.projectParent；可在「插件」页配置）」，且不显示项目数。">扫描目录：/home/me/projects · 2 个项目 · 待办 6 · 运行中 2</p>
 
     <div class="main">
-      <section class="col col--todos" data-vs-id="todos" aria-labelledby="todos-heading" data-vs-hint="待办在右栏：任务库跨项目投影，按状态分组；进行中 / 已完成折叠">
+      <section class="col col--todos" data-vs-id="todos" aria-labelledby="todos-heading" data-vs-hint="待办在右栏：任务库跨项目投影，按状态分组（待办 → 待复核 → 就绪）；进行中 / 已完成 / 已取消折叠。组为空时显示「没有待办。」/「没有待复核的任务。」/「没有就绪的任务。」；超过上限时多一句「还有 N 条未展示（只在任务库里）。」；任务读面失败时块内多一条 warning 提示条。">
         <div class="section-head">
           <h2 id="todos-heading">待办</h2>
           <span class="count" data-vs-id="todos-count">6</span>
           <div class="section-actions">
-            <button class="btn btn--quiet" type="button" data-vs-id="btn-new-task"
+            <button class="btn" type="button" data-vs-id="btn-task-manage"
+                    data-vs-hint="打开任务管理弹层（五列看板 / 拖拽 / 筛选 / 详情）；拖动项目卡期间禁用">任务管理</button>
+            <button class="btn" type="button" data-vs-id="btn-new-task"
                     data-vs-nav="vibe-studio-workbench--task-create"
-                    data-vs-hint="打开任务详情弹层（新建模式）直接写待办：标题 / 正文 / 优先级 / 状态 / 标签 / 项目一处填完，块内不再展开输入行（a-6）">＋ 新建任务</button>
+                    data-vs-hint="打开任务详情弹层（新建模式）直接写待办：标题 / 正文 / 优先级 / 状态 / 标签 / 项目一处填完，块内不再展开输入行（a-6）；拖动项目卡期间禁用">＋ 新建任务</button>
           </div>
         </div>
 
@@ -215,23 +232,30 @@
           <div class="group" data-vs-id="group-backlog">
             <h3 class="group-head"><span data-vs-id="group-backlog-label">待办</span><span class="count">3</span></h3>
             <ul class="rows" data-vs-id="rows-backlog">
-              <li class="row" data-vs-id="todo-1">
-                <span class="row-title">补齐 MCP 分配卡片的空态文案</span>
-                <span class="row-project">Vibe Studio</span>
+              <li class="row row--todo" data-vs-id="todo-1">
+                <button class="row-main" type="button" data-vs-id="todo-1-open"
+                        data-vs-hint="标题区 = 打开任务详情弹层（优先级 / 标签 / 活动时间线 / 交给 DSH）；这不是快动作按钮">
+                  <span class="row-title">补齐 MCP 分配卡片的空态文案</span>
+                  <span class="row-project">Vibe Studio</span>
+                </button>
                 <div class="row-actions">
-                  <button class="btn btn--quiet" type="button" data-vs-id="todo-1-move">转就绪</button>
+                  <button class="btn btn--quiet" type="button" data-vs-id="todo-1-move" data-vs-hint="待办 → 就绪；处理中按钮禁用并显示「处理中…」">转就绪</button>
                 </div>
               </li>
-              <li class="row" data-vs-id="todo-2">
-                <span class="row-title">任务详情抽屉加「复制链接」</span>
-                <span class="row-project">素材整理</span>
+              <li class="row row--todo" data-vs-id="todo-2">
+                <button class="row-main" type="button" data-vs-id="todo-2-open">
+                  <span class="row-title">任务详情抽屉加「复制链接」</span>
+                  <span class="row-project">素材整理</span>
+                </button>
                 <div class="row-actions">
                   <button class="btn btn--quiet" type="button" data-vs-id="todo-2-move">转就绪</button>
                 </div>
               </li>
-              <li class="row" data-vs-id="todo-3">
-                <span class="row-title">导出报告补一列「变更文件数」</span>
-                <span class="row-project">Vibe Studio</span>
+              <li class="row row--todo" data-vs-id="todo-3">
+                <button class="row-main" type="button" data-vs-id="todo-3-open">
+                  <span class="row-title">导出报告补一列「变更文件数」</span>
+                  <span class="row-project">Vibe Studio</span>
+                </button>
                 <div class="row-actions">
                   <button class="btn btn--quiet" type="button" data-vs-id="todo-3-move">转就绪</button>
                 </div>
@@ -242,19 +266,18 @@
           <div class="group" data-vs-id="group-review">
             <h3 class="group-head"><span data-vs-id="group-review-label">待复核</span><span class="count">2</span></h3>
             <ul class="rows" data-vs-id="rows-review">
-              <li class="row" data-vs-id="review-1">
-                <span class="row-title">画布空态提示的文案复核</span>
-                <span class="row-project">Vibe Studio</span>
-                <div class="row-actions">
-                  <button class="btn btn--quiet" type="button" data-vs-id="review-1-open">查看</button>
-                </div>
+              <li class="row row--todo" data-vs-id="review-1">
+                <button class="row-main" type="button" data-vs-id="review-1-open"
+                        data-vs-hint="待复核组没有组级快动作（R-74 删掉原来的「查看」按钮）；点标题区打开任务详情">
+                  <span class="row-title">画布空态提示的文案复核</span>
+                  <span class="row-project">Vibe Studio</span>
+                </button>
               </li>
-              <li class="row" data-vs-id="review-2">
-                <span class="row-title">会话跳转按钮的键盘可达性</span>
-                <span class="row-project">素材整理</span>
-                <div class="row-actions">
-                  <button class="btn btn--quiet" type="button" data-vs-id="review-2-open">查看</button>
-                </div>
+              <li class="row row--todo" data-vs-id="review-2">
+                <button class="row-main" type="button" data-vs-id="review-2-open">
+                  <span class="row-title">会话跳转按钮的键盘可达性</span>
+                  <span class="row-project">素材整理</span>
+                </button>
               </li>
             </ul>
           </div>
@@ -262,9 +285,11 @@
           <div class="group" data-vs-id="group-ready">
             <h3 class="group-head"><span data-vs-id="group-ready-label">就绪</span><span class="count">1</span></h3>
             <ul class="rows" data-vs-id="rows-ready">
-              <li class="row" data-vs-id="ready-1">
-                <span class="row-title">项目扫描支持多根目录</span>
-                <span class="row-project">Vibe Studio</span>
+              <li class="row row--todo" data-vs-id="ready-1">
+                <button class="row-main" type="button" data-vs-id="ready-1-open">
+                  <span class="row-title">项目扫描支持多根目录</span>
+                  <span class="row-project">Vibe Studio</span>
+                </button>
                 <div class="row-actions">
                   <button class="btn btn--quiet" type="button" data-vs-id="ready-1-dispatch">派单</button>
                 </div>
@@ -273,21 +298,22 @@
           </div>
 
           <div class="group" data-vs-id="group-collapsed">
-            <button class="group-toggle" type="button" data-vs-id="group-collapsed-toggle" data-vs-hint="进行中 / 已完成的摘要；点开才铺列表">
+            <button class="group-toggle" type="button" data-vs-id="group-collapsed-toggle"
+                    data-vs-hint="进行中 / 已完成 / 已取消的摘要；点开才铺只读列表（标题 / 项目 / 日期）。有已取消时才多一段「· 已取消 N」">
               <span>进行中 1 · 已完成 4</span>
-              <span class="group-toggle-hint">展开</span>
+              <span class="group-toggle-hint">展开 ⌄</span>
             </button>
           </div>
         </div>
       </section>
 
       <div class="col col--rail">
-        <section data-vs-id="running" aria-labelledby="running-heading">
+        <section data-vs-id="running" aria-labelledby="running-heading" data-vs-hint="空态文案「没有正在运行的会话。」；超过上限时另有「还有 N 个运行中会话未展示。」；读面失败时块内多一条 warning 提示条">
           <div class="section-head">
             <h2 id="running-heading">正在运行</h2>
             <span class="count" data-vs-id="running-count">2</span>
           </div>
-          <ul class="rows" data-vs-id="session-rows">
+          <ul class="rows" data-vs-id="session-rows" data-vs-hint="每行整行是按钮：状态点（运行中旋转环 / 等待确认琥珀点）+ 会话名 + 时间线分段进度（没有时间线就不画）+ 项目名 + 相对时间 + 打开会话；读不到时间时时间为空。">
             <li>
               <button class="row row--session" type="button" data-vs-id="session-1" data-vs-hint="点击跳到这个会话">
                 <span class="state-dot state-dot--ongoing" role="img" aria-label="运行中"></span>
@@ -299,7 +325,7 @@
                   <span class="row-progress-pending" style="width: 40%"></span>
                 </span>
                 <span class="row-project">素材整理</span>
-                <span class="row-time">已运行 12 分钟</span>
+                <span class="row-time">12 分钟前</span>
                 <span class="row-go">打开会话 →</span>
               </button>
             </li>
@@ -313,14 +339,14 @@
                   <span class="row-progress-pending" style="width: 75%"></span>
                 </span>
                 <span class="row-project">Vibe Studio</span>
-                <span class="row-time">已运行 3 分钟</span>
+                <span class="row-time">3 分钟前</span>
                 <span class="row-go">打开会话 →</span>
               </button>
             </li>
           </ul>
         </section>
 
-        <section data-vs-id="projects" aria-labelledby="projects-heading" data-vs-hint="次要区：被管理项目清单。只做信息展示，不需要可直接标注删掉">
+        <section data-vs-id="projects" aria-labelledby="projects-heading" data-vs-hint="被管理项目清单（唯一的判定是项目里有 vibe-studio.json）。状态徽标：就绪 / 需修复 / 未知。没有项目时整块换成空态（未配扫描目录 / 还没有被管理的项目），空态里带一个「＋ 新建项目」按钮，不再画列表；刷新时若 host 返回 warnings，块底多一条提示条。">
           <div class="section-head">
             <h2 id="projects-heading">全部项目</h2>
             <span class="count" data-vs-id="projects-count">2</span>
@@ -328,7 +354,8 @@
           <ul class="rows" data-vs-id="project-rows">
             <li>
               <button class="row row--project" type="button" data-vs-id="project-1"
-                      data-vs-nav="vibe-studio-workbench--project" data-vs-hint="打开项目详情弹层（状态 + 此项目待办）">
+                      data-vs-nav="vibe-studio-workbench--project"
+                      data-vs-hint="点击打开项目详情弹层（只有项目状态库，v0.73.0 起没有待办栏）；按住拖到右侧待办 = 用这个项目新建待办（R-85）">
                 <span class="row-title">Vibe Studio（本插件仓库）</span>
                 <span class="badge badge--ok">就绪</span>
                 <code>dsh-plugin</code>
@@ -337,9 +364,10 @@
             </li>
             <li>
               <button class="row row--project" type="button" data-vs-id="project-2"
-                      data-vs-nav="vibe-studio-workbench--project" data-vs-hint="打开项目详情弹层（状态 + 此项目待办）">
+                      data-vs-nav="vibe-studio-workbench--project"
+                      data-vs-hint="状态 invalid 的文案是「需修复」（不是「缺文件」）；拖动同样可新建待办">
                 <span class="row-title">素材整理</span>
-                <span class="badge badge--warn">缺文件</span>
+                <span class="badge badge--warn">需修复</span>
                 <code>obsidian-plugin</code>
                 <span class="row-path">/home/me/projects/obsidian-materials</span>
               </button>
@@ -349,7 +377,7 @@
       </div>
     </div>
 
-    <p class="foot" data-vs-id="foot-note">待办 = 任务库跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。新建都在弹层里：新建项目走创建向导；新建任务直接弹任务详情弹层（新建模式），块内不再展开输入行（a-6）。各模块另有单独示例页（待办 / 正在运行 / 全部项目）。</p>
+    <p class="foot" data-vs-id="foot-note">待办 = 任务库跨项目投影（块头两个动作：任务管理 / ＋ 新建任务）；运行中 = 宿主会话里 cwd 属于被管理项目的会话。新建都在弹层里：新建项目走创建向导；新建任务直接弹任务详情弹层（新建模式），块内不再展开输入行（a-6）。待办块另有单独示例页（vibe-studio-workbench--todos）。</p>
   </main>
 </body>
 </html>

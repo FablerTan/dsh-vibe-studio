@@ -30,6 +30,16 @@
     "rightbar-ui--wide": "aligned",
     "rightbar-ui--status": "aligned",
     "canvas-focus": "aligned",
-    "canvas-layout-adaptive": "aligned"
+    "canvas-layout-adaptive": "aligned",
+    "vibe-studio-workbench": "aligned",
+    "vibe-studio-workbench--new": "aligned",
+    "vibe-studio-workbench--project": "aligned",
+    "vibe-studio-workbench--todos": "aligned",
+    "vibe-studio-workbench--task-create": "aligned",
+    "vibe-studio-workbench--task-drag": "aligned",
+    "vibe-studio-workbench--task-drag-create": "aligned",
+    "vibe-studio-worktree-task": "aligned",
+    "vibe-studio-worktree-task--conflict": "aligned",
+    "vibe-studio-worktree-settings": "aligned"
   }
 }

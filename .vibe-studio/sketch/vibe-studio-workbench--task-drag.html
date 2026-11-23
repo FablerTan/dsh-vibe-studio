@@ -183,13 +183,14 @@
         <h1 data-vs-id="title">工作台</h1>
         <p class="sub" data-vs-id="subtitle">跨项目一屏：左侧是正在运行的会话与项目，右侧是待办。</p>
       </div>
-      <div class="actions" data-vs-id="actions">
-        <button class="btn" type="button" data-vs-id="btn-refresh" disabled>刷新</button>
-        <button class="btn btn--primary" type="button" data-vs-id="btn-new" disabled>＋ 新建项目</button>
+      <div class="actions" data-vs-id="actions" data-vs-hint="拖动项目卡期间页头按钮**不**禁用（实机只禁用待办块头的任务管理 / 新建任务）；刷新仅加载 / 刷新中禁用">
+        <button class="btn" type="button" data-vs-id="btn-remote">手机访问</button>
+        <button class="btn" type="button" data-vs-id="btn-refresh">刷新</button>
+        <button class="btn btn--primary" type="button" data-vs-id="btn-new">＋ 新建项目</button>
       </div>
     </header>
 
-    <p class="meta" data-vs-id="meta">扫描目录 /home/me/projects · 2 个项目 · 待办 6 · 运行中 2</p>
+    <p class="meta" data-vs-id="meta">扫描目录：/home/me/projects · 2 个项目 · 待办 6 · 运行中 2</p>
 
     <div class="main">
       <section class="col col--todos" data-vs-id="todos" aria-labelledby="todos-heading"
@@ -198,8 +199,8 @@
           <h2 id="todos-heading">待办</h2>
           <span class="count" data-vs-id="todos-count">6</span>
           <div class="section-actions">
-            <button class="btn btn--quiet" type="button" data-vs-id="btn-task-manage" disabled>任务管理</button>
-            <button class="btn btn--quiet" type="button" data-vs-id="btn-new-task" disabled>＋ 新建任务</button>
+            <button class="btn" type="button" data-vs-id="btn-task-manage" disabled>任务管理</button>
+            <button class="btn" type="button" data-vs-id="btn-new-task" disabled>＋ 新建任务</button>
           </div>
         </div>
 
@@ -220,7 +221,7 @@
           <p class="dropzone-desc" data-vs-id="dropzone-desc">
             松手即打开「新建任务」，并自动关联 <span class="proj">Vibe Studio（本插件仓库）</span>
           </p>
-          <p class="dropzone-hint" data-vs-id="dropzone-hint">拖到其他位置松开或按 Esc 取消，待办保持原样</p>
+          <p class="dropzone-hint" data-vs-id="dropzone-hint">拖到其他位置松开或按 Esc 取消</p>
         </div>
       </section>
 
@@ -235,13 +236,14 @@
               <button class="row row--session" type="button" data-vs-id="session-1">
                 <span class="state-dot state-dot--ongoing" role="img" aria-label="运行中"></span>
                 <span class="row-title">整理素材索引</span>
-                <span class="row-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60">
+                <span class="row-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"
+                      aria-label="时间线进度 60%" title="时间线「整理素材索引」进度 60%（3/5 个任务）">
                   <span class="row-progress-done" style="width: 40%"></span>
                   <span class="row-progress-active" style="width: 20%"></span>
                   <span class="row-progress-pending" style="width: 40%"></span>
                 </span>
                 <span class="row-project">素材整理</span>
-                <span class="row-time">已运行 12 分钟</span>
+                <span class="row-time">12 分钟前</span>
                 <span class="row-go">打开会话 →</span>
               </button>
             </li>
@@ -249,12 +251,13 @@
               <button class="row row--session" type="button" data-vs-id="session-2">
                 <span class="state-dot state-dot--warning" role="img" aria-label="等待你确认"></span>
                 <span class="row-title">按标注重画工作台</span>
-                <span class="row-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25">
+                <span class="row-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25"
+                      aria-label="时间线进度 25%" title="时间线「工作台重画」进度 25%（1/4 个任务）">
                   <span class="row-progress-done" style="width: 25%"></span>
                   <span class="row-progress-pending" style="width: 75%"></span>
                 </span>
                 <span class="row-project">Vibe Studio</span>
-                <span class="row-time">已运行 3 分钟</span>
+                <span class="row-time">3 分钟前</span>
                 <span class="row-go">打开会话 →</span>
               </button>
             </li>
@@ -268,7 +271,7 @@
             <span class="count" data-vs-id="projects-count">2</span>
           </div>
           <ul class="rows" data-vs-id="project-rows">
-            <li data-vs-id="project-1-item" data-dragging="true">
+            <li data-vs-id="project-1-item">
               <button class="row row--project" type="button" data-vs-id="project-1" data-dragging="true"
                       data-vs-hint="正在被拖动的那一张：整行变淡 + 虚线内框 + 徽标；指针在右边待办区">
                 <span class="row-title">Vibe Studio（本插件仓库）</span>
@@ -282,7 +285,7 @@
               <button class="row row--project" type="button" data-vs-id="project-2"
                       data-vs-hint="没被拖的那张：常态，点击仍然打开项目详情">
                 <span class="row-title">素材整理</span>
-                <span class="badge badge--warn">缺文件</span>
+                <span class="badge badge--warn">需修复</span>
                 <code>obsidian-plugin</code>
                 <span class="row-path">/home/me/projects/obsidian-materials</span>
               </button>
@@ -292,7 +295,7 @@
       </div>
     </div>
 
-    <p class="foot" data-vs-id="foot-note">拖动态三帧：① 刚按住（指针还不在待办区）——待办块已换成投放区，虚线 + 未高亮；② 指针进入待办区（本页）——虚线变实线 + 蓝色底色；③ 松手进入待办区——弹层（见 vibe-studio-workbench--task-drag-create）。拖到别处松手 / 按 Esc / 拖回原处 = 取消，待办恢复、不弹层、不写盘。</p>
+    <p class="foot" data-vs-id="foot-note">拖动态三帧：① 刚按住（指针还不在待办区）——待办块已换成投放区（data-vibe-wb-drop="ready"），虚线 + 未高亮；② 指针进入待办区（本页，data-vibe-wb-drop="over"）——虚线变实线 + 蓝色底色；③ 松手进入待办区——弹层（见 vibe-studio-workbench--task-drag-create）。拖到别处松手 / 按 Esc / 拖回原处 = 取消，待办恢复、不弹层、不写盘；拖动本身零请求。</p>
   </main>
 </body>
 </html>

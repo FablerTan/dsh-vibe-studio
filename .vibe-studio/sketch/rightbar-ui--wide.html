@@ -5,86 +5,114 @@
   <title>右栏 UI/UX 画布 · 设计稿（宽态）</title>
   <style>
     :root {
-      --app-bg: #101113; --rail-bg: #17181a; --panel: #1f2022; --panel-2: #26272a;
-      --line: #ffffff1f; --frame: #ffffff57; --fg: #f1f2f4; --muted: #9aa1ad; --dim: #6f7683;
-      --accent: #4c8dff; --ok: #49c47a; --warn: #d9a441;
+      --app-bg: #101113; --rail-bg: #17181a; --card: #232324; --panel: #2a2b2d; --panel-3: #333436;
+      --line: #ffffff29; --line-1: #ffffff1f; --fg: #f9fafb; --muted: #cfd3d6; --dim: #81858c;
+      --accent: #4c8dff; --ok: #58cf8a; --warn: #d9a441;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; padding: 20px; background: var(--app-bg); color: var(--fg);
+      margin: 0; padding: 20px; background: #0b0c0e; color: var(--fg);
       font: 12px/18px system-ui, -apple-system, "PingFang SC", sans-serif;
       display: flex; justify-content: center;
     }
-    .stage { width: 100%; max-width: 764px; }
+    .stage { width: 100%; max-width: 780px; }
     .caption { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 2px 10px; color: var(--muted); font-size: 11px; }
     .caption strong { color: var(--fg); font-size: 13px; font-weight: 500; }
     .caption code { color: var(--dim); font-family: ui-monospace, monospace; }
 
-    /* 宽态右栏（>=560px）：上一行预览通栏 + 下两列 */
-    /* 每块（头部 / 预览 / 元素树 / 检查器）各自带外框线，块间留 8px 缝隙露出底色，一眼看出分了四块 */
+    /* 宽态（≥ 560px）：同一份 DOM 换成「上预览 55% + 下两列」 */
     .rail {
-      display: grid; grid-template-rows: auto minmax(0, 48%) minmax(0, 1fr) auto;
-      gap: 8px; padding: 8px;
-      height: 640px; border: 1px solid var(--line); border-radius: 12px;
-      background: var(--app-bg); overflow: hidden;
+      display: flex; flex-direction: column; gap: 8px; height: 1000px; padding: 8px;
+      border: 1px solid var(--line-1); border-radius: 12px; background: var(--app-bg);
     }
+    /* 每块（顶栏 / 预览 / 树 / 标注内容 / 选中卡）各是一块卡面，块间留 8px 缝 */
+    .head {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 6px 8px; border: 0.5px solid var(--line); border-radius: 12px; background: var(--card);
+    }
+    .mini {
+      flex: 0 0 auto; padding: 2px 6px; border: 0.5px solid var(--line-1); border-radius: 999px;
+      background: transparent; color: var(--dim); font: 10px/14px inherit; white-space: nowrap;
+    }
+    .mini.send { border-color: #4c8dff8c; color: var(--accent); }
+    .title-line { display: flex; flex: 1 1 140px; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+    .title { overflow: hidden; color: var(--fg); font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+    .status {
+      flex: 0 0 auto; padding: 0 6px; border: 0.5px solid #58cf8a8c; border-radius: 999px;
+      background: #58cf8a1f; color: var(--ok); font-size: 10px; line-height: 16px; white-space: nowrap;
+    }
+    .save {
+      flex: 0 0 auto; display: inline-flex; align-items: center; height: 32px; padding: 0 12px;
+      border: 0; border-radius: 12px; background: var(--fg); color: #0f1115;
+      font: 13px/20px inherit; font-weight: 500; white-space: nowrap;
+    }
+    .save[data-disabled="true"] { opacity: .4; }
 
-    .head { display: flex; align-items: center; gap: 6px; padding: 8px; border: 1px solid var(--frame); border-radius: 9px; background: var(--rail-bg); }
-    .select { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); }
-    .select-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .caret { color: var(--muted); }
-    .icon-btn { flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--muted); }
-    .save { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 6px 11px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 500; }
-    .count { padding: 0 6px; border-radius: 999px; background: #ffffff26; font-size: 10px; }
-
-    /* 预览：通栏一行 */
-    .preview { position: relative; min-height: 0; padding: 10px; background: #131416; border: 1px solid var(--frame); border-radius: 9px; }
-    .doc { height: 100%; display: grid; grid-template-columns: 118px 1fr; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-    .doc-side { display: flex; flex-direction: column; gap: 6px; padding-right: 10px; border-right: 1px solid var(--line); }
-    .doc-brand { color: var(--fg); font-size: 11px; font-weight: 500; }
-    .doc-nav { color: var(--dim); font-size: 11px; }
-    .doc-nav.active { color: var(--fg); }
-    .doc-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-    .doc-title { color: var(--fg); font-size: 14px; font-weight: 500; }
-    .doc-sub { color: var(--dim); font-size: 11px; }
-    .doc-btn { align-self: flex-start; padding: 4px 10px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 11px; }
-    .doc-btn.is-selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+    /* 预览：通栏一行（grid 第一行 55%） */
+    .preview {
+      position: relative; flex: 1 1 55%; min-height: 0; display: flex; overflow: hidden;
+      border: 0.5px solid var(--line); border-radius: 12px; background: var(--card);
+    }
+    .zoom {
+      position: absolute; top: 6px; right: 6px; z-index: 2; display: flex; gap: 2px; padding: 2px;
+      border: 0.5px solid var(--line-1); border-radius: 999px; background: #232324e0;
+    }
+    .z { padding: 2px 8px; border-radius: 999px; color: var(--muted); font-size: 10px; line-height: 14px; white-space: nowrap; }
+    .z[data-on="true"] { background: var(--panel-3); color: var(--fg); }
+    .doc { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; margin: 8px; padding: 12px; border: 1px solid var(--line-1); border-radius: 8px; background: var(--app-bg); overflow: hidden; }
+    .doc-bar { display: flex; align-items: center; gap: 6px; }
+    .doc-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
+    .doc-title { color: var(--fg); font-size: 12px; font-weight: 600; }
+    .doc-sub { margin-left: auto; color: var(--dim); font-size: 10px; }
     .doc-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .doc-card { padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); }
+    .doc-row { display: flex; align-items: center; gap: 6px; padding: 6px 7px; border: 1px solid var(--line-1); border-radius: 8px; background: var(--card); }
+    .doc-row b { font-size: 10px; font-weight: 500; }
+    .doc-row span { margin-left: auto; color: var(--dim); font-size: 9px; }
+    .doc-card { padding: 8px; border: 1px solid var(--line-1); border-radius: 8px; background: var(--card); }
     .doc-card b { display: block; font-size: 11px; font-weight: 500; }
     .doc-card span { color: var(--dim); font-size: 10px; }
-    .sel-tag { position: absolute; right: 18px; bottom: 18px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 10px; }
+    .doc-btn { margin-top: 2px; align-self: flex-start; padding: 4px 10px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 11px; }
+    .doc-btn.is-selected { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    /* 下方两列：左树固定，右检查器 / 标注 / 组件 分段 */
-    .below { display: grid; grid-template-columns: 40% 1fr; gap: 8px; min-height: 0; }
-    .col-left { min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--frame); border-radius: 9px; background: var(--panel); overflow: hidden; }
-    .col-right { min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--frame); border-radius: 9px; background: var(--panel); overflow: hidden; }
-    .col-head { padding: 6px 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; }
-    .tree { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px 8px 10px; }
-    .node { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; color: var(--muted); }
-    .node .twisty { width: 10px; color: var(--dim); }
-    .node .name { color: var(--fg); }
-    .node .kind { color: var(--dim); font-size: 10px; }
-    .node.depth-1 { padding-left: 16px; }
-    .node.depth-2 { padding-left: 32px; }
-    .node.is-selected { background: #4c8dff26; color: var(--fg); }
-    .node.is-selected .name { color: var(--accent); }
+    /* 下方两列：左列元素树常驻（树 160px 起 / 38%），右列（分段 / 内容 / 选中卡） */
+    .below { display: grid; grid-template-columns: minmax(160px, 38%) minmax(0, 1fr); gap: 8px; flex: 1 1 45%; min-height: 0; }
+    .col-left { display: flex; flex-direction: column; min-height: 0; padding: 8px; border: 0.5px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+    .col-right { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden auto; }
+    .pane-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 4px; color: var(--dim); font-size: 11px; }
+    .pane-head b { color: var(--muted); font-weight: 500; }
+    .pane-head .hint { margin-left: auto; font-size: 10px; }
+    .tree { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 4px 0; }
+    .node { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 18px; white-space: nowrap; }
+    .node .tag { color: var(--accent); font: 11px ui-monospace, monospace; }
+    .node .id { overflow: hidden; color: var(--fg); font: 11px ui-monospace, monospace; text-overflow: ellipsis; }
+    .node .cls { overflow: hidden; color: var(--dim); font-size: 11px; text-overflow: ellipsis; }
+    .node.is-selected { background: #4c8dff2e; color: var(--fg); }
 
-    .segments { display: flex; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-    .seg { flex: 1 1 0; padding: 5px 0; text-align: center; border-radius: 7px; color: var(--muted); }
-    .seg[aria-selected="true"] { background: var(--panel-2); color: var(--fg); }
-    .seg .badge { margin-left: 4px; padding: 0 5px; border-radius: 999px; background: #d9a44126; color: var(--warn); font-size: 10px; }
-    .inspector { flex: 1 1 auto; min-height: 0; padding: 10px; }
-    .sel-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-    .sel-name { color: var(--fg); font-family: ui-monospace, monospace; font-size: 12px; }
-    .sel-kind { padding: 0 6px; border-radius: 999px; background: #ffffff14; color: var(--muted); font-size: 10px; }
-    .prompt { width: 100%; min-height: 88px; padding: 7px 9px; resize: none; border: 1px solid var(--line); border-radius: 8px; background: var(--app-bg); color: var(--fg); font: inherit; }
-    .prompt::placeholder { color: var(--dim); }
-    .acts { display: flex; gap: 6px; margin-top: 8px; }
-    .btn { padding: 5px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: var(--fg); font: inherit; }
-    .btn.primary { border-color: transparent; background: var(--accent); color: #fff; }
-    .btn.ghost { margin-left: auto; background: transparent; color: var(--muted); }
-    .foot { padding: 0 2px; color: var(--dim); font-size: 10px; }
+    /* 分段：宽栏隐藏「元素」（左列常驻树），只留 标注 / 组件 */
+    .segments { display: flex; flex: 0 0 auto; gap: 4px; }
+    .seg { flex: 1 1 0; padding: 4px 0; text-align: center; border: 0.5px solid var(--line-1); border-radius: 8px; color: var(--dim); font-size: 11px; }
+    .seg[data-on="true"] { background: var(--panel-3); color: var(--fg); }
+
+    .content { flex: 1 1 auto; min-height: 72px; overflow: hidden auto; padding: 8px; border: 0.5px solid var(--line); border-radius: 12px; background: var(--card); }
+    .section-title { margin: 0 0 6px; color: var(--dim); font-size: 11px; font-weight: 500; line-height: 16px; letter-spacing: .04em; text-transform: uppercase; }
+    .anno { padding: 7px 8px; border: 0.5px solid var(--line-1); border-radius: 8px; background: var(--panel); font-size: 11px; line-height: 16px; }
+    .anno + .anno { margin-top: 6px; }
+    .a-top { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+    .a-top code { color: var(--fg); font: 11px ui-monospace, monospace; }
+    .badge { flex: 0 0 auto; padding: 0 6px; border: 0.5px solid var(--line-1); border-radius: 999px; color: var(--dim); font-size: 10px; line-height: 16px; }
+    .badge.ok { border-color: #58cf8a8c; color: var(--ok); }
+    .anno p { margin: 4px 0 0; color: var(--muted); }
+    .a-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .a-actions .mini { color: var(--dim); }
+
+    .sel-card { flex: 0 0 auto; padding: 8px; border: 0.5px solid var(--line); border-radius: 12px; background: var(--card); }
+    .element { padding: 8px; border: 0.5px solid var(--line-1); border-radius: 8px; background: var(--panel); }
+    .element code { color: var(--accent); font: 12px ui-monospace, monospace; }
+    .el-meta { color: var(--dim); font-size: 11px; }
+    .prompt { width: 100%; min-height: 56px; margin-top: 6px; padding: 8px; resize: none; border: 0.5px solid var(--line-1); border-radius: 8px; background: var(--panel); color: var(--fg); font: 12px/18px inherit; }
+    .acts { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+    .btn-focus { padding: 2px 8px; border: 1px solid #4c8dff8c; border-radius: 999px; color: var(--accent); font-size: 10px; line-height: 14px; }
+    .hint { margin: 6px 0 0; color: var(--dim); font-size: 11px; line-height: 16px; }
   </style>
 </head>
 <body>
@@ -92,82 +120,99 @@
 
     <p class="caption" data-vs-id="caption">
       <span data-vs-id="caption-title"><strong>右栏 UI/UX 画布</strong> · 宽态（&ge; 560px）</span>
-      <code data-vs-id="caption-note" data-vs-nav="rightbar-ui">上：预览通栏 ~48% 高 · 下：元素树 | 检查器（分段）</code>
+      <code data-vs-id="caption-note" data-vs-nav="rightbar-ui">上：预览通栏 55% · 下：元素树 | 标注 / 组件 + 选中卡</code>
     </p>
 
-    <section class="rail" data-vs-id="rail" data-vs-hint="宽态：上一行预览 + 下方两列">
+    <section class="rail" data-vs-id="rail" data-vs-hint="宽态：上预览 + 下方两列（同一份 DOM，只换摆放）">
 
-      <header class="head" data-vs-id="head" data-vs-hint="页面切换 + 刷新 + 保存旁注">
-        <div class="select" data-vs-id="page-select" data-vs-hint="当前页面下拉">
-          <span class="select-name" data-vs-id="page-select-name">工作台 · vibe-studio-workbench</span>
-          <span class="caret" data-vs-id="page-select-caret">▾</span>
-        </div>
-        <button class="icon-btn" type="button" data-vs-id="btn-refresh" data-vs-hint="重读清单与页面">⟳</button>
-        <button class="save" type="button" data-vs-id="btn-save" data-vs-hint="只写 annotations.json">
-          保存<span class="count" data-vs-id="save-count">2</span>
-        </button>
+      <header class="head" data-vs-id="head" data-vs-hint="← 主页 + 页面标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存">
+        <button class="mini" type="button" data-vs-id="btn-home" title="回到主页（这个会话项目的全部页面）">← 主页</button>
+        <span class="title-line" data-vs-id="page-title-line"><span class="title" data-vs-id="page-title">工作台 · 待办</span><span class="status" data-vs-id="page-status" title="与当前前端一致，不需要再改代码">已对齐</span></span>
+        <button class="mini" type="button" data-vs-id="btn-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
+        <button class="mini" type="button" data-vs-id="btn-check" title="读磁盘版本，变了先看差异">检查更新</button>
+        <button class="mini" type="button" data-vs-id="btn-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>
+        <button class="mini send" type="button" data-vs-id="btn-send" title="把页面位置与待处理标注发给中栏会话（AI 按标注改页面）">发送给会话（2）</button>
+        <button class="save" type="button" data-vs-id="btn-save" data-disabled="true" title="只写 .annotations.json（页面 HTML 永不写）">保存<span data-vs-id="save-count">（2）</span></button>
       </header>
 
-      <div class="preview" data-vs-id="preview" data-vs-hint="通栏预览：点元素即选中">
+      <div class="preview" data-vs-id="preview" data-vs-hint="通栏预览：点元素即选中；右上角比例档在 stack 态恒在">
+        <div class="zoom" data-vs-id="zoom-toolbar" data-vs-hint="自适应 / 1280px / 1440px / 整页">
+          <span class="z" data-vs-id="zoom-fit" data-on="true" title="跟预览舱同宽渲染">自适应</span>
+          <span class="z" data-vs-id="zoom-1280" title="按这个宽度渲染页面再等比缩放（让页面走桌面断点）">1280px</span>
+          <span class="z" data-vs-id="zoom-1440" title="按这个宽度渲染页面再等比缩放（让页面走桌面断点）">1440px</span>
+          <span class="z" data-vs-id="zoom-page" title="把整页高度缩进预览框（一眼看全，不滚动）">整页</span>
+        </div>
         <div class="doc" data-vs-id="preview-doc">
-          <aside class="doc-side" data-vs-id="doc-side">
-            <span class="doc-brand" data-vs-id="doc-brand">Vibe Studio</span>
-            <span class="doc-nav active" data-vs-id="doc-nav-workbench">工作台</span>
-            <span class="doc-nav" data-vs-id="doc-nav-tasks">任务</span>
-            <span class="doc-nav" data-vs-id="doc-nav-ux">UI/UX</span>
-          </aside>
-          <div class="doc-main" data-vs-id="doc-main">
-            <span class="doc-title" data-vs-id="doc-title">项目</span>
-            <span class="doc-sub" data-vs-id="doc-sub">被本插件管理的项目（2 个）</span>
-            <span class="doc-btn is-selected" data-vs-id="doc-btn-new" data-vs-hint="当前选中元素 btn-new">新建项目</span>
-            <div class="doc-cards" data-vs-id="doc-cards">
-              <div class="doc-card" data-vs-id="doc-card-1"><b>dsh-vibe-studio</b><span>就绪 · 2 分钟前</span></div>
-              <div class="doc-card" data-vs-id="doc-card-2"><b>obsidian-plugin</b><span>就绪 · 昨天</span></div>
-              <div class="doc-card" data-vs-id="doc-card-3"><b>dsh-image-studio</b><span>待补技能</span></div>
-            </div>
+          <div class="doc-bar" data-vs-id="doc-bar">
+            <span class="doc-dot"></span>
+            <span class="doc-title" data-vs-id="doc-title">工作台 · 待办</span>
           </div>
+          <div class="doc-cards" data-vs-id="doc-cards">
+            <div class="doc-card" data-vs-id="doc-card-1"><b>整理工作台空态</b><span>今天</span></div>
+            <div class="doc-card" data-vs-id="doc-card-2"><b>补齐任务详情抽屉</b><span>昨天</span></div>
+            <div class="doc-card" data-vs-id="doc-card-3"><b>检查窄栏断点</b><span>11-14</span></div>
+          </div>
+          <div class="doc-row" data-vs-id="doc-row-1"><b>补一版设计稿</b><span>11-13</span></div>
+          <div class="doc-row" data-vs-id="doc-row-2"><b>整理发布清单</b><span>11-12</span></div>
+          <div class="doc-row" data-vs-id="doc-row-3"><b>检查窄栏断点</b><span>11-14</span></div>
+          <div class="doc-row" data-vs-id="doc-row-4"><b>补齐任务详情抽屉</b><span>昨天</span></div>
+          <div class="doc-row" data-vs-id="doc-row-5"><b>整理工作台空态</b><span>今天</span></div>
+          <div class="doc-row" data-vs-id="doc-row-6"><b>同步技能副本</b><span>11-11</span></div>
+          <span class="doc-btn is-selected" data-vs-id="doc-btn-new" data-vs-hint="当前选中元素 doc-btn-new">新建页面</span>
         </div>
-        <span class="sel-tag" data-vs-id="sel-tag">已选中 doc-btn-new</span>
       </div>
 
-      <div class="below" data-vs-id="below" data-vs-hint="下方两列：左树固定，右列分段">
+      <div class="below" data-vs-id="below" data-vs-hint="下方两列：左树常驻，右列分段内容 + 选中卡">
         <div class="col-left" data-vs-id="col-left">
-          <div class="col-head" data-vs-id="col-left-head">元素树</div>
-          <div class="tree" data-vs-id="tree" data-vs-hint="DOM 元素树；选中项与预览联动">
-            <div class="node depth-0" data-vs-id="tree-app"><span class="twisty">▾</span><span class="name">app</span><span class="kind">div</span></div>
-            <div class="node depth-1" data-vs-id="tree-head"><span class="twisty">▾</span><span class="name">head</span><span class="kind">header</span></div>
-            <div class="node depth-2 is-selected" data-vs-id="tree-btn-new"><span class="twisty">•</span><span class="name">btn-new</span><span class="kind">button</span></div>
-            <div class="node depth-1" data-vs-id="tree-toolbar"><span class="twisty">▸</span><span class="name">toolbar</span><span class="kind">div</span></div>
-            <div class="node depth-1" data-vs-id="tree-main"><span class="twisty">▾</span><span class="name">main</span><span class="kind">main</span></div>
-            <div class="node depth-2" data-vs-id="tree-cards"><span class="twisty">▾</span><span class="name">cards</span><span class="kind">div</span></div>
-            <div class="node depth-2" data-vs-id="tree-card-1"><span class="twisty">•</span><span class="name">card-1</span><span class="kind">article</span></div>
-            <div class="node depth-2" data-vs-id="tree-card-2"><span class="twisty">•</span><span class="name">card-2</span><span class="kind">article</span></div>
-            <div class="node depth-2" data-vs-id="tree-card-3"><span class="twisty">•</span><span class="name">card-3</span><span class="kind">article</span></div>
+          <div class="pane-head">
+            <b>元素树</b><span data-vs-id="tree-count">9 个元素</span>
+            <span class="hint" data-vs-id="tree-focus-hint">双击聚焦</span>
+          </div>
+          <div class="tree" data-vs-id="tree" data-vs-hint="DOM 元素树：&lt;tag&gt; id .class；选中项与预览联动">
+            <div class="node" data-vs-id="tree-app"><span class="tag">&lt;div&gt;</span><span class="id">app</span></div>
+            <div class="node" data-vs-id="tree-head"><span class="tag">&lt;header&gt;</span><span class="id">head</span><span class="cls">.head</span></div>
+            <div class="node is-selected" data-vs-id="tree-btn-new"><span class="tag">&lt;button&gt;</span><span class="id">doc-btn-new</span><span class="cls">.doc-btn</span></div>
+            <div class="node" data-vs-id="tree-toolbar"><span class="tag">&lt;div&gt;</span><span class="id">toolbar</span><span class="cls">.toolbar</span></div>
+            <div class="node" data-vs-id="tree-main"><span class="tag">&lt;main&gt;</span><span class="id">main</span><span class="cls">.main</span></div>
+            <div class="node" data-vs-id="tree-cards"><span class="tag">&lt;div&gt;</span><span class="id">cards</span><span class="cls">.doc-cards</span></div>
+            <div class="node" data-vs-id="tree-card-1"><span class="tag">&lt;article&gt;</span><span class="id">card-1</span><span class="cls">.doc-card</span></div>
+            <div class="node" data-vs-id="tree-card-2"><span class="tag">&lt;article&gt;</span><span class="id">card-2</span><span class="cls">.doc-card</span></div>
+            <div class="node" data-vs-id="tree-card-3"><span class="tag">&lt;article&gt;</span><span class="id">card-3</span><span class="cls">.doc-card</span></div>
           </div>
         </div>
 
-        <div class="col-right" data-vs-id="col-right" data-vs-hint="右列：检查器 / 标注 / 组件 三选一">
-          <nav class="segments" data-vs-id="segments">
-            <span class="seg" data-vs-id="seg-inspector" aria-selected="true">检查器</span>
-            <span class="seg" data-vs-id="seg-annotations" aria-selected="false">标注<span class="badge">2</span></span>
-            <span class="seg" data-vs-id="seg-palette" aria-selected="false">组件</span>
+        <div class="col-right" data-vs-id="col-right" data-vs-hint="右列：分段（元素隐藏）+ 分段内容 + 选中卡">
+          <nav class="segments" data-vs-id="segments" data-vs-hint="宽栏隐藏「元素」（左列常驻树）；标注后的数字 = 本页标注总数">
+            <span class="seg" data-vs-id="seg-annotations" data-on="true">标注 2</span>
+            <span class="seg" data-vs-id="seg-palette">组件</span>
           </nav>
-          <div class="inspector" data-vs-id="inspector" data-vs-hint="选中元素写提示词 / 标记完成">
-            <div class="sel-head" data-vs-id="sel-head">
-              <span class="sel-name" data-vs-id="sel-name">doc-btn-new</span>
-              <span class="sel-kind" data-vs-id="sel-kind">button</span>
+          <div class="content" data-vs-id="inspector" data-vs-hint="分段内容：标注列表（提示词 / 占位，可完成 / 重开 / 删除）">
+            <p class="section-title" data-vs-id="anno-title">本页标注（2）</p>
+            <div class="anno" data-vs-id="anno-1">
+              <div class="a-top"><span class="badge">提示词</span><code>doc-btn-new</code></div>
+              <p>文案改成「新建页面」，并把主按钮移到标题右侧</p>
+              <div class="a-actions"><span class="mini">选中元素</span><span class="mini">标记完成</span><span class="mini">删除</span></div>
             </div>
-            <textarea class="prompt" data-vs-id="prompt" placeholder="写下这个元素要改成什么：文案 / 层级 / 状态…"></textarea>
-            <div class="acts" data-vs-id="acts">
-              <button class="btn primary" type="button" data-vs-id="btn-add">加入旁注</button>
-              <button class="btn" type="button" data-vs-id="btn-done">标记完成</button>
-              <button class="btn ghost" type="button" data-vs-id="btn-clear">取消选中</button>
+            <div class="anno" data-vs-id="anno-2">
+              <div class="a-top"><span class="badge">提示词</span><code>card-3</code></div>
+              <p>这张卡改成「待复核」，右侧补一个状态徽标</p>
+              <div class="a-actions"><span class="mini">选中元素</span><span class="mini">标记完成</span><span class="mini">删除</span></div>
+            </div>
+          </div>
+          <div class="sel-card" data-vs-id="selection-card">
+            <p class="section-title" data-vs-id="sel-title">选中元素</p>
+            <div class="element">
+              <div><code data-vs-id="sel-name">doc-btn-new</code></div>
+              <div class="el-meta" data-vs-id="sel-kind">&lt;button&gt; .doc-btn</div>
+              <textarea class="prompt" data-vs-id="prompt" placeholder="写提示词：这里要什么、改成什么、别动什么（/ 技能 · @ 页面 · Ctrl/⌘+Enter 保存）">文案改成「新建页面」，并把主按钮移到标题右侧</textarea>
+              <div class="acts" data-vs-id="focus-actions">
+                <span class="btn-focus" data-vs-id="btn-focus" title="只渲染这个元素，并按它的大小缩放（页面文件不变）">⤢ 聚焦</span>
+              </div>
+              <p class="hint" data-vs-id="prompt-hint">空着 = 删除这条提示词；保存后写在 .annotations.json，页面 HTML 不变。</p>
             </div>
           </div>
         </div>
       </div>
-
-      <footer class="foot" data-vs-id="foot">旁注 2 条待处理 · 页面 HTML 只读 · 保存只写 .annotations.json</footer>
     </section>
   </div>
 </body>
