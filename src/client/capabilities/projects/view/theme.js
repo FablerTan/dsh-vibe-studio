@@ -359,6 +359,52 @@ const PROJECTS_STYLES = `
 .vibe-mcp-list .vibe-field-hint { margin-top: 2px; }
 .vibe-mcp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
+/* v0.85.0（画布标注 settings-page）：设置弹层的 Tab 分栏。
+   轨道复用 DSH 分段控件口径（layer-1 底 + layer-3 选中胶囊 + 0.5px 描边），
+   一次只渲染一个模块；面板里的第一个区块不再额外吃顶部间距。 */
+.vibe-ws-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 4px 0 12px;
+  padding: 2px;
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-bg-layer-1, #232324);
+}
+.vibe-ws-tab {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #adb2b8);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1)),
+    background var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
+}
+@media (hover: hover) {
+  .vibe-ws-tab:hover[data-active="false"] { color: var(--dsw-alias-label-primary, #f9fafb); }
+}
+.vibe-ws-tab[data-active="true"] {
+  background: var(--dsw-alias-bg-layer-3, #353638);
+  box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l3, #ffffff29);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  cursor: default;
+}
+.vibe-ws-tab:focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #7aaaff));
+  outline-offset: 2px;
+}
+.vibe-ws-panel > :first-child { margin-top: 0; }
+
 /* v0.23.0（R-29 段二）：功能图页 —— 分栏 / 能力分组 / 单元卡 / 选中详情。 */
 .vibe-ws-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .vibe-mod-summary {

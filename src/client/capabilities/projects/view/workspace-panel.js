@@ -169,7 +169,8 @@ function StatusBlock(props) {
         type: 'button',
         className: buttonClass('secondary'),
         onClick: () => {
-          if (typeof props.onOpenSettings === 'function') props.onOpenSettings()
+          // v0.85.0（画布标注 settings-page）：设置弹层改成 Tab 分栏，这个入口直达「技能（本项目）」。
+          if (typeof props.onOpenSettings === 'function') props.onOpenSettings('skills')
         },
       }, '去「设置 → 技能」安装'),
     ))
@@ -314,11 +315,25 @@ function WorkspacePanel(props) {
 }
 
 /**
- * 项目详情的设置弹层（v0.19.2 起；v0.59.0 / R-75 起入口 = 项目详情动作区「设置」）。
+ * 设置弹层的 Tab 分栏（v0.85.0 / 画布标注 settings-page）：一次只渲染一个模块，默认「插件事实」。
+ * 顺序与设计稿一致；id 同时用于 aria 关联与探针断言。
+ */
+const SETTINGS_TABS = [
+  { id: 'facts', label: '插件事实' },
+  { id: 'mcp', label: 'MCP（本项目）' },
+  { id: 'skills', label: '技能（本项目）' },
+  { id: 'diff', label: '补齐差异' },
+]
+
+/**
+ * 项目详情的设置弹层（v0.19.2 起；v0.59.0 / R-75 起入口 = 项目详情动作区「设置」；
+ * v0.85.0 起四个模块收进 Tab 分栏）。
  *
  * 低频 / 项目级内容放这里：**插件事实**（manifest 元信息，v0.24.1 起从主页移入）+
  * 本项目 MCP 分配 + **技能（本项目）**（0090：安装 / 更新 / 重置 / 删除 / 标记定制）+
  * **只读补齐差异**（统计 / 文件树 / manifest 与 git 动作 / 警告）+ 「去纳管子页补齐」。
+ * 当前 tab 由组合根持有（props.tab / props.onTab）：关闭再打开回到「插件事实」，
+ * 状态块「去设置安装」也能直接落到「技能」tab；组件本身不持状态（探针用纯函数渲染）。
  * 它不再是全局入口（没有项目就没有这个弹层），因此没有「先打开项目」的空态分支。
  * 复用项目详情同一份 detail（不额外请求）；设置弹层不写盘（写盘仍在纳管子页确认后）。
  */
@@ -356,17 +371,44 @@ function WorkspaceSettingsPanel(props) {
     body = h('div', { className: 'vibe-loading', role: 'status', 'aria-live': 'polite' }, '正在读取项目详情…')
   } else {
     const canAdopt = detail.plan !== null && detail.plan !== undefined
+    const wantedTab = asString(props.tab)
+    const activeTab = SETTINGS_TABS.some((item) => item.id === wantedTab) ? wantedTab : 'facts'
+    const panelOf = (id, node) => h('div', {
+      className: 'vibe-ws-panel',
+      role: 'tabpanel',
+      id: 'vibe-settings-panel-' + id,
+      'aria-labelledby': 'vibe-settings-tab-' + id,
+      'data-vibe-settings-panel': id,
+    }, node)
     body = h('div', null,
       workspaceBarsOf(detail, failure),
-      // v0.24.1：插件事实整块从工作台主页移到这里（补齐差异上方）。
-      h('div', { className: 'vibe-ws-section', 'data-vibe-settings-facts-section': '' },
-        h(WorkspaceFacts, { detail, stateMeta: detailStateOf(detail), templates: props.templates }),
-      ),
+      // v0.85.0（画布标注 settings-page）：四个模块从纵向堆叠改成 Tab 分栏，一次只渲染一个；
+      // 当前 tab 由组合根持有（打开设置时重置 facts，状态块「去设置安装」直达 skills）。
+      h('div', { className: 'vibe-ws-tabs', role: 'tablist', 'aria-label': '设置分区', 'data-vibe-settings-tabs': '' },
+        SETTINGS_TABS.map((item) => h('button', {
+          key: item.id,
+          type: 'button',
+          role: 'tab',
+          id: 'vibe-settings-tab-' + item.id,
+          className: 'vibe-ws-tab',
+          'aria-selected': activeTab === item.id ? 'true' : 'false',
+          'data-active': activeTab === item.id ? 'true' : 'false',
+          'data-vibe-settings-tab': item.id,
+          onClick() {
+            if (typeof props.onTab === 'function') props.onTab(item.id)
+          },
+        }, item.label))),
+      activeTab === 'facts'
+        // v0.24.1：插件事实整块从工作台主页移到这里（补齐差异上方）。
+        ? panelOf('facts', h('div', { className: 'vibe-ws-section', 'data-vibe-settings-facts-section': '' },
+          h(WorkspaceFacts, { detail, stateMeta: detailStateOf(detail), templates: props.templates }),
+        ))
+        : null,
       // R-34（提案 0034）：项目 MCP 分配（全局 MCP 行按项目白名单收窄；只写 .vibe-studio/mcp.json）。
-      h(McpSection, { panel: props.mcp }),
+      activeTab === 'mcp' ? panelOf('mcp', h(McpSection, { panel: props.mcp })) : null,
       // R-91（提案 0090）：技能副本管理（安装 / 更新 / 重置 / 删除 / 标记定制）。
-      h(SkillsSection, { panel: props.skills }),
-      h(DetailDiffSection, { detail }),
+      activeTab === 'skills' ? panelOf('skills', h(SkillsSection, { panel: props.skills })) : null,
+      activeTab === 'diff' ? panelOf('diff', h(DetailDiffSection, { detail })) : null,
       h('div', { className: 'vibe-footer' },
         canAdopt
           ? h('button', {

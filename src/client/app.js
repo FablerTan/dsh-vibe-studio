@@ -107,6 +107,9 @@ function StudioPanel() {
   const workbench = useWorkbench({ isHidden: workbenchHidden })
   // 项目详情（弹层）：只读拉取选中项目的详情；路径变化时由 ViewModel 自动重取。
   const [detailPath, setDetailPath] = useState('')
+  // v0.85.0（画布标注 settings-page）：设置弹层的当前 Tab 由组合根持有——每次打开重置为「插件事实」，
+  // 状态块「去设置安装」可显式落到「技能」；弹层卸载后状态跟弹层一起重置，不会残留上次的 tab。
+  const [settingsTab, setSettingsTab] = useState('facts')
   const projectDetail = useProjectDetail({ path: detailPath })
   // R-34（提案 0034）：项目 MCP 分配（设置弹层区块）。已保存值来自 detail.mcp；保存成功后重拉详情。
   const projectMcp = useProjectMcp({
@@ -180,7 +183,11 @@ function StudioPanel() {
     openSessionNow(asString(sessionId))
   }, [])
 
-  const openSettings = useCallback(() => setOverlay(PAGE_SETTINGS), [])
+  // v0.85.0：可选指定打开时停在哪个 Tab（项目详情动作区传进来的是点击事件 → 默认 facts）。
+  const openSettings = useCallback((nextTab) => {
+    setSettingsTab(typeof nextTab === 'string' && nextTab !== '' ? nextTab : 'facts')
+    setOverlay(PAGE_SETTINGS)
+  }, [])
   const openModules = useCallback(() => setOverlay(PAGE_MODULES), [])
   // v0.55.0（R-71）：任务管理弹层（原五列看板复活；不占左栏座位——D38 功能级工具进所属面板的弹层）。
   const openTasks = useCallback(() => setOverlay(OVERLAY_TASKS), [])
@@ -313,6 +320,9 @@ function StudioPanel() {
         onBackWorkspace: backToWorkspace,
         mcp: projectMcp,
         skills: projectSkills,
+        // v0.85.0（画布标注 settings-page）：设置弹层改成 Tab 分栏，当前 tab 由组合根持有。
+        tab: settingsTab,
+        onTab: setSettingsTab,
       }),
     )
   } else if (overlay === OVERLAY_REMOTE) {

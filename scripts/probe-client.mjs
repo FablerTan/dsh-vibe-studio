@@ -936,6 +936,11 @@ function buttonByLabel(nodes, label) {
   return matched.length === 0 ? undefined : matched[matched.length - 1]
 }
 
+/** 设置弹层的 Tab 按钮（v0.85.0 / 画布标注 settings-page）：按 tab id 取按钮。 */
+function settingsTabOf(nodes, id) {
+  return nodes.find((node) => node.props !== undefined && node.props !== null && node.props['data-vibe-settings-tab'] === id)
+}
+
 /**
  * 从主页进入纳管子页：v0.14.0 起主页只剩「新建项目」，
  * 先进创建子页，再点页头模式切换的「纳管已有项目」（与用户操作路径一致）。
@@ -3038,8 +3043,13 @@ console.log('15.7 纳管内容冲突与覆盖授权（R-31）')
     // v0.59.0（R-75 / 提案 0071）：设置入口在项目详情动作区 —— 详情页里直接点「设置」。
     nodes.find((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined).props.onClick()
     nodes = flatten(await settleAfter(harness, renderFn, 100))
-    const text = textOf(nodes)
     assert.equal(titleOf(nodes), '设置')
+    // v0.85.0（画布标注 settings-page）：补齐差异收进单独的 tab，切过去才渲染。
+    const conflictDiffTab = settingsTabOf(nodes, 'diff')
+    assert.ok(conflictDiffTab !== undefined, '设置弹层应有「补齐差异」tab')
+    conflictDiffTab.props.onClick()
+    nodes = flatten(await settleAfter(harness, renderFn, 100))
+    const text = textOf(nodes)
     assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-detail-conflicts'] === '3'))
     assert.ok(text.includes('其中 3 个文件内容不一致；去纳管子页可逐项确认覆盖。'), '实际渲染：' + text)
     const conflictTreeRow = nodes.find((node) => node.props !== undefined && node.props['data-vibe-row'] === 'package.json')
@@ -3947,8 +3957,9 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   nodes = flatten(await settle(harness, renderFn))
   text = textOf(nodes)
   assert.equal(titleOf(nodes), '设置')
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-panel'] === 'skills'), '「去设置安装」应直接落到「技能」tab')
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-skills-section'] !== undefined), '设置弹层应有技能区块')
-  ok('状态块缺技能 → 去「设置 → 技能」安装（不再跳纳管页）')
+  ok('状态块缺技能 → 去「设置 → 技能」安装：设置弹层直接停在「技能」tab（不再跳纳管页）')
   buttonByLabel(nodes, '返回项目详情').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   assert.equal(titleOf(nodes), '项目工作台')
@@ -3976,7 +3987,11 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(titleOf(nodes), '设置')
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-studio-settings'] !== undefined))
   assert.equal(itemCallCount(), beforeSettings, '进设置弹层复用已有 detail，不重新请求')
-  // v0.24.1：插件事实整块从工作台主页移到设置页，排在「补齐差异」上方。
+  // v0.85.0（画布标注 settings-page）：设置弹层改成 Tab 分栏，默认停在「插件事实」。
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-tabs'] !== undefined), '设置弹层应有 Tab 轨道')
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-panel'] === 'facts'), '默认 tab 应是插件事实')
+  assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] !== undefined), false, '默认 tab 不应同时渲染补齐差异')
+  // v0.24.1：插件事实整块从工作台主页移到设置页（现在是第一个 tab）。
   const settingsFacts = nodes.find((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] !== undefined)
   assert.ok(settingsFacts !== undefined, '设置弹层应展示插件事实块')
   assert.equal(settingsFacts.props['data-vibe-settings-facts'], 'ready')
@@ -3986,6 +4001,22 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.ok(text.includes('project-guide'))
   assert.ok(text.includes('2026-11-04T00:00:00.000Z'))
   assert.ok(text.includes('启用（hooks: pre-commit）'))
+  // 切到「技能」tab：只渲染这一个模块。
+  settingsTabOf(nodes, 'skills').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-panel'] === 'skills'))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-skills-section'] !== undefined), '技能 tab 应渲染技能区块')
+  assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] !== undefined), false, '切换 tab 后不保留插件事实')
+  // 切到「MCP」tab。
+  settingsTabOf(nodes, 'mcp').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-panel'] === 'mcp'))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-mcp'] !== undefined), 'MCP tab 应渲染 MCP 区块')
+  // 切到「补齐差异」tab。
+  settingsTabOf(nodes, 'diff').props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  text = textOf(nodes)
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-panel'] === 'diff'))
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === '1'))
   assert.ok(text.includes('将补齐 1 项，已有 1 项会跳过（零覆盖）'))
   assert.ok(text.includes('AGENTS.md'))
@@ -3993,7 +4024,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.ok(text.includes('已存在，跳过（零覆盖）'))
   assert.ok(text.includes('已有 .git + 已有 hook'))
   assert.ok(text.includes('计划摘要：digest-detai'))
-  ok('项目详情「设置」→ 设置弹层：插件事实（v0.24.1 移入）+ 项目级只读补齐差异（统计 / 文件树 / manifest 与 git 动作），切页不重复请求')
+  ok('项目详情「设置」→ 设置弹层：Tab 分栏（插件事实 / MCP / 技能 / 补齐差异），默认插件事实、切 tab 只渲染该模块，切页不重复请求')
 
   buttonByLabel(nodes, '刷新').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
@@ -4007,6 +4038,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
 
   nodes.find((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined).props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
+  assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-panel'] === 'facts'), '重新打开设置应回到「插件事实」tab')
   buttonByLabel(nodes, '去纳管子页补齐').props.onClick()
   nodes = flatten(await settle(harness, renderFn))
   assert.equal(titleOf(nodes), '纳管已有项目')
@@ -4086,6 +4118,8 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
   assert.equal(titleOf(nodesEmpty), '设置')
   assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] === 'ready'), '状态库未初始化不影响设置页的插件事实')
+  settingsTabOf(nodesEmpty, 'diff').props.onClick()
+  nodesEmpty = flatten(await settleAfter(harnessEmpty, renderEmpty, 100))
   assert.ok(nodesEmpty.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
   assert.ok(textOf(nodesEmpty).includes('host 暂时无法生成补齐计划'))
   ok('状态库未初始化：主页给「未初始化」空态（没有待办块）；设置弹层给「无法生成补齐计划」（不报错）')
@@ -4160,10 +4194,13 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
   const textNoPlan = textOf(nodesNoPlan)
   assert.equal(titleOf(nodesNoPlan), '设置')
-  assert.ok(textNoPlan.includes('目标位置必须在配置的项目父目录内。'))
-  assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
   assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] === 'ready'), '计划不可用不影响设置页的插件事实')
   assert.ok(textNoPlan.includes('插件事实'))
+  settingsTabOf(nodesNoPlan, 'diff').props.onClick()
+  nodesNoPlan = flatten(await settleAfter(harnessNoPlan, renderNoPlan, 100))
+  const textNoPlanDiff = textOf(nodesNoPlan)
+  assert.ok(textNoPlanDiff.includes('目标位置必须在配置的项目父目录内。'))
+  assert.ok(nodesNoPlan.some((node) => node.props !== undefined && node.props['data-vibe-detail-diff'] === 'unavailable'))
   ok('计划不可用（plan=null）：主页不展示差异模块，设置弹层原样展示插件事实与 host warning')
 
   // —— 渲染 E：切换项目时读取失败 → 错误态 + 刷新 / 重试；重试成功后显示新项目（P1 回归）——
@@ -4872,16 +4909,25 @@ console.log('26. 项目 MCP 分配（R-34 / 提案 0034）')
     path: detail.path,
     reload() {},
   }
-  const pageNodes = flatten(expand(internals.WorkspaceSettingsPanel({
+  const settingsProps = {
     detail: detailSource,
     templates: [],
     mcp: panelOf({ mcp: mcpOf({ enabled: ['devtools'] }) }),
     onAdopt() {},
     onBack() {},
     onBackWorkspace() {},
-  })))
+  }
+  const factsPage = flatten(expand(internals.WorkspaceSettingsPanel(settingsProps)))
+  assert.ok(attr(factsPage, 'data-vibe-settings-panel', 'facts') !== undefined, '设置弹层默认应停在「插件事实」tab')
+  assert.equal(attr(factsPage, 'data-vibe-mcp', 'assigned'), undefined, '默认 tab 不应同时渲染 MCP 区块')
+  const pageNodes = flatten(expand(internals.WorkspaceSettingsPanel({ ...settingsProps, tab: 'mcp' })))
+  assert.ok(attr(pageNodes, 'data-vibe-settings-panel', 'mcp') !== undefined, '指定 tab=mcp 应渲染 MCP 面板')
   assert.ok(attr(pageNodes, 'data-vibe-mcp', 'assigned') !== undefined, '设置弹层没有渲染 MCP 区块：组合根漏传 props.mcp')
-  ok('设置弹层接线：组合根透传 props.mcp，MCP 区块随设置弹层渲染')
+  let pickedTab = ''
+  const tabPage = flatten(expand(internals.WorkspaceSettingsPanel({ ...settingsProps, onTab: (id) => { pickedTab = id } })))
+  tabPage.find((node) => node.props !== undefined && node.props['data-vibe-settings-tab'] === 'diff').props.onClick()
+  assert.equal(pickedTab, 'diff', '点 Tab 应把 tab id 交给组合根（props.onTab）')
+  ok('设置弹层接线：Tab 默认插件事实 / 指定 mcp tab 渲染 MCP 区块；点 Tab 回调组合根，MCP 区块随 props.mcp 渲染')
 }
 
 console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素树标注）')
