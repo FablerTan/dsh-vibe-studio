@@ -8,8 +8,8 @@
        本页 = 项目详情弹层动作区点「设置」打开的下一层弹层（OverlayDialog size=page，960px）：
        页头（设置 + 返回项目详情 / 刷新）→ Tab 轨道（插件事实 / MCP / 技能 / 补齐差异）→ 当前 tab 内容 → 底部动作。
        a-1 把原来纵向堆叠的四个设置模块收进 Tab 分栏：一次只显示一个模块，默认「插件事实」。
-       实现见 src/client/capabilities/projects/view/workspace-panel.js 的 WorkspaceSettingsPanel（正式代码仍是纵向堆叠，
-       本页是待落地的新设计，index.json 状态 upgrade）；入口在项目详情页的 btn-settings。 */
+       v0.85.0 已按本页实现（WorkspaceSettingsPanel 持有 Tab 轨道；状态块「去设置安装」直达技能 tab），
+       入口在项目详情页的 btn-settings，设计真源与前端一致。 */
     :root {
       --surface-canvas: #17181a;
       --surface-raised: #1f2022;

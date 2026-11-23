@@ -42,6 +42,6 @@
     "vibe-studio-worktree-task": "aligned",
     "vibe-studio-worktree-task--conflict": "aligned",
     "vibe-studio-worktree-settings": "aligned",
-    "vibe-studio-workbench--project--settings": "upgrade"
+    "vibe-studio-workbench--project--settings": "aligned"
   }
 }
