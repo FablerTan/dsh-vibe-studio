@@ -128,8 +128,6 @@
     }
     .empty-actions { display: flex; justify-content: center; margin-top: 10px; }
 
-    .home-foot { margin: 0; color: var(--label-secondary); font-size: 11px; line-height: 16px; }
-    .home-foot code { font-family: ui-monospace, SFMono-Regular, monospace; }
 
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; }
@@ -163,12 +161,6 @@
         </div>
       </div>
 
-      <p class="home-foot" data-vs-id="home-foot">
-        目录按 <code>.vibe-studio/sketch/index.json</code> 的 <code>parents</code> 分组；未登记的页面作为一级页。删除会一并删掉同名旁注（<code>.vibe-studio/sketch/&lt;id&gt;.annotations.json</code>）；页面真源在项目 git 里，可回滚。
-      </p>
-      <p class="home-foot" data-vs-id="status-foot">
-        状态按 <code>.vibe-studio/sketch/index.json</code> 的 <code>statuses</code> 只读显示；没有徽标 = 未标注；已失效默认不进主树，点「已失效」查看。
-      </p>
     </main>
   </div>
 </body>

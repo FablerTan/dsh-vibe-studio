@@ -180,13 +180,14 @@
     /* 已失效卡整体降透明度（实现 data-vibe-ui-status="obsolete"） */
     .card--obsolete { opacity: .68; }
     .card--obsolete:hover { opacity: .9; border-color: var(--border-strong); }
+    /* 条目只有一行：标题 + 数字计数 + 状态徽标；平铺视图保留第二行面包屑 */
     .card-main {
       display: flex;
       flex: 1 1 auto;
       flex-direction: column;
       gap: 2px;
       min-width: 0;
-      padding: 10px 12px;
+      padding: 8px 12px;
       border: 0;
       background: transparent;
       color: inherit;
@@ -217,23 +218,20 @@
       white-space: nowrap;
     }
     .crumb .sep { margin: 0 3px; color: var(--label-tertiary); opacity: .7; }
-    .card-file {
-      overflow: hidden;
-      color: var(--label-secondary);
-      font-family: ui-monospace, SFMono-Regular, monospace;
-      font-size: 11px;
-      line-height: 16px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    /* 计数只显示数字：子页 = 蓝色、待处理 = 琥珀色；含义靠 title / aria-label 交代 */
+    .count {
+      flex: 0 0 auto;
+      min-width: 16px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 10px;
+      line-height: 15px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
     }
-    .card-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      color: var(--label-secondary);
-      font-size: 11px;
-      line-height: 16px;
-    }
+    .count--child { color: var(--accent); background: #4c8dff22; }
+    .count--open { color: var(--warn); background: var(--warn-bg); }
     .card-del {
       flex: 0 0 auto;
       min-width: 44px;
@@ -262,8 +260,6 @@
     }
     .status--obsolete { color: var(--danger); background: var(--danger-surface); border-color: var(--danger-line); }
 
-    .home-foot { margin: 0; color: var(--label-secondary); font-size: 11px; line-height: 16px; }
-    .home-foot code { font-family: ui-monospace, SFMono-Regular, monospace; }
 
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; }
@@ -316,20 +312,12 @@
                 <span class="status status--obsolete" data-vs-id="status-settings" title="已被取代或放弃，不再实现">已失效</span>
               </span>
               <span class="crumb" data-vs-id="crumb-settings">Vibe Studio · 工作台<span class="sep">›</span>Vibe Studio · 项目详情（弹层）<span class="sep">›</span></span>
-              <span class="card-file" data-vs-id="file-settings">vibe-studio-worktree-settings.html</span>
-              <span class="card-meta" data-vs-id="meta-settings"><span>0 条待处理标注</span><span>11-12 09:12</span></span>
             </button>
             <button class="card-del" type="button" data-vs-id="delete-settings" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-worktree-settings">删除</button>
           </div>
         </div>
       </section>
 
-      <p class="home-foot" data-vs-id="home-foot">
-        目录按 <code>.vibe-studio/sketch/index.json</code> 的 <code>parents</code> 分组；未登记的页面作为一级页。删除会一并删掉同名旁注（<code>.vibe-studio/sketch/&lt;id&gt;.annotations.json</code>）；页面真源在项目 git 里，可回滚。
-      </p>
-      <p class="home-foot" data-vs-id="status-foot">
-        状态按 <code>.vibe-studio/sketch/index.json</code> 的 <code>statuses</code> 只读显示；没有徽标 = 未标注；已失效默认不进主树，点「已失效」查看。
-      </p>
     </main>
   </div>
 </body>

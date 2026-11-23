@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 97,
-  "updatedAt": "2026-11-23T20:19:46+08:00",
+  "revision": 98,
+  "updatedAt": "2026-11-23T21:43:10+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -2203,7 +2203,6 @@
         "UiStatusEmpty",
         "uiHomeMetaOf",
         "uiNewPageInstructionOf",
-        "uiShortTimeOf",
         "uiCopyText",
         "UiPageHead",
         "UiCanvas",
@@ -2238,6 +2237,8 @@
         "项目主页",
         "删除页面",
         "目录树",
+        "紧凑条目",
+        "数字计数",
         "页面状态",
         "状态筛选",
         "面包屑",
@@ -2246,7 +2247,7 @@
         "检索浮层",
         "光标量测"
       ],
-      "updatedIn": "0.84.0"
+      "updatedIn": "0.84.1"
     },
     {
       "id": "ui-canvas-session",

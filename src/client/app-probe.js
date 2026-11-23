@@ -292,7 +292,6 @@ function probeInternalsOf(assembly) {
     UiStatusFilter,
     UiStatusEmpty,
     uiHomeMetaOf,
-    uiShortTimeOf,
     uiCopyText,
     UiPageHead,
     UiCanvasBanners,

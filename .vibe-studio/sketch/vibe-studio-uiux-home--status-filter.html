@@ -178,13 +178,14 @@
       transition: border-color var(--duration-fast) ease;
     }
     .card:hover { border-color: var(--border-strong); }
+    /* 条目只有一行：标题 + 数字计数 + 状态徽标；平铺视图保留第二行面包屑 */
     .card-main {
       display: flex;
       flex: 1 1 auto;
       flex-direction: column;
       gap: 2px;
       min-width: 0;
-      padding: 10px 12px;
+      padding: 8px 12px;
       border: 0;
       background: transparent;
       color: inherit;
@@ -216,24 +217,20 @@
       white-space: nowrap;
     }
     .crumb .sep { margin: 0 3px; color: var(--label-tertiary); opacity: .7; }
-    .card-file {
-      overflow: hidden;
-      color: var(--label-secondary);
-      font-family: ui-monospace, SFMono-Regular, monospace;
-      font-size: 11px;
-      line-height: 16px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    /* 计数只显示数字：子页 = 蓝色、待处理 = 琥珀色；含义靠 title / aria-label 交代 */
+    .count {
+      flex: 0 0 auto;
+      min-width: 16px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 10px;
+      line-height: 15px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
     }
-    .card-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      color: var(--label-secondary);
-      font-size: 11px;
-      line-height: 16px;
-    }
-    .card-meta .is-open { color: var(--warn); }
+    .count--child { color: var(--accent); background: #4c8dff22; }
+    .count--open { color: var(--warn); background: var(--warn-bg); }
     .card-del {
       flex: 0 0 auto;
       min-width: 44px;
@@ -262,8 +259,6 @@
     }
     .status--upgrade { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-line); }
 
-    .home-foot { margin: 0; color: var(--label-secondary); font-size: 11px; line-height: 16px; }
-    .home-foot code { font-family: ui-monospace, SFMono-Regular, monospace; }
 
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; }
@@ -312,11 +307,10 @@
           <button class="card-main" type="button" data-vs-id="flat-card-todos-open" data-vs-nav="vibe-studio-workbench--todos" data-vs-hint="打开待办页设计稿">
             <span class="title-line">
               <span class="card-title" data-vs-id="title-todos">Vibe Studio · 待办</span>
+              <span class="count count--open" data-vs-id="open-todos" title="2 条待处理标注" aria-label="2 条待处理标注">2</span>
               <span class="status status--upgrade" data-vs-id="status-todos" title="现有页面待升级：当前前端还是旧版">待实现</span>
             </span>
             <span class="crumb" data-vs-id="crumb-todos">Vibe Studio · 工作台<span class="sep">›</span></span>
-            <span class="card-file" data-vs-id="file-todos">vibe-studio-workbench--todos.html</span>
-            <span class="card-meta" data-vs-id="meta-todos"><span class="is-open">2 条待处理标注</span><span>11-15 13:40</span></span>
           </button>
           <button class="card-del" type="button" data-vs-id="delete-todos" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-workbench--todos">删除</button>
         </div>
@@ -328,19 +322,11 @@
               <span class="status status--upgrade" data-vs-id="status-task-detail" title="现有页面待升级：当前前端还是旧版">待实现</span>
             </span>
             <span class="crumb" data-vs-id="crumb-task-detail">Vibe Studio · 工作台<span class="sep">›</span>Vibe Studio · 待办<span class="sep">›</span></span>
-            <span class="card-file" data-vs-id="file-task-detail">vibe-studio-worktree-task.html</span>
-            <span class="card-meta" data-vs-id="meta-task-detail"><span>0 条待处理标注</span><span>11-14 18:20</span></span>
           </button>
           <button class="card-del" type="button" data-vs-id="delete-task-detail" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-worktree-task">删除</button>
         </div>
       </div>
 
-      <p class="home-foot" data-vs-id="home-foot">
-        目录按 <code>.vibe-studio/sketch/index.json</code> 的 <code>parents</code> 分组；未登记的页面作为一级页。删除会一并删掉同名旁注（<code>.vibe-studio/sketch/&lt;id&gt;.annotations.json</code>）；页面真源在项目 git 里，可回滚。
-      </p>
-      <p class="home-foot" data-vs-id="status-foot">
-        状态按 <code>.vibe-studio/sketch/index.json</code> 的 <code>statuses</code> 只读显示；没有徽标 = 未标注；已失效默认不进主树，点「已失效」查看。
-      </p>
     </main>
   </div>
 </body>

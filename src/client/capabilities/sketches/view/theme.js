@@ -515,12 +515,6 @@ const SKETCHES_STYLES = `
   min-height: 0;
   overflow: hidden auto;
 }
-.vibe-ui-home-foot {
-  margin: 0;
-  color: var(--dsw-alias-label-caption, #81858c);
-  font-size: 11px;
-  line-height: 16px;
-}
 /* ---------- 页面状态（R-93 / 提案 0092）：筛选 chip / 徽标 / 状态视图 ---------- */
 .vibe-ui-status-filter {
   display: flex;
@@ -688,13 +682,14 @@ const SKETCHES_STYLES = `
   border-color: var(--dsw-alias-state-error-primary, #f25a5a);
   background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #f25a5a) 12%, transparent);
 }
+/* 紧凑条目：一行标题 + 数字计数 + 状态徽标（文件名 / 时间不进列表） */
 .vibe-ui-card-main {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -724,14 +719,25 @@ const SKETCHES_STYLES = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.vibe-ui-card-file {
-  overflow: hidden;
-  color: var(--dsw-alias-label-caption, #81858c);
-  font-family: var(--dsh-font-family-code-default, ui-monospace, SFMono-Regular, monospace);
-  font-size: 11px;
-  line-height: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* 只显示数字的计数：子页 / 待处理各一枚，0 不占位；含义靠 title / aria-label 交代 */
+.vibe-ui-count {
+  flex: 0 0 auto;
+  min-width: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.vibe-ui-count-child {
+  color: var(--dsw-alias-brand-primary, #4c8dff);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #4c8dff) 14%, transparent);
+}
+.vibe-ui-count-open {
+  color: var(--dsw-alias-state-warning-primary, #d9a441);
+  background: color-mix(in srgb, var(--dsw-alias-state-warning-primary, #d9a441) 16%, transparent);
 }
 .vibe-ui-meta {
   display: flex;
@@ -741,7 +747,6 @@ const SKETCHES_STYLES = `
   font-size: 11px;
   line-height: 16px;
 }
-.vibe-ui-meta [data-vibe-ui-page-open='true'] { color: var(--dsw-alias-state-warning-primary, #d9a441); }
 /* 卡片右侧的删除条：常驻（hover 才出现 = 触屏与发现性双输），点它只展开确认，不发请求 */
 .vibe-ui-card-del {
   flex: 0 0 auto;
@@ -839,7 +844,6 @@ const SKETCHES_STYLES = `
   outline: 2px solid var(--dsw-alias-brand-primary, #4c8dff);
   outline-offset: -2px;
 }
-.vibe-ui-meta [data-vibe-ui-child-count] { color: var(--dsw-alias-brand-primary, #4c8dff); }
 .vibe-ui-card-confirm-note {
   color: var(--dsw-alias-state-warning-primary, #d9a441);
   font-size: 11px;

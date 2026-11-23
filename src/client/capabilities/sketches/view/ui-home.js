@@ -55,17 +55,9 @@ function uiHomeMetaOf(list) {
   return String(pages.length) + ' 个页面 · ' + String(open) + ' 条待处理标注'
 }
 
-/** 清单里的时间：ISO → `MM-DD HH:mm`（拿不到就给空串，不猜）。 */
-function uiShortTimeOf(value) {
-  const iso = uiAsString(value)
-  if (iso === '') return ''
-  const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(iso)
-  return match === null ? '' : match[2] + '-' + match[3] + ' ' + match[4] + ':' + match[5]
-}
-
 /**
- * 单张页面卡。
- * 状态徽标在标题行右侧；平铺状态视图额外显示「父级 › 当前页」面包屑（R-93）。
+ * 单张页面卡：**紧凑一行**——标题 + 子页 / 待处理数字计数 + 状态徽标；文件名与时间不进列表。
+ * 平铺状态视图额外显示「父级 › 当前页」面包屑（R-93）。
  * @param {{ page: Record<string, any>, trail?: Array<{id: string, title: string}>, confirming?: boolean,
  *   deleting?: boolean, onOpen: Function, onAskDelete: Function, onCancelDelete: Function,
  *   onConfirmDelete: Function }} props
@@ -77,7 +69,6 @@ function UiHomeCard(props) {
   const title = uiAsString(page.title) !== '' ? uiAsString(page.title) : id
   const counts = uiIsObject(page.annotations) ? page.annotations : {}
   const openCount = Number.isInteger(counts.open) ? counts.open : 0
-  const time = uiShortTimeOf(page.updatedAt)
   const confirming = source.confirming === true
   const deleting = source.deleting === true
   const depth = Number.isInteger(source.depth) && source.depth > 0 ? source.depth : 0
@@ -87,11 +78,30 @@ function UiHomeCard(props) {
   const status = uiPageStatusOf(page)
   const statusBadge = h(UiStatusBadge, { status })
   const depthAttr = String(depth)
+  // 紧凑条目：子页数 / 待处理标注只显示数字（> 0 才占位），含义交给 title / aria-label。
+  const childNode = childCount === 0
+    ? null
+    : h('span', {
+      className: 'vibe-ui-count vibe-ui-count-child',
+      'data-vibe-ui-child-count': id,
+      title: String(childCount) + ' 个子页',
+      'aria-label': String(childCount) + ' 个子页',
+    }, String(childCount))
+  const openNode = openCount === 0
+    ? null
+    : h('span', {
+      className: 'vibe-ui-count vibe-ui-count-open',
+      'data-vibe-ui-page-open': 'true',
+      title: String(openCount) + ' 条待处理标注',
+      'aria-label': String(openCount) + ' 条待处理标注',
+    }, String(openCount))
   const titleLine = h('span', { className: 'vibe-ui-card-title-line' },
     h('span', { className: 'vibe-ui-card-title' }, title),
+    page.invalid === true ? h(Badge, { tone: 'warn' }, '结构问题') : null,
+    childNode,
+    openNode,
     statusBadge,
   )
-  const fileNode = h('span', { className: 'vibe-ui-card-file' }, id + '.html')
   const trail = (Array.isArray(source.trail) ? source.trail : [])
     .filter((node) => uiIsObject(node) && uiAsString(node.id) !== '')
     .slice(0, 8)
@@ -105,9 +115,6 @@ function UiHomeCard(props) {
   const crumbNode = crumbParts.length === 0
     ? null
     : h('span', { className: 'vibe-ui-card-crumb', 'data-vibe-ui-card-crumb': id }, ...crumbParts)
-  const childNode = childCount === 0
-    ? null
-    : h('span', { 'data-vibe-ui-child-count': id }, String(childCount) + ' 个子页')
   // 折叠箭头是独立按钮：点它只折叠分组，点卡身才打开入口页（R-92）。
   const toggleNode = childCount > 0 && onToggle !== null
     ? h('button', {
@@ -130,7 +137,6 @@ function UiHomeCard(props) {
     h('div', { className: 'vibe-ui-card-main vibe-ui-card-main-static' },
       titleLine,
       crumbNode,
-      fileNode,
       childCount === 0
         ? null
         : h('span', { className: 'vibe-ui-card-confirm-note' },
@@ -174,13 +180,6 @@ function UiHomeCard(props) {
   },
   titleLine,
   crumbNode,
-  fileNode,
-  page.invalid === true ? h(Badge, { tone: 'warn' }, '结构问题') : null,
-  h('span', { className: 'vibe-ui-meta' },
-    childNode,
-    h('span', { 'data-vibe-ui-page-open': openCount > 0 ? 'true' : 'false' }, String(openCount) + ' 条待处理标注'),
-    time === '' ? null : h('span', null, time),
-  ),
   ),
   h('button', {
     type: 'button',
@@ -367,7 +366,5 @@ function UiHome(props) {
     filterNode,
     viewHead,
     body,
-    h('p', { className: 'vibe-ui-home-foot', 'data-vibe-ui-home-foot': '' }, UI_TEXT.home.foot),
-    h('p', { className: 'vibe-ui-home-foot', 'data-vibe-ui-status-foot': '' }, UI_TEXT.home.statusFoot),
   )
 }

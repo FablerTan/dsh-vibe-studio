@@ -120,8 +120,6 @@ const UI_TEXT = {
     copied: '已复制指令：发给 AI 就会按 ui-html/v1 新建一页。',
     copyFailed: '复制失败：请手动把规范与路径发给 AI。',
     loading: '正在读取页面清单…',
-    foot: '目录按 ' + UI_STORE_DIR + '/' + UI_INDEX_FILE + ' 的 parents 分组；未登记的页面作为一级页。删除会一并删掉同名旁注（' + UI_STORE_DIR + '/<id>.annotations.json）；页面真源在项目 git 里，可回滚。',
-    statusFoot: '状态按 ' + UI_STORE_DIR + '/' + UI_INDEX_FILE + ' 的 statuses 只读显示；没有徽标 = 未标注；已失效默认不进主树，点「已失效」查看。',
     statusView: {
       kicker: '按状态查看',
       back: '回目录',

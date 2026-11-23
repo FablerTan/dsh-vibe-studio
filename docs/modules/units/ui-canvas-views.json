@@ -18,7 +18,6 @@
     "UiStatusEmpty",
     "uiHomeMetaOf",
     "uiNewPageInstructionOf",
-    "uiShortTimeOf",
     "uiCopyText",
     "UiPageHead",
     "UiCanvas",
@@ -60,6 +59,8 @@
     "项目主页",
     "删除页面",
     "目录树",
+    "紧凑条目",
+    "数字计数",
     "页面状态",
     "状态筛选",
     "面包屑",
@@ -68,6 +69,6 @@
     "检索浮层",
     "光标量测"
   ],
-  "updatedIn": "0.84.0",
+  "updatedIn": "0.84.1",
   "order": 57
 }

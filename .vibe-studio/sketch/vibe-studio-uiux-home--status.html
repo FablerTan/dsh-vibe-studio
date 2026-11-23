@@ -217,13 +217,14 @@
     }
     .toggle:hover { background: var(--surface-sunken); color: var(--label-primary); }
     .toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+    /* 条目只有一行：标题（可省略）+ 数字计数 + 状态徽标；文件名 / 时间不进列表 */
     .card-main {
       display: flex;
       flex: 1 1 auto;
-      flex-direction: column;
-      gap: 2px;
+      align-items: center;
+      gap: 6px;
       min-width: 0;
-      padding: 10px 12px;
+      padding: 8px 12px;
       border: 0;
       background: transparent;
       color: inherit;
@@ -234,7 +235,7 @@
     }
     .card-main:hover { background: var(--surface-sunken); }
     .card-main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-    .title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .title-line { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; }
     .card-title {
       flex: 1 1 auto;
       min-width: 0;
@@ -245,25 +246,20 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .card-file {
-      overflow: hidden;
-      color: var(--label-secondary);
-      font-family: ui-monospace, SFMono-Regular, monospace;
-      font-size: 11px;
-      line-height: 16px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    /* 计数只显示数字：子页 = 蓝色、待处理 = 琥珀色；含义靠 title / aria-label 交代 */
+    .count {
+      flex: 0 0 auto;
+      min-width: 16px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 10px;
+      line-height: 15px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
     }
-    .card-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      color: var(--label-secondary);
-      font-size: 11px;
-      line-height: 16px;
-    }
-    .card-meta .child-count { color: var(--accent); }
-    .card-meta .is-open { color: var(--warn); }
+    .count--child { color: var(--accent); background: #4c8dff22; }
+    .count--open { color: var(--warn); background: var(--warn-bg); }
     .card-del {
       flex: 0 0 auto;
       min-width: 44px;
@@ -295,9 +291,6 @@
     .status--new { color: var(--info); background: var(--info-bg); border-color: var(--info-line); }
     .status--draft { color: var(--muted); background: var(--muted-bg); border-color: var(--muted-line); }
     .status--obsolete { color: var(--danger); background: var(--danger-surface); border-color: var(--danger-line); }
-
-    .home-foot { margin: 0; color: var(--label-secondary); font-size: 11px; line-height: 16px; }
-    .home-foot code { font-family: ui-monospace, SFMono-Regular, monospace; }
 
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; }
@@ -341,13 +334,12 @@
         <div class="row" data-depth="0" data-vs-id="row-uiux-home">
           <div class="card" data-depth="0" data-vs-id="card-uiux-home" data-status="aligned">
             <button class="toggle" type="button" data-vs-id="toggle-uiux-home" aria-expanded="true" title="折叠子页">▾</button>
-            <button class="card-main" type="button" data-vs-id="card-uiux-home-open" data-vs-hint="打开 UI/UX 项目主页设计稿">
+            <button class="card-main" type="button" data-vs-id="card-uiux-home-open" data-vs-hint="一行条目：标题 + 子页 / 待处理数字；打开设计稿">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-uiux-home">UI/UX 项目主页 · 设计稿（右栏）</span>
+                <span class="count count--child" data-vs-id="child-uiux-home" title="1 个子页" aria-label="1 个子页">1</span>
                 <span class="status status--aligned" data-vs-id="status-uiux-home" title="与当前前端一致，不需要再改代码">已对齐</span>
               </span>
-              <span class="card-file" data-vs-id="file-uiux-home">vibe-studio-uiux-home.html</span>
-              <span class="card-meta" data-vs-id="meta-uiux-home"><span class="child-count">1 个子页</span><span>0 条待处理标注</span><span>11-15 10:20</span></span>
             </button>
             <button class="card-del" type="button" data-vs-id="delete-uiux-home" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-uiux-home">删除</button>
           </div>
@@ -358,8 +350,6 @@
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-uiux-empty">UI/UX 项目主页 · 空态（右栏）</span>
               </span>
-              <span class="card-file" data-vs-id="file-uiux-empty">vibe-studio-uiux-home--empty.html</span>
-              <span class="card-meta" data-vs-id="meta-uiux-empty"><span>0 条待处理标注</span><span>11-13 11:02</span></span>
             </button>
             <button class="card-del" type="button" data-vs-id="delete-uiux-empty" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-uiux-home--empty">删除</button>
           </div>
@@ -370,10 +360,10 @@
             <button class="card-main" type="button" data-vs-id="card-workbench-open" data-vs-hint="打开 Vibe Studio 工作台">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-workbench">Vibe Studio · 工作台</span>
+                <span class="count count--child" data-vs-id="child-workbench" title="3 个子页" aria-label="3 个子页">3</span>
+                <span class="count count--open" data-vs-id="open-workbench" title="2 条待处理标注" aria-label="2 条待处理标注">2</span>
                 <span class="status status--aligned" data-vs-id="status-workbench" title="与当前前端一致，不需要再改代码">已对齐</span>
               </span>
-              <span class="card-file" data-vs-id="file-workbench">vibe-studio-workbench.html</span>
-              <span class="card-meta" data-vs-id="meta-workbench"><span class="child-count">3 个子页</span><span class="is-open">2 条待处理标注</span><span>11-15 14:02</span></span>
             </button>
             <button class="card-del" type="button" data-vs-id="delete-workbench" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-workbench">删除</button>
           </div>
@@ -384,10 +374,10 @@
             <button class="card-main" type="button" data-vs-id="card-todos-open" data-vs-hint="打开待办页设计稿">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-todos">Vibe Studio · 待办</span>
+                <span class="count count--child" data-vs-id="child-todos" title="1 个子页" aria-label="1 个子页">1</span>
+                <span class="count count--open" data-vs-id="open-todos" title="2 条待处理标注" aria-label="2 条待处理标注">2</span>
                 <span class="status status--upgrade" data-vs-id="status-todos" title="现有页面待升级：当前前端还是旧版">待实现</span>
               </span>
-              <span class="card-file" data-vs-id="file-todos">vibe-studio-workbench--todos.html</span>
-              <span class="card-meta" data-vs-id="meta-todos"><span class="child-count">1 个子页</span><span class="is-open">2 条待处理标注</span><span>11-15 13:40</span></span>
             </button>
             <button class="card-del" type="button" data-vs-id="delete-todos" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-workbench--todos">删除</button>
           </div>
@@ -399,8 +389,6 @@
                 <span class="card-title" data-vs-id="title-task-detail">Vibe Studio · 任务详情（工作树 · 可合并）</span>
                 <span class="status status--upgrade" data-vs-id="status-task-detail" title="现有页面待升级：当前前端还是旧版">待实现</span>
               </span>
-              <span class="card-file" data-vs-id="file-task-detail">vibe-studio-worktree-task.html</span>
-              <span class="card-meta" data-vs-id="meta-task-detail"><span>0 条待处理标注</span><span>11-14 18:20</span></span>
             </button>
             <button class="card-del" type="button" data-vs-id="delete-task-detail" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-worktree-task">删除</button>
           </div>
@@ -410,10 +398,9 @@
             <button class="card-main" type="button" data-vs-id="card-project-open" data-vs-hint="打开项目详情设计稿">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-project">Vibe Studio · 项目详情（弹层）</span>
+                <span class="count count--open" data-vs-id="open-project" title="1 条待处理标注" aria-label="1 条待处理标注">1</span>
                 <span class="status status--new" data-vs-id="status-project" title="当前前端还没有这一页 / 入口 / 状态页">待新增</span>
               </span>
-              <span class="card-file" data-vs-id="file-project">vibe-studio-workbench--project.html</span>
-              <span class="card-meta" data-vs-id="meta-project"><span class="is-open">1 条待处理标注</span><span>11-14 20:31</span></span>
             </button>
             <button class="card-del" type="button" data-vs-id="delete-project" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-workbench--project">删除</button>
           </div>
@@ -425,20 +412,12 @@
                 <span class="card-title" data-vs-id="title-task-create">Vibe Studio · 新建任务（弹层）</span>
                 <span class="status status--draft" data-vs-id="status-task-create" title="方向未定，仍在讨论，先别排期">草稿</span>
               </span>
-              <span class="card-file" data-vs-id="file-task-create">vibe-studio-workbench--task-create.html</span>
-              <span class="card-meta" data-vs-id="meta-task-create"><span>0 条待处理标注</span><span>11-15 09:05</span></span>
             </button>
             <button class="card-del" type="button" data-vs-id="delete-task-create" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-workbench--task-create">删除</button>
           </div>
         </div>
       </div>
 
-      <p class="home-foot" data-vs-id="home-foot">
-        目录按 <code>.vibe-studio/sketch/index.json</code> 的 <code>parents</code> 分组；未登记的页面作为一级页。删除会一并删掉同名旁注（<code>.vibe-studio/sketch/&lt;id&gt;.annotations.json</code>）；页面真源在项目 git 里，可回滚。
-      </p>
-      <p class="home-foot" data-vs-id="status-foot">
-        状态按 <code>.vibe-studio/sketch/index.json</code> 的 <code>statuses</code> 只读显示；没有徽标 = 未标注；已失效默认不进主树，点「已失效」查看。
-      </p>
     </main>
   </div>
 </body>

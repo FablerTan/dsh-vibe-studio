@@ -5340,7 +5340,29 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.ok(nodes.every((node) => node.type !== 'select'), '主页没有任何下拉（项目 / 页面选择器退役）')
     assert.ok(nodes.every((node) => node.props?.['data-vibe-ui-save'] === undefined), '主页不画页态的保存按钮')
     assert.ok(textOf(nodes).includes('演示页'), '卡片显示页面标题')
-    assert.ok(textOf(nodes).includes('demo.html'), '卡片显示文件名')
+    assert.equal(textOf(nodes).includes('demo.html'), false, '紧凑条目不再显示 HTML 文件名')
+    const demoOpen = nodes.find((node) => node.props?.['data-vibe-ui-page-open'] === 'true')
+    assert.equal(demoOpen?.props?.children, '1', '待处理标注只显示数字')
+    assert.equal(demoOpen?.props?.['aria-label'], '1 条待处理标注', '数字的含义由 aria-label 说明')
+    assert.equal(
+      nodes.some((node) => node.props?.['data-vibe-ui-home-foot'] !== undefined
+        || node.props?.['data-vibe-ui-status-foot'] !== undefined),
+      false,
+      '主页不再画两段页脚说明',
+    )
+    const zeroPillNodes = paint(homeUiOf({
+      list: {
+        status: 'ready',
+        pages: [{ id: 'quiet', title: '安静页', updatedAt: '', htmlDigest: 'q1', invalid: false, annotations: { count: 0, open: 0, digest: '' } }],
+        parents: {},
+        indexError: null,
+      },
+    }))
+    assert.equal(
+      zeroPillNodes.some((node) => node.props?.['data-vibe-ui-page-open'] !== undefined),
+      false,
+      '待处理为 0 时不占位',
+    )
     nodes.find((node) => node.props?.['data-vibe-ui-page'] === 'demo').props.onClick()
     assert.deepEqual(actions[actions.length - 1], ['openPage', 'demo'], '点卡片进页态')
     nodes.find((node) => node.props?.['data-vibe-ui-refresh'] !== undefined).props.onClick()
@@ -5398,7 +5420,9 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     ]
     const treeList = { status: 'ready', pages: treePages, parents: { child: 'entry' }, indexError: null }
     let treeNodes = paint(homeUiOf({ list: treeList }))
-    assert.ok(textOf(treeNodes).includes('1 个子页'), '入口卡显示子页数')
+    const childPill = treeNodes.find((node) => node.props?.['data-vibe-ui-child-count'] === 'entry')
+    assert.equal(childPill?.props?.children, '1', '入口卡的子页数只显示数字')
+    assert.equal(childPill?.props?.['aria-label'], '1 个子页', '子页数含义由 aria-label 说明')
     assert.equal(treeNodes.find((node) => node.props?.['data-vibe-ui-card'] === 'child').props['data-depth'], '1', '子页按层级缩进')
     treeNodes.find((node) => node.props?.['data-vibe-ui-group-toggle'] === 'entry').props.onClick()
     assert.deepEqual(actions[actions.length - 1], ['toggleGroup', 'entry'], '点折叠箭头只切分组，不开页面')
@@ -5466,7 +5490,10 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.ok(emptyStatusNodes.some((node) => node.props?.['data-vibe-ui-status-empty'] === 'draft'), '0 页状态给空态')
     assert.ok(/\.vibe-ui-status-chip/.test(homeStyles), '状态 chip 有样式')
     assert.ok(/\.vibe-ui-status\[data-vibe-ui-status='obsolete'\]/.test(homeStyles), '已失效徽标有样式')
-    ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 时间与计数 / 无下拉 / 卡片不收缩 / 空态加载错误态 / 目录树折叠与坏目录提示 / 状态 chip 与平铺视图')
+    assert.ok(/\.vibe-ui-count\b/.test(homeStyles), '数字计数有样式')
+    assert.equal(/\.vibe-ui-card-file\b/.test(homeStyles), false, '卡片不再有文件名样式')
+    assert.equal(/\.vibe-ui-home-foot\b/.test(homeStyles), false, '页脚样式随页脚一起退役')
+    ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 单行数字计数（0 不占位）/ 无下拉 / 卡片不收缩 / 空态加载错误态 / 目录树折叠与坏目录提示 / 状态 chip 与平铺视图')
   }
 
   // 27.9.1 发送给会话按钮（R-72 / 提案 0068）：页态才有，文案随 dirty / 数量变，禁用态可判定。
