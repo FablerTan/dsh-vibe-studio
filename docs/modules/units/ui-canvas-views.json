@@ -5,7 +5,7 @@
   "kind": "view",
   "role": "ui",
   "level": "full",
-  "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 折叠 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
+  "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 展开收起 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
   "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
   "owns": [
     "src/client/capabilities/sketches/view/*.js"

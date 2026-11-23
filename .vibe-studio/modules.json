@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 95,
-  "updatedAt": "2026-11-23T19:18:54+08:00",
+  "revision": 96,
+  "updatedAt": "2026-11-23T20:15:04+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -2132,7 +2132,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改右栏画布的页面会话（读清单与目录树 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话 / 两步删除 / 折叠分组）时",
+      "whenToUse": "要改右栏画布的页面会话（读清单与目录树 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话 / 两步删除 / 分组收起）时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-panel.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-panel.js"
@@ -2164,7 +2164,7 @@
         "删除页面",
         "二次确认",
         "目录树",
-        "折叠分组",
+        "分组收起",
         "面包屑"
       ],
       "updatedIn": "0.83.0"
@@ -2176,7 +2176,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 折叠 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
+      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 展开收起 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -2620,7 +2620,7 @@
       "kind": "model",
       "role": "pure",
       "level": "full",
-      "whenToUse": "要改 UI/UX 主页的目录树（入口 → 子页的父子 / 未知父 / 环 / 深度上限 / 折叠行 / 页态面包屑祖先链）时",
+      "whenToUse": "要改 UI/UX 主页的目录树（入口 → 子页的父子 / 未知父 / 环 / 深度上限 / 可见行 / 页态面包屑祖先链）时",
       "entry": "src/client/capabilities/sketches/model/page-tree.js",
       "owns": [
         "src/client/capabilities/sketches/model/page-tree.js"
@@ -2643,7 +2643,7 @@
       "keywords": [
         "目录树",
         "parents",
-        "折叠",
+        "可见行",
         "面包屑",
         "入口",
         "子页",

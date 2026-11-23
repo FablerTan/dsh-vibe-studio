@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "pure",
   "level": "full",
-  "whenToUse": "要改 UI/UX 主页的目录树（入口 → 子页的父子 / 未知父 / 环 / 深度上限 / 折叠行 / 页态面包屑祖先链）时",
+  "whenToUse": "要改 UI/UX 主页的目录树（入口 → 子页的父子 / 未知父 / 环 / 深度上限 / 可见行 / 页态面包屑祖先链）时",
   "entry": "src/client/capabilities/sketches/model/page-tree.js",
   "owns": [
     "src/client/capabilities/sketches/model/page-tree.js"
@@ -28,7 +28,7 @@
   "keywords": [
     "目录树",
     "parents",
-    "折叠",
+    "可见行",
     "面包屑",
     "入口",
     "子页",
