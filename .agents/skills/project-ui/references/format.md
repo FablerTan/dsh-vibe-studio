@@ -11,6 +11,7 @@
 
 ```
 <项目根>/.vibe-studio/sketch/
+  index.json                    目录清单（入口 → 子页；AI 写、插件只读）
   <kebab>.html                  页面真源（AI / 用户写；插件只读、永不写）
   <kebab>.annotations.json      旁注（插件只在用户点保存时写）
   <kebab>.json                  旧 ui-sketch/v3：已退役，不读不删
@@ -19,7 +20,26 @@
 - 页面 id = 文件名 kebab-case（`^[a-z0-9][a-z0-9-]*$`，最长 64）。
 - 上限：单页 HTML ≤ 512 KB；项目内页面 ≤ 50；单页旁注 ≤ 500 条；单条提示词 ≤ 2000 字符。
 - 状态页 / 弹层不建模成结构：各写一份 HTML（`<name>--empty.html` / `<name>--modal.html` 等），
-  画布按文件列。跨页用 `data-vs-nav="<页面 id>"` 说明跳转。
+  在 `index.json` 里登记到所属页面（父 id = 所属页）。跨页用 `data-vs-nav="<页面 id>"` 说明跳转。
+
+### 1.1 目录清单 `ui-html-index/v1`（R-92）
+
+```jsonc
+{
+  "format": "ui-html-index/v1",
+  "parents": {
+    "workbench--todos": "workbench",
+    "workbench--project": "workbench",
+    "workbench--todos--empty": "workbench--todos"
+  }
+}
+```
+
+- 只认 `parents`：key = 子页 id，value = 父页 id；**没登记的页面 = 一级页（入口）**。
+- 入口页命名 `<entry>.html`；子页 / 状态页命名 `<entry>--<sub>.html`，并登记父母。
+- 父 id 必须是项目里已有的页面；不写自环 / 环；文件 ≤ 64 KB。
+- 插件只读：缺文件 / 坏 JSON / 超限都退回平铺，页面不消失；删页后悬空条目由 AI 下次清理。
+- 目录只影响主页排序与页态面包屑，不改变页面 id / 旁注 / 保存 / 删除 / 发送协议。
 
 ## 2. 页面规范
 
@@ -104,7 +124,7 @@
 ## 6. 协作回路（固定）
 
 ```
-AI 写 / 改 sketch/<kebab>.html
+AI 写 / 改 sketch/<kebab>.html（新增 / 改名 / 删除子页时同步 index.json 的 parents）
 用户在宿主右栏打开「UI/UX」tab（或点会话头部按钮）→ 刷新 → 选页面 → 选中元素写提示词 / 拖入占位 → 保存（只写旁注）
 AI 读旁注：只处理 status=open；悬空先问用户；改完把条目标 done
 用户「检查更新」→ 看差异 → 「重新载入」

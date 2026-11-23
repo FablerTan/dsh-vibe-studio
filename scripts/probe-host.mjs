@@ -3763,13 +3763,13 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   await mkdir(demo, { recursive: true })
   const emptyList = await call(listRoute, { url: listUrl(demo) })
   assert.equal(emptyList.status, 200)
-  assert.deepEqual(emptyList.body.value, { pages: [] })
+  assert.deepEqual(emptyList.body.value, { pages: [], parents: {}, indexError: null })
   assert.equal(existsSync(join(demo, '.vibe-studio')), false)
   const statusOnly = join(uiParent, 'ui-status-only')
   await mkdir(join(statusOnly, '.vibe-studio'), { recursive: true })
   await writeFile(join(statusOnly, '.vibe-studio', 'status.json'), '{}\n', 'utf8')
   const emptyList2 = await call(listRoute, { url: listUrl(statusOnly) })
-  assert.deepEqual(emptyList2.body.value, { pages: [] })
+  assert.deepEqual(emptyList2.body.value, { pages: [], parents: {}, indexError: null })
   assert.equal(existsSync(uiDir(statusOnly)), false)
   ok('缺 .vibe-studio / 缺 sketch 子目录：list 返回空清单，调用后目录仍不存在（读面零写入）')
 
@@ -3793,6 +3793,55 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   assert.deepEqual(entry.annotations, { count: 0, open: 0, digest: sha256(Buffer.from('{"format":"ui-html-annotations/v1","page":"project-list","items":[]}\n')) })
   assert.equal(listed.body.value.pages.some((page) => page.id === 'legacy-sketch'), false)
   ok('清单：只列 .html、标题取 <title>、摘要带 htmlDigest / 旁注计数；旧 ui-sketch JSON 与旁注文件不混入')
+
+  // 3.1) 目录清单（R-92 / 提案 0091）：parents + indexError 只读增量；坏文件不阻断页面清单。
+  const indexFile = join(uiDir(demo), 'index.json')
+  const writeIndex = (value) => writeFile(indexFile, JSON.stringify(value, null, 2) + '\n', 'utf8')
+  await writeIndex({
+    format: 'ui-html-index/v1',
+    parents: {
+      'project-list': 'project-list',
+      'broken-page': 'project-list',
+      'bad id': 'project-list',
+      'project-list--ghost': 'missing-entry',
+    },
+  })
+  const withIndex = await call(listRoute, { url: listUrl(demo) })
+  assert.deepEqual(withIndex.body.value.parents, {
+    'broken-page': 'project-list',
+    'project-list--ghost': 'missing-entry',
+  }, '只保留形状合法的边；自环 / 非法 id 被忽略')
+  assert.equal(withIndex.body.value.indexError.code, 'SKETCH_INVALID')
+  assert.match(withIndex.body.value.indexError.message, /2 条/)
+  assert.equal(withIndex.body.value.pages.some((page) => page.id === 'index'), false, 'index.json 不混进页面清单')
+  await writeIndex({ format: 'ui-html-index/v1', parents: { 'broken-page': 'project-list' } })
+  const cleanIndex = await call(listRoute, { url: listUrl(demo) })
+  assert.deepEqual(cleanIndex.body.value.parents, { 'broken-page': 'project-list' })
+  assert.equal(cleanIndex.body.value.indexError, null)
+  await writeFile(indexFile, '{ not json', 'utf8')
+  const brokenIndex = await call(listRoute, { url: listUrl(demo) })
+  assert.equal(brokenIndex.body.value.indexError.code, 'SKETCH_INVALID')
+  assert.deepEqual(brokenIndex.body.value.parents, {})
+  assert.equal(brokenIndex.body.value.pages.length, 1, '坏目录清单不影响页面清单')
+  await writeIndex({ format: 'ui-html-index/v0', parents: {} })
+  const wrongFormat = await call(listRoute, { url: listUrl(demo) })
+  assert.equal(wrongFormat.body.value.indexError.code, 'SKETCH_INVALID')
+  await writeFile(indexFile, 'x'.repeat(64 * 1024 + 1), 'utf8')
+  const bigIndex = await call(listRoute, { url: listUrl(demo) })
+  assert.equal(bigIndex.body.value.indexError.code, 'SKETCH_TOO_LARGE')
+  await rm(indexFile)
+  const outsideIndex = join(root, 'ui-outside-index.json')
+  await writeFile(outsideIndex, JSON.stringify({ format: 'ui-html-index/v1', parents: {} }), 'utf8')
+  await symlink(outsideIndex, indexFile)
+  const linkIndex = await call(listRoute, { url: listUrl(demo) })
+  assert.equal(linkIndex.body.value.indexError.code, 'INVALID_INPUT')
+  assert.deepEqual(linkIndex.body.value.parents, {})
+  await rm(indexFile)
+  await rm(outsideIndex)
+  const noIndex = await call(listRoute, { url: listUrl(demo) })
+  assert.deepEqual(noIndex.body.value.parents, {})
+  assert.equal(noIndex.body.value.indexError, null)
+  ok('目录清单：合法 parents / 坏边忽略 / 坏 JSON / 错 format / 超限 / 符号链接都只降级，页面清单照常；index.json 不进页面清单')
 
   // 4) item：返回 HTML 文本 + digest + 旁注 + 两个 digest；缺旁注文件不报错。
   const readBack = await call(itemRoute, { url: itemUrl(demo, 'project-list') })

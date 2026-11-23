@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "adapter",
   "level": "full",
-  "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
+  "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单含 `parents` / `indexError`、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
   "entry": "src/client/capabilities/sketches/model/ui-api.js",
   "owns": [
     "src/client/capabilities/sketches/model/ui-api.js"
@@ -15,6 +15,8 @@
     "uiListPath",
     "uiItemPath",
     "normalizeUiPageSummary",
+    "normalizeUiPageParents",
+    "normalizeUiIndexError",
     "normalizeUiPageList",
     "normalizeUiPageItem",
     "fetchUiPageList",
@@ -39,6 +41,6 @@
     "409",
     "删除页面"
   ],
-  "updatedIn": "0.64.0",
+  "updatedIn": "0.83.0",
   "order": 52
 }

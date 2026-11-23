@@ -5018,6 +5018,46 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   const pageSummary = internals.normalizeUiPageSummary({ id: 'demo', title: '演示', updatedAt: '', htmlDigest: 'd1', htmlBytes: 12, invalid: false, annotations: { count: 2, open: 1, digest: 'ad' } })
   assert.deepEqual(pageSummary, { id: 'demo', title: '演示', updatedAt: '', htmlDigest: 'd1', htmlBytes: 12, invalid: false, annotations: { count: 2, open: 1, digest: 'ad' } })
   assert.deepEqual(internals.normalizeUiPageList({ pages: [{ id: 'demo' }, { nope: true }] }).pages.map((page) => page.id), ['demo'])
+  const listWithTree = internals.normalizeUiPageList({
+    pages: [{ id: 'entry', title: '入口' }, { id: 'child', title: '子页' }],
+    parents: { child: 'entry', 'bad id': 'entry', self: 'self' },
+    indexError: { code: 'SKETCH_INVALID', message: '目录坏了' },
+  })
+  assert.deepEqual(listWithTree.parents, { child: 'entry' }, 'parents 只收两端 kebab 且非自环的边')
+  assert.equal(listWithTree.indexError.message, '目录坏了')
+  assert.equal(listWithTree.pages.length, 2)
+  assert.deepEqual(internals.normalizeUiPageList({}).parents, {})
+  assert.equal(internals.normalizeUiPageList({}).indexError, null)
+
+  // 27.6.1 目录树（R-92 / 提案 0091）：父子 / 未知父 / 环 / 深度 / 折叠行 / 祖先链。
+  const treeRows = [
+    { id: 'a', title: 'A' },
+    { id: 'b', title: 'B' },
+    { id: 'c', title: 'C' },
+    { id: 'd', title: 'D' },
+  ]
+  const tree = internals.uiPageTreeOf(treeRows, { b: 'a', c: 'b', d: 'missing', ghost: 'a' })
+  assert.deepEqual(tree.roots.map((node) => node.id), ['a', 'd'], '未知父 / 未知页的边被忽略，页面按一级')
+  assert.deepEqual(tree.roots[0].children.map((node) => node.id), ['b'])
+  assert.deepEqual(tree.roots[0].children[0].children.map((node) => node.id), ['c'])
+  assert.equal(tree.roots[0].children[0].children[0].depth, 2)
+  const cycle = internals.uiPageTreeOf([{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }], { a: 'b', b: 'a' })
+  assert.deepEqual(cycle.roots.map((node) => node.id), ['a'], '成环只断起点那条边，不整份目录失败')
+  assert.deepEqual(cycle.roots[0].children.map((node) => node.id), ['b'])
+  const chain = Array.from({ length: 10 }, (_, index) => ({ id: 'p' + String(index), title: 'P' + String(index) }))
+  const chainParents = {}
+  for (let index = 1; index < chain.length; index += 1) chainParents['p' + String(index)] = 'p' + String(index - 1)
+  const deepTree = internals.uiPageTreeOf(chain, chainParents)
+  assert.ok(deepTree.roots.some((node) => node.id === 'p9'), '超过深度上限的节点自己升为一级页')
+  assert.deepEqual(internals.uiPageRowsOf(tree, {}).map((row) => row.id), ['a', 'b', 'c', 'd'], '默认全展开，先序遍历')
+  const collapsedRows = internals.uiPageRowsOf(tree, { a: true })
+  assert.deepEqual(collapsedRows.map((row) => row.id), ['a', 'd'], '折叠入口后子页不显示')
+  assert.equal(collapsedRows[0].childCount, 1)
+  assert.deepEqual(internals.uiPageTrailOf('c', treeRows, { b: 'a', c: 'b' }).map((node) => node.id), ['a', 'b'])
+  assert.deepEqual(internals.uiPageTrailOf('a', treeRows, { c: 'b' }), [])
+  assert.deepEqual(internals.uiPageTrailOf('missing', treeRows, { c: 'b' }), [])
+  assert.deepEqual(internals.uiPageTrailOf('c', treeRows, { b: 'a', c: 'b', a: 'c' }).map((node) => node.id), ['a', 'b'], '祖先链遇环即停')
+  ok('目录树：parents 归一 / 父子与未知父 / 成环断边 / 深度上限 / 折叠行 / 祖先链')
   const itemValue = internals.normalizeUiPageItem({
     page: { id: 'demo', title: '演示', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null },
     annotations: { format: 'ui-html-annotations/v1', page: 'demo', items: [] },
@@ -5220,7 +5260,9 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     }]
     const homeUiOf = (patch) => ({
       pageId: '',
-      list: { status: 'ready', pages, error: null },
+      list: { status: 'ready', pages, parents: {}, indexError: null, error: null },
+      collapsedGroups: {},
+      toggleGroup: (id) => actions.push(['toggleGroup', id]),
       confirmingId: '',
       deletingId: '',
       openPage: (id) => actions.push(['openPage', id]),
@@ -5302,7 +5344,29 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.ok(/\.vibe-ui-home-list\s*\{[^}]*flex-direction:\s*column/.test(homeStyles), '主页列表是 flex 列容器')
     assert.ok(/\.vibe-ui-home-list\s*\{[^}]*overflow:\s*hidden auto/.test(homeStyles), '主页列表自己滚动（不用压扁卡片来腾地方）')
     assert.ok(/\.vibe-ui-card\s*\{[^}]*flex:\s*0 0 auto/.test(homeStyles), '卡片不收缩：页面再多也保持自然高度、标题不被裁')
-    ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 时间与计数 / 无下拉 / 卡片不收缩 / 空态加载错误态')
+
+    // R-92 / 提案 0091：目录树（入口 → 子页 / 折叠 / 子页数 / 坏目录提示 / 删入口页提示）。
+    const treePages = [
+      { id: 'entry', title: '入口页', updatedAt: '', htmlDigest: 'e1', invalid: false, annotations: { count: 0, open: 0, digest: '' } },
+      { id: 'child', title: '子页', updatedAt: '', htmlDigest: 'c1', invalid: false, annotations: { count: 1, open: 1, digest: '' } },
+      { id: 'other', title: '另一入口', updatedAt: '', htmlDigest: 'o1', invalid: false, annotations: { count: 0, open: 0, digest: '' } },
+    ]
+    const treeList = { status: 'ready', pages: treePages, parents: { child: 'entry' }, indexError: null }
+    let treeNodes = paint(homeUiOf({ list: treeList }))
+    assert.ok(textOf(treeNodes).includes('1 个子页'), '入口卡显示子页数')
+    assert.equal(treeNodes.find((node) => node.props?.['data-vibe-ui-card'] === 'child').props['data-depth'], '1', '子页按层级缩进')
+    treeNodes.find((node) => node.props?.['data-vibe-ui-group-toggle'] === 'entry').props.onClick()
+    assert.deepEqual(actions[actions.length - 1], ['toggleGroup', 'entry'], '点折叠箭头只切分组，不开页面')
+    const collapsedNodes = paint(homeUiOf({ list: treeList, collapsedGroups: { entry: true } }))
+    assert.equal(collapsedNodes.some((node) => node.props?.['data-vibe-ui-card'] === 'child'), false, '折叠后子页不渲染')
+    const warnNodes = paint(homeUiOf({ list: { ...treeList, indexError: { code: 'SKETCH_INVALID', message: '目录坏了' } } }))
+    assert.ok(warnNodes.some((node) => node.props?.['data-vibe-ui-index-warning'] !== undefined), '坏目录给非阻断提示')
+    assert.ok(textOf(warnNodes).includes('目录坏了'), '提示带目录错误说明')
+    const confirmTree = paint(homeUiOf({ list: treeList, confirmingId: 'entry' }))
+    assert.ok(textOf(confirmTree).includes('子页会变成一级页'), '删入口页的确认条提示子页会升为一级')
+    assert.ok(/\.vibe-ui-group-toggle/.test(homeStyles), '折叠箭头有样式')
+    assert.ok(/\.vibe-ui-card\[data-depth='1'\]/.test(homeStyles), '子页缩进有样式')
+    ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 时间与计数 / 无下拉 / 卡片不收缩 / 空态加载错误态 / 目录树折叠与坏目录提示')
   }
 
   // 27.9.1 发送给会话按钮（R-72 / 提案 0068）：页态才有，文案随 dirty / 数量变，禁用态可判定。
@@ -5345,7 +5409,25 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.deepEqual(backActions, ['back'], '点「← 主页」调用 ui.closePage')
     const titleNode = headOf({}).find((node) => node.props?.['data-vibe-ui-page-title'] !== undefined)
     assert.equal(titleNode.props.children, '演示页', '页态顶栏显示当前页面标题（ui.pageTitle）')
-    ok('发送按钮：页态才有 / 文案随草稿与数量变 / 无标注与发送中禁用 / 点击接线 / ← 主页返回 / 标题')
+
+    // R-92：有父级时标题变成「父级 / 当前页」，父级可点回。
+    const trailActions = []
+    const crumbHead = headOf({
+      pageTrail: [{ id: 'entry', title: '入口页' }],
+      openPage: (id) => trailActions.push(id),
+    })
+    const crumb = crumbHead.find((node) => node.props?.['data-vibe-ui-crumb'] === 'entry')
+    assert.ok(crumb !== undefined, '有父级时画面包屑')
+    crumb.props.onClick()
+    assert.deepEqual(trailActions, ['entry'], '点父级打开父页')
+    assert.equal(
+      crumbHead.find((node) => node.props?.['data-vibe-ui-page-title'] !== undefined).props.children,
+      '演示页',
+      '面包屑仍保留当前页标题',
+    )
+    assert.ok(headOf({}).every((node) => node.props?.['data-vibe-ui-crumb'] === undefined), '无父级时不画面包屑')
+    assert.ok(/\.vibe-ui-breadcrumb/.test(viewInternals.SKETCHES_STYLES), '面包屑有样式')
+    ok('发送按钮：页态才有 / 文案随草稿与数量变 / 无标注与发送中禁用 / 点击接线 / ← 主页返回 / 标题 / 面包屑')
   }
 
   // 27.10 画布装配（hooks）：会话 cwd → 项目 / 读清单 / 点卡片进页 / 记住上次页面。

@@ -1,8 +1,8 @@
 ---
 name: project-ui
-version: 1.0.0
-description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）与 <kebab>.annotations.json（用户提示词 / 占位标注）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、旁注协作、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
-whenToUse: 用户说「新建 / 改动 sketch 页面」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填」时；要定设计方案或做评审时改用 hci-design。
+version: 1.1.0
+description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）、<kebab>.annotations.json（用户提示词 / 占位标注）与 index.json（目录清单）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、旁注协作、入口 / 子页分级、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
+whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填」时；要定设计方案或做评审时改用 hci-design。
 ---
 
 # 界面页面：UI/UX 工具契约（ui-html/v1）
@@ -21,10 +21,12 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「按面板里的标注�
 
 ## 1. 先找、再读、再动手
 
-1. 先列 `ls .vibe-studio/sketch/`（目录不存在 = 还没有页面，不是错误）。
+1. 先列 `ls .vibe-studio/sketch/`（目录不存在 = 还没有页面，不是错误）；有 `index.json` 就读它的 `parents`，
+   它决定主页的「入口 → 子页」层级（入口页不登记，子页登记父 id）。
 2. 有 `.html` 就先读它和同名 `.annotations.json`；确认要改哪一页、哪些 `data-vs-id`。
 3. 新建页面：文件名 = kebab-case id；**一页一个文件**，空态 / 加载态 / 错误态各写一份（`<name>--empty.html` 等），
-   不要把状态机塞进同一页。
+   不要把状态机塞进同一页。入口页命名 `<entry>.html`；该入口下的子页 / 状态页命名 `<entry>--<sub>.html`（如
+   `workbench--todos.html`），并登记到 `index.json` 的 `parents`。
 
 ## 2. 硬规则（破一条，画布就会报问题或标注失效）
 
@@ -32,6 +34,8 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「按面板里的标注�
 - **不写 `<script>`**：预览不执行脚本，页面是静态设计稿。
 - **可标注元素必须写 `data-vs-id`**（kebab-case、全页唯一）；可选 `data-vs-hint="一句人话"` / `data-vs-nav="<页面 id>"`。
 - **真 CSS 布局**：flex / grid；不给元素写「为了让画布好看」的绝对定位 hack。
+- **目录清单** `.vibe-studio/sketch/index.json`（`ui-html-index/v1`）：只写 `parents` 扁平映射「子页 id → 父页 id」；
+  父 id 必须是项目里已有的页面，不写自环 / 环；插件只读，删页后顺手清悬空条目。
 - 不写密钥 / token / 真实用户数据（页面随项目进 git）。
 - `data-vs-id` 是用户标注的锚点：**改页面时保持稳定**，重构别整页重写 id。
 
@@ -69,4 +73,5 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「按面板里的标注�
 2. 上限：页数 / 单页体积 / 旁注条数 / 提示词长度都在 `references/format.md` §1 内。
 3. 旁注：`open` 要么已完成、要么原样保留；悬空条目单独告诉用户；**不写 `annotations.json`**。
 4. 交付：说清页面 id / title、改了哪些 `data-vs-id`、用户下一步点哪里刷新。
-5. 设计与评审：按 `hci-design` 的 `references/review.md` 走一遍（本技能不重复设计清单）。
+5. 目录：新增 / 改名 / 删除子页后，确认 `index.json` 的 `parents` 仍指向存在的入口；入口页不登记。
+6. 设计与评审：按 `hci-design` 的 `references/review.md` 走一遍（本技能不重复设计清单）。

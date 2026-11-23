@@ -31,12 +31,14 @@ function uiCopyText(text) {
 function uiNewPageInstructionOf(projectPath) {
   const base = uiAsString(projectPath)
   return [
-    '请在项目 ' + (base === '' ? '' : base + '/') + UI_STORE_DIR + '/<new-page>.html 新建一页，按 ui-html/v1：',
-    '1) 单文件：内联 <style>，不引外部 CSS / JS / 字体，图片用 data: URI；',
-    '2) 语义 HTML + 真实 CSS 布局（不要坐标 / 绝对定位 hack）；',
-    '3) 每个可标注元素加 data-vs-id（小写 kebab-case，全页唯一），容器可加 data-vs-hint；',
-    '4) 不写 <script>；状态页另存为 <name>--empty.html 等；',
-    '5) 写完后告诉用户：在右栏 UI/UX 画布主页点「刷新」→ 点这一页 → 选中元素写提示词。',
+    '请在项目 ' + (base === '' ? '' : base + '/') + UI_STORE_DIR + '/ 新建页面，按 ui-html/v1：',
+    '1) 入口页命名 <entry>.html；该入口下的子页 / 状态页命名 <entry>--<sub>.html（例：workbench--todos.html）；',
+    '2) 单文件：内联 <style>，不引外部 CSS / JS / 字体，图片用 data: URI；',
+    '3) 语义 HTML + 真实 CSS 布局（不要坐标 / 绝对定位 hack）；',
+    '4) 每个可标注元素加 data-vs-id（小写 kebab-case，全页唯一），容器可加 data-vs-hint；',
+    '5) 不写 <script>；',
+    '6) 新建后在 ' + UI_STORE_DIR + '/' + UI_INDEX_FILE + '（format: ' + UI_INDEX_FORMAT + '）的 parents 里登记「子页 id: 入口 id」；入口页不登记；',
+    '7) 写完后告诉用户：在右栏 UI/UX 画布主页点「刷新」→ 点这一页 → 选中元素写提示词。',
   ].join('\n')
 }
 
@@ -76,17 +78,41 @@ function UiHomeCard(props) {
   const time = uiShortTimeOf(page.updatedAt)
   const confirming = source.confirming === true
   const deleting = source.deleting === true
+  const depth = Number.isInteger(source.depth) && source.depth > 0 ? source.depth : 0
+  const childCount = Number.isInteger(source.childCount) && source.childCount > 0 ? source.childCount : 0
+  const collapsed = source.collapsed === true
+  const onToggle = typeof source.onToggle === 'function' ? source.onToggle : null
+  const depthAttr = String(depth)
   const titleNode = h('span', { className: 'vibe-ui-card-title' }, title)
   const fileNode = h('span', { className: 'vibe-ui-card-file' }, id + '.html')
+  const childNode = childCount === 0
+    ? null
+    : h('span', { 'data-vibe-ui-child-count': id }, String(childCount) + ' 个子页')
+  // 折叠箭头是独立按钮：点它只折叠分组，点卡身才打开入口页（R-92）。
+  const toggleNode = childCount > 0 && onToggle !== null
+    ? h('button', {
+      type: 'button',
+      className: 'vibe-ui-group-toggle',
+      'data-vibe-ui-group-toggle': id,
+      'aria-expanded': collapsed ? 'false' : 'true',
+      title: collapsed ? '展开子页' : '折叠子页',
+      onClick: () => onToggle(id),
+    }, collapsed ? '\u25b8' : '\u25be')
+    : null
   if (confirming) {
     return h('div', {
       className: 'vibe-ui-card',
       'data-vibe-ui-card': id,
       'data-vibe-ui-confirm': 'true',
+      'data-depth': depthAttr,
     },
     h('div', { className: 'vibe-ui-card-main vibe-ui-card-main-static' },
       titleNode,
       fileNode,
+      childCount === 0
+        ? null
+        : h('span', { className: 'vibe-ui-card-confirm-note' },
+          '删除后其 ' + String(childCount) + ' 个子页会变成一级页。'),
       h('span', { className: 'vibe-ui-card-confirm-text', 'data-vibe-ui-confirm-text': '' },
         deleting === true ? UI_TEXT.delete.deleting : UI_TEXT.delete.confirm),
     ),
@@ -114,7 +140,9 @@ function UiHomeCard(props) {
     className: 'vibe-ui-card',
     'data-vibe-ui-card': id,
     'data-invalid': page.invalid === true ? 'true' : 'false',
+    'data-depth': depthAttr,
   },
+  toggleNode,
   h('button', {
     type: 'button',
     className: 'vibe-ui-card-main',
@@ -125,6 +153,7 @@ function UiHomeCard(props) {
   fileNode,
   page.invalid === true ? h(Badge, { tone: 'warn' }, '结构问题') : null,
   h('span', { className: 'vibe-ui-meta' },
+    childNode,
     h('span', { 'data-vibe-ui-page-open': openCount > 0 ? 'true' : 'false' }, String(openCount) + ' 条待处理'),
     time === '' ? null : h('span', null, time),
   ),
@@ -150,8 +179,15 @@ function UiHome(props) {
   if (ui === null) return null
   const projectPath = uiAsString(source.projectPath)
   const projectName = uiAsString(source.projectName) !== '' ? source.projectName : '（没有项目）'
-  const list = uiIsObject(ui.list) ? ui.list : { status: 'idle', pages: [], error: null }
+  const list = uiIsObject(ui.list) ? ui.list : { status: 'idle', pages: [], parents: {}, indexError: null, error: null }
   const pages = list.status === 'ready' && Array.isArray(list.pages) ? list.pages : []
+  const parents = uiIsObject(list.parents) ? list.parents : {}
+  // 目录树由 ViewModel 派生；测试 / 旧调用没给时用同一份纯函数兜底（View 不另造一份规则）。
+  const tree = uiIsObject(ui.pageTree) ? ui.pageTree : uiPageTreeOf(pages, parents)
+  const collapsedGroups = uiIsObject(ui.collapsedGroups) ? ui.collapsedGroups : {}
+  const rows = Array.isArray(ui.pageRows) ? ui.pageRows : uiPageRowsOf(tree, collapsedGroups)
+  const indexError = uiIsObject(list.indexError) ? list.indexError : null
+  const toggleGroup = typeof ui.toggleGroup === 'function' ? ui.toggleGroup : null
   // 确认态住在 ViewModel（`ui.confirmingId`）：View 只把「第二次点删除」转成 ui.deletePage。
   const confirmingId = uiAsString(ui.confirmingId)
   const deletingId = uiAsString(ui.deletingId)
@@ -209,12 +245,25 @@ function UiHome(props) {
       }, UI_TEXT.home.copyInstruction),
     )
   } else {
+    const cardRows = rows.length > 0
+      ? rows
+      : pages.map((page) => ({ id: uiAsString(page?.id), page, depth: 0, childCount: 0, collapsed: false }))
     body = h('div', { className: 'vibe-ui-home-list', 'data-vibe-ui-home-list': '' },
-      pages.map((page) => h(UiHomeCard, {
-        key: uiAsString(page.id),
-        page,
-        confirming: uiAsString(page.id) === confirmingId,
-        deleting: uiAsString(page.id) === deletingId,
+      indexError === null
+        ? null
+        : h('div', { className: 'vibe-ui-index-warning', 'data-vibe-ui-index-warning': '' },
+          h(Badge, { tone: 'warn' }, '目录'),
+          h('span', null, indexError.message),
+        ),
+      cardRows.map((row) => h(UiHomeCard, {
+        key: uiAsString(row?.id),
+        page: row?.page,
+        depth: row?.depth,
+        childCount: row?.childCount,
+        collapsed: row?.collapsed === true,
+        onToggle: toggleGroup,
+        confirming: uiAsString(row?.id) === confirmingId,
+        deleting: uiAsString(row?.id) === deletingId,
         onOpen: ui.openPage,
         onAskDelete: askDelete,
         onCancelDelete: cancelDelete,

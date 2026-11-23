@@ -1,0 +1,19 @@
+{
+  "format": "ui-html-index/v1",
+  "parents": {
+    "vibe-studio-workbench--todos": "vibe-studio-workbench",
+    "vibe-studio-workbench--new": "vibe-studio-workbench",
+    "vibe-studio-workbench--project": "vibe-studio-workbench",
+    "vibe-studio-workbench--task-create": "vibe-studio-workbench",
+    "vibe-studio-workbench--task-drag": "vibe-studio-workbench",
+    "vibe-studio-workbench--task-drag-create": "vibe-studio-workbench",
+    "vibe-studio-worktree-task": "vibe-studio-workbench--todos",
+    "vibe-studio-worktree-task--conflict": "vibe-studio-worktree-task",
+    "vibe-studio-worktree-settings": "vibe-studio-workbench--project",
+    "vibe-studio-uiux-home--empty": "vibe-studio-uiux-home",
+    "rightbar-ui": "vibe-studio-uiux-home",
+    "rightbar-ui--wide": "rightbar-ui",
+    "canvas-focus": "rightbar-ui",
+    "canvas-layout-adaptive": "rightbar-ui"
+  }
+}

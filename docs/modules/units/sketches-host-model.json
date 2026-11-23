@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "service",
   "level": "full",
-  "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、或删页面（HTML + 同名旁注，带 htmlDigest）时",
+  "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、目录清单 index.json 的只读解析（parents / indexError）、或删页面（HTML + 同名旁注，带 htmlDigest）时",
   "entry": "src/host/capabilities/sketches/model/sketch.js",
   "owns": [
     "src/host/capabilities/sketches/model/sketch.js"
@@ -21,15 +21,20 @@
     "SKETCH_SUBDIR",
     "PAGE_EXT",
     "ANNOTATIONS_EXT",
+    "INDEX_FILE",
+    "INDEX_FORMAT",
+    "MAX_INDEX_BYTES",
     "digestOf",
     "sketchDirOf",
     "pagePathOf",
     "annotationsPathOf",
+    "indexPathOf",
     "assertPageId",
     "assertProjectRoot",
     "inspectReadableHtml",
     "titleOfHtml",
     "listPages",
+    "readPageIndex",
     "readPage",
     "saveAnnotations",
     "serializeSavableAnnotations",
@@ -56,6 +61,6 @@
     "上限",
     "删除页面"
   ],
-  "updatedIn": "0.60.0",
+  "updatedIn": "0.83.0",
   "order": 46
 }

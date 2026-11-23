@@ -22,8 +22,10 @@ function useUiPanel(input) {
   const fetchImpl = settings.fetchImpl
   const sendToSessionImpl = typeof settings.sendToSession === 'function' ? settings.sendToSession : null
 
-  const [list, setList] = useState(() => ({ status: 'idle', pages: [], error: null }))
+  const [list, setList] = useState(() => ({ status: 'idle', pages: [], parents: {}, indexError: null, error: null }))
   const [listToken, setListToken] = useState(0)
+  /** 目录树里被折叠的分组（R-92：只在当前 tab 内存，不落盘、不记忆）。 */
+  const [collapsedGroups, setCollapsedGroups] = useState(() => ({}))
   const [pageId, setPageId] = useState('')
   const [item, setItem] = useState(null)
   const [annotations, setAnnotations] = useState(() => uiEmptyAnnotations('', ''))
@@ -93,6 +95,7 @@ function useUiPanel(input) {
     projectPathRef.current = projectPath
     setPageId('')
     setConfirmingId('')
+    setCollapsedGroups({})
     setMessage(null)
     setPending(null)
     setDiff(null)
@@ -101,19 +104,31 @@ function useUiPanel(input) {
   // 1) 项目变化 / 手动刷新 → 重读清单（读面零写入）。
   useEffect(() => {
     if (projectPath === '') {
-      setList({ status: 'ready', pages: [], error: null })
+      setList({ status: 'ready', pages: [], parents: {}, indexError: null, error: null })
       return undefined
     }
     let alive = true
-    setList((previous) => ({ status: 'loading', pages: previous.pages, error: null }))
+    setList((previous) => ({
+      status: 'loading',
+      pages: previous.pages,
+      parents: previous.parents,
+      indexError: previous.indexError,
+      error: null,
+    }))
     fetchUiPageList({ projectPath, fetchImpl })
       .then((value) => {
         if (!alive) return
-        setList({ status: 'ready', pages: value.pages, error: null })
+        setList({ status: 'ready', pages: value.pages, parents: value.parents, indexError: value.indexError, error: null })
       })
       .catch((error) => {
         if (!alive) return
-        setList({ status: 'error', pages: [], error: { code: uiAsString(error?.code), message: errorMessageOf(error, '读取页面清单失败') } })
+        setList({
+          status: 'error',
+          pages: [],
+          parents: {},
+          indexError: null,
+          error: { code: uiAsString(error?.code), message: errorMessageOf(error, '读取页面清单失败') },
+        })
       })
     return () => {
       alive = false
@@ -466,6 +481,20 @@ function useUiPanel(input) {
   const problems = useMemo(() => (page === null ? [] : uiPageProblemList(html)), [html, page])
   const dangling = useMemo(() => (page === null ? [] : uiDanglingItems(annotations.items, idsOfPage)), [annotations.items, idsOfPage, page])
   const counts = useMemo(() => uiAnnotationCountsOf(annotations.items), [annotations.items])
+  // 目录树（R-92）：清单 + parents → 树 → 可见行；折叠只在内存，不写盘、不记忆。
+  const pageTree = useMemo(() => uiPageTreeOf(list.pages, list.parents), [list.pages, list.parents])
+  const pageRows = useMemo(() => uiPageRowsOf(pageTree, collapsedGroups), [collapsedGroups, pageTree])
+  const pageTrail = useMemo(() => uiPageTrailOf(pageId, list.pages, list.parents), [list.pages, list.parents, pageId])
+  const toggleGroup = useCallback((id) => {
+    const target = uiAsString(id)
+    if (target === '') return
+    setCollapsedGroups((previous) => {
+      const next = { ...previous }
+      if (next[target] === true) delete next[target]
+      else next[target] = true
+      return next
+    })
+  }, [])
   const selectedRow = useMemo(() => (tree === null ? null : uiRowOfVsId(tree.rows, selection)), [selection, tree])
   const selectedAnnotation = useMemo(
     () => (Array.isArray(annotations.items) ? annotations.items : []).find(
@@ -478,6 +507,11 @@ function useUiPanel(input) {
     projectPath,
     list,
     listToken,
+    pageTree,
+    pageRows,
+    pageTrail,
+    collapsedGroups,
+    toggleGroup,
     pageId,
     item,
     html,

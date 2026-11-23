@@ -43,6 +43,35 @@ function UiPageHead(props) {
   const ui = uiIsObject(source.ui) ? source.ui : null
   if (ui === null) return null
   const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
+  const currentTitle = uiAsString(ui.pageTitle) !== '' ? ui.pageTitle : '（未命名页面）'
+  const trail = Array.isArray(ui.pageTrail)
+    ? ui.pageTrail.filter((node) => uiIsObject(node) && uiAsString(node.id) !== '').slice(0, 8)
+    : []
+  const openPage = typeof ui.openPage === 'function' ? ui.openPage : uiNoop
+  const titleNode = h('span', { className: 'vibe-ui-canvas-title', 'data-vibe-ui-page-title': '' }, currentTitle)
+  let titleArea = titleNode
+  if (trail.length > 0) {
+    const crumbs = []
+    for (const node of trail) {
+      const id = uiAsString(node.id)
+      const label = uiAsString(node.title) !== '' ? uiAsString(node.title) : id
+      crumbs.push(h('button', {
+        key: 'crumb-' + id,
+        type: 'button',
+        className: 'vibe-ui-crumb',
+        'data-vibe-ui-crumb': id,
+        title: '打开父页：' + label,
+        onClick: () => openPage(id),
+      }, label))
+      crumbs.push(h('span', { key: 'sep-' + id, className: 'vibe-ui-crumb-sep' }, '/'))
+    }
+    crumbs.push(titleNode)
+    titleArea = h('span', {
+      className: 'vibe-ui-breadcrumb',
+      'data-vibe-ui-breadcrumb': '',
+      title: trail.map((node) => (uiAsString(node.title) !== '' ? uiAsString(node.title) : uiAsString(node.id))).join(' / ') + ' / ' + currentTitle,
+    }, ...crumbs)
+  }
   return h('div', { className: 'vibe-ui-canvas-head', 'data-vibe-ui-head': '' },
     h('div', { className: 'vibe-ui-canvas-head-row' },
       h('button', {
@@ -52,9 +81,7 @@ function UiPageHead(props) {
         title: UI_TEXT.backHomeTitle,
         onClick: () => ui.closePage(),
       }, '\u2190 ' + UI_TEXT.backHome),
-      h('span', { className: 'vibe-ui-canvas-title', 'data-vibe-ui-page-title': '' },
-        uiAsString(ui.pageTitle) !== '' ? ui.pageTitle : '（未命名页面）',
-      ),
+      titleArea,
       h('button', {
         type: 'button',
         className: 'vibe-ui-mini',

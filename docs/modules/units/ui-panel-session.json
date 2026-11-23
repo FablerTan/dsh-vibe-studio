@@ -5,7 +5,7 @@
   "kind": "viewmodel",
   "role": "service",
   "level": "full",
-  "whenToUse": "要改右栏画布的页面会话（读清单 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话 / 两步删除）时",
+  "whenToUse": "要改右栏画布的页面会话（读清单与目录树 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话 / 两步删除 / 折叠分组）时",
   "entry": "src/client/capabilities/sketches/viewmodel/use-ui-panel.js",
   "owns": [
     "src/client/capabilities/sketches/viewmodel/use-ui-panel.js"
@@ -15,6 +15,7 @@
   ],
   "dependsOn": [
     "ui-html-spec",
+    "ui-page-tree",
     "ui-api",
     "ui-text-diff",
     "sketches-constants",
@@ -34,8 +35,11 @@
     "冲突",
     "瞬时提示",
     "删除页面",
-    "二次确认"
+    "二次确认",
+    "目录树",
+    "折叠分组",
+    "面包屑"
   ],
-  "updatedIn": "0.66.0",
+  "updatedIn": "0.83.0",
   "order": 56
 }

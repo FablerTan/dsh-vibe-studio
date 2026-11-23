@@ -35,6 +35,15 @@ export const PAGE_EXT = '.html'
 /** 旁注文件后缀（与页面同名，git diff 可读）。 */
 export const ANNOTATIONS_EXT = '.annotations.json'
 
+/** 项目级目录清单（R-92：AI / 用户写，插件只读；只描述父子，不描述页面内容）。 */
+export const INDEX_FILE = 'index.json'
+
+/** 目录清单契约标识（与 client `model/page-tree.js` 同值）。 */
+export const INDEX_FORMAT = 'ui-html-index/v1'
+
+/** 目录清单上限（字节）：只放 parents 映射，正常远小于此值。 */
+export const MAX_INDEX_BYTES = 64 * 1024
+
 /** 旁注契约标识（与 client 的 model/ui-html.js 同值；只升一侧 = 每次保存都 400）。 */
 export const ANNOTATIONS_FORMAT = 'ui-html-annotations/v1'
 
@@ -95,6 +104,11 @@ export function pagePathOf(projectRoot, id) {
 /** 旁注文件绝对路径。 */
 export function annotationsPathOf(projectRoot, id) {
   return join(sketchDirOf(projectRoot), assertPageId(id) + ANNOTATIONS_EXT)
+}
+
+/** 目录清单绝对路径（固定文件名，不接受外部路径）。 */
+export function indexPathOf(projectRoot) {
+  return join(sketchDirOf(projectRoot), INDEX_FILE)
 }
 
 /**
@@ -328,17 +342,73 @@ async function readPageFile(file) {
 }
 
 /**
+ * 读项目级目录清单（只读、零写入，R-92）：缺文件 = 空映射；坏 JSON / 错 format / 超限 / 符号链接
+ * 只返回 `error`，不抛、不影响页面清单（INV-3）。这里只做 envelope 与单条边的形状校验；
+ * 父页是否存在 / 成环 / 深度在 client 的 `page-tree.js` 判定（INV-1：建树只有一处）。
+ * @param {string} projectRoot
+ * @returns {Promise<{ parents: Record<string, string>, error: { code: string, message: string } | null }>}
+ */
+export async function readPageIndex(projectRoot) {
+  const file = indexPathOf(projectRoot)
+  let info
+  try {
+    info = await lstat(file)
+  } catch (error) {
+    if (isEnoent(error)) return { parents: {}, error: null }
+    return { parents: {}, error: { code: 'INVALID_INPUT', message: '检查目录清单失败；请检查文件权限。' } }
+  }
+  if (info.isSymbolicLink()) {
+    return { parents: {}, error: { code: 'INVALID_INPUT', message: '目录清单是符号链接：拒绝读取。' } }
+  }
+  if (!info.isFile()) {
+    return { parents: {}, error: { code: 'INVALID_INPUT', message: '目录清单不是普通文件：拒绝读取。' } }
+  }
+  if (info.size > MAX_INDEX_BYTES) {
+    return { parents: {}, error: { code: 'SKETCH_TOO_LARGE', message: '目录清单超过上限（64 KB）；请精简 parents。' } }
+  }
+  let raw
+  try {
+    raw = JSON.parse((await readFile(file)).toString('utf8'))
+  } catch {
+    return { parents: {}, error: { code: 'SKETCH_INVALID', message: '目录清单不是合法 JSON。' } }
+  }
+  if (!isRecord(raw) || raw.format !== INDEX_FORMAT) {
+    return { parents: {}, error: { code: 'SKETCH_INVALID', message: '目录清单 format 必须是 ' + INDEX_FORMAT + '。' } }
+  }
+  if (!isRecord(raw.parents)) {
+    return { parents: {}, error: { code: 'SKETCH_INVALID', message: '目录清单 parents 必须是对象。' } }
+  }
+  const parents = {}
+  let invalid = 0
+  for (const [child, parent] of Object.entries(raw.parents)) {
+    if (!isKebab(child) || !isKebab(parent) || child === parent) {
+      invalid += 1
+      continue
+    }
+    parents[child] = parent
+  }
+  return {
+    parents,
+    error: invalid === 0
+      ? null
+      : { code: 'SKETCH_INVALID', message: '目录清单有 ' + String(invalid) + ' 条父子关系不合法，已忽略。' },
+  }
+}
+
+/**
  * 列表（只读、零写入）：只认 `<id>.html`；旧 `.json` 与旁注文件忽略。
  * 坏 HTML 仍列出（invalid 标记），不影响其余条目。
+ * 增量返回目录清单的 `parents` / `indexError`（R-92；缺文件 = `{}` + null，不新增路由）。
  * @param {string} projectRoot
  */
 export async function listPages(projectRoot) {
   const dir = sketchDirOf(projectRoot)
+  const index = await readPageIndex(projectRoot)
   let entries
   try {
     entries = await readdir(dir, { withFileTypes: true })
   } catch {
-    return { pages: [] }
+    return { pages: [], parents: index.parents, indexError: index.error }
   }
   const rows = []
   for (const entry of entries) {
@@ -370,7 +440,7 @@ export async function listPages(projectRoot) {
   rows.sort((left, right) => (left.updatedAt === right.updatedAt
     ? left.id.localeCompare(right.id)
     : (left.updatedAt < right.updatedAt ? 1 : -1)))
-  return { pages: rows.slice(0, MAX_PAGES) }
+  return { pages: rows.slice(0, MAX_PAGES), parents: index.parents, indexError: index.error }
 }
 
 /** 旁注摘要（清单用；读不到按空摘要，不报错）。 */

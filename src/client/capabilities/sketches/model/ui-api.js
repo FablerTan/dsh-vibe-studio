@@ -51,7 +51,26 @@ function normalizeUiPageSummary(raw) {
   }
 }
 
-/** 归一化清单响应。 */
+/** 归一化目录清单的 parents（只收 kebab 的两端；坏边忽略，建树时再判父页是否存在）。 */
+function normalizeUiPageParents(raw) {
+  const parents = {}
+  if (!uiIsObject(raw)) return parents
+  for (const [child, parent] of Object.entries(raw)) {
+    if (isUiKebab(child) && isUiKebab(parent) && child !== parent) parents[child] = parent
+  }
+  return parents
+}
+
+/** 归一化目录清单读失败（非阻断：页面照常列出）。 */
+function normalizeUiIndexError(raw) {
+  if (!uiIsObject(raw)) return null
+  return {
+    code: uiAsString(raw.code) || 'SKETCH_INVALID',
+    message: uiAsString(raw.message) || '目录清单读取失败。',
+  }
+}
+
+/** 归一化清单响应（R-92：增量 `parents` / `indexError`，页面字段不变）。 */
 function normalizeUiPageList(value) {
   const record = uiIsObject(value) ? value : {}
   const pages = []
@@ -59,7 +78,7 @@ function normalizeUiPageList(value) {
     const summary = normalizeUiPageSummary(item)
     if (summary !== null) pages.push(summary)
   }
-  return { pages }
+  return { pages, parents: normalizeUiPageParents(record.parents), indexError: normalizeUiIndexError(record.indexError) }
 }
 
 /**

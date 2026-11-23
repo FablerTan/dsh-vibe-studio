@@ -108,6 +108,8 @@ export const SOURCES = [
   // → ViewModel（会话绑定 + 页面会话）→ View（theme 先于组件）→ 右栏座位装配
   'capabilities/sketches/constants.js',
   'capabilities/sketches/model/ui-html.js',
+  // R-92 / v0.83.0：项目级目录清单 → 页面目录树（纯函数；host 只做 envelope）
+  'capabilities/sketches/model/page-tree.js',
   // R-77 / v0.64.0：标注输入的 `/` 技能 / `@` 页面检索（R-79 起纯函数 / 状态机 / 菜单在 kernel）
   'capabilities/sketches/model/text-diff.js',
   'capabilities/sketches/model/ui-api.js',

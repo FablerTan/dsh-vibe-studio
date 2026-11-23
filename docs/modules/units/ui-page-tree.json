@@ -1,0 +1,39 @@
+{
+  "id": "ui-page-tree",
+  "side": "client",
+  "capability": "sketches",
+  "kind": "model",
+  "role": "pure",
+  "level": "full",
+  "whenToUse": "要改 UI/UX 主页的目录树（入口 → 子页的父子 / 未知父 / 环 / 深度上限 / 折叠行 / 页态面包屑祖先链）时",
+  "entry": "src/client/capabilities/sketches/model/page-tree.js",
+  "owns": [
+    "src/client/capabilities/sketches/model/page-tree.js"
+  ],
+  "exports": [
+    "uiPageTreeOf",
+    "uiPageRowsOf",
+    "uiPageTrailOf"
+  ],
+  "dependsOn": [
+    "ui-html-spec",
+    "sketches-constants"
+  ],
+  "guard": "目录树唯一实现源（INV-1）：只由清单 + index.json 的 parents 建树；未知父 / 自环 / 成环 / 超深只丢那一条边（页面按一级，不隐藏）；同级按 title + id 稳定排序；不碰 React / DOM / HTTP，Node 探针可直接断言",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "D46"
+  ],
+  "keywords": [
+    "目录树",
+    "parents",
+    "折叠",
+    "面包屑",
+    "入口",
+    "子页",
+    "index.json"
+  ],
+  "updatedIn": "0.83.0",
+  "order": 67
+}

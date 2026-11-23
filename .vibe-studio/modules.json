@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 94,
-  "updatedAt": "2026-11-17T12:33:43+08:00",
+  "revision": 95,
+  "updatedAt": "2026-11-23T19:18:54+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1700,7 +1700,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、或删页面（HTML + 同名旁注，带 htmlDigest）时",
+      "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、目录清单 index.json 的只读解析（parents / indexError）、或删页面（HTML + 同名旁注，带 htmlDigest）时",
       "entry": "src/host/capabilities/sketches/model/sketch.js",
       "owns": [
         "src/host/capabilities/sketches/model/sketch.js"
@@ -1720,15 +1720,20 @@
         "SKETCH_SUBDIR",
         "PAGE_EXT",
         "ANNOTATIONS_EXT",
+        "INDEX_FILE",
+        "INDEX_FORMAT",
+        "MAX_INDEX_BYTES",
         "digestOf",
         "sketchDirOf",
         "pagePathOf",
         "annotationsPathOf",
+        "indexPathOf",
         "assertPageId",
         "assertProjectRoot",
         "inspectReadableHtml",
         "titleOfHtml",
         "listPages",
+        "readPageIndex",
         "readPage",
         "saveAnnotations",
         "serializeSavableAnnotations",
@@ -1751,7 +1756,7 @@
         "上限",
         "删除页面"
       ],
-      "updatedIn": "0.60.0"
+      "updatedIn": "0.83.0"
     },
     {
       "id": "sketches-operations",
@@ -1947,7 +1952,7 @@
       "kind": "model",
       "role": "adapter",
       "level": "full",
-      "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
+      "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单含 `parents` / `indexError`、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
       "entry": "src/client/capabilities/sketches/model/ui-api.js",
       "owns": [
         "src/client/capabilities/sketches/model/ui-api.js"
@@ -1960,6 +1965,8 @@
         "uiListPath",
         "uiItemPath",
         "normalizeUiPageSummary",
+        "normalizeUiPageParents",
+        "normalizeUiIndexError",
         "normalizeUiPageList",
         "normalizeUiPageItem",
         "fetchUiPageList",
@@ -1981,7 +1988,7 @@
         "409",
         "删除页面"
       ],
-      "updatedIn": "0.64.0"
+      "updatedIn": "0.83.0"
     },
     {
       "id": "ui-session-message",
@@ -2125,13 +2132,14 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改右栏画布的页面会话（读清单 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话 / 两步删除）时",
+      "whenToUse": "要改右栏画布的页面会话（读清单与目录树 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话 / 两步删除 / 折叠分组）时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-panel.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-panel.js"
       ],
       "dependsOn": [
         "ui-html-spec",
+        "ui-page-tree",
         "ui-api",
         "ui-text-diff",
         "sketches-constants",
@@ -2154,9 +2162,12 @@
         "冲突",
         "瞬时提示",
         "删除页面",
-        "二次确认"
+        "二次确认",
+        "目录树",
+        "折叠分组",
+        "面包屑"
       ],
-      "updatedIn": "0.66.0"
+      "updatedIn": "0.83.0"
     },
     {
       "id": "ui-canvas-views",
@@ -2165,13 +2176,14 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 全部页面卡片 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
+      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 折叠 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
       ],
       "dependsOn": [
         "ui-panel-session",
+        "ui-page-tree",
         "ui-canvas-session",
         "ui-html-spec",
         "mention"
@@ -2180,6 +2192,7 @@
         "UiHome",
         "UiHomeCard",
         "uiHomeMetaOf",
+        "uiNewPageInstructionOf",
         "uiShortTimeOf",
         "uiCopyText",
         "UiPageHead",
@@ -2214,12 +2227,14 @@
         "浮层 toast",
         "项目主页",
         "删除页面",
+        "目录树",
+        "面包屑",
         "模块卡面",
         "卡面外框",
         "检索浮层",
         "光标量测"
       ],
-      "updatedIn": "0.69.0"
+      "updatedIn": "0.83.0"
     },
     {
       "id": "ui-canvas-session",
@@ -2597,6 +2612,44 @@
         "副本"
       ],
       "updatedIn": "0.82.0"
+    },
+    {
+      "id": "ui-page-tree",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要改 UI/UX 主页的目录树（入口 → 子页的父子 / 未知父 / 环 / 深度上限 / 折叠行 / 页态面包屑祖先链）时",
+      "entry": "src/client/capabilities/sketches/model/page-tree.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/page-tree.js"
+      ],
+      "dependsOn": [
+        "ui-html-spec",
+        "sketches-constants"
+      ],
+      "exports": [
+        "uiPageTreeOf",
+        "uiPageRowsOf",
+        "uiPageTrailOf"
+      ],
+      "guard": "目录树唯一实现源（INV-1）：只由清单 + index.json 的 parents 建树；未知父 / 自环 / 成环 / 超深只丢那一条边（页面按一级，不隐藏）；同级按 title + id 稳定排序；不碰 React / DOM / HTTP，Node 探针可直接断言",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "D46"
+      ],
+      "keywords": [
+        "目录树",
+        "parents",
+        "折叠",
+        "面包屑",
+        "入口",
+        "子页",
+        "index.json"
+      ],
+      "updatedIn": "0.83.0"
     }
   ]
 }

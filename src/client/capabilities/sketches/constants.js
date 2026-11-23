@@ -40,6 +40,10 @@ const UI_API_SUFFIX = {
 /** 项目内存储目录（相对项目根；与 host model 同一约定，INV-5 收窄例外）。 */
 const UI_STORE_DIR = '.vibe-studio/sketch'
 
+/** 项目级目录清单（R-92：AI / 用户写，插件只读；与 host `INDEX_FILE` 同名同格式）。 */
+const UI_INDEX_FILE = 'index.json'
+const UI_INDEX_FORMAT = 'ui-html-index/v1'
+
 /** 上限（与 host 护栏同口径；client 侧只用于提前提示，最终以 host 判定为准）。 */
 const UI_LIMITS = {
   htmlBytes: 512 * 1024,
@@ -97,7 +101,7 @@ const UI_TEXT = {
     copied: '已复制指令：发给 AI 就会按 ui-html/v1 新建一页。',
     copyFailed: '复制失败：请手动把规范与路径发给 AI。',
     loading: '正在读取页面清单…',
-    foot: '删除会一并删掉同名旁注（' + UI_STORE_DIR + '/<id>.annotations.json）；页面真源在项目 git 里，可回滚。',
+    foot: '目录按 ' + UI_STORE_DIR + '/' + UI_INDEX_FILE + ' 的 parents 分组；未登记的页面作为一级页。删除会一并删掉同名旁注（' + UI_STORE_DIR + '/<id>.annotations.json）；页面真源在项目 git 里，可回滚。',
   },
   delete: {
     action: '删除',
