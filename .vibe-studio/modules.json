@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 96,
-  "updatedAt": "2026-11-23T20:15:04+08:00",
+  "revision": 97,
+  "updatedAt": "2026-11-23T20:19:46+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1700,7 +1700,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、目录清单 index.json 的只读解析（parents / indexError）、或删页面（HTML + 同名旁注，带 htmlDigest）时",
+      "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、目录清单 index.json 的只读解析（parents / statuses / indexError）、或删页面（HTML + 同名旁注，带 htmlDigest）时",
       "entry": "src/host/capabilities/sketches/model/sketch.js",
       "owns": [
         "src/host/capabilities/sketches/model/sketch.js"
@@ -1723,6 +1723,7 @@
         "INDEX_FILE",
         "INDEX_FORMAT",
         "MAX_INDEX_BYTES",
+        "PAGE_STATUS_VALUES",
         "digestOf",
         "sketchDirOf",
         "pagePathOf",
@@ -1739,7 +1740,7 @@
         "serializeSavableAnnotations",
         "deletePage"
       ],
-      "guard": "`.html` 真源永不写；只有用户点保存时写 `.annotations.json`、只有用户两次点击删除后删 `<id>.html` + 同名旁注（INV-5 两个收窄例外，R-76 / D58）；读面零写入；删除带 htmlDigest 乐观并发校验，不递归、不跟随符号链接；两个 baseDigest 分别挡页面 / 旁注并发修改",
+      "guard": "`.html` 真源永不写；只有用户点保存时写 `.annotations.json`、只有用户两次点击删除后删 `<id>.html` + 同名旁注（INV-5 两个收窄例外，R-76 / D58）；读面零写入；删除带 htmlDigest 乐观并发校验，不递归、不跟随符号链接；两个 baseDigest 分别挡页面 / 旁注并发修改；statuses 是 index.json 的可选追加字段，坏 key / 坏值只丢该条并汇总进 indexError，不拖累 parents",
       "constraints": [
         "INV-1",
         "INV-2",
@@ -1754,9 +1755,11 @@
         "符号链接",
         "digest",
         "上限",
-        "删除页面"
+        "删除页面",
+        "页面状态",
+        "statuses"
       ],
-      "updatedIn": "0.83.0"
+      "updatedIn": "0.84.0"
     },
     {
       "id": "sketches-operations",
@@ -1952,7 +1955,7 @@
       "kind": "model",
       "role": "adapter",
       "level": "full",
-      "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单含 `parents` / `indexError`、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
+      "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单含 `parents` / `statuses` / `indexError`、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
       "entry": "src/client/capabilities/sketches/model/ui-api.js",
       "owns": [
         "src/client/capabilities/sketches/model/ui-api.js"
@@ -1966,6 +1969,7 @@
         "uiItemPath",
         "normalizeUiPageSummary",
         "normalizeUiPageParents",
+        "normalizeUiPageStatuses",
         "normalizeUiIndexError",
         "normalizeUiPageList",
         "normalizeUiPageItem",
@@ -1975,7 +1979,7 @@
         "deleteUiPage",
         "normalizeUiSkill"
       ],
-      "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest、删除带 htmlDigest，宿主 409 原样上抛，不自动重试 / 覆盖",
+      "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest、删除带 htmlDigest，宿主 409 原样上抛，不自动重试 / 覆盖；statuses 只收 kebab 页面 id + 五状态，坏字段回落空映射并把状态挂到页面上",
       "constraints": [
         "INV-2",
         "INV-5"
@@ -1986,9 +1990,10 @@
         "HTTP",
         "digest",
         "409",
-        "删除页面"
+        "删除页面",
+        "页面状态"
       ],
-      "updatedIn": "0.83.0"
+      "updatedIn": "0.84.0"
     },
     {
       "id": "ui-session-message",
@@ -2132,7 +2137,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改右栏画布的页面会话（读清单与目录树 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话 / 两步删除 / 分组收起）时",
+      "whenToUse": "要改右栏画布的页面会话（读清单与目录树 / 页面状态筛选 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话 / 两步删除 / 分组收起）时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-panel.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-panel.js"
@@ -2148,7 +2153,7 @@
       "exports": [
         "useUiPanel"
       ],
-      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题；发送给会话前若有未保存草稿先走 save()（避免 AI 改页面后草稿撞 SKETCH_STALE），投递失败只 toast、不抛；删除是两步状态机（askDelete → confirmingId → deletePage），digest 取清单条目、成功后清确认条并重读清单，失败只 toast 且保留确认条",
+      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；状态筛选只在当前 tab 内存，切项目回「全部」；已失效不进主树、状态视图按当前筛选平铺；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题；发送给会话前若有未保存草稿先走 save()（避免 AI 改页面后草稿撞 SKETCH_STALE），投递失败只 toast、不抛；删除是两步状态机（askDelete → confirmingId → deletePage），digest 取清单条目、成功后清确认条并重读清单，失败只 toast 且保留确认条",
       "constraints": [
         "INV-3",
         "INV-5",
@@ -2165,9 +2170,11 @@
         "二次确认",
         "目录树",
         "分组收起",
-        "面包屑"
+        "面包屑",
+        "状态筛选",
+        "页面状态"
       ],
-      "updatedIn": "0.83.0"
+      "updatedIn": "0.84.0"
     },
     {
       "id": "ui-canvas-views",
@@ -2176,7 +2183,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 展开收起 / 删除二次确认，ui-home.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
+      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 状态筛选与平铺视图 / 状态徽标 / 展开收起 / 删除二次确认，ui-home.js + ui-status.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -2191,6 +2198,9 @@
       "exports": [
         "UiHome",
         "UiHomeCard",
+        "UiStatusBadge",
+        "UiStatusFilter",
+        "UiStatusEmpty",
         "uiHomeMetaOf",
         "uiNewPageInstructionOf",
         "uiShortTimeOf",
@@ -2211,7 +2221,7 @@
         "UiMentionLayer",
         "uiMentionAnchorOf"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；状态徽标 / chip 有文本、颜色只是辅助，未标注不画徽标；已失效卡片淡化但保留焦点与点击区；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）",
       "constraints": [
         "INV-4",
         "D22",
@@ -2228,13 +2238,15 @@
         "项目主页",
         "删除页面",
         "目录树",
+        "页面状态",
+        "状态筛选",
         "面包屑",
         "模块卡面",
         "卡面外框",
         "检索浮层",
         "光标量测"
       ],
-      "updatedIn": "0.83.0"
+      "updatedIn": "0.84.0"
     },
     {
       "id": "ui-canvas-session",
@@ -2287,7 +2299,7 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要改 UI/UX 的页面目录 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
+      "whenToUse": "要改 UI/UX 的页面目录 / 页面状态枚举与筛选文案 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
       "entry": "src/client/capabilities/sketches/constants.js",
       "owns": [
         "src/client/capabilities/sketches/constants.js"
@@ -2304,6 +2316,12 @@
         "UI_KIND_INSERT",
         "UI_STATUS_OPEN",
         "UI_STATUS_DONE",
+        "UI_PAGE_STATUS_ALL",
+        "UI_PAGE_STATUS_UNSET",
+        "UI_PAGE_STATUS_LIST",
+        "UI_PAGE_STATUS_VALUES",
+        "UI_PAGE_STATUS_ALL_LABEL",
+        "UI_PAGE_STATUS_UNSET_LABEL",
         "UI_ANNOTATIONS_FORMAT",
         "UI_COMPONENT_LIST",
         "UI_TEXT",
@@ -2321,7 +2339,7 @@
         "UI_MENTION_TRIGGER_PAGE",
         "UI_MENTION_LIMIT"
       ],
-      "guard": "单一实现源（INV-1）：目录 / 上限 / 组件库 / 座位身份只在这里定义；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
+      "guard": "单一实现源（INV-1）：目录 / 状态枚举与文案 / 上限 / 组件库 / 座位身份只在这里定义；状态 id 集与 host PAGE_STATUS_VALUES 由探针断言同值；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
       "constraints": [
         "INV-1",
         "D42"
@@ -2334,9 +2352,11 @@
         "错误码提示",
         "停留时长",
         "主页文案",
+        "页面状态",
+        "已失效",
         "删除页面"
       ],
-      "updatedIn": "0.66.0"
+      "updatedIn": "0.84.0"
     },
     {
       "id": "sketches-seats",
@@ -2650,6 +2670,50 @@
         "index.json"
       ],
       "updatedIn": "0.83.0"
+    },
+    {
+      "id": "ui-page-status",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要改 UI/UX 主页的页面状态（五状态 + 未标注 / 计数 / 按状态筛选 / 主树剔除已失效 / 页态状态）时",
+      "entry": "src/client/capabilities/sketches/model/page-status.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/page-status.js"
+      ],
+      "dependsOn": [
+        "ui-html-spec",
+        "sketches-constants",
+        "ui-page-tree"
+      ],
+      "exports": [
+        "uiPageStatusOf",
+        "uiPageStatusEntryOf",
+        "uiPageStatusLabelOf",
+        "uiPageStatusDefinitionOf",
+        "uiPageStatusCountsOf",
+        "uiPageStatusPagesOf",
+        "uiPageMainPagesOf",
+        "uiPageStatusForIdOf",
+        "uiPageStatusFilterLabelOf"
+      ],
+      "guard": "状态唯一投影源（INV-1）：只认五状态枚举，缺键 / 未知值一律当未标注；计数 / 筛选 / 主树剔除 obsolete 只在这里；状态是展示数据，不碰页面 id / 旁注 / digest，不向上汇总、不自动推断；排序复用 page-tree 的 title + id，不按状态重排",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "D46"
+      ],
+      "keywords": [
+        "页面状态",
+        "已对齐",
+        "待实现",
+        "已失效",
+        "状态筛选",
+        "statuses"
+      ],
+      "updatedIn": "0.84.0"
     }
   ]
 }

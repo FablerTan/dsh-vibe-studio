@@ -70,6 +70,25 @@ const UI_STATUS_DONE = 'done'
 const UI_ANNOTATIONS_FORMAT = 'ui-html-annotations/v1'
 
 /**
+ * 页面状态（R-93 / 提案 0092）：只描述单页与当前前端的关系，不向上汇总、不自动推断。
+ * - 五个状态写进 index.json 的 statuses；没有键 = 未标注（不把 'unset' 写进文件）；
+ * - host 的 PAGE_STATUS_VALUES 必须与 UI_PAGE_STATUS_VALUES 同值（探针断言）。
+ * 筛选值额外有 'all'（目录树）与 'unset'（未标注）；展示文案只在这里一份。
+ */
+const UI_PAGE_STATUS_ALL = 'all'
+const UI_PAGE_STATUS_UNSET = 'unset'
+const UI_PAGE_STATUS_LIST = [
+  { id: 'upgrade', label: '待实现', definition: '现有页面待升级：当前前端还是旧版' },
+  { id: 'new', label: '待新增', definition: '当前前端还没有这一页 / 入口 / 状态页' },
+  { id: 'draft', label: '草稿', definition: '方向未定，仍在讨论，先别排期' },
+  { id: 'aligned', label: '已对齐', definition: '与当前前端一致，不需要再改代码' },
+  { id: 'obsolete', label: '已失效', definition: '已被取代或放弃，不再实现' },
+]
+const UI_PAGE_STATUS_VALUES = UI_PAGE_STATUS_LIST.map((entry) => entry.id)
+const UI_PAGE_STATUS_ALL_LABEL = '全部'
+const UI_PAGE_STATUS_UNSET_LABEL = '未标注'
+
+/**
  * 组件库 = 占位模板（拖到元素树 / 页面上只插一条「这里要加什么」的旁注，不伪造 HTML）。
  * 不是限制：任何合规 HTML 都能打开；新增组件只改这一份清单（INV-1）。
  */
@@ -102,6 +121,14 @@ const UI_TEXT = {
     copyFailed: '复制失败：请手动把规范与路径发给 AI。',
     loading: '正在读取页面清单…',
     foot: '目录按 ' + UI_STORE_DIR + '/' + UI_INDEX_FILE + ' 的 parents 分组；未登记的页面作为一级页。删除会一并删掉同名旁注（' + UI_STORE_DIR + '/<id>.annotations.json）；页面真源在项目 git 里，可回滚。',
+    statusFoot: '状态按 ' + UI_STORE_DIR + '/' + UI_INDEX_FILE + ' 的 statuses 只读显示；没有徽标 = 未标注；已失效默认不进主树，点「已失效」查看。',
+    statusView: {
+      kicker: '按状态查看',
+      back: '回目录',
+      empty: '这个状态还没有页面。',
+      emptyHint: '回到目录树，或在 ' + UI_INDEX_FILE + ' 的 statuses 里补上状态。',
+      obsoleteNote: '已失效页已从主目录树移出，只在这里查阅；保留是为了对照历史。',
+    },
   },
   delete: {
     action: '删除',

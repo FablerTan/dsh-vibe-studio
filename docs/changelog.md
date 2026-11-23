@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.84.0](changelog/v0.84.0-ui-page-status.md)（2026-11-23）
 - [v0.83.0](changelog/v0.83.0-ui-page-hierarchy.md)（2026-11-23）
 - [v0.82.0](changelog/v0.82.0-project-skill-copies.md)（2026-11-23）
 - [v0.81.0](changelog/v0.81.0-plan-skill-split.md)（2026-11-17）

@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "adapter",
   "level": "full",
-  "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单含 `parents` / `indexError`、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
+  "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单含 `parents` / `statuses` / `indexError`、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
   "entry": "src/client/capabilities/sketches/model/ui-api.js",
   "owns": [
     "src/client/capabilities/sketches/model/ui-api.js"
@@ -16,6 +16,7 @@
     "uiItemPath",
     "normalizeUiPageSummary",
     "normalizeUiPageParents",
+    "normalizeUiPageStatuses",
     "normalizeUiIndexError",
     "normalizeUiPageList",
     "normalizeUiPageItem",
@@ -28,7 +29,7 @@
   "dependsOn": [
     "sketches-constants"
   ],
-  "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest、删除带 htmlDigest，宿主 409 原样上抛，不自动重试 / 覆盖",
+  "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest、删除带 htmlDigest，宿主 409 原样上抛，不自动重试 / 覆盖；statuses 只收 kebab 页面 id + 五状态，坏字段回落空映射并把状态挂到页面上",
   "constraints": [
     "INV-2",
     "INV-5"
@@ -39,8 +40,9 @@
     "HTTP",
     "digest",
     "409",
-    "删除页面"
+    "删除页面",
+    "页面状态"
   ],
-  "updatedIn": "0.83.0",
+  "updatedIn": "0.84.0",
   "order": 52
 }

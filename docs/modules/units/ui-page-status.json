@@ -1,0 +1,45 @@
+{
+  "id": "ui-page-status",
+  "side": "client",
+  "capability": "sketches",
+  "kind": "model",
+  "role": "pure",
+  "level": "full",
+  "whenToUse": "要改 UI/UX 主页的页面状态（五状态 + 未标注 / 计数 / 按状态筛选 / 主树剔除已失效 / 页态状态）时",
+  "entry": "src/client/capabilities/sketches/model/page-status.js",
+  "owns": [
+    "src/client/capabilities/sketches/model/page-status.js"
+  ],
+  "exports": [
+    "uiPageStatusOf",
+    "uiPageStatusEntryOf",
+    "uiPageStatusLabelOf",
+    "uiPageStatusDefinitionOf",
+    "uiPageStatusCountsOf",
+    "uiPageStatusPagesOf",
+    "uiPageMainPagesOf",
+    "uiPageStatusForIdOf",
+    "uiPageStatusFilterLabelOf"
+  ],
+  "dependsOn": [
+    "ui-html-spec",
+    "sketches-constants",
+    "ui-page-tree"
+  ],
+  "guard": "状态唯一投影源（INV-1）：只认五状态枚举，缺键 / 未知值一律当未标注；计数 / 筛选 / 主树剔除 obsolete 只在这里；状态是展示数据，不碰页面 id / 旁注 / digest，不向上汇总、不自动推断；排序复用 page-tree 的 title + id，不按状态重排",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "D46"
+  ],
+  "keywords": [
+    "页面状态",
+    "已对齐",
+    "待实现",
+    "已失效",
+    "状态筛选",
+    "statuses"
+  ],
+  "updatedIn": "0.84.0",
+  "order": 68
+}

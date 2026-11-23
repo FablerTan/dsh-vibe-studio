@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "pure",
   "level": "stub",
-  "whenToUse": "要改 UI/UX 的页面目录 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
+  "whenToUse": "要改 UI/UX 的页面目录 / 页面状态枚举与筛选文案 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
   "entry": "src/client/capabilities/sketches/constants.js",
   "owns": [
     "src/client/capabilities/sketches/constants.js"
@@ -19,6 +19,12 @@
     "UI_KIND_INSERT",
     "UI_STATUS_OPEN",
     "UI_STATUS_DONE",
+    "UI_PAGE_STATUS_ALL",
+    "UI_PAGE_STATUS_UNSET",
+    "UI_PAGE_STATUS_LIST",
+    "UI_PAGE_STATUS_VALUES",
+    "UI_PAGE_STATUS_ALL_LABEL",
+    "UI_PAGE_STATUS_UNSET_LABEL",
     "UI_ANNOTATIONS_FORMAT",
     "UI_COMPONENT_LIST",
     "UI_TEXT",
@@ -39,7 +45,7 @@
   "dependsOn": [
     "mention"
   ],
-  "guard": "单一实现源（INV-1）：目录 / 上限 / 组件库 / 座位身份只在这里定义；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
+  "guard": "单一实现源（INV-1）：目录 / 状态枚举与文案 / 上限 / 组件库 / 座位身份只在这里定义；状态 id 集与 host PAGE_STATUS_VALUES 由探针断言同值；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
   "constraints": [
     "INV-1",
     "D42"
@@ -52,8 +58,10 @@
     "错误码提示",
     "停留时长",
     "主页文案",
+    "页面状态",
+    "已失效",
     "删除页面"
   ],
-  "updatedIn": "0.66.0",
+  "updatedIn": "0.84.0",
   "order": 59
 }

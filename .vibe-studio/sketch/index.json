@@ -19,5 +19,17 @@
     "vibe-studio-uiux-home--status-filter": "vibe-studio-uiux-home--status",
     "vibe-studio-uiux-home--status-obsolete": "vibe-studio-uiux-home--status",
     "rightbar-ui--status": "rightbar-ui"
+  },
+  "statuses": {
+    "vibe-studio-uiux-home": "aligned",
+    "vibe-studio-uiux-home--empty": "aligned",
+    "vibe-studio-uiux-home--status": "aligned",
+    "vibe-studio-uiux-home--status-filter": "aligned",
+    "vibe-studio-uiux-home--status-obsolete": "aligned",
+    "rightbar-ui": "aligned",
+    "rightbar-ui--wide": "aligned",
+    "rightbar-ui--status": "aligned",
+    "canvas-focus": "aligned",
+    "canvas-layout-adaptive": "aligned"
   }
 }

@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-23
-approved:
+approved: 2026-11-23
 scope: src/host/capabilities/sketches, src/client/capabilities/sketches, src/assets/skills/project-ui, docs
 requires: R-93
 summary: UI/UX 目录给每页标「已对齐 / 待实现 / 待新增 / 草稿 / 已失效」，index.json 的 statuses 声明，主页徽标 + 状态筛选
@@ -192,12 +192,12 @@ C 把同一批 key 拆成两份，错误面更大；D 直接破坏 id 稳定性�
 
 ### 7.1 主页头部：计数 + 筛选
 
-主页从上到下：项目头（名称 / 「N 个页面 · M 条待处理标注」/ 刷新 / 新建页面）→ 状态 chip 行（全部 + 5 状态 + 未标注，带数量）→ 主目录树卡片（入口卡带折叠箭头与子页数，子页按 `depth` 缩进；标题行右侧状态徽标）。已失效不常驻主页，点 chip 进子页。
+主页从上到下：项目头（名称 / 「N 个页面 · M 条待处理标注」/ 刷新 / 新建页面）→ 状态 chip 行（全部 + 5 状态 + 未标注，带数量）→ 主目录树卡片（入口卡带折叠箭头与子页数，子页按 `depth` 缩进；标题行右侧状态徽标）。已失效不常驻主页，点 chip 切状态视图。
 
 - 头部计数保留「N 个页面 · M 条待处理标注」：**把「待处理」改成「待处理标注」**，避免和页面状态「待实现」混淆。
 - 筛选是 7 个 chip：`全部` + 5 个状态 + `未标注`，每个带数量；`aria-pressed` 标当前项。
 - 默认 `全部` = 主目录树（**不含已失效**）；已失效不占主树的缩进，也不在主页常驻列表。
-- 「已失效」chip 跳到子页 `vibe-studio-uiux-home--status-obsolete`，与「待实现」一样切成该状态的平铺视图。
+- 「已失效」chip 切成该状态的平铺视图（画布稿用子页 `vibe-studio-uiux-home--status-obsolete` 表达；实现不新增页面 id / 路由）。
 - 0 页的状态 chip 仍显示（灰化但仍可点）：状态表本身是说明，不让入口随数据消失；点进去给空态「这个状态还没有页面」。
 - 筛选只在当前 tab 内存，切项目 / 重开 tab 回 `全部`。
 
@@ -205,7 +205,7 @@ C 把同一批 key 拆成两份，错误面更大；D 直接破坏 id 稳定性�
 
 - 标题行右侧放状态徽标；形态为「文字 + 色点 / 边框」，**不靠颜色单打**（色盲可读）；`title` 写全句定义。
 - 未标注的卡片**不显示徽标**（避免旧页面一进来全是灰标签）；页脚写明「没有徽标 = 未标注」。
-- `obsolete` 卡片只出现在「已失效」状态视图（子页）；整体淡化（约 70% 不透明度），但标题不加删除线：仍要能读、能点开对照。
+- `obsolete` 卡片只出现在「已失效」状态视图；整体淡化（约 70% 不透明度），但标题不加删除线：仍要能读、能点开对照。
 - 徽标落在卡片主按钮内，点徽标仍然打开页面；不单独做状态按钮（v1 只读）。
 - 卡片加 `data-vibe-ui-status="<id>"`；未标注加 `data-vibe-ui-status="unset"`，供探针断言。
 
@@ -249,7 +249,7 @@ C 把同一批 key 拆成两份，错误面更大；D 直接破坏 id 稳定性�
 | `src/host/capabilities/sketches/controller/handlers.js` / `operations.js` | 清单 handler 原样透传 `statuses`；路由与错误码表不变。 |
 | `src/client/capabilities/sketches/model/page-status.js`（新） | 状态枚举校验、`uiPageStatusOf`、`uiPageStatusCountsOf`、`uiPageStatusPagesOf`（按状态筛选 + 标题排序）；纯函数，不碰 React / 上层。 |
 | `src/client/capabilities/sketches/model/ui-api.js` | `normalizeUiPageList` 归一 `statuses`（坏字段回落 `{}`，未知状态 / 非法 key 丢弃，不抛）。 |
-| `src/client/capabilities/sketches/viewmodel/use-ui-panel.js` | 清单状态携带 `statuses`；派生 `statusCounts`、`statusFilter`、`statusPages`；`obsolete` 从主树剔除；切项目重置筛选；`toggleStatusFilter`。 |
+| `src/client/capabilities/sketches/viewmodel/use-ui-panel.js` | 清单状态携带 `statuses`；派生 `statusCounts`、`statusFilter`、`statusPages`；`obsolete` 从主树剔除；切项目重置筛选；`selectStatusFilter`。 |
 | `src/client/capabilities/sketches/view/ui-status.js`（新） | `UiStatusBadge` / `UiStatusFilter` / 状态空态；只画，不取数。 |
 | `src/client/capabilities/sketches/view/ui-home.js` | 头部计数改「待处理标注」；筛选行；树卡标题行徽标；主树过滤 `obsolete`；状态平铺视图 + 面包屑；页脚说明。 |
 | `src/client/capabilities/sketches/view/ui-canvas.js` | 页态标题旁状态徽标。 |
@@ -263,14 +263,14 @@ C 把同一批 key 拆成两份，错误面更大；D 直接破坏 id 稳定性�
 | `.vibe-studio/sketch/vibe-studio-uiux-home--status.html` · `...--status-filter.html` · `...--status-obsolete.html` · `rightbar-ui--status.html` | 已用 UI/UX 工具画好（`ui-html/v1`）：状态目录 / 待实现视图 / 已失效视图 / 页态徽标；不再用 ASCII 线框。 |
 | `.agents/skills/project-ui/**` | 同步项目副本。 |
 | `docs/sketches.md` | 存储 / 主页 / 页态 / 协作回路 / 错误降级 / 非目标补状态口径。 |
-| `docs/structure.md` · `AGENTS.md` · `README.md` · `docs/decisions.md` | 新文件、`statuses` 只读口径、功能说明、D80；README 版本历史待发布时补。 |
+| `docs/structure.md` · `AGENTS.md` · `README.md` · `docs/decisions.md` | 新文件、`statuses` 只读口径、功能说明、D81；README 版本历史随 v0.84.0 补。 |
 | `docs/modules/units/*.json` · `docs/modules/index.json` · `.vibe-studio/modules.json` | 新单元 + 相关单元更新；`--emit-index` / `--emit-project`。 |
-| `docs/changelog/pending-ui-page-status.md` | 版本分片；合并点由 `integrate.mjs` 分配版本号。 |
+| `docs/changelog/v0.84.0-ui-page-status.md` | 版本记录（直接落主线，版本号 0.84.0）。 |
 | `.vibe-studio/sketch/index.json` | 实施时逐页对照当前代码标首批状态；拿不准的页面留空，不猜。 |
 
 ## 9. 行为变化
 
-- 主页多一行状态筛选与卡片徽标；默认主目录树不含已失效；点「已失效」chip 进入独立子页，点其他状态 chip 进入平铺状态视图。
+- 主页多一行状态筛选与卡片徽标；默认主目录树不含已失效；点「已失效」chip 进入平铺状态视图，点其他状态 chip 同样进入平铺状态视图。
 - 页态标题多一个状态徽标；保存 / 检查更新 / 重新载入 / 删除 / 发送全不变。
 - `GET /sketches` 多 `statuses` 字段；空清单形状变化；旧客户端忽略新字段，仍能读 `parents`。
 - `index.json` 可多写 `statuses`；旧文件不写也完全正常。
@@ -302,8 +302,8 @@ C 把同一批 key 拆成两份，错误面更大；D 直接破坏 id 稳定性�
 
 0. 先打开四张页面稿（`vibe-studio-uiux-home--status` / `--status-filter` / `--status-obsolete` / `rightbar-ui--status`），确认信息层级；它们只画设计，不改运行行为。
 1. 在 `index.json` 给「工作台」写 `aligned`、给「待办」写 `upgrade`、给一个子页写 `new`、给一个旧页写 `obsolete`，刷新主页。
-2. 主页卡片标题旁出现对应徽标；`obsolete` 不出现在主树，点「已失效」chip 进入独立子页并淡化；头部 chip 计数正确。
-3. 点「待实现」chip → 平铺出待实现页，卡片显示「工作台 › 待办」；点「已失效」chip → 子页只列已失效页，面包屑显示「工作台 › 项目详情」；点「回目录」回树。
+2. 主页卡片标题旁出现对应徽标；`obsolete` 不出现在主树，点「已失效」chip 进入平铺状态视图并淡化；头部 chip 计数正确。
+3. 点「待实现」chip → 平铺出待实现页，卡片显示「工作台 › 待办」；点「已失效」chip → 状态视图只列已失效页，面包屑显示「工作台 › 项目详情」；点「回目录」回树。
 4. 点「未标注」chip → 列出旧页面；未标注卡片没有徽标。
 5. 进「待办」页态 → 标题旁徽标为「待实现」；保存 / 发送 / 删除行为不变。
 6. 把 `statuses` 改成非对象 / 写一个 `"bad"` 值 → 页面仍全部列出，只多一条目录提示；目录树不丢。
@@ -313,12 +313,23 @@ C 把同一批 key 拆成两份，错误面更大；D 直接破坏 id 稳定性�
 
 ## 12. 需要你拍板
 
-- [ ] **路径**：A（`index.json` 的 `statuses`，推荐）/ B（页面 `<meta>`）/ C（独立 `status.json`）
-- [ ] **状态集**：`aligned` / `upgrade` / `new` / `draft` / `obsolete` 五个 + 未标注（推荐）；是否去掉 `draft`
-- [ ] **显示**：默认目录树 + 点状态平铺（推荐）；还是树内过滤（保留祖先、隐藏不匹配）
-- [ ] **写面**：v1 只读，AI / 用户改 `index.json`（推荐）；还是面板内可直接改状态（新增写 operation）
-- [ ] 其他取舍：`obsolete` 不进主树、点 chip 进子页并淡化（推荐）；不按状态重排（推荐）
+- [x] **路径**：A（`index.json` 的 `statuses`，推荐）
+- [x] **状态集**：`aligned` / `upgrade` / `new` / `draft` / `obsolete` 五个 + 未标注
+- [x] **显示**：默认目录树 + 点状态平铺（已按 2026-11-23 画布标注改为「已失效进独立状态视图」）
+- [x] **写面**：v1 只读，AI / 用户改 `index.json`
+- [x] 其他取舍：`obsolete` 不进主树、点 chip 进状态视图并淡化；不按状态重排
 
 ## 13. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+- **路径**：A（`index.json` 的 `statuses`，host 独立解析，client `page-status.js` 投影）。
+- **数据面**：`readPageIndex` 增量返回 `statuses`；缺省 = `{}`；坏对象 / 坏 key / 坏值只降级并汇总进 `indexError`；
+  `listPages` 空清单与正常清单都带 `statuses`。
+- **client**：`model/page-status.js`（五状态 + 未标注 / 计数 / 筛选 / 主树剔除 obsolete / 页态状态）；
+  `ui-api.js` 归一 `statuses` 并挂到页面；`use-ui-panel` 派生 `statusCounts` / `statusPages` / `pageStatus`。
+- **界面**：`view/ui-status.js`（徽标 / chip / 空态）；`ui-home.js` 状态筛选 + 平铺视图 + 卡片面包屑；
+  `ui-canvas.js` 页态标题旁徽标；`theme.js` 五色徽标 + chip + 状态视图样式；全部走宿主令牌。
+- **偏差**：画布标注要求「已失效不常驻主页，点 chip 才显示」；实现为同面板平铺状态视图（与「待实现」同一套），
+  不新增页面 id / 路由，也不在主页常驻「已失效」列表。页面稿 `--status-obsolete` 作为该视图的设计真源保留。
+- **首批状态**：本仓只给已核对的 UI/UX 画布页面标 `aligned`（10 页）；工作台 / 任务 / 项目详情等 10 页
+  没有逐页对照当前前端，按「拿不准留空」保持未标注，避免把仍在用的页面误标成已失效。
+- **验证**：host 233 项、client 239 项断言全绿；`pnpm check` 全绿。

@@ -3763,13 +3763,13 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   await mkdir(demo, { recursive: true })
   const emptyList = await call(listRoute, { url: listUrl(demo) })
   assert.equal(emptyList.status, 200)
-  assert.deepEqual(emptyList.body.value, { pages: [], parents: {}, indexError: null })
+  assert.deepEqual(emptyList.body.value, { pages: [], parents: {}, statuses: {}, indexError: null })
   assert.equal(existsSync(join(demo, '.vibe-studio')), false)
   const statusOnly = join(uiParent, 'ui-status-only')
   await mkdir(join(statusOnly, '.vibe-studio'), { recursive: true })
   await writeFile(join(statusOnly, '.vibe-studio', 'status.json'), '{}\n', 'utf8')
   const emptyList2 = await call(listRoute, { url: listUrl(statusOnly) })
-  assert.deepEqual(emptyList2.body.value, { pages: [], parents: {}, indexError: null })
+  assert.deepEqual(emptyList2.body.value, { pages: [], parents: {}, statuses: {}, indexError: null })
   assert.equal(existsSync(uiDir(statusOnly)), false)
   ok('缺 .vibe-studio / 缺 sketch 子目录：list 返回空清单，调用后目录仍不存在（读面零写入）')
 
@@ -3817,11 +3817,41 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   await writeIndex({ format: 'ui-html-index/v1', parents: { 'broken-page': 'project-list' } })
   const cleanIndex = await call(listRoute, { url: listUrl(demo) })
   assert.deepEqual(cleanIndex.body.value.parents, { 'broken-page': 'project-list' })
+  assert.deepEqual(cleanIndex.body.value.statuses, {}, '缺 statuses = 全部未标注，不报错')
   assert.equal(cleanIndex.body.value.indexError, null)
+
+  // 3.2) 页面状态（R-93 / 提案 0092）：statuses 可选追加字段；坏 key / 坏值只丢单条，
+  //      与 parents 错误汇总；状态 key 指向不存在的页面由 client 过滤，host 原样保留。
+  await writeIndex({
+    format: 'ui-html-index/v1',
+    parents: { 'broken-page': 'project-list' },
+    statuses: {
+      'project-list': 'aligned',
+      'broken-page': 'upgrade',
+      'project-list--ghost': 'obsolete',
+      'bad id': 'draft',
+      'project-list--bad': 'nope',
+    },
+  })
+  const withStatuses = await call(listRoute, { url: listUrl(demo) })
+  assert.deepEqual(withStatuses.body.value.statuses, {
+    'project-list': 'aligned',
+    'broken-page': 'upgrade',
+    'project-list--ghost': 'obsolete',
+  }, '状态只保留 kebab key + 五状态枚举；未知页面键 host 不删（client 过滤）')
+  assert.equal(withStatuses.body.value.indexError.code, 'SKETCH_INVALID')
+  assert.match(withStatuses.body.value.indexError.message, /状态映射有 2 条/)
+  assert.equal(withStatuses.body.value.pages[0].htmlDigest, htmlDigest, '状态不进页面 digest')
+  await writeIndex({ format: 'ui-html-index/v1', parents: { 'broken-page': 'project-list' }, statuses: [] })
+  const badStatuses = await call(listRoute, { url: listUrl(demo) })
+  assert.deepEqual(badStatuses.body.value.parents, { 'broken-page': 'project-list' }, '坏 statuses 不拖累 parents')
+  assert.deepEqual(badStatuses.body.value.statuses, {})
+  assert.match(badStatuses.body.value.indexError.message, /statuses 必须是对象/)
   await writeFile(indexFile, '{ not json', 'utf8')
   const brokenIndex = await call(listRoute, { url: listUrl(demo) })
   assert.equal(brokenIndex.body.value.indexError.code, 'SKETCH_INVALID')
   assert.deepEqual(brokenIndex.body.value.parents, {})
+  assert.deepEqual(brokenIndex.body.value.statuses, {})
   assert.equal(brokenIndex.body.value.pages.length, 1, '坏目录清单不影响页面清单')
   await writeIndex({ format: 'ui-html-index/v0', parents: {} })
   const wrongFormat = await call(listRoute, { url: listUrl(demo) })
@@ -3840,8 +3870,9 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   await rm(outsideIndex)
   const noIndex = await call(listRoute, { url: listUrl(demo) })
   assert.deepEqual(noIndex.body.value.parents, {})
+  assert.deepEqual(noIndex.body.value.statuses, {})
   assert.equal(noIndex.body.value.indexError, null)
-  ok('目录清单：合法 parents / 坏边忽略 / 坏 JSON / 错 format / 超限 / 符号链接都只降级，页面清单照常；index.json 不进页面清单')
+  ok('目录清单：合法 parents / 坏边忽略 / statuses 可选与坏值降级 / 坏 JSON / 错 format / 超限 / 符号链接都只降级，页面清单照常；index.json 不进页面清单')
 
   // 4) item：返回 HTML 文本 + digest + 旁注 + 两个 digest；缺旁注文件不报错。
   const readBack = await call(itemRoute, { url: itemUrl(demo, 'project-list') })

@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.83.0**（UI/UX 页面目录按入口分级：主页渲染「入口 → 子页」树，sketch/index.json 声明 parents、插件只读）
+> **当前版本 v0.84.0**（UI/UX 页面状态分类：index.json 的 statuses 声明五状态，主页徽标 / 筛选 / 状态平铺，已失效不进主树）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.79.1 修复手机访问在真机上的 502：网关上游取址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），
 > 配对 / 鉴权 / 设备库不变。**需要重启该 profile 的 GUI**（host 装配面变了）。
@@ -66,6 +66,9 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   `data-vs-id`、不写 `<script>`），插件用**只读 iframe** 直出真实渲染并解析出 DOM 元素树——**不再有插件自绘的示意图**。
   主页按 `.vibe-studio/sketch/index.json`（`ui-html-index/v1`）的 `parents` 分级（v0.83.0 / `R-92` / [提案 0091](docs/changes/0091-ui-page-hierarchy.md)）：
   入口页下挂子页 / 状态页，子页缩进 + 可折叠，页态显示父级面包屑；未登记 / 坏目录退回平铺。
+  **页面状态**（v0.84.0 / `R-93` / [提案 0092](docs/changes/0092-ui-page-status.md)）：同一份 `index.json` 可声明
+  `statuses`（已对齐 / 待实现 / 待新增 / 草稿 / 已失效）；主页卡片标题旁显示徽标，点状态 chip 切平铺视图，
+  已失效默认不进主树。状态只描述单页，插件只读，不碰页面 HTML / 旁注 / 两个 digest。
   用户选中元素写提示词（v0.64.0 起输入 `/` 检索本项目技能、`@` 检索同级其他页面，选中插入纯文本记号 / `R-77`；v0.65.0 起菜单是贴符号的悬浮层，v0.65.2 起默认朝上弹；v0.66.0 起任务详情正文也能用同一份 `/` 技能检索）、
   从 8 个占位模板拖入「这里要加什么」，插件只写同名 `<kebab>.annotations.json`
   （`ui-html-annotations/v1`；INV-5 收窄例外，两个 `baseDigest` 挡页面 / 旁注并发修改，409 `SKETCH_STALE` /
@@ -228,7 +231,8 @@ v0.19.2 起真入口，v0.23.6 起只在看板页）**已退役**：外壳不再
   - 横状 → **C 态**：与 v0.46.0 完全一致（窄栏单列分段 / 宽栏「上预览 + 下两列」），预览档位控件（自适应 / 1280 / 1440 / 整页）**只在横状出现**。
 - **顶栏不再有「浮窗 / 回右栏」按钮**（v0.46.0 的补救退役，连同座位里 `sidebarRight.float/dock` 的接线；宿主自己的「把 tab 拖出右栏变浮窗」不受影响）。
 - 项目只跟当前会话的实际工作目录，没有项目 / 页面下拉；重开 tab 回项目主页。主页按 `sketch/index.json` 的 `parents`
-  渲染「入口 → 子页」树（v0.83.0 / `R-92` / [提案 0091](docs/changes/0091-ui-page-hierarchy.md)）；点元素即选中，写提示词或拖入占位。
+  渲染「入口 → 子页」树（v0.83.0 / `R-92` / [提案 0091](docs/changes/0091-ui-page-hierarchy.md)），按 `statuses` 显示
+  状态徽标 / 筛选（v0.84.0 / `R-93` / [提案 0092](docs/changes/0092-ui-page-status.md)）；点元素即选中，写提示词或拖入占位。
 - **写盘只有一条路**：用户点「保存」→ 只写 `<kebab>.annotations.json`；页面 HTML 永不写。AI 改完页面后「检查更新」看差异、显式「重新载入」应用。
 
 **左栏「任务」入口**（v0.18.0 / R-27，[提案 0021](docs/changes/0021-task-panel-sidebar.md)）：任务看板是独立 `main` 面板，不再挂在工作台壳内；工作台面板只保留项目页面。任务面板内容：
@@ -378,7 +382,7 @@ dsh-vibe-studio/
 ├── package.json          # name + main（src/）+ exports.client（lib/client.js）+ dsh.bundle.patch + dsh.client
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── vibe-studio.json      # 项目锚点（v0.23.2 起）：本仓自己也被插件管理（演示项目，见 README「演示项目」）
-├── .vibe-studio/         # 项目内数据（v0.23.0 起）：status.json（AI 判断，project-status）+ modules.json（功能台账，project-modules；本仓由 build-modules --emit-project 派生，插件只读）+ mcp.json（MCP 分配，v0.26.0；可写，D39）+ sketch/index.json（目录清单，v0.83.0；AI 写、插件只读）+ sketch/<kebab>.html（页面真源，v0.44.0；只读）+ sketch/<kebab>.annotations.json（旁注，v0.44.0；可写，D46 / INV-5 例外）
+├── .vibe-studio/         # 项目内数据（v0.23.0 起）：status.json（AI 判断，project-status）+ modules.json（功能台账，project-modules；本仓由 build-modules --emit-project 派生，插件只读）+ mcp.json（MCP 分配，v0.26.0；可写，D39）+ sketch/index.json（目录 + 页面状态清单，v0.84.0；AI 写、插件只读）+ sketch/<kebab>.html（页面真源，v0.44.0；只读）+ sketch/<kebab>.annotations.json（旁注，v0.44.0；可写，D46 / INV-5 例外）
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
@@ -467,6 +471,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.84.0**（2026-11-23）：UI/UX 页面状态分类：index.json 的 statuses 声明已对齐 / 待实现 / 待新增 / 草稿 / 已失效，主页徽标 + 状态筛选 + 平铺视图，已失效不进主树（R-93 / 提案 0092）
 - **v0.83.0**（2026-11-23）：UI/UX 页面目录按入口分级：主页渲染「入口 → 子页」树，sketch/index.json 声明 parents、插件只读
 - **v0.82.0**（2026-11-23）：技能回到项目副本：三模板统一复制 `.agents/skills`，退役直发 provider；基础技能带 `version`，项目改动标 `<manifest.id>+<基线>`；项目详情「设置 → 技能」安装 / 更新 / 重置 / 删除 / 标记定制（R-91 / 提案 0090 / D78）
 - **v0.81.0**（2026-11-17）：计划模式按主题拆分：plan 只留姿态 / 门禁 / 读法（50 行），新增 vibe-studio-proposal 承接规模判定、2.1–2.4 对齐与提案成文；P3 放宽到 ≤ 5 + 主从
@@ -476,4 +481,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.78.0**（2026-11-16）：AI 发布待办：`vibe-studio.json` 的 `related` 关联声明 + `vibe_todo_publish` / `vibe_todo_list`；只写任务库、默认进就绪队列复用自动派单（R-88 / 提案 0086）
 - **v0.77.0**（2026-11-16）：Xcode 开发循环技能：`vibe-studio-plan` / `ship` / `docs` 通用化并挂 `xcode-app`，模板补 `docs/` 骨架；新增 `xcode-dev-loop`（构建 / 测试 / 模拟器 / 截图 / AX 快照）；`modules` 不通用化（R-87 / 提案 0085）
 - **v0.76.0**（2026-11-16）：新增 Xcode App 模板（`xcode-app`）+ 通用 `project-*` 技能映射；Xcode 先建项目，插件「纳管」接入状态 / 台账 / UI/UX 工作流，不再注入 JS 插件骨架
-- **v0.75.0**（2026-11-16）：工作台把项目卡拖到右边待办块即打开新建任务弹层并自动关联该项目；拖动期间待办块换成居中「拖到这里创建新待办」

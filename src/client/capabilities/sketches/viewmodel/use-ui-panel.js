@@ -22,8 +22,10 @@ function useUiPanel(input) {
   const fetchImpl = settings.fetchImpl
   const sendToSessionImpl = typeof settings.sendToSession === 'function' ? settings.sendToSession : null
 
-  const [list, setList] = useState(() => ({ status: 'idle', pages: [], parents: {}, indexError: null, error: null }))
+  const [list, setList] = useState(() => ({ status: 'idle', pages: [], parents: {}, statuses: {}, indexError: null, error: null }))
   const [listToken, setListToken] = useState(0)
+  /** 主页状态筛选（R-93）：all = 目录树；其余切成平铺状态视图。只在当前 tab 内存。 */
+  const [statusFilter, setStatusFilter] = useState(UI_PAGE_STATUS_ALL)
   /** 目录树里被折叠的分组（R-92：只在当前 tab 内存，不落盘、不记忆）。 */
   const [collapsedGroups, setCollapsedGroups] = useState(() => ({}))
   const [pageId, setPageId] = useState('')
@@ -96,6 +98,7 @@ function useUiPanel(input) {
     setPageId('')
     setConfirmingId('')
     setCollapsedGroups({})
+    setStatusFilter(UI_PAGE_STATUS_ALL)
     setMessage(null)
     setPending(null)
     setDiff(null)
@@ -104,7 +107,7 @@ function useUiPanel(input) {
   // 1) 项目变化 / 手动刷新 → 重读清单（读面零写入）。
   useEffect(() => {
     if (projectPath === '') {
-      setList({ status: 'ready', pages: [], parents: {}, indexError: null, error: null })
+      setList({ status: 'ready', pages: [], parents: {}, statuses: {}, indexError: null, error: null })
       return undefined
     }
     let alive = true
@@ -112,13 +115,14 @@ function useUiPanel(input) {
       status: 'loading',
       pages: previous.pages,
       parents: previous.parents,
+      statuses: previous.statuses,
       indexError: previous.indexError,
       error: null,
     }))
     fetchUiPageList({ projectPath, fetchImpl })
       .then((value) => {
         if (!alive) return
-        setList({ status: 'ready', pages: value.pages, parents: value.parents, indexError: value.indexError, error: null })
+        setList({ status: 'ready', pages: value.pages, parents: value.parents, statuses: value.statuses, indexError: value.indexError, error: null })
       })
       .catch((error) => {
         if (!alive) return
@@ -126,6 +130,7 @@ function useUiPanel(input) {
           status: 'error',
           pages: [],
           parents: {},
+          statuses: {},
           indexError: null,
           error: { code: uiAsString(error?.code), message: errorMessageOf(error, '读取页面清单失败') },
         })
@@ -175,6 +180,14 @@ function useUiPanel(input) {
   const reloadList = useCallback(() => {
     setConfirmingId('')
     setListToken((token) => token + 1)
+  }, [])
+
+  /** 切状态筛选（all = 目录树；unset / 五状态 = 平铺状态视图）；确认条随筛选收起。 */
+  const selectStatusFilter = useCallback((next) => {
+    const value = uiAsString(next)
+    if (value !== UI_PAGE_STATUS_ALL && value !== UI_PAGE_STATUS_UNSET && !UI_PAGE_STATUS_VALUES.includes(value)) return
+    setStatusFilter(value)
+    setConfirmingId('')
   }, [])
 
   /** 打开一页。 */
@@ -481,10 +494,14 @@ function useUiPanel(input) {
   const problems = useMemo(() => (page === null ? [] : uiPageProblemList(html)), [html, page])
   const dangling = useMemo(() => (page === null ? [] : uiDanglingItems(annotations.items, idsOfPage)), [annotations.items, idsOfPage, page])
   const counts = useMemo(() => uiAnnotationCountsOf(annotations.items), [annotations.items])
-  // 目录树（R-92）：清单 + parents → 树 → 可见行；折叠只在内存，不写盘、不记忆。
-  const pageTree = useMemo(() => uiPageTreeOf(list.pages, list.parents), [list.pages, list.parents])
+  // 目录树（R-92）+ 状态（R-93）：已失效不进主树；状态视图按当前筛选平铺。
+  const mainPages = useMemo(() => uiPageMainPagesOf(list.pages), [list.pages])
+  const pageTree = useMemo(() => uiPageTreeOf(mainPages, list.parents), [mainPages, list.parents])
   const pageRows = useMemo(() => uiPageRowsOf(pageTree, collapsedGroups), [collapsedGroups, pageTree])
   const pageTrail = useMemo(() => uiPageTrailOf(pageId, list.pages, list.parents), [list.pages, list.parents, pageId])
+  const statusCounts = useMemo(() => uiPageStatusCountsOf(list.pages), [list.pages])
+  const statusPages = useMemo(() => uiPageStatusPagesOf(list.pages, statusFilter), [list.pages, statusFilter])
+  const pageStatus = useMemo(() => uiPageStatusForIdOf(list.pages, pageId), [list.pages, pageId])
   const toggleGroup = useCallback((id) => {
     const target = uiAsString(id)
     if (target === '') return
@@ -512,6 +529,11 @@ function useUiPanel(input) {
     pageTrail,
     collapsedGroups,
     toggleGroup,
+    statusFilter,
+    statusCounts,
+    statusPages,
+    pageStatus,
+    selectStatusFilter,
     pageId,
     item,
     html,

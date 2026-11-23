@@ -48,8 +48,13 @@ function UiPageHead(props) {
     ? ui.pageTrail.filter((node) => uiIsObject(node) && uiAsString(node.id) !== '').slice(0, 8)
     : []
   const openPage = typeof ui.openPage === 'function' ? ui.openPage : uiNoop
+  const pageStatus = uiAsString(ui.pageStatus)
   const titleNode = h('span', { className: 'vibe-ui-canvas-title', 'data-vibe-ui-page-title': '' }, currentTitle)
-  let titleArea = titleNode
+  const titleWithStatus = h('span', {
+    className: 'vibe-ui-page-title-line',
+    'data-vibe-ui-page-status': pageStatus === '' ? undefined : pageStatus,
+  }, titleNode, h(UiStatusBadge, { status: pageStatus }))
+  let titleArea = titleWithStatus
   if (trail.length > 0) {
     const crumbs = []
     for (const node of trail) {
@@ -65,7 +70,7 @@ function UiPageHead(props) {
       }, label))
       crumbs.push(h('span', { key: 'sep-' + id, className: 'vibe-ui-crumb-sep' }, '/'))
     }
-    crumbs.push(titleNode)
+    crumbs.push(titleWithStatus)
     titleArea = h('span', {
       className: 'vibe-ui-breadcrumb',
       'data-vibe-ui-breadcrumb': '',

@@ -51,7 +51,7 @@ import { readFileSync } from 'node:fs'
 import { buildClient } from './build-client.mjs'
 // 跨半身一致性：host 的写面信封校验值与 client 契约的 `format` 必须同值，
 // 漂移 = 每次「保存旁注」都被 host 拒绝（400 SKETCH_INVALID），这里直接断言两个常量相等。
-import { ANNOTATIONS_FORMAT as HOST_ANNOTATIONS_FORMAT, INDEX_FILE as HOST_INDEX_FILE, INDEX_FORMAT as HOST_INDEX_FORMAT } from '../src/host/capabilities/sketches/model/sketch.js'
+import { ANNOTATIONS_FORMAT as HOST_ANNOTATIONS_FORMAT, INDEX_FILE as HOST_INDEX_FILE, INDEX_FORMAT as HOST_INDEX_FORMAT, PAGE_STATUS_VALUES as HOST_PAGE_STATUS_VALUES } from '../src/host/capabilities/sketches/model/sketch.js'
 import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
 import { PROJECT_ERROR_STATUS } from '../src/host/capabilities/projects/index.js'
 import { TASK_ERROR_STATUS } from '../src/host/capabilities/tasks/index.js'
@@ -5018,7 +5018,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   assert.equal(internals.uiItemPath('/tmp/p', 'demo'), '/sketches/item?projectPath=%2Ftmp%2Fp&id=demo')
   assert.equal(internals.uiApiPath('saveAnnotations'), '/sketches/operations/annotations/save')
   const pageSummary = internals.normalizeUiPageSummary({ id: 'demo', title: '演示', updatedAt: '', htmlDigest: 'd1', htmlBytes: 12, invalid: false, annotations: { count: 2, open: 1, digest: 'ad' } })
-  assert.deepEqual(pageSummary, { id: 'demo', title: '演示', updatedAt: '', htmlDigest: 'd1', htmlBytes: 12, invalid: false, annotations: { count: 2, open: 1, digest: 'ad' } })
+  assert.deepEqual(pageSummary, { id: 'demo', title: '演示', updatedAt: '', htmlDigest: 'd1', htmlBytes: 12, invalid: false, status: '', annotations: { count: 2, open: 1, digest: 'ad' } })
   assert.deepEqual(internals.normalizeUiPageList({ pages: [{ id: 'demo' }, { nope: true }] }).pages.map((page) => page.id), ['demo'])
   const listWithTree = internals.normalizeUiPageList({
     pages: [{ id: 'entry', title: '入口' }, { id: 'child', title: '子页' }],
@@ -5060,6 +5060,48 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   assert.deepEqual(internals.uiPageTrailOf('missing', treeRows, { c: 'b' }), [])
   assert.deepEqual(internals.uiPageTrailOf('c', treeRows, { b: 'a', c: 'b', a: 'c' }).map((node) => node.id), ['a', 'b'], '祖先链遇环即停')
   ok('目录树：parents 归一 / 父子与未知父 / 成环断边 / 深度上限 / 折叠行 / 祖先链')
+
+  // 27.6.2 页面状态（R-93 / 提案 0092）：五状态 + 未标注、计数、筛选、主树剔除 obsolete、跨半身同值。
+  assert.deepEqual(
+    [...internals.UI_PAGE_STATUS_VALUES].sort(),
+    [...HOST_PAGE_STATUS_VALUES].sort(),
+    'host / client 的状态 id 集合必须同值（漂移 = 写入合法但客户端不认）',
+  )
+  const statusPages = [
+    { id: 'aligned-page', title: '已对齐页', status: 'aligned' },
+    { id: 'upgrade-page', title: '待实现页', status: 'upgrade' },
+    { id: 'unset-page', title: '未标页', status: '' },
+    { id: 'obsolete-page', title: '已失效页', status: 'obsolete' },
+    { id: 'new-page', title: '待新增页', status: 'new' },
+  ]
+  const statusCounts = internals.uiPageStatusCountsOf(statusPages)
+  assert.equal(statusCounts.all, 5)
+  assert.equal(statusCounts.unset, 1)
+  assert.equal(statusCounts.aligned, 1)
+  assert.equal(statusCounts.upgrade, 1)
+  assert.equal(statusCounts.new, 1)
+  assert.equal(statusCounts.draft, 0)
+  assert.equal(statusCounts.obsolete, 1)
+  assert.deepEqual(internals.uiPageStatusPagesOf(statusPages, 'upgrade').map((page) => page.id), ['upgrade-page'])
+  assert.deepEqual(internals.uiPageStatusPagesOf(statusPages, 'unset').map((page) => page.id), ['unset-page'])
+  assert.deepEqual(internals.uiPageStatusPagesOf(statusPages, 'obsolete').map((page) => page.id), ['obsolete-page'])
+  assert.deepEqual(internals.uiPageStatusPagesOf(statusPages, 'draft'), [], '没有页面 = 空清单，不报错')
+  assert.deepEqual(internals.uiPageMainPagesOf(statusPages).map((page) => page.id), ['aligned-page', 'upgrade-page', 'unset-page', 'new-page'], '已失效不进主树')
+  assert.equal(internals.uiPageStatusOf({ status: 'nope' }), '', '未知状态当未标注')
+  assert.equal(internals.uiPageStatusForIdOf(statusPages, 'obsolete-page'), 'obsolete')
+  assert.equal(internals.uiPageStatusForIdOf(statusPages, 'missing'), '')
+  assert.equal(internals.uiPageStatusLabelOf(''), '未标注')
+  assert.equal(internals.uiPageStatusLabelOf(internals.UI_PAGE_STATUS_UNSET), '未标注')
+  assert.equal(internals.uiPageStatusLabelOf('upgrade'), '待实现')
+  assert.match(internals.uiPageStatusDefinitionOf('obsolete'), /不再实现/)
+  assert.equal(internals.uiPageStatusFilterLabelOf('all'), '全部')
+  const listWithStatuses = internals.normalizeUiPageList({
+    pages: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+    statuses: { a: 'aligned', b: 'bogus', 'bad id': 'draft', c: 'obsolete' },
+  })
+  assert.deepEqual(listWithStatuses.statuses, { a: 'aligned', c: 'obsolete' }, '状态只收 kebab key + 五状态')
+  assert.deepEqual(listWithStatuses.pages.map((page) => page.status), ['aligned', '', 'obsolete'], '状态挂到页面；坏值 = 未标注')
+  ok('页面状态：五状态 + 未标注 / 计数 / 筛选 / 主树剔除 obsolete / 未知页过滤 / host-client 同值')
   const itemValue = internals.normalizeUiPageItem({
     page: { id: 'demo', title: '演示', html: goodHtml, digest: 'd1', updatedAt: '', invalid: null },
     annotations: { format: 'ui-html-annotations/v1', page: 'demo', items: [] },
@@ -5275,6 +5317,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
         actions.push(['deletePage', id])
         return Promise.resolve(true)
       },
+      selectStatusFilter: (id) => actions.push(['selectStatusFilter', id]),
       notify: () => {},
       save() {},
       sendAnnotations() {},
@@ -5293,7 +5336,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       '演示项目',
       '主页头显示项目名（= 会话 cwd 尾段）',
     )
-    assert.ok(textOf(nodes).includes('1 个页面 · 1 条待处理'), '项目头带页面数与待处理数')
+    assert.ok(textOf(nodes).includes('1 个页面 · 1 条待处理标注'), '项目头带页面数与待处理标注数')
     assert.ok(nodes.every((node) => node.type !== 'select'), '主页没有任何下拉（项目 / 页面选择器退役）')
     assert.ok(nodes.every((node) => node.props?.['data-vibe-ui-save'] === undefined), '主页不画页态的保存按钮')
     assert.ok(textOf(nodes).includes('演示页'), '卡片显示页面标题')
@@ -5368,7 +5411,62 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.ok(textOf(confirmTree).includes('子页会变成一级页'), '删入口页的确认条提示子页会升为一级')
     assert.ok(/\.vibe-ui-group-toggle/.test(homeStyles), '折叠箭头有样式')
     assert.ok(/\.vibe-ui-card\[data-depth='1'\]/.test(homeStyles), '子页缩进有样式')
-    ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 时间与计数 / 无下拉 / 卡片不收缩 / 空态加载错误态 / 目录树折叠与坏目录提示')
+
+    // R-93 / 提案 0092：状态 chip、卡片徽标、状态平铺视图、已失效不进主树。
+    const statusPages = [
+      { id: 'aligned-page', title: '已对齐页', updatedAt: '', htmlDigest: 'a1', invalid: false, status: 'aligned', annotations: { count: 0, open: 0, digest: '' } },
+      { id: 'upgrade-page', title: '待实现页', updatedAt: '', htmlDigest: 'u1', invalid: false, status: 'upgrade', annotations: { count: 0, open: 0, digest: '' } },
+      { id: 'unset-page', title: '未标页', updatedAt: '', htmlDigest: 'n1', invalid: false, status: '', annotations: { count: 0, open: 0, digest: '' } },
+      { id: 'obsolete-page', title: '已失效页', updatedAt: '', htmlDigest: 'o1', invalid: false, status: 'obsolete', annotations: { count: 0, open: 0, digest: '' } },
+    ]
+    const statusList = {
+      status: 'ready',
+      pages: statusPages,
+      parents: { 'upgrade-page': 'aligned-page' },
+      statuses: { 'aligned-page': 'aligned', 'upgrade-page': 'upgrade', 'obsolete-page': 'obsolete' },
+      indexError: null,
+    }
+    const statusUi = {
+      list: statusList,
+      statusFilter: 'all',
+      statusCounts: viewInternals.uiPageStatusCountsOf(statusPages),
+      statusPages: viewInternals.uiPageStatusPagesOf(statusPages, 'all'),
+    }
+    let statusNodes = paint(homeUiOf(statusUi))
+    assert.ok(statusNodes.some((node) => node.props?.['data-vibe-ui-status-chip'] === 'all'), '主页有「全部」chip')
+    assert.ok(statusNodes.some((node) => node.props?.['data-vibe-ui-status-chip'] === 'obsolete'), '主页有「已失效」chip（0 页也保留）')
+    assert.equal(
+      statusNodes.some((node) => node.props?.['data-vibe-ui-card'] === 'obsolete-page'),
+      false,
+      '已失效页不进主目录树',
+    )
+    const upgradeCard = statusNodes.find((node) => node.props?.['data-vibe-ui-card'] === 'upgrade-page')
+    assert.equal(upgradeCard.props['data-vibe-ui-status'], 'upgrade', '卡片带状态属性')
+    assert.ok(textOf(statusNodes).includes('待实现'), '卡片标题行显示状态徽标')
+    statusNodes.find((node) => node.props?.['data-vibe-ui-status-chip'] === 'upgrade').props.onClick()
+    assert.deepEqual(actions[actions.length - 1], ['selectStatusFilter', 'upgrade'], '点状态 chip 切筛选')
+
+    const flatUi = {
+      list: statusList,
+      statusFilter: 'upgrade',
+      statusCounts: viewInternals.uiPageStatusCountsOf(statusPages),
+      statusPages: viewInternals.uiPageStatusPagesOf(statusPages, 'upgrade'),
+    }
+    const flatNodes = paint(homeUiOf(flatUi))
+    assert.ok(flatNodes.some((node) => node.props?.['data-vibe-ui-status-view'] === 'upgrade'), '状态视图带当前状态')
+    assert.ok(textOf(flatNodes).includes('待实现 1 页'), '状态视图标题带数量')
+    assert.ok(flatNodes.some((node) => node.props?.['data-vibe-ui-card-crumb'] === 'upgrade-page'), '平铺卡片带父级面包屑')
+    assert.ok(textOf(flatNodes).includes('已对齐页'), '面包屑显示父级标题')
+    const emptyStatusNodes = paint(homeUiOf({
+      list: statusList,
+      statusFilter: 'draft',
+      statusCounts: viewInternals.uiPageStatusCountsOf(statusPages),
+      statusPages: viewInternals.uiPageStatusPagesOf(statusPages, 'draft'),
+    }))
+    assert.ok(emptyStatusNodes.some((node) => node.props?.['data-vibe-ui-status-empty'] === 'draft'), '0 页状态给空态')
+    assert.ok(/\.vibe-ui-status-chip/.test(homeStyles), '状态 chip 有样式')
+    assert.ok(/\.vibe-ui-status\[data-vibe-ui-status='obsolete'\]/.test(homeStyles), '已失效徽标有样式')
+    ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 时间与计数 / 无下拉 / 卡片不收缩 / 空态加载错误态 / 目录树折叠与坏目录提示 / 状态 chip 与平铺视图')
   }
 
   // 27.9.1 发送给会话按钮（R-72 / 提案 0068）：页态才有，文案随 dirty / 数量变，禁用态可判定。
@@ -5411,6 +5509,16 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.deepEqual(backActions, ['back'], '点「← 主页」调用 ui.closePage')
     const titleNode = headOf({}).find((node) => node.props?.['data-vibe-ui-page-title'] !== undefined)
     assert.equal(titleNode.props.children, '演示页', '页态顶栏显示当前页面标题（ui.pageTitle）')
+
+    // R-93：页态标题旁的状态徽标（未标注不画）。
+    const statusHead = headOf({ pageStatus: 'obsolete' })
+    assert.ok(statusHead.some((node) => node.props?.['data-vibe-ui-page-status'] === 'obsolete'), '页态标题行带状态属性')
+    assert.ok(textOf(statusHead).includes('已失效'), '页态标题旁显示状态徽标')
+    assert.equal(
+      headOf({}).some((node) => node.props?.['data-vibe-ui-page-status'] !== undefined),
+      false,
+      '未标注不画状态徽标',
+    )
 
     // R-92：有父级时标题变成「父级 / 当前页」，父级可点回。
     const trailActions = []

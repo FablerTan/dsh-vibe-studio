@@ -30,12 +30,14 @@ function uiItemPath(projectPath, id) {
     '&id=' + encodeURIComponent(uiAsString(id))
 }
 
-/** 归一化清单条目（坏字段回落空串 / 0，不抛）。 */
-function normalizeUiPageSummary(raw) {
+/** 归一化清单条目（坏字段回落空串 / 0，不抛）；status 来自清单级 statuses，缺省 = 未标注。 */
+function normalizeUiPageSummary(raw, statuses) {
   if (!uiIsObject(raw)) return null
   const id = uiAsString(raw.id).trim()
   if (id === '') return null
   const annotations = uiIsObject(raw.annotations) ? raw.annotations : {}
+  const map = uiIsObject(statuses) ? statuses : {}
+  const status = uiAsString(map[id])
   return {
     id,
     title: uiAsString(raw.title),
@@ -43,6 +45,7 @@ function normalizeUiPageSummary(raw) {
     htmlDigest: uiAsString(raw.htmlDigest),
     htmlBytes: Number.isInteger(raw.htmlBytes) ? raw.htmlBytes : 0,
     invalid: raw.invalid === true,
+    status: UI_PAGE_STATUS_VALUES.includes(status) ? status : '',
     annotations: {
       count: Number.isInteger(annotations.count) ? annotations.count : 0,
       open: Number.isInteger(annotations.open) ? annotations.open : 0,
@@ -61,6 +64,18 @@ function normalizeUiPageParents(raw) {
   return parents
 }
 
+/** 归一化状态映射：只收 kebab 页面 id + 五状态枚举；坏 key / 坏值丢弃，不抛。 */
+function normalizeUiPageStatuses(raw) {
+  const statuses = {}
+  if (!uiIsObject(raw)) return statuses
+  for (const [pageId, status] of Object.entries(raw)) {
+    if (!isUiKebab(pageId)) continue
+    if (!UI_PAGE_STATUS_VALUES.includes(uiAsString(status))) continue
+    statuses[pageId] = uiAsString(status)
+  }
+  return statuses
+}
+
 /** 归一化目录清单读失败（非阻断：页面照常列出）。 */
 function normalizeUiIndexError(raw) {
   if (!uiIsObject(raw)) return null
@@ -70,15 +85,21 @@ function normalizeUiIndexError(raw) {
   }
 }
 
-/** 归一化清单响应（R-92：增量 `parents` / `indexError`，页面字段不变）。 */
+/** 归一化清单响应（R-92 / R-93：增量 `parents` / `statuses` / `indexError`，页面字段不变）。 */
 function normalizeUiPageList(value) {
   const record = uiIsObject(value) ? value : {}
+  const statuses = normalizeUiPageStatuses(record.statuses)
   const pages = []
   for (const item of Array.isArray(record.pages) ? record.pages : []) {
-    const summary = normalizeUiPageSummary(item)
+    const summary = normalizeUiPageSummary(item, statuses)
     if (summary !== null) pages.push(summary)
   }
-  return { pages, parents: normalizeUiPageParents(record.parents), indexError: normalizeUiIndexError(record.indexError) }
+  return {
+    pages,
+    parents: normalizeUiPageParents(record.parents),
+    statuses,
+    indexError: normalizeUiIndexError(record.indexError),
+  }
 }
 
 /**

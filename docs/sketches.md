@@ -34,7 +34,7 @@
 
 ```
 <项目根>/.vibe-studio/sketch/
-  index.json                    目录清单（入口 → 子页；AI / 用户写，插件只读）
+  index.json                    目录清单（入口 → 子页）+ 可选页面状态；AI / 用户写，插件只读
   <kebab>.html                  页面真源（AI / 用户写；插件只读、只在主页删除时删掉）
   <kebab>.annotations.json      旁注（插件只在用户点「保存」时写）
   <kebab>.json                  旧 ui-sketch/v3：不读不删，需要时由 AI 转成 HTML
@@ -50,6 +50,11 @@
 - **目录清单（R-92）**：`index.json`（`ui-html-index/v1`）用 `parents` 扁平映射声明「子页 id → 父页 id」；
   **没有登记 = 一级页（入口）**。只做 envelope 与 64 KB 上限；缺文件 / 坏 JSON / 超限 / 符号链接只给 `indexError`，
   页面照常列出。删除页面不删条目：悬空条目由客户端忽略，AI 下次改目录时顺手清。
+- **页面状态（R-93 / 提案 0092）**：同一份 `index.json` 可再放 **可选** `statuses` 扁平映射「页面 id → 状态」：
+  五状态 = `aligned`（已对齐）/ `upgrade`（待实现）/ `new`（待新增）/ `draft`（草稿）/ `obsolete`（已失效）；
+  **没有键 = 未标注**（不写 `unset`）。host 独立解析、坏 key / 坏值只丢该条并汇总进 `indexError`，
+  `parents` 照常；状态 key 指向不存在的页面由 client 按清单过滤。状态只描述单页，不向上汇总、不自动推断、不按状态重排；
+  已失效默认不进主树，点「已失效」chip 切成平铺状态视图。
 - 旧 JSON 不参与清单；混在同一目录里互不干扰（按扩展名区分）。
 - 状态页 / 弹层不建模成结构：各写一份 HTML（`<name>--empty.html` / `<name>--modal.html` 等），
   跨页用 `data-vs-nav="<页面 id>"` 说明跳转；面板只按文件列。
@@ -139,6 +144,12 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 页态标题显示「父级 / 当前页」，父级可点回。目录只影响展示，不改页面 id / 旁注 / 保存 / 删除 / 发送。
 折叠只在当前 tab 内存，重开回默认展开。
 
+**页面状态（v0.84.0 / `R-93` / [提案 0092](changes/0092-ui-page-status.md)）**：主页项目头下多一行状态 chip
+（全部 + 五状态 + 未标注，带数量）；卡片标题行右侧显示状态徽标，未标注不显示。默认「全部」是目录树，
+**已失效不进主树**；点任意状态 chip 切成该状态的平铺视图，卡片带「父级 › 当前页」面包屑，点「全部 / 回目录」回树。
+页态标题旁也显示当前页状态。状态由 `index.json` 的 `statuses` 只读维护，不碰页面 HTML / 旁注 / 两个 digest；
+0 页的状态 chip 仍保留（点进去给空态）。
+
 **判据是页面自身的固有比例**（v0.47.0 / `R-62` / [提案 0058](changes/0058-canvas-adaptive-layout.md)）：用隐藏的测量用 iframe
 把页面按 1280px 宽渲染，量**正文内容固有外框**（`body` 子元素外框 ∪ + `body` padding；排除 `script` / `style` / `link` / `meta`）
 → 比例 = 高/宽；`比例 ≥ 1.25 且固有宽 ≤ 720` 判为**竖状**，否则**横状**。竖状再按**画布自身宽度**（容器查询——不是窗口宽度、
@@ -224,7 +235,7 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 固定回路：
 
 ```
-AI 写 / 改 sketch/<kebab>.html（新增 / 改名 / 删除子页时同步 index.json 的 parents）
+AI 写 / 改 sketch/<kebab>.html（新增 / 改名 / 删除子页时同步 index.json 的 parents / statuses）
   --> 用户在右栏打开「UI/UX」tab（或点会话头部按钮）→ 刷新 → 选页面 → 选中元素写提示词 / 拖入占位 → 保存（只写旁注）
   --> 用户点「发送给会话」：中栏收到页面路径 + 待处理标注 + 修改要求（有草稿先保存）
   --> AI 按标注改 sketch/<kebab>.html：只处理 open；悬空先问用户；不写旁注文件

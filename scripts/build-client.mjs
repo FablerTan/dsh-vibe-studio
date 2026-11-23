@@ -110,6 +110,8 @@ export const SOURCES = [
   'capabilities/sketches/model/ui-html.js',
   // R-92 / v0.83.0：项目级目录清单 → 页面目录树（纯函数；host 只做 envelope）
   'capabilities/sketches/model/page-tree.js',
+  // R-93 / v0.84.0：页面状态投影（index.json statuses → 单页状态 / 计数 / 筛选；纯函数）
+  'capabilities/sketches/model/page-status.js',
   // R-77 / v0.64.0：标注输入的 `/` 技能 / `@` 页面检索（R-79 起纯函数 / 状态机 / 菜单在 kernel）
   'capabilities/sketches/model/text-diff.js',
   'capabilities/sketches/model/ui-api.js',
@@ -122,6 +124,8 @@ export const SOURCES = [
   'capabilities/sketches/view/ui-inspector.js',
   // R-78 / v0.65.0：检索浮层（画布根绝对定位，两处输入框共用）
   'capabilities/sketches/view/ui-mention.js',
+  // R-93 / v0.84.0：状态徽标 / 筛选 chip / 状态视图空态（只画，不取数）
+  'capabilities/sketches/view/ui-status.js',
   // R-76 / v0.60.0：主页（项目头 + 全部页面 + 删除），ui-canvas 只留页态壳与摆放
   'capabilities/sketches/view/ui-home.js',
   'capabilities/sketches/view/ui-canvas.js',

@@ -23,7 +23,7 @@
 - 状态页 / 弹层不建模成结构：各写一份 HTML（`<name>--empty.html` / `<name>--modal.html` 等），
   在 `index.json` 里登记到所属页面（父 id = 所属页）。跨页用 `data-vs-nav="<页面 id>"` 说明跳转。
 
-### 1.1 目录清单 `ui-html-index/v1`（R-92）
+### 1.1 目录清单 `ui-html-index/v1`（R-92 / R-93）
 
 ```jsonc
 {
@@ -32,15 +32,24 @@
     "workbench--todos": "workbench",
     "workbench--project": "workbench",
     "workbench--todos--empty": "workbench--todos"
+  },
+  "statuses": {
+    "workbench": "aligned",
+    "workbench--todos": "upgrade",
+    "workbench--project": "new",
+    "workbench--todos--empty": "draft"
   }
 }
 ```
 
-- 只认 `parents`：key = 子页 id，value = 父页 id；**没登记的页面 = 一级页（入口）**。
+- `parents`：key = 子页 id，value = 父页 id；**没登记的页面 = 一级页（入口）**。
 - 入口页命名 `<entry>.html`；子页 / 状态页命名 `<entry>--<sub>.html`，并登记父母。
 - 父 id 必须是项目里已有的页面；不写自环 / 环；文件 ≤ 64 KB。
-- 插件只读：缺文件 / 坏 JSON / 超限都退回平铺，页面不消失；删页后悬空条目由 AI 下次清理。
-- 目录只影响主页排序与页态面包屑，不改变页面 id / 旁注 / 保存 / 删除 / 发送协议。
+- `statuses`（可选）：key = 页面 id，value ∈ `aligned` / `upgrade` / `new` / `draft` / `obsolete`；
+  **没有键 = 未标注**，不写 `unset`；状态 key 指向不存在的页面由客户端忽略。
+- 插件只读：缺文件 / 坏 JSON / 超限都退回平铺，页面不消失；坏状态只丢该条并给 `indexError`；
+  删页后悬空条目由 AI 下次清理。
+- 目录只影响主页排序与页态面包屑；状态只影响徽标 / 筛选，都不改变页面 id / 旁注 / 保存 / 删除 / 发送协议。
 
 ## 2. 页面规范
 
@@ -125,7 +134,7 @@
 ## 6. 协作回路（固定）
 
 ```
-AI 写 / 改 sketch/<kebab>.html（新增 / 改名 / 删除子页时同步 index.json 的 parents）
+AI 写 / 改 sketch/<kebab>.html（新增 / 改名 / 删除子页时同步 index.json 的 parents / statuses）
 用户在宿主右栏打开「UI/UX」tab（或点会话头部按钮）→ 刷新 → 选页面 → 选中元素写提示词 / 拖入占位 → 保存（只写旁注）
 AI 读旁注：只处理 status=open；悬空先问用户；改完把条目标 done
 用户「检查更新」→ 看差异 → 「重新载入」

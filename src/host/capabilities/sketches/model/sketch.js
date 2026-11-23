@@ -41,8 +41,14 @@ export const INDEX_FILE = 'index.json'
 /** 目录清单契约标识（与 client `model/page-tree.js` 同值）。 */
 export const INDEX_FORMAT = 'ui-html-index/v1'
 
-/** 目录清单上限（字节）：只放 parents 映射，正常远小于此值。 */
+/** 目录清单上限（字节）：只放 parents / statuses 映射，正常远小于此值。 */
 export const MAX_INDEX_BYTES = 64 * 1024
+
+/**
+ * 页面状态枚举（R-93 / 提案 0092）：与 client constants 同值（探针断言），只描述单页与前端的关系。
+ * 没有键 = 未标注；不把 'unset' 写进 index.json。
+ */
+export const PAGE_STATUS_VALUES = ['aligned', 'upgrade', 'new', 'draft', 'obsolete']
 
 /** 旁注契约标识（与 client 的 model/ui-html.js 同值；只升一侧 = 每次保存都 400）。 */
 export const ANNOTATIONS_FORMAT = 'ui-html-annotations/v1'
@@ -342,11 +348,12 @@ async function readPageFile(file) {
 }
 
 /**
- * 读项目级目录清单（只读、零写入，R-92）：缺文件 = 空映射；坏 JSON / 错 format / 超限 / 符号链接
- * 只返回 `error`，不抛、不影响页面清单（INV-3）。这里只做 envelope 与单条边的形状校验；
- * 父页是否存在 / 成环 / 深度在 client 的 `page-tree.js` 判定（INV-1：建树只有一处）。
+ * 读项目级目录清单（只读、零写入，R-92 / R-93）：缺文件 = 空映射；坏 JSON / 错 format / 超限 / 符号链接
+ * 只返回 `error`，不抛、不影响页面清单（INV-3）。这里只做 envelope 与单条边 / 状态的形状校验；
+ * 父页是否存在 / 成环 / 深度在 client 的 `page-tree.js` 判定（INV-1：建树只有一处）；
+ * 状态 key 指向不存在的页面由 client 按清单过滤（host 不猜页面是否存在）。
  * @param {string} projectRoot
- * @returns {Promise<{ parents: Record<string, string>, error: { code: string, message: string } | null }>}
+ * @returns {Promise<{ parents: Record<string, string>, statuses: Record<string, string>, error: { code: string, message: string } | null }>}
  */
 export async function readPageIndex(projectRoot) {
   const file = indexPathOf(projectRoot)
@@ -354,44 +361,70 @@ export async function readPageIndex(projectRoot) {
   try {
     info = await lstat(file)
   } catch (error) {
-    if (isEnoent(error)) return { parents: {}, error: null }
-    return { parents: {}, error: { code: 'INVALID_INPUT', message: '检查目录清单失败；请检查文件权限。' } }
+    if (isEnoent(error)) return { parents: {}, statuses: {}, error: null }
+    return { parents: {}, statuses: {}, error: { code: 'INVALID_INPUT', message: '检查目录清单失败；请检查文件权限。' } }
   }
   if (info.isSymbolicLink()) {
-    return { parents: {}, error: { code: 'INVALID_INPUT', message: '目录清单是符号链接：拒绝读取。' } }
+    return { parents: {}, statuses: {}, error: { code: 'INVALID_INPUT', message: '目录清单是符号链接：拒绝读取。' } }
   }
   if (!info.isFile()) {
-    return { parents: {}, error: { code: 'INVALID_INPUT', message: '目录清单不是普通文件：拒绝读取。' } }
+    return { parents: {}, statuses: {}, error: { code: 'INVALID_INPUT', message: '目录清单不是普通文件：拒绝读取。' } }
   }
   if (info.size > MAX_INDEX_BYTES) {
-    return { parents: {}, error: { code: 'SKETCH_TOO_LARGE', message: '目录清单超过上限（64 KB）；请精简 parents。' } }
+    return { parents: {}, statuses: {}, error: { code: 'SKETCH_TOO_LARGE', message: '目录清单超过上限（64 KB）；请精简 parents / statuses。' } }
   }
   let raw
   try {
     raw = JSON.parse((await readFile(file)).toString('utf8'))
   } catch {
-    return { parents: {}, error: { code: 'SKETCH_INVALID', message: '目录清单不是合法 JSON。' } }
+    return { parents: {}, statuses: {}, error: { code: 'SKETCH_INVALID', message: '目录清单不是合法 JSON。' } }
   }
   if (!isRecord(raw) || raw.format !== INDEX_FORMAT) {
-    return { parents: {}, error: { code: 'SKETCH_INVALID', message: '目录清单 format 必须是 ' + INDEX_FORMAT + '。' } }
+    return { parents: {}, statuses: {}, error: { code: 'SKETCH_INVALID', message: '目录清单 format 必须是 ' + INDEX_FORMAT + '。' } }
   }
   if (!isRecord(raw.parents)) {
-    return { parents: {}, error: { code: 'SKETCH_INVALID', message: '目录清单 parents 必须是对象。' } }
+    return { parents: {}, statuses: {}, error: { code: 'SKETCH_INVALID', message: '目录清单 parents 必须是对象。' } }
   }
   const parents = {}
-  let invalid = 0
+  let invalidParents = 0
   for (const [child, parent] of Object.entries(raw.parents)) {
     if (!isKebab(child) || !isKebab(parent) || child === parent) {
-      invalid += 1
+      invalidParents += 1
       continue
     }
     parents[child] = parent
   }
+  // statuses 是 v1 的可选追加字段（不是 v2）：缺省 = 全部未标注；坏形状只降级，不拖累 parents。
+  const statuses = {}
+  let invalidStatuses = 0
+  let statusesNotObject = false
+  if (raw.statuses !== undefined) {
+    if (!isRecord(raw.statuses)) {
+      statusesNotObject = true
+    } else {
+      for (const [pageId, status] of Object.entries(raw.statuses)) {
+        if (!isKebab(pageId) || !PAGE_STATUS_VALUES.includes(status)) {
+          invalidStatuses += 1
+          continue
+        }
+        statuses[pageId] = status
+      }
+    }
+  }
+  const messages = []
+  if (invalidParents > 0) {
+    messages.push('目录清单有 ' + String(invalidParents) + ' 条父子关系不合法，已忽略。')
+  }
+  if (statusesNotObject) messages.push('statuses 必须是对象，已忽略。')
+  if (invalidStatuses > 0) {
+    messages.push('状态映射有 ' + String(invalidStatuses) + ' 条不合法，已忽略。')
+  }
   return {
     parents,
-    error: invalid === 0
+    statuses,
+    error: messages.length === 0
       ? null
-      : { code: 'SKETCH_INVALID', message: '目录清单有 ' + String(invalid) + ' 条父子关系不合法，已忽略。' },
+      : { code: 'SKETCH_INVALID', message: messages.join('；') },
   }
 }
 
@@ -408,7 +441,7 @@ export async function listPages(projectRoot) {
   try {
     entries = await readdir(dir, { withFileTypes: true })
   } catch {
-    return { pages: [], parents: index.parents, indexError: index.error }
+    return { pages: [], parents: index.parents, statuses: index.statuses, indexError: index.error }
   }
   const rows = []
   for (const entry of entries) {
@@ -440,7 +473,7 @@ export async function listPages(projectRoot) {
   rows.sort((left, right) => (left.updatedAt === right.updatedAt
     ? left.id.localeCompare(right.id)
     : (left.updatedAt < right.updatedAt ? 1 : -1)))
-  return { pages: rows.slice(0, MAX_PAGES), parents: index.parents, indexError: index.error }
+  return { pages: rows.slice(0, MAX_PAGES), parents: index.parents, statuses: index.statuses, indexError: index.error }
 }
 
 /** 旁注摘要（清单用；读不到按空摘要，不报错）。 */

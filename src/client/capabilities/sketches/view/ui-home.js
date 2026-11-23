@@ -42,7 +42,7 @@ function uiNewPageInstructionOf(projectPath) {
   ].join('\n')
 }
 
-/** 主页项目头的计数文案（「N 个页面 · M 条待处理」）；清单未就绪时给空串。 */
+/** 主页项目头的计数文案（「N 个页面 · M 条待处理标注」）；清单未就绪时给空串。 */
 function uiHomeMetaOf(list) {
   const source = uiIsObject(list) ? list : {}
   if (source.status !== 'ready') return ''
@@ -52,7 +52,7 @@ function uiHomeMetaOf(list) {
     const counts = uiIsObject(page?.annotations) ? page.annotations : {}
     open += Number.isInteger(counts.open) ? counts.open : 0
   }
-  return String(pages.length) + ' 个页面 · ' + String(open) + ' 条待处理'
+  return String(pages.length) + ' 个页面 · ' + String(open) + ' 条待处理标注'
 }
 
 /** 清单里的时间：ISO → `MM-DD HH:mm`（拿不到就给空串，不猜）。 */
@@ -65,8 +65,10 @@ function uiShortTimeOf(value) {
 
 /**
  * 单张页面卡。
- * @param {{ page: Record<string, any>, confirming?: boolean, deleting?: boolean, onOpen: Function,
- *   onAskDelete: Function, onCancelDelete: Function, onConfirmDelete: Function }} props
+ * 状态徽标在标题行右侧；平铺状态视图额外显示「父级 › 当前页」面包屑（R-93）。
+ * @param {{ page: Record<string, any>, trail?: Array<{id: string, title: string}>, confirming?: boolean,
+ *   deleting?: boolean, onOpen: Function, onAskDelete: Function, onCancelDelete: Function,
+ *   onConfirmDelete: Function }} props
  */
 function UiHomeCard(props) {
   const source = uiIsObject(props) ? props : {}
@@ -82,9 +84,27 @@ function UiHomeCard(props) {
   const childCount = Number.isInteger(source.childCount) && source.childCount > 0 ? source.childCount : 0
   const collapsed = source.collapsed === true
   const onToggle = typeof source.onToggle === 'function' ? source.onToggle : null
+  const status = uiPageStatusOf(page)
+  const statusBadge = h(UiStatusBadge, { status })
   const depthAttr = String(depth)
-  const titleNode = h('span', { className: 'vibe-ui-card-title' }, title)
+  const titleLine = h('span', { className: 'vibe-ui-card-title-line' },
+    h('span', { className: 'vibe-ui-card-title' }, title),
+    statusBadge,
+  )
   const fileNode = h('span', { className: 'vibe-ui-card-file' }, id + '.html')
+  const trail = (Array.isArray(source.trail) ? source.trail : [])
+    .filter((node) => uiIsObject(node) && uiAsString(node.id) !== '')
+    .slice(0, 8)
+  const crumbParts = []
+  for (const node of trail) {
+    const nodeId = uiAsString(node.id)
+    const label = uiAsString(node.title) !== '' ? uiAsString(node.title) : nodeId
+    crumbParts.push(h('span', { key: 'crumb-' + nodeId, className: 'vibe-ui-card-crumb-part' }, label))
+    crumbParts.push(h('span', { key: 'crumb-sep-' + nodeId, className: 'vibe-ui-card-crumb-sep' }, '\u203a'))
+  }
+  const crumbNode = crumbParts.length === 0
+    ? null
+    : h('span', { className: 'vibe-ui-card-crumb', 'data-vibe-ui-card-crumb': id }, ...crumbParts)
   const childNode = childCount === 0
     ? null
     : h('span', { 'data-vibe-ui-child-count': id }, String(childCount) + ' 个子页')
@@ -104,10 +124,12 @@ function UiHomeCard(props) {
       className: 'vibe-ui-card',
       'data-vibe-ui-card': id,
       'data-vibe-ui-confirm': 'true',
+      'data-vibe-ui-status': status,
       'data-depth': depthAttr,
     },
     h('div', { className: 'vibe-ui-card-main vibe-ui-card-main-static' },
-      titleNode,
+      titleLine,
+      crumbNode,
       fileNode,
       childCount === 0
         ? null
@@ -140,6 +162,7 @@ function UiHomeCard(props) {
     className: 'vibe-ui-card',
     'data-vibe-ui-card': id,
     'data-invalid': page.invalid === true ? 'true' : 'false',
+    'data-vibe-ui-status': status,
     'data-depth': depthAttr,
   },
   toggleNode,
@@ -149,12 +172,13 @@ function UiHomeCard(props) {
     'data-vibe-ui-page': id,
     onClick: () => (typeof source.onOpen === 'function' ? source.onOpen(id) : uiNoop()),
   },
-  titleNode,
+  titleLine,
+  crumbNode,
   fileNode,
   page.invalid === true ? h(Badge, { tone: 'warn' }, '结构问题') : null,
   h('span', { className: 'vibe-ui-meta' },
     childNode,
-    h('span', { 'data-vibe-ui-page-open': openCount > 0 ? 'true' : 'false' }, String(openCount) + ' 条待处理'),
+    h('span', { 'data-vibe-ui-page-open': openCount > 0 ? 'true' : 'false' }, String(openCount) + ' 条待处理标注'),
     time === '' ? null : h('span', null, time),
   ),
   ),
@@ -170,7 +194,7 @@ function UiHomeCard(props) {
 }
 
 /**
- * 主页主体（tab body 里的第一屏）。
+ * 主页主体（tab body 里的第一屏）：项目头 + 状态筛选 + 目录树 / 状态视图。
  * @param {{ ui: Record<string, any>, projectPath?: string, projectName?: string }} props
  */
 function UiHome(props) {
@@ -179,11 +203,21 @@ function UiHome(props) {
   if (ui === null) return null
   const projectPath = uiAsString(source.projectPath)
   const projectName = uiAsString(source.projectName) !== '' ? source.projectName : '（没有项目）'
-  const list = uiIsObject(ui.list) ? ui.list : { status: 'idle', pages: [], parents: {}, indexError: null, error: null }
+  const list = uiIsObject(ui.list) ? ui.list : { status: 'idle', pages: [], parents: {}, statuses: {}, indexError: null, error: null }
   const pages = list.status === 'ready' && Array.isArray(list.pages) ? list.pages : []
   const parents = uiIsObject(list.parents) ? list.parents : {}
-  // 目录树由 ViewModel 派生；测试 / 旧调用没给时用同一份纯函数兜底（View 不另造一份规则）。
-  const tree = uiIsObject(ui.pageTree) ? ui.pageTree : uiPageTreeOf(pages, parents)
+  const filterValue = uiAsString(ui.statusFilter)
+  const statusFilter = filterValue === UI_PAGE_STATUS_ALL || filterValue === UI_PAGE_STATUS_UNSET
+    || UI_PAGE_STATUS_VALUES.includes(filterValue)
+    ? filterValue
+    : UI_PAGE_STATUS_ALL
+  const statusView = statusFilter !== UI_PAGE_STATUS_ALL
+  const statusCounts = uiIsObject(ui.statusCounts) ? ui.statusCounts : uiPageStatusCountsOf(pages)
+  const statusPages = Array.isArray(ui.statusPages) ? ui.statusPages : uiPageStatusPagesOf(pages, statusFilter)
+  const selectStatusFilter = typeof ui.selectStatusFilter === 'function' ? ui.selectStatusFilter : uiNoop
+  // 目录树由 ViewModel 派生（已失效不进主树）；测试 / 旧调用没给时用同一份纯函数兜底。
+  const mainPages = uiPageMainPagesOf(pages)
+  const tree = uiIsObject(ui.pageTree) ? ui.pageTree : uiPageTreeOf(mainPages, parents)
   const collapsedGroups = uiIsObject(ui.collapsedGroups) ? ui.collapsedGroups : {}
   const rows = Array.isArray(ui.pageRows) ? ui.pageRows : uiPageRowsOf(tree, collapsedGroups)
   const indexError = uiIsObject(list.indexError) ? list.indexError : null
@@ -200,6 +234,13 @@ function UiHome(props) {
       notify(copied === true ? 'ok' : 'error', copied === true ? UI_TEXT.home.copied : UI_TEXT.home.copyFailed)
     })
   }
+  const backToTree = () => selectStatusFilter(UI_PAGE_STATUS_ALL)
+  const warningNode = indexError === null
+    ? null
+    : h('div', { className: 'vibe-ui-index-warning', 'data-vibe-ui-index-warning': '' },
+      h(Badge, { tone: 'warn' }, '目录'),
+      h('span', null, indexError.message),
+    )
 
   const head = h('div', { className: 'vibe-ui-home-head', 'data-vibe-ui-home-head': '' },
     h('div', { className: 'vibe-ui-home-project' },
@@ -226,6 +267,28 @@ function UiHome(props) {
     ),
   )
 
+  const filterNode = list.status === 'ready' && pages.length > 0 && projectPath !== ''
+    ? h(UiStatusFilter, { counts: statusCounts, value: statusFilter, onSelect: selectStatusFilter })
+    : null
+  const viewHead = statusView && list.status === 'ready' && pages.length > 0
+    ? h('div', { className: 'vibe-ui-status-view-head', 'data-vibe-ui-status-view': statusFilter },
+      h('div', { className: 'vibe-ui-status-view-title' },
+        h('span', { className: 'vibe-ui-status-kicker' }, UI_TEXT.home.statusView.kicker),
+        h('strong', null,
+          uiPageStatusFilterLabelOf(statusFilter) + ' ',
+          h('span', { className: 'vibe-ui-status-view-count', 'data-vibe-ui-status-count': String(statusPages.length) }, String(statusPages.length) + ' 页'),
+        ),
+      ),
+      h('button', {
+        type: 'button',
+        className: 'vibe-ui-mini',
+        'data-vibe-ui-status-back': '',
+        title: '回到目录树（与「全部」等价）',
+        onClick: backToTree,
+      }, UI_TEXT.home.statusView.back),
+    )
+    : null
+
   let body = null
   if (projectPath === '') {
     body = h('div', { className: 'vibe-ui-empty', 'data-vibe-ui-empty': 'no-project' }, UI_TEXT.emptyNoProject)
@@ -244,17 +307,44 @@ function UiHome(props) {
         onClick: copyInstruction,
       }, UI_TEXT.home.copyInstruction),
     )
+  } else if (statusView) {
+    const flatRows = statusPages
+    body = flatRows.length === 0
+      ? h(UiStatusEmpty, { status: statusFilter, onBack: backToTree })
+      : h('div', { className: 'vibe-ui-home-list', 'data-vibe-ui-home-list': '', 'data-vibe-ui-status-list': statusFilter },
+        warningNode,
+        flatRows.map((page) => h(UiHomeCard, {
+          key: uiAsString(page?.id),
+          page,
+          trail: uiPageTrailOf(uiAsString(page?.id), pages, parents),
+          depth: 0,
+          childCount: 0,
+          collapsed: false,
+          onToggle: null,
+          confirming: uiAsString(page?.id) === confirmingId,
+          deleting: uiAsString(page?.id) === deletingId,
+          onOpen: ui.openPage,
+          onAskDelete: askDelete,
+          onCancelDelete: cancelDelete,
+          onConfirmDelete: confirmDelete,
+        })),
+      )
+  } else if (mainPages.length === 0) {
+    body = h('div', { className: 'vibe-ui-empty', 'data-vibe-ui-empty': 'all-obsolete' },
+      h('p', null, '全部页面都是已失效：点「已失效」查看，或让 AI 在 ' + UI_INDEX_FILE + ' 里补状态。'),
+      h('button', {
+        type: 'button',
+        className: 'vibe-ui-mini',
+        'data-vibe-ui-status-show': '',
+        onClick: () => selectStatusFilter('obsolete'),
+      }, '查看已失效'),
+    )
   } else {
     const cardRows = rows.length > 0
       ? rows
-      : pages.map((page) => ({ id: uiAsString(page?.id), page, depth: 0, childCount: 0, collapsed: false }))
+      : mainPages.map((page) => ({ id: uiAsString(page?.id), page, depth: 0, childCount: 0, collapsed: false }))
     body = h('div', { className: 'vibe-ui-home-list', 'data-vibe-ui-home-list': '' },
-      indexError === null
-        ? null
-        : h('div', { className: 'vibe-ui-index-warning', 'data-vibe-ui-index-warning': '' },
-          h(Badge, { tone: 'warn' }, '目录'),
-          h('span', null, indexError.message),
-        ),
+      warningNode,
       cardRows.map((row) => h(UiHomeCard, {
         key: uiAsString(row?.id),
         page: row?.page,
@@ -274,7 +364,10 @@ function UiHome(props) {
 
   return h('div', { className: 'vibe-ui-home', 'data-vibe-ui-home': '', 'data-vibe-ui-home-count': String(pages.length) },
     head,
+    filterNode,
+    viewHead,
     body,
     h('p', { className: 'vibe-ui-home-foot', 'data-vibe-ui-home-foot': '' }, UI_TEXT.home.foot),
+    h('p', { className: 'vibe-ui-home-foot', 'data-vibe-ui-status-foot': '' }, UI_TEXT.home.statusFoot),
   )
 }
