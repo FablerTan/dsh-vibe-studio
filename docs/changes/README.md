@@ -21,7 +21,7 @@
 ## 当前档位
 
 - 当前版本 **v0.81.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0090](0090-project-skill-copies.md)（`draft`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -121,6 +121,7 @@
 | [0087](0087-project-scoped-task-store.md) | 任务库下沉到被管理项目的 .vibe-studio/tasks.v1.json，无归属任务落机器级收件库，旧库一次性迁移 | **rejected** |
 | [0088](0088-pre-commit-hook-branch-aware.md) | 提交前钩子感知 linked worktree 改跑 check:branch，钩子正文落进 dsh-plugin 模板资产；文档闸门按 git-common-dir 推导上级仓根 | **done**（v0.80.0） |
 | [0089](0089-plan-skill-split.md) | 把 vibe-studio-plan 拆成「计划模式壳 + 提案流程」两个主题技能，落位判据下沉 references/placement.md，P3 工作技能上限放宽到 5 | **approved** |
+| [0090](0090-project-skill-copies.md) | 技能回到「插件复制进项目 + 面板管理」：副本即事实、退役直发 provider、基础技能带版本，项目改动标 `<项目 id>+<基线版本>`（`R-91`） | **draft**（等你选路） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
