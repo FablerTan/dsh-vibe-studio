@@ -60,7 +60,7 @@ agent 按 data-vs-id 找到 SwiftUI 的 .accessibilityIdentifier(...) → 改代
   **不要求 `vibe-studio.json`**（`src/host/capabilities/sketches/model/sketch.js:119`、
   `src/client/capabilities/sketches/viewmodel/use-ui-canvas.js:284`）。
   → 一个**未纳管**的 Xcode 仓，只要开一条 cwd 指向它的会话，就能用右栏 UI/UX 画布。
-- **技能发放按模板**：`skills-provider.js:190` 只发放 catalog 里声明了该 `template` 的技能；
+- **技能副本按模板落点**：三个模板统一 `.agents/skills/`，catalog 的 `templates` 只决定默认集合；
   v0.77.0 起 `xcode-app` 映射 `project-status` / `project-modules` / `project-ui` / `hci-design`，
   以及通用 `vibe-studio-plan` / `ship` / `docs` 与 `xcode-dev-loop`；仍不含 `project-diagnose` 与
   `vibe-studio-modules`（前者只做 dsh 诊断，后者是 JS 模块台账）。
@@ -197,7 +197,7 @@ xcodebuild ... -resultBundlePath .build/Test.xcresult test      # 是否能跑�
 | `App.xcodeproj` + 共享 scheme + `Package.resolved` | 工程真源；文件夹组织；不要提交 `xcuserdata` / DerivedData |
 | `.xcconfig` | 构建设置；agent 可安全编辑的纯文本 |
 | `.vibe-studio/sketch/` | 设计稿 HTML + 生成的 SwiftUI 快照页（见 §3） |
-| `.agents/skills/`（可选） | `xcode-app` 是 provider 模板，技能由插件直发；这里默认空，只在离线导出时使用 |
+| `.agents/skills/` | 技能副本（创建 / 纳管时复制；工作台「设置 → 技能」安装 / 更新 / 删除） |
 
 ## 3. SwiftUI 界面怎么进 UI/UX 画布
 

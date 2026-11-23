@@ -7,7 +7,7 @@
 > 约束：[mainline.md](mainline.md)（INV-5 收窄例外）·
 > 决策：[decisions.md](decisions.md) D46（数据形态）/ D47（座位：宿主右栏 tab，不占左栏）
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
-> 技能：`project-ui`（`src/assets/skills/project-ui/`；v0.49.0 起由插件按会话 cwd 直发，不再有本仓副本）+
+> 技能：`project-ui`（`src/assets/skills/project-ui/`；v0.82.0 起复制进项目 `.agents/skills/`）+
 > `hci-design`（设计与评审；2026-11-16 起 project-ui 只留工具契约）
 > 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.html` + `.annotations.json`（自身工作台的页面）
 
@@ -94,7 +94,7 @@
 **读面增量（v0.64.0 / `R-77`）**：`GET /sketches/item` 除页面 / 旁注外多返回两个字段，供标注输入的 `/` 检索用：
 `skills`（`[{ id, name, description, whenToUse }]`，口径见下）与 `skillsError`（读面不可用时的说明，空串 = 正常）。
 
-- **技能口径**与 `skill_*` 状态面同源（D36 / D48）：`provider` 模式 = 模板 + `catalog.json` 推导「会被发放的技能」，
+- **技能口径**与 `skill_*` 状态面同源（D36 / D78）：已安装副本的清单（id / 名称 / 说明来自基础库 catalog），
   `copy` 模式 = 项目技能落点里按 `SKILL.md` 发现的副本；名称 / 说明优先取插件技能包，只有项目里才有的 id 回落到落点 `SKILL.md`。
 - **未纳管目录**（没有 `vibe-studio.json`）→ 空清单 + 空错误：不知道模板就不猜这个项目有哪些技能（INV-10 同口径）。
 - 读失败只降级成 `skills: []` + `skillsError`，**页面照常可读**（INV-3）；不新增路由（D16 / D20 / D30 的读面增量口径）。
@@ -220,7 +220,7 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 
 契约在插件里，但写页面的 AI 运行在被管理项目里，看不见本文件。所以内容资产技能
 [`project-ui`](../src/assets/skills/project-ui/SKILL.md)（只讲 UI/UX 工具契约：怎么找 / 读页面、`ui-html/v1` 格式、`data-vs-id`、旁注协作、画布问题码；细则只有 `references/format.md`）
-随项目分发、由插件直发；正文在 [`src/assets/skills/project-ui/`](../src/assets/skills/project-ui/SKILL.md)。
+随插件分发、由创建 / 纳管复制进项目；正文在 [`src/assets/skills/project-ui/`](../src/assets/skills/project-ui/SKILL.md)。
 设计 / 评审 / 视觉基线 / 坑库在 [`hci-design`](../src/assets/skills/hci-design/SKILL.md)（Apple HIG 提炼：五问定场景 /
 八原则取舍 / 五条硬门槛 / 交互模式 / 组件 / 可及 / 三步评审 / 视觉基线 / 坑库）。两者分工：`hci-design` 定
 「为什么这样做、该用哪种模式、怎么评审」，`project-ui` 只定工具契约；同时适用时先按 `hci-design` 定方案，再落页面。

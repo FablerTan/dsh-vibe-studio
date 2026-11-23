@@ -99,3 +99,4 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-80 | 工作台运行中会话行：显示会话名 + 官方状态点 + 时间线进度条（无时间线不显示） | v0.67.0 · [0076](changes/0076-workbench-session-row.md) |
 | R-82 | `/` 检索触发边界对齐 DSH 官方 composer；任务正文下拉贴 `/` 弹出、预选可见 | ✅ v0.69.0 · [0079](changes/0079-mention-trigger-anchor.md) |
 | R-81 | 插件侧接入分支工作流：工作树简报补分支纪律 + 合并成功后自动集成 | ✅ v0.70.0 · [0078](changes/0078-plugin-merge-integration.md) |
+| R-83 | 合并 + 集成成功后自动提交集成产物（默认开、插件页可关） | ✅ v0.71.0 · [0080](changes/0080-merge-integrate-commit.md) |

@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.82.0](changelog/v0.82.0-project-skill-copies.md)（2026-11-23）
 - [v0.81.0](changelog/v0.81.0-plan-skill-split.md)（2026-11-17）
 - [v0.80.0](changelog/v0.80.0-pre-commit-hook-branch-aware.md)（2026-11-17）
 - [v0.79.1](changelog/v0.79.1-web-server-origin.md)（2026-11-16）

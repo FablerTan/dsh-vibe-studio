@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: done           # draft | approved | done | rejected
 created: 2026-11-23
-approved:              # 用户批准后填写（日期）
+approved: 2026-11-23    # 用户选路 A，其余按推荐；第 3 项改为三模板统一 .agents
 scope: src/assets/skills, src/assets/templates, src/host/kernel, src/host/capabilities/projects, src/client/capabilities/projects, scripts, docs
 requires: R-91
 summary: 技能回到「插件复制进项目 + 面板管理」：项目副本即发放事实、退役直发 provider、基础技能带版本，项目改动标 <项目 id>+<基线版本>
@@ -40,8 +40,8 @@ issue: 技能由模板全量直发，项目无法增减或修改；需要基础�
 
 - 目标：
   1. **基础库** = `src/assets/skills/**`；每个基础技能的 `SKILL.md` 带 `version`（全部从 `1.0.0` 起）。
-  2. **三个模板统一 copy**：`dsh-plugin` / `xcode-app` 由 `provider` 改为 `copy`（落点 `.agents/skills`），
-     Obsidian 保持 `skills/` + `.dsh/skills/<id>` 相对链接；技能只在创建 / 纳管计划里复制，之后由技能区块管理。
+  2. **三个模板统一 copy 且统一落点 `.agents/skills`**：`dsh-plugin` / `xcode-app` 由 `provider` 改为 `copy`；
+     Obsidian 由 `skills/` + `.dsh/skills` 链接改为 `.agents/skills`（不再产出发现链接）；技能只在创建 / 纳管计划里复制，之后由技能区块管理。
   3. **项目副本即发放事实**；退役插件直发 provider 与 `skills.mode = provider` 分支（宿主文件系统 provider 负责加载副本）。
   4. 项目详情「设置」弹层新增**技能（本项目）**区块：安装 / 更新 / 重置 / 删除 / 标记为定制 + 版本与状态展示。
   5. **版本属性**（语法见 §6.2）只做追溯与漂移提示，**不参与优先级**；优先级只由「副本是否存在」决定。
@@ -105,7 +105,9 @@ issue: 技能由模板全量直发，项目无法增减或修改；需要基础�
 |---|---|
 | `src/assets/skills/*/SKILL.md`（全部基础技能） | frontmatter 加 `version: 1.0.0`；正文不动 |
 | `src/assets/skills/README.md` | 说明「基础库 + 版本 + 项目副本」口径与版本规则 |
-| `src/assets/templates/dsh-plugin/template.json`、`src/assets/templates/xcode-app/template.json` | `skills.mode` 由 `provider` 改为 `copy`（落点不变） |
+| `src/assets/templates/dsh-plugin/template.json`、`src/assets/templates/xcode-app/template.json` | `skills.mode` 由 `provider` 改为 `copy`（落点仍为 `.agents/skills`） |
+| `src/assets/templates/obsidian-plugin/template.json` | 落点由 `skills/` 改为 `.agents/skills`，删除 `linkDir` / `linkTarget`（不再建 `.dsh/skills` 链接） |
+| `src/assets/templates/obsidian-plugin/skills/README.md` | 随统一落点迁移 / 退役（新项目不再有 `skills/` 目录） |
 | `src/host/kernel/skills-provider.js` | 退役（删除）；`parseFrontmatter` / `stripFrontmatter` 迁到 `src/host/capabilities/projects/model/skill-text.js` |
 | `src/index.js` | 摘掉 `installSkillsProvider` 装配与相关 import / disposer |
 | `src/host/capabilities/projects/model/skills.js` | 基础库条目加 `version`；新增「副本状态 + 内容摘要」计算（synced / outdated / modified / foreign / unverified / missing）与复制 / 删除的纯函数 |
@@ -137,6 +139,8 @@ issue: 技能由模板全量直发，项目无法增减或修改；需要基础�
 - 创建 / 纳管时技能会被**真的复制**进项目（不再只是声明）；纳管已有 manifest 的项目仍保持「manifest 默认不改」。
 - 项目详情 → 设置 → **技能（本项目）**：看到基础库全部技能、当前副本、版本与状态；可安装 / 更新 / 重置 / 删除 / 标记定制。
 - 老项目升级后默认没有副本：区块顶部提供「安装模板默认集合」，点一次补齐（不自动写，INV-5）。
+- 老 Obsidian 项目会同时存在旧 `skills/` 副本与 `.dsh/skills` 链接（宿主 rank 100，会压过 `.agents/skills`）：
+  读面检测到这种遗留只给提示，不自动删除；用户清理后以 `.agents` 副本为准。
 - 删除副本 = 停用技能；宿主文件系统 provider 的 watcher 让正文改动无需重启即可被下一次技能加载读到。
 - 面板里的「插件事实」仍显示 `manifest.skills`，但会补一句「实际以技能区块的副本为准」。
 
@@ -158,7 +162,7 @@ issue: 技能由模板全量直发，项目无法增减或修改；需要基础�
 
 ### 6.3 发放路径
 
-- 退役 provider 后，技能只由宿主文件系统 provider 加载：`.agents/skills`（dsh / xcode）与 `.dsh/skills` 链接（Obsidian）。
+- 退役 provider 后，技能只由宿主文件系统 provider 加载：三个模板统一读项目根 `.agents/skills`（rank 200）。
 - 宿主按 `cwd` 向上找 `.git` 定项目根（`skill-filesystem/src/index.ts:960`），所以项目根 / 子目录 / linked worktree 都能找到；
   **已知限制**：非 git 管理、且会话 cwd 在项目子目录的项目，宿主找不到项目根 → 技能不可见（写进文档；必要时后续用路径 B 兜底）。
 
@@ -170,7 +174,7 @@ issue: 技能由模板全量直发，项目无法增减或修改；需要基础�
 | 副本漂移（基础库升版不自动同步） | 各项目停在旧版本 | 版本 + 状态提示 + 手动更新；批量更新后置 |
 | 改正文但忘改版本 | 「更新」会覆盖手改 | 更新前展示差异摘要并要求确认；`unverified` 状态单独警告；契约写进 `skills/README.md` |
 | 大技能（数百 KB 的 references）进项目 | 仓库体积 | 默认只装模板映射集合，不默认全装；README 说明可只装需要的 |
-| Obsidian 删副本留下悬空链接 | `.dsh/skills/<id>` 指向不存在目标 | 删除动作同一事务内删链接；探针断言 |
+| 老 Obsidian 项目遗留 `skills/` + `.dsh/skills` 链接 | 旧链接 rank 100 压过 `.agents` 副本，看起来「管理不生效」 | 读面检测并提示清理；不自动删除（INV-5 最小写面） |
 | 两个面板并发写同一技能 | 后写覆盖先写 | 读面给内容摘要，写动作带摘要；不匹配 → 409 `SKILL_STALE` |
 | 非 git 项目 + 子目录 cwd | 技能加载不到 | 文档写明；必要时下一版启用路径 B 的兜底 provider |
 
@@ -182,23 +186,40 @@ issue: 技能由模板全量直发，项目无法增减或修改；需要基础�
   2. `skillsState` 返回基础库 + 副本 + 状态（六态各一例）；`installed` 仍按磁盘事实；
   3. 安装写入全部文件（含 `references/`），重复安装无确认 → 409 `SKILL_EXISTS`；
   4. 摘要不匹配 → 409 `SKILL_STALE`；已定制副本更新 → 409 `SKILL_LOCAL_CHANGED`，只能「重置」；
-  5. 删除删除目录（Obsidian 连带 `.dsh/skills/<id>` 链接）；非法 id / 越界路径被拒；
+  5. 删除只删 `<skills.dir>/<id>/`（不碰遗留 `.dsh/skills` 与 `skills/`，读面单独提示）；非法 id / 越界路径被拒；
   6. 装配后假技能注册表里**没有** `dsh-vibe-studio` provider。
 - client 断言：区块四态（未安装 / 已同步 / 可更新 / 已定制）、动作发请求与参数、取消不写、错误文案。
 - 实机（需重启该 profile 的 GUI）：项目设置 → 技能 → 安装 `project-status` → 项目内出现 `.agents/skills/project-status/SKILL.md`；
   开新会话，技能表里出现该技能；改副本正文 → 新会话读到新正文（宿主 watcher）；删除后技能表消失。
 - 验收标准（可判定）：未改动副本与基础库逐字节一致；版本字段可被解析成六种状态之一；
-  删除后目录与链接都不存在；`git status` 只出现预期文件。
+  删除后副本目录不存在（遗留 `.dsh/skills` 不动，只在读面提示）；`git status` 只出现预期文件。
 
 ## 9. 需要你拍板
 
-- [ ] 选哪条实现路径（推荐 A；B 只作过渡，C 本期不做）。
-- [ ] 新建项目默认勾选 = **模板映射的全集**（推荐，与今天实际生效集合一致）还是只选 `project-status`。
-- [ ] Obsidian 落点保持 `skills/` + `.dsh/skills` 链接（推荐），还是三模板统一到 `.agents/skills`。
-- [ ] 版本前半段用 `manifest.id`（推荐，稳定 kebab）还是 `displayName`（含空格 / 中文，解析不稳）。
-- [ ] 「标记为定制」按钮本期是否要（推荐要：替用户把版本改成 `<id>+<基线>`）。
-- [ ] 老项目「一键安装模板默认集合」放在技能区块顶部（推荐）还是首次打开项目详情时弹提示。
+- [x] 2026-11-23 用户选 **路径 A**（副本即事实，退役直发 provider）；B 只作过渡、C 本期不做。
+- [x] 新建项目默认勾选 = **模板映射的全集**（与今天实际生效集合一致），用户仍可取消。
+- [x] **三模板统一到 `.agents/skills`**（用户指定，覆盖原推荐：Obsidian 不再用 `skills/` + `.dsh/skills` 链接）。
+- [x] 版本前半段用 `manifest.id`（稳定 kebab）。
+- [x] 「标记为定制」按钮本期要：替用户把版本改成 `<manifest.id>+<基线>`。
+- [x] 老项目「一键安装模板默认集合」放在技能区块顶部。
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+（v0.82.0，2026-11-23 落地；与提案的偏差见下。）
+
+- **路径**：按用户选路 A 实施（副本即事实、退役直发 provider）；第 3 项按用户指定改为三模板统一 `.agents/skills`。
+- **资产**：15 个基础技能 `SKILL.md` 加 `version: 1.0.0`；三个 `template.json` 改 `copy`（Obsidian 删 `linkDir` / `linkTarget`）。
+  Obsidian 模板的 `scripts/link-skills.mjs`、`skills:link` 脚本、`skills/README.md` 与 check 里的链接断言一并退役，
+  `AGENTS.md.tpl` / `README.md` / `docs/architecture.md` 口径改为 `.agents/skills`。
+- **host**：删除 `src/host/kernel/skills-provider.js`（frontmatter 解析迁 `model/skill-text.js`）；新增 `model/skill-ops.js`
+  （install / update / delete / mark，零覆盖 + 摘要并发 + 路径白名单）；`model/skills.js` 加版本解析、内容摘要、副本状态与
+  旧口径遗留检测；`operations.js` 的 `skillsStateOf` 改 copy 口径并新增 `projectSkillSync`；新增写路由
+  `POST /projects/operations/skills`（install / update / reset / delete / mark / install-defaults）与 7 个 `SKILL_*` 错误码。
+- **client**：新增 `model/skill-state.js` / `model/skill-sync.js` / `viewmodel/use-project-skills.js` / `view/skills-section.js`，
+  设置弹层在 MCP 区块后挂技能区块；`normalizeSkillsState` 扩版本 / 状态 / 摘要 / legacy；创建默认勾选改为模板映射全集，
+  切模板时按新模板重算（`useCreateWizard.setTemplate`）。
+- **与提案的偏差**：① 未给 `projectSkillSync` 单独做 job（短写同步，符合 INV-6 口径）；② `projectSkills`（`/` 检索）只列
+  **已安装副本**，不再按模板推导（副本即事实）；③ 技能主文件行数断言改按正文计——`version` 属 frontmatter 元数据，
+  不占「≤ 100 行」的提示词预算；④ 本仓 `.agents/skills/` 自举副本随本次提交（见下一条）。
+- **遗留**：跨项目批量更新、更新前 diff 预览、旧 Obsidian 项目的一键迁移都未做（提案 §2 非目标）；
+  非 git 项目 + 子目录 cwd 仍受宿主 `findProjectRoot` 限制（提案 §6.3 已知限制）。

@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.81.0**（计划模式按主题拆分：plan 只留姿态 / 门禁 / 读法（50 行），新增 vibe-studio-proposal 承接规模判定、2.1–2.4 对齐与提案成文；P3 放宽到 ≤ 5 + 主从）
+> **当前版本 v0.82.0**（技能回到项目副本 + 面板管理：三模板统一 `.agents/skills`、退役直发 provider、基础技能带版本，项目改动标 `<项目 id>+<基线>`；项目详情「设置 → 技能」安装 / 更新 / 重置 / 删除 / 标记定制）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.79.1 修复手机访问在真机上的 502：网关上游取址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），
 > 配对 / 鉴权 / 设备库不变。**需要重启该 profile 的 GUI**（host 装配面变了）。
@@ -147,11 +147,11 @@ host 契约（v0.4.0 已实现；前缀 = 插件名，见提案 0002）：
   选择列表，不代表"被管理项目"（判定仍只看 manifest，INV-10），纳管成功后自动从候选移到 `projects`。
 - **模板清单** `templates` = `src/assets/templates/` 下的模板元数据（id / label / description，v0.8.0 起）：
   模板目录可带 `template.json`（引擎读取、不安装进项目，D18），面板的模板下拉用它；默认 `dsh-plugin`。
-- **技能目录** `skills` = `src/assets/skills/` 下的可复制技能（id / 名称 / 说明 / 适用模板，v0.9.0 起）：
-  名称与说明来自各 `SKILL.md` frontmatter，`catalog.json` 只声明清单与适用模板（D19）。
-- **技能安装**：`plan` 把所选技能展开成文件计划（排除 `data/cache` / `node_modules`）；模板声明了链接的
-  （Obsidian）再生成 `.dsh/skills/<id> -> ../../skills/<id>` **相对**链接；文件默认零覆盖
-  （技能文件与模板文件同一套冲突判定，冲突项需勾选授权才覆盖）。
+- **技能基础库** `skills` = `src/assets/skills/` 下的可复制技能（id / 名称 / 说明 / 版本 / 默认适用模板，v0.9.0 起）：
+  名称 / 版本来自各 `SKILL.md` frontmatter，`catalog.json` 只声明清单与默认模板（D19 / D78）。
+- **技能安装**：`plan` 把所选技能展开成文件计划（排除 `data/cache` / `node_modules`），三个模板统一复制进
+  `.agents/skills/<id>/`（v0.82.0 起不再建 `.dsh/skills` 链接）；文件默认零覆盖（技能与模板文件同一套冲突判定）。
+  创建后由项目详情「设置 → 技能」做安装 / 更新 / 重置 / 删除 / 标记定制。
 - **纳管合并（B 加强版）**：目标已有 `vibe-studio.json` 时计划默认 `manifest: skip`；只有勾选
   「同时合并 manifest.skills」才标 `update` 并合并 skills（摘要覆盖）。
 - `state` 的终态响应含 **`handover`**（v0.12.0 / R-11，增量字段）：`{ delivered, sessionId, target, outcome }`；
@@ -209,7 +209,7 @@ v0.19.2 起真入口，v0.23.6 起只在看板页）**已退役**：外壳不再
   存为任务面板「待办」列的一张任务卡（**不会**自动派给 DSH；要派单仍拖到「就绪」或点「交给 DSH」）。写的是本机
   任务库，不写项目目录；backlog 超过 20 条只展示前 20 条，其余提示去任务面板看。
   状态库缺失显示「未初始化」并说明怎么让 DSH 初始化；损坏只显示错误提示（不影响右侧待办与设置页内容）；
-  技能自 v0.49.0 起由插件直发，项目里残留的旧副本只提示「不会再更新、可删除」（并给去纳管子页的清点入口）。
+  技能副本在 `.agents/skills/`（v0.82.0 起），缺 `project-status` 时给「去设置 → 技能安装」入口；旧 `.dsh/skills` 链接只提示清理。
 - **插件事实与补齐差异都在「设置」弹层**（v0.24.1 起插件事实也从主页移入；v0.59.0 起入口在项目详情动作区）：
   点动作区「**设置**」——上方是**只读插件事实**（manifest 的 id / 显示名 / 模板 / 绝对路径 / 状态 / 创建时间 / 技能 / git 与 hook），
   中间是**本项目 MCP 分配**（R-34 / D39），下方是**只读补齐差异**（复用 `GET /projects/item` 的 adopt 计划：统计 / 文件树 /
@@ -378,7 +378,7 @@ dsh-vibe-studio/
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
-│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥，v0.17.0）· skills-provider（v0.49.0 技能直发：cwd 门控 / rank 150 / invalidate）
+│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥，v0.17.0）
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影；v0.28.0 条目带 revision）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单；v0.78.0 起含 AI 发布待办工具）：index.js（canonical 路由）+ controller（handlers / operations / dispatcher / tracker / worktree / agent-tool）+ model（task / task-brief / task-store / activity / todo-publish）
@@ -441,7 +441,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：5 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
 | [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查、计分阈值、与既有闸门及 `project-review` 的分工；设计稿 + 本仓校准记录（提案 [0048](./docs/changes/0048-project-diagnose-skill.md)） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
-| [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产，随 `dsh-plugin` 模板分发；v0.49.0 起由插件直发；v0.50.0 起含三阶段 + `references/`）：只讨论 / 调研 / 写文档，不写实现 |
+| [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产；v0.82.0 起复制进项目 `.agents/skills`；v0.50.0 起含三阶段 + `references/`）：只讨论 / 调研 / 写文档，不写实现 |
 | [`src/assets/skills/vibe-studio-modules/SKILL.md`](./src/assets/skills/vibe-studio-modules/SKILL.md) · [`ship`](./src/assets/skills/vibe-studio-ship/SKILL.md) · [`docs`](./src/assets/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能（同上）：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
 | [`src/assets/skills/project-ui/`](./src/assets/skills/project-ui/SKILL.md) | **界面页面技能（`project-ui`，v0.44.0 起）**：随项目分发，只给项目内 AI 讲 UI/UX 工具的契约（`ui-html/v1`、`data-vs-id`、旁注协作、画布问题码、上限；细则 `references/format.md`）；设计与评审交给 `hci-design` |
 | [`src/assets/skills/hci-design/`](./src/assets/skills/hci-design/SKILL.md) | **人机交互设计技能（`hci-design`，内容资产）**：把 Apple HIG 提炼成可执行的界面设计与评审判断（五问 / 八原则 / 五条硬门槛 / 三步评审），细则八份 `references/`（含视觉基线、坑库）；与 `project-ui` 按「设计判断 vs 工具契约」分工，三个模板都挂 |
@@ -463,6 +463,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.82.0**（2026-11-23）：技能回到项目副本：三模板统一复制 `.agents/skills`，退役直发 provider；基础技能带 `version`，项目改动标 `<manifest.id>+<基线>`；项目详情「设置 → 技能」安装 / 更新 / 重置 / 删除 / 标记定制（R-91 / 提案 0090 / D78）
 - **v0.81.0**（2026-11-17）：计划模式按主题拆分：plan 只留姿态 / 门禁 / 读法（50 行），新增 vibe-studio-proposal 承接规模判定、2.1–2.4 对齐与提案成文；P3 放宽到 ≤ 5 + 主从
 - **v0.80.0**（2026-11-17）：提交前钩子按 linked worktree 自动改跑 check:branch，钩子正文落进 dsh-plugin 模板资产并附 hooks:install；文档闸门改用 git-common-dir 推导上级仓根
 - **v0.79.1**（2026-11-16）：修复手机访问真机 502：`remote` 网关取上游地址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），配对 / 鉴权 / 设备库不变（R-25）

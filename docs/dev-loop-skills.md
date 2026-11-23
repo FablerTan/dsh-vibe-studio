@@ -9,7 +9,8 @@
 > - 落地日期：2026-11-05 · 决策登记：[mainline.md](mainline.md) **D31**
 > - 变的范围：纯文档 / 工作约定，**零运行行为变更**（不动 `src/`、`lib/`、装配面、闸门）
 > - **2026-11-12 起**：四件套已**通用化**为内容资产（[`src/assets/skills/`](../src/assets/skills/catalog.json) + catalog），
->   随项目模板分发；**2026-11-14（v0.49.0）起由插件按会话 cwd 直发**（D48），本仓 `.agents/skills/` 副本与「副本一致」闸门退役。
+>   随项目模板分发；2026-11-14（v0.49.0）起由插件按会话 cwd 直发（D48）；**2026-11-23（v0.82.0 / D78）又改回复制进项目**
+>   `.agents/skills/`，由工作台「设置 → 技能」安装 / 更新 / 删除（版本与定制规则见 [`src/assets/skills/README.md`](../src/assets/skills/README.md)）。
 >   **2026-11-16（v0.77.0 / D74）起**：`plan` / `ship` / `docs` 扩到 `xcode-app`（模板带 `docs/` 骨架），新增
 >   `xcode-dev-loop`；`modules` 仍只挂 `dsh-plugin`。项目特指约定（INV / 决策编号 / 探针 / 闸门路径）留在各项目文档，
 >   技能只给通用步骤；下文的设计取舍仍成立。
@@ -54,7 +55,7 @@
 ## 3. 技能设计原则
 
 - **P1 只写步骤与判断点，不复述规则。** 技能里抄一遍 INV / 目录树 = 第二份实现源，与 INV-1、红线 R-K 同构，必然漂移。规则只链接。
-- **P2 渐进披露。** `SKILL.md` ≤ 100 行（frontmatter 触发语 + 步骤 + 判断点 + 链接），细则进 `references/`。
+- **P2 渐进披露。** `SKILL.md` **正文** ≤ 100 行（frontmatter 触发语 / 版本不算），细则进 `references/`。
   （`vibe-studio-plan` 原有 126 行属历史例外，v0.50.0 / R-65 起已收敛到 100 行；2026-11-17 起主文件再收敛到 ≤ 60 行，只留姿态 / 门禁 / 读法，细则全部进 `references/`；新增技能一律守 100 行。）
   **技能本身也要按"模块台账"的标准设计**：`SKILL.md` 就是索引条目，`references/` 就是按需加载的详情。
 - **P3 数量 ≤ 5，主题互斥；同一时刻最多「主 + 从」两个。** catalog 里的 `description` 是常驻上下文：5 × ~80 token 仍可接受；超过 5 就说明边界没切好。`plan ↔ proposal` 是唯一允许的主从组合，其余技能不得在同一时刻同时适用。
@@ -274,7 +275,7 @@
 | 3 | **台账检索自测**（`retrieval.json` 用例 + hit@1 基线棘轮，`eval-modules.mjs`） | ✅ v0.22.0 |
 | 3 | 详解 md 覆盖棘轮（`detail` 存在性 + 条数只许上升） | ✅ v0.22.0 |
 | 4 | **文档体量棘轮**（活文档字节预算，只许持平或下降；超了把历史内容移入存档 / 版本历史 / 提案正文） | ✅ v0.40.0（[提案 0051](changes/0051-doc-structure.md)） |
-| 4 | ~~技能副本逐字节一致~~（`src/assets/skills/<id>/**` ⇄ `.agents/skills/<id>/**`） | **v0.49.0 退役**：技能改由插件直发（D48），副本与这条闸门一起下线 |
+| 4 | ~~技能副本逐字节一致~~（`src/assets/skills/<id>/**` ⇄ `.agents/skills/<id>/**`） | v0.49.0 退役（D48）；v0.82.0 副本回归但**不再要求逐字节一致**（版本 + 内容摘要由技能区块判定，D78） |
 | 4 | 易变计数禁令扩容（原盲区：`docs/roadmap.md` / `docs/roadmap-archive.md` / `docs/changes/README.md`） | ✅ v0.40.0 |
 | 5 | **版本历史 / 决策表外移成只追加档案**（`docs/changelog.md` / `docs/decisions.md`）；体量预算只锁活文档 | ✅ v0.41.0（[提案 0052](changes/0052-archive-split.md)） |
 | 5 | `constraints` 的 `Dn` 改从 `decisions.md` 解析（`INV-n` 仍在 mainline），缺该文件时向后兼容 | ✅ v0.41.0 |

@@ -29,11 +29,11 @@ dsh-vibe-studio/
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
 │   │   │   ├── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
 │   │   │   └── xcode-app/         # v0.76.0 已落地；v0.77.0 补 docs/ 骨架（无 package.json / src）
-│   │   └── skills/       # 技能包 <skill-id>/ + catalog.json（v0.9.0）；dsh-plugin / xcode-app 按 provider **直发**、Obsidian 仍复制（v0.49.0 / v0.76.0）；含 project-* ×4、vibe-studio-*、xcode-dev-loop、hci-design
+│   │   └── skills/       # 技能基础库 <skill-id>/ + catalog.json（v0.9.0）；三模板统一复制进项目 .agents/skills（v0.82.0 / R-91）；含 project-* ×4、vibe-studio-*、xcode-dev-loop、hci-design
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
-│   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥）· skills-provider（技能直发）
+│   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥）
 │   │   └── capabilities/
-│   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover · agent-mcp）+ model（manifest · discover · recent-store · template · template-variables · skills · handover · plan · apply · git · status · todos · modules · mcp · related（v0.78.0））
+│   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover · agent-mcp）+ model（manifest · discover · recent-store · template · template-variables · skills · skill-text · skill-ops（v0.82.0）· handover · plan · apply · git · status · todos · modules · mcp · related（v0.78.0））
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker · agent-tool（v0.78.0））+ model（task · task-brief · task-store · activity · todo-publish（v0.78.0））
 │   │       ├── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 HTML 真源；v0.60.0 可删页面）：index.js（4 条 canonical 路由 + SKETCH_ERROR_STATUS）+ controller（handlers · operations）+ model（sketch：页面 HTML 只读 + 旁注原子写 / 删除页面（HTML + 旁注，带 htmlDigest）/ 两个 digest / 上限 / 符号链接拒绝；host 只存不解释语义）
 │   │       └── remote/   # 局域网只读网关（v0.79.0 / R-25）：index.js（5 条 admin 路由）+ controller（gateway · pairing · operations · handlers）+ model（protocol · state-store · devices-store）；默认关闭，只白名单透传读面
@@ -120,7 +120,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | `.vibe-studio/` | 项目内数据（随项目进 git；`mcp.json` / `sketch/*.annotations.json` 两处可写，其余只读） | `status.json`（AI 判断，技能 `project-status`）+ `modules.json`（功能台账，技能 `project-modules`；**本仓这份由 `build-modules.mjs --emit-project` 派生**，事实源仍是 `docs/modules/index.json`）+ `mcp.json`（MCP 分配，D39 可写）+ `sketch/<kebab>.html`（页面真源，只读）+ `sketch/<kebab>.annotations.json`（旁注，D46 可写）；缺文件 = 未初始化，坏文件只给 `*Error` |
 | `vibe-studio.json` | 项目锚点（`schema: 1`：id / displayName / template / skills / git / createdAt） | 「被插件管理」的**唯一**判定依据（INV-10）；本仓这份是**演示用**，让工作台能打开自己（v0.23.2 起） |
 | `docs/modules/` | 功能台账与条目详解 | `index.json`（`schema: 1`）是**唯一语义源**，`owns` 覆盖由 `scripts/build-modules.mjs --check` 校验；`retrieval.json` 的用例由 `scripts/eval-modules.mjs` 跑分（hit@1 基线棘轮）；不落第二份生成物；详解只写"怎么用 / 红线"，规则链接回 mainline / 本文件 |
-| `.agents/skills/` | **已退役**（v0.49.0 / R-64 / D48） | 技能由 `src/host/kernel/skills-provider.js` 按会话 cwd 直发，项目与本仓都不再是技能落点；旧项目里残留的副本会被插件版本覆盖（rank 150 < 200），工作台只提示可删 |
+| `.agents/skills/` | **项目技能副本**（v0.82.0 / R-91 / D78） | 创建 / 纳管时复制，之后由「设置 → 技能」安装 / 更新 / 删除；宿主 provider 按项目根读取；旧 `skills/` 与 `.dsh/skills` 链接只读提示清理 |
 | `scripts/` | 自检、构建、探针 | 零第三方依赖优先；脚本自身改动也要同步 AGENTS.md 的验收说明 |
 
 ## 5. 命名与文件约定
@@ -170,7 +170,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
      [0042](changes/0042-merge-size-and-fill.md) / [0045](changes/0045-sketch-canvas-fit.md)）、v0.39.0 解耦（[0050](changes/0050-decoupling.md)）、
      v0.42.0 `sketches` 的 View 按职责拆段（[0053](changes/0053-sketches-view-split.md)：段文件在前、入口文件只做装配）、
      v0.43.0 开发循环四件套通用化并迁入 `src/assets/skills/`（内容资产；v0.77.0 起 plan/ship/docs 挂 dsh 与 xcode，modules 仅 dsh）、
-     v0.49.0 技能改由插件按会话 cwd 直发（[0060](changes/0060-skills-via-provider.md)：本仓 `.agents/skills/` 副本与「副本逐字节一致」闸门退役）、
+     v0.49.0 技能改由插件按会话 cwd 直发（[0060](changes/0060-skills-via-provider.md)）、v0.82.0 又改回项目副本并由工作台管理（[0090](changes/0090-project-skill-copies.md)）、
      v0.44.0 `sketches` 数据形态反转（[0055](changes/0055-html-ui-canvas.md)：HTML 真源 + 旁注，原契约 / 投影 / 画布 / 编辑器整体退役；
      分层口径不变，仍是 constants · model · viewmodel · view · pages）、
      v0.60.0 画布落点改成**项目主页**并拆出 `view/ui-home.js`（[0072](changes/0072-ui-ux-project-home.md)：项目只跟会话 cwd、
