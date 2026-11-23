@@ -1,6 +1,6 @@
 ---
 name: project-ui
-version: 1.1.0
+version: 1.2.0
 description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）、<kebab>.annotations.json（用户提示词 / 占位标注）与 index.json（目录清单）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、旁注协作、入口 / 子页分级、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
 whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填」时；要定设计方案或做评审时改用 hci-design。
 ---
@@ -9,7 +9,7 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 
 项目里的 `.vibe-studio/sketch/<kebab>.html` 是**给 AI 的前端设计真源**：你直接写真实 HTML + CSS，
 用户在 dsh-vibe-studio 的「UI/UX」画布（宿主右栏 tab，与会话同屏）里看真实渲染、选中元素写提示词、
-从组件库拖入「这里要加什么」的占位；插件只读 HTML，**只写同名的 `.annotations.json`**（用户点保存时）。
+从组件库拖入「这里要加什么」的占位；插件只读 HTML，**只写同名的 `.annotations.json`**（用户点保存时）。**页面稿就是前端规格**：不要用 ASCII / 文字线框画布局，讨论与交付都直接落页面。
 
 > **职责边界**：本技能只管 UI/UX 工具能接受什么——文件格式、`data-vs-id`、旁注、画布问题码、上限、组件占位。
 > **设计 / 视觉 / 交互 / 可及 / 评审**看 `hci-design`；两者同时适用时，先按它定方案，再按本技能落页面。
@@ -34,6 +34,7 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 - **不写 `<script>`**：预览不执行脚本，页面是静态设计稿。
 - **可标注元素必须写 `data-vs-id`**（kebab-case、全页唯一）；可选 `data-vs-hint="一句人话"` / `data-vs-nav="<页面 id>"`。
 - **真 CSS 布局**：flex / grid；不给元素写「为了让画布好看」的绝对定位 hack。
+- **不用 ASCII 画前端**：页面 / 弹层 / 状态 / 空态一律写成 `ui-html/v1` 页面；ASCII 只用于非界面的结构 / 流程说明。
 - **目录清单** `.vibe-studio/sketch/index.json`（`ui-html-index/v1`）：只写 `parents` 扁平映射「子页 id → 父页 id」；
   父 id 必须是项目里已有的页面，不写自环 / 环；插件只读，删页后顺手清悬空条目。
 - 不写密钥 / token / 真实用户数据（页面随项目进 git）。

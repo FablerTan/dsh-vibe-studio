@@ -364,8 +364,9 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 - [`vibe-studio-ship`](./src/assets/skills/vibe-studio-ship/SKILL.md)：断言 → 闸门 → 提交 → 交付；
 - [`vibe-studio-docs`](./src/assets/skills/vibe-studio-docs/SKILL.md)：事实归属与退役。
 
-进入计划模式后只做三件事：**讨论**（问题拆解、方案对比、ASCII 图）、**调研**（文档 → 源码只读）、
-**写文档**（README / `docs/` / 提案 / roadmap 登记）。**不写实现、不改 `src/` 与装配面**；
+进入计划模式后只做四件事：**讨论**（问题拆解、方案对比、非界面 ASCII 图）、**调研**（文档 → 源码只读）、
+**写文档**（README / `docs/` / 提案 / roadmap 登记）、**画页面稿**（前端界面直落 `.vibe-studio/sketch/*.html`，
+不再用 ASCII 线框）。**不写实现、不改 `src/` 与装配面**；
 需要动代码时先落提案、等用户选路 approved。**加新工具 / 新能力**时按该技能 §7 的三问走：
 独立工作流还是功能子页、开新 capability 还是升现有能力、契约先行 UI 后置（项目若有对应决策，按其口径）。
 若当前 profile 启用了宿主级 `@deepseek-ai/dsh-plan-mode`，`/plan` 可叠加使用，二者不冲突。
