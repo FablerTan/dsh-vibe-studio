@@ -68,7 +68,7 @@
     .rail {
       display: flex;
       flex-direction: column;
-      height: 940px;
+      height: 1020px;
       overflow: hidden;
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-md);
@@ -227,6 +227,15 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .card-crumb {
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-crumb .sep { margin: 0 3px; color: var(--label-tertiary); }
     .card-file {
       color: var(--label-secondary);
       font-family: ui-monospace, SFMono-Regular, monospace;
@@ -281,6 +290,28 @@
     .card[data-status="obsolete"]:hover { opacity: .9; }
     .card[data-status="obsolete"] .card-title { color: var(--label-secondary); }
 
+    /* 已失效单独列表：不进主列表，固定在树下方；默认展开、可继续折叠 */
+    .obsolete-block {
+      flex: 0 0 auto;
+      margin: 0 var(--space-3) var(--space-3);
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .obsolete-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding: 0 2px 6px;
+    }
+    .obsolete-title { color: var(--danger); font-size: 12px; line-height: 18px; font-weight: 500; }
+    .obsolete-count { color: var(--label-secondary); font-size: 11px; font-weight: 400; }
+    .obsolete-hint { color: var(--label-secondary); font-size: 11px; line-height: 16px; }
+    .obsolete-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .obsolete-list .card[data-status="obsolete"] { opacity: .86; }
+    .obsolete-list .card[data-status="obsolete"]:hover { opacity: 1; }
+    .obsolete-list .card[data-status="obsolete"] .card-title { color: var(--label-primary); }
+
     .home-foot {
       flex: 0 0 auto;
       margin: 0;
@@ -325,10 +356,10 @@
           <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-new">待新增 <span class="chip-count">1</span></button>
           <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-draft">草稿 <span class="chip-count">1</span></button>
           <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-aligned">已对齐 <span class="chip-count">2</span></button>
-          <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-obsolete">已失效 <span class="chip-count">1</span></button>
+          <button class="chip" type="button" aria-pressed="false" aria-controls="obsolete-list" data-vs-id="chip-obsolete" data-vs-hint="已失效页面不进主列表，在下方单独列出" title="已失效页面在下方单独列表">已失效 <span class="chip-count">1</span></button>
           <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-unset">未标注 <span class="chip-count">1</span></button>
         </div>
-        <p class="status-note" data-vs-id="status-note">状态由 <code>index.json</code> 的 <code>statuses</code> 维护，插件只读；点一个状态只看这一类。</p>
+        <p class="status-note" data-vs-id="status-note">状态由 <code>index.json</code> 的 <code>statuses</code> 维护，插件只读；已失效默认不进主列表，单独列在下方。</p>
       </section>
 
       <ul class="tree" data-vs-id="page-tree" data-vs-hint="目录树：入口卡带子页数，子页缩进，徽标在标题右侧">
@@ -378,7 +409,7 @@
         </li>
 
         <li class="row row--d1" data-depth="1" data-vs-id="row-project">
-          <button class="twisty" type="button" aria-expanded="true" data-vs-id="toggle-project" title="折叠子页">▾</button>
+          <span class="twisty twisty--leaf" aria-hidden="true"></span>
           <div class="card" data-vs-id="card-project" data-status="new">
             <button class="card-main" type="button" data-vs-id="card-project-open" data-vs-hint="打开项目详情设计稿">
               <span class="card-title-line">
@@ -386,26 +417,12 @@
                 <span class="status status--new" data-vs-id="status-project" title="当前前端还没有这一页 / 入口">待新增</span>
               </span>
               <span class="card-file" data-vs-id="file-project">vibe-studio-workbench--project.html</span>
-              <span class="card-meta" data-vs-id="meta-project"><span>1 个子页</span><span>1 条待处理标注</span><span>11-14 20:31</span></span>
+              <span class="card-meta" data-vs-id="meta-project"><span>1 个子页（已失效）</span><span>1 条待处理标注</span><span>11-14 20:31</span></span>
             </button>
             <button class="card-del" type="button" data-vs-id="delete-project" aria-label="删除页面 vibe-studio-workbench--project">删除</button>
           </div>
         </li>
 
-        <li class="row row--d2" data-depth="2" data-vs-id="row-settings">
-          <span class="twisty twisty--leaf" aria-hidden="true"></span>
-          <div class="card" data-vs-id="card-settings" data-status="obsolete">
-            <button class="card-main" type="button" data-vs-id="card-settings-open" data-vs-hint="旧设置页：保留可查阅，不再实现">
-              <span class="card-title-line">
-                <span class="card-title" data-vs-id="title-settings">插件设置（旧版）</span>
-                <span class="status status--obsolete" data-vs-id="status-settings" title="已被取代或放弃，不再实现">已失效</span>
-              </span>
-              <span class="card-file" data-vs-id="file-settings">vibe-studio-worktree-settings.html</span>
-              <span class="card-meta" data-vs-id="meta-settings"><span>0 条待处理标注</span><span>11-12 09:12</span></span>
-            </button>
-            <button class="card-del" type="button" data-vs-id="delete-settings" aria-label="删除页面 vibe-studio-worktree-settings">删除</button>
-          </div>
-        </li>
 
         <li class="row row--d1" data-depth="1" data-vs-id="row-task-create">
           <span class="twisty twisty--leaf" aria-hidden="true"></span>
@@ -452,6 +469,27 @@
         </li>
 
       </ul>
+
+      <section class="obsolete-block" data-vs-id="obsolete-block" aria-labelledby="obsolete-title">
+        <header class="obsolete-head" data-vs-id="obsolete-head">
+          <span class="obsolete-title" id="obsolete-title" data-vs-id="obsolete-title">已失效 <span class="obsolete-count" data-vs-id="obsolete-count">1</span></span>
+          <span class="obsolete-hint" data-vs-id="obsolete-hint">默认不进主列表</span>
+        </header>
+        <ul class="obsolete-list" id="obsolete-list" data-vs-id="obsolete-list">
+          <li class="card" data-vs-id="card-settings" data-status="obsolete">
+            <button class="card-main" type="button" data-vs-id="card-settings-open" data-vs-hint="旧设置页：保留可查阅，不再实现">
+              <span class="card-title-line">
+                <span class="card-title" data-vs-id="title-settings">插件设置（旧版）</span>
+                <span class="status status--obsolete" data-vs-id="status-settings" title="已被取代或放弃，不再实现">已失效</span>
+              </span>
+              <span class="card-crumb" data-vs-id="crumb-settings">工作台<span class="sep">›</span>项目详情</span>
+              <span class="card-file" data-vs-id="file-settings">vibe-studio-worktree-settings.html</span>
+              <span class="card-meta" data-vs-id="meta-settings"><span>0 条待处理标注</span><span>11-12 09:12</span></span>
+            </button>
+            <button class="card-del" type="button" data-vs-id="delete-settings" aria-label="删除页面 vibe-studio-worktree-settings">删除</button>
+          </li>
+        </ul>
+      </section>
 
       <footer class="home-foot" data-vs-id="home-foot">
         <div class="line" data-vs-id="foot-status"><strong>状态</strong>：已对齐（与前端一致）/ 待实现（现有页升级）/ 待新增（前端没有）/ 草稿（方向未定）/ 已失效（不再实现）；无徽标 = 未标注。</div>

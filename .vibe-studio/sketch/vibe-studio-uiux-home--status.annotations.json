@@ -1,0 +1,16 @@
+{
+  "format": "ui-html-annotations/v1",
+  "page": "vibe-studio-uiux-home--status",
+  "baseHtmlDigest": "d3cf4ab3233f2184a521173fe8199c319a1c3342f15881dfc2a7fa7c1a13e811",
+  "updatedAt": "2026-11-23T13:03:04.853Z",
+  "items": [
+    {
+      "id": "a-1",
+      "kind": "prompt",
+      "target": "chip-obsolete",
+      "prompt": "已失效的默认不在主列表（全部）里面显示，将已失效的改成单独的一个列表",
+      "status": "open",
+      "createdAt": "2026-11-23T13:02:00.816Z"
+    }
+  ]
+}
