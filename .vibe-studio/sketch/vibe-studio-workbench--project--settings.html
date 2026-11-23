@@ -2,14 +2,14 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <title>Vibe Studio · 项目设置（弹层）</title>
+  <title>Vibe Studio · 项目设置（弹层 · Tab 分栏）</title>
   <style>
     /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
        本页 = 项目详情弹层动作区点「设置」打开的下一层弹层（OverlayDialog size=page，960px）：
-       页头（设置 + 返回项目详情 / 刷新）→ 插件事实 → MCP（本项目）→ 技能（本项目）→ 补齐差异 → 底部动作。
-       实现见 src/client/capabilities/projects/view/workspace-panel.js 的 WorkspaceSettingsPanel；
-       入口在项目详情页（vibe-studio-workbench--project）的 btn-settings。
-       设置弹层与项目详情是同一层的两个弹层（互斥，不叠加）：返回 = 回到项目详情，关闭也回项目详情。 */
+       页头（设置 + 返回项目详情 / 刷新）→ Tab 轨道（插件事实 / MCP / 技能 / 补齐差异）→ 当前 tab 内容 → 底部动作。
+       a-1 把原来纵向堆叠的四个设置模块收进 Tab 分栏：一次只显示一个模块，默认「插件事实」。
+       实现见 src/client/capabilities/projects/view/workspace-panel.js 的 WorkspaceSettingsPanel（正式代码仍是纵向堆叠，
+       本页是待落地的新设计，index.json 状态 upgrade）；入口在项目详情页的 btn-settings。 */
     :root {
       --surface-canvas: #17181a;
       --surface-raised: #1f2022;
@@ -73,8 +73,8 @@
     .badge--ok { background: #4ed17e1f; color: var(--success); }
     .badge--warn { background: #f7ad311f; color: var(--warn); }
 
-    /* 正文区：与项目详情同一套纵向节奏（区块标题 15px / 卡片 16px 圆角 / 分隔间距 24px）。 */
-    .body { margin-top: var(--space-5); }
+    /* 正文区：头部下方 = Tab 轨道 + 当前 tab 的内容 + 页脚动作。 */
+    .body { margin-top: var(--space-4); }
     h2 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
     .block-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
     .block-head-lead { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
@@ -85,10 +85,36 @@
     .row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) 18px; align-items: start; }
     .row dt { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
     .row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-    .section { margin-top: var(--space-5); }
     .lead { margin: 0; color: var(--label-secondary); font-size: var(--text-body); line-height: var(--line-body); }
     .hint { margin: var(--space-2) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
     code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
+
+    /* Tab 分栏（a-1）：一条分段轨道，四次切换四个模块；静态稿用单选 + :checked 切换，不写脚本。 */
+    .tab-input { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+                 clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+    .tabs { display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+            border-radius: var(--radius-md); background: var(--surface-sunken); }
+    .tab { display: inline-flex; align-items: center; height: 28px; padding: 0 var(--space-3);
+           border-radius: var(--radius-sm); color: var(--label-secondary);
+           font-size: 12px; line-height: 18px; white-space: nowrap; cursor: pointer;
+           transition: background var(--duration-fast) ease, color var(--duration-fast) ease; }
+    @media (hover: hover) { .tab:hover { color: var(--label-primary); } }
+    #tab-facts:checked ~ .tabs label[for="tab-facts"],
+    #tab-mcp:checked ~ .tabs label[for="tab-mcp"],
+    #tab-skills:checked ~ .tabs label[for="tab-skills"],
+    #tab-diff:checked ~ .tabs label[for="tab-diff"] {
+      background: #353638; color: var(--label-primary); box-shadow: inset 0 0 0 0.5px var(--border-subtle);
+    }
+    #tab-facts:focus-visible ~ .tabs label[for="tab-facts"],
+    #tab-mcp:focus-visible ~ .tabs label[for="tab-mcp"],
+    #tab-skills:focus-visible ~ .tabs label[for="tab-skills"],
+    #tab-diff:focus-visible ~ .tabs label[for="tab-diff"] { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .panels { margin-top: var(--space-5); }
+    .panel { display: none; flex-direction: column; }
+    #tab-facts:checked ~ .panels .panel--facts,
+    #tab-mcp:checked ~ .panels .panel--mcp,
+    #tab-skills:checked ~ .panels .panel--skills,
+    #tab-diff:checked ~ .panels .panel--diff { display: flex; }
 
     /* MCP server 勾选行（对齐 DSH check row：左勾选、右名称 + 一行说明，hover 整行提亮）。 */
     .check-list { display: flex; flex-direction: column; gap: 2px; margin: var(--space-2) -6px 0; }
@@ -127,8 +153,9 @@
     <div class="scrim" data-vs-id="settings-scrim" aria-hidden="true"></div>
 
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" data-vs-id="settings-dialog"
-         data-vs-hint="项目详情动作区「设置」打开的下一层弹层（与项目详情互斥，不叠加）；标题 设置，副标题带项目名与 id。页态：读取失败 / 未纳管 / manifest 坏时，页头下方多一条提示条；本页画的是健康态。">
-      <div class="page" data-vs-id="settings-page">
+         data-vs-hint="项目详情动作区「设置」打开的下一层弹层（与项目详情互斥，不叠加）；标题 设置，副标题带项目名与 id。四个设置模块收进 Tab 分栏，一次显示一个。页态：读取失败 / 未纳管 / manifest 坏时，页头下方多一条提示条；本页画的是健康态。">
+      <div class="page" data-vs-id="settings-page"
+           data-vs-hint="设置弹层整页：页头固定，Tab 轨道下方只显示当前 tab 的内容；底部「去纳管子页补齐」是页面级动作，不随 tab 切换">
         <header class="head" data-vs-id="settings-head">
           <div class="heading">
             <h1 id="settings-title" data-vs-id="settings-title">设置</h1>
@@ -143,148 +170,167 @@
         </header>
 
         <div class="body" data-vs-id="settings-body">
-          <section class="facts" data-vs-id="settings-facts"
-                   data-vs-hint="插件事实：来自项目里的 vibe-studio.json（插件只读，缺字段用「—」而不是猜）；v0.24.1 起从项目详情主页移到这里">
-            <div class="block-head">
-              <div class="block-head-lead">
-                <h2>插件事实</h2>
-                <span class="badge" title="来自项目里的 vibe-studio.json（插件只读）">manifest</span>
-              </div>
-            </div>
-            <dl class="rows">
-              <div class="row"><dt>项目 id</dt><dd data-vs-id="fact-id">dsh-vibe-studio</dd></div>
-              <div class="row"><dt>显示名称</dt><dd data-vs-id="fact-display-name">Vibe Studio（本插件仓库）</dd></div>
-              <div class="row"><dt>模板</dt><dd data-vs-id="fact-template">插件（dsh-plugin）</dd></div>
-              <div class="row"><dt>绝对路径</dt><dd data-vs-id="fact-path">/home/fabler/dsh/dsh-plugin/self-made/dsh-vibe-studio</dd></div>
-              <div class="row"><dt>状态</dt><dd data-vs-id="fact-state"><span class="badge badge--ok">已纳管</span></dd></div>
-              <div class="row"><dt>创建时间</dt><dd data-vs-id="fact-created-at">2026-08-18T09:12:00.000Z</dd></div>
-              <div class="row"><dt>技能</dt><dd data-vs-id="fact-skills">project-status / project-modules / project-ui / project-diagnose</dd></div>
-              <div class="row"><dt>git</dt><dd data-vs-id="fact-git">已有 .git + 已有 hook</dd></div>
-              <div class="row"><dt>manifest</dt><dd data-vs-id="fact-manifest">第 1 版（vibe-studio.json）</dd></div>
-            </dl>
-          </section>
+          <input class="tab-input" type="radio" name="settings-tab" id="tab-facts" checked>
+          <input class="tab-input" type="radio" name="settings-tab" id="tab-mcp">
+          <input class="tab-input" type="radio" name="settings-tab" id="tab-skills">
+          <input class="tab-input" type="radio" name="settings-tab" id="tab-diff">
 
-          <section class="section" data-vs-id="settings-mcp"
-                   data-vs-hint="MCP（本项目）：全局 server 清单按项目白名单收窄；只写 .vibe-studio/mcp.json，不复制连接参数与密钥。四态：不可用 / 读取失败 / 未配置（不限制）/ 已配置（白名单）">
-            <div class="block-head">
-              <div class="block-head-lead">
-                <h2>MCP（本项目）</h2>
-                <span class="badge badge--ok" data-vs-id="mcp-state">已分配 2 个</span>
-              </div>
-            </div>
-            <p class="lead" data-vs-id="mcp-summary">已按白名单收窄：只有勾选的 server 的工具在本项目会话里可见；其余 MCP 工具会被隐藏。</p>
-            <div class="check-list" data-vs-id="mcp-server-list">
-              <label class="check-row" data-vs-id="mcp-row-godot-ai">
-                <input type="checkbox" checked data-vs-id="mcp-check-godot-ai">
-                <span class="check-body">
-                  <span class="check-name">godot-ai</span>
-                  <span class="check-meta">stdio · Godot 编辑器</span>
-                </span>
-              </label>
-              <label class="check-row" data-vs-id="mcp-row-dsh-doc">
-                <input type="checkbox" checked data-vs-id="mcp-check-dsh-doc">
-                <span class="check-body">
-                  <span class="check-name">dsh-doc</span>
-                  <span class="check-meta">stdio · DSH 文档</span>
-                </span>
-              </label>
-              <label class="check-row" data-vs-id="mcp-row-dsh-image">
-                <input type="checkbox" data-vs-id="mcp-check-dsh-image">
-                <span class="check-body">
-                  <span class="check-name">dsh-image</span>
-                  <span class="check-meta">stdio · 图片生成</span>
-                </span>
-              </label>
-            </div>
-            <div class="row-actions" data-vs-id="mcp-actions">
-              <button class="btn btn--primary" type="button" data-vs-id="btn-mcp-edit"
-                      data-vs-hint="进入编辑态：勾选可改，底部换成「保存分配 / 取消」；保存只写 .vibe-studio/mcp.json">调整分配</button>
-              <button class="btn" type="button" data-vs-id="btn-mcp-restore"
-                      data-vs-hint="删除本项目 MCP 配置，恢复「不限制」（全部 server 可见）">恢复不限制</button>
-            </div>
-            <p class="hint" data-vs-id="mcp-hint">配置写入项目内 .vibe-studio/mcp.json（schema 1，随项目入库）；只存 serverName 白名单，不复制连接参数，也不含密钥。改动只影响「之后新建的会话」，进行中的会话保持创建时的快照。</p>
-          </section>
+          <nav class="tabs" aria-label="设置分区" data-vs-id="settings-tabs"
+               data-vs-hint="四个 tab 对应原来的四个纵向模块；静态稿用 CSS 单选切换（无脚本），默认停在「插件事实」">
+            <label class="tab" for="tab-facts" data-vs-id="tab-facts" data-vs-hint="插件事实：来自 vibe-studio.json 的 manifest 元信息（只读）">插件事实</label>
+            <label class="tab" for="tab-mcp" data-vs-id="tab-mcp" data-vs-hint="MCP（本项目）：按项目白名单收窄可见 server；只写 .vibe-studio/mcp.json">MCP（本项目）</label>
+            <label class="tab" for="tab-skills" data-vs-id="tab-skills" data-vs-hint="技能（本项目）：基础库 ∪ 项目副本的安装 / 更新 / 重置 / 标记定制">技能（本项目）</label>
+            <label class="tab" for="tab-diff" data-vs-id="tab-diff" data-vs-hint="补齐差异：只读差异预览，不写盘">补齐差异</label>
+          </nav>
 
-          <section class="section" data-vs-id="settings-skills"
-                   data-vs-hint="技能（本项目）：基础库 ∪ 项目副本的清单 / 版本 / 状态与安装 / 更新 / 重置 / 删除 / 标记定制；判定与写盘都在 host，项目内放在 .agents/skills">
-            <div class="block-head">
-              <div class="block-head-lead">
-                <h2>技能（本项目）</h2>
-                <span class="badge" title="技能副本在项目内 .agents/skills；基础库随插件分发">基础库 + 副本</span>
+          <div class="panels" data-vs-id="settings-panels">
+            <section class="panel panel--facts" data-vs-id="panel-facts">
+              <div class="facts" data-vs-id="settings-facts"
+                   data-vs-hint="插件事实：来自项目里的 vibe-studio.json（插件只读，缺字段用「—」而不是猜）；从项目详情主页移到这里">
+                <div class="block-head">
+                  <div class="block-head-lead">
+                    <h2>插件事实</h2>
+                    <span class="badge" title="来自项目里的 vibe-studio.json（插件只读）">manifest</span>
+                  </div>
+                </div>
+                <dl class="rows">
+                  <div class="row"><dt>项目 id</dt><dd data-vs-id="fact-id">dsh-vibe-studio</dd></div>
+                  <div class="row"><dt>显示名称</dt><dd data-vs-id="fact-display-name">Vibe Studio（本插件仓库）</dd></div>
+                  <div class="row"><dt>模板</dt><dd data-vs-id="fact-template">插件（dsh-plugin）</dd></div>
+                  <div class="row"><dt>绝对路径</dt><dd data-vs-id="fact-path">/home/fabler/dsh/dsh-plugin/self-made/dsh-vibe-studio</dd></div>
+                  <div class="row"><dt>状态</dt><dd data-vs-id="fact-state"><span class="badge badge--ok">已纳管</span></dd></div>
+                  <div class="row"><dt>创建时间</dt><dd data-vs-id="fact-created-at">2026-08-18T09:12:00.000Z</dd></div>
+                  <div class="row"><dt>技能</dt><dd data-vs-id="fact-skills">project-status / project-modules / project-ui / project-diagnose</dd></div>
+                  <div class="row"><dt>git</dt><dd data-vs-id="fact-git">已有 .git + 已有 hook</dd></div>
+                  <div class="row"><dt>manifest</dt><dd data-vs-id="fact-manifest">第 1 版（vibe-studio.json）</dd></div>
+                </dl>
               </div>
-            </div>
-            <p class="lead" data-vs-id="skills-summary">已安装 3 个 · 可更新 1 个 · 已定制 0 个。技能副本在项目内 .agents/skills，随项目入库；基础库随插件升级，但副本只在点「更新」时同步。</p>
-            <div class="skill-list" data-vs-id="skills-list">
-              <div class="skill-row" data-vs-id="skill-row-project-status">
-                <div class="skill-main">
-                  <span class="skill-name">project-status</span>
-                  <span class="check-meta">维护项目状态库 .vibe-studio/status.json（阶段 / 摘要 / 焦点 / 风险 / 决策）</span>
-                  <span class="check-meta">版本 dsh-vibe-studio+1.4</span>
-                </div>
-                <div class="skill-actions">
-                  <span class="badge badge--ok">已同步</span>
-                  <button class="btn btn--quiet" type="button" data-vs-id="btn-skill-mark-project-status"
-                          data-vs-hint="标记为定制后版本写成「项目 id+基线」，不会再被「更新」覆盖">标记为定制</button>
-                </div>
-              </div>
-              <div class="skill-row" data-vs-id="skill-row-project-ui">
-                <div class="skill-main">
-                  <span class="skill-name">project-ui</span>
-                  <span class="check-meta">维护 .vibe-studio/sketch 下的 ui-html/v1 页面与旁注</span>
-                  <span class="check-meta">版本 dsh-vibe-studio+1.3（基础库 1.4）</span>
-                </div>
-                <div class="skill-actions">
-                  <span class="badge badge--warn">可更新</span>
-                  <button class="btn btn--primary" type="button" data-vs-id="btn-skill-update-project-ui"
-                          data-vs-hint="用基础库当前版本覆盖项目副本；执行中按钮文案换成「处理中…」">更新</button>
-                  <button class="btn btn--quiet" type="button" data-vs-id="btn-skill-mark-project-ui">标记为定制</button>
-                </div>
-              </div>
-              <div class="skill-row" data-vs-id="skill-row-project-diagnose">
-                <div class="skill-main">
-                  <span class="skill-name">project-diagnose</span>
-                  <span class="check-meta">只读诊断结构 / 文档一致性 / 功能耦合，出不写盘的分级报告</span>
-                  <span class="check-meta">未安装（基础库 1.4）</span>
-                </div>
-                <div class="skill-actions">
-                  <span class="badge">未安装</span>
-                  <button class="btn btn--primary" type="button" data-vs-id="btn-skill-install-project-diagnose"
-                          data-vs-hint="把基础库里的这一份复制进项目 .agents/skills；不覆盖任何已有副本">安装</button>
-                </div>
-              </div>
-            </div>
-            <p class="hint" data-vs-id="skills-hint">改动副本正文后点「标记为定制」，版本会写成 <code>&lt;项目 id&gt;+&lt;基线&gt;</code>；已定制的副本不会被「更新」覆盖，只能显式「重置」。</p>
-          </section>
+            </section>
 
-          <section class="section" data-vs-id="settings-diff"
-                   data-vs-hint="只读补齐差异：host 的 adopt 差异计划（统计 / 文件树 / manifest 与 git 动作 / 警告），不写盘；有冲突时只标数量，写盘入口仍只在纳管子页">
-            <h2>补齐差异（只读预览，不会写盘）</h2>
-            <p class="lead" data-vs-id="diff-summary">当前没有缺失文件（已有 44 项会跳过；零覆盖）。</p>
-            <div class="tree" role="list" data-vs-id="diff-tree">
-              <div class="tree-row" role="listitem" data-vs-id="diff-row-root-manifest">
-                <span class="tree-name">vibe-studio.json</span><span class="badge">跳过</span><span class="tree-note">已存在</span>
+            <section class="panel panel--mcp" data-vs-id="settings-mcp"
+                     data-vs-hint="MCP（本项目）：全局 server 清单按项目白名单收窄；只写 .vibe-studio/mcp.json，不复制连接参数与密钥。四态：不可用 / 读取失败 / 未配置（不限制）/ 已配置（白名单）">
+              <div class="block-head">
+                <div class="block-head-lead">
+                  <h2>MCP（本项目）</h2>
+                  <span class="badge badge--ok" data-vs-id="mcp-state">已分配 2 个</span>
+                </div>
               </div>
-              <div class="tree-row" role="listitem" data-vs-id="diff-row-vibe-studio" style="padding-left: 6px">
-                <span class="tree-name">.vibe-studio/</span>
+              <p class="lead" data-vs-id="mcp-summary">已按白名单收窄：只有勾选的 server 的工具在本项目会话里可见；其余 MCP 工具会被隐藏。</p>
+              <div class="check-list" data-vs-id="mcp-server-list">
+                <label class="check-row" data-vs-id="mcp-row-godot-ai">
+                  <input type="checkbox" checked data-vs-id="mcp-check-godot-ai">
+                  <span class="check-body">
+                    <span class="check-name">godot-ai</span>
+                    <span class="check-meta">stdio · Godot 编辑器</span>
+                  </span>
+                </label>
+                <label class="check-row" data-vs-id="mcp-row-dsh-doc">
+                  <input type="checkbox" checked data-vs-id="mcp-check-dsh-doc">
+                  <span class="check-body">
+                    <span class="check-name">dsh-doc</span>
+                    <span class="check-meta">stdio · DSH 文档</span>
+                  </span>
+                </label>
+                <label class="check-row" data-vs-id="mcp-row-dsh-image">
+                  <input type="checkbox" data-vs-id="mcp-check-dsh-image">
+                  <span class="check-body">
+                    <span class="check-name">dsh-image</span>
+                    <span class="check-meta">stdio · 图片生成</span>
+                  </span>
+                </label>
               </div>
-              <div class="tree-row" role="listitem" data-vs-id="diff-row-status" style="padding-left: 20px">
-                <span class="tree-name">status.json</span><span class="badge">跳过</span><span class="tree-note">内容一致</span>
+              <div class="row-actions" data-vs-id="mcp-actions">
+                <button class="btn btn--primary" type="button" data-vs-id="btn-mcp-edit"
+                        data-vs-hint="进入编辑态：勾选可改，底部换成「保存分配 / 取消」；保存只写 .vibe-studio/mcp.json">调整分配</button>
+                <button class="btn" type="button" data-vs-id="btn-mcp-restore"
+                        data-vs-hint="删除本项目 MCP 配置，恢复「不限制」（全部 server 可见）">恢复不限制</button>
               </div>
-              <div class="tree-row" role="listitem" data-vs-id="diff-row-modules" style="padding-left: 20px">
-                <span class="tree-name">modules.json</span><span class="badge">跳过</span><span class="tree-note">内容一致</span>
+              <p class="hint" data-vs-id="mcp-hint">配置写入项目内 .vibe-studio/mcp.json（schema 1，随项目入库）；只存 serverName 白名单，不复制连接参数，也不含密钥。改动只影响「之后新建的会话」，进行中的会话保持创建时的快照。</p>
+            </section>
+
+            <section class="panel panel--skills" data-vs-id="settings-skills"
+                     data-vs-hint="技能（本项目）：基础库 ∪ 项目副本的清单 / 版本 / 状态与安装 / 更新 / 重置 / 删除 / 标记定制；判定与写盘都在 host，项目内放在 .agents/skills">
+              <div class="block-head">
+                <div class="block-head-lead">
+                  <h2>技能（本项目）</h2>
+                  <span class="badge" title="技能副本在项目内 .agents/skills；基础库随插件分发">基础库 + 副本</span>
+                </div>
               </div>
-              <div class="tree-row" role="listitem" data-vs-id="diff-row-agents" style="padding-left: 6px">
-                <span class="tree-name">.agents/</span>
+              <p class="lead" data-vs-id="skills-summary">已安装 3 个 · 可更新 1 个 · 已定制 0 个。技能副本在项目内 .agents/skills，随项目入库；基础库随插件升级，但副本只在点「更新」时同步。</p>
+              <div class="skill-list" data-vs-id="skills-list">
+                <div class="skill-row" data-vs-id="skill-row-project-status">
+                  <div class="skill-main">
+                    <span class="skill-name">project-status</span>
+                    <span class="check-meta">维护项目状态库 .vibe-studio/status.json（阶段 / 摘要 / 焦点 / 风险 / 决策）</span>
+                    <span class="check-meta">版本 dsh-vibe-studio+1.4</span>
+                  </div>
+                  <div class="skill-actions">
+                    <span class="badge badge--ok">已同步</span>
+                    <button class="btn btn--quiet" type="button" data-vs-id="btn-skill-mark-project-status"
+                            data-vs-hint="标记为定制后版本写成「项目 id+基线」，不会再被「更新」覆盖">标记为定制</button>
+                  </div>
+                </div>
+                <div class="skill-row" data-vs-id="skill-row-project-ui">
+                  <div class="skill-main">
+                    <span class="skill-name">project-ui</span>
+                    <span class="check-meta">维护 .vibe-studio/sketch 下的 ui-html/v1 页面与旁注</span>
+                    <span class="check-meta">版本 dsh-vibe-studio+1.3（基础库 1.4）</span>
+                  </div>
+                  <div class="skill-actions">
+                    <span class="badge badge--warn">可更新</span>
+                    <button class="btn btn--primary" type="button" data-vs-id="btn-skill-update-project-ui"
+                            data-vs-hint="用基础库当前版本覆盖项目副本；执行中按钮文案换成「处理中…」">更新</button>
+                    <button class="btn btn--quiet" type="button" data-vs-id="btn-skill-mark-project-ui">标记为定制</button>
+                  </div>
+                </div>
+                <div class="skill-row" data-vs-id="skill-row-project-diagnose">
+                  <div class="skill-main">
+                    <span class="skill-name">project-diagnose</span>
+                    <span class="check-meta">只读诊断结构 / 文档一致性 / 功能耦合，出不写盘的分级报告</span>
+                    <span class="check-meta">未安装（基础库 1.4）</span>
+                  </div>
+                  <div class="skill-actions">
+                    <span class="badge">未安装</span>
+                    <button class="btn btn--primary" type="button" data-vs-id="btn-skill-install-project-diagnose"
+                            data-vs-hint="把基础库里的这一份复制进项目 .agents/skills；不覆盖任何已有副本">安装</button>
+                  </div>
+                </div>
               </div>
-              <div class="tree-row" role="listitem" data-vs-id="diff-row-agents-skills" style="padding-left: 20px">
-                <span class="tree-name">skills/</span>
+              <p class="hint" data-vs-id="skills-hint">改动副本正文后点「标记为定制」，版本会写成 <code>&lt;项目 id&gt;+&lt;基线&gt;</code>；已定制的副本不会被「更新」覆盖，只能显式「重置」。</p>
+            </section>
+
+            <section class="panel panel--diff" data-vs-id="settings-diff"
+                     data-vs-hint="只读补齐差异：host 的 adopt 差异计划（统计 / 文件树 / manifest 与 git 动作 / 警告），不写盘；有冲突时只标数量，写盘入口仍只在纳管子页">
+              <div class="block-head">
+                <div class="block-head-lead"><h2>补齐差异（只读预览，不会写盘）</h2></div>
               </div>
-              <div class="tree-row" role="listitem" data-vs-id="diff-row-skill-status" style="padding-left: 34px">
-                <span class="tree-name">project-status/SKILL.md</span><span class="badge">跳过</span><span class="tree-note">内容一致</span>
+              <p class="lead" data-vs-id="diff-summary">当前没有缺失文件（已有 44 项会跳过；零覆盖）。</p>
+              <div class="tree" role="list" data-vs-id="diff-tree">
+                <div class="tree-row" role="listitem" data-vs-id="diff-row-root-manifest">
+                  <span class="tree-name">vibe-studio.json</span><span class="badge">跳过</span><span class="tree-note">已存在</span>
+                </div>
+                <div class="tree-row" role="listitem" data-vs-id="diff-row-vibe-studio" style="padding-left: 6px">
+                  <span class="tree-name">.vibe-studio/</span>
+                </div>
+                <div class="tree-row" role="listitem" data-vs-id="diff-row-status" style="padding-left: 20px">
+                  <span class="tree-name">status.json</span><span class="badge">跳过</span><span class="tree-note">内容一致</span>
+                </div>
+                <div class="tree-row" role="listitem" data-vs-id="diff-row-modules" style="padding-left: 20px">
+                  <span class="tree-name">modules.json</span><span class="badge">跳过</span><span class="tree-note">内容一致</span>
+                </div>
+                <div class="tree-row" role="listitem" data-vs-id="diff-row-agents" style="padding-left: 6px">
+                  <span class="tree-name">.agents/</span>
+                </div>
+                <div class="tree-row" role="listitem" data-vs-id="diff-row-agents-skills" style="padding-left: 20px">
+                  <span class="tree-name">skills/</span>
+                </div>
+                <div class="tree-row" role="listitem" data-vs-id="diff-row-skill-status" style="padding-left: 34px">
+                  <span class="tree-name">project-status/SKILL.md</span><span class="badge">跳过</span><span class="tree-note">内容一致</span>
+                </div>
               </div>
-            </div>
-            <p class="hint" data-vs-id="diff-plan-summary">manifest：已存在，跳过（零覆盖）；git：已有 .git + 已有 hook；计划摘要：9f3c2a71d4b8…。</p>
-          </section>
+              <p class="hint" data-vs-id="diff-plan-summary">manifest：已存在，跳过（零覆盖）；git：已有 .git + 已有 hook；计划摘要：9f3c2a71d4b8…。</p>
+            </section>
+          </div>
 
           <div class="foot" data-vs-id="settings-foot">
             <button class="btn btn--primary" type="button" data-vs-id="btn-adopt"
