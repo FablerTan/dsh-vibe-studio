@@ -29,6 +29,21 @@ const UI_PREVIEW_CSS = `
   outline-offset: -2px !important;
   cursor: default !important;
 }
+[data-vibe-ui-nav="ok"] {
+  cursor: pointer !important;
+}
+[data-vibe-ui-nav="ok"]:hover {
+  outline: 2px solid #4c8dff !important;
+  outline-offset: -2px !important;
+  background-image: linear-gradient(rgba(76, 141, 255, 0.1), rgba(76, 141, 255, 0.1));
+}
+[data-vibe-ui-nav="missing"] {
+  cursor: not-allowed !important;
+}
+[data-vibe-ui-nav="missing"]:hover {
+  outline: 2px dashed #f25a5a !important;
+  outline-offset: -2px !important;
+}
 [data-vibe-ui-ghost] {
   box-sizing: border-box;
   margin: 2px;
@@ -77,6 +92,40 @@ function uiApplyPreviewDecorations(doc, selection, items) {
     ghost.textContent = '待补内容 · ' + uiComponentLabelOf(item.component)
     const reference = parent.children[item.index] ?? null
     parent.insertBefore(ghost, reference)
+  }
+}
+
+/**
+ * 交互态（R-94）给页面里的跳转元素挂提示：可跳 → 手型 + 悬停描边 + 目标标题；缺失 → 禁止光标。
+ * 只改 iframe 运行时 DOM（title / data 属性），退出时按保存的原 title 还原，**不写页面文件**。
+ * @param {Document} doc
+ * @param {boolean} active 是否在交互态
+ * @param {Record<string, string>} titles 页面 id → 标题
+ */
+function uiApplyNavHints(doc, active, titles) {
+  if (doc === null || doc === undefined || typeof doc.querySelectorAll !== 'function') return
+  const map = uiIsObject(titles) ? titles : {}
+  for (const element of Array.from(doc.querySelectorAll('[data-vs-nav]'))) {
+    const id = uiAsString(element.getAttribute('data-vs-nav'))
+    if (id === '') continue
+    const savedTitle = element.getAttribute('data-vibe-ui-nav-title')
+    if (active !== true) {
+      element.removeAttribute('data-vibe-ui-nav')
+      if (savedTitle !== null) {
+        element.setAttribute('title', savedTitle)
+        element.removeAttribute('data-vibe-ui-nav-title')
+      }
+      continue
+    }
+    const known = Object.prototype.hasOwnProperty.call(map, id)
+    element.setAttribute('data-vibe-ui-nav', known ? 'ok' : 'missing')
+    if (savedTitle === null) {
+      const current = element.getAttribute('title')
+      element.setAttribute('data-vibe-ui-nav-title', current === null ? '' : current)
+    }
+    element.setAttribute('title', known
+      ? '→ ' + uiAsString(map[id])
+      : UI_TEXT.nav.missingTitle + '：' + id)
   }
 }
 
@@ -302,7 +351,11 @@ function UiFocusBar(props) {
  *   onSelect?: Function, onTree?: Function, onInsert?: Function,
  *   focus?: string, focusZoom?: 'fit' | 'actual',
  *   onExitFocus?: Function, onFocusZoom?: Function, onFocusLost?: Function,
+ *   interactive?: boolean, navTitles?: Record<string, string>, onNavigate?: Function,
  * }} props
+ *
+ * 交互态（R-94）：点击不选中，只认页面里的 `data-vs-nav`（换页交给画布）；不画选中描边 / 占位框，
+ * 也不画档位控件（宽度档在交互条上）。`<a href>` 一律拦截，其余原生控件放行。
  *
  * `layout !== 'stack'`（竖状）时忽略档位：按页面固有宽渲染 + 整页缩进可用区域，比例控件也不画。
  */
@@ -315,6 +368,9 @@ function UiPreview(props) {
   /** 聚焦的 data-vs-id（空 = 不聚焦）；聚焦比例档只认 'fit' / 'actual'。 */
   const focus = uiAsString(source.focus)
   const focusZoom = source.focusZoom === 'actual' ? 'actual' : 'fit'
+  /** 交互态（R-94）：只认 data-vs-nav 的点击；不选中、不插入占位。 */
+  const interactive = source.interactive === true
+  const navTitles = uiIsObject(source.navTitles) ? source.navTitles : null
   const wholeLayout = source.layout === 'side' || source.layout === 'focus'
   const frameRef = useRef(null)
   const probeRef = useRef(null)
@@ -330,14 +386,18 @@ function UiPreview(props) {
    * 聚焦条在流里之后它是舞台的「上方邻居」：铺满比例必须扣掉它，否则窗口会被挤出舱底。
    */
   const [barHeight, setBarHeight] = useState(0)
-  const callbacksRef = useRef({ onSelect: uiNoop, onTree: uiNoop, onInsert: uiNoop, onMeasure: uiNoop, onFocusLost: uiNoop })
+  const callbacksRef = useRef({ onSelect: uiNoop, onTree: uiNoop, onInsert: uiNoop, onMeasure: uiNoop, onFocusLost: uiNoop, onNavigate: uiNoop })
   callbacksRef.current = {
     onSelect: typeof source.onSelect === 'function' ? source.onSelect : uiNoop,
     onTree: typeof source.onTree === 'function' ? source.onTree : uiNoop,
     onInsert: typeof source.onInsert === 'function' ? source.onInsert : uiNoop,
     onMeasure: typeof source.onMeasure === 'function' ? source.onMeasure : uiNoop,
     onFocusLost: typeof source.onFocusLost === 'function' ? source.onFocusLost : uiNoop,
+    onNavigate: typeof source.onNavigate === 'function' ? source.onNavigate : uiNoop,
   }
+  /** 监听器只随「页面载入」重挂，所以交互态用 ref 读（切换交互态不重载 iframe）。 */
+  const interactiveRef = useRef(false)
+  interactiveRef.current = interactive
   const [ready, setReady] = useState(0)
   const [probeReady, setProbeReady] = useState(0)
   // 提示词逐字输入也会改 items：占位框只随「insert 条目的内容」重画，避免每次敲键都重排 iframe 装饰。
@@ -420,10 +480,23 @@ function UiPreview(props) {
       style.textContent = UI_PREVIEW_CSS
       head.appendChild(style)
     }
+    const closestOf = (selector) => (event !== null && event !== undefined && typeof event.target?.closest === 'function'
+      ? event.target.closest(selector)
+      : null)
     const onClick = (event) => {
-      const target = event !== null && event !== undefined && typeof event.target?.closest === 'function'
-        ? event.target.closest('[data-vs-id]')
-        : null
+      // 交互态（R-94）：只有 data-vs-nav 触发跳转；链接一律拦（不跳出预览 / 不联网），其余原生控件照常。
+      if (interactiveRef.current === true) {
+        const navNode = closestOf('[data-vs-nav]')
+        if (navNode !== null) {
+          if (typeof event?.preventDefault === 'function') event.preventDefault()
+          if (typeof event?.stopPropagation === 'function') event.stopPropagation()
+          callbacksRef.current.onNavigate(navNode.getAttribute('data-vs-nav') ?? '')
+          return
+        }
+        if (closestOf('a[href]') !== null && typeof event?.preventDefault === 'function') event.preventDefault()
+        return
+      }
+      const target = closestOf('[data-vs-id]')
       if (typeof event?.preventDefault === 'function') event.preventDefault()
       if (target !== null) callbacksRef.current.onSelect(target.getAttribute('data-vs-id') ?? '')
     }
@@ -433,6 +506,8 @@ function UiPreview(props) {
     }
     const onDrop = (event) => {
       if (typeof event?.preventDefault === 'function') event.preventDefault()
+      // 交互态不插占位：那是标注动作，属于标注模式（R-94）。
+      if (interactiveRef.current === true) return
       const component = event?.dataTransfer?.getData('application/x-vibe-ui-component') ?? ''
       if (component === '') return
       const target = typeof event?.target?.closest === 'function' ? event.target.closest('[data-vs-id]') : null
@@ -487,11 +562,33 @@ function UiPreview(props) {
     if (frame === null || frame === undefined) return
     const doc = frame.contentDocument
     if (doc === null || doc === undefined) return
-    uiApplyPreviewDecorations(doc, selection, itemsRef.current)
+    // 交互态不画选中描边与占位框：那一层是标注视觉，留着会分不清「现在是看页面还是改页面」。
+    uiApplyPreviewDecorations(
+      doc,
+      interactive === true ? '' : selection,
+      interactive === true ? [] : itemsRef.current,
+    )
     // 占位插入 / 移除会改页面高度：整页档跟着重测。
     const height = uiMeasurePageHeight(doc)
     if (height > 0) setPageHeight((current) => (Math.abs(current - height) >= 8 ? height : current))
-  }, [ready, selection, ghostKey])
+  }, [ready, selection, ghostKey, interactive])
+
+  // 交互态给页面里的跳转元素挂目标提示（手型 / 悬停描边 / 目标标题 / 缺失态）；
+  // 退出时按保存的原 title 还原。只改 iframe 运行时 DOM，不写文件。
+  const navKey = navTitles === null
+    ? ''
+    : Object.keys(navTitles).sort().map((id) => id + '=' + uiAsString(navTitles[id])).join('|')
+  useEffect(() => {
+    const frame = frameRef.current
+    if (frame === null || frame === undefined) return
+    let doc = null
+    try {
+      doc = frame.contentDocument
+    } catch {
+      doc = null
+    }
+    uiApplyNavHints(doc, interactive, navTitles)
+  }, [previewHtml, ready, interactive, navKey])
 
   // 聚焦条占高（v0.57.1）：条子在流里，窄栏里它会折成两行，所以高度**量**而不是写死。
   // 量测时机 = 聚焦开关 / 舱尺寸变化（拖栏、浮窗）——条子折行只由舱宽决定，两者都覆盖到了。
@@ -611,11 +708,12 @@ function UiPreview(props) {
     'data-zoom': String(zoom.width),
     'data-zoom-page': zoom.page === true ? 'true' : 'false',
     'data-vibe-ui-focusing': focus !== '' ? 'true' : 'false',
+    'data-vibe-ui-interactive': interactive === true ? 'true' : 'false',
     ref: boxRef,
   },
     // 竖状摆放时档位没有意义（恒为按固有宽整页缩），连控件都不画，免得压住页面内容。
     // 聚焦期间档位控件让位给聚焦条（退出聚焦后档位状态原样回来）。
-    wholeLayout || focus !== '' ? null : h(UiZoomToolbar, { zoom, onZoom: source.onZoom }),
+    wholeLayout || focus !== '' || interactive === true ? null : h(UiZoomToolbar, { zoom, onZoom: source.onZoom }),
     focus === ''
       ? null
       : h(UiFocusBar, {

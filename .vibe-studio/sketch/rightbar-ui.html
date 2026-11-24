@@ -40,6 +40,7 @@
       flex: 0 0 auto; padding: 2px 6px; border: 0.5px solid var(--line-1); border-radius: 999px;
       background: transparent; color: var(--dim); font: 10px/14px inherit; white-space: nowrap;
     }
+    .mini.interactive { border-color: #4c8dff8c; color: var(--accent); }
     .mini.send { border-color: #4c8dff8c; color: var(--accent); }
     .title-line { display: flex; flex: 1 1 120px; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
     .title { overflow: hidden; color: var(--fg); font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
@@ -146,9 +147,10 @@
 
     <section class="rail" data-vs-id="rail" data-vs-hint="右栏 tab 本体：顶栏 / 预览 / 分段 / 元素树 / 选中元素卡；预览与元素树是同一份选中，双向同步">
 
-      <header class="head" data-vs-id="head" data-vs-hint="← 主页 + 页面标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存">
+      <header class="head" data-vs-id="head" data-vs-hint="← 主页 + 页面标题 + ▶ 交互 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存">
         <button class="mini" type="button" data-vs-id="btn-home" title="回到主页（这个会话项目的全部页面）">← 主页</button>
         <span class="title-line" data-vs-id="page-title-line"><span class="title" data-vs-id="page-title">工作台 · 待办</span><span class="status" data-vs-id="page-status" title="与当前前端一致，不需要再改代码">已对齐</span></span>
+        <button class="mini interactive" type="button" data-vs-id="btn-interactive" title="进入交互预览：点页面里的跳转元素直接换页，Esc 退出（有未保存标注时先提示保存）">▶ 交互</button>
         <button class="mini" type="button" data-vs-id="btn-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
         <button class="mini" type="button" data-vs-id="btn-check" title="读磁盘版本，变了先看差异">检查更新</button>
         <button class="mini" type="button" data-vs-id="btn-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>

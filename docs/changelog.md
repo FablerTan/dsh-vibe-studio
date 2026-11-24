@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.86.0](changelog/v0.86.0-ui-canvas-nav.md)（2026-11-24）
 - [v0.85.3](changelog/v0.85.3-tree-preview-selection-sync.md)（2026-11-24）
 - [v0.85.2](changelog/v0.85.2-annotation-open-tint.md)（2026-11-24）
 - [v0.85.1](changelog/v0.85.1-ui-tree-depth-colors.md)（2026-11-24）

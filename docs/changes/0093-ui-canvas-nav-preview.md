@@ -1,7 +1,7 @@
 ---
-status: draft
+status: done
 created: 2026-11-24
-approved:
+approved: 2026-11-24
 scope: src/client/capabilities/sketches, src/assets/skills/project-ui, docs
 requires: R-94
 summary: UI/UX 画布内跨页跳转：页面里的 data-vs-nav 点一下就打开目标页（交互预览 / 返回栈 / 草稿保护）
@@ -128,28 +128,92 @@ issue: 页面里的跨页跳转只写在属性里当说明，画布不能点着�
 
 ## 5. 改动清单
 
-（等选路后填写。）
+| 文件 | 改动 |
+|---|---|
+| `src/client/capabilities/sketches/model/page-nav.js`（新） | 纯函数：`UI_NAV_STACK_LIMIT`、`uiNavOf`（DOM / 纯对象读 `data-vs-nav`）、`uiNavTargetOf`（清单里有没有、标题回退 id）、`uiNavStackPush` / `uiNavStackTopOf`（去空 / 去重顶部 / 上限 20）、`uiNavGuardOf`（自跳 / 加载中 / 未保存草稿 / 目标缺失 → 码）。 |
+| `src/client/capabilities/sketches/model/ui-html.js` | 元素树行多一个 `nav` 字段（DOM 读 `data-vs-nav`），供树行标记与选中卡取目标；其它字段与导出不变。 |
+| `src/client/capabilities/sketches/viewmodel/use-ui-panel.js` | `navStack` / `pageTitles` / `selectedNav`；`navigateTo`（守卫 + 压栈 + 换页）、`goBack`、`clearNavStack`；`openPage` 与切项目清栈；守卫失败统一走 `notify`。 |
+| `src/client/capabilities/sketches/view/ui-preview.js` | 交互态点击分支：只认 `data-vs-nav`，`<a>` 一律拦截，其余放行原生控件；交互态给可跳元素注入目标 `title` 与 `data-vibe-ui-nav=ok/missing`（退出时还原）；交互态不画选中描边 / 占位框、不画档位控件。 |
+| `src/client/capabilities/sketches/view/ui-canvas.js` | 交互态开关（`▶ 交互` / `Esc` / `退出`）、进入前退聚焦与清选中、`UiNavBar`（返回 / 面包屑 / 宽度档 / 缩放读数 / 退出）、交互态只渲染预览；`UiPageHead` 多一颗入口 chip；进入时若有未保存标注只提示、不写盘。 |
+| `src/client/capabilities/sketches/view/ui-tree.js` | 带跳转的行尾加 `↗ 目标标题`（只读，点行仍只选中）。 |
+| `src/client/capabilities/sketches/view/ui-inspector.js` | 选中卡多一行 `↗ 跳转目标 · 打开该页`；目标缺失时危险色 + 按钮置灰。 |
+| `src/client/capabilities/sketches/view/theme.js` | 交互条、交互态隐藏下方区 / 悬浮球、树行与选中卡的跳转标记；只用 `vibe-ui-*` + 宿主令牌。 |
+| `src/client/capabilities/sketches/constants.js` | `UI_TEXT.nav.*`（入口 / 退出 / 守卫文案 / 目标缺失）与 `UI_NAV_WIDTH_LIST`（1280 / 1440）。 |
+| `src/client/app-probe.js` | 导出新纯函数与 `UiNavBar`，供 client 探针。 |
+| `scripts/build-client.mjs` | `SOURCES` 登记 `page-nav.js`；重拼 `lib/client.js`。 |
+| `scripts/probe-client.mjs` | 断言：目标解析 / 访问栈 / 守卫四码 / 树行 `nav` / 交互条渲染 / 入口 chip / 选中卡跳转行 / 交互态属性。 |
+| `src/assets/skills/project-ui/SKILL.md` + `references/format.md` | `data-vs-nav` 从「说明」升级为「可点的跳转」：目标必须是项目里真实存在的页面 id；写错 / 删页会在交互态显示缺失。版本 1.4.0。 |
+| `.agents/skills/project-ui/**` | 同步项目副本。 |
+| `docs/sketches.md` | 存储 / 规范 / 手势表 / 错误与降级 / 非目标补交互预览口径（脚本仍后置）。 |
+| `docs/structure.md` | client sketches model 增 `page-nav`（纯函数）。 |
+| `docs/decisions.md` | 追加决策：跨页跳转 = 只认 `data-vs-nav` + 交互态 + 访问栈 + 草稿保护，不执行脚本。 |
+| `docs/modules/units/ui-page-nav.json`（新）+ 相关单元 | 新单元；`ui-canvas-views` / `ui-panel-session` / `ui-html-spec` 的 `exports` / `keywords` / `updatedIn` 同步；`--emit-index` / `--emit-project`。 |
+| `.vibe-studio/sketch/index.json` | 新页 `rightbar-ui--interactive` / `rightbar-ui--nav` 转 `aligned`。 |
+| `.vibe-studio/sketch/rightbar-ui.html` · `--wide` · `--status` | 页态头补 `▶ 交互` chip，与实现对齐。 |
+| `README.md` / `docs/changelog/v0.86.0-ui-canvas-nav.md` / `package.json` | 版本历史与版本号（0.86.0）。 |
+| `docs/roadmap.md` / `docs/roadmap-archive.md` / `docs/changes/README.md` | `R-94` 进最近窗口、`R-88` 移档；提案状态 `approved → done`。 |
+
+不改：host 任何代码 / 路由 / 读面字段、页面 `.html` 内容（除三份页稿补 chip）、旁注协议、两个 digest、删除协议、发送给会话。
 
 ## 6. 行为变化
 
-（等选路后填写：用户可见的入口 / 手势 / 文案 / 解除条件。）
+- 页态头顶多一颗 `▶ 交互`：进入后预览铺满，只保留交互条；`Esc` / `退出` 回到当前页的标注模式。
+- 交互态里点带 `data-vs-nav` 的元素 → 换页（画面自己变，不弹 toast）；目标不在清单 → 不跳 + 一条失败提示；其它元素点击不选中、不跳转，原生控件照常可用。
+- 交互条：`← 返回「上一页标题」`（访问栈非空才出现）/ 面包屑父级可点 / 宽度档 1280 · 1440 + 缩放读数 / 退出；栈与交互态都不落盘、不记忆。
+- 标注模式点击语义**不变**：点预览仍是选中。多两处只读提示：元素树行尾 `↗ 目标标题`、选中卡 `↗ 跳转目标 · 打开该页`。
+- 有未保存旁注时：进入交互 / 跳转 / 返回都被挡住并提示先保存（不自动写盘）。
+- host 读面、页面文件、旁注文件、`index.json` 均无新增写入。
 
 ## 7. 风险与回滚
 
-（等选路后填写。）
+| 风险 | 影响 | 回滚 / 缓解 |
+|---|---|---|
+| 用户把跳转当成「选中」的替代，标不到带跳转的元素 | 标注遗漏 | 标注模式语义一字未改；选中仍可点预览或元素树；选中卡有明确「打开该页」入口 |
+| 交互态误跳打断思路 | 来回切页 | 访问栈「← 返回」+ `Esc` 退出；跳转不弹 toast，只有失败才提示 |
+| AI 写了不存在的 `data-vs-nav` | 点了不跳 | 元素标「目标缺失」+ toast；技能与页脚写明「目标必须是清单里的页面 id」 |
+| 栈与交互态被当成持久记忆 | 重开以为「上次停在哪」 | 明确不持久化；回主页 / 换项目 / 关 tab 即清空 |
+| 交互态里页面含 `<a href>` / 外部链接 | 试图跳出预览 | 一律 `preventDefault`，不跟随；仍受 CSP 与 sandbox 约束 |
+| 预览 iframe 内原生控件（`<details>`）改变渲染高度 | 缩放读数跳变 | 读数每帧按舞台尺寸换算，不缓存不落盘；`ResizeObserver` 已覆盖高度变化 |
+
+**回滚**：删掉 `▶ 交互` 入口与 `page-nav.js` 即回到 v0.85.3 行为；页面 / 旁注 / 目录数据一个字节都不受影响（跳转从不写盘）。
 
 ## 8. 验证
 
-（等选路后填写：探针断言 + 实机步骤 + 验收标准。）
+**自动化**
+
+- `node scripts/probe-client.mjs`：目标解析（存在 / 缺失 / 标题回退 / 非法 id）、栈（去空 / 去重 / 上限 / 顶部）、守卫（`self` / `loading` / `dirty` / `missing` / `ok`）、树行 `nav`、`UiNavBar` 渲染、入口 chip、选中卡跳转行、交互态属性。
+- `node scripts/probe-host.mjs`：本轮 host 零改动，跑一遍确认既有断言不变。
+- `pnpm check` 全绿（含 `build-client` 清单覆盖、文档配对、台账、检索自测、版本一致）。
+
+**实机（重启该 profile 的 GUI 后）**
+
+1. 打开右栏「UI/UX」→ 进「工作台」→ 点头顶 `▶ 交互`：下方面板收起、预览铺满、出现交互条。
+2. 点页面里的「＋ 新建项目」：跳到 `vibe-studio-workbench--new`；点「取消」：跳回工作台；交互条「← 返回」也能退回上一页。
+3. 有未保存标注时点 `▶ 交互`：只提示先保存，页面不切、文件不写。
+4. 把某页的 `data-vs-nav` 改成不存在的 id：交互态悬停显示红色虚线，点了提示「目标页面不存在」，当前页不变。
+5. 标注模式点一个带跳转的按钮：仍然只是选中（描边 + 树定位 + 选中卡），选中卡显示「↗ 跳转目标 · 打开该页」，点它才换页。
+
+**验收标准**：上述 5 条实机符合；`pnpm check` 全绿；交互态与标注态下保存 / 检查更新 / 重新载入 / 删除 / 发送给会话行为逐项不变；`.html` / `.annotations.json` / `index.json` 在跳转过程中零写入。
 
 ## 9. 需要你拍板
 
 - [x] **选哪条实现路径**：**A 交互预览模式**（2026-11-24 用户确认）。
-- [ ] **草稿保护**：阻断跳转 + 提示先保存（推荐）/ 跳转前自动保存（隐式写盘）/ 不保护（保持今天）。
-- [ ] **返回栈**：做（推荐，页内一次点击即可退回）/ 不做（只靠「← 主页」与父级面包屑）。
-- [ ] **原生控件**：交互态里放行（推荐）/ 一律拦截（只认跳转）。
-- [ ] **D 的选中卡「跳转目标 · 打开」**：一起做（推荐，标注模式下也能跳）/ 只做选定路径。
+- [x] **草稿保护**：阻断跳转 + 提示先保存（不自动写盘）。
+- [x] **返回栈**：做（内存，最多 20 页，不记忆）。
+- [x] **原生控件**：交互态放行（只拦 `data-vs-nav` 与 `<a>`）。
+- [x] **选中卡「跳转目标 · 打开该页」**：一起做。
 
 ## 10. 实施记录
 
-（批准并实施后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+- **路径**：A（交互预览模式）；用户 2026-11-24 确认两版页面稿后开工。
+- **数据面**：host 零改动——不新增路由 / 字段，跳转只是换 `pageId` 再走既有 `GET /sketches/item`；交互态与访问栈都只在内存。
+- **client**：`model/page-nav.js`（目标解析 / 访问栈上限 20 / 守卫 NO_TARGET · SELF · LOADING · MISSING · DIRTY · OK）；
+  `ui-html` 元素树行带 `nav`；`use-ui-panel` 加 `navStack` / `pageTitles` / `selectedNav` / `navigateTo` / `goBack` / `clearNavStack`；
+  `ui-preview` 交互态只认 `data-vs-nav`（悬停描边 + 目标标题，退出还原原 title）并放行原生控件；
+  `ui-canvas` 加 `▶ 交互` 入口与 `UiNavBar`（返回 / 面包屑 / 宽度档 1280 · 1440 + 缩放读数 / 退出），Esc 先退交互再收抽屉再退聚焦；
+  `ui-tree` 行尾 `↗ 目标标题`、`ui-inspector` 选中卡「跳转目标 · 打开该页」（缺失置灰）；theme / constants / app-probe / SOURCES 同步。
+- **页面稿**：`rightbar-ui--interactive` / `rightbar-ui--nav` 转 `aligned`；`rightbar-ui` / `--wide` / `--status` 补「▶ 交互」chip。
+- **内容资产**：`project-ui` 升 1.4.0（`data-vs-nav` 从说明升级为可执行的跳转，目标必须存在于项目页面清单），项目副本同步。
+- **验证**：client 探针新增「画布跨页跳转」一节（目标解析 / 树行 nav / 访问栈 / 守卫六码 / 运行时提示与还原 / 交互条 / 入口 / 选中卡 / 树标记 / 交互态进出与草稿保护）；
+  `pnpm check` 除一条既有历史提交配对红外全绿（那条红与本提案无关，见交付说明）。
+- **偏差**：无（按路径 A；交互态宽度档只留 1280 / 1440，未复用「自适应 / 整页」）。

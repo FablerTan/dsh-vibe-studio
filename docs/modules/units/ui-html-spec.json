@@ -40,7 +40,7 @@
   "dependsOn": [
     "sketches-constants"
   ],
-  "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）",
+  "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）；v0.86.0（R-94）起元素树行带上 DOM 上的 data-vs-nav（纯对象读 attrs），供树行标记与选中卡取目标",
   "constraints": [
     "INV-1",
     "INV-4",
@@ -56,8 +56,11 @@
     "预览",
     "组件库",
     "悬空判定",
-    "只算 open"
+    "只算 open",
+    "data-vs-nav",
+    "元素树行",
+    "跨页记号"
   ],
-  "updatedIn": "0.61.2",
+  "updatedIn": "0.86.0",
   "order": 50
 }

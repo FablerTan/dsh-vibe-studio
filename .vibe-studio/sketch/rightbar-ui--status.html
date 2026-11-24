@@ -37,6 +37,7 @@
       flex: 0 1 auto; max-width: 72px; overflow: hidden; padding: 0 2px;
       color: var(--accent); font-size: 12px; text-overflow: ellipsis; white-space: nowrap;
     }
+    .mini.interactive { border-color: #4c8dff8c; color: var(--accent); }
     .crumb-sep { flex: 0 0 auto; color: var(--dim); font-size: 11px; }
     .crumb-current { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--fg); font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
     .status {
@@ -98,7 +99,7 @@
     </p>
 
     <main class="rail" data-vs-id="page" data-vs-hint="页态头：父级面包屑 / 当前页 + 状态徽标；保存 / 发送协议与之前相同">
-      <header class="head" data-vs-id="page-head" data-vs-hint="一行 flex-wrap：← 主页 + 面包屑 + 状态徽标 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存">
+      <header class="head" data-vs-id="page-head" data-vs-hint="一行 flex-wrap：← 主页 + 面包屑 + 状态徽标 + ▶ 交互 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存">
         <div class="head-row" data-vs-id="head-top">
           <button class="mini" type="button" data-vs-id="btn-home" data-vs-nav="vibe-studio-uiux-home" title="回到主页（这个会话项目的全部页面）">← 主页</button>
           <nav class="breadcrumb" data-vs-id="breadcrumb" aria-label="页面位置">
@@ -107,6 +108,7 @@
             <span class="crumb-current" data-vs-id="crumb-current">待办</span>
             <span class="status" data-vs-id="status-current" title="现有页面待升级：当前前端还是旧版">待实现</span>
           </nav>
+          <button class="mini interactive" type="button" data-vs-id="btn-interactive" title="进入交互预览：点页面里的跳转元素直接换页，Esc 退出（有未保存标注时先提示保存）">▶ 交互</button>
           <button class="mini" type="button" data-vs-id="btn-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
           <button class="mini" type="button" data-vs-id="btn-check" title="读磁盘版本，变了先看差异">检查更新</button>
           <button class="mini" type="button" data-vs-id="btn-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>

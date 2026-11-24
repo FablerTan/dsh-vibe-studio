@@ -57,9 +57,10 @@ function uiRevealTreeRow(container, vsId) {
 
 /**
  * @param {{ rows: Array, selection: string, focusScope?: string[],
- *   visible?: boolean,
+ *   visible?: boolean, navTitles?: Record<string, string>,
  *   onSelect?: Function, onFocus?: Function, onMissingId?: Function, onInsert?: Function }} props
  *   visible：树容器此刻是否真的可见（窄栏只在「元素」分段可见）；不可见时不滚，切回来补滚。
+ *   navTitles：页面 id → 标题（R-94）：带 data-vs-nav 的行尾显示「↗ 目标标题」，只读，点行仍只选中。
  */
 function UiTree(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
@@ -71,6 +72,7 @@ function UiTree(props) {
   const onMissingId = typeof source.onMissingId === 'function' ? source.onMissingId : uiNoop
   const onInsert = typeof source.onInsert === 'function' ? source.onInsert : uiNoop
   const visible = source.visible !== false
+  const navTitles = uiIsObject(source.navTitles) ? source.navTitles : {}
   const treeRef = useRef(null)
 
   // 选中变化（在预览里点了元素 / 标注列表跳过来）→ 树把这一行滚进可视区。
@@ -113,6 +115,14 @@ function UiTree(props) {
     h('span', { className: 'vibe-ui-row-tag' }, '<' + row.tag + '>'),
     row.vsId !== '' ? h('span', { className: 'vibe-ui-row-id' }, row.vsId) : null,
     row.className !== '' ? h('span', { className: 'vibe-ui-row-cls' }, '.' + row.className) : null,
+    // 跨页记号（R-94）：只读提示「这一块点了会去哪」，点行仍然只是选中。
+    uiAsString(row.nav) === ''
+      ? null
+      : h('span', {
+        className: 'vibe-ui-row-nav',
+        'data-vibe-ui-row-nav': uiAsString(row.nav),
+        title: UI_TEXT.nav.treeFlagTitle,
+      }, '\u2197 ' + (uiAsString(navTitles[uiAsString(row.nav)]) || uiAsString(row.nav))),
     row.text !== '' ? h('span', { className: 'vibe-ui-row-text' }, row.text) : null,
     )),
   )

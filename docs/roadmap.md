@@ -49,7 +49,7 @@
 - **下一步**：`R-67`（用升级后的技能重画插件自身界面，自举验收视觉基线 + 评审程序）提案
   [0064](changes/0064-vibe-studio-ui-redraw.md) 批 1 三份页面稿已落盘，等你选路；`R-32` 已交付 B（worktree 派单 + 手动合并），
   提案 [0032](changes/0032-forge-integration.md) 已批准并实施。
-  二期候选 = 交互预览（允许脚本的 opaque iframe）、「面板内直接插真实结构」、把可机器判定的坑做成**画布设计问题码**。
+  二期候选 = 脚本级交互预览（允许脚本的 opaque iframe；无脚本的页间跳转已由 R-94 落地）、「面板内直接插真实结构」、把可机器判定的坑做成**画布设计问题码**。
 
 ## 2. 最近需求（滚动窗口：最近六项已完成）
 
@@ -58,12 +58,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
+| R-94 | UI/UX 画布内跨页跳转：页态头「▶ 交互」进入交互预览，点 `data-vs-nav` 换页（访问栈 + 草稿保护；标注语义不变） | ✅ v0.86.0 · [0093](changes/0093-ui-canvas-nav-preview.md) |
 | R-93 | UI/UX 页面状态分类与筛选：已对齐 / 待实现 / 待新增 / 草稿 / 已失效 | ✅ v0.84.0 · [0092](changes/0092-ui-page-status.md) |
 | R-92 | UI/UX 页面目录按入口分级：主页渲染「入口 → 子页」树（`sketch/index.json` 声明 parents，插件只读） | ✅ v0.83.0 · [0091](changes/0091-ui-page-hierarchy.md) |
 | R-91 | 技能按项目管理：插件只供基础库，副本复制进项目（`.agents/skills`）、面板管理、版本标记 | ✅ v0.82.0 · [0090](changes/0090-project-skill-copies.md) |
 | R-90 | 计划模式按主题拆分：plan 只留姿态 / 门禁 / 读法，新增 `vibe-studio-proposal` 承接对齐与成文；P3 放宽到「≤ 5 + 主从」 | ✅ v0.81.0 · [0089](changes/0089-plan-skill-split.md) |
 | R-89 | 提交前钩子按 linked worktree 改跑 `check:branch`；钩子正文进 `dsh-plugin` 模板资产 + `hooks:install`；文档闸门按 `git-common-dir` 推上级仓根 | ✅ v0.80.0 · [0088](changes/0088-pre-commit-hook-branch-aware.md) |
-| R-88 | AI 发布待办：按 `related` 把子任务发到关联项目（`vibe_todo_publish` / `vibe_todo_list`） | ✅ v0.78.0 · [0086](changes/0086-agent-todo-tools.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
@@ -76,7 +76,6 @@
 | R-25 | 局域网 / 手机网关 | **实施中** · [0083](changes/0083-remote-mobile-gateway.md) `approved`（M1 协议 → M2 网关 → M3 桌面弹层 → M4 iOS） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI；协议见 [remote-protocol.md](remote-protocol.md) |
 | R-32 | forge 套装接入（B 段：worktree 派单 + 手动合并） | **已交付 v0.63.0** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `approved`：同项目 3 / 全局 8、任务会话提交、冲突停待复核、人工开复核会话、合并到源检出当前分支、手动回收 |
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
-| R-94 | UI/UX 画布内跨页跳转：页面里的 `data-vs-nav` 点击即打开目标页（访问栈返回 · 草稿保护） | 提案 [0093](changes/0093-ui-canvas-nav-preview.md) `draft`（等你选路） | R-92 / R-93 | 只认契约里的跨页记号，不执行脚本；脚本级交互预览仍留二期 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；

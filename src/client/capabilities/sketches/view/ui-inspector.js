@@ -51,6 +51,8 @@ function UiSelectionEditor(props) {
   const focused = focus !== '' && focus === selection
   const cannotFocus = selection === '' || selection === 'body' || ui.selectedRow === null || ui.selectedRow === undefined
   const row = ui.selectedRow
+  /** 选中元素写的跨页记号（R-94）：有就在卡片里给「目标 + 打开该页」，没有不占位。 */
+  const selectedNav = uiIsObject(ui.selectedNav) ? ui.selectedNav : null
   // 检索（R-77）：`/` 技能 / `@` 页面；菜单只属于这一个输入框（field = 'prompt'）。
   const mention = uiIsObject(ui.mention) && ui.mention.field === 'prompt' ? ui.mention : null
   const mentionIndex = Number.isInteger(ui.mentionIndex) ? ui.mentionIndex : 0
@@ -67,6 +69,26 @@ function UiSelectionEditor(props) {
         row !== null && row !== undefined
           ? h('div', { className: 'vibe-ui-element-meta' }, '<' + row.tag + '>' + (row.className === '' ? '' : ' .' + row.className))
           : null,
+        selectedNav === null
+          ? null
+          : h('div', {
+            className: 'vibe-ui-nav-target',
+            'data-vibe-ui-nav-target': selectedNav.id,
+            'data-missing': selectedNav.exists === true ? 'false' : 'true',
+          },
+          h('span', { className: 'vibe-ui-nav-target-label' },
+            UI_TEXT.nav.targetPrefix + (selectedNav.exists === true ? selectedNav.title : UI_TEXT.nav.missing)),
+          h('button', {
+            type: 'button',
+            className: 'vibe-ui-mini vibe-ui-nav-open',
+            'data-vibe-ui-nav-open': selectedNav.id,
+            disabled: selectedNav.exists !== true,
+            title: selectedNav.exists === true ? UI_TEXT.nav.openTitle : UI_TEXT.nav.missingTitle,
+            onClick: () => {
+              if (typeof ui.navigateTo === 'function') ui.navigateTo(selectedNav.id)
+            },
+          }, UI_TEXT.nav.open),
+          ),
         h('textarea', {
           className: 'vibe-ui-textarea',
           'data-vibe-ui-prompt': '',

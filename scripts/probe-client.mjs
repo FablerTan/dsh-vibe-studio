@@ -7793,5 +7793,255 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
   fetchStub = null
 }
 
+// 35. 画布跨页跳转（R-94 / 提案 0093）：目标解析 / 访问栈 / 守卫 / 交互条 / 入口 / 选中卡 / 树标记。
+{
+  const pages = [
+    { id: 'view-page', title: '视图页' },
+    { id: 'view-child', title: '子页' },
+    { id: 'bare-page', title: '' },
+  ]
+  assert.deepEqual(internals.uiNavTargetOf(pages, 'view-child'), { id: 'view-child', title: '子页', exists: true })
+  assert.equal(internals.uiNavTargetOf(pages, 'bare-page').title, 'bare-page', '标题为空回退 id')
+  assert.equal(internals.uiNavTargetOf(pages, 'missing-page').exists, false)
+  assert.equal(internals.uiNavTargetOf(pages, 'Bad Id').exists, false, '非法 id 不算目标')
+  assert.equal(internals.uiNavTargetOf(pages, '').exists, false)
+  assert.equal(internals.uiNavTargetOf(null, 'view-page').exists, false)
+  ok('目标解析：清单存在 / 标题回退 id / 缺失 / 非法 / 空清单')
+
+  assert.equal(internals.uiNavOf({ getAttribute: (name) => (name === 'data-vs-nav' ? 'view-child' : null) }), 'view-child')
+  assert.equal(internals.uiNavOf({ attrs: { 'data-vs-nav': 'view-child' } }), 'view-child')
+  assert.equal(internals.uiNavOf(null), '')
+  assert.equal(internals.uiNavOf({}), '')
+  const navTree = internals.uiBuildPageTree({ body: { tagName: 'MAIN', attrs: { 'data-vs-id': 'shell' }, children: [
+    { tagName: 'BUTTON', attrs: { 'data-vs-id': 'btn-go', 'data-vs-nav': 'view-child' }, children: [] },
+  ] } })
+  assert.equal(navTree.rows.find((row) => row.vsId === 'btn-go').nav, 'view-child', '元素树行带上跳转目标')
+  assert.equal(navTree.rows[0].nav, '', '没写 data-vs-nav 的行是空串')
+  ok('元素树投影带上 data-vs-nav（DOM / 纯对象同口径），没写的行留空串')
+
+  let navStack = internals.uiNavStackPush([], 'a')
+  navStack = internals.uiNavStackPush(navStack, 'b')
+  navStack = internals.uiNavStackPush(navStack, 'b')
+  assert.deepEqual(navStack, ['a', 'b'], '顶部重复不重复压')
+  assert.deepEqual(internals.uiNavStackPush(navStack, ''), ['a', 'b'], '空串不压')
+  assert.equal(internals.uiNavStackTopOf(navStack), 'b')
+  assert.equal(internals.uiNavStackTopOf([]), '')
+  const manyPushes = []
+  for (let index = 0; index < internals.UI_NAV_STACK_LIMIT + 5; index += 1) manyPushes.push('p-' + index)
+  const capped = internals.uiNavStackPush(manyPushes, 'last')
+  assert.equal(capped.length, internals.UI_NAV_STACK_LIMIT, '超上限丢最老的')
+  assert.equal(capped[0], 'p-6', '留下的是最近的 20 页（26 条压进来丢最老 6 条）')
+  assert.equal(internals.uiNavPreviousTitleOf(['view-child'], { 'view-child': '子页' }), '子页')
+  assert.equal(internals.uiNavPreviousTitleOf([], {}), '')
+  assert.equal(internals.uiNavPreviousTitleOf(['gone'], {}), 'gone', '缺标题回退 id')
+  assert.equal(internals.UI_NAV_STACK_LIMIT, 20)
+  assert.deepEqual(internals.UI_NAV_WIDTH_LIST, [1280, 1440], '交互条只有桌面断点两档')
+  ok('访问栈：去空 / 去重 / 上限 20 / 栈顶 / 上一页标题回退 id')
+
+  const navGuard = internals.uiNavGuardOf
+  assert.deepEqual(navGuard({ target: 'view-child', current: 'view-page', exists: true }), { ok: true, code: 'OK' })
+  assert.equal(navGuard({ target: '', current: 'view-page' }).code, 'NO_TARGET')
+  assert.equal(navGuard({ target: 'Bad Id', current: 'view-page' }).code, 'NO_TARGET')
+  assert.equal(navGuard({ target: 'view-page', current: 'view-page', exists: true }).code, 'SELF', '自跳静默')
+  assert.equal(navGuard({ target: 'view-child', exists: true, loading: true }).code, 'LOADING')
+  assert.equal(navGuard({ target: 'view-child', exists: false }).code, 'MISSING')
+  assert.equal(navGuard({ target: 'view-child', exists: true, dirty: true }).code, 'DIRTY', '未保存草稿优先挡住')
+  ok('守卫：NO_TARGET / SELF / LOADING / MISSING / DIRTY / OK 六码齐全')
+
+  const makeNode = (attrs) => {
+    const map = new Map(Object.entries(attrs))
+    return {
+      getAttribute: (name) => (map.has(name) ? map.get(name) : null),
+      setAttribute: (name, value) => map.set(name, String(value)),
+      removeAttribute: (name) => map.delete(name),
+      read: (name) => (map.has(name) ? map.get(name) : null),
+    }
+  }
+  const okNode = makeNode({ 'data-vs-nav': 'view-child', title: '原提示' })
+  const missingNode = makeNode({ 'data-vs-nav': 'gone-page' })
+  const plainNode = makeNode({ 'data-vs-id': 'x' })
+  const navFakeDoc = { querySelectorAll: () => [okNode, missingNode, plainNode] }
+  internals.uiApplyNavHints(navFakeDoc, true, { 'view-child': '子页' })
+  assert.equal(okNode.read('data-vibe-ui-nav'), 'ok', '可跳元素标 ok')
+  assert.ok(String(okNode.read('title')).includes('子页'), '悬停提示带目标标题')
+  assert.equal(missingNode.read('data-vibe-ui-nav'), 'missing', '目标不在清单里标 missing')
+  assert.equal(plainNode.read('data-vibe-ui-nav'), null, '没有 data-vs-nav 的元素不碰')
+  internals.uiApplyNavHints(navFakeDoc, false, {})
+  assert.equal(okNode.read('data-vibe-ui-nav'), null, '退出交互态清掉标记')
+  assert.equal(okNode.read('title'), '原提示', '退出时还原页面自己的 title')
+  ok('跳转提示：可跳 / 缺失 / 不碰无关元素 / 退出还原原 title')
+
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const I = view.__internals
+  const h2 = harness.runtime.createElement
+  const renders = (vnode) => flatten(harness.render(vnode))
+  const calls = []
+  const barUi = {
+    pageTitle: '子页',
+    pageTrail: [{ id: 'view-page', title: '视图页' }],
+    navPreviousTitle: '视图页',
+    navigateTo: (id) => calls.push(id),
+    goBack: () => calls.push('back'),
+  }
+  const barNodes = renders(h2(I.UiNavBar, { ui: barUi, width: 1440, scale: 0.86, onWidth: (width) => calls.push('w' + width), onExit: () => calls.push('exit') }))
+  const backNode = barNodes.find((node) => node.props?.['data-vibe-ui-nav-back'] !== undefined)
+  assert.ok(backNode !== undefined && textOf(flatten(backNode)).includes('视图页'), '交互条：返回带上一页标题')
+  backNode.props.onClick()
+  assert.equal(calls[0], 'back')
+  const crumbNode = barNodes.find((node) => node.props?.['data-vibe-ui-nav-crumb'] === 'view-page')
+  crumbNode.props.onClick()
+  assert.equal(calls[1], 'view-page', '面包屑父级可点（走 navigateTo）')
+  const widthNodes = barNodes.filter((node) => node.props?.['data-vibe-ui-nav-width'] !== undefined)
+  assert.deepEqual(widthNodes.map((node) => node.props['data-vibe-ui-nav-width']), ['1280', '1440'])
+  assert.equal(widthNodes[1].props['data-active'], 'true', '当前宽度档高亮')
+  widthNodes[0].props.onClick()
+  assert.equal(calls[2], 'w1280')
+  assert.equal(barNodes.find((node) => node.props?.['data-vibe-ui-nav-scale'] !== undefined).props['data-vibe-ui-nav-scale'], '86', '缩放读数参与渲染')
+  barNodes.find((node) => node.props?.['data-vibe-ui-nav-exit'] !== undefined).props.onClick()
+  assert.equal(calls[3], 'exit')
+  const noBackNodes = renders(h2(I.UiNavBar, { ui: { ...barUi, navPreviousTitle: '' } }))
+  assert.ok(noBackNodes.every((node) => node.props?.['data-vibe-ui-nav-back'] === undefined), '没有上一页时不画返回')
+  ok('交互条：返回 / 面包屑 / 宽度档 + 高亮 / 缩放读数 / 退出；空栈不画返回')
+
+  const enterCalls = []
+  const headNodes = renders(h2(I.UiPageHead, { ui: { pageTitle: '视图页', counts: { count: 0, open: 0 } }, onEnterInteractive: () => enterCalls.push('enter') }))
+  const enterNode = headNodes.find((node) => node.props?.['data-vibe-ui-interactive-enter'] !== undefined)
+  assert.ok(enterNode !== undefined, '页态头有「▶ 交互」入口')
+  assert.ok(String(textOf(flatten(enterNode))).includes('交互'), '入口文案是「▶ 交互」')
+  enterNode.props.onClick()
+  assert.deepEqual(enterCalls, ['enter'], '点入口走 onEnterInteractive（守卫在画布）')
+  ok('页态头：多了「▶ 交互」入口，点击接线')
+
+  assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-stage\s*\{[^}]*flex-direction:\s*column/.test(view.__internals.SKETCHES_STYLES), '交互态把 side / 宽栏 grid 压回单列')
+  assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-stage-preview\s*\{[^}]*flex:\s*1 1 auto/.test(view.__internals.SKETCHES_STYLES), '交互态预览占满剩余高度')
+  ok('交互态样式：单列摆放（不残留 side / 宽栏 grid 的 55% 高度）')
+
+  const navCalls = []
+  const cardUi = {
+    selection: 'btn-go',
+    selectedRow: { vsId: 'btn-go', tag: 'button', className: 'btn' },
+    selectedNav: { id: 'view-child', title: '子页', exists: true },
+    promptOfSelection: '',
+    navigateTo: (id) => navCalls.push(id),
+    setPrompt: () => {},
+    save: () => {},
+    mentionClose: () => {},
+  }
+  const cardNodes = renders(h2(I.UiSelectionEditor, { ui: cardUi }))
+  const targetLine = cardNodes.find((node) => node.props?.['data-vibe-ui-nav-target'] === 'view-child')
+  assert.ok(targetLine !== undefined, '选中卡显示跳转目标')
+  assert.equal(targetLine.props['data-missing'], 'false')
+  const openNode = cardNodes.find((node) => node.props?.['data-vibe-ui-nav-open'] === 'view-child')
+  assert.equal(openNode.props.disabled, false)
+  openNode.props.onClick()
+  assert.deepEqual(navCalls, ['view-child'], '「打开该页」走 navigateTo（同一套守卫）')
+  const missingCard = renders(h2(I.UiSelectionEditor, { ui: { ...cardUi, selectedNav: { id: 'gone', title: 'gone', exists: false } } }))
+  assert.equal(missingCard.find((node) => node.props?.['data-vibe-ui-nav-target'] === 'gone').props['data-missing'], 'true')
+  assert.equal(missingCard.find((node) => node.props?.['data-vibe-ui-nav-open'] === 'gone').props.disabled, true, '目标缺失时按钮置灰')
+  assert.ok(renders(h2(I.UiSelectionEditor, { ui: { ...cardUi, selectedNav: null } })).every((node) => node.props?.['data-vibe-ui-nav-target'] === undefined), '没有跳转目标时不占位')
+  ok('选中卡：有跳转目标时给「打开该页」，缺失置灰，没有时不占位')
+
+  const treeNodes = renders(h2(I.UiTree, {
+    rows: [
+      { key: 'k1', vsId: 'btn-go', tag: 'button', className: '', text: '', depth: 1, parentVsId: '', index: 0, nav: 'view-child' },
+      { key: 'k2', vsId: 'btn-plain', tag: 'button', className: '', text: '', depth: 1, parentVsId: '', index: 1, nav: '' },
+    ],
+    selection: '',
+    navTitles: { 'view-child': '子页' },
+  }))
+  const navFlag = treeNodes.find((node) => node.props?.['data-vibe-ui-row-nav'] === 'view-child')
+  assert.ok(navFlag !== undefined, '带跳转的树行有标记')
+  assert.ok(textOf(flatten(navFlag)).includes('子页'), '标记用目标标题')
+  assert.ok(treeNodes.every((node) => node.props?.['data-vibe-ui-row-nav'] === undefined || node.props['data-vibe-ui-row-nav'] === 'view-child'), '没有跳转的行不加标记')
+  ok('元素树：带 data-vs-nav 的行尾标目标标题（只读）')
+
+  const navUrls = []
+  const navDoc = (id) => ({
+    page: {
+      id,
+      title: id === 'view-page' ? '视图页' : '子页',
+      html: '<!doctype html><html><head><title>' + id + '</title></head><body><main data-vs-id="shell"><button data-vs-id="btn-go" data-vs-nav="view-child">走</button></main></body></html>',
+      digest: 'd-' + id,
+      updatedAt: '',
+      invalid: null,
+    },
+    annotations: {
+      format: 'ui-html-annotations/v1',
+      page: id,
+      baseHtmlDigest: 'd-' + id,
+      updatedAt: '',
+      items: id === 'view-page' ? [{ id: 'a-1', kind: 'prompt', target: 'btn-go', prompt: '按钮改成主色', status: 'open', createdAt: '' }] : [],
+    },
+    annotationsDigest: 'ann-' + id,
+    annotationsUpdatedAt: '',
+    annotationsError: null,
+  })
+  const navFetch = async (url) => {
+    navUrls.push(url)
+    if (url.startsWith('/dsh-vibe-studio/sketches/item')) {
+      const matched = /[?&]id=([^&]+)/.exec(url)
+      const id = matched === null ? 'view-page' : decodeURIComponent(matched[1])
+      return { json: async () => ({ ok: true, value: navDoc(id) }) }
+    }
+    if (url.startsWith('/dsh-vibe-studio/sketches')) {
+      return {
+        json: async () => ({
+          ok: true,
+          value: {
+            pages: [
+              { id: 'view-page', title: '视图页', updatedAt: '', htmlDigest: 'd-1', htmlBytes: 10, invalid: false, annotations: { count: 1, open: 1, digest: 'ann-1' } },
+              { id: 'view-child', title: '子页', updatedAt: '', htmlDigest: 'd-2', htmlBytes: 10, invalid: false, annotations: { count: 0, open: 0, digest: '' } },
+            ],
+            parents: { 'view-child': 'view-page' },
+          },
+        }),
+      }
+    }
+    throw new Error('未预期的请求：' + url)
+  }
+  const canvasHarness = createRuntime()
+  const canvasView = definition.factory(() => canvasHarness.runtime)
+  const CI = canvasView.__internals
+  const ch = canvasHarness.runtime.createElement
+  const canvasSessions = { list: { getSnapshot: () => ({ byId: { s1: { id: 's1', cwd: '/tmp/vibe-nav-demo' } } }) } }
+  const paintCanvas = async () => flatten(await settle(canvasHarness, () => canvasHarness.render(ch(CI.UiCanvas, { sessionId: 's1', sessions: canvasSessions, fetchImpl: navFetch }))))
+  let canvasNodes = await paintCanvas()
+  canvasNodes.find((node) => node.props?.['data-vibe-ui-page'] === 'view-page').props.onClick()
+  canvasNodes = await paintCanvas()
+  assert.equal(canvasNodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined).props['data-vibe-ui-interactive'], 'false', '默认是标注模式')
+  canvasNodes.find((node) => node.props?.['data-vibe-ui-interactive-enter'] !== undefined).props.onClick()
+  canvasNodes = await paintCanvas()
+  assert.equal(canvasNodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined).props['data-vibe-ui-interactive'], 'true', '点「▶ 交互」进入交互预览')
+  assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-nav-bar'] !== undefined), '交互态画交互条')
+  assert.ok(canvasNodes.every((node) => node.props?.['data-vibe-ui-below'] === undefined), '交互态收起下方面板')
+  assert.ok(canvasNodes.every((node) => node.props?.['data-vibe-ui-balls'] === undefined), '交互态不画悬浮球')
+  assert.ok(canvasNodes.every((node) => node.props?.['data-vibe-ui-zoom-option'] === undefined), '交互态不画档位控件（宽度在交互条上）')
+  canvasNodes.find((node) => node.props?.['data-vibe-ui-nav-width'] === '1440').props.onClick()
+  canvasNodes = await paintCanvas()
+  assert.equal(canvasNodes.find((node) => node.props?.['data-vibe-ui-nav-width'] === '1440').props['data-active'], 'true', '交互条切宽度档')
+  canvasNodes.find((node) => node.props?.['data-vibe-ui-nav-exit'] !== undefined).props.onClick()
+  canvasNodes = await paintCanvas()
+  assert.equal(canvasNodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined).props['data-vibe-ui-interactive'], 'false', '退出回到标注模式')
+  ok('画布交互态：入口 chip 进入 → 只剩交互条 + 预览 → 切宽度档 → 退出回标注模式')
+
+  const draftSelect = canvasNodes.find((node) => node.props?.['data-vibe-ui-annotation-select'] !== undefined)
+  draftSelect.props.onClick()
+  canvasNodes = await paintCanvas()
+  const draftPrompt = canvasNodes.find((node) => node.props?.['data-vibe-ui-prompt'] !== undefined)
+  draftPrompt.props.onInput({ target: { value: '改成主色', selectionStart: 4 } })
+  canvasNodes = await paintCanvas()
+  assert.equal(canvasNodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined).props['data-dirty'], 'true', '写提示词后是未保存状态')
+  const writeCount = navUrls.filter((url) => url.includes('/operations/')).length
+  canvasNodes.find((node) => node.props?.['data-vibe-ui-interactive-enter'] !== undefined).props.onClick()
+  canvasNodes = await paintCanvas()
+  assert.equal(canvasNodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined).props['data-vibe-ui-interactive'], 'false', '有未保存标注时进不去')
+  assert.ok(textOf(canvasNodes).includes('先点「保存」再进入交互预览'), '给一条「先保存」提示')
+  assert.equal(navUrls.filter((url) => url.includes('/operations/')).length, writeCount, '挡住时零写请求')
+  ok('草稿保护：有未保存标注时进交互只提示、不换态、不写盘')
+
+  canvasHarness.unmount()
+}
+
 console.log('')
 console.log('✔ client probe 通过：' + passed + ' 项断言')

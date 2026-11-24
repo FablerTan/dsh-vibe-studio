@@ -28,6 +28,11 @@ function useUiPanel(input) {
   const [statusFilter, setStatusFilter] = useState(UI_PAGE_STATUS_ALL)
   /** 目录树里被折叠的分组（R-92：只在当前 tab 内存，不落盘、不记忆）。 */
   const [collapsedGroups, setCollapsedGroups] = useState(() => ({}))
+  /**
+   * 访问栈（R-94）：只在内存里记「本次交互跳过的页」，给交互条 / 选中卡的「返回」用。
+   * 不落盘、不跨 tab；回主页、换项目、退出交互都清空。
+   */
+  const [navStack, setNavStack] = useState(() => [])
   const [pageId, setPageId] = useState('')
   const [item, setItem] = useState(null)
   const [annotations, setAnnotations] = useState(() => uiEmptyAnnotations('', ''))
@@ -98,6 +103,7 @@ function useUiPanel(input) {
     setPageId('')
     setConfirmingId('')
     setCollapsedGroups({})
+    setNavStack([])
     setStatusFilter(UI_PAGE_STATUS_ALL)
     setMessage(null)
     setPending(null)
@@ -190,16 +196,83 @@ function useUiPanel(input) {
     setConfirmingId('')
   }, [])
 
-  /** 打开一页。 */
+  /** 打开一页（主页卡片 / 面包屑的「换一页」）：访问栈清空，因为这不是沿页面里的跳转走。 */
   const openPage = useCallback((id) => {
     setPageId(uiAsString(id))
+    setNavStack([])
     setConfirmingId('')
     setMessage(null)
   }, [])
 
-  /** 回清单。 */
+  /** 页面 id → 标题（跳转条 / 树行 / 选中卡共用一份；缺标题回退 id）。 */
+  const pageTitles = useMemo(() => {
+    const map = {}
+    for (const page of Array.isArray(list.pages) ? list.pages : []) {
+      const id = uiAsString(page?.id)
+      if (id === '') continue
+      const title = uiAsString(page?.title)
+      map[id] = title === '' ? id : title
+    }
+    return map
+  }, [list.pages])
+
+  /**
+   * 跳转守卫（R-94）：目标必须是清单里的页；自跳静默；载入中 / 未保存草稿 / 目标缺失都挡住并提示。
+   * 返回 true = 真的跳了（调用方据此决定是否收起面板等）。
+   */
+  const canNavigateTo = useCallback((id) => {
+    const target = uiNavTargetOf(list.pages, id)
+    const guard = uiNavGuardOf({
+      target: target.id,
+      current: pageId,
+      exists: target.exists,
+      dirty,
+      loading: list.status !== 'ready' || (item !== null && item.status === 'loading'),
+    })
+    if (guard.ok) return { ok: true, target }
+    if (guard.code !== 'SELF' && guard.code !== 'NO_TARGET') {
+      notify('error', guard.code === 'MISSING'
+        ? UI_TEXT.nav.blocked.missing + target.id + UI_TEXT.nav.blocked.missingHint
+        : uiAsString(UI_TEXT.nav.blocked[guard.code]))
+    }
+    return { ok: false, target }
+  }, [dirty, item, list.pages, list.status, notify, pageId])
+
+  /** 沿页面里的 data-vs-nav 跳一页：压栈 → 换页；失败只提示，不换页、不写盘。 */
+  const navigateTo = useCallback((id) => {
+    const result = canNavigateTo(id)
+    if (!result.ok) return false
+    setNavStack((stack) => uiNavStackPush(stack, pageId))
+    setPageId(result.target.id)
+    setConfirmingId('')
+    setMessage(null)
+    return true
+  }, [canNavigateTo, pageId])
+
+  /** 返回上一页（弹栈）；栈空 / 有未保存草稿时不动。 */
+  const goBack = useCallback(() => {
+    const previous = uiNavStackTopOf(navStack)
+    if (previous === '') return false
+    const result = canNavigateTo(previous)
+    if (!result.ok) return false
+    setNavStack((stack) => {
+      const next = (Array.isArray(stack) ? stack : []).slice()
+      next.pop()
+      return next
+    })
+    setPageId(previous)
+    setConfirmingId('')
+    setMessage(null)
+    return true
+  }, [canNavigateTo, navStack])
+
+  /** 清空访问栈（退出交互预览 / 回主页时调用）。 */
+  const clearNavStack = useCallback(() => setNavStack([]), [])
+
+  /** 回清单（「← 主页」）：访问栈一并丢掉（回到主页就不是沿跳转走了）。 */
   const closePage = useCallback(() => {
     setPageId('')
+    setNavStack([])
     setConfirmingId('')
     setMessage(null)
     setListToken((token) => token + 1)
@@ -513,6 +586,14 @@ function useUiPanel(input) {
     })
   }, [])
   const selectedRow = useMemo(() => (tree === null ? null : uiRowOfVsId(tree.rows, selection)), [selection, tree])
+  /**
+   * 选中元素写的跨页记号（R-94）：树行 nav + 清单 → { id, title, exists }；
+   * 没写 / 写的是非法 id 时为 null（选中卡不画那一行）。
+   */
+  const selectedNav = useMemo(() => {
+    const navId = selectedRow === null || selectedRow === undefined ? '' : uiAsString(selectedRow.nav)
+    return navId === '' ? null : uiNavTargetOf(list.pages, navId)
+  }, [list.pages, selectedRow])
   const selectedAnnotation = useMemo(
     () => (Array.isArray(annotations.items) ? annotations.items : []).find(
       (entry) => entry.kind === UI_KIND_PROMPT && entry.target === selection,
@@ -534,6 +615,15 @@ function useUiPanel(input) {
     statusPages,
     pageStatus,
     selectStatusFilter,
+    // R-94：跨页跳转（页面里写了 data-vs-nav 的元素 → 换页 / 退回）
+    navStack,
+    navPreviousId: uiNavStackTopOf(navStack),
+    navPreviousTitle: uiNavPreviousTitleOf(navStack, pageTitles),
+    pageTitles,
+    selectedNav,
+    navigateTo,
+    goBack,
+    clearNavStack,
     pageId,
     item,
     html,

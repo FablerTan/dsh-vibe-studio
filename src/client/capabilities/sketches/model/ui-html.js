@@ -379,6 +379,8 @@ function uiBuildPageTree(documentLike) {
       depth,
       className: uiClassOf(node),
       text: uiDirectTextOf(node),
+      // 跨页记号（R-94）：DOM 上的 data-vs-nav，树行 / 选中卡据此显示「去哪儿」。
+      nav: uiNavOf(node),
       element: node,
     }
     rows.push(row)

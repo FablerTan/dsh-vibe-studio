@@ -112,6 +112,8 @@ export const SOURCES = [
   'capabilities/sketches/model/page-tree.js',
   // R-93 / v0.84.0：页面状态投影（index.json statuses → 单页状态 / 计数 / 筛选；纯函数）
   'capabilities/sketches/model/page-status.js',
+  // R-94 / v0.86.0：跨页跳转（data-vs-nav → 目标解析 / 访问栈 / 守卫；纯函数）
+  'capabilities/sketches/model/page-nav.js',
   // R-77 / v0.64.0：标注输入的 `/` 技能 / `@` 页面检索（R-79 起纯函数 / 状态机 / 菜单在 kernel）
   'capabilities/sketches/model/text-diff.js',
   'capabilities/sketches/model/ui-api.js',

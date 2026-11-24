@@ -1495,6 +1495,164 @@ const SKETCHES_STYLES = `
   white-space: pre-wrap;
   word-break: break-all;
 }
+/* ---------- 交互预览（R-94 / 提案 0093） ----------
+ * 交互态只剩两样东西：交互条 + 铺满的预览。跳转只认页面里的 data-vs-nav（悬停描边在 iframe 内，
+ * 由 ui-preview.js 注入），这里只管画布自己的 chrome：入口 chip、交互条、树行 / 选中卡的跳转标记。
+ * 令牌一律带 fallback（INV-4 / D22），不写死主题色。 */
+.vibe-ui-interactive-enter {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 55%, transparent);
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+}
+/* 交互条：形制沿用聚焦条（画布里的第一行、可折行），但它是画布级的一块卡面。 */
+.vibe-ui-nav-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 0.5px solid var(--vibe-ui-card-line, #ffffff29);
+  border-radius: var(--vibe-ui-card-radius, 12px);
+  background: var(--vibe-ui-card-bg, #232324);
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-size: 10px;
+  line-height: 14px;
+}
+.vibe-ui-nav-back {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-business-primary, #4c8dff);
+  color: #fff;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.vibe-ui-nav-crumbs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.vibe-ui-nav-crumb {
+  flex: 0 1 auto;
+  max-width: 88px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  font: inherit;
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vibe-ui-nav-sep {
+  flex: 0 0 auto;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 10px;
+}
+.vibe-ui-nav-current {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font-size: 10.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-nav-right {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.vibe-ui-nav-widths {
+  display: flex;
+  gap: 2px;
+  padding: 1px;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: 999px;
+}
+.vibe-ui-nav-width {
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font: inherit;
+  font-size: 9.5px;
+  line-height: 14px;
+  cursor: pointer;
+}
+.vibe-ui-nav-width[data-active='true'] {
+  background: var(--dsw-alias-bg-layer-3, #333436);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+}
+.vibe-ui-nav-exit {
+  border-color: var(--vibe-ui-card-line, #ffffff29);
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+}
+.vibe-ui-nav-scale {
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* 交互态：只剩预览一只子元素。摆放仍落在 data-vibe-ui-layout 上（side / focus / 宽栏 grid 两行），
+ * 所以这里要把「两列 / 两行」压回单列：否则预览只占 55% 高、右列留一片空。 */
+.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage-below,
+.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-balls { display: none; }
+/* 元素树行尾的跨页记号（只读提示）：贴着行右端，不与 id / class 抢位置。 */
+.vibe-ui-row-nav {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  font: 9.5px ui-monospace, monospace;
+}
+/* 选中卡的「跳转目标 · 打开该页」：与普通元信息同一行高，危险色只给目标缺失。 */
+.vibe-ui-nav-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  font-size: 11px;
+  line-height: 16px;
+}
+.vibe-ui-nav-target-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-nav-target[data-missing='true'] { color: var(--dsw-alias-state-error-primary, #f25a5a); }
+.vibe-ui-nav-target .vibe-ui-nav-open {
+  flex: 0 0 auto;
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 55%, transparent);
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+}
+.vibe-ui-nav-target[data-missing='true'] .vibe-ui-nav-open {
+  border-color: var(--dsw-alias-border-l1, #ffffff1f);
+  color: var(--dsw-alias-label-caption, #81858c);
+  cursor: not-allowed;
+}
 `
 
 registerStyleBlock('sketches', SKETCHES_STYLES)

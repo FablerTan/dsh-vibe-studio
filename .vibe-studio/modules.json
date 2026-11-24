@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 102,
-  "updatedAt": "2026-11-24T12:41:42+08:00",
+  "revision": 103,
+  "updatedAt": "2026-11-24T12:53:59+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1903,7 +1903,7 @@
         "uiRowOfVsId",
         "uiInsertPositionOf"
       ],
-      "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）",
+      "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）；v0.86.0（R-94）起元素树行带上 DOM 上的 data-vs-nav（纯对象读 attrs），供树行标记与选中卡取目标",
       "constraints": [
         "INV-1",
         "INV-4",
@@ -1919,9 +1919,12 @@
         "预览",
         "组件库",
         "悬空判定",
-        "只算 open"
+        "只算 open",
+        "data-vs-nav",
+        "元素树行",
+        "跨页记号"
       ],
-      "updatedIn": "0.61.2"
+      "updatedIn": "0.86.0"
     },
     {
       "id": "ui-text-diff",
@@ -2156,7 +2159,7 @@
       "exports": [
         "useUiPanel"
       ],
-      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；状态筛选只在当前 tab 内存，切项目回「全部」；已失效不进主树、状态视图按当前筛选平铺；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题；发送给会话前若有未保存草稿先走 save()（避免 AI 改页面后草稿撞 SKETCH_STALE），投递失败只 toast、不抛；删除是两步状态机（askDelete → confirmingId → deletePage），digest 取清单条目、成功后清确认条并重读清单，失败只 toast 且保留确认条",
+      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；状态筛选只在当前 tab 内存，切项目回「全部」；已失效不进主树、状态视图按当前筛选平铺；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题；发送给会话前若有未保存草稿先走 save()（避免 AI 改页面后草稿撞 SKETCH_STALE），投递失败只 toast、不抛；删除是两步状态机（askDelete → confirmingId → deletePage），digest 取清单条目、成功后清确认条并重读清单，失败只 toast 且保留确认条；v0.86.0（R-94）起访问栈只在内存（上限 20，回主页 / 换项目 / 退出交互即清空）：navigateTo 走守卫（自跳静默、载入中 / 未保存草稿 / 目标缺失都只提示不换页），跳转本身零写盘",
       "constraints": [
         "INV-3",
         "INV-5",
@@ -2175,9 +2178,13 @@
         "分组收起",
         "面包屑",
         "状态筛选",
-        "页面状态"
+        "页面状态",
+        "跨页跳转",
+        "访问栈",
+        "草稿保护",
+        "目标缺失"
       ],
-      "updatedIn": "0.84.0"
+      "updatedIn": "0.86.0"
     },
     {
       "id": "ui-canvas-views",
@@ -2221,9 +2228,10 @@
         "UiCanvasToast",
         "uiToastHoldOf",
         "UiMentionLayer",
-        "uiMentionAnchorOf"
+        "uiMentionAnchorOf",
+        "UiNavBar"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；状态徽标 / chip 有文本、颜色只是辅助，未标注不画徽标；已失效卡片淡化但保留焦点与点击区；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）；v0.85.1（画布标注 a-6）起目录树卡片按 data-depth 上层级色：只作用于树卡（data-vibe-ui-tree-card），根 = 业务蓝 / 子页 = 业务蓝与成功绿混出的青 / 孙页 = 完成紫，7% 微染底色 + 3px 左色条，结构问题 / 删除确认的红边优先；平铺状态视图没有层级语义、不套色，缩进仍是层级主线索；v0.85.2（画布标注 a-anno-1）起标注卡按 data-status 着色：未完成（open）用宿主警告令牌 12% 微染底色 + 55% 混边框描边，done 只 0.6 淡出、不染色，悬空标注的实色警告描边优先；v0.85.3（画布标注 a-1 / rightbar-ui）起预览与元素树是同一份选中：预览点元素 → 树自动选中，并只改树容器的 scrollTop 把该行滚进可视区（不解 scrollIntoView，避免牵动外层画布 / 右栏），窄栏同时把下方面板切到「元素」分段；树不可见（0 高）时不按假坐标滚，切回可见后补滚",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；状态徽标 / chip 有文本、颜色只是辅助，未标注不画徽标；已失效卡片淡化但保留焦点与点击区；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）；v0.85.1（画布标注 a-6）起目录树卡片按 data-depth 上层级色：只作用于树卡（data-vibe-ui-tree-card），根 = 业务蓝 / 子页 = 业务蓝与成功绿混出的青 / 孙页 = 完成紫，7% 微染底色 + 3px 左色条，结构问题 / 删除确认的红边优先；平铺状态视图没有层级语义、不套色，缩进仍是层级主线索；v0.85.2（画布标注 a-anno-1）起标注卡按 data-status 着色：未完成（open）用宿主警告令牌 12% 微染底色 + 55% 混边框描边，done 只 0.6 淡出、不染色，悬空标注的实色警告描边优先；v0.85.3（画布标注 a-1 / rightbar-ui）起预览与元素树是同一份选中：预览点元素 → 树自动选中，并只改树容器的 scrollTop 把该行滚进可视区（不解 scrollIntoView，避免牵动外层画布 / 右栏），窄栏同时把下方面板切到「元素」分段；树不可见（0 高）时不按假坐标滚，切回可见后补滚；v0.86.0（R-94）起页态头多一颗「▶ 交互」：交互态只留交互条 + 铺满的预览（下方区 / 悬浮球 / 档位控件不画），点页面里的 data-vs-nav 换页；标注模式点选语义不变，只在树行尾与选中卡加只读跳转标记",
       "constraints": [
         "INV-4",
         "D22",
@@ -2251,9 +2259,13 @@
         "光标量测",
         "层级色",
         "标注状态",
-        "未完成底色"
+        "未完成底色",
+        "交互预览",
+        "交互条",
+        "跳转目标",
+        "访问栈"
       ],
-      "updatedIn": "0.85.2"
+      "updatedIn": "0.86.0"
     },
     {
       "id": "ui-canvas-session",
@@ -2361,9 +2373,12 @@
         "主页文案",
         "页面状态",
         "已失效",
-        "删除页面"
+        "删除页面",
+        "交互预览文案",
+        "跳转守卫文案",
+        "宽度档"
       ],
-      "updatedIn": "0.84.0"
+      "updatedIn": "0.86.0"
     },
     {
       "id": "sketches-seats",
@@ -2721,6 +2736,47 @@
         "statuses"
       ],
       "updatedIn": "0.84.0"
+    },
+    {
+      "id": "ui-page-nav",
+      "side": "client",
+      "capability": "sketches",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要改 UI/UX 画布里的跨页跳转（data-vs-nav 目标解析 / 访问栈 / 能不能跳：自跳 / 载入中 / 未保存草稿 / 目标缺失）时",
+      "entry": "src/client/capabilities/sketches/model/page-nav.js",
+      "owns": [
+        "src/client/capabilities/sketches/model/page-nav.js"
+      ],
+      "dependsOn": [
+        "ui-html-spec"
+      ],
+      "exports": [
+        "UI_NAV_STACK_LIMIT",
+        "uiNavOf",
+        "uiNavTargetOf",
+        "uiNavStackPush",
+        "uiNavStackTopOf",
+        "uiNavPreviousTitleOf",
+        "uiNavGuardOf"
+      ],
+      "guard": "只认 ui-html/v1 的 data-vs-nav：目标必须在 GET /sketches 清单里；不执行脚本、不跟随 <a href>、不写盘（INV-5）；访问栈只在内存、上限 20、不持久化；自跳静默，载入中 / 未保存草稿 / 目标缺失分别给码，文案留在 View；不碰 React / DOM / HTTP，Node 探针可直接断言",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-5",
+        "D82"
+      ],
+      "keywords": [
+        "跨页跳转",
+        "data-vs-nav",
+        "访问栈",
+        "草稿保护",
+        "目标缺失",
+        "交互预览"
+      ],
+      "updatedIn": "0.86.0"
     }
   ]
 }

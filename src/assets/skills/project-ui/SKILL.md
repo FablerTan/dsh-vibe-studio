@@ -1,8 +1,8 @@
 ---
 name: project-ui
-version: 1.3.0
+version: 1.4.0
 description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）、<kebab>.annotations.json（用户提示词 / 占位标注）与 index.json（目录 + 页面状态）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、旁注协作、入口 / 子页分级、五状态、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
-whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填」时；要定设计方案或做评审时改用 hci-design。
+whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填 / 页面里的跳转为什么点不动」时；要定设计方案或做评审时改用 hci-design。
 ---
 
 # 界面页面：UI/UX 工具契约（ui-html/v1）
@@ -34,6 +34,8 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 - **单文件**：内联 `<style>`；不引外部 CSS / JS / 字体；图片用 `data:` URI。
 - **不写 `<script>`**：预览不执行脚本，页面是静态设计稿。
 - **可标注元素必须写 `data-vs-id`**（kebab-case、全页唯一）；可选 `data-vs-hint="一句人话"` / `data-vs-nav="<页面 id>"`。
+- **`data-vs-nav` 会真的跳**（v0.86.0 起）：页态头「▶ 交互」进入交互预览，点它就打开目标页；目标必须是**本项目里真实存在的页面 id**
+  （写错 / 删页会在交互态标红不跳）。标注模式仍只选中——写跳转不影响标注。
 - **真 CSS 布局**：flex / grid；不给元素写「为了让画布好看」的绝对定位 hack。
 - **不用 ASCII 画前端**：页面 / 弹层 / 状态 / 空态一律写成 `ui-html/v1` 页面；ASCII 只用于非界面的结构 / 流程说明。
 - **目录清单** `.vibe-studio/sketch/index.json`（`ui-html-index/v1`）：`parents` 扁平映射「子页 id → 父页 id」；
