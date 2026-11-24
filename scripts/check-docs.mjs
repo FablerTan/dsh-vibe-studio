@@ -286,6 +286,19 @@ const ALLOW_AUDIT_BASE_FILE = 'docs/changes/0027-doc-gate-level-3.md'
 /** 本次变更里「会让配对闸门亮红」的源码面（构建产物不算）。 */
 const PAIRING_SOURCE = ['package.json', 'cordis.patch.yml']
 const MAX_AUDIT_COMMITS = 200
+/**
+ * 历史豁免（登记制，逐条写清「文档在哪」；不许通配 / 不许 `true`）：
+ * 配对审计只按 merge 提交分组，主线上「先代码、后文档」的两条提交不算同组，会被误判。
+ * 每条 = { sha: 16 位以上的完整 sha, docs: 补文档的那条提交, why: 为什么不算违规 }。
+ * 新增豁免必须同时在 commit message 里说明理由（同一套留痕口径）。
+ */
+const AUDIT_ALLOW = [
+  {
+    sha: 'd7c4766361e7fbbcad83d079e733fee47d967c3c',
+    docs: 'f28a34b（docs: 发布 v0.85.0 项目设置 Tab 分栏）+ 960c2fd（页面稿标已对齐）',
+    why: '项目设置弹层改 Tab 分栏：代码与发布文档是主线上前后两条提交，无 merge 分组',
+  },
+]
 
 function gitOut(args) {
   const res = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' })
@@ -345,6 +358,7 @@ function checkAllowAudit() {
     const touchedDocs = files.some(isDocs)
     if (!touchedSource || touchedDocs || docsInGroup.get(sha) === true) continue
     if (/allow=/i.test(bodyRaw)) continue
+    if (AUDIT_ALLOW.some((entry) => entry.sha === sha)) continue
     problems.push(
       `提交 ${sha} 改了源码却没同步任何文档，且 message 里没有 allow=<理由> —— ` +
         `豁免要留痕，否则没人能复核（补文档，或在提交说明里写清为什么不需要）`,

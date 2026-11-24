@@ -98,8 +98,8 @@
    - **`build-modules.mjs --check` 校验台账**：`src/**/*.js`（排除 `src/assets/**`）每文件恰好一条单元覆盖、
      `entry` ∈ `owns`、`constraints` 只引用真实存在的 `INV-n`（mainline）/ `Dn`（decisions）、`level: full` 完备性、
      `detail` 棘轮；`eval-modules.mjs` 守检索质量基线（hit@1 / hit@3）。
-   - 任一环红 = 未完成。确属纯代码微调要豁免配对，用 `node scripts/check-docs.mjs --allow=<理由>`，
-     并在 commit message 带一行 `allow=<理由>`（审计按任务分支分组：代码 / 文档分两次提交不算违规）——豁免要留痕，回溯审计会查。
+   - 任一环红 = 未完成。纯代码微调要豁免配对：`--allow=<理由>` + commit message 带 `allow=<理由>`
+     （按任务分支分组：代码 / 文档分两次提交不算违规）；历史既成事实登记在脚本 `AUDIT_ALLOW`（写清文档在哪）。留痕，审计会查。
 4. **零外部依赖 / 永不 crash boot**：`lib/` 必须自包含；host 只用 `node:` 内置模块
    （唯一例外：配置 schema 用宿主自带的 `@deepseek-ai/schemastery`，在 `peerDependencies` 声明、
    由 profile 解析到宿主副本，**不打包、不安装第三方依赖**；取不到时降级为无 `Config`，见 `decisions.md` D21 / 提案 0009）；
