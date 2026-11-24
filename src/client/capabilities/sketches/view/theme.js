@@ -1153,6 +1153,12 @@ const SKETCHES_STYLES = `
   font-size: 11px;
   line-height: 16px;
 }
+/* 未完成（open）的标注卡带淡警告底色（v0.85.2 / 画布标注 a-anno-1）：一眼看出「这条还没做」；
+   描边与底色都从宿主警告令牌混出来，主题换色不会失配。标记完成后回中性卡（只淡出，不染色）。 */
+.vibe-ui-annotation[data-status='open'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d9a441) 55%, var(--dsw-alias-border-l1, #ffffff1f));
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d9a441) 12%, var(--dsw-alias-bg-layer-2, #2a2b2d));
+}
 .vibe-ui-annotation[data-status='done'] { opacity: 0.6; }
 .vibe-ui-annotation[data-dangling='true'] {
   border-color: var(--dsw-alias-state-warn-primary, #d9a441);

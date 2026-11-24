@@ -5336,6 +5336,25 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     .some((node) => node.props?.['data-vibe-ui-no-annotations'] !== undefined), '没有标注时给空态')
   ok('标注列表：改占位提示词 / 标记完成 / 删除 / 选中元素 / 悬空标记 / 空态')
 
+  // v0.85.2 / 画布标注 a-anno-1：未完成（open）的标注卡带淡警告底色，一人一眼看出「这条还没做」；
+  //                    标记完成后回中性卡（只淡出，不染色），底色 / 描边都从宿主警告令牌混出来。
+  assert.equal(attrOf(annotationNodes, 'data-vibe-ui-annotation', 'a-1').props['data-status'], 'open', '未完成标注带 open 状态')
+  const annotationStyles = viewInternals.SKETCHES_STYLES
+  assert.ok(
+    /\.vibe-ui-annotation\[data-status='open'\]\s*\{[^}]*border-color:\s*color-mix\(in srgb, var\(--dsw-alias-state-warn-primary, #d9a441\) 55%[^}]*background:\s*color-mix\(in srgb, var\(--dsw-alias-state-warn-primary, #d9a441\) 12%/.test(annotationStyles),
+    '未完成标注的描边与底色取自宿主警告令牌',
+  )
+  assert.equal(
+    /\.vibe-ui-annotation\[data-status='done'\][^{]*\{[^}]*background:/.test(annotationStyles),
+    false,
+    '已完成的标注只淡出、不染色',
+  )
+  assert.ok(
+    /\.vibe-ui-annotation\[data-dangling='true'\]\s*\{[^}]*border-color:\s*var\(--dsw-alias-state-warn-primary, #d9a441\)/.test(annotationStyles),
+    '悬空标注的警告描边仍在（与未完成底色叠加）',
+  )
+  ok('标注卡状态底色：未完成走警告令牌微染 / 完成只淡出 / 悬空描边优先')
+
   // 27.9 项目主页（R-76 / 提案 0072）：项目头 / 全部页面卡片 / 删除两步 / 空态与错误态。
   //      视图**零 hooks**：确认态由 ViewModel 给（ui.confirmingId + askDelete / cancelDelete / deletePage）。
   {
