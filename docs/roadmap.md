@@ -22,7 +22,8 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-95`（v0.87.0 / [提案 0094](changes/0094-ui-canvas-ratio-layout.md)）UI/UX 画布按「右栏宽 + 页面声明比例」四态摆放（S/T/S2/P），1280/1440 档位退役 + 自由尺寸；
+- **刚完成**：`R-96`（v0.89.0 / [提案 0095](changes/0095-ui-canvas-adaptive-layout.md)）UI/UX 自适应页读数改「自适应」+ 手动排版（只记内存）+ 双击浮出只在 P 态；
+  `R-95`（v0.87.0 / [提案 0094](changes/0094-ui-canvas-ratio-layout.md)）UI/UX 画布按「右栏宽 + 页面声明比例」四态摆放（S/T/S2/P），1280/1440 档位退役 + 自由尺寸；
   `R-93`（v0.84.0 / [提案 0092](changes/0092-ui-page-status.md)）UI/UX 页面状态分类与筛选：
   `index.json` 的 `statuses` + 主页徽标 / 状态平铺，已失效不进主树；`R-92`（v0.83.0 / [提案 0091](changes/0091-ui-page-hierarchy.md)）UI/UX 主页按
   `sketch/index.json` 的 `parents` 渲染「入口 → 子页」树，页态加父级面包屑；缺 / 坏目录退回平铺。
@@ -49,8 +50,8 @@
 | R-93 | UI/UX 页面状态分类与筛选：已对齐 / 待实现 / 待新增 / 草稿 / 已失效 | ✅ v0.84.0 · [0092](changes/0092-ui-page-status.md) |
 | R-92 | UI/UX 页面目录按入口分级：主页渲染「入口 → 子页」树（`sketch/index.json` 声明 parents，插件只读） | ✅ v0.83.0 · [0091](changes/0091-ui-page-hierarchy.md) |
 | R-91 | 技能按项目管理：插件只供基础库，副本复制进项目（`.agents/skills`）、面板管理、版本标记 | ✅ v0.82.0 · [0090](changes/0090-project-skill-copies.md) |
-| R-90 | 计划模式按主题拆分：plan 只留姿态 / 门禁 / 读法，新增 `vibe-studio-proposal` 承接对齐与成文；P3 放宽到「≤ 5 + 主从」 | ✅ v0.81.0 · [0089](changes/0089-plan-skill-split.md) |
 | R-95 | UI/UX 画布四态摆放：声明比例 `data-vs-ratio` + 按右栏宽 / 形状分 S/T/S2/P，档位退役 + 自由尺寸 + P 态三 tab | ✅ v0.87.0 · [0094](changes/0094-ui-canvas-ratio-layout.md) |
+| R-96 | UI/UX 自适应页：读数改「自适应」+ 手动改排版（仅自适应页、只记内存）+ 双击浮出只在 P 态 | ✅ v0.89.0 · [0095](changes/0095-ui-canvas-adaptive-layout.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 

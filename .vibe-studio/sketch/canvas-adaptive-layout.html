@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="3:2">
+<head>
+<meta charset="utf-8">
+<title>右栏画布：自适应读数 + 手动排版（设计稿 v1）</title>
+<style>
+  :root { --app-bg:#101113; --card:#232324; --panel:#2a2b2d; --panel-3:#333436; --line:#ffffff29; --line-1:#ffffff1f; --fg:#f9fafb; --muted:#cfd3d6; --dim:#81858c; --accent:#4c8dff; --ok:#58cf8a; --warn:#d9a441; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:22px; background:#0b0c0e; color:var(--fg); font:12px/18px system-ui,-apple-system,"PingFang SC",sans-serif; }
+  .board { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
+  .board-title { flex:1 0 100%; margin:0; font-size:15px; font-weight:600; }
+  .board-note { flex:1 0 100%; margin:0; max-width:980px; color:var(--muted); font-size:11.5px; line-height:19px; }
+  .board-note code, .rule code, .note code { color:var(--accent); font:10.5px ui-monospace,monospace; }
+  .rules { flex:1 0 100%; display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:8px; }
+  .rule { padding:9px 11px; border:0.5px solid var(--line-1); border-radius:10px; background:var(--card); }
+  .rule b { display:block; margin-bottom:3px; font-size:11.5px; font-weight:600; }
+  .rule span { color:var(--muted); font-size:11px; line-height:17px; }
+  .variant { display:flex; flex-direction:column; gap:8px; }
+  .v-head { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+  .v-head strong { font-size:12.5px; font-weight:600; }
+  .v-head .pick { padding:1px 6px; border-radius:999px; background:#4c8dff1f; color:var(--accent); font:10.5px ui-monospace,monospace; }
+  .v-head .hint { color:var(--dim); font-size:11px; }
+  .note { margin:0; max-width:720px; color:var(--muted); font-size:11px; line-height:17px; }
+  .rail { position:relative; display:flex; flex-direction:column; gap:8px; padding:8px; border:1px solid var(--line-1); border-radius:12px; background:var(--app-bg); }
+  .rail-narrow { width:380px; height:560px; }
+  .rail-wide { width:620px; height:520px; }
+  .head { flex:0 0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 8px; border:0.5px solid var(--line); border-radius:12px; background:var(--card); }
+  .mini { flex:0 0 auto; padding:2px 7px; border:0.5px solid var(--line-1); border-radius:999px; color:var(--dim); font:10px/14px inherit; white-space:nowrap; }
+  .save { flex:0 0 auto; height:26px; padding:0 11px; border:0; border-radius:9px; background:var(--fg); color:#0f1115; font:11.5px/18px inherit; font-weight:500; }
+  .title-line { display:flex; flex:1 1 auto; align-items:center; gap:6px; min-width:0; }
+  .title { overflow:hidden; color:var(--fg); font-size:12px; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
+  .chip { flex:0 0 auto; padding:0 6px; border:0.5px solid var(--line-1); border-radius:999px; font:10px/16px ui-monospace,monospace; white-space:nowrap; }
+  .chip.ratio { border-style:dashed; border-color:#4c8dff8c; color:var(--accent); }
+  .chip.layout { border-color:#d9a4418c; color:var(--warn); }
+  .chip.layout.open { background:#d9a4411f; }
+  .chip.declared { border-style:solid; border-color:#4c8dff8c; color:var(--accent); }
+  .menu { flex:0 0 auto; display:flex; flex-direction:column; gap:2px; padding:5px; border:0.5px solid #d9a4418c; border-radius:10px; background:#1d1f24; box-shadow:0 8px 24px #00000099; }
+  .menu .m-row { display:flex; align-items:center; gap:6px; padding:4px 6px; border-radius:7px; color:var(--muted); font-size:10.5px; }
+  .menu .m-row.on { background:#333436; color:var(--fg); }
+  .menu .m-row .m-name { flex:0 0 auto; min-width:78px; }
+  .menu .m-row .m-hint { flex:1 1 auto; color:var(--dim); font-size:9.5px; }
+  .menu .m-row .m-tag { flex:0 0 auto; padding:0 5px; border:0.5px solid #58cf8a8c; border-radius:999px; color:var(--ok); font-size:9px; line-height:14px; }
+  .menu .m-row .m-check { flex:0 0 auto; color:var(--accent); font-size:10px; }
+  .board-area { display:flex; flex:1 1 auto; flex-direction:column; gap:6px; min-height:0; }
+  .page { position:relative; display:flex; flex:1 1 auto; align-items:center; justify-content:center; min-height:0; overflow:hidden; border:0.5px solid var(--line); border-radius:10px; background:var(--card); }
+  .doc { display:flex; flex-direction:column; gap:5px; width:86%; height:86%; padding:8px; border:0.5px solid var(--line-1); border-radius:8px; background:#15161a; }
+  .doc .d-bar { display:flex; align-items:center; gap:5px; }
+  .doc .dot { width:9px; height:9px; border-radius:50%; background:var(--accent); }
+  .doc .d-title { font-size:10px; font-weight:600; }
+  .doc .d-sub { margin-left:auto; color:var(--dim); font-size:9px; }
+  .doc .field { padding:4px 6px; border:1px solid var(--line-1); border-radius:6px; background:var(--card); color:var(--dim); font-size:9.5px; }
+  .float { position:absolute; left:14px; top:120px; width:min(240px,70%); padding:6px; border:0.5px solid #4c8dff8c; border-radius:9px; background:#1d1f24; box-shadow:0 8px 24px #000000aa; }
+  .float .f-head { color:var(--dim); font-size:9px; }
+  .float .f-body { margin-top:3px; min-height:26px; padding:4px 6px; border:0.5px solid var(--line-1); border-radius:6px; color:var(--muted); font-size:9.5px; }
+  .panes { display:flex; flex:1 1 auto; gap:6px; min-height:0; }
+  .pane { display:flex; flex:1 1 0; flex-direction:column; gap:4px; min-height:0; padding:6px; overflow:hidden; border:0.5px solid var(--line); border-radius:10px; background:var(--card); }
+  .pane .p-head { display:flex; gap:6px; color:var(--dim); font-size:10px; }
+  .pane .p-head b { color:var(--muted); font-weight:500; }
+  .row-line { padding:1px 0; color:var(--muted); font-size:10px; white-space:nowrap; overflow:hidden; }
+  .row-line.sel { background:#4c8dff2e; color:var(--fg); }
+  .tag { display:inline-flex; align-items:center; gap:4px; padding:1px 6px; border:0.5px solid var(--line-1); border-radius:999px; color:var(--dim); font-size:9.5px; }
+  .tag.ok { border-color:#58cf8a8c; color:var(--ok); }
+  .tag.warn { border-color:#d9a4418c; color:var(--warn); }
+  .tabs { flex:0 0 auto; display:flex; gap:4px; padding:5px; border:0.5px solid var(--line); border-radius:10px; background:var(--card); }
+  .tab { flex:1 1 0; padding:4px 0; text-align:center; border-radius:7px; color:var(--dim); font-size:10.5px; }
+  .tab.on { background:var(--panel-3); color:var(--fg); }
+  .lock { flex:0 0 auto; padding:2px 7px; border:0.5px solid var(--line-1); border-radius:999px; color:var(--muted); font-size:10px; }
+  .lock.on { border-color:#d9a4418c; background:#d9a4411f; color:var(--warn); }
+</style>
+</head>
+<body>
+<main class="board" data-vs-id="board" data-vs-hint="三条需求：读数叫「自适应」/ 自适应页可手动改排版 / 双击浮出只在 P。要改哪块就直接选那一块写提示词">
+  <h1 class="board-title" data-vs-id="board-title">右栏画布：自适应读数 + 手动排版（设计稿 v1）</h1>
+  <p class="board-note" data-vs-id="board-note" data-vs-hint="未定项集中在这里：路径 A/B/C、适用范围、双击在非 P 态的落点">
+    <strong>读数</strong>：未声明 / <code>auto</code> 的页面，页态头与主页条目都显示「自适应」（虚线样式保留，数据里仍是 <code>auto</code>）。
+    <strong>手动排版</strong>：只对自适应页出现入口，选完按页面 id 记内存（切页记住、重开 tab 回「自动」），不写任何文件。
+    <strong>双击</strong>：只有 P 态（窄栏 + 竖页）双击才浮出标注框，其它摆放双击 = 单击选中。<br>
+    下面三张是同一处顶栏的三种控件形态：<strong>2026-11-24 已选 A</strong>（B / C 留作对照，A 之外不再实现）。
+  </p>
+  <div class="rules" data-vs-id="rules">
+    <div class="rule" data-vs-id="rule-ratio"><b>1 · 读数 = 自适应</b><span>页态头 chip 与主页条目共用一份文案；<code>title</code> / <code>aria-label</code> 同步改。旧的「未声明」不再出现。</span></div>
+    <div class="rule" data-vs-id="rule-manual"><b>2 · 手动排版（仅自适应页）</b><span>选项 = <code>自动</code> / 页面在左 <code>s</code> / 页面上 <code>t</code> / 三段堆叠 <code>s2</code> / 铺满 <code>p</code>；自动判出来的那项标「推荐」。</span></div>
+    <div class="rule" data-vs-id="rule-memory"><b>3 · 只记内存</b><span>按页面 id 记在 GUI 内存，与自由尺寸同一套口径；切页读回、重开 tab 清空、永不落盘（插件不写页面 / 不写 index.json）。</span></div>
+    <div class="rule" data-vs-id="rule-dbl"><b>4 · 双击只在 P</b><span>S / T / S2 的「标注」面板常驻，双击只选中；P 态双击浮出输入框，切出 P 自动收起。</span></div>
+  </div>
+
+  <section class="variant" data-vs-id="variant-a" data-vs-hint="路径 A：固定四态菜单，最终值直接覆盖自动判据">
+    <header class="v-head"><strong>A · 「排版」菜单</strong><span class="pick">已选</span><span class="hint">窄栏里多一枚 chip；点开是五项 + 「推荐」标记</span></header>
+    <div class="rail rail-narrow" data-vs-id="a-rail">
+      <div class="head" data-vs-id="a-head">
+        <span class="mini">← 主页</span>
+        <span class="title-line"><span class="title">右栏面板</span><span class="chip ratio" data-vs-id="a-ratio">自适应</span><span class="chip layout open" data-vs-id="a-layout">排版：自动 ▾</span></span>
+        <span class="save">保存（2）</span>
+      </div>
+      <div class="menu" data-vs-id="a-menu" data-vs-hint="五项：自动回到判据；其余四项直接覆盖摆放">
+        <div class="m-row on" data-vs-id="a-menu-auto"><span class="m-check">✓</span><span class="m-name">自动</span><span class="m-hint">按右栏宽度 + 页面形状判</span><span class="m-tag">推荐</span></div>
+        <div class="m-row" data-vs-id="a-menu-s"><span class="m-check">·</span><span class="m-name">页面在左</span><span class="m-hint">S：右侧上下「元素树 / 标注」</span></div>
+        <div class="m-row" data-vs-id="a-menu-t"><span class="m-check">·</span><span class="m-name">页面上</span><span class="m-hint">T：下方左右两列</span></div>
+        <div class="m-row" data-vs-id="a-menu-s2"><span class="m-check">·</span><span class="m-name">三段堆叠</span><span class="m-hint">S2：上页面 / 中树 / 下标注</span></div>
+        <div class="m-row" data-vs-id="a-menu-p"><span class="m-check">·</span><span class="m-name">铺满</span><span class="m-hint">P：页面铺满 + 底部三 tab</span></div>
+      </div>
+      <div class="board-area">
+        <div class="page" data-vs-id="a-page"><div class="doc" data-vs-id="a-doc"><div class="d-bar"><span class="dot"></span><span class="d-title">右栏面板</span><span class="d-sub">视口按当前摆放</span></div><div class="field">页面内容</div><div class="field">页面内容</div></div></div>
+      </div>
+    </div>
+    <p class="note" data-vs-id="a-note">代价：窄栏顶栏会折行；手动值与当前宽度不匹配时（窄栏选「页面在左」）画面会挤，用菜单里的「推荐」和 `自动` 兜。不用原生 `select`——探针断言顶栏没有下拉。</p>
+  </section>
+
+  <section class="variant" data-vs-id="variant-b" data-vs-hint="路径 B：只切形状，宽度仍决定四态">
+    <header class="v-head"><strong>B · 只切「形状」</strong><span class="hint">未选用：菜单三项；宽度仍自动决定 S↔P、T↔S2</span></header>
+    <div class="rail rail-narrow" data-vs-id="b-rail">
+      <div class="head" data-vs-id="b-head">
+        <span class="mini">← 主页</span>
+        <span class="title-line"><span class="title">右栏面板</span><span class="chip ratio" data-vs-id="b-ratio">自适应</span><span class="chip layout open" data-vs-id="b-layout">形状：自适应 ▾</span></span>
+        <span class="save">保存（2）</span>
+      </div>
+      <div class="menu" data-vs-id="b-menu">
+        <div class="m-row on" data-vs-id="b-menu-auto"><span class="m-check">✓</span><span class="m-name">自适应</span><span class="m-hint">按实测外框判形状</span><span class="m-tag">推荐</span></div>
+        <div class="m-row" data-vs-id="b-menu-tall"><span class="m-check">·</span><span class="m-name">竖页</span><span class="m-hint">宽栏 S / 窄栏 P</span></div>
+        <div class="m-row" data-vs-id="b-menu-wide"><span class="m-check">·</span><span class="m-name">宽页</span><span class="m-hint">宽栏 T / 窄栏 S2</span></div>
+      </div>
+      <div class="board-area">
+        <div class="page" data-vs-id="b-page"><div class="doc" data-vs-id="b-doc"><div class="d-bar"><span class="dot"></span><span class="d-title">右栏面板</span><span class="d-sub">视口按当前摆放</span></div><div class="field">页面内容</div><div class="field">页面内容</div></div></div>
+      </div>
+    </div>
+    <p class="note" data-vs-id="b-note">代价：最省状态、永远与宽度协调；但想「宽栏也铺满」做不到——那要绕开宽度判据。</p>
+  </section>
+
+  <section class="variant" data-vs-id="variant-c" data-vs-hint="路径 C：只冻结当前自动结果，不给选另一态">
+    <header class="v-head"><strong>C · 只「锁定当前」</strong><span class="hint">未选用：一颗按钮，再点解锁</span></header>
+    <div class="rail rail-narrow" data-vs-id="c-rail">
+      <div class="head" data-vs-id="c-head">
+        <span class="mini">← 主页</span>
+        <span class="title-line"><span class="title">右栏面板</span><span class="chip ratio" data-vs-id="c-ratio">自适应</span><span class="lock" data-vs-id="c-lock">锁定排版</span></span>
+        <span class="save">保存（2）</span>
+      </div>
+      <div class="head" data-vs-id="c-head-on">
+        <span class="mini">← 主页</span>
+        <span class="title-line"><span class="title">右栏面板</span><span class="chip ratio" data-vs-id="c-ratio-on">自适应</span><span class="lock on" data-vs-id="c-lock-on">已锁定 · 三段堆叠</span></span>
+        <span class="save">保存（2）</span>
+      </div>
+      <div class="board-area">
+        <div class="page" data-vs-id="c-page"><div class="doc" data-vs-id="c-doc"><div class="d-bar"><span class="dot"></span><span class="d-title">右栏面板</span><span class="d-sub">锁在自动判出来的那一态</span></div><div class="field">页面内容</div></div></div>
+      </div>
+    </div>
+    <p class="note" data-vs-id="c-note">代价：顶栏最省，但想换另一个摆放得先拖栏宽凑过去再锁——等于没解决「手动修改」。</p>
+  </section>
+
+  <section class="variant" data-vs-id="variant-d" data-vs-hint="双击收口：同一个手势在 P 与非 P 态落点不同">
+    <header class="v-head"><strong>双击收口</strong><span class="hint">P 态浮出输入框；S / T / S2 只选中（标注面板常驻）</span></header>
+    <div class="rail rail-narrow" data-vs-id="d-rail-p">
+      <div class="head" data-vs-id="d-head-p"><span class="mini">← 主页</span><span class="title-line"><span class="title">竖页 · 窄栏</span><span class="chip ratio" data-vs-id="d-ratio-p">自适应</span></span><span class="save">保存</span></div>
+      <div class="board-area">
+        <div class="page" data-vs-id="d-page-p"><div class="doc" data-vs-id="d-doc-p"><div class="d-bar"><span class="dot"></span><span class="d-title">页面铺满</span><span class="d-sub">P</span></div><div class="field">页面内容</div></div>
+          <div class="float" data-vs-id="d-float"><div class="f-head">双击元素 → 就地标注 <span class="tag ok">P 态保留</span></div><div class="f-body">提示词…</div></div>
+        </div>
+        <div class="tabs" data-vs-id="d-tabs"><span class="tab on">页面</span><span class="tab">元素树</span><span class="tab">标注</span></div>
+      </div>
+    </div>
+    <div class="rail rail-wide" data-vs-id="d-rail-s">
+      <div class="head" data-vs-id="d-head-s"><span class="mini">← 主页</span><span class="title-line"><span class="title">竖页 · 宽栏</span><span class="chip declared" data-vs-id="d-ratio-s">9:16</span></span><span class="save">保存</span></div>
+      <div class="panes">
+        <div class="page" data-vs-id="d-page-s"><div class="doc" data-vs-id="d-doc-s"><div class="d-bar"><span class="dot"></span><span class="d-title">页面在左</span><span class="d-sub">S</span></div><div class="field">页面内容</div></div></div>
+        <div class="pane" data-vs-id="d-pane-tree"><div class="p-head"><b>元素树</b><span>18 个元素</span></div><div class="row-line sel">▾ body</div><div class="row-line">▾ header</div><div class="row-line">▾ main</div></div>
+        <div class="pane" data-vs-id="d-pane-anno"><div class="p-head"><b>标注</b><span>2 条</span></div><div class="row-line">按钮改成主色</div><div class="row-line">标题再大一号</div></div>
+      </div>
+    </div>
+    <p class="note" data-vs-id="d-note">两份稿并排看：左边 P 态双击才浮框；右边 S 态双击 = 单击选中，标注就在右栏面板里，不需要浮层。<span class="tag warn">待选：非 P 态双击要不要改成「聚焦」</span></p>
+  </section>
+</main>
+</body>
+</html>
