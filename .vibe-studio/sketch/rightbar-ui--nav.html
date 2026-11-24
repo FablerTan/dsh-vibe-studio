@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>右栏 UI/UX · 标注模式下的跳转入口</title>
+  <style>
+    :root {
+      --app-bg: #101113; --card: #232324; --panel: #2a2b2d; --panel-3: #333436;
+      --line: #ffffff29; --line-1: #ffffff1f; --fg: #f9fafb; --muted: #cfd3d6; --dim: #81858c;
+      --accent: #4c8dff; --ok: #58cf8a; --warn: #d9a441; --danger: #f25a5a;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
+      --radius-sm: 8px; --radius-md: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: var(--space-5); background: #0b0c0e; color: var(--fg);
+      font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif;
+      display: flex; justify-content: center;
+    }
+    .stage { width: 100%; max-width: 404px; }
+    .caption { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 2px var(--space-3); color: var(--muted); font-size: 11px; line-height: 16px; }
+    .caption strong { color: var(--fg); font-size: 13px; font-weight: 500; }
+    .caption code { color: var(--dim); font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    .rail {
+      display: flex; flex-direction: column; gap: 8px; height: 780px; padding: 8px; overflow: hidden;
+      border: 1px solid var(--line-1); border-radius: var(--radius-md); background: var(--app-bg);
+    }
+
+    /* 页态头：比今天多一颗「▶ 交互」，其余动作与语义不变 */
+    .head { padding: 6px 8px; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
+    .head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+    .mini { flex: 0 0 auto; padding: 2px 6px; border: 0.5px solid var(--line-1); border-radius: 999px; background: transparent; color: var(--dim); font: 10px/14px inherit; white-space: nowrap; }
+    .mini.send { border-color: #4c8dff8c; color: var(--accent); }
+    .mini.interactive { border-color: #4c8dff8c; color: var(--accent); }
+    .breadcrumb { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
+    .crumb { flex: 0 1 auto; max-width: 72px; overflow: hidden; padding: 0 2px; color: var(--accent); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .crumb-sep { flex: 0 0 auto; color: var(--dim); font-size: 11px; }
+    .crumb-current { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--fg); font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+    .status { flex: 0 0 auto; padding: 0 6px; border: 0.5px solid #d9a4418c; border-radius: 999px; background: #d9a4411f; color: var(--warn); font-size: 10px; line-height: 16px; white-space: nowrap; }
+    .save { flex: 0 0 auto; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: var(--fg); color: #0f1115; font: 13px/20px inherit; font-weight: 500; white-space: nowrap; }
+    .save[data-disabled="true"] { opacity: .4; }
+
+    /* 预览：点选语义一字未改——点元素仍然只是选中 */
+    .preview { position: relative; flex: 1 1 46%; min-height: 120px; display: flex; overflow: hidden; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
+    .doc { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; margin: 6px; padding: 9px; border: 1px solid var(--line-1); border-radius: 8px; background: var(--app-bg); overflow: hidden; }
+    .doc-head { font-size: 12px; line-height: 17px; font-weight: 600; }
+    .doc-sub { color: var(--dim); font-size: 9px; line-height: 13px; }
+    .doc-list { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 7px; border: 1px solid var(--line-1); border-radius: 6px; background: var(--panel); }
+    .row .t { overflow: hidden; font-size: 10px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+    .row .m { flex: 0 0 auto; color: var(--dim); font-size: 9px; line-height: 13px; white-space: nowrap; }
+    .row.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+    .segments { display: flex; flex: 0 0 auto; gap: 4px; }
+    .seg { flex: 1 1 0; padding: 4px 0; text-align: center; border: 0.5px solid var(--line-1); border-radius: 8px; color: var(--dim); font-size: 11px; }
+    .seg[data-on="true"] { background: var(--panel-3); color: var(--fg); }
+
+    /* 元素树：带跳转的行尾多一个 ↗ 目标标题（只读提示，点行仍只选中） */
+    .pane { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 112px; padding: 8px; overflow: hidden; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
+    .pane-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 4px; color: var(--dim); font-size: 11px; }
+    .pane-head b { color: var(--muted); font-weight: 500; }
+    .pane-head .hint { margin-left: auto; font-size: 10px; }
+    .node { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 18px; white-space: nowrap; }
+    .node[data-selected="true"] { background: #4c8dff1f; }
+    .node .tag { color: var(--accent); font: 11px ui-monospace, monospace; }
+    .node .id { color: var(--fg); font: 11px ui-monospace, monospace; }
+    .node .cls { color: var(--dim); font-size: 11px; }
+    .node .nav-flag { margin-left: auto; color: var(--accent); font: 10px ui-monospace, monospace; }
+
+    /* 选中卡：新的一行「↗ 跳转目标 · 打开该页」 */
+    .sel-card { flex: 0 0 auto; padding: 8px; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
+    .section-title { margin: 0 0 6px; color: var(--dim); font-size: 11px; font-weight: 500; line-height: 16px; letter-spacing: .04em; text-transform: uppercase; }
+    .element { display: flex; flex-direction: column; gap: 4px; }
+    .element code { color: var(--fg); font: 11px ui-monospace, monospace; }
+    .meta { color: var(--dim); font: 10px ui-monospace, monospace; }
+    .nav-line { display: flex; align-items: center; gap: 6px; padding: 3px 0 1px; color: var(--accent); font-size: 11px; line-height: 16px; }
+    .nav-line .target { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nav-line .open { margin-left: auto; flex: 0 0 auto; padding: 1px 8px; border: 0.5px solid #4c8dff8c; border-radius: 999px; color: var(--accent); font: 10px/15px inherit; white-space: nowrap; }
+    .nav-line[data-missing="true"] { color: var(--danger); }
+    .nav-line[data-missing="true"] .target { color: var(--danger); }
+    .nav-line[data-missing="true"] .open { border-color: #f25a5a59; color: var(--dim); }
+    .textarea { min-height: 44px; padding: 5px 7px; border: 0.5px solid var(--line-1); border-radius: 8px; background: var(--app-bg); color: var(--muted); font: 11px/16px inherit; }
+    .actions { display: flex; align-items: center; gap: 6px; }
+    .hint { margin: 0; color: var(--dim); font-size: 11px; line-height: 16px; }
+
+    /* 页外图例 */
+    .legend { margin-top: 12px; padding: 10px; border: 1px dashed var(--line-1); border-radius: var(--radius-md); background: #131416; }
+    .legend-title { margin: 0 0 8px; color: var(--muted); font-size: 11px; font-weight: 500; }
+    .legend-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; }
+    .legend-row span { color: var(--dim); font-size: 11px; line-height: 16px; }
+    .legend-row .nav-flag { flex: 0 0 auto; align-self: center; color: var(--accent); font: 11px ui-monospace, monospace; }
+    .legend-row .nav-line { display: inline-flex; flex: 0 0 auto; align-self: center; }
+    .legend-row .open { flex: 0 0 auto; align-self: center; padding: 1px 8px; border: 0.5px solid #4c8dff8c; border-radius: 999px; color: var(--accent); font: 10px/15px inherit; }
+    .legend-note { margin: 8px 0 0; color: var(--dim); font-size: 11px; line-height: 16px; }
+    .link { color: var(--accent); }
+    code { font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <p class="caption" data-vs-id="caption">
+      <span data-vs-id="caption-title"><strong>右栏 UI/UX · 跳转入口</strong></span>
+      <code data-vs-id="caption-note">点元素仍是选中 · 跳转走「▶ 交互」</code>
+    </p>
+
+    <main class="rail" data-vs-id="page-nav" data-vs-hint="标注模式的页态：头顶多一颗「▶ 交互」；选中带 data-vs-nav 的元素时，选中卡多一行「↗ 跳转目标 · 打开该页」">
+      <header class="head" data-vs-id="page-head" data-vs-hint="一行 flex-wrap：← 主页 + 面包屑 + 状态徽标 + ▶ 交互 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存">
+        <div class="head-row" data-vs-id="head-top">
+          <button class="mini" type="button" data-vs-id="btn-home" data-vs-nav="vibe-studio-uiux-home" title="回到主页（这个会话项目的全部页面）">← 主页</button>
+          <nav class="breadcrumb" data-vs-id="breadcrumb" aria-label="页面位置">
+            <span class="crumb" data-vs-id="crumb-parent" data-vs-nav="vibe-studio-workbench" title="打开父页：工作台">工作台</span>
+            <span class="crumb-sep" aria-hidden="true">/</span>
+            <span class="crumb-current" data-vs-id="crumb-current">待办</span>
+            <span class="status" data-vs-id="status-current" title="现有页面待升级：当前前端还是旧版">待实现</span>
+          </nav>
+          <button class="mini interactive" type="button" data-vs-id="btn-interactive" title="进入交互预览：点页面里的跳转元素直接换页，Esc 退出（有未保存标注时先提示保存）">▶ 交互</button>
+          <button class="mini" type="button" data-vs-id="btn-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
+          <button class="mini" type="button" data-vs-id="btn-check" title="读磁盘版本，变了先看差异">检查更新</button>
+          <button class="mini" type="button" data-vs-id="btn-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>
+          <button class="mini send" type="button" data-vs-id="btn-send" title="把页面位置与待处理标注发给中栏会话">发送给会话（2）</button>
+          <button class="save" type="button" data-vs-id="btn-save" data-disabled="true" title="只写 .annotations.json（页面 HTML 永不写）">保存<span data-vs-id="save-count">（2）</span></button>
+        </div>
+      </header>
+
+      <section class="preview" data-vs-id="preview" data-vs-hint="点元素 = 选中（今天的语义不变）；带跳转的元素点一下不会换页，换页走「▶ 交互」或选中卡的「打开该页」">
+        <div class="doc" data-vs-id="doc">
+          <div class="doc-head" data-vs-id="doc-head">待办</div>
+          <div class="doc-sub" data-vs-id="doc-sub">5 条待处理</div>
+          <div class="doc-list" data-vs-id="doc-list">
+            <div class="row selected" data-vs-id="row-task-1" data-vs-nav="vibe-studio-worktree-task" data-vs-hint="已选中；它的跳转目标显示在下方选中卡">
+              <span class="t" data-vs-id="row-task-1-title">整理工作台空态</span>
+              <span class="m" data-vs-id="row-task-1-meta">待办</span>
+            </div>
+            <div class="row" data-vs-id="row-task-2" data-vs-nav="vibe-studio-worktree-task">
+              <span class="t" data-vs-id="row-task-2-title">补齐任务详情抽屉</span>
+              <span class="m" data-vs-id="row-task-2-meta">就绪</span>
+            </div>
+            <div class="row" data-vs-id="row-task-3">
+              <span class="t" data-vs-id="row-task-3-title">检查窄栏断点（没有跳转）</span>
+              <span class="m" data-vs-id="row-task-3-meta">进行中</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <nav class="segments" data-vs-id="segments">
+        <span class="seg" data-vs-id="seg-elements" data-on="true">元素</span>
+        <span class="seg" data-vs-id="seg-annotations">标注 2</span>
+        <span class="seg" data-vs-id="seg-palette">组件</span>
+      </nav>
+
+      <div class="pane" data-vs-id="tree">
+        <div class="pane-head">
+          <b>元素树</b><span data-vs-id="tree-count">6 个元素</span>
+          <span class="hint" data-vs-id="tree-focus-hint">双击聚焦</span>
+        </div>
+        <div class="node" data-vs-id="tree-doc-head"><span class="tag">&lt;h1&gt;</span><span class="id">doc-head</span></div>
+        <div class="node" data-vs-id="tree-row-task-1" data-selected="true"><span class="tag">&lt;div&gt;</span><span class="id">row-task-1</span><span class="cls">.row</span><span class="nav-flag">↗ 任务详情</span></div>
+        <div class="node" data-vs-id="tree-row-task-2"><span class="tag">&lt;div&gt;</span><span class="id">row-task-2</span><span class="cls">.row</span><span class="nav-flag">↗ 任务详情</span></div>
+        <div class="node" data-vs-id="tree-row-task-3"><span class="tag">&lt;div&gt;</span><span class="id">row-task-3</span><span class="cls">.row</span></div>
+      </div>
+
+      <div class="sel-card" data-vs-id="selection-card" data-vs-hint="选中卡：选中带 data-vs-nav 的元素时多一行「↗ 跳转目标 · 打开该页」，与交互模式共用访问栈与草稿保护">
+        <p class="section-title">选中元素</p>
+        <div class="element">
+          <code data-vs-id="selected-id">row-task-1</code>
+          <span class="meta" data-vs-id="selected-meta">&lt;div&gt; .row</span>
+          <div class="nav-line" data-vs-id="nav-target-line">
+            <span class="target" data-vs-id="nav-target-text">↗ 跳转目标：任务详情</span>
+            <button class="open" type="button" data-vs-id="nav-open" title="在画布内打开目标页（与「▶ 交互」里点到它等价）">打开该页</button>
+          </div>
+          <div class="textarea" data-vs-id="prompt-box">点这一行应该打开任务详情；空状态文案再短一点。</div>
+          <div class="actions">
+            <button class="mini" type="button" data-vs-id="btn-focus" title="预览只渲染这个元素">⤢ 聚焦</button>
+          </div>
+          <p class="hint" data-vs-id="sel-hint">标注语义不变：点预览仍是选中；「打开该页」只是另一条只读入口，不写任何文件。</p>
+        </div>
+      </div>
+    </main>
+
+    <section class="legend" data-vs-id="legend" data-vs-hint="页外图例：跳转入口的三条规则（不属于页面内容）">
+      <p class="legend-title" data-vs-id="legend-title">规则（页外图例，不属于页面内容）</p>
+      <div class="legend-row" data-vs-id="legend-tree">
+        <span class="nav-flag" data-vs-id="legend-flag">↗ 任务详情</span>
+        <span data-vs-id="legend-tree-text">元素树行尾用 <code>↗ 目标标题</code> 标出「这一块写了跳转」；点行仍只选中，不跳。</span>
+      </div>
+      <div class="legend-row" data-vs-id="legend-open">
+        <span class="open" data-vs-id="legend-open-button">打开该页</span>
+        <span data-vs-id="legend-open-text">标注模式下也能跳：与「▶ 交互」共用访问栈与草稿保护；目标缺失时这一行显示「目标缺失 · 打开该页」置灰。</span>
+      </div>
+      <div class="legend-row" data-vs-id="legend-missing">
+        <span class="nav-line" data-vs-id="legend-missing-line" data-missing="true"><span class="target" data-vs-id="legend-missing-text">↗ 目标缺失</span></span>
+        <span data-vs-id="legend-missing-note">目标页被删 / id 写错时：这一行改成危险色、按钮置灰（与交互预览里的红色虚线同口径）。</span>
+      </div>
+      <div class="legend-row" data-vs-id="legend-interactive">
+        <span class="mini interactive" data-vs-id="legend-interactive-chip">▶ 交互</span>
+        <span data-vs-id="legend-interactive-text">要从头走完一条流程（多步跳转、逐页看）用交互预览，见 <span class="link" data-vs-id="legend-link-interactive" data-vs-nav="rightbar-ui--interactive">交互预览</span>。</span>
+      </div>
+      <p class="legend-note" data-vs-id="legend-note">跳转目标取 <code>data-vs-nav</code>；标题取页面清单的 <code>title</code>，缺失回退页面 id。跳转不写页面、不写旁注、不进 <code>index.json</code>。</p>
+    </section>
+  </div>
+</body>
+</html>

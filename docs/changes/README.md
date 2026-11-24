@@ -124,6 +124,7 @@
 | [0090](0090-project-skill-copies.md) | 技能回到「插件复制进项目 + 面板管理」：副本即事实、退役直发 provider、基础技能带版本，项目改动标 `<项目 id>+<基线版本>`（`R-91`） | **done**（v0.82.0） |
 | [0091](0091-ui-page-hierarchy.md) | UI/UX 页面目录按入口分级：主页渲染「入口 → 子页」树，`sketch/index.json` 声明 parents、插件只读（`R-92`） | **done**（v0.83.0） |
 | [0092](0092-ui-page-status.md) | UI/UX 页面状态分类与筛选：`index.json` 的 `statuses` + 主页徽标 / 状态平铺（`R-93`） | **done**（v0.84.0） |
+| [0093](0093-ui-canvas-nav-preview.md) | UI/UX 画布内跨页跳转：`data-vs-nav` 点击跳目标页（交互预览 / 访问栈 / 草稿保护）（`R-94`） | **draft**（等你选路） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

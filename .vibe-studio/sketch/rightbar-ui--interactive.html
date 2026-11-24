@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>右栏 UI/UX · 交互预览</title>
+  <style>
+    :root {
+      --app-bg: #101113; --card: #232324; --panel: #2a2b2d; --panel-3: #333436;
+      --line: #ffffff29; --line-1: #ffffff1f; --fg: #f9fafb; --muted: #cfd3d6; --dim: #81858c;
+      --accent: #4c8dff; --ok: #58cf8a; --warn: #d9a441; --danger: #f25a5a;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px;
+      --radius-sm: 8px; --radius-md: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: var(--space-5); background: #0b0c0e; color: var(--fg);
+      font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif;
+      display: flex; justify-content: center;
+    }
+    .stage { width: 100%; max-width: 404px; }
+    .caption { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 2px var(--space-3); color: var(--muted); font-size: 11px; line-height: 16px; }
+    .caption strong { color: var(--fg); font-size: 13px; font-weight: 500; }
+    .caption code { color: var(--dim); font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    /* 交互预览：整条右栏只有两样东西——顶部交互条 + 铺满的页面 */
+    .rail {
+      display: flex; flex-direction: column; gap: 8px; height: 780px; padding: 8px; overflow: hidden;
+      border: 1px solid var(--line-1); border-radius: var(--radius-md); background: var(--app-bg);
+    }
+
+    /* 交互条：返回（带上一页标题）/ 当前页位置 / 宽度档 + 缩放读数 / 退出 */
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
+    .mini { flex: 0 0 auto; padding: 2px 6px; border: 0.5px solid var(--line-1); border-radius: 999px; background: transparent; color: var(--dim); font: 10px/14px inherit; white-space: nowrap; }
+    .mini.back { border-color: #4c8dff8c; color: var(--accent); }
+    .crumb { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
+    .crumb-link { flex: 0 1 auto; max-width: 64px; overflow: hidden; color: var(--accent); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .crumb-sep { flex: 0 0 auto; color: var(--dim); font-size: 11px; }
+    .crumb-current { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--fg); font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-right { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; margin-left: auto; }
+    .widths { display: flex; gap: 2px; padding: 2px; border: 0.5px solid var(--line-1); border-radius: 999px; }
+    .w { padding: 0 6px; border-radius: 999px; color: var(--dim); font: 10px/14px ui-monospace, monospace; white-space: nowrap; }
+    .w[data-on="true"] { background: var(--panel-3); color: var(--fg); }
+    .scale { color: var(--dim); font: 10px/14px ui-monospace, monospace; white-space: nowrap; }
+    .mini.exit { border-color: var(--line); color: var(--muted); }
+
+    /* 铺满的页面：按 1280 档渲染后整体缩到栏宽，纵向可滚 */
+    .viewport { position: relative; flex: 1 1 auto; min-height: 0; display: flex; padding: 6px; overflow: auto; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
+    .doc { flex: 1 1 auto; display: flex; flex-direction: column; gap: 7px; padding: 9px; border: 1px solid var(--line-1); border-radius: 8px; background: var(--app-bg); }
+    .doc-head { font-size: 12px; line-height: 17px; font-weight: 600; }
+    .doc-sub { color: var(--dim); font-size: 9px; line-height: 13px; }
+    .block { display: flex; flex-direction: column; gap: 3px; padding: 6px 7px; border: 1px solid var(--line-1); border-radius: 6px; background: var(--panel); }
+    .block-title { color: var(--muted); font-size: 9px; line-height: 13px; }
+    .block-text { color: var(--dim); font-size: 9px; line-height: 14px; }
+    .actions-row { position: relative; display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+    .page-btn { padding: 4px 8px; border: 1px solid var(--line-1); border-radius: 6px; background: var(--panel); color: var(--muted); font-size: 9px; line-height: 13px; }
+    /* 可跳元素：悬停即描边 + 目标标签（注入 iframe 运行时，不写回页面） */
+    .doc [data-vs-nav] { cursor: pointer; }
+    .doc [data-vs-nav]:hover, .page-btn[data-hover="true"] { outline: 2px solid var(--accent); outline-offset: -2px; background: #4c8dff14; color: var(--fg); }
+    .nav-hint { position: absolute; right: 0; top: -17px; padding: 1px 6px; border-radius: 999px; background: var(--accent); color: #0f1115; font: 9px/13px system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+
+    /* 页外图例：交互条与跳转态的定义（不属于页面内容） */
+    .legend { margin-top: 12px; padding: 10px; border: 1px dashed var(--line-1); border-radius: var(--radius-md); background: #131416; }
+    .legend-title { margin: 0 0 8px; color: var(--muted); font-size: 11px; font-weight: 500; }
+    .legend-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; }
+    .legend-row span { color: var(--dim); font-size: 11px; line-height: 16px; }
+    .legend-row .mini { align-self: center; }
+    .legend-note { margin: 8px 0 0; color: var(--dim); font-size: 11px; line-height: 16px; }
+    .swatch { flex: 0 0 auto; align-self: center; width: 26px; height: 14px; border: 1px solid var(--line-1); border-radius: 4px; background: var(--panel); }
+    .swatch.hover { outline: 2px solid var(--accent); outline-offset: -2px; background: #4c8dff14; }
+    .swatch.missing { outline: 2px dashed #f25a5a; outline-offset: -2px; background: #f25a5a14; }
+    .link { color: var(--accent); }
+
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <p class="caption" data-vs-id="caption">
+      <span data-vs-id="caption-title"><strong>右栏 UI/UX · 交互预览</strong></span>
+      <code data-vs-id="caption-note">点哪里跳哪里 · Esc 退出</code>
+    </p>
+
+    <main class="rail" data-vs-id="page-interactive" data-vs-hint="交互预览态：标注面板与悬浮球收起，只剩交互条 + 铺满的页面；点带 data-vs-nav 的元素直接换页">
+      <header class="bar" data-vs-id="interactive-bar" data-vs-hint="交互条：← 返回上一页（带标题）/ 当前位置 / 宽度档 + 缩放读数 / 退出">
+        <button class="mini back" type="button" data-vs-id="bar-back" data-vs-nav="vibe-studio-workbench--todos" title="回到上一页：待办（本次交互会话里的访问栈）">← 返回「待办」</button>
+        <nav class="crumb" data-vs-id="bar-crumb" aria-label="页面位置">
+          <span class="crumb-link" data-vs-id="bar-crumb-workbench" data-vs-nav="vibe-studio-workbench" title="跳到父页：工作台">工作台</span>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <span class="crumb-link" data-vs-id="bar-crumb-todos" data-vs-nav="vibe-studio-workbench--todos" title="跳到父页：待办">待办</span>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <span class="crumb-current" data-vs-id="bar-crumb-current">任务详情</span>
+        </nav>
+        <span class="bar-right" data-vs-id="bar-right" data-vs-hint="宽度档决定页面按多宽的桌面断点渲染，再整体缩到栏宽；读数是实际缩放">
+          <span class="widths" data-vs-id="bar-widths">
+            <span class="w" data-vs-id="bar-width-1280" data-on="true" title="按 1280px 宽渲染页面再等比缩到栏宽（走桌面断点）">1280</span>
+            <span class="w" data-vs-id="bar-width-1440" title="按 1440px 宽渲染页面再等比缩到栏宽">1440</span>
+          </span>
+          <span class="scale" data-vs-id="bar-scale" title="当前缩放：栏宽 ÷ 渲染宽度">86%</span>
+          <button class="mini exit" type="button" data-vs-id="bar-exit" title="退出交互预览（Esc）：停在当前页的标注模式，可直接标注刚到的这一页">退出</button>
+        </span>
+      </header>
+
+      <section class="viewport" data-vs-id="viewport" data-vs-hint="页面按 1280 宽渲染后整体缩放，长页面纵向滚动；勾选框、details 等原生控件照常可用">
+        <div class="doc" data-vs-id="doc">
+          <div class="doc-head" data-vs-id="doc-head">整理工作台空态</div>
+          <div class="doc-sub" data-vs-id="doc-sub">dsh-vibe-studio · 分支 vibe/empty-state · 待办</div>
+          <div class="block" data-vs-id="block-ask">
+            <span class="block-title" data-vs-id="block-ask-title">要做什么</span>
+            <span class="block-text" data-vs-id="block-ask-text">空态文案再短一点；补一个「新建项目」主按钮，别自动弹层。</span>
+          </div>
+          <div class="block" data-vs-id="block-done">
+            <span class="block-title" data-vs-id="block-done-title">做了什么</span>
+            <span class="block-text" data-vs-id="block-done-text">主页空态、列表空态、任务空态三处文案统一；按钮落点与工作台一致。</span>
+          </div>
+          <div class="block" data-vs-id="block-log">
+            <span class="block-title" data-vs-id="block-log-title">时间线</span>
+            <span class="block-text" data-vs-id="block-log-text">09:20 派单 · 10:05 提交 · 10:12 待复核</span>
+            <span class="block-text" data-vs-id="block-log-text-2">10:40 合并冲突：等人复核</span>
+          </div>
+          <div class="actions-row" data-vs-id="actions-row" data-vs-hint="页面自己的按钮：三个都写了 data-vs-nav，点哪个跳哪个">
+            <button class="page-btn" type="button" data-vs-id="btn-back-board" data-vs-nav="vibe-studio-workbench" data-vs-hint="回到工作台看板">返回看板</button>
+            <button class="page-btn" type="button" data-vs-id="btn-conflict" data-vs-nav="vibe-studio-worktree-task--conflict" data-hover="true" data-vs-hint="任务有合并冲突：跳到冲突复核页">冲突复核 <span class="nav-hint" data-vs-id="btn-conflict-hint">→ 任务详情 · 冲突</span></button>
+            <button class="page-btn" type="button" data-vs-id="btn-close" data-vs-nav="vibe-studio-workbench" data-vs-hint="关闭这一页">关闭</button>
+          </div>
+          <div class="block" data-vs-id="block-files">
+            <span class="block-title" data-vs-id="block-files-title">改动文件</span>
+            <span class="block-text" data-vs-id="block-files-text">src/client/capabilities/projects/view/ui-home.js · theme.js</span>
+            <span class="block-text" data-vs-id="block-files-text-2">lib/client.js（拼装产物，不手改）</span>
+          </div>
+          <div class="block" data-vs-id="block-comment">
+            <span class="block-title" data-vs-id="block-comment-title">评论</span>
+            <span class="block-text" data-vs-id="block-comment-text">空态里的「新建项目」按钮要能直接开工，不要再多一步弹层。</span>
+          </div>
+          <div class="block" data-vs-id="block-note">
+            <span class="block-title" data-vs-id="block-note-title">说明</span>
+            <span class="block-text" data-vs-id="block-note-text">上面三个按钮都写了 data-vs-nav：交互预览里点它们就换页，画面自己变，不弹 toast。</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="legend" data-vs-id="legend" data-vs-hint="页外图例：交互预览的定义与边界（不属于页面内容）">
+      <p class="legend-title" data-vs-id="legend-title">规则（页外图例，不属于页面内容）</p>
+      <div class="legend-row" data-vs-id="legend-enter">
+        <span class="mini" data-vs-id="legend-enter-chip">▶ 交互</span>
+        <span data-vs-id="legend-enter-text">入口在页态头顶（见 <span class="link" data-vs-id="legend-link-nav" data-vs-nav="rightbar-ui--nav">标注模式 · 跳转入口</span>）；有未保存标注时先提示保存，不自动写盘。</span>
+      </div>
+      <div class="legend-row" data-vs-id="legend-back">
+        <span class="mini back" data-vs-id="legend-back-chip">← 返回「待办」</span>
+        <span data-vs-id="legend-back-text">返回 = 本次交互里的上一页（访问栈，最多 20 页），与面包屑的父子关系是两件事；回主页 / 换项目 / 重开 tab 即清空，不写文件。</span>
+      </div>
+      <div class="legend-row" data-vs-id="legend-hover">
+        <span class="swatch hover" data-vs-id="legend-swatch-hover"></span>
+        <span data-vs-id="legend-hover-text">可跳元素：悬停描品牌色边 + 目标标签（<code>→ 任务详情 · 冲突</code>）；点一下换页，只有失败才弹 toast。</span>
+      </div>
+      <div class="legend-row" data-vs-id="legend-missing">
+        <span class="swatch missing" data-vs-id="legend-swatch-missing"></span>
+        <span data-vs-id="legend-missing-text">目标页不在清单里（写错 / 已删）：红色虚线 + 禁止光标，点了不跳，只提示「目标页面不存在」。清单是唯一判据。</span>
+      </div>
+      <p class="legend-note" data-vs-id="legend-note">退出（Esc /「退出」）回到当前这一页的标注模式：刚跳到的子页可以直接标注，访问栈丢弃。没有 data-vs-nav 的元素点了不选中、不跳转；原生控件照常可用。交互态与栈都不记忆。</p>
+    </section>
+  </div>
+</body>
+</html>
