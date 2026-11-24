@@ -6163,6 +6163,75 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     )
     assert.equal(internals.UI_CANVAS_PADDING_X, 16, '画布左右 padding 之和（内宽判据要扣掉）')
 
+    // ④2 页面比例声明 + 四态判据（R-95 / 提案 0094）：声明解析 / 坏值降级 / 形状阈值 / 四态 / 页面框。
+    {
+      const declared = internals.uiPageRatioOf('<!doctype html><html lang="zh-CN" data-vs-ratio="16:9"><head></head><body></body></html>')
+      assert.deepEqual(declared, { declared: true, ratio: 16 / 9, raw: '16:9' }, '解析 <html data-vs-ratio>')
+      assert.equal(internals.uiPageRatioOf("<html data-vs-ratio='9:16'>").ratio, 9 / 16, '单引号同样认')
+      assert.equal(internals.uiPageRatioOf('<html data-vs-ratio="auto">').declared, false, 'auto = 未声明')
+      assert.equal(internals.uiPageRatioOf('<html data-vs-ratio="  ">').declared, false, '空串 = 未声明')
+      assert.equal(internals.uiPageRatioOf('<html>').declared, false, '缺属性 = 未声明')
+      assert.equal(internals.uiPageRatioOf('<body data-vs-ratio="16:9">').declared, false, '只认 <html> 上的声明')
+      assert.equal(internals.uiPageRatioOf('<html data-vs-ratio="16/9">').ratio, 0, '只认「宽:高」')
+      assert.equal(internals.uiPageRatioOf('<html data-vs-ratio="0:9">').ratio, 0, '0 不合法')
+      assert.equal(internals.uiPageRatioOf('<html data-vs-ratio="999:9">').ratio, 0, '超上限不合法')
+      assert.equal(internals.uiPageRatioOf(null).declared, false, '坏输入不抛')
+
+      const bad = internals.uiPageProblemList(
+        '<!doctype html><html data-vs-ratio="nope"><head><title>x</title></head><body><div data-vs-id="a"></div></body></html>',
+      )
+      assert.ok(bad.some((problem) => problem.code === 'BAD_RATIO'), '坏比例给一条问题码')
+      assert.ok(bad.every((problem) => problem.level !== 'error'), '坏比例不阻断（只警告）')
+
+      assert.equal(internals.uiShapeOf(9 / 16), 'tall', '9:16 → 竖页')
+      assert.equal(internals.uiShapeOf(0.59), 'tall', '小于 0.6 → 竖页')
+      assert.equal(internals.uiShapeOf(0.6), 'wide', '0.6 归到方 / 宽页')
+      assert.equal(internals.uiShapeOf(16 / 9), 'wide', '16:9 → 宽页')
+      assert.equal(internals.uiShapeOf(0), '', '非法比例 → 空串（不猜）')
+      assert.equal(internals.uiShapeOf('x'), '', '坏输入 → 空串')
+
+      const four = internals.uiCanvasLayoutOfFour
+      assert.equal(four({ shape: 'tall', containerWidth: 660 }), 's', '宽 + 竖 → S')
+      assert.equal(four({ shape: 'wide', containerWidth: 660 }), 't', '宽 + 方 / 宽 → T')
+      assert.equal(four({ shape: 'tall', containerWidth: 659 }), 'p', '窄 + 竖 → P')
+      assert.equal(four({ shape: 'wide', containerWidth: 659 }), 's2', '窄 + 方 / 宽 → S2')
+      assert.equal(four({ shape: '', containerWidth: 900 }), 's2', '形状未知 → 三段堆叠')
+      assert.equal(four({ shape: 'tall', containerWidth: 0 }), 's2', '宽度未量到 → 三段堆叠')
+      assert.equal(four(null), 's2', '缺输入 → 三段堆叠')
+      assert.equal(internals.UI_LAYOUT.tallRatio, 0.6, '竖页阈值只有一份')
+
+      assert.deepEqual(internals.uiClampViewportSize({ width: 100, height: 100 }), { width: 280, height: 240 }, '自由尺寸夹到下限')
+      assert.deepEqual(internals.uiClampViewportSize({ width: 5000, height: 5000 }), { width: 1920, height: 1440 }, '自由尺寸夹到上限')
+      assert.equal(internals.uiClampViewportSize({ width: 0, height: 100 }), null, '任一非法 → null')
+
+      const declaredFrame = internals.uiFrameOf({ ratio: 16 / 9, boxWidth: 700, boxHeight: 300 })
+      assert.equal(declaredFrame.mode, 'declared')
+      assert.equal(declaredFrame.width, 533, '宽绑：min(框宽, 框高 × r)')
+      assert.equal(declaredFrame.height, 300, '高度用宽度反推')
+      assert.equal(declaredFrame.scale, 1, '声明页不套整体缩放')
+      const tallFrame = internals.uiFrameOf({ ratio: 9 / 16, boxWidth: 400, boxHeight: 700 })
+      assert.equal(tallFrame.width, 394, '竖页：高绑 → 宽 = 框高 × r')
+      assert.equal(tallFrame.height, 700)
+      assert.equal(internals.uiFrameOf({ ratio: 0, boxWidth: 400, boxHeight: 700 }).width, 0, '没有比例 → 不画')
+      assert.equal(internals.uiFrameOf({ ratio: 16 / 9, boxWidth: 0, boxHeight: 300 }).width, 0, '页面区未量到 → 不画')
+
+      const freeFrame = internals.uiFrameOf({ mode: 'free', viewportWidth: 900, viewportHeight: 560, boxWidth: 684, boxHeight: 385 })
+      assert.equal(freeFrame.mode, 'free')
+      assert.equal(freeFrame.width, 900, '自由尺寸的视口就是用户拖出来的像素')
+      assert.equal(freeFrame.scale, 385 / 560, '超出页面区按高缩')
+      assert.equal(freeFrame.scaledWidth, 619)
+      assert.equal(freeFrame.scaledHeight, 385)
+      const measuredFrame = internals.uiFrameOf({ mode: 'measured', viewportWidth: 444, viewportHeight: 700, boxWidth: 400, boxHeight: 800 })
+      assert.equal(measuredFrame.scale, 400 / 444, '量测回落：按固有宽缩，不重排')
+      assert.equal(measuredFrame.scaledWidth, 400)
+
+      assert.equal(internals.uiFreeSizeOf('probe-free-page'), null, '没拖过 → null')
+      internals.uiSetFreeSize('probe-free-page', { width: 900, height: 560 })
+      assert.deepEqual(internals.uiFreeSizeOf('probe-free-page'), { width: 900, height: 560 }, '自由尺寸按页面记内存')
+      internals.uiSetFreeSize('probe-free-page', null)
+      assert.equal(internals.uiFreeSizeOf('probe-free-page'), null, '按声明还原 = 清掉这条记忆')
+    }
+
     // ⑤ 画布默认（还没量到固有尺寸）= 横状摆放；球与抽屉把手在 DOM 里，由 CSS 按摆放显示。
     let portraitNodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
     // tab 打开即主页（R-76）：先点一张卡进页态，再查「抽屉把手 / 悬浮球」这些页态 DOM。

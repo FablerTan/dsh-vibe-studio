@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 103,
-  "updatedAt": "2026-11-24T12:53:59+08:00",
+  "revision": 104,
+  "updatedAt": "2026-11-24T13:36:32+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1639,7 +1639,7 @@
         "拖动",
         "设置 tab"
       ],
-      "updatedIn": "0.85.0"
+      "updatedIn": "0.87.0"
     },
     {
       "id": "project-mcp",
@@ -1883,6 +1883,7 @@
         "UI_COMPONENT_LIST",
         "isUiKebab",
         "uiPageTitleOf",
+        "uiPageRatioOf",
         "uiElementIdsOf",
         "uiPageProblemList",
         "uiPreviewHtmlOf",
@@ -1903,7 +1904,7 @@
         "uiRowOfVsId",
         "uiInsertPositionOf"
       ],
-      "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）；v0.86.0（R-94）起元素树行带上 DOM 上的 data-vs-nav（纯对象读 attrs），供树行标记与选中卡取目标",
+      "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）；v0.86.0（R-94）起元素树行带上 DOM 上的 data-vs-nav（纯对象读 attrs），供树行标记与选中卡取目标；v0.87.0（R-95）起解析 `<html data-vs-ratio>`（只认 html、`宽:高` 或 auto；坏值给 BAD_RATIO 警告并按未声明处理，不阻断）",
       "constraints": [
         "INV-1",
         "INV-4",
@@ -1912,6 +1913,8 @@
       "keywords": [
         "ui-html",
         "data-vs-id",
+        "data-vs-ratio",
+        "页面比例",
         "元素树",
         "旁注",
         "悬空",
@@ -1924,7 +1927,7 @@
         "元素树行",
         "跨页记号"
       ],
-      "updatedIn": "0.86.0"
+      "updatedIn": "0.87.0"
     },
     {
       "id": "ui-text-diff",
@@ -2292,10 +2295,16 @@
         "uiPreviewLayoutOf",
         "uiAspectOf",
         "uiCanvasLayoutOf",
+        "uiShapeOf",
+        "uiCanvasLayoutOfFour",
+        "uiFrameOf",
+        "uiClampViewportSize",
+        "uiFreeSizeOf",
+        "uiSetFreeSize",
         "uiFocusStageOf",
         "uiFocusAfterSelect"
       ],
-      "guard": "项目 = 当前会话的实际工作目录（`workingDirectory` 投影；工作树派单时 = 工作树检出，缺失 / 旧宿主回退会话 header cwd；双缺给空态）。订阅该投影：进入 / 移出工作树时画布自动换项目，订阅失败只退化为不跟随。R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；缩放档只在 GUI 会话内（模块级、不落浏览器存储）；不读写项目文件（INV-2 / INV-5）",
+      "guard": "项目 = 当前会话的实际工作目录（`workingDirectory` 投影；工作树派单时 = 工作树检出，缺失 / 旧宿主回退会话 header cwd；双缺给空态）。订阅该投影：进入 / 移出工作树时画布自动换项目，订阅失败只退化为不跟随。R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；缩放档只在 GUI 会话内（模块级、不落浏览器存储）；不读写项目文件（INV-2 / INV-5）；v0.87.0（R-95）起四态摆放（S/T/S2/P）由「右栏内宽 + 页面比例」判定，另提供页面框内接（uiFrameOf）与自由尺寸内存（uiFreeSizeOf / uiSetFreeSize：按页面 id、切页 / 重开 tab 清空、不落盘）",
       "constraints": [
         "INV-3",
         "D47"
@@ -2307,9 +2316,13 @@
         "工作树",
         "项目名",
         "摆放判定",
+        "四态摆放",
+        "页面比例",
+        "页面框",
+        "自由尺寸",
         "缩放记忆"
       ],
-      "updatedIn": "0.74.0"
+      "updatedIn": "0.87.0"
     },
     {
       "id": "sketches-constants",
@@ -2376,9 +2389,12 @@
         "删除页面",
         "交互预览文案",
         "跳转守卫文案",
-        "宽度档"
+        "宽度档",
+        "四态摆放",
+        "页面比例",
+        "自由尺寸"
       ],
-      "updatedIn": "0.86.0"
+      "updatedIn": "0.87.0"
     },
     {
       "id": "sketches-seats",

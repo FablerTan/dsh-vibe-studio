@@ -18,6 +18,8 @@
 const uiCanvasMemory = {
   /** 预览比例（提案 0057）：`{ width: 'fit' | 1280 | 1440, page: boolean }`，不落盘。 */
   zoom: { width: 'fit', page: false },
+  /** 自由尺寸（R-95 / 提案 0094）：页面 id → `{ width, height }`；只在内存，切页 / 重开 tab 清空。 */
+  free: {},
 }
 
 /**
@@ -114,6 +116,130 @@ function uiCanvasLayoutOf(input) {
   const containerWidth = Number(record.containerWidth) || 0
   if (!(containerWidth > 0)) return 'stack'
   return containerWidth >= UI_LAYOUT.sideRail ? 'side' : 'focus'
+}
+
+/**
+ * 页面形状（R-95 / 提案 0094）：输入是归一后的比例 `r = 宽 / 高`（声明值或量测外框）。
+ * `r < UI_LAYOUT.tallRatio` 算竖页（9:16 = 0.56），否则方 / 宽页；非法输入给空串（调用方按未知处理，不猜）。
+ *
+ * @param {number} ratio
+ * @returns {'tall' | 'wide' | ''}
+ */
+function uiShapeOf(ratio) {
+  const value = Number(ratio)
+  if (!Number.isFinite(value) || !(value > 0)) return ''
+  return value < UI_LAYOUT.tallRatio ? 'tall' : 'wide'
+}
+
+/**
+ * 四态摆放（R-95 / 提案 0094）：**先看右栏宽度、再看页面形状**。
+ *
+ *   内宽 ≥ 660 且竖页 → `s`  （页面左，右侧上下「元素树 / 标注」）
+ *   内宽 ≥ 660 且方 / 宽 → `t`（页面上，下方左右「元素树 | 标注」）
+ *   内宽 < 660 且方 / 宽 → `s2`（上页面 / 中元素树 / 下标注）
+ *   内宽 < 660 且竖页   → `p`  （页面铺满 + 底部三 tab）
+ *
+ * 形状或宽度还不知道 → `s2`（三段堆叠：不动左右分栏，也不假装页面能铺满）。
+ *
+ * @param {{ shape?: string, containerWidth?: number }} input
+ * @returns {'s' | 't' | 's2' | 'p'}
+ */
+function uiCanvasLayoutOfFour(input) {
+  const record = uiIsObject(input) ? input : {}
+  const shape = record.shape === 'tall' ? 'tall' : record.shape === 'wide' ? 'wide' : ''
+  const width = Number(record.containerWidth) || 0
+  if (!(width > 0) || shape === '') return 's2'
+  if (width >= UI_LAYOUT.sideRail) return shape === 'tall' ? 's' : 't'
+  return shape === 'tall' ? 'p' : 's2'
+}
+
+/**
+ * 自由尺寸钳制（R-95）：用户拖出来的视口像素夹在 `UI_LAYOUT` 的边界里；宽高任一非法 → null（整条作废）。
+ * @param {{ width?: number, height?: number } | null | undefined} input
+ * @returns {{ width: number, height: number } | null}
+ */
+function uiClampViewportSize(input) {
+  const record = uiIsObject(input) ? input : {}
+  const width = Math.round(Number(record.width) || 0)
+  const height = Math.round(Number(record.height) || 0)
+  if (!(width > 0) || !(height > 0)) return null
+  return {
+    width: Math.min(UI_LAYOUT.freeMaxWidth, Math.max(UI_LAYOUT.freeMinWidth, width)),
+    height: Math.min(UI_LAYOUT.freeMaxHeight, Math.max(UI_LAYOUT.freeMinHeight, height)),
+  }
+}
+
+/** 读某个页面的自由尺寸（内存记忆；没有 / 非法 → null）。 */
+function uiFreeSizeOf(pageId) {
+  const id = uiAsString(pageId)
+  if (id === '') return null
+  const saved = uiCanvasMemory.free[id]
+  return uiClampViewportSize(saved)
+}
+
+/**
+ * 记 / 清某个页面的自由尺寸（只写内存；`size` 为空 = 清除，回声明比例）。
+ * @param {string} pageId
+ * @param {{ width?: number, height?: number } | null} size
+ */
+function uiSetFreeSize(pageId, size) {
+  const id = uiAsString(pageId)
+  if (id === '') return
+  const clamped = uiClampViewportSize(size)
+  if (clamped === null) {
+    delete uiCanvasMemory.free[id]
+    return
+  }
+  uiCanvasMemory.free[id] = clamped
+}
+
+/**
+ * 页面框（R-95 / 提案 0094；纯函数，探针直接测）：**页面区里那块真实视口**。
+ *
+ * 三种输入，一个出口：
+ *  - 声明比例（`mode: 'declared'`）：宽 / 高在页面区里取最大内接矩形（`w = min(框宽, 框高 × r)`），
+ *    视口就是这块像素，`scale = 1`（不再整体缩放，文字不发虚）；
+ *  - 自由尺寸（`mode: 'free'`）与量测回落（`mode: 'measured'`）：视口 = 给定像素，等比缩进页面区
+ *    （只缩不放大），`scale` 就是显示缩放比。
+ *
+ * 页面区尺寸未知（还没量到）→ 全 0 / scale 1，调用方不画（不猜）。
+ *
+ * @param {{ mode?: 'declared'|'free'|'measured', ratio?: number, boxWidth?: number, boxHeight?: number,
+ *   viewportWidth?: number, viewportHeight?: number }} input
+ * @returns {{ mode: string, width: number, height: number, scale: number, scaledWidth: number, scaledHeight: number }}
+ */
+function uiFrameOf(input) {
+  const record = uiIsObject(input) ? input : {}
+  const empty = { mode: '', width: 0, height: 0, scale: 1, scaledWidth: 0, scaledHeight: 0 }
+  const boxWidth = Number(record.boxWidth) > 0 ? Number(record.boxWidth) : 0
+  const boxHeight = Number(record.boxHeight) > 0 ? Number(record.boxHeight) : 0
+  if (!(boxWidth > 0) || !(boxHeight > 0)) return empty
+  const fixedWidth = Number(record.viewportWidth) > 0 ? Math.round(Number(record.viewportWidth)) : 0
+  const fixedHeight = Number(record.viewportHeight) > 0 ? Math.round(Number(record.viewportHeight)) : 0
+  if (fixedWidth > 0 && fixedHeight > 0) {
+    const mode = record.mode === 'free' ? 'free' : 'measured'
+    const scale = Math.min(1, boxWidth / fixedWidth, boxHeight / fixedHeight)
+    return {
+      mode,
+      width: fixedWidth,
+      height: fixedHeight,
+      scale,
+      scaledWidth: Math.max(1, Math.round(fixedWidth * scale)),
+      scaledHeight: Math.max(1, Math.round(fixedHeight * scale)),
+    }
+  }
+  const ratio = Number(record.ratio) > 0 && Number.isFinite(Number(record.ratio)) ? Number(record.ratio) : 0
+  if (!(ratio > 0)) return empty
+  const width = Math.min(boxWidth, boxHeight * ratio)
+  const height = width / ratio
+  return {
+    mode: 'declared',
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height)),
+    scale: 1,
+    scaledWidth: Math.max(1, Math.round(width)),
+    scaledHeight: Math.max(1, Math.round(height)),
+  }
 }
 
 /**

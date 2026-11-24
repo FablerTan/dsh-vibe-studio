@@ -66,6 +66,36 @@ function uiElementIdsOf(html) {
   return ids
 }
 
+/** 页面比例声明的上限（宽 / 高各自的最大整数；防 999:1 这种把页面压成一条线）。 */
+const UI_RATIO_MAX = 64
+
+/**
+ * 页面比例声明（R-95 / 提案 0094）：`<html data-vs-ratio="16:9">`。
+ *
+ * 只认 `<html>` 上的属性（body 上写了不算——页面壳的形状是整页的，不是某一块的）。
+ * `auto` / 缺省 / 空串 = **未声明**（declared=false），画布回落到量测口径；写错 = declared 但 ratio=0，
+ * 调用方按未声明渲染并给一条非阻断问题码（`BAD_RATIO`）。
+ *
+ * @param {string} html
+ * @returns {{ declared: boolean, ratio: number, raw: string }} ratio = 宽 / 高（16:9 → 1.78）
+ */
+function uiPageRatioOf(html) {
+  const tag = /<html\b([^>]*)>/i.exec(uiAsString(html))
+  if (tag === null) return { declared: false, ratio: 0, raw: '' }
+  const attr = /\bdata-vs-ratio\s*=\s*("([^"]*)"|'([^']*)')/i.exec(tag[1])
+  if (attr === null) return { declared: false, ratio: 0, raw: '' }
+  const raw = uiAsString(attr[2] !== undefined ? attr[2] : attr[3]).trim()
+  if (raw === '' || raw.toLowerCase() === 'auto') return { declared: false, ratio: 0, raw }
+  const match = /^(\d{1,2})\s*:\s*(\d{1,2})$/.exec(raw)
+  if (match === null) return { declared: true, ratio: 0, raw }
+  const width = Number(match[1])
+  const height = Number(match[2])
+  if (!(width >= 1 && width <= UI_RATIO_MAX) || !(height >= 1 && height <= UI_RATIO_MAX)) {
+    return { declared: true, ratio: 0, raw }
+  }
+  return { declared: true, ratio: width / height, raw }
+}
+
 /**
  * 页面规范问题（只读、非阻断）：错误级 = 会破坏预览 / 标注；警告级 = 规范建议。
  * @param {string} html
@@ -83,6 +113,10 @@ function uiPageProblemList(html) {
   if (!/<html[\s>]/i.test(source)) add('NO_HTML', 'error', '缺 <html> 根元素：这不是一份完整 HTML 页面。')
   if (!/<head[\s>]/i.test(source)) add('NO_HEAD', 'warning', '缺 <head>：样式与标题应放在这里。')
   if (uiPageTitleOf(source) === '') add('NO_TITLE', 'warning', '缺 <title>：清单里会回退显示文件名。')
+  const ratio = uiPageRatioOf(source)
+  if (ratio.declared && !(ratio.ratio > 0)) {
+    add('BAD_RATIO', 'warning', 'data-vs-ratio 不是合法比例（用 16:9 这类「宽:高」，或 auto）：已按未声明处理。')
+  }
   if (/<script[\s>]/i.test(source)) add('HAS_SCRIPT', 'error', '页面里有 <script>：v1 预览不执行脚本，请把它当静态设计稿。')
   for (const tag of ['base', 'iframe', 'object', 'embed']) {
     if (new RegExp('<' + tag + '[\\s>]', 'i').test(source)) {

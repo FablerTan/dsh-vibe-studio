@@ -150,6 +150,26 @@ const UI_TEXT = {
     pageTitle: '把整页高度缩进预览框（一眼看全，不滚动）',
     widthTitle: '按这个宽度渲染页面再等比缩放（让页面走桌面断点）',
   },
+  /** 比例声明 / 视口读数 / 自由尺寸（R-95 / 提案 0094）：文案只在这里一份。 */
+  ratio: {
+    chipTitle: '页面在 HTML 里声明的比例（data-vs-ratio）；旁边是当前视口像素',
+    free: '自由',
+    freeTitle: '用户拖出来的视口（只在内存，切页 / 重开 tab 清空）',
+    reset: '按声明',
+    resetTitle: '回到声明比例（自由尺寸不落盘）',
+    undeclared: '未声明',
+    undeclaredTitle: '这一页没有声明比例：画布按实测内容外框摆放',
+    viewportTitle: '页面 CSS 视口的真实像素：声明比例下由右栏宽度决定宽或高',
+  },
+  freeSize: {
+    handleTitle: '拖动调整页面视口（只改渲染视口，不写任何文件）',
+    readoutTitle: '视口像素 · 显示缩放比',
+    overflow: '内容宽于页面框',
+    overflowTitle: '页面内容比声明的框更宽：检查 min-width，或把声明换成 auto',
+  },
+  /** 四态摆放（R-95）：底部 tab（只在小栏 P 态出现）。 */
+  tabs: { page: '页面', tree: '元素树', annotations: '标注' },
+  hover: { title: '这个元素已有的标注（悬停临时显示，不写到任何文件）' },
   /** 标注输入的 `/` `@` 检索（R-77）：标题 / 空态 / 键位提示都在这，视图不写第二份文案。 */
   mention: {
     skillTitle: '本项目的技能',
@@ -248,7 +268,19 @@ const UI_NAV_WIDTH_LIST = [1280, 1440]
  *  - `intrinsicWidth`：固有宽 ≤ 该值才算竖状（更宽就是横状版心，摆放不该竖着切）；
  *  - `sideRail`：右栏**内宽**（已去掉画布 padding）≥ 该值走 A 态，否则 B 态。
  */
-const UI_LAYOUT = { probeViewport: 1280, ratio: 1.25, intrinsicWidth: 720, sideRail: 660 }
+const UI_LAYOUT = {
+  probeViewport: 1280,
+  ratio: 1.25,
+  intrinsicWidth: 720,
+  sideRail: 660,
+  /** 四态判据（R-95 / 提案 0094）：r = 宽 / 高；小于该值算竖页（9:16 = 0.56），否则方 / 宽页。 */
+  tallRatio: 0.6,
+  /** 自由尺寸（用户拖页面框）：视口像素夹在这个范围，越界按边界算。 */
+  freeMinWidth: 280,
+  freeMaxWidth: 1920,
+  freeMinHeight: 240,
+  freeMaxHeight: 1440,
+}
 
 /** 画布左右 padding 之和（`.vibe-ui-canvas` 是 8px）：「右栏内宽」判据要把它扣掉。 */
 const UI_CANVAS_PADDING_X = 16
