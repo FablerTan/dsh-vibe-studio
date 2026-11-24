@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.87.0**（UI/UX 画布按「右栏宽度 + 页面声明比例」四态摆放：S / T / S2 / P；页面用 `data-vs-ratio` 声明形状、页面框按比例内接，1280/1440 档位退役，另加用户拖动的自由尺寸）
+> **当前版本 v0.88.0**（UI/UX 主页条目在标题与子页数之间显示页面比例：读页面声明的 `data-vs-ratio`，没声明显示「未声明」；host 清单随页返回 `ratio`，不新增路由）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.79.1 修复手机访问在真机上的 502：网关上游取址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），
 > 配对 / 鉴权 / 设备库不变。**需要重启该 profile 的 GUI**（host 装配面变了）。
@@ -444,6 +444,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/changes/`](./docs/changes/README.md) | 变更提案流程：改运行行为前先写（≥ 2 条路径对比）+ 模板 + 状态机 |
 | [`docs/structure.md`](./docs/structure.md) | 目录布局、分层与依赖方向（MVVM / MVC）、产物边界、迁移路线、自检 |
 | [`docs/sketches.md`](./docs/sketches.md) | **界面页面（ui-html/v1 + ui-html-annotations/v1）**：AI 写的单文件 HTML 页面规范（`data-vs-id` / 不执行脚本 / 内联样式 / CSP 加固）、旁注（提示词 / 占位 / 悬空 / 冲突）、面板交互、错误码与旧 `ui-sketch/v3` 迁移口径 |
+| [`docs/project-settings.md`](./docs/project-settings.md) | **项目设置弹层**：项目详情 → 设置的四个 Tab、默认落点与状态归属、ARIA 与写盘边界 |
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
 | [`docs/forge-integration.md`](./docs/forge-integration.md) | **forge 套装接入调研（调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 的功能 / 本机现状 / 三条接入路径（只读状态、派单进 worktree、任务↔变更请求绑定）的落点与代价对比 |
@@ -475,6 +476,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.88.0**（2026-11-24）：UI/UX 主页条目显示页面比例：标题与子页数之间读出 `<html data-vs-ratio>`（`16:9` / `9:16`），没声明显示虚线「未声明」；host 清单随页返回 `ratio` 三字段，client 只渲染不改写页面（画布标注 a-7 / R-95 读面延伸）
 - **v0.87.0**（2026-11-24）：UI/UX 画布四态摆放：页面 `<html data-vs-ratio="16:9">` 声明比例，右栏内宽 ≥660 时竖页在左 / 宽页在上，窄栏竖页整屏 + 底部三 tab、宽页三段堆叠；页面框按比例内接（声明页不缩放），1280/1440 与交互条宽度档退役，新增拖动自由尺寸（280–1920 / 240–1440）与 P 态双击浮出 / 悬停标注（R-95 / 提案 0094 / D83）
 - **v0.86.0**（2026-11-24）：UI/UX 画布内跨页跳转：页态头「▶ 交互」进入交互预览（预览铺满，只剩交互条：返回上一页 / 面包屑 / 宽度档 1280·1440 + 缩放读数 / 退出），点页面里的 `data-vs-nav` 就换页，目标缺失标红不跳；访问栈只在内存、有未保存旁注先提示保存；标注模式点选语义不变，只加树行 `↗ 目标标题` 与选中卡「跳转目标 · 打开该页」（R-94 / 提案 0093 / D82）
 - **v0.85.3**（2026-11-24）：右栏画布预览与元素树双向选中同步：点任意一边，另一边自动选中并滚到对应项；窄栏（C 态）点预览元素自动切到「元素」分段（画布标注 a-1 / rightbar-ui）
@@ -484,5 +486,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.84.1**（2026-11-23）：UI/UX 主页条目压成一行：标题 + 子页 / 待处理数字计数 + 状态徽标，HTML 文件名与更新时间退役，删掉两段页脚说明（画布标注 a-3 / a-4 / a-5）
 - **v0.84.0**（2026-11-23）：UI/UX 页面状态分类：index.json 的 statuses 声明已对齐 / 待实现 / 待新增 / 草稿 / 已失效，主页徽标 + 状态筛选 + 平铺视图，已失效不进主树（R-93 / 提案 0092）
 - **v0.83.0**（2026-11-23）：UI/UX 页面目录按入口分级：主页渲染「入口 → 子页」树，sketch/index.json 声明 parents、插件只读
-- **v0.82.0**（2026-11-23）：技能回到项目副本：三模板统一复制 `.agents/skills`，退役直发 provider；基础技能带 `version`，项目改动标 `<manifest.id>+<基线>`；项目详情「设置 → 技能」安装 / 更新 / 重置 / 删除 / 标记定制（R-91 / 提案 0090 / D78）
-- **v0.81.0**（2026-11-17）：计划模式按主题拆分：plan 只留姿态 / 门禁 / 读法（50 行），新增 vibe-studio-proposal 承接规模判定、2.1–2.4 对齐与提案成文；P3 放宽到 ≤ 5 + 主从

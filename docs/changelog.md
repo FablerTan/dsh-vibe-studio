@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.88.0](changelog/v0.88.0-ui-home-page-ratio.md)（2026-11-24）
 - [v0.87.0](changelog/v0.87.0-ui-canvas-ratio-layout.md)（2026-11-24）
 - [v0.86.0](changelog/v0.86.0-ui-canvas-nav.md)（2026-11-24）
 - [v0.85.3](changelog/v0.85.3-tree-preview-selection-sync.md)（2026-11-24）
