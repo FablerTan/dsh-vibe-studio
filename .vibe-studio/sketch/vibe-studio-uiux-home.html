@@ -152,7 +152,7 @@
     .chip-count { color: var(--label-secondary); font-variant-numeric: tabular-nums; }
     .chip.is-active .chip-count { color: #a9c6ff; }
 
-    /* 目录树：卡片直接排在列里，按 data-depth 左缩进并带 2px 竖线 */
+    /* 目录树：卡片按 data-depth 缩进 + 层级色（根 = 蓝、子页 = 青、孙页 = 紫；第 4 层起按 0/1/2 循环） */
     .home-list {
       display: flex;
       flex: 1 1 auto;
@@ -163,32 +163,34 @@
     }
     .row { display: flex; min-width: 0; }
     .card {
+      --depth-line: #4c8dff;
       position: relative;
       display: flex;
       flex: 1 1 auto;
       align-items: stretch;
       min-width: 0;
       overflow: hidden;
-      border: 1px solid var(--border-subtle);
+      border: 1px solid color-mix(in srgb, var(--depth-line) 30%, transparent);
       border-radius: var(--radius-md);
-      background: var(--surface-raised);
-      transition: border-color var(--duration-fast) ease, opacity var(--duration-fast) ease;
+      background: color-mix(in srgb, var(--depth-line) 7%, var(--surface-raised));
+      transition: border-color var(--duration-fast) ease, background var(--duration-fast) ease, opacity var(--duration-fast) ease;
     }
-    .card:hover { border-color: var(--border-strong); }
+    .card:hover:not(.card--confirm):not([data-invalid="true"]) { border-color: color-mix(in srgb, var(--depth-line) 55%, transparent); }
     .card[data-invalid="true"] { border-color: var(--danger); }
-    .card[data-depth="1"] { margin-left: 14px; }
-    .card[data-depth="2"] { margin-left: 28px; }
+    .card[data-depth="0"],
+    .card[data-depth="3"] { --depth-line: #4c8dff; }
+    .card[data-depth="1"] { --depth-line: #4fc3a1; margin-left: 14px; }
+    .card[data-depth="2"] { --depth-line: #9b8cff; margin-left: 28px; }
     .card[data-depth="3"] { margin-left: 42px; }
-    .card[data-depth="1"]::before,
-    .card[data-depth="2"]::before,
-    .card[data-depth="3"]::before {
+    .card::before {
       content: "";
       position: absolute;
       top: 0;
       bottom: 0;
       left: 0;
-      width: 2px;
-      background: var(--border-strong);
+      width: 3px;
+      background: var(--depth-line);
+      opacity: 0.9;
     }
     /* 折叠箭头是卡内独立按钮：点它只折叠分组，点卡身才打开入口页 */
     .toggle {
@@ -203,7 +205,7 @@
       font-size: 10px;
       cursor: pointer;
     }
-    .toggle:hover { background: var(--surface-sunken); color: var(--label-primary); }
+    .toggle:hover { background: #ffffff0a; color: var(--label-primary); }
     .toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
     /* 条目只有一行：标题 + 数字计数 + 状态徽标；文件名 / 时间不进列表 */
     .card-main {
@@ -221,7 +223,7 @@
       cursor: pointer;
       transition: background var(--duration-fast) ease;
     }
-    .card-main:hover { background: var(--surface-sunken); }
+    .card-main:hover { background: #ffffff0a; }
     .card-main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
     .card-main--static { cursor: default; padding-bottom: var(--space-1); }
     .card-main--static:hover { background: transparent; }
@@ -318,7 +320,7 @@
       <code>右栏 tab ≈404px · 目录树 · 示例数据</code>
     </p>
 
-    <main class="rail" data-vs-id="page" data-vs-hint="UI/UX tab 打开后的落点：项目头 + 状态筛选 + 页面目录树（按 parents 分级、按标题排序）+ 删除确认">
+    <main class="rail" data-vs-id="page" data-vs-hint="UI/UX tab 打开后的落点：项目头 + 状态筛选 + 页面目录树（按 parents 分级、按标题排序；左色条 + 底色随层级变化，根 = 蓝、子页 = 青、孙页 = 紫）+ 删除确认">
       <header class="home-head" data-vs-id="home-head">
         <div class="home-project" data-vs-id="home-project">
           <span class="home-project-name" data-vs-id="project-name">vibe-studio</span>

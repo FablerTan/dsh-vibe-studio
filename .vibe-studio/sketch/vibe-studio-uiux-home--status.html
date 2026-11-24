@@ -175,7 +175,7 @@
       min-height: 0;
       overflow-y: auto;
     }
-    /* 层级色：左色条 + 微染底色 + 同色描边，根 / 子页 / 孙页各一档；状态色只留给右侧徽标 */
+    /* 层级色：左色条 + 微染底色 + 同色描边，根 / 子页 / 孙页各一档；第 4 层起按 0/1/2 循环；状态色只留给右侧徽标 */
     .row { display: flex; min-width: 0; }
     .card {
       --depth-line: var(--border-strong);
@@ -193,7 +193,8 @@
       background: var(--depth-tint);
       transition: border-color var(--duration-fast) ease, background var(--duration-fast) ease;
     }
-    .card[data-depth="0"] {
+    .card[data-depth="0"],
+    .card[data-depth="3"] {
       --depth-line: #4c8dff;
       --depth-tint: #191f29;
       --depth-edge: #4c8dff3d;
@@ -213,13 +214,7 @@
       --depth-edge-hover: #9b8cff8c;
       margin-left: 28px;
     }
-    .card[data-depth="3"] {
-      --depth-line: #e08bb4;
-      --depth-tint: #271d23;
-      --depth-edge: #e08bb43d;
-      --depth-edge-hover: #e08bb48c;
-      margin-left: 42px;
-    }
+    .card[data-depth="3"] { margin-left: 42px; }
     .card::before {
       content: "";
       position: absolute;
