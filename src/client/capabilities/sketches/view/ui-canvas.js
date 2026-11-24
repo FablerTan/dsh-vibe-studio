@@ -312,6 +312,20 @@ function UiCanvasSegments(props) {
 }
 
 /**
+ * 预览里点中一个元素后，下方面板应该切到哪个分段（v0.85.3 / 画布标注 a-1）。
+ *
+ * 预览与元素树是同一份选中：C 态（stack）树只在「元素」分段可见，选完不切过去
+ * 就只看到预览描边、看不到树定位；A 态（side）树常驻、B 态（focus）有自己的抽屉路径，都不切。
+ *
+ * @param {'stack'|'side'|'focus'} layout
+ * @param {string} segment 当前分段
+ * @returns {string}
+ */
+function uiSegmentAfterPreviewSelect(layout, segment) {
+  return layout === 'stack' ? 'tree' : segment
+}
+
+/**
  * 右栏画布主体（页 / tab body；项目与页面由 props 里的会话上下文驱动）。
  *
  * DOM 只有一份，三种摆放由根节点 `data-vibe-ui-layout` + `data-sheet-open` 交给 theme.js：
@@ -466,14 +480,18 @@ function UiCanvas(props) {
     })
   }, [])
 
-  // 选中元素：focus 态顺手把抽屉拉到「标注」（B 态的核心路径，省一次找球）。
+  // 选中元素：focus 态顺手把抽屉拉到「标注」（B 态的核心路径，省一次找球）；
+  // stack 态把下方面板切到「元素」——预览里点中的元素要在树里看得见（v0.85.3 / 画布标注 a-1）。
   const selectElement = useCallback((id) => {
     const target = uiAsString(id)
     ui.selectElement(target)
-    if (target !== '' && uiLayout === 'focus') {
+    if (target === '') return
+    if (uiLayout === 'focus') {
       setSegment('annotations')
       setSheetOpen(true)
+      return
     }
+    setSegment((current) => uiSegmentAfterPreviewSelect(uiLayout, current))
   }, [ui, uiLayout])
 
   const onBall = (id) => {
@@ -573,6 +591,12 @@ function UiCanvas(props) {
             rows,
             selection: ui.selection,
             focusScope,
+            // 树此刻是否真的可见：窄栏看分段、B 态看抽屉；不可见时先不滚，切回来再补（v0.85.3）。
+            visible: uiLayout === 'side'
+              ? true
+              : uiLayout === 'stack'
+                ? segment === 'tree'
+                : sheetOpen === true && segment === 'tree',
             onSelect: ui.selectElement,
             onFocus: enterFocus,
             onMissingId: () => ui.selectElement(''),

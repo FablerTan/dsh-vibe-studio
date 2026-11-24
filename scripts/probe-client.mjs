@@ -5274,6 +5274,30 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   ])
   ok('元素树：选中态 / 无 id 行给提示 / 拖入按「父元素 + 序号」插入（body 行按追加）')
 
+  // 27.8.1 预览 → 树同步（v0.85.3 / 画布标注 a-1）：选中行自动滚进可视区，只动树自己的 scrollTop。
+  {
+    const makeBox = (top, bottom) => ({
+      querySelector: (selector) => (String(selector).includes('btn-new') ? { getBoundingClientRect: () => ({ top, bottom }) } : null),
+      getBoundingClientRect: () => ({ top: 100, bottom: 300 }),
+      scrollTop: 100,
+    })
+    const below = makeBox(320, 338)
+    assert.equal(viewInternals.uiRevealTreeRow(below, 'btn-new'), true, '选中的行在可视区下方 → 要滚')
+    assert.equal(below.scrollTop, 142, '下边界滚到刚好露出来（再留 4px 余量）')
+    const above = makeBox(60, 78)
+    assert.equal(viewInternals.uiRevealTreeRow(above, 'btn-new'), true, '选中的行在可视区上方 → 要滚')
+    assert.equal(above.scrollTop, 56, '上边界同理（滚动量可以为负）')
+    const already = makeBox(150, 168)
+    assert.equal(viewInternals.uiRevealTreeRow(already, 'btn-new'), false, '已经看得见 → 不滚（不打断用户手动滚动）')
+    assert.equal(already.scrollTop, 100, '可见时 scrollTop 不动')
+    const hidden = { ...makeBox(0, 0), getBoundingClientRect: () => ({ top: 0, bottom: 0 }) }
+    assert.equal(viewInternals.uiRevealTreeRow(hidden, 'btn-new'), false, '树不可见（0 高）→ 不据假坐标滚')
+    assert.equal(viewInternals.uiRevealTreeRow(null, 'btn-new'), false, '没有容器 → 不崩')
+    assert.equal(viewInternals.uiRevealTreeRow(makeBox(320, 338), ''), false, '没选中 → 不滚')
+    assert.equal(viewInternals.uiRevealTreeRow(makeBox(320, 338), 'missing'), false, '行不在树里 → 不滚')
+    ok('预览 → 树同步：选中行自动滚进可视区（上下边界 + 4px 余量；已可见 / 不可见 / 无目标都不动）')
+  }
+
   const inserts = []
   const paletteNodes = renders(viewInternals.UiPalette({ onInsert: (component, position) => inserts.push({ component, position }), selection: 'shell' }))
   const cardChip = paletteNodes.find((node) => node.props?.['data-vibe-ui-component'] === 'card')
@@ -5743,6 +5767,13 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
     const afterSegment = nodes.find((node) => node.props !== undefined && node.props['data-vibe-ui-canvas'] !== undefined)
     assert.equal(afterSegment.props['data-segment'], 'annotations')
+
+    // 预览里点中元素 → 窄栏（stack）自动切回「元素」段，树定位才看得见（v0.85.3 / 画布标注 a-1）。
+    assert.equal(internals.uiSegmentAfterPreviewSelect('stack', 'annotations'), 'tree', 'C 态点预览元素 → 切到元素树')
+    assert.equal(internals.uiSegmentAfterPreviewSelect('stack', 'palette'), 'tree', '从组件段点预览元素 → 同样切回元素树')
+    assert.equal(internals.uiSegmentAfterPreviewSelect('stack', 'tree'), 'tree', '已经在元素段 → 不换段')
+    assert.equal(internals.uiSegmentAfterPreviewSelect('side', 'annotations'), 'annotations', 'A 态树常驻 → 不动分段')
+    assert.equal(internals.uiSegmentAfterPreviewSelect('focus', 'annotations'), 'annotations', 'B 态有自己的抽屉路径 → 不动分段')
 
     // 27.10.1 一键发送（R-72 / 提案 0068）：已有 open 标注 + 再从组件库插一个占位（草稿）
     // → 点发送 → 先保存旁注，再把页面位置与最新标注投递到当前会话。

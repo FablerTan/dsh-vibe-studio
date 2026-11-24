@@ -343,6 +343,8 @@ function probeInternalsOf(assembly) {
     normalizeUiSkill,
     UiPreview,
     UiTree,
+    uiRevealTreeRow,
+    uiSegmentAfterPreviewSelect,
     UiPalette,
     uiNewPageInstructionOf,
     uiSessionPagePathOf,
