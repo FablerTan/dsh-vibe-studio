@@ -256,14 +256,10 @@ const SKETCHES_STYLES = `
   grid-area: pane;
 }
 
-/* 交互预览（R-94）：只剩预览 + 交互条；下方面板 / tab 都不画。 */
-.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage {
-  flex-direction: column;
-  gap: 0;
-}
-.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage-preview { flex: 1 1 auto; min-height: 0; }
-.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage-below,
-.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-tabs { display: none; }
+/* 交互态**不覆盖任何布局**（R-97 / 提案 0096）：进入交互只切预览里页面的点击语义，
+ * 页态头 / 四态摆放 / 页面框像素 / 元素树与标注面板一律不动。
+ * 早先这里有三条 [data-vibe-ui-interactive='true'] 覆盖（单列 + 预览 flex 1 1 auto + 下方面板与 tab 隐藏），
+ * 那套写法会让预览舱变大、页面跟着放大；probe-client 现在反向断言这些覆盖不存在，别加回来。 */
 
 /* 隐藏的量测帧（只给「没声明比例」的页面用）：固定定位到视口外，不占布局、不进滚动区、不接事件。 */
 .vibe-ui-probe-frame {
@@ -1496,21 +1492,28 @@ const SKETCHES_STYLES = `
  * 交互态只剩两样东西：交互条 + 铺满的预览。跳转只认页面里的 data-vs-nav（悬停描边在 iframe 内，
  * 由 ui-preview.js 注入），这里只管画布自己的 chrome：入口 chip、交互条、树行 / 选中卡的跳转标记。
  * 令牌一律带 fallback（INV-4 / D22），不写死主题色。 */
-.vibe-ui-interactive-enter {
+/* 同一颗 chip 的两种状态（R-97）：进入是品牌色描边，退出是同一形制、同一位置（不改头高度）。 */
+.vibe-ui-interactive-enter,
+.vibe-ui-interactive-exit {
   border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 55%, transparent);
   color: var(--dsw-alias-state-business-primary, #4c8dff);
 }
-/* 交互条：形制沿用聚焦条（画布里的第一行、可折行），但它是画布级的一块卡面。 */
-.vibe-ui-nav-bar {
-  flex: 0 0 auto;
+/* 交互导航浮层（R-97）：**绝对定位钉在预览舱顶部**，不占文档流 —— 页面框像素与四态摆放
+ * 因此与标注模式逐像素相同（这正是本形态的意义）。代价：盖住页面顶部约 20px。 */
+.vibe-ui-nav-overlay {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  left: 6px;
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 5px 8px;
+  padding: 2px 8px;
   border: 0.5px solid var(--vibe-ui-card-line, #ffffff29);
-  border-radius: var(--vibe-ui-card-radius, 12px);
-  background: var(--vibe-ui-card-bg, #232324);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vibe-ui-card-bg, #232324) 92%, transparent);
   color: var(--dsw-alias-label-secondary, #cfd3d6);
   font-size: 10px;
   line-height: 14px;
@@ -1564,18 +1567,9 @@ const SKETCHES_STYLES = `
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.vibe-ui-nav-right {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-}
-.vibe-ui-nav-exit {
-  border-color: var(--vibe-ui-card-line, #ffffff29);
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
-}
 .vibe-ui-nav-scale {
+  flex: 0 0 auto;
+  margin-left: auto;
   color: var(--dsw-alias-label-caption, #81858c);
   font-size: 9.5px;
   font-variant-numeric: tabular-nums;

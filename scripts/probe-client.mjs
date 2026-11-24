@@ -8040,24 +8040,24 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
     navigateTo: (id) => calls.push(id),
     goBack: () => calls.push('back'),
   }
-  const barNodes = renders(h2(I.UiNavBar, { ui: barUi, scale: 0.86, onExit: () => calls.push('exit') }))
-  const backNode = barNodes.find((node) => node.props?.['data-vibe-ui-nav-back'] !== undefined)
-  assert.ok(backNode !== undefined && textOf(flatten(backNode)).includes('视图页'), '交互条：返回带上一页标题')
+  const overlayNodes = renders(h2(I.UiNavOverlay, { ui: barUi, scale: 0.86 }))
+  const backNode = overlayNodes.find((node) => node.props?.['data-vibe-ui-nav-back'] !== undefined)
+  assert.ok(backNode !== undefined && textOf(flatten(backNode)).includes('视图页'), '交互导航：返回带上一页标题')
   backNode.props.onClick()
   assert.equal(calls[0], 'back')
-  const crumbNode = barNodes.find((node) => node.props?.['data-vibe-ui-nav-crumb'] === 'view-page')
+  const crumbNode = overlayNodes.find((node) => node.props?.['data-vibe-ui-nav-crumb'] === 'view-page')
   crumbNode.props.onClick()
   assert.equal(calls[1], 'view-page', '面包屑父级可点（走 navigateTo）')
   assert.ok(
-    barNodes.every((node) => node.props?.['data-vibe-ui-nav-width'] === undefined),
+    overlayNodes.every((node) => node.props?.['data-vibe-ui-nav-width'] === undefined),
     '宽度档退役（R-95：视口由页面比例与右栏宽度决定）',
   )
-  assert.equal(barNodes.find((node) => node.props?.['data-vibe-ui-nav-scale'] !== undefined).props['data-vibe-ui-nav-scale'], '86', '缩放读数参与渲染')
-  barNodes.find((node) => node.props?.['data-vibe-ui-nav-exit'] !== undefined).props.onClick()
-  assert.equal(calls[2], 'exit')
-  const noBackNodes = renders(h2(I.UiNavBar, { ui: { ...barUi, navPreviousTitle: '' } }))
+  assert.equal(overlayNodes.find((node) => node.props?.['data-vibe-ui-nav-scale'] !== undefined).props['data-vibe-ui-nav-scale'], '86', '缩放读数参与渲染')
+  assert.ok(overlayNodes.some((node) => node.props?.['data-vibe-ui-nav-overlay'] !== undefined), '浮层有自己的出口（探针与样式都认它）')
+  assert.ok(overlayNodes.every((node) => node.props?.['data-vibe-ui-nav-exit'] === undefined), '「退出」不在浮层里（R-97：搬回页态头那颗 chip）')
+  const noBackNodes = renders(h2(I.UiNavOverlay, { ui: { ...barUi, navPreviousTitle: '' } }))
   assert.ok(noBackNodes.every((node) => node.props?.['data-vibe-ui-nav-back'] === undefined), '没有上一页时不画返回')
-  ok('交互条：返回 / 面包屑 / 缩放读数 / 退出；宽度档退役、空栈不画返回')
+  ok('交互导航浮层：返回 / 面包屑 / 缩放读数；宽度档退役、退出搬回页态头、空栈不画返回')
 
   const enterCalls = []
   const headNodes = renders(h2(I.UiPageHead, { ui: { pageTitle: '视图页', counts: { count: 0, open: 0 } }, onEnterInteractive: () => enterCalls.push('enter') }))
@@ -8066,11 +8066,27 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
   assert.ok(String(textOf(flatten(enterNode))).includes('交互'), '入口文案是「▶ 交互」')
   enterNode.props.onClick()
   assert.deepEqual(enterCalls, ['enter'], '点入口走 onEnterInteractive（守卫在画布）')
-  ok('页态头：多了「▶ 交互」入口，点击接线')
+  assert.ok(headNodes.every((node) => node.props?.['data-vibe-ui-nav-exit'] === undefined), '标注模式不画退出')
+  const exitHead = renders(h2(I.UiPageHead, {
+    ui: { pageTitle: '视图页', counts: { count: 0, open: 0 } },
+    interactive: true,
+    onEnterInteractive: () => enterCalls.push('enter'),
+    onExitInteractive: () => enterCalls.push('exit'),
+  }))
+  const exitNode = exitHead.find((node) => node.props?.['data-vibe-ui-nav-exit'] !== undefined)
+  assert.ok(exitNode !== undefined && String(textOf(flatten(exitNode))).includes('退出'), '交互态同一颗 chip 换文「■ 退出交互」')
+  assert.ok(exitHead.every((node) => node.props?.['data-vibe-ui-interactive-enter'] === undefined), '交互态不再画「▶ 交互」')
+  exitNode.props.onClick()
+  assert.deepEqual(enterCalls, ['enter', 'exit'], '点退出走 onExitInteractive')
+  ok('页态头：交互态同一颗 chip 原地切「■ 退出交互」，点击接线')
 
-  assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-stage\s*\{[^}]*flex-direction:\s*column/.test(view.__internals.SKETCHES_STYLES), '交互态把 side / 宽栏 grid 压回单列')
-  assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-stage-preview\s*\{[^}]*flex:\s*1 1 auto/.test(view.__internals.SKETCHES_STYLES), '交互态预览占满剩余高度')
-  ok('交互态样式：单列摆放（不残留 side / 宽栏 grid 的 55% 高度）')
+  const styles = view.__internals.SKETCHES_STYLES
+  assert.ok(!/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-stage\s*\{/.test(styles), '交互态不再改舞台方向（R-97：摆放不动）')
+  assert.ok(!/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-stage-preview\s*\{/.test(styles), '交互态不再改预览 flex（页面框像素不动）')
+  assert.ok(!/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-stage-below/.test(styles), '交互态不再隐藏下方面板')
+  assert.ok(!/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-tabs/.test(styles), '交互态不再隐藏底部 tab')
+  assert.ok(/\.vibe-ui-nav-overlay\s*\{[^}]*position:\s*absolute/.test(styles), '交互导航是浮层：absolute 不占流')
+  ok('交互态样式：零布局覆盖（不改摆放 / 不改像素 / 面板与 tab 照画），导航改浮层')
 
   const navCalls = []
   const cardUi = {
@@ -8164,21 +8180,32 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
   let canvasNodes = await paintCanvas()
   canvasNodes.find((node) => node.props?.['data-vibe-ui-page'] === 'view-page').props.onClick()
   canvasNodes = await paintCanvas()
-  assert.equal(canvasNodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined).props['data-vibe-ui-interactive'], 'false', '默认是标注模式')
+  const canvasRootOf = (nodes) => nodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined)
+  const beforeProps = canvasRootOf(canvasNodes).props
+  assert.equal(beforeProps['data-vibe-ui-interactive'], 'false', '默认是标注模式')
+  const beforeLayout = beforeProps['data-vibe-ui-layout']
+  const beforeTab = beforeProps['data-vibe-ui-tab']
+  assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-below'] !== undefined), '标注态有下方面板')
   canvasNodes.find((node) => node.props?.['data-vibe-ui-interactive-enter'] !== undefined).props.onClick()
   canvasNodes = await paintCanvas()
-  assert.equal(canvasNodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined).props['data-vibe-ui-interactive'], 'true', '点「▶ 交互」进入交互预览')
-  assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-nav-bar'] !== undefined), '交互态画交互条')
-  assert.ok(canvasNodes.every((node) => node.props?.['data-vibe-ui-below'] === undefined), '交互态收起下方面板')
-  assert.ok(canvasNodes.every((node) => node.props?.['data-vibe-ui-tabs'] === undefined), '交互态不画底部 tab')
+  const afterProps = canvasRootOf(canvasNodes).props
+  assert.equal(afterProps['data-vibe-ui-interactive'], 'true', '点「▶ 交互」进入交互预览')
+  assert.equal(afterProps['data-vibe-ui-layout'], beforeLayout, '交互态不改四态摆放（R-97：排版不动）')
+  assert.equal(afterProps['data-vibe-ui-tab'], beforeTab, '交互态不改底部 tab')
+  assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-nav-overlay'] !== undefined), '交互态画导航浮层')
+  assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-below'] !== undefined), '交互态不收起下方面板（元素树 / 标注照旧）')
+  assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-tabs'] !== undefined), '交互态不隐藏底部 tab')
+  assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-head'] !== undefined), '交互态页态头仍在（只换 chip 文案）')
   assert.ok(
     canvasNodes.every((node) => node.props?.['data-vibe-ui-nav-width'] === undefined),
-    '交互条没有宽度档（R-95 退役：视口由页面比例与右栏宽度决定）',
+    '交互导航没有宽度档（R-95 退役：视口由页面比例与右栏宽度决定）',
   )
-  canvasNodes.find((node) => node.props?.['data-vibe-ui-nav-exit'] !== undefined).props.onClick()
+  const exitChip = canvasNodes.find((node) => node.props?.['data-vibe-ui-nav-exit'] !== undefined)
+  assert.ok(exitChip !== undefined, '交互态页态头有「■ 退出交互」')
+  exitChip.props.onClick()
   canvasNodes = await paintCanvas()
-  assert.equal(canvasNodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined).props['data-vibe-ui-interactive'], 'false', '退出回到标注模式')
-  ok('画布交互态：入口 chip 进入 → 只剩交互条 + 预览 → 退出回标注模式（宽度档退役）')
+  assert.equal(canvasRootOf(canvasNodes).props['data-vibe-ui-interactive'], 'false', '退出回到标注模式')
+  ok('画布交互态就地切换：摆放 / 面板 / tab 与页态头全不动，只多一层导航浮层 + chip 变退出')
 
   const draftSelect = canvasNodes.find((node) => node.props?.['data-vibe-ui-annotation-select'] !== undefined)
   draftSelect.props.onClick()
@@ -8190,10 +8217,14 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
   const writeCount = navUrls.filter((url) => url.includes('/operations/')).length
   canvasNodes.find((node) => node.props?.['data-vibe-ui-interactive-enter'] !== undefined).props.onClick()
   canvasNodes = await paintCanvas()
-  assert.equal(canvasNodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined).props['data-vibe-ui-interactive'], 'false', '有未保存标注时进不去')
-  assert.ok(textOf(canvasNodes).includes('先点「保存」再进入交互预览'), '给一条「先保存」提示')
-  assert.equal(navUrls.filter((url) => url.includes('/operations/')).length, writeCount, '挡住时零写请求')
-  ok('草稿保护：有未保存标注时进交互只提示、不换态、不写盘')
+  assert.equal(canvasRootOf(canvasNodes).props['data-vibe-ui-interactive'], 'true', '有未保存标注也能进交互（R-97：进入只读，不再拦）')
+  assert.equal(navUrls.filter((url) => url.includes('/operations/')).length, writeCount, '进入交互零写请求')
+  assert.equal(
+    internals.uiNavGuardOf({ target: 'view-child', current: 'view-page', exists: true, dirty: true }).code,
+    'DIRTY',
+    '跳转仍被草稿守卫挡住（进入放开不等于跳转放开）',
+  )
+  ok('草稿保护：进入交互不再拦（进入只读），跳转仍按 DIRTY 挡住、零写盘')
 
   canvasHarness.unmount()
 }

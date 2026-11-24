@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.90.0](changelog/v0.90.0-ui-canvas-interactive-inline.md)（2026-11-24）
 - [v0.89.0](changelog/v0.89.0-ui-canvas-adaptive-layout.md)（2026-11-24）
 - [v0.88.0](changelog/v0.88.0-ui-home-page-ratio.md)（2026-11-24）
 - [v0.87.0](changelog/v0.87.0-ui-canvas-ratio-layout.md)（2026-11-24）

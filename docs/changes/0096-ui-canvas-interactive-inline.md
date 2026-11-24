@@ -155,7 +155,7 @@ pnpm check        # 全绿：build-client + node --check + probe-host + probe-cl
 
 - `constants.js`：`nav.exitChip` / `exitChipTitle` 新增；`enterTitle` 改口「排版 / 尺寸 / 面板都不变」；`blocked.enterDirty` 删除。
 - `theme.js`：删三条 `[data-vibe-ui-interactive='true']` 布局覆盖（换成一段「不许加回来」的注释）；`.vibe-ui-nav-bar` / `.vibe-ui-nav-right` / `.vibe-ui-nav-exit` 退役，新增 `position: absolute` 的 `.vibe-ui-nav-overlay`（`top/left/right: 6px`、`z-index: 3`、半透明底）；`.vibe-ui-interactive-exit` 与 enter 共用同一枚 chip 样式。
-- `ui-canvas.js`：`UiNavBar` → `UiNavOverlay`（去掉退出按钮，退出搬回页态头）；`UiPageHead` 收 `interactive` / `onExitInteractive`，同一颗 chip 原地切文案；横幅 / 下方面板 / 底部 tab / 检索浮层去掉 `interactive` 分支；`enterInteractive` 去掉 dirty 拦截。
+- `ui-canvas.js`：`UiNavBar` → `UiNavOverlay`（去掉退出按钮，退出搬回页态头）；`UiPageHead` 收 `interactive` / `onExitInteractive`，同一颗 chip 原地切文案；横幅 / 下方面板 / 底部 tab / 检索浮层去掉 `interactive` 分支；`enterInteractive` 去掉 dirty 拦截与 `ui.selectElement('')`（面板还在用，进入不该丢选中），依赖数组同步收窄。
 - `app-probe.js`：导出面 `UiNavBar` → `UiNavOverlay`。
 - `scripts/probe-client.mjs`：两条 CSS 断言改成**反向断言**（交互态零布局覆盖）+ 浮层 `position: absolute`；新增交互态摆放 / tab 不变、面板与 tab 仍在、页态头仍在、chip 切换、浮层无退出、有草稿也能进（跳转仍 DIRTY）。
 

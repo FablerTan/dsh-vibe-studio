@@ -304,7 +304,7 @@ function probeInternalsOf(assembly) {
     uiHomeMetaOf,
     uiCopyText,
     UiPageHead,
-    UiNavBar,
+    UiNavOverlay,
     UiCanvasBanners,
     UiCanvasNotices,
     UiCanvasTabs,
