@@ -160,6 +160,12 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 清单读面由 host 解析后随 `ratio: { declared, ratio, raw }` 回传，client 只渲染、不改写页面；
 写坏的比例在列表里按未声明显示，打开页态时仍由 `BAD_RATIO` 提示。
 
+**本项目页面当前声明的比例（v0.88.0 之后）**：24 张稿全部带 `data-vs-ratio`，按四族取值——右栏 tab 页
+（UI/UX 主页与三个状态视图、`rightbar-ui` 四态共 9 张）`9:16`；工作台与其弹层 / 任务详情页（10 张）`16:9`；
+宽栏 `rightbar-ui--wide` 与插件设置 `vibe-studio-worktree-settings` `3:4`；三张画布机制说明稿
+（`canvas-focus` / `canvas-layout-adaptive` / `canvas-ratio-layout`）`3:2`。改版换了目标视口时只改这一处声明，
+主页读面与画布摆放都会跟着变，不需要改代码；像素尺寸仍不写进文件。
+
 **画布内跨页跳转（v0.86.0 / `R-94` / [提案 0093](changes/0093-ui-canvas-nav-preview.md)）**：页态头多一颗 `▶ 交互`，
 点进去就是交互预览——预览铺满整栏，元素树 / 标注 / 组件 / 选中卡 / 悬浮球与档位控件都收起，只剩一条交互条。
 交互条四块：`← 返回「上一页标题」`（访问栈非空才出现）/ 当前位置面包屑（父级可点）/ 宽度档 `1280 · 1440` + 缩放读数 / `退出`。
