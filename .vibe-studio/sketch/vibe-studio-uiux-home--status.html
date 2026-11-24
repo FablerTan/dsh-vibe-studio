@@ -283,6 +283,20 @@
     }
     .count--child { color: var(--accent); background: #4c8dff22; }
     .count--open { color: var(--warn); background: var(--warn-bg); }
+    /* 页面比例（R-95）：读页面自己声明的 <html data-vs-ratio>；未声明 = 虚线「未声明」，画布按实测外框摆放 */
+    .ratio {
+      flex: 0 0 auto;
+      padding: 0 5px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      color: var(--label-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      line-height: 15px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .ratio--auto { border-style: dashed; color: var(--label-tertiary); }
     .card-del {
       flex: 0 0 auto;
       min-width: 44px;
@@ -327,7 +341,7 @@
       <code>右栏 tab ≈404px · 全部（目录树，已失效除外）· 示例数据</code>
     </p>
 
-    <main class="rail" data-vs-id="page" data-vs-hint="主页加上页面状态：顶部 7 个状态 chip，卡片标题右侧徽标；已失效默认不进主树，点「已失效」进子页">
+    <main class="rail" data-vs-id="page" data-vs-hint="主页加上页面状态：顶部 7 个状态 chip，卡片标题右侧依次是页面比例 + 状态徽标；已失效默认不进主树，点「已失效」进子页">
       <header class="home-head" data-vs-id="home-head">
         <div class="home-project" data-vs-id="home-project">
           <span class="home-project-name" data-vs-id="project-name">vibe-studio</span>
@@ -349,7 +363,7 @@
         <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-unset" title="还没分类；旧页面迁移前默认">未标注 <span class="chip-count">1</span></button>
       </div>
 
-      <div class="home-list" data-vs-id="page-tree" data-vs-hint="目录树：按 index.json 的 parents 分级、同级按标题排序；左色条 + 底色随层级变化（根 = 蓝、子页 = 青、孙页 = 紫）；已失效不进主树">
+      <div class="home-list" data-vs-id="page-tree" data-vs-hint="目录树：按 index.json 的 parents 分级、同级按标题排序；左色条 + 底色随层级变化（根 = 蓝、子页 = 青、孙页 = 紫）；标题后有页面比例（data-vs-ratio，未声明显示「未声明」）；已失效不进主树">
         <div class="index-warning" data-vs-id="index-warning" data-vs-hint="index.json 有坏边 / 坏状态时只降级并提示，不阻断页面清单">
           <span class="badge-warn" data-vs-id="index-warning-badge">目录</span>
           <span data-vs-id="index-warning-text">状态映射有 1 条不合法，已忽略。</span>
@@ -360,6 +374,7 @@
             <button class="card-main" type="button" data-vs-id="card-uiux-home-open" data-vs-hint="一行条目：标题 + 子页 / 待处理数字；打开设计稿">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-uiux-home">UI/UX 项目主页 · 设计稿（右栏）</span>
+                <span class="ratio" data-vs-id="ratio-uiux-home" title="页面声明比例 9:16（data-vs-ratio）" aria-label="页面比例 9:16">9:16</span>
                 <span class="count count--child" data-vs-id="child-uiux-home" title="1 个子页" aria-label="1 个子页">1</span>
                 <span class="status status--aligned" data-vs-id="status-uiux-home" title="与当前前端一致，不需要再改代码">已对齐</span>
               </span>
@@ -372,6 +387,7 @@
             <button class="card-main" type="button" data-vs-id="card-uiux-empty-open" data-vs-hint="打开空态设计稿；没有徽标 = 未标注">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-uiux-empty">UI/UX 项目主页 · 空态（右栏）</span>
+                <span class="ratio" data-vs-id="ratio-uiux-empty" title="页面声明比例 9:16（data-vs-ratio）" aria-label="页面比例 9:16">9:16</span>
               </span>
             </button>
             <button class="card-del" type="button" data-vs-id="delete-uiux-empty" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-uiux-home--empty">删除</button>
@@ -383,6 +399,7 @@
             <button class="card-main" type="button" data-vs-id="card-workbench-open" data-vs-hint="打开 Vibe Studio 工作台">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-workbench">Vibe Studio · 工作台</span>
+                <span class="ratio" data-vs-id="ratio-workbench" title="页面声明比例 16:9（data-vs-ratio）" aria-label="页面比例 16:9">16:9</span>
                 <span class="count count--child" data-vs-id="child-workbench" title="3 个子页" aria-label="3 个子页">3</span>
                 <span class="count count--open" data-vs-id="open-workbench" title="2 条待处理标注" aria-label="2 条待处理标注">2</span>
                 <span class="status status--aligned" data-vs-id="status-workbench" title="与当前前端一致，不需要再改代码">已对齐</span>
@@ -397,6 +414,7 @@
             <button class="card-main" type="button" data-vs-id="card-todos-open" data-vs-hint="打开待办页设计稿">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-todos">Vibe Studio · 待办</span>
+                <span class="ratio" data-vs-id="ratio-todos" title="页面声明比例 16:9（data-vs-ratio）" aria-label="页面比例 16:9">16:9</span>
                 <span class="count count--child" data-vs-id="child-todos" title="1 个子页" aria-label="1 个子页">1</span>
                 <span class="count count--open" data-vs-id="open-todos" title="2 条待处理标注" aria-label="2 条待处理标注">2</span>
                 <span class="status status--upgrade" data-vs-id="status-todos" title="现有页面待升级：当前前端还是旧版">待实现</span>
@@ -410,6 +428,7 @@
             <button class="card-main" type="button" data-vs-id="card-task-detail-open" data-vs-hint="打开任务详情设计稿">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-task-detail">Vibe Studio · 任务详情（工作树 · 可合并）</span>
+                <span class="ratio" data-vs-id="ratio-task-detail" title="页面声明比例 16:9（data-vs-ratio）" aria-label="页面比例 16:9">16:9</span>
                 <span class="status status--upgrade" data-vs-id="status-task-detail" title="现有页面待升级：当前前端还是旧版">待实现</span>
               </span>
             </button>
@@ -421,6 +440,7 @@
             <button class="card-main" type="button" data-vs-id="card-project-open" data-vs-hint="打开项目详情设计稿">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-project">Vibe Studio · 项目详情（弹层）</span>
+                <span class="ratio" data-vs-id="ratio-project" title="页面声明比例 16:9（data-vs-ratio）" aria-label="页面比例 16:9">16:9</span>
                 <span class="count count--open" data-vs-id="open-project" title="1 条待处理标注" aria-label="1 条待处理标注">1</span>
                 <span class="status status--new" data-vs-id="status-project" title="当前前端还没有这一页 / 入口 / 状态页">待新增</span>
               </span>
@@ -433,6 +453,7 @@
             <button class="card-main" type="button" data-vs-id="card-task-create-open" data-vs-hint="打开新建任务弹层设计稿">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-task-create">Vibe Studio · 新建任务（弹层）</span>
+                <span class="ratio ratio--auto" data-vs-id="ratio-task-create" title="这一页没有声明比例：画布按实测内容外框摆放" aria-label="页面比例未声明">未声明</span>
                 <span class="status status--draft" data-vs-id="status-task-create" title="方向未定，仍在讨论，先别排期">草稿</span>
               </span>
             </button>

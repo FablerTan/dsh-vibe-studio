@@ -232,6 +232,20 @@
     }
     .count--child { color: var(--accent); background: #4c8dff22; }
     .count--open { color: var(--warn); background: var(--warn-bg); }
+    /* 页面比例（R-95）：读页面自己声明的 <html data-vs-ratio>；未声明 = 虚线「未声明」，画布按实测外框摆放 */
+    .ratio {
+      flex: 0 0 auto;
+      padding: 0 5px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      color: var(--label-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      line-height: 15px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .ratio--auto { border-style: dashed; color: var(--label-tertiary); }
     .card-del {
       flex: 0 0 auto;
       min-width: 44px;
@@ -309,6 +323,7 @@
             <button class="card-main" type="button" data-vs-id="card-settings-open" data-vs-hint="旧设置页：保留可查阅，不再实现">
               <span class="title-line">
                 <span class="card-title" data-vs-id="title-settings">Vibe Studio · 插件设置（工作树前置检查）</span>
+                <span class="ratio" data-vs-id="ratio-settings" title="页面声明比例 3:4（data-vs-ratio）" aria-label="页面比例 3:4">3:4</span>
                 <span class="status status--obsolete" data-vs-id="status-settings" title="已被取代或放弃，不再实现">已失效</span>
               </span>
               <span class="crumb" data-vs-id="crumb-settings">Vibe Studio · 工作台<span class="sep">›</span>Vibe Studio · 项目详情（弹层）<span class="sep">›</span></span>

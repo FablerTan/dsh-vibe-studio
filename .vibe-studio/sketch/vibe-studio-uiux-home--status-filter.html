@@ -231,6 +231,20 @@
     }
     .count--child { color: var(--accent); background: #4c8dff22; }
     .count--open { color: var(--warn); background: var(--warn-bg); }
+    /* 页面比例（R-95）：读页面自己声明的 <html data-vs-ratio>；未声明 = 虚线「未声明」，画布按实测外框摆放 */
+    .ratio {
+      flex: 0 0 auto;
+      padding: 0 5px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      color: var(--label-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      line-height: 15px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .ratio--auto { border-style: dashed; color: var(--label-tertiary); }
     .card-del {
       flex: 0 0 auto;
       min-width: 44px;
@@ -307,6 +321,7 @@
           <button class="card-main" type="button" data-vs-id="flat-card-todos-open" data-vs-nav="vibe-studio-workbench--todos" data-vs-hint="打开待办页设计稿">
             <span class="title-line">
               <span class="card-title" data-vs-id="title-todos">Vibe Studio · 待办</span>
+              <span class="ratio" data-vs-id="ratio-todos" title="页面声明比例 16:9（data-vs-ratio）" aria-label="页面比例 16:9">16:9</span>
               <span class="count count--open" data-vs-id="open-todos" title="2 条待处理标注" aria-label="2 条待处理标注">2</span>
               <span class="status status--upgrade" data-vs-id="status-todos" title="现有页面待升级：当前前端还是旧版">待实现</span>
             </span>
@@ -319,6 +334,7 @@
           <button class="card-main" type="button" data-vs-id="flat-card-task-detail-open" data-vs-nav="vibe-studio-worktree-task" data-vs-hint="打开任务详情设计稿">
             <span class="title-line">
               <span class="card-title" data-vs-id="title-task-detail">Vibe Studio · 任务详情（工作树 · 可合并）</span>
+              <span class="ratio" data-vs-id="ratio-task-detail" title="页面声明比例 16:9（data-vs-ratio）" aria-label="页面比例 16:9">16:9</span>
               <span class="status status--upgrade" data-vs-id="status-task-detail" title="现有页面待升级：当前前端还是旧版">待实现</span>
             </span>
             <span class="crumb" data-vs-id="crumb-task-detail">Vibe Studio · 工作台<span class="sep">›</span>Vibe Studio · 待办<span class="sep">›</span></span>
