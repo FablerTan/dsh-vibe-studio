@@ -13,7 +13,7 @@
 v0.1.0 骨架 · v0.2.0 结构约束 · v0.2.1 文档体系 · v0.3.0 更名 · v0.3.1 计划模式技能 ·
 v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[提案 0051](changes/0051-doc-structure.md)）。
 
-## 已交付需求（R-1 ~ R-90，滚动窗口滑出的行追加到这里）
+## 已交付需求（R-1 ~ R-91，滚动窗口滑出的行追加到这里）
 
 | 编号 | 需求 | 落地（版本 · 提案） |
 |---|---|---|
@@ -105,3 +105,4 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-88 | AI 发布待办：按 `related` 把子任务发到关联项目（`vibe_todo_publish` / `vibe_todo_list`） | ✅ v0.78.0 · [0086](changes/0086-agent-todo-tools.md) |
 | R-89 | 提交前钩子按 linked worktree 改跑 `check:branch`；钩子正文进 `dsh-plugin` 模板资产 + `hooks:install`；文档闸门按 `git-common-dir` 推上级仓根 | ✅ v0.80.0 · [0088](changes/0088-pre-commit-hook-branch-aware.md) |
 | R-90 | 计划模式按主题拆分：plan 只留姿态 / 门禁 / 读法，新增 `vibe-studio-proposal` 承接对齐与成文；P3 放宽到「≤ 5 + 主从」 | ✅ v0.81.0 · [0089](changes/0089-plan-skill-split.md) |
+| R-91 | 技能按项目管理：插件只供基础库，副本复制进项目（`.agents/skills`）、面板管理、版本标记 | ✅ v0.82.0 · [0090](changes/0090-project-skill-copies.md) |
