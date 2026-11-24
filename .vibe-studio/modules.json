@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 104,
-  "updatedAt": "2026-11-24T13:36:32+08:00",
+  "revision": 105,
+  "updatedAt": "2026-11-24T18:06:48+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -2196,7 +2196,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 状态筛选与平铺视图 / 状态徽标 / 展开收起 / 删除二次确认 / 目录树层级色，ui-home.js + ui-status.js）或页态画布（竖状 A/B 态 / 横状 C 态、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
+      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 状态筛选与平铺视图 / 状态徽标 / 展开收起 / 删除二次确认 / 目录树层级色，ui-home.js + ui-status.js）或页态画布（四态 S / T / S2 / P、页面框与自由尺寸、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏、底部三 tab）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -2219,7 +2219,7 @@
         "uiCopyText",
         "UiPageHead",
         "UiCanvas",
-        "UiCanvasSegments",
+        "UiCanvasTabs",
         "UiPreview",
         "UiTree",
         "UiSelectionEditor",
@@ -2234,7 +2234,7 @@
         "uiMentionAnchorOf",
         "UiNavBar"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；状态徽标 / chip 有文本、颜色只是辅助，未标注不画徽标；已失效卡片淡化但保留焦点与点击区；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按页面固有比例落 data-vibe-ui-layout（竖状宽栏 side / 竖状窄栏 focus / 横状 stack），阈值只在 constants.js 一份；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）；v0.85.1（画布标注 a-6）起目录树卡片按 data-depth 上层级色：只作用于树卡（data-vibe-ui-tree-card），根 = 业务蓝 / 子页 = 业务蓝与成功绿混出的青 / 孙页 = 完成紫，7% 微染底色 + 3px 左色条，结构问题 / 删除确认的红边优先；平铺状态视图没有层级语义、不套色，缩进仍是层级主线索；v0.85.2（画布标注 a-anno-1）起标注卡按 data-status 着色：未完成（open）用宿主警告令牌 12% 微染底色 + 55% 混边框描边，done 只 0.6 淡出、不染色，悬空标注的实色警告描边优先；v0.85.3（画布标注 a-1 / rightbar-ui）起预览与元素树是同一份选中：预览点元素 → 树自动选中，并只改树容器的 scrollTop 把该行滚进可视区（不解 scrollIntoView，避免牵动外层画布 / 右栏），窄栏同时把下方面板切到「元素」分段；树不可见（0 高）时不按假坐标滚，切回可见后补滚；v0.86.0（R-94）起页态头多一颗「▶ 交互」：交互态只留交互条 + 铺满的预览（下方区 / 悬浮球 / 档位控件不画），点页面里的 data-vs-nav 换页；标注模式点选语义不变，只在树行尾与选中卡加只读跳转标记",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；状态徽标 / chip 有文本、颜色只是辅助，未标注不画徽标；已失效卡片淡化但保留焦点与点击区；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按「右栏内宽 + 页面比例」落 data-vibe-ui-layout（R-95 起四态 s / t / s2 / p；比例优先取 <html data-vs-ratio>，未声明才量测），阈值只在 constants.js 一份；页面框按比例内接（uiFrameOf），声明页不缩放、自由尺寸与量测页等比缩进；P 态底部三 tab 切换上方内容，双击页面元素浮出标注框、悬停临时显示已有标注（只读），组件库该态不放；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）；v0.85.1（画布标注 a-6）起目录树卡片按 data-depth 上层级色：只作用于树卡（data-vibe-ui-tree-card），根 = 业务蓝 / 子页 = 业务蓝与成功绿混出的青 / 孙页 = 完成紫，7% 微染底色 + 3px 左色条，结构问题 / 删除确认的红边优先；平铺状态视图没有层级语义、不套色，缩进仍是层级主线索；v0.85.2（画布标注 a-anno-1）起标注卡按 data-status 着色：未完成（open）用宿主警告令牌 12% 微染底色 + 55% 混边框描边，done 只 0.6 淡出、不染色，悬空标注的实色警告描边优先；v0.85.3（画布标注 a-1 / rightbar-ui）起预览与元素树是同一份选中：预览点元素 → 树自动选中，并只改树容器的 scrollTop 把该行滚进可视区（不解 scrollIntoView，避免牵动外层画布 / 右栏），窄栏同时把下方面板切到「元素」分段；树不可见（0 高）时不按假坐标滚，切回可见后补滚；v0.86.0（R-94）起页态头多一颗「▶ 交互」：交互态只留交互条 + 铺满的预览（下方区 / 悬浮球 / 档位控件不画），点页面里的 data-vs-nav 换页；标注模式点选语义不变，只在树行尾与选中卡加只读跳转标记",
       "constraints": [
         "INV-4",
         "D22",
@@ -2266,9 +2266,16 @@
         "交互预览",
         "交互条",
         "跳转目标",
-        "访问栈"
+        "访问栈",
+        "四态摆放",
+        "声明比例",
+        "自由尺寸",
+        "页面框",
+        "底部 tab",
+        "双击浮出",
+        "悬停标注"
       ],
-      "updatedIn": "0.86.0"
+      "updatedIn": "0.87.0"
     },
     {
       "id": "ui-canvas-session",

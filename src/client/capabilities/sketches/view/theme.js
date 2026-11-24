@@ -73,73 +73,53 @@ const SKETCHES_STYLES = `
   white-space: nowrap;
 }
 
-/* ---------- 画布主体：上预览 + 下（分段 / 分段内容 / 选中卡） ---------- */
+/* ---------- 画布主体：四态共用一份 DOM（S / T / S2 / P 见下方摆放段） ---------- */
 .vibe-ui-stage {
   display: flex;
   flex: 1 1 auto;
-  flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
   min-height: 0;
 }
-/* 预览舱**自己是 flex 容器**：唯一的子元素 .vibe-ui-preview 才能撑满高度，
- * 否则 iframe 退回 300x150 的默认尺寸，右栏下方留出一大片空白（v0.45.1 修的正是这个）。 */
+/* 预览舱**自己是 flex 容器**：唯一的子元素 .vibe-ui-preview 才能撑满高度。 */
 .vibe-ui-stage-preview {
-  /* 瞬时提示浮层的定位上下文（v0.48.0 / R-63）：浮层挂在预览舱里，绝不盖住顶栏按钮，
-   * 也不会在外面撑出高度（绝对定位的子元素不参与排版）。 */
   position: relative;
   display: flex;
-  flex: 1 1 55%;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 120px;
   overflow: hidden;
 }
+/* 下方面板：grid 两个 pane（元素树 / 标注）+ 状态提示；T 态换成左右两列（见四态段）。 */
 .vibe-ui-stage-below {
-  display: flex;
-  flex: 1 1 45%;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
   min-height: 0;
-  /* 内容超一屏时让这一列自己滚（以前直接裁掉选中卡底部）；宽栏由容器查询改成 grid 再覆盖。 */
+  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: 'notices' 'tree' 'annotations';
+}
+.vibe-ui-notices {
+  grid-area: notices;
+  min-width: 0;
+  max-height: 40%;
   overflow: hidden auto;
 }
-.vibe-ui-segments {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 4px;
-}
-.vibe-ui-seg {
-  flex: 1 1 0;
-  padding: 4px 0;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-sm, 8px);
-  background: transparent;
-  color: var(--dsw-alias-label-caption, #81858c);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-.vibe-ui-seg[data-warn='true'] {
-  border-color: var(--dsw-alias-state-warn-primary, #d9a441);
-  color: var(--dsw-alias-state-warn-primary, #d9a441);
-}
-.vibe-ui-seg[data-active='true'] {
-  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
-  color: var(--dsw-alias-label-primary, #f9fafb);
-}
-/* 分段内容舱：窄栏按 data-segment 显隐其一；宽栏由下方容器查询摆成 grid 区。 */
+/* pane：默认不画，四态段里按摆放显示（同一份 DOM 换 CSS）。 */
 .vibe-ui-pane {
   display: none;
-  flex: 1 1 auto;
-  min-height: 0;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 96px;
+  padding: 8px;
   overflow: hidden auto;
 }
-.vibe-ui-canvas:where([data-segment='tree']) .vibe-ui-pane:where([data-vibe-ui-pane='tree']),
-.vibe-ui-canvas:where([data-segment='annotations']) .vibe-ui-pane:where([data-vibe-ui-pane='annotations']),
-.vibe-ui-canvas:where([data-segment='palette']) .vibe-ui-pane:where([data-vibe-ui-pane='palette']) {
-  display: flex;
-  flex-direction: column;
-}
-.vibe-ui-pane:where([data-vibe-ui-pane='annotations']) > .vibe-ui-section,
-.vibe-ui-pane:where([data-vibe-ui-pane='palette']) > .vibe-ui-section { flex: 0 0 auto; }
+.vibe-ui-pane:where([data-vibe-ui-pane='tree']) { grid-area: tree; }
+.vibe-ui-pane:where([data-vibe-ui-pane='annotations']) { grid-area: annotations; }
 .vibe-ui-pane-head {
   display: flex;
   align-items: baseline;
@@ -150,11 +130,41 @@ const SKETCHES_STYLES = `
   font-size: 11px;
 }
 .vibe-ui-pane-head strong { color: var(--dsw-alias-label-secondary, #cfd3d6); font-weight: 500; }
-/* 选中卡：窄栏贴在分段内容下方常驻；宽栏落到右列底行（见容器查询）。 */
+/* 选中卡：并进「标注」面板（选中时出现）；面板自己滚，卡片不单独占一列。 */
 .vibe-ui-selection-card {
   flex: 0 0 auto;
   max-height: 46%;
   overflow: hidden auto;
+}
+/* P 态底部三 tab：其它摆放一律不画（display 由四态段打开）。 */
+.vibe-ui-tabs {
+  display: none;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+.vibe-ui-tab {
+  flex: 1 1 0;
+  padding: 6px 0;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.vibe-ui-tab[data-active='true'] {
+  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+}
+.vibe-ui-tab[data-warn='true'] {
+  border-color: var(--dsw-alias-state-warn-primary, #d9a441);
+  color: var(--dsw-alias-state-warn-primary, #d9a441);
+}
+/* 悬空的非颜色信号：标注 tab 上一个小「!」（收起态也不能只靠颜色）。 */
+.vibe-ui-tab-warn {
+  margin-left: 3px;
+  font-weight: 700;
 }
 
 /* ---------- 模块分块（v0.61.0 / 画布标注 a-1 落地） ----------
@@ -189,179 +199,72 @@ const SKETCHES_STYLES = `
   background: var(--vibe-ui-card-bg);
 }
 
-/* ---------- 宽栏（>= 560px）：上预览通栏 + 下两列 ----------
- * 例：360px 停靠 = 单列；拖宽 / 全屏跨过 560px = 左树常驻 + 右（分段内容 + 选中卡）。
- * 同一份 DOM 只换摆放：左列 grid-area: tree 常驻，右列分三段（分段 / 内容 / 选中卡）。
- * 分段里的「元素」在宽栏没有意义（左列常驻树），隐藏它；data-segment=tree 时右列给「标注」。 */
-@container (min-width: 560px) {
-
-  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-stage {
-    display: grid;
-    grid-template-rows: minmax(0, 55%) minmax(0, 1fr);
-    gap: 8px;
-  }
-  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-stage-preview { min-height: 0; }
-  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-stage-below {
-    display: grid;
-    grid-template-columns: minmax(160px, 38%) minmax(0, 1fr);
-    /* v0.61.0：内容格保底 72px（卡面下挤成一条空框最难认），再多就整列滚动，不裁内容。 */
-    grid-template-rows: auto auto minmax(72px, 1fr) auto;
-    grid-template-areas:
-      'tree notices'
-      'tree segments'
-      'tree content'
-      'tree selection';
-    gap: 8px;
-    overflow: hidden auto;
-  }
-  /* 状态提示在宽栏落「右列顶部」（R-69）；行高 auto，提示再多也只在这一格内部滚动。
-     grid 里的百分比 max-height 基准不确定，这里给固定上限，避免长提示把内容区挤成 0。 */
-  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-notices { grid-area: notices; max-height: 160px; }
-  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-segments { grid-area: segments; }
-  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='tree']) {
-    display: flex;
-    flex-direction: column;
-    grid-area: tree;
-    overflow: hidden auto;
-  }
-  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='annotations']),
-  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='palette']) { grid-area: content; }
-  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-stage-below .vibe-ui-selection-card {
-    grid-area: selection;
-    max-height: none;
-  }
-  .vibe-ui-canvas[data-vibe-ui-layout='stack'] .vibe-ui-segments .vibe-ui-seg:where([data-vibe-ui-segment='tree']) { display: none; }
-  .vibe-ui-canvas[data-vibe-ui-layout='stack']:where([data-segment='annotations']) .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='annotations']),
-  .vibe-ui-canvas[data-vibe-ui-layout='stack']:where([data-segment='palette']) .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='palette']),
-  .vibe-ui-canvas[data-vibe-ui-layout='stack']:where([data-segment='tree']) .vibe-ui-stage-below .vibe-ui-pane:where([data-vibe-ui-pane='annotations']) {
-    display: flex;
-    flex-direction: column;
-  }
-}
-
-/* 窄栏（< 560px）单列：内容格保底 96px + 整列可滚。提示条一出现就把元素树挤成「只剩标题」
- * 的旧行为在卡面下更显眼（一个空框），所以给个下限，多出来的高度交给这一列自己滚。 */
-@container (max-width: 559px) {
-  .vibe-ui-canvas .vibe-ui-stage-below > .vibe-ui-pane { min-height: 96px; }
-}
-
-/* ---------- 摆放跟随页面比例（提案 0058 / R-62）----------
- * 摆放值由 JS 落在根节点 data-vibe-ui-layout 上（stack / side / focus），**同一份 DOM 只换摆放**：
- *   stack = 横状页面（或量不到固有尺寸）→ 上面那套「上预览 + 下两列 / 窄栏单列」不动；
- *   side  = 竖状 + 右栏够宽 → 预览在左、元素树 / 标注 / 组件 / 选中卡在右列全常驻；
- *   focus = 竖状 + 右栏窄 → 预览铺满整栏，其余进右下悬浮球 + 底部抽屉（点击 / 选中元素拉起）。
- * 判据（固有比例、右栏内宽阈值）在 constants.js 的 UI_LAYOUT 一份，纯函数在 use-ui-canvas.js。
+/* ---------- 四态摆放（R-95 / 提案 0094）----------
+ * 判据（右栏内宽 660 + 页面比例 r = 宽/高 < 0.6）：纯函数在 use-ui-canvas.js，值落在根节点
+ * data-vibe-ui-layout = s / t / s2 / p。同一份 DOM 只换摆放：
+ *   s  = 宽 + 竖页：页面左，右侧上下「元素树 / 标注」
+ *   t  = 宽 + 方/宽页：页面上（56%），下方左右「元素树 | 标注」
+ *   s2 = 窄 + 方/宽页：上页面（46%）/ 中元素树 / 下标注
+ *   p  = 窄 + 竖页：页面铺满，底部三 tab（页面 / 元素树 / 标注）
  */
-.vibe-ui-balls {
-  display: none;
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  z-index: 6;
-  flex-direction: column;
-  gap: 8px;
+.vibe-ui-canvas[data-vibe-ui-layout='s'] .vibe-ui-stage {
+  flex-direction: row;
+  align-items: stretch;
 }
-.vibe-ui-ball {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: 50%;
-  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
-  font: inherit;
-  font-size: 13px;
-  line-height: 1;
-  cursor: pointer;
-  box-shadow: 0 4px 14px #00000055;
-}
-.vibe-ui-ball[data-warn='true'] {
-  border-color: var(--dsw-alias-state-warn-primary, #d9a441);
-  color: var(--dsw-alias-state-warn-primary, #d9a441);
-}
-/* 悬空的非颜色信号：球左上角一个「!」（抽屉收起时只靠颜色 = 违反「状态不靠颜色单打」）。 */
-.vibe-ui-ball-warn {
-  position: absolute;
-  top: -2px;
-  left: -2px;
-  width: 14px;
-  height: 14px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--dsw-alias-state-warn-primary, #d9a441);
-  color: #1a1a1a;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
-}
-.vibe-ui-ball[data-active='true'] {
-  background: var(--dsw-alias-bg-layer-3, #333436);
-  color: var(--dsw-alias-label-primary, #f9fafb);
-}
-@media (hover: hover) {
-  .vibe-ui-ball:hover { color: var(--dsw-alias-label-primary, #f9fafb); }
-}
-.vibe-ui-ball-dot {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--dsw-alias-state-warning-primary, #d9a441);
-  color: #1a1a1a;
-  font-size: 9px;
-  font-weight: 700;
-}
-/* 抽屉把手行：只在 focus 态出现（同一份 DOM，CSS 切换） */
-.vibe-ui-sheet-head {
-  display: none;
-  align-items: center;
-  gap: 8px;
+.vibe-ui-canvas[data-vibe-ui-layout='s'] .vibe-ui-stage-preview { flex: 1 1 auto; }
+.vibe-ui-canvas[data-vibe-ui-layout='s'] .vibe-ui-stage-below {
   flex: 0 0 auto;
-  padding: 0 2px 4px;
+  width: min(44%, 340px);
+  min-width: 240px;
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
 }
-.vibe-ui-sheet-grip {
-  width: 26px;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--dsw-alias-border-l2, #ffffff3d);
-}
-.vibe-ui-sheet-title {
+.vibe-ui-canvas[data-vibe-ui-layout='s'] .vibe-ui-pane { display: flex; }
+
+.vibe-ui-canvas[data-vibe-ui-layout='t'] .vibe-ui-stage { flex-direction: column; }
+.vibe-ui-canvas[data-vibe-ui-layout='t'] .vibe-ui-stage-preview { flex: 0 0 56%; min-height: 0; }
+.vibe-ui-canvas[data-vibe-ui-layout='t'] .vibe-ui-stage-below {
   flex: 1 1 auto;
-  color: var(--dsw-alias-label-caption, #81858c);
-  font-size: 11px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'notices notices' 'tree annotations';
 }
-.vibe-ui-sheet-close {
-  flex: 0 0 auto;
-  width: 22px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
+.vibe-ui-canvas[data-vibe-ui-layout='t'] .vibe-ui-pane { display: flex; }
+
+.vibe-ui-canvas[data-vibe-ui-layout='s2'] .vibe-ui-stage { flex-direction: column; }
+.vibe-ui-canvas[data-vibe-ui-layout='s2'] .vibe-ui-stage-preview { flex: 0 0 46%; min-height: 0; }
+.vibe-ui-canvas[data-vibe-ui-layout='s2'] .vibe-ui-pane { display: flex; }
+
+/* P：页面铺满；切到元素树 / 标注时页面让位、内容区占上方，tab 永远在底部不动。 */
+.vibe-ui-canvas[data-vibe-ui-layout='p'] .vibe-ui-stage { flex-direction: column; }
+.vibe-ui-canvas[data-vibe-ui-layout='p'] .vibe-ui-stage-preview { flex: 1 1 auto; }
+.vibe-ui-canvas[data-vibe-ui-layout='p'] .vibe-ui-stage-below {
+  display: none;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'notices' 'pane';
 }
-@media (hover: hover) {
-  .vibe-ui-sheet-close:hover {
-    background: var(--dsw-alias-bg-layer-3, #333436);
-    color: var(--dsw-alias-label-primary, #f9fafb);
-  }
+.vibe-ui-canvas[data-vibe-ui-layout='p'] .vibe-ui-tabs { display: flex; }
+.vibe-ui-canvas[data-vibe-ui-layout='p'][data-vibe-ui-tab='tree'] .vibe-ui-stage-preview,
+.vibe-ui-canvas[data-vibe-ui-layout='p'][data-vibe-ui-tab='annotations'] .vibe-ui-stage-preview { display: none; }
+.vibe-ui-canvas[data-vibe-ui-layout='p'][data-vibe-ui-tab='tree'] .vibe-ui-stage-below,
+.vibe-ui-canvas[data-vibe-ui-layout='p'][data-vibe-ui-tab='annotations'] .vibe-ui-stage-below { display: grid; }
+.vibe-ui-canvas[data-vibe-ui-layout='p'][data-vibe-ui-tab='tree'] .vibe-ui-pane:where([data-vibe-ui-pane='tree']),
+.vibe-ui-canvas[data-vibe-ui-layout='p'][data-vibe-ui-tab='annotations'] .vibe-ui-pane:where([data-vibe-ui-pane='annotations']) {
+  display: flex;
+  grid-area: pane;
 }
-/* 隐藏的量测帧（提案 0058）：固定定位到视口外，不占布局、不进滚动区、不接事件。
- * 它只负责量「固有外框」和「固有宽下的页高」，尺寸由 JS 在量测过程中改写。 */
+
+/* 交互预览（R-94）：只剩预览 + 交互条；下方面板 / tab 都不画。 */
+.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage {
+  flex-direction: column;
+  gap: 0;
+}
+.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage-preview { flex: 1 1 auto; min-height: 0; }
+.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage-below,
+.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-tabs { display: none; }
+
+/* 隐藏的量测帧（只给「没声明比例」的页面用）：固定定位到视口外，不占布局、不进滚动区、不接事件。 */
 .vibe-ui-probe-frame {
   position: fixed;
   left: -20000px;
@@ -373,88 +276,117 @@ const SKETCHES_STYLES = `
   pointer-events: none;
 }
 
-/* 竖状时预览恒为「按固有宽渲染 + 整页缩」，档位控件不再出现（也别压住页面内容） */
-.vibe-ui-canvas:where([data-vibe-ui-layout='side'], [data-vibe-ui-layout='focus']) .vibe-ui-zoom-toolbar { display: none; }
-
-/* A 态：预览在左、面板在右 */
-.vibe-ui-canvas[data-vibe-ui-layout='side'] .vibe-ui-stage {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  gap: 8px;
-}
-.vibe-ui-canvas[data-vibe-ui-layout='side'] .vibe-ui-stage-preview {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-}
-.vibe-ui-canvas[data-vibe-ui-layout='side'] .vibe-ui-stage-below {
-  display: flex;
+/* ---------- 页态头的比例 / 视口读数（R-95） ---------- */
+.vibe-ui-ratio-chip,
+.vibe-ui-free-chip,
+.vibe-ui-viewport {
   flex: 0 0 auto;
-  flex-direction: column;
-  gap: 6px;
-  width: min(44%, 360px);
-  min-width: 240px;
-  overflow: hidden;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
 }
-/* A 态不分段：三块内容全常驻可见（右列够高，点标签切反而多一步） */
-.vibe-ui-canvas[data-vibe-ui-layout='side'] .vibe-ui-segments { display: none; }
-.vibe-ui-canvas[data-vibe-ui-layout='side'] .vibe-ui-pane:where([data-vibe-ui-pane='tree']),
-.vibe-ui-canvas[data-vibe-ui-layout='side'] .vibe-ui-pane:where([data-vibe-ui-pane='annotations']) {
-  display: flex;
-  flex-direction: column;
-  /* basis 0：两块平分剩余高度并各自内部滚动，块多的右列也不会把选中卡挤出可视区 */
-  flex: 1 1 0;
-  min-height: 56px;
+.vibe-ui-ratio-chip {
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 55%, transparent);
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  font-family: ui-monospace, monospace;
 }
-.vibe-ui-canvas[data-vibe-ui-layout='side'] .vibe-ui-pane:where([data-vibe-ui-pane='palette']) {
-  display: flex;
-  flex-direction: column;
-  flex: 0 0 auto;
-  max-height: 92px;
+.vibe-ui-free-chip {
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d9a441) 55%, transparent);
+  color: var(--dsw-alias-state-warn-primary, #d9a441);
+  font-family: ui-monospace, monospace;
 }
-.vibe-ui-canvas[data-vibe-ui-layout='side'] .vibe-ui-selection-card { max-height: 40%; }
+.vibe-ui-viewport {
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-variant-numeric: tabular-nums;
+}
 
-/* B 态：整栏只放预览，其余进悬浮球 + 底部抽屉 */
-.vibe-ui-canvas[data-vibe-ui-layout='focus'] .vibe-ui-stage {
-  display: flex;
-  flex-direction: column;
-}
-.vibe-ui-canvas[data-vibe-ui-layout='focus'] .vibe-ui-stage-preview {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.vibe-ui-canvas[data-vibe-ui-layout='focus'] .vibe-ui-balls { display: flex; }
-/* 抽屉拉开时球隐去：它们是「收起态」的入口，浮在抽屉上既挡内容又没意义（收起用 ✕ / Esc） */
-.vibe-ui-canvas[data-vibe-ui-layout='focus'][data-sheet-open='true'] .vibe-ui-balls {
-  opacity: 0;
-  pointer-events: none;
-}
-.vibe-ui-canvas[data-vibe-ui-layout='focus'] .vibe-ui-sheet-head { display: flex; }
-.vibe-ui-canvas[data-vibe-ui-layout='focus'] .vibe-ui-stage-below {
+/* ---------- 自由尺寸拖柄（R-95）：贴着页面框右 / 下 / 右下角；只改视口，不写文件 ---------- */
+.vibe-ui-grip {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  z-index: 7;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  height: 66%;
-  max-height: 560px;
-  padding: 8px;
-  overflow: hidden;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-md, 12px);
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #232324) 94%, transparent);
-  box-shadow: 0 -10px 28px #00000066;
-  transform: translateY(calc(100% + 16px));
-  transition: transform 160ms ease-out;
+  z-index: 4;
+  background: transparent;
 }
-.vibe-ui-canvas[data-vibe-ui-layout='focus'][data-sheet-open='true'] .vibe-ui-stage-below { transform: none; }
-/* 收起时它在屏幕外，但仍会吃掉预览角落的点击：直接不接事件 */
-.vibe-ui-canvas[data-vibe-ui-layout='focus']:not([data-sheet-open='true']) .vibe-ui-stage-below { pointer-events: none; }
-.vibe-ui-canvas[data-vibe-ui-layout='focus'] .vibe-ui-selection-card { max-height: 38%; }
+.vibe-ui-grip:where([data-vibe-ui-grip='r']) {
+  top: 50%;
+  right: 0;
+  width: 6px;
+  height: 40px;
+  transform: translateY(-50%);
+  cursor: ew-resize;
+}
+.vibe-ui-grip:where([data-vibe-ui-grip='b']) {
+  left: 50%;
+  bottom: 0;
+  width: 40px;
+  height: 6px;
+  transform: translateX(-50%);
+  cursor: ns-resize;
+}
+.vibe-ui-grip:where([data-vibe-ui-grip='c']) {
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--dsw-alias-state-business-primary, #4c8dff);
+  border-radius: 3px;
+  background: #ffffff;
+  cursor: nwse-resize;
+}
+
+/* ---------- P 态浮动标注框 / 悬停提示（R-95） ---------- */
+.vibe-ui-quick {
+  position: absolute;
+  z-index: 8;
+  width: min(280px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  padding: 8px;
+  overflow: hidden auto;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 55%, transparent);
+  border-radius: var(--dsw-radius-md, 12px);
+  background: var(--dsw-alias-bg-layer-1, #232324);
+  box-shadow: 0 8px 24px #00000066;
+}
+.vibe-ui-quick-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.vibe-ui-hover-tip {
+  position: absolute;
+  z-index: 7;
+  max-width: 240px;
+  padding: 6px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-size: 10.5px;
+  line-height: 15px;
+  pointer-events: none;
+  box-shadow: 0 6px 18px #00000066;
+}
+.vibe-ui-hover-tip strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  font-weight: 500;
+}
+.vibe-ui-hover-tip p { margin: 0 0 2px; }
+.vibe-ui-hover-tip p:last-child { margin-bottom: 0; }
+
 
 /* ---------- 项目主页（R-76 / 提案 0072：tab 落点 = 全部前端页面） ---------- */
 .vibe-ui-home-wrap {
@@ -990,7 +922,8 @@ const SKETCHES_STYLES = `
   box-sizing: border-box;
   display: flex;
   flex: 1 1 auto;
-  align-items: flex-start;
+  /* 页面框在预览舱里上下左右都居中（比例不是舱比例时两侧留白，不贴顶）。 */
+  align-items: center;
   justify-content: center;
   min-width: 0;
   min-height: 0;
@@ -1014,37 +947,6 @@ const SKETCHES_STYLES = `
   height: 100%;
   border: 0;
   background: #fff;
-}
-/* 比例控件：浮在预览右上角（只有它自己收点击，页面点选照常） */
-.vibe-ui-zoom-toolbar {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 2;
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #232324) 88%, transparent);
-}
-.vibe-ui-zoom-btn {
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
-  font: inherit;
-  font-size: 10px;
-  line-height: 14px;
-  cursor: pointer;
-}
-.vibe-ui-zoom-btn[data-active='true'] {
-  background: var(--dsw-alias-bg-layer-3, #333436);
-  color: var(--dsw-alias-label-primary, #f9fafb);
-}
-@media (hover: hover) {
-  .vibe-ui-zoom-btn:hover { color: var(--dsw-alias-label-primary, #f9fafb); }
 }
 .vibe-ui-no-preview {
   padding: 20px;
@@ -1574,28 +1476,6 @@ const SKETCHES_STYLES = `
   gap: 6px;
   margin-left: auto;
 }
-.vibe-ui-nav-widths {
-  display: flex;
-  gap: 2px;
-  padding: 1px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: 999px;
-}
-.vibe-ui-nav-width {
-  padding: 0 6px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--dsw-alias-label-caption, #81858c);
-  font: inherit;
-  font-size: 9.5px;
-  line-height: 14px;
-  cursor: pointer;
-}
-.vibe-ui-nav-width[data-active='true'] {
-  background: var(--dsw-alias-bg-layer-3, #333436);
-  color: var(--dsw-alias-label-primary, #f9fafb);
-}
 .vibe-ui-nav-exit {
   border-color: var(--vibe-ui-card-line, #ffffff29);
   color: var(--dsw-alias-label-secondary, #cfd3d6);
@@ -1605,19 +1485,6 @@ const SKETCHES_STYLES = `
   font-size: 9.5px;
   font-variant-numeric: tabular-nums;
 }
-/* 交互态：只剩预览一只子元素。摆放仍落在 data-vibe-ui-layout 上（side / focus / 宽栏 grid 两行），
- * 所以这里要把「两列 / 两行」压回单列：否则预览只占 55% 高、右列留一片空。 */
-.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage-preview {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-stage-below,
-.vibe-ui-canvas[data-vibe-ui-interactive='true'] .vibe-ui-balls { display: none; }
 /* 元素树行尾的跨页记号（只读提示）：贴着行右端，不与 id / class 抢位置。 */
 .vibe-ui-row-nav {
   flex: 0 0 auto;

@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-24
 approved: 2026-11-24
 scope: src/client/capabilities/sketches, src/assets/skills/project-ui, docs
@@ -161,4 +161,4 @@ issue: 画布用 1280 探测帧量内容外框猜竖横，侧栏工具高固定�
 
 ## 10. 实施记录
 
-（批准后填写）
+2026-11-24 按路径 A 实施（v0.87.0）：`uiPageRatioOf` + `BAD_RATIO`；`tallRatio 0.6` / 自由尺寸边界；`uiShapeOf` / `uiCanvasLayoutOfFour` / `uiFrameOf` / `uiClampViewportSize` / `uiFreeSizeOf` / `uiSetFreeSize`；`ui-canvas` 四态 DOM（两 pane + 底部 tab + 浮动标注框）、`ui-preview` 按页面框注入视口与缩放（声明页不挂量测帧）、`theme` 四态 CSS；退役档位 / 悬浮球 / 抽屉 / 缩放记忆。探针 254 条（client）+ 233 条（host）全绿；唯一红是与本次无关的历史提交 `d7c4766` 配对审计。`project-ui` 1.5.0；文档 `sketches.md` / 决策 D83 / changelog v0.87.0 同变更。实机验收：装入 profile 后需重启 GUI，再按「S / T / S2 / P 各一页 + 自由尺寸拖动 + P 态双击 / 悬停」走一遍。

@@ -78,6 +78,43 @@ function UiPageHead(props) {
       title: trail.map((node) => (uiAsString(node.title) !== '' ? uiAsString(node.title) : uiAsString(node.id))).join(' / ') + ' / ' + currentTitle,
     }, ...crumbs)
   }
+  const ratio = uiIsObject(source.ratio) ? source.ratio : null
+  const free = uiIsObject(source.free) ? source.free : null
+  const viewport = uiIsObject(source.viewport) ? source.viewport : null
+  const onResetFree = typeof source.onResetFree === 'function' ? source.onResetFree : uiNoop
+  const declared = ratio !== null && Number(ratio.ratio) > 0
+  const ratioChip = h('span', {
+    className: 'vibe-ui-ratio-chip',
+    'data-vibe-ui-ratio-chip': declared ? uiAsString(ratio.raw) : 'auto',
+    title: declared ? UI_TEXT.ratio.chipTitle : UI_TEXT.ratio.undeclaredTitle,
+  }, declared ? uiAsString(ratio.raw) : UI_TEXT.ratio.undeclared)
+  const freeChip = free === null
+    ? null
+    : h('span', {
+      className: 'vibe-ui-free-chip',
+      'data-vibe-ui-free-chip': String(free.width) + 'x' + String(free.height),
+      title: UI_TEXT.ratio.freeTitle,
+    }, UI_TEXT.ratio.free + ' ' + String(free.width) + '×' + String(free.height))
+  const viewportW = viewport === null ? 0 : Number(viewport.width) || 0
+  const viewportH = viewport === null ? 0 : Number(viewport.height) || 0
+  const viewportScale = viewport === null ? 1 : Number(viewport.scale) || 1
+  const viewportChip = !(viewportW > 0) || !(viewportH > 0)
+    ? null
+    : h('span', {
+      className: 'vibe-ui-viewport',
+      'data-vibe-ui-viewport': String(viewportW) + 'x' + String(viewportH),
+      title: UI_TEXT.ratio.viewportTitle,
+    }, String(viewportW) + ' × ' + String(viewportH)
+      + (viewportScale < 0.999 ? ' · ' + String(Math.round(viewportScale * 100)) + '%' : ''))
+  const resetFree = free === null
+    ? null
+    : h('button', {
+      type: 'button',
+      className: 'vibe-ui-mini',
+      'data-vibe-ui-free-reset': '',
+      title: UI_TEXT.ratio.resetTitle,
+      onClick: () => onResetFree(),
+    }, UI_TEXT.ratio.reset)
   return h('div', { className: 'vibe-ui-canvas-head', 'data-vibe-ui-head': '' },
     h('div', { className: 'vibe-ui-canvas-head-row' },
       h('button', {
@@ -88,6 +125,10 @@ function UiPageHead(props) {
         onClick: () => ui.closePage(),
       }, '\u2190 ' + UI_TEXT.backHome),
       titleArea,
+      ratioChip,
+      freeChip,
+      viewportChip,
+      resetFree,
       // 交互预览入口（R-94）：有未保存标注时点了只提示，不写盘（守卫在画布）。
       h('button', {
         type: 'button',
@@ -191,10 +232,9 @@ function UiCanvasBanners(props) {
  * 状态提示（**面板内**，常驻可读）：旁注错误 / 页面结构问题 / 悬空 / 页面问题。
  *
  * v0.53.0（R-69 / 提案 0065）起从 `stage` 之前搬进 `.vibe-ui-stage-below`：它们随页面状态出现 / 消失，
- * 以前占文档流，一出现就把 stage 压低；竖状摆放的整页比例用舱高算（`uiPreviewLayoutOf`），
- * 高度一变整页重新缩放——用户看到的是「元素上下弹动」。现在它们住在面板里
- * （宽栏右列顶部 / 窄栏下半顶部 / focus 抽屉），预览舱高度与提示条数无关。
- * `focus` 态抽屉收起时，警告态落在「标注」悬浮球与分段按钮上（见 UiCanvas 的 data-warn）。
+ * 以前占文档流，一出现就把 stage 压低，预览舱高度一变整页重新缩放——用户看到的是「元素上下弹动」。
+ * 现在它们住在下方面板的 grid 首行（S / S2 / T 常驻，P 态切到面板 tab 时可见），预览舱高度与提示条数无关。
+ * 悬空警告同时落在「标注」tab 的「!」角标上（见 UiCanvasTabs 的 data-warn）。
  */
 function UiCanvasNotices(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
@@ -296,50 +336,54 @@ function UiCanvasToast(props) {
   )
 }
 
-/** 分段按钮（元素 / 标注 / 组件）。`warn=true` 时「标注」带警告态（抽屉打开时与提示文字一起出现）。 */
-function UiCanvasSegments(props) {
-  const segment = uiAsString(props.segment)
-  const counts = uiIsObject(props.counts) ? props.counts : { count: 0, open: 0 }
-  const warn = props.warn === true
-  const options = [
-    { id: 'tree', label: UI_TEXT.segments.tree, badge: 0 },
-    { id: 'annotations', label: UI_TEXT.segments.annotations, badge: counts.count },
-    { id: 'palette', label: UI_TEXT.segments.palette, badge: 0 },
-  ]
-  return h('div', { className: 'vibe-ui-segments', 'data-vibe-ui-segments': '' },
-    options.map((option) => h('button', {
-      key: option.id,
-      type: 'button',
-      className: 'vibe-ui-seg',
-      'data-vibe-ui-segment': option.id,
-      'data-active': segment === option.id ? 'true' : 'false',
-      'data-warn': warn && option.id === 'annotations' ? 'true' : 'false',
-      'aria-selected': segment === option.id ? 'true' : 'false',
-      onClick: () => props.onSelect(option.id),
-    }, option.label + (option.badge > 0 ? ' ' + String(option.badge) : ''))),
-  )
-}
-
 /**
- * 预览里点中一个元素后，下方面板应该切到哪个分段（v0.85.3 / 画布标注 a-1）。
+ * P 态底部三 tab（R-95 / 提案 0094）：页面 / 元素树 / 标注。
  *
- * 预览与元素树是同一份选中：C 态（stack）树只在「元素」分段可见，选完不切过去
- * 就只看到预览描边、看不到树定位；A 态（side）树常驻、B 态（focus）有自己的抽屉路径，都不切。
- *
- * @param {'stack'|'side'|'focus'} layout
- * @param {string} segment 当前分段
- * @returns {string}
+ * 只在小栏竖页（`p`）出现，CSS 按 `data-vibe-ui-layout='p'` 显示；切换只改内存态，
+ * 不重载 iframe（回到「页面」时滚动位置还在）、不写任何文件。
+ * @param {{ tab?: string, counts?: any, warn?: boolean, onSelect?: Function }} props
  */
-function uiSegmentAfterPreviewSelect(layout, segment) {
-  return layout === 'stack' ? 'tree' : segment
+function UiCanvasTabs(props) {
+  const source = uiIsObject(props) ? props : {}
+  const tab = uiAsString(source.tab)
+  const counts = uiIsObject(source.counts) ? source.counts : { count: 0, open: 0 }
+  const warn = source.warn === true
+  const onSelect = typeof source.onSelect === 'function' ? source.onSelect : uiNoop
+  const options = [
+    { id: 'page', label: UI_TEXT.tabs.page, badge: 0 },
+    { id: 'tree', label: UI_TEXT.tabs.tree, badge: 0 },
+    { id: 'annotations', label: UI_TEXT.tabs.annotations, badge: counts.count },
+  ]
+  return h('nav', { className: 'vibe-ui-tabs', 'data-vibe-ui-tabs': '', 'aria-label': '画布内容' },
+    options.map((option) => h('button', {
+      key: 'tab-' + option.id,
+      type: 'button',
+      className: 'vibe-ui-tab',
+      'data-vibe-ui-tab-button': option.id,
+      'data-active': tab === option.id ? 'true' : 'false',
+      'data-warn': warn && option.id === 'annotations' ? 'true' : 'false',
+      'aria-selected': tab === option.id ? 'true' : 'false',
+      onClick: () => onSelect(option.id),
+    },
+    option.label + (option.badge > 0 ? ' ' + String(option.badge) : ''),
+    option.id === 'annotations' && warn
+      ? h('span', {
+        className: 'vibe-ui-tab-warn',
+        'data-vibe-ui-tab-warn': '',
+        'aria-hidden': 'true',
+      }, '!')
+      : null,
+    )),
+  )
 }
 
 /**
  * 交互条（R-94 / 提案 0093）：交互态里唯一的 chrome。
  *
- * 四块与页面稿一致：`← 返回「上一页标题」`（访问栈非空才出现）/ 当前位置面包屑（父级可点）/
- * 宽度档 1280 · 1440 + 缩放读数 / 退出。与聚焦条同口径**在流里**：不浮在画面上，窄栏折行也行。
- * @param {{ ui?: any, width?: number, scale?: number, onWidth?: Function, onExit?: Function }} props
+ * 三块与页面稿一致：`← 返回「上一页标题」`（访问栈非空才出现）/ 当前位置面包屑（父级可点）/
+ * 缩放读数 / 退出（R-95 起退役 1280 · 1440 宽度档：视口由页面声明比例与右栏宽度决定）。
+ * 与聚焦条同口径**在流里**：不浮在画面上，窄栏折行也行。
+ * @param {{ ui?: any, scale?: number, onExit?: Function }} props
  */
 function UiNavBar(props) {
   const source = uiIsObject(props) ? props : {}
@@ -350,12 +394,10 @@ function UiNavBar(props) {
     ? ui.pageTrail.filter((node) => uiIsObject(node) && uiAsString(node.id) !== '').slice(0, 8)
     : []
   const previousTitle = uiAsString(ui.navPreviousTitle)
-  const width = Number(source.width) > 0 ? Number(source.width) : UI_NAV_WIDTH_LIST[0]
   const scale = Number(source.scale) > 0 ? Number(source.scale) : 0
   const percent = scale > 0 ? Math.round(scale * 100) : 0
   const navigateTo = typeof ui.navigateTo === 'function' ? ui.navigateTo : uiNoop
   const goBack = typeof ui.goBack === 'function' ? ui.goBack : uiNoop
-  const onWidth = typeof source.onWidth === 'function' ? source.onWidth : uiNoop
   const onExit = typeof source.onExit === 'function' ? source.onExit : uiNoop
   const crumbs = []
   for (const node of trail) {
@@ -388,17 +430,6 @@ function UiNavBar(props) {
       }, '\u2190 ' + UI_TEXT.nav.backLabel + '\u300c' + previousTitle + '\u300d'),
     h('nav', { className: 'vibe-ui-nav-crumbs', 'data-vibe-ui-nav-crumbs': '', 'aria-label': '页面位置' }, ...crumbs),
     h('div', { className: 'vibe-ui-nav-right', 'data-vibe-ui-nav-right': '' },
-      h('div', { className: 'vibe-ui-nav-widths', 'data-vibe-ui-nav-widths': '' },
-        UI_NAV_WIDTH_LIST.map((value) => h('button', {
-          key: 'nav-width-' + String(value),
-          type: 'button',
-          className: 'vibe-ui-nav-width',
-          'data-vibe-ui-nav-width': String(value),
-          'data-active': width === value ? 'true' : 'false',
-          title: UI_TEXT.nav.widthTitle,
-          onClick: () => onWidth(value),
-        }, String(value) + 'px')),
-      ),
       percent > 0
         ? h('span', {
           className: 'vibe-ui-nav-scale',
@@ -420,18 +451,14 @@ function UiNavBar(props) {
 /**
  * 右栏画布主体（页 / tab body；项目与页面由 props 里的会话上下文驱动）。
  *
- * DOM 只有一份，三种摆放由根节点 `data-vibe-ui-layout` + `data-sheet-open` 交给 theme.js：
+ * DOM 只有一份，四态摆放（R-95）由根节点 `data-vibe-ui-layout`（s / t / s2 / p）+ `data-vibe-ui-tab` 交给 theme.js：
  *   stage
- *     ├── stage-preview → UiPreview（iframe 撑满，点选 / 拖放；竖状时按固有宽整页缩）
+ *     ├── stage-preview → UiPreview（页面框按比例内接；点选 / 拖放 / 双击浮出 / 自由尺寸拖柄）
  *     └── stage-below
- *           ├── sheet-head          （仅 focus：把手 + 标题 + ✕）
  *           ├── notices             （状态提示：旁注错误 / 页面结构问题 / 悬空 / 页面问题）
- *           ├── segments            （stack 窄栏顶行 / side 隐藏 / focus 抽屉里的分段）
- *           ├── pane[tree]          （stack 窄：分段其一；stack 宽：左列常驻；side：右列常驻）
- *           ├── pane[annotations]   （分段内容 / side 常驻 / focus 抽屉内容）
- *           ├── pane[palette]       （分段内容 / side 压一行 chip）
- *           └── selection-card      （底部常驻 / side 右列底行 / focus 抽屉底部）
- *   vibe-ui-balls                   （仅 focus：右下三个悬浮球）
+ *           ├── pane[tree]          （元素树 + 组件库一行 chip；P 态不放组件库）
+ *           └── pane[annotations]   （选中卡 + 标注列表）
+ *   vibe-ui-tabs                    （仅 P 态：页面 / 元素树 / 标注，切换上方内容）
  * @param {{ sessionId?: string, sessions?: any, fetchImpl?: Function, sendToSession?: Function }} props
  */
 function UiCanvas(props) {
@@ -445,50 +472,52 @@ function UiCanvas(props) {
     fetchImpl: source.fetchImpl,
     sendToSession: source.sendToSession,
   })
-  const [segment, setSegment] = useState('tree')
-  const [sheetOpen, setSheetOpen] = useState(false)
-  const [zoom, setZoom] = useUiCanvasZoom()
+  /** P 态底部 tab（页面 / 元素树 / 标注）；只在小栏竖页有意义，切页回「页面」。 */
+  const [tab, setTab] = useState('page')
   /**
    * 交互预览（R-94）：交互态只在内存，不落盘、不跨 tab；进入要求「没有未保存标注」，退出即丢访问栈。
-   * 宽度档也只在交互态内（1280 / 1440），不写进 `uiCanvasMemory` 的档位记忆。
+   * R-95 起交互条不再有宽度档（视口由页面比例与右栏宽度决定）。
    */
   const [interactive, setInteractive] = useState(false)
-  const [navWidth, setNavWidth] = useState(() => UI_NAV_WIDTH_LIST[0])
-  /** 被预览页面的固有外框（由 UiPreview 的隐藏量测帧报上来）；量不到为 null → 维持横状摆放。 */
+  /** 量测用隐藏帧报上来的固有外框（只对「没声明比例」的页面有意义；量不到为 null）。 */
   const [pageBox, setPageBox] = useState(null)
-  /** 画布内宽（判 A / B 态用；容器查询判不了「属性 + 宽度」的组合，所以这里量一次）。 */
+  /** 画布内宽（四态判据用；容器查询判不了「属性 + 宽度」的组合，所以这里量一次）。 */
   const [canvasWidth, setCanvasWidth] = useState(0)
+  /** 页面框（UiPreview 按页面区 + 比例算出来）：只用于页态头的只读视口读数。 */
+  const [frame, setFrame] = useState(null)
   /**
    * 聚焦（提案 0069 / R-73）：`focus` = 只渲染的 `data-vs-id`（空 = 整页），`focusZoom` = 比例档。
-   * 只活在内存里，**故意不写进 `uiCanvasMemory`**：切页 / 重开 GUI 就回整页，不记忆（用户拍板）。
+   * 只活在内存里，**故意不写进记忆**：切页 / 重开 GUI 就回整页，不记忆（用户拍板）。
    */
   const [focus, setFocus] = useState('')
   const [focusZoom, setFocusZoom] = useState('fit')
+  /** 自由尺寸（R-95）：用户在页面框上拖出来的视口；按页面 id 记内存，切页读回 / 重开 tab 清空。 */
+  const [freeSize, setFreeSize] = useState(null)
+  /** P 态双击元素后的浮动标注框：`{ id, left, top }`（坐标相对预览舱）。 */
+  const [quick, setQuick] = useState(null)
   const rootRef = useRef(null)
-  /** 元素树行：预览 iframe 解析后回传；空数组 = 还没解析到（探针环境也没有 DOM）。 */
   const rows = ui.tree === null || ui.tree === undefined || !Array.isArray(ui.tree.rows) ? [] : ui.tree.rows
-  /** 聚焦范围：目标自身 + 全部后代的 id（树行淡化 / 自动退出判定都用它）。 */
   const focusScope = useMemo(() => (focus === '' ? [] : uiSubtreeIdsOf(rows, focus)), [focus, rows])
+  const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
+  const danglingCount = Array.isArray(ui.dangling) ? ui.dangling.length : 0
 
   const exitFocus = useCallback(() => {
     setFocus('')
     setFocusZoom('fit')
   }, [])
 
-  const notifyError = typeof ui.notify === 'function' ? ui.notify : uiNoop
+  const notify = typeof ui.notify === 'function' ? ui.notify : uiNoop
   const clearNavStack = typeof ui.clearNavStack === 'function' ? ui.clearNavStack : uiNoop
-  /** 进交互预览：有未保存标注只提示（不自动写盘）；顺手退聚焦、清选中、收抽屉。 */
   const enterInteractive = useCallback(() => {
     if (ui.dirty === true) {
-      notifyError('error', UI_TEXT.nav.blocked.enterDirty)
+      notify('error', UI_TEXT.nav.blocked.enterDirty)
       return
     }
     exitFocus()
+    setQuick(null)
     ui.selectElement('')
-    setSheetOpen(false)
     setInteractive(true)
-  }, [exitFocus, notifyError, ui.dirty, ui.selectElement])
-  /** 退交互预览：停在当前页的标注模式（刚跳到的子页可直接标注），访问栈丢弃。 */
+  }, [exitFocus, notify, ui.dirty, ui.selectElement])
   const exitInteractive = useCallback(() => {
     setInteractive(false)
     clearNavStack()
@@ -504,7 +533,7 @@ function UiCanvas(props) {
     setFocusZoom(mode === 'actual' ? 'actual' : 'fit')
   }, [])
 
-  // 右栏宽度：拖栏 / 浮窗 / 全屏都会改它，跟随重算 A / B。
+  // 右栏宽度：拖栏 / 浮窗 / 全屏都会改它，跟随重算四态。
   useEffect(() => {
     const node = rootRef.current
     if (node === null || node === undefined) return undefined
@@ -530,17 +559,38 @@ function UiCanvas(props) {
     }
   }, [])
 
-  const aspect = uiAspectOf(pageBox)
-  const uiLayout = uiCanvasLayoutOf({ aspect, containerWidth: canvasWidth })
+  /**
+   * 页面比例（R-95）：声明优先（`<html data-vs-ratio>`），没声明才用量测外框（旧口径，兼容老页面）。
+   * 判定顺序与文案都在 constants / model 里，这里只组合。
+   */
+  const declared = useMemo(() => uiPageRatioOf(ui.html), [ui.html])
+  const measuredRatio = pageBox !== null && Number(pageBox.width) > 0 && Number(pageBox.height) > 0
+    ? Number(pageBox.width) / Number(pageBox.height)
+    : 0
+  const ratio = declared.ratio > 0 ? declared.ratio : measuredRatio
+  // 形状：声明页按 r < 0.6 判；未声明页沿用旧判据（固有宽 ≤ 720 且 高/宽 ≥ 1.25），老页面零回归。
+  const shape = declared.ratio > 0
+    ? uiShapeOf(declared.ratio)
+    : (uiAspectOf(pageBox) === 'portrait' ? 'tall' : 'wide')
+  const uiLayout = uiCanvasLayoutOfFour({ shape, containerWidth: canvasWidth })
 
-  // 抽屉只在 focus 态有意义：换摆放时收起，免得切回来莫名其妙开着。
+  // 自由尺寸按页面 id 记忆：切页读回来；重开 tab 时 memory 已经是空的。
   useEffect(() => {
-    if (uiLayout !== 'focus') setSheetOpen(false)
-  }, [uiLayout])
+    setFreeSize(uiFreeSizeOf(ui.pageId))
+  }, [ui.pageId])
+  const resetFree = useCallback(() => {
+    uiSetFreeSize(ui.pageId, null)
+    setFreeSize(null)
+  }, [ui.pageId])
+  const onFreeSize = useCallback((size) => {
+    const clamped = uiClampViewportSize(size)
+    uiSetFreeSize(ui.pageId, clamped)
+    setFreeSize(clamped)
+  }, [ui.pageId])
 
-  // Esc：**先退交互预览，再收抽屉（B 态），最后退聚焦**（优先级写死，免得一次按键连退两层）。
+  // Esc：**先退交互预览，再收浮动标注框，最后退聚焦**（优先级写死，免得一次按键连退两层）。
   useEffect(() => {
-    if (interactive !== true && sheetOpen !== true && focus === '') return undefined
+    if (interactive !== true && quick === null && focus === '') return undefined
     if (typeof document === 'undefined' || document === null) return undefined
     const onKeyDown = (event) => {
       if (event?.key !== 'Escape') return
@@ -548,8 +598,8 @@ function UiCanvas(props) {
         exitInteractive()
         return
       }
-      if (sheetOpen === true) {
-        setSheetOpen(false)
+      if (quick !== null) {
+        setQuick(null)
         return
       }
       exitFocus()
@@ -558,7 +608,7 @@ function UiCanvas(props) {
     return () => {
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [interactive, sheetOpen, focus, exitFocus, exitInteractive])
+  }, [interactive, quick, focus, exitFocus, exitInteractive])
 
   // 交互态不属于某一个页面：换项目 / 回主页就退出（访问栈一并丢弃）。
   const projectPathRef = useRef(ui.projectPath)
@@ -574,8 +624,7 @@ function UiCanvas(props) {
     clearNavStack()
   }, [clearNavStack, ui.pageId])
 
-  // 聚焦的自动退出（提案 0069 §2 目标 5）：这三处**静默**，因为发起动作的就是用户自己
-  // （选中别的元素 / 切页 / 重新载入），再弹一条 toast 只会盖在刚聚焦的内容上。
+  // 聚焦的自动退出（提案 0069 §2 目标 5）：选中别的元素 / 切页 / 重新载入，静默退出。
   useEffect(() => {
     const next = uiFocusAfterSelect({ focus, focusScope, selection: ui.selection })
     if (next === focus) return
@@ -583,8 +632,11 @@ function UiCanvas(props) {
     setFocusZoom('fit')
   }, [focus, focusScope, ui.selection])
 
+  // 切页：回整页、收浮动框、tab 回「页面」（P 态不记得上次看的是哪个 tab）。
   useEffect(() => {
     exitFocus()
+    setQuick(null)
+    setTab('page')
   }, [ui.pageId, exitFocus])
 
   // 页面 HTML 变了（重新载入 / AI 改页后应用新版本）：元素坐标可能全变，直接回整页。
@@ -595,10 +647,9 @@ function UiCanvas(props) {
     htmlRef.current = html
     if (first || html === '') return
     exitFocus()
+    setQuick(null)
   }, [ui.html, exitFocus])
 
-  // 页面里找不到聚焦的元素（被 AI 删了 / 整页重写）：这一处要给提示——用户什么都没动，画面自己跳回去了。
-  const notify = typeof ui.notify === 'function' ? ui.notify : uiNoop
   const onFocusLost = useCallback(() => {
     exitFocus()
     notify('ok', UI_TEXT.focus.lost)
@@ -614,55 +665,53 @@ function UiCanvas(props) {
     })
   }, [])
 
-  // 选中元素：focus 态顺手把抽屉拉到「标注」（B 态的核心路径，省一次找球）；
-  // stack 态把下方面板切到「元素」——预览里点中的元素要在树里看得见（v0.85.3 / 画布标注 a-1）。
+  const onFrame = useCallback((value) => {
+    const next = uiIsObject(value) ? value : null
+    setFrame((current) => {
+      if (next === null) return current === null ? current : null
+      if (current !== null && current.width === next.width && current.height === next.height
+        && current.scale === next.scale) return current
+      return next
+    })
+  }, [])
+
   const selectElement = useCallback((id) => {
     const target = uiAsString(id)
     ui.selectElement(target)
-    if (target === '') return
-    if (uiLayout === 'focus') {
-      setSegment('annotations')
-      setSheetOpen(true)
-      return
-    }
-    setSegment((current) => uiSegmentAfterPreviewSelect(uiLayout, current))
-  }, [ui, uiLayout])
+  }, [ui])
 
-  const onBall = (id) => {
-    const name = uiAsString(id)
-    if (sheetOpen === true && segment === name) {
-      setSheetOpen(false)
-      return
-    }
-    setSegment(name)
-    setSheetOpen(true)
-  }
+  /** 双击页面元素：选中它并就地浮出标注输入框（P 态的主路径；其它态也能用，不占布局）。 */
+  const onQuickAnnotate = useCallback((id, place) => {
+    const target = uiAsString(id)
+    if (target === '') return
+    ui.selectElement(target)
+    const spot = uiIsObject(place) ? place : {}
+    setQuick({
+      id: target,
+      left: Math.max(0, Math.round(Number(spot.left) || 0)),
+      top: Math.max(0, Math.round(Number(spot.top) || 0)),
+    })
+  }, [ui])
 
   const view = ui.pageId === '' ? 'home' : 'page'
-  const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
-  const danglingCount = Array.isArray(ui.dangling) ? ui.dangling.length : 0
-  /** 交互条上的缩放读数：栏内宽 ÷ 渲染宽度（和 iframe 实际缩放同一套口径，不做第二套换算）。 */
-  const navScale = canvasWidth > 0 && navWidth > 0 ? canvasWidth / navWidth : 0
-  /** 交互态的预览档：只用桌面断点两档 + 纵向滚动（没有「自适应 / 整页」）。 */
-  const navZoom = { width: navWidth, page: false }
+  /** 交互条上的缩放读数：页面框的显示缩放比（与 iframe 实际缩放同一套口径）。 */
+  const navScale = frame !== null && Number(frame.scale) > 0 ? Number(frame.scale) : 1
 
   return h('div', {
     className: 'vibe-ui-canvas',
     'data-vibe-ui-canvas': '',
     'data-vibe-ui-view': view,
     'data-vibe-ui-layout': uiLayout,
-    'data-vibe-ui-aspect': aspect,
-    // 聚焦（提案 0069）：值 = 正在只渲染的 data-vs-id（空串 = 整页）；比例档一并落属性，样式与探针都读它。
+    'data-vibe-ui-aspect': shape,
+    'data-vibe-ui-tab': tab,
+    'data-vibe-ui-ratio': declared.declared ? uiAsString(declared.raw) : 'auto',
     'data-vibe-ui-focus': focus,
     'data-vibe-ui-focus-zoom': focusZoom,
-    'data-segment': segment,
-    'data-sheet-open': sheetOpen === true ? 'true' : 'false',
     'data-dirty': ui.dirty === true ? 'true' : 'false',
-    // 交互预览（R-94）：true 时只剩交互条 + 铺满的预览（下方区 / 悬浮球都收起）。
     'data-vibe-ui-interactive': interactive === true ? 'true' : 'false',
     ref: rootRef,
   },
-  // 主页（R-76）：项目头 + 全部页面 + 删除；瞬时提示挂同一个浮层（`data-vibe-ui-toast`），不占文档流。
+  // 主页（R-76）：项目头 + 全部页面 + 删除；瞬时提示挂同一个浮层，不占文档流。
   view === 'home'
     ? h('div', { className: 'vibe-ui-home-wrap', 'data-vibe-ui-home-wrap': '' },
       h(UiCanvasToast, { message: ui.message, onDismiss: ui.clearMessage }),
@@ -675,125 +724,123 @@ function UiCanvas(props) {
     : interactive === true
       ? h(UiNavBar, {
         ui,
-        width: navWidth,
         scale: navScale,
-        onWidth: setNavWidth,
         onExit: exitInteractive,
       })
-      : h(UiPageHead, { ui, onEnterInteractive: enterInteractive }),
+      : h(UiPageHead, {
+        ui,
+        onEnterInteractive: enterInteractive,
+        ratio: declared,
+        free: freeSize,
+        viewport: frame,
+        onResetFree: resetFree,
+      }),
   view === 'page' && interactive !== true ? h(UiCanvasBanners, { ui }) : null,
   view === 'page'
     ? h('div', { className: 'vibe-ui-stage', 'data-vibe-ui-stage': '' },
       h('div', { className: 'vibe-ui-stage-preview', 'data-vibe-ui-preview-col': '' },
-        // 瞬时提示浮层挂**在预览舱里**（不是画布根）：顶部一行是顶栏按钮，浮层不能盖住它们；
-        // 提示说的也正是「这个页面刚发生了什么」，浮在页面内容顶部比浮在工具栏上更贴题。
+        // 瞬时提示浮层挂**在预览舱里**：顶部一行是顶栏按钮，浮层不能盖住它们。
         h(UiCanvasToast, { message: ui.message, onDismiss: ui.clearMessage }),
         h(UiPreview, {
           html: ui.html,
           selection: ui.selection,
           items: ui.items,
-          // 交互态按桌面断点渲染 + 纵向滚动；标注态沿用用户选的比例档。
-          zoom: interactive === true ? navZoom : zoom,
-          layout: interactive === true ? 'stack' : uiLayout,
+          ratio,
+          declaredRatio: declared.ratio,
+          freeSize,
           interactive,
           navTitles: ui.pageTitles,
           onNavigate: ui.navigateTo,
-          onZoom: setZoom,
           onMeasure,
+          onFrame,
           onSelect: selectElement,
           onTree: ui.onTreeBuilt,
           onInsert: ui.insertComponent,
+          onFreeSize,
+          onQuickAnnotate,
+          hoverEnabled: uiLayout === 'p' && interactive !== true,
           focus: interactive === true ? '' : focus,
           focusZoom,
           onExitFocus: exitFocus,
           onFocusZoom: setFocusMode,
           onFocusLost,
         }),
+        // P 态双击元素后的浮动标注框：钉在点中的位置附近（坐标相对预览舱）。
+        quick === null || interactive === true
+          ? null
+          : h('div', {
+            className: 'vibe-ui-quick',
+            'data-vibe-ui-quick': quick.id,
+            style: { left: String(quick.left) + 'px', top: String(quick.top) + 'px' },
+          },
+          h('button', {
+            type: 'button',
+            className: 'vibe-ui-quick-close',
+            'data-vibe-ui-quick-close': '',
+            title: '收起标注框',
+            onClick: () => setQuick(null),
+          }, '✕'),
+          h(UiSelectionEditor, { ui, focus: '', onFocus: enterFocus, onExitFocus: exitFocus }),
+          ),
       ),
       interactive === true
         ? null
         : h('div', {
           className: 'vibe-ui-stage-below',
           'data-vibe-ui-below': '',
-        // 浮层锚在光标上（R-78）：这一区滚动后锚点就旧了，收起它比让它飘在别的行旁边更诚实。
-        onScrollCapture: () => {
-          if (uiIsObject(ui.mention) && typeof ui.mentionClose === 'function') ui.mentionClose()
+          // 浮层锚在光标上（R-78）：这一区滚动后锚点就旧了，收起它比让它飘在别的行旁边更诚实。
+          onScrollCapture: () => {
+            if (uiIsObject(ui.mention) && typeof ui.mentionClose === 'function') ui.mentionClose()
+          },
         },
-      },
-        h('div', { className: 'vibe-ui-sheet-head', 'data-vibe-ui-sheet-head': '' },
-          h('span', { className: 'vibe-ui-sheet-grip' }),
-          h('span', { className: 'vibe-ui-sheet-title' }, UI_TEXT.sheetTitle),
-          h('button', {
-            type: 'button',
-            className: 'vibe-ui-sheet-close',
-            'data-vibe-ui-sheet-close': '',
-            title: UI_TEXT.sheetClose,
-            onClick: () => setSheetOpen(false),
-          }, '✕'),
-        ),
         // 状态提示住在面板里（不是 stage 之前）：提示条数变化不再改预览舱高度（R-69 / 提案 0065）。
         h(UiCanvasNotices, { ui }),
-        h(UiCanvasSegments, { segment, counts, warn: danglingCount > 0, onSelect: setSegment }),
         h('div', { className: 'vibe-ui-pane', 'data-vibe-ui-pane': 'tree' },
           h('div', { className: 'vibe-ui-pane-head' },
-            h('strong', null, '元素树'),
+            h('strong', null, UI_TEXT.tabs.tree),
             h('span', null, String(rows.length) + ' 个元素'),
-            // 双击是快捷方式，但没人会猜：树头写一句（只在没聚焦时留，聚焦后聚焦条已经在说这件事）。
+            // 双击是快捷方式，但没人会猜：树头写一句（只在没聚焦时留）。
             focus === '' ? h('span', { className: 'vibe-ui-focus-hint', 'data-vibe-ui-focus-hint': '' }, UI_TEXT.focus.treeHint) : null,
           ),
           h(UiTree, {
             rows,
             selection: ui.selection,
             focusScope,
-            // 树此刻是否真的可见：窄栏看分段、B 态看抽屉；不可见时先不滚，切回来再补（v0.85.3）。
-            visible: uiLayout === 'side'
-              ? true
-              : uiLayout === 'stack'
-                ? segment === 'tree'
-                : sheetOpen === true && segment === 'tree',
+            // 树此刻是否真的可见：P 态看 tab；其它态树常驻。
+            visible: uiLayout === 'p' ? tab === 'tree' : true,
             navTitles: ui.pageTitles,
             onSelect: ui.selectElement,
             onFocus: enterFocus,
             onMissingId: () => ui.selectElement(''),
             onInsert: ui.insertComponent,
           }),
+          // 组件库压成一行 chip（P 态先不放：组件库整体还没定怎么做方便操作）。
+          uiLayout === 'p' ? null : h(UiPalette, { onInsert: ui.insertComponent, selection: ui.selection }),
         ),
         h('div', { className: 'vibe-ui-pane', 'data-vibe-ui-pane': 'annotations' },
+          h('div', { className: 'vibe-ui-pane-head' },
+            h('strong', null, UI_TEXT.tabs.annotations),
+            h('span', null, String(counts.count) + ' 条'),
+          ),
+          ui.selection === '' ? null : h(UiSelectionEditor, { ui, focus, onFocus: enterFocus, onExitFocus: exitFocus }),
           h(UiAnnotationList, { ui }),
         ),
-        h('div', { className: 'vibe-ui-pane', 'data-vibe-ui-pane': 'palette' },
-          h(UiPalette, { onInsert: ui.insertComponent, selection: ui.selection }),
         ),
-        h('div', { className: 'vibe-ui-selection-card', 'data-vibe-ui-selection-card': '' },
-          h(UiSelectionEditor, { ui, focus, onFocus: enterFocus, onExitFocus: exitFocus }),
-        ),
-      ),
     )
     : null,
-    // 竖状窄栏的三个悬浮球（CSS 只在 focus 态显示：同一份 DOM，不另做一套入口）；交互态不画。
-    interactive === true ? null : h('div', { className: 'vibe-ui-balls', 'data-vibe-ui-balls': '' },
-      UI_BALL_LIST.map((ball) => h('button', {
-        key: 'ball-' + ball.id,
-        type: 'button',
-        className: 'vibe-ui-ball',
-        'data-vibe-ui-ball': ball.id,
-        'data-active': sheetOpen === true && segment === ball.id ? 'true' : 'false',
-        // 抽屉收起时这是悬空状态的可见信号：配色 + 「!」角标（状态不靠颜色单打），文案进 aria-label。
-        'data-warn': ball.id === 'annotations' && danglingCount > 0 ? 'true' : 'false',
-        title: ball.title,
-        'aria-label': ball.id === 'annotations' && danglingCount > 0 ? ball.title + '（有悬空标注）' : ball.title,
-        onClick: () => onBall(ball.id),
+  // P 态底部三 tab（页面 / 元素树 / 标注）；CSS 只在 data-vibe-ui-layout='p' 显示。
+  view === 'page' && interactive !== true
+    ? h(UiCanvasTabs, {
+      tab,
+      counts,
+      warn: danglingCount > 0,
+      onSelect: (next) => {
+        setTab(next === 'tree' || next === 'annotations' ? next : 'page')
+        setQuick(null)
       },
-      ball.label,
-      ball.id === 'annotations' && danglingCount > 0
-        ? h('span', { className: 'vibe-ui-ball-warn', 'data-vibe-ui-ball-warn': '', 'aria-hidden': 'true' }, '!')
-        : null,
-      ball.id === 'annotations' && counts.count > 0
-        ? h('span', { className: 'vibe-ui-ball-dot', 'data-vibe-ui-ball-dot': '' }, String(counts.count))
-        : null,
-      )),
-    ),
-    // 检索浮层（R-78）：挂画布根，绝对定位贴住触发符号；没有检索态时组件返回 null。交互态不画。
-    interactive === true ? null : h(UiMentionLayer, { ui }),
+    })
+    : null,
+  // 检索浮层（R-78）：挂画布根，绝对定位贴住触发符号；没有检索态时组件返回 null。交互态不画。
+  interactive === true ? null : h(UiMentionLayer, { ui }),
   )
 }

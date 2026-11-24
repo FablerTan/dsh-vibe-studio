@@ -1,8 +1,8 @@
 /**
  * dsh-vibe-studio — sketches 能力 ViewModel：右栏画布的会话绑定（client，R-60 / 提案 0056）
  *
- * 另外两个纯函数（提案 0058 / R-62）在这里：「固有外框 → 竖 / 横」(`uiAspectOf`)、
- * 「竖横 + 右栏宽度 → 摆放」(uiCanvasLayoutOf)，以及预览舞台换算 `uiPreviewLayoutOf`。都是纯函数，探针直接测。
+ * 纯函数（探针直接测）：`uiAspectOf`（未声明页的旧竖横判据）、`uiShapeOf` / `uiCanvasLayoutOfFour`
+ * （R-95 四态）、`uiFrameOf`（页面框内接 / 缩放）、`uiFocusStageOf`（聚焦裁剪）。
  *
  * 只负责一件与「宿主会话」有关的事：项目 = 当前会话的**实际工作目录**（R-85 / 提案 0081）。
  * 工作树模式下派单会话的 header `cwd` 仍是源检出（DSH 的会话 header 不可变），宿主工作树服务只改
@@ -14,75 +14,10 @@
  * 不碰 React 之外的宿主服务、不读写项目文件（INV-2 / INV-5）；缺服务一律安全降级。
  */
 
-/** 画布记忆（模块级、一次 GUI 会话内有效）：只剩预览比例档（R-76 起不再记「上次打开的页面」）。 */
+/** 画布记忆（模块级、一次 GUI 会话内有效）：只剩每个页面的自由尺寸（R-95；不落盘）。 */
 const uiCanvasMemory = {
-  /** 预览比例（提案 0057）：`{ width: 'fit' | 1280 | 1440, page: boolean }`，不落盘。 */
-  zoom: { width: 'fit', page: false },
   /** 自由尺寸（R-95 / 提案 0094）：页面 id → `{ width, height }`；只在内存，切页 / 重开 tab 清空。 */
   free: {},
-}
-
-/**
- * 归一化预览比例：只认 `UI_ZOOM_WIDTH_LIST` 里的宽度档 + 布尔整页；非法值回落「自适应」（= 老行为）。
- * @param {any} value
- * @returns {{ width: string|number, page: boolean }}
- */
-function uiZoomOf(value) {
-  const source = uiIsObject(value) ? value : {}
-  const width = UI_ZOOM_WIDTH_LIST.includes(source.width) ? source.width : 'fit'
-  return { width, page: source.page === true }
-}
-
-/**
- * 预览比例（模块级记忆 + 本地状态；切页 / 重开卡仍用上次档位，不写任何文件）。
- * @returns {[{ width: string|number, page: boolean }, Function]}
- */
-function useUiCanvasZoom() {
-  const [zoom, setZoom] = useState(() => uiZoomOf(uiCanvasMemory.zoom))
-  const update = useCallback((next) => {
-    const value = uiZoomOf(next)
-    uiCanvasMemory.zoom = value
-    setZoom(value)
-  }, [])
-  return [zoom, update]
-}
-
-/**
- * 预览舞台尺寸换算（纯函数，探针直接测；不做 DOM 访问）：
- *
- *  - `fit`：宽度 = 预览舱宽，比例 1，高度 = 预览舱高 → 与 v0.45.1 完全一致（不加 transform）；
- *  - 固定宽度档：iframe 按该宽度布局（页面走桌面断点），等比缩到舱宽；高度 = 舱高 / 比例（页面内部滚动）；
- *  - `page`（整页）：iframe 高度 = 实测页面高度，比例取 min(舱宽/档宽, 舱高/页高) → 整页塞进舱内不滚动；
- *  - `fitWidth`（竖状摆放，提案 0058）：忽略档位，按页面**固有宽**渲染 + 整页缩进 → A / B 态都用它。
- *
- * @param {{ zoom?: any, boxWidth?: number, boxHeight?: number, pageHeight?: number, fitWidth?: number }} input
- * @returns {{ width: number, height: number, scale: number, scaledWidth: number, scaledHeight: number, scaled: boolean }}
- */
-function uiPreviewLayoutOf(input) {
-  const record = uiIsObject(input) ? input : {}
-  const zoom = uiZoomOf(record.zoom)
-  const boxWidth = Number(record.boxWidth) > 0 ? Number(record.boxWidth) : 0
-  const boxHeight = Number(record.boxHeight) > 0 ? Number(record.boxHeight) : 0
-  const pageHeight = Number(record.pageHeight) > 0 ? Number(record.pageHeight) : 0
-  const fitWidth = Number(record.fitWidth) > 0 ? Math.round(Number(record.fitWidth)) : 0
-  const targetWidth = fitWidth > 0 ? fitWidth : (zoom.width === 'fit' ? boxWidth : Number(zoom.width))
-  if (!(targetWidth > 0)) return { width: 0, height: 0, scale: 1, scaledWidth: 0, scaledHeight: 0, scaled: false }
-  const widthScale = boxWidth > 0 ? boxWidth / targetWidth : 1
-  // 竖状摆放（fitWidth）恒为「按固有宽渲染 + 整页缩」；横状才看档位里的整页开关。
-  const wholePage = (fitWidth > 0 || zoom.page === true) && pageHeight > 0
-  const height = wholePage ? pageHeight : (boxHeight > 0 ? boxHeight / widthScale : 0)
-  const scale = wholePage && height > 0 && boxHeight > 0 ? Math.min(widthScale, boxHeight / height) : widthScale
-  const scaledWidth = Math.round(targetWidth * scale)
-  const scaledHeight = Math.round(height * scale)
-  return {
-    width: Math.round(targetWidth),
-    height: Math.round(height),
-    scale,
-    scaledWidth: scaledWidth > 0 ? scaledWidth : boxWidth,
-    scaledHeight: scaledHeight > 0 ? scaledHeight : boxHeight,
-    // 比例恰好 1 时不加 transform：避免无意义的栅格化差异（文字发虚）。
-    scaled: Math.abs(scale - 1) > 0.001,
-  }
 }
 
 /**
@@ -101,21 +36,6 @@ function uiAspectOf(box) {
   if (!(width > 0) || !(height > 0)) return 'landscape'
   if (width > UI_LAYOUT.intrinsicWidth) return 'landscape'
   return height / width >= UI_LAYOUT.ratio ? 'portrait' : 'landscape'
-}
-
-/**
- * 摆放三态（提案 0058 / R-62）：竖状按右栏**内宽**分 A（side：预览左 + 面板右）/ B（focus：整栏预览 + 悬浮球）；
- * 横状或宽度未知 → C（stack：上预览 + 下两列 / 窄栏单列，与 v0.46.0 一致）。
- *
- * @param {{ aspect?: string, containerWidth?: number }} input containerWidth = 画布内宽（已去掉 padding）
- * @returns {'side' | 'focus' | 'stack'}
- */
-function uiCanvasLayoutOf(input) {
-  const record = uiIsObject(input) ? input : {}
-  if (record.aspect !== 'portrait') return 'stack'
-  const containerWidth = Number(record.containerWidth) || 0
-  if (!(containerWidth > 0)) return 'stack'
-  return containerWidth >= UI_LAYOUT.sideRail ? 'side' : 'focus'
 }
 
 /**
@@ -246,8 +166,8 @@ function uiFrameOf(input) {
  * 聚焦舞台换算（提案 0069 / R-73；纯函数，探针直接测）：
  * 「选中元素的外框 + 预览舱尺寸」→「裁剪窗口尺寸 / 缩放比 / iframe 平移量」。
  *
- * 与 `uiPreviewLayoutOf` **刻意分开**：那个函数回答「整页 / 档宽怎么缩进预览舱」，
- * 这个回答「只露元素那一块」——掺在一起会让既有横状 / 竖状分支的边界条件互相纠缠。
+ * 与 `uiFrameOf` **刻意分开**：那个函数回答「整页视口怎么放进页面区」，
+ * 这个回答「只露元素那一块」——掺在一起会让三态 / 自由尺寸分支的边界条件互相纠缠。
  * 复用的是**舞台 DOM 与 transform 机制**（`.vibe-ui-zoom-center` / `.vibe-ui-zoom-stage`），不是函数。
  *
  * @param {{

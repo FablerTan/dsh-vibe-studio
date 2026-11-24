@@ -37,7 +37,7 @@
     "rightbar-ui--nav": "aligned",
     "canvas-focus": "aligned",
     "canvas-layout-adaptive": "aligned",
-    "canvas-ratio-layout": "upgrade",
+    "canvas-ratio-layout": "aligned",
     "vibe-studio-workbench": "aligned",
     "vibe-studio-workbench--new": "aligned",
     "vibe-studio-workbench--project": "aligned",

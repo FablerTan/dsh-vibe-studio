@@ -140,16 +140,8 @@ const UI_TEXT = {
   /** 页态顶栏的返回入口（R-76：页面下拉退役，回主页只能靠它）。 */
   backHome: '主页',
   backHomeTitle: '回到主页（这个会话项目的全部页面）',
-  segments: { tree: '元素', annotations: '标注', palette: '组件' },
   list: '页面',
   emptyPage: '在左侧元素树或页面上选中一个元素，再写提示词。',
-  zoom: {
-    title: '预览比例',
-    fit: '自适应',
-    page: '整页',
-    pageTitle: '把整页高度缩进预览框（一眼看全，不滚动）',
-    widthTitle: '按这个宽度渲染页面再等比缩放（让页面走桌面断点）',
-  },
   /** 比例声明 / 视口读数 / 自由尺寸（R-95 / 提案 0094）：文案只在这里一份。 */
   ratio: {
     chipTitle: '页面在 HTML 里声明的比例（data-vs-ratio）；旁边是当前视口像素',
@@ -180,10 +172,6 @@ const UI_TEXT = {
     skillHint: '技能名会以 /技能id 的形式写进提示词，AI 按它取用。',
     pageHint: '页面名会以 @页面id 的形式写进提示词，方便 AI 对照同级页面。',
   },
-  balls: { tree: '树', annotations: '注', palette: '＋' },
-  ballTitles: { tree: '元素树', annotations: '标注', palette: '组件库' },
-  sheetTitle: '元素 / 标注 / 组件',
-  sheetClose: '收起抽屉',
   toastClose: '关闭提示',
   /** 未保存提示不再占一行（会把画布整体推下去），改挂在「保存」按钮上（标题 + 黄点）。 */
   dirtyHint: '有未保存的标注（只写 .annotations.json）',
@@ -206,8 +194,7 @@ const UI_TEXT = {
     barTitle: '交互预览',
     backTitle: '回到上一页（本次交互的访问栈，不写盘）',
     backLabel: '返回',
-    scaleTitle: '缩放 = 栏宽 ÷ 渲染宽度；页面按这个宽度走桌面断点，再整体缩到栏宽（长页面纵向滚动）',
-    widthTitle: '按这个宽度渲染页面再等比缩到栏宽（让页面走桌面断点）',
+    scaleTitle: '缩放 = 页面框的显示比例（视口像素由页面声明比例与右栏宽度决定，R-95 起不再有宽度档）',
     missing: '目标缺失',
     missingTitle: '目标页面不在清单里：检查 data-vs-nav 或刷新清单',
     targetPrefix: '↗ 跳转目标：',
@@ -250,16 +237,6 @@ const UI_TEXT = {
 }
 
 /**
- * 预览宽度档（提案 0057 / R-61）：`'fit'` = 跟画布同宽（= v0.45.1 的老行为）；
- * 数字 = 按这个 CSS 宽度渲染页面再等比缩到画布宽（让页面走桌面断点）。
- * 新增档位只改这一份清单（View / 探针 / 文案共用）。
- */
-const UI_ZOOM_WIDTH_LIST = ['fit', 1280, 1440]
-
-/** 交互预览的宽度档（R-94）：交互态没有「自适应 / 整页」，只有桌面断点两档 + 缩放读数。 */
-const UI_NAV_WIDTH_LIST = [1280, 1440]
-
-/**
  * 摆放判据（提案 0058 / R-62）：先按页面**固有**比例判竖 / 横，再由右栏宽度在竖状里选 A / B。
  * 三个数字只在这里一份（ViewModel 纯函数 / 探针同值引用）：
  *
@@ -298,13 +275,6 @@ const UI_CANVAS_PADDING_X = 16
  *    所以它连同这圈间距要从舱高里扣掉——样式与扣减必须同一个数，否则窗口底边会被啃掉几像素。
  */
 const UI_FOCUS = { padding: 12, maxScale: 2, minScale: 0.2, barGap: 6 }
-
-/** 竖状 B 态的悬浮球（顺序即右下角从下往上；id 同时是抽屉分段 id）。 */
-const UI_BALL_LIST = [
-  { id: 'tree', label: UI_TEXT.balls.tree, title: UI_TEXT.ballTitles.tree },
-  { id: 'annotations', label: UI_TEXT.balls.annotations, title: UI_TEXT.ballTitles.annotations },
-  { id: 'palette', label: UI_TEXT.balls.palette, title: UI_TEXT.ballTitles.palette },
-]
 
 /**
  * 瞬时提示（提案 0059 / R-63）：成功 / 失败提示走**浮层 toast**，不占文档流——横幅一出现就把

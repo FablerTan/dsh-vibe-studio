@@ -103,3 +103,4 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-86 | 新增 Xcode App 模板（`xcode-app`）+ 通用 `project-*` 技能映射；Xcode 先建项目，插件「纳管」接入工作流 | ✅ v0.76.0 · [0084](changes/0084-xcode-app-template.md) |
 | R-87 | Xcode 开发循环技能：通用化 plan / ship / docs + `docs/` 骨架 + 新增 `xcode-dev-loop` | ✅ v0.77.0 · [0085](changes/0085-xcode-dev-loop-skills.md) |
 | R-88 | AI 发布待办：按 `related` 把子任务发到关联项目（`vibe_todo_publish` / `vibe_todo_list`） | ✅ v0.78.0 · [0086](changes/0086-agent-todo-tools.md) |
+| R-89 | 提交前钩子按 linked worktree 改跑 `check:branch`；钩子正文进 `dsh-plugin` 模板资产 + `hooks:install`；文档闸门按 `git-common-dir` 推上级仓根 | ✅ v0.80.0 · [0088](changes/0088-pre-commit-hook-branch-aware.md) |

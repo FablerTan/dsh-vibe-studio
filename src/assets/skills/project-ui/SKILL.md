@@ -1,8 +1,8 @@
 ---
 name: project-ui
-version: 1.4.0
-description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）、<kebab>.annotations.json（用户提示词 / 占位标注）与 index.json（目录 + 页面状态）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、旁注协作、入口 / 子页分级、五状态、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
-whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填 / 页面里的跳转为什么点不动」时；要定设计方案或做评审时改用 hci-design。
+version: 1.5.0
+description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）、<kebab>.annotations.json（用户提示词 / 占位标注）与 index.json（目录 + 页面状态）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、比例声明 data-vs-ratio、旁注协作、入口 / 子页分级、五状态、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
+whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「页面尺寸比例怎么声明 / 画布为什么摆成这样」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填 / 页面里的跳转为什么点不动」时；要定设计方案或做评审时改用 hci-design。
 ---
 
 # 界面页面：UI/UX 工具契约（ui-html/v1）
@@ -36,6 +36,9 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 - **可标注元素必须写 `data-vs-id`**（kebab-case、全页唯一）；可选 `data-vs-hint="一句人话"` / `data-vs-nav="<页面 id>"`。
 - **`data-vs-nav` 会真的跳**（v0.86.0 起）：页态头「▶ 交互」进入交互预览，点它就打开目标页；目标必须是**本项目里真实存在的页面 id**
   （写错 / 删页会在交互态标红不跳）。标注模式仍只选中——写跳转不影响标注。
+- **页面比例（可选）**：`<html data-vs-ratio="16:9">` 声明这个页面按什么形状看（只认 `<html>`，`宽:高` 或 `auto`）。
+  竖页（`宽/高 < 0.6`，如 `9:16`）与宽页（如 `16:9`）会让画布选不同摆放；不写 / `auto` 时按实测内容外框（老口径）。
+  写坏只给 `BAD_RATIO` 提示、按未声明处理，不会拒绝页面。
 - **真 CSS 布局**：flex / grid；不给元素写「为了让画布好看」的绝对定位 hack。
 - **不用 ASCII 画前端**：页面 / 弹层 / 状态 / 空态一律写成 `ui-html/v1` 页面；ASCII 只用于非界面的结构 / 流程说明。
 - **目录清单** `.vibe-studio/sketch/index.json`（`ui-html-index/v1`）：`parents` 扁平映射「子页 id → 父页 id」；
@@ -83,4 +86,5 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 4. 交付：说清页面 id / title、改了哪些 `data-vs-id`、用户下一步点哪里刷新。
 5. 目录：新增 / 改名 / 删除子页后，确认 `index.json` 的 `parents` 仍指向存在的入口；入口页不登记。
 6. 状态：新建页在 `statuses` 里有状态；代码落地 / 放弃后同步改（别让「待实现」永久堆积）；状态 key 必须对应真实页面。
-7. 设计与评审：按 `hci-design` 的 `references/review.md` 走一遍（本技能不重复设计清单）。
+7. 比例：需要的页面写了 `data-vs-ratio` 且是合法 `宽:高`（或 `auto`）；同一组页面形状一致（别一页 16:9、一页 9:16 却都叫「工作台」）。
+8. 设计与评审：按 `hci-design` 的 `references/review.md` 走一遍（本技能不重复设计清单）。
