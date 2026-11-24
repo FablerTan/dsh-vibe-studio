@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.85.2](changelog/v0.85.2-annotation-open-tint.md)（2026-11-24）
 - [v0.85.1](changelog/v0.85.1-ui-tree-depth-colors.md)（2026-11-24）
 - [v0.85.0](changelog/v0.85.0-settings-tabs.md)（2026-11-23）
 - [v0.84.1](changelog/v0.84.1-ui-home-compact-rows.md)（2026-11-23）
