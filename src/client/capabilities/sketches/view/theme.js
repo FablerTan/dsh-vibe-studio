@@ -179,6 +179,7 @@ const SKETCHES_STYLES = `
   --vibe-ui-card-radius: var(--dsw-radius-md, 12px);
 }
 .vibe-ui-canvas-head {
+  position: relative; /* 「排版」菜单的定位包含块（R-96） */
   padding: 6px 8px;
   border: 0.5px solid var(--vibe-ui-card-line);
   border-radius: var(--vibe-ui-card-radius);
@@ -300,6 +301,79 @@ const SKETCHES_STYLES = `
 .vibe-ui-viewport {
   color: var(--dsw-alias-label-caption, #81858c);
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 手动排版 chip 与菜单（R-96 / 提案 0095）：只对自适应页出现 ----------
+ * 提醒色（warn）=「这是你手动定的，不是页面声明的」；菜单浮在顶栏下面，不占文档流
+ * （开合不推动预览，与 toast 同一条口径）。 */
+.vibe-ui-layout-chip {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d9a441) 55%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-state-warn-primary, #d9a441);
+  font: 10px/16px ui-monospace, monospace;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vibe-ui-layout-chip:hover { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d9a441) 12%, transparent); }
+.vibe-ui-layout-chip[data-open='true'] { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d9a441) 12%, transparent); }
+.vibe-ui-layout-menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(300px, calc(100% - 16px));
+  padding: 5px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d9a441) 55%, transparent);
+  border-radius: var(--dsw-radius-sm, 8px);
+  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
+  box-shadow: 0 8px 24px #00000066;
+}
+.vibe-ui-layout-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.vibe-ui-layout-option:hover,
+.vibe-ui-layout-option[data-active='true'] { background: var(--dsw-alias-bg-layer-3, #333436); color: var(--dsw-alias-label-primary, #f9fafb); }
+.vibe-ui-layout-option-check {
+  flex: 0 0 auto;
+  width: 10px;
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  font-size: 10px;
+}
+.vibe-ui-layout-option-name { flex: 0 0 auto; min-width: 64px; }
+.vibe-ui-layout-option-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-layout-option-tag {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-success-primary, #58cf8a) 55%, transparent);
+  border-radius: 999px;
+  color: var(--dsw-alias-state-success-primary, #58cf8a);
+  font-size: 9px;
+  line-height: 14px;
 }
 
 /* ---------- 自由尺寸拖柄（R-95）：贴着页面框右 / 下 / 右下角；只改视口，不写文件 ---------- */

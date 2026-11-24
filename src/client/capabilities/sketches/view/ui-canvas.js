@@ -88,6 +88,63 @@ function UiPageHead(props) {
     'data-vibe-ui-ratio-chip': declared ? uiAsString(ratio.raw) : 'auto',
     title: declared ? UI_TEXT.ratio.chipTitle : UI_TEXT.ratio.undeclaredTitle,
   }, declared ? uiAsString(ratio.raw) : UI_TEXT.ratio.undeclared)
+  // 手动排版（R-96 / 提案 0095）：只对「自适应」页出现——声明了比例的页，形状是设计意图，
+  // 不让浏览偏好盖过它。菜单自绘（不用原生 select：探针断言页态顶栏零下拉）。
+  const layoutAllowed = source.layoutAllowed === true
+  const layoutValue = uiAsString(source.layout)
+  const layoutManual = uiManualLayoutValueOf(source.layoutManual)
+  const layoutAuto = uiManualLayoutValueOf(source.layoutAuto)
+  const layoutMenuOpen = layoutAllowed === true && source.layoutMenu === true
+  const onToggleLayout = typeof source.onToggleLayout === 'function' ? source.onToggleLayout : uiNoop
+  const onPickLayout = typeof source.onPickLayout === 'function' ? source.onPickLayout : uiNoop
+  const layoutLabelOf = (id) => {
+    const key = uiManualLayoutValueOf(id)
+    return key === '' ? UI_TEXT.layout.auto : UI_TEXT.layout[key]
+  }
+  const layoutChip = !layoutAllowed
+    ? null
+    : h('button', {
+      type: 'button',
+      className: 'vibe-ui-layout-chip',
+      'data-vibe-ui-layout-chip': layoutManual === '' ? 'auto' : layoutManual,
+      'data-open': layoutMenuOpen ? 'true' : 'false',
+      'aria-haspopup': 'true',
+      'aria-expanded': layoutMenuOpen ? 'true' : 'false',
+      title: UI_TEXT.layout.chipTitle,
+      onClick: () => onToggleLayout(),
+    }, UI_TEXT.layout.chip + '：' + layoutLabelOf(layoutValue) + ' \u25be')
+  const layoutHintOf = (id) => {
+    const key = uiManualLayoutValueOf(id)
+    return key === '' ? UI_TEXT.layout.autoTitle : UI_TEXT.layout[key + 'Title']
+  }
+  // 自动判出来的那一项标「推荐」：手动值与它不同时，用户仍能看到「不选的话会是哪个」。
+  const layoutMenu = !layoutMenuOpen
+    ? null
+    : h('div', {
+      className: 'vibe-ui-layout-menu',
+      'data-vibe-ui-layout-menu': '',
+      role: 'group',
+      'aria-label': UI_TEXT.layout.menuTitle,
+      title: UI_TEXT.layout.menuTitle,
+    }, [['', 'auto'], ['s', 's'], ['t', 't'], ['s2', 's2'], ['p', 'p']].map(([id, key]) => h('button', {
+      key: 'layout-option-' + key,
+      type: 'button',
+      className: 'vibe-ui-layout-option',
+      'data-vibe-ui-layout-option': key,
+      'data-active': layoutValue === id ? 'true' : 'false',
+      'aria-pressed': layoutValue === id ? 'true' : 'false',
+      title: layoutHintOf(id),
+      onClick: () => onPickLayout(id),
+    },
+    h('span', { className: 'vibe-ui-layout-option-check', 'aria-hidden': 'true' }, layoutValue === id ? '\u2713' : ''),
+    h('span', { className: 'vibe-ui-layout-option-name' }, layoutLabelOf(id)),
+    h('span', { className: 'vibe-ui-layout-option-hint' }, id === '' && layoutAuto !== ''
+      ? '按当前判据：' + layoutLabelOf(layoutAuto)
+      : layoutHintOf(id)),
+    id !== '' && layoutAuto === id
+      ? h('span', { className: 'vibe-ui-layout-option-tag', 'data-vibe-ui-layout-recommended': id }, UI_TEXT.layout.recommended)
+      : null,
+    )))
   const freeChip = free === null
     ? null
     : h('span', {
@@ -126,6 +183,7 @@ function UiPageHead(props) {
       }, '\u2190 ' + UI_TEXT.backHome),
       titleArea,
       ratioChip,
+      layoutChip,
       freeChip,
       viewportChip,
       resetFree,
@@ -188,6 +246,7 @@ function UiPageHead(props) {
       ui.dirty === true ? h('span', { className: 'vibe-ui-save-dot', 'data-vibe-ui-save-dot': '' }) : null,
       ),
     ),
+    layoutMenu,
   )
 }
 
@@ -493,6 +552,10 @@ function UiCanvas(props) {
   const [focusZoom, setFocusZoom] = useState('fit')
   /** 自由尺寸（R-95）：用户在页面框上拖出来的视口；按页面 id 记内存，切页读回 / 重开 tab 清空。 */
   const [freeSize, setFreeSize] = useState(null)
+  /** 手动排版（R-96 / 提案 0095）：空串 = 自动；按页面 id 记内存，切页读回 / 重开 tab 清空。 */
+  const [manualLayout, setManualLayout] = useState('')
+  /** 「排版」菜单展开态：只活在内存，点外 / Esc / 选完都收起。 */
+  const [layoutMenu, setLayoutMenu] = useState(false)
   /** P 态双击元素后的浮动标注框：`{ id, left, top }`（坐标相对预览舱）。 */
   const [quick, setQuick] = useState(null)
   const rootRef = useRef(null)
@@ -515,6 +578,7 @@ function UiCanvas(props) {
     }
     exitFocus()
     setQuick(null)
+    setLayoutMenu(false)
     ui.selectElement('')
     setInteractive(true)
   }, [exitFocus, notify, ui.dirty, ui.selectElement])
@@ -572,11 +636,18 @@ function UiCanvas(props) {
   const shape = declared.ratio > 0
     ? uiShapeOf(declared.ratio)
     : (uiAspectOf(pageBox) === 'portrait' ? 'tall' : 'wide')
-  const uiLayout = uiCanvasLayoutOfFour({ shape, containerWidth: canvasWidth })
+  const layoutAuto = uiCanvasLayoutOfFour({ shape, containerWidth: canvasWidth })
+  // 手动排版只对自适应页生效：声明了比例的页，形状是设计意图（页面改成声明后立即回自动，内存值留着不删）。
+  const layoutManualAllowed = declared.declared !== true
+  const layoutManualNow = layoutManualAllowed ? uiManualLayoutValueOf(manualLayout) : ''
+  const uiLayout = layoutManualNow === '' ? layoutAuto : layoutManualNow
+  /** 双击浮出标注框只在 P 态（R-96）：另一个开关是悬停提示，同一口径。 */
+  const quickAnnotate = uiQuickAnnotateOf(uiLayout)
 
-  // 自由尺寸按页面 id 记忆：切页读回来；重开 tab 时 memory 已经是空的。
+  // 自由尺寸 / 手动排版按页面 id 记忆：切页读回来；重开 tab 时 memory 已经是空的。
   useEffect(() => {
     setFreeSize(uiFreeSizeOf(ui.pageId))
+    setManualLayout(uiManualLayoutOf(ui.pageId))
   }, [ui.pageId])
   const resetFree = useCallback(() => {
     uiSetFreeSize(ui.pageId, null)
@@ -587,15 +658,26 @@ function UiCanvas(props) {
     uiSetFreeSize(ui.pageId, clamped)
     setFreeSize(clamped)
   }, [ui.pageId])
+  /** 选一项手动排版：空串 = 回自动；只写内存，选完收菜单。 */
+  const pickLayout = useCallback((layout) => {
+    const next = uiManualLayoutValueOf(layout)
+    uiSetManualLayout(ui.pageId, next)
+    setManualLayout(next)
+    setLayoutMenu(false)
+  }, [ui.pageId])
 
-  // Esc：**先退交互预览，再收浮动标注框，最后退聚焦**（优先级写死，免得一次按键连退两层）。
+  // Esc：**先退交互预览，再收「排版」菜单，再收浮动标注框，最后退聚焦**（优先级写死，免得一次按键连退两层）。
   useEffect(() => {
-    if (interactive !== true && quick === null && focus === '') return undefined
+    if (interactive !== true && layoutMenu !== true && quick === null && focus === '') return undefined
     if (typeof document === 'undefined' || document === null) return undefined
     const onKeyDown = (event) => {
       if (event?.key !== 'Escape') return
       if (interactive === true) {
         exitInteractive()
+        return
+      }
+      if (layoutMenu === true) {
+        setLayoutMenu(false)
         return
       }
       if (quick !== null) {
@@ -608,7 +690,22 @@ function UiCanvas(props) {
     return () => {
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [interactive, quick, focus, exitFocus, exitInteractive])
+  }, [interactive, layoutMenu, quick, focus, exitFocus, exitInteractive])
+
+  // 「排版」菜单：点别处就收（菜单与 chip 自己的点击不算）。目标元素没有 closest 的环境（老宿主 / 探针）不装监听。
+  useEffect(() => {
+    if (layoutMenu !== true || typeof document === 'undefined' || document === null) return undefined
+    const onPointerDown = (event) => {
+      const target = event?.target
+      if (target !== null && target !== undefined && typeof target.closest === 'function'
+        && (target.closest('[data-vibe-ui-layout-menu]') !== null || target.closest('[data-vibe-ui-layout-chip]') !== null)) return
+      setLayoutMenu(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [layoutMenu])
 
   // 交互态不属于某一个页面：换项目 / 回主页就退出（访问栈一并丢弃）。
   const projectPathRef = useRef(ui.projectPath)
@@ -632,12 +729,19 @@ function UiCanvas(props) {
     setFocusZoom('fit')
   }, [focus, focusScope, ui.selection])
 
-  // 切页：回整页、收浮动框、tab 回「页面」（P 态不记得上次看的是哪个 tab）。
+  // 切页：回整页、收浮动框与排版菜单、tab 回「页面」（P 态不记得上次看的是哪个 tab）。
   useEffect(() => {
     exitFocus()
     setQuick(null)
+    setLayoutMenu(false)
     setTab('page')
   }, [ui.pageId, exitFocus])
+
+  // 摆放切出 P（含手动换成别的 / 栏宽变化）：浮动标注框没有落点了，直接收起（R-96）。
+  useEffect(() => {
+    if (uiQuickAnnotateOf(uiLayout) === true) return
+    setQuick(null)
+  }, [uiLayout])
 
   // 页面 HTML 变了（重新载入 / AI 改页后应用新版本）：元素坐标可能全变，直接回整页。
   const htmlRef = useRef('')
@@ -680,10 +784,13 @@ function UiCanvas(props) {
     ui.selectElement(target)
   }, [ui])
 
-  /** 双击页面元素：选中它并就地浮出标注输入框（P 态的主路径；其它态也能用，不占布局）。 */
+  /**
+   * 双击页面元素：选中它并就地浮出标注输入框（**只在 P 态**；R-96 / 提案 0095）。
+   * 其它摆放不浮出：标注面板常驻，浮层只会盖住画面（预览那边也拦了一层，见 `quickAnnotate` 开关）。
+   */
   const onQuickAnnotate = useCallback((id, place) => {
     const target = uiAsString(id)
-    if (target === '') return
+    if (target === '' || uiQuickAnnotateOf(uiLayout) !== true) return
     ui.selectElement(target)
     const spot = uiIsObject(place) ? place : {}
     setQuick({
@@ -691,7 +798,7 @@ function UiCanvas(props) {
       left: Math.max(0, Math.round(Number(spot.left) || 0)),
       top: Math.max(0, Math.round(Number(spot.top) || 0)),
     })
-  }, [ui])
+  }, [ui, uiLayout])
 
   const view = ui.pageId === '' ? 'home' : 'page'
   /** 交互条上的缩放读数：页面框的显示缩放比（与 iframe 实际缩放同一套口径）。 */
@@ -702,6 +809,10 @@ function UiCanvas(props) {
     'data-vibe-ui-canvas': '',
     'data-vibe-ui-view': view,
     'data-vibe-ui-layout': uiLayout,
+    // 手动排版（R-96）：auto = 没手动指定；其余是用户选的态（探针与样式都有出口）。
+    'data-vibe-ui-layout-manual': layoutManualNow === '' ? 'auto' : layoutManualNow,
+    // 双击浮出标注只在 P 态（R-96）：预览根上同值，这里给探针一个画布级的出口。
+    'data-vibe-ui-quick-annotate': quickAnnotate ? 'true' : 'false',
     'data-vibe-ui-aspect': shape,
     'data-vibe-ui-tab': tab,
     'data-vibe-ui-ratio': declared.declared ? uiAsString(declared.raw) : 'auto',
@@ -734,6 +845,14 @@ function UiCanvas(props) {
         free: freeSize,
         viewport: frame,
         onResetFree: resetFree,
+        // 手动排版（R-96）：只对自适应页开入口；菜单与选中都在画布这一层收口。
+        layoutAllowed: layoutManualAllowed,
+        layout: uiLayout,
+        layoutManual: layoutManualNow,
+        layoutAuto,
+        layoutMenu,
+        onToggleLayout: () => setLayoutMenu((open) => open !== true),
+        onPickLayout: pickLayout,
       }),
   view === 'page' && interactive !== true ? h(UiCanvasBanners, { ui }) : null,
   view === 'page'
@@ -758,15 +877,16 @@ function UiCanvas(props) {
           onInsert: ui.insertComponent,
           onFreeSize,
           onQuickAnnotate,
-          hoverEnabled: uiLayout === 'p' && interactive !== true,
+          quickAnnotate,
+          hoverEnabled: uiQuickAnnotateOf(uiLayout) && interactive !== true,
           focus: interactive === true ? '' : focus,
           focusZoom,
           onExitFocus: exitFocus,
           onFocusZoom: setFocusMode,
           onFocusLost,
         }),
-        // P 态双击元素后的浮动标注框：钉在点中的位置附近（坐标相对预览舱）。
-        quick === null || interactive === true
+        // P 态双击元素后的浮动标注框：钉在点中的位置附近（坐标相对预览舱）；其它摆放一律不挂（R-96）。
+        quick === null || interactive === true || quickAnnotate !== true
           ? null
           : h('div', {
             className: 'vibe-ui-quick',

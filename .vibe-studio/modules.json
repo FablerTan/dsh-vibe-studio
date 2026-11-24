@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 106,
-  "updatedAt": "2026-11-24T18:46:02+08:00",
+  "revision": 107,
+  "updatedAt": "2026-11-24T20:10:52+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -2200,7 +2200,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 状态筛选与平铺视图 / 状态徽标 / 页面比例胶囊 / 展开收起 / 删除二次确认 / 目录树层级色，ui-home.js + ui-status.js）或页态画布（四态 S / T / S2 / P、页面框与自由尺寸、元素树、iframe 预览、选中元素编辑器、标注列表、组件库、顶栏、底部三 tab）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
+      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 状态筛选与平铺视图 / 状态徽标 / 页面比例胶囊 / 展开收起 / 删除二次确认 / 目录树层级色，ui-home.js + ui-status.js）或页态画布（四态 S / T / S2 / P、自适应页的「排版」菜单、页面框与自由尺寸、元素树、iframe 预览、双击浮出标注、选中元素编辑器、标注列表、组件库、顶栏、底部三 tab）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -2238,7 +2238,7 @@
         "uiMentionAnchorOf",
         "UiNavBar"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；状态徽标 / chip 有文本、颜色只是辅助，未标注不画徽标；已失效卡片淡化但保留焦点与点击区；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按「右栏内宽 + 页面比例」落 data-vibe-ui-layout（R-95 起四态 s / t / s2 / p；比例优先取 <html data-vs-ratio>，未声明才量测），阈值只在 constants.js 一份；页面框按比例内接（uiFrameOf），声明页不缩放、自由尺寸与量测页等比缩进；P 态底部三 tab 切换上方内容，双击页面元素浮出标注框、悬停临时显示已有标注（只读），组件库该态不放；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）；v0.85.1（画布标注 a-6）起目录树卡片按 data-depth 上层级色：只作用于树卡（data-vibe-ui-tree-card），根 = 业务蓝 / 子页 = 业务蓝与成功绿混出的青 / 孙页 = 完成紫，7% 微染底色 + 3px 左色条，结构问题 / 删除确认的红边优先；平铺状态视图没有层级语义、不套色，缩进仍是层级主线索；v0.85.2（画布标注 a-anno-1）起标注卡按 data-status 着色：未完成（open）用宿主警告令牌 12% 微染底色 + 55% 混边框描边，done 只 0.6 淡出、不染色，悬空标注的实色警告描边优先；v0.85.3（画布标注 a-1 / rightbar-ui）起预览与元素树是同一份选中：预览点元素 → 树自动选中，并只改树容器的 scrollTop 把该行滚进可视区（不解 scrollIntoView，避免牵动外层画布 / 右栏），窄栏同时把下方面板切到「元素」分段；树不可见（0 高）时不按假坐标滚，切回可见后补滚；v0.86.0（R-94）起页态头多一颗「▶ 交互」：交互态只留交互条 + 铺满的预览（下方区 / 悬浮球 / 档位控件不画），点页面里的 data-vs-nav 换页；标注模式点选语义不变，只在树行尾与选中卡加只读跳转标记；v0.88.0（画布标注 a-7）起主页条目在标题与子页数之间多一颗比例胶囊：声明值原样、未声明虚线「未声明」，中性色不与子页 / 待处理计数抢色（颜色只走宿主令牌）",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；状态徽标 / chip 有文本、颜色只是辅助，未标注不画徽标；已失效卡片淡化但保留焦点与点击区；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按「右栏内宽 + 页面比例」落 data-vibe-ui-layout（R-95 起四态 s / t / s2 / p；比例优先取 <html data-vs-ratio>，未声明才量测），阈值只在 constants.js 一份；页面框按比例内接（uiFrameOf），声明页不缩放、自由尺寸与量测页等比缩进；P 态底部三 tab 切换上方内容，双击页面元素浮出标注框（v0.89.0 / R-96 起**只在 P 态**）、悬停临时显示已有标注（只读），组件库该态不放；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）；v0.85.1（画布标注 a-6）起目录树卡片按 data-depth 上层级色：只作用于树卡（data-vibe-ui-tree-card），根 = 业务蓝 / 子页 = 业务蓝与成功绿混出的青 / 孙页 = 完成紫，7% 微染底色 + 3px 左色条，结构问题 / 删除确认的红边优先；平铺状态视图没有层级语义、不套色，缩进仍是层级主线索；v0.85.2（画布标注 a-anno-1）起标注卡按 data-status 着色：未完成（open）用宿主警告令牌 12% 微染底色 + 55% 混边框描边，done 只 0.6 淡出、不染色，悬空标注的实色警告描边优先；v0.85.3（画布标注 a-1 / rightbar-ui）起预览与元素树是同一份选中：预览点元素 → 树自动选中，并只改树容器的 scrollTop 把该行滚进可视区（不解 scrollIntoView，避免牵动外层画布 / 右栏），窄栏同时把下方面板切到「元素」分段；树不可见（0 高）时不按假坐标滚，切回可见后补滚；v0.86.0（R-94）起页态头多一颗「▶ 交互」：交互态只留交互条 + 铺满的预览（下方区 / 悬浮球 / 档位控件不画），点页面里的 data-vs-nav 换页；标注模式点选语义不变，只在树行尾与选中卡加只读跳转标记；v0.88.0（画布标注 a-7）起主页条目在标题与子页数之间多一颗比例胶囊：声明值原样、没声明虚线显示「自适应」（v0.89.0 / R-96 起叫法；数据仍是 auto），中性色不与子页 / 待处理计数抢色（颜色只走宿主令牌）；v0.89.0（R-96）起自适应页页态头多一枚「排版」chip：自绘浮层五项（自动 / 页面在左 / 页面上 / 三段堆叠 / 铺满），自动判出来的标「推荐」，手动值只记内存、声明了比例的页不给入口，菜单是绝对定位浮层（开合不推动预览）；双击浮出标注只在 P 态挂，切出 P 自动收起",
       "constraints": [
         "INV-4",
         "D22",
@@ -2277,9 +2277,12 @@
         "页面框",
         "底部 tab",
         "双击浮出",
-        "悬停标注"
+        "悬停标注",
+        "手动排版",
+        "排版菜单",
+        "自适应"
       ],
-      "updatedIn": "0.88.0"
+      "updatedIn": "0.89.0"
     },
     {
       "id": "ui-canvas-session",
@@ -2288,7 +2291,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要改「右栏画布绑定哪个项目（= 会话的实际工作目录，工作树派单时 = 工作树检出）、项目名取自路径尾段、摆放判定（页面固有比例 → A/B/C 三态）与预览缩放记忆」时",
+      "whenToUse": "要改「右栏画布绑定哪个项目（= 会话的实际工作目录，工作树派单时 = 工作树检出）、项目名取自路径尾段、四态摆放（右栏内宽 + 页面形状）、手动排版内存、页面框内接、自由尺寸内存、聚焦换算」时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js"
@@ -2301,13 +2304,13 @@
         "uiProjectNameOf",
         "useUiCanvasCwd",
         "uiCanvasMemory",
-        "uiZoomOf",
-        "useUiCanvasZoom",
-        "uiPreviewLayoutOf",
         "uiAspectOf",
-        "uiCanvasLayoutOf",
         "uiShapeOf",
         "uiCanvasLayoutOfFour",
+        "uiManualLayoutValueOf",
+        "uiManualLayoutOf",
+        "uiSetManualLayout",
+        "uiQuickAnnotateOf",
         "uiFrameOf",
         "uiClampViewportSize",
         "uiFreeSizeOf",
@@ -2315,7 +2318,7 @@
         "uiFocusStageOf",
         "uiFocusAfterSelect"
       ],
-      "guard": "项目 = 当前会话的实际工作目录（`workingDirectory` 投影；工作树派单时 = 工作树检出，缺失 / 旧宿主回退会话 header cwd；双缺给空态）。订阅该投影：进入 / 移出工作树时画布自动换项目，订阅失败只退化为不跟随。R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；缩放档只在 GUI 会话内（模块级、不落浏览器存储）；不读写项目文件（INV-2 / INV-5）；v0.87.0（R-95）起四态摆放（S/T/S2/P）由「右栏内宽 + 页面比例」判定，另提供页面框内接（uiFrameOf）与自由尺寸内存（uiFreeSizeOf / uiSetFreeSize：按页面 id、切页 / 重开 tab 清空、不落盘）",
+      "guard": "项目 = 当前会话的实际工作目录（`workingDirectory` 投影；工作树派单时 = 工作树检出，缺失 / 旧宿主回退会话 header cwd；双缺给空态）。订阅该投影：进入 / 移出工作树时画布自动换项目，订阅失败只退化为不跟随。R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；不读写项目文件（INV-2 / INV-5）；v0.87.0（R-95）起四态摆放（S/T/S2/P）由「右栏内宽 + 页面比例」判定，另提供页面框内接（uiFrameOf）与自由尺寸内存（uiFreeSizeOf / uiSetFreeSize：按页面 id、切页 / 重开 tab 清空、不落盘）；v0.89.0（R-96）起多一张手动排版内存（uiManualLayoutOf / uiSetManualLayout：只认四态、空 = 自动、按页面 id、切页 / 重开 tab 清空）与「双击浮出只认 P」的判据（uiQuickAnnotateOf）",
       "constraints": [
         "INV-3",
         "D47"
@@ -2331,9 +2334,10 @@
         "页面比例",
         "页面框",
         "自由尺寸",
-        "缩放记忆"
+        "手动排版",
+        "双击浮出"
       ],
-      "updatedIn": "0.87.0"
+      "updatedIn": "0.89.0"
     },
     {
       "id": "sketches-constants",
@@ -2342,7 +2346,7 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要改 UI/UX 的页面目录 / 页面状态枚举与筛选文案 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 页面比例文案（画布头 + 主页条目）/ 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
+      "whenToUse": "要改 UI/UX 的页面目录 / 页面状态枚举与筛选文案 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 页面比例文案与手动排版文案（画布头 + 主页条目 + 排版菜单）/ 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
       "entry": "src/client/capabilities/sketches/constants.js",
       "owns": [
         "src/client/capabilities/sketches/constants.js"
@@ -2403,9 +2407,11 @@
         "宽度档",
         "四态摆放",
         "页面比例",
-        "自由尺寸"
+        "自由尺寸",
+        "手动排版",
+        "自适应"
       ],
-      "updatedIn": "0.88.0"
+      "updatedIn": "0.89.0"
     },
     {
       "id": "sketches-seats",

@@ -318,6 +318,11 @@ function probeInternalsOf(assembly) {
     uiClampViewportSize,
     uiFreeSizeOf,
     uiSetFreeSize,
+    // R-96：手动排版（只对自适应页；内存态）+ 双击浮出只在 P 态
+    uiManualLayoutValueOf,
+    uiManualLayoutOf,
+    uiSetManualLayout,
+    uiQuickAnnotateOf,
     uiIntrinsicBoxOf,
     uiFocusStageOf,
     uiFocusAfterSelect,

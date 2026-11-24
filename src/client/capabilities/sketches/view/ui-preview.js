@@ -324,7 +324,8 @@ function UiFocusBar(props) {
  *   onSelect?: Function, onTree?: Function, onInsert?: Function,
  *   focus?: string, focusZoom?: 'fit' | 'actual',
  *   onExitFocus?: Function, onFocusZoom?: Function, onFocusLost?: Function,
- *   interactive?: boolean, navTitles?: Record<string, string>, onNavigate?: Function,
+ *   interactive?: boolean, quickAnnotate?: boolean,
+ *   navTitles?: Record<string, string>, onNavigate?: Function,
  * }} props
  *
  * 交互态（R-94）：点击不选中，只认页面里的 `data-vs-nav`（换页交给画布）；不画选中描边 / 占位框，
@@ -343,6 +344,8 @@ function UiPreview(props) {
   /** 用户拖出来的视口（null = 按声明 / 量测）；只存在内存，由画布按页面 id 记忆。 */
   const freeSize = uiClampViewportSize(source.freeSize)
   const interactive = source.interactive === true
+  /** 双击浮出标注框（R-96 / 提案 0095）：**只在 P 态**由画布打开；其它摆放双击只选中。 */
+  const quickAnnotate = source.quickAnnotate === true
   const hoverEnabled = source.hoverEnabled === true
   /** 聚焦的 data-vs-id（空 = 不聚焦）；聚焦比例档只认 'fit' / 'actual'。 */
   const focus = uiAsString(source.focus)
@@ -382,6 +385,8 @@ function UiPreview(props) {
   interactiveRef.current = interactive
   const hoverEnabledRef = useRef(false)
   hoverEnabledRef.current = hoverEnabled
+  const quickAnnotateRef = useRef(false)
+  quickAnnotateRef.current = quickAnnotate
   const [ready, setReady] = useState(0)
   const [probeReady, setProbeReady] = useState(0)
   // 提示词逐字输入也会改 items：占位框只随「insert 条目的内容」重画，避免每次敲键都重排 iframe 装饰。
@@ -508,12 +513,14 @@ function UiPreview(props) {
       if (typeof event?.preventDefault === 'function') event.preventDefault()
       if (target !== null) callbacksRef.current.onSelect(target.getAttribute('data-vs-id') ?? '')
     }
-    // 双击页面元素：就地浮出标注输入框（P 态主路径；其它态也能用）。
+    // 双击页面元素：就地浮出标注输入框。**只在 P 态**（R-96 / 提案 0095）：
+    // 其它摆放的「标注」面板常驻，浮层只会盖住画面；不浮出时仍按单击选中（手势不退化）。
     const onDoubleClick = (event) => {
       if (interactiveRef.current === true) return
       const target = closestOf('[data-vs-id]')
       if (target === null) return
       if (typeof event?.preventDefault === 'function') event.preventDefault()
+      if (quickAnnotateRef.current !== true) return
       const spot = paneSpotOf(target)
       callbacksRef.current.onQuickAnnotate(target.getAttribute('data-vs-id') ?? '', spot === null ? null : {
         left: Math.min(spot.left, Math.max(0, box.width - 260)),
@@ -820,6 +827,8 @@ function UiPreview(props) {
     'data-vibe-ui-free': freeSize === null ? 'false' : 'true',
     'data-vibe-ui-focusing': focus !== '' ? 'true' : 'false',
     'data-vibe-ui-interactive': interactive === true ? 'true' : 'false',
+    // 双击浮出是否可用（R-96）：画布只在 P 态打开；这个属性也给探针一个可断言的出口。
+    'data-vibe-ui-quick-annotate': quickAnnotate ? 'true' : 'false',
     'data-vibe-ui-dragging': 'false',
     ref: boxRef,
   },

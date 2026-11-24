@@ -14,10 +14,12 @@
  * 不碰 React 之外的宿主服务、不读写项目文件（INV-2 / INV-5）；缺服务一律安全降级。
  */
 
-/** 画布记忆（模块级、一次 GUI 会话内有效）：只剩每个页面的自由尺寸（R-95；不落盘）。 */
+/** 画布记忆（模块级、一次 GUI 会话内有效）：每个页面的自由尺寸与手动排版（R-95 / R-96；都不落盘）。 */
 const uiCanvasMemory = {
   /** 自由尺寸（R-95 / 提案 0094）：页面 id → `{ width, height }`；只在内存，切页 / 重开 tab 清空。 */
   free: {},
+  /** 手动排版（R-96 / 提案 0095）：页面 id → `'s' | 't' | 's2' | 'p'`；没有键 = 自动。 */
+  layout: {},
 }
 
 /**
@@ -111,6 +113,54 @@ function uiSetFreeSize(pageId, size) {
     return
   }
   uiCanvasMemory.free[id] = clamped
+}
+
+/**
+ * 手动排版值（R-96 / 提案 0095；纯函数）：只认四态字符串，其它（含 `auto` / 空 / 坏值）→ 空串 = 自动。
+ *
+ * 为什么要再归一化一次：内存表是模块级的，值可能来自旧版本 / 未来版本的别的写法；
+ * 不认的值一律按「自动」，不猜、也不写坏画面（INV-3）。
+ *
+ * @param {unknown} value
+ * @returns {'s' | 't' | 's2' | 'p' | ''}
+ */
+function uiManualLayoutValueOf(value) {
+  const id = uiAsString(value)
+  return id === 's' || id === 't' || id === 's2' || id === 'p' ? id : ''
+}
+
+/** 读某页的手动排版（内存；没有 / 非法 → 空串 = 自动）。 */
+function uiManualLayoutOf(pageId) {
+  const id = uiAsString(pageId)
+  if (id === '') return ''
+  return uiManualLayoutValueOf(uiCanvasMemory.layout[id])
+}
+
+/**
+ * 记 / 清某页的手动排版（只写内存；空串 = 回自动）。
+ * @param {string} pageId
+ * @param {unknown} layout
+ */
+function uiSetManualLayout(pageId, layout) {
+  const id = uiAsString(pageId)
+  if (id === '') return
+  const next = uiManualLayoutValueOf(layout)
+  if (next === '') {
+    delete uiCanvasMemory.layout[id]
+    return
+  }
+  uiCanvasMemory.layout[id] = next
+}
+
+/**
+ * 双击浮出标注框只在 **P 态**（R-96 / 提案 0095）：其它摆放的「标注」面板常驻，
+ * 浮层只会盖住正在看的画面。悬停提示（`ui-canvas.js` 的 `hoverEnabled`）用同一口径。
+ *
+ * @param {unknown} layout
+ * @returns {boolean}
+ */
+function uiQuickAnnotateOf(layout) {
+  return uiAsString(layout) === 'p'
 }
 
 /**

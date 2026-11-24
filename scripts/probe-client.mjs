@@ -5476,9 +5476,9 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       '待处理为 0 时不占位',
     )
     const quietRatio = zeroPillNodes.find((node) => node.props?.['data-vibe-ui-page-ratio'] === 'quiet')
-    assert.equal(quietRatio?.props?.children, '未声明', '没有 data-vs-ratio 的页面显示未声明')
-    assert.equal(quietRatio?.props?.['data-declared'], 'false', '未声明态用虚线区分')
-    assert.equal(quietRatio?.props?.['aria-label'], '页面比例未声明', '未声明也给可读文案')
+    assert.equal(quietRatio?.props?.children, '自适应', '没有 data-vs-ratio 的页面读数叫「自适应」（R-96）')
+    assert.equal(quietRatio?.props?.['data-declared'], 'false', '自适应态仍用虚线区分')
+    assert.equal(quietRatio?.props?.['aria-label'], '页面比例自适应', '自适应也给可读文案')
     nodes.find((node) => node.props?.['data-vibe-ui-page'] === 'demo').props.onClick()
     assert.deepEqual(actions[actions.length - 1], ['openPage', 'demo'], '点卡片进页态')
     nodes.find((node) => node.props?.['data-vibe-ui-refresh'] !== undefined).props.onClick()
@@ -5952,11 +5952,40 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(resets, 1, '还原只清内存（回调由画布收口）')
 
     const autoHead = renders(viewInternals.UiPageHead({ ui: headUi, ratio: { declared: false, ratio: 0, raw: '' } }))
-    assert.equal(
-      autoHead.find((node) => node.props?.['data-vibe-ui-ratio-chip'] !== undefined).props['data-vibe-ui-ratio-chip'],
-      'auto',
-      '未声明 → chip 标 auto',
+    const autoChip = autoHead.find((node) => node.props?.['data-vibe-ui-ratio-chip'] !== undefined)
+    assert.equal(autoChip.props['data-vibe-ui-ratio-chip'], 'auto', '没声明 → chip 的 data 仍是 auto')
+    assert.equal(autoChip.props.children, '自适应', '读数叫「自适应」（R-96 / 提案 0095）')
+    assert.ok(autoHead.every((node) => node.props?.['data-vibe-ui-layout-chip'] === undefined), '没给 layoutAllowed 就不画「排版」入口')
+    assert.ok(declaredHead.every((node) => node.props?.['data-vibe-ui-layout-chip'] === undefined), '声明了比例的页没有「排版」入口（形状是设计意图）')
+
+    // 手动排版（R-96）：chip = 当前态；菜单五项 + 自动判出来的那项标「推荐」；点一行回调带值。
+    const picked = []
+    const layoutHead = renders(viewInternals.UiPageHead({
+      ui: headUi,
+      ratio: { declared: false, ratio: 0, raw: '' },
+      layoutAllowed: true,
+      layout: 's2',
+      layoutManual: '',
+      layoutAuto: 's2',
+      layoutMenu: true,
+      onPickLayout: (id) => picked.push(id),
+    }))
+    const layoutChip = layoutHead.find((node) => node.props?.['data-vibe-ui-layout-chip'] !== undefined)
+    assert.equal(layoutChip.props['data-vibe-ui-layout-chip'], 'auto', '没手动选过 → chip 标 auto')
+    assert.equal(layoutChip.props['data-open'], 'true', '菜单开着时 chip 有展开态')
+    assert.ok(textOf(flatten(layoutChip.children)).includes('排版：三段堆叠'), 'chip 读出当前摆放')
+    const layoutOptions = layoutHead.filter((node) => node.props?.['data-vibe-ui-layout-option'] !== undefined)
+    assert.deepEqual(
+      layoutOptions.map((node) => node.props['data-vibe-ui-layout-option']),
+      ['auto', 's', 't', 's2', 'p'],
+      '菜单 = 自动 + 四态',
     )
+    const recommended = layoutHead.find((node) => node.props?.['data-vibe-ui-layout-recommended'] !== undefined)
+    assert.equal(recommended.props['data-vibe-ui-layout-recommended'], 's2', '自动判出来的那项标「推荐」')
+    assert.equal(layoutOptions[0].props['data-active'], 'false', '手动没选 → 「自动」不算选中')
+    layoutOptions[4].props.onClick()
+    layoutOptions[0].props.onClick()
+    assert.deepEqual(picked, ['p', ''], '点一行把值交给画布（空串 = 自动）')
 
     assert.ok(declaredHead.every((node) => node.props?.['data-vibe-ui-float'] === undefined), '顶栏不再有「浮窗」按钮')
     assert.ok(declaredHead.every((node) => node.props?.['data-vibe-ui-dock'] === undefined), '顶栏不再有「回右栏」按钮')
@@ -6247,6 +6276,20 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       assert.deepEqual(internals.uiFreeSizeOf('probe-free-page'), { width: 900, height: 560 }, '自由尺寸按页面记内存')
       internals.uiSetFreeSize('probe-free-page', null)
       assert.equal(internals.uiFreeSizeOf('probe-free-page'), null, '按声明还原 = 清掉这条记忆')
+
+      // ④3 手动排版 + 双击收口（R-96 / 提案 0095）
+      assert.equal(internals.uiManualLayoutValueOf('p'), 'p', '四态值合法')
+      assert.equal(internals.uiManualLayoutValueOf('auto'), '', 'auto / 空 = 自动')
+      assert.equal(internals.uiManualLayoutValueOf('xx'), '', '非法值 → 自动（不猜）')
+      assert.equal(internals.uiManualLayoutOf(''), '', '没有页面 id → 自动')
+      internals.uiSetManualLayout('probe-layout-page', 't')
+      assert.equal(internals.uiManualLayoutOf('probe-layout-page'), 't', '手动值按页面记内存')
+      internals.uiSetManualLayout('probe-layout-page', 'auto')
+      assert.equal(internals.uiManualLayoutOf('probe-layout-page'), '', '选「自动」= 清掉这条记忆')
+      assert.equal(internals.uiQuickAnnotateOf('p'), true, '双击浮出只认 P')
+      assert.equal(internals.uiQuickAnnotateOf('s'), false, 'S 态不浮出')
+      assert.equal(internals.uiQuickAnnotateOf('s2'), false, 'S2 态不浮出')
+      assert.equal(internals.uiQuickAnnotateOf(''), false, '形状未知也不浮出')
     }
 
     // ⑤ 画布默认（还没量到固有尺寸）：先按三段堆叠渲染，不猜左右；tab 在 DOM 里、由 CSS 按摆放显示。
@@ -6268,7 +6311,46 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       portraitNodes.every((node) => node.props?.['data-vibe-ui-ball'] === undefined),
       '悬浮球退役（P 态改成底部三 tab）',
     )
+
+    // ⑥ 手动排版 + 双击收口（R-96 / 提案 0095）：自适应页才有「排版」入口；手动值覆盖自动判据；
+    //    双击浮出只在 P 态开（预览根上的 data-vibe-ui-quick-annotate 与浮动框挂载同一口径）。
+    {
+      const rootOf = (nodes) => nodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined)
+      const chipOf = (nodes) => nodes.find((node) => node.props?.['data-vibe-ui-layout-chip'] !== undefined)
+
+      assert.equal(rootOf(portraitNodes).props['data-vibe-ui-layout-manual'], 'auto', '没选过 → 手动排版是 auto')
+      assert.equal(rootOf(portraitNodes).props['data-vibe-ui-quick-annotate'], 'false', '非 P 态不挂双击浮出')
+      assert.ok(chipOf(portraitNodes) !== undefined, '自适应页页态头有「排版」入口')
+
+      chipOf(portraitNodes).props.onClick()
+      portraitNodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+      const menu = portraitNodes.find((node) => node.props?.['data-vibe-ui-layout-menu'] !== undefined)
+      assert.ok(menu !== undefined, '点「排版」弹出菜单')
+      assert.deepEqual(
+        portraitNodes.filter((node) => node.props?.['data-vibe-ui-layout-option'] !== undefined)
+          .map((node) => node.props['data-vibe-ui-layout-option']),
+        ['auto', 's', 't', 's2', 'p'],
+        '菜单 = 自动 + 四态',
+      )
+      const recommended = portraitNodes.find((node) => node.props?.['data-vibe-ui-layout-recommended'] !== undefined)
+      assert.equal(recommended.props['data-vibe-ui-layout-recommended'], 's2', '推荐标记跟着自动判据')
+
+      portraitNodes.find((node) => node.props?.['data-vibe-ui-layout-option'] === 'p').props.onClick()
+      portraitNodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+      assert.equal(rootOf(portraitNodes).props['data-vibe-ui-layout'], 'p', '手动值覆盖自动判据')
+      assert.equal(rootOf(portraitNodes).props['data-vibe-ui-layout-manual'], 'p')
+      assert.equal(rootOf(portraitNodes).props['data-vibe-ui-quick-annotate'], 'true', 'P 态才开双击浮出')
+      assert.ok(portraitNodes.every((node) => node.props?.['data-vibe-ui-quick'] === undefined), '没双击就不挂浮动框')
+
+      chipOf(portraitNodes).props.onClick()
+      portraitNodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+      portraitNodes.find((node) => node.props?.['data-vibe-ui-layout-option'] === 'auto').props.onClick()
+      portraitNodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+      assert.equal(rootOf(portraitNodes).props['data-vibe-ui-layout'], 's2', '选「自动」回判据')
+      assert.equal(internals.uiManualLayoutOf('view-page'), '', '回自动会清掉本页记忆')
+    }
     ok('画布摆放：固有外框量测 / 竖横判据 / 四态选择（660 边界）/ 阈值单一来源 / tab 在 DOM、悬浮球退役')
+    ok('手动排版：菜单五项 + 推荐标记 / 覆盖自动判据 / 选自动清记忆 / 双击浮出只认 P')
   }
   }
 

@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "pure",
   "level": "stub",
-  "whenToUse": "要改 UI/UX 的页面目录 / 页面状态枚举与筛选文案 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 页面比例文案（画布头 + 主页条目）/ 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
+  "whenToUse": "要改 UI/UX 的页面目录 / 页面状态枚举与筛选文案 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 页面比例文案与手动排版文案（画布头 + 主页条目 + 排版菜单）/ 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
   "entry": "src/client/capabilities/sketches/constants.js",
   "owns": [
     "src/client/capabilities/sketches/constants.js"
@@ -66,8 +66,10 @@
     "宽度档",
     "四态摆放",
     "页面比例",
-    "自由尺寸"
+    "自由尺寸",
+    "手动排版",
+    "自适应"
   ],
-  "updatedIn": "0.88.0",
+  "updatedIn": "0.89.0",
   "order": 59
 }
