@@ -59,7 +59,7 @@ function uiHomeMetaOf(list) {
  * 单张页面卡：**紧凑一行**——标题 + 子页 / 待处理数字计数 + 状态徽标；文件名与时间不进列表。
  * 平铺状态视图额外显示「父级 › 当前页」面包屑（R-93）。
  * @param {{ page: Record<string, any>, trail?: Array<{id: string, title: string}>, confirming?: boolean,
- *   deleting?: boolean, onOpen: Function, onAskDelete: Function, onCancelDelete: Function,
+ *   deleting?: boolean, tree?: boolean, onOpen: Function, onAskDelete: Function, onCancelDelete: Function,
  *   onConfirmDelete: Function }} props
  */
 function UiHomeCard(props) {
@@ -71,6 +71,8 @@ function UiHomeCard(props) {
   const openCount = Number.isInteger(counts.open) ? counts.open : 0
   const confirming = source.confirming === true
   const deleting = source.deleting === true
+  // 层级色只给目录树；平铺状态视图没有「层级」语义，不套色（v0.85.1 / 画布标注 a-6）。
+  const tree = source.tree === true
   const depth = Number.isInteger(source.depth) && source.depth > 0 ? source.depth : 0
   const childCount = Number.isInteger(source.childCount) && source.childCount > 0 ? source.childCount : 0
   const collapsed = source.collapsed === true
@@ -133,6 +135,7 @@ function UiHomeCard(props) {
       'data-vibe-ui-confirm': 'true',
       'data-vibe-ui-status': status,
       'data-depth': depthAttr,
+      'data-vibe-ui-tree-card': tree ? '' : undefined,
     },
     h('div', { className: 'vibe-ui-card-main vibe-ui-card-main-static' },
       titleLine,
@@ -170,6 +173,7 @@ function UiHomeCard(props) {
     'data-invalid': page.invalid === true ? 'true' : 'false',
     'data-vibe-ui-status': status,
     'data-depth': depthAttr,
+    'data-vibe-ui-tree-card': tree ? '' : undefined,
   },
   toggleNode,
   h('button', {
@@ -348,6 +352,7 @@ function UiHome(props) {
         key: uiAsString(row?.id),
         page: row?.page,
         depth: row?.depth,
+        tree: true,
         childCount: row?.childCount,
         collapsed: row?.collapsed === true,
         onToggle: toggleGroup,

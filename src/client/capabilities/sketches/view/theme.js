@@ -800,31 +800,56 @@ const SKETCHES_STYLES = `
 .vibe-ui-card[data-depth='6'] { width: auto; margin-left: 84px; }
 .vibe-ui-card[data-depth='7'] { width: auto; margin-left: 98px; }
 .vibe-ui-card[data-depth='8'] { width: auto; margin-left: 112px; }
-.vibe-ui-card[data-depth='1'],
-.vibe-ui-card[data-depth='2'],
-.vibe-ui-card[data-depth='3'],
-.vibe-ui-card[data-depth='4'],
-.vibe-ui-card[data-depth='5'],
-.vibe-ui-card[data-depth='6'],
-.vibe-ui-card[data-depth='7'],
-.vibe-ui-card[data-depth='8'] {
+/* 层级色（v0.85.1 / 画布标注 a-6）：只给目录树，平铺状态视图没有层级语义、不套色。
+   色相全部取自宿主令牌：根 = 业务蓝；子页 = 业务蓝与成功绿混出的青（宿主没有青色令牌）；
+   孙页 = 完成紫；第 4 层起按 0 / 1 / 2 循环，相邻层级永远不同色。缩进仍是层级主线索。 */
+.vibe-ui-card[data-vibe-ui-tree-card] {
+  --vibe-ui-depth-line: var(--dsw-alias-state-business-primary, #4c8dff);
   position: relative;
+  border-color: color-mix(in srgb, var(--vibe-ui-depth-line) 30%, transparent);
+  background: color-mix(in srgb, var(--vibe-ui-depth-line) 7%, var(--dsw-alias-bg-layer-1, #232324));
 }
-.vibe-ui-card[data-depth='1']::before,
-.vibe-ui-card[data-depth='2']::before,
-.vibe-ui-card[data-depth='3']::before,
-.vibe-ui-card[data-depth='4']::before,
-.vibe-ui-card[data-depth='5']::before,
-.vibe-ui-card[data-depth='6']::before,
-.vibe-ui-card[data-depth='7']::before,
-.vibe-ui-card[data-depth='8']::before {
+.vibe-ui-card[data-vibe-ui-tree-card][data-depth='0'],
+.vibe-ui-card[data-vibe-ui-tree-card][data-depth='3'],
+.vibe-ui-card[data-vibe-ui-tree-card][data-depth='6'] {
+  --vibe-ui-depth-line: var(--dsw-alias-state-business-primary, #4c8dff);
+}
+.vibe-ui-card[data-vibe-ui-tree-card][data-depth='1'],
+.vibe-ui-card[data-vibe-ui-tree-card][data-depth='4'],
+.vibe-ui-card[data-vibe-ui-tree-card][data-depth='7'] {
+  --vibe-ui-depth-line: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 40%, var(--dsw-alias-state-success-primary, #4fc3a1) 60%);
+}
+.vibe-ui-card[data-vibe-ui-tree-card][data-depth='2'],
+.vibe-ui-card[data-vibe-ui-tree-card][data-depth='5'],
+.vibe-ui-card[data-vibe-ui-tree-card][data-depth='8'] {
+  --vibe-ui-depth-line: var(--dsw-alias-state-done-primary, #9b8cff);
+}
+.vibe-ui-card[data-vibe-ui-tree-card]::before {
   content: '';
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: 2px;
-  background: var(--dsw-alias-border-l3, #ffffff2e);
+  width: 3px;
+  background: var(--vibe-ui-depth-line);
+  opacity: 0.9;
+}
+/* 结构问题 / 删除确认的红边优先于层级色 */
+.vibe-ui-card[data-vibe-ui-tree-card][data-invalid='true'],
+.vibe-ui-card[data-vibe-ui-tree-card][data-vibe-ui-confirm='true'] {
+  border-color: var(--dsw-alias-state-error-primary, #f25a5a);
+}
+.vibe-ui-card[data-vibe-ui-tree-card][data-vibe-ui-confirm='true'] {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #f25a5a) 12%, transparent);
+}
+@media (hover: hover) {
+  .vibe-ui-card[data-vibe-ui-tree-card]:hover:not([data-invalid='true']):not([data-vibe-ui-confirm='true']) {
+    border-color: color-mix(in srgb, var(--vibe-ui-depth-line) 55%, transparent);
+  }
+  .vibe-ui-card[data-vibe-ui-tree-card] .vibe-ui-card-main:hover,
+  .vibe-ui-card[data-vibe-ui-tree-card] .vibe-ui-group-toggle:hover {
+    background: color-mix(in srgb, var(--vibe-ui-depth-line) 12%, transparent);
+  }
 }
 .vibe-ui-group-toggle {
   flex: 0 0 auto;

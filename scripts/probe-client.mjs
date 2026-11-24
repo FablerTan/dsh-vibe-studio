@@ -5539,7 +5539,37 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.ok(/\.vibe-ui-count\b/.test(homeStyles), '数字计数有样式')
     assert.equal(/\.vibe-ui-card-file\b/.test(homeStyles), false, '卡片不再有文件名样式')
     assert.equal(/\.vibe-ui-home-foot\b/.test(homeStyles), false, '页脚样式随页脚一起退役')
+
+    // v0.85.1 / 画布标注 a-6：目录树卡片按层级着色（平铺状态视图不套色）。
+    assert.equal(
+      treeNodes.find((node) => node.props?.['data-vibe-ui-card'] === 'child').props['data-vibe-ui-tree-card'],
+      '',
+      '树卡片带层级色标记',
+    )
+    assert.equal(
+      flatNodes.some((node) => node.props?.['data-vibe-ui-card'] !== undefined && node.props['data-vibe-ui-tree-card'] !== undefined),
+      false,
+      '平铺状态卡不套层级色',
+    )
+    assert.ok(
+      /\.vibe-ui-card\[data-vibe-ui-tree-card\]\s*\{[^}]*--vibe-ui-depth-line:\s*var\(--dsw-alias-state-business-primary, #4c8dff\)[^}]*background:\s*color-mix\(in srgb, var\(--vibe-ui-depth-line\) 7%/.test(homeStyles),
+      '树卡默认层级色与微染底色都走宿主令牌',
+    )
+    assert.ok(
+      /\[data-depth='1'\][^{]*\{[^}]*--vibe-ui-depth-line:\s*color-mix\(in srgb, var\(--dsw-alias-state-business-primary, #4c8dff\) 40%, var\(--dsw-alias-state-success-primary, #4fc3a1\) 60%\)/.test(homeStyles),
+      '子页层级色 = 业务蓝与成功绿混出的青',
+    )
+    assert.ok(
+      /\[data-depth='2'\][^{]*\{[^}]*--vibe-ui-depth-line:\s*var\(--dsw-alias-state-done-primary, #9b8cff\)/.test(homeStyles),
+      '孙页层级色 = 完成紫',
+    )
+    assert.ok(
+      /\[data-vibe-ui-tree-card\]::before\s*\{[^}]*background:\s*var\(--vibe-ui-depth-line\)/.test(homeStyles),
+      '层级色落在左侧 3px 色条',
+    )
+    assert.equal(/\.vibe-ui-card\[data-depth='1'\]::before/.test(homeStyles), false, '旧的统一灰条退役')
     ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 单行数字计数（0 不占位）/ 无下拉 / 卡片不收缩 / 空态加载错误态 / 目录树折叠与坏目录提示 / 状态 chip 与平铺视图')
+    ok('目录树层级色：树卡带标记 / 平铺不套色 / 三档色相取自宿主令牌 / 左侧色条与微染底色 / 旧统一灰条退役')
   }
 
   // 27.9.1 发送给会话按钮（R-72 / 提案 0068）：页态才有，文案随 dirty / 数量变，禁用态可判定。
