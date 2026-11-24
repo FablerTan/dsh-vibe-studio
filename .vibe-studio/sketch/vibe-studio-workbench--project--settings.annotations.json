@@ -1,0 +1,16 @@
+{
+  "format": "ui-html-annotations/v1",
+  "page": "vibe-studio-workbench--project--settings",
+  "baseHtmlDigest": "32714d509a905ed6404657d18446cb211c661b28e5bb07e3d9c40d1f7589e889",
+  "updatedAt": "2026-11-24T12:34:50.734Z",
+  "items": [
+    {
+      "id": "a-1",
+      "kind": "prompt",
+      "target": "settings-page",
+      "prompt": "将各个设置模块改成Tab分栏的形式显示",
+      "status": "done",
+      "createdAt": "2026-11-23T15:10:53.044Z"
+    }
+  ]
+}
