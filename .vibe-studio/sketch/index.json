@@ -24,7 +24,7 @@
   "statuses": {
     "vibe-studio-uiux-home": "aligned",
     "vibe-studio-uiux-home--empty": "aligned",
-    "vibe-studio-uiux-home--status": "aligned",
+    "vibe-studio-uiux-home--status": "upgrade",
     "vibe-studio-uiux-home--status-filter": "aligned",
     "vibe-studio-uiux-home--status-obsolete": "aligned",
     "rightbar-ui": "aligned",

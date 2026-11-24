@@ -175,34 +175,62 @@
       min-height: 0;
       overflow-y: auto;
     }
+    /* 层级色：左色条 + 微染底色 + 同色描边，根 / 子页 / 孙页各一档；状态色只留给右侧徽标 */
     .row { display: flex; min-width: 0; }
     .card {
+      --depth-line: var(--border-strong);
+      --depth-tint: var(--surface-raised);
+      --depth-edge: var(--border-subtle);
+      --depth-edge-hover: var(--border-strong);
       position: relative;
       display: flex;
       flex: 1 1 auto;
       align-items: stretch;
       min-width: 0;
       overflow: hidden;
-      border: 1px solid var(--border-subtle);
+      border: 1px solid var(--depth-edge);
       border-radius: var(--radius-md);
-      background: var(--surface-raised);
-      transition: border-color var(--duration-fast) ease;
+      background: var(--depth-tint);
+      transition: border-color var(--duration-fast) ease, background var(--duration-fast) ease;
     }
-    .card:hover { border-color: var(--border-strong); }
-    .card[data-depth="1"] { margin-left: 14px; }
-    .card[data-depth="2"] { margin-left: 28px; }
-    .card[data-depth="3"] { margin-left: 42px; }
-    .card[data-depth="1"]::before,
-    .card[data-depth="2"]::before,
-    .card[data-depth="3"]::before {
+    .card[data-depth="0"] {
+      --depth-line: #4c8dff;
+      --depth-tint: #191f29;
+      --depth-edge: #4c8dff3d;
+      --depth-edge-hover: #4c8dff8c;
+    }
+    .card[data-depth="1"] {
+      --depth-line: #4fc3a1;
+      --depth-tint: #16211f;
+      --depth-edge: #4fc3a13d;
+      --depth-edge-hover: #4fc3a18c;
+      margin-left: 14px;
+    }
+    .card[data-depth="2"] {
+      --depth-line: #9b8cff;
+      --depth-tint: #1f1c2a;
+      --depth-edge: #9b8cff3d;
+      --depth-edge-hover: #9b8cff8c;
+      margin-left: 28px;
+    }
+    .card[data-depth="3"] {
+      --depth-line: #e08bb4;
+      --depth-tint: #271d23;
+      --depth-edge: #e08bb43d;
+      --depth-edge-hover: #e08bb48c;
+      margin-left: 42px;
+    }
+    .card::before {
       content: "";
       position: absolute;
       top: 0;
       bottom: 0;
       left: 0;
-      width: 2px;
-      background: var(--border-strong);
+      width: 3px;
+      background: var(--depth-line);
+      opacity: 0.9;
     }
+    .card:hover { border-color: var(--depth-edge-hover); }
     .toggle {
       flex: 0 0 auto;
       width: 24px;
@@ -215,7 +243,7 @@
       font-size: 10px;
       cursor: pointer;
     }
-    .toggle:hover { background: var(--surface-sunken); color: var(--label-primary); }
+    .toggle:hover { background: #ffffff0a; color: var(--label-primary); }
     .toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
     /* 条目只有一行：标题（可省略）+ 数字计数 + 状态徽标；文件名 / 时间不进列表 */
     .card-main {
@@ -233,7 +261,7 @@
       cursor: pointer;
       transition: background var(--duration-fast) ease;
     }
-    .card-main:hover { background: var(--surface-sunken); }
+    .card-main:hover { background: #ffffff0a; }
     .card-main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
     .title-line { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; }
     .card-title {
@@ -326,7 +354,7 @@
         <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-unset" title="还没分类；旧页面迁移前默认">未标注 <span class="chip-count">1</span></button>
       </div>
 
-      <div class="home-list" data-vs-id="page-tree" data-vs-hint="目录树：按 index.json 的 parents 分级、同级按标题排序；已失效不进主树">
+      <div class="home-list" data-vs-id="page-tree" data-vs-hint="目录树：按 index.json 的 parents 分级、同级按标题排序；左色条 + 底色随层级变化（根 = 蓝、子页 = 青、孙页 = 紫）；已失效不进主树">
         <div class="index-warning" data-vs-id="index-warning" data-vs-hint="index.json 有坏边 / 坏状态时只降级并提示，不阻断页面清单">
           <span class="badge-warn" data-vs-id="index-warning-badge">目录</span>
           <span data-vs-id="index-warning-text">状态映射有 1 条不合法，已忽略。</span>
