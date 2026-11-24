@@ -144,7 +144,7 @@
       <code data-vs-id="caption-note" data-vs-nav="rightbar-ui--wide">拖宽右栏跨过 560px 即切「上预览 + 下两列」</code>
     </p>
 
-    <section class="rail" data-vs-id="rail" data-vs-hint="右栏 tab 本体：顶栏 / 预览 / 分段 / 元素树 / 选中元素卡">
+    <section class="rail" data-vs-id="rail" data-vs-hint="右栏 tab 本体：顶栏 / 预览 / 分段 / 元素树 / 选中元素卡；预览与元素树是同一份选中，双向同步">
 
       <header class="head" data-vs-id="head" data-vs-hint="← 主页 + 页面标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存">
         <button class="mini" type="button" data-vs-id="btn-home" title="回到主页（这个会话项目的全部页面）">← 主页</button>
@@ -156,7 +156,7 @@
         <button class="save" type="button" data-vs-id="btn-save" data-disabled="true" title="只写 .annotations.json（页面 HTML 永不写）">保存<span data-vs-id="save-count">（2）</span></button>
       </header>
 
-      <div class="preview" data-vs-id="preview" data-vs-hint="只读 iframe：点元素即选中、选中项描边；右上角是比例档">
+      <div class="preview" data-vs-id="preview" data-vs-hint="只读 iframe：点元素即选中、描边，并把元素树自动选中并滚到该行；右上角是比例档">
         <div class="zoom" data-vs-id="zoom-toolbar" data-vs-hint="自适应 / 1280px / 1440px / 整页；竖状 A、B 态不出现">
           <span class="z" data-vs-id="zoom-fit" data-on="true" title="跟预览舱同宽渲染">自适应</span>
           <span class="z" data-vs-id="zoom-1280" title="按这个宽度渲染页面再等比缩放（让页面走桌面断点）">1280px</span>
@@ -186,9 +186,9 @@
       <div class="pane" data-vs-id="tree">
         <div class="pane-head">
           <b>元素树</b><span data-vs-id="tree-count">3 个元素</span>
-          <span class="hint" data-vs-id="tree-focus-hint">双击聚焦</span>
+          <span class="hint" data-vs-id="tree-focus-hint">选中同步 · 双击聚焦</span>
         </div>
-        <div class="tree" data-vs-id="tree-rows" data-vs-hint="DOM 元素树：&lt;tag&gt; id .class 文本；选中项与预览联动，没 id 的行灰色">
+        <div class="tree" data-vs-id="tree-rows" data-vs-hint="DOM 元素树：&lt;tag&gt; id .class 文本；预览点元素 → 树自动选中并滚到该行，点树行 → 预览选中并滚到该元素；没 id 的行灰色">
           <div class="node" data-vs-id="tree-app"><span class="tag">&lt;div&gt;</span><span class="id">app</span></div>
           <div class="node" data-vs-id="tree-head"><span class="tag">&lt;header&gt;</span><span class="id">head</span><span class="cls">.head</span></div>
           <div class="node is-selected" data-vs-id="tree-btn-new"><span class="tag">&lt;button&gt;</span><span class="id">doc-btn-new</span><span class="cls">.doc-btn</span></div>
@@ -208,7 +208,7 @@
       </div>
     </section>
 
-    <p class="note" data-vs-id="rail-note">选中元素卡在窄栏里最多占下半区 46%（内容多时卡内滚动）：这里画到「聚焦」为止，再往下还有一句「空着 = 删除这条提示词；保存后写在 .annotations.json，页面 HTML 不变。」底栏两颗按钮括号里的数字都是待处理（open）标注数；<strong>保存只在有未保存改动时可用</strong>（按钮上出现黄点），页面干净时它是灰的，发送仍可用。</p>
+    <p class="note" data-vs-id="rail-note">预览与元素树是同一份选中：点任意一边，另一边自动选中并滚到对应项（窄栏点预览元素会把下方面板切到「元素」）。选中元素卡在窄栏里最多占下半区 46%（内容多时卡内滚动）：这里画到「聚焦」为止，再往下还有一句「空着 = 删除这条提示词；保存后写在 .annotations.json，页面 HTML 不变。」底栏两颗按钮括号里的数字都是待处理（open）标注数；<strong>保存只在有未保存改动时可用</strong>（按钮上出现黄点），页面干净时它是灰的，发送仍可用。</p>
   </div>
 </body>
 </html>
