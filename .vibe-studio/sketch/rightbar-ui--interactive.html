@@ -8,7 +8,6 @@
       --app-bg: #101113; --card: #232324; --panel: #2a2b2d; --panel-3: #333436;
       --line: #ffffff29; --line-1: #ffffff1f; --fg: #f9fafb; --muted: #cfd3d6; --dim: #81858c;
       --accent: #4c8dff; --ok: #58cf8a; --warn: #d9a441; --danger: #f25a5a;
-      --sd: #ffffff14;
       --radius-sm: 8px; --radius-md: 12px;
     }
     * { box-sizing: border-box; }
@@ -26,19 +25,23 @@
     .rail { display: flex; flex-direction: column; gap: 8px; height: 430px; padding: 8px; overflow: hidden;
       border: 1px solid var(--line-1); border-radius: var(--radius-md); background: var(--app-bg); }
 
-    /* 页态头：与标注模式同一行，交互态只把最后一颗 chip 的文案换成「■ 退出」 */
+    /* 页态头：与标注模式同一行；交互态只把入口 chip 的文案原位换成「■ 退出交互」 */
     .head { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px;
       border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
     .mini { flex: 0 0 auto; padding: 1px 6px; border: 0.5px solid var(--line-1); border-radius: 999px;
       background: transparent; color: var(--dim); font: 10px/16px inherit; white-space: nowrap; }
-    .mini.title { flex: 0 1 auto; min-width: 0; max-width: 150px; border: 0; padding: 0 2px; overflow: hidden;
-      color: var(--fg); font-size: 12px; font-weight: 500; text-overflow: ellipsis; }
     .mini.exit { border-color: #4c8dff8c; color: var(--accent); }
     .mini.save { border-color: #4c8dff8c; background: #4c8dff24; color: #dbe7ff; }
     .chip { flex: 0 0 auto; padding: 0 6px; border-radius: 999px; font-size: 10px; line-height: 16px; white-space: nowrap; }
     .chip.ratio { border: 0.5px solid #4c8dff8c; color: var(--accent); font-family: ui-monospace, monospace; }
     .chip.viewport { color: var(--dim); font-variant-numeric: tabular-nums; }
     .head-spacer { flex: 1 1 auto; min-width: 0; }
+
+    /* 页态头里的父级面包屑：交互态「退回去」就靠它（点父级 = 打开那一页） */
+    .crumb { display: flex; flex: 0 1 auto; align-items: center; gap: 3px; min-width: 0; overflow: hidden; }
+    .crumb-link { flex: 0 1 auto; max-width: 88px; overflow: hidden; color: var(--accent); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+    .crumb-sep { flex: 0 0 auto; color: var(--dim); font-size: 10px; }
+    .crumb-current { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--fg); font-size: 11.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 
     /* 舞台：S 态 = 页面在左，右侧上下「元素树 / 标注」。交互态保持这个摆放 */
     .stage-row { display: flex; flex: 1 1 auto; gap: 8px; min-height: 0; }
@@ -63,22 +66,10 @@
       border-radius: 6px; background: #4c8dff14; }
     .sel-card .who { color: #dbe7ff; font: 10px/15px ui-monospace, monospace; }
 
-    /* 浮层条：返回 + 面包屑 + 缩放读数。position:absolute → 不占文档流、页面框像素不变 */
-    .overlay { position: absolute; left: 6px; right: 6px; top: 6px; z-index: 2; display: flex; flex-wrap: wrap;
-      align-items: center; gap: 4px; padding: 2px 6px; border: 0.5px solid var(--line); border-radius: 999px;
-      background: rgba(24, 25, 27, 0.92); }
-    .overlay .back { flex: 0 0 auto; padding: 0 7px; border: 0; border-radius: 999px; background: var(--accent);
-      color: #fff; font: 10px/15px inherit; font-weight: 500; white-space: nowrap; }
-    .crumb { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; overflow: hidden; }
-    .crumb-link { flex: 0 1 auto; max-width: 66px; overflow: hidden; color: var(--accent); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-    .crumb-sep { flex: 0 0 auto; color: var(--dim); font-size: 10px; }
-    .crumb-current { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-    .overlay .scale { flex: 0 0 auto; color: var(--dim); font: 10px/15px ui-monospace, monospace; }
-
     /* 页面本体（预览里的那一页）：只有它变交互，其它元素树 / 标注 / 头都不动 */
     .doc { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden;
       border: 1px solid var(--line-1); border-radius: var(--radius-sm); background: var(--app-bg); }
-    .doc-head { margin-top: 22px; font-size: 12px; line-height: 17px; font-weight: 600; }
+    .doc-head { font-size: 12px; line-height: 17px; font-weight: 600; }
     .doc-sub { color: var(--dim); font-size: 9px; line-height: 13px; }
     .block { display: flex; flex-direction: column; gap: 2px; padding: 5px 6px; border: 1px solid var(--line-1); border-radius: 6px; background: var(--panel); }
     .block-title { color: var(--muted); font-size: 9px; line-height: 13px; }
@@ -94,12 +85,11 @@
     .legend-title { margin: 0 0 6px; color: var(--muted); font-size: 11px; font-weight: 500; }
     .legend-row { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; }
     .legend-row span { color: var(--dim); font-size: 11px; line-height: 16px; }
-    .legend-row .mini, .legend-row .swatch { align-self: center; flex: 0 0 auto; }
+    .legend-row .mini, .legend-row .swatch, .legend-row .crumb-current { align-self: center; flex: 0 0 auto; }
     .legend-note { margin: 6px 0 0; color: var(--dim); font-size: 11px; line-height: 16px; }
     .swatch { width: 26px; height: 14px; border: 1px solid var(--line-1); border-radius: 4px; background: var(--panel); }
     .swatch.hover { outline: 2px solid var(--accent); outline-offset: -2px; background: #4c8dff14; }
     .swatch.missing { outline: 2px dashed #f25a5a; outline-offset: -2px; background: #f25a5a14; }
-    .link { color: var(--accent); }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -107,17 +97,23 @@
   <div class="stage">
     <p class="caption" data-vs-id="caption">
       <span data-vs-id="caption-title"><strong>右栏 UI/UX · 交互预览（就地交互态）</strong></span>
-      <code data-vs-id="caption-note">只有页面变交互 · 排版与大小一处不动</code>
+      <code data-vs-id="caption-note">只有页面变交互 · 排版与大小一处不动 · 退出在页态头</code>
     </p>
 
     <main class="rail" data-vs-id="page-interactive" data-vs-hint="交互态：页态头、舞台摆放、元素树、标注全都不动；只有预览里的页面把「点击 = 选中」换成「点击 = 跳转」">
-      <header class="head" data-vs-id="head" data-vs-hint="页态头与标注模式同一行；原来的「▶ 交互」原位变成「■ 退出」，不新增行、不改高度">
+      <header class="head" data-vs-id="head" data-vs-hint="页态头与标注模式同一行；入口 chip 原位换成「■ 退出交互」，父级面包屑就是退回去的入口">
         <span class="mini" data-vs-id="head-home">← 主页</span>
-        <span class="mini title" data-vs-id="head-title" title="工作台 · 任务详情">工作台 · 任务详情</span>
+        <span class="crumb" data-vs-id="head-crumb" title="工作台 / 待办 / 任务详情（父级可点，点了就打开那一页）">
+          <span class="crumb-link" data-vs-id="head-crumb-workbench" data-vs-nav="vibe-studio-workbench">工作台</span>
+          <span class="crumb-sep" data-vs-id="head-crumb-sep-1">/</span>
+          <span class="crumb-link" data-vs-id="head-crumb-todos" data-vs-nav="vibe-studio-workbench--todos">待办</span>
+          <span class="crumb-sep" data-vs-id="head-crumb-sep-2">/</span>
+          <span class="crumb-current" data-vs-id="head-crumb-current">任务详情</span>
+        </span>
         <span class="chip ratio" data-vs-id="head-ratio" title="页面声明的比例">9:16</span>
-        <span class="chip viewport" data-vs-id="head-viewport" title="当前视口像素与缩放">374 × 664</span>
+        <span class="chip viewport" data-vs-id="head-viewport" title="当前视口像素与缩放（唯一的读数出口，画布里不再挂浮层读数）">374 × 664</span>
         <span class="head-spacer" data-vs-id="head-spacer"></span>
-        <span class="mini exit" data-vs-id="head-exit" data-vs-hint="同一颗 chip 换文案：点它或按 Esc 回标注模式，访问栈丢弃">■ 退出交互</span>
+        <span class="mini exit" data-vs-id="head-exit" data-vs-hint="同一颗 chip 换文案：点它或按 Esc 回标注模式">■ 退出交互</span>
         <span class="mini" data-vs-id="head-refresh">刷新</span>
         <span class="mini" data-vs-id="head-check">检查更新</span>
         <span class="mini" data-vs-id="head-reload">重新载入</span>
@@ -127,18 +123,6 @@
 
       <div class="stage-row" data-vs-id="stage-row" data-vs-hint="S 态摆放原样保留：页面在左，右侧上下「元素树 / 标注」；P 态则底部三 tab 照旧">
         <section class="preview" data-vs-id="preview" data-vs-hint="页面框按「右栏宽 + 页面声明比例」算，与进入交互前同一块像素">
-          <div class="overlay" data-vs-id="nav-overlay" data-vs-hint="交互导航浮层：absolute 钉在预览舱顶部，不占文档流、不改页面框像素">
-            <span class="back" data-vs-id="nav-back" data-vs-nav="vibe-studio-workbench--todos" title="回上一页：待办（本次交互里的访问栈）">← 返回「待办」</span>
-            <span class="crumb" data-vs-id="nav-crumb" title="当前位置（父级可点）">
-              <span class="crumb-link" data-vs-id="nav-crumb-workbench" data-vs-nav="vibe-studio-workbench">工作台</span>
-              <span class="crumb-sep" data-vs-id="nav-crumb-sep-1">/</span>
-              <span class="crumb-link" data-vs-id="nav-crumb-todos" data-vs-nav="vibe-studio-workbench--todos">待办</span>
-              <span class="crumb-sep" data-vs-id="nav-crumb-sep-2">/</span>
-              <span class="crumb-current" data-vs-id="nav-current">任务详情</span>
-            </span>
-            <span class="scale" data-vs-id="nav-scale" title="页面框的显示缩放比">86%</span>
-          </div>
-
           <div class="doc" data-vs-id="doc">
             <div class="doc-head" data-vs-id="doc-head">整理工作台空态</div>
             <div class="doc-sub" data-vs-id="doc-sub">dsh-vibe-studio · 分支 vibe/empty-state · 待办</div>
@@ -196,11 +180,11 @@
       <p class="legend-title" data-vs-id="legend-title">规则（页外图例，不属于页面内容）</p>
       <div class="legend-row" data-vs-id="legend-enter">
         <span class="mini exit" data-vs-id="legend-enter-chip">■ 退出交互</span>
-        <span data-vs-id="legend-enter-text">入口仍是页态头那颗 chip：标注模式显示 <span class="mini" data-vs-id="legend-enter-plain">▶ 交互</span>，进入后<strong>原位</strong>换文案，不新增一行、不改头高度；<code>Esc</code> 同效。</span>
+        <span data-vs-id="legend-enter-text">入口仍是页态头那颗 chip：标注模式显示「▶ 交互」，进入后<strong>原位</strong>换文案，不新增一行、不改头高度；<code>Esc</code> 同效。</span>
       </div>
-      <div class="legend-row" data-vs-id="legend-overlay">
-        <span class="mini back" data-vs-id="legend-overlay-chip">← 返回「待办」</span>
-        <span data-vs-id="legend-overlay-text">返回与面包屑搬到预览舱顶部的<strong>浮层条</strong>（absolute，不占流）：页面框像素与缩放因此一点不变，代价是盖住页面顶部约 20px。</span>
+      <div class="legend-row" data-vs-id="legend-back">
+        <span class="crumb-current" data-vs-id="legend-back-chip">任务详情</span>
+        <span data-vs-id="legend-back-text">画布内<strong>不挂任何导航浮层</strong>（v0.90.1 起）：退回去就用页态头这条父级面包屑（点父级 = 打开那一页），位置与读数也都在页态头，所以画面上不会被任何条盖住。</span>
       </div>
       <div class="legend-row" data-vs-id="legend-size">
         <span class="swatch" data-vs-id="legend-swatch-size"></span>
@@ -218,7 +202,7 @@
         <span class="swatch missing" data-vs-id="legend-swatch-missing"></span>
         <span data-vs-id="legend-missing-text">目标页不在清单里：红色虚线 + 禁止光标，点了不跳，只提示「目标页面不存在」。清单是唯一判据。</span>
       </div>
-      <p class="legend-note" data-vs-id="legend-note">不再要求「先保存才能进交互」（进入本身就是只读的）；真正跳转时仍按草稿守卫提示先保存。交互态与访问栈都不记忆：回主页 / 换项目 / 重开 tab 即清空，不写任何文件。</p>
+      <p class="legend-note" data-vs-id="legend-note">不再要求「先保存才能进交互」（进入本身就是只读的）；真正跳转时仍按草稿守卫提示先保存。交互态不记忆：回主页 / 换项目 / 重开 tab 即退出，不写任何文件。</p>
     </section>
   </div>
 </body>

@@ -231,14 +231,10 @@ function probeInternalsOf(assembly) {
     uiPageTreeOf,
     uiPageRowsOf,
     uiPageTrailOf,
-    // R-94：跨页跳转（只认 data-vs-nav；访问栈 / 守卫都是纯函数）
-    UI_NAV_STACK_LIMIT,
+    // R-94：跨页跳转（只认 data-vs-nav；目标解析 / 守卫都是纯函数）
     uiApplyNavHints,
     uiNavOf,
     uiNavTargetOf,
-    uiNavStackPush,
-    uiNavStackTopOf,
-    uiNavPreviousTitleOf,
     uiNavGuardOf,
     uiPageStatusOf,
     uiPageStatusEntryOf,
@@ -304,7 +300,6 @@ function probeInternalsOf(assembly) {
     uiHomeMetaOf,
     uiCopyText,
     UiPageHead,
-    UiNavOverlay,
     UiCanvasBanners,
     UiCanvasNotices,
     UiCanvasTabs,

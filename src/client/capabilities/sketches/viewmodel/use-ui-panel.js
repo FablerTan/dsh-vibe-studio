@@ -28,11 +28,6 @@ function useUiPanel(input) {
   const [statusFilter, setStatusFilter] = useState(UI_PAGE_STATUS_ALL)
   /** 目录树里被折叠的分组（R-92：只在当前 tab 内存，不落盘、不记忆）。 */
   const [collapsedGroups, setCollapsedGroups] = useState(() => ({}))
-  /**
-   * 访问栈（R-94）：只在内存里记「本次交互跳过的页」，给交互条 / 选中卡的「返回」用。
-   * 不落盘、不跨 tab；回主页、换项目、退出交互都清空。
-   */
-  const [navStack, setNavStack] = useState(() => [])
   const [pageId, setPageId] = useState('')
   const [item, setItem] = useState(null)
   const [annotations, setAnnotations] = useState(() => uiEmptyAnnotations('', ''))
@@ -103,7 +98,6 @@ function useUiPanel(input) {
     setPageId('')
     setConfirmingId('')
     setCollapsedGroups({})
-    setNavStack([])
     setStatusFilter(UI_PAGE_STATUS_ALL)
     setMessage(null)
     setPending(null)
@@ -196,10 +190,9 @@ function useUiPanel(input) {
     setConfirmingId('')
   }, [])
 
-  /** 打开一页（主页卡片 / 面包屑的「换一页」）：访问栈清空，因为这不是沿页面里的跳转走。 */
+  /** 打开一页（主页卡片 / 面包屑的「换一页」）。 */
   const openPage = useCallback((id) => {
     setPageId(uiAsString(id))
-    setNavStack([])
     setConfirmingId('')
     setMessage(null)
   }, [])
@@ -238,41 +231,19 @@ function useUiPanel(input) {
     return { ok: false, target }
   }, [dirty, item, list.pages, list.status, notify, pageId])
 
-  /** 沿页面里的 data-vs-nav 跳一页：压栈 → 换页；失败只提示，不换页、不写盘。 */
+  /** 沿页面里的 data-vs-nav 跳一页；失败只提示，不换页、不写盘。 */
   const navigateTo = useCallback((id) => {
     const result = canNavigateTo(id)
     if (!result.ok) return false
-    setNavStack((stack) => uiNavStackPush(stack, pageId))
     setPageId(result.target.id)
     setConfirmingId('')
     setMessage(null)
     return true
-  }, [canNavigateTo, pageId])
+  }, [canNavigateTo])
 
-  /** 返回上一页（弹栈）；栈空 / 有未保存草稿时不动。 */
-  const goBack = useCallback(() => {
-    const previous = uiNavStackTopOf(navStack)
-    if (previous === '') return false
-    const result = canNavigateTo(previous)
-    if (!result.ok) return false
-    setNavStack((stack) => {
-      const next = (Array.isArray(stack) ? stack : []).slice()
-      next.pop()
-      return next
-    })
-    setPageId(previous)
-    setConfirmingId('')
-    setMessage(null)
-    return true
-  }, [canNavigateTo, navStack])
-
-  /** 清空访问栈（退出交互预览 / 回主页时调用）。 */
-  const clearNavStack = useCallback(() => setNavStack([]), [])
-
-  /** 回清单（「← 主页」）：访问栈一并丢掉（回到主页就不是沿跳转走了）。 */
+  /** 回清单（「← 主页」）。 */
   const closePage = useCallback(() => {
     setPageId('')
-    setNavStack([])
     setConfirmingId('')
     setMessage(null)
     setListToken((token) => token + 1)
@@ -615,15 +586,10 @@ function useUiPanel(input) {
     statusPages,
     pageStatus,
     selectStatusFilter,
-    // R-94：跨页跳转（页面里写了 data-vs-nav 的元素 → 换页 / 退回）
-    navStack,
-    navPreviousId: uiNavStackTopOf(navStack),
-    navPreviousTitle: uiNavPreviousTitleOf(navStack, pageTitles),
+    // R-94：跨页跳转（页面里写了 data-vs-nav 的元素 → 换页；退回用页态头的父级面包屑）
     pageTitles,
     selectedNav,
     navigateTo,
-    goBack,
-    clearNavStack,
     pageId,
     item,
     html,

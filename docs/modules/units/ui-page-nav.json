@@ -5,24 +5,20 @@
   "kind": "model",
   "role": "pure",
   "level": "full",
-  "whenToUse": "要改 UI/UX 画布里的跨页跳转（data-vs-nav 目标解析 / 访问栈 / 能不能跳：自跳 / 载入中 / 未保存草稿 / 目标缺失）时",
+  "whenToUse": "要改 UI/UX 画布里的跨页跳转（data-vs-nav 目标解析 / 能不能跳：自跳 / 载入中 / 未保存草稿 / 目标缺失）时",
   "entry": "src/client/capabilities/sketches/model/page-nav.js",
   "owns": [
     "src/client/capabilities/sketches/model/page-nav.js"
   ],
   "exports": [
-    "UI_NAV_STACK_LIMIT",
     "uiNavOf",
     "uiNavTargetOf",
-    "uiNavStackPush",
-    "uiNavStackTopOf",
-    "uiNavPreviousTitleOf",
     "uiNavGuardOf"
   ],
   "dependsOn": [
     "ui-html-spec"
   ],
-  "guard": "只认 ui-html/v1 的 data-vs-nav：目标必须在 GET /sketches 清单里；不执行脚本、不跟随 <a href>、不写盘（INV-5）；访问栈只在内存、上限 20、不持久化；自跳静默，载入中 / 未保存草稿 / 目标缺失分别给码，文案留在 View；不碰 React / DOM / HTTP，Node 探针可直接断言",
+  "guard": "只认 ui-html/v1 的 data-vs-nav：目标必须在 GET /sketches 清单里；不执行脚本、不跟随 <a href>、不写盘（INV-5）；自跳静默，载入中 / 未保存草稿 / 目标缺失分别给码，文案留在 View；不碰 React / DOM / HTTP，Node 探针可直接断言；v0.90.1 起访问栈（上限 20 / 上一页标题）整体退役——退回归页态头的父级面包屑，本单元只剩目标解析与跳转守卫",
   "constraints": [
     "INV-1",
     "INV-3",
@@ -32,11 +28,10 @@
   "keywords": [
     "跨页跳转",
     "data-vs-nav",
-    "访问栈",
     "草稿保护",
     "目标缺失",
     "交互预览"
   ],
-  "updatedIn": "0.86.0",
+  "updatedIn": "0.90.1",
   "order": 69
 }

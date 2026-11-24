@@ -1498,82 +1498,8 @@ const SKETCHES_STYLES = `
   border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 55%, transparent);
   color: var(--dsw-alias-state-business-primary, #4c8dff);
 }
-/* 交互导航浮层（R-97）：**绝对定位钉在预览舱顶部**，不占文档流 —— 页面框像素与四态摆放
- * 因此与标注模式逐像素相同（这正是本形态的意义）。代价：盖住页面顶部约 20px。 */
-.vibe-ui-nav-overlay {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  left: 6px;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 8px;
-  border: 0.5px solid var(--vibe-ui-card-line, #ffffff29);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--vibe-ui-card-bg, #232324) 92%, transparent);
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
-  font-size: 10px;
-  line-height: 14px;
-}
-.vibe-ui-nav-back {
-  flex: 0 0 auto;
-  padding: 1px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--dsw-alias-state-business-primary, #4c8dff);
-  color: #fff;
-  font: inherit;
-  font-size: 10px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.vibe-ui-nav-crumbs {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  overflow: hidden;
-}
-.vibe-ui-nav-crumb {
-  flex: 0 1 auto;
-  max-width: 88px;
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  overflow: hidden;
-  color: var(--dsw-alias-state-business-primary, #4c8dff);
-  font: inherit;
-  font-size: 10.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.vibe-ui-nav-sep {
-  flex: 0 0 auto;
-  color: var(--dsw-alias-label-caption, #81858c);
-  font-size: 10px;
-}
-.vibe-ui-nav-current {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--dsw-alias-label-primary, #f9fafb);
-  font-size: 10.5px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.vibe-ui-nav-scale {
-  flex: 0 0 auto;
-  margin-left: auto;
-  color: var(--dsw-alias-label-caption, #81858c);
-  font-size: 9.5px;
-  font-variant-numeric: tabular-nums;
-}
+/* v0.90.1 起交互态不额外挂画布内 chrome（浮层退役）：退出靠页态头 chip / Esc，
+ * 退回归页态头已有的父级面包屑（R-92 的页面层级）。 */
 /* 元素树行尾的跨页记号（只读提示）：贴着行右端，不与 id / class 抢位置。 */
 .vibe-ui-row-nav {
   flex: 0 0 auto;

@@ -449,68 +449,6 @@ function UiCanvasTabs(props) {
 }
 
 /**
- * 交互导航浮层（R-94 / 提案 0093；R-97 / 提案 0096 由「流内交互条」改为浮层）：交互态里唯一的额外 chrome。
- *
- * 三块：`← 返回「上一页标题」`（访问栈非空才出现）/ 当前位置面包屑（父级可点）/ 缩放读数。
- * **绝对定位钉在预览舱顶部**（`position: absolute`，见 theme.js 的 `.vibe-ui-nav-overlay`），
- * 所以它不占文档流、不改页面框像素 —— 进入交互后排版与尺寸一处不动（R-97 的核心口径）。
- * 「退出」不在这里：那是页态头那颗 chip 的活（原位切「■ 退出交互」）。
- * @param {{ ui?: any, scale?: number }} props
- */
-function UiNavOverlay(props) {
-  const source = uiIsObject(props) ? props : {}
-  const ui = uiIsObject(source.ui) ? source.ui : null
-  if (ui === null) return null
-  const currentTitle = uiAsString(ui.pageTitle) !== '' ? ui.pageTitle : '（未命名页面）'
-  const trail = Array.isArray(ui.pageTrail)
-    ? ui.pageTrail.filter((node) => uiIsObject(node) && uiAsString(node.id) !== '').slice(0, 8)
-    : []
-  const previousTitle = uiAsString(ui.navPreviousTitle)
-  const scale = Number(source.scale) > 0 ? Number(source.scale) : 0
-  const percent = scale > 0 ? Math.round(scale * 100) : 0
-  const navigateTo = typeof ui.navigateTo === 'function' ? ui.navigateTo : uiNoop
-  const goBack = typeof ui.goBack === 'function' ? ui.goBack : uiNoop
-  const crumbs = []
-  for (const node of trail) {
-    const id = uiAsString(node.id)
-    const label = uiAsString(node.title) !== '' ? uiAsString(node.title) : id
-    crumbs.push(h('button', {
-      key: 'nav-crumb-' + id,
-      type: 'button',
-      className: 'vibe-ui-nav-crumb',
-      'data-vibe-ui-nav-crumb': id,
-      title: '跳到父页：' + label,
-      onClick: () => navigateTo(id),
-    }, label))
-    crumbs.push(h('span', { key: 'nav-sep-' + id, className: 'vibe-ui-nav-sep' }, '/'))
-  }
-  crumbs.push(h('span', {
-    key: 'nav-current',
-    className: 'vibe-ui-nav-current',
-    'data-vibe-ui-nav-current': '',
-  }, currentTitle))
-  return h('div', { className: 'vibe-ui-nav-overlay', 'data-vibe-ui-nav-overlay': '', title: UI_TEXT.nav.barTitle },
-    previousTitle === ''
-      ? null
-      : h('button', {
-        type: 'button',
-        className: 'vibe-ui-mini vibe-ui-nav-back',
-        'data-vibe-ui-nav-back': '',
-        title: UI_TEXT.nav.backTitle,
-        onClick: () => goBack(),
-      }, '\u2190 ' + UI_TEXT.nav.backLabel + '\u300c' + previousTitle + '\u300d'),
-    h('nav', { className: 'vibe-ui-nav-crumbs', 'data-vibe-ui-nav-crumbs': '', 'aria-label': '页面位置' }, ...crumbs),
-    percent > 0
-      ? h('span', {
-        className: 'vibe-ui-nav-scale',
-        'data-vibe-ui-nav-scale': String(percent),
-        title: UI_TEXT.nav.scaleTitle,
-      }, String(percent) + '%')
-      : null,
-  )
-}
-
-/**
  * 右栏画布主体（页 / tab body；项目与页面由 props 里的会话上下文驱动）。
  *
  * DOM 只有一份，四态摆放（R-95）由根节点 `data-vibe-ui-layout`（s / t / s2 / p）+ `data-vibe-ui-tab` 交给 theme.js：
@@ -521,7 +459,7 @@ function UiNavOverlay(props) {
  *           ├── pane[tree]          （元素树 + 组件库一行 chip；P 态不放组件库）
  *           └── pane[annotations]   （选中卡 + 标注列表）
  *   vibe-ui-tabs                    （仅 P 态：页面 / 元素树 / 标注，切换上方内容）
- *   vibe-ui-nav-overlay             （仅交互态：绝对定位钉在预览舱顶部的返回 / 面包屑 / 缩放，不占流）
+ *   （交互态不额外挂任何画布内 chrome：退出在页态头 chip，退回归父级面包屑 —— v0.90.1）
  * @param {{ sessionId?: string, sessions?: any, fetchImpl?: Function, sendToSession?: Function }} props
  */
 function UiCanvas(props) {
@@ -538,7 +476,7 @@ function UiCanvas(props) {
   /** P 态底部 tab（页面 / 元素树 / 标注）；只在小栏竖页有意义，切页回「页面」。 */
   const [tab, setTab] = useState('page')
   /**
-   * 交互预览（R-94 / R-97）：交互态只在内存，不落盘、不跨 tab；退出即丢访问栈。
+   * 交互预览（R-94 / R-97）：交互态只在内存，不落盘、不跨 tab；退出即回标注模式。
    * R-97 起交互态**只切预览里页面的点击语义**：页态头、四态摆放、页面框像素、面板全都不动
    * （进入本身只读，所以也不再拦未保存草稿；真正跳转时才由 `uiNavGuardOf` 的 DIRTY 挡住）。
    */
@@ -575,7 +513,6 @@ function UiCanvas(props) {
   }, [])
 
   const notify = typeof ui.notify === 'function' ? ui.notify : uiNoop
-  const clearNavStack = typeof ui.clearNavStack === 'function' ? ui.clearNavStack : uiNoop
   /**
    * 进入交互（R-97 / 提案 0096）：**不再拦未保存草稿**——进入本身只读、也不改布局，
    * 拦在这里只会让「面板就在眼前却先进不去」；真正跳转时仍由 `uiNavGuardOf` 的 DIRTY 挡住。
@@ -589,8 +526,7 @@ function UiCanvas(props) {
   }, [exitFocus])
   const exitInteractive = useCallback(() => {
     setInteractive(false)
-    clearNavStack()
-  }, [clearNavStack])
+  }, [])
   const enterFocus = useCallback((id) => {
     const target = uiAsString(id)
     // `body` 合成 id 不能聚焦：整页就是它，聚焦它等于没聚焦（按钮也置灰，这里兜一次）。
@@ -712,19 +648,17 @@ function UiCanvas(props) {
     }
   }, [layoutMenu])
 
-  // 交互态不属于某一个页面：换项目 / 回主页就退出（访问栈一并丢弃）。
+  // 交互态不属于某一个页面：换项目 / 回主页就退出。
   const projectPathRef = useRef(ui.projectPath)
   useEffect(() => {
     if (projectPathRef.current === ui.projectPath) return
     projectPathRef.current = ui.projectPath
     setInteractive(false)
-    clearNavStack()
-  }, [clearNavStack, ui.projectPath])
+  }, [ui.projectPath])
   useEffect(() => {
     if (ui.pageId !== '') return
     setInteractive(false)
-    clearNavStack()
-  }, [clearNavStack, ui.pageId])
+  }, [ui.pageId])
 
   // 聚焦的自动退出（提案 0069 §2 目标 5）：选中别的元素 / 切页 / 重新载入，静默退出。
   useEffect(() => {
@@ -806,9 +740,6 @@ function UiCanvas(props) {
   }, [ui, uiLayout])
 
   const view = ui.pageId === '' ? 'home' : 'page'
-  /** 交互条上的缩放读数：页面框的显示缩放比（与 iframe 实际缩放同一套口径）。 */
-  const navScale = frame !== null && Number(frame.scale) > 0 ? Number(frame.scale) : 1
-
   return h('div', {
     className: 'vibe-ui-canvas',
     'data-vibe-ui-canvas': '',
@@ -862,8 +793,6 @@ function UiCanvas(props) {
       h('div', { className: 'vibe-ui-stage-preview', 'data-vibe-ui-preview-col': '' },
         // 瞬时提示浮层挂**在预览舱里**：顶部一行是顶栏按钮，浮层不能盖住它们。
         h(UiCanvasToast, { message: ui.message, onDismiss: ui.clearMessage }),
-        // 交互导航浮层（R-97）：钉在预览舱顶部，不占文档流 —— 页面框像素与摆放因此一点不变。
-        interactive !== true ? null : h(UiNavOverlay, { ui, scale: navScale }),
         h(UiPreview, {
           html: ui.html,
           selection: ui.selection,

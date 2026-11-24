@@ -160,4 +160,9 @@ pnpm check        # 全绿：build-client + node --check + probe-host + probe-cl
 - `scripts/probe-client.mjs`：两条 CSS 断言改成**反向断言**（交互态零布局覆盖）+ 浮层 `position: absolute`；新增交互态摆放 / tab 不变、面板与 tab 仍在、页态头仍在、chip 切换、浮层无退出、有草稿也能进（跳转仍 DIRTY）。
 
 **验证**：`node scripts/build-client.mjs` + `node scripts/probe-client.mjs` 全绿（255 项断言）；`pnpm check` 见 §8。
-**偏差**：无（浮层位置与拖柄口径按默认）。**遗留**：浮层盖住页面顶部约 20px，日后若要零遮挡再改到下沿。
+**偏差**：无（浮层位置与拖柄口径按默认）。**遗留**：~~浮层盖住页面顶部约 20px~~ → v0.90.1 按用户要求把浮层整个去掉（见下）。
+
+## 11. 变更记录
+
+**2026-11-24（v0.90.1 / `D86`）：去掉画布内导航浮层。** 用户：「直接去掉浮层，返回可以直接通过最上面的面包屑实现」。
+落实：删 `UiNavOverlay` 与 `.vibe-ui-nav-*` 七段样式；`uiNavStackPush` / `uiNavStackTopOf` / `uiNavPreviousTitleOf` / `UI_NAV_STACK_LIMIT` 与面板里的 `navStack` / `goBack` / `clearNavStack` 一并退役；退出只留页态头「■ 退出交互」/ `Esc`，退回归父级面包屑；跳转判定与草稿守卫不变。§4 路径 A 的其余部分（零布局覆盖、chip 原位切换、面板照旧）不动。

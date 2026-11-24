@@ -7975,24 +7975,12 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
   assert.equal(navTree.rows[0].nav, '', '没写 data-vs-nav 的行是空串')
   ok('元素树投影带上 data-vs-nav（DOM / 纯对象同口径），没写的行留空串')
 
-  let navStack = internals.uiNavStackPush([], 'a')
-  navStack = internals.uiNavStackPush(navStack, 'b')
-  navStack = internals.uiNavStackPush(navStack, 'b')
-  assert.deepEqual(navStack, ['a', 'b'], '顶部重复不重复压')
-  assert.deepEqual(internals.uiNavStackPush(navStack, ''), ['a', 'b'], '空串不压')
-  assert.equal(internals.uiNavStackTopOf(navStack), 'b')
-  assert.equal(internals.uiNavStackTopOf([]), '')
-  const manyPushes = []
-  for (let index = 0; index < internals.UI_NAV_STACK_LIMIT + 5; index += 1) manyPushes.push('p-' + index)
-  const capped = internals.uiNavStackPush(manyPushes, 'last')
-  assert.equal(capped.length, internals.UI_NAV_STACK_LIMIT, '超上限丢最老的')
-  assert.equal(capped[0], 'p-6', '留下的是最近的 20 页（26 条压进来丢最老 6 条）')
-  assert.equal(internals.uiNavPreviousTitleOf(['view-child'], { 'view-child': '子页' }), '子页')
-  assert.equal(internals.uiNavPreviousTitleOf([], {}), '')
-  assert.equal(internals.uiNavPreviousTitleOf(['gone'], {}), 'gone', '缺标题回退 id')
-  assert.equal(internals.UI_NAV_STACK_LIMIT, 20)
+  assert.equal(internals.uiNavStackPush, undefined, '访问栈退役（v0.90.1：退回归页态头的父级面包屑）')
+  assert.equal(internals.uiNavStackTopOf, undefined, '栈顶查询一并退役')
+  assert.equal(internals.uiNavPreviousTitleOf, undefined, '上一页标题一并退役')
+  assert.equal(internals.UI_NAV_STACK_LIMIT, undefined, '上限常量一并退役')
   assert.equal(internals.UI_NAV_WIDTH_LIST, undefined, '交互条宽度档退役（R-95：视口由页面比例与右栏宽度决定）')
-  ok('访问栈：去空 / 去重 / 上限 20 / 栈顶 / 上一页标题回退 id')
+  ok('访问栈整体退役：只剩跳转判定（目标解析 / 守卫），返回走父级面包屑')
 
   const navGuard = internals.uiNavGuardOf
   assert.deepEqual(navGuard({ target: 'view-child', current: 'view-page', exists: true }), { ok: true, code: 'OK' })
@@ -8032,32 +8020,9 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
   const I = view.__internals
   const h2 = harness.runtime.createElement
   const renders = (vnode) => flatten(harness.render(vnode))
-  const calls = []
-  const barUi = {
-    pageTitle: '子页',
-    pageTrail: [{ id: 'view-page', title: '视图页' }],
-    navPreviousTitle: '视图页',
-    navigateTo: (id) => calls.push(id),
-    goBack: () => calls.push('back'),
-  }
-  const overlayNodes = renders(h2(I.UiNavOverlay, { ui: barUi, scale: 0.86 }))
-  const backNode = overlayNodes.find((node) => node.props?.['data-vibe-ui-nav-back'] !== undefined)
-  assert.ok(backNode !== undefined && textOf(flatten(backNode)).includes('视图页'), '交互导航：返回带上一页标题')
-  backNode.props.onClick()
-  assert.equal(calls[0], 'back')
-  const crumbNode = overlayNodes.find((node) => node.props?.['data-vibe-ui-nav-crumb'] === 'view-page')
-  crumbNode.props.onClick()
-  assert.equal(calls[1], 'view-page', '面包屑父级可点（走 navigateTo）')
-  assert.ok(
-    overlayNodes.every((node) => node.props?.['data-vibe-ui-nav-width'] === undefined),
-    '宽度档退役（R-95：视口由页面比例与右栏宽度决定）',
-  )
-  assert.equal(overlayNodes.find((node) => node.props?.['data-vibe-ui-nav-scale'] !== undefined).props['data-vibe-ui-nav-scale'], '86', '缩放读数参与渲染')
-  assert.ok(overlayNodes.some((node) => node.props?.['data-vibe-ui-nav-overlay'] !== undefined), '浮层有自己的出口（探针与样式都认它）')
-  assert.ok(overlayNodes.every((node) => node.props?.['data-vibe-ui-nav-exit'] === undefined), '「退出」不在浮层里（R-97：搬回页态头那颗 chip）')
-  const noBackNodes = renders(h2(I.UiNavOverlay, { ui: { ...barUi, navPreviousTitle: '' } }))
-  assert.ok(noBackNodes.every((node) => node.props?.['data-vibe-ui-nav-back'] === undefined), '没有上一页时不画返回')
-  ok('交互导航浮层：返回 / 面包屑 / 缩放读数；宽度档退役、退出搬回页态头、空栈不画返回')
+  assert.equal(I.UiNavOverlay, undefined, '交互导航浮层退役（v0.90.1：退回归父级面包屑）')
+  assert.ok(!/\.vibe-ui-nav-overlay/.test(I.SKETCHES_STYLES), '浮层样式也一并退役（不留死规则）')
+  ok('交互态不挂画布内 chrome：浮层与缩放读数退役，退出只剩页态头 chip / Esc')
 
   const enterCalls = []
   const headNodes = renders(h2(I.UiPageHead, { ui: { pageTitle: '视图页', counts: { count: 0, open: 0 } }, onEnterInteractive: () => enterCalls.push('enter') }))
@@ -8085,8 +8050,8 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
   assert.ok(!/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-stage-preview\s*\{/.test(styles), '交互态不再改预览 flex（页面框像素不动）')
   assert.ok(!/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-stage-below/.test(styles), '交互态不再隐藏下方面板')
   assert.ok(!/\.vibe-ui-canvas\[data-vibe-ui-interactive='true'\]\s+\.vibe-ui-tabs/.test(styles), '交互态不再隐藏底部 tab')
-  assert.ok(/\.vibe-ui-nav-overlay\s*\{[^}]*position:\s*absolute/.test(styles), '交互导航是浮层：absolute 不占流')
-  ok('交互态样式：零布局覆盖（不改摆放 / 不改像素 / 面板与 tab 照画），导航改浮层')
+  assert.ok(!/\.vibe-ui-nav-(overlay|back|crumb|scale)/.test(styles), '交互导航浮层的样式已退役（不留死规则）')
+  ok('交互态样式：零布局覆盖（不改摆放 / 不改像素 / 面板与 tab 照画），画布内无额外 chrome')
 
   const navCalls = []
   const cardUi = {
@@ -8192,7 +8157,12 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
   assert.equal(afterProps['data-vibe-ui-interactive'], 'true', '点「▶ 交互」进入交互预览')
   assert.equal(afterProps['data-vibe-ui-layout'], beforeLayout, '交互态不改四态摆放（R-97：排版不动）')
   assert.equal(afterProps['data-vibe-ui-tab'], beforeTab, '交互态不改底部 tab')
-  assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-nav-overlay'] !== undefined), '交互态画导航浮层')
+  assert.ok(
+    canvasNodes.every((node) => node.props?.['data-vibe-ui-nav-overlay'] === undefined
+      && node.props?.['data-vibe-ui-nav-back'] === undefined
+      && node.props?.['data-vibe-ui-nav-scale'] === undefined),
+    '交互态不挂画布内导航（v0.90.1：退回归父级面包屑）',
+  )
   assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-below'] !== undefined), '交互态不收起下方面板（元素树 / 标注照旧）')
   assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-tabs'] !== undefined), '交互态不隐藏底部 tab')
   assert.ok(canvasNodes.some((node) => node.props?.['data-vibe-ui-head'] !== undefined), '交互态页态头仍在（只换 chip 文案）')
@@ -8205,7 +8175,7 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
   exitChip.props.onClick()
   canvasNodes = await paintCanvas()
   assert.equal(canvasRootOf(canvasNodes).props['data-vibe-ui-interactive'], 'false', '退出回到标注模式')
-  ok('画布交互态就地切换：摆放 / 面板 / tab 与页态头全不动，只多一层导航浮层 + chip 变退出')
+  ok('画布交互态就地切换：摆放 / 面板 / tab 与页态头全不动，只 chip 变退出（无画布内导航）')
 
   const draftSelect = canvasNodes.find((node) => node.props?.['data-vibe-ui-annotation-select'] !== undefined)
   draftSelect.props.onClick()

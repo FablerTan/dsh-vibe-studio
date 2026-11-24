@@ -1,14 +1,12 @@
 /**
  * dsh-vibe-studio — client Model：跨页跳转（R-94 / 提案 0093）
  *
- * 这里只做纯判定（目标在不在清单里、访问栈怎么压、这一下能不能跳），不碰 React / DOM / HTTP。
+ * 这里只做纯判定（目标在不在清单里、这一下能不能跳），不碰 React / DOM / HTTP。
+ * v0.90.1 起「返回上一页」的访问栈退役：退回归页态头的父级面包屑（用户当轮指定），只留跳转判定。
  *
  * 跳转 = 用既有读面换一页读（`GET /sketches/item`），**从不写盘**（INV-5）；
  * 不执行 `<script>`、不跟随 `<a href>`——脚本级交互预览仍留二期（提案 0093 §2.2）。
  */
-
-/** 访问栈上限（只在内存里记最近 20 页；超了丢最老的）。 */
-const UI_NAV_STACK_LIMIT = 20
 
 /** 节点上的 data-vs-nav（DOM 走 getAttribute；纯对象读 attrs；都没有 = 空串）。 */
 function uiNavOf(node) {
@@ -32,27 +30,6 @@ function uiNavTargetOf(pages, navId) {
   return { id, title: title === '' ? id : title, exists: true }
 }
 
-/** 压访问栈：丢掉空串，顶部重复不重复压，超过上限丢最老的（返回新数组）。 */
-function uiNavStackPush(stack, id) {
-  const next = (Array.isArray(stack) ? stack : [])
-    .map((entry) => uiAsString(entry))
-    .filter((entry) => entry !== '')
-  const target = uiAsString(id)
-  if (target === '' || next[next.length - 1] === target) return next
-  next.push(target)
-  return next.length > UI_NAV_STACK_LIMIT ? next.slice(next.length - UI_NAV_STACK_LIMIT) : next
-}
-
-/** 栈顶（上一页）的 id；空栈 / 全是空串 → 空串。 */
-function uiNavStackTopOf(stack) {
-  const list = Array.isArray(stack) ? stack : []
-  for (let index = list.length - 1; index >= 0; index -= 1) {
-    const id = uiAsString(list[index])
-    if (id !== '') return id
-  }
-  return ''
-}
-
 /**
  * 这一下能不能跳（纯判定，文案由 View 按码给）：
  * NO_TARGET 元素没写 / 写了非法 id；SELF 目标就是当前页（静默忽略）；
@@ -67,13 +44,4 @@ function uiNavGuardOf(input) {
   if (record.exists !== true) return { ok: false, code: 'MISSING' }
   if (record.dirty === true) return { ok: false, code: 'DIRTY' }
   return { ok: true, code: 'OK' }
-}
-
-/** 上一页的标题（栈顶 id → 清单 titles；空栈 / 缺标题回退 id）。 */
-function uiNavPreviousTitleOf(stack, pageTitles) {
-  const id = uiNavStackTopOf(stack)
-  if (id === '') return ''
-  const map = uiIsObject(pageTitles) ? pageTitles : {}
-  const title = uiAsString(map[id])
-  return title === '' ? id : title
 }
