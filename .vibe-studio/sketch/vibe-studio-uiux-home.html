@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-vs-ratio="9:16">
+<html lang="zh-CN" data-vs-ratio="auto">
 <head>
   <meta charset="utf-8">
   <title>UI/UX 项目主页 · 设计稿（右栏）</title>
@@ -41,19 +41,29 @@
       --duration-fast: 160ms;
     }
     * { box-sizing: border-box; }
+    /* 自适应：按画布给的任意视口铺满（窄栏 / 宽栏 / 浮窗 / 自由尺寸拖动），不再写死 404×780 */
+    html, body { height: 100%; }
     body {
       margin: 0;
-      padding: var(--space-5);
+      padding: clamp(8px, 1.6vw, 20px);
       background: #0b0c0e;
       color: var(--label-primary);
       font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif;
       display: flex;
       justify-content: center;
     }
-    .stage { width: 100%; max-width: 404px; }
+    .stage {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      min-height: 0;
+    }
     /* 页外说明：不属于工具本身，只交代这份稿子在画什么 */
     .caption {
       display: flex;
+      flex: 0 0 auto;
       align-items: baseline;
       justify-content: space-between;
       gap: var(--space-3);
@@ -65,12 +75,13 @@
     .caption strong { color: var(--label-primary); font-size: 13px; font-weight: 500; }
     .caption code { color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, monospace; }
 
-    /* ============ 右栏本体（窄栏 ≈404px） ============ */
+    /* ============ 右栏本体：高度跟随视口，宽高都由画布决定 ============ */
     .rail {
       display: flex;
+      flex: 1 1 auto;
       flex-direction: column;
       gap: var(--space-2);
-      height: 780px;
+      min-height: 0;
       padding: var(--space-3);
       overflow: hidden;
       border: 1px solid var(--border-subtle);
@@ -81,6 +92,7 @@
     /* 项目头：项目名 + 计数 + 两个 mini 动作（实现里都是 10px 胶囊按钮） */
     .home-head {
       display: flex;
+      flex: 0 0 auto;
       align-items: flex-start;
       justify-content: space-between;
       gap: var(--space-3);
@@ -129,7 +141,7 @@
     .mini--danger:hover { background: #f0837a; color: #1a0a09; }
 
     /* 状态筛选：全部 + 五状态 + 未标注，每个带数量；0 页的也显示 */
-    .status-filter { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; }
+    .status-filter { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 6px; padding: 2px; }
     .chip {
       display: inline-flex;
       align-items: center;
@@ -161,7 +173,7 @@
       min-height: 0;
       overflow-y: auto;
     }
-    .row { display: flex; min-width: 0; }
+    .row { display: flex; flex: 0 0 auto; min-width: 0; }
     .card {
       --depth-line: #4c8dff;
       position: relative;
@@ -322,6 +334,13 @@
       padding: 0 12px 10px;
     }
 
+    /* 极窄（拖到 300 上下）只收紧内边距，不换布局：目录树始终单列 */
+    @media (max-width: 340px) {
+      .card-main { padding: 8px; }
+      .card-del { min-width: 36px; padding: 0 6px; }
+      .home-head { gap: var(--space-2); }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; }
     }
@@ -331,7 +350,7 @@
   <div class="stage">
     <p class="caption">
       <strong>UI/UX · 项目主页</strong>
-      <code>右栏 tab ≈404px · 目录树 · 示例数据</code>
+      <code>自适应宽高 · 目录树 · 示例数据</code>
     </p>
 
     <main class="rail" data-vs-id="page" data-vs-hint="UI/UX tab 打开后的落点：项目头 + 状态筛选 + 页面目录树（按 parents 分级、按标题排序；左色条 + 底色随层级变化，根 = 蓝、子页 = 青、孙页 = 紫）+ 删除确认">
