@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "service",
   "level": "full",
-  "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、目录清单 index.json 的只读解析（parents / statuses / indexError）、或删页面（HTML + 同名旁注，带 htmlDigest）时",
+  "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、目录清单 index.json 的只读解析（parents / statuses / indexError）、清单里的页面比例声明（<html data-vs-ratio>）、或删页面（HTML + 同名旁注，带 htmlDigest）时",
   "entry": "src/host/capabilities/sketches/model/sketch.js",
   "owns": [
     "src/host/capabilities/sketches/model/sketch.js"
@@ -34,6 +34,8 @@
     "assertProjectRoot",
     "inspectReadableHtml",
     "titleOfHtml",
+    "RATIO_MAX",
+    "ratioOfHtml",
     "listPages",
     "readPageIndex",
     "readPage",
@@ -45,7 +47,7 @@
     "kernel-contract",
     "store-paths"
   ],
-  "guard": "`.html` 真源永不写；只有用户点保存时写 `.annotations.json`、只有用户两次点击删除后删 `<id>.html` + 同名旁注（INV-5 两个收窄例外，R-76 / D58）；读面零写入；删除带 htmlDigest 乐观并发校验，不递归、不跟随符号链接；两个 baseDigest 分别挡页面 / 旁注并发修改；statuses 是 index.json 的可选追加字段，坏 key / 坏值只丢该条并汇总进 indexError，不拖累 parents",
+  "guard": "`.html` 真源永不写；只有用户点保存时写 `.annotations.json`、只有用户两次点击删除后删 `<id>.html` + 同名旁注（INV-5 两个收窄例外，R-76 / D58）；读面零写入；删除带 htmlDigest 乐观并发校验，不递归、不跟随符号链接；两个 baseDigest 分别挡页面 / 旁注并发修改；statuses 是 index.json 的可选追加字段，坏 key / 坏值只丢该条并汇总进 indexError，不拖累 parents；页面比例只读 <html data-vs-ratio>（auto / 缺省 = 未声明，写错只标 declared、ratio=0），语义表与 client uiPageRatioOf 同值（画布标注 a-7）",
   "constraints": [
     "INV-1",
     "INV-2",
@@ -62,8 +64,9 @@
     "上限",
     "删除页面",
     "页面状态",
-    "statuses"
+    "statuses",
+    "页面比例"
   ],
-  "updatedIn": "0.84.0",
+  "updatedIn": "0.88.0",
   "order": 46
 }

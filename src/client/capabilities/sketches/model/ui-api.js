@@ -38,9 +38,20 @@ function normalizeUiPageSummary(raw, statuses) {
   const annotations = uiIsObject(raw.annotations) ? raw.annotations : {}
   const map = uiIsObject(statuses) ? statuses : {}
   const status = uiAsString(map[id])
+  // 页面比例（画布标注 a-7 / R-95 读面延伸）：host 读 `<html data-vs-ratio>` 后按同一形状回传；
+  // 坏形状只降级为未声明，不阻断清单（清单读面永远是「能列出来」优先）。
+  const ratio = uiIsObject(raw.ratio) ? raw.ratio : {}
+  const ratioValue = typeof ratio.ratio === 'number' && Number.isFinite(ratio.ratio) && ratio.ratio > 0
+    ? ratio.ratio
+    : 0
   return {
     id,
     title: uiAsString(raw.title),
+    ratio: {
+      declared: ratio.declared === true,
+      ratio: ratioValue,
+      raw: uiAsString(ratio.raw),
+    },
     updatedAt: uiAsString(raw.updatedAt),
     htmlDigest: uiAsString(raw.htmlDigest),
     htmlBytes: Number.isInteger(raw.htmlBytes) ? raw.htmlBytes : 0,

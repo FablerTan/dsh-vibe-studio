@@ -142,9 +142,12 @@ const UI_TEXT = {
   backHomeTitle: '回到主页（这个会话项目的全部页面）',
   list: '页面',
   emptyPage: '在左侧元素树或页面上选中一个元素，再写提示词。',
-  /** 比例声明 / 视口读数 / 自由尺寸（R-95 / 提案 0094）：文案只在这里一份。 */
+  /** 比例声明 / 视口读数 / 自由尺寸（R-95 / 提案 0094；v0.88.0 起主页列表也读它）：文案只在这里一份。 */
   ratio: {
     chipTitle: '页面在 HTML 里声明的比例（data-vs-ratio）；旁边是当前视口像素',
+    homeTitle: '这一页在 HTML 里声明的比例（data-vs-ratio）；打开页面可看当前视口像素',
+    homeAria: '页面比例 ',
+    homeAriaUndeclared: '页面比例未声明',
     free: '自由',
     freeTitle: '用户拖出来的视口（只在内存，切页 / 重开 tab 清空）',
     reset: '按声明',

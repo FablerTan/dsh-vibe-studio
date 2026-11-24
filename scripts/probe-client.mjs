@@ -5064,7 +5064,21 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   assert.equal(internals.uiItemPath('/tmp/p', 'demo'), '/sketches/item?projectPath=%2Ftmp%2Fp&id=demo')
   assert.equal(internals.uiApiPath('saveAnnotations'), '/sketches/operations/annotations/save')
   const pageSummary = internals.normalizeUiPageSummary({ id: 'demo', title: '演示', updatedAt: '', htmlDigest: 'd1', htmlBytes: 12, invalid: false, annotations: { count: 2, open: 1, digest: 'ad' } })
-  assert.deepEqual(pageSummary, { id: 'demo', title: '演示', updatedAt: '', htmlDigest: 'd1', htmlBytes: 12, invalid: false, status: '', annotations: { count: 2, open: 1, digest: 'ad' } })
+  assert.deepEqual(pageSummary, {
+    id: 'demo',
+    title: '演示',
+    ratio: { declared: false, ratio: 0, raw: '' },
+    updatedAt: '',
+    htmlDigest: 'd1',
+    htmlBytes: 12,
+    invalid: false,
+    status: '',
+    annotations: { count: 2, open: 1, digest: 'ad' },
+  })
+  const ratioSummary = internals.normalizeUiPageSummary({ id: 'wide', title: '宽页', ratio: { declared: true, ratio: 16 / 9, raw: '16:9' }, annotations: {} })
+  assert.deepEqual(ratioSummary.ratio, { declared: true, ratio: 16 / 9, raw: '16:9' }, '清单归一化保留页面比例声明')
+  const ratioBroken = internals.normalizeUiPageSummary({ id: 'bad', ratio: { declared: true, ratio: -1, raw: 42 }, annotations: {} })
+  assert.deepEqual(ratioBroken.ratio, { declared: true, ratio: 0, raw: '' }, '坏 ratio / 非字符串 raw 只降级，不抛')
   assert.deepEqual(internals.normalizeUiPageList({ pages: [{ id: 'demo' }, { nope: true }] }).pages.map((page) => page.id), ['demo'])
   const listWithTree = internals.normalizeUiPageList({
     pages: [{ id: 'entry', title: '入口' }, { id: 'child', title: '子页' }],
@@ -5386,6 +5400,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     const pages = [{
       id: 'demo',
       title: '演示页',
+      ratio: { declared: true, ratio: 16 / 9, raw: '16:9' },
       updatedAt: '2026-11-15T03:04:00.000Z',
       htmlDigest: 'd1',
       invalid: false,
@@ -5433,6 +5448,14 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     const demoOpen = nodes.find((node) => node.props?.['data-vibe-ui-page-open'] === 'true')
     assert.equal(demoOpen?.props?.children, '1', '待处理标注只显示数字')
     assert.equal(demoOpen?.props?.['aria-label'], '1 条待处理标注', '数字的含义由 aria-label 说明')
+    // 画布标注 a-7：比例芯片在标题与子页 / 待处理数字之间，声明值原样显示。
+    const demoRatio = nodes.find((node) => node.props?.['data-vibe-ui-page-ratio'] === 'demo')
+    assert.equal(demoRatio?.props?.children, '16:9', '主页条目显示页面声明的比例')
+    assert.equal(demoRatio?.props?.['data-declared'], 'true', '声明态可被样式区分')
+    assert.equal(demoRatio?.props?.['aria-label'], '页面比例 16:9', '比例含义由 aria-label 说明')
+    const titleIndex = nodes.findIndex((node) => node.props?.children === '演示页')
+    const ratioIndex = nodes.indexOf(demoRatio)
+    assert.ok(titleIndex >= 0 && titleIndex < ratioIndex && ratioIndex < nodes.indexOf(demoOpen), '比例在标题与数字之间')
     assert.equal(
       nodes.some((node) => node.props?.['data-vibe-ui-home-foot'] !== undefined
         || node.props?.['data-vibe-ui-status-foot'] !== undefined),
@@ -5452,6 +5475,10 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       false,
       '待处理为 0 时不占位',
     )
+    const quietRatio = zeroPillNodes.find((node) => node.props?.['data-vibe-ui-page-ratio'] === 'quiet')
+    assert.equal(quietRatio?.props?.children, '未声明', '没有 data-vs-ratio 的页面显示未声明')
+    assert.equal(quietRatio?.props?.['data-declared'], 'false', '未声明态用虚线区分')
+    assert.equal(quietRatio?.props?.['aria-label'], '页面比例未声明', '未声明也给可读文案')
     nodes.find((node) => node.props?.['data-vibe-ui-page'] === 'demo').props.onClick()
     assert.deepEqual(actions[actions.length - 1], ['openPage', 'demo'], '点卡片进页态')
     nodes.find((node) => node.props?.['data-vibe-ui-refresh'] !== undefined).props.onClick()
@@ -5580,6 +5607,8 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.ok(/\.vibe-ui-status-chip/.test(homeStyles), '状态 chip 有样式')
     assert.ok(/\.vibe-ui-status\[data-vibe-ui-status='obsolete'\]/.test(homeStyles), '已失效徽标有样式')
     assert.ok(/\.vibe-ui-count\b/.test(homeStyles), '数字计数有样式')
+    assert.ok(/\.vibe-ui-page-ratio\b/.test(homeStyles), '主页条目比例胶囊有样式')
+    assert.ok(/\.vibe-ui-page-ratio\[data-declared='false'\]/.test(homeStyles), '未声明比例用虚线区分')
     assert.equal(/\.vibe-ui-card-file\b/.test(homeStyles), false, '卡片不再有文件名样式')
     assert.equal(/\.vibe-ui-home-foot\b/.test(homeStyles), false, '页脚样式随页脚一起退役')
 

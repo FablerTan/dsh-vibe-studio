@@ -671,6 +671,27 @@ const SKETCHES_STYLES = `
   color: var(--dsw-alias-state-warning-primary, #d9a441);
   background: color-mix(in srgb, var(--dsw-alias-state-warning-primary, #d9a441) 16%, transparent);
 }
+/* 主页条目的页面比例（画布标注 a-7 / R-95 读面延伸）：标题与子页数之间的中性小胶囊；
+   声明值等宽显示，未声明用虚线 + caption 色（不改写文件，只读 <html data-vs-ratio>） */
+.vibe-ui-page-ratio {
+  flex: 0 0 auto;
+  max-width: 88px;
+  overflow: hidden;
+  padding: 0 5px;
+  border: 1px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: 999px;
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-family: var(--dsh-font-family-code-default, ui-monospace, monospace);
+  font-size: 10px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vibe-ui-page-ratio[data-declared='false'] {
+  border-style: dashed;
+  color: var(--dsw-alias-label-caption, #81858c);
+}
 .vibe-ui-meta {
   display: flex;
   flex-wrap: wrap;

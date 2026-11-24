@@ -97,8 +97,22 @@ function UiHomeCard(props) {
       title: String(openCount) + ' 条待处理标注',
       'aria-label': String(openCount) + ' 条待处理标注',
     }, String(openCount))
+  // 页面比例（画布标注 a-7 / R-95 读面延伸）：放在标题与子页数之间；声明值原样显示，未声明用虚线「未声明」，
+  // 含义交给 title / aria-label（打开页面后页态头另给视口像素与 BAD_RATIO 提示）。
+  const ratio = uiIsObject(page.ratio) ? page.ratio : {}
+  const ratioDeclared = ratio.declared === true
+  const ratioRaw = uiAsString(ratio.raw)
+  const ratioText = ratioDeclared && ratioRaw !== '' ? ratioRaw : UI_TEXT.ratio.undeclared
+  const ratioNode = h('span', {
+    className: 'vibe-ui-page-ratio',
+    'data-vibe-ui-page-ratio': id,
+    'data-declared': ratioDeclared ? 'true' : 'false',
+    title: ratioDeclared ? UI_TEXT.ratio.homeTitle : UI_TEXT.ratio.undeclaredTitle,
+    'aria-label': ratioDeclared ? UI_TEXT.ratio.homeAria + ratioText : UI_TEXT.ratio.homeAriaUndeclared,
+  }, ratioText)
   const titleLine = h('span', { className: 'vibe-ui-card-title-line' },
     h('span', { className: 'vibe-ui-card-title' }, title),
+    ratioNode,
     page.invalid === true ? h(Badge, { tone: 'warn' }, '结构问题') : null,
     childNode,
     openNode,

@@ -3792,7 +3792,25 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   assert.equal(entry.invalid, false)
   assert.deepEqual(entry.annotations, { count: 0, open: 0, digest: sha256(Buffer.from('{"format":"ui-html-annotations/v1","page":"project-list","items":[]}\n')) })
   assert.equal(listed.body.value.pages.some((page) => page.id === 'legacy-sketch'), false)
+  assert.deepEqual(entry.ratio, { declared: false, ratio: 0, raw: '' }, '没写 data-vs-ratio 的页面按未声明返回')
   ok('清单：只列 .html、标题取 <title>、摘要带 htmlDigest / 旁注计数；旧 ui-sketch JSON 与旁注文件不混入')
+
+  // 3.0) 页面比例（画布标注 a-7 / R-95 读面延伸）：清单一次读回 <html data-vs-ratio>，语义与 client 画布解析同一张表。
+  const ratioDemo = join(uiParent, 'ui-ratio')
+  await mkdir(uiDir(ratioDemo), { recursive: true })
+  const withRatio = (attribute) => pageHtml('比例页', '<main data-vs-id="shell"></main>')
+    .replace('<html lang="zh-CN">', '<html lang="zh-CN" ' + attribute + '>')
+  await writeFile(pageFile(ratioDemo, 'wide'), withRatio('data-vs-ratio="16:9"'), 'utf8')
+  await writeFile(pageFile(ratioDemo, 'portrait'), withRatio("data-vs-ratio='9:16'"), 'utf8')
+  await writeFile(pageFile(ratioDemo, 'auto-page'), withRatio('data-vs-ratio="auto"'), 'utf8')
+  await writeFile(pageFile(ratioDemo, 'bad-ratio'), withRatio('data-vs-ratio="16/9"'), 'utf8')
+  const ratioListed = await call(listRoute, { url: listUrl(ratioDemo) })
+  const ratioOf = (id) => ratioListed.body.value.pages.find((page) => page.id === id)?.ratio
+  assert.deepEqual(ratioOf('wide'), { declared: true, ratio: 16 / 9, raw: '16:9' })
+  assert.deepEqual(ratioOf('portrait'), { declared: true, ratio: 9 / 16, raw: '9:16' }, '单引号属性同样认')
+  assert.deepEqual(ratioOf('auto-page'), { declared: false, ratio: 0, raw: 'auto' }, 'auto = 未声明')
+  assert.deepEqual(ratioOf('bad-ratio'), { declared: true, ratio: 0, raw: '16/9' }, '写错 = declared 但 ratio=0（打开时给 BAD_RATIO）')
+  ok('清单带页面比例：声明值 / auto = 未声明 / 写错只标 declared 不报错；与画布 uiPageRatioOf 同一口径')
 
   // 3.1) 目录清单（R-92 / 提案 0091）：parents + indexError 只读增量；坏文件不阻断页面清单。
   const indexFile = join(uiDir(demo), 'index.json')

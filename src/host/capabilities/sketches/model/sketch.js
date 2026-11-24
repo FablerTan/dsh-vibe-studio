@@ -171,6 +171,40 @@ export function titleOfHtml(text) {
 }
 
 /**
+ * 页面比例声明的上限（宽 / 高各自的最大整数）。
+ * 与 client `model/ui-html.js` 的 `UI_RATIO_MAX` 同值：清单里的比例读数与画布头必须说同一件事（INV-1）。
+ */
+export const RATIO_MAX = 64
+
+/**
+ * 页面比例声明（画布标注 a-7 / R-95 读面延伸）：读 `<html data-vs-ratio="16:9">`，给主页列表一行读出这一页的形状。
+ *
+ * 只认 `<html>` 上的属性（body 上写了不算，整页形状不是某一块的）。语义与 client 的
+ * `uiPageRatioOf` 完全一致：`auto` / 缺省 / 空串 = 未声明（declared=false）；写错 = declared 但 ratio=0，
+ * 调用方按未声明渲染，画布打开时另给非阻断问题码 `BAD_RATIO`。
+ *
+ * @param {string} text HTML 文本
+ * @returns {{ declared: boolean, ratio: number, raw: string }} ratio = 宽 / 高（16:9 → 1.78）
+ */
+export function ratioOfHtml(text) {
+  const source = typeof text === 'string' ? text : ''
+  const tag = /<html\b([^>]*)>/i.exec(source)
+  if (tag === null) return { declared: false, ratio: 0, raw: '' }
+  const attr = /\bdata-vs-ratio\s*=\s*("([^"]*)"|'([^']*)')/i.exec(tag[1])
+  if (attr === null) return { declared: false, ratio: 0, raw: '' }
+  const raw = (attr[2] !== undefined ? attr[2] : attr[3]).trim()
+  if (raw === '' || raw.toLowerCase() === 'auto') return { declared: false, ratio: 0, raw }
+  const match = /^(\d{1,2})\s*:\s*(\d{1,2})$/.exec(raw)
+  if (match === null) return { declared: true, ratio: 0, raw }
+  const width = Number(match[1])
+  const height = Number(match[2])
+  if (!(width >= 1 && width <= RATIO_MAX) || !(height >= 1 && height <= RATIO_MAX)) {
+    return { declared: true, ratio: 0, raw }
+  }
+  return { declared: true, ratio: width / height, raw }
+}
+
+/**
  * 旁注单条的归一化 + 校验。
  * @param {unknown} raw
  * @param {number} index 用于报错定位（第几条）
@@ -457,11 +491,14 @@ export async function listPages(projectRoot) {
     } catch {
       continue
     }
-    const inspected = inspectReadableHtml(bytes.toString('utf8'))
+    const html = bytes.toString('utf8')
+    const inspected = inspectReadableHtml(html)
     const annotations = await readAnnotationsSummary(join(dir, id + ANNOTATIONS_EXT))
     rows.push({
       id,
-      title: inspected.ok ? titleOfHtml(bytes.toString('utf8')) : '',
+      title: inspected.ok ? titleOfHtml(html) : '',
+      // 画布标注 a-7：清单一行读出这一页的形状，主页条目在标题与子页数之间显示（未声明 = 读画布实测口径）。
+      ratio: ratioOfHtml(html),
       updatedAt: info.mtime.toISOString(),
       htmlDigest: digestOf(bytes),
       htmlBytes: bytes.length,
