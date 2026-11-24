@@ -67,6 +67,8 @@
   .anno code { color: var(--fg); font: 11px ui-monospace, monospace; }
   .anno .badge { margin-left: auto; padding: 0 6px; border: 0.5px solid var(--line-1); border-radius: 999px; color: var(--dim); font-size: 10px; line-height: 16px; }
   .anno p { margin: 4px 0 0; color: var(--muted); }
+  /* 未完成的标注（data-state="open"）：淡警告底色 + 同色描边，一眼看出「这条还没做」；标记完成后回中性卡（见 B2 的已完成卡） */
+  .anno[data-state="open"] { border-color: #d9a44159; background: #d9a4411f; }
   .a-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .chip { padding: 1px 7px; border: 0.5px solid var(--line-1); border-radius: 999px; background: var(--panel); color: var(--muted); font-size: 10px; line-height: 14px; }
@@ -147,12 +149,12 @@
           </div>
           <div class="pane grow" data-vs-id="a-annotations">
             <p class="section-title" data-vs-id="a-anno-title">本页标注（2）</p>
-            <div class="anno" data-vs-id="a-anno-1">
+            <div class="anno" data-vs-id="a-anno-1" data-state="open">
               <div class="a-top"><span class="badge">提示词</span><code>rail</code></div>
               <p>整体再窄一点，留白压到 8px</p>
               <div class="a-actions"><span class="mini">选中元素</span><span class="mini">标记完成</span><span class="mini">删除</span></div>
             </div>
-            <div class="anno" data-vs-id="a-anno-2">
+            <div class="anno" data-vs-id="a-anno-2" data-state="open">
               <div class="a-top"><span class="badge">提示词</span><code>preview</code></div>
               <p>希望看到完整页面，不要滚动</p>
               <div class="a-actions"><span class="mini">选中元素</span><span class="mini">标记完成</span><span class="mini">删除</span></div>
@@ -177,7 +179,8 @@
       </div>
     </div>
     <p class="state-note" data-vs-id="state-a-caption">
-      右列宽 <code>min(44%, 360px)</code>（下限 240）；树与标注各 <code>flex: 1 1 0</code> 平分剩余高度并各自滚动，组件库最多 92px、选中卡最多 40%。A 态没有分段：三块内容全常驻可见。
+      右列宽 <code>min(44%, 360px)</code>（下限 240）；树与标注各 <code>flex: 1 1 0</code> 平分剩余高度并各自滚动，组件库最多 92px、选中卡最多 40%。A 态没有分段：三块内容全常驻可见。<br>
+      标注卡按状态着色：未完成（<code>open</code>）带淡警告底色与描边，标记完成后去掉底色回中性卡。
     </p>
   </section>
   <section class="state" data-vs-id="state-b" data-vs-hint="B1 态：竖状页面 + 画布内宽 < 660，整栏只放预览，其余进右下悬浮球">
@@ -249,12 +252,12 @@
             </nav>
             <div class="pane" data-vs-id="b2-annotations">
               <p class="section-title" data-vs-id="b2-anno-title">本页标注（2）</p>
-              <div class="anno" data-vs-id="b2-anno-1">
+              <div class="anno" data-vs-id="b2-anno-1" data-state="open">
                 <div class="a-top"><span class="badge">提示词</span><code>rail</code></div>
                 <p>整体再窄一点，留白压到 8px</p>
                 <div class="a-actions"><span class="mini">选中元素</span><span class="mini">标记完成</span><span class="mini">删除</span></div>
               </div>
-              <div class="anno" data-vs-id="b2-anno-2">
+              <div class="anno" data-vs-id="b2-anno-2" data-state="done">
                 <div class="a-top"><span class="badge">提示词</span><code>preview</code><span class="badge">已完成</span></div>
                 <p>希望看到完整页面，不要滚动</p>
                 <div class="a-actions"><span class="mini">选中元素</span><span class="mini">重新打开</span><span class="mini">删除</span></div>
@@ -315,7 +318,7 @@
           </nav>
           <div class="pane" data-vs-id="c-content">
             <p class="section-title" data-vs-id="c-anno-title">本页标注（1）</p>
-            <div class="anno" data-vs-id="c-anno-1">
+            <div class="anno" data-vs-id="c-anno-1" data-state="open">
               <div class="a-top"><span class="badge">提示词</span><code>rail</code></div>
               <p>整体再窄一点</p>
               <div class="a-actions"><span class="mini">选中元素</span><span class="mini">标记完成</span><span class="mini">删除</span></div>
