@@ -1,0 +1,33 @@
+{
+  "format": "ui-html-notes/v1",
+  "page": "vibe-studio-uiux-home",
+  "baseHtmlDigest": "d5051986f872044ad9d9b1e5078c660e02d455610e4a4a3fac496561126aa307",
+  "summary": "UI/UX tab 主页：一屏内切换目录树、状态视图、待实现 / 已失效平铺与空态。",
+  "blocks": [
+    {
+      "id": "status",
+      "heading": "状态",
+      "body": "五状态 + 未标注；只描述单页、不向上汇总。已失效默认不进主树，点「已失效」chip 才进平铺状态视图。"
+    },
+    {
+      "id": "scene",
+      "heading": "场景计数",
+      "body": "列表行右侧「N 态 · M 层」来自 host 读面的 scene 计数（变体取值数 / 覆盖层数），虚线蓝胶囊与声明比例区分。"
+    },
+    {
+      "id": "flat",
+      "heading": "状态视图",
+      "body": "同一份清单的筛后平铺：不进层级、不缩进、不显示子页数，多一行祖先面包屑；不给平铺另起一套卡片样式。"
+    },
+    {
+      "id": "empty",
+      "heading": "空态",
+      "body": "0 个页面时隐藏统计 / 待处理 / chip，只留插图、命令与主按钮（复制这句命令）。"
+    },
+    {
+      "id": "pending",
+      "heading": "待处理弹层",
+      "body": "待处理提示条的「看全部」打开同文件的 pending-summary <dialog>：按页分组、点条目进对应页面。"
+    }
+  ]
+}

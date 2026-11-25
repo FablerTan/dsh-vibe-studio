@@ -12,7 +12,7 @@
 > 实现：`src/host/capabilities/sketches/**` + `src/client/capabilities/sketches/**`
 > 技能：`project-ui`（`src/assets/skills/project-ui/`；v0.82.0 起复制进项目 `.agents/skills/`）+
 > `hci-design`（设计与评审；2026-11-16 起 project-ui 只留工具契约）
-> 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.html` + `.annotations.json`（自身工作台的页面）
+> 示例数据：本仓 `.vibe-studio/sketch/vibe-studio-workbench.html`（自身工作台的单文件稿，9 个弹层同文件）
 
 **一句话**：AI 直接写**单文件 HTML 页面**（真实 CSS，按 `ui-html/v1` 规范），插件用只读 iframe 直出，
 把 DOM 显示成元素树；用户选中元素写提示词、从组件库拖入占位，插件只把提示词 / 占位写进同名
@@ -162,7 +162,7 @@
 ```jsonc
 {
   "format": "ui-html-notes/v1",
-  "page": "canvas-focus",
+  "page": "vibe-studio-workbench",
   "baseHtmlDigest": "sha256…",
   "summary": "一句话：这一页在讲什么",
   "blocks": [
@@ -199,13 +199,14 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 全部落在**工作树检出**（会话真正在干活的那份），任务提交 / 合并后才回到主线；投影缺失（旧宿主 / 会话未 materialize）
 回退 `cwd`，普通会话行为不变。投影变化时画布自动换项目（不用关开 tab）。
 
-页面稿（UI/UX 画布里的真源，不再用 ASCII 画布局）：`vibe-studio-uiux-home`（主页）/ `vibe-studio-uiux-home--empty`（空态）/
-`rightbar-ui`（窄态）/ `canvas-focus`（聚焦）/ `canvas-ratio-layout`（四态摆放）/ `canvas-adaptive-layout`（自适应 / 手动排版）/
-`canvas-immersive-workspace`（沉浸 · 标注运行时）/ `canvas-immersive-workspace--interactive`（沉浸 · 演示运行时，R-98）。
-被后续版本取代的 `rightbar-ui--wide` 与 `canvas-layout-adaptive` 已标 `obsolete`，不再作为当前真源。
-主页的入口 / 子页卡、页态的「← 主页 / 父级 / 当前页」动作条、A/B/C 三态与问题提示都以这些页面为准；
-下面只列行为与判据，不在这里拼布局。页面状态稿见 [0092](changes/0092-ui-page-status.md)：
-`vibe-studio-uiux-home--status` / `--status-filter`（待实现）/ `--status-obsolete`（已失效）/ `rightbar-ui--status`。
+页面稿（UI/UX 画布里的真源，不再用 ASCII 画布局；v0.93.0 起一屏一文件）：
+`vibe-studio-workbench`（左栏工作台：主页 + 空态 + 新建 / 纳管 / 项目详情 / 设置 / 功能图 / 任务管理 / 任务详情 / 新建任务 / 手机访问 9 个弹层）、
+`vibe-studio-uiux-home`（右栏 UI/UX 主页：目录 / 状态视图 / 待实现 / 已失效 / 空态 + 待处理弹层）、
+`rightbar-ui`（画布：标注 / 演示 / 聚焦 / 沉浸 / 说明 / 排版）。
+弹层与变体都写在同一个文件里（`<dialog data-vs-overlay>` + `data-vs-variant`），不再为每个状态 / 弹层单独建页；
+旧的分状态、分弹层与 canvas-* 机制稿已按 §9 合并删除。主页的入口 / 子页卡、页态的「← 主页 / 父级 / 当前页」动作条、
+A/B/C 三态与问题提示都以这三页为准；下面只列行为与判据，不在这里拼布局。
+页面状态视图（[0092](changes/0092-ui-page-status.md)）也收在主页的 `view=status|pending|obsolete` 变体里。
 
 **目录分级（v0.83.0 / `R-92` / [提案 0091](changes/0091-ui-page-hierarchy.md)）**：主页按
 `.vibe-studio/sketch/index.json` 的 `parents` 渲染「入口 → 子页」树——入口页卡带折叠箭头与子页数，
@@ -224,13 +225,10 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 清单读面由 host 解析后随 `ratio: { declared, ratio, raw }` 回传，client 只渲染、不改写页面；
 写坏的比例在列表里按自适应显示，打开页态时仍由 `BAD_RATIO` 提示。数据里仍是 `auto`（`declared: false`），只改给人看的字。
 
-**本项目页面当前声明的比例（v0.88.0 之后）**：25 张稿都写了 `data-vs-ratio`，其中 24 张声明形状、按四族取值——
-右栏 tab 页（空态 + 三个状态视图 + `rightbar-ui` 四态，共 8 张）`9:16`；工作台与其弹层 / 任务详情页（10 张）`16:9`；
-插件设置 `vibe-studio-worktree-settings` `3:4`；三张画布机制说明稿
-（`canvas-focus` / `canvas-ratio-layout` / `canvas-adaptive-layout`）`3:2`。改版换了目标视口时只改这一处声明，
-主页读面与画布摆放都会跟着变，不需要改代码；像素尺寸仍不写进文件。
-剩下的 `vibe-studio-uiux-home` 写 `auto`（2026-11-24 按用户要求改成自适应，不再锁 `9:16`）：页面用
-`height:100%` + flex 铺满画布给的视口，窄栏 / 宽栏 / 浮窗 / 自由尺寸拖动都能读；画布对它回落到实测外框，
+**本项目页面当前声明的比例（v0.93.0 之后）**：3 张稿都写了 `data-vs-ratio`——`vibe-studio-workbench` 声明 `16:9`
+（设计画布 1280×720）；`rightbar-ui` 与 `vibe-studio-uiux-home` 写 `auto`（2026-11-24 按用户要求改成自适应，不再锁 `9:16`），
+页面用 `height:100%` + flex 铺满画布给的视口，窄栏 / 宽栏 / 浮窗 / 自由尺寸拖动都能读。改版换了目标视口时只改这一处声明，
+主页读面与画布摆放都会跟着变，不需要改代码；像素尺寸仍不写进文件。画布对 `auto` 回落到实测外框，
 主页比例读数显示「自适应」（v0.89.0 / `R-96` / [提案 0095](changes/0095-ui-canvas-adaptive-layout.md)）。
 
 **场景栏（v0.93.0 / `R-100` / [提案 0099](changes/0099-ui-single-file-scenes.md)）**：页面声明了变体或覆盖层时，

@@ -1,382 +1,1202 @@
 <!doctype html>
 <html lang="zh-CN" data-vs-ratio="16:9">
 <head>
-  <meta charset="utf-8">
-  <title>Vibe Studio · 工作台</title>
-  <style>
-    /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
-       稿内只画插件自己的内容区：左栏导航与外壳由宿主框架提供，不属于本页。
-       设计视图 = 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。
-       画布「预览比例」选 1280（或 1440）+「整页」即可整屏看到这个比例。
-       待办模块另有单独示例页（同结构、同视觉、同 data-vs-id）：vibe-studio-workbench--todos。
-       页头动作（v0.79.0 起）：手机访问 / 刷新 / ＋ 新建项目；待办块头：任务管理 / ＋ 新建任务。
-       待办创建（标注 a-6）：块头「＋ 新建任务」不再在块内展开输入行，点开的是**任务详情弹层（新建模式）**——
-       见 vibe-studio-workbench--task-create.html；弹层里一次填完标题 / 正文 / 优先级 / 状态 / 标签 / 项目。
-
-       字号契约（标注 a-4）：本页字号 11 / 13 / 15 / 20（正文 13、页宽 1280）是设计目标，
-       方向是「实机 → 稿子」，不要把稿子改成实机偏小的字号；偏差只在实机侧修。
-       已对齐（v0.57.3 / v0.62.1 实机侧落地）：.vibe-page 1280、.vibe-meta 11/16、
-       .vibe-section-title 15/22、.vibe-field-hint 11/16 现在都与本稿一致。
-       后续若实机再改字号，仍按「实机 → 稿子」的方向回写本页。
-       画布预览是把整页按 transform: scale() 缩进预览舱，看着比 1:1 实机小属正常；
-       想核对真实字号，画布「预览比例」选 1280（或 960）+「整页」。 */
-    :root {
-      --surface-canvas: #17181a;
-      --surface-raised: #1f2022;
-      --surface-sunken: #131416;
-      --border-subtle: #ffffff1f;
-      --border-strong: #6f747c;
-      --label-primary: #f1f2f4;
-      --label-secondary: #b6bcc5;
-      --label-caption: #90969f;
-      --accent: #eceef2;
-      --on-accent: #101114;
-      --danger: #f25a5a;
-      --success: #4ed17e;
-      --warn: #f7ad31;
-      --focus-ring: #7aaaff;
-      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
-      --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px;
-      --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
-      --radius-sm: 8px; --radius-md: 12px;
-      --duration-fast: 160ms;
-      --design-width: 1280px;
-      --design-height: 720px;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary);
-      font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    /* 16:9 设计画布：宽度撑到 1280，高度至少 720；内容变多向下长，不裁切。
-       a-5 起外壳不再有左下角「设置」浮层，底部不再预留 dock 的 56px，页脚自然收在内容末尾。 */
-    .page {
-      display: flex; flex-direction: column;
-      max-width: var(--design-width); min-height: var(--design-height);
-      margin: 0 auto; padding: var(--space-5);
-      container-type: inline-size;
-    }
-    /* 页头：一页一个主操作（只有「新建项目」用强调色） */
-    .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
-    .heading { flex: 1 1 260px; min-width: 0; }
-    h1 { margin: 0; font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
-    .sub { margin: var(--space-1) 0 0; color: var(--label-secondary); }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-    .btn {
-      height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
-      background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
-      box-shadow: inset 0 0 0 0.5px var(--border-strong);
-      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
-    }
-    @media (hover: hover) { .btn:hover { background: #ffffff14; } }
-    .btn:active { background: #ffffff24; transform: translateY(1px); }
-    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-    .btn:disabled { opacity: .4; cursor: not-allowed; }
-    .btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-    @media (hover: hover) { .btn--primary:hover { background: #ffffff; } }
-    .btn--quiet { box-shadow: none; color: var(--label-secondary); }
-    @media (hover: hover) { .btn--quiet:hover { color: var(--label-primary); } }
-    .meta { margin: var(--space-4) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
-    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
-
-    /* 两栏：左栏放正在运行 + 全部项目，右栏固定 440 放待办（a-2）。
-       v0.62.1 起按**面板自身宽度**堆叠：容器 ≤ 900px 时待办在上、其余在下（@container）；
-       视口 <1024 也兜底折成单列。本稿画 1280 宽的两栏态。 */
-    .main {
-      display: grid; grid-template-columns: minmax(0, 1fr) 440px;
-      grid-template-areas: "rail todos"; gap: var(--space-5);
-      align-items: start; margin-top: var(--space-4);
-    }
-    .col--rail { grid-area: rail; display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
-    .col--todos { grid-area: todos; min-width: 0; }
-    @media (max-width: 1023px) {
-      .main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "todos" "rail"; }
-    }
-    @container (max-width: 900px) {
-      .main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "todos" "rail"; }
-    }
-
-    /* 分节：标题 + 计数 + 区级动作 */
-    .section-head { display: flex; align-items: baseline; gap: var(--space-2); }
-    h2 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
-    .count { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
-    .section-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
-
-    /* 待办：任务库投影，按状态分组；组头是文字标签，不是可点的第二层导航 */
-    .board { margin-top: var(--space-2); }
-    .group + .group { margin-top: var(--space-4); }
-    .group-head {
-      display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-2);
-      color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); font-weight: 500;
-    }
-    .rows {
-      margin: var(--space-2) 0 0; padding: 0; list-style: none;
-      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
-      background: var(--surface-raised); overflow: hidden;
-    }
-    .rows > li + li { border-top: 1px solid var(--border-subtle); }
-    .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
-    /* v0.62.1：待办 / 待复核 / 就绪行钉死一行——标题（过长省略）/ 项目名 / 快动作按钮并排。
-       会话行与项目行（button.row，靠 .row-path 独占一行）不在此列，仍然允许折行。 */
-    li.row { flex-wrap: nowrap; }
-    /* v0.58.0（R-74）：待办行标题区本身就是「打开任务详情」的按钮；快动作是它的兄弟，两个可点元素不嵌套。
-       行容器不再给左内边距，改由按钮吃满（点标题区即开详情）。 */
-    .row--todo { padding-left: 0; padding-right: var(--space-2); }
-    .row-main {
-      display: flex; align-items: center; flex-wrap: nowrap; gap: var(--space-2);
-      flex: 1 1 auto; min-width: 0; padding: var(--space-2) var(--space-3);
-      border: 0; border-radius: var(--radius-md); background: transparent; color: inherit;
-      font: inherit; text-align: left; cursor: pointer;
-      transition: background var(--duration-fast) ease;
-    }
-    @media (hover: hover) { .row-main:hover { background: #ffffff0d; } }
-    .row-main:active { background: var(--surface-sunken); }
-    .row-main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-    .row-title { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .row-project {
-      flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-      color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap;
-    }
-    .row-time { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
-    .row-path { flex: 1 1 100%; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
-    .row-actions { margin-left: auto; display: flex; flex: none; gap: var(--space-1); }
-
-    /* 会话行：整行是一个按钮（点击 = 跳到该会话），行内不再嵌套第二个可点元素 */
-    .row--session, .row--project { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-    @media (hover: hover) { .row--project:hover { background: #ffffff0d; } }
-    .row--project:active { background: var(--surface-sunken); }
-    .row--project:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-    @media (hover: hover) { .row--session:hover { background: #ffffff0d; } }
-    .row--session:active { background: var(--surface-sunken); }
-    .row--session:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-    .row-go { margin-left: auto; color: var(--label-secondary); font-size: var(--text-caption); white-space: nowrap; }
-    @media (hover: hover) { .row--session:hover .row-go { color: var(--label-primary); } }
-
-    /* 折叠组：进行中 / 已完成不在首屏铺开，一行摘要 + 展开 */
-    .group-toggle {
-      display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%;
-      height: 36px; padding: 0 var(--space-3); cursor: pointer;
-      border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
-      background: transparent; color: var(--label-secondary); font: inherit;
-      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
-    }
-    @media (hover: hover) { .group-toggle:hover { background: #ffffff0d; color: var(--label-primary); } }
-    .group-toggle:active { background: var(--surface-sunken); }
-    .group-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-    .group-toggle-hint { color: var(--label-caption); font-size: var(--text-caption); }
-
-    .badge {
-      display: inline-flex; align-items: center; gap: var(--space-1); height: 18px; padding: 0 var(--space-2);
-      border-radius: 999px; background: #ffffff14; color: var(--label-secondary);
-      font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap;
-    }
-    .badge--ok { background: #4ed17e1f; color: var(--success); }
-    .badge--warn { background: #f7ad311f; color: var(--warn); }
-    /* R-80：会话行首状态点（跟宿主会话列表一样：运行中 = 旋转环，等待确认 = 琥珀点）；
-       会话名与项目名之间是时间线分段进度条，没有时间线的会话不画。 */
-    .state-dot { position: relative; display: inline-flex; align-items: center; justify-content: center;
-                 flex: none; width: 14px; height: 14px; color: var(--label-caption); }
-    .state-dot::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-    .state-dot--ongoing::after { width: 10px; height: 10px; background: transparent;
-                                 border: 1.5px solid currentColor; border-right-color: transparent;
-                                 animation: state-spin 1.5s linear infinite; }
-    .state-dot--warning { color: var(--warn); }
-    @keyframes state-spin { to { transform: rotate(360deg); } }
-    .row-progress { display: flex; flex: 0 1 112px; min-width: 56px; height: 6px;
-                    border: 0.5px solid var(--border-subtle); border-radius: 8px;
-                    background: var(--surface-sunken); overflow: hidden; }
-    .row-progress > span { display: block; flex: none; height: 100%; }
-    .row-progress-done { background: var(--success); }
-    .row-progress-active { background: var(--focus-ring); }
-    .row-progress-pending { background: var(--surface-sunken); }
-    .row-progress-blocked { background: repeating-linear-gradient(135deg, #b6bcc538 0 3px, var(--surface-sunken) 3px 6px); }
-
-    .foot { margin-top: auto; padding-top: var(--space-5); color: var(--label-caption);
-            font-size: var(--text-caption); line-height: var(--line-caption); }
-    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-    @media (max-width: 560px) { .page { padding: var(--space-4); } }
-  </style>
+<meta charset="utf-8">
+<title>Vibe Studio · 工作台</title>
+<style>
+/* 设计视图 1280 宽（16:9）：左栏「正在运行 + 全部项目」，右栏固定 440 的「待办」。 本文件按 ui-html/v1「单文件多场景」写：屏幕本体 = 工作台主页；
+纳管 / 设置 / 任务详情三类状态用 data-vs-variant 条件区域；九个弹层用原生 dialog。 场景根属性 = data-vibe-ui-scene-view；基础稿 = 默认场景（主页 + 纳管第一步 + 设置基本 Tab + 任务详情可合并）。
+没有任何脚本：弹层由画布打开，tab / 变体靠 CSS 根属性切换。 */ :root { --surface-canvas: #17181a; --surface-raised: #1f2022; --surface-sunken: #131416; --border-subtle: #ffffff1f; --border-strong: #6f747c; --label-primary: #f1f2f4; --label-secondary: #b6bcc5; --label-caption: #90969f; --accent: #eceef2; --on-accent: #101114; --danger: #f25a5a; --success: #4ed17e; --warn: #f7ad31; --focus-ring: #7aaaff; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px; --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px; --radius-sm: 8px; --radius-md: 12px; --duration-fast: 160ms; --design-width: 1280px; --design-height: 720px; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary); font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, p, dl, dd, figure { margin: 0; }
+h3, h4 { font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+ul { margin: 0; padding: 0; list-style: none; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
+/* 主机页面 */ .page { display: flex; flex-direction: column; max-width: var(--design-width); min-height: var(--design-height); margin: 0 auto; padding: var(--space-5); container-type: inline-size; gap: var(--space-4); }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.heading { flex: 1 1 260px; min-width: 0; }
+h1 { font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
+.sub { margin-top: var(--space-1); color: var(--label-secondary); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.btn { display: inline-flex; align-items: center; gap: var(--space-1); height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--label-primary); font: inherit; cursor: pointer; box-shadow: inset 0 0 0 0.5px var(--border-strong); transition: background var(--duration-fast) ease, color var(--duration-fast) ease; }
+.btn:hover { background: #ffffff14; } .btn:active { background: #ffffff24; }
+.btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.btn--primary:hover { background: #ffffff; }
+.btn--quiet { box-shadow: none; color: var(--label-secondary); }
+.btn--quiet:hover { color: var(--label-primary); }
+.btn--danger { color: var(--danger); }
+.btn--sm { height: 24px; padding: 0 var(--space-2); font-size: var(--text-caption); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 var(--space-2); border-radius: 999px; background: #ffffff14; color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
+.badge--ok { background: #4ed17e1f; color: var(--success); }
+.badge--warn { background: #f7ad311f; color: var(--warn); }
+.meta { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-areas: "rail todos"; gap: var(--space-5); align-items: start; }
+.col--rail { grid-area: rail; display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.col--todos { grid-area: todos; min-width: 0; }
+@container (max-width: 900px) { .main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "todos" "rail"; } }
+@media (max-width: 1023px) { .main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "todos" "rail"; } }
+.section-head { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
+h2 { font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+.count { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+.section-actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.rows { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-raised); overflow: hidden; margin-top: var(--space-2); }
+.rows > li + li { border-top: 1px solid var(--border-subtle); }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.row--todo { flex-wrap: nowrap; padding-right: var(--space-2); }
+.row-main { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 auto; min-width: 0; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background var(--duration-fast) ease; }
+.row-main:hover { background: #ffffff0d; } .row-main:active { background: var(--surface-sunken); }
+.row-main:focus-visible, .row--link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.row-title { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-project { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+.row-time, .row-go { color: var(--label-caption); font-size: var(--text-caption); white-space: nowrap; }
+.row-go { margin-left: auto; } .row-path { flex: 1 1 100%; color: var(--label-caption); font-size: var(--text-caption); overflow-wrap: anywhere; }
+.row-actions { margin-left: auto; display: flex; flex: none; gap: var(--space-1); }
+.row--link { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; width: 100%; padding: var(--space-2) var(--space-3); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row--link:hover { background: #ffffff0d; } .row--link:active { background: var(--surface-sunken); }
+.state-dot { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 14px; height: 14px; color: var(--label-caption); }
+.state-dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.state-dot--ongoing::after { width: 10px; height: 10px; background: transparent; border: 1.5px solid currentColor; border-right-color: transparent; animation: spin 1.5s linear infinite; }
+.state-dot--warning { color: var(--warn); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.row-progress { display: flex; flex: 0 1 112px; min-width: 56px; height: 6px; border: 0.5px solid var(--border-subtle); border-radius: 8px; background: var(--surface-sunken); overflow: hidden; }
+.row-progress > span { display: block; flex: none; height: 100%; }
+.rp-done { background: var(--success); } .rp-active { background: var(--focus-ring); } .rp-pending { background: var(--surface-sunken); }
+.group + .group { margin-top: var(--space-4); }
+.group-head { display: flex; align-items: baseline; gap: var(--space-2); margin-bottom: var(--space-2); color: var(--label-caption); font-size: var(--text-caption); font-weight: 500; }
+.group-toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; height: 36px; padding: 0 var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: transparent; color: var(--label-secondary); font: inherit; cursor: pointer; margin-top: var(--space-2); }
+.group-toggle:hover { background: #ffffff0d; color: var(--label-primary); }
+.group-toggle-hint { color: var(--label-caption); font-size: var(--text-caption); }
+.foot { margin-top: auto; padding-top: var(--space-5); color: var(--label-caption); font-size: var(--text-caption); }
+/* 空态（view=empty 时替换 .screen-main） */ .empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6) var(--space-5); border: 1px dashed var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-raised); text-align: center; }
+.empty h2 { font-size: var(--text-display); line-height: var(--line-display); }
+.empty p { max-width: 46ch; color: var(--label-secondary); }
+.empty-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center; margin-top: var(--space-2); }
+/* 弹层壳：九个覆盖层共用一套壳，宽度按档位 */ dialog[data-vs-overlay] { margin: auto; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--surface-raised); color: var(--label-primary); width: min(var(--dlg-w, 880px), 94vw); max-width: 94vw; max-height: 88vh; overflow: hidden; box-shadow: 0 24px 64px #00000099; }
+dialog[data-vs-overlay]::backdrop { background: rgba(10, 11, 12, .62); }
+dialog.dlg--md { --dlg-w: 680px; } dialog.dlg--sm { --dlg-w: 560px; } dialog.dlg--wide { --dlg-w: 1120px; }
+.dlg { display: flex; flex-direction: column; max-height: 88vh; min-height: 0; }
+.dlg-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+.dlg-head .heading { flex: 1; }
+.dlg-head h2 { font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
+.dlg-head .sub { font-size: var(--text-body); }
+.dlg-body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-5); overflow: auto; flex: 1 1 auto; min-height: 0; }
+.dlg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border-subtle); }
+.spacer { margin-left: auto; }
+/* 表单件 */ .field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.field-label { color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); font-weight: 500; }
+.input, .select, .textarea { width: 100%; padding: 6px var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--label-primary); font: inherit; }
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.textarea { min-height: 72px; resize: vertical; }
+.hint { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+.field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }
+button.check-row { width: 100%; font: inherit; color: inherit; text-align: left; }
+.check-row { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); cursor: pointer; }
+.check-row input { margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+.check-label { font-size: var(--text-body); } .check-meta { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+.check-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.seg { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--surface-sunken); box-shadow: inset 0 0 0 0.5px var(--border-subtle); }
+.seg button { height: 26px; padding: 0 var(--space-3); border: 0; border-radius: 999px; background: transparent; color: var(--label-secondary); font: inherit; font-size: var(--text-caption); cursor: pointer; }
+.seg button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+.steps { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); color: var(--label-caption); font-size: var(--text-caption); } .dlg > .steps { padding: var(--space-2) var(--space-5) 0; }
+.step { padding: 2px var(--space-2); border-radius: 999px; background: #ffffff0f; }
+.step.is-on { background: #ffffff1f; color: var(--label-primary); font-weight: 500; }
+.arrow { color: var(--label-caption); }
+.summary { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 6px var(--space-3); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-sunken); font-size: var(--text-caption); line-height: var(--line-caption); }
+.summary .k { color: var(--label-caption); } .summary .v { color: var(--label-primary); overflow-wrap: anywhere; }
+.tree { display: flex; flex-direction: column; max-height: 200px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.tree-row { display: flex; align-items: center; gap: var(--space-2); padding: 4px var(--space-3); font-size: var(--text-caption); }
+.tree-row + .tree-row { border-top: 1px solid #ffffff0a; }
+.d1 { padding-left: 20px; } .d2 { padding-left: 34px; } .d3 { padding-left: 48px; }
+.tree-note { color: var(--label-caption); }
+.log { display: flex; flex-direction: column; gap: 2px; max-height: 232px; overflow: auto; padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: #0f1012; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); line-height: 18px; color: var(--label-secondary); }
+.notice { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: #4ed17e14; font-size: var(--text-caption); line-height: var(--line-caption); }
+.notice--warn { background: #f7ad311a; } .notice--info { background: #7aaaff1a; } .notice--error { background: #f25a5a1a; }
+.tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border-subtle); overflow-x: auto; }
+.tab { height: 34px; padding: 0 var(--space-3); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--label-secondary); font: inherit; cursor: pointer; white-space: nowrap; }
+.tab.is-on { color: var(--label-primary); border-bottom-color: var(--accent); }
+.tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+/* 功能图 */ .mod-summary { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); color: var(--label-secondary); font-size: var(--text-caption); }
+.side-title { font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; margin: var(--space-2) 0; }
+.cap-title { color: var(--label-caption); font-size: var(--text-caption); font-weight: 500; margin: var(--space-2) 0 var(--space-1); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: var(--space-2); }
+.mod-card { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); text-align: left; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); color: inherit; font: inherit; cursor: pointer; }
+.mod-card:hover { background: #ffffff0d; } .mod-card[data-active="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
+.mod-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
+.mod-when { color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); }
+.mod-meta { display: flex; align-items: center; gap: var(--space-1); }
+.dlg-scroll { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4) var(--space-5); overflow: auto; flex: 1 1 auto; min-height: 0; }
+.dlg-dock { border-top: 1px solid var(--border-subtle); padding: var(--space-3) var(--space-5); background: var(--surface-raised); }
+.detail-head { display: flex; align-items: flex-start; gap: var(--space-2); }
+.detail-main { display: flex; flex-direction: column; gap: var(--space-1); flex: 1; min-width: 0; }
+.detail-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-2); font-size: var(--text-caption); line-height: var(--line-caption); padding: 2px 0; }
+.detail-key { color: var(--label-caption); } .detail-value { color: var(--label-secondary); overflow-wrap: anywhere; }
+.uncovered .files { display: flex; flex-direction: column; gap: 2px; margin-top: var(--space-2); }
+.uncovered .files li { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); color: var(--label-caption); overflow-wrap: anywhere; }
+/* 任务看板 */ .dispatch { display: inline-flex; align-items: center; gap: var(--space-2); padding: 2px 2px 2px var(--space-3); border: 1px solid var(--border-subtle); border-radius: 999px; }
+.dispatch-count { color: var(--label-secondary); font-size: var(--text-caption); white-space: nowrap; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2); }
+.filter { display: flex; flex-direction: column; gap: 4px; min-width: 132px; }
+.filter--search { flex: 1 1 220px; } .filter--check { min-width: 0; }
+.board { display: flex; align-items: flex-start; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
+.board--stack { flex-direction: column; align-items: stretch; overflow: visible; gap: var(--space-4); }
+.kcol { flex: 0 0 200px; min-width: 200px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: #ffffff08; }
+.kcol-head { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-1); }
+.kcol-title { font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+.kcol-count { color: var(--label-caption); font-size: var(--text-caption); }
+.kcol-add { margin-left: auto; height: 22px; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--label-secondary); font: inherit; font-size: var(--text-caption); cursor: pointer; }
+.kcol-add:hover { background: #ffffff14; color: var(--label-primary); }
+.kcard { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: var(--space-2); text-align: left; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-raised); color: inherit; font: inherit; cursor: pointer; }
+.kcard:hover { background: #26272a; } .kcard:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.kcard-title { font-size: var(--text-body); line-height: var(--line-body); }
+.kcard-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); color: var(--label-caption); font-size: var(--text-caption); }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--label-caption); flex: none; }
+.dot[data-p="high"] { background: var(--warn); } .dot[data-p="urgent"] { background: var(--danger); } .dot[data-p="low"] { background: var(--focus-ring); }
+.tag { padding: 0 6px; border-radius: 999px; background: #ffffff14; color: var(--label-secondary); font-size: 11px; line-height: 16px; }
+.dispatched { align-self: flex-start; padding: 0 6px; border-radius: 999px; background: #7aaaff1f; color: var(--focus-ring); font-size: 11px; line-height: 16px; }
+/* 任务详情 / 工作树 / 活动 */ .meta-rows { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); }
+.meta-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--space-2); align-items: baseline; font-size: var(--text-caption); }
+.meta-row code { overflow-wrap: anywhere; }
+.conflict-list { display: flex; flex-direction: column; gap: 2px; margin-top: var(--space-1); }
+.conflict-list li { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); color: var(--warn); overflow-wrap: anywhere; }
+.activity { display: flex; flex-direction: column; gap: 4px; }
+.activity li { color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); }
+.session-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.session-row code { color: var(--label-secondary); overflow-wrap: anywhere; }
+.group-box { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+/* 手机访问 */ .sec { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.sec-row { display: flex; align-items: flex-start; gap: var(--space-3); }
+.sec-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.sec-title { font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+.url { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-title); color: var(--label-primary); user-select: all; overflow-wrap: anywhere; }
+.code-value { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 26px; letter-spacing: .18em; }
+.code-remaining { color: var(--label-caption); font-size: var(--text-caption); }
+.devices { display: flex; flex-direction: column; }
+.device { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
+.device-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.device-name { font-size: var(--text-body); } .device-meta { color: var(--label-caption); font-size: var(--text-caption); }
+.device[data-revoked="true"] .device-name { color: var(--label-caption); text-decoration: line-through; }
+/* 场景切换：备用场景默认隐藏（画布也会隐藏不匹配的变体；这条保证直接打开文件时就是默认场景） */
+[data-vs-variant] { display: none; }
+html[data-vibe-ui-scene-view="empty"] .empty { display: flex; }
+html[data-vibe-ui-scene-view="adopt-preview"] .adopt-step-preview, html[data-vibe-ui-scene-view="adopt-log"] .adopt-step-log { display: block; }
+html[data-vibe-ui-scene-view="adopt-preview"] .dlg-foot[data-vs-variant="view=adopt-preview"], html[data-vibe-ui-scene-view="adopt-log"] .dlg-foot[data-vs-variant="view=adopt-log"] { display: flex; }
+html[data-vibe-ui-scene-view="settings-skills"] .st-panel-skills, html[data-vibe-ui-scene-view="settings-mcp"] .st-panel-mcp { display: block; }
+html[data-vibe-ui-scene-view="task-conflict"] [data-vs-variant="view=task-conflict"] { display: block; }
+html[data-vibe-ui-scene-view="task-conflict"] .group-box[data-vs-variant="view=task-conflict"] { display: flex; }
+/* 基础块在备用场景下隐藏（根属性由画布写） */
+html[data-vibe-ui-scene-view="empty"] .screen-main { display: none; }
+html[data-vibe-ui-scene-view="adopt-preview"] .adopt-step-pick, html[data-vibe-ui-scene-view="adopt-log"] .adopt-step-pick { display: none; }
+html[data-vibe-ui-scene-view="adopt-preview"] .adopt-steps .step-pick.is-on, html[data-vibe-ui-scene-view="adopt-log"] .adopt-steps .step-pick.is-on { background: transparent; color: var(--label-caption); font-weight: 400; }
+html[data-vibe-ui-scene-view="adopt-preview"] .adopt-steps .step-preview, html[data-vibe-ui-scene-view="adopt-log"] .adopt-steps .step-log { background: #ffffff1f; color: var(--label-primary); font-weight: 500; } html[data-vibe-ui-scene-view="adopt-preview"] .adopt-steps .step-log, html[data-vibe-ui-scene-view="adopt-log"] .adopt-steps .step-preview { background: transparent; color: var(--label-caption); font-weight: 400; }
+html[data-vibe-ui-scene-view="settings-skills"] .st-panel-basic, html[data-vibe-ui-scene-view="settings-mcp"] .st-panel-basic { display: none; }
+html[data-vibe-ui-scene-view="settings-skills"] .st-tab-basic.is-on, html[data-vibe-ui-scene-view="settings-mcp"] .st-tab-basic.is-on { color: var(--label-secondary); border-bottom-color: transparent; }
+html[data-vibe-ui-scene-view="settings-skills"] .st-tab-skills, html[data-vibe-ui-scene-view="settings-mcp"] .st-tab-mcp { color: var(--label-primary); border-bottom-color: var(--accent); }
+html[data-vibe-ui-scene-view="task-conflict"] .tk-worktree-merge { display: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (max-width: 560px) { .page { padding: var(--space-4); } .dlg-head, .dlg-body, .dlg-foot { padding-left: var(--space-4); padding-right: var(--space-4); } }
+html[data-vibe-ui-scene-view="adopt-preview"] .adopt-foot-pick, html[data-vibe-ui-scene-view="adopt-log"] .adopt-foot-pick { display: none; }
+</style>
 </head>
 <body>
-  <main class="page" data-vs-id="page" data-vs-hint="设计视图 1280×720（16:9）：左栏「正在运行 + 全部项目」，右栏「待办」。画布比例选 1280 + 整页看全貌。字号以本页为准（11 / 13 / 15 / 20，页宽 1280），实机偏小按此对齐（a-4）。页态：加载中只显示「正在读取工作台…」；首读失败显示「读不到工作台数据」错误框；刷新失败在内容上方多一行 stale 提示；从创建 / 纳管弹层回来时内容上方多一条成功提示条（NoticeBar）；项目为空时「全部项目」块内换成空态（未配扫描目录 / 还没有被管理的项目）；操作结果用底部居中 toast，不推移布局。">
-    <header class="head" data-vs-id="head">
-      <div class="heading">
-        <h1 data-vs-id="title">工作台</h1>
-        <p class="sub" data-vs-id="subtitle">跨项目一屏：左侧是正在运行的会话与项目，右侧是待办。</p>
-      </div>
-      <div class="actions" data-vs-id="actions">
-        <button class="btn" type="button" data-vs-id="btn-remote" data-vs-hint="打开「手机访问」弹层（v0.79.0）：局域网只读网关的桌面配对 / 开关 / 配对码 / 撤销设备；当前没有对应页面稿">手机访问</button>
-        <button class="btn" type="button" data-vs-id="btn-refresh" data-vs-hint="重读待办与会话（只读）；加载 / 刷新中禁用，文案换成「刷新中…」">刷新</button>
-        <button class="btn btn--primary" type="button" data-vs-id="btn-new" data-vs-nav="vibe-studio-workbench--new" data-vs-hint="打开新建项目弹层：创建新项目或切到「纳管已有项目」">＋ 新建项目</button>
-      </div>
-    </header>
+<!-- ============ 屏幕本体：工作台主页 ============ -->
+<main class="page" data-vs-id="nf-page" data-vs-hint="工作台主页：页头 → 运行中会话 → 待办 → 全部项目；弹层都在本文件里。">
+<header class="head" data-vs-id="nf-head">
+<div class="heading">
+<h1 data-vs-id="nf-title">工作台</h1>
+<p class="sub" data-vs-id="nf-sub">跨项目一屏：左边是正在运行的会话与全部项目，右边是待办。数据只在读的时候取，不在打开页面时写任何文件。</p>
+</div>
+<div class="actions" data-vs-id="nf-actions">
+<button class="btn" type="button" data-vs-id="nf-btn-remote" data-vs-opens="remote" data-vs-hint="打开「手机访问」弹层（局域网只读网关）。">手机访问</button>
+<button class="btn" type="button" data-vs-id="nf-btn-refresh" data-vs-hint="重读待办与会话（只读）。">刷新</button>
+<button class="btn btn--primary" type="button" data-vs-id="nf-btn-new" data-vs-opens="new" data-vs-hint="打开「新建项目」弹层。">＋ 新建项目</button>
+</div>
+</header>
 
-    <p class="meta" data-vs-id="meta" data-vs-hint="待办 = 待办 + 待复核 + 就绪三组之和（不含折叠组）。未配置扫描目录时文案换成「未配置扫描目录（config.projectParent；可在「插件」页配置）」，且不显示项目数。">扫描目录：/home/me/projects · 2 个项目 · 待办 6 · 运行中 2</p>
+<div class="screen-main" data-vs-id="nf-screen-main">
+<p class="meta" data-vs-id="nf-meta" data-vs-hint="扫描目录 / 项目数 / 待办数 / 运行中会话数。">扫描目录：/home/me/projects · 2 个项目 · 待办 6 · 运行中 2</p>
 
-    <div class="main">
-      <section class="col col--todos" data-vs-id="todos" aria-labelledby="todos-heading" data-vs-hint="待办在右栏：任务库跨项目投影，按状态分组（待办 → 待复核 → 就绪）；进行中 / 已完成 / 已取消折叠。组为空时显示「没有待办。」/「没有待复核的任务。」/「没有就绪的任务。」；超过上限时多一句「还有 N 条未展示（只在任务库里）。」；任务读面失败时块内多一条 warning 提示条。">
-        <div class="section-head">
-          <h2 id="todos-heading">待办</h2>
-          <span class="count" data-vs-id="todos-count">6</span>
-          <div class="section-actions">
-            <button class="btn" type="button" data-vs-id="btn-task-manage"
-                    data-vs-hint="打开任务管理弹层（五列看板 / 拖拽 / 筛选 / 详情）；拖动项目卡期间禁用">任务管理</button>
-            <button class="btn" type="button" data-vs-id="btn-new-task"
-                    data-vs-nav="vibe-studio-workbench--task-create"
-                    data-vs-hint="打开任务详情弹层（新建模式）直接写待办：标题 / 正文 / 优先级 / 状态 / 标签 / 项目一处填完，块内不再展开输入行（a-6）；拖动项目卡期间禁用">＋ 新建任务</button>
-          </div>
-        </div>
+<div class="main">
+<div class="col col--rail">
+<section data-vs-id="nf-running" aria-labelledby="nf-running-heading"
+data-vs-hint="正在运行的会话：整行可点，跳到那条会话。">
+<div class="section-head">
+<h2 id="nf-running-heading" data-vs-id="nf-running-title">正在运行</h2>
+<span class="count" data-vs-id="nf-running-count">2</span>
+</div>
+<ul class="rows" data-vs-id="nf-session-rows" data-vs-hint="状态点 + 会话名 + 时间线进度 + 项目；整行可点。">
+<li>
+<button class="row row--link" type="button" data-vs-id="nf-session-1">
+<span class="state-dot state-dot--ongoing" role="img" aria-label="运行中"></span>
+<span class="row-title">整理素材索引</span>
+<span class="row-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60" aria-label="时间线进度 60%"
+title="时间线「整理素材索引」进度 60%（3/5 个任务）">
+<span class="rp-done" style="width: 40%"></span><span class="rp-active" style="width: 20%"></span><span class="rp-pending" style="width: 40%"></span>
+</span>
+<span class="row-project">素材整理</span>
+<span class="row-time">12 分钟前</span>
+<span class="row-go">打开会话 →</span>
+</button>
+</li>
+<li>
+<button class="row row--link" type="button" data-vs-id="nf-session-2">
+<span class="state-dot state-dot--warning" role="img" aria-label="等待你确认"></span>
+<span class="row-title">按标注重画工作台</span>
+<span class="row-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25" aria-label="时间线进度 25%">
+<span class="rp-done" style="width: 25%"></span><span class="rp-pending" style="width: 75%"></span>
+</span>
+<span class="row-project">Vibe Studio</span>
+<span class="row-time">3 分钟前</span>
+<span class="row-go">打开会话 →</span>
+</button>
+</li>
+</ul>
+</section>
 
-        <div class="board" data-vs-id="board">
-          <div class="group" data-vs-id="group-backlog">
-            <h3 class="group-head"><span data-vs-id="group-backlog-label">待办</span><span class="count">3</span></h3>
-            <ul class="rows" data-vs-id="rows-backlog">
-              <li class="row row--todo" data-vs-id="todo-1">
-                <button class="row-main" type="button" data-vs-id="todo-1-open"
-                        data-vs-hint="标题区 = 打开任务详情弹层（优先级 / 标签 / 活动时间线 / 交给 DSH）；这不是快动作按钮">
-                  <span class="row-title">补齐 MCP 分配卡片的空态文案</span>
-                  <span class="row-project">Vibe Studio</span>
-                </button>
-                <div class="row-actions">
-                  <button class="btn btn--quiet" type="button" data-vs-id="todo-1-move" data-vs-hint="待办 → 就绪；处理中按钮禁用并显示「处理中…」">转就绪</button>
-                </div>
-              </li>
-              <li class="row row--todo" data-vs-id="todo-2">
-                <button class="row-main" type="button" data-vs-id="todo-2-open">
-                  <span class="row-title">任务详情抽屉加「复制链接」</span>
-                  <span class="row-project">素材整理</span>
-                </button>
-                <div class="row-actions">
-                  <button class="btn btn--quiet" type="button" data-vs-id="todo-2-move">转就绪</button>
-                </div>
-              </li>
-              <li class="row row--todo" data-vs-id="todo-3">
-                <button class="row-main" type="button" data-vs-id="todo-3-open">
-                  <span class="row-title">导出报告补一列「变更文件数」</span>
-                  <span class="row-project">Vibe Studio</span>
-                </button>
-                <div class="row-actions">
-                  <button class="btn btn--quiet" type="button" data-vs-id="todo-3-move">转就绪</button>
-                </div>
-              </li>
-            </ul>
-          </div>
+<section data-vs-id="nf-projects" aria-labelledby="nf-projects-heading"
+data-vs-hint="被管理项目清单；点行打开项目详情。">
+<div class="section-head">
+<h2 id="nf-projects-heading" data-vs-id="nf-projects-title">全部项目</h2>
+<span class="count" data-vs-id="nf-projects-count">2</span>
+<div class="section-actions">
+<button class="btn btn--quiet btn--sm" type="button" data-vs-id="nf-btn-adopt" data-vs-opens="adopt"
+data-vs-hint="打开「纳管已有项目」弹层：扫描 → 差异预览 → 补齐日志。">纳管已有项目</button>
+<button class="btn btn--quiet btn--sm" type="button" data-vs-id="nf-btn-modules" data-vs-opens="modules"
+data-vs-hint="打开功能图（主页直达；真实入口在项目详情）。">功能图</button>
+<button class="btn btn--quiet btn--sm" type="button" data-vs-id="nf-btn-settings" data-vs-opens="settings"
+data-vs-hint="打开项目设置（基本 / 技能 / MCP；主页直达）。">设置</button>
+</div>
+</div>
+<ul class="rows" data-vs-id="nf-project-rows">
+<li>
+<button class="row row--link" type="button" data-vs-id="nf-project-1" data-vs-opens="project"
+data-vs-hint="打开「项目工作台」弹层：只读项目状态库。">
+<span class="row-title">Vibe Studio（本插件仓库）</span>
+<span class="badge badge--ok">就绪</span>
+<code>dsh-vibe-studio</code>
+<span class="row-path">/home/fabler/dsh/dsh-plugin/self-made/dsh-vibe-studio</span>
+</button>
+</li>
+<li>
+<button class="row row--link" type="button" data-vs-id="nf-project-2" data-vs-opens="project"
+data-vs-hint="打开「项目工作台」弹层（状态 invalid 显示「需修复」）。">
+<span class="row-title">素材整理</span>
+<span class="badge badge--warn">需修复</span>
+<code>obsidian-materials</code>
+<span class="row-path">/home/me/projects/obsidian-materials</span>
+</button>
+</li>
+</ul>
+</section>
+</div>
 
-          <div class="group" data-vs-id="group-review">
-            <h3 class="group-head"><span data-vs-id="group-review-label">待复核</span><span class="count">2</span></h3>
-            <ul class="rows" data-vs-id="rows-review">
-              <li class="row row--todo" data-vs-id="review-1">
-                <button class="row-main" type="button" data-vs-id="review-1-open"
-                        data-vs-hint="待复核组没有组级快动作（R-74 删掉原来的「查看」按钮）；点标题区打开任务详情">
-                  <span class="row-title">画布空态提示的文案复核</span>
-                  <span class="row-project">Vibe Studio</span>
-                </button>
-              </li>
-              <li class="row row--todo" data-vs-id="review-2">
-                <button class="row-main" type="button" data-vs-id="review-2-open">
-                  <span class="row-title">会话跳转按钮的键盘可达性</span>
-                  <span class="row-project">素材整理</span>
-                </button>
-              </li>
-            </ul>
-          </div>
+<section class="col col--todos" data-vs-id="nf-todos" aria-labelledby="nf-todos-heading"
+data-vs-hint="待办在右栏：待办 / 待复核 / 就绪三组；点标题区开任务详情。">
+<div class="section-head">
+<h2 id="nf-todos-heading" data-vs-id="nf-todos-title">待办</h2>
+<span class="count" data-vs-id="nf-todos-count">6</span>
+<div class="section-actions">
+<button class="btn btn--sm" type="button" data-vs-id="nf-btn-task-manage" data-vs-opens="tasks"
+data-vs-hint="打开任务管理看板（五列 / 筛选 / 卡片）。">任务管理</button>
+<button class="btn btn--sm" type="button" data-vs-id="nf-btn-new-task" data-vs-opens="task-new"
+data-vs-hint="打开「新建任务」弹层，保存进「待办」。">＋ 新建任务</button>
+</div>
+</div>
 
-          <div class="group" data-vs-id="group-ready">
-            <h3 class="group-head"><span data-vs-id="group-ready-label">就绪</span><span class="count">1</span></h3>
-            <ul class="rows" data-vs-id="rows-ready">
-              <li class="row row--todo" data-vs-id="ready-1">
-                <button class="row-main" type="button" data-vs-id="ready-1-open">
-                  <span class="row-title">项目扫描支持多根目录</span>
-                  <span class="row-project">Vibe Studio</span>
-                </button>
-                <div class="row-actions">
-                  <button class="btn btn--quiet" type="button" data-vs-id="ready-1-dispatch">派单</button>
-                </div>
-              </li>
-            </ul>
-          </div>
+<div class="board board--stack" data-vs-id="nf-board">
+<div class="group" data-vs-id="nf-group-backlog">
+<h3 class="group-head"><span data-vs-id="nf-group-backlog-label">待办</span><span class="count">3</span></h3>
+<ul class="rows" data-vs-id="nf-rows-backlog">
+<li class="row row--todo" data-vs-id="nf-todo-1">
+<button class="row-main" type="button" data-vs-id="nf-todo-1-open" data-vs-opens="task"
+data-vs-hint="标题区就是「打开任务详情」。">
+<span class="row-title">补齐 MCP 分配卡片的空态文案</span>
+<span class="row-project">Vibe Studio</span>
+</button>
+<div class="row-actions">
+<button class="btn btn--quiet btn--sm" type="button" data-vs-id="nf-todo-1-move">转就绪</button>
+</div>
+</li>
+<li class="row row--todo" data-vs-id="nf-todo-2">
+<button class="row-main" type="button" data-vs-id="nf-todo-2-open" data-vs-opens="task">
+<span class="row-title">任务详情抽屉加「复制链接」</span>
+<span class="row-project">素材整理</span>
+</button>
+<div class="row-actions"><button class="btn btn--quiet btn--sm" type="button" data-vs-id="nf-todo-2-move">转就绪</button></div>
+</li>
+<li class="row row--todo" data-vs-id="nf-todo-3">
+<button class="row-main" type="button" data-vs-id="nf-todo-3-open" data-vs-opens="task">
+<span class="row-title">导出报告补一列「变更文件数」</span>
+<span class="row-project">Vibe Studio</span>
+</button>
+<div class="row-actions"><button class="btn btn--quiet btn--sm" type="button" data-vs-id="nf-todo-3-move">转就绪</button></div>
+</li>
+</ul>
+</div>
+<div class="group" data-vs-id="nf-group-review">
+<h3 class="group-head"><span data-vs-id="nf-group-review-label">待复核</span><span class="count">2</span></h3>
+<ul class="rows" data-vs-id="nf-rows-review">
+<li class="row row--todo" data-vs-id="nf-review-1">
+<button class="row-main" type="button" data-vs-id="nf-review-1-open" data-vs-opens="task">
+<span class="row-title">画布空态提示的文案复核</span>
+<span class="row-project">Vibe Studio</span>
+</button>
+</li>
+<li class="row row--todo" data-vs-id="nf-review-2">
+<button class="row-main" type="button" data-vs-id="nf-review-2-open" data-vs-opens="task">
+<span class="row-title">会话跳转按钮的键盘可达性</span>
+<span class="row-project">素材整理</span>
+</button>
+</li>
+</ul>
+</div>
+<div class="group" data-vs-id="nf-group-ready">
+<h3 class="group-head"><span data-vs-id="nf-group-ready-label">就绪</span><span class="count">1</span></h3>
+<ul class="rows" data-vs-id="nf-rows-ready">
+<li class="row row--todo" data-vs-id="nf-ready-1">
+<button class="row-main" type="button" data-vs-id="nf-ready-1-open" data-vs-opens="task">
+<span class="row-title">项目扫描支持多根目录</span>
+<span class="row-project">Vibe Studio</span>
+</button>
+<div class="row-actions"><button class="btn btn--quiet btn--sm" type="button" data-vs-id="nf-ready-1-dispatch">派单</button></div>
+</li>
+</ul>
+</div>
+<div class="group" data-vs-id="nf-group-collapsed">
+<button class="group-toggle" type="button" data-vs-id="nf-group-collapsed-toggle"
+data-vs-hint="进行中 / 已完成 / 已取消的摘要，点开才铺列表。">
+<span>进行中 1 · 已完成 4</span><span class="group-toggle-hint">展开 ⌄</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+</div>
 
-          <div class="group" data-vs-id="group-collapsed">
-            <button class="group-toggle" type="button" data-vs-id="group-collapsed-toggle"
-                    data-vs-hint="进行中 / 已完成 / 已取消的摘要；点开才铺只读列表（标题 / 项目 / 日期）。有已取消时才多一段「· 已取消 N」">
-              <span>进行中 1 · 已完成 4</span>
-              <span class="group-toggle-hint">展开 ⌄</span>
-            </button>
-          </div>
-        </div>
-      </section>
+<section class="empty" data-vs-id="nf-empty" data-vs-variant="view=empty" data-vs-variant-label="工作台空态"
+data-vs-hint="工作台空态：还没有项目，两个入口新建 / 纳管。">
+<span class="badge" data-vs-id="nf-empty-badge">还没有项目</span>
+<h2 data-vs-id="nf-empty-title">工作台还是空的</h2>
+<p data-vs-id="nf-empty-text">扫描目录 /home/me/projects 下还没有 vibe-studio.json 项目。新建一个，或把已有目录纳管进来——之后待办、运行中的会话和项目状态才会出现在这里。</p>
+<div class="empty-actions" data-vs-id="nf-empty-actions">
+<button class="btn btn--primary" type="button" data-vs-id="nf-empty-btn-new" data-vs-opens="new">＋ 新建项目</button>
+<button class="btn" type="button" data-vs-id="nf-empty-btn-adopt" data-vs-opens="adopt">纳管已有项目</button>
+</div>
+</section>
 
-      <div class="col col--rail">
-        <section data-vs-id="running" aria-labelledby="running-heading" data-vs-hint="空态文案「没有正在运行的会话。」；超过上限时另有「还有 N 个运行中会话未展示。」；读面失败时块内多一条 warning 提示条">
-          <div class="section-head">
-            <h2 id="running-heading">正在运行</h2>
-            <span class="count" data-vs-id="running-count">2</span>
-          </div>
-          <ul class="rows" data-vs-id="session-rows" data-vs-hint="每行整行是按钮：状态点（运行中旋转环 / 等待确认琥珀点）+ 会话名 + 时间线分段进度（没有时间线就不画）+ 项目名 + 相对时间 + 打开会话；读不到时间时时间为空。">
-            <li>
-              <button class="row row--session" type="button" data-vs-id="session-1" data-vs-hint="点击跳到这个会话">
-                <span class="state-dot state-dot--ongoing" role="img" aria-label="运行中"></span>
-                <span class="row-title">整理素材索引</span>
-                <span class="row-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"
-                      aria-label="时间线进度 60%" title="时间线「整理素材索引」进度 60%（3/5 个任务）">
-                  <span class="row-progress-done" style="width: 40%"></span>
-                  <span class="row-progress-active" style="width: 20%"></span>
-                  <span class="row-progress-pending" style="width: 40%"></span>
-                </span>
-                <span class="row-project">素材整理</span>
-                <span class="row-time">12 分钟前</span>
-                <span class="row-go">打开会话 →</span>
+<p class="foot" data-vs-id="nf-foot">待办与运行中来自本机数据，不改项目文件；创建 / 纳管 / 派单这类写动作只在你点确认之后发生。</p>
+</main>
+
+<!-- ============ 弹层 1：新建项目 ============ -->
+<dialog data-vs-overlay="new" data-vs-overlay-title="新建项目" data-vs-id="np-dialog"
+data-vs-hint="填表 → 计划预览 → 执行日志；写盘只在确认之后。">
+<div class="dlg">
+<header class="dlg-head" data-vs-id="np-head">
+<div class="heading">
+<h2 data-vs-id="np-title">新建项目</h2>
+<p class="sub" data-vs-id="np-sub">填表 → 计划预览（只读）→ 确认执行并逐行看日志；写盘只发生在你确认之后。</p>
+</div>
+<div class="actions" data-vs-id="np-actions">
+<div class="seg" role="tablist" aria-label="项目入口" data-vs-id="np-switch">
+<button type="button" role="tab" aria-selected="true" data-vs-id="np-switch-create">新建项目</button>
+<button type="button" role="tab" aria-selected="false" data-vs-id="np-switch-adopt"
+data-vs-hint="纳管是同一入口的另一模式（本稿单独成弹层）。">纳管已有项目</button>
+</div>
+<button class="btn" type="button" data-vs-id="np-btn-close">关闭</button>
+</div>
+</header>
+<div class="dlg-body" data-vs-id="np-body">
+<div class="steps" data-vs-id="np-steps" data-vs-hint="三步：填表 → 计划预览 → 执行日志。">
+<span class="step is-on" data-vs-id="np-step-form">填表</span><span class="arrow" aria-hidden="true">›</span>
+<span class="step" data-vs-id="np-step-preview">计划预览</span><span class="arrow" aria-hidden="true">›</span>
+<span class="step" data-vs-id="np-step-run">执行日志</span>
+</div>
+<div class="field-row">
+<label class="field" data-vs-id="np-field-id">
+<span class="field-label">项目名称</span>
+<input class="input" type="text" value="my-plugin" placeholder="my-plugin" data-vs-id="np-input-id">
+<span class="hint" data-vs-id="np-hint-id">目录名 = 包名 = 插件 id；格式由引擎校验（小写 kebab-case），面板不重复实现规则。</span>
+</label>
+<label class="field" data-vs-id="np-field-name">
+<span class="field-label">显示名称</span>
+<input class="input" type="text" value="我的插件" placeholder="我的插件" data-vs-id="np-input-name">
+<span class="hint" data-vs-id="np-hint-name">只写进 manifest 用作卡片展示名，不污染项目元数据。</span>
+</label>
+</div>
+<div class="field-row">
+<label class="field" data-vs-id="np-field-template">
+<span class="field-label">模板</span>
+<select class="select" data-vs-id="np-select-template">
+<option selected>DSH 插件（dsh-plugin）</option>
+<option>Obsidian 插件（obsidian-plugin）</option>
+<option>Xcode App（xcode-app）</option>
+</select>
+<span class="hint">模板内容与文件规则由引擎与资产决定（INV-1）；默认 DSH 插件。</span>
+</label>
+<div class="field" data-vs-id="np-field-target">
+<span class="field-label">目标位置</span>
+<div class="mono" data-vs-id="np-target-preview">/home/me/projects/my-plugin</div>
+<span class="hint" data-vs-id="np-hint-target">父目录取自「插件」页里的配置（config.projectParent，保存立即生效）；目录名 = 项目名称。没配置时这里换成可填写的父目录输入框。</span>
+</div>
+</div>
+<div class="field" data-vs-id="np-field-skills" data-vs-hint="技能清单来自模板；勾选会复制真实副本到 .agents/skills。">
+<span class="field-label">技能（可选）</span>
+<label class="check-row" data-vs-id="np-skill-status">
+<input type="checkbox" checked data-vs-id="np-check-status">
+<span><span class="check-label">project-status</span>
+<span class="check-meta">维护项目状态库 .vibe-studio/status.json（阶段 / 健康度 / 摘要 / 焦点 / 下一步 / 风险 / 决策）。</span></span>
+</label>
+<label class="check-row" data-vs-id="np-skill-modules">
+<input type="checkbox" checked data-vs-id="np-check-modules">
+<span><span class="check-label">project-modules</span>
+<span class="check-meta">维护功能台账 .vibe-studio/modules.json，供项目工作台的「功能图」只读渲染。</span></span>
+</label>
+<span class="hint" data-vs-id="np-hint-skills">勾选会把技能复制成真实副本到项目的 .agents/skills（随项目入库）；创建后可在「设置 → 技能」里安装 / 更新 / 删除。</span>
+</div>
+<label class="check-row" data-vs-id="np-toggle-git">
+<input type="checkbox" checked data-vs-id="np-check-git">
+<span><span class="check-label">启用 git（git init + 提交前检查 hook）</span>
+<span class="check-meta">默认启用；hook 直接写入 .git/hooks/pre-commit，不入库。</span></span>
+</label>
+</div>
+<div class="dlg-foot" data-vs-id="np-form-actions">
+<button class="btn btn--primary" type="button" data-vs-id="np-btn-plan" data-vs-hint="只读生成计划：不写盘，下一步再确认执行">生成计划</button>
+<button class="btn" type="button" data-vs-id="np-btn-cancel">取消</button>
+</div>
+</div>
+</dialog>
+<!-- ============ 弹层 2：纳管已有项目（三步同层） ============ -->
+<dialog data-vs-overlay="adopt" data-vs-overlay-title="纳管已有项目" data-vs-id="ad-dialog"
+data-vs-hint="三步同层：选目录 → 差异预览 → 补齐日志。">
+<div class="dlg">
+<header class="dlg-head" data-vs-id="ad-head">
+<div class="heading">
+<h2 data-vs-id="ad-title">纳管已有项目</h2>
+<p class="sub" data-vs-id="ad-sub">选既有目录 → 差异预览（只读）→ 确认后补齐；默认只补缺失文件，冲突项需逐项勾选才会覆盖。</p>
+</div>
+<div class="actions" data-vs-id="ad-actions">
+<div class="seg" role="tablist" aria-label="项目入口" data-vs-id="ad-switch">
+<button type="button" role="tab" aria-selected="false" data-vs-id="ad-switch-create"
+data-vs-hint="创建 / 纳管是同一入口的两个模式。">新建项目</button>
+<button type="button" role="tab" aria-selected="true" data-vs-id="ad-switch-adopt">纳管已有项目</button>
+</div>
+<button class="btn" type="button" data-vs-id="ad-btn-close">关闭</button>
+</div>
+</header>
+<div class="steps" data-vs-id="ad-steps" data-vs-hint="三步：选目录 / 差异预览 / 补齐日志；高亮跟着场景走。">
+<span class="step step-pick is-on" data-vs-id="ad-step-pick">选目录</span><span class="arrow" aria-hidden="true">›</span>
+<span class="step step-preview" data-vs-id="ad-step-preview">差异预览</span><span class="arrow" aria-hidden="true">›</span>
+<span class="step step-log" data-vs-id="ad-step-log">补齐日志</span>
+</div>
+<div class="dlg-body" data-vs-id="ad-body">
+<div class="adopt-step-pick" data-vs-id="ad-step1">
+<div class="field" data-vs-id="ad-field-candidates">
+<span class="field-label">候选目录（已存在但还没被管理）</span>
+<span class="hint" data-vs-id="ad-hint-candidates">来自扫描目录 /home/me/projects；点一项自动填入目标路径。扫不到候选时这里换成一行说明，仍可在下面直接填绝对路径。</span>
+<div class="check-list" data-vs-id="ad-candidates">
+<button class="check-row" type="button" aria-pressed="true" data-vs-id="ad-cand-1">
+<span class="check-label">my-plugin</span><span class="check-meta">/home/me/projects/my-plugin</span>
+</button>
+<button class="check-row" type="button" aria-pressed="false" data-vs-id="ad-cand-2">
+<span class="check-label">obsidian-daily-note</span><span class="check-meta">/home/me/projects/obsidian-daily-note</span>
+</button>
+<button class="check-row" type="button" aria-pressed="false" data-vs-id="ad-cand-3">
+<span class="check-label">xcode-timer-app</span><span class="check-meta">/home/me/projects/xcode-timer-app</span>
+</button>
+</div>
+<div class="actions">
+<button class="btn btn--sm" type="button" data-vs-id="ad-btn-rescan" data-vs-hint="重新读项目清单（只读）。">重新扫描</button>
+</div>
+</div>
+<label class="field" data-vs-id="ad-field-path">
+<span class="field-label">目标目录（绝对路径）</span>
+<input class="input mono" type="text" value="/home/me/projects/my-plugin" placeholder="/home/me/projects/my-plugin"
+spellcheck="false" autocomplete="off" data-vs-id="ad-input-path">
+<span class="hint" data-vs-id="ad-hint-path">目录必须已存在；是否存在、目录名能否当 id 由引擎判定（面板不重复实现规则）。</span>
+</label>
+<div class="field-row">
+<label class="field" data-vs-id="ad-field-name">
+<span class="field-label">显示名称（可选）</span>
+<input class="input" type="text" value="我的插件" placeholder="我的插件" spellcheck="false" autocomplete="off" data-vs-id="ad-input-name">
+<span class="hint" data-vs-id="ad-hint-name">只对还没有 manifest 的目录生效，留空则用目录名。</span>
+</label>
+<label class="field" data-vs-id="ad-field-template">
+<span class="field-label">模板</span>
+<select class="select" data-vs-id="ad-select-template">
+<option selected>DSH 插件（dsh-plugin）</option>
+<option>Obsidian 插件（obsidian-plugin）</option>
+<option>Xcode App（xcode-app）</option>
+</select>
+<span class="hint" data-vs-id="ad-hint-template">目标目录已有 manifest 时以 manifest 的模板为准。</span>
+</label>
+</div>
+<div class="field" data-vs-id="ad-field-skills">
+<span class="field-label">技能（可选）</span>
+<label class="check-row" data-vs-id="ad-skill-status">
+<input type="checkbox" checked data-vs-id="ad-check-status">
+<span><span class="check-label">project-status</span>
+<span class="check-meta">维护 .vibe-studio/status.json（阶段 / 健康度 / 摘要 / 焦点 / 风险 / 决策）。</span></span>
+</label>
+<label class="check-row" data-vs-id="ad-skill-ui">
+<input type="checkbox" data-vs-id="ad-check-ui">
+<span><span class="check-label">project-ui</span>
+<span class="check-meta">维护 .vibe-studio/sketch 下的 ui-html/v1 页面与旁注。</span></span>
+</label>
+<span class="hint" data-vs-id="ad-hint-skills">勾选会把技能复制成真实副本到 .agents/skills；已有 manifest 时默认不改 manifest。</span>
+</div>
+</div>
+
+<div class="adopt-step-preview" data-vs-id="ad-step2" data-vs-variant="view=adopt-preview" data-vs-variant-label="纳管 · 差异预览"
+data-vs-hint="差异预览只读、不写盘；冲突默认不勾（零覆盖）。">
+<div class="summary" data-vs-id="ad-summary">
+<span class="k">目标目录</span><span class="v" data-vs-id="ad-summary-target">/home/me/projects/my-plugin</span>
+<span class="k">归属</span><span class="v" data-vs-id="ad-summary-own">未纳管（补齐后将写入 vibe-studio.json）</span>
+<span class="k">项目 id</span><span class="v" data-vs-id="ad-summary-id">my-plugin</span>
+<span class="k">模板</span><span class="v" data-vs-id="ad-summary-template">dsh-plugin</span>
+<span class="k">文件</span><span class="v" data-vs-id="ad-summary-files">将写入 24 个，跳过 0 个（其中 2 个内容不一致，需你确认是否覆盖）</span>
+<span class="k">技能</span><span class="v" data-vs-id="ad-summary-skills">project-status</span>
+<span class="k">manifest</span><span class="v" data-vs-id="ad-summary-manifest">写入 vibe-studio.json</span>
+<span class="k">git</span><span class="v" data-vs-id="ad-summary-git">git init + 写提交前检查 hook</span>
+<span class="k">计划摘要</span><span class="v" data-vs-id="ad-summary-digest">3f9c1d0a7b21…（执行时由 host 重算比对）</span>
+</div>
+<div class="field" data-vs-id="ad-conflicts" data-vs-hint="只有冲突数大于 0 才有这块。">
+<div class="group-head"><span class="badge badge--warn">内容不一致（2）</span><span data-vs-id="ad-conflict-hint">这些同名文件已存在且内容与模板不同，默认不覆盖。</span></div>
+<label class="check-row" data-vs-id="ad-conflict-all">
+<input type="checkbox" data-vs-id="ad-check-all"><span class="check-label">全选可覆盖的冲突项</span>
+</label>
+<div class="check-list">
+<label class="check-row" data-vs-id="ad-conflict-1">
+<input type="checkbox" data-vs-id="ad-check-1"><span><span class="check-label mono">README.md</span>
+<span class="check-meta">已存在，内容不一致</span></span>
+</label>
+<label class="check-row" data-vs-id="ad-conflict-2">
+<input type="checkbox" data-vs-id="ad-check-2"><span><span class="check-label mono">.agents/skills/project-status/SKILL.md</span>
+<span class="check-meta">已存在，内容不一致</span></span>
+</label>
+</div>
+</div>
+<div class="field" data-vs-id="ad-plan">
+<span class="field-label">补齐计划（只写缺失文件）</span>
+<div class="tree" role="list" data-vs-id="ad-plan-tree" data-vs-hint="按目录层级缩进；每行带动作徽标。">
+<div class="tree-row" role="listitem" data-vs-id="ad-plan-row-agents"><span class="mono">AGENTS.md</span><span class="badge badge--ok">新建</span></div>
+<div class="tree-row" role="listitem" data-vs-id="ad-plan-row-package"><span class="mono">package.json</span><span class="badge badge--ok">新建</span></div>
+<div class="tree-row" role="listitem" data-vs-id="ad-plan-row-docs"><span class="mono">docs/</span></div>
+<div class="tree-row d1" role="listitem" data-vs-id="ad-plan-row-mainline"><span class="mono">mainline.md</span><span class="badge badge--ok">新建</span></div>
+<div class="tree-row d1" role="listitem" data-vs-id="ad-plan-row-decisions"><span class="mono">decisions.md</span><span class="badge badge--ok">新建</span></div>
+<div class="tree-row" role="listitem" data-vs-id="ad-plan-row-skill"><span class="mono">.agents/skills/project-status/SKILL.md</span><span class="badge badge--warn">冲突</span><span class="tree-note">已存在，内容不一致</span></div>
+<div class="tree-row" role="listitem" data-vs-id="ad-plan-row-manifest"><span class="mono">vibe-studio.json</span><span class="badge badge--ok">新建</span></div>
+</div>
+</div>
+</div>
+
+<div class="adopt-step-log" data-vs-id="ad-step3" data-vs-variant="view=adopt-log" data-vs-variant-label="纳管 · 补齐日志"
+data-vs-hint="补齐日志：写入 / 跳过计数，失败态是红色错误框。">
+<div class="notice" role="status" data-vs-id="ad-log-notice">已纳管：写入 24 个文件，跳过 2 个（零覆盖）。</div>
+<div class="notice notice--info" role="status" data-vs-id="ad-handover-notice">已交接给会话 session-7c4a1f30-9e2b-4d18-a6c5-2b9f0d7e1a34（可在左栏会话列表打开）。</div>
+<p class="meta" data-vs-id="ad-log-meta">目标目录：/home/me/projects/my-plugin</p>
+<div class="log" role="log" aria-live="polite" data-vs-id="ad-log-box">
+<div class="log-line" data-vs-id="ad-log-line-1">计划就绪：待写 24 个文件（其中覆盖 0 个），跳过 2 个。</div>
+<div class="log-line" data-vs-id="ad-log-line-2">开始执行计划：/home/me/projects/my-plugin</div>
+<div class="log-line" data-vs-id="ad-log-line-3">写入 AGENTS.md</div>
+<div class="log-line" data-vs-id="ad-log-line-6">跳过 README.md（已存在且内容不一致，未覆盖）</div>
+<div class="log-line" data-vs-id="ad-log-line-10">完成：写入 24 个文件，跳过 2 个。</div>
+</div>
+</div>
+</div>
+<div class="dlg-foot adopt-foot-pick" data-vs-id="ad-step1-actions" data-vs-hint="生成差异预览只读、不写盘。">
+<button class="btn btn--primary" type="button" data-vs-id="ad-btn-gen-preview">生成差异预览</button>
+<button class="btn" type="button" data-vs-id="ad-btn-cancel">取消</button>
+</div>
+<div class="dlg-foot" data-vs-id="ad-step2-actions" data-vs-variant="view=adopt-preview">
+<button class="btn btn--primary" type="button" data-vs-id="ad-btn-apply"
+data-vs-hint="按预览里同一份计划摘要执行。">确认补齐（不覆盖冲突）</button>
+<button class="btn" type="button" data-vs-id="ad-btn-back-select" data-vs-hint="回到第一步选目录。">返回重选</button>
+</div>
+<div class="dlg-foot" data-vs-id="ad-step3-actions" data-vs-variant="view=adopt-log">
+<button class="btn" type="button" data-vs-id="ad-btn-open-session">打开交接会话</button>
+<button class="btn btn--primary" type="button" data-vs-id="ad-btn-home">回到看板</button>
+<button class="btn" type="button" data-vs-id="ad-btn-again">再纳管一个</button>
+</div>
+</div>
+</dialog>
+
+<!-- ============ 弹层 3：项目详情 ============ -->
+<dialog data-vs-overlay="project" data-vs-overlay-title="项目工作台" data-vs-id="pr-dialog"
+data-vs-hint="点项目行打开：只读项目状态库；事实 / 差异 / MCP 都在设置里。">
+<div class="dlg">
+<header class="dlg-head" data-vs-id="pr-head">
+<div class="heading">
+<h2 data-vs-id="pr-title">项目工作台</h2>
+<p class="sub" data-vs-id="pr-sub">Vibe Studio（本插件仓库）· dsh-vibe-studio · /home/fabler/dsh/dsh-plugin/self-made/dsh-vibe-studio</p>
+</div>
+<div class="actions" data-vs-id="pr-actions">
+<button class="btn" type="button" data-vs-id="pr-btn-refresh" data-vs-hint="重读项目状态与补齐差异（只读）。">刷新</button>
+<button class="btn" type="button" data-vs-id="pr-btn-close">关闭</button>
+</div>
+</header>
+<div class="dlg-body" data-vs-id="pr-body">
+<div class="actions" data-vs-id="pr-ws-actions" data-vs-hint="动作区：功能图 / 设置（本稿从主页直达）。">
+<button class="btn" type="button" data-vs-id="pr-btn-modules" data-vs-hint="打开功能图弹层（只读 modules.json）。">功能图 · 71 个单元 · 覆盖率 94%</button>
+<button class="btn" type="button" data-vs-id="pr-btn-settings" data-vs-hint="打开设置弹层：基本 / 技能 / MCP。">设置</button>
+</div>
+<section class="group-box" data-vs-id="pr-status" data-vs-hint="三态：有内容 / 未初始化 / 读取失败；空字段整行省略。">
+<div class="section-head">
+<h3 data-vs-id="pr-status-title">项目状态</h3>
+<span class="badge" data-vs-id="pr-status-badge" title="由 AI 通过 project-status 技能维护；插件只读">AI 维护</span>
+</div>
+<div class="summary" data-vs-id="pr-status-rows">
+<span class="k">阶段</span><span class="v" data-vs-id="pr-status-stage">验收</span>
+<span class="k">健康度</span><span class="v" data-vs-id="pr-status-health"><span class="badge badge--ok">正常</span></span>
+<span class="k">摘要</span><span class="v" data-vs-id="pr-status-summary">v0.93.0：UI/UX 页面稿按实际前端重审，工作台相关页面合并成单文件多场景。</span>
+<span class="k">当前焦点</span><span class="v" data-vs-id="pr-status-focus">工作台 / 任务弹层 / 项目详情三类页面稿对齐 v0.93.0。</span>
+<span class="k">下一步</span><span class="v" data-vs-id="pr-status-next">页面稿自检（无脚本 / 无外链 / data-vs-id 唯一）；项目详情去掉待办栏后的入口复核。</span>
+<span class="k">风险</span><span class="v" data-vs-id="pr-status-risks">中 · 页面稿没有视觉回归兜底，仍靠画布抽查；低 · 宿主不返回会话标题时退回目录名。</span>
+<span class="k">决策</span><span class="v" data-vs-id="pr-status-decisions">已定 · 项目详情只留状态库，待办栏不恢复（v0.73.0）；待定 · 任务管理入口是否也进项目详情动作区。</span>
+<span class="k">更新于</span><span class="v" data-vs-id="pr-status-updated">2026-11-25T10:40:00.000Z（今天）· revision 14</span>
+</div>
+</section>
+</div>
+<div class="dlg-foot" data-vs-id="pr-foot">
+<span class="hint" data-vs-id="pr-foot-hint">只读：这份状态由 AI 维护，插件不会改 .vibe-studio/status.json。</span>
+<button class="btn spacer" type="button" data-vs-id="pr-btn-done">关闭</button>
+</div>
+</div>
+</dialog>
+
+<!-- ============ 弹层 4：项目设置（基本 / 技能 / MCP 三个 Tab） ============ -->
+<dialog data-vs-overlay="settings" data-vs-overlay-title="设置" data-vs-id="st-dialog"
+data-vs-hint="三个 Tab；基础稿 = 基本。">
+<div class="dlg">
+<header class="dlg-head" data-vs-id="st-head">
+<div class="heading">
+<h2 data-vs-id="st-title">设置</h2>
+<p class="sub" data-vs-id="st-sub">项目：Vibe Studio（本插件仓库）· dsh-vibe-studio</p>
+</div>
+<div class="actions" data-vs-id="st-actions">
+<button class="btn" type="button" data-vs-id="st-btn-refresh" data-vs-hint="重读项目详情与补齐差异（只读）。">刷新</button>
+<button class="btn" type="button" data-vs-id="st-btn-close">关闭</button>
+</div>
+</header>
+<div class="dlg-body" data-vs-id="st-body">
+<nav class="tabs" aria-label="设置分区" data-vs-id="st-tabs" data-vs-hint="三个 Tab：基本 / 技能 / MCP；当前 Tab 由场景决定。">
+<button class="tab st-tab-basic is-on" type="button" data-vs-id="st-tab-basic" data-vs-hint="基本：插件事实与只读补齐差异。">基本</button>
+<button class="tab st-tab-skills" type="button" data-vs-id="st-tab-skills" data-vs-hint="技能（本项目）：安装 / 更新 / 标记定制。">技能</button>
+<button class="tab st-tab-mcp" type="button" data-vs-id="st-tab-mcp" data-vs-hint="MCP（本项目）：按白名单收窄可见 server。">MCP</button>
+</nav>
+
+<section class="st-panel-basic" data-vs-id="st-panel-basic">
+<div class="field" data-vs-id="st-facts">
+<div class="section-head">
+<h3 data-vs-id="st-facts-title">插件事实</h3>
+<span class="badge" data-vs-id="st-facts-badge" title="来自项目里的 vibe-studio.json（插件只读）">manifest</span>
+</div>
+<div class="summary" data-vs-id="st-facts-rows" data-vs-hint="来自 vibe-studio.json；缺字段用「—」。">
+<span class="k">项目 id</span><span class="v" data-vs-id="st-fact-id">dsh-vibe-studio</span>
+<span class="k">显示名称</span><span class="v" data-vs-id="st-fact-name">Vibe Studio（本插件仓库）</span>
+<span class="k">模板</span><span class="v" data-vs-id="st-fact-template">插件（dsh-plugin）</span>
+<span class="k">绝对路径</span><span class="v mono" data-vs-id="st-fact-path">/home/fabler/dsh/dsh-plugin/self-made/dsh-vibe-studio</span>
+<span class="k">状态</span><span class="v" data-vs-id="st-fact-state"><span class="badge badge--ok">已纳管</span></span>
+<span class="k">技能</span><span class="v" data-vs-id="st-fact-skills">project-status / project-modules / project-ui / project-diagnose</span>
+<span class="k">git</span><span class="v" data-vs-id="st-fact-git">已有 .git + 已有 hook</span>
+<span class="k">manifest</span><span class="v" data-vs-id="st-fact-manifest">第 1 版（vibe-studio.json）</span>
+</div>
+</div>
+<div class="field" data-vs-id="st-diff">
+<div class="section-head">
+<h3 data-vs-id="st-diff-title">补齐差异（只读预览，不会写盘）</h3>
+</div>
+<p class="hint" data-vs-id="st-diff-summary">当前没有缺失文件（已有 44 项会跳过；零覆盖）。</p>
+<div class="tree" role="list" data-vs-id="st-diff-tree">
+<div class="tree-row" role="listitem" data-vs-id="st-diff-row-manifest"><span class="mono">vibe-studio.json</span><span class="badge">跳过</span><span class="tree-note">已存在</span></div>
+<div class="tree-row d1" role="listitem" data-vs-id="st-diff-row-status"><span class="mono">.vibe-studio/status.json</span><span class="badge">跳过</span><span class="tree-note">内容一致</span></div>
+<div class="tree-row d1" role="listitem" data-vs-id="st-diff-row-modules"><span class="mono">.vibe-studio/modules.json</span><span class="badge">跳过</span><span class="tree-note">内容一致</span></div>
+</div>
+<p class="hint" data-vs-id="st-diff-plan">manifest：已存在，跳过（零覆盖）；git：已有 .git + 已有 hook；计划摘要：9f3c2a71d4b8…。</p>
+</div>
+</section>
+
+<section class="st-panel-skills" data-vs-id="st-panel-skills" data-vs-variant="view=settings-skills" data-vs-variant-label="设置 · 技能"
+data-vs-hint="技能（本项目）：基础库 ∪ 项目副本；安装 / 更新 / 标记定制。">
+<p class="hint" data-vs-id="st-skills-summary">已安装 3 个 · 可更新 1 个 · 已定制 0 个。技能副本在项目内 .agents/skills，随项目入库；基础库随插件升级，但副本只在点「更新」时同步。</p>
+<ul class="check-list" data-vs-id="st-skills-list">
+<li class="check-row" data-vs-id="st-skill-1">
+<span class="check-meta"><span class="check-label">project-status</span> 维护 .vibe-studio/status.json（阶段 / 摘要 / 焦点 / 风险 / 决策）· 版本 dsh-vibe-studio+1.4</span>
+<span class="badge badge--ok spacer">已同步</span>
+<button class="btn btn--quiet btn--sm" type="button" data-vs-id="st-skill-1-mark">标记为定制</button>
+</li>
+<li class="check-row" data-vs-id="st-skill-2">
+<span class="check-meta"><span class="check-label">project-ui</span> 维护 .vibe-studio/sketch 下的 ui-html/v1 页面与旁注 · 版本 dsh-vibe-studio+1.3（基础库 1.4）</span>
+<span class="badge badge--warn">可更新</span>
+<button class="btn btn--primary btn--sm" type="button" data-vs-id="st-skill-2-update">更新</button>
+<button class="btn btn--quiet btn--sm" type="button" data-vs-id="st-skill-2-mark">标记为定制</button>
+</li>
+<li class="check-row" data-vs-id="st-skill-3">
+<span class="check-meta"><span class="check-label">project-diagnose</span> 只读诊断结构 / 文档一致性 / 功能耦合 · 未安装（基础库 1.4）</span>
+<span class="badge">未安装</span>
+<button class="btn btn--primary btn--sm" type="button" data-vs-id="st-skill-3-install">安装</button>
+</li>
+</ul>
+<p class="hint" data-vs-id="st-skills-hint">改动副本正文后点「标记为定制」，版本会写成 项目 id+基线；已定制的副本不会被「更新」覆盖，只能显式「重置」。</p>
+</section>
+
+<section class="st-panel-mcp" data-vs-id="st-panel-mcp" data-vs-variant="view=settings-mcp" data-vs-variant-label="设置 · MCP"
+data-vs-hint="MCP（本项目）：白名单收窄；只写 .vibe-studio/mcp.json。">
+<div class="section-head">
+<h3 data-vs-id="st-mcp-title">MCP（本项目）</h3>
+<span class="badge badge--ok" data-vs-id="st-mcp-state">已分配 2 个</span>
+</div>
+<p class="hint" data-vs-id="st-mcp-summary">已按白名单收窄：只有勾选的 server 的工具在本项目会话里可见；其余 MCP 工具会被隐藏。</p>
+<div class="check-list" data-vs-id="st-mcp-list">
+<label class="check-row" data-vs-id="st-mcp-1"><input type="checkbox" checked data-vs-id="st-mcp-check-1">
+<span class="check-meta"><span class="check-label">godot-ai</span> stdio · Godot 编辑器</span></label>
+<label class="check-row" data-vs-id="st-mcp-2"><input type="checkbox" checked data-vs-id="st-mcp-check-2">
+<span class="check-meta"><span class="check-label">dsh-doc</span> stdio · DSH 文档</span></label>
+<label class="check-row" data-vs-id="st-mcp-3"><input type="checkbox" data-vs-id="st-mcp-check-3">
+<span class="check-meta"><span class="check-label">dsh-image</span> stdio · 图片生成</span></label>
+</div>
+<div class="actions" data-vs-id="st-mcp-actions">
+<button class="btn btn--primary btn--sm" type="button" data-vs-id="st-mcp-edit" data-vs-hint="进入编辑态：勾选可改。">调整分配</button>
+<button class="btn btn--sm" type="button" data-vs-id="st-mcp-restore" data-vs-hint="删除本项目配置，恢复「不限制」。">恢复不限制</button>
+</div>
+<p class="hint" data-vs-id="st-mcp-hint">配置写入项目内 .vibe-studio/mcp.json（schema 1，随项目入库）；只存 serverName 白名单，不复制连接参数，也不含密钥。改动只影响之后新建的会话，进行中的会话保持创建时的快照。</p>
+</section>
+</div>
+<div class="dlg-foot" data-vs-id="st-foot">
+<span class="hint" data-vs-id="st-foot-hint" data-vs-hint="页脚是页面级动作，不随 Tab 切换。">补齐入口在纳管子页：先生成差异预览，确认后才写盘。</span>
+<button class="btn spacer" type="button" data-vs-id="st-btn-close-2">关闭</button>
+</div>
+</div>
+</dialog>
+
+<!-- ============ 弹层 5：功能图（只读 .vibe-studio/modules.json） ============ -->
+<dialog data-vs-overlay="modules" data-vs-overlay-title="功能图" data-vs-id="md-dialog"
+data-vs-hint="只读功能台账；点卡片看底部详情。">
+<div class="dlg">
+<header class="dlg-head" data-vs-id="md-head">
+<div class="heading">
+<h2 data-vs-id="md-title">功能图</h2>
+<p class="sub" data-vs-id="md-sub">Vibe Studio（本插件仓库）· 只读渲染 .vibe-studio/modules.json</p>
+</div>
+<div class="actions" data-vs-id="md-actions">
+<button class="btn" type="button" data-vs-id="md-btn-refresh" data-vs-hint="重读功能台账与覆盖率（只读）。">刷新</button>
+<button class="btn" type="button" data-vs-id="md-btn-close">关闭</button>
+</div>
+</header>
+<div class="dlg-scroll" data-vs-id="md-scroll">
+<div class="mod-summary" data-vs-id="md-summary">
+<span data-vs-id="md-stats">71 个单元 · 依赖 104 条 · 39 个 stub</span>
+<span data-vs-id="md-coverage" data-vs-hint="覆盖率 = 已归属 / 扫描到的代码文件。">覆盖率 94%（138/147 文件）· 未登记 9 个</span>
+<span data-vs-id="md-fresh">更新于 1 天前</span>
+</div>
+<div data-vs-id="md-board" data-vs-hint="按 host / client → 能力分组；卡片可点。">
+<section data-vs-id="md-side-host">
+<h3 class="side-title" data-vs-id="md-side-host-title">host 半身</h3>
+<div data-vs-id="md-cap-host-kernel">
+<h4 class="cap-title">kernel</h4>
+<div class="cards">
+<button class="mod-card" type="button" data-vs-id="md-card-kernel-contract">
+<span class="mod-id">kernel-contract</span>
+<span class="mod-when">要注册新能力、新增 canonical 路由、统一错误信封或请求体解析时</span>
+<span class="mod-meta"><span class="badge">入口</span><span class="check-meta">被依赖 14</span></span>
+</button>
+<button class="mod-card" type="button" data-vs-id="md-card-job-runner" data-active="true">
+<span class="mod-id">job-runner</span>
+<span class="mod-when">要跑一个会写盘的异步长任务并逐行吐日志、支持取消时（脚手架 apply / 外部命令）</span>
+<span class="mod-meta"><span class="badge">能力</span></span>
+</button>
+</div>
+</div>
+<div data-vs-id="md-cap-host-projects">
+<h4 class="cap-title">projects</h4>
+<div class="cards">
+<button class="mod-card" type="button" data-vs-id="md-card-project-anchor">
+<span class="mod-id">project-anchor</span>
+<span class="mod-when">要判断某个目录「是不是被管理的项目」、扫描目录或维护最近项目缓存时</span>
+<span class="mod-meta"><span class="badge">能力</span><span class="badge badge--warn">stub</span><span class="check-meta">被依赖 2</span></span>
+</button>
+</div>
+</div>
+</section>
+<section data-vs-id="md-side-client">
+<h3 class="side-title" data-vs-id="md-side-client-title">client 半身</h3>
+<div data-vs-id="md-cap-client-kernel">
+<h4 class="cap-title">kernel</h4>
+<div class="cards">
+<button class="mod-card" type="button" data-vs-id="md-card-page-registry">
+<span class="mod-id">page-registry</span>
+<span class="mod-when">要新增 / 改页面（页面 id、切页、页面渲染映射）或排查「某页点不进去」时</span>
+<span class="mod-meta"><span class="badge">入口</span><span class="check-meta">被依赖 2</span></span>
+</button>
+<button class="mod-card" type="button" data-vs-id="md-card-client-api">
+<span class="mod-id">client-api</span>
+<span class="mod-when">要在 client 侧发一个 HTTP 请求、解信封、注册能力自己的错误码用户提示时</span>
+<span class="mod-meta"><span class="badge">适配</span><span class="check-meta">被依赖 10</span></span>
+</button>
+</div>
+</div>
+<div data-vs-id="md-cap-client-projects">
+<h4 class="cap-title">projects</h4>
+<div class="cards">
+<button class="mod-card" type="button" data-vs-id="md-card-projects-board">
+                <span class="mod-id">projects-board</span>
+                <span class="mod-when">要在主页列出项目、改项目状态文案 / 色调，或处理清单读取失败与刷新时</span>
+                <span class="mod-meta"><span class="badge">能力</span><span class="check-meta">被依赖 1</span></span>
               </button>
-            </li>
-            <li>
-              <button class="row row--session" type="button" data-vs-id="session-2" data-vs-hint="点击跳到这个会话">
-                <span class="state-dot state-dot--warning" role="img" aria-label="等待你确认"></span>
-                <span class="row-title">按标注重画工作台</span>
-                <span class="row-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25"
-                      aria-label="时间线进度 25%" title="时间线「工作台重画」进度 25%（1/4 个任务）">
-                  <span class="row-progress-done" style="width: 25%"></span>
-                  <span class="row-progress-pending" style="width: 75%"></span>
-                </span>
-                <span class="row-project">Vibe Studio</span>
-                <span class="row-time">3 分钟前</span>
-                <span class="row-go">打开会话 →</span>
-              </button>
-            </li>
-          </ul>
-        </section>
+</div>
+</div>
+</section>
+</div>
+<section class="uncovered" data-vs-id="md-uncovered" data-vs-hint="清单为空时整块不渲染；最多列 30 条。">
+<h3 class="side-title" data-vs-id="md-uncovered-title">还没归到任何功能单元的文件</h3>
+<ul class="files" data-vs-id="md-uncovered-list">
+<li>src/client/capabilities/sketches/view/ui-canvas-toolbar.js</li>
+<li>src/client/capabilities/sketches/view/ui-canvas-notes.js</li>
+<li>src/client/capabilities/projects/view/workspace-meta.js</li>
+<li>src/host/capabilities/sketches/model/page-tree.js</li>
+<li>src/host/kernel/version.js</li>
+</ul>
+<p class="hint" data-vs-id="md-uncovered-hint">补法：给相关单元加 owns（如 src/tasks/**），或为它们新登记一条单元。覆盖率只用于提示，不影响任何判断。</p>
+</section>
+</div>
+<div class="dlg-dock" data-vs-id="md-dock" data-vs-hint="选中单元的详情固定在底部。">
+<div class="detail-head" data-vs-id="md-detail-head">
+<div class="detail-main">
+<span class="mod-id" data-vs-id="md-detail-id">job-runner</span>
+<span class="check-meta" data-vs-id="md-detail-when">要跑一个会写盘的异步长任务并逐行吐日志、支持取消时（脚手架 apply / 外部命令）</span>
+</div>
+<span class="badge">能力</span>
+</div>
+<div data-vs-id="md-detail-rows">
+<div class="detail-row" data-vs-id="md-detail-guard"><span class="detail-key">降级边界</span><span class="detail-value">同一时刻只允许一个写入任务；日志只留内存最近 N 行（INV-6 / D7）；job 表不落盘</span></div>
+<div class="detail-row" data-vs-id="md-detail-constraints"><span class="detail-key">硬约束</span><span class="detail-value">INV-6、D7</span></div>
+<div class="detail-row" data-vs-id="md-detail-depends"><span class="detail-key">依赖</span><span class="detail-value">kernel-contract</span></div>
+<div class="detail-row" data-vs-id="md-detail-exports"><span class="detail-key">可复用导出</span><span class="detail-value">jobs、createJobId、logBuffer</span></div>
+</div>
+</div>
+<div class="dlg-foot" data-vs-id="md-foot">
+<span class="hint" data-vs-id="md-foot-hint">只读：功能台账由 project-modules 技能维护，插件不会写 .vibe-studio/modules.json。</span>
+<button class="btn spacer" type="button" data-vs-id="md-btn-done">关闭</button>
+</div>
+</div>
+</dialog>
 
-        <section data-vs-id="projects" aria-labelledby="projects-heading" data-vs-hint="被管理项目清单（唯一的判定是项目里有 vibe-studio.json）。状态徽标：就绪 / 需修复 / 未知。没有项目时整块换成空态（未配扫描目录 / 还没有被管理的项目），空态里带一个「＋ 新建项目」按钮，不再画列表；刷新时若 host 返回 warnings，块底多一条提示条。">
-          <div class="section-head">
-            <h2 id="projects-heading">全部项目</h2>
-            <span class="count" data-vs-id="projects-count">2</span>
-          </div>
-          <ul class="rows" data-vs-id="project-rows">
-            <li>
-              <button class="row row--project" type="button" data-vs-id="project-1"
-                      data-vs-nav="vibe-studio-workbench--project"
-                      data-vs-hint="点击打开项目详情弹层（只有项目状态库，v0.73.0 起没有待办栏）；按住拖到右侧待办 = 用这个项目新建待办（R-85）">
-                <span class="row-title">Vibe Studio（本插件仓库）</span>
-                <span class="badge badge--ok">就绪</span>
-                <code>dsh-plugin</code>
-                <span class="row-path">/home/me/projects/dsh-vibe-studio</span>
-              </button>
-            </li>
-            <li>
-              <button class="row row--project" type="button" data-vs-id="project-2"
-                      data-vs-nav="vibe-studio-workbench--project"
-                      data-vs-hint="状态 invalid 的文案是「需修复」（不是「缺文件」）；拖动同样可新建待办">
-                <span class="row-title">素材整理</span>
-                <span class="badge badge--warn">需修复</span>
-                <code>obsidian-plugin</code>
-                <span class="row-path">/home/me/projects/obsidian-materials</span>
-              </button>
-            </li>
-          </ul>
-        </section>
-      </div>
-    </div>
+<!-- ============ 弹层 6：任务管理看板 ============ -->
+<dialog class="dlg--wide" data-vs-overlay="tasks" data-vs-overlay-title="任务" data-vs-id="tb-dialog"
+data-vs-hint="五列看板：拖拽改状态，卡片可点开详情。">
+<div class="dlg">
+<header class="dlg-head" data-vs-id="tb-head">
+<div class="heading">
+<h2 data-vs-id="tb-title">任务</h2>
+<p class="sub" data-vs-id="tb-sub">看板：5 个状态列，卡片可直接拖拽 / 派单给 DSH；点卡片打开详情抽屉。数据只存在本机，不写项目文件。</p>
+</div>
+<div class="actions" data-vs-id="tb-actions">
+<div class="dispatch" data-vs-id="tb-dispatch" data-vs-hint="派单条：运行中 / 全局上限；可暂停。">
+<span class="dispatch-count" data-vs-id="tb-dispatch-count">派单 1/2</span>
+<button class="btn btn--sm" type="button" data-vs-id="tb-btn-dispatch" data-vs-hint="暂停自动派单；再点变「继续」。">暂停</button>
+</div>
+<button class="btn" type="button" data-vs-id="tb-btn-close">关闭</button>
+</div>
+</header>
+<div class="dlg-body" data-vs-id="tb-body">
+<div class="filters" data-vs-id="tb-filters" data-vs-hint="筛选全在 client 侧做，四项叠加。">
+<label class="filter filter--search"><span class="field-label">搜索</span>
+<input class="input" type="search" placeholder="标题 / 正文 / 标签" autocomplete="off" data-vs-id="tb-filter-search"></label>
+<label class="filter"><span class="field-label">项目</span>
+<select class="select" data-vs-id="tb-filter-project"><option selected>全部项目</option><option>Vibe Studio（本插件仓库）</option><option>素材整理</option></select></label>
+<label class="filter"><span class="field-label">优先级</span>
+<select class="select" data-vs-id="tb-filter-priority"><option selected>全部优先级</option><option>无</option><option>低</option><option>中</option><option>高</option><option>紧急</option></select></label>
+<div class="filter filter--check"><label class="check-row" data-vs-id="tb-filter-cancelled-row">
+<input type="checkbox" data-vs-id="tb-filter-cancelled"><span class="check-label">显示已取消</span></label></div>
+<button class="btn" type="button" data-vs-id="tb-btn-refresh">刷新</button>
+</div>
+<div class="board" role="group" aria-label="任务看板" data-vs-id="tb-board"
+data-vs-hint="5 列固定列宽，超出横向滚动；空列显示「暂无任务」。">
+<section class="kcol" data-vs-id="tb-col-backlog" aria-label="任务列：待办">
+<div class="kcol-head" data-vs-id="tb-col-backlog-head"><h3 class="kcol-title">待办</h3><span class="kcol-count">3</span>
+<button class="kcol-add" type="button" data-vs-id="tb-col-backlog-add">+ 新建</button></div>
+<button class="kcard" type="button" data-vs-id="tb-card-backlog-1">
+<span class="kcard-title">补齐 MCP 分配卡片的空态文案</span>
+<span class="kcard-meta"><span class="dot" data-p="high"></span><span>dsh-vibe-studio</span><span class="tag">ui</span></span></button>
+<button class="kcard" type="button" data-vs-id="tb-card-backlog-2">
+<span class="kcard-title">工作台待办块按项目折叠</span>
+<span class="kcard-meta"><span class="dot" data-p="medium"></span><span>dsh-vibe-studio</span><span class="tag">ui</span><span class="tag">enhancement</span><span class="tag">+1</span></span></button>
+<button class="kcard" type="button" data-vs-id="tb-card-backlog-3">
+<span class="kcard-title">导出报告补一列「变更文件数」</span>
+<span class="kcard-meta"><span class="dot" data-p="none"></span><span>dsh-vibe-studio</span></span></button>
+</section>
+<section class="kcol" data-vs-id="tb-col-ready" aria-label="任务列：就绪">
+<div class="kcol-head" data-vs-id="tb-col-ready-head"><h3 class="kcol-title">就绪</h3><span class="kcol-count">2</span>
+<button class="kcol-add" type="button" data-vs-id="tb-col-ready-add">+ 新建</button></div>
+<button class="kcard" type="button" data-vs-id="tb-card-ready-1">
+<span class="kcard-title">项目扫描支持多根目录</span>
+<span class="kcard-meta"><span class="dot" data-p="urgent"></span><span>dsh-vibe-studio</span><span class="tag">config</span></span></button>
+<button class="kcard" type="button" data-vs-id="tb-card-ready-2">
+<span class="kcard-title">画布空态提示的文案复核</span>
+<span class="kcard-meta"><span class="dot" data-p="medium"></span><span>dsh-vibe-studio</span><span class="tag">ui</span><span class="tag">docs</span></span></button>
+</section>
+<section class="kcol" data-vs-id="tb-col-progress" aria-label="任务列：进行中">
+<div class="kcol-head" data-vs-id="tb-col-progress-head"><h3 class="kcol-title">进行中</h3><span class="kcol-count">2</span>
+<button class="kcol-add" type="button" data-vs-id="tb-col-progress-add">+ 新建</button></div>
+<button class="kcard" type="button" data-vs-id="tb-card-progress-1">
+<span class="kcard-title">任务看板五列布局按页宽自适应</span>
+<span class="dispatched" data-vs-id="tb-card-progress-1-dispatched">已派单</span>
+<span class="kcard-meta"><span class="dot" data-p="high"></span><span>dsh-vibe-studio</span><span class="tag">ui</span><span class="tag">task-board</span></span></button>
+<button class="kcard" type="button" data-vs-id="tb-card-progress-2">
+<span class="kcard-title">会话跳转按钮的键盘可达性</span>
+<span class="kcard-meta"><span class="dot" data-p="medium"></span><span>obsidian-materials</span><span class="tag">a11y</span></span></button>
+</section>
+<section class="kcol" data-vs-id="tb-col-review" aria-label="任务列：待复核">
+<div class="kcol-head" data-vs-id="tb-col-review-head"><h3 class="kcol-title">待复核</h3><span class="kcol-count">2</span>
+<button class="kcol-add" type="button" data-vs-id="tb-col-review-add">+ 新建</button></div>
+<button class="kcard" type="button" data-vs-id="tb-card-review-1">
+<span class="kcard-title">任务详情抽屉加「复制链接」</span>
+<span class="kcard-meta"><span class="dot" data-p="medium"></span><span>obsidian-materials</span><span class="tag">enhancement</span></span></button>
+<button class="kcard" type="button" data-vs-id="tb-card-review-2">
+<span class="kcard-title">合并冲突复核会话的提示文案</span>
+<span class="kcard-meta"><span class="dot" data-p="high"></span><span>dsh-vibe-studio</span><span class="tag">docs</span><span class="tag">git</span></span></button>
+</section>
+<section class="kcol" data-vs-id="tb-col-done" aria-label="任务列：已完成">
+<div class="kcol-head" data-vs-id="tb-col-done-head"><h3 class="kcol-title">已完成</h3><span class="kcol-count">2</span>
+<button class="kcol-add" type="button" data-vs-id="tb-col-done-add">+ 新建</button></div>
+<button class="kcard" type="button" data-vs-id="tb-card-done-1">
+<span class="kcard-title">工作台页头动作区收口：手机访问 / 刷新 / ＋ 新建项目</span>
+<span class="kcard-meta"><span class="dot" data-p="none"></span><span>dsh-vibe-studio</span><span class="tag">ui</span></span></button>
+</section>
+</div>
+</div>
+<div class="dlg-foot" data-vs-id="tb-foot">
+<span class="hint" data-vs-id="tb-foot-hint">已取消任务默认不进看板；勾「显示已取消」才多一列。</span>
+<button class="btn spacer" type="button" data-vs-id="tb-btn-done">关闭</button>
+</div>
+</div>
+</dialog>
 
-  </main>
+<!-- ============ 弹层 7：任务详情（可合并 / 有冲突 两种工作树） ============ -->
+<dialog class="dlg--md" data-vs-overlay="task" data-vs-overlay-title="任务详情" data-vs-id="tk-dialog"
+data-vs-hint="单条任务详情；基础稿 = 可合并，场景切冲突态。">
+<div class="dlg">
+<header class="dlg-head" data-vs-id="tk-head">
+<div class="heading">
+<h2 data-vs-id="tk-title">任务详情</h2>
+<p class="sub" data-vs-id="tk-sub">待复核 · 派单会话结束后自动回流 · 最近更新 11-25 13:20</p>
+</div>
+<div class="actions" data-vs-id="tk-actions">
+<button class="btn" type="button" data-vs-id="tk-btn-close">关闭</button>
+</div>
+</header>
+<div class="dlg-body" data-vs-id="tk-body">
+<label class="field" data-vs-id="tk-field-title">
+<span class="field-label">标题</span>
+<input class="input" type="text" value="调研工作树功能" autocomplete="off" spellcheck="false" data-vs-id="tk-input-title">
+</label>
+<label class="field" data-vs-id="tk-field-body">
+<span class="field-label">正文（纯文本）</span>
+<textarea class="textarea" data-vs-id="tk-textarea-body">是否可以让项目同时由多个会话编辑，然后合并代码。</textarea>
+<span class="hint" data-vs-id="tk-hint-body">输入 / 可在光标旁检索本项目技能（↑↓ 选择 / Enter 插入 / Esc 关闭）。</span>
+</label>
+<div class="field-row">
+<label class="field" data-vs-id="tk-field-priority"><span class="field-label">优先级</span>
+<select class="select" data-vs-id="tk-select-priority"><option selected>无</option><option>低</option><option>中</option><option>高</option><option>紧急</option></select></label>
+<label class="field" data-vs-id="tk-field-status"><span class="field-label">状态</span>
+<select class="select" data-vs-id="tk-select-status" data-vs-hint="编辑态改这里 = 立刻移动到该状态组。">
+<option>待办</option><option>就绪</option><option>进行中</option><option selected>待复核</option><option>已完成</option><option>已取消</option></select></label>
+</div>
+<div class="field-row">
+<label class="field" data-vs-id="tk-field-labels"><span class="field-label">标签（逗号分隔）</span>
+<input class="input" type="text" value="worktree, v0.93" placeholder="ui, bug, v0.16" autocomplete="off" data-vs-id="tk-input-labels"></label>
+<label class="field" data-vs-id="tk-field-project"><span class="field-label">项目</span>
+<select class="select" data-vs-id="tk-select-project"><option>不关联项目</option><option selected>Vibe Studio（本插件仓库）</option><option>素材整理</option></select></label>
+</div>
+<div class="group-box" data-vs-id="tk-handoff" data-vs-hint="在项目目录建会话并投递简报；未关联项目时禁用。">
+<button class="btn btn--primary" type="button" data-vs-id="tk-btn-handoff">交给 DSH</button>
+</div>
+<section class="group-box tk-worktree-merge" data-vs-id="tk-worktree-merge"
+data-vs-hint="只在任务真的有工作树事实时渲染。">
+<div class="section-head">
+<h3 data-vs-id="tk-worktree-title">工作树</h3>
+<span class="badge" data-vs-id="tk-merge-badge" data-vs-hint="待合并 / 已合并 / 有冲突。">待合并</span>
+</div>
+<div class="meta-rows" data-vs-id="tk-merge-rows">
+<div class="meta-row"><span class="field-label">分支</span><code data-vs-id="tk-merge-branch">vibe-task/6b1f02c4</code></div>
+<div class="meta-row"><span class="field-label">工作树</span><code data-vs-id="tk-merge-path">/home/fabler/projects/vibe-studio/.agents/worktrees/vibe-task/6b1f02c4</code></div>
+<div class="meta-row"><span class="field-label">基线</span><code data-vs-id="tk-merge-base">3f9c2a1b7c4d</code></div>
+</div>
+<div class="actions" data-vs-id="tk-merge-actions">
+<button class="btn btn--primary" type="button" data-vs-id="tk-btn-merge"
+data-vs-hint="只合并，不碰会话。">合并到当前分支</button>
+<button class="btn" type="button" data-vs-id="tk-btn-preflight">重新预检</button>
+</div>
+</section>
+<section class="group-box tk-worktree-conflict" data-vs-id="tk-worktree-conflict" data-vs-variant="view=task-conflict" data-vs-variant-label="任务 · 有冲突"
+data-vs-hint="冲突态：源检出未写入，任务停在原状态组。">
+<div class="section-head">
+<h3 data-vs-id="tk-conflict-title">工作树</h3>
+<span class="badge badge--warn" data-vs-id="tk-conflict-badge">有冲突</span>
+</div>
+<div class="meta-rows" data-vs-id="tk-conflict-rows">
+<div class="meta-row"><span class="field-label">分支</span><code data-vs-id="tk-conflict-branch">vibe-task/6b1f02c4</code></div>
+<div class="meta-row"><span class="field-label">工作树</span><code data-vs-id="tk-conflict-path">/home/fabler/projects/vibe-studio/.agents/worktrees/vibe-task/6b1f02c4</code></div>
+<div class="meta-row"><span class="field-label">基线</span><code data-vs-id="tk-conflict-base">3f9c2a1b7c4d</code></div>
+</div>
+<div class="field" data-vs-id="tk-conflict-files" data-vs-hint="路径来自实机 merge 的冲突文件列表。">
+<span class="field-label">冲突文件</span>
+<ul class="conflict-list" data-vs-id="tk-conflict-list">
+<li data-vs-id="tk-conflict-file-1">src/host/capabilities/tasks/controller/operations.js</li>
+<li data-vs-id="tk-conflict-file-2">docs/roadmap.md</li>
+</ul>
+</div>
+<div class="actions" data-vs-id="tk-conflict-actions">
+<button class="btn btn--primary" type="button" data-vs-id="tk-btn-review"
+data-vs-hint="点它才创建复核会话（cwd = 项目目录）。">开复核会话</button>
+<button class="btn" type="button" data-vs-id="tk-btn-preflight-2">重新预检</button>
+</div>
+<p class="hint" data-vs-id="tk-conflict-hint">冲突已回滚，源检出没有被写入；可自己处理，或开复核会话。</p>
+</section>
+<section class="group-box" data-vs-id="tk-session" data-vs-hint="最近一次派单会话。">
+<h3 data-vs-id="tk-session-title">会话</h3>
+<div class="session-row" data-vs-id="tk-session-row">
+<code data-vs-id="tk-session-id">session-1d419cae-ad49-43e8-a984-5e41554b6081</code>
+<button class="btn btn--sm" type="button" data-vs-id="tk-btn-session">打开会话</button>
+</div>
+</section>
+<section class="group-box" data-vs-id="tk-activity" data-vs-hint="最近 10 条，新的在上。">
+<h3 data-vs-id="tk-activity-title">活动时间线</h3>
+<ul class="activity" data-vs-id="tk-activity-list">
+<li data-vs-id="tk-activity-1" data-vs-variant="view=task-conflict">merge_conflict · mergeStatus · 2026-11-25T14:05:31.000Z</li>
+<li data-vs-id="tk-activity-2">移动：进行中 → 待复核 · 2026-11-25T13:20:05.000Z</li>
+<li data-vs-id="tk-activity-3">派单 · 2026-11-25T13:02:44.000Z</li>
+<li data-vs-id="tk-activity-4">创建 · 2026-11-25T12:58:10.000Z</li>
+</ul>
+</section>
+</div>
+<div class="dlg-foot" data-vs-id="tk-foot">
+<button class="btn btn--primary" type="button" data-vs-id="tk-btn-save" data-vs-hint="保存标题 / 正文 / 优先级 / 标签 / 项目。">保存修改</button>
+<button class="btn btn--danger" type="button" data-vs-id="tk-btn-delete" data-vs-hint="软删：删除后标题变「任务详情（已删除）」。">删除</button>
+<button class="btn spacer" type="button" data-vs-id="tk-btn-done">关闭</button>
+</div>
+</div>
+</dialog>
+
+<!-- ============ 弹层 8：新建任务 ============ -->
+<dialog class="dlg--md" data-vs-overlay="task-new" data-vs-overlay-title="新建任务" data-vs-id="tn-dialog"
+data-vs-hint="新建任务：保存进「待办」，不自动派单。">
+<div class="dlg">
+<header class="dlg-head" data-vs-id="tn-head">
+<div class="heading">
+<h2 data-vs-id="tn-title">新建任务</h2>
+<p class="sub" data-vs-id="tn-sub">保存即写入任务库的「待办」，不自动派单；之后可在看板拖到就绪再派单。</p>
+</div>
+<div class="actions" data-vs-id="tn-actions">
+<button class="btn" type="button" data-vs-id="tn-btn-close">关闭</button>
+</div>
+</header>
+<div class="dlg-body" data-vs-id="tn-body">
+<label class="field" data-vs-id="tn-field-title">
+<span class="field-label">标题</span>
+<input class="input" type="text" placeholder="任务标题（必填）" autocomplete="off" spellcheck="false" data-vs-id="tn-input-title">
+</label>
+<label class="field" data-vs-id="tn-field-body">
+<span class="field-label">正文（纯文本）</span>
+<textarea class="textarea" data-vs-id="tn-textarea-body" placeholder="补充上下文、验收标准、链接…（输入 / 可检索本项目技能）"></textarea>
+</label>
+<div class="field-row">
+<label class="field" data-vs-id="tn-field-priority"><span class="field-label">优先级</span>
+<select class="select" data-vs-id="tn-select-priority"><option selected>无</option><option>低</option><option>中</option><option>高</option><option>紧急</option></select></label>
+<label class="field" data-vs-id="tn-field-status"><span class="field-label">状态</span>
+<select class="select" data-vs-id="tn-select-status"><option selected>待办</option><option>就绪</option><option>进行中</option><option>待复核</option><option>已完成</option><option>已取消</option></select></label>
+</div>
+<div class="field-row">
+<label class="field" data-vs-id="tn-field-labels"><span class="field-label">标签（逗号分隔）</span>
+<input class="input" type="text" placeholder="ui, bug, v0.16" autocomplete="off" data-vs-id="tn-input-labels"></label>
+<label class="field" data-vs-id="tn-field-project"><span class="field-label">项目</span>
+<select class="select" data-vs-id="tn-select-project"><option selected>不关联项目</option><option>Vibe Studio（本插件仓库）</option><option>素材整理</option></select></label>
+</div>
+</div>
+<div class="dlg-foot" data-vs-id="tn-foot">
+<button class="btn btn--primary" type="button" data-vs-id="tn-btn-create">创建任务</button>
+<button class="btn" type="button" data-vs-id="tn-btn-cancel">取消</button>
+</div>
+</div>
+</dialog>
+
+<!-- ============ 弹层 9：手机访问 ============ -->
+<dialog class="dlg--sm" data-vs-overlay="remote" data-vs-overlay-title="手机访问" data-vs-id="rm-dialog"
+data-vs-hint="手机访问：开关 / 地址 / 配对码 / 已配对设备。">
+<div class="dlg">
+<header class="dlg-head" data-vs-id="rm-head">
+<div class="heading">
+<h2 data-vs-id="rm-title">手机访问</h2>
+<p class="sub" data-vs-id="rm-sub">在同一个局域网里用 iPhone / iPad 只读查看工作台；不改 DSH 的绑定，也没有任何写入口。</p>
+</div>
+<div class="actions" data-vs-id="rm-actions">
+<button class="btn" type="button" data-vs-id="rm-btn-close">关闭</button>
+</div>
+</header>
+<div class="dlg-body" data-vs-id="rm-body">
+<section class="sec" data-vs-id="rm-sec-switch" data-vs-hint="未启用时标题变「已关闭」，按钮换「开启」。">
+<div class="sec-row">
+<div class="sec-main">
+<span class="sec-title" data-vs-id="rm-switch-label">已开启</span>
+<span class="hint" data-vs-id="rm-switch-hint">开启后本机多监听一个局域网端口（默认 47800）；关闭即释放。</span>
+</div>
+<button class="btn" type="button" data-vs-id="rm-btn-toggle">关闭</button>
+</div>
+</section>
+<section class="sec" data-vs-id="rm-sec-address" data-vs-hint="地址 = 局域网地址 + 真实监听端口。">
+<h3 class="sec-title" data-vs-id="rm-address-title">在 App 里填这个地址</h3>
+<code class="url" data-vs-id="rm-address-url" data-vs-hint="整段选中即可复制；只读事实。">http://192.168.1.23:47800</code>
+<p class="hint" data-vs-id="rm-address-hint">只能在同一局域网访问；跨网段 / 公网不可用。</p>
+</section>
+<section class="sec" data-vs-id="rm-sec-pairing" data-vs-hint="点「生成配对码」得到 6 位数字：120 秒、5 次、用一次作废。">
+<h3 class="sec-title" data-vs-id="rm-pairing-title">配对码</h3>
+<div class="session-row" data-vs-id="rm-pairing-row">
+<code class="code-value" data-vs-id="rm-pairing-code">402817</code>
+<span class="code-remaining" data-vs-id="rm-pairing-countdown">剩余 1:47</span>
+</div>
+<div class="actions" data-vs-id="rm-pairing-actions">
+<button class="btn btn--primary btn--sm" type="button" data-vs-id="rm-btn-generate" data-vs-hint="生成中按钮变「正在生成…」。">生成配对码</button>
+<button class="btn btn--sm" type="button" data-vs-id="rm-btn-cancel-pairing">取消配对码</button>
+</div>
+</section>
+<section class="sec" data-vs-id="rm-sec-devices" data-vs-hint="没有设备时只剩一行说明；1 台时「全部撤销」不出现。">
+<div class="sec-row">
+<div class="sec-main">
+<h3 class="sec-title" data-vs-id="rm-devices-title">已配对设备</h3>
+<span class="hint" data-vs-id="rm-devices-count">2 台在用的设备</span>
+</div>
+<button class="btn btn--sm" type="button" data-vs-id="rm-btn-revoke-all">全部撤销</button>
+</div>
+<div class="devices" data-vs-id="rm-devices-list">
+<div class="device" data-vs-id="rm-device-iphone" data-vs-hint="撤销立刻生效、不能撤回。">
+<div class="device-main">
+<span class="device-name" data-vs-id="rm-device-iphone-name">iPhone 15 Pro</span>
+<span class="device-meta" data-vs-id="rm-device-iphone-meta">ios · 配对于 11-24 21:08 · 最近在线 11-25 12:04</span>
+</div>
+<button class="btn btn--sm" type="button" data-vs-id="rm-device-iphone-revoke">撤销</button>
+</div>
+<div class="device" data-vs-id="rm-device-ipad">
+<div class="device-main">
+<span class="device-name" data-vs-id="rm-device-ipad-name">iPad Air</span>
+<span class="device-meta" data-vs-id="rm-device-ipad-meta">ipados · 配对于 11-25 09:31 · 还没连过</span>
+</div>
+<button class="btn btn--sm" type="button" data-vs-id="rm-device-ipad-revoke">撤销</button>
+</div>
+<div class="device" data-vs-id="rm-device-old" data-revoked="true">
+<div class="device-main">
+<span class="device-name" data-vs-id="rm-device-old-name">旧 iPhone 12 <span class="badge">已撤销</span></span>
+<span class="device-meta" data-vs-id="rm-device-old-meta">ios · 配对于 11-02 18:20 · 最近在线 11-20 07:45</span>
+</div>
+</div>
+</div>
+</section>
+</div>
+<div class="dlg-foot" data-vs-id="rm-foot">
+<span class="hint" data-vs-id="rm-foot-hint">只读网关：手机端只能看工作台，不能改文件、不能派单。</span>
+<button class="btn spacer" type="button" data-vs-id="rm-btn-done">关闭</button>
+</div>
+</div>
+</dialog>
 </body>
 </html>

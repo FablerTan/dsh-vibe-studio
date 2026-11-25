@@ -1,5 +1,5 @@
 ---
-status: approved       # draft | approved | done | rejected
+status: done           # draft | approved | done | rejected（2026-11-25 实施并重写 3 屏）
 created: 2026-11-25
 approved: 2026-11-25   # 用户批准后填写
 scope: src/host/capabilities/sketches, src/client/capabilities/sketches, src/assets/skills/project-ui, docs
@@ -336,3 +336,17 @@ C2 只作为个别「整屏重画」页面的写法保留（同一个属性，�
   `project-ui` 的 §7。旧页保持可读，不自动迁移、不自动搬旁注。
 - 遗留：按 §7.3 波次 1 合并 `vibe-studio-workbench--new` / `--adopt` / `--project*` / `--taskboard` 等弹层；
   合并后把旧页 `statuses` 改 `obsolete`，确认后由用户删除。
+
+**2026-11-25 晚（旧页清除 + 三屏重写）**
+
+- 用户指令：「直接清除旧页面，依据现有前端按新规则重写」。删除 49 个旧文件（旧 HTML + 同名 `annotations` / `notes`），
+  重写 3 屏：`vibe-studio-workbench`（主页 + 空态 + 9 个 `<dialog>` 弹层，6 个场景值）、
+  `vibe-studio-uiux-home`（目录 / 状态 / 待实现 / 已失效 / 空态，1 个待处理弹层）、
+  `rightbar-ui`（标注 / 演示 / 聚焦 / 沉浸 / 说明 / 排版 6 种模式）。
+- `index.json`：`parents` 只留 `rightbar-ui → vibe-studio-uiux-home`，3 页 `aligned`；旧 v3 JSON 两份保留。
+- 三份 `notes.json` 重写（承旧稿的数据口径 / 聚焦 / 排版 / 双运行时等结论）。
+- 验证：`uiSceneOf` 解析三份稿 0 issue；`data-vs-id` 492 / 120 / 292 全唯一；`data-vs-opens` 目标全存在；
+  chromium 逐场景截图（工作台默认 / 空态 / 新建 / 任务冲突 / 设置技能、主页目录 / 状态 / 待实现、画布默认 / 聚焦 / 演示）。
+- 偏差：① 项目设置 Tab 从实现的四档收成 基本 / 技能 / MCP（稿面代表）；② v1 只允许一层弹层，
+  功能图 / 设置 / 纳管的入口画在「全部项目」区头（真实入口在项目详情内）；③ 演示运行时场景栏按实现改为只读禁用；
+  ④ 拖动态与插件配置页不再单独成页。

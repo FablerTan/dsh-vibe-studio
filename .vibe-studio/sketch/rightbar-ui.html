@@ -1,215 +1,691 @@
 <!doctype html>
-<html lang="zh-CN" data-vs-ratio="9:16">
+<html lang="zh-CN" data-vs-ratio="auto">
 <head>
-  <meta charset="utf-8">
-  <title>右栏 UI/UX 画布 · 设计稿（窄态）</title>
-  <style>
-    :root {
-      --app-bg: #101113; --rail-bg: #17181a; --card: #232324; --panel: #2a2b2d; --panel-3: #333436;
-      --line: #ffffff29; --line-1: #ffffff1f; --fg: #f9fafb; --muted: #cfd3d6; --dim: #81858c;
-      --accent: #4c8dff; --ok: #58cf8a; --warn: #d9a441;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; padding: 20px; background: #0b0c0e; color: var(--fg);
-      font: 12px/18px system-ui, -apple-system, "PingFang SC", sans-serif;
-      display: flex; justify-content: center;
-    }
-    .stage { width: 100%; max-width: 380px; }
+<meta charset="utf-8">
+<title>右栏 UI/UX 画布 · 标注 / 聚焦 / 沉浸 / 说明 / 排版 / 演示</title>
+<style>
+  /* 宿主右栏 UI/UX 画布本体（v0.93.0）：一屏一份文件 = 屏幕本体 + 6 个场景变体（mode=...）。
+     场景轴只有一个 mode；基础稿 = 标注模式（默认场景，含场景栏与实际可用状态）。
+     浮层（设计说明 / 排版菜单）也是变体：本屏没有 dialog 覆盖层，说明与排版都在画布内。
+     画布只给不匹配变体加隐藏属性；下面的根属性规则负责把「被替换的基础块」在备用场景下藏起来。 */
+  :root {
+    --app-bg: #101113; --rail-bg: #17181a; --card: #232324; --panel: #2a2b2d; --panel-3: #333436;
+    --line: #ffffff29; --line-1: #ffffff1f; --fg: #f9fafb; --muted: #cfd3d6; --dim: #81858c;
+    --accent: #4c8dff; --ok: #58cf8a; --warn: #d9a441; --danger: #f25a5a;
+    --focus-bg: #151517; --radius-sm: 8px; --radius-md: 12px;
+    --mono: ui-monospace, SFMono-Regular, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    padding: 8px; background: #0b0c0e; color: var(--fg);
+    font: 13px/20px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, textarea, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .rail {
+    display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; padding: 8px;
+    border: 1px solid var(--line-1); border-radius: var(--radius-md); background: var(--app-bg);
+  }
 
-    /* 页外说明：不是工具的一部分，只是设计稿的画布 */
-    .caption {
-      display: flex; align-items: baseline; justify-content: space-between;
-      gap: 12px; margin: 0 2px 10px; color: var(--muted); font-size: 11px;
-    }
-    .caption strong { color: var(--fg); font-size: 13px; font-weight: 500; }
-    .caption code { color: var(--dim); font-family: ui-monospace, monospace; }
+  /* ---------- 页态头 ---------- */
+  .head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px;
+    border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card);
+  }
+  .mini {
+    flex: 0 0 auto; padding: 2px 6px; border: 0.5px solid var(--line-1); border-radius: 999px;
+    background: transparent; color: var(--dim); font-size: 11px; line-height: 16px; white-space: nowrap;
+  }
+  .mini.accent, .mini.send { border-color: #4c8dff8c; color: var(--accent); }
+  .mini[data-disabled="true"] { opacity: .45; cursor: not-allowed; }
+  .titleline { display: flex; flex: 1 1 110px; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+  .title { overflow: hidden; color: var(--fg); font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .status {
+    flex: 0 0 auto; padding: 0 6px; border: 0.5px solid #58cf8a8c; border-radius: 999px;
+    background: #58cf8a1f; color: var(--ok); font-size: 11px; line-height: 16px; white-space: nowrap;
+  }
+  .chip {
+    flex: 0 0 auto; padding: 1px 6px; border: 0.5px solid var(--line-1); border-radius: 999px;
+    background: transparent; color: var(--dim); font-size: 11px; line-height: 16px; white-space: nowrap;
+  }
+  .chip.num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chip[data-on="true"] { border-color: #4c8dff8c; background: #4c8dff1a; color: var(--accent); }
+  .save {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px;
+    border: 0; border-radius: var(--radius-md); background: var(--fg); color: #0f1115;
+    font-size: 13px; font-weight: 500; white-space: nowrap;
+  }
+  .save .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 
-    /* ============ 画布本体（掰开 = 8px padding；窄栏单列） ============ */
-    .rail {
-      display: flex; flex-direction: column; gap: 8px; height: 860px; padding: 8px;
-      border: 1px solid var(--line-1); border-radius: 12px; background: var(--app-bg);
-    }
+  /* ---------- 场景栏（R-100）：变体轴 chip + 覆盖层 chip + 「N 态 · M 层」 ---------- */
+  .scenebar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 8px;
+    border: 0.5px solid var(--line-1); border-radius: var(--radius-md); background: var(--rail-bg);
+    color: var(--dim); font-size: 11px; line-height: 16px;
+  }
+  .scene-label { margin-right: 2px; color: var(--muted); font-weight: 500; }
+  .sv {
+    max-width: 140px; height: 22px; padding: 0 8px; overflow: hidden;
+    border: 0.5px solid var(--line-1); border-radius: 999px; background: transparent;
+    color: var(--muted); font-size: 11px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sv:hover { background: var(--panel); color: var(--fg); }
+  .sv[data-active="true"] { border-color: #4c8dff8c; background: #4c8dff1a; color: var(--accent); }
+  .sv[data-disabled="true"] { opacity: .45; cursor: not-allowed; }
+  .sep { width: 1px; height: 12px; margin: 0 4px; background: var(--line-1); }
+  .scene-count {
+    margin-left: auto; padding: 0 7px; border: 0.5px dashed #4c8dff8c; border-radius: 999px;
+    color: var(--accent); font-size: 10.5px; line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .scenebar.is-compact { padding: 0; border: 0; border-radius: 0; background: transparent; }
 
-    /* 顶栏：← 主页 + 页面标题（+ 状态徽标）+ 刷新 / 检查更新 / 重新载入 / 发送 / 保存 */
-    .head {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-      padding: 6px 8px; border: 0.5px solid var(--line); border-radius: 12px; background: var(--card);
-    }
-    .mini {
-      flex: 0 0 auto; padding: 2px 6px; border: 0.5px solid var(--line-1); border-radius: 999px;
-      background: transparent; color: var(--dim); font: 10px/14px inherit; white-space: nowrap;
-    }
-    .mini.interactive { border-color: #4c8dff8c; color: var(--accent); }
-    .mini.send { border-color: #4c8dff8c; color: var(--accent); }
-    .title-line { display: flex; flex: 1 1 120px; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
-    .title { overflow: hidden; color: var(--fg); font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-    .status {
-      flex: 0 0 auto; padding: 0 6px; border: 0.5px solid #58cf8a8c; border-radius: 999px;
-      background: #58cf8a1f; color: var(--ok); font-size: 10px; line-height: 16px; white-space: nowrap;
-    }
-    /* 主按钮是宿主 primary（浅底深字，32px 高），与旁边 10px 的小胶囊不是一套 */
-    .save {
-      flex: 0 0 auto; display: inline-flex; align-items: center; height: 32px; padding: 0 12px;
-      border: 0; border-radius: 12px; background: var(--fg); color: #0f1115;
-      font: 13px/20px inherit; font-weight: 500; white-space: nowrap;
-    }
-    .save[data-disabled="true"] { opacity: .4; }
+  /* ---------- 预览舱 ---------- */
+  .preview {
+    position: relative; display: flex; min-height: 232px; padding: 0; overflow: hidden;
+    border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card);
+  }
+  .zoom {
+    position: absolute; top: 6px; right: 6px; z-index: 2; display: flex; gap: 2px; padding: 2px;
+    border: 0.5px solid var(--line-1); border-radius: 999px; background: #232324e6;
+  }
+  .z { padding: 1px 7px; border-radius: 999px; color: var(--muted); font-size: 10px; line-height: 14px; white-space: nowrap; }
+  .z[data-on="true"] { background: var(--panel-3); color: var(--fg); }
+  .doc { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; overflow: hidden; }
+  .pv-handle { position: absolute; right: 2px; bottom: 2px; z-index: 2; display: grid; width: 14px; height: 14px; place-items: center; border-radius: 4px; color: var(--dim); font-size: 10px; line-height: 1; cursor: nwse-resize; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 2px; }
+  .chip.sm { padding: 0 6px; font-size: 10px; line-height: 16px; }
 
-    /* 预览舱：只读 iframe + 右上角比例档（stack 态恒在；竖状 A/B 态才隐藏） */
-    .preview {
-      position: relative; flex: 1 1 55%; min-height: 120px; display: flex; overflow: hidden;
-      border: 0.5px solid var(--line); border-radius: 12px; background: var(--card);
-    }
-    .zoom {
-      position: absolute; top: 6px; right: 6px; z-index: 2; display: flex; gap: 2px; padding: 2px;
-      border: 0.5px solid var(--line-1); border-radius: 999px; background: #232324e0;
-    }
-    .z { padding: 2px 8px; border-radius: 999px; color: var(--muted); font-size: 10px; line-height: 14px; white-space: nowrap; }
-    .z[data-on="true"] { background: var(--panel-3); color: var(--fg); }
-    .doc {
-      flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; margin: 8px; padding: 10px;
-      border: 1px solid var(--line-1); border-radius: 8px; background: var(--app-bg); overflow: hidden;
-    }
-    .doc-bar { display: flex; align-items: center; gap: 6px; }
-    .doc-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
-    .doc-title { color: var(--fg); font-size: 11px; font-weight: 600; }
-    .doc-sub { margin-left: auto; color: var(--dim); font-size: 9px; }
-    .doc-row {
-      display: flex; align-items: center; gap: 6px; padding: 6px 7px;
-      border: 1px solid var(--line-1); border-radius: 8px; background: var(--card);
-    }
-    .doc-row b { font-size: 10px; font-weight: 500; }
-    .doc-row span { margin-left: auto; color: var(--dim); font-size: 9px; }
-    .doc-btn { margin-top: 2px; align-self: flex-start; padding: 4px 9px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 10px; }
-    .doc-btn.is-selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* ---------- 预览里的示例页面（缩小版「工作台」；inert 视觉，只用于选中 / 标注） ---------- */
+  .p-page {
+    display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; min-width: 0; padding: 9px;
+    overflow: hidden; background: var(--app-bg); color: var(--fg); font-size: 11px; line-height: 16px;
+  }
+  .p-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .p-brand { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; }
+  .p-mark {
+    display: grid; width: 14px; height: 14px; place-items: center; border-radius: 4px;
+    background: linear-gradient(135deg, #4c8dff, #7c5cff); color: #fff; font: 700 8px/1 system-ui, sans-serif;
+  }
+  .p-nav { display: flex; flex: 0 1 auto; gap: 2px; min-width: 0; overflow: hidden; }
+  .p-navitem { flex: 0 0 auto; padding: 1px 6px; border-radius: 999px; color: var(--dim); font-size: 9px; line-height: 13px; }
+  .p-navitem[data-on="true"] { background: #4c8dff24; color: #dbe7ff; }
+  .p-search {
+    flex: 0 1 auto; margin-left: auto; padding: 2px 8px; overflow: hidden;
+    border: 1px solid var(--line-1); border-radius: 999px; color: var(--dim); font-size: 9px;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .p-head { display: flex; align-items: flex-start; gap: 8px; }
+  .p-hgroup { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .p-title { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: .2px; }
+  .p-sub { color: var(--dim); font-size: 9px; line-height: 13px; }
+  .p-btn {
+    flex: 0 0 auto; margin-left: auto; padding: 3px 8px; border-radius: 6px;
+    background: var(--fg); color: #0f1115; font-size: 9px; font-weight: 500; white-space: nowrap;
+  }
+  .p-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .p-stat { display: flex; align-items: baseline; gap: 4px; padding: 4px 6px; border: 1px solid var(--line-1); border-radius: 6px; background: var(--card); }
+  .p-stat em { color: var(--dim); font-size: 8.5px; font-style: normal; }
+  .p-stat b { margin-left: auto; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .p-list { display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+  .p-card { display: flex; align-items: center; gap: 6px; padding: 6px 7px; border: 1px solid var(--line-1); border-radius: 7px; background: var(--card); }
+  .p-card[data-selected="true"] { border-color: #4c8dff99; background: #4c8dff14; box-shadow: inset 0 0 0 1px #4c8dff59; }
+  .p-card-title { flex: 0 0 auto; font-size: 10px; font-weight: 500; }
+  .p-card-sub { overflow: hidden; color: var(--dim); font-size: 8.5px; text-overflow: ellipsis; white-space: nowrap; }
+  .p-pill { flex: 0 0 auto; margin-left: auto; padding: 0 5px; border: 0.5px solid #58cf8a8c; border-radius: 999px; color: var(--ok); font-size: 8.5px; line-height: 13px; }
+  .p-pill[data-tone="warn"] { border-color: #d9a4418c; color: var(--warn); }
+  .p-pill[data-tone="dim"] { border-color: var(--line); color: var(--dim); }
+  .p-more { padding: 2px; color: var(--dim); font-size: 8.5px; text-align: center; }
+  /* 沉浸 / 演示里同一份示例页面放大到画布尺寸（真 reflow，不整体缩放） */
+  .p-page.is-lg { gap: 10px; padding: 12px 12px 12px 16px; font-size: 13px; line-height: 20px; }
+  .p-page.is-lg .p-brand { font-size: 13px; }
+  .p-page.is-lg .p-mark { width: 20px; height: 20px; border-radius: 6px; font-size: 10px; }
+  .p-page.is-lg .p-navitem { padding: 3px 9px; font-size: 11px; line-height: 15px; }
+  .p-page.is-lg .p-search { padding: 3px 10px; font-size: 10px; }
+  .p-page.is-lg .p-title { font-size: 20px; line-height: 28px; }
+  .p-page.is-lg .p-sub { font-size: 11px; line-height: 16px; }
+  .p-page.is-lg .p-btn { padding: 5px 12px; border-radius: 8px; font-size: 11px; }
+  .p-page.is-lg .p-stat { padding: 6px 9px; border-radius: 8px; }
+  .p-page.is-lg .p-stat em { font-size: 10px; }
+  .p-page.is-lg .p-stat b { font-size: 18px; }
+  .p-page.is-lg .p-card { padding: 9px 10px; border-radius: 8px; }
+  .p-page.is-lg .p-card-title { font-size: 12px; }
+  .p-page.is-lg .p-card-sub { font-size: 10px; }
+  .p-page.is-lg .p-pill { padding: 0 7px; font-size: 10px; line-height: 16px; }
+  .p-page.is-lg .p-more { font-size: 10px; }
 
-    /* 分段（窄栏用它替代三块并排；计数是「本页标注总数」，不是待处理数） */
-    .segments { display: flex; flex: 0 0 auto; gap: 4px; }
-    .seg {
-      flex: 1 1 0; padding: 4px 0; text-align: center; border: 0.5px solid var(--line-1);
-      border-radius: 8px; color: var(--dim); font-size: 11px;
-    }
-    .seg[data-on="true"] { background: var(--panel-3); color: var(--fg); }
+  /* ---------- 下方面板：元素树 / 批注 / 说明 ---------- */
+  .below { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .segments { display: flex; gap: 4px; }
+  .seg {
+    flex: 1 1 0; padding: 4px 0; border: 0.5px solid var(--line-1); border-radius: var(--radius-sm);
+    background: transparent; color: var(--dim); font-size: 11px; text-align: center; white-space: nowrap;
+  }
+  .seg[data-on="true"] { background: var(--panel-3); color: var(--fg); }
+  .pane {
+    display: flex; flex-direction: column; gap: 4px; padding: 8px; overflow: hidden;
+    border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card);
+  }
+  .pane-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 4px; color: var(--dim); font-size: 11px; }
+  .pane-head b { color: var(--muted); font-size: 11px; font-weight: 500; }
+  .pane-head .hint { margin-left: auto; font-size: 10px; }
+  .tree { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+  .node { display: flex; align-items: baseline; gap: 6px; padding: 2px 4px; overflow: hidden; border-radius: 4px; color: var(--muted); font-size: 12px; line-height: 18px; white-space: nowrap; }
+  .node.d1 { padding-left: 16px; }
+  .node.d2 { padding-left: 28px; }
+  .node.d3 { padding-left: 40px; }
+  .node .tag { flex: 0 0 auto; color: var(--accent); font-family: var(--mono); font-size: 10.5px; }
+  .node .id { flex: 0 0 auto; color: var(--fg); font-family: var(--mono); font-size: 10.5px; }
+  .node .cls { overflow: hidden; color: var(--dim); font-size: 10.5px; text-overflow: ellipsis; }
+  .node[data-selected="true"] { background: #4c8dff2e; color: var(--fg); }
+  .node[data-no-id="true"] .tag, .node[data-no-id="true"] .id { color: var(--dim); }
+  .node .more { color: var(--dim); }
+  .scene-badge {
+    flex: 0 0 auto; margin-left: auto; padding: 0 6px; border: 0.5px dashed #4c8dff8c; border-radius: 999px;
+    background: transparent; color: var(--accent); font-size: 9.5px; line-height: 15px; white-space: nowrap;
+  }
 
-    /* 分段内容舱 / 元素树 */
-    .pane {
-      display: flex; flex: 1 1 auto; flex-direction: column; min-height: 96px; padding: 8px; overflow: hidden;
-      border: 0.5px solid var(--line); border-radius: 12px; background: var(--card);
-    }
-    .pane-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 4px; color: var(--dim); font-size: 11px; }
-    .pane-head b { color: var(--muted); font-weight: 500; }
-    .pane-head .hint { margin-left: auto; font-size: 10px; }
-    .tree { flex: 1 1 auto; overflow: hidden; padding: 4px 0; }
-    .node {
-      display: flex; align-items: baseline; gap: 6px; padding: 1px 0; overflow: hidden;
-      color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap;
-    }
-    .node .tag { color: var(--accent); font: 11px ui-monospace, monospace; }
-    .node .id { overflow: hidden; color: var(--fg); font: 11px ui-monospace, monospace; text-overflow: ellipsis; }
-    .node .cls, .node .txt { overflow: hidden; color: var(--dim); font-size: 11px; text-overflow: ellipsis; }
-    .node.is-selected { background: #4c8dff2e; color: var(--fg); }
-    .node.is-no-id { color: var(--dim); }
+  /* ---------- 选中元素卡 / 旁注卡 ---------- */
+  .sel { display: flex; flex-direction: column; gap: 5px; padding: 8px; border: 0.5px solid #4c8dff7a; border-radius: var(--radius-sm); background: #4c8dff10; }
+  .sel-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+  .sel-top code { color: var(--accent); font-family: var(--mono); font-size: 11.5px; }
+  .el-meta { color: var(--dim); font-size: 11px; }
+  .prompt { width: 100%; min-height: 52px; padding: 7px 8px; resize: none; border: 0.5px solid var(--line-1); border-radius: var(--radius-sm); background: var(--panel); color: var(--fg); font-size: 12px; line-height: 18px; }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .focus-btn { padding: 2px 8px; border: 1px solid #4c8dff8c; border-radius: 999px; background: transparent; color: var(--accent); font-size: 10px; line-height: 14px; }
+  .focus-btn[data-state="on"] { border-color: var(--accent); background: var(--accent); color: #0f1115; }
+  .hint { margin: 0; color: var(--dim); font-size: 11px; line-height: 16px; }
+  .annots { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .annot { display: flex; flex-direction: column; gap: 3px; padding: 6px 7px; border: 0.5px solid var(--line-1); border-radius: var(--radius-sm); background: var(--panel); }
+  .annot[data-open="true"] { border-color: #d9a44166; background: #d9a4411a; }
+  .a-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--dim); font-size: 10px; line-height: 14px; }
+  .a-top code { color: var(--fg); font-family: var(--mono); font-size: 10.5px; }
+  .badge { padding: 0 5px; border: 0.5px solid var(--line-1); border-radius: 999px; color: var(--dim); font-size: 9.5px; line-height: 14px; white-space: nowrap; }
+  .badge.ok { border-color: #58cf8a8c; color: var(--ok); }
+  .badge.scene { border-style: dashed; border-color: #4c8dff8c; color: var(--accent); }
+  .badge.warn { border-color: #d9a44173; color: var(--warn); }
+  .notices { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 4px 8px; border: 0.5px solid #d9a4414d; border-radius: var(--radius-sm); background: #d9a44114; }
+  .a-text { color: var(--muted); font-size: 11px; line-height: 16px; }
+  .a-acts { display: flex; flex-wrap: wrap; gap: 4px; }
 
-    /* 选中元素卡：常驻在窄栏底部（保存 / 聚焦都在这里） */
-    .sel-card {
-      flex: 0 0 auto; max-height: 46%; padding: 8px; overflow: hidden;
-      border: 0.5px solid var(--line); border-radius: 12px; background: var(--card);
-    }
-    .section-title {
-      margin: 0 0 6px; color: var(--dim); font-size: 11px; font-weight: 500;
-      line-height: 16px; letter-spacing: .04em; text-transform: uppercase;
-    }
-    .element { padding: 8px; border: 0.5px solid var(--line-1); border-radius: 8px; background: var(--panel); }
-    .element code { color: var(--accent); font: 12px ui-monospace, monospace; }
-    .el-meta { color: var(--dim); font-size: 11px; }
-    .prompt {
-      width: 100%; min-height: 44px; margin-top: 6px; padding: 8px; resize: none;
-      border: 0.5px solid var(--line-1); border-radius: 8px; background: var(--panel);
-      color: var(--fg); font: 12px/18px inherit;
-    }
-    .acts { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-    .btn-focus {
-      padding: 2px 8px; border: 1px solid #4c8dff8c; border-radius: 999px;
-      color: var(--accent); font-size: 10px; line-height: 14px;
-    }
-    .hint { margin: 6px 0 0; color: var(--dim); font-size: 11px; line-height: 16px; }
-    .note { margin: 8px 2px 0; color: var(--dim); font-size: 11px; line-height: 16px; }
-  </style>
+  /* ---------- 说明（基础稿里的只读摘要块） ---------- */
+  .nt-line { display: flex; flex-direction: column; gap: 1px; }
+  .nt-k { color: var(--dim); font-size: 10px; letter-spacing: .04em; }
+  .nt-v { color: var(--muted); font-size: 11px; line-height: 16px; }
+
+  /* ---------- 聚焦场景（mode=focus） ---------- */
+  .stage-focus { display: flex; flex-direction: column; gap: 6px; }
+  .focus-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 4px 3px 3px; border: 0.5px solid #4c8dff7a; border-radius: var(--radius-md); background: var(--panel); color: var(--muted); font-size: 10px; line-height: 14px; }
+  .fback { flex: 0 0 auto; padding: 1px 8px; border: 0; border-radius: 999px; background: var(--accent); color: #0f1115; font-size: 10px; font-weight: 500; }
+  .fid { flex: 0 1 auto; overflow: hidden; color: var(--accent); font-family: var(--mono); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+  .ftag { color: var(--dim); font-family: var(--mono); font-size: 10px; }
+  .fsize { color: var(--dim); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .fscale { padding: 0 5px; border-radius: 999px; background: #4c8dff29; color: var(--accent); font-size: 10px; }
+  .ratio { display: flex; gap: 2px; margin-left: auto; }
+  .r { padding: 1px 7px; border-radius: 999px; color: var(--muted); font-size: 10px; }
+  .r[data-on="true"] { background: var(--panel-3); color: var(--fg); }
+  .focus-stage { display: flex; align-items: center; justify-content: center; min-height: 264px; padding: 14px; overflow: hidden; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--focus-bg); }
+  .focus-window { width: min(100%, 340px); border-radius: 2px; background: var(--app-bg); box-shadow: 0 0 0 0.5px var(--line), 0 10px 24px #00000059; overflow: hidden; }
+  .focus-target { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--card); }
+  .ft-top { display: flex; align-items: center; gap: 6px; }
+  .ft-top b { font-size: 13px; font-weight: 600; }
+  .ft-row { display: flex; align-items: center; gap: 6px; padding: 6px 7px; border: 1px solid var(--line-1); border-radius: 7px; background: var(--panel); }
+  .ft-row b { font-size: 11px; font-weight: 500; }
+  .ft-row em { margin-left: auto; color: var(--dim); font-size: 10px; font-style: normal; }
+  .ft-btn { align-self: flex-start; padding: 4px 11px; border-radius: 7px; background: var(--fg); color: #0f1115; font-size: 11px; font-weight: 500; }
+  .ft-hint { color: var(--dim); font-size: 10px; line-height: 15px; }
+
+  /* ---------- 手动排版 / 自适应读数（mode=layout） ---------- */
+  .ly-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .ly-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; border: 0.5px dashed #4c8dff73; border-radius: var(--radius-md); background: #4c8dff0f; color: var(--muted); font-size: 11px; line-height: 16px; }
+  .ly-k { color: var(--accent); font-weight: 500; }
+  .ly-v { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ly-verdict { margin-left: auto; padding: 0 6px; border-radius: 999px; background: #4c8dff24; color: #dbe7ff; font-size: 10.5px; }
+  .ly-menu { display: flex; flex-direction: column; gap: 2px; padding: 6px; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); box-shadow: 0 10px 26px #00000073; }
+  .ly-menu-head { display: flex; align-items: baseline; gap: 6px; padding: 0 2px 4px; color: var(--dim); font-size: 10.5px; }
+  .ly-menu-head b { color: var(--muted); font-size: 11px; font-weight: 500; }
+  .ly-menu-head span { margin-left: auto; font-size: 10px; }
+  .ly-opt { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-size: 11px; text-align: left; }
+  .ly-opt[data-active="true"] { background: #4c8dff1a; color: var(--fg); }
+  .ly-check { flex: 0 0 auto; width: 10px; color: var(--accent); font-size: 11px; }
+  .ly-name { flex: 0 0 auto; }
+  .ly-hint { overflow: hidden; color: var(--dim); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .ly-tag { flex: 0 0 auto; margin-left: auto; padding: 0 5px; border: 0.5px solid #4c8dff8c; border-radius: 999px; color: var(--accent); font-size: 9.5px; }
+
+  /* ---------- 设计说明浮层（mode=notes）：左侧说明块 + 右侧正文 ---------- */
+  .nt-drawer { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); box-shadow: 0 12px 30px #00000066; }
+  .nt-head { display: flex; align-items: center; gap: 8px; }
+  .nt-head b { font-size: 13px; font-weight: 600; }
+  .nt-ro { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--dim); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .nt-stale { padding: 5px 7px; border: 0.5px solid #d9a44166; border-radius: var(--radius-sm); background: #d9a4411a; color: var(--warn); font-size: 11px; line-height: 16px; }
+  .nt-body { display: grid; grid-template-columns: minmax(84px, 34%) minmax(0, 1fr); gap: 8px; min-width: 0; }
+  .nt-left { display: flex; flex-direction: column; gap: 3px; }
+  .nt-block { padding: 4px 6px; border: 0.5px solid var(--line-1); border-radius: var(--radius-sm); background: transparent; color: var(--dim); font-size: 11px; text-align: left; }
+  .nt-block[data-active="true"] { background: var(--panel-3); color: var(--fg); }
+  .nt-right { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 0.5px solid var(--line-1); border-radius: var(--radius-sm); background: var(--panel); }
+  .nt-label { color: var(--dim); font-size: 10px; letter-spacing: .04em; }
+  .nt-text { margin: 0; color: var(--muted); font-size: 12px; line-height: 18px; }
+  .nt-meta { margin: 0; color: var(--dim); font-size: 10px; }
+
+  /* ---------- 沉浸工作区（mode=immersive）：页面铺满 + 浮在页面上的 chrome ---------- */
+  .im-shell { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 560px; overflow: hidden; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: #0d0e10; }
+  .im-screen { position: relative; display: flex; min-height: 0; overflow: hidden; }
+  .im-screen .p-page { flex: 1 1 auto; }
+  .im-tools { position: absolute; left: 8px; top: 50%; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 4px; border: 1px solid var(--line); border-radius: 14px; background: #1b1c1fed; box-shadow: 0 10px 26px #00000066; transform: translateY(-50%); }
+  .im-tool { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 32px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--dim); font-size: 10px; line-height: 12px; }
+  .im-tool[data-active="true"] { border-color: #4c8dff73; background: #4c8dff1a; color: #dbe7ff; }
+  .im-tool .key { font-size: 9px; color: var(--dim); }
+  .im-tools-sep { width: 18px; height: 1px; margin: 2px 0; background: var(--line-1); }
+  .im-grow { flex: 1 1 auto; }
+  .im-acts { display: flex; gap: 5px; }
+  .im-btn { flex: 1 1 0; padding: 4px 6px; border: 0.5px solid var(--line-1); border-radius: 7px; background: transparent; color: var(--muted); font-size: 10px; text-align: center; }
+  .im-btn.primary { border-color: var(--fg); background: var(--fg); color: #0f1115; font-weight: 500; }
+  .im-pin { position: absolute; z-index: 4; display: grid; width: 20px; height: 20px; place-items: center; transform: translate(-50%, -50%); border: 1px solid #ffffff40; border-radius: 7px 7px 7px 2px; background: var(--accent); color: #0b1220; box-shadow: 0 4px 12px #00000059; font: 700 11px/1 var(--mono); }
+  .im-pin[data-selected="true"] { background: #fff; color: #1a3a7a; box-shadow: 0 0 0 3px #4c8dff66, 0 6px 16px #00000073; }
+  .im-pin-a { left: 58%; top: 54%; }
+  .im-pin-b { left: 58%; top: 68%; }
+  .im-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; border-top: 0.5px solid var(--line); background: #1b1c1f; }
+  .im-viewport { color: var(--dim); font-family: var(--mono); font-size: 10px; white-space: nowrap; }
+  .im-dirty { color: var(--warn); font-size: 10px; white-space: nowrap; }
+  .im-back { padding: 1px 7px; border: 0.5px solid var(--line-1); border-radius: 999px; background: transparent; color: var(--muted); font-size: 10px; line-height: 16px; white-space: nowrap; }
+  .im-crumb { color: var(--dim); font-size: 10px; white-space: nowrap; }
+  .im-crumb b { color: var(--fg); font-weight: 500; }
+
+  /* ---------- 演示运行时（mode=demo）：脚本可跑、工具不可用 ---------- */
+  .dm-shell { display: flex; flex-direction: column; gap: 8px; min-height: 560px; }
+  .dm-scene { border-radius: var(--radius-sm); }
+  .dm-note { margin-left: auto; padding: 0 6px; border-radius: 999px; background: #58cf8a1f; color: var(--ok); font-size: 10px; line-height: 16px; white-space: nowrap; }
+  .dm-screen { position: relative; display: flex; flex: 1 1 auto; min-height: 380px; overflow: hidden; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--app-bg); }
+  .dm-scrim { position: absolute; inset: 0; z-index: 3; background: #00000080; }
+  .dm-dialog { position: absolute; left: 50%; top: 50%; z-index: 4; width: min(300px, 86%); padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); box-shadow: 0 18px 40px #000000a6; transform: translate(-50%, -50%); }
+  .dm-dialog h3 { margin: 0; font-size: 13px; font-weight: 600; }
+  .dm-dialog p { margin: 2px 0 0; color: var(--dim); font-size: 10px; line-height: 15px; }
+  .dm-field { display: flex; flex-direction: column; gap: 3px; margin-top: 7px; }
+  .dm-label { color: var(--dim); font-size: 10px; }
+  .dm-input { padding: 5px 7px; border: 1px solid var(--line-1); border-radius: 7px; background: var(--panel); color: var(--muted); font-size: 11px; }
+  .dm-input.err { border-color: #f25a5a73; color: var(--danger); }
+  .dm-acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+  .dm-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
+  .dm-badge { padding: 0 6px; border: 0.5px solid #58cf8a8c; border-radius: 999px; background: #58cf8a1f; color: var(--ok); font-size: 10px; line-height: 16px; white-space: nowrap; }
+  .dm-blocked { color: var(--warn); font-size: 10px; white-space: nowrap; }
+
+  /* ---------- 场景切换：被替换的基础块按运行时根属性藏起来 ----------
+     根属性名 = data-vibe-ui-scene-<轴名>；默认场景不带任何变体，所以基础稿始终完整。 */
+  html[data-vibe-ui-scene-mode="focus"] .base-preview,
+  html[data-vibe-ui-scene-mode="notes"] .base-preview,
+  html[data-vibe-ui-scene-mode="immersive"] .base-preview,
+  html[data-vibe-ui-scene-mode="demo"] .base-preview { display: none; }
+  html[data-vibe-ui-scene-mode="focus"] .base-sel { display: none; }
+  html[data-vibe-ui-scene-mode="notes"] .base-below,
+  html[data-vibe-ui-scene-mode="immersive"] .base-below,
+  html[data-vibe-ui-scene-mode="demo"] .base-below { display: none; }
+  html[data-vibe-ui-scene-mode="immersive"] .base-head,
+  html[data-vibe-ui-scene-mode="demo"] .base-head,
+  html[data-vibe-ui-scene-mode="immersive"] .base-scene,
+  html[data-vibe-ui-scene-mode="demo"] .base-scene { display: none; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
 </head>
 <body>
-  <div class="stage" data-vs-id="stage">
+<div class="rail" data-vs-id="rb-canvas" data-vs-hint="宿主右栏 UI/UX 画布本体：页态头 / 场景栏 / 预览舱 / 元素树 / 批注 / 说明；窄栏 380px 起，右栏拖宽后按宽度自适应（≥560 两列、≥660 右侧常驻面板）">
 
-    <p class="caption" data-vs-id="caption">
-      <span data-vs-id="caption-title"><strong>右栏 UI/UX 画布</strong> · 窄态（&lt; 560px，单列）</span>
-      <code data-vs-id="caption-note" data-vs-nav="rightbar-ui--wide">拖宽右栏跨过 560px 即切「上预览 + 下两列」</code>
-    </p>
+  <!-- ============ 页态头（基础稿；沉浸 / 演示由各自的 shell 替代） ============ -->
+  <header class="head base-head" data-vs-id="hd-bar" data-vs-hint="页态头：← 主页 / 页面标题 + 状态徽标 / 比例 · 视口 · 排版 · 说明读数 / ▶ 交互 · 沉浸 / 刷新 · 检查更新 · 重新载入 · 发送给会话 · 保存">
+    <button class="mini" type="button" data-vs-id="hd-home" title="回到主页（这个会话项目的全部页面）">← 主页</button>
+    <span class="titleline" data-vs-id="hd-titleline">
+      <span class="title" data-vs-id="hd-title">工作台</span>
+      <span class="status" data-vs-id="hd-status" title="与当前前端一致，不需要再改代码">已对齐</span>
+    </span>
+    <span class="chip" data-vs-id="hd-ratio" title="这一页没有声明比例：画布按实测内容外框摆放；页态头的「排版」可以手动指定">自适应</span>
+    <span class="chip num" data-vs-id="hd-viewport" title="页面 CSS 视口的真实像素；后面是显示缩放比">1180 × 664 · 62%</span>
+    <button class="chip" type="button" data-vs-id="hd-layout" title="排版：自动（按右栏宽度 + 页面形状判；手动值只记内存，切页记住、重开 tab 清空）">排版：自动 ▾</button>
+    <button class="chip" type="button" data-vs-id="hd-notes" aria-haspopup="dialog" title="只读设计说明：写在同目录 notes.json，插件只读渲染，不写页面 HTML">说明 4</button>
+    <button class="mini accent" type="button" data-vs-id="hd-interactive" title="进入交互预览：页面里的跳转元素变成可点；排版 / 尺寸 / 面板都不变，Esc 退出">▶ 交互</button>
+    <button class="mini" type="button" data-vs-id="hd-immersive" title="进入沉浸工作区：页面铺满整块画布，元素树 / 批注变成工具条 + 滑出面板">⤢ 沉浸</button>
+    <button class="mini" type="button" data-vs-id="hd-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
+    <button class="mini" type="button" data-vs-id="hd-check" title="读磁盘版本，变了先看差异">检查更新</button>
+    <button class="mini" type="button" data-vs-id="hd-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>
+    <button class="mini send" type="button" data-vs-id="hd-send" title="先保存旁注，再把页面位置与待处理标注发给中栏会话（AI 按标注改页面）">发送给会话（2）</button>
+    <button class="save" type="button" data-vs-id="hd-save" title="有未保存的标注（黄点）：只写 .annotations.json，页面 HTML 永不写">保存（2）<span class="dot" data-vs-id="hd-save-dot" aria-hidden="true"></span></button>
+  </header>
 
-    <section class="rail" data-vs-id="rail" data-vs-hint="右栏 tab 本体：顶栏 / 预览 / 分段 / 元素树 / 选中元素卡；预览与元素树是同一份选中，双向同步">
+  <!-- ============ 场景栏（v0.93.0）：视图 chip / 覆盖层 chip / N 态 · M 层 ============ -->
+  <div class="scenebar base-scene" data-vs-id="sc-bar" data-vs-hint="场景栏：视图（变体轴）+ 覆盖层 + 计数；切场景只改预览里的运行时属性，不重载 iframe、不写文件">
+    <span class="scene-label" data-vs-id="sc-label">场景</span>
+    <span data-vs-id="sc-axis-view">视图</span>
+    <button class="sv" type="button" data-vs-id="sc-v-default" data-active="true" title="切换变体：只改预览里的运行时属性，不写页面文件">默认</button>
+    <button class="sv" type="button" data-vs-id="sc-v-empty" title="空态：页面里 data-vs-variant=&quot;view=empty&quot; 的区域换成空态">空态</button>
+    <button class="sv" type="button" data-vs-id="sc-v-error" title="出错：这一屏的错误态区域">出错</button>
+    <span class="sep" data-vs-id="sc-sep" aria-hidden="true"></span>
+    <span data-vs-id="sc-axis-overlay">覆盖层</span>
+    <button class="sv" type="button" data-vs-id="sc-o-screen" data-active="true" title="回到屏幕（关闭覆盖层）">屏幕</button>
+    <button class="sv" type="button" data-vs-id="sc-o-new" title="在当前页上打开这个覆盖层（原生 dialog，Esc / 点遮罩关闭）">新建项目</button>
+    <button class="sv" type="button" data-vs-id="sc-o-adopt" title="纳管已有目录：只读扫描 + 写 vibe-studio.json">纳管项目</button>
+    <span class="scene-count" data-vs-id="sc-count" title="3 个变体取值 · 2 个覆盖层（都写在同一份 HTML 里，不占页数）">3 态 · 2 层</span>
+  </div>
 
-      <header class="head" data-vs-id="head" data-vs-hint="← 主页 + 页面标题 + ▶ 交互 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存">
-        <button class="mini" type="button" data-vs-id="btn-home" title="回到主页（这个会话项目的全部页面）">← 主页</button>
-        <span class="title-line" data-vs-id="page-title-line"><span class="title" data-vs-id="page-title">工作台 · 待办</span><span class="status" data-vs-id="page-status" title="与当前前端一致，不需要再改代码">已对齐</span></span>
-        <button class="mini interactive" type="button" data-vs-id="btn-interactive" title="进入交互预览：点页面里的跳转元素直接换页，Esc 退出（有未保存标注时先提示保存）">▶ 交互</button>
-        <button class="mini" type="button" data-vs-id="btn-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
-        <button class="mini" type="button" data-vs-id="btn-check" title="读磁盘版本，变了先看差异">检查更新</button>
-        <button class="mini" type="button" data-vs-id="btn-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>
-        <button class="mini send" type="button" data-vs-id="btn-send" title="把页面位置与待处理标注发给中栏会话（AI 按标注改页面）">发送给会话（2）</button>
-        <button class="save" type="button" data-vs-id="btn-save" data-disabled="true" title="只写 .annotations.json（页面 HTML 永不写）">保存<span data-vs-id="save-count">（2）</span></button>
-      </header>
+  <!-- ============ 场景：手动排版 / 自适应读数（mode=layout）============ -->
+  <div class="ly-wrap" data-vs-variant="mode=layout" data-vs-variant-label="手动排版" data-vs-hint="手动排版：只对自适应页出现；四项摆放与自动判据同源，手动值只记内存">
+    <div class="ly-strip" data-vs-id="ly-strip" data-vs-hint="自适应读数：没声明比例的页按实测外框判摆放；判错时用「排版」手动指定">
+      <span class="ly-k" data-vs-id="ly-kicker">自适应读数</span>
+      <span class="ly-v" data-vs-id="ly-readout-box">页面外框 1180 × 664</span>
+      <span class="ly-v" data-vs-id="ly-readout-rail">右栏内宽 372</span>
+      <span class="ly-verdict" data-vs-id="ly-readout-verdict">判「页面上」（T）</span>
+    </div>
+    <div class="ly-menu" data-vs-id="ly-menu" role="group" aria-label="手动排版（只对这一页有效）">
+      <div class="ly-menu-head" data-vs-id="ly-menu-head"><b>手动排版</b><span>只对这一页有效 · 只记内存，不写文件</span></div>
+      <button class="ly-opt" type="button" data-vs-id="ly-opt-auto" data-active="true" title="按右栏宽度 + 页面形状判，和原来的自动摆放一致"><span class="ly-check">✓</span><span class="ly-name">自动</span><span class="ly-hint">按当前判据：页面上（T）</span></button>
+      <button class="ly-opt" type="button" data-vs-id="ly-opt-s" title="S：页面在左，右侧上下「元素树 / 标注」"><span class="ly-check"></span><span class="ly-name">页面在左</span><span class="ly-hint">竖页 + 右栏够宽（≥660）</span></button>
+      <button class="ly-opt" type="button" data-vs-id="ly-opt-t" title="T：页面上，下方左右「元素树 | 标注」"><span class="ly-check"></span><span class="ly-name">页面上</span><span class="ly-hint">横页：上页面 + 下方两列</span><span class="ly-tag">推荐</span></button>
+      <button class="ly-opt" type="button" data-vs-id="ly-opt-s2" title="S2：上页面 / 中元素树 / 下标注"><span class="ly-check"></span><span class="ly-name">三段堆叠</span><span class="ly-hint">窄栏竖页：预览 / 元素树 / 标注</span></button>
+      <button class="ly-opt" type="button" data-vs-id="ly-opt-p" title="P：页面铺满，底部三 tab（页面 / 元素树 / 标注）"><span class="ly-check"></span><span class="ly-name">铺满</span><span class="ly-hint">小栏：整屏页面 + 底部 tab</span></button>
+    </div>
+  </div>
 
-      <div class="preview" data-vs-id="preview" data-vs-hint="只读 iframe：点元素即选中、描边，并把元素树自动选中并滚到该行；右上角是比例档">
-        <div class="zoom" data-vs-id="zoom-toolbar" data-vs-hint="自适应 / 1280px / 1440px / 整页；竖状 A、B 态不出现">
-          <span class="z" data-vs-id="zoom-fit" data-on="true" title="跟预览舱同宽渲染">自适应</span>
-          <span class="z" data-vs-id="zoom-1280" title="按这个宽度渲染页面再等比缩放（让页面走桌面断点）">1280px</span>
-          <span class="z" data-vs-id="zoom-1440" title="按这个宽度渲染页面再等比缩放（让页面走桌面断点）">1440px</span>
-          <span class="z" data-vs-id="zoom-page" title="把整页高度缩进预览框（一眼看全，不滚动）">整页</span>
+  <!-- ============ 预览舱（基础稿）：只读 iframe + 比例档 ============ -->
+  <section class="preview base-preview" data-vs-id="pv-bay" data-vs-hint="预览舱：只读页面，点元素即选中；右上角是比例档（自适应 / 1280px / 1440px / 整页）">
+    <div class="zoom" data-vs-id="pv-zoom" data-vs-hint="比例档：按某个宽度渲染页面再等比缩放，让页面走桌面断点">
+      <span class="z" data-vs-id="pv-z-fit" data-on="true" title="跟预览舱同宽渲染">自适应</span>
+      <span class="z" data-vs-id="pv-z-1280" title="按 1280px 渲染再等比缩放">1280px</span>
+      <span class="z" data-vs-id="pv-z-1440" title="按 1440px 渲染再等比缩放">1440px</span>
+      <span class="z" data-vs-id="pv-z-page" title="把整页高度缩进预览框（一眼看全，不滚动）">整页</span>
+    </div>
+    <div class="doc" data-vs-id="pv-doc">
+      <div class="p-page" data-vs-id="pv-page">
+        <div class="p-top" data-vs-id="pv-top">
+          <span class="p-brand" data-vs-id="pv-brand"><span class="p-mark">V</span>Vibe Studio</span>
+          <nav class="p-nav" data-vs-id="pv-nav" aria-label="页面主导航">
+            <span class="p-navitem" data-vs-id="pv-nav-overview">概览</span>
+            <span class="p-navitem" data-vs-id="pv-nav-todos" data-on="true">待办</span>
+            <span class="p-navitem" data-vs-id="pv-nav-projects">项目</span>
+          </nav>
+          <span class="p-search" data-vs-id="pv-search">搜索项目…</span>
         </div>
-        <div class="doc" data-vs-id="preview-doc">
-          <div class="doc-bar" data-vs-id="doc-bar">
-            <span class="doc-dot"></span>
-            <span class="doc-title" data-vs-id="doc-title">待办</span>
-          </div>
-          <div class="doc-row" data-vs-id="doc-row-1"><b>整理工作台空态</b><span>今天</span></div>
-          <div class="doc-row" data-vs-id="doc-row-2"><b>补齐任务详情抽屉</b><span>昨天</span></div>
-          <div class="doc-row" data-vs-id="doc-row-3"><b>检查窄栏断点</b><span>11-14</span></div>
-          <div class="doc-row" data-vs-id="doc-row-4"><b>补一版设计稿</b><span>11-13</span></div>
-          <div class="doc-row" data-vs-id="doc-row-5"><b>整理发布清单</b><span>11-12</span></div>
-          <span class="doc-btn is-selected" data-vs-id="doc-btn-new" data-vs-hint="当前选中元素 doc-btn-new">新建页面</span>
+        <div class="p-head" data-vs-id="pv-head">
+          <span class="p-hgroup">
+            <b class="p-title" data-vs-id="pv-page-title">工作台</b>
+            <span class="p-sub" data-vs-id="pv-page-sub">3 个项目 · 2 条待办 · 最后同步 12:31</span>
+          </span>
+          <span class="p-btn" data-vs-id="pv-new-project">＋ 新建项目</span>
+        </div>
+        <div class="p-stats" data-vs-id="pv-stats">
+          <span class="p-stat" data-vs-id="pv-stat-ready"><em>就绪</em><b>4</b></span>
+          <span class="p-stat" data-vs-id="pv-stat-running"><em>运行中</em><b>1</b></span>
+          <span class="p-stat" data-vs-id="pv-stat-done"><em>本周完成</em><b>12</b></span>
+        </div>
+        <div class="p-list" data-vs-id="pv-list">
+          <article class="p-card" data-vs-id="pv-card-1"><span class="p-card-title">dsh-image-studio</span><span class="p-card-sub">vibe/empty-guide · 3 个页面</span><span class="p-pill" data-tone="dim">草稿</span></article>
+          <article class="p-card" data-vs-id="pv-card-2" data-selected="true"><span class="p-card-title">dsh-vibe-studio</span><span class="p-card-sub">vibe/canvas-scene · 31 个页面</span><span class="p-pill">就绪</span></article>
+          <article class="p-card" data-vs-id="pv-card-3"><span class="p-card-title">dsh-web-client</span><span class="p-card-sub">main · 8 个页面</span><span class="p-pill" data-tone="warn">待复核</span></article>
+          <div class="p-more" data-vs-id="pv-more">…还有 4 个项目</div>
         </div>
       </div>
+    </div>
+    <span class="pv-handle" data-vs-id="pv-handle" data-vs-hint="拖这个角改页面视口像素（只改渲染视口，不写任何文件）" aria-hidden="true">⌟</span>
+  </section>
 
-      <nav class="segments" data-vs-id="segments" data-vs-hint="窄栏用分段替代并排；标注后的数字 = 本页标注总数">
-        <span class="seg" data-vs-id="seg-elements" data-on="true">元素</span>
-        <span class="seg" data-vs-id="seg-annotations">标注 2</span>
-        <span class="seg" data-vs-id="seg-palette">组件</span>
-      </nav>
-
-      <div class="pane" data-vs-id="tree">
-        <div class="pane-head">
-          <b>元素树</b><span data-vs-id="tree-count">3 个元素</span>
-          <span class="hint" data-vs-id="tree-focus-hint">选中同步 · 双击聚焦</span>
-        </div>
-        <div class="tree" data-vs-id="tree-rows" data-vs-hint="DOM 元素树：&lt;tag&gt; id .class 文本；预览点元素 → 树自动选中并滚到该行，点树行 → 预览选中并滚到该元素；没 id 的行灰色">
-          <div class="node" data-vs-id="tree-app"><span class="tag">&lt;div&gt;</span><span class="id">app</span></div>
-          <div class="node" data-vs-id="tree-head"><span class="tag">&lt;header&gt;</span><span class="id">head</span><span class="cls">.head</span></div>
-          <div class="node is-selected" data-vs-id="tree-btn-new"><span class="tag">&lt;button&gt;</span><span class="id">doc-btn-new</span><span class="cls">.doc-btn</span></div>
+  <!-- ============ 场景：聚焦（mode=focus）============ -->
+  <section class="stage-focus" data-vs-id="fc-bay" data-vs-variant="mode=focus" data-vs-variant-label="聚焦" data-vs-hint="聚焦：只渲染选中的那一块，按它的大小缩放；其余部分移出可见区，页面文件不变">
+    <div class="focus-bar" data-vs-id="fc-bar" data-vs-hint="聚焦条在流里（不压画面）：退出 + 目标 + 标签 + 尺寸 + 比例读数 + 比例档">
+      <button class="fback" type="button" data-vs-id="fc-back" title="回到整页预览（Esc）">← 整页</button>
+      <code class="fid" data-vs-id="fc-id">pv-card-2</code>
+      <span class="ftag" data-vs-id="fc-tag">&lt;article&gt; .p-card</span>
+      <span class="fsize" data-vs-id="fc-size">1180×132</span>
+      <span class="fscale" data-vs-id="fc-scale" title="比例 = min(舱宽 ÷ 窗口宽, 舱高 ÷ 窗口高)；窗口 = 元素外框 + 两侧 12px 留白，再夹在 20%–200%">86%</span>
+      <span class="ratio" data-vs-id="fc-ratio"><span class="r" data-vs-id="fc-ratio-fit" data-on="true" title="按预览舱大小缩放这个元素（放大上限 2×）">铺满</span><span class="r" data-vs-id="fc-ratio-1x" title="按真实像素显示这个元素">1:1</span></span>
+    </div>
+    <div class="focus-stage" data-vs-id="fc-stage">
+      <div class="focus-window" data-vs-id="fc-window" title="裁剪窗口 = 元素外框 + 两侧 12px 留白；在舱里上下左右居中">
+        <div class="focus-target" data-vs-id="fc-target">
+          <div class="ft-top" data-vs-id="fc-target-top"><b data-vs-id="fc-target-title">dsh-vibe-studio</b><span class="p-pill">就绪</span></div>
+          <div class="ft-row" data-vs-id="fc-target-row-1"><b>UI/UX 画布：场景栏</b><em>2 分前</em></div>
+          <div class="ft-row" data-vs-id="fc-target-row-2"><b>补一版设计稿</b><em>8 分前</em></div>
+          <span class="ft-btn" data-vs-id="fc-target-btn">打开项目</span>
+          <span class="ft-hint" data-vs-id="fc-hint">这块在整页里约 0.43×，聚焦后 86%：文字能读了</span>
         </div>
       </div>
+    </div>
+  </section>
 
-      <div class="sel-card" data-vs-id="inspector" data-vs-hint="选中元素：写提示词 + 聚焦 / 退出聚焦（空选中时这里只给一句提示）">
-        <p class="section-title" data-vs-id="sel-title">选中元素</p>
-        <div class="element" data-vs-id="sel-element">
-          <div><code data-vs-id="sel-name">doc-btn-new</code></div>
-          <div class="el-meta" data-vs-id="sel-kind">&lt;button&gt; .doc-btn</div>
-          <textarea class="prompt" data-vs-id="prompt" placeholder="写提示词：这里要什么、改成什么、别动什么（/ 技能 · @ 页面 · Ctrl/⌘+Enter 保存）">文案改成「新建页面」，并把主按钮移到标题右侧</textarea>
-          <div class="acts" data-vs-id="focus-actions">
-            <span class="btn-focus" data-vs-id="btn-focus" title="只渲染这个元素，并按它的大小缩放（页面文件不变）">⤢ 聚焦</span>
-          </div>
-        </div>
+  <!-- ============ 下方面板（基础稿）：元素树 / 批注 / 说明 ============ -->
+  <div class="below base-below" data-vs-id="bl-region" data-vs-hint="下方面板：元素树、批注（选中卡 + 本页标注）、说明；选中在预览与树之间双向同步">
+    <nav class="segments" data-vs-id="bl-segments" data-vs-hint="窄栏用分段替代并排；数字 = 本页标注 / 说明块数量">
+      <span class="seg" data-vs-id="bl-seg-tree" data-on="true">元素树</span>
+      <span class="seg" data-vs-id="bl-seg-annot">批注 4</span>
+      <span class="seg" data-vs-id="bl-seg-notes">说明 4</span>
+    </nav>
+
+    <div class="notices" data-vs-id="bl-notices" data-vs-hint="状态提示常驻面板里（不占预览高度）：悬空旁注 / 页面结构问题 / 旁注错误都在这一条">
+      <span class="badge warn" data-vs-id="bl-notice-dangling">1 条悬空旁注</span>
+      <span class="hint">目标元素不在页面里：先看「批注」里那条，或让 AI 重挂。</span>
+    </div>
+
+    <section class="pane" data-vs-id="tr-pane" data-vs-hint="元素树：缩进树，选中行高亮；行尾虚线徽标 = 这个元素只在某个场景 / 覆盖层里出现">
+      <div class="pane-head"><b>元素树</b><span data-vs-id="tr-count">18 个元素</span><span class="hint" data-vs-id="tr-hint">双击聚焦</span></div>
+      <div class="tree" data-vs-id="tr-tree">
+        <div class="node d0" data-vs-id="tr-row-body"><span class="tag">&lt;body&gt;</span><span class="id">body</span></div>
+        <div class="node d1" data-vs-id="tr-row-page"><span class="tag">&lt;div&gt;</span><span class="id">pv-page</span><span class="cls">.p-page</span></div>
+        <div class="node d2" data-vs-id="tr-row-title"><span class="tag">&lt;b&gt;</span><span class="id">pv-page-title</span><span class="cls">.p-title</span></div>
+        <div class="node d2" data-vs-id="tr-row-top"><span class="tag">&lt;div&gt;</span><span class="id">pv-top</span></div>
+        <div class="node d2" data-vs-id="tr-row-new"><span class="tag">&lt;button&gt;</span><span class="id">pv-new-project</span><span class="cls">.p-btn</span></div>
+        <div class="node d2" data-vs-id="tr-row-stats"><span class="tag">&lt;div&gt;</span><span class="id">pv-stats</span><span class="cls">.p-stats</span></div>
+        <div class="node d2" data-vs-id="tr-row-head"><span class="tag">&lt;div&gt;</span><span class="id">pv-head</span><span class="cls">.p-head</span></div>
+        <div class="node d2" data-vs-id="tr-row-list"><span class="tag">&lt;div&gt;</span><span class="id">pv-list</span></div>
+        <div class="node d3" data-vs-id="tr-row-card-1"><span class="tag">&lt;article&gt;</span><span class="id">pv-card-1</span><span class="cls">.p-card</span><span class="scene-badge">↗ 项目详情</span></div>
+        <div class="node d3" data-vs-id="tr-row-card-2" data-selected="true"><span class="tag">&lt;article&gt;</span><span class="id">pv-card-2</span><span class="cls">.p-card</span></div>
+        <div class="node d3" data-vs-id="tr-row-card-3"><span class="tag">&lt;article&gt;</span><span class="id">pv-card-3</span><span class="cls">.p-card</span></div>
+        <div class="node d3" data-vs-id="tr-row-empty"><span class="tag">&lt;section&gt;</span><span class="id">pv-empty</span><span class="scene-badge">所在场景：空态</span></div>
+        <div class="node d3" data-vs-id="tr-row-dialog"><span class="tag">&lt;dialog&gt;</span><span class="id">pv-new-project</span><span class="scene-badge">所在场景：覆盖层·新建项目</span></div>
+        <div class="node d2" data-vs-id="tr-row-noid" data-no-id="true"><span class="tag">&lt;span&gt;</span><span class="cls">没有 data-vs-id：不能标注</span></div>
+        <div class="node d1" data-vs-id="tr-row-more"><span class="more">…还有 10 行</span></div>
+      </div>
+      <div class="chips" data-vs-id="tr-palette" data-vs-hint="组件库：拖到页面 / 树上插一条「这里要加什么」的占位（只写旁注，不伪造 HTML）">
+        <span class="chip sm" data-vs-id="tr-chip-card">卡片</span><span class="chip sm" data-vs-id="tr-chip-list">列表</span><span class="chip sm" data-vs-id="tr-chip-table">表格</span><span class="chip sm" data-vs-id="tr-chip-form">表单</span><span class="chip sm" data-vs-id="tr-chip-nav">导航</span><span class="chip sm" data-vs-id="tr-chip-toolbar">工具条</span><span class="chip sm" data-vs-id="tr-chip-empty">空态</span><span class="chip sm" data-vs-id="tr-chip-modal">弹层</span>
       </div>
     </section>
 
+    <section class="pane" data-vs-id="an-pane" data-vs-hint="批注：选中元素卡（写提示词 + 聚焦）+ 本页标注列表（提示词 / 占位，可标完成）">
+      <div class="pane-head"><b>批注</b><span data-vs-id="an-count">本页 4 条</span><span class="hint" data-vs-id="an-dirty">未保存</span></div>
+      <div class="sel base-sel" data-vs-id="an-sel" data-vs-hint="选中元素卡：提示词写什么就改什么；空着 = 删除这条提示词">
+        <div class="sel-top" data-vs-id="an-sel-top"><code data-vs-id="an-sel-name">pv-card-2</code><span class="el-meta" data-vs-id="an-sel-kind">&lt;article&gt; .p-card</span></div>
+        <textarea class="prompt" data-vs-id="an-prompt" aria-label="提示词">状态徽标改成「待复核」，分支名放到标题下一行；别动卡片高度。</textarea>
+        <div class="acts" data-vs-id="an-sel-acts">
+          <button class="focus-btn" type="button" data-vs-id="an-focus-btn" title="只渲染这个元素，并按它的大小缩放（页面文件不变）">⤢ 聚焦</button>
+          <span class="badge scene" data-vs-id="an-sel-scene">所在场景：默认</span>
+        </div>
+        <p class="hint" data-vs-id="an-sel-hint">保存后写在 .annotations.json，页面 HTML 不变。</p>
+      </div>
+
+      <div class="sel" data-vs-id="fc-sel-card" data-vs-hint="聚焦时选中卡换成「退出聚焦」，位置不动（还在批注面板里）">
+        <div class="sel-top" data-vs-id="fc-sel-top"><code data-vs-id="fc-sel-name">pv-card-2</code><span class="el-meta" data-vs-id="fc-sel-kind">&lt;article&gt; .p-card</span></div>
+        <textarea class="prompt" data-vs-id="fc-prompt" aria-label="提示词">状态徽标改成「待复核」，分支名放到标题下一行。</textarea>
+        <div class="acts" data-vs-id="fc-acts"><button class="focus-btn" type="button" data-vs-id="fc-exit-btn" data-state="on" title="回到整页预览（Esc）">⤡ 退出聚焦</button><span class="badge">铺满 · 86%</span></div>
+      </div>
+      <div class="annots" data-vs-id="an-list">
+        <article class="annot" data-vs-id="an-item-1" data-open="true">
+          <div class="a-top" data-vs-id="an-item-1-top"><span class="badge">提示词</span><code data-vs-id="an-item-1-target">pv-card-2</code><span class="badge">待处理</span></div>
+          <span class="a-text" data-vs-id="an-item-1-text">状态徽标改成「待复核」，分支名放到标题下一行。</span>
+          <div class="a-acts" data-vs-id="an-item-1-acts"><span class="badge">选中元素</span><span class="badge">标记完成</span><span class="badge">删除</span></div>
+        </article>
+        <article class="annot" data-vs-id="an-item-2">
+          <div class="a-top" data-vs-id="an-item-2-top"><span class="badge">占位</span><code data-vs-id="an-item-2-target">@pv-list 第 3 个位置前</code><span class="badge scene" data-vs-id="an-item-2-scene">所在场景：空态</span></div>
+          <span class="a-text" data-vs-id="an-item-2-text">这里需要一张卡片：标题 / 一句摘要 / 关键状态。</span>
+          <div class="a-acts" data-vs-id="an-item-2-acts"><span class="badge">切到该场景</span><span class="badge">标记完成</span><span class="badge">删除</span></div>
+        </article>
+        <article class="annot" data-vs-id="an-item-3">
+          <div class="a-top" data-vs-id="an-item-3-top"><span class="badge">提示词</span><code data-vs-id="an-item-3-target">pv-dlg-submit</code><span class="badge scene" data-vs-id="an-item-3-scene">所在场景：覆盖层·新建项目</span><span class="badge ok">已完成</span></div>
+          <span class="a-text" data-vs-id="an-item-3-text">主按钮加一个「＋」，保持唯一强调色。</span>
+          <div class="a-acts" data-vs-id="an-item-3-acts"><span class="badge">切到该场景</span><span class="badge">重新打开</span><span class="badge">删除</span></div>
+        </article>
+        <article class="annot" data-vs-id="an-item-4">
+          <div class="a-top" data-vs-id="an-item-4-top"><span class="badge">提示词</span><code data-vs-id="an-item-4-target">old-toolbar</code><span class="badge warn" data-vs-id="an-item-4-dangling">悬空</span></div>
+          <span class="a-text" data-vs-id="an-item-4-text">目标元素在页面里找不到了：重挂到别的元素，或删掉这条。</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="pane" data-vs-id="nt-pane" data-vs-hint="说明：只读设计说明摘要（写在同目录 notes.json，插件不写页面 HTML）">
+      <div class="pane-head"><b>说明</b><span data-vs-id="nt-count">4 块</span><span class="hint" data-vs-id="nt-stale-hint">可能过期</span></div>
+      <div class="nt-line" data-vs-id="nt-summary"><span class="nt-k">摘要</span><span class="nt-v">场景栏只改预览里的运行时属性：切变体 / 开覆盖层都不重载 iframe、不写文件。</span></div>
+      <div class="nt-line" data-vs-id="nt-problem"><span class="nt-k">病象</span><span class="nt-v">状态与弹层以前各占一个文件，改一处要同步好几页。</span></div>
+      <div class="nt-line" data-vs-id="nt-approach"><span class="nt-k">做法</span><span class="nt-v">一屏一份文件：变体是条件区域，弹层是原生 dialog。</span></div>
+      <div class="nt-line" data-vs-id="nt-rule"><span class="nt-k">口径</span><span class="nt-v">说明只读：插件不写 notes.json，也不把说明注入页面。</span></div>
+      <div class="nt-line" data-vs-id="nt-more"><span class="nt-k">全部</span><span class="nt-v">打开「说明」看全文（只读浮层，Esc 收起）</span></div>
+    </section>
   </div>
+
+  <!-- ============ 场景：设计说明（mode=notes）============ -->
+  <section class="nt-drawer" data-vs-id="nd-drawer" data-vs-variant="mode=notes" data-vs-variant-label="设计说明" data-vs-hint="设计说明：只读 notes.json，左侧说明块 / 右侧正文；不注入页面 DOM，预览几何不变">
+    <div class="nt-head" data-vs-id="nd-head">
+      <b data-vs-id="nd-title">设计说明</b>
+      <span class="nt-ro" data-vs-id="nd-readonly">只读 · 由 AI / 用户写 notes.json，插件不写</span>
+      <button class="mini" type="button" data-vs-id="nd-close" title="收起说明">✕</button>
+    </div>
+    <div class="nt-stale" data-vs-id="nd-stale">页面已改，说明可能过期（notes 里的 baseHtmlDigest 与当前页面不一致）。</div>
+    <div class="nt-body" data-vs-id="nd-body">
+      <nav class="nt-left" data-vs-id="nd-left" aria-label="说明块">
+        <button class="nt-block" type="button" data-vs-id="nd-block-summary" data-active="true">摘要</button>
+        <button class="nt-block" type="button" data-vs-id="nd-block-problem">病象</button>
+        <button class="nt-block" type="button" data-vs-id="nd-block-approach">做法</button>
+        <button class="nt-block" type="button" data-vs-id="nd-block-rule">口径</button>
+      </nav>
+      <article class="nt-right" data-vs-id="nd-right">
+        <span class="nt-label" data-vs-id="nd-label">摘要</span>
+        <p class="nt-text" data-vs-id="nd-text">场景栏只改预览里的运行时属性：切变体 / 开覆盖层都不重载 iframe、不写任何文件；页面脚本只在演示运行时执行。</p>
+        <span class="nt-label" data-vs-id="nd-label-2">病象</span>
+        <p class="nt-text" data-vs-id="nd-text-2">状态与弹层以前各占一个文件，改一处要同步好几页；说明又散在别处。</p>
+        <span class="nt-label" data-vs-id="nd-label-3">做法</span>
+        <p class="nt-text" data-vs-id="nd-text-3">一屏一份文件：变体是条件区域，弹层是原生 dialog；元素树只显示当前场景 + 当前覆盖层。</p>
+        <p class="nt-meta" data-vs-id="nd-meta">4 块 · 更新于 11-24 · baseHtmlDigest 不一致</p>
+        <p class="nt-meta" data-vs-id="nd-foot">只读浮层 · Esc / ✕ 收起 · 不改变预览几何</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ 场景：沉浸工作区（mode=immersive）============ -->
+  <section class="im-shell" data-vs-id="im-shell" data-vs-variant="mode=immersive" data-vs-variant-label="沉浸工作区" data-vs-hint="沉浸工作区：页面全宽铺满，元素树 / 批注 / 说明收进左侧工具条（点开才滑出面板）；场景栏与出口在底部状态条">
+    <div class="im-screen" data-vs-id="im-screen">
+      <div class="p-page is-lg" data-vs-id="im-page" data-vs-hint="被预览的页面按真实尺寸 reflow：沉浸态视口 = 画布尺寸，声明比例只在非沉浸摆放里生效">
+        <div class="p-top" data-vs-id="im-top">
+          <span class="p-brand" data-vs-id="im-brand"><span class="p-mark">V</span>Vibe Studio</span>
+          <nav class="p-nav" data-vs-id="im-nav" aria-label="页面主导航">
+            <span class="p-navitem" data-vs-id="im-nav-overview">概览</span>
+            <span class="p-navitem" data-vs-id="im-nav-todos" data-on="true">待办</span>
+            <span class="p-navitem" data-vs-id="im-nav-projects">项目</span>
+          </nav>
+          <span class="p-search" data-vs-id="im-search">搜索项目…</span>
+        </div>
+        <div class="p-head" data-vs-id="im-head">
+          <span class="p-hgroup"><b class="p-title" data-vs-id="im-page-title">工作台</b><span class="p-sub" data-vs-id="im-page-sub">3 个项目 · 2 条待办 · 最后同步 12:31</span></span>
+          <span class="p-btn" data-vs-id="im-new-project">＋ 新建项目</span>
+        </div>
+        <div class="p-stats" data-vs-id="im-stats"><span class="p-stat"><em>就绪</em><b>4</b></span><span class="p-stat"><em>运行中</em><b>1</b></span><span class="p-stat"><em>本周完成</em><b>12</b></span></div>
+        <div class="p-list" data-vs-id="im-list">
+          <article class="p-card" data-vs-id="im-card-1"><span class="p-card-title">dsh-image-studio</span><span class="p-card-sub">vibe/empty-guide · 3 个页面</span><span class="p-pill" data-tone="dim">草稿</span></article>
+          <article class="p-card" data-vs-id="im-card-2" data-selected="true"><span class="p-card-title">dsh-vibe-studio</span><span class="p-card-sub">vibe/canvas-scene · 31 个页面</span><span class="p-pill">就绪</span></article>
+          <article class="p-card" data-vs-id="im-card-3"><span class="p-card-title">dsh-web-client</span><span class="p-card-sub">main · 8 个页面</span><span class="p-pill" data-tone="warn">待复核</span></article>
+          <div class="p-more" data-vs-id="im-more">…还有 4 个项目</div>
+        </div>
+      </div>
+      <nav class="im-tools" data-vs-id="im-tools" aria-label="画布工具" data-vs-hint="工具条：一次只开一个（选择 / 标注 / 结构 / 组件 / 尺寸 / 聚焦 / 说明）；不开工具时页面全宽铺满，没有常驻面板">
+        <button class="im-tool" type="button" data-vs-id="im-tool-select" title="选择：点页面里的元素选中它；不占面板">选<span class="key">V</span></button>
+        <button class="im-tool" type="button" data-vs-id="im-tool-annotate" data-active="true" title="标注：选中元素 + 旁注列表，写提示词 / 标完成 / 保存">注<span class="key">C</span></button>
+        <button class="im-tool" type="button" data-vs-id="im-tool-tree" title="结构：页面的元素树，双击只渲染那一块">树<span class="key">L</span></button>
+        <button class="im-tool" type="button" data-vs-id="im-tool-components" title="组件：拖到页面 / 树上插一条「这里要加什么」的占位">组<span class="key">K</span></button>
+        <button class="im-tool" type="button" data-vs-id="im-tool-size" title="尺寸：页面声明的比例与当前视口像素（只读）">尺<span class="key">S</span></button>
+        <button class="im-tool" type="button" data-vs-id="im-tool-focus" title="聚焦：只看选中的那一块">焦<span class="key">F</span></button>
+        <button class="im-tool" type="button" data-vs-id="im-tool-notes" title="说明：这一页的设计说明（只读）">说<span class="key">N</span></button>
+        <span class="im-tools-sep" data-vs-id="im-tools-sep" aria-hidden="true"></span>
+        <button class="im-tool" type="button" data-vs-id="im-tool-fullscreen" title="把右栏切到宿主全屏；宿主没这个能力时只做 tab 内铺满">全</button>
+        <button class="im-tool" type="button" data-vs-id="im-tool-exit" title="退出沉浸工作区（Esc）：回四态摆放的编辑面">退</button>
+      </nav>
+      <span class="im-pin im-pin-a" data-vs-id="im-pin-1" data-vs-hint="标注 pin 贴着页面元素：不写回页面，只在标注态显示" title="标注 1 · pv-card-2">1</span>
+      <span class="im-pin im-pin-b" data-vs-id="im-pin-2" data-selected="true" title="标注 2 · pv-card-3">2</span>
+
+    </div>
+    <footer class="im-status" data-vs-id="im-status" data-vs-hint="沉浸态状态条：返回 / 位置 / 视口 / 场景栏 / 待处理 / 保存 / 演示 / 全屏 / 退出；演示态工具条与面板都不画">
+      <button class="im-back" type="button" data-vs-id="im-status-back" title="回到主页">← 主页</button>
+      <span class="im-crumb" data-vs-id="im-status-crumb">工作台 / <b>项目详情</b></span>
+      <span class="im-viewport" data-vs-id="im-status-viewport">全屏 · 1180 × 664</span>
+      <span class="im-crumb" data-vs-id="im-status-tool">工具 <b>选择</b></span>
+      <span class="im-grow" aria-hidden="true"></span>
+      <div class="scenebar is-compact" data-vs-id="im-scene-bar" data-vs-hint="沉浸态场景栏收在状态条里：切变体 / 开覆盖层照旧只改运行时属性">
+        <span class="scene-label">场景</span>
+        <button class="sv" type="button" data-vs-id="im-sc-v-default" data-active="true" title="切回默认变体">默认</button>
+        <button class="sv" type="button" data-vs-id="im-sc-v-empty" title="切到空态">空态</button>
+        <button class="sv" type="button" data-vs-id="im-sc-o-screen" data-active="true" title="回到屏幕（关闭覆盖层）">屏幕</button>
+        <button class="sv" type="button" data-vs-id="im-sc-o-new" title="打开「新建项目」覆盖层">新建项目</button>
+        <span class="scene-count" data-vs-id="im-sc-count">3 态 · 2 层</span>
+      </div>
+      <span class="im-dirty" data-vs-id="im-status-dirty">未保存 1</span>
+      <span class="im-crumb" data-vs-id="im-status-open">2 条待处理</span>
+      <button class="im-back" type="button" data-vs-id="im-status-save" title="只写 .annotations.json">保存</button>
+      <button class="im-back" type="button" data-vs-id="im-status-demo" title="切到演示运行时：页面脚本真实执行，工具暂时不可用">▶ 演示</button>
+      <button class="im-back" type="button" data-vs-id="im-status-fullscreen">全屏</button>
+      <button class="im-back" type="button" data-vs-id="im-status-exit" title="退出沉浸工作区（Esc）">退出</button>
+    </footer>
+  </section>
+
+  <!-- ============ 场景：演示运行时（mode=demo）============ -->
+  <section class="dm-shell" data-vs-id="dm-shell" data-vs-variant="mode=demo" data-vs-variant-label="演示运行时" data-vs-hint="演示运行时：页面脚本真实执行（tab / 弹层 / 表单校验），元素树与批注不可用；顶部零浮层，出口都在状态条">
+    <div class="scenebar is-compact dm-scene" data-vs-id="dm-scene-bar" data-vs-hint="演示态场景栏只读：场景切换与覆盖层入口都禁用（预览不再注入标注属性），由页面脚本自己开关 dialog">
+      <span class="scene-label">场景</span>
+      <button class="sv" type="button" data-vs-id="dm-sc-v-default" data-disabled="true" aria-disabled="true">默认</button>
+      <button class="sv" type="button" data-vs-id="dm-sc-v-empty" data-disabled="true" aria-disabled="true">空态</button>
+      <button class="sv" type="button" data-vs-id="dm-sc-o-screen" data-disabled="true" aria-disabled="true">屏幕</button>
+      <button class="sv" type="button" data-vs-id="dm-sc-o-new" data-disabled="true" aria-disabled="true">新建项目</button>
+      <span class="scene-count" data-vs-id="dm-sc-count">3 态 · 2 层</span>
+      <span class="dm-note" data-vs-id="dm-scene-note">演示中 · 场景与工具不可用</span>
+    </div>
+    <div class="dm-screen" data-vs-id="dm-screen">
+      <div class="p-page is-lg" data-vs-id="dm-page">
+        <div class="p-top" data-vs-id="dm-top">
+          <span class="p-brand" data-vs-id="dm-brand"><span class="p-mark">V</span>Vibe Studio</span>
+          <nav class="p-nav" data-vs-id="dm-nav" aria-label="页面主导航">
+            <span class="p-navitem" data-vs-id="dm-nav-overview">概览</span>
+            <span class="p-navitem" data-vs-id="dm-nav-todos" data-on="true">待办</span>
+            <span class="p-navitem" data-vs-id="dm-nav-projects">项目</span>
+          </nav>
+          <span class="p-search" data-vs-id="dm-search">搜索项目…</span>
+        </div>
+        <div class="p-head" data-vs-id="dm-head">
+          <span class="p-hgroup"><b class="p-title" data-vs-id="dm-page-title">工作台</b><span class="p-sub" data-vs-id="dm-page-sub">3 个项目 · 2 条待办 · 最后同步 12:31</span></span>
+          <span class="p-btn" data-vs-id="dm-new-project">＋ 新建项目</span>
+        </div>
+        <div class="p-stats" data-vs-id="dm-stats"><span class="p-stat"><em>就绪</em><b>4</b></span><span class="p-stat"><em>运行中</em><b>1</b></span><span class="p-stat"><em>本周完成</em><b>12</b></span></div>
+        <div class="p-list" data-vs-id="dm-list">
+          <article class="p-card" data-vs-id="dm-card-1"><span class="p-card-title">dsh-image-studio</span><span class="p-card-sub">vibe/empty-guide · 3 个页面</span><span class="p-pill" data-tone="dim">草稿</span></article>
+          <article class="p-card" data-vs-id="dm-card-2" data-selected="true"><span class="p-card-title">dsh-vibe-studio</span><span class="p-card-sub">vibe/canvas-scene · 31 个页面</span><span class="p-pill">就绪</span></article>
+          <article class="p-card" data-vs-id="dm-card-3"><span class="p-card-title">dsh-web-client</span><span class="p-card-sub">main · 8 个页面</span><span class="p-pill" data-tone="warn">待复核</span></article>
+          <div class="p-more" data-vs-id="dm-more">…还有 4 个项目</div>
+        </div>
+      </div>
+      <div class="dm-scrim" data-vs-id="dm-scrim" data-vs-hint="演示态由页面自己的脚本打开弹层：遮罩 + 原生 dialog 都是页面内容，不是画布浮层"></div>
+      <div class="dm-dialog" data-vs-id="dm-dialog" role="dialog" aria-label="新建项目">
+        <h3 data-vs-id="dm-dialog-title">新建项目</h3>
+        <p data-vs-id="dm-dialog-sub">脚本能跑：输入、按钮态、Esc 关闭都是真交互；不联网、不写盘。</p>
+        <div class="dm-field" data-vs-id="dm-field-name"><span class="dm-label">项目目录</span><span class="dm-input">~/work/new-project</span></div>
+        <div class="dm-field" data-vs-id="dm-field-error"><span class="dm-label">校验</span><span class="dm-input err">目录已存在：换个名字（脚本本地校验，不发请求）</span></div>
+        <div class="dm-field" data-vs-id="dm-field-template"><span class="dm-label">模板</span><span class="dm-input">blank · 复制技能与 AGENTS.md</span></div>
+        <div class="dm-acts" data-vs-id="dm-dialog-acts"><span class="im-btn" data-vs-id="dm-dialog-cancel">取消</span><span class="im-btn primary" data-vs-id="dm-dialog-submit">创建</span></div>
+      </div>
+    </div>
+    <footer class="dm-status" data-vs-id="dm-status" data-vs-hint="演示态唯一的状态条：演示中 / 不联网 / 工具不可用 / 视口 / 退出演示 / 全屏 / 退出沉浸">
+      <span class="dm-badge" data-vs-id="dm-badge">演示中</span>
+      <span class="im-crumb" data-vs-id="dm-status-title">工作台</span>
+      <span class="hint" data-vs-id="dm-note">不联网 · 功能模块为占位</span>
+      <span class="dm-blocked" data-vs-id="dm-blocked" title="演示运行时读不到页面 DOM：元素树 / 批注 / 场景隐藏注入都不可用">工具不可用</span>
+      <span class="im-grow" aria-hidden="true"></span>
+      <span class="im-viewport" data-vs-id="dm-status-viewport">1180 × 664</span>
+      <button class="im-back" type="button" data-vs-id="dm-demo-exit" title="回到标注运行时：页面脚本停止执行，恢复点选 / 元素树 / 旁注">■ 退出演示</button>
+      <button class="im-back" type="button" data-vs-id="dm-fullscreen">全屏</button>
+      <button class="im-back" type="button" data-vs-id="dm-exit" title="退出沉浸工作区">退出</button>
+    </footer>
+  </section>
+
+</div>
 </body>
 </html>

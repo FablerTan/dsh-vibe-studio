@@ -40,4 +40,4 @@
 | 组合根 | `src/client/app.js`（`settingsTab`、`openSettings(tab)`） |
 | 样式 | `src/client/capabilities/projects/view/theme.js` |
 | 断言 | `scripts/probe-client.mjs` 的设置 tab 用例 |
-| 设计稿 | [`.vibe-studio/sketch/vibe-studio-workbench--project--settings.html`](../.vibe-studio/sketch/vibe-studio-workbench--project--settings.html) |
+| 设计稿 | [`.vibe-studio/sketch/vibe-studio-workbench.html`](../.vibe-studio/sketch/vibe-studio-workbench.html)（设置弹层；场景 `settings-skills` / `settings-mcp`） |

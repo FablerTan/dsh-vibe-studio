@@ -2,6 +2,10 @@
 
 > 状态：**调研稿**（2026-11-25，计划模式产出）。**选路记录（2026-11-25）**：用户选 **C（单文件多场景）**，
 > 怎么把逻辑理清楚」；只做现状核对、外部调研与方案对比，**不登记需求、不写实现**。
+> **落地记录（2026-11-25）**：用户选 C，已按 [提案 0099](changes/0099-ui-single-file-scenes.md) 实施（v0.93.0 / `D89`），
+> 本项目 3 张稿已合并为「一屏一文件」并删除旧的分状态 / 分弹层 / canvas-* 机制稿；
+> 下文的目录示例是**调研当时的快照**，不再代表当前 `sketch/`。
+>
 > 事实来源：本仓 `docs/sketches.md`、`docs/changes/0091` ~ `0098`、`sketch/index.json`、
 > `src/client/capabilities/sketches/**` 与 `src/host/capabilities/sketches/model/sketch.js`（只读）；
 > 外部只引用官方文档（Figma / Penpot / Storybook / Framer / 设计系统）。

@@ -1,23 +1,38 @@
 {
   "format": "ui-html-notes/v1",
   "page": "vibe-studio-workbench",
-  "baseHtmlDigest": "26e0905a6914f19d2258d93453fb1c85a0da43829bb0cf17c32845bc320c6d2d",
-  "summary": "工作台是跨项目单页：左侧运行中会话 / 全部项目，右侧待办；新建都在弹层里。",
+  "baseHtmlDigest": "1c5978ce438fc2a6c3788e563e9e5571ef8cc6c4641c12ac210426026c2cbd78",
+  "summary": "工作台是跨项目单页：左侧运行中会话 / 全部项目，右侧待办；9 个弹层都写在同一份 HTML 里。",
   "blocks": [
     {
       "id": "data",
       "heading": "数据口径",
-      "body": "待办 = 任务库的跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。块头两个动作：任务管理 / ＋ 新建任务。"
+      "body": "待办 = 任务库的跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。首屏 = 待办 / 待复核 / 就绪三组，进行中 / 已完成折成一行摘要。"
     },
     {
-      "id": "create",
-      "heading": "新建动作",
-      "body": "新建项目走创建向导；新建任务直接弹任务详情弹层（新建模式），块内不再展开输入行。"
+      "id": "dialogs",
+      "heading": "弹层",
+      "body": "一屏一文件：新建 / 纳管 / 项目详情 / 设置 / 功能图 / 任务管理 / 任务详情 / 新建任务 / 手机访问共 9 个 <dialog data-vs-overlay>，触发元素写 data-vs-opens。v1 只支持一层，弹层内不再写 opens。"
     },
     {
-      "id": "todos",
-      "heading": "待办块",
-      "body": "待办 / 待复核 / 就绪在首屏，进行中 / 已完成折叠成一行摘要。单独示例页 vibe-studio-workbench--todos 已标 obsolete（组合视图即本页）。"
+      "id": "scenes",
+      "heading": "场景",
+      "body": "单轴 view：empty（空态）、adopt-preview / adopt-log（纳管二、三步）、settings-skills / settings-mcp（设置另两个 Tab）、task-conflict（任务详情工作树冲突）。基础场景 = 纳管第一步 + 设置基本 + 任务可合并。"
+    },
+    {
+      "id": "entry",
+      "heading": "入口",
+      "body": "功能图 / 设置 / 纳管由「全部项目」区头直达：真实入口在项目详情里，但 v1 不能在弹层内再开弹层，所以稿里把入口提到屏幕上。"
+    },
+    {
+      "id": "readonly",
+      "heading": "手机访问",
+      "body": "只读：App 里没有写按钮，服务端只放行白名单 GET。"
+    },
+    {
+      "id": "dropped",
+      "heading": "未画",
+      "body": "拖动态（task-drag）与插件配置页（worktree-settings）不再单独立页：前者是同一屏的指针状态，后者由宿主设置页承载。"
     }
   ]
 }

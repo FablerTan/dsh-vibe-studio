@@ -2,8 +2,9 @@
 <html lang="zh-CN" data-vs-ratio="auto">
 <head>
   <meta charset="utf-8">
-  <title>UI/UX 项目主页 · 设计稿（右栏）</title>
+  <title>UI/UX 项目主页 · 右栏（单文件多场景）</title>
   <style>
+    /* 令牌沿用旧稿（同名同值），只做一条新增约束：主按钮 = 浅底深字 */
     :root {
       --surface-canvas: #101113;
       --surface-raised: #1b1c1f;
@@ -41,58 +42,33 @@
       --duration-fast: 160ms;
     }
     * { box-sizing: border-box; }
-    /* 自适应：按画布给的任意视口铺满（窄栏 / 宽栏 / 浮窗 / 自由尺寸拖动），不再写死 404×780 */
-    html, body { height: 100%; }
     body {
       margin: 0;
+      min-height: 100%;
       padding: clamp(8px, 1.6vw, 20px);
+      display: flex;
+      justify-content: center;
       background: #0b0c0e;
       color: var(--label-primary);
       font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif;
-      display: flex;
-      justify-content: center;
     }
-    .stage {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      max-width: none;
-      height: 100%;
-      min-height: 0;
-    }
-    /* 页外说明：不属于工具本身，只交代这份稿子在画什么 */
-    .caption {
-      display: flex;
-      flex: 0 0 auto;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--space-3);
-      margin: 0 2px var(--space-3);
-      color: var(--label-secondary);
-      font-size: 11px;
-      line-height: 16px;
-    }
-    .caption strong { color: var(--label-primary); font-size: 13px; font-weight: 500; }
-    .caption code { color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, monospace; }
-
-    /* ============ 右栏本体：高度跟随视口，宽高都由画布决定 ============ */
+    /* 右栏本体：宽由右栏决定（360~420px 单列也成立），高度跟内容长，不写死像素尺寸 */
     .rail {
       display: flex;
       flex: 1 1 auto;
       flex-direction: column;
       gap: var(--space-2);
-      min-height: 0;
+      width: 100%;
+      min-width: 0;
       padding: var(--space-3);
-      overflow: hidden;
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-md);
       background: var(--surface-canvas);
     }
 
-    /* 项目头：项目名 + 计数 + 两个 mini 动作（实现里都是 10px 胶囊按钮） */
+    /* ===== 页头：项目名 / 计数 / 刷新 · 新建页面 ===== */
     .home-head {
       display: flex;
-      flex: 0 0 auto;
       align-items: flex-start;
       justify-content: space-between;
       gap: var(--space-3);
@@ -100,15 +76,15 @@
       border-bottom: 1px solid var(--border-subtle);
     }
     .home-project { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .home-project-name {
+    .home-name {
       overflow: hidden;
-      font-size: 13px;
-      line-height: 20px;
+      font-size: 15px;
+      line-height: 22px;
       font-weight: 600;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .home-project-meta {
+    .home-meta {
       overflow: hidden;
       color: var(--label-secondary);
       font-size: 11px;
@@ -116,32 +92,83 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .home-head-actions { display: flex; align-items: center; gap: var(--space-1); flex: 0 0 auto; }
+    .home-actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-1); }
 
-    /* mini：主页头动作 / 确认条 / 状态视图返回 / 空态按钮共用的 10px 胶囊 */
+    /* mini：页头动作 / 提示条 / 平铺头部 / 弹层共用的胶囊次要按钮 */
     .mini {
       display: inline-flex;
       align-items: center;
-      min-height: 20px;
-      padding: 2px 6px;
+      min-height: 22px;
+      padding: 2px 8px;
       border: 1px solid var(--border-subtle);
       border-radius: 999px;
       background: transparent;
       color: var(--label-secondary);
       font: inherit;
-      font-size: 10px;
-      line-height: 14px;
+      font-size: 11px;
+      line-height: 16px;
+      white-space: nowrap;
       cursor: pointer;
       transition: color var(--duration-fast) ease, border-color var(--duration-fast) ease, background var(--duration-fast) ease;
     }
     .mini:hover { color: var(--label-primary); border-color: var(--border-strong); }
-    .mini:active { color: var(--label-primary); }
     .mini:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-    .mini--danger { border-color: transparent; background: var(--danger); color: #1a0a09; font-weight: 500; }
-    .mini--danger:hover { background: #f0837a; color: #1a0a09; }
 
-    /* 状态筛选：全部 + 五状态 + 未标注，每个带数量；0 页的也显示 */
-    .status-filter { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 6px; padding: 2px; }
+    /* 主按钮（空态里「复制命令」）：浅底深字，全稿只有这一处主操作 */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 4px 14px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: var(--label-primary);
+      color: var(--surface-canvas);
+      font: inherit;
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background var(--duration-fast) ease;
+    }
+    .btn-primary:hover { background: #ffffff; }
+    .btn-primary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+    /* ===== 统计：页面 / 场景 / 已失效（一行三个，窄了自动换行） ===== */
+    .stats { display: flex; flex-wrap: wrap; gap: 6px; }
+    .stat {
+      display: flex;
+      flex: 1 1 96px;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 88px;
+      padding: var(--space-2);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+    }
+    .stat-num { font-size: 15px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .stat-label { color: var(--label-tertiary); font-size: 11px; line-height: 14px; }
+
+    /* ===== 待处理提示：一句「散在哪几页」+ 看全部（打开弹层） ===== */
+    .pending {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: 6px var(--space-2);
+      border: 1px solid var(--warn-line);
+      border-radius: var(--radius-sm);
+      background: var(--warn-bg);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .pending-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+    .pending-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pending-text b { color: var(--label-primary); font-weight: 600; }
+
+    /* ===== 状态 chip 行：全部 + 五状态 + 未标注；顺序与源码 ui-status.js 一致 ===== */
+    .status-filter { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px; }
     .chip {
       display: inline-flex;
       align-items: center;
@@ -164,16 +191,33 @@
     .chip-count { color: var(--label-secondary); font-variant-numeric: tabular-nums; }
     .chip.is-active .chip-count { color: #a9c6ff; }
 
-    /* 目录树：卡片按 data-depth 缩进 + 层级色（根 = 蓝、子页 = 青、孙页 = 紫；第 4 层起按 0/1/2 循环） */
-    .home-list {
-      display: flex;
-      flex: 1 1 auto;
-      flex-direction: column;
-      gap: 6px;
-      min-height: 0;
-      overflow-y: auto;
-    }
-    .row { display: flex; flex: 0 0 auto; min-width: 0; }
+    /* ===== 平铺状态视图头：正在看哪个状态 · 几页 · 回目录 ===== */
+    .view-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 2px 2px 0; }
+    .view-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .view-kicker { color: var(--label-tertiary); font-size: 11px; line-height: 14px; }
+    .view-title strong { font-size: 13px; line-height: 20px; font-weight: 600; }
+    .view-count { color: var(--label-secondary); font-size: 11px; font-weight: 400; }
+
+    /* ===== 场景显隐：默认（不带变体）= 目录树；备用场景靠根属性切换 ===== */
+    .screen-tree, .stage-flat { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .stage-flat, .stage-empty { display: none; }
+    html[data-vibe-ui-scene-view="status"] .screen-tree,
+    html[data-vibe-ui-scene-view="pending"] .screen-tree,
+    html[data-vibe-ui-scene-view="obsolete"] .screen-tree,
+    html[data-vibe-ui-scene-view="empty"] .screen-tree { display: none; }
+    html[data-vibe-ui-scene-view="status"] .flat-all,
+    html[data-vibe-ui-scene-view="pending"] .flat-pending,
+    html[data-vibe-ui-scene-view="obsolete"] .flat-obsolete { display: flex; }
+    html[data-vibe-ui-scene-view="empty"] .stage-empty { display: flex; }
+    html[data-vibe-ui-scene-view="empty"] .screen-stats,
+    html[data-vibe-ui-scene-view="empty"] .screen-pending,
+    html[data-vibe-ui-scene-view="empty"] .screen-filter,
+    html[data-vibe-ui-scene-view="empty"] .screen-meta-pages { display: none; }
+    .screen-meta-empty { display: none; }
+    html[data-vibe-ui-scene-view="empty"] .screen-meta-empty { display: inline; }
+
+    /* ===== 目录树条目：左色条 + 微染底色随层级变化（根蓝 / 子页青 / 孙页紫） ===== */
+    .row { display: flex; min-width: 0; }
     .card {
       --depth-line: #4c8dff;
       position: relative;
@@ -182,18 +226,15 @@
       align-items: stretch;
       min-width: 0;
       overflow: hidden;
-      border: 1px solid color-mix(in srgb, var(--depth-line) 30%, transparent);
+      border: 1px solid color-mix(in srgb, var(--depth-line) 32%, transparent);
       border-radius: var(--radius-md);
       background: color-mix(in srgb, var(--depth-line) 7%, var(--surface-raised));
-      transition: border-color var(--duration-fast) ease, background var(--duration-fast) ease, opacity var(--duration-fast) ease;
+      transition: border-color var(--duration-fast) ease, background var(--duration-fast) ease;
     }
-    .card:hover:not(.card--confirm):not([data-invalid="true"]) { border-color: color-mix(in srgb, var(--depth-line) 55%, transparent); }
-    .card[data-invalid="true"] { border-color: var(--danger); }
-    .card[data-depth="0"],
-    .card[data-depth="3"] { --depth-line: #4c8dff; }
+    .card:hover { border-color: color-mix(in srgb, var(--depth-line) 58%, transparent); }
     .card[data-depth="1"] { --depth-line: #4fc3a1; margin-left: 14px; }
     .card[data-depth="2"] { --depth-line: #9b8cff; margin-left: 28px; }
-    .card[data-depth="3"] { margin-left: 42px; }
+    .card[data-depth="3"] { --depth-line: #4c8dff; margin-left: 42px; }
     .card::before {
       content: "";
       position: absolute;
@@ -204,7 +245,6 @@
       background: var(--depth-line);
       opacity: 0.9;
     }
-    /* 折叠箭头是卡内独立按钮：点它只折叠分组，点卡身才打开入口页 */
     .toggle {
       flex: 0 0 auto;
       width: 24px;
@@ -214,12 +254,11 @@
       background: transparent;
       color: var(--label-secondary);
       font: inherit;
-      font-size: 10px;
+      font-size: 11px;
       cursor: pointer;
     }
     .toggle:hover { background: #ffffff0a; color: var(--label-primary); }
     .toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-    /* 条目只有一行：标题 + 数字计数 + 状态徽标；文件名 / 时间不进列表 */
     .card-main {
       display: flex;
       flex: 1 1 auto;
@@ -237,34 +276,18 @@
     }
     .card-main:hover { background: #ffffff0a; }
     .card-main:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-    .card-main--static { cursor: default; padding-bottom: var(--space-1); }
-    .card-main--static:hover { background: transparent; }
-    .title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .title-line { display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-width: 0; }
     .card-title {
       flex: 1 1 auto;
       min-width: 0;
+      overflow: hidden;
       font-size: 13px;
       line-height: 20px;
       font-weight: 500;
-      overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    /* 计数只显示数字：子页 = 蓝色、待处理 = 琥珀色；含义靠 title / aria-label 交代 */
-    .count {
-      flex: 0 0 auto;
-      min-width: 16px;
-      padding: 0 5px;
-      border-radius: 999px;
-      font-size: 10px;
-      line-height: 15px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      text-align: center;
-    }
-    .count--child { color: var(--accent); background: #4c8dff22; }
-    .count--open { color: var(--warn); background: var(--warn-bg); }
-    /* 页面比例（R-95）：读页面自己声明的 <html data-vs-ratio>；未声明 = 虚线「未声明」，画布按实测外框摆放 */
+    /* 页面比例（读页面自己的 <html data-vs-ratio>；未声明 = 虚线「自适应」） */
     .ratio {
       flex: 0 0 auto;
       padding: 0 5px;
@@ -272,12 +295,37 @@
       border-radius: 999px;
       color: var(--label-secondary);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 10px;
+      font-size: 11px;
       line-height: 15px;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
     .ratio--auto { border-style: dashed; color: var(--label-tertiary); }
+    /* 场景计数（v0.93.0 读面）：同一份 HTML 里的变体取值 / 覆盖层数，不占页数；虚线蓝胶囊与比例区分 */
+    .scene {
+      flex: 0 0 auto;
+      padding: 0 5px;
+      border: 1px dashed color-mix(in srgb, var(--accent) 52%, transparent);
+      border-radius: 999px;
+      color: var(--accent);
+      font-size: 11px;
+      line-height: 15px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .count {
+      flex: 0 0 auto;
+      min-width: 16px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 11px;
+      line-height: 15px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+    .count--child { color: var(--accent); background: #4c8dff22; }
+    .count--open { color: var(--warn); background: var(--warn-bg); }
     .card-del {
       flex: 0 0 auto;
       min-width: 44px;
@@ -294,24 +342,13 @@
     .card-del:hover { background: var(--danger-surface); color: #f7a8a1; }
     .card-del:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
-    /* 结构问题：徽标 + 卡片边框（颜色不是唯一信号，文字写明） */
-    .badge-warn {
-      flex: 0 0 auto;
-      padding: 0 6px;
-      border: 1px solid var(--warn-line);
-      border-radius: 999px;
-      color: var(--warn);
-      font-size: 10px;
-      line-height: 16px;
-    }
-
-    /* 状态徽标：文字 + 颜色；未标注不画徽标 */
+    /* 状态徽标：文字 + 颜色；未标注不画徽标（与源码一致） */
     .status {
       flex: 0 0 auto;
       padding: 0 6px;
       border: 1px solid;
       border-radius: 999px;
-      font-size: 10px;
+      font-size: 11px;
       line-height: 16px;
       font-weight: 500;
       white-space: nowrap;
@@ -322,153 +359,359 @@
     .status--draft { color: var(--muted); background: var(--muted-bg); border-color: var(--muted-line); }
     .status--obsolete { color: var(--danger); background: var(--danger-surface); border-color: var(--danger-line); }
 
-    /* 二次确认：就地展开，不弹层（弹层会遮住「刚点的是哪张卡」）；父页带子页时多一句后果 */
-    .card--confirm { flex-direction: column; border-color: var(--danger); background: var(--danger-surface); }
-    .confirm-note { color: var(--warn); font-size: 11px; line-height: 16px; }
-    .confirm-text { color: #f7a8a1; font-size: 11px; line-height: 16px; }
-    .confirm-actions {
-      display: flex;
+    /* ===== 平铺状态视图：同一套卡片，但没有层级语义、不套层级色 ===== */
+    .card--flat { --depth-line: var(--border-subtle); border-color: var(--border-subtle); background: var(--surface-raised); }
+    .card--flat::before { display: none; }
+    .card--flat:hover { border-color: var(--border-strong); }
+    .flat-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .crumb {
+      overflow: hidden;
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .crumb .sep { margin: 0 3px; color: var(--label-tertiary); opacity: 0.7; }
+    .note {
+      margin: 0;
+      padding: 6px var(--space-2);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--label-secondary);
+      font-size: 11px;
+      line-height: 16px;
+    }
+    .more { margin: 0; padding: 2px; color: var(--label-tertiary); font-size: 11px; line-height: 16px; text-align: center; }
+
+    /* ===== 空态：CSS/SVG 插图 + 一句命令 + 主按钮 ===== */
+    .stage-empty {
+      flex-direction: column;
       align-items: center;
-      justify-content: flex-end;
-      gap: 6px;
-      padding: 0 12px 10px;
+      gap: var(--space-2);
+      padding: 24px 20px 28px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      text-align: center;
+    }
+    .empty-art { width: 132px; height: 88px; flex: 0 0 auto; }
+    .art-back { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+    .art-line { fill: var(--border-strong); }
+    .art-panel { fill: var(--surface-raised); stroke: var(--accent); stroke-opacity: 0.55; stroke-width: 1; }
+    .art-title { fill: var(--accent); fill-opacity: 0.8; }
+    .art-slot { fill: none; stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 4 4; }
+    .art-dot { fill: var(--accent); fill-opacity: 0.9; }
+    .empty-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+    .empty-text { margin: 0; max-width: 34ch; color: var(--label-secondary); font-size: 13px; line-height: 20px; }
+    .empty-path {
+      margin: 0;
+      color: var(--label-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 16px;
+      word-break: break-all;
+    }
+    .empty-cmd {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      width: 100%;
+      margin: 4px 0 0;
+      padding: var(--space-2);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-sunken);
+      text-align: left;
+    }
+    .empty-cmd-label { color: var(--label-tertiary); font-size: 11px; line-height: 14px; }
+    .empty-cmd-text {
+      color: var(--label-primary);
+      font-size: 13px;
+      line-height: 20px;
+      font-weight: 500;
     }
 
-    /* 极窄（拖到 300 上下）只收紧内边距，不换布局：目录树始终单列 */
+    /* ===== 覆盖层：待处理标注汇总（原生 dialog，Esc / 点遮罩关闭） ===== */
+    dialog {
+      width: min(92vw, 380px);
+      max-height: 80vh;
+      padding: var(--space-3);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface-canvas);
+      color: var(--label-primary);
+      font: 13px/20px system-ui, -apple-system, "PingFang SC", sans-serif;
+    }
+    dialog::backdrop { background: #000000a6; }
+    dialog h2 { margin: 0 0 var(--space-1); font-size: 15px; line-height: 22px; font-weight: 600; }
+    .dialog-meta { margin: 0 0 var(--space-2); color: var(--label-secondary); font-size: 11px; line-height: 16px; }
+    .dialog-list { display: flex; flex-direction: column; gap: 6px; margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+    .dialog-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-2);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      background: var(--surface-raised);
+    }
+    .dialog-row-main { display: flex; flex: 1 1 auto; flex-direction: column; gap: 1px; min-width: 0; }
+    .dialog-row-title { overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+    .dialog-row-crumb { overflow: hidden; color: var(--label-tertiary); font-size: 11px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+    .dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+    .dialog-note { color: var(--label-tertiary); font-size: 11px; line-height: 14px; }
+
+    /* ===== 窄栏收敛：比例胶囊先让位给「N 态 · M 层」；再窄只收内边距，不换布局 ===== */
+    @media (max-width: 430px) {
+      /* 窄栏：标题独占一行，比例 / 场景 / 计数 / 徽标折到第二行——宁可两行也不要截成「Vibe S…」 */
+      .title-line { flex-wrap: wrap; row-gap: 2px; }
+      .card-title { flex: 1 1 100%; }
+      .ratio { display: none; }
+      .home-head { gap: var(--space-2); }
+      .pending-text { white-space: normal; }
+      .stat { flex: 1 1 84px; min-width: 80px; }
+    }
     @media (max-width: 340px) {
       .card-main { padding: 8px; }
       .card-del { min-width: 36px; padding: 0 6px; }
-      .home-head { gap: var(--space-2); }
     }
-
     @media (prefers-reduced-motion: reduce) {
       * { transition: none !important; }
+    }
+    /* 状态视图里让对应的 chip 亮起来（基础稿默认「全部」） */
+    html[data-vibe-ui-scene-view="pending"] .chip[data-vs-id="uh-chip-upgrade"],
+    html[data-vibe-ui-scene-view="obsolete"] .chip[data-vs-id="uh-chip-obsolete"],
+    html[data-vibe-ui-scene-view="status"] .chip[data-vs-id="uh-chip-all"] {
+      border-color: #4c8dff80; background: #4c8dff1f; color: var(--label-primary);
+    }
+    html[data-vibe-ui-scene-view="pending"] .chip[data-vs-id="uh-chip-all"],
+    html[data-vibe-ui-scene-view="obsolete"] .chip[data-vs-id="uh-chip-all"] {
+      border-color: var(--border-subtle); background: transparent; color: var(--label-secondary);
     }
   </style>
 </head>
 <body>
-  <div class="stage">
-    <p class="caption">
-      <strong>UI/UX · 项目主页</strong>
-      <code>自适应宽高 · 目录树 · 示例数据</code>
-    </p>
+  <!--
+    一屏一文件（ui-html/v1 · R-100）：屏幕本体 = 右栏「UI/UX」tab 的项目主页；
+    这一屏的弹层 = 同一份 HTML 里的原生 dialog（覆盖层 id：pending-summary），触发元素用 opens 指向它。
+    场景轴只有一个 view：status（状态视图 · 全部）/ pending（待实现）/ obsolete（已失效）/ empty（没有页面）。
+    不带任何变体 = 基础稿：目录树（全部），也就是右栏打开 tab 时的默认画面。
+    基础内容始终渲染，备用场景用 data-vs-variant 追加；基础块的让位靠根属性 html[data-vibe-ui-scene-view]。
+    说明：实现里「全部」仍是目录树，平铺从非「全部」筛选开始（src/client/capabilities/sketches/view/ui-home.js）；
+    这里的 status 场景是「筛后平铺」这一形态的通用稿，pending / obsolete 是它的两个具体筛选值。
+  -->
+  <main class="rail" data-vs-id="uh-screen" data-vs-hint="宿主右栏「UI/UX」tab 的落点：项目头 → 统计 → 待处理提示 → 状态 chip → 页面清单（目录树 / 平铺 / 空态）">
 
-    <main class="rail" data-vs-id="page" data-vs-hint="UI/UX tab 打开后的落点：项目头 + 状态筛选 + 页面目录树（按 parents 分级、按标题排序；左色条 + 底色随层级变化，根 = 蓝、子页 = 青、孙页 = 紫）+ 删除确认">
-      <header class="home-head" data-vs-id="home-head">
-        <div class="home-project" data-vs-id="home-project">
-          <span class="home-project-name" data-vs-id="project-name">vibe-studio</span>
-          <span class="home-project-meta" data-vs-id="project-meta">6 个页面 · 5 条待处理标注</span>
-        </div>
-        <div class="home-head-actions" data-vs-id="home-actions">
-          <button class="mini" type="button" data-vs-id="btn-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
-          <button class="mini" type="button" data-vs-id="btn-new-page" title="复制「让 AI 新建一页」的指令（不自动建文件）">新建页面</button>
-        </div>
-      </header>
-
-      <div class="status-filter" data-vs-id="status-filter" role="group" aria-label="按页面状态筛选">
-        <button class="chip is-active" type="button" aria-pressed="true" data-vs-id="chip-all" data-vs-hint="回到目录树：含除「已失效」外的全部页面" title="回到目录树（含除已失效外的全部页面）">全部 <span class="chip-count">6</span></button>
-        <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-upgrade" data-vs-nav="vibe-studio-uiux-home--status-filter" title="现有页面待升级：当前前端还是旧版">待实现 <span class="chip-count">3</span></button>
-        <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-new" title="当前前端还没有这一页 / 入口 / 状态页">待新增 <span class="chip-count">1</span></button>
-        <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-draft" title="方向未定，仍在讨论，先别排期">草稿 <span class="chip-count">0</span></button>
-        <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-aligned" title="与当前前端一致，不需要再改代码">已对齐 <span class="chip-count">2</span></button>
-        <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-obsolete" data-vs-nav="vibe-studio-uiux-home--status-obsolete" title="已被取代或放弃，不再实现">已失效 <span class="chip-count">0</span></button>
-        <button class="chip" type="button" aria-pressed="false" data-vs-id="chip-unset" title="还没分类；旧页面迁移前默认">未标注 <span class="chip-count">0</span></button>
+    <!-- ========== 页头：项目名 + 计数 + 刷新 / 新建页面 ========== -->
+    <header class="home-head" data-vs-id="uh-head">
+      <div class="home-project" data-vs-id="uh-project">
+        <span class="home-name" data-vs-id="uh-project-name">vibe-studio</span>
+        <span class="home-meta screen-meta-pages" data-vs-id="uh-project-meta">3 个页面 · 2 条待处理标注</span>
+        <span class="home-meta screen-meta-empty" data-vs-id="uh-project-meta-empty" data-vs-variant="view=empty">0 个页面 · 0 条待处理标注</span>
       </div>
+      <div class="home-actions" data-vs-id="uh-actions">
+        <button class="mini" type="button" data-vs-id="uh-btn-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
+        <button class="mini" type="button" data-vs-id="uh-btn-new-page" title="复制「让 AI 新建一页」的指令（不自动建文件）">新建页面</button>
+      </div>
+    </header>
 
-      <div class="home-list" data-vs-id="page-list">
-        <div class="row" data-vs-id="row-invalid">
-          <div class="card" data-depth="0" data-invalid="true" data-vs-id="card-invalid">
-            <button class="toggle" type="button" data-vs-id="toggle-invalid" aria-expanded="true" title="折叠子页">▾</button>
-            <button class="card-main" type="button" data-vs-id="card-invalid-open">
-              <span class="title-line">
-                <span class="card-title" data-vs-id="card-invalid-title">右栏 UI/UX 画布 · 设计稿（窄态）</span>
-                <span class="ratio" data-vs-id="ratio-invalid" title="页面声明比例 9:16（data-vs-ratio）" aria-label="页面比例 9:16">9:16</span>
-                <span class="badge-warn" data-vs-id="card-invalid-badge">结构问题</span>
-                <span class="count count--child" data-vs-id="child-invalid" title="1 个子页" aria-label="1 个子页">1</span>
-                <span class="status status--upgrade" data-vs-id="status-invalid" title="现有页面待升级：当前前端还是旧版">待实现</span>
-              </span>
-            </button>
-            <button class="card-del" type="button" data-vs-id="card-invalid-delete" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 rightbar-ui">删除</button>
-          </div>
-        </div>
+    <!-- ========== 统计：页面数 / 场景（态 · 层）/ 已失效 ========== -->
+    <section class="stats screen-stats" data-vs-id="uh-stats" data-vs-hint="三个数一眼看全：页面总数、同一份 HTML 里的场景总量、已失效页数（不占主树）">
+      <div class="stat" data-vs-id="uh-stat-pages">
+        <span class="stat-num">3</span>
+        <span class="stat-label">页面</span>
+      </div>
+      <div class="stat" data-vs-id="uh-stat-scene" data-vs-hint="15 个变体取值 + 10 个覆盖层，都写在各自的单文件 HTML 里，不增加页数">
+        <span class="stat-num">15 态 · 10 层</span>
+        <span class="stat-label">场景（同一份 HTML）</span>
+      </div>
+      <div class="stat" data-vs-id="uh-stat-obsolete">
+        <span class="stat-num">0</span>
+        <span class="stat-label">已失效</span>
+      </div>
+    </section>
 
-        <div class="row" data-vs-id="row-focus">
-          <div class="card" data-depth="1" data-vs-id="card-focus">
-            <button class="card-main" type="button" data-vs-id="card-focus-open">
-              <span class="title-line">
-                <span class="card-title" data-vs-id="card-focus-title">画布聚焦：选中父元素后只渲染它（设计稿 v1）</span>
-                <span class="ratio" data-vs-id="ratio-focus" title="页面声明比例 3:2（data-vs-ratio）" aria-label="页面比例 3:2">3:2</span>
-                <span class="status status--aligned" data-vs-id="status-focus" title="与当前前端一致，不需要再改代码">已对齐</span>
-              </span>
-            </button>
-            <button class="card-del" type="button" data-vs-id="card-focus-delete" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 canvas-focus">删除</button>
-          </div>
-        </div>
+    <!-- ========== 待处理提示：散在哪几页；「看全部」打开弹层 ========== -->
+    <div class="pending screen-pending" data-vs-id="uh-pending" data-vs-hint="只提示有 open 旁注的页面；数字来自旁注文件，AI 改完不会自动清零">
+      <span class="pending-dot" data-vs-id="uh-pending-dot"></span>
+      <p class="pending-text" data-vs-id="uh-pending-text"><b>2 条待处理标注</b>散在 1 页：工作台 2</p>
+      <button class="mini" type="button" data-vs-id="uh-btn-pending-all" data-vs-opens="pending-summary" data-vs-hint="打开弹层：按页面汇总待处理标注">看全部</button>
+    </div>
 
-        <div class="row" data-vs-id="row-workbench">
-          <div class="card" data-depth="0" data-vs-id="card-workbench">
-            <button class="toggle" type="button" data-vs-id="toggle-workbench" aria-expanded="true" title="折叠子页">▾</button>
-            <button class="card-main" type="button" data-vs-id="card-workbench-open">
-              <span class="title-line">
-                <span class="card-title" data-vs-id="card-workbench-title">Vibe Studio · 工作台</span>
-                <span class="ratio" data-vs-id="ratio-workbench" title="页面声明比例 16:9（data-vs-ratio）" aria-label="页面比例 16:9">16:9</span>
-                <span class="count count--child" data-vs-id="child-workbench" title="2 个子页" aria-label="2 个子页">2</span>
-                <span class="count count--open" data-vs-id="open-workbench" title="2 条待处理标注" aria-label="2 条待处理标注">2</span>
-                <span class="status status--aligned" data-vs-id="status-workbench" title="与当前前端一致，不需要再改代码">已对齐</span>
-              </span>
-            </button>
-            <button class="card-del" type="button" data-vs-id="card-workbench-delete" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-workbench">删除</button>
-          </div>
-        </div>
+    <!-- ========== 状态 chip 行：全部 / 待实现 / 待新增 / 草稿 / 已对齐 / 已失效 / 未标注 ========== -->
+    <div class="status-filter screen-filter" data-vs-id="uh-filter" role="group" aria-label="按页面状态筛选">
+      <button class="chip is-active" type="button" aria-pressed="true" data-vs-id="uh-chip-all" title="回到目录树（含除已失效外的全部页面）">全部 <span class="chip-count">3</span></button>
+      <button class="chip" type="button" aria-pressed="false" data-vs-id="uh-chip-upgrade" title="现有页面待升级：当前前端还是旧版">待实现 <span class="chip-count">0</span></button>
+      <button class="chip" type="button" aria-pressed="false" data-vs-id="uh-chip-new" title="当前前端还没有这一页 / 入口 / 状态页">待新增 <span class="chip-count">0</span></button>
+      <button class="chip" type="button" aria-pressed="false" data-vs-id="uh-chip-draft" title="方向未定，仍在讨论，先别排期">草稿 <span class="chip-count">0</span></button>
+      <button class="chip" type="button" aria-pressed="false" data-vs-id="uh-chip-aligned" title="与当前前端一致，不需要再改代码">已对齐 <span class="chip-count">3</span></button>
+      <button class="chip" type="button" aria-pressed="false" data-vs-id="uh-chip-obsolete" title="已被取代或放弃，不再实现">已失效 <span class="chip-count">0</span></button>
+      <button class="chip" type="button" aria-pressed="false" data-vs-id="uh-chip-unset" title="还没分类；旧页面迁移前默认">未标注 <span class="chip-count">0</span></button>
+    </div>
 
-        <div class="row" data-vs-id="row-confirm">
-          <div class="card card--confirm" data-depth="1" data-vs-id="card-confirm">
-            <div class="card-main card-main--static" data-vs-id="card-confirm-main">
-              <span class="title-line">
-                <span class="card-title" data-vs-id="card-confirm-title">Vibe Studio · 待办</span>
-                <span class="ratio" data-vs-id="ratio-confirm" title="页面声明比例 16:9（data-vs-ratio）" aria-label="页面比例 16:9">16:9</span>
-                <span class="count count--child" data-vs-id="child-confirm" title="1 个子页" aria-label="1 个子页">1</span>
-                <span class="status status--upgrade" data-vs-id="status-confirm" title="现有页面待升级：当前前端还是旧版">待实现</span>
-              </span>
-              <span class="confirm-note" data-vs-id="card-confirm-note">删除后其 1 个子页会变成一级页。</span>
-              <span class="confirm-text" data-vs-id="card-confirm-text">连同旁注一起删掉？</span>
-            </div>
-            <div class="confirm-actions" data-vs-id="card-confirm-actions">
-              <button class="mini" type="button" data-vs-id="btn-cancel-delete">取消</button>
-              <button class="mini mini--danger" type="button" data-vs-id="btn-confirm-delete" title="再点一次「删除」才真的删（不可撤销）">删除</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="row" data-vs-id="row-task-detail">
-          <div class="card" data-depth="2" data-vs-id="card-task-detail">
-            <button class="card-main" type="button" data-vs-id="card-task-detail-open">
-              <span class="title-line">
-                <span class="card-title" data-vs-id="card-task-detail-title">Vibe Studio · 任务详情（工作树 · 可合并）</span>
-                <span class="ratio" data-vs-id="ratio-task-detail" title="页面声明比例 16:9（data-vs-ratio）" aria-label="页面比例 16:9">16:9</span>
-                <span class="status status--upgrade" data-vs-id="status-task-detail" title="现有页面待升级：当前前端还是旧版">待实现</span>
-              </span>
-            </button>
-            <button class="card-del" type="button" data-vs-id="card-task-detail-delete" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-worktree-task">删除</button>
-          </div>
-        </div>
-
-        <div class="row" data-vs-id="row-project">
-          <div class="card" data-depth="1" data-vs-id="card-project">
-            <button class="card-main" type="button" data-vs-id="card-project-open">
-              <span class="title-line">
-                <span class="card-title" data-vs-id="card-project-title">Vibe Studio · 项目详情（弹层）</span>
-                <span class="ratio" data-vs-id="ratio-project" title="页面声明比例 16:9（data-vs-ratio）" aria-label="页面比例 16:9">16:9</span>
-                <span class="count count--open" data-vs-id="open-project" title="1 条待处理标注" aria-label="1 条待处理标注">1</span>
-                <span class="status status--new" data-vs-id="status-project" title="当前前端还没有这一页 / 入口 / 状态页">待新增</span>
-              </span>
-            </button>
-            <button class="card-del" type="button" data-vs-id="card-project-delete" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-workbench--project">删除</button>
-          </div>
+    <!-- ========== 基础稿：目录树（全部） ========== -->
+    <div class="screen-tree" data-vs-id="uh-tree" data-vs-hint="按 index.json 的 parents 分级、同级按标题排序；已失效不进主树；标题右侧依次是比例 / 场景胶囊 / 子页数 / 待处理数 / 状态徽标">
+      <div class="row" data-vs-id="uh-row-workbench">
+        <div class="card" data-depth="0" data-vs-id="uh-card-workbench">
+          <button class="card-main" type="button" data-vs-id="uh-card-workbench-open" data-vs-hint="进页态：画布 + 元素树 + 标注；顶栏「主页」回得来">
+            <span class="title-line">
+              <span class="card-title" data-vs-id="uh-title-workbench">Vibe Studio · 工作台</span>
+              <span class="ratio" data-vs-id="uh-ratio-workbench" title="这一页在 HTML 里声明的比例（data-vs-ratio）">16:9</span>
+              <span class="scene" data-vs-id="uh-scene-workbench" title="6 个变体取值 · 9 个覆盖层（都写在同一份 HTML 里，不占页数）">6 态 · 9 层</span>
+              <span class="count count--open" data-vs-id="uh-open-workbench" title="2 条待处理标注" aria-label="2 条待处理标注">2</span>
+              <span class="status status--aligned" data-vs-id="uh-status-workbench" title="与当前前端一致，不需要再改代码">已对齐</span>
+            </span>
+          </button>
+          <button class="card-del" type="button" data-vs-id="uh-del-workbench" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-workbench">删除</button>
         </div>
       </div>
 
-    </main>
-  </div>
+      <div class="row" data-vs-id="uh-row-home">
+        <div class="card" data-depth="0" data-vs-id="uh-card-home" data-vs-hint="就是这一份稿：4 个变体取值 + 1 个覆盖层（待处理汇总），同一个文件">
+          <button class="toggle" type="button" data-vs-id="uh-toggle-home" aria-expanded="true" title="折叠子页">▾</button>
+          <button class="card-main" type="button" data-vs-id="uh-card-home-open">
+            <span class="title-line">
+              <span class="card-title" data-vs-id="uh-title-home">UI/UX 项目主页（本稿）</span>
+              <span class="ratio ratio--auto" data-vs-id="uh-ratio-home" title="自适应：右栏多宽就多宽">自适应</span>
+              <span class="scene" data-vs-id="uh-scene-home" title="4 个变体取值 · 1 个覆盖层（都写在同一份 HTML 里，不占页数）">4 态 · 1 层</span>
+              <span class="count count--child" data-vs-id="uh-child-home" title="1 个子页" aria-label="1 个子页">1</span>
+              <span class="status status--aligned" data-vs-id="uh-status-home" title="与当前前端一致，不需要再改代码">已对齐</span>
+            </span>
+          </button>
+          <button class="card-del" type="button" data-vs-id="uh-del-home" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-uiux-home">删除</button>
+        </div>
+      </div>
+
+      <div class="row" data-vs-id="uh-row-canvas">
+        <div class="card" data-depth="1" data-vs-id="uh-card-canvas">
+          <button class="card-main" type="button" data-vs-id="uh-card-canvas-open" data-vs-hint="画布本体：场景栏 + 标注 / 演示 / 聚焦 / 沉浸 / 说明 / 排版">
+            <span class="title-line">
+              <span class="card-title" data-vs-id="uh-title-canvas">右栏 UI/UX 画布</span>
+              <span class="ratio ratio--auto" data-vs-id="uh-ratio-canvas" title="自适应：右栏多宽就多宽">自适应</span>
+              <span class="scene" data-vs-id="uh-scene-canvas" title="5 个变体取值 · 0 个覆盖层（都写在同一份 HTML 里，不占页数）">5 态 · 0 层</span>
+              <span class="status status--aligned" data-vs-id="uh-status-canvas" title="与当前前端一致，不需要再改代码">已对齐</span>
+            </span>
+          </button>
+          <button class="card-del" type="button" data-vs-id="uh-del-canvas" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 rightbar-ui">删除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 场景 view=status：状态视图 · 全部（筛后平铺，同一套卡片） ========== -->
+    <section class="stage-flat flat-all" data-vs-id="uh-flat-all" data-vs-variant="view=status" data-vs-variant-label="状态视图 · 全部" data-vs-hint="平铺：不分层级、不缩进，每张卡多一行祖先面包屑；点回目录切回树">
+      <div class="view-head" data-vs-id="uh-viewhead-all">
+        <div class="view-title" data-vs-id="uh-viewtitle-all">
+          <span class="view-kicker" data-vs-id="uh-viewkicker-all">按状态查看</span>
+          <strong data-vs-id="uh-viewlabel-all">全部 <span class="view-count" data-vs-id="uh-viewcount-all">3 页</span></strong>
+        </div>
+        <button class="mini" type="button" data-vs-id="uh-viewback-all" title="回到目录树（与「全部」等价）">回目录</button>
+      </div>
+      <div class="flat-list" data-vs-id="uh-flatlist-all">
+        <div class="card card--flat" data-vs-id="uh-flat-workbench">
+          <button class="card-main" type="button" data-vs-id="uh-flat-workbench-open">
+            <span class="title-line">
+              <span class="card-title" data-vs-id="uh-flat-title-workbench">Vibe Studio · 工作台</span>
+              <span class="ratio" data-vs-id="uh-flat-ratio-workbench" title="16:9">16:9</span>
+              <span class="scene" data-vs-id="uh-flat-scene-workbench" title="6 个变体取值 · 9 个覆盖层（都写在同一份 HTML 里，不占页数）">6 态 · 9 层</span>
+              <span class="count count--open" data-vs-id="uh-flat-open-workbench" title="2 条待处理标注">2</span>
+              <span class="status status--aligned" data-vs-id="uh-flat-status-workbench" title="与当前前端一致，不需要再改代码">已对齐</span>
+            </span>
+            <span class="crumb" data-vs-id="uh-flat-crumb-workbench">Vibe Studio · 入口页<span class="sep">›</span></span>
+          </button>
+          <button class="card-del" type="button" data-vs-id="uh-flat-del-workbench" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-workbench">删除</button>
+        </div>
+        <div class="card card--flat" data-vs-id="uh-flat-home">
+          <button class="card-main" type="button" data-vs-id="uh-flat-home-open">
+            <span class="title-line">
+              <span class="card-title" data-vs-id="uh-flat-title-home">UI/UX 项目主页（本稿）</span>
+              <span class="ratio ratio--auto" data-vs-id="uh-flat-ratio-home" title="自适应：没有声明比例">自适应</span>
+              <span class="scene" data-vs-id="uh-flat-scene-home" title="4 个变体取值 · 1 个覆盖层（都写在同一份 HTML 里，不占页数）">4 态 · 1 层</span>
+              <span class="status status--aligned" data-vs-id="uh-flat-status-home" title="与当前前端一致，不需要再改代码">已对齐</span>
+            </span>
+            <span class="crumb" data-vs-id="uh-flat-crumb-home">Vibe Studio · 入口页<span class="sep">›</span></span>
+          </button>
+          <button class="card-del" type="button" data-vs-id="uh-flat-del-home" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 vibe-studio-uiux-home">删除</button>
+        </div>
+        <div class="card card--flat" data-vs-id="uh-flat-canvas">
+          <button class="card-main" type="button" data-vs-id="uh-flat-canvas-open">
+            <span class="title-line">
+              <span class="card-title" data-vs-id="uh-flat-title-canvas">右栏 UI/UX 画布</span>
+              <span class="ratio ratio--auto" data-vs-id="uh-flat-ratio-canvas" title="自适应：没有声明比例">自适应</span>
+              <span class="scene" data-vs-id="uh-flat-scene-canvas" title="5 个变体取值 · 0 个覆盖层（都写在同一份 HTML 里，不占页数）">5 态 · 0 层</span>
+              <span class="status status--aligned" data-vs-id="uh-flat-status-canvas" title="与当前前端一致，不需要再改代码">已对齐</span>
+            </span>
+            <span class="crumb" data-vs-id="uh-flat-crumb-canvas">Vibe Studio · UI/UX 项目主页<span class="sep">›</span></span>
+          </button>
+          <button class="card-del" type="button" data-vs-id="uh-flat-del-canvas" title="删除这一页（HTML + 同名旁注）" aria-label="删除页面 rightbar-ui">删除</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 场景 view=pending：待实现（同一个平铺，只换筛选值） ========== -->
+    <section class="stage-flat flat-pending" data-vs-id="uh-flat-pending" data-vs-variant="view=pending" data-vs-variant-label="待实现" data-vs-hint="点「待实现」chip 后的形态：同一套平铺卡片，筛到 0 页时给一句说明">
+      <div class="view-head" data-vs-id="uh-viewhead-pending">
+        <div class="view-title" data-vs-id="uh-viewtitle-pending">
+          <span class="view-kicker" data-vs-id="uh-viewkicker-pending">按状态查看</span>
+          <strong data-vs-id="uh-viewlabel-pending">待实现 <span class="view-count" data-vs-id="uh-viewcount-pending">0 页</span></strong>
+        </div>
+        <button class="mini" type="button" data-vs-id="uh-viewback-pending" title="回到目录树（与「全部」等价）">回目录</button>
+      </div>
+      <p class="note" data-vs-id="uh-pending-empty">没有待实现的页面：3 页都已与当前前端对齐。</p>
+    </section>
+
+    <!-- ========== 场景 view=obsolete：已失效（已从主树移出，只在这里查阅） ========== -->
+    <section class="stage-flat flat-obsolete" data-vs-id="uh-flat-obsolete" data-vs-variant="view=obsolete" data-vs-variant-label="已失效" data-vs-hint="已失效页不参与实现，保留只为对照历史；chip 行仍是同一行">
+      <div class="view-head" data-vs-id="uh-viewhead-obsolete">
+        <div class="view-title" data-vs-id="uh-viewtitle-obsolete">
+          <span class="view-kicker" data-vs-id="uh-viewkicker-obsolete">按状态查看</span>
+          <strong data-vs-id="uh-viewlabel-obsolete">已失效 <span class="view-count" data-vs-id="uh-viewcount-obsolete">0 页</span></strong>
+        </div>
+        <button class="mini" type="button" data-vs-id="uh-viewback-obsolete" title="回到目录树（与「全部」等价）">回目录</button>
+      </div>
+      <p class="note" data-vs-id="uh-obsolete-note">没有被标为已失效的页面。旧的分状态 / 分弹层文件已按单文件规则合并并删除。</p>
+    </section>
+
+    <!-- ========== 场景 view=empty：项目里还没有页面 ========== -->
+    <section class="stage-empty" data-vs-id="uh-empty" data-vs-variant="view=empty" data-vs-variant-label="空态" data-vs-hint="0 个页面：统计 / 提示 / chip 都不出现，只留插图 + 一句命令 + 主按钮">
+      <svg class="empty-art" data-vs-id="uh-empty-art" viewBox="0 0 132 88" role="img" aria-label="还没有页面稿：一张纸叠在另一张上">
+        <rect class="art-back" x="8" y="12" width="78" height="58" rx="8"></rect>
+        <rect class="art-line" x="18" y="22" width="34" height="5" rx="2.5"></rect>
+        <rect class="art-slot" x="18" y="34" width="58" height="26" rx="4"></rect>
+        <rect class="art-panel" x="42" y="22" width="82" height="58" rx="8"></rect>
+        <rect class="art-title" x="54" y="33" width="30" height="5" rx="2.5"></rect>
+        <rect class="art-slot" x="54" y="44" width="58" height="24" rx="4"></rect>
+        <circle class="art-dot" cx="116" cy="74" r="5"></circle>
+      </svg>
+      <h2 class="empty-title" data-vs-id="uh-empty-title">这个项目还没有前端页面</h2>
+      <p class="empty-text" data-vs-id="uh-empty-text">让 AI 按 ui-html/v1 规范新建一页：一个屏幕一份 HTML，状态用变体、弹层用原生 dialog，都在同一个文件里。</p>
+      <p class="empty-path" data-vs-id="uh-empty-path">.vibe-studio/sketch/&lt;kebab&gt;.html</p>
+      <div class="empty-cmd" data-vs-id="uh-empty-cmd" data-vs-hint="把这一句发给会话即可：AI 会写单文件 HTML 并在 index.json 里登记">
+        <span class="empty-cmd-label">发给 AI 的一句命令</span>
+        <span class="empty-cmd-text">让 AI 新建第一张页面稿</span>
+      </div>
+      <button class="btn-primary" type="button" data-vs-id="uh-empty-copy" data-vs-hint="复制完整指令（含路径与格式要求），不自动建文件">复制这句命令</button>
+    </section>
+
+  </main>
+
+  <!-- ========== 覆盖层：待处理标注汇总（全文件唯一的一层） ========== -->
+  <dialog data-vs-overlay="pending-summary" data-vs-overlay-title="待处理标注" data-vs-overlay-dismiss="scrim esc" data-vs-id="ps-dialog" aria-label="待处理标注">
+    <h2 data-vs-id="ps-title">待处理标注</h2>
+    <p class="dialog-meta" data-vs-id="ps-meta">2 条 · 1 页 · 处理完在画布上把旁注标成完成</p>
+    <ul class="dialog-list" data-vs-id="ps-list">
+      <li class="dialog-row" data-vs-id="ps-row-workbench">
+        <span class="dialog-row-main">
+          <span class="dialog-row-title" data-vs-id="ps-row-workbench-title">Vibe Studio · 工作台</span>
+          <span class="dialog-row-crumb">Vibe Studio · 入口页 ›</span>
+        </span>
+        <span class="count count--open" data-vs-id="ps-row-workbench-count" title="2 条待处理标注">2</span>
+        <button class="mini" type="button" data-vs-id="ps-row-workbench-open" data-vs-hint="进页态，逐条处理这一页的标注">打开</button>
+      </li>
+    </ul>
+    <div class="dialog-foot" data-vs-id="ps-foot">
+      <span class="dialog-note" data-vs-id="ps-note">数字来自旁注文件，AI 改完不会自动清零。</span>
+      <button class="mini" type="button" data-vs-id="ps-btn-close" data-vs-hint="关闭弹层（Esc / 点遮罩同样关）">关闭</button>
+    </div>
+  </dialog>
 </body>
 </html>

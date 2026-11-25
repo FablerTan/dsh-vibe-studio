@@ -130,7 +130,7 @@
 | [0096](0096-ui-canvas-interactive-inline.md) | UI/UX 交互态就地化：进入交互只切预览的点击语义，排版 / 尺寸 / 面板一律不动（`R-97`） | **done**（v0.90.0，路径 A） |
 | [0097](0097-ui-canvas-immersive-workspace.md) | UI/UX 全屏沉浸工作区：页面铺满 + 元素树/标注工具化 + 双运行时（标注禁脚本 / 演示跑脚本） | **approved** |
 | [0098](0098-ui-notes-json.md) | 设计说明外置：每页 notes.json + 画布只读「说明」面板（`R-99`） | **done**（v0.92.0） |
-| [0099](0099-ui-single-file-scenes.md) | UI 页面稿单文件多场景：一屏一文件，`data-vs-variant` 条件区域 + 原生 `<dialog>` 覆盖层 + 画布场景栏（`R-100`） | **approved**（C1 + O1；格式 + 查看器已落地，旧页迁移待做） |
+| [0099](0099-ui-single-file-scenes.md) | UI 页面稿单文件多场景：一屏一文件，`data-vs-variant` 条件区域 + 原生 `<dialog>` 覆盖层 + 画布场景栏（`R-100`） | **done**（C1 + O1；v0.93.0 实施，3 屏重写、旧页已清除） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
