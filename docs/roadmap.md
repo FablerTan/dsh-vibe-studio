@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.92.0（以 `package.json` 为准）· 最后更新 2026-11-25 · 已完成的老需求在
+> 当前版本 0.93.0（以 `package.json` 为准）· 最后更新 2026-11-25 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -51,7 +51,7 @@
 | R-98 | UI/UX 全屏沉浸工作区 + 双运行时：页面铺满（视口 = 舱）、元素树 / 标注变工具、演示态真跑页面脚本 | ✅ v0.91.0 · [0097](changes/0097-ui-canvas-immersive-workspace.md) |
 | R-97 | UI/UX 交互态就地化：进入交互只切预览里页面的点击语义，页态头 / 排版 / 尺寸 / 元素树与标注一律不动 | ✅ v0.90.0 · [0096](changes/0096-ui-canvas-interactive-inline.md) |
 | R-99 | 设计说明外置：每页 `<id>.notes.json` + 画布只读「说明」面板（HTML 只留界面） | ✅ v0.92.0 · [0098](changes/0098-ui-notes-json.md) |
-| R-93 | UI/UX 页面状态分类与筛选：已对齐 / 待实现 / 待新增 / 草稿 / 已失效 | ✅ v0.84.0 · [0092](changes/0092-ui-page-status.md) |
+| R-100 | UI 页面稿单文件多场景：一屏一文件、变体条件区域 + 原生 `<dialog>` 覆盖层 + 画布场景栏 | ✅ v0.93.0 · [0099](changes/0099-ui-single-file-scenes.md) |
 | R-95 | UI/UX 画布四态摆放：声明比例 `data-vs-ratio` + 按右栏宽 / 形状分 S/T/S2/P，档位退役 + 自由尺寸 + P 态三 tab | ✅ v0.87.0 · [0094](changes/0094-ui-canvas-ratio-layout.md) |
 | R-96 | UI/UX 自适应页：读数改「自适应」+ 手动改排版（仅自适应页、只记内存）+ 双击浮出只在 P 态 | ✅ v0.89.0 · [0095](changes/0095-ui-canvas-adaptive-layout.md) |
 
@@ -66,7 +66,7 @@
 | R-25 | 局域网 / 手机网关 | **实施中** · [0083](changes/0083-remote-mobile-gateway.md) `approved`（M1 协议 → M2 网关 → M3 桌面弹层 → M4 iOS） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI；协议见 [remote-protocol.md](remote-protocol.md) |
 | R-32 | forge 套装接入（B 段：worktree 派单 + 手动合并） | **已交付 v0.63.0** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `approved`：同项目 3 / 全局 8、任务会话提交、冲突停待复核、人工开复核会话、合并到源检出当前分支、手动回收 |
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
-| R-100 | UI 页面稿单文件多场景（屏幕 + 变体 + 覆盖层） | 提案 [0099](changes/0099-ui-single-file-scenes.md) `done`（v0.93.0；格式 + 查看器 + 3 屏重写，旧页已清除） | R-94 / R-97 / R-98 | 一屏一文件，变体条件区域，弹层原生 `<dialog>`，画布场景栏 |
+| R-101 | UI/UX 页面像素尺寸：每页 `<id>.size.json` + 画布尺寸浮层（声明页只填高） | **实施中** · [0100](changes/0100-ui-page-size-sidecar.md) `approved` | R-95 / R-96 / R-99 | 去掉拖角；显式输入像素；按页持久化；`index.json` 仍只读 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；

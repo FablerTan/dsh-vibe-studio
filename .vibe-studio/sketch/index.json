@@ -1,11 +1,13 @@
 {
   "format": "ui-html-index/v1",
   "parents": {
-    "rightbar-ui": "vibe-studio-uiux-home"
+    "rightbar-ui": "vibe-studio-uiux-home",
+    "rightbar-ui--page-size": "rightbar-ui"
   },
   "statuses": {
     "vibe-studio-workbench": "aligned",
     "vibe-studio-uiux-home": "aligned",
-    "rightbar-ui": "aligned"
+    "rightbar-ui": "aligned",
+    "rightbar-ui--page-size": "draft"
   }
 }

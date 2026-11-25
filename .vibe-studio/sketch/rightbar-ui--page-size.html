@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="auto">
+<head>
+<meta charset="utf-8">
+<title>页面尺寸设置 · 声明比例只填高 / 自适应填宽高</title>
+<style>
+  /* 页面尺寸设置（讨论稿）：两个场景 —— 默认 = 自适应页（宽高都可设），
+     「已声明 16:9」= 声明比例页（只填高，宽自动推导）。
+     画布会注入 data-vibe-ui-scene-state；基础区域是自适应，声明区域用 data-vs-variant="state=declared"。 */
+  :root {
+    --app-bg: #101113; --rail-bg: #17181a; --card: #232324; --panel: #2a2b2d; --panel-3: #333436;
+    --line: #ffffff29; --line-1: #ffffff1f; --fg: #f9fafb; --muted: #d5d9dd; --dim: #9aa0a8;
+    --accent: #4c8dff; --accent-ink: #8ab8ff; --ok: #58cf8a; --warn: #d9a441; --danger: #f25a5a;
+    --radius-sm: 8px; --radius-md: 12px;
+    --mono: ui-monospace, SFMono-Regular, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    padding: 10px; background: #0b0c0e; color: var(--fg);
+    font: 13px/20px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+  .shell {
+    display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 760px; min-width: 0;
+    margin: 0 auto; padding: 8px; border: 1px solid var(--line-1); border-radius: var(--radius-md);
+    background: var(--app-bg);
+  }
+
+  /* ---------- 页态头：比例 chip + 新的「尺寸」入口 ---------- */
+  .head {
+    position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    padding: 6px 8px; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card);
+  }
+  .mini {
+    flex: 0 0 auto; height: 26px; padding: 0 8px; border: 0.5px solid var(--line-1); border-radius: 999px;
+    background: transparent; color: var(--dim); font-size: 11px; line-height: 16px; white-space: nowrap;
+  }
+  .mini:hover { background: var(--panel); color: var(--muted); }
+  .mini.accent, .mini.send { border-color: #4c8dff8c; color: var(--accent-ink); }
+  .titleline { display: flex; flex: 1 1 110px; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+  .title { overflow: hidden; color: var(--fg); font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .status {
+    flex: 0 0 auto; padding: 0 6px; border: 0.5px solid #58cf8a8c; border-radius: 999px;
+    background: #58cf8a1f; color: var(--ok); font-size: 10px; line-height: 16px; white-space: nowrap;
+  }
+  .chip {
+    flex: 0 0 auto; height: 24px; padding: 0 7px; border: 0.5px solid var(--line-1); border-radius: 999px;
+    background: transparent; color: var(--dim); font-size: 10.5px; line-height: 16px; white-space: nowrap;
+  }
+  .chip.ratio { font-family: var(--mono); color: var(--accent-ink); border-color: #4c8dff59; }
+  .size-chip {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px;
+    border: 0.5px solid #d9a4418c; border-radius: 999px; background: #d9a44112; color: var(--muted);
+    font-size: 10.5px; line-height: 16px; white-space: nowrap;
+  }
+  .size-chip:hover { background: #d9a4411f; }
+  .size-chip[data-open="true"] { box-shadow: 0 0 0 2px #4c8dff33; border-color: #4c8dff8c; }
+  .size-chip .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--warn); }
+  .size-chip .lbl { color: var(--dim); }
+  .size-chip .num { color: var(--fg); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .size-chip .caret { color: var(--dim); font-size: 9px; }
+  .save {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 12px;
+    border: 0; border-radius: var(--radius-md); background: var(--fg); color: #0f1115;
+    font-size: 12px; font-weight: 500; white-space: nowrap;
+  }
+  .save .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+
+  /* ---------- 尺寸浮层：贴页态头下方，不占文档流 ---------- */
+  .pop {
+    position: absolute; z-index: 40; top: calc(100% + 6px); right: 8px;
+    width: min(336px, calc(100% - 16px)); max-height: calc(100vh - 96px); overflow: auto;
+    border: 0.5px solid #4c8dff8c; border-radius: var(--radius-md); background: var(--panel);
+    box-shadow: 0 14px 36px #00000080;
+  }
+  .pop-head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px 8px;
+    border-bottom: 0.5px solid var(--line-1);
+  }
+  .pop-title { color: var(--fg); font-size: 13px; line-height: 18px; font-weight: 600; }
+  .src-pill {
+    padding: 0 6px; border: 0.5px solid #4c8dff59; border-radius: 999px;
+    color: var(--accent-ink); font: 10px/16px var(--mono); white-space: nowrap;
+  }
+  .badge-custom {
+    padding: 0 6px; border: 0.5px solid #d9a4418c; border-radius: 999px;
+    color: var(--warn); font-size: 10px; line-height: 16px; white-space: nowrap;
+  }
+  .pop-close {
+    display: grid; width: 32px; height: 32px; margin-left: auto; padding: 0; place-items: center;
+    border: 0; border-radius: 8px; background: transparent; color: var(--dim); font-size: 13px;
+  }
+  .pop-close:hover { background: var(--panel-3); color: var(--fg); }
+  .pop-body { padding: 10px 12px 0; }
+  .fields-row { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
+  .field { display: flex; flex: 1 1 0; flex-direction: column; gap: 4px; min-width: 0; }
+  .field-label { color: var(--muted); font-size: 11px; line-height: 16px; }
+  .input-wrap {
+    display: flex; align-items: center; height: 34px; padding: 0 8px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--rail-bg);
+  }
+  .input-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px #4c8dff33; }
+  .input-wrap input {
+    width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent;
+    color: var(--fg); font: 12px/20px var(--mono); font-variant-numeric: tabular-nums;
+  }
+  .unit { flex: 0 0 auto; margin-left: 4px; color: var(--dim); font-size: 10px; }
+  .times { padding-top: 22px; color: var(--dim); font-size: 11px; }
+  .derived {
+    display: flex; align-items: center; height: 34px; padding: 0 8px; overflow: hidden;
+    border: 0.5px dashed var(--line); border-radius: 8px; background: #ffffff05; color: var(--muted);
+    font: 12px/20px var(--mono); font-variant-numeric: tabular-nums;
+  }
+  .derived-value { color: var(--muted); }
+  .auto-tag { margin-left: auto; color: var(--dim); font: 9px/16px system-ui, sans-serif; }
+  .hint-line { margin: 8px 0 0; color: var(--dim); font-size: 10.5px; line-height: 15px; }
+  .pop-foot { padding: 0 12px 12px; }
+  .fit-note {
+    display: flex; gap: 6px; margin: 8px 0 0; padding: 7px 8px; border-radius: 8px;
+    background: #4c8dff0f; color: var(--muted); font-size: 10px; line-height: 15px;
+  }
+  .fit-note .k { flex: 0 0 auto; color: var(--accent-ink); }
+  .acts { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+  .reset {
+    margin-right: auto; padding: 0; border: 0; background: transparent; color: var(--dim);
+    font-size: 10.5px; text-decoration: underline; text-underline-offset: 2px;
+  }
+  .reset:hover { color: var(--muted); }
+  .ghost { height: 32px; padding: 0 12px; border: 0.5px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; }
+  .ghost:hover { background: var(--panel-3); color: var(--fg); }
+  .primary { height: 32px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: #0b0c0e; font-size: 12px; font-weight: 600; }
+  .primary:hover { filter: brightness(1.08); }
+
+  /* ---------- 预览舱 / 页面框（没有拖角把手） ---------- */
+  .bay {
+    display: flex; flex-direction: column; gap: 6px; min-height: 280px; padding: 8px;
+    border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--rail-bg);
+  }
+  .bay-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--dim); font-size: 10px; line-height: 16px; }
+  .bay-title { color: var(--muted); font-size: 11px; font-weight: 500; }
+  .bay-badge { padding: 0 6px; border: 0.5px dashed #4c8dff59; border-radius: 999px; color: var(--accent-ink); font-size: 9.5px; line-height: 16px; }
+  .bay-note { margin-left: auto; color: var(--dim); font-size: 9.5px; }
+  .stage {
+    display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 250px; padding: 10px;
+    border-radius: 8px; background-color: #0e0f11;
+    background-image: radial-gradient(circle, #ffffff10 1px, transparent 1px); background-size: 16px 16px;
+  }
+  .frame {
+    position: relative; width: min(100%, 620px); aspect-ratio: 4 / 3; overflow: hidden;
+    border: 0.5px solid #4c8dff59; border-radius: 8px; background: var(--app-bg);
+    box-shadow: 0 10px 28px #00000080;
+  }
+  html[data-vibe-ui-scene-state="declared"] .frame { aspect-ratio: 16 / 9; }
+
+  /* ---------- 示例页面（工作台） ---------- */
+  .wg-page {
+    display: flex; flex-direction: column; gap: 9px; width: 100%; height: 100%; padding: 11px;
+    overflow: hidden; background: var(--app-bg); color: var(--fg); font-size: 10px; line-height: 15px;
+  }
+  .wg-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .wg-brand { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; font-size: 9px; font-weight: 600; }
+  .wg-mark {
+    display: grid; width: 14px; height: 14px; place-items: center; border-radius: 4px;
+    background: linear-gradient(135deg, #4c8dff, #7c5cff); color: #fff; font: 700 8px/1 system-ui, sans-serif;
+  }
+  .wg-nav { display: flex; flex: 0 1 auto; gap: 2px; min-width: 0; overflow: hidden; }
+  .wg-navitem { flex: 0 0 auto; padding: 1px 6px; border-radius: 999px; color: var(--dim); font-size: 8.5px; line-height: 13px; }
+  .wg-navitem[data-on="true"] { background: #4c8dff24; color: #dbe7ff; }
+  .wg-search {
+    flex: 0 1 auto; margin-left: auto; padding: 2px 8px; overflow: hidden;
+    border: 1px solid var(--line-1); border-radius: 999px; color: var(--dim); font-size: 8.5px;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .wg-head { display: flex; align-items: flex-start; gap: 8px; }
+  .wg-hgroup { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .wg-title { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: .2px; }
+  .wg-sub { color: var(--dim); font-size: 8.5px; line-height: 13px; }
+  .wg-new { flex: 0 0 auto; margin-left: auto; padding: 3px 8px; border-radius: 6px; background: var(--fg); color: #0f1115; font-size: 8.5px; font-weight: 500; white-space: nowrap; }
+  .wg-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .wg-stat { display: flex; align-items: baseline; gap: 4px; padding: 4px 6px; border: 1px solid var(--line-1); border-radius: 6px; background: var(--card); }
+  .wg-stat em { color: var(--dim); font-size: 8px; font-style: normal; }
+  .wg-stat b { margin-left: auto; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wg-list { display: flex; flex: 1 1 auto; flex-direction: column; gap: 5px; min-height: 0; }
+  .wg-card { display: flex; align-items: center; gap: 6px; padding: 5px 7px; border: 1px solid var(--line-1); border-radius: 7px; background: var(--card); }
+  .wg-card[data-selected="true"] { border-color: #4c8dff99; background: #4c8dff14; box-shadow: inset 0 0 0 1px #4c8dff59; }
+  .wg-card-title { flex: 0 0 auto; font-size: 9.5px; font-weight: 500; }
+  .wg-card-sub { overflow: hidden; color: var(--dim); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+  .wg-pill { flex: 0 0 auto; margin-left: auto; padding: 0 5px; border: 0.5px solid #58cf8a8c; border-radius: 999px; color: var(--ok); font-size: 8px; line-height: 13px; }
+  .wg-pill[data-tone="warn"] { border-color: #d9a4418c; color: var(--warn); }
+  .wg-pill[data-tone="dim"] { border-color: var(--line); color: var(--dim); }
+  .wg-foot { margin-top: auto; padding-top: 2px; color: var(--dim); font-size: 8px; text-align: center; }
+
+  /* 右侧窄栏：略去与尺寸无关的次要动作，保证浮层与页面框仍在首屏 */
+  @media (max-width: 560px) {
+    .mini.optional { display: none; }
+    .bay-note { display: none; }
+    .wg-page { gap: 7px; padding: 9px; }
+    .wg-title { font-size: 13px; line-height: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  /* 场景切换：默认场景 = 自适应；进入声明场景时藏掉自适应专属块。 */
+  html[data-vibe-ui-scene-state="declared"] .auto-only { display: none !important; }
+</style>
+</head>
+<body>
+<div class="shell" data-vs-id="ps-shell" data-vs-hint="右栏 UI/UX 画布：页态头 + 预览舱；本稿聚焦「尺寸」入口，示例页面只用来展示视口形状">
+
+  <!-- ============ 页态头 ============ -->
+  <header class="head" data-vs-id="ps-head" data-vs-hint="页态头：比例 chip + 新的「尺寸」入口（替代只读视口读数）；「自由」chip 与「按声明」按钮退役">
+    <button class="mini" type="button" data-vs-id="ps-home" title="回到主页（这个会话项目的全部页面）">← 主页</button>
+    <span class="titleline" data-vs-id="ps-titleline">
+      <span class="title" data-vs-id="ps-title">工作台</span>
+      <span class="status" data-vs-id="ps-status" title="与当前前端一致，不需要再改代码">已对齐</span>
+    </span>
+    <span class="chip ratio auto-only" data-vs-id="ps-ratio-auto" title="这一页没有声明比例（data-vs-ratio=auto），画布按实测外框摆放；尺寸可以自己设">自适应</span>
+    <span class="chip ratio" data-vs-id="ps-ratio-declared" data-vs-variant="state=declared" data-vs-variant-label="已声明 16:9" title="这一页在 html 根元素上声明了 16:9；尺寸只需设高，宽按比例算">16:9</span>
+    <button class="size-chip auto-only" type="button" data-vs-id="ps-size-auto" aria-haspopup="dialog" aria-expanded="true" aria-controls="ps-pop" title="页面 CSS 视口的像素尺寸；点开直接填，应用后写入本页 size.json。自适应页宽高都可设">
+      <span class="dot" aria-hidden="true"></span><span class="lbl">尺寸</span><span class="num">1024 × 768</span><span class="caret" aria-hidden="true">▾</span>
+    </button>
+    <button class="size-chip" type="button" data-vs-id="ps-size-declared" data-vs-variant="state=declared" aria-haspopup="dialog" aria-expanded="true" aria-controls="ps-pop" title="页面已声明 16:9；只填高，宽自动算，应用后写入本页 size.json">
+      <span class="dot" aria-hidden="true"></span><span class="lbl">尺寸</span><span class="num">1280 × 720</span><span class="caret" aria-hidden="true">▾</span>
+    </button>
+    <button class="chip auto-only" type="button" data-vs-id="ps-layout" title="排版：自动（按右栏宽度 + 页面形状判；手动值只记内存）">排版：自动 ▾</button>
+    <button class="chip" type="button" data-vs-id="ps-notes" title="只读设计说明：写在同目录 notes.json，插件只读渲染">说明 7</button>
+    <button class="mini accent" type="button" data-vs-id="ps-interactive" title="进入交互预览：页面里的跳转元素变成可点；排版 / 尺寸 / 面板都不变">▶ 交互</button>
+    <button class="mini" type="button" data-vs-id="ps-immersive" title="进入沉浸工作区：页面铺满整块画布，元素树 / 批注变成工具条 + 滑出面板">⤢ 沉浸</button>
+    <button class="mini optional" type="button" data-vs-id="ps-refresh" title="重读页面清单">刷新</button>
+    <button class="mini optional" type="button" data-vs-id="ps-check" title="读磁盘版本，变了先看差异">检查更新</button>
+    <button class="mini optional" type="button" data-vs-id="ps-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>
+    <button class="mini send optional" type="button" data-vs-id="ps-send" title="先保存旁注，再把页面位置与待处理标注发给中栏会话">发送（2）</button>
+    <button class="save" type="button" data-vs-id="ps-save" title="有未保存的标注（黄点）：只写 .annotations.json，页面 HTML 永不写">保存（2）<span class="dot" aria-hidden="true"></span></button>
+
+    <!-- ============ 尺寸浮层（本稿保持打开；真实实现里由「尺寸」chip 开合） ============ -->
+    <section class="pop" id="ps-pop" data-vs-id="ps-pop" role="dialog" aria-modal="false" aria-labelledby="ps-pop-title" data-vs-hint="尺寸浮层：声明比例页只填高，自适应页填宽高；应用后只写同目录 <id>.size.json，不写页面 HTML / 旁注 / index.json">
+      <div class="pop-head" data-vs-id="ps-pop-head">
+        <b class="pop-title" id="ps-pop-title">页面尺寸</b>
+        <span class="src-pill auto-only" data-vs-id="ps-pop-source-auto">自适应</span>
+        <span class="src-pill" data-vs-id="ps-pop-source-declared" data-vs-variant="state=declared">16:9</span>
+        <span class="badge-custom auto-only" data-vs-id="ps-pop-custom-auto" title="宽高都是你自己设的，不是按实测外框算的">自定义宽高</span>
+        <span class="badge-custom" data-vs-id="ps-pop-custom-declared" data-vs-variant="state=declared" title="只覆盖了高，宽仍按页面声明的比例">自定义高度</span>
+        <button class="pop-close" type="button" data-vs-id="ps-pop-close" title="关闭（Esc）" aria-label="关闭尺寸设置" data-vs-demo="placeholder">✕</button>
+      </div>
+
+      <!-- 场景：自适应页（默认） -->
+      <div class="pop-body auto-only" data-vs-id="ps-body-auto">
+        <div class="fields-row">
+          <label class="field" data-vs-id="ps-field-width">
+            <span class="field-label">宽</span>
+            <span class="input-wrap">
+              <input type="text" inputmode="numeric" value="1024" aria-label="页面视口宽度（像素）" data-vs-id="ps-input-width" data-vs-hint="宽 280–1920 px">
+              <span class="unit">px</span>
+            </span>
+          </label>
+          <span class="times" aria-hidden="true">×</span>
+          <label class="field" data-vs-id="ps-field-height-auto">
+            <span class="field-label">高</span>
+            <span class="input-wrap">
+              <input type="text" inputmode="numeric" value="768" aria-label="页面视口高度（像素）" data-vs-id="ps-input-height-auto" data-vs-hint="高 240–1440 px">
+              <span class="unit">px</span>
+            </span>
+          </label>
+        </div>
+        <p class="hint-line" data-vs-id="ps-hint-auto">宽高都可设。范围：宽 280–1920 · 高 240–1440 px。</p>
+      </div>
+
+      <!-- 场景：已声明比例 16:9（只填高） -->
+      <div class="pop-body" data-vs-id="ps-body-declared" data-vs-variant="state=declared">
+        <div class="fields-row">
+          <label class="field" data-vs-id="ps-field-height">
+            <span class="field-label">高</span>
+            <span class="input-wrap">
+              <input type="text" inputmode="numeric" value="720" aria-label="页面视口高度（像素）" data-vs-id="ps-input-height" data-vs-hint="高 240–1080 px；上限按宽 1920 与 16:9 折算">
+              <span class="unit">px</span>
+            </span>
+          </label>
+          <div class="field" data-vs-id="ps-field-width-derived">
+            <span class="field-label">宽（自动）</span>
+            <div class="derived" data-vs-id="ps-width-derived" title="由 16:9 与高自动算出；要改宽请改页面里的 data-vs-ratio">
+              <span class="derived-value">1280</span><span class="unit">px</span><span class="auto-tag">按 16:9</span>
+            </div>
+          </div>
+        </div>
+        <p class="hint-line" data-vs-id="ps-hint-declared">只改高就够了。可设 240–1080 px。</p>
+      </div>
+
+      <div class="pop-foot" data-vs-id="ps-pop-foot">
+        <div class="fit-note" data-vs-id="ps-note-fit"><span class="k">保存</span><span>应用后写入本页 size.json；页面 / 旁注 / index.json 不写。<br>放不下时等比缩小，像素值不变。</span></div>
+        <div class="acts" data-vs-id="ps-acts">
+          <button class="reset" type="button" data-vs-id="ps-reset" title="清掉本页 size.json 里的尺寸：声明比例页回到按比例内接，自适应页回到按实测外框" data-vs-demo="placeholder">恢复默认</button>
+          <button class="ghost" type="button" data-vs-id="ps-cancel" title="取消（Esc）" data-vs-demo="placeholder">取消</button>
+          <button class="primary" type="button" data-vs-id="ps-apply" title="应用（Enter）：写入本页 size.json" data-vs-demo="placeholder">应用</button>
+        </div>
+      </div>
+    </section>
+  </header>
+
+  <!-- ============ 预览舱：没有拖角把手 ============ -->
+  <section class="bay" data-vs-id="ps-bay" data-vs-hint="预览舱：只读页面；角柄已移除，视口像素由页态头「尺寸」设置">
+    <div class="bay-head" data-vs-id="ps-bay-head">
+      <span class="bay-title">预览</span>
+      <span class="bay-badge">固定视口</span>
+      <span class="bay-note">页面按设定的像素渲染，放不下时等比缩小</span>
+    </div>
+    <div class="stage" data-vs-id="ps-stage" data-vs-hint="预览舞台：页面框居中；本稿没有任何拖动把手，尺寸只从页态头改">
+      <div class="frame" data-vs-id="ps-frame" data-vs-hint="页面框 = 自定义像素视口；自适应 1024×768，已声明 16:9 时 1280×720">
+        <div class="wg-page" data-vs-id="ps-page" data-vs-hint="被预览的示例页面（工作台）；内容随视口像素 reflow">
+          <div class="wg-top" data-vs-id="ps-page-top">
+            <span class="wg-brand" data-vs-id="ps-page-brand"><span class="wg-mark">V</span>Vibe Studio</span>
+            <nav class="wg-nav" data-vs-id="ps-page-nav" aria-label="示例页面导航">
+              <span class="wg-navitem" data-vs-id="ps-page-nav-overview">概览</span>
+              <span class="wg-navitem" data-vs-id="ps-page-nav-todos" data-on="true">待办</span>
+              <span class="wg-navitem" data-vs-id="ps-page-nav-projects">项目</span>
+            </nav>
+            <span class="wg-search" data-vs-id="ps-page-search">搜索项目…</span>
+          </div>
+          <div class="wg-head" data-vs-id="ps-page-head">
+            <span class="wg-hgroup">
+              <b class="wg-title" data-vs-id="ps-page-title">工作台</b>
+              <span class="wg-sub" data-vs-id="ps-page-sub">3 个项目 · 2 条待办 · 最后同步 12:31</span>
+            </span>
+            <span class="wg-new" data-vs-id="ps-page-new">＋ 新建项目</span>
+          </div>
+          <div class="wg-stats" data-vs-id="ps-page-stats">
+            <span class="wg-stat" data-vs-id="ps-page-stat-ready"><em>就绪</em><b>4</b></span>
+            <span class="wg-stat" data-vs-id="ps-page-stat-running"><em>运行中</em><b>1</b></span>
+            <span class="wg-stat" data-vs-id="ps-page-stat-done"><em>本周完成</em><b>12</b></span>
+          </div>
+          <div class="wg-list" data-vs-id="ps-page-list">
+            <article class="wg-card" data-vs-id="ps-page-card-1"><span class="wg-card-title">dsh-image-studio</span><span class="wg-card-sub">vibe/empty-guide · 3 个页面</span><span class="wg-pill" data-tone="dim">草稿</span></article>
+            <article class="wg-card" data-vs-id="ps-page-card-2" data-selected="true"><span class="wg-card-title">dsh-vibe-studio</span><span class="wg-card-sub">vibe/canvas-size · 32 个页面</span><span class="wg-pill">就绪</span></article>
+            <article class="wg-card" data-vs-id="ps-page-card-3"><span class="wg-card-title">dsh-web-client</span><span class="wg-card-sub">main · 8 个页面</span><span class="wg-pill" data-tone="warn">待复核</span></article>
+          </div>
+          <div class="wg-foot" data-vs-id="ps-page-foot">…还有 4 个项目</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>
