@@ -335,14 +335,21 @@ function UiFocusBar(props) {
  */
 function UiPreview(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
-  const previewHtml = uiPreviewHtmlOf(source.html)
+  /**
+   * 运行时（R-98 / 提案 0097）：'annotate'（缺省，同源 + 剥脚本 + 元素树）或 'demo'（opaque + 跑脚本）。
+   * 沉浸态（`immersive`）只改摆放：页面视口 = 舱尺寸，真 reflow，不内接比例、不整体缩放。
+   */
+  const runtime = uiRuntimeOf(source.runtime)
+  const demo = runtime === UI_RUNTIME_DEMO
+  const immersive = source.immersive === true || demo
+  const previewHtml = uiPreviewHtmlOf(source.html, runtime)
   const selection = uiAsString(source.selection)
   const items = Array.isArray(source.items) ? source.items : []
   /** 页面比例（R-95）：声明值优先；没声明时用量测外框（旧口径）。两者都没有 = 还不画。 */
   const ratio = Number(source.ratio) > 0 ? Number(source.ratio) : 0
   const declaredRatio = Number(source.declaredRatio) > 0 ? Number(source.declaredRatio) : 0
-  /** 用户拖出来的视口（null = 按声明 / 量测）；只存在内存，由画布按页面 id 记忆。 */
-  const freeSize = uiClampViewportSize(source.freeSize)
+  /** 用户拖出来的视口（null = 按声明 / 量测）；只存在内存，由画布按页面 id 记忆。沉浸态不认它（视口 = 舱）。 */
+  const freeSize = immersive ? null : uiClampViewportSize(source.freeSize)
   const interactive = source.interactive === true
   /** 双击浮出标注框（R-96 / 提案 0095）：**只在 P 态**由画布打开；其它摆放双击只选中。 */
   const quickAnnotate = source.quickAnnotate === true
@@ -426,10 +433,12 @@ function UiPreview(props) {
   // 隐藏量测帧：只有「没声明比例」的页面才跑（声明页的形状已知，不用量）。
   // 固定 1280 视口量固有外框 → 再按固有宽/高量一次真实页高 → 交给画布判形状。
   useEffect(() => {
+    // 演示运行时是 opaque 帧（读不到 contentDocument）：不量、不建树、不注入检查器视觉。
+    if (demo) return undefined
     if (declaredRatio > 0) {
       setMetrics(null)
       callbacksRef.current.onMeasure(null)
-      return
+      return undefined
     }
     const frame = probeRef.current
     if (frame === null || frame === undefined) return
@@ -463,6 +472,8 @@ function UiPreview(props) {
 
   // 每次 iframe 载入（含 HTML 变了重新载入）都重新挂监听、重建元素树；顺带量整页高度。
   useEffect(() => {
+    // 演示运行时读不到页面 DOM：不挂检查器监听、不建元素树（工具条在这一态不画，见 ui-canvas.js）。
+    if (demo) return undefined
     const frame = frameRef.current
     if (frame === null || frame === undefined) return undefined
     const doc = frame.contentDocument
@@ -616,6 +627,7 @@ function UiPreview(props) {
 
   // 选中 / 占位变化只改 iframe 运行时 DOM（不重载页面、不写文件）。
   useEffect(() => {
+    if (demo) return
     const frame = frameRef.current
     if (frame === null || frame === undefined) return
     const doc = frame.contentDocument
@@ -636,6 +648,7 @@ function UiPreview(props) {
     ? ''
     : Object.keys(navTitles).sort().map((id) => id + '=' + uiAsString(navTitles[id])).join('|')
   useEffect(() => {
+    if (demo) return
     const frame = frameRef.current
     if (frame === null || frame === undefined) return
     let doc = null
@@ -753,7 +766,8 @@ function UiPreview(props) {
     ? freeSize.height
     : declaredRatio > 0 ? 0 : (metrics !== null ? metrics.renderHeight : 0)
   const frame = uiFrameOf({
-    mode: freeSize !== null ? 'free' : (declaredRatio > 0 ? 'declared' : 'measured'),
+    // 沉浸 / 演示：视口 = 舱（fill），声明比例与自由尺寸都不参与（提案 0097 §4 口径 1）。
+    mode: immersive ? 'fill' : freeSize !== null ? 'free' : (declaredRatio > 0 ? 'declared' : 'measured'),
     ratio,
     boxWidth: box.width,
     boxHeight: box.height,
@@ -768,9 +782,11 @@ function UiPreview(props) {
       : null)
   }, [measured, frame.width, frame.height, frame.scale])
 
-  const renderWidth = freeSize !== null
-    ? freeSize.width
-    : declaredRatio > 0 ? frame.width : (metrics !== null ? metrics.width : 0)
+  const renderWidth = immersive
+    ? frame.width
+    : freeSize !== null
+      ? freeSize.width
+      : declaredRatio > 0 ? frame.width : (metrics !== null ? metrics.width : 0)
   const focusLayout = focus !== '' && focusRect !== null && pageHeight > 0 && renderWidth > 0
     ? uiFocusStageOf({
       focusBox: focusRect,
@@ -798,7 +814,8 @@ function UiPreview(props) {
     stageStyle.transform = 'scale(' + String(stageScale) + ')'
     stageStyle.transformOrigin = 'top left'
   }
-  const canResize = interactive !== true && focus === '' && measured && stageWidth > 0
+  // 沉浸态不拖尺寸（视口就是舱），演示态同理：拖柄只在四态摆放的自由尺寸页出现。
+  const canResize = interactive !== true && demo !== true && immersive !== true && focus === '' && measured && stageWidth > 0
   const resizeHandles = !canResize ? null : ['r', 'b', 'c'].map((edge) => h('span', {
     key: 'grip-' + edge,
     className: 'vibe-ui-grip',
@@ -827,6 +844,9 @@ function UiPreview(props) {
     'data-vibe-ui-free': freeSize === null ? 'false' : 'true',
     'data-vibe-ui-focusing': focus !== '' ? 'true' : 'false',
     'data-vibe-ui-interactive': interactive === true ? 'true' : 'false',
+    // 双运行时出口（R-98）：探针与样式块都按它分流（demo 不画检查器视觉）。
+    'data-vibe-ui-runtime': runtime,
+    'data-vibe-ui-immersive': immersive ? 'true' : 'false',
     // 双击浮出是否可用（R-96）：画布只在 P 态打开；这个属性也给探针一个可断言的出口。
     'data-vibe-ui-quick-annotate': quickAnnotate ? 'true' : 'false',
     'data-vibe-ui-dragging': 'false',
@@ -844,8 +864,8 @@ function UiPreview(props) {
         onExit: typeof source.onExitFocus === 'function' ? source.onExitFocus : uiNoop,
         onZoom: typeof source.onFocusZoom === 'function' ? source.onFocusZoom : uiNoop,
       }),
-    // 量测帧：只为「没声明比例」的页面而存在（声明页连挂都不挂，省一次渲染）。
-    declaredRatio > 0
+    // 量测帧：只为「没声明比例」的页面而存在（声明页 / 演示态连挂都不挂，省一次渲染）。
+    demo || declaredRatio > 0
       ? null
       : h('iframe', {
         ref: probeRef,
@@ -864,7 +884,8 @@ function UiPreview(props) {
           ref: frameRef,
           className: 'vibe-ui-frame',
           title: '页面预览',
-          sandbox: 'allow-same-origin',
+          // 安全边界（R-98）：同一份 HTML 两种沙箱，绝不叠加 allow-scripts + allow-same-origin。
+          sandbox: uiPreviewSandboxOf(runtime),
           srcDoc: previewHtml,
           style: focusActive
             ? {

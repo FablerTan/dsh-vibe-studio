@@ -4964,7 +4964,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   ok('页面规范：标题提取、data-vs-id 提取（含重复）、问题判定（脚本 / 外链 / 重复 id / 缺 html / 空文件）')
 
   const hardened = internals.uiPreviewHtmlOf('<html><head><title>t</title></head><body><script>alert(1)</script><div data-vs-id="a">x</div></body></html>')
-  assert.equal(hardened.includes('<script'), false, '预览加固必须移除 <script>')
+  assert.equal(hardened.includes('<script'), false, '标注运行时预览加固必须移除 <script>（演示运行时另见 27.19）')
   assert.ok(hardened.includes("Content-Security-Policy"), '预览加固必须注入 CSP')
   assert.ok(/<head><meta http-equiv="Content-Security-Policy"/.test(hardened), 'CSP 要进 <head> 最前面')
   assert.ok(hardened.includes('data-vs-id="a"'), '加固不能吞掉页面内容')
@@ -5229,7 +5229,9 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   const instruction = internals.uiNewPageInstructionOf('/tmp/p')
   assert.ok(instruction.includes('/tmp/p/.vibe-studio/sketch/'))
   assert.ok(instruction.includes('data-vs-id'))
-  assert.ok(instruction.includes('不写 <script>'))
+  // R-98：新建指令从「不写 <script>」改成「交互写在页面脚本里，但只做本地交互」。
+  assert.ok(instruction.includes('只做本地交互'), '新建指令要写清脚本边界（只做本地交互）')
+  assert.equal(instruction.includes('不写 <script>'), false, '「不写 <script>」的口径已退役')
   const annotationsText = internals.uiSessionMessageOf({
     projectPath: '/tmp/p',
     pageId: 'demo',
@@ -5800,6 +5802,44 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       'annotations',
       '点「标注」→ 画布 tab 切换',
     )
+
+    // 27.10.1b 沉浸工作区（R-98 / 提案 0097）：页态头「⤢ 沉浸」→ 页面铺满 + 工具条；演示态收进状态条。
+    {
+      const rootOf = () => nodes.find((node) => node.props?.['data-vibe-ui-canvas'] !== undefined)
+      const immersiveEntry = nodes.find((node) => node.props?.['data-vibe-ui-immersive-enter'] !== undefined)
+      assert.ok(immersiveEntry !== undefined, '页态头要有「⤢ 沉浸」入口')
+      immersiveEntry.props.onClick()
+      nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+      assert.equal(rootOf().props['data-vibe-ui-view'], 'immersive', '沉浸 = 第三种视图')
+      assert.equal(rootOf().props['data-vibe-ui-runtime'], 'annotate', '沉浸默认标注运行时')
+      assert.equal(rootOf().props['data-vibe-ui-im-tool'], 'select', '默认工具 = 选择（不开面板）')
+      assert.ok(!nodes.some((node) => node.props?.['data-vibe-ui-head'] !== undefined), '沉浸态不画页态顶栏（页面铺满）')
+      assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-im-rail'] !== undefined), '标注态画左侧工具条')
+      assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-im-screen'] !== undefined), '页面 iframe 独占整块画布')
+      assert.ok(!nodes.some((node) => node.props?.['data-vibe-ui-im-panel'] !== undefined), '没选工具时不画面板')
+
+      nodes.find((node) => node.props?.['data-vibe-ui-im-tool'] === 'tree').props.onClick()
+      nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+      assert.equal(rootOf().props['data-vibe-ui-im-tool'], 'tree')
+      assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-im-panel'] === 'tree'), '选「结构」→ 右侧面板打开')
+
+      nodes.find((node) => node.props?.['data-vibe-ui-im-demo'] !== undefined).props.onClick()
+      nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+      assert.equal(rootOf().props['data-vibe-ui-runtime'], 'demo', '点「▶ 演示」切演示运行时')
+      assert.ok(!nodes.some((node) => node.props?.['data-vibe-ui-im-rail'] !== undefined), '演示态不画工具条（工具不可用）')
+      assert.ok(!nodes.some((node) => node.props?.['data-vibe-ui-im-panel'] !== undefined), '演示态不画面板')
+      assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-im-demo-badge'] !== undefined), '演示态顶部零浮层，标识在底部状态条')
+
+      nodes.find((node) => node.props?.['data-vibe-ui-im-demo-exit'] !== undefined).props.onClick()
+      nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+      assert.equal(rootOf().props['data-vibe-ui-runtime'], 'annotate', '「■ 退出演示」回标注运行时')
+      assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-im-rail'] !== undefined), '回标注态工具条回来')
+
+      nodes.find((node) => node.props?.['data-vibe-ui-im-exit'] !== undefined).props.onClick()
+      nodes = await paint(sessionsFor('/tmp/vibe-projects/demo'))
+      assert.equal(rootOf().props['data-vibe-ui-view'], 'page', '退出沉浸回四态编辑面')
+      ok('沉浸画布装配：入口进沉浸 / 工具开面板 / 演示态只剩状态条 / 退出演示与退出沉浸')
+    }
 
     // 27.10.1 一键发送（R-72 / 提案 0068）：已有 open 标注 + 再从组件库插一个占位（草稿）
     // → 点发送 → 先保存旁注，再把页面位置与最新标注投递到当前会话。
@@ -7233,6 +7273,130 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     }
   }
 
+  // 27.19 沉浸工作区 + 双运行时（R-98 / 提案 0097）：运行时归一 / 两套 CSP 与 sandbox / 工具集合 /
+  //       状态条两态 / Esc 分层 / 铺满口径。
+  {
+    // 运行时归一：只认 'demo'，其余（缺省 / 坏值）按标注运行时 —— 老调用点不传参数就是现状。
+    assert.equal(viewInternals.uiRuntimeOf('demo'), 'demo')
+    assert.equal(viewInternals.uiRuntimeOf('annotate'), 'annotate')
+    assert.equal(viewInternals.uiRuntimeOf(''), 'annotate')
+    assert.equal(viewInternals.uiRuntimeOf('DEMO'), 'annotate', '大小写 / 坏值按标注运行时（不猜）')
+    // 沙箱互斥：绝不叠加 allow-scripts + allow-same-origin（叠加 = 页面脚本能碰父窗口）。
+    assert.equal(viewInternals.uiPreviewSandboxOf('demo'), 'allow-scripts')
+    assert.equal(viewInternals.uiPreviewSandboxOf('annotate'), 'allow-same-origin')
+    assert.equal(viewInternals.uiPreviewSandboxOf(undefined), 'allow-same-origin', '缺省 = 标注运行时')
+
+    const scriptHtml = '<!doctype html><html><head><title>t</title></head><body><button data-vs-id="b">x</button>'
+      + '<script>document.title="x"</script></body></html>'
+    const demoHtml = viewInternals.uiPreviewHtmlOf(scriptHtml, 'demo')
+    assert.ok(demoHtml.includes('<script>'), '演示运行时保留脚本（页面要真执行）')
+    assert.ok(demoHtml.includes("script-src 'unsafe-inline'"), '演示 CSP 放行内联脚本')
+    assert.ok(demoHtml.includes("connect-src 'none'"), '演示 CSP 禁联网')
+    assert.ok(demoHtml.includes("form-action 'none'"), '演示 CSP 禁表单提交')
+    assert.ok(demoHtml.includes("media-src 'none'"), '演示 CSP 不放音视频')
+    assert.ok(!demoHtml.includes('unsafe-eval'), '演示 CSP 不给 eval（new Function 也跑不了）')
+    const annotateHtml = viewInternals.uiPreviewHtmlOf(scriptHtml, 'annotate')
+    assert.ok(!annotateHtml.includes('<script'), '标注运行时照旧剥离脚本')
+    assert.ok(annotateHtml.includes("script-src 'none'"), '标注 CSP 仍禁脚本')
+    const scriptProblem = viewInternals.uiPageProblemList(scriptHtml).find((problem) => problem.code === 'HAS_SCRIPT')
+    assert.equal(scriptProblem.level, 'warning', 'HAS_SCRIPT 从错误降为提示（脚本只在演示态执行）')
+    assert.ok(scriptProblem.message.includes('演示'), '提示要说清脚本只在演示态跑')
+
+    // 铺满口径：沉浸页面视口 = 舱尺寸（真 reflow，不内接、不整体缩放）。
+    assert.deepEqual(
+      viewInternals.uiFrameOf({ mode: 'fill', boxWidth: 900, boxHeight: 500 }),
+      { mode: 'fill', width: 900, height: 500, scale: 1, scaledWidth: 900, scaledHeight: 500 },
+      '沉浸态页面框 = 舱（不按比例内接）',
+    )
+
+    // Esc 分层：一次只退一层；顺序 演示 → 工具 → 沉浸 → 交互 → 排版菜单 → 浮动框 → 聚焦。
+    assert.equal(viewInternals.uiEscapeLayerOf({ immersive: true, runtime: 'demo' }), 'demo')
+    assert.equal(viewInternals.uiEscapeLayerOf({ immersive: true, runtime: 'annotate', tool: 'tree' }), 'tool')
+    assert.equal(viewInternals.uiEscapeLayerOf({ immersive: true, runtime: 'annotate', tool: 'select' }), 'immersive')
+    assert.equal(viewInternals.uiEscapeLayerOf({ interactive: true }), 'interactive')
+    assert.equal(viewInternals.uiEscapeLayerOf({ layoutMenu: true }), 'layoutMenu')
+    assert.equal(viewInternals.uiEscapeLayerOf({ quick: true }), 'quick')
+    assert.equal(viewInternals.uiEscapeLayerOf({ focus: 'btn-new' }), 'focus')
+    assert.equal(viewInternals.uiEscapeLayerOf({}), '', '没有可退的层就不拦 Esc')
+    ok('双运行时：sandbox 互斥 / 两套 CSP / HAS_SCRIPT 降为提示 / 沉浸视口 = 舱 / Esc 分层顺序')
+
+    // 工具条：按钮顺序 = 常量；当前工具高亮；分隔后的全屏 / 退出各自接线。
+    const pickedTools = []
+    let railExited = 0
+    let fullscreenCalls = 0
+    const railNodes = renders(viewInternals.UiImmersiveRail({
+      tool: 'tree',
+      onPick: (id) => pickedTools.push(id),
+      onExit: () => { railExited += 1 },
+      onFullscreen: () => { fullscreenCalls += 1 },
+    }))
+    const toolButtons = railNodes.filter((node) => node.props?.['data-vibe-ui-im-tool'] !== undefined)
+    assert.deepEqual(
+      toolButtons.map((node) => node.props['data-vibe-ui-im-tool']),
+      viewInternals.UI_IMMERSIVE_TOOLS.map((entry) => entry.id),
+      '工具条按钮集合与顺序只跟常量走',
+    )
+    assert.equal(toolButtons.find((node) => node.props['data-vibe-ui-im-tool'] === 'tree').props['data-active'], 'true')
+    assert.equal(toolButtons.find((node) => node.props['data-vibe-ui-im-tool'] === 'annotate').props['data-active'], 'false')
+    toolButtons[0].props.onClick()
+    railNodes.find((node) => node.props?.['data-vibe-ui-im-exit'] !== undefined).props.onClick()
+    railNodes.find((node) => node.props?.['data-vibe-ui-im-fullscreen'] !== undefined).props.onClick({ currentTarget: null })
+    assert.deepEqual(pickedTools, ['select'], '点工具把 id 交给画布')
+    assert.equal(railExited, 1, '工具条也有退出沉浸')
+    assert.equal(fullscreenCalls, 1, '全屏动作按宿主能力探测调用')
+    ok('沉浸工具条：六个工具 + 分隔后的全屏 / 退出；当前工具高亮；退出与全屏都接线')
+
+    // 面板：一次只开一个；「选择」= 收起（不渲染，零像素）。
+    assert.equal(renders(viewInternals.UiImmersivePanel({ ui: { counts: { count: 0, open: 0 } }, tool: 'select' })).length, 0,
+      '选择工具不开面板')
+    const treePanel = renders(viewInternals.UiImmersivePanel({
+      ui: { counts: { count: 0, open: 0 }, selection: '', tree: { rows } },
+      tool: 'tree',
+      rows: [],
+      onClose: () => {},
+    }))
+    assert.ok(treePanel.some((node) => node.props?.['data-vibe-ui-im-panel'] === 'tree'), '选「结构」→ 右侧面板画出元素树')
+    assert.ok(treePanel.some((node) => node.props?.['data-vibe-ui-im-panel-close'] !== undefined), '面板可收起')
+    ok('沉浸面板：一次一个工具 / 选择即收起 / 关闭按钮在头部')
+
+    // 状态条两态：标注 = 待处理 + 保存 + 演示；演示 = 演示中 + 不联网 + 工具不可用 + 退出演示。
+    let saveCalls = 0
+    const statusUi = {
+      pageTitle: '演示页',
+      counts: { count: 2, open: 1 },
+      dirty: true,
+      saving: false,
+      save: () => { saveCalls += 1 },
+    }
+    const annotateStatus = renders(viewInternals.UiImmersiveStatus({
+      ui: statusUi,
+      runtime: 'annotate',
+      viewport: { width: 1280, height: 720, scale: 1 },
+      onExit: () => {},
+      onToggleDemo: () => {},
+      onFullscreen: () => {},
+    }))
+    assert.equal(annotateStatus.find((node) => node.props?.['data-vibe-ui-im-viewport'] !== undefined).props['data-vibe-ui-im-viewport'], '1280x720')
+    assert.equal(annotateStatus.find((node) => node.props?.['data-vibe-ui-im-count'] !== undefined).props['data-vibe-ui-im-count'], '1')
+    assert.ok(annotateStatus.some((node) => node.props?.['data-vibe-ui-im-demo'] !== undefined), '标注态给「▶ 演示」入口')
+    assert.equal(annotateStatus.find((node) => node.props?.['data-vibe-ui-im-save'] !== undefined).props.disabled, false)
+    annotateStatus.find((node) => node.props?.['data-vibe-ui-im-save'] !== undefined).props.onClick()
+    assert.equal(saveCalls, 1, '状态条里的保存走同一条保存动作')
+    const demoStatus = renders(viewInternals.UiImmersiveStatus({
+      ui: statusUi,
+      runtime: 'demo',
+      viewport: { width: 1280, height: 720, scale: 1 },
+      onExit: () => {},
+      onToggleDemo: () => {},
+      onFullscreen: () => {},
+    }))
+    assert.ok(demoStatus.some((node) => node.props?.['data-vibe-ui-im-demo-badge'] !== undefined), '演示态常驻「演示中」徽标')
+    assert.ok(demoStatus.some((node) => node.props?.['data-vibe-ui-im-demo-note'] !== undefined), '演示态常驻「不联网 · 功能模块为占位」')
+    assert.ok(demoStatus.some((node) => node.props?.['data-vibe-ui-im-blocked'] !== undefined), '演示态说清工具不可用（顶部没有浮层）')
+    assert.ok(demoStatus.some((node) => node.props?.['data-vibe-ui-im-demo-exit'] !== undefined), '演示态有「■ 退出演示」')
+    assert.ok(demoStatus.every((node) => node.props?.['data-vibe-ui-im-save'] === undefined), '演示态不画保存（工具不可用）')
+    ok('沉浸状态条：标注态（视口 / 待处理 / 保存 / 演示）/ 演示态（演示中 / 不联网 / 工具不可用 / 退出演示）')
+  }
 
 }
 

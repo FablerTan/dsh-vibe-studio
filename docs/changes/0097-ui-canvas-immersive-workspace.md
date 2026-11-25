@@ -1,7 +1,7 @@
 ---
-status: draft           # draft | approved | done | rejected
+status: approved        # draft | approved | done | rejected
 created: 2026-11-25
-approved:               # 用户批准后填写（日期）
+approved: 2026-11-26    # 用户「按 A 开始」
 scope: src/client/capabilities/sketches, src/assets/skills/project-ui, docs/sketches.md
 requires: R-98
 summary: UI/UX 全屏沉浸工作区：页面铺满 + 元素树/标注工具化 + 双运行时（标注禁脚本 / 演示跑脚本）
@@ -186,9 +186,29 @@ R-97 只做「交互态就地化」（[0096](0096-ui-canvas-interactive-inline.m
 ## 9. 需要你拍板
 
 - [x] 实现路径：**A 双运行时**（2026-11-25 已选）
-- [ ] 确认 A 的六个子口径（铺满 = 舱尺寸 / 左侧工具条 + 右侧滑出面板 / 切换运行时重载 iframe / `⤢ 沉浸` 入口 / 脚本仅本地交互 / 功能模块占位）
-- [ ] 页面稿 `canvas-immersive-workspace` 与 `--interactive` 的布局与工具集合（可在画布标注）
+- [x] 确认 A 的六个子口径（2026-11-26 用户「按 A 开始」= 六个默认值全部采纳）
+- [x] 页面稿 `canvas-immersive-workspace` 与 `--interactive` 的布局与工具集合（已按画布标注 `demo-hud` 收口）
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**2026-11-26（按 A 实施）**
+
+| 提案里的项 | 实际落点 | 偏差 |
+|---|---|---|
+| 双运行时 CSP / sandbox | `model/ui-html.js`：`UI_PREVIEW_CSP_DEMO` / `uiRuntimeOf` / `uiPreviewSandboxOf`；`uiPreviewHtmlOf(html, runtime)` 按运行时清标签 + 注 CSP | 无 |
+| `HAS_SCRIPT` 降级 | 同文件问题表：`HAS_SCRIPT` 由 error 改 warning，文案写清「只在演示态执行」 | 无 |
+| 预览按运行时切换 | `view/ui-preview.js`：`runtime` / `immersive` 两个入参，sandbox 走 `uiPreviewSandboxOf`；demo 下不量测 / 不建树 / 不注入检查器 / 不挂装饰 / 不画量测帧；沉浸走 `uiFrameOf({ mode: 'fill' })` | 无 |
+| 沉浸壳 / 工具条 / 面板 / 状态条 | `view/ui-canvas.js` 新增 `UiImmersiveRail` / `UiImmersivePanel` / `UiImmersiveStatus` + 第三个视图 `immersive`；`view/theme.js` 新增沉浸样式段（全部绝对定位，iframe 不被挤压） | 无 |
+| 入口 / 宿主全屏 | 页态头「⤢ 沉浸」；`seats.js` 的 `uiCanvasToggleHostFullscreen`（`commandTarget` + `toggleFullscreen`，探测 + try/catch，失败回一句「只在 tab 内铺满」） | **不读 `useTabInfo`**：全屏是 toggle，不需要当前状态；少一个条件 hook，也少一处宿主形状依赖 |
+| `Esc` 优先级 | 纯函数 `uiEscapeLayerOf` 收口（演示 → 工具 → 沉浸 → 交互 → 排版菜单 → 浮动框 → 聚焦） | 提案只写到「演示 → 工具 → 沉浸」，往下沿用既有顺序 |
+| 脚本边界（技能 / 文档 / 模板） | `src/assets/skills/project-ui`（1.6.0：SKILL.md + references/format.md）、`docs/sketches.md`（§3 双运行时表 / §5 沉浸与双运行时 / 手势表 / §8 非目标）、新建指令与「发送给会话」模板 | 无 |
+| 新增可选属性 `data-vs-demo="placeholder"` | 只在技能与文档里定契约（插件不消费：演示态是 opaque 帧，读不到页面属性） | 提案 §4 口径 6 原本就是「可选属性」；这里明说插件不解析，避免以为有校验 |
+| 探针 | `scripts/probe-client.mjs` 新增 27.19（5 条 `ok`）+ 画布装配段（沉浸入口 / 工具面板 / 演示态 / 退出） | 无 |
+
+**合并点补的（分支纪律）**：`R-98` 登记、`docs/changes/README.md` 索引行、`docs/roadmap.md`、`D87`（`docs/decisions.md`）、README 版本历史、
+`lib/client.js` 产物与 `docs/changelog.md` 索引——本分支只写 `docs/changelog/pending-ui-canvas-immersive.md`。
+
+**已知取舍（按提案 §7）**：演示态没有实时元素树 / 标注（opaque 帧读不到页面 DOM），工具条不画、原因写在状态条；
+切换运行时重载 iframe，滚动与输入状态不保留；页面脚本死循环只卡 iframe，父页面「退出演示」仍可点（退出即卸载）。
+`localStorage` / `cookie` 在不透明源不可用，技能里已写明「别依赖 storage」。
+

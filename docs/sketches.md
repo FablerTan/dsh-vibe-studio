@@ -68,7 +68,9 @@
 | 规则 | 说明 |
 |---|---|
 | 单文件 | 内联 `<style>`；禁止外部 CSS / JS / 字体；图片用 `data:` URI（预览不联网） |
-| 不执行脚本 | 禁止 `<script>`；也不允许 `<base>` / `<iframe>` / `<object>` / `<embed>` |
+| 脚本（v0.91.0 / `R-98`） | `<script>` 允许，但**只用于本地交互**（tab / 弹层 / 菜单 / 表单校验）：只在「演示」运行时执行，标注运行时照旧剥离并提示。禁止联网（`fetch` / `XMLHttpRequest` / 外链）、禁止写盘、不依赖 `localStorage` / `cookie`（opaque 源里不可用） |
+| 仍不允许 | `<base>` / `<iframe>` / `<object>` / `<embed>`：预览一律拦截，不属于 v1 |
+| 演示占位（可选） | `data-vs-demo="placeholder"`：这个控件在演示里只是功能占位（不发请求、不落数据），为让演示点得下去 |
 | 根元素 | `<!doctype html>` + `<html lang>` + `<head>`（`<meta charset>` / `<title>`）+ `<body>` |
 | 真实布局 | flex / grid / `:root` 设计令牌等真实 CSS；插件不解释、不重排、不注入设计令牌 |
 | 可标注 | `data-vs-id="kebab"`，全页唯一（建议所有 block / 控件 / 容器都写） |
@@ -77,9 +79,17 @@
 | 比例（可选） | `<html data-vs-ratio="16:9">`：声明页面形状（只认 `<html>`，`宽:高` 或 `auto`）；声明页按比例内接渲染，未声明 / `auto` 回落到量测。写坏只给 `BAD_RATIO` 提示、按未声明处理 |
 | 不写 | 密钥 / token / 真实用户数据；为面板服务的绝对定位 hack |
 
-预览加固：`srcdoc` + `sandbox="allow-same-origin"`（**不给 `allow-scripts`**），渲染前在 `<head>` 注入最严 CSP
-（`default-src 'none'`；只放行内联样式与 `data:` 图 / 字体）、移除 `<script>` / `<base>`。
+预览加固按**运行时**分支（R-98），两套 CSP / sandbox 在 `model/ui-html.js` 一处生成：
+
+| | 标注运行时（缺省） | 演示运行时 |
+|---|---|---|
+| sandbox | `allow-same-origin`（**不给 `allow-scripts`**） | `allow-scripts`（**不给 `allow-same-origin`**，opaque 源） |
+| `<script>` | 渲染前剥离 | 保留并执行 |
+| CSP | `script-src 'none'`，其余 `default-src 'none'` + 内联样式 + `data:` 图 / 字体 | `script-src 'unsafe-inline'` + `style-src 'unsafe-inline'`，`connect-src` / `form-action` / `frame-src` / `base-uri` 全 `'none'`，`media-src 'none'`，无 `unsafe-eval` |
+| 父页面读 `contentDocument` | 能（元素树 / 点选 / 高亮 / 占位） | 不能（所以演示态工具不可用） |
+
 同源是为了父页面能遍历 DOM 出元素树、做点选 / 高亮 / 占位；检查器视觉只改 iframe 运行时 DOM，不写回文件。
+两个沙箱**互斥**：同时给 `allow-scripts` + `allow-same-origin` 等于让页面脚本碰父窗口 / 插件 DOM，所以演示态宁可放弃元素树。
 
 ## 4. 旁注 `ui-html-annotations/v1`
 
@@ -138,7 +148,8 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 回退 `cwd`，普通会话行为不变。投影变化时画布自动换项目（不用关开 tab）。
 
 页面稿（UI/UX 画布里的真源，不再用 ASCII 画布局）：`vibe-studio-uiux-home`（主页）/ `vibe-studio-uiux-home--empty`（空态）/
-`rightbar-ui`（窄态）/ `rightbar-ui--wide`（宽态）/ `canvas-focus`（聚焦）/ `canvas-layout-adaptive`（摆放）。
+`rightbar-ui`（窄态）/ `rightbar-ui--wide`（宽态）/ `canvas-focus`（聚焦）/ `canvas-layout-adaptive`（摆放）/
+`canvas-immersive-workspace`（沉浸 · 标注运行时）/ `canvas-immersive-workspace--interactive`（沉浸 · 演示运行时，R-98）。
 主页的入口 / 子页卡、页态的「← 主页 / 父级 / 当前页」动作条、A/B/C 三态与问题提示都以这些页面为准；
 下面只列行为与判据，不在这里拼布局。页面状态稿见 [0092](changes/0092-ui-page-status.md)：
 `vibe-studio-uiux-home--status` / `--status-filter`（待实现）/ `--status-obsolete`（已失效）/ `rightbar-ui--status`。
@@ -183,6 +194,23 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 - **草稿**：进入交互本身只读、不再拦未保存旁注；真正跳转（点 `data-vs-nav` / 面包屑 / 返回）仍按草稿守卫提示先保存。
 - **标注模式语义不变**：点预览仍然是选中。只多两处只读入口——元素树行尾 `↗ 目标标题`，选中卡「跳转目标 · 打开该页」
   （目标缺失时置灰）；这两处与交互条共用同一套访问栈与草稿保护。
+
+**沉浸工作区（v0.91.0 / `R-98` / [提案 0097](changes/0097-ui-canvas-immersive-workspace.md)）**：页态头「⤢ 沉浸」进第三种视图
+（根节点 `data-vibe-ui-view='immersive'`）——页面 iframe 铺满整块右栏（宿主全屏时铺满整窗），**视口 = 舱尺寸**：
+真 reflow、不内接比例、不整体缩放。元素树 / 组件库 / 标注 / 尺寸 / 聚焦从常驻面板变成**左侧工具条 + 右侧滑出面板**
+（一次只开一个工具，收起就不渲染、零像素），底部一条**状态条**（页面 · 视口 · 待处理 · 保存 · 演示 · 全屏 · 退出）。
+声明比例只在沉浸之外的四态摆放里生效。沉浸只活在内存：切页保持沉浸、回主页 / 换项目退出、重开 tab 回到四态编辑面。
+「全屏」走宿主右栏自己的全屏动作（`commandTarget` + `toggleFullscreen`，形状探测 + 失败降级为「只在 tab 内铺满」）。
+
+**双运行时（v0.91.0 / `R-98`）**：同一份页面 HTML 两种执行口径，**互斥**就是安全边界（见 §3 的表）。
+
+- **标注**（`annotate`，缺省）= 今天的画布：同源 iframe、剥离 `<script>`、CSP 禁脚本 → 父页面能读 `contentDocument`，
+  元素树 / 点选 / 高亮 / 旁注都在。
+- **演示**（`demo`）= 只给 `allow-scripts`（opaque 源）：页面脚本真跑，tab 切换 / 菜单 / 弹层 / 表单校验这些本地交互与
+  正式前端一致；但帧读不到父页面、发不出请求（`connect-src 'none'`）、落不了数据（无 `allow-forms`、无 storage）。
+- 演示态顶部**零浮层**：「演示中 / 不联网 · 功能模块为占位 / 工具不可用 / 退出演示」全在底部状态条；左侧工具条不画，
+  所以**退出演示永远点得到**。切换运行时**重载 iframe**：演示里的滚动与输入状态不保留（首版取舍，不进契约）。
+- `Esc` 分层，一次只退一层（纯函数 `uiEscapeLayerOf` 收口）：**演示 → 工具面板 → 沉浸 → 交互 → 排版菜单 → 浮动标注框 → 聚焦**。
 
 **判据 = 先看右栏内宽，再看页面形状**（v0.87.0 / `R-95` / [提案 0094](changes/0094-ui-canvas-ratio-layout.md)）：
 形状 `r = 宽 / 高` 优先取页面 `<html data-vs-ratio>` 声明值；没声明时沿用旧口径（隐藏 iframe 按 1280 宽量正文外框 →
@@ -277,10 +305,15 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 | 交互态点带 `data-vs-nav` 的元素 | 换页（目标必须在本项目清单里；画面自己变，不弹 toast）；有未保存标注时先提示保存 | 不写任何文件；栈只在内存 |
 | 页态头「■ 退出交互」/ `Esc` / 父级面包屑 | 回当前页的标注模式 / 点面包屑进父页（走开页，不是访问栈） | 不写盘；交互态不记忆 |
 | 标注模式选中带 `data-vs-nav` 的元素 | 选中卡多一行「跳转目标 · 打开该页」，树行尾标目标标题 | 不改变「点预览 = 选中」 |
+| 页态头「⤢ 沉浸」 | 进沉浸工作区：页面铺满整块画布 + 左侧工具条 + 底部状态条（`data-vibe-ui-view='immersive'`） | 不改四态判据、不套比例内接、不落盘 |
+| 沉浸左条点工具（选择 / 标注 / 结构 / 组件 / 尺寸 / 聚焦） | 右侧滑出对应面板；再点一次 / 点「选择」/ `Esc` 收起（收起 = 不渲染，零像素） | 不改 iframe 尺寸（浮在上面）、不写文件 |
+| 沉浸状态条「▶ 演示」/「■ 退出演示」 | 切演示运行时：页面脚本真跑（tab / 弹层 / 下拉 / 校验与正式前端一致）/ 回标注运行时并重载 iframe | 不联网、不落数据、不写盘；演示态没有元素树与标注 |
+| 沉浸状态条「全屏」 | 调宿主右栏自己的全屏动作（与它的按钮同一调用） | 拿不到宿主能力时只做 tab 内铺满并提示 |
+| 沉浸 / 演示里按 `Esc` | 演示 → 工具面板 → 沉浸 逐层退出（再往下才是交互 / 排版菜单 / 浮动框 / 聚焦） | 一次只退一层 |
 
 > 消息里的要求块**不预设「只改页面」**（v0.61.1）：默认落点是这一页的 HTML，但标注怎么写就怎么做——
 > 某条标注写着「把这个内容实现到正式代码 / 真正接上功能」时，会话该去改项目的正式代码，页面作为设计真源可同步更新。
-> ui-html 的三条技术约束（内联样式 / `data-vs-id` 稳定 / 不写 `<script>`）只在真改页面时适用。
+> ui-html 的三条技术约束（内联样式 / `data-vs-id` 稳定 / 脚本只用于本地交互）只在真改页面时适用。
 
 重开 tab 总是回主页（v0.60.0 起不再记「上次打开的页面」）。问题面板不阻断保存：草稿可以先存；悬空与冲突都显式提示。
 
@@ -339,7 +372,9 @@ host 的错误码用 `SKETCH_ERROR_STATUS` 自述（D42），client 在 `constan
 
 - 不做像素级设计工具 / Figma 替代：没有自由坐标与图层；布局就是真实 CSS。
 - 不做「插件写 HTML」：新建页面、插入真实结构、补 `data-vs-id` 都由 AI / 用户改文件完成；面板只写旁注。
-- v1 不执行 `<script>`、不跑 dev server、不接真实项目的活页面；**无脚本的页间跳转**已落地（R-94），**脚本级交互预览**仍留二期。
+- **标注运行时**（缺省）仍不执行 `<script>`；**演示运行时**（v0.91.0 / `R-98`）会执行页面脚本，但只做本地交互——
+  不跑 dev server、不接真实接口、不做登录态；写盘 / 发请求 / 跳外链这类「功能模块」首版一律占位。
+  无脚本的页间跳转（R-94）与脚本级演示是两条并行路径，互不替代。
 - 不做多页流程图 / 状态机：一页一个文件，状态页另存文件。
 - 不做面板内拖动 / 改父级 / 手工排序：目录由 AI 写 `index.json`；v1 不为它新增写入口。
 - 不把像素尺寸写进文件：声明只有比例；具体像素由右栏宽度与用户拖动的自由尺寸在视图层决定（不写页面 / `index.json`）。

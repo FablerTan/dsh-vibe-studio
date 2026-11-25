@@ -36,7 +36,7 @@ function uiNewPageInstructionOf(projectPath) {
     '2) 单文件：内联 <style>，不引外部 CSS / JS / 字体，图片用 data: URI；',
     '3) 语义 HTML + 真实 CSS 布局（不要坐标 / 绝对定位 hack）；',
     '4) 每个可标注元素加 data-vs-id（小写 kebab-case，全页唯一），容器可加 data-vs-hint；',
-    '5) 不写 <script>；',
+    '5) 交互写在页面自己的 <script> 里，但只做本地交互（tab / 弹层 / 菜单 / 校验）：不联网、不写数据、不用 localStorage；',
     '6) 新建后在 ' + UI_STORE_DIR + '/' + UI_INDEX_FILE + '（format: ' + UI_INDEX_FORMAT + '）的 parents 里登记「子页 id: 入口 id」；入口页不登记；',
     '7) 写完后告诉用户：在右栏 UI/UX 画布主页点「刷新」→ 点这一页 → 选中元素写提示词。',
   ].join('\n')

@@ -12,7 +12,10 @@
 /** 页面规范标识（文档 / 技能 / 探针用它称呼契约；HTML 文件本身不带 format 字段）。 */
 const UI_HTML_FORMAT = 'ui-html/v1'
 
-/** 预览前注入的最严 CSP（与 DSH 自带 HTML 预览同口径：不跑脚本、不联网、不嵌套 frame）。 */
+/**
+ * 预览前注入的最严 CSP（**标注运行时**，与 DSH 自带 HTML 预览同口径：不跑脚本、不联网、不嵌套 frame）。
+ * 演示运行时用下面的 `UI_PREVIEW_CSP_DEMO`：只把 script-src 从 'none' 放开成内联，其余一字不改。
+ */
 const UI_PREVIEW_CSP = [
   "default-src 'none'",
   "script-src 'none'",
@@ -26,11 +29,55 @@ const UI_PREVIEW_CSP = [
   "base-uri 'none'",
 ].join('; ')
 
+/**
+ * 演示运行时的 CSP（R-98 / 提案 0097）：页面自己的内联脚本 / 样式与 `data:` 图放行，
+ * 联网（connect-src）/ 表单提交 / 嵌套 frame / `<base>` 仍然全禁；没有 `unsafe-eval`，
+ * 所以 eval / new Function 也跑不了。页面脚本只能改自己的 DOM。
+ */
+const UI_PREVIEW_CSP_DEMO = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  'img-src data:',
+  'font-src data:',
+  "media-src 'none'",
+  "connect-src 'none'",
+  "frame-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+].join('; ')
+
 /** 元素树里跳过的标签（不可标注、也不该出现在树里）。 */
 const UI_TREE_SKIP_TAGS = ['script', 'style', 'link', 'meta', 'title', 'head', 'base', 'noscript']
 
 /** 预览里需要移除的标签（纵深防御；CSP 之外再清一遍）。 */
 const UI_PREVIEW_FORBID_TAGS = ['script', 'base']
+
+/** 演示运行时只清 `<base>`：脚本要留着给页面自己跑（CSP 已把联网 / 表单全禁）。 */
+const UI_PREVIEW_FORBID_TAGS_DEMO = ['base']
+
+/**
+ * 运行时归一（R-98）：只认 `'demo'`，其余（缺省 / 坏值）一律按**标注运行时**——
+ * 老调用点不传这个参数时行为与 v0.90.2 完全一致，不需要逐个改。
+ * @param {unknown} runtime
+ * @returns {'annotate' | 'demo'}
+ */
+function uiRuntimeOf(runtime) {
+  return uiAsString(runtime) === UI_RUNTIME_DEMO ? UI_RUNTIME_DEMO : UI_RUNTIME_ANNOTATE
+}
+
+/**
+ * `iframe` 的 sandbox 值（R-98；纯函数，探针直接断言）。
+ *
+ * 两种运行时**互斥**，这是整个方案的安全边界：
+ *  - 标注 = `allow-same-origin`（不给 allow-scripts）：父页面读得到 contentDocument，页面脚本跑不了；
+ *  - 演示 = `allow-scripts`（不给 allow-same-origin）：脚本真跑，但帧是不透明源，读不到父页面也读不到自己以外的 DOM。
+ * @param {unknown} runtime
+ * @returns {string}
+ */
+function uiPreviewSandboxOf(runtime) {
+  return uiRuntimeOf(runtime) === UI_RUNTIME_DEMO ? 'allow-scripts' : 'allow-same-origin'
+}
 
 function uiAsString(value) {
   return typeof value === 'string' ? value : ''
@@ -117,7 +164,11 @@ function uiPageProblemList(html) {
   if (ratio.declared && !(ratio.ratio > 0)) {
     add('BAD_RATIO', 'warning', 'data-vs-ratio 不是合法比例（用 16:9 这类「宽:高」，或 auto）：已按未声明处理。')
   }
-  if (/<script[\s>]/i.test(source)) add('HAS_SCRIPT', 'error', '页面里有 <script>：v1 预览不执行脚本，请把它当静态设计稿。')
+  // R-98 起 <script> 不是错误（提案 0097）：演示运行时真执行，标注运行时剥离 + 提示。
+  // 仍是"提示级"而不是静默：作者要清楚脚本只在演示态生效，标注面看到的是没有脚本的页面。
+  if (/<script[\s>]/i.test(source)) {
+    add('HAS_SCRIPT', 'warning', '页面里有 <script>：只在「演示」运行时执行；标注运行时（元素树 / 旁注）会剥离它，页面照常可标注。')
+  }
   for (const tag of ['base', 'iframe', 'object', 'embed']) {
     if (new RegExp('<' + tag + '[\\s>]', 'i').test(source)) {
       add('HAS_' + tag.toUpperCase(), 'error', '页面里有 <' + tag + '>：预览会拦截，也不属于 ui-html/v1 规范。')
@@ -148,18 +199,27 @@ function uiPageProblemList(html) {
 }
 
 /**
- * 预览加固（不写盘）：移除脚本 / base，在 <head> 里注入最严 CSP。
+ * 预览加固（不写盘）：按运行时决定「清哪些标签 + 注哪套 CSP」，在 <head> 里注入。
  * 用字符串处理而不是 DOMParser，是为了不重排 AI 写的 HTML、也便于 Node 探针直接断言。
+ *
+ *  - 标注运行时（缺省）：移除 `<script>` / `<base>` + `script-src 'none'`（v0.90.2 行为不变）；
+ *  - 演示运行时：只清 `<base>`，脚本留给页面跑，CSP 换成 `script-src 'unsafe-inline'`（仍禁联网 / 表单 / frame）。
  * @param {string} html
+ * @param {unknown} [runtime] 'annotate'（缺省）| 'demo'
  * @returns {string}
  */
-function uiPreviewHtmlOf(html) {
+function uiPreviewHtmlOf(html, runtime) {
+  const demo = uiRuntimeOf(runtime) === UI_RUNTIME_DEMO
+  const csp = demo ? UI_PREVIEW_CSP_DEMO : UI_PREVIEW_CSP
+  if (demo) {
+    // 演示：只清 <base>（页面脚本要留着跑；CSP 已经把联网 / 表单 / frame 关掉）。
+  }
   let source = uiAsString(html)
-  for (const tag of UI_PREVIEW_FORBID_TAGS) {
+  for (const tag of demo ? UI_PREVIEW_FORBID_TAGS_DEMO : UI_PREVIEW_FORBID_TAGS) {
     source = source.replace(new RegExp('<' + tag + '\\b[^>]*>[\\s\\S]*?<\\/' + tag + '\\s*>', 'gi'), '')
     source = source.replace(new RegExp('<' + tag + '\\b[^>]*\\/?>', 'gi'), '')
   }
-  const meta = '<meta http-equiv="Content-Security-Policy" content="' + UI_PREVIEW_CSP + '">'
+  const meta = '<meta http-equiv="Content-Security-Policy" content="' + csp + '">'
   if (/<head[^>]*>/i.test(source)) return source.replace(/<head[^>]*>/i, (tag) => tag + meta)
   if (/<html[^>]*>/i.test(source)) return source.replace(/<html[^>]*>/i, (tag) => tag + '<head>' + meta + '</head>')
   return '<!doctype html><head>' + meta + '</head>' + source

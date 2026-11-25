@@ -60,6 +60,36 @@ const UI_MENTION_TRIGGER_PAGE = MENTION_SYMBOLS.page
 /** 检索下拉最多列出的候选数（与 kernel 同一份上限）。 */
 const UI_MENTION_LIMIT = MENTION_LIMIT
 
+/**
+ * 双运行时（R-98 / 提案 0097）：同一份页面 HTML，两种执行口径。
+ *
+ *  - 标注（annotate）= 现状：同源 iframe、剥离 <script>、CSP 禁脚本 → 父页面能遍历 contentDocument
+ *    出元素树、点选高亮、挂旁注；
+ *  - 演示（demo）= 真实交互：opaque iframe（不给 allow-same-origin）+ 允许内联脚本，CSP 仍禁联网 /
+ *    表单 / frame → 页面脚本真执行，但父页面读不到页面 DOM（所以元素树与标注在这一态不可用）。
+ *
+ * 两值必须与实现同源（model/ui-html.js 的 uiRuntimeOf 只认这两个），漂移 = 两边各跑一半。
+ */
+const UI_RUNTIME_ANNOTATE = 'annotate'
+const UI_RUNTIME_DEMO = 'demo'
+const UI_RUNTIME_LIST = [
+  { id: UI_RUNTIME_ANNOTATE, label: '标注', title: '标注运行时：页面脚本不执行，可点选 / 元素树 / 旁注' },
+  { id: UI_RUNTIME_DEMO, label: '演示', title: '演示运行时：页面脚本真实执行，工具不可用' },
+]
+
+/**
+ * 沉浸工作区左侧工具条（R-98 / 提案 0097 §4 口径 2）：元素树 / 组件库 / 标注 / 尺寸 / 聚焦
+ * 从常驻面板变成**工具**——一次只开一个，右侧滑出，关掉后页面像素不变。
+ */
+const UI_IMMERSIVE_TOOLS = [
+  { id: 'select', label: '选择', title: '点页面里的元素选中它；不占面板，选中后去「标注」写提示词' },
+  { id: 'annotate', label: '标注', title: '选中元素 + 旁注列表：写提示词、标完成、保存' },
+  { id: 'tree', label: '结构', title: '页面的元素树：点一行选中，双击只渲染那一块' },
+  { id: 'components', label: '组件', title: '组件库：拖到页面 / 元素树上插一条「这里要加什么」的占位旁注' },
+  { id: 'size', label: '尺寸', title: '页面声明的比例与当前视口像素（只读）' },
+  { id: 'focus', label: '聚焦', title: '只看选中的那一块；Esc / 「← 整页」退出' },
+]
+
 /** 旁注种类 / 状态（与 host 校验同值）。 */
 const UI_KIND_PROMPT = 'prompt'
 const UI_KIND_INSERT = 'insert'
@@ -260,6 +290,39 @@ const UI_TEXT = {
     autoExit: '已退出聚焦：选中的元素不在聚焦范围内。',
     lost: '已退出聚焦：页面里找不到这个元素（页面可能被改了）。',
     treeHint: '双击聚焦',
+  },
+  /**
+   * 沉浸工作区 + 双运行时（R-98 / 提案 0097）。文案只在这里一份：View 不写第二份字面量，
+   * 探针按这里的值断言按钮集合与禁用原因。
+   */
+  immersive: {
+    enter: '⤢ 沉浸',
+    enterTitle: '进入沉浸工作区：页面铺满整块画布，元素树 / 组件 / 标注变成左侧工具条 + 右侧滑出面板',
+    exit: '退出',
+    exitTitle: '退出沉浸工作区（Esc）：回到四态摆放的编辑面，页面像素按比例内接',
+    fullscreen: '全屏',
+    fullscreenTitle: '把右栏切到宿主全屏（与右栏自己的全屏按钮同一动作）；宿主没这个能力时只做 tab 内铺满',
+    fullscreenUnavailable: '宿主没提供全屏动作：沉浸只在 tab 内铺满。',
+    panelClose: '收起工具面板',
+    panelTitle: '工具面板',
+    demo: '▶ 演示',
+    demoTitle: '进入演示运行时：页面脚本真实执行，tab / 弹层 / 表单校验等本地交互与正式前端一致；元素树与标注暂时不可用',
+    demoExit: '■ 退出演示',
+    demoExitTitle: '回到标注运行时：页面脚本停止执行，恢复点选 / 元素树 / 旁注',
+    demoBadge: '演示中',
+    demoBadgeTitle: '演示运行时是隔离帧：父页面读不到页面 DOM，所以工具不可用；退出演示即恢复',
+    demoNote: '不联网 · 功能模块为占位',
+    demoBlocked: '工具不可用',
+    annotateNote: '页面脚本不执行 · 切「演示」看交互',
+    sizeHint: '沉浸态页面视口 = 画布尺寸：真 reflow，不内接、不整体缩放；声明比例只在非沉浸的四态摆放里生效。',
+    sizeUnknown: '还没量到视口：页面渲染出来后这里会显示真实像素。',
+    emptySelection: '在页面里点一个元素，再来这里写提示词。',
+    focusHint: '选中一个元素后点「聚焦」只看它；双击元素树的一行也能聚焦。',
+    focusNone: '还没有聚焦：先在页面或元素树里选一个元素。',
+    scriptNote: '页面里的 <script> 只在演示运行时执行（标注运行时会被剥离）',
+    backHome: '主页',
+    pages: '页面',
+    dirty: '未保存',
   },
 }
 
