@@ -1,0 +1,23 @@
+{
+  "format": "ui-html-notes/v1",
+  "page": "vibe-studio-workbench",
+  "baseHtmlDigest": "26e0905a6914f19d2258d93453fb1c85a0da43829bb0cf17c32845bc320c6d2d",
+  "summary": "工作台是跨项目单页：左侧运行中会话 / 全部项目，右侧待办；新建都在弹层里。",
+  "blocks": [
+    {
+      "id": "data",
+      "heading": "数据口径",
+      "body": "待办 = 任务库的跨项目投影；运行中 = 宿主会话里 cwd 属于被管理项目的会话。块头两个动作：任务管理 / ＋ 新建任务。"
+    },
+    {
+      "id": "create",
+      "heading": "新建动作",
+      "body": "新建项目走创建向导；新建任务直接弹任务详情弹层（新建模式），块内不再展开输入行。"
+    },
+    {
+      "id": "todos",
+      "heading": "待办块",
+      "body": "待办 / 待复核 / 就绪在首屏，进行中 / 已完成折叠成一行摘要。单独示例页 vibe-studio-workbench--todos 已标 obsolete（组合视图即本页）。"
+    }
+  ]
+}

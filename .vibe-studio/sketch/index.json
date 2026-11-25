@@ -31,7 +31,8 @@
     "vibe-studio-workbench--adopt--preview": "vibe-studio-workbench--adopt",
     "vibe-studio-workbench--adopt--log": "vibe-studio-workbench--adopt",
     "canvas-immersive-workspace": "rightbar-ui",
-    "canvas-immersive-workspace--interactive": "canvas-immersive-workspace"
+    "canvas-immersive-workspace--interactive": "canvas-immersive-workspace",
+    "canvas-notes": "rightbar-ui"
   },
   "statuses": {
     "vibe-studio-uiux-home": "aligned",
@@ -40,18 +41,18 @@
     "vibe-studio-uiux-home--status-filter": "aligned",
     "vibe-studio-uiux-home--status-obsolete": "aligned",
     "rightbar-ui": "aligned",
-    "rightbar-ui--wide": "aligned",
+    "rightbar-ui--wide": "obsolete",
     "rightbar-ui--status": "aligned",
     "rightbar-ui--interactive": "aligned",
     "rightbar-ui--nav": "aligned",
     "canvas-focus": "aligned",
-    "canvas-layout-adaptive": "aligned",
+    "canvas-layout-adaptive": "obsolete",
     "canvas-ratio-layout": "aligned",
     "canvas-adaptive-layout": "aligned",
     "vibe-studio-workbench": "aligned",
     "vibe-studio-workbench--new": "aligned",
     "vibe-studio-workbench--project": "aligned",
-    "vibe-studio-workbench--todos": "aligned",
+    "vibe-studio-workbench--todos": "obsolete",
     "vibe-studio-workbench--task-create": "aligned",
     "vibe-studio-workbench--task-drag": "aligned",
     "vibe-studio-workbench--task-drag-create": "aligned",
@@ -66,6 +67,7 @@
     "vibe-studio-workbench--adopt--preview": "aligned",
     "vibe-studio-workbench--adopt--log": "aligned",
     "canvas-immersive-workspace": "draft",
-    "canvas-immersive-workspace--interactive": "draft"
+    "canvas-immersive-workspace--interactive": "draft",
+    "canvas-notes": "draft"
   }
 }

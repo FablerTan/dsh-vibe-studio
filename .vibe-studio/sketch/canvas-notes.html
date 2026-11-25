@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="9:16">
+<head>
+  <meta charset="utf-8">
+  <title>UI/UX · 设计说明面板（只读）</title>
+  <style>
+    :root {
+      --bg: #1b1b1c;
+      --card: #232324;
+      --line: #ffffff29;
+      --text: #e6e8ea;
+      --muted: #9aa0a6;
+      --caption: #81858c;
+      --accent: #4c8dff;
+      --warn: #d9a441;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg);
+      color: var(--text);
+      font: 12px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    }
+    .frame { height: 100%; display: flex; flex-direction: column; gap: 8px; }
+    .head {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: 8px 10px; background: var(--card); border: 0.5px solid var(--line); border-radius: var(--radius);
+    }
+    .title { flex: 1 1 180px; min-width: 0; display: flex; align-items: center; gap: 6px; }
+    .title strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge {
+      padding: 1px 6px; border-radius: 999px; border: 0.5px solid var(--line);
+      color: var(--muted); font-size: 10px; white-space: nowrap;
+    }
+    .chip {
+      padding: 2px 7px; border-radius: 6px; border: 0.5px solid var(--line);
+      background: transparent; color: var(--muted); font-size: 11px; white-space: nowrap;
+    }
+    .chip[data-active="true"] {
+      border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+      color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);
+    }
+    .chip[data-warn="true"] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+    .stage {
+      position: relative; flex: 1 1 auto; min-height: 0;
+      border: 0.5px solid var(--line); border-radius: var(--radius); background: #171718; overflow: hidden;
+    }
+    .page { padding: 16px; display: flex; flex-direction: column; gap: 12px; opacity: 0.92; }
+    .page h2 { margin: 0; font-size: 15px; }
+    .page p { margin: 0; color: var(--muted); font-size: 11.5px; }
+    .row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px; border: 0.5px solid var(--line); border-radius: 8px; background: var(--card);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
+    .row span:last-child { margin-left: auto; color: var(--caption); font-size: 10.5px; }
+    .drawer {
+      position: absolute; top: 10px; right: 10px; bottom: 10px; width: min(320px, calc(100% - 20px));
+      display: flex; flex-direction: column;
+      background: var(--card); border: 0.5px solid var(--line); border-radius: var(--radius);
+      box-shadow: 0 10px 30px #00000066; overflow: hidden;
+    }
+    .drawer-head {
+      display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 0.5px solid var(--line);
+    }
+    .drawer-head strong { font-size: 12.5px; }
+    .drawer-head .ro { color: var(--caption); font-size: 10px; flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .drawer-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+    .stale {
+      padding: 8px 10px; border-radius: 8px; font-size: 11px; line-height: 1.45;
+      color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent);
+      border: 0.5px solid color-mix(in srgb, var(--warn) 45%, transparent);
+    }
+    .summary span { display: block; color: var(--caption); font-size: 10px; letter-spacing: 0.04em; }
+    .summary p { margin: 2px 0 0; font-size: 12px; }
+    .block h3 { margin: 0 0 4px; font-size: 12px; color: #cfd3d6; }
+    .block p { margin: 0; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .foot { display: flex; align-items: center; gap: 6px; color: var(--caption); font-size: 10.5px; padding: 0 2px; }
+    .foot .grow { flex: 1 1 auto; }
+  </style>
+</head>
+<body>
+  <div class="frame" data-vs-id="frame" data-vs-hint="右栏 UI/UX 页态：页头多一枚「说明」chip，点开是只读抽屉">
+    <header class="head" data-vs-id="head" data-vs-hint="页态头：返回 / 标题 / 状态 / 比例 / 说明 / 交互 / 保存">
+      <span class="chip" data-vs-id="back">← 主页</span>
+      <span class="title" data-vs-id="title">
+        <strong>画布聚焦</strong>
+        <span class="badge">已对齐</span>
+      </span>
+      <span class="chip" data-vs-id="ratio">9:16</span>
+      <button class="chip" data-active="true" data-vs-id="notes-chip" data-vs-hint="说明 3：只读设计说明，写在 canvas-focus.notes.json">说明 3</button>
+      <span class="chip" data-vs-id="interactive">▶ 交互</span>
+      <span class="chip" data-vs-id="save">保存</span>
+    </header>
+    <main class="stage" data-vs-id="stage" data-vs-hint="页面本身是纯前端；说明不进入页面 DOM">
+      <section class="page" data-vs-id="page">
+        <h2>画布聚焦：选中元素后只渲染它</h2>
+        <p>右栏窄的时候，整页缩进会看不清。聚焦只改渲染范围，不改页面文件。</p>
+        <div class="row" data-vs-id="row-a"><span class="dot"></span><span>任务 A · 等待复核</span><span>2 分前</span></div>
+        <div class="row" data-vs-id="row-b"><span class="dot"></span><span>任务 B · 处理中</span><span>8 分前</span></div>
+      </section>
+      <aside class="drawer" data-vs-id="notes-panel" data-vs-hint="只读设计说明：摘要 + 块 + 过期提示，Esc / ✕ 收起">
+        <div class="drawer-head" data-vs-id="notes-head">
+          <strong>设计说明</strong>
+          <span class="ro">只读 · 由 AI / 用户写 notes.json，插件不写</span>
+          <span class="chip" data-vs-id="notes-close">✕</span>
+        </div>
+        <div class="drawer-body" data-vs-id="notes-body">
+          <div class="stale" data-vs-id="notes-stale">页面已改，说明可能过期（notes 里的 baseHtmlDigest 与当前页面不一致）。</div>
+          <div class="summary" data-vs-id="notes-summary"><span>摘要</span><p>聚焦只改渲染范围，页面 / 旁注 / 保存协议都不变。</p></div>
+          <div class="block" data-vs-id="notes-block-problem"><h3>病象</h3><p>右栏只有 360~500px，整页缩进后卡片被缩到几十像素高，字看不清。</p></div>
+          <div class="block" data-vs-id="notes-block-approach"><h3>做法</h3><p>选中一块 → 点「聚焦」→ 预览只显示它并按外框缩放；Esc 回整页。</p></div>
+          <div class="block" data-vs-id="notes-block-rules"><h3>口径</h3><p>聚焦只改渲染范围，不写页面、不写旁注；切页 / 元素消失自动退出。</p></div>
+        </div>
+      </aside>
+    </main>
+    <footer class="foot" data-vs-id="foot">
+      <span>说明面板是浮层，不改变预览几何</span>
+      <span class="grow"></span>
+      <span>Esc 收起</span>
+    </footer>
+  </div>
+</body>
+</html>
