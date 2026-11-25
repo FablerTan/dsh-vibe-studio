@@ -90,70 +90,43 @@
     .run-name { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
     .run-sub { color: var(--dim); font-size: 10px; line-height: 15px; }
 
-    /* ---------- 演示态 chrome：只有最小控制，页面接管点击 ---------- */
-    .demo-hud {
-      position: absolute; z-index: 20; top: 12px; left: 50%; transform: translateX(-50%);
-      display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px;
-      border: 1px solid #58cf8a4d; border-radius: 999px; background: #14201aeb;
-      box-shadow: var(--shadow); backdrop-filter: blur(10px);
-    }
-    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px #58cf8a26; }
-    .demo-title { color: #bfe9cf; font-size: 11px; white-space: nowrap; }
-    .demo-hud-sep { width: 1px; height: 14px; background: #ffffff24; }
+    /* ---------- 演示态 chrome：不再浮在页面中央，全部收进底部状态条 ---------- */
+    .demo-hud { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+    .live-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px #58cf8a26; }
+    .demo-title { color: #bfe9cf; font-size: 10px; white-space: nowrap; }
+    .demo-hud-sep { flex: 0 0 auto; width: 1px; height: 14px; background: #ffffff24; }
     .demo-page {
-      display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px;
+      display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px;
       border: 1px solid var(--line-soft); border-radius: 999px; background: transparent;
       color: var(--muted); font-size: 10px; white-space: nowrap;
     }
     .demo-exit {
-      height: 24px; padding: 0 10px; border: 1px solid #ffffff33; border-radius: 999px;
+      height: 22px; padding: 0 9px; border: 1px solid #ffffff33; border-radius: 999px;
       background: #ffffff14; color: var(--fg); font-size: 10px; white-space: nowrap;
     }
     .runtime-badge {
-      position: absolute; z-index: 20; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px;
-      padding: 5px 8px; border: 1px solid var(--line-soft); border-radius: 999px;
-      background: #1b1c1fd9; color: var(--dim); font-size: 10px; backdrop-filter: blur(8px);
+      display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; height: 20px;
+      border: 1px solid var(--line-soft); border-radius: 999px;
+      background: #ffffff0a; color: var(--dim); font-size: 10px; white-space: nowrap;
     }
     .runtime-badge b { color: var(--muted); font-weight: 500; }
-    .badge-lock { color: var(--warn); }
-
-    .tools {
-      position: absolute; z-index: 20; left: 12px; top: 50%; transform: translateY(-50%);
-      display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 5px;
-      border: 1px solid var(--line); border-radius: var(--radius-lg); background: #1b1c1fd9;
-      box-shadow: var(--shadow); backdrop-filter: blur(8px);
+    .tool-lock {
+      display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; height: 20px;
+      border: 1px solid #d9a44159; border-radius: 999px; background: #d9a44114;
+      color: var(--warn); font-size: 10px; white-space: nowrap;
     }
-    .tool {
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-      width: 34px; height: 38px; padding: 0; border: 1px solid transparent; border-radius: 9px;
-      background: transparent; color: var(--dim); font-size: 10px; line-height: 13px;
-    }
-    .tool[data-disabled="true"] { opacity: 0.38; cursor: not-allowed; }
-    .tool-key { font-size: 10px; font-weight: 500; }
-    .tools-sep { width: 20px; height: 1px; margin: 2px 0; background: var(--line-soft); }
-    .tool-exit { border-color: #ffffff2e; background: #ffffff12; color: var(--fg); }
-    .tools-note {
-      position: absolute; z-index: 20; left: 60px; bottom: 56px; max-width: 246px;
-      padding: 7px 9px; border: 1px solid var(--line-soft); border-radius: var(--radius-sm);
-      background: #1b1c1fe6; color: var(--dim); font-size: 10px; line-height: 15px;
-      box-shadow: var(--shadow);
-    }
-    .tools-note b { color: var(--muted); font-weight: 500; }
+    .tool-lock::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 
     .statusbar {
       position: absolute; z-index: 20; left: 12px; right: 12px; bottom: 10px;
-      display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px;
+      display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px;
       border: 1px solid var(--line); border-radius: var(--radius-md); background: #1b1c1feb;
-      box-shadow: var(--shadow); backdrop-filter: blur(8px);
+      box-shadow: var(--shadow); backdrop-filter: blur(8px); overflow: hidden;
     }
     .status-page { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 10px; }
     .status-page b { color: var(--fg); font-weight: 500; }
-    .status-runtime { display: inline-flex; align-items: center; gap: 5px; color: var(--ok); font: 10px/16px ui-monospace, monospace; }
     .status-viewport { color: var(--dim); font: 10px/16px ui-monospace, monospace; white-space: nowrap; }
     .status-spacer { flex: 1 1 auto; }
-    .status-hint { color: var(--dim); font-size: 10px; white-space: nowrap; }
-    .statusbar .btn { height: 24px; padding: 0 9px; font-size: 10px; }
-    .btn-live { border-color: #58cf8a73; background: #58cf8a14; color: #9be8b8; }
 
     /* ---------- 弹层（页面自己的交互，演示态可真的开关） ---------- */
     .scrim { position: absolute; inset: 0; z-index: 10; background: #05060a70; }
@@ -195,6 +168,8 @@
       padding: 5px 8px; border: 1px solid #d9a4414d; border-radius: 999px; background: #241d0f;
       color: #f0cf8d; font-size: 10px; white-space: nowrap;
     }
+    @media (max-width: 1040px) { .runtime-badge { display: none; } }
+    @media (max-width: 900px) { .demo-hud-sep, .demo-title { display: none; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
 </head>
@@ -315,31 +290,19 @@
     </section>
     <p class="demo-tip" data-vs-id="demo-tip">功能模块（创建 / 派单 / 保存）只演示交互，不接后端</p>
 
-    <header class="demo-hud" data-vs-id="demo-hud" data-vs-hint="演示态只留最小控制：停止 / 切页；页面接管全部点击">
-      <span class="live-dot" data-vs-id="demo-live-dot"></span>
-      <span class="demo-title" data-vs-id="demo-title">演示中 · 页面可点</span>
-      <span class="demo-hud-sep" data-vs-id="demo-hud-sep"></span>
-      <button class="demo-page" type="button" data-vs-id="demo-page-switch">页面：工作台 · 待办 ▾</button>
-      <button class="demo-exit" type="button" data-vs-id="demo-exit" title="退出演示，回标注运行时（Esc 同效）">■ 退出演示</button>
-    </header>
-
-    <span class="runtime-badge" data-vs-id="runtime-badge"><b>脚本已启用</b> · 不联网 · opaque iframe</span>
-
-    <nav class="tools" data-vs-id="demo-tools" aria-label="画布工具（演示态不可用）">
-      <button class="tool" type="button" data-vs-id="demo-tool-select" data-disabled="true" title="演示态不可用：退出演示后可选择元素" aria-disabled="true">选<span class="tool-key" data-vs-id="demo-tool-select-key">V</span></button>
-      <button class="tool" type="button" data-vs-id="demo-tool-annotate" data-disabled="true" title="演示态不可用：退出演示后可标注" aria-disabled="true">注<span class="tool-key" data-vs-id="demo-tool-annotate-key">C</span></button>
-      <button class="tool" type="button" data-vs-id="demo-tool-tree" data-disabled="true" title="演示态不可用：opaque iframe 读不到 DOM" aria-disabled="true">树<span class="tool-key" data-vs-id="demo-tool-tree-key">L</span></button>
-      <span class="tools-sep" data-vs-id="demo-tools-sep"></span>
-      <button class="tool tool-exit" type="button" data-vs-id="demo-tool-exit" title="退出演示（Esc 同效）">退<span class="tool-key" data-vs-id="demo-tool-exit-key">⎋</span></button>
-    </nav>
-    <p class="tools-note" data-vs-id="demo-tools-note"><b>为什么工具不可用：</b>演示跑在 opaque iframe 里，父页面读不到它的 DOM；点「退」回标注运行时就能继续标注。</p>
-
-    <footer class="statusbar" data-vs-id="demo-statusbar">
+    <footer class="statusbar" data-vs-id="demo-statusbar" data-vs-hint="演示控制全部收进底部这一条：不再有浮在页面中央的 HUD，页面顶部完整让给渲染页">
       <span class="status-page" data-vs-id="demo-status-page">工作台 · <b>待办</b></span>
-      <span class="status-runtime" data-vs-id="demo-status-runtime">● 演示运行时</span>
+      <span class="demo-hud" data-vs-id="demo-hud" data-vs-hint="演示控制组（原顶部浮层）：演示中 / 切页 / 退出都在状态条里，不遮页面">
+        <span class="live-dot" data-vs-id="demo-live-dot"></span>
+        <span class="demo-title" data-vs-id="demo-title">演示中 · 页面可点</span>
+        <span class="demo-hud-sep" data-vs-id="demo-hud-sep"></span>
+        <button class="demo-page" type="button" data-vs-id="demo-page-switch">页面：工作台 · 待办 ▾</button>
+        <button class="demo-exit" type="button" data-vs-id="demo-exit" title="退出演示，回标注运行时（Esc 同效）">■ 退出演示</button>
+      </span>
       <span class="status-viewport" data-vs-id="demo-status-viewport">16:9 · 1180×664 · 100%</span>
       <span class="status-spacer" data-vs-id="demo-status-spacer"></span>
-      <span class="status-hint" data-vs-id="demo-status-hint">脚本只做本地交互 · 0 请求 · Esc 退出演示</span>
+      <span class="runtime-badge" data-vs-id="runtime-badge"><b>脚本已启用</b> · 不联网 · 0 请求</span>
+      <span class="tool-lock" data-vs-id="demo-tools" title="演示运行在 opaque iframe 里，父页面读不到 DOM；退出演示后可标注 / 看结构">工具不可用 · 演示态</span>
     </footer>
   </div>
 </body>

@@ -19,6 +19,7 @@ issue: 全屏后页面仍只占 56% 或 46%，元素树与标注常驻挤压画�
 > [canvas-immersive-workspace.html](../../.vibe-studio/sketch/canvas-immersive-workspace.html)（标注运行时）/
 > [canvas-immersive-workspace--interactive.html](../../.vibe-studio/sketch/canvas-immersive-workspace--interactive.html)（演示运行时）
 > 渲染参考：[immersive-annotate.png](mockups/shots/immersive-annotate.png) / [immersive-demo.png](mockups/shots/immersive-demo.png)（1180×664，无头 Chromium 实拍）
+> 2026-11-25 按画布标注 `demo-hud` 调整：演示控制从顶部浮层收进底部状态条，页面顶部不再有 overlay。
 
 ## 1. 背景与问题
 
@@ -102,8 +103,9 @@ R-97 只做「交互态就地化」（[0096](0096-ui-canvas-interactive-inline.m
    面板 / 工具条 / 状态条全部绝对定位浮在页面上，不改变 iframe 尺寸。
 2. **工具形态**：左侧竖条（选择 / 标注 / 结构 / 组件 / 尺寸 / 聚焦，分隔后「退出沉浸」）+ 右侧滑出面板（宽度约 316，
    一次只开一个工具）+ 底部状态条（页面 · 视口 · 待处理 · 保存 · 演示）。默认选中「选择」，右侧面板收起。
-3. **两种沉浸状态**：`标注`（annotate runtime，可点选 / 树 / 旁注）与 `演示`（demo runtime，页面接管点击，工具条只留
-   「退出演示 / 切页 / 视口读数」）。切换时重载 iframe：演示里滚动与输入状态不保留（首版接受，不进契约）。
+3. **两种沉浸状态**：`标注`（annotate runtime，可点选 / 树 / 旁注）与 `演示`（demo runtime，页面接管点击）。演示态**顶部不浮任何条**：
+   「演示中 / 切页 / 运行时 / 退出」全部收进底部状态条，左侧工具条不画（结构 / 标注不可用，状态条给一句原因）。
+   切换时重载 iframe：演示里滚动与输入状态不保留（首版接受，不进契约）。
 4. **入口**：页态头「⤢ 沉浸」；沉浸里「▶ 演示」。宿主全屏用 `ctx.sidebarRight.commandTarget(el)` +
    `toggleFullscreen(target)`（与宿主 chrome 同一调用；不在公开 `ISidebarRight` 面上，按形状探测 + try/catch，失败只做 tab 内沉浸）。
 5. **脚本契约**：`<script>` 允许，但**只用于本地交互**；禁止网络、禁止写盘、禁止依赖 localStorage / cookie。
@@ -138,7 +140,7 @@ R-97 只做「交互态就地化」（[0096](0096-ui-canvas-interactive-inline.m
 - 页态头多一颗「⤢ 沉浸」；进入后页面铺满整个右栏（宿主全屏时铺满整窗），左侧一条工具条、右侧可收起面板、底部状态条。
 - 「标注 / 结构 / 组件 / 尺寸 / 聚焦」都从常驻面板变成工具；关掉面板后页面占满、无留白。
 - 「▶ 演示」后页面脚本执行：tab 切换、下拉、弹层、表单校验等本地交互与正式前端一致；工具不可用，回到标注态才可标注。
-- 演示态常驻「演示中 · 不联网 · 功能模块为占位」标识；页面里的写操作不落数据。
+- 演示态在底部状态条常驻「演示中 / 不联网 / 功能模块为占位」标识（顶部不再有浮层）；页面里的写操作不落数据。
 
 **工具 / AI 可见**
 
