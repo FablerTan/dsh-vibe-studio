@@ -3722,6 +3722,7 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   const uiDir = (target) => join(target, '.vibe-studio', 'sketch')
   const pageFile = (target, id) => join(uiDir(target), id + '.html')
   const annotationsFile = (target, id) => join(uiDir(target), id + '.annotations.json')
+  const notesFile = (target, id) => join(uiDir(target), id + '.notes.json')
   const pageHtml = (title, body) => '<!doctype html>\n<html lang="zh-CN">\n<head><meta charset="utf-8"><title>' + title + '</title><style>:root{--bg:#111}</style></head>\n<body>' + body + '</body>\n</html>\n'
   const annotationItem = (id, extra = {}) => ({
     id,
@@ -4140,7 +4141,7 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
 
   const removed = await delOne(delProject, 'to-delete', delDigest)
   assert.equal(removed.status, 200)
-  assert.deepEqual(removed.body.value, { id: 'to-delete', deleted: { html: true, annotations: true } })
+  assert.deepEqual(removed.body.value, { id: 'to-delete', deleted: { html: true, annotations: true, notes: false } })
   assert.equal(existsSync(pageFile(delProject, 'to-delete')), false)
   assert.equal(existsSync(annotationsFile(delProject, 'to-delete')), false)
   assert.equal(existsSync(pageFile(delProject, 'keep-me')), true, '只删目标页，不碰同目录其它页面')
@@ -4157,6 +4158,67 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   assert.equal(noAnnotations.status, 200)
   assert.equal(noAnnotations.body.value.deleted.annotations, false, '本来没有旁注 → annotations: false（不是失败）')
 
+
+  // 16.1) 设计说明（R-99 / 提案 0098）：只读 notes.json；item / list 增量、stale、坏文件降级、删除连带。
+  const notesProj = join(uiParent, 'ui-notes')
+  await mkdir(uiDir(notesProj), { recursive: true })
+  const notesHtml = pageHtml('说明页', '<main data-vs-id="shell"></main>')
+  await writeFile(pageFile(notesProj, 'notes-page'), notesHtml, 'utf8')
+  const notesHtmlDigest = sha256(Buffer.from(notesHtml, 'utf8'))
+  const notesDoc = (baseHtmlDigest, blocks = []) => ({
+    format: 'ui-html-notes/v1',
+    page: 'notes-page',
+    baseHtmlDigest,
+    summary: '这一页在讲什么',
+    blocks,
+  })
+  await writeFile(notesFile(notesProj, 'notes-page'), JSON.stringify(notesDoc(notesHtmlDigest, [
+    { id: 'problem', heading: '病象', body: '右栏太窄，整页缩进之后看不清。' },
+    { id: 'approach', heading: '做法', body: '选中元素后只渲染它。' },
+  ]), null, 2) + '\n', 'utf8')
+  const notesItem = await call(itemRoute, { url: itemUrl(notesProj, 'notes-page') })
+  assert.equal(notesItem.status, 200)
+  assert.equal(notesItem.body.value.notes.summary, '这一页在讲什么')
+  assert.equal(notesItem.body.value.notes.blocks.length, 2)
+  assert.equal(notesItem.body.value.notesStale, false)
+  assert.equal(notesItem.body.value.notesError, null)
+  assert.match(notesItem.body.value.notesDigest, /^[a-f0-9]{64}$/)
+  const notesListed = await call(listRoute, { url: listUrl(notesProj) })
+  assert.deepEqual(notesListed.body.value.pages[0].notes, {
+    count: 2,
+    digest: notesItem.body.value.notesDigest,
+    stale: false,
+  })
+  await writeFile(pageFile(notesProj, 'notes-page'), pageHtml('说明页（改）', '<main data-vs-id="shell"></main>'), 'utf8')
+  const staleNotes = await call(itemRoute, { url: itemUrl(notesProj, 'notes-page') })
+  assert.equal(staleNotes.status, 200)
+  assert.equal(staleNotes.body.value.notesStale, true, '页面换版本后说明标 stale，但仍可读')
+  assert.equal(staleNotes.body.value.notes.blocks.length, 2)
+  await writeFile(notesFile(notesProj, 'notes-page'), '{ not json', 'utf8')
+  const brokenNotes = await call(itemRoute, { url: itemUrl(notesProj, 'notes-page') })
+  assert.equal(brokenNotes.status, 200)
+  assert.equal(brokenNotes.body.value.notes, null)
+  assert.equal(brokenNotes.body.value.notesError.code, 'SKETCH_INVALID')
+  assert.ok(brokenNotes.body.value.page.html.includes('说明页'), '坏说明不阻断页面')
+  await writeFile(notesFile(notesProj, 'notes-page'), 'x'.repeat(64 * 1024 + 1), 'utf8')
+  const bigNotes = await call(itemRoute, { url: itemUrl(notesProj, 'notes-page') })
+  assert.equal(bigNotes.body.value.notesError.code, 'SKETCH_TOO_LARGE')
+  const outsideNotes = join(root, 'ui-outside.notes.json')
+  await writeFile(outsideNotes, '{}\n', 'utf8')
+  await rm(notesFile(notesProj, 'notes-page'))
+  await symlink(outsideNotes, notesFile(notesProj, 'notes-page'))
+  const linkNotes = await call(itemRoute, { url: itemUrl(notesProj, 'notes-page') })
+  assert.equal(linkNotes.body.value.notesError.code, 'INVALID_INPUT', '说明文件是符号链接：拒绝读取')
+  await rm(notesFile(notesProj, 'notes-page'))
+  await rm(outsideNotes)
+  await writeFile(notesFile(notesProj, 'notes-page'), JSON.stringify(notesDoc('', [])) + '\n', 'utf8')
+  const notesDelDigest = sha256(await readFile(pageFile(notesProj, 'notes-page')))
+  const notesDelete = await delOne(notesProj, 'notes-page', notesDelDigest)
+  assert.equal(notesDelete.status, 200)
+  assert.deepEqual(notesDelete.body.value.deleted, { html: true, annotations: false, notes: true })
+  assert.equal(existsSync(pageFile(notesProj, 'notes-page')), false)
+  assert.equal(existsSync(notesFile(notesProj, 'notes-page')), false)
+  ok('设计说明：item / list 增量读、stale 标记、坏 JSON / 超限 / 符号链接只降级不阻断；删除页面连带删 notes')
   // 符号链接：页面是链接 → 拒绝（不跟随、不删链接目标）；sketch 目录是链接 → 拒绝。
   const outsidePage = join(root, 'ui-outside-page.html')
   await writeFile(outsidePage, pageHtml('外链页', '<body></body>'), 'utf8')

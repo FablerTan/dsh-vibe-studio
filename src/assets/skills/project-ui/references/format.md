@@ -14,12 +14,14 @@
   index.json                    目录清单（入口 → 子页；AI 写、插件只读）
   <kebab>.html                  页面真源（AI / 用户写；插件只读、永不写）
   <kebab>.annotations.json      旁注（插件只在用户点保存时写）
+  <kebab>.notes.json            设计说明（AI / 用户写；插件只读渲染，永不写）
   <kebab>.json                  旧 ui-sketch/v3：已退役，不读不删
 ```
 
 - 页面 id = 文件名 kebab-case（`^[a-z0-9][a-z0-9-]*$`，最长 64）。
 - **产出形态**：前端界面（页面 / 弹层 / 状态 / 空态）一律用 `ui-html/v1` 页面表达；不要用 ASCII / 文字线框代替页面。ASCII 只用于非界面的结构 / 流程说明。
-- 上限：单页 HTML ≤ 512 KB；项目内页面 ≤ 50；单页旁注 ≤ 500 条；单条提示词 ≤ 2000 字符。
+- 上限：单页 HTML ≤ 512 KB；项目内页面 ≤ 50；单页旁注 ≤ 500 条；单条提示词 ≤ 2000 字符；
+  单页说明 ≤ 64 KB / 50 块。
 - 状态页 / 弹层不建模成结构：各写一份 HTML（`<name>--empty.html` / `<name>--modal.html` 等），
   在 `index.json` 里登记到所属页面（父 id = 所属页）。跨页用 `data-vs-nav="<页面 id>"`：**它真的可点**——
   交互预览里点击就换页；目标必须是本项目里真实存在的页面 id，写错 / 删页会在交互态显示「目标缺失」。
@@ -52,6 +54,30 @@
   删页后悬空条目由 AI 下次清理。
 - 目录只影响主页排序与页态面包屑；状态只影响徽标 / 筛选，都不改变页面 id / 旁注 / 保存 / 删除 / 发送协议。
 
+### 1.2 设计说明 `ui-html-notes/v1`（R-99）
+
+页面 HTML 只放界面；病象 / 做法 / 口径 / 取舍写在同目录的 `<kebab>.notes.json`，由画布只读渲染成「说明」面板，
+**不进入页面 DOM**。
+
+```jsonc
+{
+  "format": "ui-html-notes/v1",
+  "page": "canvas-focus",              // 必须等于文件名
+  "baseHtmlDigest": "sha256…",         // 可选；与当前页面摘要不一致 → 面板标「可能过期」
+  "summary": "一句话：这一页在讲什么",
+  "blocks": [
+    { "id": "problem", "heading": "病象", "body": "…" },
+    { "id": "approach", "heading": "做法", "body": "…" }
+  ]
+}
+```
+
+- 纯文本；`body` 的换行保留。不写 HTML / Markdown 语法。
+- 上限：文件 ≤ 64 KB；块 ≤ 50；摘要 ≤ 300 字符；标题 ≤ 120；正文 ≤ 8000；块 `id` 可选、kebab-case、文件内唯一。
+- `page` 必须与文件名一致；坏 JSON / 错 format / 超限 / 符号链接**只给 `notesError`**，页面与旁注照常。
+- 插件只读，永不写；用户删除页面时随页面删。界面文案（按钮 / 标题 / 示例数据）留在 HTML，不要塞进 notes。
+- `GET /sketches/item` 多回 `notes` / `notesDigest` / `notesUpdatedAt` / `notesStale` / `notesError`；
+  `GET /sketches` 的页面条目多回 `notes: { count, digest, stale }`。没有 notes 的页面行为完全不变。
 ## 2. 页面规范
 
 | 规则 | 说明 |

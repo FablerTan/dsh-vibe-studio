@@ -44,9 +44,15 @@ function normalizeUiPageSummary(raw, statuses) {
   const ratioValue = typeof ratio.ratio === 'number' && Number.isFinite(ratio.ratio) && ratio.ratio > 0
     ? ratio.ratio
     : 0
+  // 设计说明摘要（R-99）：主页只画「说明 N」，正文进页态面板才读。
+  const notes = uiIsObject(raw.notes) ? raw.notes : {}
   return {
     id,
     title: uiAsString(raw.title),
+    notes: {
+      count: Number.isInteger(notes.count) ? notes.count : 0,
+      stale: notes.stale === true,
+    },
     ratio: {
       declared: ratio.declared === true,
       ratio: ratioValue,
@@ -129,6 +135,12 @@ function normalizeUiPageItem(value) {
     ? { code: uiAsString(record.annotationsError.code) || 'SKETCH_INVALID', message: uiAsString(record.annotationsError.message) || '旁注结构不合法。' }
     : null
   const skills = normalizeSkillList(record.skills)
+  // 设计说明（R-99）：坏形状降级为 null；stale 以 host 判定为准，旧 host 时按页面摘要自己算。
+  const notes = uiNormalizeNotes(record.notes)
+  const pageDigest = uiAsString(page.digest)
+  const notesError = uiIsObject(record.notesError)
+    ? { code: uiAsString(record.notesError.code) || 'SKETCH_INVALID', message: uiAsString(record.notesError.message) || '说明结构不合法。' }
+    : null
   return {
     page: {
       id: uiAsString(page.id),
@@ -144,6 +156,12 @@ function normalizeUiPageItem(value) {
     annotationsDigest: uiAsString(record.annotationsDigest),
     annotationsUpdatedAt: uiAsString(record.annotationsUpdatedAt),
     annotationsError,
+    // R-99：设计说明（只读旁路，不进入页面）
+    notes,
+    notesDigest: uiAsString(record.notesDigest),
+    notesUpdatedAt: uiAsString(record.notesUpdatedAt),
+    notesStale: record.notesStale === true || uiNotesStaleOf(notes, pageDigest),
+    notesError,
     // R-77：项目可引用的技能（缺读面 / 读失败时为空 + skillsError 说明；页面照常可读）。
     skills,
     skillsError: uiAsString(record.skillsError),
@@ -199,7 +217,7 @@ function saveUiAnnotations(input) {
  * 删除页面（R-76 / 提案 0072；INV-5 例外扩一格：只在用户两次点击后调用）。
  *
  * 带 `htmlDigest`（清单里那一版的摘要）：磁盘变了 → 409 SKETCH_STALE，刷新后重试，不会删掉 AI 刚写的新版本。
- * @returns {Promise<{ id: string, annotations: boolean }>} annotations = 是否连旁注一起删了
+ * @returns {Promise<{ id: string, annotations: boolean, notes: boolean }>} annotations / notes = 是否连带删了
  */
 function deleteUiPage(input) {
   const settings = uiIsObject(input) ? input : {}
@@ -215,6 +233,6 @@ function deleteUiPage(input) {
   }).then((value) => {
     const record = uiIsObject(value) ? value : {}
     const deleted = uiIsObject(record.deleted) ? record.deleted : {}
-    return { id: uiAsString(record.id), annotations: deleted.annotations === true }
+    return { id: uiAsString(record.id), annotations: deleted.annotations === true, notes: deleted.notes === true }
   })
 }

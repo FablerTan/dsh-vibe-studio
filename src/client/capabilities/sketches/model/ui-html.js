@@ -113,6 +113,45 @@ function uiElementIdsOf(html) {
   return ids
 }
 
+/**
+ * 设计说明归一化（R-99 / 提案 0098）：纯函数，坏形状降级为 null（不抛）。
+ * 说明是给画布只读渲染的旁路数据：不进入页面 DOM、不参与元素树 / 悬空判定。
+ * @param {unknown} raw
+ * @returns {{ format: string, page: string, summary: string, blocks: Array<{id: string, heading: string, body: string}>, baseHtmlDigest: string, stale: boolean } | null}
+ */
+function uiNormalizeNotes(raw) {
+  if (!uiIsObject(raw)) return null
+  if (uiAsString(raw.format) !== UI_NOTES_FORMAT) return null
+  const blocks = []
+  for (const item of Array.isArray(raw.blocks) ? raw.blocks : []) {
+    if (!uiIsObject(item)) continue
+    const heading = uiAsString(item.heading)
+    const body = uiAsString(item.body)
+    if (heading.trim() === '' && body.trim() === '') continue
+    blocks.push({ id: uiAsString(item.id), heading, body })
+  }
+  return {
+    format: UI_NOTES_FORMAT,
+    page: uiAsString(raw.page),
+    summary: uiAsString(raw.summary),
+    blocks,
+    baseHtmlDigest: uiAsString(raw.baseHtmlDigest),
+    stale: raw.stale === true,
+  }
+}
+
+/** 说明块数（页态头 chip / 面板头用）。 */
+function uiNotesCountOf(notes) {
+  return uiIsObject(notes) && Array.isArray(notes.blocks) ? notes.blocks.length : 0
+}
+
+/** 说明是否与当前页面版本脱节：有 baseHtmlDigest 且与页面摘要不一致。 */
+function uiNotesStaleOf(notes, pageDigest) {
+  if (!uiIsObject(notes)) return false
+  const base = uiAsString(notes.baseHtmlDigest)
+  const digest = uiAsString(pageDigest)
+  return base !== '' && digest !== '' && base !== digest
+}
 /** 页面比例声明的上限（宽 / 高各自的最大整数；防 999:1 这种把页面压成一条线）。 */
 const UI_RATIO_MAX = 64
 

@@ -30,7 +30,7 @@
     "手动排版",
     "双击浮出"
   ],
-  "updatedIn": "0.89.0",
+  "updatedIn": "0.92.0",
   "exports": [
     "uiSessionCwdOf",
     "uiSessionWorkingDirectoryOf",

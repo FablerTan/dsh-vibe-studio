@@ -168,6 +168,26 @@ function UiPageHead(props) {
       title: UI_TEXT.ratio.viewportTitle,
     }, String(viewportW) + ' × ' + String(viewportH)
       + (viewportScale < 0.999 ? ' · ' + String(Math.round(viewportScale * 100)) + '%' : ''))
+  // 设计说明（R-99）：只读 notes.json；有说明或坏说明才出 chip，面板是浮层（不占预览几何）。
+  const notesCount = uiNotesCountOf(ui.notes)
+  const notesError = uiIsObject(ui.notesError) ? ui.notesError : null
+  const notesStale = ui.notesStale === true
+  const notesOpen = source.notesOpen === true
+  const onToggleNotes = typeof source.onToggleNotes === 'function' ? source.onToggleNotes : uiNoop
+  const hasNotes = notesCount > 0 || notesError !== null
+  const notesChip = !hasNotes
+    ? null
+    : h('button', {
+      type: 'button',
+      className: 'vibe-ui-mini vibe-ui-notes-chip',
+      'data-vibe-ui-notes-chip': notesError !== null ? 'error' : String(notesCount),
+      'data-open': notesOpen ? 'true' : 'false',
+      'data-warn': notesError !== null || notesStale ? 'true' : 'false',
+      'aria-haspopup': 'dialog',
+      'aria-expanded': notesOpen ? 'true' : 'false',
+      title: notesError !== null ? UI_TEXT.notes.chipEmptyTitle : UI_TEXT.notes.chipTitle,
+      onClick: () => onToggleNotes(),
+    }, UI_TEXT.notes.chip + (notesCount > 0 ? ' ' + String(notesCount) : ' !'))
   const resetFree = free === null
     ? null
     : h('button', {
@@ -191,6 +211,7 @@ function UiPageHead(props) {
       layoutChip,
       freeChip,
       viewportChip,
+      notesChip,
       resetFree,
       // 交互预览开关（R-94 / R-97）：**同一颗 chip 原地切换**——进入后变「■ 退出交互」。
       // 不新增一行、不改页态头高度：交互态不改布局是 R-97 的核心口径（页面框像素与摆放都不动）。
@@ -359,6 +380,82 @@ function UiCanvasNotices(props) {
   )
 }
 
+/**
+ * 设计说明正文（R-99 / 提案 0098）：只读纯文本，不注入页面 DOM。
+ * 摘要 + 块 + stale / 错误横幅；没有正文时给一句空态（说明文件缺失不是错误）。
+ */
+function UiNotesBody(props) {
+  const source = uiIsObject(props) ? props : {}
+  const notes = uiIsObject(source.notes) ? source.notes : null
+  const error = uiIsObject(source.error) ? source.error : null
+  const stale = source.stale === true
+  const nodes = []
+  if (error !== null) {
+    nodes.push(h('div', {
+      key: 'note-error',
+      className: 'vibe-ui-notes-banner',
+      'data-tone': 'error',
+      'data-vibe-ui-notes-error': '',
+    }, UI_TEXT.notes.errorPrefix + uiAsString(error.message) + UI_TEXT.notes.errorHint))
+  }
+  if (stale) {
+    nodes.push(h('div', {
+      key: 'note-stale',
+      className: 'vibe-ui-notes-banner',
+      'data-tone': 'warn',
+      'data-vibe-ui-notes-stale': '',
+    }, UI_TEXT.notes.stale))
+  }
+  if (notes !== null && uiAsString(notes.summary) !== '') {
+    nodes.push(h('div', { key: 'note-summary', className: 'vibe-ui-notes-summary', 'data-vibe-ui-notes-summary': '' },
+      h('span', { className: 'vibe-ui-notes-label' }, UI_TEXT.notes.summaryLabel),
+      h('p', { className: 'vibe-ui-notes-text' }, notes.summary),
+    ))
+  }
+  const blocks = notes !== null && Array.isArray(notes.blocks) ? notes.blocks : []
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index]
+    if (!uiIsObject(block)) continue
+    nodes.push(h('section', {
+      key: 'note-block-' + String(index),
+      className: 'vibe-ui-notes-block',
+      'data-vibe-ui-note-block': uiAsString(block.id) === '' ? String(index) : block.id,
+    },
+    uiAsString(block.heading) === '' ? null : h('h3', null, block.heading),
+    uiAsString(block.body) === '' ? null : h('p', { className: 'vibe-ui-notes-text' }, block.body),
+    ))
+  }
+  if (nodes.length === 0) {
+    nodes.push(h('p', { key: 'note-empty', className: 'vibe-ui-notes-empty', 'data-vibe-ui-notes-empty': '' }, UI_TEXT.notes.empty))
+  }
+  return h('div', { className: 'vibe-ui-notes-body', 'data-vibe-ui-notes-body': '' }, nodes)
+}
+
+/** 设计说明抽屉（R-99）：页态里的只读浮层；不改变预览几何，Esc / ✕ 收起。 */
+function UiNotesPanel(props) {
+  const source = uiIsObject(props) ? props : {}
+  const onClose = typeof source.onClose === 'function' ? source.onClose : uiNoop
+  return h('aside', {
+    className: 'vibe-ui-notes-panel',
+    'data-vibe-ui-notes-panel': '',
+    role: 'dialog',
+    'aria-label': UI_TEXT.notes.panelTitle,
+  },
+  h('div', { className: 'vibe-ui-notes-head' },
+    h('strong', null, UI_TEXT.notes.panelTitle),
+    h('span', { className: 'vibe-ui-notes-readonly' }, UI_TEXT.notes.readOnly),
+    h('button', {
+      type: 'button',
+      className: 'vibe-ui-im-panel-close',
+      'data-vibe-ui-notes-close': '',
+      title: UI_TEXT.notes.close,
+      'aria-label': UI_TEXT.notes.close,
+      onClick: () => onClose(),
+    }, '✕'),
+  ),
+  h(UiNotesBody, { notes: source.notes, error: source.error, stale: source.stale }),
+  )
+}
 /** 提示停留时长（成功短、失败长：让用户读完原因；数字只在 constants.js 一份）。 */
 function uiToastHoldOf(tone) {
   return uiAsString(tone) === 'error' ? UI_TOAST.holdErrorMs : UI_TOAST.holdMs
@@ -592,6 +689,8 @@ function UiImmersivePanel(props) {
         ),
       h('p', { key: 'im-focus-hint', className: 'vibe-ui-im-hint' }, UI_TEXT.immersive.focusHint),
     ]
+  } else if (tool === 'notes') {
+    body = [h(UiNotesBody, { key: 'im-notes', notes: ui.notes, error: ui.notesError, stale: ui.notesStale })]
   }
   return h('aside', {
     className: 'vibe-ui-im-panel',
@@ -762,6 +861,8 @@ function UiCanvas(props) {
   const [layoutMenu, setLayoutMenu] = useState(false)
   /** P 态双击元素后的浮动标注框：`{ id, left, top }`（坐标相对预览舱）。 */
   const [quick, setQuick] = useState(null)
+  /** 设计说明抽屉（R-99）：只读浮层；只活在内存，切页 / 回主页 / 进沉浸收起。 */
+  const [notesOpen, setNotesOpen] = useState(false)
   const rootRef = useRef(null)
   const rows = ui.tree === null || ui.tree === undefined || !Array.isArray(ui.tree.rows) ? [] : ui.tree.rows
   const focusScope = useMemo(() => (focus === '' ? [] : uiSubtreeIdsOf(rows, focus)), [focus, rows])
@@ -783,6 +884,7 @@ function UiCanvas(props) {
     exitFocus()
     setQuick(null)
     setLayoutMenu(false)
+    setNotesOpen(false)
     setInteractive(true)
   }, [exitFocus])
   const exitInteractive = useCallback(() => {
@@ -796,6 +898,7 @@ function UiCanvas(props) {
     setInteractive(false)
     setQuick(null)
     setLayoutMenu(false)
+    setNotesOpen(false)
     setRuntime(UI_RUNTIME_ANNOTATE)
     setImTool('select')
     setImmersive(true)
@@ -918,7 +1021,7 @@ function UiCanvas(props) {
   // Esc：**先退交互预览，再收「排版」菜单，再收浮动标注框，最后退聚焦**（优先级写死，免得一次按键连退两层）。
   // v0.91.0（R-98）把沉浸插在最前：演示 → 工具面板 → 沉浸 → 交互 → 排版菜单 → 浮动标注框 → 聚焦。
   useEffect(() => {
-    if (interactive !== true && layoutMenu !== true && quick === null && focus === '' && immersive !== true) return undefined
+    if (interactive !== true && layoutMenu !== true && notesOpen !== true && quick === null && focus === '' && immersive !== true) return undefined
     if (typeof document === 'undefined' || document === null) return undefined
     const onKeyDown = (event) => {
       if (event?.key !== 'Escape') return
@@ -929,6 +1032,7 @@ function UiCanvas(props) {
         tool: imTool,
         interactive,
         layoutMenu,
+        notes: notesOpen,
         quick: quick !== null,
         focus,
       })
@@ -952,6 +1056,10 @@ function UiCanvas(props) {
         setLayoutMenu(false)
         return
       }
+      if (layer === 'notes') {
+        setNotesOpen(false)
+        return
+      }
       if (layer === 'quick') {
         setQuick(null)
         return
@@ -962,7 +1070,7 @@ function UiCanvas(props) {
     return () => {
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [interactive, layoutMenu, quick, focus, exitFocus, exitInteractive, immersive, runtime, imTool, exitImmersive, toggleDemo])
+  }, [interactive, layoutMenu, notesOpen, quick, focus, exitFocus, exitInteractive, immersive, runtime, imTool, exitImmersive, toggleDemo])
 
   // 「排版」菜单：点别处就收（菜单与 chip 自己的点击不算）。目标元素没有 closest 的环境（老宿主 / 探针）不装监听。
   useEffect(() => {
@@ -986,6 +1094,7 @@ function UiCanvas(props) {
     projectPathRef.current = ui.projectPath
     setInteractive(false)
     setImmersive(false)
+    setNotesOpen(false)
     setRuntime(UI_RUNTIME_ANNOTATE)
   }, [ui.projectPath])
   useEffect(() => {
@@ -1010,6 +1119,7 @@ function UiCanvas(props) {
     exitFocus()
     setQuick(null)
     setLayoutMenu(false)
+    setNotesOpen(false)
     setTab('page')
     setRuntime(UI_RUNTIME_ANNOTATE)
     setImTool('select')
@@ -1099,6 +1209,7 @@ function UiCanvas(props) {
     'data-vibe-ui-focus-zoom': focusZoom,
     'data-dirty': ui.dirty === true ? 'true' : 'false',
     'data-vibe-ui-interactive': interactive === true ? 'true' : 'false',
+    'data-vibe-ui-notes': notesOpen ? 'true' : 'false',
     ref: rootRef,
   },
   // 主页（R-76）：项目头 + 全部页面 + 删除；瞬时提示挂同一个浮层，不占文档流。
@@ -1118,6 +1229,8 @@ function UiCanvas(props) {
         onEnterInteractive: enterInteractive,
         onExitInteractive: exitInteractive,
         onEnterImmersive: enterImmersive,
+        notesOpen,
+        onToggleNotes: () => setNotesOpen((open) => open !== true),
       ratio: declared,
       free: freeSize,
       viewport: frame,
@@ -1225,6 +1338,15 @@ function UiCanvas(props) {
       ),
       ),
     )
+    : null,
+  // 设计说明抽屉（R-99）：页态只读浮层，不占预览几何；沉浸态走左侧「说明」工具。
+  view === 'page' && notesOpen === true
+    ? h(UiNotesPanel, {
+      notes: ui.notes,
+      error: ui.notesError,
+      stale: ui.notesStale,
+      onClose: () => setNotesOpen(false),
+    })
     : null,
   // P 态底部三 tab（页面 / 元素树 / 标注）；CSS 只在 data-vibe-ui-layout='p' 显示。交互态照画（R-97）。
   view === 'page'

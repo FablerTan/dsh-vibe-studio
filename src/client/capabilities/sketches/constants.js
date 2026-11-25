@@ -50,6 +50,11 @@ const UI_LIMITS = {
   pages: 50,
   annotations: 500,
   prompt: 2000,
+  notesBytes: 64 * 1024,
+  noteBlocks: 50,
+  noteHeading: 120,
+  noteBody: 8000,
+  noteSummary: 300,
 }
 
 /** 标注输入的检索触发符（R-77 / v0.64.0；v0.66.0 / R-79 起共享实现在 kernel）。
@@ -88,6 +93,7 @@ const UI_IMMERSIVE_TOOLS = [
   { id: 'components', label: '组件', title: '组件库：拖到页面 / 元素树上插一条「这里要加什么」的占位旁注' },
   { id: 'size', label: '尺寸', title: '页面声明的比例与当前视口像素（只读）' },
   { id: 'focus', label: '聚焦', title: '只看选中的那一块；Esc / 「← 整页」退出' },
+  { id: 'notes', label: '说明', title: '这一页的设计说明（只读）：写在 <id>.notes.json，插件不写 HTML' },
 ]
 
 /** 旁注种类 / 状态（与 host 校验同值）。 */
@@ -98,6 +104,12 @@ const UI_STATUS_DONE = 'done'
 
 /** 旁注文档契约标识（与 host ANNOTATIONS_FORMAT 同值；只升一侧 = 每次保存都 400）。 */
 const UI_ANNOTATIONS_FORMAT = 'ui-html-annotations/v1'
+
+/** 设计说明契约标识（R-99 / 提案 0098；与 host NOTES_FORMAT 同值）。 */
+const UI_NOTES_FORMAT = 'ui-html-notes/v1'
+
+/** 设计说明文件后缀（与 host NOTES_EXT 同值；只读，插件永不写）。 */
+const UI_NOTES_EXT = '.notes.json'
 
 /**
  * 页面状态（R-93 / 提案 0092）：只描述单页与当前前端的关系，不向上汇总、不自动推断。
@@ -221,6 +233,23 @@ const UI_TEXT = {
   },
   /** 四态摆放（R-95）：底部 tab（只在小栏 P 态出现）。 */
   tabs: { page: '页面', tree: '元素树', annotations: '标注' },
+  /**
+   * 设计说明（R-99 / 提案 0098）：只读 notes.json，插件渲染在面板里；不注入页面 HTML。
+   * 文案只在这里一份，View 不写第二份字面量。
+   */
+  notes: {
+    chip: '说明',
+    chipTitle: '只读设计说明：写在同目录 <id>.notes.json，插件只读渲染，不写页面 HTML',
+    chipEmptyTitle: '说明文件有问题：点开看原因',
+    panelTitle: '设计说明',
+    close: '收起说明',
+    readOnly: '只读 · 由 AI / 用户写 notes.json，插件不写',
+    summaryLabel: '摘要',
+    empty: '这一页还没有设计说明。需要时让 AI 在 ' + UI_STORE_DIR + '/<id>.notes.json 里补。',
+    stale: '页面已改，说明可能过期（notes 里的 baseHtmlDigest 与当前页面不一致）。',
+    errorPrefix: '说明文件有问题：',
+    errorHint: '（页面与旁注不受影响；改好 notes.json 后点「重新载入」）',
+  },
   hover: { title: '这个元素已有的标注（悬停临时显示，不写到任何文件）' },
   /** 标注输入的 `/` `@` 检索（R-77）：标题 / 空态 / 键位提示都在这，视图不写第二份文案。 */
   mention: {

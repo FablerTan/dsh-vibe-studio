@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.88.0（以 `package.json` 为准）· 最后更新 2026-11-24 · 已完成的老需求在
+> 当前版本 0.92.0（以 `package.json` 为准）· 最后更新 2026-11-25 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -22,7 +22,8 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-98`（v0.91.0 / [提案 0097](changes/0097-ui-canvas-immersive-workspace.md)）UI/UX 全屏沉浸工作区 + 双运行时：页面铺满整块画布（视口 = 舱尺寸，真 reflow）、元素树 / 组件 / 标注 / 尺寸 / 聚焦变左侧工具条 + 右侧滑出面板、演示运行时在 opaque 帧里真跑页面脚本（禁联网 / 不落数据）；
+- **刚完成**：`R-99`（v0.92.0 / [提案 0098](changes/0098-ui-notes-json.md)）设计说明外置：每页 `.notes.json`（`ui-html-notes/v1`）+ 画布只读「说明」面板，HTML 只留界面、不注入说明；删除页面连带删 notes；
+  `R-98`（v0.91.0 / [提案 0097](changes/0097-ui-canvas-immersive-workspace.md)）UI/UX 全屏沉浸工作区 + 双运行时：页面铺满整块画布（视口 = 舱尺寸，真 reflow）、元素树 / 组件 / 标注 / 尺寸 / 聚焦变左侧工具条 + 右侧滑出面板、演示运行时在 opaque 帧里真跑页面脚本（禁联网 / 不落数据）；
   `R-97`（v0.90.0 / [提案 0096](changes/0096-ui-canvas-interactive-inline.md)）UI/UX 交互态就地化：进入交互只切预览里页面的点击语义，页态头 chip 原位切「■ 退出交互」，返回 / 面包屑搬进预览舱顶部浮层，四态摆放 / 页面框像素 / 元素树 / 标注 / 底部 tab 一律不动，进入不再拦未保存旁注；
   `R-96`（v0.89.0 / [提案 0095](changes/0095-ui-canvas-adaptive-layout.md)）UI/UX 自适应页读数改「自适应」+ 手动排版（只记内存）+ 双击浮出只在 P 态；
   `R-95`（v0.87.0 / [提案 0094](changes/0094-ui-canvas-ratio-layout.md)）UI/UX 画布按「右栏宽 + 页面声明比例」四态摆放（S/T/S2/P），1280/1440 档位退役 + 自由尺寸；
@@ -49,7 +50,7 @@
 |---|---|---|
 | R-98 | UI/UX 全屏沉浸工作区 + 双运行时：页面铺满（视口 = 舱）、元素树 / 标注变工具、演示态真跑页面脚本 | ✅ v0.91.0 · [0097](changes/0097-ui-canvas-immersive-workspace.md) |
 | R-97 | UI/UX 交互态就地化：进入交互只切预览里页面的点击语义，页态头 / 排版 / 尺寸 / 元素树与标注一律不动 | ✅ v0.90.0 · [0096](changes/0096-ui-canvas-interactive-inline.md) |
-| R-94 | UI/UX 画布内跨页跳转：页态头「▶ 交互」进入交互预览，点 `data-vs-nav` 换页（访问栈 + 草稿保护；标注语义不变） | ✅ v0.86.0 · [0093](changes/0093-ui-canvas-nav-preview.md) |
+| R-99 | 设计说明外置：每页 `<id>.notes.json` + 画布只读「说明」面板（HTML 只留界面） | ✅ v0.92.0 · [0098](changes/0098-ui-notes-json.md) |
 | R-93 | UI/UX 页面状态分类与筛选：已对齐 / 待实现 / 待新增 / 草稿 / 已失效 | ✅ v0.84.0 · [0092](changes/0092-ui-page-status.md) |
 | R-95 | UI/UX 画布四态摆放：声明比例 `data-vs-ratio` + 按右栏宽 / 形状分 S/T/S2/P，档位退役 + 自由尺寸 + P 态三 tab | ✅ v0.87.0 · [0094](changes/0094-ui-canvas-ratio-layout.md) |
 | R-96 | UI/UX 自适应页：读数改「自适应」+ 手动改排版（仅自适应页、只记内存）+ 双击浮出只在 P 态 | ✅ v0.89.0 · [0095](changes/0095-ui-canvas-adaptive-layout.md) |

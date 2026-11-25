@@ -36,7 +36,10 @@
     "uiComponentPromptOf",
     "uiBuildPageTree",
     "uiRowOfVsId",
-    "uiInsertPositionOf"
+    "uiInsertPositionOf",
+    "uiNormalizeNotes",
+    "uiNotesCountOf",
+    "uiNotesStaleOf"
   ],
   "dependsOn": [
     "sketches-constants"
@@ -64,6 +67,6 @@
     "元素树行",
     "跨页记号"
   ],
-  "updatedIn": "0.87.0",
+  "updatedIn": "0.92.0",
   "order": 50
 }

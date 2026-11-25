@@ -31,6 +31,8 @@
     "UiCanvasNotices",
     "UiCanvasBanners",
     "UiCanvasToast",
+    "UiNotesBody",
+    "UiNotesPanel",
     "uiToastHoldOf",
     "UiMentionLayer",
     "uiMentionAnchorOf",
@@ -87,6 +89,6 @@
     "排版菜单",
     "自适应"
   ],
-  "updatedIn": "0.90.1",
+  "updatedIn": "0.92.0",
   "order": 57
 }

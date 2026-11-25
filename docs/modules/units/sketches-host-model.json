@@ -41,7 +41,11 @@
     "readPage",
     "saveAnnotations",
     "serializeSavableAnnotations",
-    "deletePage"
+    "deletePage",
+    "NOTES_EXT",
+    "NOTES_FORMAT",
+    "MAX_NOTES_BYTES",
+    "notesPathOf"
   ],
   "dependsOn": [
     "kernel-contract",
@@ -67,6 +71,6 @@
     "statuses",
     "页面比例"
   ],
-  "updatedIn": "0.88.0",
+  "updatedIn": "0.92.0",
   "order": 46
 }

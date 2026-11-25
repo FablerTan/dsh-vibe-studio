@@ -38,14 +38,16 @@
   index.json                    目录清单（入口 → 子页）+ 可选页面状态；AI / 用户写，插件只读
   <kebab>.html                  页面真源（AI / 用户写；插件只读、只在主页删除时删掉）
   <kebab>.annotations.json      旁注（插件只在用户点「保存」时写）
+  <kebab>.notes.json            设计说明（AI / 用户写；插件只读渲染，永不写）
   <kebab>.json                  旧 ui-sketch/v3：不读不删，需要时由 AI 转成 HTML
 ```
 
 - 页面 id = 文件名 kebab-case（`^[a-z0-9][a-z0-9-]*$`，最长 64）；标题取 `<title>`，缺失回退 id。
-- 上限：单页 HTML ≤ 512 KB；项目内页面 ≤ 50；单页旁注 ≤ 500 条；单条提示词 ≤ 2000 字符；旁注文件 ≤ 256 KB。
+- 上限：单页 HTML ≤ 512 KB；项目内页面 ≤ 50；单页旁注 ≤ 500 条；单条提示词 ≤ 2000 字符；旁注文件 ≤ 256 KB；
+  单页设计说明 ≤ 64 KB / 50 块。
 - 写面（INV-5 收窄例外，两个）：只有用户点保存时写 `<kebab>.annotations.json`；临时文件 + `rename` 原子写，
   目录 / 目标文件是符号链接一律拒绝。读面（清单 / 单页 / 旁注）零写入。
-- **删除（R-76 / D58）**：用户在主页点「删除」并二次确认后，删 `<kebab>.html` + 同名 `<kebab>.annotations.json`：
+- **删除（R-76 / D58；R-99 起连带 notes）**：用户在主页点「删除」并二次确认后，删 `<kebab>.html` + 同名 `<kebab>.annotations.json` + `<kebab>.notes.json`：
   带清单里的 `htmlDigest` 做乐观并发校验（磁盘变了 → 409 `SKETCH_STALE`，不会删掉 AI 刚写的新版本），
   不递归、不跟随符号链接、不碰目录里其它文件；这是「HTML 永不写」的唯一缺口，没有回收站（项目在 git 里，可回滚）。
 - **目录清单（R-92）**：`index.json`（`ui-html-index/v1`）用 `parents` 扁平映射声明「子页 id → 父页 id」；
@@ -128,6 +130,33 @@
 - **未纳管目录**（没有 `vibe-studio.json`）→ 空清单 + 空错误：不知道模板就不猜这个项目有哪些技能（INV-10 同口径）。
 - 读失败只降级成 `skills: []` + `skillsError`，**页面照常可读**（INV-3）；不新增路由（D16 / D20 / D30 的读面增量口径）。
 
+### 4.5 设计说明 `ui-html-notes/v1`（R-99 / 提案 0098）
+
+页面 HTML 只放界面；病象 / 做法 / 口径 / 取舍写在同目录 `<kebab>.notes.json`，画布只读渲染成「说明」面板，
+**不注入页面 DOM**。纯文本；上限 64 KB / 50 块；`page` 必须等于文件名；`baseHtmlDigest` 可选，与当前页面摘要
+不一致时面板标「说明可能过期」。
+
+```jsonc
+{
+  "format": "ui-html-notes/v1",
+  "page": "canvas-focus",
+  "baseHtmlDigest": "sha256…",
+  "summary": "一句话：这一页在讲什么",
+  "blocks": [
+    { "id": "problem", "heading": "病象", "body": "…" },
+    { "id": "approach", "heading": "做法", "body": "…" }
+  ]
+}
+```
+
+- 读面：`GET /sketches/item` 增量回 `notes` / `notesDigest` / `notesUpdatedAt` / `notesStale` / `notesError`；
+  `GET /sketches` 的页面条目回 `notes: { count, digest, stale }`。坏 JSON / 错 format / 超限 / 符号链接只给
+  `notesError`，页面与旁注照常（INV-3）。
+- 写面：**零**。notes 由 AI / 用户直接写文件，插件只读；删除页面时随页面删（INV-5 收窄例外第三个文件）。
+- UI：页态头「说明 N」chip → 只读浮层抽屉（摘要 + 块 + stale / 错误横幅）；沉浸左条加「说明」工具；
+  `Esc` 分层插在「排版菜单」之后、浮动标注框之前。不改变预览几何；没有 notes 的页面行为完全不变。
+- 界面文案（按钮 / 标题 / 示例数据）仍留在页面 HTML，不抽进 notes。
+
 ## 5. 面板与交互
 
 入口：宿主**右栏 tab**（v0.45.0 / R-60 起；此前是左栏「UI/UX」独立面板）。两处进：
@@ -148,8 +177,9 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 回退 `cwd`，普通会话行为不变。投影变化时画布自动换项目（不用关开 tab）。
 
 页面稿（UI/UX 画布里的真源，不再用 ASCII 画布局）：`vibe-studio-uiux-home`（主页）/ `vibe-studio-uiux-home--empty`（空态）/
-`rightbar-ui`（窄态）/ `rightbar-ui--wide`（宽态）/ `canvas-focus`（聚焦）/ `canvas-layout-adaptive`（摆放）/
+`rightbar-ui`（窄态）/ `canvas-focus`（聚焦）/ `canvas-ratio-layout`（四态摆放）/ `canvas-adaptive-layout`（自适应 / 手动排版）/
 `canvas-immersive-workspace`（沉浸 · 标注运行时）/ `canvas-immersive-workspace--interactive`（沉浸 · 演示运行时，R-98）。
+被后续版本取代的 `rightbar-ui--wide` 与 `canvas-layout-adaptive` 已标 `obsolete`，不再作为当前真源。
 主页的入口 / 子页卡、页态的「← 主页 / 父级 / 当前页」动作条、A/B/C 三态与问题提示都以这些页面为准；
 下面只列行为与判据，不在这里拼布局。页面状态稿见 [0092](changes/0092-ui-page-status.md)：
 `vibe-studio-uiux-home--status` / `--status-filter`（待实现）/ `--status-obsolete`（已失效）/ `rightbar-ui--status`。
@@ -173,8 +203,8 @@ client 读宿主会话的 `workingDirectory` 投影（`sessions.binding(id).sess
 
 **本项目页面当前声明的比例（v0.88.0 之后）**：25 张稿都写了 `data-vs-ratio`，其中 24 张声明形状、按四族取值——
 右栏 tab 页（空态 + 三个状态视图 + `rightbar-ui` 四态，共 8 张）`9:16`；工作台与其弹层 / 任务详情页（10 张）`16:9`；
-宽栏 `rightbar-ui--wide` 与插件设置 `vibe-studio-worktree-settings` `3:4`；四张画布机制说明稿
-（`canvas-focus` / `canvas-layout-adaptive` / `canvas-ratio-layout` / `canvas-adaptive-layout`）`3:2`。改版换了目标视口时只改这一处声明，
+插件设置 `vibe-studio-worktree-settings` `3:4`；三张画布机制说明稿
+（`canvas-focus` / `canvas-ratio-layout` / `canvas-adaptive-layout`）`3:2`。改版换了目标视口时只改这一处声明，
 主页读面与画布摆放都会跟着变，不需要改代码；像素尺寸仍不写进文件。
 剩下的 `vibe-studio-uiux-home` 写 `auto`（2026-11-24 按用户要求改成自适应，不再锁 `9:16`）：页面用
 `height:100%` + flex 铺满画布给的视口，窄栏 / 宽栏 / 浮窗 / 自由尺寸拖动都能读；画布对它回落到实测外框，

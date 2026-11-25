@@ -5052,6 +5052,28 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   assert.equal(normalized.baseHtmlDigest, 'd1')
   ok('旁注模型：空文档 / 同元素只一条提示词 / 插入占位 / 悬空判定（含 insert parent、只算 open）/ 计数 / 归一化丢坏条目')
 
+  // 27.4b 设计说明（R-99）：只读 notes 归一化 / 计数 / 过期判定。
+  const notesModel = internals.uiNormalizeNotes({
+    format: 'ui-html-notes/v1',
+    page: 'demo',
+    baseHtmlDigest: 'd1',
+    summary: '说明',
+    blocks: [
+      { id: 'problem', heading: '病象', body: '看不清' },
+      { id: 'empty', heading: '', body: '' },
+      { id: 'body-only', body: '只有正文' },
+    ],
+  })
+  assert.equal(notesModel.blocks.length, 2, '空块丢弃，只有正文的块保留')
+  assert.equal(internals.uiNotesCountOf(notesModel), 2)
+  assert.equal(internals.uiNotesStaleOf(notesModel, 'd1'), false)
+  assert.equal(internals.uiNotesStaleOf(notesModel, 'd2'), true, '页面摘要变了 = 说明可能过期')
+  assert.equal(internals.uiNormalizeNotes({ format: 'nope' }), null, '坏 format 降级为 null')
+  assert.equal(internals.uiNormalizeNotes(null), null)
+  assert.equal(internals.uiNotesCountOf(null), 0)
+  assert.ok(internals.UI_IMMERSIVE_TOOLS.some((tool) => tool.id === 'notes'), '沉浸工具条含「说明」')
+  ok('设计说明模型：坏形状降级 / 空块丢弃 / 计数 / 页面版本不一致判 stale / 沉浸工具有入口')
+
   // 27.5 行级差异。
   const diffRows = internals.uiDiffText('a\nb\nc', 'a\nB\nc\nd')
   assert.deepEqual(diffRows.map((row) => row.kind), ['same', 'del', 'add', 'same', 'add'])
@@ -5067,6 +5089,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   assert.deepEqual(pageSummary, {
     id: 'demo',
     title: '演示',
+    notes: { count: 0, stale: false },
     ratio: { declared: false, ratio: 0, raw: '' },
     updatedAt: '',
     htmlDigest: 'd1',
@@ -5075,6 +5098,8 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     status: '',
     annotations: { count: 2, open: 1, digest: 'ad' },
   })
+  const notesSummary = internals.normalizeUiPageSummary({ id: 'n', title: '说明页', notes: { count: 2, stale: true }, annotations: {} })
+  assert.deepEqual(notesSummary.notes, { count: 2, stale: true }, '清单带说明条数与过期标记')
   const ratioSummary = internals.normalizeUiPageSummary({ id: 'wide', title: '宽页', ratio: { declared: true, ratio: 16 / 9, raw: '16:9' }, annotations: {} })
   assert.deepEqual(ratioSummary.ratio, { declared: true, ratio: 16 / 9, raw: '16:9' }, '清单归一化保留页面比例声明')
   const ratioBroken = internals.normalizeUiPageSummary({ id: 'bad', ratio: { declared: true, ratio: -1, raw: 42 }, annotations: {} })
@@ -5168,10 +5193,29 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     annotationsDigest: 'ad',
     annotationsUpdatedAt: '',
     annotationsError: { code: 'SKETCH_INVALID', message: '坏旁注' },
+    notes: {
+      format: 'ui-html-notes/v1',
+      page: 'demo',
+      baseHtmlDigest: 'd1',
+      summary: '这一页在讲什么',
+      blocks: [{ id: 'problem', heading: '病象', body: '看不清' }],
+    },
+    notesDigest: 'nd',
+    notesStale: false,
+    notesError: { code: 'SKETCH_INVALID', message: '坏说明' },
   })
   assert.equal(itemValue.page.html, goodHtml)
   assert.equal(itemValue.annotationsDigest, 'ad')
   assert.equal(itemValue.annotationsError.message, '坏旁注')
+  assert.equal(itemValue.notes.blocks.length, 1)
+  assert.equal(itemValue.notesDigest, 'nd')
+  assert.equal(itemValue.notesStale, false)
+  assert.equal(itemValue.notesError.message, '坏说明')
+  const staleItem = internals.normalizeUiPageItem({
+    page: { id: 'demo', digest: 'd2', html: goodHtml, invalid: null },
+    notes: { format: 'ui-html-notes/v1', page: 'demo', baseHtmlDigest: 'd1', summary: '', blocks: [] },
+  })
+  assert.equal(staleItem.notesStale, true, '旧 host 没回 notesStale 时按页面摘要自己算')
 
   const calls = []
   const respond = (value) => Promise.resolve({ json: async () => ({ ok: true, value }) })
@@ -5696,6 +5740,29 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       false,
       '未标注不画状态徽标',
     )
+
+    // R-99：设计说明 chip（有说明或坏说明才出现；点开回调到画布）。
+    const notesCalls = []
+    const notesHead = renders(viewInternals.UiPageHead({
+      ui: {
+        ...pageUi,
+        notes: { format: 'ui-html-notes/v1', page: 'demo', summary: '', blocks: [{ id: 'a', heading: '病象', body: 'x' }] },
+        notesError: null,
+        notesStale: false,
+      },
+      notesOpen: false,
+      onToggleNotes: () => notesCalls.push('toggle'),
+    }))
+    const notesChip = notesHead.find((node) => node.props?.['data-vibe-ui-notes-chip'] !== undefined)
+    assert.ok(notesChip !== undefined, '有说明时页态头出现「说明」chip')
+    assert.equal(notesChip.props['data-vibe-ui-notes-chip'], '1')
+    assert.equal(notesChip.props['data-open'], 'false')
+    notesChip.props.onClick()
+    assert.deepEqual(notesCalls, ['toggle'], '点 chip 切换说明面板')
+    const errorHead = headOf({ notes: null, notesError: { code: 'SKETCH_INVALID', message: '坏 JSON' }, notesStale: false })
+    assert.ok(errorHead.some((node) => node.props?.['data-vibe-ui-notes-chip'] === 'error'), '坏说明仍出 chip 并标 warn')
+    assert.equal(headOf({}).some((node) => node.props?.['data-vibe-ui-notes-chip'] !== undefined), false, '没说明不画 chip')
+    ok('设计说明 chip：有说明 / 坏说明才出现，计数与开关接线正确')
 
     // R-92：有父级时标题变成「父级 / 当前页」，父级可点回。
     const trailActions = []
@@ -7315,6 +7382,9 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(viewInternals.uiEscapeLayerOf({ immersive: true, runtime: 'annotate', tool: 'select' }), 'immersive')
     assert.equal(viewInternals.uiEscapeLayerOf({ interactive: true }), 'interactive')
     assert.equal(viewInternals.uiEscapeLayerOf({ layoutMenu: true }), 'layoutMenu')
+    assert.equal(viewInternals.uiEscapeLayerOf({ layoutMenu: true, notes: true }), 'layoutMenu', '排版菜单先收')
+    assert.equal(viewInternals.uiEscapeLayerOf({ notes: true }), 'notes')
+    assert.equal(viewInternals.uiEscapeLayerOf({ notes: true, quick: true }), 'notes', '说明抽屉在浮动标注框之前收')
     assert.equal(viewInternals.uiEscapeLayerOf({ quick: true }), 'quick')
     assert.equal(viewInternals.uiEscapeLayerOf({ focus: 'btn-new' }), 'focus')
     assert.equal(viewInternals.uiEscapeLayerOf({}), '', '没有可退的层就不拦 Esc')

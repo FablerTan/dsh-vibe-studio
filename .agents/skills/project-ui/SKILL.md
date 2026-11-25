@@ -1,8 +1,8 @@
 ---
 name: project-ui
-version: 1.5.0
-description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）、<kebab>.annotations.json（用户提示词 / 占位标注）与 index.json（目录 + 页面状态）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、比例声明 data-vs-ratio、旁注协作、入口 / 子页分级、五状态、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
-whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「页面尺寸比例怎么声明 / 画布为什么摆成这样」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填 / 页面里的跳转为什么点不动」时；要定设计方案或做评审时改用 hci-design。
+version: 1.7.0
+description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）、<kebab>.annotations.json（用户提示词 / 占位标注）、<kebab>.notes.json（只读设计说明）与 index.json（目录 + 页面状态）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、比例声明 data-vs-ratio、旁注协作、设计说明外置、入口 / 子页分级、五状态、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
+whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「页面尺寸比例怎么声明 / 画布为什么摆成这样」「设计说明 / 文字稿写在哪、为什么 HTML 里不放说明」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填 / 页面里的跳转为什么点不动」时；要定设计方案或做评审时改用 hci-design。
 ---
 
 # 界面页面：UI/UX 工具契约（ui-html/v1）
@@ -23,7 +23,8 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 
 1. 先列 `ls .vibe-studio/sketch/`（目录不存在 = 还没有页面，不是错误）；有 `index.json` 就读它的 `parents` 与
    `statuses`：前者决定主页的「入口 → 子页」层级（入口页不登记，子页登记父 id），后者决定每页的状态徽标 / 筛选。
-2. 有 `.html` 就先读它和同名 `.annotations.json`；确认要改哪一页、哪些 `data-vs-id`。
+2. 有 `.html` 就先读它、同名 `.annotations.json` 与同名 `.notes.json`；确认要改哪一页、哪些 `data-vs-id`、
+   这一页的设计说明是否还成立（说明是只读旁路，不进入页面 DOM）。
 3. 新建页面：文件名 = kebab-case id；**一页一个文件**，空态 / 加载态 / 错误态各写一份（`<name>--empty.html` 等），
    不要把状态机塞进同一页。入口页命名 `<entry>.html`；该入口下的子页 / 状态页命名 `<entry>--<sub>.html`（如
    `workbench--todos.html`），并登记到 `index.json` 的 `parents`；同时在 `statuses` 里给这一页一个状态
@@ -32,7 +33,11 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 ## 2. 硬规则（破一条，画布就会报问题或标注失效）
 
 - **单文件**：内联 `<style>`；不引外部 CSS / JS / 字体；图片用 `data:` URI。
-- **不写 `<script>`**：预览不执行脚本，页面是静态设计稿。
+- **脚本只做本地交互**（v1.6.0 / R-98）：`<script>` 允许，但只在画布的**演示运行时**执行，用来做 tab 切换 / 菜单 / 弹层 / 表单校验
+  这类本地状态；**标注运行时**（元素树 / 旁注）会把它剥离，页面照常可标注。
+  **禁止**取网络（`fetch` / `XMLHttpRequest` / 外链脚本与字体）、禁止写盘、不要依赖 `localStorage` / `cookie`（演示帧是不透明源，用不了）、
+  不要 `eval` / `new Function`（CSP 不给 `unsafe-eval`）。写操作（新建 / 派单 / 保存 / 删除）在演示里只是能点的占位，
+  可以给它加 `data-vs-demo="placeholder"` 表明「这里不接真数据」。
 - **可标注元素必须写 `data-vs-id`**（kebab-case、全页唯一）；可选 `data-vs-hint="一句人话"` / `data-vs-nav="<页面 id>"`。
 - **`data-vs-nav` 会真的跳**（v0.86.0 起）：页态头「▶ 交互」进入交互预览，点它就打开目标页；目标必须是**本项目里真实存在的页面 id**
   （写错 / 删页会在交互态标红不跳）。标注模式仍只选中——写跳转不影响标注。
@@ -49,6 +54,10 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
   拿不准留空，不猜。状态只描述单页，不向上汇总、不自动推断。
 - 不写密钥 / token / 真实用户数据（页面随项目进 git）。
 - `data-vs-id` 是用户标注的锚点：**改页面时保持稳定**，重构别整页重写 id。
+
+- **设计说明写 `notes.json`**：页面 HTML 只放界面；病象 / 做法 / 口径写同目录 `<kebab>.notes.json`（`ui-html-notes/v1`），
+  画布只读渲染成「说明」面板、不注入 HTML，字段 / 上限见 `references/format.md` §1.2；`baseHtmlDigest` 改页后同步
+  （不一致只提示可能过期），插件只读、删页面随页面删，界面文案留在 HTML。
 
 ## 3. 设计输入（不在这里重复规范）
 
@@ -80,7 +89,8 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 
 ## 6. 写完自检（只查工具契约）
 
-1. 结构：`<!doctype html>` / `<title>` / 内联 `<style>` 齐；无 `<script>` / 外链 / `<base>` / `<iframe>`；`data-vs-id` 全页唯一。
+1. 结构：`<!doctype html>` / `<title>` / 内联 `<style>` 齐；无外链 / `<base>` / `<iframe>`；`data-vs-id` 全页唯一；
+   若写了 `<script>`，确认它只做本地交互（不联网 / 不落数据 / 不用 storage）。
 2. 上限：页数 / 单页体积 / 旁注条数 / 提示词长度都在 `references/format.md` §1 内。
 3. 旁注：`open` 要么已完成、要么原样保留；悬空条目单独告诉用户；**不写 `annotations.json`**。
 4. 交付：说清页面 id / title、改了哪些 `data-vs-id`、用户下一步点哪里刷新。

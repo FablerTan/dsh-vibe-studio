@@ -29,7 +29,7 @@
 | `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（`project-*` ×4、`vibe-studio-*`、`xcode-dev-loop`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**基础库只改这里**——复制进项目 `.agents/skills/`；改行为 bump `version` |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 零依赖拼装；**不手写**，产物随源码提交 |
 | `vibe-studio.json` | 项目锚点（本仓亦被管理）+ 可选 `related` 关联项目（R-88） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |
-| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（台账）+ `mcp.json`（MCP）+ `sketch/index.json`（目录，AI 写、插件只读）+ `sketch/<kebab>.html`（真源）+ `sketch/<kebab>.annotations.json`（旁注） | **可写两处**：`mcp.json`（用户在项目详情的设置弹层点保存，D39 / D57）与 `sketch/*.annotations.json`（用户在 UI/UX 画布点保存，D46 / INV-5 例外；`.html` 只在主页删除时删，R-76 / D58）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由 `--emit-project` 派生，别手改（事实源 `docs/modules/index.json`） |
+| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（台账）+ `mcp.json`（MCP）+ `sketch/index.json`（目录，AI 写、插件只读）+ `sketch/<kebab>.html`（真源）+ `sketch/<kebab>.annotations.json`（旁注）+ `sketch/<kebab>.notes.json`（设计说明，插件只读） | **可写两处**：`mcp.json`（用户在项目详情的设置弹层点保存，D39 / D57）与 `sketch/*.annotations.json`（用户在 UI/UX 画布点保存，D46 / INV-5 例外；`.html` / `.notes.json` 只在主页删除时删，R-76 / R-99）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由 `--emit-project` 派生 |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [docs/README.md](./docs/README.md)；新增文档必须在索引登记；活文档与历史快照分开 |
 | `docs/mainline.md` | **主线与硬约束（活文档）**：状态 / 目标 / INV / 推进顺序 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由；**§4 只指向决策表** |
 | `docs/decisions.md` · `docs/changelog.md` | **只追加档案**：决策登记 `D1…`（一条一行）/ 完整版本历史（README 只留最近十条） | 按编号 `grep` 一行，**别整份读**；只追加、不改旧行；不设体量预算 |
@@ -38,15 +38,14 @@
 | `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施；索引行只写状态，不写实施叙事 |
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码；§7 只留**生效口径 + 一句话迁移史**，逐版本细节进提案与 changelog |
 | `docs/modules/` | **功能台账**：`units/*.json`（事实源）+ `index.json`（生成，`schema: 1`）+ `retrieval.json` + 高频条目详解 | 落功能前先查（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `build-modules.mjs --check` 承重 |
-| `docs/product-vision.md` · `docs/capability-architecture.md` · `docs/dev-loop-skills.md` · `docs/sketches.md` · `docs/project-diagnose.md` | 产品愿景 / 多能力架构规划 / 开发循环与闸门设计 / 界面页面格式（ui-html/v1 + 旁注）/ 诊断技能设计 | 排阶段、新增能力、定闸门、改格式、做体检前读；都是「机制说明」，不承载当前状态 |
+| `docs/product-vision.md` · `docs/capability-architecture.md` · `docs/dev-loop-skills.md` · `docs/sketches.md` · `docs/project-diagnose.md` | 产品愿景 / 多能力架构规划 / 开发循环与闸门设计 / 界面页面格式（ui-html/v1 + 旁注）/ 诊断技能设计 | 排阶段、新增能力、定闸门、改格式、做体检前读 |
 | `.agents/skills/` | **项目技能副本**（v0.82.0 / R-91）：由基础库复制，工作台「设置 → 技能」管理 | 随项目入库；改正文把 `version` 写成 `<项目 id>+<基线>` |
 | `scripts/` | 自检 / 工具脚本：`check-docs.mjs`（文档闸门）· `build-modules.mjs`（台账校验）· `eval-modules.mjs`（台账检索自测）· `build-client.mjs`（拼装 client）· `probe-host.mjs` / `probe-client.mjs`（行为断言）· `next-id.mjs` / `integrate.mjs`（编号 / 集成） | 断言条数以探针输出为准，文档不复述；新增 client 源文件必须同步 `build-client.mjs` 的清单；闸门判据写在脚本头部注释，不在文档里抄第二份 |
 | `package.json` · `cordis.patch.yml` · `pnpm-workspace.yaml` | 包元数据 / bundle patch / pnpm 安装开关 | `main` → `src/`、`exports["./client"]` → `lib/client.js`；`peerDependencies` 只声明宿主提供的 `@deepseek-ai/schemastery`（D21）；插件目录**不安装**依赖 |
 | `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |
 | `README.md` · `AGENTS.md` | 总览 / 用法 / 版本历史 · 本文件（入口与硬性纪律） | 行为与版本变化同变更更新；结构 / 验收方式变化时更新本文件 |
 
-**尚未建立、出现时在本表登记**：`locale/{en,zh}.json`、`icon.svg`、`tests/`、
-`vite.config.ts`、`tsconfig.json`。
+**尚未建立、出现时在本表登记**：`locale/`、`icon.svg`、`tests/`、`vite.config.ts`、`tsconfig.json`。
 
 ## 1. 文档在哪、各写什么（文档优先：先读后写）
 

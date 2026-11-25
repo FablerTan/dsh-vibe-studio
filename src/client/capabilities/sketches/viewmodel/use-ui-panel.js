@@ -599,6 +599,11 @@ function useUiPanel(input) {
     annotations,
     items: annotations.items,
     counts,
+    // R-99：设计说明（只读；有 notes 才出 chip，坏文件只给 notesError 不阻断页面）
+    notes: item !== null && uiIsObject(item.notes) ? item.notes : null,
+    notesError: item !== null && uiIsObject(item.notesError) ? item.notesError : null,
+    notesStale: item !== null && item.notesStale === true,
+    notesDigest: item !== null ? uiAsString(item.notesDigest) : '',
     // R-77：`/` 技能 / `@` 页面检索（标注输入用）
     skills: pageSkills,
     skillsError: item !== null ? uiAsString(item.skillsError) : '',

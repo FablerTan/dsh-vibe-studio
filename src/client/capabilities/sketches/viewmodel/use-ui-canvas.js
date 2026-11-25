@@ -166,13 +166,13 @@ function uiQuickAnnotateOf(layout) {
 /**
  * Esc 分层退出（R-98 / 提案 0097；纯函数）：一次按键只退一层，优先级写死在这里。
  *
- *   演示 → 工具面板 → 沉浸 → 交互预览 → 「排版」菜单 → 浮动标注框 → 聚焦
+ *   演示 → 工具面板 → 沉浸 → 交互预览 → 「排版」菜单 → 说明面板 → 浮动标注框 → 聚焦
  *
  * 先退演示是因为它是「最外面」的一层语义（页面脚本在跑，工具都不可用）；沉浸排在交互前面，
  * 因为沉浸是视图级、交互是预览级——在沉浸里按 Esc 应该先回到编辑面而不是留下一个半开的面板。
  * @param {{ immersive?: boolean, runtime?: string, tool?: string, interactive?: boolean,
- *   layoutMenu?: boolean, quick?: boolean, focus?: string }} input
- * @returns {'demo'|'tool'|'immersive'|'interactive'|'layoutMenu'|'quick'|'focus'|''} 空串 = 没有可退的层
+ *   layoutMenu?: boolean, notes?: boolean, quick?: boolean, focus?: string }} input
+ * @returns {'demo'|'tool'|'immersive'|'interactive'|'layoutMenu'|'notes'|'quick'|'focus'|''} 空串 = 没有可退的层
  */
 function uiEscapeLayerOf(input) {
   const record = uiIsObject(input) ? input : {}
@@ -184,6 +184,8 @@ function uiEscapeLayerOf(input) {
   }
   if (record.interactive === true) return 'interactive'
   if (record.layoutMenu === true) return 'layoutMenu'
+  // 设计说明是只读浮层：排在排版菜单之后、浮动标注框之前，一次 Esc 只收它。
+  if (record.notes === true) return 'notes'
   if (record.quick === true) return 'quick'
   if (uiAsString(record.focus) !== '') return 'focus'
   return ''

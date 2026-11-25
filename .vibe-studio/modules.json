@@ -1639,7 +1639,7 @@
         "拖动",
         "设置 tab"
       ],
-      "updatedIn": "0.87.0"
+      "updatedIn": "0.92.0"
     },
     {
       "id": "project-mcp",
@@ -1743,7 +1743,11 @@
         "readPage",
         "saveAnnotations",
         "serializeSavableAnnotations",
-        "deletePage"
+        "deletePage",
+        "NOTES_EXT",
+        "NOTES_FORMAT",
+        "MAX_NOTES_BYTES",
+        "notesPathOf"
       ],
       "guard": "`.html` 真源永不写；只有用户点保存时写 `.annotations.json`、只有用户两次点击删除后删 `<id>.html` + 同名旁注（INV-5 两个收窄例外，R-76 / D58）；读面零写入；删除带 htmlDigest 乐观并发校验，不递归、不跟随符号链接；两个 baseDigest 分别挡页面 / 旁注并发修改；statuses 是 index.json 的可选追加字段，坏 key / 坏值只丢该条并汇总进 indexError，不拖累 parents；页面比例只读 <html data-vs-ratio>（auto / 缺省 = 未声明，写错只标 declared、ratio=0），语义表与 client uiPageRatioOf 同值（画布标注 a-7）",
       "constraints": [
@@ -1765,7 +1769,7 @@
         "statuses",
         "页面比例"
       ],
-      "updatedIn": "0.88.0"
+      "updatedIn": "0.92.0"
     },
     {
       "id": "sketches-operations",
@@ -1905,7 +1909,10 @@
         "uiComponentPromptOf",
         "uiBuildPageTree",
         "uiRowOfVsId",
-        "uiInsertPositionOf"
+        "uiInsertPositionOf",
+        "uiNormalizeNotes",
+        "uiNotesCountOf",
+        "uiNotesStaleOf"
       ],
       "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）；v0.86.0（R-94）起元素树行带上 DOM 上的 data-vs-nav（纯对象读 attrs），供树行标记与选中卡取目标；v0.87.0（R-95）起解析 `<html data-vs-ratio>`（只认 html、`宽:高` 或 auto；坏值给 BAD_RATIO 警告并按未声明处理，不阻断）",
       "constraints": [
@@ -1930,7 +1937,7 @@
         "元素树行",
         "跨页记号"
       ],
-      "updatedIn": "0.87.0"
+      "updatedIn": "0.92.0"
     },
     {
       "id": "ui-text-diff",
@@ -2006,7 +2013,7 @@
         "页面状态",
         "页面比例"
       ],
-      "updatedIn": "0.88.0"
+      "updatedIn": "0.92.0"
     },
     {
       "id": "ui-session-message",
@@ -2191,7 +2198,7 @@
         "草稿保护",
         "目标缺失"
       ],
-      "updatedIn": "0.86.0"
+      "updatedIn": "0.92.0"
     },
     {
       "id": "ui-canvas-views",
@@ -2233,6 +2240,8 @@
         "UiCanvasNotices",
         "UiCanvasBanners",
         "UiCanvasToast",
+        "UiNotesBody",
+        "UiNotesPanel",
         "uiToastHoldOf",
         "UiMentionLayer",
         "uiMentionAnchorOf",
@@ -2282,7 +2291,7 @@
         "排版菜单",
         "自适应"
       ],
-      "updatedIn": "0.90.1"
+      "updatedIn": "0.92.0"
     },
     {
       "id": "ui-canvas-session",
@@ -2337,7 +2346,7 @@
         "手动排版",
         "双击浮出"
       ],
-      "updatedIn": "0.89.0"
+      "updatedIn": "0.92.0"
     },
     {
       "id": "sketches-constants",
@@ -2411,7 +2420,7 @@
         "手动排版",
         "自适应"
       ],
-      "updatedIn": "0.90.1"
+      "updatedIn": "0.92.0"
     },
     {
       "id": "sketches-seats",

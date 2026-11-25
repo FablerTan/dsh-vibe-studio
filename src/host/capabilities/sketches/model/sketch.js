@@ -4,6 +4,7 @@
  * 项目内存储域：`<项目根>/.vibe-studio/sketch/`（沿用既有目录，旧 `ui-sketch/*.json` 不读不删）：
  *   <kebab>.html                 真源：AI / 用户写的单文件 HTML，插件**只读**
  *   <kebab>.annotations.json    旁注：用户在面板里写的提示词 / 占位，**只有用户点保存时写**
+ *   <kebab>.notes.json          设计说明（R-99 / 提案 0098）：AI / 用户写的只读说明，插件只读渲染
  *
  * 纪律：
  *  - **只存不解释语义**：host 只看 envelope（HTML 里有没有 <html、旁注 format / page / items 形状）
@@ -35,6 +36,9 @@ export const PAGE_EXT = '.html'
 /** 旁注文件后缀（与页面同名，git diff 可读）。 */
 export const ANNOTATIONS_EXT = '.annotations.json'
 
+/** 设计说明文件后缀（R-99 / 提案 0098；只读，插件永不写）。 */
+export const NOTES_EXT = '.notes.json'
+
 /** 项目级目录清单（R-92：AI / 用户写，插件只读；只描述父子，不描述页面内容）。 */
 export const INDEX_FILE = 'index.json'
 
@@ -58,6 +62,18 @@ export const MAX_HTML_BYTES = 512 * 1024
 
 /** 旁注文件上限（字节）。 */
 export const MAX_ANNOTATIONS_BYTES = 256 * 1024
+
+/** 设计说明文件上限（字节）。 */
+export const MAX_NOTES_BYTES = 64 * 1024
+
+/** 设计说明块数 / 单块标题 / 单块正文 / 摘要长度上限。 */
+export const MAX_NOTE_BLOCKS = 50
+export const MAX_NOTE_HEADING_LENGTH = 120
+export const MAX_NOTE_BODY_LENGTH = 8000
+export const MAX_NOTE_SUMMARY_LENGTH = 300
+
+/** 设计说明契约标识（与 client 的 model/ui-html.js 同值）。 */
+export const NOTES_FORMAT = 'ui-html-notes/v1'
 
 /** 项目内页面份数上限。 */
 export const MAX_PAGES = 50
@@ -110,6 +126,11 @@ export function pagePathOf(projectRoot, id) {
 /** 旁注文件绝对路径。 */
 export function annotationsPathOf(projectRoot, id) {
   return join(sketchDirOf(projectRoot), assertPageId(id) + ANNOTATIONS_EXT)
+}
+
+/** 设计说明文件绝对路径。 */
+export function notesPathOf(projectRoot, id) {
+  return join(sketchDirOf(projectRoot), assertPageId(id) + NOTES_EXT)
 }
 
 /** 目录清单绝对路径（固定文件名，不接受外部路径）。 */
@@ -361,6 +382,138 @@ function serializeSavableAnnotationDocument(raw, filePath) {
   }
 }
 
+/**
+ * 单条设计说明块（R-99 / 提案 0098）：纯文本，不渲染 HTML；标题 / 正文都可空，但不能同时为空。
+ * @param {unknown} raw
+ * @param {number} index 用于报错定位（第几块）
+ * @returns {{ id: string, heading: string, body: string }}
+ */
+function normalizeNoteBlock(raw, index) {
+  const where = '第 ' + String(index + 1) + ' 个说明块'
+  if (!isRecord(raw)) throw modelError('SKETCH_INVALID', where + '不是对象。')
+  const id = typeof raw.id === 'string' ? raw.id : ''
+  if (id !== '' && !isKebab(id)) throw modelError('SKETCH_INVALID', where + '的 id 必须是小写 kebab-case。')
+  const heading = typeof raw.heading === 'string' ? raw.heading : ''
+  if (heading.length > MAX_NOTE_HEADING_LENGTH) {
+    throw modelError('SKETCH_INVALID', where + '的标题超过上限（' + String(MAX_NOTE_HEADING_LENGTH) + ' 字符）。')
+  }
+  const body = typeof raw.body === 'string' ? raw.body : ''
+  if (body.length > MAX_NOTE_BODY_LENGTH) {
+    throw modelError('SKETCH_INVALID', where + '的正文超过上限（' + String(MAX_NOTE_BODY_LENGTH) + ' 字符）。')
+  }
+  if (heading.trim() === '' && body.trim() === '') {
+    throw modelError('SKETCH_INVALID', where + '既没有标题也没有正文。')
+  }
+  return { id, heading, body }
+}
+
+/**
+ * 设计说明文档的 envelope 校验（读面，不重写 updatedAt）：format / page / 文件名 / 摘要 / 块。
+ * 与旁注同一口径：坏文件只让该页 `notesError`，不阻断页面。
+ * @param {unknown} raw
+ * @param {string} filePath 用于从文件名推出 page id
+ * @returns {Record<string, any>}
+ */
+function normalizeNotesDocument(raw, filePath) {
+  if (!isRecord(raw)) throw modelError('SKETCH_INVALID', '说明内容不是 JSON 对象。')
+  if (raw.format !== NOTES_FORMAT) throw modelError('SKETCH_INVALID', '说明 format 必须是 ' + NOTES_FORMAT + '。')
+  const page = typeof raw.page === 'string' ? raw.page : ''
+  if (!isKebab(page)) throw modelError('SKETCH_INVALID', '说明 page 不是合法页面 id。')
+  const fileName = filePath.split('/').pop() ?? ''
+  if (fileName !== page + NOTES_EXT) throw modelError('SKETCH_INVALID', '说明 page 必须与文件名一致。')
+  const summary = typeof raw.summary === 'string' ? raw.summary : ''
+  if (summary.length > MAX_NOTE_SUMMARY_LENGTH) {
+    throw modelError('SKETCH_INVALID', '说明摘要超过上限（' + String(MAX_NOTE_SUMMARY_LENGTH) + ' 字符）。')
+  }
+  if (!Array.isArray(raw.blocks)) throw modelError('SKETCH_INVALID', '说明 blocks 必须是数组。')
+  if (raw.blocks.length > MAX_NOTE_BLOCKS) {
+    throw modelError('SKETCH_TOO_LARGE', '说明块数超过上限（' + String(MAX_NOTE_BLOCKS) + ' 块）。')
+  }
+  const blocks = raw.blocks.map((item, index) => normalizeNoteBlock(item, index))
+  const seen = new Set()
+  for (const item of blocks) {
+    if (item.id === '') continue
+    if (seen.has(item.id)) throw modelError('SKETCH_INVALID', '说明块 id 重复：' + item.id + '。')
+    seen.add(item.id)
+  }
+  return {
+    format: NOTES_FORMAT,
+    page,
+    baseHtmlDigest: typeof raw.baseHtmlDigest === 'string' ? raw.baseHtmlDigest : '',
+    summary,
+    blocks,
+  }
+}
+
+/**
+ * 读设计说明文件（只读）：不存在 = null；坏 JSON / 坏形状 / 超限 / 符号链接只给错误说明，不抛。
+ * @param {string} file
+ * @returns {Promise<{ notes: Record<string, any> | null, digest: string, updatedAt: string, error: { code: string, message: string } | null }>}
+ */
+async function readNotesFile(file) {
+  let info
+  try {
+    info = await lstat(file)
+  } catch (error) {
+    if (isEnoent(error)) return { notes: null, digest: '', updatedAt: '', error: null }
+    return { notes: null, digest: '', updatedAt: '', error: { code: 'SKETCH_INVALID', message: '检查说明文件失败；请检查文件权限。' } }
+  }
+  if (info.isSymbolicLink()) {
+    return { notes: null, digest: '', updatedAt: '', error: { code: 'INVALID_INPUT', message: '说明文件是符号链接：拒绝读取。' } }
+  }
+  if (!info.isFile()) {
+    return { notes: null, digest: '', updatedAt: '', error: { code: 'INVALID_INPUT', message: '说明路径不是普通文件。' } }
+  }
+  const updatedAt = info.mtime.toISOString()
+  if (info.size > MAX_NOTES_BYTES) {
+    return { notes: null, digest: '', updatedAt, error: { code: 'SKETCH_TOO_LARGE', message: '说明文件超过上限（64 KB）；请精简。' } }
+  }
+  let bytes
+  try {
+    bytes = await readFile(file)
+  } catch {
+    return { notes: null, digest: '', updatedAt, error: { code: 'SKETCH_INVALID', message: '读取说明文件失败；请检查文件权限。' } }
+  }
+  const digest = digestOf(bytes)
+  let raw
+  try {
+    raw = JSON.parse(bytes.toString('utf8'))
+  } catch {
+    return { notes: null, digest, updatedAt, error: { code: 'SKETCH_INVALID', message: '说明文件不是合法 JSON。' } }
+  }
+  try {
+    return { notes: normalizeNotesDocument(raw, file), digest, updatedAt, error: null }
+  } catch (error) {
+    return {
+      notes: null,
+      digest,
+      updatedAt,
+      error: {
+        code: error !== null && typeof error === 'object' && typeof error.code === 'string' ? error.code : 'SKETCH_INVALID',
+        message: error !== null && typeof error === 'object' && typeof error.message === 'string'
+          ? error.message
+          : '说明文件结构不合法。',
+      },
+    }
+  }
+}
+
+/** 说明摘要（清单用；读不到按 0 条，不报错；带 stale 供主页标记）。 */
+async function readNotesSummary(file, pageDigest) {
+  try {
+    const bytes = await readFile(file)
+    const raw = JSON.parse(bytes.toString('utf8'))
+    const blocks = Array.isArray(raw?.blocks) ? raw.blocks : []
+    const base = typeof raw?.baseHtmlDigest === 'string' ? raw.baseHtmlDigest : ''
+    return {
+      count: blocks.length,
+      digest: digestOf(bytes),
+      stale: base !== '' && pageDigest !== '' && base !== pageDigest,
+    }
+  } catch {
+    return { count: 0, digest: '', stale: false }
+  }
+}
 /** 读一个页面文件（只读）：不存在 / 非普通文件 / 读失败都给稳定 code。 */
 async function readPageFile(file) {
   let bytes
@@ -493,17 +646,21 @@ export async function listPages(projectRoot) {
     }
     const html = bytes.toString('utf8')
     const inspected = inspectReadableHtml(html)
+    const htmlDigest = digestOf(bytes)
     const annotations = await readAnnotationsSummary(join(dir, id + ANNOTATIONS_EXT))
+    // 设计说明摘要（R-99）：只回条数 / 摘要 / 是否过期，不把正文塞进清单。
+    const notes = await readNotesSummary(join(dir, id + NOTES_EXT), htmlDigest)
     rows.push({
       id,
       title: inspected.ok ? titleOfHtml(html) : '',
       // 画布标注 a-7：清单一行读出这一页的形状，主页条目在标题与子页数之间显示（未声明 = 读画布实测口径）。
       ratio: ratioOfHtml(html),
       updatedAt: info.mtime.toISOString(),
-      htmlDigest: digestOf(bytes),
+      htmlDigest,
       htmlBytes: bytes.length,
       invalid: inspected.ok !== true,
       annotations,
+      notes,
     })
     if (rows.length > MAX_PAGES) break
   }
@@ -541,6 +698,8 @@ export async function readPage(projectRoot, id) {
   const html = bytes.toString('utf8')
   const digest = digestOf(bytes)
   const annotations = await readAnnotationsFile(annotationsPathOf(projectRoot, id))
+  const notes = await readNotesFile(notesPathOf(projectRoot, id))
+  const notesBase = notes.notes === null ? '' : notes.notes.baseHtmlDigest
   return {
     page: {
       id,
@@ -556,6 +715,12 @@ export async function readPage(projectRoot, id) {
     annotationsDigest: annotations.digest,
     annotationsUpdatedAt: annotations.updatedAt,
     annotationsError: annotations.error,
+    // 设计说明（R-99）：只读；baseHtmlDigest 与当前页面不一致时标 stale，供面板提示「可能过期」。
+    notes: notes.notes,
+    notesDigest: notes.digest,
+    notesUpdatedAt: notes.updatedAt,
+    notesStale: notesBase !== '' && notesBase !== digest,
+    notesError: notes.error,
   }
 }
 
@@ -715,7 +880,19 @@ export async function deletePage(projectRoot, id, htmlDigest) {
     /* ENOENT = 本来就没有旁注；其余错误同样不改变「页面已删掉」这个事实 */
     annotationsDeleted = false
   }
-  return { id, deleted: { html: true, annotations: annotationsDeleted } }
+  const notesFile = notesPathOf(projectRoot, id)
+  let notesDeleted = false
+  try {
+    const info = await lstat(notesFile)
+    // 与旁注同一口径：符号链接 / 非普通文件跳过，不把「页面已删」变成失败。
+    if (info.isFile() && !info.isSymbolicLink()) {
+      await rm(notesFile)
+      notesDeleted = true
+    }
+  } catch {
+    notesDeleted = false
+  }
+  return { id, deleted: { html: true, annotations: annotationsDeleted, notes: notesDeleted } }
 }
 
 /** 目录内页面数（只数普通 `<id>.html`；读不到按 0 计）。 */
