@@ -6,7 +6,8 @@
  * 任务并发、日志增量与截断、取消、路径安全、git 降级、manifest 校验、计划摘要过期、
  * 最近创建 / 纳管项目的回退发现（R-15：没配扫描目录也能在主页看到、落盘可重建）、
  * 项目 MCP 分配（R-34：白名单读写 / 全局行脱敏 / 过滤计划 / agent/created 收窄 / 缺 loader 降级）、
- * 模板内容事实（v0.42.1）与生成项目的提交闸门（v0.42.2 / R-58：docs 骨架 + 实跑 scripts/check.mjs + 反向用例）。
+ * 模板内容事实（v0.42.1）与生成项目的提交闸门（v0.42.2 / R-58：docs 骨架 + 实跑 scripts/check.mjs + 反向用例；
+ * v0.96.0：模板文档骨架 = 需求活账本 + roadmap-archive 存档，离档 / 活账本超限都变红）。
  *
  * 运行：node scripts/probe-host.mjs（已纳入 pnpm check）
  */
@@ -575,6 +576,7 @@ console.log('3. 执行落盘与幂等')
   for (const rel of [
     'docs/README.md',
     'docs/roadmap.md',
+    'docs/roadmap-archive.md',
     'docs/changes/README.md',
     'docs/changes/template.md',
     'docs/structure.md',
@@ -582,14 +584,32 @@ console.log('3. 执行落盘与幂等')
   ]) {
     assert.ok(dshRels.includes(rel), `dsh-plugin 计划应含 ${rel}（文档骨架 / 提交闸门）`)
   }
-  ok('dsh-plugin 计划含 docs 骨架与 scripts/check.mjs（R-58）')
+  ok('dsh-plugin 计划含 docs 骨架（含需求存档）与 scripts/check.mjs（R-58）')
 
-  for (const rel of ['docs/README.md', 'docs/roadmap.md', 'docs/changes/README.md', 'docs/changes/template.md', 'docs/structure.md', 'scripts/check.mjs']) {
+  for (const rel of ['docs/README.md', 'docs/roadmap.md', 'docs/roadmap-archive.md', 'docs/changes/README.md', 'docs/changes/template.md', 'docs/structure.md', 'scripts/check.mjs']) {
     assert.equal(existsSync(join(target, rel)), true, `apply 后应存在 ${rel}`)
   }
   const checkRun = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: target, encoding: 'utf8' })
   assert.equal(checkRun.status, 0, `生成项目的 scripts/check.mjs 应通过：\n${checkRun.stdout}\n${checkRun.stderr}`)
   ok('生成项目的提交闸门实跑通过（src 全量语法 / 入口契约 / package.json / docs 索引）')
+
+  // v0.96.0：模板文档骨架 = 需求活账本 + 只追加存档（不再「新需求往下追加，不删旧行」）。
+  const dshRoadmap = await readFile(join(target, 'docs', 'roadmap.md'), 'utf8')
+  const dshArchive = await readFile(join(target, 'docs', 'roadmap-archive.md'), 'utf8')
+  for (const heading of ['## 0. 读法', '## 1. 当前阶段', '## 2. 最近需求（滚动窗口：最近六项已完成）', '## 3. 未开工', '## 4. 非目标', '## 5. 维护规则']) {
+    assert.ok(dshRoadmap.includes(heading), `docs/roadmap 应含「${heading}」`)
+  }
+  assert.ok(dshRoadmap.includes('roadmap-archive.md'), 'docs/roadmap 应链到需求存档')
+  assert.ok(dshRoadmap.includes('不删号'), 'docs/roadmap 应写明「编号不删号、行可以搬家」')
+  assert.ok(dshRoadmap.includes('本文件禁止出现'), 'docs/roadmap 应写明易变计数禁令')
+  assert.ok(dshArchive.includes('只追加'), 'docs/roadmap-archive 应写明只追加')
+  assert.ok(dshArchive.includes('不设体量上限'), 'docs/roadmap-archive 应写明档案不设上限')
+  assert.equal(dshRoadmap.includes('<today>'), false, 'docs/roadmap 不应残留 today 占位符')
+  assert.ok(
+    (await readFile(join(target, 'docs', 'README.md'), 'utf8')).includes('roadmap-archive.md'),
+    'docs/README 索引应登记需求存档',
+  )
+  ok('dsh-plugin 文档骨架：活账本（读法 / 当前阶段 / 六项窗口 / 未开工 / 非目标 / 维护规则）+ 只追加存档')
 
   const roadmapPath = join(target, 'docs', 'roadmap.md')
   const roadmapBackup = join(target, 'docs', 'roadmap.md.bak')
@@ -602,6 +622,29 @@ console.log('3. 执行落盘与幂等')
     '闸门报错应指出缺失的 docs/roadmap.md',
   )
   ok('反向：docs 骨架缺一篇时闸门变红并指名文件（不是空跑）')
+
+  // 反向：需求存档缺失 / 活账本装历史，闸门都要变红并给搬档指引。
+  const archivePath = join(target, 'docs', 'roadmap-archive.md')
+  const archiveBackup = join(target, 'docs', 'roadmap-archive.md.bak')
+  await rename(archivePath, archiveBackup)
+  const checkNoArchive = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: target, encoding: 'utf8' })
+  await rename(archiveBackup, archivePath)
+  assert.notEqual(checkNoArchive.status, 0, '缺需求存档时 check 必须变红')
+  assert.ok(
+    `${checkNoArchive.stdout}${checkNoArchive.stderr}`.includes('roadmap-archive.md'),
+    '闸门报错应指出缺失的 docs/roadmap-archive.md',
+  )
+
+  const roadmapText = await readFile(roadmapPath, 'utf8')
+  await writeFile(roadmapPath, roadmapText + '\n' + '历史'.repeat(6 * 1024) + '\n', 'utf8')
+  const checkOversize = spawnSync(process.execPath, ['scripts/check.mjs'], { cwd: target, encoding: 'utf8' })
+  await writeFile(roadmapPath, roadmapText, 'utf8')
+  assert.notEqual(checkOversize.status, 0, 'roadmap 超过体量上限时 check 必须变红')
+  assert.ok(
+    `${checkOversize.stdout}${checkOversize.stderr}`.includes('roadmap-archive.md'),
+    '体量超限的报错应指向需求存档（历史搬进 roadmap-archive.md）',
+  )
+  ok('反向：缺需求存档 / 活账本装历史时闸门变红并给出搬档指引')
 
   // R-89 / 提案 0088：钩子正文只有模板资产一份；.git/hooks 副本、项目内副本、模板资产三处必须字节一致。
   const hookAssetPath = join(templatesRootOf(), 'dsh-plugin', 'scripts', 'githooks', 'pre-commit')
@@ -682,6 +725,7 @@ console.log('3.5 多模板与模板元数据（R-3）')
   assert.ok(rels.includes('manifest.json'))
   assert.ok(rels.includes('src/main.ts'))
   assert.ok(rels.includes('docs/README.md'))
+  assert.ok(rels.includes('docs/roadmap-archive.md'))
   assert.ok(rels.includes('.gitignore'))
   assert.equal(rels.includes('template.json'), false)
   ok('Obsidian 模板计划：含 manifest / src / docs / .gitignore，且 template.json 不安装')
@@ -712,6 +756,21 @@ console.log('3.5 多模板与模板元数据（R-3）')
   }
   assert.deepEqual(leftovers, [])
   ok('apply 渲染 Obsidian 模板：manifest / 类名 / 版本正确，无占位符残留')
+
+  // v0.96.0：文档骨架同样改成「活账本 + 只追加存档」。
+  const obsidianRoadmap = await readFile(join(target, 'docs', 'roadmap.md'), 'utf8')
+  const obsidianArchive = await readFile(join(target, 'docs', 'roadmap-archive.md'), 'utf8')
+  for (const heading of ['## 1. 当前阶段', '## 2. 最近需求（滚动窗口：最近六项已完成）', '## 3. 未开工', '## 5. 维护规则']) {
+    assert.ok(obsidianRoadmap.includes(heading), `Obsidian docs/roadmap 应含「${heading}」`)
+  }
+  assert.ok(obsidianRoadmap.includes('roadmap-archive.md'), 'Obsidian docs/roadmap 应链到需求存档')
+  assert.equal(obsidianRoadmap.includes('<today>'), false, 'Obsidian docs/roadmap 不应残留 today 占位符')
+  assert.ok(obsidianArchive.includes('只追加'), 'Obsidian docs/roadmap-archive 应写明只追加')
+  assert.ok(
+    (await readFile(join(target, 'docs', 'README.md'), 'utf8')).includes('roadmap-archive.md'),
+    'Obsidian docs/README 索引应登记需求存档',
+  )
+  ok('Obsidian 文档骨架：需求活账本（六项窗口 / 未开工 / 维护规则）+ 只追加存档')
 
   const templateTexts = []
   for (const rel of ['AGENTS.md', 'README.md', 'docs/architecture.md']) {
@@ -744,7 +803,7 @@ console.log('3.5 多模板与模板元数据（R-3）')
   assert.equal(xcodePlan.templateLabel, 'Xcode App')
   assert.deepEqual(xcodePlan.skills, ['project-status', 'project-modules', 'project-ui', 'hci-design'])
   const xcodeRels = xcodePlan.files.map((file) => file.rel)
-  for (const rel of ['AGENTS.md', 'README.md', '.gitignore', 'docs/README.md', 'docs/roadmap.md', 'docs/changes/template.md']) {
+  for (const rel of ['AGENTS.md', 'README.md', '.gitignore', 'docs/README.md', 'docs/roadmap.md', 'docs/roadmap-archive.md', 'docs/changes/template.md']) {
     assert.ok(xcodeRels.includes(rel), `xcode-app 计划应含 ${rel}`)
   }
   assert.equal(xcodeRels.some((rel) => rel.startsWith('.vibe-studio/')), false, '模板引擎跳过隐藏目录；.vibe-studio 由技能 / 画布首次写入创建')
@@ -777,12 +836,21 @@ console.log('3.5 多模板与模板元数据（R-3）')
   const xcodeReadme = await readFile(join(xcodeTarget, 'README.md'), 'utf8')
   assert.ok(xcodeReadme.includes('Demo Xcode'))
   assert.equal(xcodeReadme.includes('<displayName>'), false)
-  for (const rel of ['docs/README.md', 'docs/roadmap.md', 'docs/changes/template.md']) {
+  for (const rel of ['docs/README.md', 'docs/roadmap.md', 'docs/roadmap-archive.md', 'docs/changes/template.md']) {
     assert.equal(existsSync(join(xcodeTarget, rel)), true, `apply 后应存在 ${rel}`)
   }
   const xcodeRoadmap = await readFile(join(xcodeTarget, 'docs/roadmap.md'), 'utf8')
+  const xcodeArchive = await readFile(join(xcodeTarget, 'docs', 'roadmap-archive.md'), 'utf8')
   assert.ok(xcodeRoadmap.includes('## 1. 当前阶段'), 'docs/roadmap 应有当前阶段')
+  assert.ok(xcodeRoadmap.includes('## 2. 最近需求（滚动窗口：最近六项已完成）'), 'docs/roadmap 应有六项滚动窗口')
+  assert.ok(xcodeRoadmap.includes('roadmap-archive.md'), 'docs/roadmap 应链到需求存档')
+  assert.ok(xcodeArchive.includes('只追加'), 'docs/roadmap-archive 应写明只追加')
+  assert.ok(
+    (await readFile(join(xcodeTarget, 'docs', 'README.md'), 'utf8')).includes('roadmap-archive.md'),
+    'Xcode docs/README 索引应登记需求存档',
+  )
   assert.equal(xcodeRoadmap.includes('<createdAt>'), false, 'docs/roadmap 不应残留 createdAt 占位符')
+  assert.equal(xcodeRoadmap.includes('<today>'), false, 'docs/roadmap 不应残留 today 占位符')
   assert.equal(existsSync(join(xcodeTarget, '.vibe-studio')), false, '纳管不预置空 .vibe-studio；由技能 / 画布创建')
   ok('apply 渲染 Xcode App 模板：manifest / AGENTS / README / docs 骨架正确，不预置隐藏数据目录')
 
@@ -842,7 +910,7 @@ console.log('3.5 多模板与模板元数据（R-3）')
   assert.equal(await readFile(join(adoptTarget, 'README.md'), 'utf8'), '# 用户 README\n')
   assert.equal(await readFile(join(adoptTarget, 'Demo.xcodeproj', 'project.pbxproj'), 'utf8'), '// user pbxproj\n')
   assert.equal((await readManifest(adoptTarget)).manifest.template, 'xcode-app')
-  for (const rel of ['docs/README.md', 'docs/roadmap.md', 'docs/changes/template.md']) {
+  for (const rel of ['docs/README.md', 'docs/roadmap.md', 'docs/roadmap-archive.md', 'docs/changes/template.md']) {
     assert.equal(existsSync(join(adoptTarget, rel)), true, `纳管已有工程应补 ${rel}`)
   }
   ok('Xcode App 纳管：保留 .xcodeproj / 已有 README（默认零覆盖），补应用侧文件与 docs 骨架')

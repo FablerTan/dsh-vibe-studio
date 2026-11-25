@@ -1,6 +1,6 @@
 ---
 name: project-guide
-version: 1.0.0
+version: 1.0.1
 description: 任意采用「文档优先 + src/ 分域」的 Obsidian 插件项目的冷启动与结构指南：先按顺序读 AGENTS.md 与 docs/ 了解现状（不重读源码），再按落位判据放置新代码，含分层依赖、拆分判据与验收清单。
 whenToUse: 每次开始在本仓库工作之前（尤其是新会话接手时）；以及需要新建 / 移动文件、拆分模块、判断代码该放 src/ 哪个域、或不确定当前进度与下一步时。
 ---
@@ -22,19 +22,19 @@ whenToUse: 每次开始在本仓库工作之前（尤其是新会话接手时）
 |---|---|---|
 | 1 | `AGENTS.md` | 硬规则、目录约定、验证命令、冲突裁定方式 |
 | 2 | `docs/README.md` | 本仓文档索引：哪些文档真的存在、各管什么 |
-| 3 | `docs/roadmap.md`（前 60 行 + 「需求待办」+ 里程碑） | 当前版本、主线待办、里程碑状态、已知设计债 |
+| 3 | `docs/roadmap.md`（前 60 行 + §3「未开工」+ 里程碑）+ `docs/roadmap-archive.md`（只在回查老需求时翻） | 当前版本、主线待办、里程碑状态、已知设计债 |
 | 4 | `docs/changes/README.md` 的状态表 | 有没有 approved（已批准未做完）/ done（最近改了什么）的提案 |
 | 5 | `docs/architecture.md` | 域划分、分层方向、目录树、关注点表 |
 
 ```
-sed -n '1,70p' docs/roadmap.md          # 主线 / 需求待办 / 版本
+sed -n '1,70p' docs/roadmap.md          # 主线 / 未开工 / 版本
 grep -n '^| ' docs/changes/README.md    # 提案状态表
 ls src/                                  # 本仓实际有哪些域（与 docs/architecture.md 对照）
 ```
 
 **读完能回答这 5 个问题，就算进入状态了**：
 
-1. 当前版本号、主线在哪？「需求待办」里有没有 `待调研` / `等你选路` 的行？
+1. 当前版本号、主线在哪？§3「未开工」里有没有 `待提案` / `等你选路` 的行？
 2. 下一个该做的需求是什么？路径选了吗？有没有已批准 / 执行中的提案？
 3. 目标功能在哪个域 / 文件？（以 `docs/architecture.md` 的目录树与 `docs/README.md` 索引为准）
 4. 现在有哪些已知坑 / 已知设计债（启动失败、端口占用、孤儿进程、兼容性…）？
@@ -48,7 +48,8 @@ ls src/                                  # 本仓实际有哪些域（与 docs/a
 - `docs/changes/` 里有 `status: approved` 但没写「实施记录」的提案 → 说明有改动已批准、进度未知；
 - 文档描述与代码不一致 → **以代码为准**，然后修正文档并在 roadmap 的「最后更新」上打时间戳；
 - `docs/roadmap.md` 与 `docs/changes/` 的时间线冲突时，以最近一个 `status: done` 提案的「实施记录」为准（它记录的是实际落地内容）；
-- 「需求待办」有 `R-<n>` 却找不到对应提案，或提案没写「实现路径调研」→ 先把账本和路径补齐，再问用户选路，不要先改代码；
+- §3「未开工」有 `R-<n>` 却找不到对应提案，或提案没写「实现路径调研」→ 先把账本和路径补齐，再问用户选路，不要先改代码；
+- `docs/roadmap.md` 里堆着已完成的行（该搬没搬）→ 活账本腐化：完成行搬到 §2，最老一行进 `docs/roadmap-archive.md`；
 - `src/` 下的顶层目录在 `docs/architecture.md` 里查不到 → 结构文档缺登记，补一行再继续。
 
 ### 什么时候才读源码
@@ -66,7 +67,7 @@ Obsidian 自身 API（Plugin / ItemView / Vault / requestUrl…）**不要读类
 | 我想知道 | 去看 |
 |---|---|
 | 硬规则 / 目录约定 / 默认值 / 验证要求 | `AGENTS.md` |
-| 现在做到哪了 / 需求待办 / 下一步 / 已知设计债 | `docs/roadmap.md` |
+| 现在做到哪了 / 未开工（§3）/ 下一步 / 已知设计债 | `docs/roadmap.md` |
 | 最近改了什么 / 有哪些提案在等批准 | `docs/changes/README.md` + 对应提案 |
 | 架构、分层方向、域划分、数据流 | `docs/architecture.md` |
 | 某个功能在哪个文件 / 怎么改 | `docs/architecture.md` 的目录树；若本仓另有开发地图（如 `docs/development.md`），以它为准 |
@@ -99,14 +100,14 @@ Obsidian 自身 API（Plugin / ItemView / Vault / requestUrl…）**不要读类
 | `src/main.ts` | 组合根：注册视图 / 命令 / ribbon / 状态栏 / 设置页，注入依赖，把结果映射成 Notice | 业务分支、spawn、网络请求、探测细节 |
 | `src/<域>/` | 一个域一个目录，目录名与职责以 `docs/architecture.md` 为准；域入口文件负责对外接口 | 跨域 import、反向依赖组合根 |
 | `src/shared/` | 跨域共用：常量、类型、纯工具、错误文案、vault 路径等；**是依赖树的叶子** | 业务逻辑、DOM、Obsidian 实例 |
-| `docs/` | 人读文档：索引 / roadmap / architecture / changes | 实现日志、草稿、临时脚本 |
+| `docs/` | 人读文档：索引 / roadmap 活账本 + 存档 / architecture / changes | 实现日志、草稿、临时脚本 |
 | `docs/changes/` | 改代码前的提案（draft → approved → done）+ 提案模板 `template.md` | 未批准前直接改代码 |
 | `scripts/` | 可复现的维护脚本（检查、生成、迁移），能直接用 `node` 跑 | 一次性草稿、交互式实验 |
 | `skills/<name>/` | 给 agent 的技能：`SKILL.md` + 可选 `scripts/` / `references/` / `data/` | 项目文档、不可复现的产物 |
 | `.dsh/skills/<name>` | 指向技能真实目录的符号链接（技能发现目录） | 放真实文件 / 副本 |
 | 根目录 | 插件运行必需文件 + 构建配置 + 说明文件 + 标准目录 | 任何临时代码、脚本、备份、报告 |
 
-脚手架保证存在的文档是 `AGENTS.md`、`docs/README.md`、`docs/roadmap.md`、`docs/changes/`（README + template.md + NNNN 提案）、`docs/architecture.md`；其它文档可能有、可能没有，以 `docs/README.md` 为准。
+脚手架保证存在的文档是 `AGENTS.md`、`docs/README.md`、`docs/roadmap.md`（活账本）、`docs/roadmap-archive.md`（已完成需求存档）、`docs/changes/`（README + template.md + NNNN 提案）、`docs/architecture.md`；其它文档可能有、可能没有，以 `docs/README.md` 为准。
 
 ## 4. 分层与单向依赖
 
@@ -145,7 +146,7 @@ src/main.ts（组合根）
 
 - [ ] `docs/architecture.md`：域划分、分层图、目录树、关注点表
 - [ ] `docs/README.md`：新增 / 改名文档已进索引（若本仓有该文件）
-- [ ] `docs/roadmap.md`：状态 + 「最后更新」时间戳
+- [ ] `docs/roadmap.md`：状态 + 「最后更新」时间戳（完成行搬到 §2，最老一行进 `docs/roadmap-archive.md`）
 - [ ] `docs/changes/`：提案状态与实施记录
 - [ ] `AGENTS.md`：目录表与规则未过期
 - [ ] `skills/README.md`：新增 / 改名技能已登记（若本仓有该文件）
@@ -164,7 +165,7 @@ src/main.ts（组合根）
 | 根目录冒出脚本 / 临时文件 / 报告 | 进 `docs/` / `scripts/` 或删掉 |
 | 文档与代码不一致 | 以代码为准改文档，并更新 roadmap 时间戳 |
 | 新功能没有提案就改了代码 | 补提案（`docs/changes/template.md`），标 `approved` 并写实施记录 |
-| 新需求没登记 roadmap / 没比路径就开工 | 在 roadmap「需求待办」补 `R-<n>`，提案补 ≥ 2 条实现路径，把选项给用户选 |
+| 新需求没登记 roadmap / 没比路径就开工 | 在 roadmap §3「未开工」补 `R-<n>`，提案补 ≥ 2 条实现路径，把选项给用户选 |
 | 为新功能新建 `src/utils/` | 按第 2 节重新归位；确实跨域的才进 `src/shared/` |
 | 结构文档里查不到某个 `src/` 顶层目录 | 补 `docs/architecture.md` 的目录树与职责说明 |
 

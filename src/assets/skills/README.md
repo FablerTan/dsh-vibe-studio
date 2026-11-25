@@ -32,6 +32,10 @@
 已排除 `data/cache`）。上游更新时按同一规则重新拷贝，并在 `docs/changes/0008-skills-catalog.md`
 的实施记录里注明版本 / 日期。
 
+- 2026-11-26（v0.96.0）：`project-guide` / `project-review` 升到 `1.0.1`，按本插件模板的 roadmap 口径
+  本地适配（「需求待办」改为 `§3 未开工`、脚手架文档清单补 `docs/roadmap-archive.md`）；
+  重新拷贝上游时保留这两处适配，否则会与模板骨架对不上。
+
 ## 内置技能（本插件自有）
 
 - `hci-design`（2026-11-16）：把 Apple HIG 的原则提炼成可执行的界面设计与评审判断——五问定场景、

@@ -19,7 +19,7 @@ dsh plugin --profile <name> add link:<本目录绝对路径>
 ## 结构
 
 - `src/index.js`：host 组合根（只做装配）
-- `docs/`：长期文档——`README.md`（索引）、`roadmap.md`（需求账本）、`changes/`（改代码前的提案）、`structure.md`（结构约定）
+- `docs/`：长期文档——`README.md`（索引）、`roadmap.md`（需求活账本）、`roadmap-archive.md`（需求存档）、`changes/`（改代码前的提案）、`structure.md`（结构约定）
 - `scripts/check.mjs`：提交前检查，`pnpm check` 的实现（零依赖，只用 `node:` 内置）
 - `scripts/githooks/pre-commit`：提交前钩子正文（在 linked worktree 里提交时自动改跑 `check:branch`）；
   `pnpm hooks:install` 把它同步到 `.git/hooks/`（幂等，`.git/hooks` 下的副本不入库）

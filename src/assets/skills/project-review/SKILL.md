@@ -1,6 +1,6 @@
 ---
 name: project-review
-version: 1.0.0
+version: 1.0.1
 description: 审阅 Obsidian 插件项目的结构：机械扫描冗余、重复定义、结构漂移、超长文件与文档漂移，整理分级报告交用户拍板，再在「不改功能」前提下分批重构并验证。
 whenToUse: 用户说「审阅 / 体检 / 重构 / 清理冗余 / 找重复 / 文件太长 / 结构乱」时；或准备大规模改动前评估结构债时。不要用它替代 project-guide 的日常落位。
 ---
@@ -74,7 +74,7 @@ whenToUse: 用户说「审阅 / 体检 / 重构 / 清理冗余 / 找重复 / 文
 
 1. `AGENTS.md`：硬规则、目录约定、验证方式、手动回归清单；
 2. `docs/README.md`：本仓文档索引（决定下面哪几份真的存在）；
-3. `docs/roadmap.md`：前 60 行 + 「需求待办」+ 已知设计债；
+3. `docs/roadmap.md`：前 60 行 + §3「未开工」+ 已知设计债；已完成的老需求在 `docs/roadmap-archive.md`，只在回查时翻；
 4. `docs/changes/README.md`：有没有 `approved` 未完成 / 最近 `done` 的提案；
 5. `docs/architecture.md`：域划分、分层方向、目录树、已知设计债。
 
@@ -238,7 +238,7 @@ grep -rn "instanceof Error" src
 | 情形 | 要做什么 |
 |---|---|
 | 只出报告、不改码 | **可免提案**（等同纯文档改动）；报告文件留档，roadmap 不必登 `R-<n>`，除非用户要求跟进 |
-| 用户确认要重构 | 必须走完整流水线：roadmap「需求待办」加 `R-<n>`（`待调研`）+ `docs/changes/NNNN-<slug>.md`（复制 `docs/changes/template.md`，`status: draft`），两处互相引用 |
+| 用户确认要重构 | 必须走完整流水线：roadmap §3「未开工」加 `R-<n>`（`待提案`）+ `docs/changes/NNNN-<slug>.md`（复制 `docs/changes/template.md`，`status: draft`），两处互相引用 |
 
 提案要求：
 
@@ -301,8 +301,8 @@ npm run lint         # 若本仓有该脚本则一并跑
 | 收尾项 | 具体动作 |
 |---|---|
 | 提案 | 填「实施记录」（实际改动、验证结果、偏差与例外说明），状态改 `done` |
-| roadmap | 该 `R-<n>` 行改 `✅ 已完成（日期；验证方式）`；更新顶部「最后更新」 |
-| 文档同步 | 按 `project-guide` 第 6 节清单逐项过：`docs/architecture.md`（分层 / 目录树 / 设计债）、`docs/README.md`（文档索引）、`AGENTS.md`（目录表 / 规则）、`docs/roadmap.md`、`docs/changes/README.md`（提案状态表）、`skills/README.md`（技能清单，若本仓有该文件） |
+| roadmap | 该 `R-<n>` 行从 §3 搬到 §2（`✅ 落地版本 / 日期`），最老一行进 `docs/roadmap-archive.md`；更新顶部「最后更新」 |
+| 文档同步 | 按 `project-guide` 第 6 节清单逐项过：`docs/architecture.md`（分层 / 目录树 / 设计债）、`docs/README.md`（文档索引）、`AGENTS.md`（目录表 / 规则）、`docs/roadmap.md` + `docs/roadmap-archive.md`、`docs/changes/README.md`（提案状态表）、`skills/README.md`（技能清单，若本仓有该文件） |
 | 验证 | `npm run build` / `npm run check` / `npm run lint`（有则跑）全绿；改了技能脚本则 `node --check` 对应 `*.mjs` |
 | 手动回归 | 按 `AGENTS.md` 的手动回归清单逐条过与本批相关的项（无单测 / CI 时这是唯一行为验证） |
 | 清理 | 删掉临时报告草稿（放 `/tmp`）、不要留下 `.bak` / 调试脚本 / 重复文件；审阅报告作为伴随文件保留在 `docs/changes/` |

@@ -9,7 +9,8 @@
  *   - package.json 只有 devDependencies（不引入运行时依赖）
  *   - tsc -noEmit -skipLibCheck 通过
  *   - main.js 与当前源码的 esbuild 生产构建逐字节一致
- *   - docs/ 完整（索引 / roadmap / changes 模板）；索引覆盖所有顶层文档，索引与顶层文档的相对链接不悬空
+ *   - docs/ 完整（索引 / roadmap 活账本 / roadmap-archive 存档 / changes 模板）；索引覆盖所有顶层文档，相对链接不悬空
+ *   - 活文档体量：docs/roadmap.md 超过 12KB 即红（历史搬 roadmap-archive.md；档案不设上限）
  *   - 暂存集不含 .DS_Store / data.json / node_modules / 技能缓存
  *   - 源码或构建配置变动时，main.js 必须一起暂存且是最新构建
  *
@@ -141,10 +142,10 @@ function checkDocs() {
 	}
 	const indexFile = path.join(docsDir, 'README.md');
 	assert(existsSync(indexFile), 'docs/README.md 不存在：docs/ 的索引必须有（要么补上，要么整目录删除）');
-	for (const rel of ['roadmap.md', 'changes/README.md', 'changes/template.md']) {
+	for (const rel of ['roadmap.md', 'roadmap-archive.md', 'changes/README.md', 'changes/template.md']) {
 		assert(
 			existsSync(path.join(docsDir, rel)),
-			'docs/' + rel + ' 不存在（文档骨架不完整：roadmap 需求账本与 changes 提案是硬规则要求的）',
+			'docs/' + rel + ' 不存在（文档骨架不完整：需求活账本 / 存档 / 提案模板是硬规则要求的）',
 		);
 	}
 
@@ -196,6 +197,31 @@ function checkDocs() {
 	}
 	assert(dead.length === 0, 'docs 里有悬空的相对链接（索引与顶层文档）：\n' + [...new Set(dead)].join('\n'));
 	return topLevel.length;
+}
+
+/**
+ * 活文档体量预算（只锁活账本）：roadmap 只装「现在」，历史搬进 roadmap-archive.md。
+ * 只追加的档案（roadmap-archive）不设上限——它就是用来积累的。
+ */
+const DOC_SIZE_BUDGET = { 'docs/roadmap.md': 12 * 1024 };
+
+function checkDocSize() {
+	const notes = [];
+	for (const [rel, budget] of Object.entries(DOC_SIZE_BUDGET)) {
+		const size = Buffer.byteLength(readFileSync(path.join(root, rel), 'utf8'), 'utf8');
+		if (size > budget) {
+			throw new CheckError(
+				rel +
+					' 体量 ' +
+					(size / 1024).toFixed(1) +
+					'KB > 预算 ' +
+					(budget / 1024).toFixed(1) +
+					'KB —— 活文档不该装历史：把已完成的项搬进 roadmap-archive.md（或提案正文 / README 版本历史）',
+			);
+		}
+		notes.push('活文档体量 ' + rel + ' ' + (size / 1024).toFixed(1) + 'KB/' + (budget / 1024).toFixed(1) + 'KB');
+	}
+	return notes;
 }
 
 async function buildMain() {
@@ -345,7 +371,10 @@ async function main() {
 	console.log('[check] tsc -noEmit -skipLibCheck 通过');
 
 	const docCount = checkDocs();
-	if (docCount !== null) console.log(`[check] docs 索引与链接一致（顶层文档 ${docCount} 篇）`);
+	if (docCount !== null) {
+		console.log(`[check] docs 索引与链接一致（顶层文档 ${docCount} 篇）`);
+		for (const note of checkDocSize()) console.log(`[check] ${note}`);
+	}
 
 	const builtMain = await buildMain();
 	const diskMain = path.join(root, 'main.js');

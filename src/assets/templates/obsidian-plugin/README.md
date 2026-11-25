@@ -46,8 +46,9 @@ npm version patch    # 同步 manifest.json + versions.json 的版本号（然�
 
 ## 文档
 
-需求与提案记在 [docs/](docs/README.md)：新需求先登记 [docs/roadmap.md](docs/roadmap.md)「需求待办」，
+需求与提案记在 [docs/](docs/README.md)：新需求先登记 [docs/roadmap.md](docs/roadmap.md) §3「未开工」，
 会改行为的改动先在 [docs/changes/](docs/changes/README.md) 写提案（含 ≥ 2 条实现路径）再动手；
+已完成项随滚动窗口搬进 [docs/roadmap-archive.md](docs/roadmap-archive.md)（活账本只写「现在」）。
 结构说明见 [docs/architecture.md](docs/architecture.md)。新增文档必须登记进 [docs/README.md](docs/README.md)
 （`npm run check` 会校验索引覆盖与相对链接）。
 

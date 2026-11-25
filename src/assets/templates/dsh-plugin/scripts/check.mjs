@@ -8,9 +8,12 @@
  *   2. 入口契约：入口导出 name（字符串）与 apply（函数），且 name 与 package.json 的 name 一致
  *   3. package.json：main / exports["."] 指向真实存在的文件；dsh.bundle.patch 存在；files[] 每项至少命中一个真实路径
  *   4. 零外部运行时依赖：dependencies 为空；peerDependencies 只允许宿主提供的 @deepseek-ai/schemastery
- *   5. docs/ 完整：必需文件在、索引覆盖所有顶层文档、索引与顶层文档的相对链接不悬空（没有 docs/ 时跳过）
+ *   5. docs/ 完整：必需文件在（README / roadmap / roadmap-archive / changes 两件）、索引覆盖所有顶层文档、
+ *      索引与顶层文档的相对链接不悬空（没有 docs/ 时跳过）
  *   6. vibe-studio.json 存在时必须是可解析 JSON（它是项目锚点，删了会掉出 dsh-vibe-studio 的项目管理）
  *   7. --staged：暂存集不含 .DS_Store / node_modules / 技能缓存
+ *   8. 活文档体量：docs/roadmap.md 超过 12KB 即红——活账本只装「现在」，历史搬进 docs/roadmap-archive.md
+ *      （档案不设上限，它本来就是用来积累的）
  *
  * 用法：node scripts/check.mjs [--staged]
  */
@@ -174,8 +177,8 @@ function checkDocs() {
 	}
 	const indexRel = 'docs/README.md'
 	assert(existsSync(path.join(root, indexRel)), 'docs/README.md 不存在：docs/ 的索引必须有（要么补上，要么整目录删除）')
-	for (const rel of ['docs/roadmap.md', 'docs/changes/README.md', 'docs/changes/template.md']) {
-		assert(existsSync(path.join(root, rel)), `${rel} 不存在（文档骨架不完整：需求账本与提案模板是硬规则要求的）`)
+	for (const rel of ['docs/roadmap.md', 'docs/roadmap-archive.md', 'docs/changes/README.md', 'docs/changes/template.md']) {
+		assert(existsSync(path.join(root, rel)), `${rel} 不存在（文档骨架不完整：需求活账本 / 存档 / 提案模板是硬规则要求的）`)
 	}
 
 	const indexText = readText(indexRel)
@@ -216,6 +219,27 @@ function checkDocs() {
 	}
 	assert(dead.length === 0, 'docs 里有悬空的相对链接：\n' + [...new Set(dead)].join('\n'))
 	return topLevel.length
+}
+
+/**
+ * 活文档体量预算（只锁活账本）：roadmap 只装「现在」，历史搬进 roadmap-archive.md。
+ * 只追加的档案（roadmap-archive）不设上限——它就是用来积累的。
+ */
+const DOC_SIZE_BUDGET = { 'docs/roadmap.md': 12 * 1024 }
+
+function checkDocSize() {
+	const notes = []
+	for (const [rel, budget] of Object.entries(DOC_SIZE_BUDGET)) {
+		const size = Buffer.byteLength(readText(rel), 'utf8')
+		if (size > budget) {
+			throw new CheckError(
+				`${rel} 体量 ${(size / 1024).toFixed(1)}KB > 预算 ${(budget / 1024).toFixed(1)}KB —— ` +
+					'活文档不该装历史：把已完成的项搬进 docs/roadmap-archive.md（或提案正文 / README 版本历史）',
+			)
+		}
+		notes.push(`活文档体量 ${rel} ${(size / 1024).toFixed(1)}KB/${(budget / 1024).toFixed(1)}KB`)
+	}
+	return notes
 }
 
 function git(args, options = {}) {
@@ -270,7 +294,10 @@ async function main() {
 	if (checkAnchor()) console.log('[check] vibe-studio.json 可解析（项目锚点完好）')
 
 	const docCount = checkDocs()
-	if (docCount !== null) console.log(`[check] docs 索引与链接一致（顶层文档 ${docCount} 篇）`)
+	if (docCount !== null) {
+		console.log(`[check] docs 索引与链接一致（顶层文档 ${docCount} 篇）`)
+		for (const note of checkDocSize()) console.log(`[check] ${note}`)
+	}
 
 	if (stagedMode) console.log(`[check] 暂存集检查通过（${checkStaged(stagedFiles())} 个文件）`)
 

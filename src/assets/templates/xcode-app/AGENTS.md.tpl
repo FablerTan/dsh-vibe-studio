@@ -24,7 +24,8 @@
 
 ## 2. 工作流约定（技能按这段适配项目）
 
-- **文档账本**：`docs/` 是项目文档根；`docs/README.md` 是索引，`docs/roadmap.md` 记需求状态，
+- **文档账本**：`docs/` 是项目文档根；`docs/README.md` 是索引，`docs/roadmap.md` 记需求状态
+  （已完成项随「最近六项」窗口搬进 `docs/roadmap-archive.md`，活账本只写「现在」），
   `docs/changes/` 放会改运行行为的提案（模板 `docs/changes/template.md`）。已有 `docs/` 就沿用，
   不要另建一套平行账本。
 - **计划 / 提案**：计划用 `vibe-studio-plan`，成文用 `vibe-studio-proposal`；产物写 `docs/`，不要写到 `.vibe-studio/plan/`。
