@@ -23,7 +23,9 @@
     "vibe-studio-uiux-home--status-obsolete": "vibe-studio-uiux-home--status",
     "rightbar-ui--status": "rightbar-ui",
     "rightbar-ui--interactive": "rightbar-ui",
-    "rightbar-ui--nav": "rightbar-ui"
+    "rightbar-ui--nav": "rightbar-ui",
+    "canvas-immersive-workspace": "rightbar-ui",
+    "canvas-immersive-workspace--interactive": "canvas-immersive-workspace"
   },
   "statuses": {
     "vibe-studio-uiux-home": "aligned",
@@ -50,6 +52,8 @@
     "vibe-studio-worktree-task": "aligned",
     "vibe-studio-worktree-task--conflict": "aligned",
     "vibe-studio-worktree-settings": "aligned",
-    "vibe-studio-workbench--project--settings": "aligned"
+    "vibe-studio-workbench--project--settings": "aligned",
+    "canvas-immersive-workspace": "draft",
+    "canvas-immersive-workspace--interactive": "draft"
   }
 }
