@@ -229,7 +229,7 @@
 | `HAS_BASE` / `HAS_IFRAME` / `HAS_OBJECT` / `HAS_EMBED` | 错误 | 预览会拦截 |
 | `HAS_SCRIPT` | 提示 | 标了 `<script>`：只在演示运行时执行；标注运行时剥离它，所以标注态看到的是「没有脚本的页面」 |
 | `HAS_EXTERNAL` / `HAS_RELATIVE` | 提示 | 预览不联网：外链 / 相对资源不会加载 |
-| `BAD_ID` / `DUPLICATE_ID` | 错误 | `data-vs-id` 必须 kebab-case 且全页唯一 |
+| `BAD_ID` / `DUPLICATE_ID` | 错误 | `data-vs-id` 必须 kebab-case 且全页唯一；**只认真实标签里的声明**——`<style>` / `<script>` 内容与 HTML 注释里的同名串不算（CSS 属性选择器常被误写成这样） |
 | `NO_IDS` | 提示 | 页面里没有任何 `data-vs-id`，全部元素无法标注 |
 | `BAD_RATIO` | 提示 | `data-vs-ratio` 不是合法比例（如写成 `16/9`）：按未声明处理，页面照常可读可标注 |
 | `BAD_VARIANT` | 提示 | `data-vs-variant` 不是「轴=值」/ kebab-case 不合法 / 超限：坏项或超出部分忽略，页面照常 |

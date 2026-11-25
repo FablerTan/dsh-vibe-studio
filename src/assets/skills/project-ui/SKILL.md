@@ -1,6 +1,6 @@
 ---
 name: project-ui
-version: 1.9.0
+version: 1.10.0
 description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）、<kebab>.annotations.json（用户提示词 / 占位标注）、<kebab>.notes.json（只读设计说明）、<kebab>.size.json（只读页面尺寸）与 index.json（目录 + 页面状态）：只负责 UI/UX 工具的契约——一屏一文件、data-vs-id、变体 data-vs-variant、覆盖层 dialog + data-vs-overlay / data-vs-opens、比例声明 data-vs-ratio、旁注协作、设计说明外置、入口 / 子页分级、五状态、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
 whenToUse: 用户说「新建 / 改动 sketch 页面」「空态 / 错误态 / 弹层要不要另建页面」「子页怎么挂到入口下 / 目录怎么分级」「页面尺寸比例怎么声明 / 页面像素尺寸怎么设 / size.json 是谁写的 / 画布为什么摆成这样」「设计说明 / 文字稿写在哪、为什么 HTML 里不放说明」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填 / 页面里的跳转为什么点不动」时；要定设计方案或做评审时改用 hci-design。
 ---

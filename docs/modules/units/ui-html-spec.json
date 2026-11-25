@@ -18,6 +18,7 @@
     "isUiKebab",
     "uiPageTitleOf",
     "uiPageRatioOf",
+    "uiMarkupSourceOf",
     "uiElementIdsOf",
     "uiPageProblemList",
     "uiPreviewHtmlOf",
@@ -44,7 +45,7 @@
   "dependsOn": [
     "sketches-constants"
   ],
-  "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）；v0.86.0（R-94）起元素树行带上 DOM 上的 data-vs-nav（纯对象读 attrs），供树行标记与选中卡取目标；v0.87.0（R-95）起解析 `<html data-vs-ratio>`（只认 html、`宽:高` 或 auto；坏值给 BAD_RATIO 警告并按未声明处理，不阻断）；v0.93.0（R-100 / 提案 0099）起元素树按场景投影：跳过不匹配的 data-vs-variant 子树与未打开的 dialog，打开覆盖层时树根 = 该 dialog（树只显示当前场景 + 当前覆盖层）；页面问题列表并入场景问题码（BAD_VARIANT / DUP_OVERLAY / OVERLAY_NOT_DIALOG / ORPHAN_OPENS / NESTED_OVERLAY），uiElementIdsOf 仍扫全文件，隐藏场景里的旁注目标照常算存在",
+  "guard": "页面 / 旁注的唯一实现源（INV-1）：host 只看 envelope，元素树 / 问题判定 / 悬空（只对 open 条目）都在这里；不碰 React 与真实 DOM（树投影接收 DOM 形状对象，Node 探针可直接断言）；`uiPageHtmlOf` 在加载中也返回上一版页面（R-69：预览不闪白、悬空 / 页面问题不误报）；v0.86.0（R-94）起元素树行带上 DOM 上的 data-vs-nav（纯对象读 attrs），供树行标记与选中卡取目标；v0.87.0（R-95）起解析 `<html data-vs-ratio>`（只认 html、`宽:高` 或 auto；坏值给 BAD_RATIO 警告并按未声明处理，不阻断）；v0.93.0（R-100 / 提案 0099）起元素树按场景投影：跳过不匹配的 data-vs-variant 子树与未打开的 dialog，打开覆盖层时树根 = 该 dialog（树只显示当前场景 + 当前覆盖层）；页面问题列表并入场景问题码（BAD_VARIANT / DUP_OVERLAY / OVERLAY_NOT_DIALOG / ORPHAN_OPENS / NESTED_OVERLAY），uiElementIdsOf 仍扫全文件标记（含隐藏场景 / 覆盖层），隐藏场景里的旁注目标照常算存在；v0.95.0（R-102 / 提案 0101）起 uiMarkupSourceOf 先剥 HTML 注释与 `<script>` / `<style>` 内容再采 id，CSS 属性选择器 / 脚本字符串 / 注释掉的旧元素不再算声明（修 DUPLICATE_ID 误报，也让悬空判定不被残留选择器掩盖）",
   "constraints": [
     "INV-1",
     "INV-4",
@@ -69,8 +70,10 @@
     "场景",
     "变体",
     "覆盖层",
-    "场景元素树"
+    "场景元素树",
+    "标记文本",
+    "属性选择器误报"
   ],
-  "updatedIn": "0.93.0",
+  "updatedIn": "0.95.0",
   "order": 50
 }
