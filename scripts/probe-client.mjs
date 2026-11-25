@@ -5764,6 +5764,27 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(headOf({}).some((node) => node.props?.['data-vibe-ui-notes-chip'] !== undefined), false, '没说明不画 chip')
     ok('设计说明 chip：有说明 / 坏说明才出现，计数与开关接线正确')
 
+    // R-99：只读说明面板渲染（stale / 错误横幅 / 块 / 关闭）。
+    const notesBody = renders(viewInternals.UiNotesBody({
+      notes: { format: 'ui-html-notes/v1', summary: '摘要', blocks: [{ id: 'p', heading: '病象', body: '看不清' }] },
+      error: null,
+      stale: true,
+    }))
+    assert.ok(notesBody.some((node) => node.props?.['data-vibe-ui-notes-stale'] !== undefined), 'stale 时给黄条')
+    assert.ok(textOf(notesBody).includes('病象') && textOf(notesBody).includes('看不清'), '块标题与正文都渲染')
+    const notesErrorBody = renders(viewInternals.UiNotesBody({ notes: null, error: { message: '坏 JSON' }, stale: false }))
+    assert.ok(textOf(notesErrorBody).includes('坏 JSON'), '坏说明给错误横幅')
+    const closeCalls = []
+    const panel = renders(viewInternals.UiNotesPanel({
+      notes: { format: 'ui-html-notes/v1', summary: '摘要', blocks: [] },
+      error: null,
+      stale: false,
+      onClose: () => closeCalls.push('close'),
+    }))
+    panel.find((node) => node.props?.['data-vibe-ui-notes-close'] !== undefined).props.onClick()
+    assert.deepEqual(closeCalls, ['close'], '✕ 关闭接线')
+    ok('设计说明面板：stale / 错误横幅 / 块渲染 / 关闭按钮')
+
     // R-92：有父级时标题变成「父级 / 当前页」，父级可点回。
     const trailActions = []
     const crumbHead = headOf({
