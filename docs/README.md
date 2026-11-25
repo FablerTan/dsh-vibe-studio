@@ -17,6 +17,7 @@
 | [changes/](changes/README.md) | **变更提案**：改运行行为前先写（含 ≥ 2 条实现路径对比），用户选路后再执行；含模板与编号索引 |
 | [structure.md](structure.md) | 项目结构：目录职责、分层与单向依赖（MVVM / MVC）、产物边界、迁移路线（**架构口径的唯一来源**） |
 | [sketches.md](sketches.md) | **界面页面（ui-html/v1 + 旁注）**：AI 写的单文件 HTML 规范（`data-vs-id` / 不执行脚本 / 内联样式 / CSP 加固）、旁注（提示词 / 占位 / 悬空 / 两个 digest 的冲突口径）、宿主右栏「UI/UX」画布的座位与手势（项目跟随会话 `cwd`、容器查询两态）、错误码与旧 `ui-sketch/v3` 迁移口径；以它 + 提案 0055 / 0056（v0.44.0 / v0.45.0）为准；随项目分发的 `project-ui` 技能把同一份契约与协作回路讲给项目内 AI |
+| [ui-artifact-model.md](ui-artifact-model.md) | **UI 页面稿的对象模型（调研稿，2026-11-25）**：为什么弹窗 / 状态视图 / 聚焦视图会混在一起；Figma / Penpot / Storybook / Framer 如何分离屏幕、变体、覆盖层、流程与查看方式；屏幕 / 变体 / 覆盖层 / 机制稿 + 落地状态 + 查看方式的五轴模型与三条落地路径（清单扩展 / 命名约定 / 单文件多场景） |
 | [product-vision.md](product-vision.md) | **产品愿景（初步设想，可删减）**：四页结构（主页 / 创建 / 纳管 / 详情）、执行模型、数据锚点、术语与限制 |
 | [capability-architecture.md](capability-architecture.md) | **多能力架构规划**：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（规划稿；第一个新能力 = 任务看板，落地前按 INV-9 写提案） |
 | [forge-integration.md](forge-integration.md) | **forge 套装接入调研（2026-11-06，调研稿）**：`@deepseek-ai/dsh-experimental-forge-bundle` 是什么、本机现状、三条接入路径（只读状态 / 派单进 worktree / 任务↔变更请求绑定）的落点与代价对比；只出方案，不登记需求 |

@@ -444,6 +444,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/changes/`](./docs/changes/README.md) | 变更提案流程：改运行行为前先写（≥ 2 条路径对比）+ 模板 + 状态机 |
 | [`docs/structure.md`](./docs/structure.md) | 目录布局、分层与依赖方向（MVVM / MVC）、产物边界、迁移路线、自检 |
 | [`docs/sketches.md`](./docs/sketches.md) | **界面页面（ui-html/v1 + ui-html-annotations/v1）**：AI 写的单文件 HTML 页面规范（`data-vs-id` / 不执行脚本 / 内联样式 / CSP 加固）、旁注（提示词 / 占位 / 悬空 / 冲突）、面板交互、错误码与旧 `ui-sketch/v3` 迁移口径 |
+| [`docs/ui-artifact-model.md`](./docs/ui-artifact-model.md) | **UI 页面稿的对象模型（调研稿）**：弹窗 / 状态 / 聚焦视图为什么混在一起；Figma / Penpot / Storybook 的屏幕 / 变体 / 覆盖层 / 查看方式分离法；五轴模型与三条落地路径对比 |
 | [`docs/project-settings.md`](./docs/project-settings.md) | **项目设置弹层**：项目详情 → 设置的四个 Tab、默认落点与状态归属、ARIA 与写盘边界 |
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
