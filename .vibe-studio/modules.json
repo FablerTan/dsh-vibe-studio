@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 109,
-  "updatedAt": "2026-11-24T22:29:59+08:00",
+  "revision": 110,
+  "updatedAt": "2026-11-24T22:50:51+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [

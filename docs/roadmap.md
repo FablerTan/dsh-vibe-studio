@@ -22,15 +22,15 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-97`（v0.90.0 / [提案 0096](changes/0096-ui-canvas-interactive-inline.md)）UI/UX 交互态就地化：进入交互只切预览里页面的点击语义，页态头 chip 原位切「■ 退出交互」，返回 / 面包屑搬进预览舱顶部浮层，四态摆放 / 页面框像素 / 元素树 / 标注 / 底部 tab 一律不动，进入不再拦未保存旁注；
+- **刚完成**：`R-98`（v0.91.0 / [提案 0097](changes/0097-ui-canvas-immersive-workspace.md)）UI/UX 全屏沉浸工作区 + 双运行时：页面铺满整块画布（视口 = 舱尺寸，真 reflow）、元素树 / 组件 / 标注 / 尺寸 / 聚焦变左侧工具条 + 右侧滑出面板、演示运行时在 opaque 帧里真跑页面脚本（禁联网 / 不落数据）；
+  `R-97`（v0.90.0 / [提案 0096](changes/0096-ui-canvas-interactive-inline.md)）UI/UX 交互态就地化：进入交互只切预览里页面的点击语义，页态头 chip 原位切「■ 退出交互」，返回 / 面包屑搬进预览舱顶部浮层，四态摆放 / 页面框像素 / 元素树 / 标注 / 底部 tab 一律不动，进入不再拦未保存旁注；
   `R-96`（v0.89.0 / [提案 0095](changes/0095-ui-canvas-adaptive-layout.md)）UI/UX 自适应页读数改「自适应」+ 手动排版（只记内存）+ 双击浮出只在 P 态；
   `R-95`（v0.87.0 / [提案 0094](changes/0094-ui-canvas-ratio-layout.md)）UI/UX 画布按「右栏宽 + 页面声明比例」四态摆放（S/T/S2/P），1280/1440 档位退役 + 自由尺寸；
   `R-93`（v0.84.0 / [提案 0092](changes/0092-ui-page-status.md)）UI/UX 页面状态分类与筛选：
   `index.json` 的 `statuses` + 主页徽标 / 状态平铺，已失效不进主树；`R-92`（v0.83.0 / [提案 0091](changes/0091-ui-page-hierarchy.md)）UI/UX 主页按
   `sketch/index.json` 的 `parents` 渲染「入口 → 子页」树，页态加父级面包屑；缺 / 坏目录退回平铺。
   `R-91`（v0.82.0 / [0090](changes/0090-project-skill-copies.md)）技能回到项目副本 + 面板管理；
-  `R-90`（v0.81.0 / [0089](changes/0089-plan-skill-split.md)）计划模式拆分；
-  `R-89`（v0.80.0 / [0088](changes/0088-pre-commit-hook-branch-aware.md)）提交钩子按工作树切闸门。
+  `R-90`（v0.81.0 / [0089](changes/0089-plan-skill-split.md)）计划模式拆分。
 - **顺带收口（不占号）**：v0.61.0 ~ v0.85.3 的一批「用户当轮指定具体项」小收口——画布分块样式、「发送给会话」提示词边界、
   悬空判定只算 `open`、主页新建任务改弹层、派单会话进宿主 Workspace、合并冲突复核会话只建一次、分支并行账本治理
   （[0077](changes/0077-parallel-branch-workflow.md)）、项目详情去待办栏、手机网关取宿主 origin、主页条目压成一行、
@@ -38,7 +38,7 @@
 - **下一步**：`R-67`（用升级后的技能重画插件自身界面，自举验收视觉基线 + 评审程序）提案
   [0064](changes/0064-vibe-studio-ui-redraw.md) 批 1 三份页面稿已落盘，等你选路；`R-32` 已交付 B（worktree 派单 + 手动合并），
   提案 [0032](changes/0032-forge-integration.md) 已批准并实施。
-  二期候选 = 脚本级交互预览（允许脚本的 opaque iframe；无脚本的页间跳转已由 R-94 落地）、「面板内直接插真实结构」、把可机器判定的坑做成**画布设计问题码**。
+  二期候选 = 「面板内直接插真实结构」、把可机器判定的坑做成**画布设计问题码**（脚本级交互已由 R-98 的演示运行时落地；无脚本跳转是 R-94）。
 
 ## 2. 最近需求（滚动窗口：最近六项已完成）
 
@@ -47,10 +47,10 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
+| R-98 | UI/UX 全屏沉浸工作区 + 双运行时：页面铺满（视口 = 舱）、元素树 / 标注变工具、演示态真跑页面脚本 | ✅ v0.91.0 · [0097](changes/0097-ui-canvas-immersive-workspace.md) |
 | R-97 | UI/UX 交互态就地化：进入交互只切预览里页面的点击语义，页态头 / 排版 / 尺寸 / 元素树与标注一律不动 | ✅ v0.90.0 · [0096](changes/0096-ui-canvas-interactive-inline.md) |
 | R-94 | UI/UX 画布内跨页跳转：页态头「▶ 交互」进入交互预览，点 `data-vs-nav` 换页（访问栈 + 草稿保护；标注语义不变） | ✅ v0.86.0 · [0093](changes/0093-ui-canvas-nav-preview.md) |
 | R-93 | UI/UX 页面状态分类与筛选：已对齐 / 待实现 / 待新增 / 草稿 / 已失效 | ✅ v0.84.0 · [0092](changes/0092-ui-page-status.md) |
-| R-92 | UI/UX 页面目录按入口分级：主页渲染「入口 → 子页」树（`sketch/index.json` 声明 parents，插件只读） | ✅ v0.83.0 · [0091](changes/0091-ui-page-hierarchy.md) |
 | R-95 | UI/UX 画布四态摆放：声明比例 `data-vs-ratio` + 按右栏宽 / 形状分 S/T/S2/P，档位退役 + 自由尺寸 + P 态三 tab | ✅ v0.87.0 · [0094](changes/0094-ui-canvas-ratio-layout.md) |
 | R-96 | UI/UX 自适应页：读数改「自适应」+ 手动改排版（仅自适应页、只记内存）+ 双击浮出只在 P 态 | ✅ v0.89.0 · [0095](changes/0095-ui-canvas-adaptive-layout.md) |
 

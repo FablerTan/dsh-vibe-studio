@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.91.0](changelog/v0.91.0-ui-canvas-immersive.md)（2026-11-25）
 - [v0.90.2](changelog/v0.90.2-doc-gate-audit-allow.md)（2026-11-24）
 - [v0.90.1](changelog/v0.90.1-ui-canvas-drop-nav-overlay.md)（2026-11-24）
 - [v0.90.0](changelog/v0.90.0-ui-canvas-interactive-inline.md)（2026-11-24）
