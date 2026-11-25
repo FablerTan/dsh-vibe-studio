@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: approved       # draft | approved | done | rejected
 created: 2026-11-25
-approved:              # 用户批准后填写（日期）
+approved: 2026-11-25   # 用户批准后填写（日期）
 scope: src/client/capabilities/sketches/model, scripts/probe-client.mjs, src/assets/skills/project-ui, docs/sketches.md
 requires: R-102
 summary: data-vs-id 采集只认真实开始标签：CSS 属性选择器 / 注释 / 脚本里的同名串不再算声明，消除 DUPLICATE_ID 误报并修好悬空判定
@@ -95,7 +95,7 @@ node -e "const s=require('node:fs').readFileSync('.vibe-studio/sketch/vibe-studi
 
 ### 路径 B（彻底）：统一走标签扫描器
 
-- **做法**：把 `scene.js` 的 `uiSceneScanTagsOf` 提升成共享扫描（去掉 `scene.` 前缀或导出成 `uiTagsOf`），
+- **做法**：把 `scene.js` 的 `uiSceneScanTagsOf` 提升成共享扫描器（改名 `uiTagsOf` 或保留现名、由 `ui-html.js` 复用），
   `uiElementIdsOf` 改为「按开始标签 + 引号感知的属性区」取 `data-vs-id`；扫描前先剥注释。
 - **改动面**：`ui-html.js` + `scene.js` 两个文件（扫描器迁移 + 调用点改名）+ 探针 + 台账两个单元。
 - **代价与风险**：中。收益是与场景解析真正同一口径（文本里裸写的 `data-vs-id="x"` 也不算声明，A 会算）；
@@ -160,7 +160,7 @@ pnpm check                                                    # 双探针 + 文�
 
 ## 9. 需要你拍板
 
-- [ ] 选哪条实现路径：**A（推荐，剥离后扫）** / B（标签扫描统一口径） / C（只改规范，不修工具）
+- [x] 选哪条实现路径：**A（剥离后扫）** —— 用户 2026-11-25 拍板；B / C 不采纳
 - [ ] B 若要动 `scene.js` 的扫描器命名，是否允许改名（默认保留 `uiSceneScanTagsOf`，只在 `ui-html.js` 内复用）
 - [ ] `<pre>` / `<textarea>` 里的示例标签是否顺手排除（默认不做，另开需求）
 

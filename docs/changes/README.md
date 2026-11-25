@@ -132,7 +132,7 @@
 | [0098](0098-ui-notes-json.md) | 设计说明外置：每页 notes.json + 画布只读「说明」面板（`R-99`） | **done**（v0.92.0） |
 | [0099](0099-ui-single-file-scenes.md) | UI 页面稿单文件多场景：一屏一文件，`data-vs-variant` 条件区域 + 原生 `<dialog>` 覆盖层 + 画布场景栏（`R-100`） | **done**（C1 + O1；v0.93.0 实施，3 屏重写、旧页已清除） |
 | [0100](0100-ui-page-size-sidecar.md) | UI/UX 页面像素尺寸：每页 `size.json` + 画布尺寸浮层（`R-101`） | **done**（v0.94.0） |
-| [0101](0101-ui-html-id-scan.md) | UI 页面稿 `data-vs-id` 采集只认真实标签：CSS 属性选择器 / 注释 / 脚本里的同名串不算声明，修误报 + 悬空判定（`R-102`） | **draft**（等你选路） |
+| [0101](0101-ui-html-id-scan.md) | UI 页面稿 `data-vs-id` 采集只认真实标签：CSS 属性选择器 / 注释 / 脚本里的同名串不算声明，修误报 + 悬空判定（`R-102`） | **approved**（2026-11-25 批准，路径 A） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
