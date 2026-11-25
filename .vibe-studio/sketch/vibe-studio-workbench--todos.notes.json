@@ -1,13 +1,18 @@
 {
   "format": "ui-html-notes/v1",
   "page": "vibe-studio-workbench--todos",
-  "baseHtmlDigest": "033cb580ae2d002c3f02c3f5d05e1310f6a73ac97dd0e7a0e02807aa19d13308",
+  "baseHtmlDigest": "c4a2b136bfafebff59875b0c037352c2b8beb1feed83cf09339b6f7bc118ccbe",
   "summary": "待办块的单独示例页；组合视图见工作台主页。",
   "blocks": [
     {
       "id": "relation",
       "heading": "本页定位",
       "body": "本页 = 工作台右栏「待办」块的单独示例（同结构、同视觉、同 data-vs-id）；组合视图见 vibe-studio-workbench。块头的两个动作在真实界面里位于同一个块头右侧。"
+    },
+    {
+      "id": "count",
+      "heading": "计数口径",
+      "body": "首屏 / 折叠的数字与工作台块头的待办计数同口径。"
     }
   ]
 }
