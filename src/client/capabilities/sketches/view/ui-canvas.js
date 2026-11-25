@@ -1155,6 +1155,8 @@ function UiCanvas(props) {
     setQuick(null)
     setLayoutMenu(false)
     setNotesOpen(false)
+    setSizeOpen(false)
+    setSizeFormError('')
     setInteractive(true)
   }, [exitFocus])
   const exitInteractive = useCallback(() => {
@@ -1169,6 +1171,8 @@ function UiCanvas(props) {
     setQuick(null)
     setLayoutMenu(false)
     setNotesOpen(false)
+    setSizeOpen(false)
+    setSizeFormError('')
     setRuntime(UI_RUNTIME_ANNOTATE)
     setImTool('select')
     setImmersive(true)
@@ -1460,6 +1464,8 @@ function UiCanvas(props) {
     setInteractive(false)
     setImmersive(false)
     setNotesOpen(false)
+    setSizeOpen(false)
+    setSizeFormError('')
     setRuntime(UI_RUNTIME_ANNOTATE)
     // 场景是逐页的：换项目连记忆一起清（R-100）。
     uiClearSceneMemory('')
@@ -1467,6 +1473,8 @@ function UiCanvas(props) {
   useEffect(() => {
     if (ui.pageId !== '') return
     setInteractive(false)
+    setSizeOpen(false)
+    setSizeFormError('')
     // 回主页 = 没有页面可沉浸：沉浸与演示都退掉（否则再进页面会落在演示态）。
     setImmersive(false)
     setRuntime(UI_RUNTIME_ANNOTATE)
