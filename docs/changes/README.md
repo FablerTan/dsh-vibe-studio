@@ -21,7 +21,7 @@
 ## 当前档位
 
 - 当前版本 **v0.92.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）、[0099](0099-ui-single-file-scenes.md)（`draft`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -130,6 +130,7 @@
 | [0096](0096-ui-canvas-interactive-inline.md) | UI/UX 交互态就地化：进入交互只切预览的点击语义，排版 / 尺寸 / 面板一律不动（`R-97`） | **done**（v0.90.0，路径 A） |
 | [0097](0097-ui-canvas-immersive-workspace.md) | UI/UX 全屏沉浸工作区：页面铺满 + 元素树/标注工具化 + 双运行时（标注禁脚本 / 演示跑脚本） | **approved** |
 | [0098](0098-ui-notes-json.md) | 设计说明外置：每页 notes.json + 画布只读「说明」面板（`R-99`） | **done**（v0.92.0） |
+| [0099](0099-ui-single-file-scenes.md) | UI 页面稿单文件多场景：一屏一文件，`data-vs-variant` 条件区域 + 原生 `<dialog>` 覆盖层 + 画布场景栏（`R-100`） | **draft**（等你批准 C1 + O1） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

@@ -1,6 +1,6 @@
 # UI 页面稿的对象模型：屏幕 / 变体 / 覆盖层 / 机制稿（调研稿）
 
-> 状态：**调研稿**（2026-11-25，计划模式产出）。本文回答「UI/UX 示意图里弹窗、状态视图、聚焦视图混在一起，
+> 状态：**调研稿**（2026-11-25，计划模式产出）。**选路记录（2026-11-25）**：用户选 **C（单文件多场景）**，
 > 怎么把逻辑理清楚」；只做现状核对、外部调研与方案对比，**不登记需求、不写实现**。
 > 事实来源：本仓 `docs/sketches.md`、`docs/changes/0091` ~ `0098`、`sketch/index.json`、
 > `src/client/capabilities/sketches/**` 与 `src/host/capabilities/sketches/model/sketch.js`（只读）；
