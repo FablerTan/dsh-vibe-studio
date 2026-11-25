@@ -15,8 +15,9 @@ issue: 用户在对话时想一眼看出当前处在开发循环的哪一步，�
 > 单插件方案降为对比路径 D。
 
 > 关联需求：[R-103](../roadmap.md) · 约束基线：[mainline.md](../mainline.md) · 结构基线：[structure.md](../structure.md)
-> 设计真源：[`.vibe-studio/sketch/desk-pet.html`](../../.vibe-studio/sketch/desk-pet.html)（基态五姿势 + 拖拽 + 菜单）·
-> [`desk-pet--stage.html`](../../.vibe-studio/sketch/desk-pet--stage.html)（五个阶段的道具与工牌），说明在同名 `notes.json`。
+> 宠物侧落独立仓 `../dsh-pet/`（提案 0001，消费侧契约）：本提案只保留**发布端**（投影 + 工具 + 词表）。
+> 设计真源在那边：[`desk-pet.html`](../../../dsh-pet/.vibe-studio/sketch/desk-pet.html)（基态五姿势 + 拖拽 + 菜单）·
+> [`desk-pet--stage.html`](../../../dsh-pet/.vibe-studio/sketch/desk-pet--stage.html)（五阶段道具 + 工牌）。
 
 ## 1. 背景与问题
 
@@ -103,18 +104,16 @@ issue: 用户在对话时想一眼看出当前处在开发循环的哪一步，�
 | `src/host/capabilities/projects/controller/agent-tools.js`（或现有工具装配处） | 注册 agent 工具 `vibe_stage`（声明当前阶段） |
 | `src/host/capabilities/projects/index.js` | 装配投影 + 工具（取不到 `sessionProjections` 只跳过） |
 | `scripts/probe-host.mjs` | 断言：词表归一化、`apply` 对 stage 工具调用 / 技能调用的折叠、未知阶段回退、缺服务不注册 |
-| `.vibe-studio/sketch/desk-pet.html` · `desk-pet--stage.html` | **本轮已落盘**（基态 + 阶段设计真源） |
+| `../dsh-pet/.vibe-studio/sketch/*` | 宠物侧页面稿**已移入独立仓**（本仓不再维护副本，避免两份稿子漂移） |
 | `docs/**` | README 版本历史、roadmap、structure（投影一节）、modules 台账 |
 
-### 5.2 宠物插件（独立包，本仓只给契约）
+### 5.2 宠物插件（独立仓 [`../dsh-pet/`](../../../dsh-pet/)，本仓不写它的代码）
 
-建议包名 `dsh-desk-pet`，目录 `self-made/dsh-desk-pet/`，自带 AGENTS / roadmap / 提案 / 探针；最小形态 = 宿主半身空 `apply()` + client 半身：
+宠物拆到独立项目 `dsh-pet`（自带 AGENTS / roadmap / 提案 / 探针），消费侧契约写在那边：
 
-| 文件（宠物仓） | 职责 |
-|---|---|
-| `package.json` | bundle patch + `dsh.client`（`platform: web`、`immediately: true` 便于首帧就位） |
-| `client.js`（或 `src/client/**` 拼装产物） | 注册到 `shell.overlay`（id `desk-pet`、低 order 压在对话框下）；基态读 `useSessionStatus`；阶段读 `useSessions` 的 `projectionValues`；拖拽 / 吸附 / 本地偏好；道具 + 工牌 + 菜单 |
-| `docs/**` | 它自己的契约说明：读哪些投影键、`StageWire` 形状、降级行为 |
+- 宠物侧提案：[dsh-pet 0001](../../../dsh-pet/docs/changes/0001-desk-pet-plugin.md)（client-only + 空 host 壳；基态读 `useSessionStatus`，阶段读 `useSessions` 的 `projectionValues`）。
+- 本仓必须为它保证的唯一输入：summary 投影键 `vibeStudioStage` 与 `StageWire` 形状（§4.1 词表 + §7 版本约定）。
+- 两仓互不 import；任一方升级都不应要求另一方同步升级（宠物只认 `v` ≤ 自己支持的版本）。
 
 ## 6. 行为变化
 
@@ -155,7 +154,7 @@ issue: 用户在对话时想一眼看出当前处在开发循环的哪一步，�
 - [ ] 选哪条路径（推荐 **A**；只想先看效果选 D）
 - [ ] 阶段词表是否就按五个（调研 / 规划 / 执行 / 测试 / 文档同步），要不要单独的「收尾 / 提交」
 - [ ] 阶段推进由谁声明：只靠 `vibe_stage` 工具（准确、需要模型记得调，可在技能里写死）还是「工具 + 技能推断」双轨（默认）
-- [ ] 宠物插件放哪：本仓 `self-made/dsh-desk-pet/`（独立包 + 独立 git 仓）还是并进别的仓
+- [ ] 宠物侧提案（dsh-pet 0001）是否一并批准：两仓同批实施，还是先落宠物、再加发布端
 - [ ] 宠物本体是否保留自有暖黄与阶段色（默认保留；容器 / 文字仍走宿主令牌）
 
 ## 10. 实施记录
