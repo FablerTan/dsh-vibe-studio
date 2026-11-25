@@ -5,13 +5,14 @@
  *   <kebab>.html                 真源：AI / 用户写的单文件 HTML，插件**只读**
  *   <kebab>.annotations.json    旁注：用户在面板里写的提示词 / 占位，**只有用户点保存时写**
  *   <kebab>.notes.json          设计说明（R-99 / 提案 0098）：AI / 用户写的只读说明，插件只读渲染
+ *   <kebab>.size.json           页面像素尺寸（R-101 / 提案 0100）：插件只在用户点应用 / 恢复默认时写
  *
  * 纪律：
  *  - **只存不解释语义**：host 只看 envelope（HTML 里有没有 <html、旁注 format / page / items 形状）
  *    与体积 / 条数上限；元素树、规范问题、悬空判定都在 client（INV-1 的 host 半边）。
  *  - 读面（列表 / 单页 / 旁注）**零写入**：缺目录 = 空清单，绝不 mkdir、不刷新 mtime。
- *  - 写面只在用户点「保存」后发生（INV-5 例外，仅 `.vibe-studio/sketch/*.annotations.json`）：
- *    `.html` 永不写；目录 / 目标文件是符号链接一律拒绝；临时文件 + rename 原子写。
+ *  - 写面只在用户点「保存」后发生（INV-5 例外：`.annotations.json` 与 `.size.json`）：
+ *    `.html` / `index.json` / notes 永不写；目录 / 目标文件是符号链接一律拒绝；临时文件 + rename 原子写。
  *  - 删除是 R-76（v0.60.0）新增的**第二个收窄例外**：用户两次点击后，删 `<id>.html` 与同名旁注，
  *    带 `htmlDigest` 乐观并发校验（清单变了就 SKETCH_STALE），不递归、不跟随符号链接。
  *  - 两个 digest 是并发协议：`baseHtmlDigest` 对不上 → SKETCH_STALE（页面被 AI 改过）；
@@ -38,6 +39,9 @@ export const ANNOTATIONS_EXT = '.annotations.json'
 
 /** 设计说明文件后缀（R-99 / 提案 0098；只读，插件永不写）。 */
 export const NOTES_EXT = '.notes.json'
+
+/** 页面尺寸文件后缀（R-101 / 提案 0100；插件只在用户点应用 / 恢复默认时写）。 */
+export const SIZE_EXT = '.size.json'
 
 /** 项目级目录清单（R-92：AI / 用户写，插件只读；只描述父子，不描述页面内容）。 */
 export const INDEX_FILE = 'index.json'
@@ -74,6 +78,18 @@ export const MAX_NOTE_SUMMARY_LENGTH = 300
 
 /** 设计说明契约标识（与 client 的 model/ui-html.js 同值）。 */
 export const NOTES_FORMAT = 'ui-html-notes/v1'
+
+/** 页面尺寸契约标识（与 client constants 同值；只升一侧 = 每次保存都 400）。 */
+export const SIZE_FORMAT = 'ui-html-size/v1'
+
+/** 尺寸文件上限（字节）：只放 format / page / width / height。 */
+export const MAX_SIZE_BYTES = 4 * 1024
+
+/** 尺寸范围（与 client UI_LAYOUT 同值；探针断言；越界拒绝而不是静默改写）。 */
+export const SIZE_MIN_WIDTH = 280
+export const SIZE_MAX_WIDTH = 1920
+export const SIZE_MIN_HEIGHT = 240
+export const SIZE_MAX_HEIGHT = 1440
 
 /** 项目内页面份数上限。 */
 export const MAX_PAGES = 50
@@ -131,6 +147,11 @@ export function annotationsPathOf(projectRoot, id) {
 /** 设计说明文件绝对路径。 */
 export function notesPathOf(projectRoot, id) {
   return join(sketchDirOf(projectRoot), assertPageId(id) + NOTES_EXT)
+}
+
+/** 页面尺寸文件绝对路径。 */
+export function sizePathOf(projectRoot, id) {
+  return join(sketchDirOf(projectRoot), assertPageId(id) + SIZE_EXT)
 }
 
 /** 目录清单绝对路径（固定文件名，不接受外部路径）。 */
@@ -553,6 +574,84 @@ async function readNotesSummary(file, pageDigest) {
     return { count: 0, digest: '', stale: false }
   }
 }
+/**
+ * 页面尺寸文档的 envelope 校验（读面，不重写 updatedAt）：format / page / 文件名 / 宽高范围。
+ * 与旁注 / notes 同一口径：坏文件只让该页 `sizeError`，不阻断页面。
+ * @param {unknown} raw
+ * @param {string} filePath 用于从文件名推出 page id
+ * @returns {{ format: string, page: string, width: number, height: number }}
+ */
+function normalizeSizeDocument(raw, filePath) {
+  if (!isRecord(raw)) throw modelError('SKETCH_INVALID', '尺寸内容不是 JSON 对象。')
+  if (raw.format !== SIZE_FORMAT) throw modelError('SKETCH_INVALID', '尺寸 format 必须是 ' + SIZE_FORMAT + '。')
+  const page = typeof raw.page === 'string' ? raw.page : ''
+  if (!isKebab(page)) throw modelError('SKETCH_INVALID', '尺寸 page 不是合法页面 id。')
+  const fileName = filePath.split('/').pop() ?? ''
+  if (fileName !== page + SIZE_EXT) throw modelError('SKETCH_INVALID', '尺寸 page 必须与文件名一致。')
+  const width = raw.width
+  const height = raw.height
+  if (!Number.isInteger(width) || width < SIZE_MIN_WIDTH || width > SIZE_MAX_WIDTH) {
+    throw modelError('SKETCH_INVALID', '尺寸 width 必须是 ' + String(SIZE_MIN_WIDTH) + '–' + String(SIZE_MAX_WIDTH) + ' 的整数。')
+  }
+  if (!Number.isInteger(height) || height < SIZE_MIN_HEIGHT || height > SIZE_MAX_HEIGHT) {
+    throw modelError('SKETCH_INVALID', '尺寸 height 必须是 ' + String(SIZE_MIN_HEIGHT) + '–' + String(SIZE_MAX_HEIGHT) + ' 的整数。')
+  }
+  return { format: SIZE_FORMAT, page, width, height }
+}
+
+/**
+ * 读页面尺寸文件（只读）：不存在 = null；坏 JSON / 坏形状 / 超限 / 符号链接只给错误说明，不抛。
+ * @param {string} file
+ * @returns {Promise<{ size: Record<string, any> | null, digest: string, updatedAt: string, error: { code: string, message: string } | null }>}
+ */
+async function readSizeFile(file) {
+  let info
+  try {
+    info = await lstat(file)
+  } catch (error) {
+    if (isEnoent(error)) return { size: null, digest: '', updatedAt: '', error: null }
+    return { size: null, digest: '', updatedAt: '', error: { code: 'SKETCH_INVALID', message: '检查尺寸文件失败；请检查文件权限。' } }
+  }
+  if (info.isSymbolicLink()) {
+    return { size: null, digest: '', updatedAt: '', error: { code: 'INVALID_INPUT', message: '尺寸文件是符号链接：拒绝读取。' } }
+  }
+  if (!info.isFile()) {
+    return { size: null, digest: '', updatedAt: '', error: { code: 'INVALID_INPUT', message: '尺寸路径不是普通文件。' } }
+  }
+  const updatedAt = info.mtime.toISOString()
+  if (info.size > MAX_SIZE_BYTES) {
+    return { size: null, digest: '', updatedAt, error: { code: 'SKETCH_TOO_LARGE', message: '尺寸文件超过上限（4 KB）；请删除后重设。' } }
+  }
+  let bytes
+  try {
+    bytes = await readFile(file)
+  } catch {
+    return { size: null, digest: '', updatedAt, error: { code: 'SKETCH_INVALID', message: '读取尺寸文件失败；请检查文件权限。' } }
+  }
+  const digest = digestOf(bytes)
+  let raw
+  try {
+    raw = JSON.parse(bytes.toString('utf8'))
+  } catch {
+    return { size: null, digest, updatedAt, error: { code: 'SKETCH_INVALID', message: '尺寸文件不是合法 JSON。' } }
+  }
+  try {
+    return { size: normalizeSizeDocument(raw, file), digest, updatedAt, error: null }
+  } catch (error) {
+    return {
+      size: null,
+      digest,
+      updatedAt,
+      error: {
+        code: error !== null && typeof error === 'object' && typeof error.code === 'string' ? error.code : 'SKETCH_INVALID',
+        message: error !== null && typeof error === 'object' && typeof error.message === 'string'
+          ? error.message
+          : '尺寸文件结构不合法。',
+      },
+    }
+  }
+}
+
 /** 读一个页面文件（只读）：不存在 / 非普通文件 / 读失败都给稳定 code。 */
 async function readPageFile(file) {
   let bytes
@@ -740,6 +839,7 @@ export async function readPage(projectRoot, id) {
   const digest = digestOf(bytes)
   const annotations = await readAnnotationsFile(annotationsPathOf(projectRoot, id))
   const notes = await readNotesFile(notesPathOf(projectRoot, id))
+  const size = await readSizeFile(sizePathOf(projectRoot, id))
   const notesBase = notes.notes === null ? '' : notes.notes.baseHtmlDigest
   return {
     page: {
@@ -762,6 +862,11 @@ export async function readPage(projectRoot, id) {
     notesUpdatedAt: notes.updatedAt,
     notesStale: notesBase !== '' && notesBase !== digest,
     notesError: notes.error,
+    // 页面尺寸（R-101）：坏 / 缺 / 超限只给 sizeError，页面照常打开。
+    size: size.size,
+    sizeDigest: size.digest,
+    sizeUpdatedAt: size.updatedAt,
+    sizeError: size.error,
   }
 }
 
@@ -808,6 +913,28 @@ async function currentAnnotationsOf(file) {
     return { exists: true, digest: digestOf(await readFile(file)) }
   } catch {
     throw modelError('INVALID_INPUT', '读取旁注文件失败；请检查文件权限。')
+  }
+}
+
+/** 目标尺寸文件状态：不存在 / 普通文件；符号链接与非普通文件一律拒绝覆盖。 */
+async function currentSizeOf(file) {
+  let info
+  try {
+    info = await lstat(file)
+  } catch (error) {
+    if (isEnoent(error)) return { exists: false, digest: '' }
+    throw modelError('INVALID_INPUT', '检查尺寸文件失败；请检查文件权限。')
+  }
+  if (info.isSymbolicLink()) {
+    throw modelError('INVALID_INPUT', '尺寸文件是符号链接：拒绝写入（避免写穿链接）。')
+  }
+  if (!info.isFile()) {
+    throw modelError('INVALID_INPUT', '尺寸路径不是普通文件：拒绝覆盖。')
+  }
+  try {
+    return { exists: true, digest: digestOf(await readFile(file)) }
+  } catch {
+    throw modelError('INVALID_INPUT', '读取尺寸文件失败；请检查文件权限。')
   }
 }
 
@@ -877,6 +1004,85 @@ export async function saveAnnotations(projectRoot, id, annotations, baseHtmlDige
   return { id, digest: digestOf(bytes), updatedAt }
 }
 
+/** 尺寸文档序列化（写面）：只写 format / page / width / height；上限在碰磁盘前检查。 */
+function serializeSavableSize(id, size) {
+  if (!isRecord(size)) throw modelError('SKETCH_INVALID', 'size 必须是 { width, height } 对象。')
+  const document = normalizeSizeDocument({
+    format: SIZE_FORMAT,
+    page: id,
+    width: size.width,
+    height: size.height,
+  }, id + SIZE_EXT)
+  const text = JSON.stringify(document, null, 2) + '\n'
+  if (Buffer.byteLength(text, 'utf8') > MAX_SIZE_BYTES) {
+    throw modelError('SKETCH_TOO_LARGE', '尺寸文件超过上限（4 KB）。')
+  }
+  return { text, document }
+}
+
+/**
+ * 保存 / 清除页面尺寸（仅用户点「应用 / 恢复默认」后调用，INV-5 例外）：
+ *  - 页面必须存在（不存在 / 符号链接 → 稳定错误）；
+ *  - 尺寸文件若已存在，`baseSizeDigest` 必须一致，否则 SKETCH_SIZE_STALE；
+ *  - `size === null` = 删除文件（回默认视口）；
+ *  - envelope / 范围校验在碰磁盘前完成；目录 / 目标文件符号链接拒绝；临时文件 + rename 原子写。
+ * @param {string} projectRoot
+ * @param {string} id
+ * @param {unknown} size `{ width, height }` 或 null
+ * @param {unknown} baseSizeDigest
+ */
+export async function saveSize(projectRoot, id, size, baseSizeDigest) {
+  if (typeof baseSizeDigest !== 'string') {
+    throw modelError('INVALID_INPUT', 'baseSizeDigest 必须是字符串（首次保存传空串）。')
+  }
+  // 页面必须存在：避免留下孤儿 size 文件；readPageFile 同时拒绝符号链接 / 非普通文件。
+  await readPageFile(pagePathOf(projectRoot, id))
+  const dir = sketchDirOf(projectRoot)
+  const file = sizePathOf(projectRoot, id)
+  const dirState = await inspectWritableDir(projectRoot)
+  if (dirState === 'missing') throw modelError('NOT_FOUND', '该页面不存在。')
+  const current = await currentSizeOf(file)
+  if (current.digest !== baseSizeDigest) {
+    throw modelError('SKETCH_SIZE_STALE', '尺寸已被其他窗口 / AI 修改；请重新载入后再保存。')
+  }
+  if (size === null || size === undefined) {
+    if (current.exists) {
+      try {
+        await rm(file)
+      } catch {
+        throw modelError('INVALID_INPUT', '删除尺寸文件失败；请检查项目目录权限。')
+      }
+    }
+    return { id, size: null, digest: '', updatedAt: '' }
+  }
+  const { text, document } = serializeSavableSize(id, size)
+  const bytes = Buffer.from(text, 'utf8')
+  const temp = join(dir, '.' + id + SIZE_EXT + '.tmp-' + String(process.pid) + '-' + String(Date.now()))
+  try {
+    await writeFile(temp, bytes)
+    await rename(temp, file)
+  } catch {
+    try {
+      await rm(temp)
+    } catch {
+      /* 清理失败不影响结论 */
+    }
+    throw modelError('INVALID_INPUT', '写入尺寸文件失败；请检查项目目录权限。')
+  }
+  let info = null
+  try {
+    info = await stat(file)
+  } catch {
+    info = null
+  }
+  return {
+    id,
+    size: document,
+    digest: digestOf(bytes),
+    updatedAt: info === null ? '' : info.mtime.toISOString(),
+  }
+}
+
 /**
  * 删除一页（R-76 / 提案 0072；INV-5 例外扩一格：只在用户点「删除」并确认后调用）。
  *
@@ -884,13 +1090,13 @@ export async function saveAnnotations(projectRoot, id, annotations, baseHtmlDige
  *  1. 目录链 `lstat`：`.vibe-studio` / `sketch` 是符号链接 → 拒绝（与写旁注同一口径，不写穿链接）；
  *  2. 页面文件 `lstat`：不存在 → NOT_FOUND；符号链接 / 非普通文件 → INVALID_INPUT；
  *  3. 读字节算 digest，与入参不一致 → SKETCH_STALE（清单是旧的，不能删掉 AI 刚写的新版本）；
- *  4. `rm` 页面文件，再 `rm` 同名旁注（不存在 = 本来就没有；符号链接 / 非普通文件 → 跳过，不跟随）；
+ *  4. `rm` 页面文件，再 `rm` 同名旁注 / notes / size（不存在 = 本来就没有；符号链接 / 非普通文件 → 跳过，不跟随）；
  *  5. 不递归删除、不碰 `<项目根>/.vibe-studio/sketch/` 以外的任何路径。
  *
  * @param {string} projectRoot
  * @param {string} id 已校验的页面 id
  * @param {unknown} htmlDigest 清单里那一版的 sha256
- * @returns {Promise<{ id: string, deleted: { html: true, annotations: boolean } }>}
+ * @returns {Promise<{ id: string, deleted: { html: true, annotations: boolean, notes: boolean, size: boolean } }>}
  */
 export async function deletePage(projectRoot, id, htmlDigest) {
   if (typeof htmlDigest !== 'string' || htmlDigest === '') {
@@ -933,7 +1139,18 @@ export async function deletePage(projectRoot, id, htmlDigest) {
   } catch {
     notesDeleted = false
   }
-  return { id, deleted: { html: true, annotations: annotationsDeleted, notes: notesDeleted } }
+  const sizeFile = sizePathOf(projectRoot, id)
+  let sizeDeleted = false
+  try {
+    const info = await lstat(sizeFile)
+    if (info.isFile() && !info.isSymbolicLink()) {
+      await rm(sizeFile)
+      sizeDeleted = true
+    }
+  } catch {
+    sizeDeleted = false
+  }
+  return { id, deleted: { html: true, annotations: annotationsDeleted, notes: notesDeleted, size: sizeDeleted } }
 }
 
 /** 目录内页面数（只数普通 `<id>.html`；读不到按 0 计）。 */

@@ -8,7 +8,8 @@
  *   list             { projectPath }
  *   item             { projectPath, id }
  *   saveAnnotations  { projectPath, id, annotations, baseHtmlDigest, baseAnnotationsDigest }
- *   deletePage       { projectPath, id, htmlDigest }（R-76：删 HTML + 同名旁注）
+ *   saveSize         { projectPath, id, size, baseSizeDigest }（R-101：写 / 删同名 size.json）
+ *   deletePage       { projectPath, id, htmlDigest }（R-76：删 HTML + 同名旁注 / notes / size）
  *
  * 依赖注入：`projectRootOf(projectPath)` 负责 projectPath → 项目根（默认 = model 的
  * assertProjectRoot）；探针或后续工具可替换它，能力内部不硬编码。
@@ -24,6 +25,7 @@ import {
   listPages,
   readPage,
   saveAnnotations as saveAnnotationsInStore,
+  saveSize as saveSizeInStore,
 } from '../model/sketch.js'
 
 /**
@@ -89,6 +91,14 @@ export function createOperations(options) {
     )
   }
 
+  /** 保存 / 清除页面尺寸（写面，仅用户点应用 / 恢复默认后调用；带 baseSizeDigest 校验）。 */
+  async function saveSize(input) {
+    const request = asRecord(input) ?? {}
+    const projectRoot = await projectRootOf(request.projectPath)
+    const id = assertPageId(request.id)
+    return saveSizeInStore(projectRoot, id, request.size, request.baseSizeDigest)
+  }
+
   /** 删除页面（写面，仅用户两次点击后调用；带 htmlDigest 乐观并发校验）。 */
   async function deletePage(input) {
     const request = asRecord(input) ?? {}
@@ -97,5 +107,5 @@ export function createOperations(options) {
     return deletePageInStore(projectRoot, id, request.htmlDigest)
   }
 
-  return { list, item, saveAnnotations, deletePage }
+  return { list, item, saveAnnotations, saveSize, deletePage }
 }

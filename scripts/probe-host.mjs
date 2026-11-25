@@ -291,8 +291,8 @@ console.log('1. 路由注册与降级')
   const { routes } = boot({ projectParent: parent })
   // projects canonical 9 条（能力命名空间；R-34 的 /operations/mcp、R-91 的 /operations/skills 是写路由，R-70 的 /workbench 是读路由）
   // + 旧插件级 alias 4 条 + tasks canonical 15 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条、R-79 加技能读面）
-  // + sketches canonical 4 条 + remote canonical 5 条（R-25 手机访问）= 37 条。
-  assert.equal(routes.length, 37)
+  // + sketches canonical 5 条 + remote canonical 5 条（R-25 手机访问）= 38 条。
+  assert.equal(routes.length, 38)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -317,6 +317,7 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/sketches/item',
       '/dsh-vibe-studio/sketches/operations/annotations/save',
       '/dsh-vibe-studio/sketches/operations/pages/delete',
+      '/dsh-vibe-studio/sketches/operations/pages/size',
       '/dsh-vibe-studio/state',
       '/dsh-vibe-studio/tasks',
       '/dsh-vibe-studio/tasks/item',
@@ -335,10 +336,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 37)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 38)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 9 + alias 4 + tasks 15 + sketches 4 + remote 5 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 9 + alias 4 + tasks 15 + sketches 5 + remote 5 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -369,7 +370,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 37)
+  assert.equal(strictRoutes.length, 38)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -399,7 +400,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 37)
+  assert.equal(proxyRoutes.length, 38)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -2241,7 +2242,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
   assert.equal(afterStat.size, beforeStat.size)
   ok('读接口零写入：连续 list / item 前后文件 mtime / size 不变')
 
-  // 12) 缺 webServer：boot 不崩；tasks 路由注册失败不影响 projects（12 条）+ sketches（4 条）路由与读面。
+  // 12) 缺 webServer：boot 不崩；tasks 路由注册失败不影响 projects（12 条）+ sketches（5 条）路由与读面。
   const guardedRoutes = []
   const guardedCtx = {
     logger: () => ({ warn() {} }),
@@ -2260,14 +2261,14 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 22)
+  assert.equal(guardedRoutes.length, 23)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
   assert.equal(guardedList.status, 200)
   const bareTasks = fakeCtx({})
   apply(bareTasks, {})
-  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 4 条 + remote 5 条路由与读面照常')
+  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 5 条 + remote 5 条路由与读面照常')
 }
 
 console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
@@ -3716,6 +3717,7 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   const listRoute = routeAt(board.routes, '/dsh-vibe-studio/sketches')
   const itemRoute = routeAt(board.routes, '/dsh-vibe-studio/sketches/item')
   const saveRoute = routeAt(board.routes, '/dsh-vibe-studio/sketches/operations/annotations/save')
+  const sizeRoute = routeAt(board.routes, '/dsh-vibe-studio/sketches/operations/pages/size')
   const listUrl = (target) => '/dsh-vibe-studio/sketches?projectPath=' + encodeURIComponent(target)
   const itemUrl = (target, id) => '/dsh-vibe-studio/sketches/item?projectPath=' + encodeURIComponent(target) + '&id=' + encodeURIComponent(id)
   const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
@@ -3723,6 +3725,7 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   const pageFile = (target, id) => join(uiDir(target), id + '.html')
   const annotationsFile = (target, id) => join(uiDir(target), id + '.annotations.json')
   const notesFile = (target, id) => join(uiDir(target), id + '.notes.json')
+  const sizeFile = (target, id) => join(uiDir(target), id + '.size.json')
   const pageHtml = (title, body) => '<!doctype html>\n<html lang="zh-CN">\n<head><meta charset="utf-8"><title>' + title + '</title><style>:root{--bg:#111}</style></head>\n<body>' + body + '</body>\n</html>\n'
   const annotationItem = (id, extra = {}) => ({
     id,
@@ -3744,8 +3747,12 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
     method: 'POST',
     body: { projectPath: target, id, annotations, baseHtmlDigest, baseAnnotationsDigest },
   })
+  const saveSize = (target, id, size, baseSizeDigest = '') => call(sizeRoute, {
+    method: 'POST',
+    body: { projectPath: target, id, size, baseSizeDigest },
+  })
 
-  // 1) 路由形状：4 条 exact 路由，写面 = 保存旁注 + 删除页面（R-76）。
+  // 1) 路由形状：5 条 exact 路由，写面 = 保存旁注 + 保存尺寸（R-101）+ 删除页面（R-76）。
   const uiRoutes = board.routes.filter((route) => route.capability === 'sketches')
   assert.deepEqual(
     uiRoutes.map((route) => route.method + ' ' + route.path).sort(),
@@ -3754,10 +3761,11 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
       'GET /dsh-vibe-studio/sketches/item',
       'POST /dsh-vibe-studio/sketches/operations/annotations/save',
       'POST /dsh-vibe-studio/sketches/operations/pages/delete',
+      'POST /dsh-vibe-studio/sketches/operations/pages/size',
     ],
   )
   assert.ok(uiRoutes.every((route) => route.kind === 'exact' && route.operation !== undefined))
-  ok('routes 表：sketches 4 条 exact 路由（list / item / 保存旁注 / 删除页面），前缀与 operation 正确')
+  ok('routes 表：sketches 5 条 exact 路由（list / item / 保存旁注 / 保存尺寸 / 删除页面），前缀与 operation 正确')
 
   // 2) 读面缺目录：空清单且零写入；只有 .vibe-studio 没有 sketch 子目录也一样。
   const demo = join(uiParent, 'ui-demo')
@@ -3928,7 +3936,10 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   assert.equal(readBack.body.value.annotations.items.length, 0)
   assert.match(readBack.body.value.annotationsDigest, /^[a-f0-9]{64}$/)
   assert.equal(readBack.body.value.annotationsError, null)
-  ok('item 返回 HTML 文本 / digest / 旁注 / annotationsDigest；空旁注文件正常返回')
+  assert.equal(readBack.body.value.size, null)
+  assert.equal(readBack.body.value.sizeDigest, '')
+  assert.equal(readBack.body.value.sizeError, null)
+  ok('item 返回 HTML 文本 / digest / 旁注 / annotationsDigest / size；空旁注与空尺寸正常返回')
 
   // 4.1 R-77 / v0.64.0：item 增量返回「本项目可引用的技能」（标注输入里 `/` 检索的数据源）。
   //     未纳管目录不猜清单（INV-10 同口径）；纳管目录按模板口径给 id + 名称 + 说明。
@@ -4147,6 +4158,7 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   await mkdir(uiDir(delProject), { recursive: true })
   await writeFile(pageFile(delProject, 'to-delete'), pageHtml('待删页', '<body></body>'), 'utf8')
   await writeFile(annotationsFile(delProject, 'to-delete'), '{"format":"ui-html-annotations/v1","page":"to-delete","items":[]}\n', 'utf8')
+  await writeFile(sizeFile(delProject, 'to-delete'), JSON.stringify({ format: 'ui-html-size/v1', page: 'to-delete', width: 1024, height: 768 }, null, 2) + '\n', 'utf8')
   await writeFile(pageFile(delProject, 'keep-me'), pageHtml('保留页', '<body></body>'), 'utf8')
   await writeFile(join(uiDir(delProject), 'legacy.json'), '{}\n', 'utf8')
   const delDigest = sha256(await readFile(pageFile(delProject, 'to-delete')))
@@ -4156,6 +4168,7 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   assert.equal(staleDelete.body.error.code, 'SKETCH_STALE')
   assert.equal(existsSync(pageFile(delProject, 'to-delete')), true, '摘要不一致时不能删（防删掉 AI 刚写的新版本）')
   assert.equal(existsSync(annotationsFile(delProject, 'to-delete')), true, '摘要不一致时旁注也不能动')
+  assert.equal(existsSync(sizeFile(delProject, 'to-delete')), true, '摘要不一致时尺寸也不能动')
 
   const emptyDigest = await delOne(delProject, 'to-delete', '')
   assert.equal(emptyDigest.status, 400)
@@ -4167,9 +4180,10 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
 
   const removed = await delOne(delProject, 'to-delete', delDigest)
   assert.equal(removed.status, 200)
-  assert.deepEqual(removed.body.value, { id: 'to-delete', deleted: { html: true, annotations: true, notes: false } })
+  assert.deepEqual(removed.body.value, { id: 'to-delete', deleted: { html: true, annotations: true, notes: false, size: true } })
   assert.equal(existsSync(pageFile(delProject, 'to-delete')), false)
   assert.equal(existsSync(annotationsFile(delProject, 'to-delete')), false)
+  assert.equal(existsSync(sizeFile(delProject, 'to-delete')), false)
   assert.equal(existsSync(pageFile(delProject, 'keep-me')), true, '只删目标页，不碰同目录其它页面')
   assert.equal(existsSync(join(uiDir(delProject), 'legacy.json')), true, '旁注以外的文件一律不动')
   const afterDeleteList = await call(listRoute, { url: listUrl(delProject) })
@@ -4183,6 +4197,7 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   const noAnnotations = await delOne(delProject, 'keep-me', keepDigest)
   assert.equal(noAnnotations.status, 200)
   assert.equal(noAnnotations.body.value.deleted.annotations, false, '本来没有旁注 → annotations: false（不是失败）')
+  assert.equal(noAnnotations.body.value.deleted.size, false, '本来没有尺寸 → size: false（不是失败）')
 
 
   // 16.1) 设计说明（R-99 / 提案 0098）：只读 notes.json；item / list 增量、stale、坏文件降级、删除连带。
@@ -4241,10 +4256,79 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   const notesDelDigest = sha256(await readFile(pageFile(notesProj, 'notes-page')))
   const notesDelete = await delOne(notesProj, 'notes-page', notesDelDigest)
   assert.equal(notesDelete.status, 200)
-  assert.deepEqual(notesDelete.body.value.deleted, { html: true, annotations: false, notes: true })
+  assert.deepEqual(notesDelete.body.value.deleted, { html: true, annotations: false, notes: true, size: false })
   assert.equal(existsSync(pageFile(notesProj, 'notes-page')), false)
   assert.equal(existsSync(notesFile(notesProj, 'notes-page')), false)
   ok('设计说明：item / list 增量读、stale 标记、坏 JSON / 超限 / 符号链接只降级不阻断；删除页面连带删 notes')
+
+  // 16.2) 页面尺寸（R-101 / 提案 0100）：每页 size.json 读写 / 清除 / stale / 降级 / index.json 不写。
+  const sizeProj = join(uiParent, 'ui-size')
+  await mkdir(uiDir(sizeProj), { recursive: true })
+  const sizeHtml = pageHtml('尺寸页', '<main data-vs-id="shell"></main>')
+  await writeFile(pageFile(sizeProj, 'size-page'), sizeHtml, 'utf8')
+  const indexDoc = { format: 'ui-html-index/v1', parents: {}, statuses: {} }
+  await writeFile(join(uiDir(sizeProj), 'index.json'), JSON.stringify(indexDoc, null, 2) + '\n', 'utf8')
+  const indexBefore = await readFile(join(uiDir(sizeProj), 'index.json'))
+  const firstSize = await saveSize(sizeProj, 'size-page', { width: 1024, height: 768 })
+  assert.equal(firstSize.status, 200)
+  assert.deepEqual(firstSize.body.value.size, { format: 'ui-html-size/v1', page: 'size-page', width: 1024, height: 768 })
+  const sizeBytes = await readFile(sizeFile(sizeProj, 'size-page'))
+  assert.equal(firstSize.body.value.digest, sha256(sizeBytes))
+  assert.equal(firstSize.body.value.id, 'size-page')
+  const indexAfter = await readFile(join(uiDir(sizeProj), 'index.json'))
+  assert.equal(indexAfter.equals(indexBefore), true, '写 size.json 不改 index.json')
+  const sizeItem = await call(itemRoute, { url: itemUrl(sizeProj, 'size-page') })
+  assert.deepEqual(sizeItem.body.value.size, { format: 'ui-html-size/v1', page: 'size-page', width: 1024, height: 768 })
+  assert.equal(sizeItem.body.value.sizeDigest, firstSize.body.value.digest)
+  assert.equal(sizeItem.body.value.sizeError, null)
+  const staleSize = await saveSize(sizeProj, 'size-page', { width: 1280, height: 720 }, 'x'.repeat(64))
+  assert.equal(staleSize.status, 409)
+  assert.equal(staleSize.body.error.code, 'SKETCH_SIZE_STALE')
+  const afterStaleBytes = await readFile(sizeFile(sizeProj, 'size-page'))
+  assert.equal(afterStaleBytes.equals(sizeBytes), true, 'stale 不覆盖')
+  const updatedSize = await saveSize(sizeProj, 'size-page', { width: 1280, height: 720 }, firstSize.body.value.digest)
+  assert.equal(updatedSize.status, 200)
+  assert.deepEqual(updatedSize.body.value.size, { format: 'ui-html-size/v1', page: 'size-page', width: 1280, height: 720 })
+  const badWidth = await saveSize(sizeProj, 'size-page', { width: 200, height: 768 }, updatedSize.body.value.digest)
+  assert.equal(badWidth.status, 400)
+  assert.equal(badWidth.body.error.code, 'SKETCH_INVALID')
+  const badHeight = await saveSize(sizeProj, 'size-page', { width: 1024, height: 3000 }, updatedSize.body.value.digest)
+  assert.equal(badHeight.status, 400)
+  assert.equal(badHeight.body.error.code, 'SKETCH_INVALID')
+  const badShape = await saveSize(sizeProj, 'size-page', 'x', updatedSize.body.value.digest)
+  assert.equal(badShape.status, 400)
+  assert.equal(badShape.body.error.code, 'SKETCH_INVALID')
+  const noPageSize = await saveSize(sizeProj, 'not-created', { width: 1024, height: 768 })
+  assert.equal(noPageSize.status, 404)
+  assert.equal(noPageSize.body.error.code, 'NOT_FOUND')
+  const cleared = await saveSize(sizeProj, 'size-page', null, updatedSize.body.value.digest)
+  assert.equal(cleared.status, 200)
+  assert.equal(cleared.body.value.size, null)
+  assert.equal(existsSync(sizeFile(sizeProj, 'size-page')), false)
+  const afterClearItem = await call(itemRoute, { url: itemUrl(sizeProj, 'size-page') })
+  assert.equal(afterClearItem.body.value.size, null)
+  assert.equal(afterClearItem.body.value.sizeDigest, '')
+  // 坏 JSON / 超限 / 符号链接只降级，不阻断页面。
+  await writeFile(sizeFile(sizeProj, 'size-page'), '{ not json', 'utf8')
+  const brokenSize = await call(itemRoute, { url: itemUrl(sizeProj, 'size-page') })
+  assert.equal(brokenSize.body.value.size, null)
+  assert.equal(brokenSize.body.value.sizeError.code, 'SKETCH_INVALID')
+  assert.ok(brokenSize.body.value.page.html.includes('尺寸页'))
+  await writeFile(sizeFile(sizeProj, 'size-page'), 'x'.repeat(4 * 1024 + 1), 'utf8')
+  const bigSize = await call(itemRoute, { url: itemUrl(sizeProj, 'size-page') })
+  assert.equal(bigSize.body.value.sizeError.code, 'SKETCH_TOO_LARGE')
+  const outsideSize = join(root, 'ui-outside.size.json')
+  await writeFile(outsideSize, '{}\n', 'utf8')
+  await rm(sizeFile(sizeProj, 'size-page'))
+  await symlink(outsideSize, sizeFile(sizeProj, 'size-page'))
+  const linkSizeRead = await call(itemRoute, { url: itemUrl(sizeProj, 'size-page') })
+  assert.equal(linkSizeRead.body.value.sizeError.code, 'INVALID_INPUT')
+  const linkSizeSave = await saveSize(sizeProj, 'size-page', { width: 1024, height: 768 })
+  assert.equal(linkSizeSave.status, 400)
+  assert.equal((await readFile(outsideSize)).toString('utf8'), '{}\n')
+  await rm(sizeFile(sizeProj, 'size-page'))
+  await rm(outsideSize)
+  ok('页面尺寸：size.json 读写 / stale 409 / 越界与坏形状 400 / 清除删文件 / 坏 JSON / 超限 / 符号链接只降级；index.json 字节不变')
   // 符号链接：页面是链接 → 拒绝（不跟随、不删链接目标）；sketch 目录是链接 → 拒绝。
   const outsidePage = join(root, 'ui-outside-page.html')
   await writeFile(outsidePage, pageHtml('外链页', '<body></body>'), 'utf8')
