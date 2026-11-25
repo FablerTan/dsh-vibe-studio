@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="16:9">
+<head>
+<meta charset="utf-8">
+<title>桌面宠物 · 姿势与拖拽</title>
+<style>
+:root{
+  --bg:#131417; --panel:#1a1b20; --panel-2:#212228; --line:#2b2d34;
+  --ink:#e8e9ee; --muted:#8b8f98; --faint:#565a63;
+  --pet:#f6c96b; --pet-ink:#2b2114; --pet-belly:#ffe7b8; --pet-line:#3a2c18;
+  --ok:#5fd08a; --warn:#f0a54a; --bad:#f0716c; --info:#6aa8ff;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);overflow:hidden;
+  font:13px/20px -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
+
+/* ---------- 宿主三栏骨架：只提供宠物所在的上下文，内容一律占位块 ---------- */
+.frame{position:relative;height:100vh;min-height:460px;display:grid;grid-template-columns:236px minmax(0,1fr)}
+.side{border-right:1px solid var(--line);background:var(--panel);padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+.brand{display:flex;align-items:center;gap:8px;padding:2px 4px 10px}
+.brand i{width:18px;height:18px;border-radius:6px;background:var(--pet);opacity:.85}
+.brand b{font-weight:500;font-size:13px}
+.row{height:28px;border-radius:8px;background:var(--panel-2);display:flex;align-items:center;padding:0 10px;color:var(--muted);font-size:12px}
+.row.active{background:#262a33;color:var(--ink)}
+.row.sub{margin-left:12px;height:24px;font-size:12px}
+.grow{flex:1 1 auto}
+.main{display:flex;flex-direction:column;min-width:0}
+.top{height:52px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 20px;color:var(--muted);font-size:12px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:11px}
+.chat{flex:1 1 auto;padding:20px clamp(18px,3vw,40px);display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden}
+.msg-user{align-self:flex-end;max-width:56%;background:#2a3040;border-radius:12px;padding:10px 14px;font-size:12.5px;color:#dfe3ea}
+.msg-agent{max-width:62%;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.ln{height:8px;border-radius:4px;background:#31343d;margin:7px 0}
+.ln.w80{width:80%}.ln.w60{width:60%}
+.composer{margin:12px clamp(18px,3vw,40px) 18px;height:76px;border:1px solid var(--line);border-radius:14px;background:var(--panel);
+  display:flex;align-items:flex-end;padding:12px 14px;color:var(--faint);font-size:12px}
+
+/* ---------- 宠物：浮层里的一块 96×96 小盒子；其余区域照常点击穿透 ---------- */
+.pet-dock{position:absolute;right:26px;bottom:100px;width:96px;height:96px}
+.pet-slot{position:absolute;right:0;bottom:0;width:88px;height:88px}
+.pet{display:block;width:88px;height:88px;border:0;padding:0;background:transparent;
+  cursor:grab;touch-action:none;border-radius:20px;transition:transform 160ms ease}
+.pet:hover{transform:translateY(-3px)}
+.pet:active{cursor:grabbing;transform:translateY(-1px) scale(.98)}
+.pet:focus-visible{outline:2px solid var(--info);outline-offset:4px}
+.pet .art{display:block;width:88px;height:88px;overflow:visible}
+.pet .grass{position:absolute;left:20px;bottom:1px;width:48px;height:9px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(0,0,0,.45),rgba(0,0,0,0));pointer-events:none}
+.badge{position:absolute;top:0;right:0;min-width:22px;height:22px;border-radius:11px;border:2px solid var(--bg);
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;background:#2b3140;color:var(--info)}
+.badge.warn{background:#3a2f1d;color:var(--warn)}
+.badge.ok{background:#1d3227;color:var(--ok)}
+.badge.bad{background:#3a2022;color:var(--bad)}
+.badge .ring{width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin 900ms linear infinite}
+
+/* 泡泡：浮在宠物左侧，瞬时信息不改变任何几何 */
+.pop{position:absolute;right:96px;bottom:12px;width:214px;padding:10px 12px;border-radius:12px;background:#22242b;
+  border:1px solid var(--line);box-shadow:0 12px 28px rgba(0,0,0,.45);font-size:12px;line-height:18px}
+.pop::after{content:"";position:absolute;right:-6px;bottom:18px;width:10px;height:10px;background:#22242b;
+  border-right:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(-45deg)}
+.pop b{display:block;font-weight:500;margin-bottom:2px}
+.pop span{color:var(--muted)}
+.pop .act{margin-top:8px;height:26px;padding:0 10px;border-radius:8px;border:1px solid #3b4759;background:#26303f;
+  color:#cfe0ff;font:500 12px/24px inherit;cursor:pointer}
+.pop .act:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+
+/* 拖拽态：虚线表示吸附边界（右下角），半透明表示正在移动 */
+.drag-body{opacity:.86;transform:rotate(-4deg) translateY(-2px)}
+.drag-guide{position:absolute;inset:0;pointer-events:none}
+.drag-guide .v{position:absolute;right:12px;top:-46px;bottom:-8px;border-right:1px dashed #4a5260}
+.drag-guide .h{position:absolute;left:-56px;bottom:12px;right:-8px;border-bottom:1px dashed #4a5260}
+.drag-guide .corner{position:absolute;right:-6px;bottom:-6px;width:22px;height:22px;border-left:1px dashed #4a5260;border-top:1px dashed #4a5260;border-radius:4px}
+.drag-tip{position:absolute;right:104px;bottom:46px;white-space:nowrap;font-size:11px;color:var(--faint)}
+
+/* ---------- 菜单弹层（原生 dialog） ---------- */
+dialog{border:1px solid var(--line);border-radius:14px;background:#1e2027;color:var(--ink);padding:0;width:300px;
+  box-shadow:0 24px 60px rgba(0,0,0,.55)}
+/* 菜单贴着宠物弹出（右下角），而不是屏幕中心 */
+dialog[data-vs-overlay]{position:fixed;left:auto;top:auto;right:124px;bottom:150px;margin:0}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.menu-head{padding:12px 14px 8px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.menu-head b{font-weight:500;font-size:13px}
+.menu-head span{margin-left:auto;font-size:11px;color:var(--muted)}
+.menu-list{padding:6px;display:flex;flex-direction:column;gap:2px}
+.menu-item{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:8px;background:transparent;
+  border:0;color:var(--ink);font-size:12.5px;text-align:left;cursor:pointer}
+.menu-item:hover{background:#2a2d36}
+.menu-item:focus-visible{outline:2px solid var(--info);outline-offset:-2px}
+.menu-item .k{margin-left:auto;font-size:11px;color:var(--faint)}
+.menu-sep{height:1px;background:var(--line);margin:6px 8px}
+.menu-foot{padding:8px 14px 12px;font-size:11px;color:var(--muted);line-height:16px;border-top:1px solid var(--line)}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%,98%{transform:scaleY(.1)}}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-4px) rotate(1.5deg)}}
+@keyframes twinkle{0%,100%{opacity:.3;transform:scale(.85)}50%{opacity:1;transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
+.breathe{animation:breathe 3.4s ease-in-out infinite}
+.eyes{animation:blink 5.2s ease-in-out infinite;transform-origin:44px 49px}
+.bobbing{animation:bob 1.1s ease-in-out infinite}
+.shake{animation:shake 1.6s ease-in-out infinite}
+.spark{animation:twinkle 1.8s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
+</style>
+</head>
+<body>
+<main class="frame" data-vs-id="frame">
+
+  <aside class="side" data-vs-id="frame-sidebar" data-vs-hint="宿主左栏；宠物浮在整帧之上，不受栏位布局影响">
+    <div class="brand" data-vs-id="brand"><i></i><b>DeepSeek Harness</b></div>
+    <div class="row active">工作台</div>
+    <div class="row sub">项目 · 会话</div>
+    <div class="row sub">任务</div>
+    <div class="grow"></div>
+    <div class="row">插件设置</div>
+  </aside>
+
+  <section class="main" data-vs-id="frame-main">
+    <div class="top" data-vs-id="frame-top"><span>会话</span><span class="pill">会话运行中</span></div>
+    <div class="chat" data-vs-id="frame-chat">
+      <div class="msg-user">帮我调研一下桌面宠物怎么做</div>
+      <div class="msg-agent" data-vs-id="frame-agent"><div class="ln w80"></div><div class="ln w60"></div><div class="ln"></div></div>
+    </div>
+    <div class="composer" data-vs-id="frame-composer">输入消息…</div>
+  </section>
+
+  <!-- ================= 宠物：一屏内用 state 变体分别展示各种姿势 ================= -->
+  <div class="pet-dock" data-vs-id="pet-dock" data-vs-hint="浮层里只有这一块 96×96 接收指针事件，其余区域穿透">
+
+    <!-- 1. 待机 -->
+    <div class="pet-slot" data-vs-id="pet-idle" data-vs-variant="state=default drag=default" data-vs-variant-label="待机">
+      <button type="button" class="pet" aria-label="宠物：待机。拖拽移动位置，单击打开菜单" data-vs-opens="pet-menu">
+        <span class="grass" aria-hidden="true"></span>
+        <svg class="art" viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+          <g class="breathe">
+            <path d="M64 62c9 1 12 9 6 13-4 3-9 1-10-4" fill="none" stroke="var(--pet-line)" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="26" cy="27" r="8.5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+            <circle cx="62" cy="27" r="8.5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+            <ellipse cx="44" cy="52" rx="27" ry="24" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+            <ellipse cx="44" cy="63" rx="14" ry="9" fill="var(--pet-belly)" opacity=".85"/>
+            <g class="eyes">
+              <circle cx="34" cy="49" r="3.4" fill="var(--pet-ink)"/><circle cx="54" cy="49" r="3.4" fill="var(--pet-ink)"/>
+              <circle cx="35.4" cy="47.8" r="1.1" fill="#fff"/><circle cx="55.4" cy="47.8" r="1.1" fill="#fff"/>
+            </g>
+            <path d="M40 57q4 3.4 8 0" fill="none" stroke="var(--pet-ink)" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="29" cy="72" r="6" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+            <circle cx="59" cy="72" r="6" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+          </g>
+        </svg>
+      </button>
+    </div>
+
+    <!-- 2. 干活中：爪子敲键盘 + 转圈徽标 -->
+    <div class="pet-slot" data-vs-id="pet-working" data-vs-variant="state=working" data-vs-variant-label="干活中">
+      <button type="button" class="pet" aria-label="宠物：正在执行任务" data-vs-opens="pet-menu">
+        <span class="grass" aria-hidden="true"></span>
+        <svg class="art bobbing" viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+          <path d="M26 29q-2-12 8-13 6 0 7 8" fill="none" stroke="var(--pet-line)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M62 29q2-12-8-13-6 0-7 8" fill="none" stroke="var(--pet-line)" stroke-width="2.4" stroke-linecap="round"/>
+          <ellipse cx="44" cy="52" rx="27" ry="24" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+          <ellipse cx="44" cy="63" rx="14" ry="9" fill="var(--pet-belly)" opacity=".85"/>
+          <path d="M31 50q3-5 6 0" fill="none" stroke="var(--pet-ink)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M51 50q3-5 6 0" fill="none" stroke="var(--pet-ink)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M40 58q4 3 8 0" fill="none" stroke="var(--pet-ink)" stroke-width="2" stroke-linecap="round"/>
+          <rect x="29" y="64" width="30" height="10" rx="3" fill="#2b303c" stroke="var(--pet-line)" stroke-width="2"/>
+          <path d="M25 67h-6M25 70h-4M63 67h6M63 70h4" stroke="var(--pet-line)" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="29" cy="70" r="5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+          <circle cx="59" cy="70" r="5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+        </svg>
+        <span class="badge" aria-hidden="true"><span class="ring"></span></span>
+      </button>
+    </div>
+
+    <!-- 3. 等你：举手 + 气泡 + 去处理 -->
+    <div class="pet-slot" data-vs-id="pet-waiting" data-vs-variant="state=waiting" data-vs-variant-label="等你处理">
+      <div class="pop" data-vs-id="pop-waiting">
+        <b>需要你确认</b>
+        <span>一条审批在等你，会话停住了。</span>
+        <button type="button" class="act">去处理</button>
+      </div>
+      <button type="button" class="pet" aria-label="宠物：有审批或提问在等你" data-vs-opens="pet-menu">
+        <span class="grass" aria-hidden="true"></span>
+        <svg class="art" viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+          <g class="breathe">
+            <path d="M64 62c9 1 12 9 6 13-4 3-9 1-10-4" fill="none" stroke="var(--pet-line)" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="26" cy="27" r="8.5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+            <circle cx="62" cy="27" r="8.5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+            <ellipse cx="44" cy="52" rx="27" ry="24" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+            <ellipse cx="44" cy="63" rx="14" ry="9" fill="var(--pet-belly)" opacity=".85"/>
+            <circle cx="34" cy="48" r="3.8" fill="var(--pet-ink)"/><circle cx="54" cy="48" r="3.8" fill="var(--pet-ink)"/>
+            <circle cx="35.6" cy="46.6" r="1.2" fill="#fff"/><circle cx="55.6" cy="46.6" r="1.2" fill="#fff"/>
+            <path d="M40 57q4 2.6 8 0" fill="none" stroke="var(--pet-ink)" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="29" cy="72" r="6" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+            <path d="M62 60q9-4 9-12" fill="none" stroke="var(--pet)" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="71" cy="46" r="5.6" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+          </g>
+        </svg>
+        <span class="badge warn" aria-hidden="true">!</span>
+      </button>
+    </div>
+
+    <!-- 4. 刚完成：星星 + 未读气泡 -->
+    <div class="pet-slot" data-vs-id="pet-done" data-vs-variant="state=done" data-vs-variant-label="刚完成">
+      <div class="pop" data-vs-id="pop-done">
+        <b>这轮跑完了</b>
+        <span>新结果还没看，点会话继续。</span>
+        <button type="button" class="act">看一眼</button>
+      </div>
+      <button type="button" class="pet" aria-label="宠物：这一轮跑完了，结果还没看" data-vs-opens="pet-menu">
+        <span class="grass" aria-hidden="true"></span>
+        <svg class="art" viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+          <g class="spark"><path d="M16 24l2.4 5.2 5.2 2.4-5.2 2.4L16 39l-2.4-5-5.2-2.4 5.2-2.4z" fill="var(--ok)" opacity=".9"/></g>
+          <g class="spark" style="animation-delay:.6s"><path d="M72 14l1.8 4 4 1.8-4 1.8-1.8 4-1.8-4-4-1.8 4-1.8z" fill="var(--pet)"/></g>
+          <g class="breathe">
+            <path d="M64 62c9 1 12 9 6 13-4 3-9 1-10-4" fill="none" stroke="var(--pet-line)" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="26" cy="27" r="8.5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+            <circle cx="62" cy="27" r="8.5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+            <ellipse cx="44" cy="52" rx="27" ry="24" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+            <ellipse cx="44" cy="63" rx="14" ry="9" fill="var(--pet-belly)" opacity=".85"/>
+            <path d="M31 47q3.4 4 6.6 0M51 47q3.4 4 6.6 0" fill="none" stroke="var(--pet-ink)" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M38 56q6 6 12 0" fill="none" stroke="var(--pet-ink)" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="29" cy="72" r="6" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+            <circle cx="59" cy="72" r="6" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+          </g>
+        </svg>
+        <span class="badge ok" aria-hidden="true">✓</span>
+      </button>
+    </div>
+
+    <!-- 5. 出错：垂耳 + 汗滴 + 查看气泡 -->
+    <div class="pet-slot" data-vs-id="pet-error" data-vs-variant="state=error" data-vs-variant-label="这一轮失败">
+      <div class="pop" data-vs-id="pop-error">
+        <b>这一轮失败了</b>
+        <span>错误原因在会话里。</span>
+        <button type="button" class="act">查看</button>
+      </div>
+      <button type="button" class="pet" aria-label="宠物：这一轮执行失败" data-vs-opens="pet-menu">
+        <span class="grass" aria-hidden="true"></span>
+        <svg class="art shake" viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+          <circle cx="26" cy="31" r="8.5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+          <circle cx="62" cy="31" r="8.5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+          <ellipse cx="44" cy="54" rx="27" ry="24" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+          <ellipse cx="44" cy="64" rx="14" ry="9" fill="var(--pet-belly)" opacity=".85"/>
+          <path d="M31 52q3.4-4 6.6 0M51 52q3.4-4 6.6 0" fill="none" stroke="var(--pet-ink)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M40 61q4-3 8 0" fill="none" stroke="var(--pet-ink)" stroke-width="2" stroke-linecap="round"/>
+          <path d="M74 44c3 4 4 6 4 8a4 4 0 1 1-8 0c0-2 1-4 4-8z" fill="var(--info)" opacity=".85"/>
+          <circle cx="29" cy="73" r="6" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+          <circle cx="59" cy="73" r="6" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+        </svg>
+        <span class="badge bad" aria-hidden="true">✕</span>
+      </button>
+    </div>
+
+    <!-- 6. 拖动中：半透明 + 吸附边界虚线（只在拖动那一刻出现） -->
+    <div class="pet-slot" data-vs-id="pet-dragging" data-vs-variant="state=default drag=drag" data-vs-variant-label="拖动中">
+      <div class="pet drag-guide-host" role="img" aria-label="拖动中：松开吸附到最近的边缘">
+        <div class="drag-guide" aria-hidden="true"><span class="v"></span><span class="h"></span><span class="corner"></span></div>
+        <span class="drag-tip">拖动中 · 松手吸附</span>
+        <svg class="art drag-body" viewBox="0 0 88 88" aria-hidden="true" focusable="false">
+          <path d="M64 62c9 1 12 9 6 13-4 3-9 1-10-4" fill="none" stroke="var(--pet-line)" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="26" cy="27" r="8.5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+          <circle cx="62" cy="27" r="8.5" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+          <ellipse cx="44" cy="52" rx="27" ry="24" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.4"/>
+          <ellipse cx="44" cy="63" rx="14" ry="9" fill="var(--pet-belly)" opacity=".85"/>
+          <path d="M33 48h4M51 48h4" stroke="var(--pet-ink)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M40 58h8" stroke="var(--pet-ink)" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="29" cy="72" r="6" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+          <circle cx="59" cy="72" r="6" fill="var(--pet)" stroke="var(--pet-line)" stroke-width="2.2"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ================= 菜单：单击宠物打开（单击 vs 拖拽用位移阈值区分） ================= -->
+<dialog data-vs-overlay="pet-menu" data-vs-overlay-title="小织" data-vs-overlay-dismiss="scrim esc">
+  <div class="menu-head" data-vs-id="pet-menu-head"><b>小织</b><span>待机</span></div>
+  <div class="menu-list" data-vs-id="pet-menu-list">
+    <button type="button" class="menu-item" data-vs-id="pet-menu-status">看看在跑什么<span class="k">3 个会话</span></button>
+    <button type="button" class="menu-item" data-vs-id="pet-menu-size">大小<span class="k">中</span></button>
+    <div class="menu-sep" aria-hidden="true"></div>
+    <button type="button" class="menu-item" data-vs-id="pet-menu-reset">复位到右下角<span class="k">R</span></button>
+    <button type="button" class="menu-item" data-vs-id="pet-menu-hide">暂时隐藏<span class="k">H</span></button>
+  </div>
+  <div class="menu-foot" data-vs-id="pet-menu-foot">小织只读本机会话状态（运行 / 等你 / 失败 / 未读），不读取消息内容，也不联网。</div>
+</dialog>
+</body>
+</html>
