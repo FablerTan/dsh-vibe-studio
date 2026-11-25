@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "service",
   "level": "stub",
-  "whenToUse": "要加 / 改 sketches 的 HTTP 入参解析与错误出口时（含删除页面的 POST body）",
+  "whenToUse": "要加 / 改 sketches 的 HTTP 入参解析与错误出口时（含保存尺寸 / 删除页面的 POST body）",
   "entry": "src/host/capabilities/sketches/controller/handlers.js",
   "owns": [
     "src/host/capabilities/sketches/controller/handlers.js"
@@ -17,16 +17,19 @@
     "sketches-operations",
     "kernel-contract"
   ],
-  "guard": "handler 只做信封与参数；可预期失败 400 / 404 / 409，未知异常一律 500 INTERNAL，绝不抛穿",
+  "guard": "handler 只做信封与参数；可预期失败 400 / 404 / 409，未知异常一律 500 INTERNAL，绝不抛穿；保存尺寸与删除页面同一套信封 / 400 / 404 / 409",
   "constraints": [
-    "INV-3"
+    "INV-3",
+    "D90"
   ],
   "keywords": [
     "草图路由",
     "HTTP 信封",
     "状态码映射",
-    "删除页面"
+    "删除页面",
+    "保存尺寸",
+    "页面尺寸"
   ],
-  "updatedIn": "0.60.0",
+  "updatedIn": "0.94.0",
   "order": 48
 }

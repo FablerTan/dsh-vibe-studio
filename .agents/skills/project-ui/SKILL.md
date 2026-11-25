@@ -1,6 +1,6 @@
 ---
 name: project-ui
-version: 1.7.0
+version: dsh-vibe-studio+1.9.0
 description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）、<kebab>.annotations.json（用户提示词 / 占位标注）、<kebab>.notes.json（只读设计说明）与 index.json（目录 + 页面状态）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、比例声明 data-vs-ratio、旁注协作、设计说明外置、入口 / 子页分级、五状态、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
 whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「页面尺寸比例怎么声明 / 画布为什么摆成这样」「设计说明 / 文字稿写在哪、为什么 HTML 里不放说明」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填 / 页面里的跳转为什么点不动」时；要定设计方案或做评审时改用 hci-design。
 ---
@@ -9,7 +9,7 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 
 项目里的 `.vibe-studio/sketch/<kebab>.html` 是**给 AI 的前端设计真源**：你直接写真实 HTML + CSS，
 用户在 dsh-vibe-studio 的「UI/UX」画布（宿主右栏 tab，与会话同屏）里看真实渲染、选中元素写提示词、
-从组件库拖入「这里要加什么」的占位；插件只读 HTML，**只写同名的 `.annotations.json`**（用户点保存时）。**页面稿就是前端规格**：不要用 ASCII / 文字线框画布局，讨论与交付都直接落页面。
+从组件库拖入「这里要加什么」的占位；插件只读 HTML / index / notes，**只写同名 `.annotations.json`**（用户点保存时）与 `<kebab>.size.json`（用户点应用 / 恢复默认时）。**页面稿就是前端规格**：不要用 ASCII / 文字线框画布局，讨论与交付都直接落页面。
 
 > **职责边界**：本技能只管 UI/UX 工具能接受什么——文件格式、`data-vs-id`、旁注、画布问题码、上限、组件占位。
 > **设计 / 视觉 / 交互 / 可及 / 评审**看 `hci-design`；两者同时适用时，先按它定方案，再按本技能落页面。
@@ -23,7 +23,7 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 
 1. 先列 `ls .vibe-studio/sketch/`（目录不存在 = 还没有页面，不是错误）；有 `index.json` 就读它的 `parents` 与
    `statuses`：前者决定主页的「入口 → 子页」层级（入口页不登记，子页登记父 id），后者决定每页的状态徽标 / 筛选。
-2. 有 `.html` 就先读它、同名 `.annotations.json` 与同名 `.notes.json`；确认要改哪一页、哪些 `data-vs-id`、
+2. 有 `.html` 就先读它、同名 `.annotations.json` / `.notes.json` / `.size.json`（size 只读，别改）；确认要改哪一页、哪些 `data-vs-id`、
    这一页的设计说明是否还成立（说明是只读旁路，不进入页面 DOM）。
 3. 新建页面：文件名 = kebab-case id；**一页一个文件**，空态 / 加载态 / 错误态各写一份（`<name>--empty.html` 等），
    不要把状态机塞进同一页。入口页命名 `<entry>.html`；该入口下的子页 / 状态页命名 `<entry>--<sub>.html`（如
@@ -58,6 +58,8 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 - **设计说明写 `notes.json`**：页面 HTML 只放界面；病象 / 做法 / 口径写同目录 `<kebab>.notes.json`（`ui-html-notes/v1`），
   画布只读渲染成「说明」面板、不注入 HTML，字段 / 上限见 `references/format.md` §1.2；`baseHtmlDigest` 改页后同步
   （不一致只提示可能过期），插件只读、删页面随页面删，界面文案留在 HTML。
+- **页面尺寸写 `size.json`**：`<kebab>.size.json`（`ui-html-size/v1`）由插件在用户点「应用 / 恢复默认」时写，AI / 用户**不要手改**；
+  只存视口像素，不写页面；声明比例页只存高、宽按比例推导。删除 / 改名随页面一起搬，`index.json` 仍只读。
 
 ## 3. 设计输入（不在这里重复规范）
 

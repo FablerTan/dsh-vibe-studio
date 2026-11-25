@@ -29,7 +29,7 @@
 | `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（`project-*` ×4、`vibe-studio-*`、`xcode-dev-loop`） | **非代码**：只放模板与技能文本，随插件分发；校验逻辑在引擎（INV-1）；**基础库只改这里**——复制进项目 `.agents/skills/`；改行为 bump `version` |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 零依赖拼装；**不手写**，产物随源码提交 |
 | `vibe-studio.json` | 项目锚点（本仓亦被管理）+ 可选 `related` 关联项目（R-88） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |
-| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（台账）+ `mcp.json`（MCP）+ `sketch/index.json`（目录，AI 写、插件只读）+ `sketch/<kebab>.html`（真源）+ `sketch/<kebab>.annotations.json`（旁注）+ `sketch/<kebab>.notes.json`（设计说明，插件只读） | **可写两处**：`mcp.json`（用户在项目详情的设置弹层点保存，D39 / D57）与 `sketch/*.annotations.json`（用户在 UI/UX 画布点保存，D46 / INV-5 例外；`.html` / `.notes.json` 只在主页删除时删，R-76 / R-99）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由 `--emit-project` 派生 |
+| `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（台账）+ `mcp.json`（MCP）+ `sketch/index.json`（目录，AI 写、插件只读）+ `sketch/<kebab>.html`（真源）+ `sketch/<kebab>.annotations.json`（旁注）+ `sketch/<kebab>.notes.json`（设计说明，插件只读）+ `sketch/<kebab>.size.json`（页面尺寸；插件写、AI 只读） | **可写三处**：`mcp.json`（D39 / D57）、`sketch/*.annotations.json`（D46）与 `sketch/*.size.json`（D90），均只在用户点击后写；`.html` / `.notes.json` 只在主页删除时删（R-76 / R-99）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由脚本派生 |
 | `docs/` | 长期文档，一文档一主题（kebab-case） | 索引见 [docs/README.md](./docs/README.md)；新增文档必须在索引登记；活文档与历史快照分开 |
 | `docs/mainline.md` | **主线与硬约束（活文档）**：状态 / 目标 / INV / 推进顺序 / 走偏红线 / 验收 | 新需求先对照；改约束先改它并记日期与理由；**§4 只指向决策表** |
 | `docs/decisions.md` · `docs/changelog.md` | **只追加档案**：决策登记 `D1…`（一条一行）/ 完整版本历史（README 只留最近十条） | 按编号 `grep` 一行，**别整份读**；只追加、不改旧行；不设体量预算 |

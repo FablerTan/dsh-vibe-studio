@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "pure",
   "level": "stub",
-  "whenToUse": "要改 UI/UX 的页面目录 / 页面状态枚举与筛选文案 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 页面比例文案与手动排版文案（画布头 + 主页条目 + 排版菜单）/ 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
+  "whenToUse": "要改 UI/UX 的页面目录 / 页面状态枚举与筛选文案 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 页面比例与尺寸文案（画布头 + 主页条目 + 排版 / 尺寸浮层）/ 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
   "entry": "src/client/capabilities/sketches/constants.js",
   "owns": [
     "src/client/capabilities/sketches/constants.js"
@@ -40,15 +40,18 @@
     "UI_TOAST",
     "UI_MENTION_TRIGGER_SKILL",
     "UI_MENTION_TRIGGER_PAGE",
-    "UI_MENTION_LIMIT"
+    "UI_MENTION_LIMIT",
+    "UI_SIZE_FORMAT",
+    "UI_SIZE_EXT"
   ],
   "dependsOn": [
     "mention"
   ],
-  "guard": "单一实现源（INV-1）：目录 / 状态枚举与文案 / 上限 / 组件库 / 座位身份只在这里定义；状态 id 集与 host PAGE_STATUS_VALUES 由探针断言同值；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
+  "guard": "单一实现源（INV-1）：目录 / 状态枚举与文案 / 上限 / 组件库 / 座位身份只在这里定义；状态 id 集与 host PAGE_STATUS_VALUES 由探针断言同值；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）；v0.94.0（R-101）起增加 size 文案 / 上限 / 文件后缀 / SKETCH_SIZE_STALE 提示",
   "constraints": [
     "INV-1",
-    "D42"
+    "D42",
+    "D90"
   ],
   "keywords": [
     "画布常量",
@@ -72,8 +75,11 @@
     "场景栏",
     "覆盖层",
     "变体",
-    "打开覆盖层"
+    "打开覆盖层",
+    "页面尺寸",
+    "尺寸浮层",
+    "size.json"
   ],
-  "updatedIn": "0.93.0",
+  "updatedIn": "0.94.0",
   "order": 59
 }

@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "entry",
   "level": "stub",
-  "whenToUse": "要给 sketches 能力加路由 / 错误码自述 / 装配时",
+  "whenToUse": "要给 sketches 能力加路由 / 错误码自述 / 装配时（R-101 起含页面尺寸写路由）",
   "entry": "src/host/capabilities/sketches/index.js",
   "owns": [
     "src/host/capabilities/sketches/index.js"
@@ -20,17 +20,20 @@
     "sketches-handlers",
     "kernel-contract"
   ],
-  "guard": "只向 kernel 注册一份描述符（R-76 起 4 条：list / item / 保存旁注 / 删除页面）；错误码用 SKETCH_ERROR_STATUS 自述（D42）；缺 webServer 时组合根静默降级（INV-3）",
+  "guard": "只向 kernel 注册一份描述符（R-101 起 5 条：list / item / 保存旁注 / 保存尺寸 / 删除页面）；错误码用 SKETCH_ERROR_STATUS 自述（D42）；缺 webServer 时组合根静默降级（INV-3）；SKETCH_SIZE_STALE = 409",
   "constraints": [
     "INV-3",
-    "D38"
+    "D38",
+    "D90"
   ],
   "keywords": [
     "草图能力",
     "能力描述符",
     "canonical 路由",
-    "删除页面"
+    "删除页面",
+    "保存尺寸",
+    "页面尺寸"
   ],
-  "updatedIn": "0.64.0",
+  "updatedIn": "0.94.0",
   "order": 49
 }

@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "service",
   "level": "full",
-  "whenToUse": "要加 / 改 sketches 能力的 operation 入参时（list / item / saveAnnotations / deletePage；item 增量带项目可引用技能）",
+  "whenToUse": "要加 / 改 sketches 能力的 operation 入参时（list / item / saveAnnotations / saveSize / deletePage；item 增量带技能与页面尺寸）",
   "entry": "src/host/capabilities/sketches/controller/operations.js",
   "owns": [
     "src/host/capabilities/sketches/controller/operations.js"
@@ -17,16 +17,20 @@
     "sketches-host-model",
     "kernel-contract"
   ],
-  "guard": "参数形状与错误码在这里收口（INV-7）；projectRootOf 可注入，不硬编码项目发现；写面只有保存旁注与删除页面两条",
+  "guard": "参数形状与错误码在这里收口（INV-7）；projectRootOf 可注入，不硬编码项目发现；写面 = 保存旁注 / 保存尺寸 / 删除页面；saveSize 的 size 为 null = 删 size.json，baseSizeDigest 由 model 校验",
   "constraints": [
     "INV-3",
-    "INV-7"
+    "INV-7",
+    "D90"
   ],
   "keywords": [
     "草图操作",
     "operation 层",
-    "路径解析"
+    "路径解析",
+    "保存尺寸",
+    "页面尺寸",
+    "size.json"
   ],
-  "updatedIn": "0.64.0",
+  "updatedIn": "0.94.0",
   "order": 47
 }

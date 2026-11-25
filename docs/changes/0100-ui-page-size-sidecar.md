@@ -1,5 +1,5 @@
 ---
-status: approved       # 2026-11-25 用户确认每页 size.json 并「开始吧」
+status: done           # 2026-11-25 用户确认每页 size.json 并「开始吧」；v0.94.0 实施
 created: 2026-11-25
 approved: 2026-11-25
 scope: src/host/capabilities/sketches, src/client/capabilities/sketches, src/assets/skills/project-ui, docs, scripts
@@ -133,4 +133,7 @@ R-96（D84）的自适应页已经有「排版」chip / 菜单的浮层模式，
 
 ## 10. 实施记录
 
-（实施后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+- **v0.94.0 落地**：host 新增 `SIZE_*` / `sizePathOf` / `readSizeFile` / `saveSize`，`GET /sketches/item` 增量回 `size*`，`deletePage` 连带删 size，路由 `POST /operations/pages/size`，错误码 `SKETCH_SIZE_STALE`；client 新增 `saveUiSize` / item 归一化 / panel `saveSize` / `UiSizePop` + 页态头「尺寸」chip / `uiSizeViewportOf`，删除 grips、free chip、free 内存；`lib/client.js` 重建。
+- **验证**：`pnpm check` 双探针 / 文档闸门 / 台账 / 工作流全绿；host 探针覆盖 size 读 / 写 / 清空 / stale 409 / 越界 400 / 坏 JSON / 超限 / 符号链接 / 删页连带；client 探针覆盖 API 路径与请求体、item 归一化、尺寸 chip / 浮层（声明只填高、自适应填宽高）、Esc 分层与样式缺失检查。
+- **偏差**：无。预设、主页尺寸读数、沉浸态尺寸按非目标留待后续；`index.json` 保持只读。
+- **重启**：host 与 client 都变了，需重启该 profile 的 GUI。

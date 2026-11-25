@@ -1601,7 +1601,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要改面板座位 / 页面渲染 / 能力接线 / 会话交接 / 工作台与任务两个面板的装配，接新能力的页面与回调，或调整探针契约面时",
+      "whenToUse": "要改面板座位 / 页面渲染 / 能力接线 / 会话交接 / 工作台与任务两个面板的装配，接新能力的页面与回调，或调整探针契约面（含新增 UI 导出）时",
       "entry": "src/client/app.js",
       "owns": [
         "src/client/app.js",
@@ -1612,7 +1612,7 @@
         "client-capability-registry",
         "ui-components"
       ],
-      "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）；R-85 起 openNewTask 收可选 `{ projectPath }`（项目卡拖进待办块），把它写进 taskDetail 并作为 seedProjectPath 传给 TaskDetailPanel，弹层 key 带上这个路径（换项目 = 换一份新草稿）；v0.85.0（画布标注 settings-page）：settingsTab 由组合根持有，openSettings 每次打开重算（默认 facts），项目详情动作区传点击事件 = facts、状态块入口传 skills，再把 tab / onTab 透传给设置弹层",
+      "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）；R-85 起 openNewTask 收可选 `{ projectPath }`（项目卡拖进待办块），把它写进 taskDetail 并作为 seedProjectPath 传给 TaskDetailPanel，弹层 key 带上这个路径（换项目 = 换一份新草稿）；v0.85.0（画布标注 settings-page）：settingsTab 由组合根持有，openSettings 每次打开重算（默认 facts），项目详情动作区传点击事件 = facts、状态块入口传 skills，再把 tab / onTab 透传给设置弹层；v0.94.0（R-101）起探针导出面增加 UiSizePop / uiSizeViewportOf，移除自由尺寸内存的两个导出",
       "constraints": [
         "INV-3",
         "D29"
@@ -1627,9 +1627,10 @@
         "设置入口",
         "seed",
         "拖动",
-        "设置 tab"
+        "设置 tab",
+        "探针导出"
       ],
-      "updatedIn": "0.92.0"
+      "updatedIn": "0.94.0"
     },
     {
       "id": "project-mcp",
@@ -1693,7 +1694,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改页面 HTML / 旁注的存储（目录 / 上限 / 原子写 / 符号链接 / 两个 digest）、目录清单 index.json 的只读解析（parents / statuses / indexError）、清单里的页面比例声明（<html data-vs-ratio>）、或删页面（HTML + 同名旁注，带 htmlDigest）时，或清单里的场景计数（变体取值 / <dialog> 覆盖层）",
+      "whenToUse": "要改页面 HTML / 旁注 / 尺寸的存储（目录 / 上限 / 原子写 / 符号链接 / digest）、目录清单 index.json 的只读解析（parents / statuses / indexError）、清单里的页面比例声明（<html data-vs-ratio>）、删页面（HTML + 同名旁注 / notes / size，带 htmlDigest）时，或清单里的场景计数（变体取值 / <dialog> 覆盖层）",
       "entry": "src/host/capabilities/sketches/model/sketch.js",
       "owns": [
         "src/host/capabilities/sketches/model/sketch.js"
@@ -1734,19 +1735,29 @@
         "NOTES_FORMAT",
         "MAX_NOTES_BYTES",
         "notesPathOf",
-        "sceneOfHtml"
+        "sceneOfHtml",
+        "SIZE_EXT",
+        "SIZE_FORMAT",
+        "MAX_SIZE_BYTES",
+        "SIZE_MIN_WIDTH",
+        "SIZE_MAX_WIDTH",
+        "SIZE_MIN_HEIGHT",
+        "SIZE_MAX_HEIGHT",
+        "sizePathOf",
+        "saveSize"
       ],
       "dependsOn": [
         "kernel-contract",
         "store-paths"
       ],
-      "guard": "`.html` 真源永不写；只有用户点保存时写 `.annotations.json`、只有用户两次点击删除后删 `<id>.html` + 同名旁注（INV-5 两个收窄例外，R-76 / D58）；读面零写入；删除带 htmlDigest 乐观并发校验，不递归、不跟随符号链接；两个 baseDigest 分别挡页面 / 旁注并发修改；statuses 是 index.json 的可选追加字段，坏 key / 坏值只丢该条并汇总进 indexError，不拖累 parents；页面比例只读 <html data-vs-ratio>（auto / 缺省 = 未声明，写错只标 declared、ratio=0），语义表与 client uiPageRatioOf 同值（画布标注 a-7）；v0.93.0（R-100）起 listPages 从 HTML 数不同变体取值与 <dialog> 覆盖层（重复去重、default 不计、坏 HTML 归零），只做展示读数：不新增路由、不改 index.json、不做完整场景校验（画布 scene.js 是唯一实现源）",
+      "guard": "`.html` 真源永不写；只有用户点保存时写 `.annotations.json`、只有用户两次点击删除后删 `<id>.html` + 同名旁注（INV-5 两个收窄例外，R-76 / D58）；读面零写入；删除带 htmlDigest 乐观并发校验，不递归、不跟随符号链接；两个 baseDigest 分别挡页面 / 旁注并发修改；statuses 是 index.json 的可选追加字段，坏 key / 坏值只丢该条并汇总进 indexError，不拖累 parents；页面比例只读 <html data-vs-ratio>（auto / 缺省 = 未声明，写错只标 declared、ratio=0），语义表与 client uiPageRatioOf 同值（画布标注 a-7）；v0.93.0（R-100）起 listPages 从 HTML 数不同变体取值与 <dialog> 覆盖层（重复去重、default 不计、坏 HTML 归零），只做展示读数：不新增路由、不改 index.json、不做完整场景校验（画布 scene.js 是唯一实现源）；v0.94.0（R-101）起每页尺寸写 .size.json（只在用户点应用 / 恢复默认时写 / 删，≤4KB，带 baseSizeDigest，冲突 409 SKETCH_SIZE_STALE；坏 / 缺 / 超限 / 符号链接只给 sizeError；index.json 仍只读）",
       "constraints": [
         "INV-1",
         "INV-2",
         "INV-3",
         "INV-5",
-        "D40"
+        "D40",
+        "D90"
       ],
       "keywords": [
         "页面存储",
@@ -1761,9 +1772,12 @@
         "页面比例",
         "场景计数",
         "变体",
-        "覆盖层"
+        "覆盖层",
+        "页面尺寸",
+        "size.json",
+        "SKETCH_SIZE_STALE"
       ],
-      "updatedIn": "0.93.0"
+      "updatedIn": "0.94.0"
     },
     {
       "id": "sketches-operations",
@@ -1772,7 +1786,7 @@
       "kind": "controller",
       "role": "service",
       "level": "full",
-      "whenToUse": "要加 / 改 sketches 能力的 operation 入参时（list / item / saveAnnotations / deletePage；item 增量带项目可引用技能）",
+      "whenToUse": "要加 / 改 sketches 能力的 operation 入参时（list / item / saveAnnotations / saveSize / deletePage；item 增量带技能与页面尺寸）",
       "entry": "src/host/capabilities/sketches/controller/operations.js",
       "owns": [
         "src/host/capabilities/sketches/controller/operations.js"
@@ -1784,17 +1798,21 @@
         "sketches-host-model",
         "kernel-contract"
       ],
-      "guard": "参数形状与错误码在这里收口（INV-7）；projectRootOf 可注入，不硬编码项目发现；写面只有保存旁注与删除页面两条",
+      "guard": "参数形状与错误码在这里收口（INV-7）；projectRootOf 可注入，不硬编码项目发现；写面 = 保存旁注 / 保存尺寸 / 删除页面；saveSize 的 size 为 null = 删 size.json，baseSizeDigest 由 model 校验",
       "constraints": [
         "INV-3",
-        "INV-7"
+        "INV-7",
+        "D90"
       ],
       "keywords": [
         "草图操作",
         "operation 层",
-        "路径解析"
+        "路径解析",
+        "保存尺寸",
+        "页面尺寸",
+        "size.json"
       ],
-      "updatedIn": "0.64.0"
+      "updatedIn": "0.94.0"
     },
     {
       "id": "sketches-handlers",
@@ -1803,7 +1821,7 @@
       "kind": "controller",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要加 / 改 sketches 的 HTTP 入参解析与错误出口时（含删除页面的 POST body）",
+      "whenToUse": "要加 / 改 sketches 的 HTTP 入参解析与错误出口时（含保存尺寸 / 删除页面的 POST body）",
       "entry": "src/host/capabilities/sketches/controller/handlers.js",
       "owns": [
         "src/host/capabilities/sketches/controller/handlers.js"
@@ -1815,17 +1833,20 @@
         "sketches-operations",
         "kernel-contract"
       ],
-      "guard": "handler 只做信封与参数；可预期失败 400 / 404 / 409，未知异常一律 500 INTERNAL，绝不抛穿",
+      "guard": "handler 只做信封与参数；可预期失败 400 / 404 / 409，未知异常一律 500 INTERNAL，绝不抛穿；保存尺寸与删除页面同一套信封 / 400 / 404 / 409",
       "constraints": [
-        "INV-3"
+        "INV-3",
+        "D90"
       ],
       "keywords": [
         "草图路由",
         "HTTP 信封",
         "状态码映射",
-        "删除页面"
+        "删除页面",
+        "保存尺寸",
+        "页面尺寸"
       ],
-      "updatedIn": "0.60.0"
+      "updatedIn": "0.94.0"
     },
     {
       "id": "sketches-controller",
@@ -1834,7 +1855,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给 sketches 能力加路由 / 错误码自述 / 装配时",
+      "whenToUse": "要给 sketches 能力加路由 / 错误码自述 / 装配时（R-101 起含页面尺寸写路由）",
       "entry": "src/host/capabilities/sketches/index.js",
       "owns": [
         "src/host/capabilities/sketches/index.js"
@@ -1849,18 +1870,21 @@
         "sketches-handlers",
         "kernel-contract"
       ],
-      "guard": "只向 kernel 注册一份描述符（R-76 起 4 条：list / item / 保存旁注 / 删除页面）；错误码用 SKETCH_ERROR_STATUS 自述（D42）；缺 webServer 时组合根静默降级（INV-3）",
+      "guard": "只向 kernel 注册一份描述符（R-101 起 5 条：list / item / 保存旁注 / 保存尺寸 / 删除页面）；错误码用 SKETCH_ERROR_STATUS 自述（D42）；缺 webServer 时组合根静默降级（INV-3）；SKETCH_SIZE_STALE = 409",
       "constraints": [
         "INV-3",
-        "D38"
+        "D38",
+        "D90"
       ],
       "keywords": [
         "草图能力",
         "能力描述符",
         "canonical 路由",
-        "删除页面"
+        "删除页面",
+        "保存尺寸",
+        "页面尺寸"
       ],
-      "updatedIn": "0.64.0"
+      "updatedIn": "0.94.0"
     },
     {
       "id": "ui-html-spec",
@@ -2035,7 +2059,7 @@
       "kind": "model",
       "role": "adapter",
       "level": "full",
-      "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单含 `parents` / `statuses` / `indexError` / 页面比例 `ratio`、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
+      "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单含 parents / statuses / indexError / 页面比例 ratio、单页含技能 / 旁注 / 尺寸、保存旁注 / 尺寸、删页）时；页面读面里 skills / skillsError 的归一化也在这里",
       "entry": "src/client/capabilities/sketches/model/ui-api.js",
       "owns": [
         "src/client/capabilities/sketches/model/ui-api.js"
@@ -2054,15 +2078,17 @@
         "fetchUiPageItem",
         "saveUiAnnotations",
         "deleteUiPage",
-        "normalizeUiSkill"
+        "normalizeUiSkill",
+        "saveUiSize"
       ],
       "dependsOn": [
         "sketches-constants"
       ],
-      "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest、删除带 htmlDigest，宿主 409 原样上抛，不自动重试 / 覆盖；statuses 只收 kebab 页面 id + 五状态，坏字段回落空映射并把状态挂到页面上；页面比例 `ratio` 只收 { declared, ratio>0, raw 字符串 }，坏形状降级为未声明、不阻断清单",
+      "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest、删除带 htmlDigest，宿主 409 原样上抛，不自动重试 / 覆盖；statuses 只收 kebab 页面 id + 五状态，坏字段回落空映射并把状态挂到页面上；页面比例 `ratio` 只收 { declared, ratio>0, raw 字符串 }，坏形状降级为未声明、不阻断清单；v0.94.0（R-101）起 item 增量归一化 size / sizeDigest / sizeError，保存尺寸带 baseSizeDigest、409 原样上抛",
       "constraints": [
         "INV-2",
-        "INV-5"
+        "INV-5",
+        "D90"
       ],
       "keywords": [
         "页面清单",
@@ -2072,9 +2098,12 @@
         "409",
         "删除页面",
         "页面状态",
-        "页面比例"
+        "页面比例",
+        "保存尺寸",
+        "页面尺寸",
+        "size.json"
       ],
-      "updatedIn": "0.92.0"
+      "updatedIn": "0.94.0"
     },
     {
       "id": "ui-session-message",
@@ -2221,7 +2250,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改右栏画布的页面会话（读清单与目录树 / 页面状态筛选 / 打开页面 / 草稿 / 选中 / 保存 / 检查更新 / 差异 / 发送给会话 / 两步删除 / 分组收起）时",
+      "whenToUse": "要改右栏画布的页面会话（读清单与目录树 / 页面状态筛选 / 打开页面 / 草稿 / 选中 / 保存旁注 / 保存尺寸 / 检查更新 / 差异 / 发送给会话 / 两步删除 / 分组收起）时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-panel.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-panel.js"
@@ -2237,11 +2266,12 @@
         "sketches-constants",
         "mention"
       ],
-      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；状态筛选只在当前 tab 内存，切项目回「全部」；已失效不进主树、状态视图按当前筛选平铺；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题；发送给会话前若有未保存草稿先走 save()（避免 AI 改页面后草稿撞 SKETCH_STALE），投递失败只 toast、不抛；删除是两步状态机（askDelete → confirmingId → deletePage），digest 取清单条目、成功后清确认条并重读清单，失败只 toast 且保留确认条；v0.86.0（R-94）起访问栈只在内存（上限 20，回主页 / 换项目 / 退出交互即清空）：navigateTo 走守卫（自跳静默、载入中 / 未保存草稿 / 目标缺失都只提示不换页），跳转本身零写盘；v0.93.0（R-100）起从页面 HTML 解析一份 sceneInfo（轴 / 覆盖层 / id → 所在场景）给画布与标注面板共用，发送给会话时带当前场景摘要（变体值 / 覆盖层标题），让 AI 知道标注提在哪一层",
+      "guard": "写盘只有用户点保存一条路（INV-5 收窄例外）；状态筛选只在当前 tab 内存，切项目回「全部」；已失效不进主树、状态视图按当前筛选平铺；「检查更新」只进 pending，不覆盖本地草稿；缺项目 / 坏旁注 / 坏页面都降级为空态或横幅（INV-3）；瞬时消息统一经内部 `notify` 打 `seq`（浮层按 seq 重挂计时器，同一条文案再来一次也重新显示）；重新载入 / 切页的加载窗保留上一版 page 续渲染与判定，读失败（没有 page）不判悬空 / 页面问题；发送给会话前若有未保存草稿先走 save()（避免 AI 改页面后草稿撞 SKETCH_STALE），投递失败只 toast、不抛；删除是两步状态机（askDelete → confirmingId → deletePage），digest 取清单条目、成功后清确认条并重读清单，失败只 toast 且保留确认条；v0.86.0（R-94）起访问栈只在内存（上限 20，回主页 / 换项目 / 退出交互即清空）：navigateTo 走守卫（自跳静默、载入中 / 未保存草稿 / 目标缺失都只提示不换页），跳转本身零写盘；v0.93.0（R-100）起从页面 HTML 解析一份 sceneInfo（轴 / 覆盖层 / id → 所在场景）给画布与标注面板共用，发送给会话时带当前场景摘要（变体值 / 覆盖层标题），让 AI 知道标注提在哪一层；v0.94.0（R-101）起 size 读写走同一 item：saveSize 只在用户点应用 / 恢复默认时调用，成功后更新 size / sizeDigest，冲突只 toast",
       "constraints": [
         "INV-3",
         "INV-5",
-        "D40"
+        "D40",
+        "D90"
       ],
       "keywords": [
         "画布会话",
@@ -2264,9 +2294,12 @@
         "场景",
         "变体",
         "覆盖层",
-        "所在场景"
+        "所在场景",
+        "页面尺寸",
+        "保存尺寸",
+        "size.json"
       ],
-      "updatedIn": "0.93.0"
+      "updatedIn": "0.94.0"
     },
     {
       "id": "ui-canvas-views",
@@ -2275,7 +2308,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 状态筛选与平铺视图 / 状态徽标 / 页面比例胶囊 / 展开收起 / 删除二次确认 / 目录树层级色，ui-home.js + ui-status.js）或页态画布（四态 S / T / S2 / P、自适应页的「排版」菜单、页面框与自由尺寸、元素树、iframe 预览、双击浮出标注、选中元素编辑器、标注列表、组件库、顶栏、底部三 tab）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
+      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 状态筛选与平铺视图 / 状态徽标 / 页面比例胶囊 / 展开收起 / 删除二次确认 / 目录树层级色，ui-home.js + ui-status.js）或页态画布（四态 S / T / S2 / P、自适应页的「排版」菜单、页面框与尺寸浮层、元素树、iframe 预览、双击浮出标注、选中元素编辑器、标注列表、组件库、顶栏、底部三 tab）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -2307,7 +2340,8 @@
         "UiMentionLayer",
         "uiMentionAnchorOf",
         "UiNavOverlay",
-        "UiSceneBar"
+        "UiSceneBar",
+        "UiSizePop"
       ],
       "dependsOn": [
         "ui-panel-session",
@@ -2316,11 +2350,12 @@
         "ui-html-spec",
         "mention"
       ],
-      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；状态徽标 / chip 有文本、颜色只是辅助，未标注不画徽标；已失效卡片淡化但保留焦点与点击区；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按「右栏内宽 + 页面比例」落 data-vibe-ui-layout（R-95 起四态 s / t / s2 / p；比例优先取 <html data-vs-ratio>，未声明才量测），阈值只在 constants.js 一份；页面框按比例内接（uiFrameOf），声明页不缩放、自由尺寸与量测页等比缩进；P 态底部三 tab 切换上方内容，双击页面元素浮出标注框（v0.89.0 / R-96 起**只在 P 态**）、悬停临时显示已有标注（只读），组件库该态不放；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）；v0.85.1（画布标注 a-6）起目录树卡片按 data-depth 上层级色：只作用于树卡（data-vibe-ui-tree-card），根 = 业务蓝 / 子页 = 业务蓝与成功绿混出的青 / 孙页 = 完成紫，7% 微染底色 + 3px 左色条，结构问题 / 删除确认的红边优先；平铺状态视图没有层级语义、不套色，缩进仍是层级主线索；v0.85.2（画布标注 a-anno-1）起标注卡按 data-status 着色：未完成（open）用宿主警告令牌 12% 微染底色 + 55% 混边框描边，done 只 0.6 淡出、不染色，悬空标注的实色警告描边优先；v0.85.3（画布标注 a-1 / rightbar-ui）起预览与元素树是同一份选中：预览点元素 → 树自动选中，并只改树容器的 scrollTop 把该行滚进可视区（不解 scrollIntoView，避免牵动外层画布 / 右栏），窄栏同时把下方面板切到「元素」分段；树不可见（0 高）时不按假坐标滚，切回可见后补滚；v0.86.0（R-94）起页态头多一颗「▶ 交互」：交互态点页面里的 data-vs-nav 换页，标注模式点选语义不变、只在树行尾与选中卡加只读跳转标记；v0.90.0（R-97）起交互态**就地化**——进入只切预览里的点击语义，四态摆放 / 页面框像素 / 元素树 / 标注 / 底部 tab / 横幅一律不动，页态头那颗 chip 原位切「■ 退出交互」，v0.90.1 起画布内不再挂导航浮层（浮层与缩放读数退役）：退出用页态头那颗 chip / Esc，退回归页态头的父级面包屑；交互态面板不禁用、也不再拦未保存旁注（跳转仍按草稿守卫）；v0.88.0（画布标注 a-7）起主页条目在标题与子页数之间多一颗比例胶囊：声明值原样、没声明虚线显示「自适应」（v0.89.0 / R-96 起叫法；数据仍是 auto），中性色不与子页 / 待处理计数抢色（颜色只走宿主令牌）；v0.89.0（R-96）起自适应页页态头多一枚「排版」chip：自绘浮层五项（自动 / 页面在左 / 页面上 / 三段堆叠 / 铺满），自动判出来的标「推荐」，手动值只记内存、声明了比例的页不给入口，菜单是绝对定位浮层（开合不推动预览）；双击浮出标注只在 P 态挂，切出 P 自动收起；v0.93.0（R-100 / 提案 0099）起有变体 / 覆盖层的页面在页态头多一行场景栏（UiSceneBar：轴值 chip + 屏幕 / 覆盖层入口），沉浸态收进底部状态条且演示运行时禁用；选中卡在有 data-vs-opens 时给「打开覆盖层」；标注列表对隐藏场景（变体不匹配 / 覆盖层未打开）的目标给「所在场景」徽标，点一下切场景并选中；主页卡片显示「N 态 · M 层」。场景是内容控制，不做第四种视图，不占预览几何",
+      "guard": "样式只走 registerStyleBlock + vibe-ui-* + 宿主令牌（INV-4 / D22）；状态徽标 / chip 有文本、颜色只是辅助，未标注不画徽标；已失效卡片淡化但保留焦点与点击区；主页卡片在列表（flex 列滚动容器）里必须不收缩（`flex: 0 0 auto`）——卡片自身 `overflow: hidden` 会把 flex 自动最小高度变成 0，页面一多就被压扁、标题被裁（v0.60.1）；主页与页态共用一份画布 DOM（data-vibe-ui-view 切换），顶栏零下拉（R-76 / D58：项目 = 会话 cwd，跨页靠「← 主页」）；摆放在 ui-canvas.js 按「右栏内宽 + 页面比例」落 data-vibe-ui-layout（R-95 起四态 s / t / s2 / p；比例优先取 <html data-vs-ratio>，未声明才量测），阈值只在 constants.js 一份；页面框按比例内接（uiFrameOf），声明页不缩放、尺寸文件与量测页等比缩进；P 态底部三 tab 切换上方内容，双击页面元素浮出标注框（v0.89.0 / R-96 起**只在 P 态**）、悬停临时显示已有标注（只读），组件库该态不放；iframe 不给 allow-scripts、只同源读 DOM，高亮 / 占位只改运行时 DOM 不写文件；瞬时消息走画布内浮层（绝对定位、不占文档流、默认点穿）；状态提示住在下方面板里，预览舱高度与提示条数无关；删除在主页是两张皮：第一次点只展开确认条（askDelete），第二次才发请求；每个模块一块卡面（`--vibe-ui-card-bg` / `-line` / `-radius` 三枚令牌，全部走宿主令牌 + fallback），卡面选择器必须是 `.vibe-ui-stage-below > …` 直接子元素，别让面渗进抽屉内部；检索浮层的镜像量测 v0.69.0 上移 kernel（mention-caret.js），本视图只钉「画布是包含块」，浮层落位用 kernel 的 uiMentionLayerOf（预选高亮 / 滚动入视也在 kernel）；v0.85.1（画布标注 a-6）起目录树卡片按 data-depth 上层级色：只作用于树卡（data-vibe-ui-tree-card），根 = 业务蓝 / 子页 = 业务蓝与成功绿混出的青 / 孙页 = 完成紫，7% 微染底色 + 3px 左色条，结构问题 / 删除确认的红边优先；平铺状态视图没有层级语义、不套色，缩进仍是层级主线索；v0.85.2（画布标注 a-anno-1）起标注卡按 data-status 着色：未完成（open）用宿主警告令牌 12% 微染底色 + 55% 混边框描边，done 只 0.6 淡出、不染色，悬空标注的实色警告描边优先；v0.85.3（画布标注 a-1 / rightbar-ui）起预览与元素树是同一份选中：预览点元素 → 树自动选中，并只改树容器的 scrollTop 把该行滚进可视区（不解 scrollIntoView，避免牵动外层画布 / 右栏），窄栏同时把下方面板切到「元素」分段；树不可见（0 高）时不按假坐标滚，切回可见后补滚；v0.86.0（R-94）起页态头多一颗「▶ 交互」：交互态点页面里的 data-vs-nav 换页，标注模式点选语义不变、只在树行尾与选中卡加只读跳转标记；v0.90.0（R-97）起交互态**就地化**——进入只切预览里的点击语义，四态摆放 / 页面框像素 / 元素树 / 标注 / 底部 tab / 横幅一律不动，页态头那颗 chip 原位切「■ 退出交互」，v0.90.1 起画布内不再挂导航浮层（浮层与缩放读数退役）：退出用页态头那颗 chip / Esc，退回归页态头的父级面包屑；交互态面板不禁用、也不再拦未保存旁注（跳转仍按草稿守卫）；v0.88.0（画布标注 a-7）起主页条目在标题与子页数之间多一颗比例胶囊：声明值原样、没声明虚线显示「自适应」（v0.89.0 / R-96 起叫法；数据仍是 auto），中性色不与子页 / 待处理计数抢色（颜色只走宿主令牌）；v0.89.0（R-96）起自适应页页态头多一枚「排版」chip：自绘浮层五项（自动 / 页面在左 / 页面上 / 三段堆叠 / 铺满），自动判出来的标「推荐」，手动值只记内存、声明了比例的页不给入口，菜单是绝对定位浮层（开合不推动预览）；双击浮出标注只在 P 态挂，切出 P 自动收起；v0.93.0（R-100 / 提案 0099）起有变体 / 覆盖层的页面在页态头多一行场景栏（UiSceneBar：轴值 chip + 屏幕 / 覆盖层入口），沉浸态收进底部状态条且演示运行时禁用；选中卡在有 data-vs-opens 时给「打开覆盖层」；标注列表对隐藏场景（变体不匹配 / 覆盖层未打开）的目标给「所在场景」徽标，点一下切场景并选中；主页卡片显示「N 态 · M 层」。场景是内容控制，不做第四种视图，不占预览几何；v0.94.0（R-101）起页态头「尺寸」chip 开浮层：声明页只填高、自适应页填宽高，应用 / 恢复默认写本页 size.json；三个拖柄与 data-vibe-ui-grip 样式删除，页面框不再有拖拽",
       "constraints": [
         "INV-4",
         "D22",
-        "D47"
+        "D47",
+        "D90"
       ],
       "keywords": [
         "右栏画布",
@@ -2364,9 +2399,12 @@
         "覆盖层",
         "打开覆盖层",
         "所在场景",
-        "N 态 M 层"
+        "N 态 M 层",
+        "页面尺寸",
+        "尺寸浮层",
+        "size.json"
       ],
-      "updatedIn": "0.93.0"
+      "updatedIn": "0.94.0"
     },
     {
       "id": "ui-canvas-session",
@@ -2375,16 +2413,17 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要改「右栏画布绑定哪个项目（= 会话的实际工作目录，工作树派单时 = 工作树检出）、项目名取自路径尾段、四态摆放（右栏内宽 + 页面形状）、手动排版内存、页面框内接、自由尺寸内存、聚焦换算」时",
+      "whenToUse": "要改「右栏画布绑定哪个项目（= 会话的实际工作目录，工作树派单时 = 工作树检出）、项目名取自路径尾段、四态摆放（右栏内宽 + 页面形状）、手动排版内存、页面框内接、页面尺寸换算、聚焦换算」时",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js"
       ],
       "dependsOn": [],
-      "guard": "项目 = 当前会话的实际工作目录（`workingDirectory` 投影；工作树派单时 = 工作树检出，缺失 / 旧宿主回退会话 header cwd；双缺给空态）。订阅该投影：进入 / 移出工作树时画布自动换项目，订阅失败只退化为不跟随。R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；不读写项目文件（INV-2 / INV-5）；v0.87.0（R-95）起四态摆放（S/T/S2/P）由「右栏内宽 + 页面比例」判定，另提供页面框内接（uiFrameOf）与自由尺寸内存（uiFreeSizeOf / uiSetFreeSize：按页面 id、切页 / 重开 tab 清空、不落盘）；v0.89.0（R-96）起多一张手动排版内存（uiManualLayoutOf / uiSetManualLayout：只认四态、空 = 自动、按页面 id、切页 / 重开 tab 清空）与「双击浮出只认 P」的判据（uiQuickAnnotateOf）；v0.93.0（R-100）起多一张场景内存（uiSceneMemoryOf / uiSetSceneMemory / uiClearSceneMemory：页面 id → { axes, overlay }，只写内存、切页 / 换项目清空），Esc 分层在演示之后插入「覆盖层」一层（uiEscapeLayerOf）",
+      "guard": "项目 = 当前会话的实际工作目录（`workingDirectory` 投影；工作树派单时 = 工作树检出，缺失 / 旧宿主回退会话 header cwd；双缺给空态）。订阅该投影：进入 / 移出工作树时画布自动换项目，订阅失败只退化为不跟随。R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；不读写项目文件（INV-2 / INV-5）；v0.87.0（R-95）起四态摆放（S/T/S2/P）由「右栏内宽 + 页面比例」判定，另提供页面框内接（uiFrameOf）与页面尺寸换算（uiSizeViewportOf：声明页只取高、宽按当前比例推导；尺寸本身在 item / size.json）；v0.89.0（R-96）起多一张手动排版内存（uiManualLayoutOf / uiSetManualLayout：只认四态、空 = 自动、按页面 id、切页 / 重开 tab 清空）与「双击浮出只认 P」的判据（uiQuickAnnotateOf）；v0.93.0（R-100）起多一张场景内存（uiSceneMemoryOf / uiSetSceneMemory / uiClearSceneMemory：页面 id → { axes, overlay }，只写内存、切页 / 换项目清空），Esc 分层在演示之后插入「覆盖层」一层（uiEscapeLayerOf）；v0.94.0（R-101）起页面尺寸不再记 GUI 内存（uiFreeSizeOf / uiSetFreeSize 退役），Esc 分层在交互之后插入「尺寸浮层」",
       "constraints": [
         "INV-3",
-        "D47"
+        "D47",
+        "D90"
       ],
       "keywords": [
         "会话绑定",
@@ -2401,9 +2440,12 @@
         "双击浮出",
         "场景记忆",
         "覆盖层",
-        "Esc 分层"
+        "Esc 分层",
+        "页面尺寸",
+        "尺寸浮层",
+        "size.json"
       ],
-      "updatedIn": "0.93.0",
+      "updatedIn": "0.94.0",
       "exports": [
         "uiSessionCwdOf",
         "uiSessionWorkingDirectoryOf",
@@ -2420,13 +2462,12 @@
         "uiQuickAnnotateOf",
         "uiFrameOf",
         "uiClampViewportSize",
-        "uiFreeSizeOf",
-        "uiSetFreeSize",
         "uiFocusStageOf",
         "uiFocusAfterSelect",
         "uiSceneMemoryOf",
         "uiSetSceneMemory",
-        "uiClearSceneMemory"
+        "uiClearSceneMemory",
+        "uiSizeViewportOf"
       ]
     },
     {
@@ -2436,7 +2477,7 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要改 UI/UX 的页面目录 / 页面状态枚举与筛选文案 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 页面比例文案与手动排版文案（画布头 + 主页条目 + 排版菜单）/ 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
+      "whenToUse": "要改 UI/UX 的页面目录 / 页面状态枚举与筛选文案 / 上限 / 组件库清单 / 座位身份 / 摆放阈值 / 页面比例与尺寸文案（画布头 + 主页条目 + 排版 / 尺寸浮层）/ 提示停留时长 / 主页与删除文案 / 能力错误码用户提示时",
       "entry": "src/client/capabilities/sketches/constants.js",
       "owns": [
         "src/client/capabilities/sketches/constants.js"
@@ -2471,15 +2512,18 @@
         "UI_TOAST",
         "UI_MENTION_TRIGGER_SKILL",
         "UI_MENTION_TRIGGER_PAGE",
-        "UI_MENTION_LIMIT"
+        "UI_MENTION_LIMIT",
+        "UI_SIZE_FORMAT",
+        "UI_SIZE_EXT"
       ],
       "dependsOn": [
         "mention"
       ],
-      "guard": "单一实现源（INV-1）：目录 / 状态枚举与文案 / 上限 / 组件库 / 座位身份只在这里定义；状态 id 集与 host PAGE_STATUS_VALUES 由探针断言同值；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）",
+      "guard": "单一实现源（INV-1）：目录 / 状态枚举与文案 / 上限 / 组件库 / 座位身份只在这里定义；状态 id 集与 host PAGE_STATUS_VALUES 由探针断言同值；registerErrorHints(\"sketches\", …) 与 host SKETCH_ERROR_STATUS 由探针断言对齐（D42）；v0.94.0（R-101）起增加 size 文案 / 上限 / 文件后缀 / SKETCH_SIZE_STALE 提示",
       "constraints": [
         "INV-1",
-        "D42"
+        "D42",
+        "D90"
       ],
       "keywords": [
         "画布常量",
@@ -2503,9 +2547,12 @@
         "场景栏",
         "覆盖层",
         "变体",
-        "打开覆盖层"
+        "打开覆盖层",
+        "页面尺寸",
+        "尺寸浮层",
+        "size.json"
       ],
-      "updatedIn": "0.93.0"
+      "updatedIn": "0.94.0"
     },
     {
       "id": "sketches-seats",

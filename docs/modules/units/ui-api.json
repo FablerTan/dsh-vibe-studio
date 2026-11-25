@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "adapter",
   "level": "full",
-  "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单含 `parents` / `statuses` / `indexError` / 页面比例 `ratio`、单页含技能与旁注、保存旁注、删页）时；页面读面里 `skills` / `skillsError` 的归一化也在这里",
+  "whenToUse": "要改 sketches 的 HTTP 路径 / 归一化（清单含 parents / statuses / indexError / 页面比例 ratio、单页含技能 / 旁注 / 尺寸、保存旁注 / 尺寸、删页）时；页面读面里 skills / skillsError 的归一化也在这里",
   "entry": "src/client/capabilities/sketches/model/ui-api.js",
   "owns": [
     "src/client/capabilities/sketches/model/ui-api.js"
@@ -24,15 +24,17 @@
     "fetchUiPageItem",
     "saveUiAnnotations",
     "deleteUiPage",
-    "normalizeUiSkill"
+    "normalizeUiSkill",
+    "saveUiSize"
   ],
   "dependsOn": [
     "sketches-constants"
   ],
-  "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest、删除带 htmlDigest，宿主 409 原样上抛，不自动重试 / 覆盖；statuses 只收 kebab 页面 id + 五状态，坏字段回落空映射并把状态挂到页面上；页面比例 `ratio` 只收 { declared, ratio>0, raw 字符串 }，坏形状降级为未声明、不阻断清单",
+  "guard": "只经 host canonical 路由（INV-2）；保存请求带 baseHtmlDigest + baseAnnotationsDigest、删除带 htmlDigest，宿主 409 原样上抛，不自动重试 / 覆盖；statuses 只收 kebab 页面 id + 五状态，坏字段回落空映射并把状态挂到页面上；页面比例 `ratio` 只收 { declared, ratio>0, raw 字符串 }，坏形状降级为未声明、不阻断清单；v0.94.0（R-101）起 item 增量归一化 size / sizeDigest / sizeError，保存尺寸带 baseSizeDigest、409 原样上抛",
   "constraints": [
     "INV-2",
-    "INV-5"
+    "INV-5",
+    "D90"
   ],
   "keywords": [
     "页面清单",
@@ -42,8 +44,11 @@
     "409",
     "删除页面",
     "页面状态",
-    "页面比例"
+    "页面比例",
+    "保存尺寸",
+    "页面尺寸",
+    "size.json"
   ],
-  "updatedIn": "0.92.0",
+  "updatedIn": "0.94.0",
   "order": 52
 }

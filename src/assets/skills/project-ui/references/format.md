@@ -15,13 +15,14 @@
   <kebab>.html                  页面真源（AI / 用户写；插件只读、永不写）
   <kebab>.annotations.json      旁注（插件只在用户点保存时写）
   <kebab>.notes.json            设计说明（AI / 用户写；插件只读渲染，永不写）
+  <kebab>.size.json             页面尺寸（插件只在用户点应用 / 恢复默认时写；AI / 用户只读）
   <kebab>.json                  旧 ui-sketch/v3：已退役，不读不删
 ```
 
 - 页面 id = 文件名 kebab-case（`^[a-z0-9][a-z0-9-]*$`，最长 64）。
 - **产出形态**：前端界面（页面 / 弹层 / 状态 / 空态）一律用 `ui-html/v1` 页面表达；不要用 ASCII / 文字线框代替页面。ASCII 只用于非界面的结构 / 流程说明。
 - 上限：单页 HTML ≤ 512 KB；项目内页面 ≤ 50；单页旁注 ≤ 500 条；单条提示词 ≤ 2000 字符；
-  单页说明 ≤ 64 KB / 50 块。
+  单页说明 ≤ 64 KB / 50 块；单页尺寸 ≤ 4 KB。
 - **一屏一文件（v1.8.0 / R-100）**：一个用户可到达的屏幕写一份 HTML；同一屏的空 / 错 / 加载状态用
   `data-vs-variant` 条件区域，弹层用原生 `<dialog data-vs-overlay>` 写在同一个文件里（见 §1.3）。
   真正的不同屏幕才另存 `<name>--<sub>.html` 并登记到所属页。跨屏用 `data-vs-nav="<页面 id>"`：**它真的可点**——
@@ -111,6 +112,23 @@
 - `data-vs-opens`：触发元素声明点它打开哪个覆盖层；标注态只选中并在选中卡给入口，交互态直接打开。
 - `data-vs-overlay-dismiss`（可选）：默认 `scrim esc`；`explicit` = 只能点关闭按钮。v1 一次只开一层。
 - **`data-vs-id` 在整份文件内唯一**（含所有变体与覆盖层）；旁注仍是一屏一份，不加变体字段。
+
+### 1.4 页面尺寸 `ui-html-size/v1`（R-101）
+
+每页 `<kebab>.size.json` 由插件在用户点「应用 / 恢复默认」时写，AI / 用户**不要手改**；它只存视口像素，不写页面。
+
+```jsonc
+{
+  "format": "ui-html-size/v1",
+  "page": "canvas-size",              // 必须等于文件名
+  "width": 1024,                      // 280–1920 的整数
+  "height": 768                       // 240–1440 的整数
+}
+```
+
+- 声明比例页（`<html data-vs-ratio="16:9">`）只认 `height`，宽按当前比例推导；`auto` 页宽高都用。
+- 读失败 / 超限 / 符号链接只给 `sizeError`，页面照开并回落到声明 / 量测视口；写入带 `baseSizeDigest`，冲突 409 `SKETCH_SIZE_STALE`。
+- 删除页面连带删；AI 改 `data-vs-ratio` 后，声明页的宽按新比例重算、高度保留。
 
 ## 2. 页面规范
 

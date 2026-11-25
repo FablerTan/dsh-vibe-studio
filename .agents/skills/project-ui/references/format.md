@@ -15,13 +15,14 @@
   <kebab>.html                  页面真源（AI / 用户写；插件只读、永不写）
   <kebab>.annotations.json      旁注（插件只在用户点保存时写）
   <kebab>.notes.json            设计说明（AI / 用户写；插件只读渲染，永不写）
+  <kebab>.size.json             页面尺寸（插件只在用户点应用 / 恢复默认时写；AI / 用户只读）
   <kebab>.json                  旧 ui-sketch/v3：已退役，不读不删
 ```
 
 - 页面 id = 文件名 kebab-case（`^[a-z0-9][a-z0-9-]*$`，最长 64）。
 - **产出形态**：前端界面（页面 / 弹层 / 状态 / 空态）一律用 `ui-html/v1` 页面表达；不要用 ASCII / 文字线框代替页面。ASCII 只用于非界面的结构 / 流程说明。
 - 上限：单页 HTML ≤ 512 KB；项目内页面 ≤ 50；单页旁注 ≤ 500 条；单条提示词 ≤ 2000 字符；
-  单页说明 ≤ 64 KB / 50 块。
+  单页说明 ≤ 64 KB / 50 块；单页尺寸 ≤ 4 KB。
 - 状态页 / 弹层不建模成结构：各写一份 HTML（`<name>--empty.html` / `<name>--modal.html` 等），
   在 `index.json` 里登记到所属页面（父 id = 所属页）。跨页用 `data-vs-nav="<页面 id>"`：**它真的可点**——
   交互预览里点击就换页；目标必须是本项目里真实存在的页面 id，写错 / 删页会在交互态显示「目标缺失」。
@@ -78,6 +79,23 @@
 - 插件只读，永不写；用户删除页面时随页面删。界面文案（按钮 / 标题 / 示例数据）留在 HTML，不要塞进 notes。
 - `GET /sketches/item` 多回 `notes` / `notesDigest` / `notesUpdatedAt` / `notesStale` / `notesError`；
   `GET /sketches` 的页面条目多回 `notes: { count, digest, stale }`。没有 notes 的页面行为完全不变。
+### 1.3 页面尺寸 `ui-html-size/v1`（R-101）
+
+每页 `<kebab>.size.json` 由插件在用户点「应用 / 恢复默认」时写，AI / 用户**不要手改**；它只存视口像素，不写页面。
+
+```jsonc
+{
+  "format": "ui-html-size/v1",
+  "page": "canvas-size",              // 必须等于文件名
+  "width": 1024,                      // 280–1920 的整数
+  "height": 768                       // 240–1440 的整数
+}
+```
+
+- 声明比例页（`<html data-vs-ratio="16:9">`）只认 `height`，宽按当前比例推导；`auto` 页宽高都用。
+- 读失败 / 超限 / 符号链接只给 `sizeError`，页面照开并回落到声明 / 量测视口；写入带 `baseSizeDigest`，冲突 409 `SKETCH_SIZE_STALE`。
+- 删除页面连带删；AI 改 `data-vs-ratio` 后，声明页的宽按新比例重算、高度保留。
+
 ## 2. 页面规范
 
 | 规则 | 说明 |
