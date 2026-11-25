@@ -249,6 +249,29 @@
   .ly-hint { overflow: hidden; color: var(--dim); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
   .ly-tag { flex: 0 0 auto; margin-left: auto; padding: 0 5px; border: 0.5px solid #4c8dff8c; border-radius: 999px; color: var(--accent); font-size: 9.5px; }
 
+  /* ---------- 四态摆放板（R-95）：判据读数 + 2×2 示意图 + 当前高亮 ---------- */
+  .ly-board { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 8px; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--rail-bg); }
+  .ly-rule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--muted); font-size: 10.5px; line-height: 15px; }
+  .ly-rule-k { color: var(--accent); font-weight: 500; }
+  .ly-rule-note { flex: 1 1 100%; color: var(--dim); font-size: 10px; line-height: 14px; }
+  .ly-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ly-cell { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 6px; border: 0.5px solid var(--line-1); border-radius: var(--radius-sm); background: var(--card); }
+  .ly-cell[data-current="true"] { border-color: #4c8dff8c; background: #4c8dff0f; }
+  .cell-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+  .cell-name { color: var(--fg); font-size: 10.5px; font-weight: 500; }
+  .cell-cond { color: var(--dim); font-size: 10px; line-height: 14px; }
+  .cell-canvas { display: grid; gap: 2px; height: 72px; padding: 3px; border-radius: 5px; background: var(--app-bg); }
+  .mk { display: grid; min-width: 0; place-items: center; overflow: hidden; border-radius: 3px; font-size: 8.5px; line-height: 1; white-space: nowrap; }
+  .mk.pv { grid-area: pv; border: 0.5px solid #4c8dff66; background: #4c8dff14; color: #dbe7ff; }
+  .mk.tr, .mk.an { border: 0.5px solid var(--line-1); background: var(--panel); color: var(--dim); }
+  .mk.tr { grid-area: tr; }
+  .mk.an { grid-area: an; }
+  .mk.tabs { grid-area: tabs; padding: 2px 0; border: 0.5px solid var(--line-1); background: var(--panel-3); color: var(--muted); font-size: 7.5px; }
+  .cell-canvas[data-k="s"] { grid-template-columns: 1.35fr 1fr; grid-template-rows: 1fr 1fr; grid-template-areas: "pv tr" "pv an"; }
+  .cell-canvas[data-k="t"] { grid-template-columns: 1fr 1fr; grid-template-rows: 1.3fr 1fr; grid-template-areas: "pv pv" "tr an"; }
+  .cell-canvas[data-k="s2"] { grid-template-columns: 1fr; grid-template-rows: 1.15fr 1fr 1fr; grid-template-areas: "pv" "tr" "an"; }
+  .cell-canvas[data-k="p"] { grid-template-columns: 1fr; grid-template-rows: 1fr auto; grid-template-areas: "pv" "tabs"; }
+
   /* ---------- 设计说明浮层（mode=notes）：左侧说明块 + 右侧正文 ---------- */
   .nt-drawer { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card); box-shadow: 0 12px 30px #00000066; }
   .nt-head { display: flex; align-items: center; gap: 8px; }
@@ -336,7 +359,7 @@
     </span>
     <span class="chip" data-vs-id="hd-ratio" title="这一页没有声明比例：画布按实测内容外框摆放；页态头的「排版」可以手动指定">自适应</span>
     <span class="chip num" data-vs-id="hd-viewport" title="页面 CSS 视口的真实像素；后面是显示缩放比">1180 × 664 · 62%</span>
-    <button class="chip" type="button" data-vs-id="hd-layout" title="排版：自动（按右栏宽度 + 页面形状判；手动值只记内存，切页记住、重开 tab 清空）">排版：自动 ▾</button>
+    <button class="chip" type="button" data-vs-id="hd-layout" title="自动判定：右栏内宽 372（&lt; 660）+ 横页 → 三段堆叠（S2）；手动值只记内存，切页记住、重开 tab 清空">排版：三段堆叠 ▾</button>
     <button class="chip" type="button" data-vs-id="hd-notes" aria-haspopup="dialog" title="只读设计说明：写在同目录 notes.json，插件只读渲染，不写页面 HTML">说明 4</button>
     <button class="mini accent" type="button" data-vs-id="hd-interactive" title="进入交互预览：页面里的跳转元素变成可点；排版 / 尺寸 / 面板都不变，Esc 退出">▶ 交互</button>
     <button class="mini" type="button" data-vs-id="hd-immersive" title="进入沉浸工作区：页面铺满整块画布，元素树 / 批注变成工具条 + 滑出面板">⤢ 沉浸</button>
@@ -363,20 +386,61 @@
   </div>
 
   <!-- ============ 场景：手动排版 / 自适应读数（mode=layout）============ -->
-  <div class="ly-wrap" data-vs-variant="mode=layout" data-vs-variant-label="手动排版" data-vs-hint="手动排版：只对自适应页出现；四项摆放与自动判据同源，手动值只记内存">
-    <div class="ly-strip" data-vs-id="ly-strip" data-vs-hint="自适应读数：没声明比例的页按实测外框判摆放；判错时用「排版」手动指定">
-      <span class="ly-k" data-vs-id="ly-kicker">自适应读数</span>
-      <span class="ly-v" data-vs-id="ly-readout-box">页面外框 1180 × 664</span>
-      <span class="ly-v" data-vs-id="ly-readout-rail">右栏内宽 372</span>
-      <span class="ly-verdict" data-vs-id="ly-readout-verdict">判「页面上」（T）</span>
+  <div class="ly-wrap" data-vs-variant="mode=layout" data-vs-variant-label="手动排版" data-vs-hint="排版：先看右栏内宽、再看页面形状；自动判定与手动指定都是这四种摆放，手动值只记内存">
+    <div class="ly-strip" data-vs-id="ly-strip" data-vs-hint="判据读数：为什么是这一种摆放；跨过 660 或页面变竖页就自动换排列，别的（选中 / 旁注 / 保存）都不动">
+      <span class="ly-k" data-vs-id="ly-kicker">自动判定</span>
+      <span class="ly-v" data-vs-id="ly-readout-rail">右栏内宽 <b>372</b>（&lt; 660）</span>
+      <span class="ly-v" data-vs-id="ly-readout-box">页面 1180 × 664</span>
+      <span class="ly-v" data-vs-id="ly-readout-shape">横页（1180 ÷ 664 ≈ 1.78）</span>
+      <span class="ly-verdict" data-vs-id="ly-readout-verdict">判「三段堆叠」（S2）</span>
     </div>
+
+    <div class="ly-board" data-vs-id="ly-board" data-vs-hint="四态摆放板：2×2 = 右栏宽 / 窄 × 页面竖 / 横；当前判据那一格高亮，四格都只是同一份 DOM 换摆放">
+      <div class="ly-rule" data-vs-id="ly-rule">
+        <span class="ly-rule-k" data-vs-id="ly-rule-kicker">判据</span>
+        <span data-vs-id="ly-rule-rail">右栏内宽 ≥ 660 = 宽</span>
+        <span data-vs-id="ly-rule-shape">页面 高 ÷ 宽 &lt; 0.6 = 竖页</span>
+        <span class="ly-rule-note" data-vs-id="ly-rule-note">自动换只换排列：不弹提示、不写文件；手动值记在内存里，切页记住、重开 tab 回自动。</span>
+      </div>
+      <div class="ly-grid" data-vs-id="ly-grid">
+        <div class="ly-cell" data-vs-id="ly-cell-s" data-current="false">
+          <div class="cell-head" data-vs-id="ly-head-s"><span class="cell-name" data-vs-id="ly-name-s">S · 页面在左</span></div>
+          <div class="cell-canvas" data-k="s" data-vs-id="ly-mini-s" aria-hidden="true">
+            <span class="mk pv">页面</span><span class="mk tr">元素树</span><span class="mk an">标注</span>
+          </div>
+          <span class="cell-cond" data-vs-id="ly-cond-s">宽栏 + 竖页：右侧上下「元素树 / 标注」</span>
+        </div>
+        <div class="ly-cell" data-vs-id="ly-cell-t" data-current="false">
+          <div class="cell-head" data-vs-id="ly-head-t"><span class="cell-name" data-vs-id="ly-name-t">T · 页面上</span></div>
+          <div class="cell-canvas" data-k="t" data-vs-id="ly-mini-t" aria-hidden="true">
+            <span class="mk pv">页面</span><span class="mk tr">元素树</span><span class="mk an">标注</span>
+          </div>
+          <span class="cell-cond" data-vs-id="ly-cond-t">宽栏 + 方 / 宽页：页面上（56%），下方两列</span>
+        </div>
+        <div class="ly-cell" data-vs-id="ly-cell-s2" data-current="true">
+          <div class="cell-head" data-vs-id="ly-head-s2"><span class="cell-name" data-vs-id="ly-name-s2">S2 · 三段堆叠</span><span class="ly-tag" data-vs-id="ly-tag-s2">当前</span></div>
+          <div class="cell-canvas" data-k="s2" data-vs-id="ly-mini-s2" aria-hidden="true">
+            <span class="mk pv">页面</span><span class="mk tr">元素树</span><span class="mk an">标注</span>
+          </div>
+          <span class="cell-cond" data-vs-id="ly-cond-s2">窄栏 + 方 / 宽页：页面（46%）/ 元素树 / 标注</span>
+        </div>
+        <div class="ly-cell" data-vs-id="ly-cell-p" data-current="false">
+          <div class="cell-head" data-vs-id="ly-head-p"><span class="cell-name" data-vs-id="ly-name-p">P · 铺满</span></div>
+          <div class="cell-canvas" data-k="p" data-vs-id="ly-mini-p" aria-hidden="true">
+            <span class="mk pv">页面</span><span class="mk tabs">页面 · 元素树 · 标注</span>
+          </div>
+          <span class="cell-cond" data-vs-id="ly-cond-p">窄栏 + 竖页：整屏页面 + 底部三 tab</span>
+        </div>
+      </div>
+    </div>
+
     <div class="ly-menu" data-vs-id="ly-menu" role="group" aria-label="手动排版（只对这一页有效）">
       <div class="ly-menu-head" data-vs-id="ly-menu-head"><b>手动排版</b><span>只对这一页有效 · 只记内存，不写文件</span></div>
-      <button class="ly-opt" type="button" data-vs-id="ly-opt-auto" data-active="true" title="按右栏宽度 + 页面形状判，和原来的自动摆放一致"><span class="ly-check">✓</span><span class="ly-name">自动</span><span class="ly-hint">按当前判据：页面上（T）</span></button>
-      <button class="ly-opt" type="button" data-vs-id="ly-opt-s" title="S：页面在左，右侧上下「元素树 / 标注」"><span class="ly-check"></span><span class="ly-name">页面在左</span><span class="ly-hint">竖页 + 右栏够宽（≥660）</span></button>
-      <button class="ly-opt" type="button" data-vs-id="ly-opt-t" title="T：页面上，下方左右「元素树 | 标注」"><span class="ly-check"></span><span class="ly-name">页面上</span><span class="ly-hint">横页：上页面 + 下方两列</span><span class="ly-tag">推荐</span></button>
-      <button class="ly-opt" type="button" data-vs-id="ly-opt-s2" title="S2：上页面 / 中元素树 / 下标注"><span class="ly-check"></span><span class="ly-name">三段堆叠</span><span class="ly-hint">窄栏竖页：预览 / 元素树 / 标注</span></button>
-      <button class="ly-opt" type="button" data-vs-id="ly-opt-p" title="P：页面铺满，底部三 tab（页面 / 元素树 / 标注）"><span class="ly-check"></span><span class="ly-name">铺满</span><span class="ly-hint">小栏：整屏页面 + 底部 tab</span></button>
+      <button class="ly-opt" type="button" data-vs-id="ly-opt-auto" title="按右栏宽度 + 页面形状判，和原来的自动摆放一致"><span class="ly-check"></span><span class="ly-name">自动</span><span class="ly-hint">按当前判据：三段堆叠（S2）</span></button>
+      <button class="ly-opt" type="button" data-vs-id="ly-opt-s" title="S：页面在左，右侧上下「元素树 / 标注」"><span class="ly-check"></span><span class="ly-name">页面在左</span><span class="ly-hint">宽栏 + 竖页（右栏 ≥ 660）</span></button>
+      <button class="ly-opt" type="button" data-vs-id="ly-opt-t" title="T：页面上，下方左右「元素树 | 标注」"><span class="ly-check"></span><span class="ly-name">页面上</span><span class="ly-hint">宽栏 + 方 / 宽页：上页面 + 下方两列</span></button>
+      <button class="ly-opt" type="button" data-vs-id="ly-opt-s2" data-active="true" title="S2：上页面 / 中元素树 / 下标注"><span class="ly-check">✓</span><span class="ly-name">三段堆叠</span><span class="ly-hint">窄栏 + 方 / 宽页：页面 / 元素树 / 标注</span><span class="ly-tag">推荐</span></button>
+      <button class="ly-opt" type="button" data-vs-id="ly-opt-p" title="P：页面铺满，底部三 tab（页面 / 元素树 / 标注）"><span class="ly-check"></span><span class="ly-name">铺满</span><span class="ly-hint">窄栏 + 竖页：整屏页面 + 底部 tab</span></button>
     </div>
   </div>
 
