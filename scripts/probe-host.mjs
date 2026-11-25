@@ -3813,6 +3813,32 @@ console.log('19. 界面页面 + 旁注（R-59 / 提案 0055 路径 A）')
   assert.deepEqual(ratioOf('bad-ratio'), { declared: true, ratio: 0, raw: '16/9' }, '写错 = declared 但 ratio=0（打开时给 BAD_RATIO）')
   ok('清单带页面比例：声明值 / auto = 未声明 / 写错只标 declared 不报错；与画布 uiPageRatioOf 同一口径')
 
+  // 3.0b) 场景计数（R-100 / 提案 0099）：清单一行读出变体取值 / 覆盖层数，不新增路由、不改 index.json。
+  const sceneDemo = join(uiParent, 'ui-scene')
+  await mkdir(uiDir(sceneDemo), { recursive: true })
+  const scenePage = pageHtml('多场景页', [
+    '<main data-vs-id="shell">',
+    '<section data-vs-id="empty" data-vs-variant="state=empty"></section>',
+    '<section data-vs-id="empty2" data-vs-variant="state=empty"></section>',
+    '<section data-vs-id="error" data-vs-variant="state=error"></section>',
+    '<section data-vs-id="default" data-vs-variant="state=default"></section>',
+    '</main>',
+    '<dialog data-vs-overlay="new-project"></dialog>',
+  ].join(''))
+  await writeFile(pageFile(sceneDemo, 'scenes'), scenePage, 'utf8')
+  await writeFile(pageFile(sceneDemo, 'plain'), pageHtml('普通页', '<main data-vs-id="shell"></main>'), 'utf8')
+  await writeFile(pageFile(sceneDemo, 'fake-overlay'), pageHtml('假覆盖层', '<div data-vs-overlay="x"></div>'), 'utf8')
+  await writeFile(pageFile(sceneDemo, 'only-default'), pageHtml('只有默认', '<div data-vs-variant="state=default"></div>'), 'utf8')
+  await writeFile(pageFile(sceneDemo, 'broken'), '不是 HTML 文档', 'utf8')
+  const sceneListed = await call(listRoute, { url: listUrl(sceneDemo) })
+  const sceneOf = (id) => sceneListed.body.value.pages.find((page) => page.id === id)?.scene
+  assert.deepEqual(sceneOf('scenes'), { variants: 2, overlays: 1 }, '重复的 state=empty 只算一次；state=default 不计；只数 <dialog> 覆盖层')
+  assert.deepEqual(sceneOf('plain'), { variants: 0, overlays: 0 }, '普通页计数为零（行为与 v0.92.0 一致）')
+  assert.deepEqual(sceneOf('fake-overlay'), { variants: 0, overlays: 0 }, 'data-vs-overlay 不在 <dialog> 上不计数（画布会给 OVERLAY_NOT_DIALOG）')
+  assert.deepEqual(sceneOf('only-default'), { variants: 0, overlays: 0 }, '只写 default 等于没有变体')
+  assert.deepEqual(sceneOf('broken'), { variants: 0, overlays: 0 }, '坏 HTML 返回 0（不猜）')
+  ok('清单带场景计数：不同变体取值 / <dialog> 覆盖层 / 重复去重 / default 不计 / 坏 HTML 归零；无新路由')
+
   // 3.1) 目录清单（R-92 / 提案 0091）：parents + indexError 只读增量；坏文件不阻断页面清单。
   const indexFile = join(uiDir(demo), 'index.json')
   const writeIndex = (value) => writeFile(indexFile, JSON.stringify(value, null, 2) + '\n', 'utf8')

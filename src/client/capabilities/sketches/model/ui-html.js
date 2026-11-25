@@ -234,6 +234,9 @@ function uiPageProblemList(html) {
     seen.add(id)
   }
   for (const id of duplicated) add('DUPLICATE_ID', 'error', 'data-vs-id 重复：' + id + '（全页唯一才能稳定标注）。')
+  // 场景（R-100 / 提案 0099）：变体 / 覆盖层的写法问题也在页面问题列表里，级别由 scene.js 判定；
+  // 坏场景不阻断页面读取 / 标注（页面仍按默认场景打开）。
+  for (const issue of uiSceneIssuesOf(source)) add(issue.code, issue.level, issue.message)
   return problems
 }
 
@@ -487,22 +490,61 @@ function uiElementChildrenOf(node) {
   return list.filter((child) => child !== null && typeof child === 'object' && (child.nodeType === undefined || child.nodeType === 1))
 }
 
+/** 纯对象 / DOM 的递归子元素搜索（真实 DOM 优先 querySelectorAll，零依赖、不拼选择器）。 */
+function uiFindDialogOf(root, overlayId) {
+  const target = uiAsString(overlayId)
+  if (target === '' || root === null || root === undefined) return null
+  const fromList = (list) => {
+    let found = null
+    for (const node of Array.isArray(list) ? list : Array.from(list)) {
+      if (found !== null) break
+      if (uiTagOf(node) === 'dialog' && uiSceneAttrOf(node, 'data-vs-overlay') === target) return node
+      found = uiFindDialogOf(node, target)
+    }
+    return found
+  }
+  if (typeof root.querySelectorAll === 'function') {
+    const all = root.querySelectorAll('dialog[data-vs-overlay]')
+    for (const node of Array.from(all)) {
+      if (uiSceneAttrOf(node, 'data-vs-overlay') === target) return node
+    }
+    return null
+  }
+  return fromList(uiElementChildrenOf(root))
+}
+
 /**
  * 元素树投影：从 document.body（或等价纯对象）递归出可渲染的行。
  * 行里保留 `element` 引用（真实 DOM 时要按 vsId 反查 / 挂高亮），探针里就是纯对象。
  * body 没有 data-vs-id 时给合成 id `body`（占位插入的 parent 用它）。
+ *
+ * R-100 起按场景投影：`data-vs-variant` 不匹配当前场景的子树不进树；没打开的 <dialog> 不进树；
+ * 打开覆盖层时树根 = 那个 dialog（树只显示「当前场景 + 当前覆盖层」，避免看不见的节点）。
  * @param {{ body?: any } | any} documentLike
+ * @param {{ scene?: { axes?: Record<string, string>, overlay?: string } | null, overlay?: string }} [options]
  * @returns {{ rows: Array<Record<string, any>>, ids: string[] }}
  */
-function uiBuildPageTree(documentLike) {
+function uiBuildPageTree(documentLike, options) {
   const rows = []
   const ids = []
+  const settings = uiIsObject(options) ? options : {}
+  const scene = uiIsObject(settings.scene) ? settings.scene : null
+  const openOverlay = uiAsString(settings.overlay) !== '' ? uiAsString(settings.overlay) : uiAsString(scene?.overlay)
   const body = documentLike?.body ?? documentLike
   if (body === null || body === undefined || typeof body !== 'object') return { rows, ids }
-  const walk = (node, depth, parentVsId, indexInParent) => {
+  const root = openOverlay === '' ? body : uiFindDialogOf(body, openOverlay)
+  if (root === null) return { rows, ids }
+  const walk = (node, depth, parentVsId, indexInParent, inheritedVariant, inheritedOverlay) => {
     const tag = uiTagOf(node)
     if (tag === '' || UI_TREE_SKIP_TAGS.includes(tag)) return
-    const vsId = uiVsIdOf(node) || (depth === 0 ? 'body' : '')
+    // 场景隐藏区域不进树；未打开的覆盖层也不进树（它们仍在 HTML 里，旁注悬空判定另扫全文件）。
+    if (uiSceneHiddenOf(node, scene)) return
+    const ownOverlay = uiSceneAttrOf(node, 'data-vs-overlay')
+    if (tag === 'dialog' && ownOverlay !== '' && ownOverlay !== openOverlay) return
+    if (openOverlay === '' && tag === 'dialog' && ownOverlay !== '') return
+    const variantRaw = uiSceneAttrOf(node, 'data-vs-variant') || inheritedVariant
+    const overlayId = ownOverlay || inheritedOverlay
+    const vsId = uiVsIdOf(node) || (depth === 0 && openOverlay === '' ? 'body' : '')
     const row = {
       key: parentVsId + '/' + String(indexInParent) + ':' + tag + (vsId === '' ? '' : '#' + vsId),
       tag,
@@ -514,14 +556,19 @@ function uiBuildPageTree(documentLike) {
       text: uiDirectTextOf(node),
       // 跨页记号（R-94）：DOM 上的 data-vs-nav，树行 / 选中卡据此显示「去哪儿」。
       nav: uiNavOf(node),
+      // 所在场景（R-100）：最近的变体声明与覆盖层；标注面板徽标 / 探针用。
+      scene: variantRaw,
+      overlay: overlayId,
       element: node,
     }
     rows.push(row)
     if (vsId !== '') ids.push(vsId)
     const children = uiElementChildrenOf(node)
-    for (let index = 0; index < children.length; index += 1) walk(children[index], depth + 1, vsId, index)
+    for (let index = 0; index < children.length; index += 1) {
+      walk(children[index], depth + 1, vsId, index, variantRaw, overlayId)
+    }
   }
-  walk(body, 0, '', 0)
+  walk(root, 0, '', 0, '', '')
   return { rows, ids }
 }
 

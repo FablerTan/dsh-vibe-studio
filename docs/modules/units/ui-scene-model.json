@@ -1,0 +1,64 @@
+{
+  "id": "ui-scene-model",
+  "side": "client",
+  "capability": "sketches",
+  "kind": "model",
+  "role": "pure",
+  "level": "full",
+  "whenToUse": "要改单文件多场景（data-vs-variant 条件区域 / data-vs-overlay 原生 dialog / data-vs-opens 触发 / 场景匹配与归一 / id → 所在场景反查 / 场景问题码）时",
+  "entry": "src/client/capabilities/sketches/model/scene.js",
+  "owns": [
+    "src/client/capabilities/sketches/model/scene.js"
+  ],
+  "exports": [
+    "UI_SCENE_DEFAULT",
+    "UI_SCENE_VARIANT_ATTR",
+    "UI_SCENE_OVERLAY_ATTR",
+    "UI_SCENE_OPENS_ATTR",
+    "UI_SCENE_HIDDEN_ATTR",
+    "UI_SCENE_DISMISS_DEFAULT",
+    "uiSceneOf",
+    "uiSceneIssuesOf",
+    "uiScenePairsOf",
+    "uiSceneMatchesOf",
+    "uiSceneHiddenOf",
+    "uiSceneDefaultOf",
+    "uiSceneNormalizeOf",
+    "uiSceneKeyOf",
+    "uiSceneIsDefaultOf",
+    "uiSceneValueLabelOf",
+    "uiSceneOverlayOf",
+    "uiSceneSummaryOf",
+    "uiSceneTargetSceneOf",
+    "uiSceneForTargetOf",
+    "uiSceneVisibleOf",
+    "uiSceneOpensTargetOf",
+    "uiSceneAxisLabelOf",
+    "uiSceneRootAttrsOf",
+    "uiSceneDismissOf"
+  ],
+  "dependsOn": [
+    "ui-html-spec"
+  ],
+  "guard": "场景语义的唯一实现源（INV-1）：data-vs-variant / data-vs-overlay / data-vs-opens 的解析、轴值归集、默认值归一、id → 所在场景反查、页面问题码都只在这里；不碰 React / HTTP / 真实 DOM（接收 DOM 形状对象，Node 探针直接断言）；没有新属性的页面场景恒为默认、行为与 v0.92.0 一致（INV-3）；v1 上限 3 轴 / 每轴 12 值，超限只报 BAD_VARIANT 不抛；覆盖层只认 <dialog>、一次一层、不写文件（场景切换是运行时 DOM）；host 只做计数（sketches-host-model 的 sceneOfHtml），不 import 本文件",
+  "constraints": [
+    "INV-1",
+    "INV-3"
+  ],
+  "keywords": [
+    "场景",
+    "变体",
+    "覆盖层",
+    "data-vs-variant",
+    "data-vs-overlay",
+    "data-vs-opens",
+    "dialog",
+    "单文件多场景",
+    "场景匹配",
+    "所在场景",
+    "问题码",
+    "屏幕"
+  ],
+  "updatedIn": "0.93.0",
+  "order": 51
+}

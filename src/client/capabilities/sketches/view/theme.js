@@ -974,6 +974,20 @@ const SKETCHES_STYLES = `
   border-style: dashed;
   color: var(--dsw-alias-label-caption, #81858c);
 }
+/* 主页条目的场景计数（R-100）：变体 / 覆盖层写在同一份 HTML 里，不占页数（虚线胶囊，与比例区分） */
+.vibe-ui-page-scene {
+  flex: 0 0 auto;
+  overflow: hidden;
+  padding: 0 5px;
+  border: 1px dashed color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 45%, transparent);
+  border-radius: 999px;
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  font-size: 10px;
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .vibe-ui-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1746,6 +1760,76 @@ const SKETCHES_STYLES = `
   border-color: var(--dsw-alias-border-l1, #ffffff1f);
   color: var(--dsw-alias-label-caption, #81858c);
   cursor: not-allowed;
+}
+/* 选中卡的「覆盖层 · 打开」：与跳转目标同形，但用虚线边框区分「打开一层」而不是「换一页」（R-100）。 */
+.vibe-ui-opens-target { color: var(--dsw-alias-state-business-primary, #4c8dff); }
+.vibe-ui-opens-target .vibe-ui-overlay-open {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 55%, transparent);
+  border-style: dashed;
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+}
+.vibe-ui-opens-target[data-missing='true'] { color: var(--dsw-alias-state-error-primary, #f25a5a); }
+.vibe-ui-opens-target[data-missing='true'] .vibe-ui-overlay-open {
+  border-color: var(--dsw-alias-border-l1, #ffffff1f);
+  color: var(--dsw-alias-label-caption, #81858c);
+  cursor: not-allowed;
+}
+
+/* ---------- 场景栏（R-100 / 提案 0099）：变体 + 覆盖层；只改内容，不占预览几何 ---------- */
+.vibe-ui-scene-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--dsw-alias-label-caption, #81858c);
+  font-size: 11px;
+  line-height: 16px;
+}
+.vibe-ui-scene-label {
+  margin-right: 2px;
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font-weight: 500;
+}
+.vibe-ui-scene-axis-label { color: var(--dsw-alias-label-caption, #81858c); }
+.vibe-ui-scene-sep {
+  width: 1px;
+  height: 12px;
+  margin: 0 4px;
+  background: var(--dsw-alias-border-l1, #ffffff1f);
+}
+.vibe-ui-scene-value {
+  max-width: 180px;
+  height: 22px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  font: inherit;
+  font-size: 11px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vibe-ui-scene-value:hover:not(:disabled) {
+  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+}
+.vibe-ui-scene-value[data-active='true'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 55%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 10%, transparent);
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
+}
+.vibe-ui-scene-value:disabled { opacity: 0.45; cursor: not-allowed; }
+.vibe-ui-scene-bar[data-disabled='true'] { opacity: 0.75; }
+.vibe-ui-scene-bar-compact { gap: 3px; font-size: 10.5px; }
+.vibe-ui-scene-bar-compact .vibe-ui-scene-value { height: 20px; padding: 0 6px; line-height: 18px; }
+.vibe-ui-scene-badge {
+  border-style: dashed;
+  color: var(--dsw-alias-state-business-primary, #4c8dff);
 }
 
 /* ---------- 设计说明（R-99 / 提案 0098）：只读浮层，不改变预览几何 ---------- */

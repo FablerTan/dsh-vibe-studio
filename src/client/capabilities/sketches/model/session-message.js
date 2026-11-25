@@ -23,7 +23,8 @@ function uiSessionPagePathOf(projectPath, pageId) {
 }
 
 /**
- * @param {{ projectPath?: string, pageId?: string, pageTitle?: string, items?: Array<Record<string, any>>, danglingIds?: string[] }} [input]
+ * @param {{ projectPath?: string, pageId?: string, pageTitle?: string, items?: Array<Record<string, any>>,
+ *   danglingIds?: string[], scene?: { label?: string, overlayTitle?: string } | null }} [input]
  * @returns {string} 可直接投递到会话的文本；没有页面 id 时返回空串（调用方先挡）
  */
 function uiSessionMessageOf(input) {
@@ -42,12 +43,19 @@ function uiSessionMessageOf(input) {
       .map((id) => uiAsString(id))
       .filter((id) => id !== '' && openIds.has(id)),
   )
+  // R-100：标注可能写在某个变体 / 覆盖层里；把当前场景一并告诉 AI，避免它只改默认态。
+  const sceneLabel = uiAsString(record.scene?.label)
+  const overlayTitle = uiAsString(record.scene?.overlayTitle)
+  const sceneLines = []
+  if (sceneLabel !== '' && sceneLabel !== '默认') sceneLines.push('当前场景：' + sceneLabel)
+  if (overlayTitle !== '') sceneLines.push('覆盖层：' + overlayTitle + '（覆盖层是这一页里的一层，不是另一个页面）')
 
   const lines = []
   if (open.length === 0) {
     lines.push('请看一下这个页面，并按 UI/UX 画布的上下文给出优化建议。')
     lines.push('')
     lines.push('页面：' + pagePath + (pageTitle === '' ? '' : '（' + pageTitle + '）'))
+    for (const line of sceneLines) lines.push(line)
     lines.push('（画布里没有待处理标注；如果要改，先说明你打算改什么，再动手。）')
     return lines.join('\n')
   }
@@ -55,6 +63,7 @@ function uiSessionMessageOf(input) {
   lines.push('请按 UI/UX 画布里的标注修改并优化这个页面；标注本身就是需求，按标注写的做。')
   lines.push('')
   lines.push('页面：' + pagePath + (pageTitle === '' ? '' : '（' + pageTitle + '）'))
+  for (const line of sceneLines) lines.push(line)
   lines.push('待处理标注（' + String(open.length) + ' 条）：')
   for (const item of open) {
     if (uiAsString(item?.kind) === UI_KIND_INSERT) {

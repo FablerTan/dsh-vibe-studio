@@ -225,6 +225,45 @@ export function ratioOfHtml(text) {
   return { declared: true, ratio: width / height, raw }
 }
 
+/** 从标签属性串里取一个属性值（单 / 双引号；没有 = 空串）。 */
+function attributeOfTag(attrs, name) {
+  const pattern = new RegExp('(?:^|\\s)' + name + '\\s*=\\s*("([^"]*)"|\'([^\']*)\')', 'i')
+  const match = pattern.exec(typeof attrs === 'string' ? attrs : '')
+  if (match === null) return ''
+  return match[2] !== undefined ? match[2] : match[3]
+}
+
+/**
+ * 页面场景计数（R-100 / 提案 0099）：只数「不同变体取值」与「覆盖层 id」，给主页卡片一行读数。
+ *
+ * 与 client `model/scene.js` 的口径一致但**不做完整校验**（那是画布的职责，INV-1）：
+ * 这里只认 `轴=值` token、跳过 default、只数 `<dialog data-vs-overlay>`；坏 HTML 由调用方给 0。
+ * 不新增路由、不改 `index.json`（D79 的 parents 只读不变）。
+ *
+ * @param {string} text HTML 文本
+ * @returns {{ variants: number, overlays: number }}
+ */
+export function sceneOfHtml(text) {
+  const source = typeof text === 'string' ? text : ''
+  const pattern = /<([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g
+  const variants = new Set()
+  const overlays = new Set()
+  let match
+  while ((match = pattern.exec(source)) !== null) {
+    const attrs = match[2]
+    const variant = attributeOfTag(attrs, 'data-vs-variant').trim()
+    for (const token of variant === '' ? [] : variant.split(/\s+/)) {
+      const pair = /^([a-z0-9][a-z0-9-]{0,63})=([a-z0-9][a-z0-9-]{0,63})$/.exec(token)
+      if (pair === null) continue
+      if (pair[1] === 'default' || pair[2] === 'default') continue
+      variants.add(pair[1] + '=' + pair[2])
+    }
+    const overlay = attributeOfTag(attrs, 'data-vs-overlay').trim()
+    if (overlay !== '' && match[1].toLowerCase() === 'dialog') overlays.add(overlay)
+  }
+  return { variants: variants.size, overlays: overlays.size }
+}
+
 /**
  * 旁注单条的归一化 + 校验。
  * @param {unknown} raw
@@ -655,6 +694,8 @@ export async function listPages(projectRoot) {
       title: inspected.ok ? titleOfHtml(html) : '',
       // 画布标注 a-7：清单一行读出这一页的形状，主页条目在标题与子页数之间显示（未声明 = 读画布实测口径）。
       ratio: ratioOfHtml(html),
+      // 场景计数（R-100）：主页卡片显示「N 态 · M 层」；坏 HTML 一律 0（不猜）。
+      scene: inspected.ok ? sceneOfHtml(html) : { variants: 0, overlays: 0 },
       updatedAt: info.mtime.toISOString(),
       htmlDigest,
       htmlBytes: bytes.length,

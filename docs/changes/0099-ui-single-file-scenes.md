@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: approved       # draft | approved | done | rejected
 created: 2026-11-25
-approved:              # 用户批准后填写
+approved: 2026-11-25   # 用户批准后填写
 scope: src/host/capabilities/sketches, src/client/capabilities/sketches, src/assets/skills/project-ui, docs
 requires: R-100
 summary: UI 页面稿改为「一屏一文件」：变体用 data-vs-variant 条件区域，覆盖层用原生 dialog，画布加场景栏
@@ -18,8 +18,8 @@ issue: 弹窗 / 状态 / 视角稿各自成页，关系靠 -- 后缀，改宿主
 > 相关决策：D46（数据形态）/ D58（删除）/ D79（目录分级）/ D84（自适应排版）/ D87（双运行时）
 
 **选路记录（2026-11-25）**：用户在 A（清单元数据）/ B（命名约定）/ C（单文件多场景）中选 **C**，
-并明确「直接 C」。本提案把 C 收敛为可实现的格式与查看器行为；C 内部仍有「变体怎么表达」「覆盖层怎么表达」
-两个子选择，§4 给出推荐，等你批准后再写代码。
+并明确「直接 C」；随后批准 **C1 + O1** 并按 §7.3 波次迁移（先格式 / 查看器 + 工作台弹层，`uiux-home` 与零散状态下一轮）。
+场景栏位置按推荐：页态头一行 + 沉浸态底部状态条各一个入口。
 
 ## 1. 背景与问题
 
@@ -317,12 +317,22 @@ C2 只作为个别「整屏重画」页面的写法保留（同一个属性，�
 
 ## 12. 需要你拍板
 
-- [ ] **按 C1 + O1 批准**（条件区域 + 原生 dialog）；C2 只作为个别页面的写法保留。
-- [ ] **迁移节奏**：先实现格式 / 查看器，再按 §7.3 波次迁移；还是要求在本次变更里一次迁完工作台全部弹层？
-  （建议先格式 + 工作台波次，`uiux-home` 与零散状态下一轮。）
-- [ ] **场景栏位置**：页态头一行（推荐）还是只放在沉浸状态条？普通页态也需要切换变体，建议两处都有入口。
+- [x] **按 C1 + O1 批准**（条件区域 + 原生 dialog）；C2 只作为个别页面的写法保留。
+- [x] **迁移节奏**：先实现格式 / 查看器，再按 §7.3 波次迁移（先格式 + 工作台波次，`uiux-home` 与零散状态下一轮）。
+- [x] **场景栏位置**：页态头一行 + 沉浸状态条两处都有入口。
 
 ## 13. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+**2026-11-25（核心格式 + 查看器）**
 
+- 已落地：`model/scene.js`（解析 / 匹配 / 归一 / 反查 / 问题码）、`ui-html.js`（树按场景投影、问题码并入）、
+  `ui-preview.js`（隐藏属性 / 根属性 / `showModal` / 关闭同步 / 覆盖层触发）、`use-ui-canvas.js`（场景内存 + Esc 层）、
+  `use-ui-panel.js`（`sceneInfo` + 发送带场景）、`ui-canvas.js`（场景栏 / 沉浸状态条 / 覆盖层入口）、
+  `ui-inspector.js`（「打开覆盖层」/「所在场景」徽标）、`ui-home.js`（「N 态 · M 层」）、`theme.js` / `constants.js`、
+  `session-message.js`；host `sketch.js` 的 `sceneOfHtml` + 清单 `scene` 字段；双探针、台账、技能、文档同步。
+- 验证：`pnpm check` 全绿（client 264 / host 236 项断言）；旧页面零回归；场景切换不写文件。
+- 偏差：**工作台弹层与 `uiux-home` 变体的实际合并尚未开始**（本次只落格式 / 查看器）。它们各自带一套样式与
+  `data-vs-id`，合并要先做样式作用域与 id 重命名，单独一轮更安全；配方已写进 `docs/sketches.md` §9 与
+  `project-ui` 的 §7。旧页保持可读，不自动迁移、不自动搬旁注。
+- 遗留：按 §7.3 波次 1 合并 `vibe-studio-workbench--new` / `--adopt` / `--project*` / `--taskboard` 等弹层；
+  合并后把旧页 `statuses` 改 `obsolete`，确认后由用户删除。

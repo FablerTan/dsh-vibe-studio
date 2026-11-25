@@ -53,6 +53,9 @@ function UiSelectionEditor(props) {
   const row = ui.selectedRow
   /** 选中元素写的跨页记号（R-94）：有就在卡片里给「目标 + 打开该页」，没有不占位。 */
   const selectedNav = uiIsObject(ui.selectedNav) ? ui.selectedNav : null
+  /** 选中元素声明的覆盖层（R-100）：标注态只给入口，不在点击时抢着打开。 */
+  const sceneInfo = uiIsObject(ui.sceneInfo) ? ui.sceneInfo : null
+  const selectedOpens = sceneInfo === null ? null : uiSceneOpensTargetOf(sceneInfo, selection)
   // 检索（R-77）：`/` 技能 / `@` 页面；菜单只属于这一个输入框（field = 'prompt'）。
   const mention = uiIsObject(ui.mention) && ui.mention.field === 'prompt' ? ui.mention : null
   const mentionIndex = Number.isInteger(ui.mentionIndex) ? ui.mentionIndex : 0
@@ -88,6 +91,26 @@ function UiSelectionEditor(props) {
               if (typeof ui.navigateTo === 'function') ui.navigateTo(selectedNav.id)
             },
           }, UI_TEXT.nav.open),
+          ),
+        selectedOpens === null
+          ? null
+          : h('div', {
+            className: 'vibe-ui-nav-target vibe-ui-opens-target',
+            'data-vibe-ui-opens-target': selectedOpens.id,
+            'data-missing': selectedOpens.exists === true ? 'false' : 'true',
+          },
+          h('span', { className: 'vibe-ui-nav-target-label' },
+            UI_TEXT.scene.overlayPrefix + '：' + (selectedOpens.exists === true ? selectedOpens.title : selectedOpens.id)),
+          h('button', {
+            type: 'button',
+            className: 'vibe-ui-mini vibe-ui-overlay-open',
+            'data-vibe-ui-overlay-open': selectedOpens.id,
+            disabled: selectedOpens.exists !== true,
+            title: UI_TEXT.scene.openOverlayTitle,
+            onClick: () => {
+              if (typeof ui.openOverlay === 'function') ui.openOverlay(selectedOpens.id)
+            },
+          }, UI_TEXT.scene.openOverlay),
           ),
         h('textarea', {
           className: 'vibe-ui-textarea',
@@ -160,6 +183,29 @@ function UiAnnotationList(props) {
   if (ui === null) return null
   const items = Array.isArray(ui.items) ? ui.items : []
   const danglingIds = new Set((Array.isArray(ui.dangling) ? ui.dangling : []).map((item) => item.id))
+  // 场景（R-100）：目标在隐藏变体 / 未打开的覆盖层里时，给「所在场景」徽标，点一下切过去并选中。
+  const sceneInfo = uiIsObject(ui.sceneInfo) ? ui.sceneInfo : null
+  const sceneValue = uiIsObject(ui.scene) ? ui.scene : null
+  const sceneBadgeOf = (vsId) => {
+    const target = uiAsString(vsId)
+    if (sceneInfo === null || target === '' || uiSceneVisibleOf(sceneInfo, target, sceneValue)) return null
+    const meta = uiSceneTargetSceneOf(sceneInfo, target)
+    return h('button', {
+      type: 'button',
+      className: 'vibe-ui-mini vibe-ui-scene-badge',
+      'data-vibe-ui-annotation-scene': target,
+      title: UI_TEXT.scene.jumpTitle,
+      onClick: () => {
+        if (typeof ui.activateSceneFor === 'function') ui.activateSceneFor(target)
+        else ui.selectElement(target)
+      },
+    }, UI_TEXT.scene.inScene + '：' + (meta.label === '' ? '其他场景' : meta.label))
+  }
+  /** 选中元素（或占位父元素）时，若在隐藏场景里先切过去，否则只选中。 */
+  const selectTargetOf = (target) => {
+    if (typeof ui.activateSceneFor === 'function') ui.activateSceneFor(target)
+    else ui.selectElement(target)
+  }
   // 检索（R-77）：占位输入框各有一条提示词，菜单只属于正在输入的那一条（field = 'insert' + id）。
   const mention = uiIsObject(ui.mention) && ui.mention.field === 'insert' ? ui.mention : null
   const mentionIndex = Number.isInteger(ui.mentionIndex) ? ui.mentionIndex : 0
@@ -190,6 +236,7 @@ function UiAnnotationList(props) {
         h(Badge, { tone: item.status === UI_STATUS_DONE ? 'ok' : 'muted' }, uiKindLabelOf(item.kind)),
         h('code', null, item.kind === UI_KIND_INSERT ? '@' + item.parent : item.target),
         danglingIds.has(item.id) ? h(Badge, { tone: 'warn' }, '悬空') : null,
+        sceneBadgeOf(item.kind === UI_KIND_INSERT ? item.parent : item.target),
         item.status === UI_STATUS_DONE ? h(Badge, { tone: 'ok' }, '已完成') : null,
       ),
       item.kind === UI_KIND_INSERT
@@ -223,7 +270,7 @@ function UiAnnotationList(props) {
         })
         : h('p', {
           className: 'vibe-ui-annotation-prompt',
-          onClick: () => ui.selectElement(item.target),
+          onClick: () => selectTargetOf(item.target),
         }, uiAsString(item.prompt) === '' ? '（还没有提示词）' : uiPromptBriefOf(item.prompt)),
       h('div', { className: 'vibe-ui-annotation-actions' },
         item.kind === UI_KIND_PROMPT
@@ -231,7 +278,7 @@ function UiAnnotationList(props) {
             type: 'button',
             className: 'vibe-ui-mini',
             'data-vibe-ui-annotation-select': item.id,
-            onClick: () => ui.selectElement(item.target),
+            onClick: () => selectTargetOf(item.target),
           }, '选中元素')
           : null,
         item.status === UI_STATUS_OPEN

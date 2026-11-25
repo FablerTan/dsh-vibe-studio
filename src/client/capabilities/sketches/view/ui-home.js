@@ -110,9 +110,22 @@ function UiHomeCard(props) {
     title: ratioDeclared ? UI_TEXT.ratio.homeTitle : UI_TEXT.ratio.undeclaredTitle,
     'aria-label': ratioDeclared ? UI_TEXT.ratio.homeAria + ratioText : UI_TEXT.ratio.homeAriaUndeclared,
   }, ratioText)
+  // 场景计数（R-100）：同一份 HTML 里的变体取值 / 覆盖层数；0 / 0 不占位（普通页与 v0.92.0 一样）。
+  const scene = uiIsObject(page.scene) ? page.scene : {}
+  const variantCount = Number.isInteger(scene.variants) && scene.variants > 0 ? scene.variants : 0
+  const overlayCount = Number.isInteger(scene.overlays) && scene.overlays > 0 ? scene.overlays : 0
+  const sceneNode = variantCount === 0 && overlayCount === 0
+    ? null
+    : h('span', {
+      className: 'vibe-ui-page-scene',
+      'data-vibe-ui-page-scene': id,
+      title: String(variantCount) + ' 个变体取值 · ' + String(overlayCount) + ' 个覆盖层（都写在同一份 HTML 里，不占页数）',
+      'aria-label': '变体 ' + String(variantCount) + ' 个，覆盖层 ' + String(overlayCount) + ' 个',
+    }, String(variantCount) + ' 态 · ' + String(overlayCount) + ' 层')
   const titleLine = h('span', { className: 'vibe-ui-card-title-line' },
     h('span', { className: 'vibe-ui-card-title' }, title),
     ratioNode,
+    sceneNode,
     page.invalid === true ? h(Badge, { tone: 'warn' }, '结构问题') : null,
     childNode,
     openNode,

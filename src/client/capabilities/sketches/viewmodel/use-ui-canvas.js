@@ -20,6 +20,8 @@ const uiCanvasMemory = {
   free: {},
   /** 手动排版（R-96 / 提案 0095）：页面 id → `'s' | 't' | 's2' | 'p'`；没有键 = 自动。 */
   layout: {},
+  /** 场景（R-100 / 提案 0099）：页面 id → `{ axes, overlay }`；只在内存，切页 / 重开 tab / 换项目清空。 */
+  scene: {},
 }
 
 /**
@@ -153,6 +155,59 @@ function uiSetManualLayout(pageId, layout) {
 }
 
 /**
+ * 场景记忆（R-100 / 提案 0099）：只存「页面 id → { axes, overlay }」，不落盘。
+ * 切页 / 重开 tab / 换项目清空（与提案 §6.1 同口径）；归一化在画布按当前 HTML 再做一次，
+ * 所以这里只做形状兜底，不校验轴值是否存在（页面可能刚被 AI 改过）。
+ * @param {unknown} pageId
+ * @returns {{ axes: Record<string, string>, overlay: string }}
+ */
+function uiSceneMemoryOf(pageId) {
+  const id = uiAsString(pageId)
+  const saved = id === '' ? undefined : uiCanvasMemory.scene[id]
+  const record = uiIsObject(saved) ? saved : {}
+  const axes = {}
+  if (uiIsObject(record.axes)) {
+    for (const axis of Object.keys(record.axes)) {
+      const value = uiAsString(record.axes[axis])
+      if (/^[a-z0-9][a-z0-9-]*$/.test(axis) && /^[a-z0-9][a-z0-9-]*$/.test(value)) axes[axis] = value
+    }
+  }
+  return { axes, overlay: uiAsString(record.overlay) }
+}
+
+/**
+ * 记某个页面的场景（只写内存；空场景 = 删除这一页的记忆）。
+ * @param {unknown} pageId
+ * @param {{ axes?: Record<string, string>, overlay?: string } | null} scene
+ */
+function uiSetSceneMemory(pageId, scene) {
+  const id = uiAsString(pageId)
+  if (id === '') return
+  const record = uiIsObject(scene) ? scene : null
+  if (record === null) {
+    delete uiCanvasMemory.scene[id]
+    return
+  }
+  uiCanvasMemory.scene[id] = uiSceneMemoryOf({})
+  const axes = uiIsObject(record.axes) ? record.axes : {}
+  for (const axis of Object.keys(axes)) {
+    const value = uiAsString(axes[axis])
+    if (/^[a-z0-9][a-z0-9-]*$/.test(axis) && /^[a-z0-9][a-z0-9-]*$/.test(value)) uiCanvasMemory.scene[id].axes[axis] = value
+  }
+  uiCanvasMemory.scene[id].overlay = uiAsString(record.overlay)
+}
+
+/** 清某个页面（或全部）的场景记忆；切页 / 换项目时调用。 */
+function uiClearSceneMemory(pageId) {
+  const id = uiAsString(pageId)
+  if (id === '') {
+    for (const key of Object.keys(uiCanvasMemory.scene)) delete uiCanvasMemory.scene[key]
+    return
+  }
+  delete uiCanvasMemory.scene[id]
+}
+
+/**
  * 双击浮出标注框只在 **P 态**（R-96 / 提案 0095）：其它摆放的「标注」面板常驻，
  * 浮层只会盖住正在看的画面。悬停提示（`ui-canvas.js` 的 `hoverEnabled`）用同一口径。
  *
@@ -164,20 +219,21 @@ function uiQuickAnnotateOf(layout) {
 }
 
 /**
- * Esc 分层退出（R-98 / 提案 0097；纯函数）：一次按键只退一层，优先级写死在这里。
+ * Esc 分层退出（R-98 / 提案 0097；R-100 / 提案 0099 插入覆盖层；纯函数）：一次按键只退一层。
  *
- *   演示 → 工具面板 → 沉浸 → 交互预览 → 「排版」菜单 → 说明面板 → 浮动标注框 → 聚焦
+ *   演示 → 覆盖层 → 工具面板 → 沉浸 → 交互预览 → 「排版」菜单 → 说明面板 → 浮动标注框 → 聚焦
  *
- * 先退演示是因为它是「最外面」的一层语义（页面脚本在跑，工具都不可用）；沉浸排在交互前面，
- * 因为沉浸是视图级、交互是预览级——在沉浸里按 Esc 应该先回到编辑面而不是留下一个半开的面板。
+ * 先退演示是因为它是「最外面」的一层语义（页面脚本在跑，工具都不可用）；覆盖层紧跟在演示之后：
+ * 它是当前页最上面的一层内容，关掉它才回到屏幕，再按一次才轮到工具 / 沉浸。
  * @param {{ immersive?: boolean, runtime?: string, tool?: string, interactive?: boolean,
- *   layoutMenu?: boolean, notes?: boolean, quick?: boolean, focus?: string }} input
- * @returns {'demo'|'tool'|'immersive'|'interactive'|'layoutMenu'|'notes'|'quick'|'focus'|''} 空串 = 没有可退的层
+ *   overlay?: string, layoutMenu?: boolean, notes?: boolean, quick?: boolean, focus?: string }} input
+ * @returns {'demo'|'overlay'|'tool'|'immersive'|'interactive'|'layoutMenu'|'notes'|'quick'|'focus'|''} 空串 = 没有可退的层
  */
 function uiEscapeLayerOf(input) {
   const record = uiIsObject(input) ? input : {}
+  if (record.immersive === true && uiAsString(record.runtime) === UI_RUNTIME_DEMO) return 'demo'
+  if (uiAsString(record.overlay) !== '') return 'overlay'
   if (record.immersive === true) {
-    if (uiAsString(record.runtime) === UI_RUNTIME_DEMO) return 'demo'
     const tool = uiAsString(record.tool)
     if (tool !== '' && tool !== 'select') return 'tool'
     return 'immersive'

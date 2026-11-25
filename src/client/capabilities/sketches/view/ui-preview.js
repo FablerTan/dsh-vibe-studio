@@ -43,6 +43,9 @@ const UI_PREVIEW_CSS = `
   outline: 2px dashed #f25a5a !important;
   outline-offset: -2px !important;
 }
+[data-vibe-ui-scene-hidden] {
+  display: none !important;
+}
 [data-vibe-ui-ghost] {
   box-sizing: border-box;
   margin: 2px;
@@ -316,6 +319,59 @@ function UiFocusBar(props) {
 }
 
 /**
+ * 场景应用（R-100 / 提案 0099）：只在**标注运行时**做，父页面按当前场景改 iframe 的运行时 DOM。
+ *
+ *  - 变体：`data-vs-variant` 不匹配的元素加 `data-vibe-ui-scene-hidden`（注入的 CSS 负责隐藏）；
+ *  - 根属性：`<html data-vibe-ui-scene-state="empty">` 等，页面 CSS 可选用；
+ *  - 覆盖层：匹配的 `<dialog data-vs-overlay>` 调 `showModal()`，其余已打开的回 `close()`。
+ * 全部是运行时改动，**永不写页面文件**（INV-5）。
+ * @param {Document} doc
+ * @param {{ axes?: Record<string, string>, overlay?: string } | null | undefined} scene
+ */
+function uiApplySceneToDoc(doc, scene) {
+  if (doc === null || doc === undefined || typeof doc.querySelectorAll !== 'function') return
+  const root = doc.documentElement
+  if (root !== null && root !== undefined) {
+    for (const name of Array.from(root.attributes ?? [])) {
+      const key = uiAsString(name.name)
+      if (key.startsWith(UI_SCENE_ROOT_ATTR_PREFIX)) root.removeAttribute(key)
+    }
+    const attrs = uiSceneRootAttrsOf(scene)
+    for (const key of Object.keys(attrs)) root.setAttribute(key, attrs[key])
+  }
+  for (const element of Array.from(doc.querySelectorAll('[data-vs-variant]'))) {
+    if (uiSceneHiddenOf(element, scene)) element.setAttribute(UI_SCENE_HIDDEN_ATTR, '')
+    else element.removeAttribute(UI_SCENE_HIDDEN_ATTR)
+  }
+  const overlay = uiAsString(scene?.overlay)
+  for (const dialog of Array.from(doc.querySelectorAll('dialog[data-vs-overlay]'))) {
+    const id = uiAsString(dialog.getAttribute('data-vs-overlay'))
+    const shouldOpen = overlay !== '' && id === overlay
+    const isOpen = dialog.open === true
+    if (shouldOpen && !isOpen) {
+      try {
+        if (typeof dialog.showModal === 'function') dialog.showModal()
+        else dialog.setAttribute('open', '')
+      } catch {
+        /* 老浏览器 / 已有 modal：降级成普通 open，不阻断页面 */
+        try {
+          dialog.setAttribute('open', '')
+        } catch {
+          /* 读不到 DOM 就当没这回事 */
+        }
+      }
+    } else if (!shouldOpen && isOpen) {
+      try {
+        if (typeof dialog.close === 'function') dialog.close()
+        else dialog.removeAttribute('open')
+      } catch {
+        /* 关闭失败不影响切换变体 */
+      }
+    }
+  }
+}
+
+/**
  * 只读预览框：加载后解析元素树回传、拦截点击做选中、接收组件库拖放；按比例档缩放整页。
  * @param {{
  *   html: string, selection: string, items: Array,
@@ -326,6 +382,8 @@ function UiFocusBar(props) {
  *   onExitFocus?: Function, onFocusZoom?: Function, onFocusLost?: Function,
  *   interactive?: boolean, quickAnnotate?: boolean,
  *   navTitles?: Record<string, string>, onNavigate?: Function,
+ *   scene?: { axes?: Record<string, string>, overlay?: string }, sceneKey?: string,
+ *   sceneInfo?: Record<string, any>, onOpenOverlay?: Function, onCloseOverlay?: Function,
  * }} props
  *
  * 交互态（R-94）：点击不选中，只认页面里的 `data-vs-nav`（换页交给画布）；不画选中描边 / 占位框，
@@ -358,6 +416,14 @@ function UiPreview(props) {
   const focus = uiAsString(source.focus)
   const focusZoom = source.focusZoom === 'actual' ? 'actual' : 'fit'
   const navTitles = uiIsObject(source.navTitles) ? source.navTitles : null
+  /**
+   * 当前场景（R-100）：变体轴值 + 覆盖层 id。由画布归一后传入；演示运行时一律不用（页面脚本自己管）。
+   * 只改 iframe 运行时 DOM（隐藏属性 / 根属性 / showModal），不写页面文件。
+   */
+  const scene = uiIsObject(source.scene)
+    ? { axes: uiIsObject(source.scene.axes) ? source.scene.axes : {}, overlay: uiAsString(source.scene.overlay) }
+    : { axes: {}, overlay: '' }
+  const sceneKey = uiAsString(source.sceneKey) !== '' ? uiAsString(source.sceneKey) : uiSceneKeyOf(scene)
   const frameRef = useRef(null)
   const probeRef = useRef(null)
   const boxRef = useRef(null)
@@ -375,6 +441,7 @@ function UiPreview(props) {
   const callbacksRef = useRef({
     onSelect: uiNoop, onTree: uiNoop, onInsert: uiNoop, onMeasure: uiNoop,
     onFocusLost: uiNoop, onNavigate: uiNoop, onFrame: uiNoop, onFreeSize: uiNoop, onQuickAnnotate: uiNoop,
+    onOpenOverlay: uiNoop, onCloseOverlay: uiNoop,
   })
   callbacksRef.current = {
     onSelect: typeof source.onSelect === 'function' ? source.onSelect : uiNoop,
@@ -386,6 +453,8 @@ function UiPreview(props) {
     onFrame: typeof source.onFrame === 'function' ? source.onFrame : uiNoop,
     onFreeSize: typeof source.onFreeSize === 'function' ? source.onFreeSize : uiNoop,
     onQuickAnnotate: typeof source.onQuickAnnotate === 'function' ? source.onQuickAnnotate : uiNoop,
+    onOpenOverlay: typeof source.onOpenOverlay === 'function' ? source.onOpenOverlay : uiNoop,
+    onCloseOverlay: typeof source.onCloseOverlay === 'function' ? source.onCloseOverlay : uiNoop,
   }
   /** 监听器只随「页面载入」重挂，所以交互态 / 悬停开关用 ref 读（切换不重载 iframe）。 */
   const interactiveRef = useRef(false)
@@ -508,8 +577,31 @@ function UiPreview(props) {
       }
     }
     const onClick = (event) => {
-      // 交互态（R-94）：只有 data-vs-nav 触发跳转；链接一律拦（不跳出预览 / 不联网），其余原生控件照常。
+      // 覆盖层遮罩（R-100）：点在 <dialog> 自身（不是内容里）且允许 scrim 时关闭；close 事件会同步回画布。
+      const dialogNode = event?.target !== null && event?.target !== undefined && typeof event.target.closest === 'function'
+        ? event.target.closest('dialog[data-vs-overlay]')
+        : null
+      if (dialogNode !== null && dialogNode === event.target && dialogNode.open === true) {
+        const allowed = uiSceneDismissOf(dialogNode.getAttribute('data-vs-overlay-dismiss') ?? '')
+        if (!allowed.includes('scrim')) return
+        if (typeof event?.preventDefault === 'function') event.preventDefault()
+        if (typeof event?.stopPropagation === 'function') event.stopPropagation()
+        try {
+          dialogNode.close()
+        } catch {
+          /* 老浏览器：没有 close 就当点空白 */
+        }
+        return
+      }
+      // 交互态（R-94）：覆盖层触发优先于跳转；其余只认 data-vs-nav，链接一律拦（不跳出预览 / 不联网）。
       if (interactiveRef.current === true) {
+        const opensNode = closestOf('[data-vs-opens]')
+        if (opensNode !== null) {
+          if (typeof event?.preventDefault === 'function') event.preventDefault()
+          if (typeof event?.stopPropagation === 'function') event.stopPropagation()
+          callbacksRef.current.onOpenOverlay(opensNode.getAttribute('data-vs-opens') ?? '')
+          return
+        }
         const navNode = closestOf('[data-vs-nav]')
         if (navNode !== null) {
           if (typeof event?.preventDefault === 'function') event.preventDefault()
@@ -589,7 +681,26 @@ function UiPreview(props) {
     doc.addEventListener('mouseleave', onMouseLeave, true)
     doc.addEventListener('dragover', onDragOver, true)
     doc.addEventListener('drop', onDrop, true)
-    const built = uiBuildPageTree({ body: doc.body })
+    // 覆盖层关闭（R-100）：Esc / 点遮罩 / 关闭按钮都走原生 <dialog>，这里只把状态同步回画布。
+    // 画布按「关的是不是当前打开的那一层」判断，切换覆盖层时的被动 close 不会把新的一层关掉。
+    const overlayDialogs = typeof doc.querySelectorAll === 'function'
+      ? Array.from(doc.querySelectorAll('dialog[data-vs-overlay]'))
+      : []
+    const onDialogClose = (event) => {
+      const dialog = event?.currentTarget ?? null
+      if (dialog === null) return
+      callbacksRef.current.onCloseOverlay(dialog.getAttribute('data-vs-overlay') ?? '')
+    }
+    const onDialogCancel = (event) => {
+      const dialog = event?.currentTarget ?? null
+      const allowed = uiSceneDismissOf(dialog === null ? '' : (dialog.getAttribute('data-vs-overlay-dismiss') ?? ''))
+      if (!allowed.includes('esc') && typeof event?.preventDefault === 'function') event.preventDefault()
+    }
+    for (const dialog of overlayDialogs) {
+      dialog.addEventListener('close', onDialogClose)
+      dialog.addEventListener('cancel', onDialogCancel)
+    }
+    const built = uiBuildPageTree({ body: doc.body }, { scene })
     callbacksRef.current.onTree(built.rows, built.ids)
 
     // 整页高度：聚焦裁剪要用（页面内容变高 / 变矮都跟着重测）。
@@ -615,6 +726,10 @@ function UiPreview(props) {
       doc.removeEventListener('mouseleave', onMouseLeave, true)
       doc.removeEventListener('dragover', onDragOver, true)
       doc.removeEventListener('drop', onDrop, true)
+      for (const dialog of overlayDialogs) {
+        dialog.removeEventListener('close', onDialogClose)
+        dialog.removeEventListener('cancel', onDialogCancel)
+      }
       if (observer !== null) {
         try {
           observer.disconnect()
@@ -624,6 +739,26 @@ function UiPreview(props) {
       }
     }
   }, [previewHtml, ready, box.width])
+
+  // 场景切换（R-100 / 提案 0099）：改运行时 DOM（隐藏不匹配变体 / 根属性 / showModal）+ 重建当前场景的元素树。
+  // 不重载 iframe（页面滚动与量测都保留）；场景键不变时（选中 / 旁注变化）不重跑。
+  useEffect(() => {
+    if (demo) return
+    const frame = frameRef.current
+    if (frame === null || frame === undefined) return
+    let doc = null
+    try {
+      doc = frame.contentDocument
+    } catch {
+      doc = null
+    }
+    if (doc === null || doc === undefined || typeof doc.querySelectorAll !== 'function') return
+    uiApplySceneToDoc(doc, scene)
+    const built = uiBuildPageTree({ body: doc.body }, { scene })
+    callbacksRef.current.onTree(built.rows, built.ids)
+    const height = uiMeasurePageHeight(doc)
+    if (height > 0) setPageHeight((current) => (Math.abs(current - height) >= 8 ? height : current))
+  }, [previewHtml, ready, sceneKey])
 
   // 选中 / 占位变化只改 iframe 运行时 DOM（不重载页面、不写文件）。
   useEffect(() => {

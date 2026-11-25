@@ -66,7 +66,7 @@
 | R-25 | 局域网 / 手机网关 | **实施中** · [0083](changes/0083-remote-mobile-gateway.md) `approved`（M1 协议 → M2 网关 → M3 桌面弹层 → M4 iOS） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI；协议见 [remote-protocol.md](remote-protocol.md) |
 | R-32 | forge 套装接入（B 段：worktree 派单 + 手动合并） | **已交付 v0.63.0** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `approved`：同项目 3 / 全局 8、任务会话提交、冲突停待复核、人工开复核会话、合并到源检出当前分支、手动回收 |
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
-| R-100 | UI 页面稿单文件多场景（屏幕 + 变体 + 覆盖层） | 提案 [0099](changes/0099-ui-single-file-scenes.md) `draft`（你已选 C，等批准 C1 + O1） | R-94 / R-97 / R-98 | 一屏一文件，变体条件区域，弹层原生 `<dialog>`，画布场景栏 |
+| R-100 | UI 页面稿单文件多场景（屏幕 + 变体 + 覆盖层） | 提案 [0099](changes/0099-ui-single-file-scenes.md) `approved`（格式 + 查看器已落地，旧页迁移待做） | R-94 / R-97 / R-98 | 一屏一文件，变体条件区域，弹层原生 `<dialog>`，画布场景栏 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；

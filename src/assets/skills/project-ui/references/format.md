@@ -22,9 +22,11 @@
 - **产出形态**：前端界面（页面 / 弹层 / 状态 / 空态）一律用 `ui-html/v1` 页面表达；不要用 ASCII / 文字线框代替页面。ASCII 只用于非界面的结构 / 流程说明。
 - 上限：单页 HTML ≤ 512 KB；项目内页面 ≤ 50；单页旁注 ≤ 500 条；单条提示词 ≤ 2000 字符；
   单页说明 ≤ 64 KB / 50 块。
-- 状态页 / 弹层不建模成结构：各写一份 HTML（`<name>--empty.html` / `<name>--modal.html` 等），
-  在 `index.json` 里登记到所属页面（父 id = 所属页）。跨页用 `data-vs-nav="<页面 id>"`：**它真的可点**——
+- **一屏一文件（v1.8.0 / R-100）**：一个用户可到达的屏幕写一份 HTML；同一屏的空 / 错 / 加载状态用
+  `data-vs-variant` 条件区域，弹层用原生 `<dialog data-vs-overlay>` 写在同一个文件里（见 §1.3）。
+  真正的不同屏幕才另存 `<name>--<sub>.html` 并登记到所属页。跨屏用 `data-vs-nav="<页面 id>"`：**它真的可点**——
   交互预览里点击就换页；目标必须是本项目里真实存在的页面 id，写错 / 删页会在交互态显示「目标缺失」。
+  旧的 `<name>--empty.html` / `<name>--modal.html` 仍按普通页读，合并配方见 §2.3。
 
 ### 1.1 目录清单 `ui-html-index/v1`（R-92 / R-93）
 
@@ -78,6 +80,38 @@
 - 插件只读，永不写；用户删除页面时随页面删。界面文案（按钮 / 标题 / 示例数据）留在 HTML，不要塞进 notes。
 - `GET /sketches/item` 多回 `notes` / `notesDigest` / `notesUpdatedAt` / `notesStale` / `notesError`；
   `GET /sketches` 的页面条目多回 `notes: { count, digest, stale }`。没有 notes 的页面行为完全不变。
+### 1.3 场景：屏幕 / 变体 / 覆盖层（R-100）
+
+一屏一份 HTML：基础结构（顶栏 / 导航 / 页面框）只写一份；其它状态是**条件区域**，弹层是**原生 dialog**。
+
+```html
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="16:9">
+<head><meta charset="utf-8"><title>工作台</title><style>dialog::backdrop{background:rgba(0,0,0,.45)}</style></head>
+<body>
+  <main data-vs-id="workbench">
+    <button data-vs-id="btn-new" data-vs-opens="new-project">新建项目</button>
+    <section data-vs-id="list" data-vs-variant="state=default">…列表…</section>
+    <section data-vs-id="empty" data-vs-variant="state=empty" data-vs-variant-label="空态">…空态…</section>
+    <section data-vs-id="error" data-vs-variant="state=error">…错误态…</section>
+  </main>
+  <dialog data-vs-overlay="new-project" data-vs-overlay-title="新建项目" data-vs-overlay-dismiss="scrim esc">
+    <h2>新建项目</h2>
+    <input data-vs-id="field-name">
+  </dialog>
+</body>
+</html>
+```
+
+- `data-vs-variant="state=empty"`：空格分隔的「轴=值」；轴 / 值 kebab-case，`default` 保留；最多 3 轴 / 每轴 12 值。
+  每个轴隐含 `default`；元素上每对值都匹配才显示。推荐轴 `state` / `layout` / `view`，推荐状态值
+  `default` / `loading` / `empty` / `partial` / `error`（项目特有值也可以）。
+- `data-vs-variant-label`（可选）：场景栏显示名；缺省用值原文。
+- `data-vs-overlay` 只能写在 `<dialog>` 上（页面内 id 唯一）；`data-vs-overlay-title` 可选（回退 aria-label → 第一个标题 → id）。
+- `data-vs-opens`：触发元素声明点它打开哪个覆盖层；标注态只选中并在选中卡给入口，交互态直接打开。
+- `data-vs-overlay-dismiss`（可选）：默认 `scrim esc`；`explicit` = 只能点关闭按钮。v1 一次只开一层。
+- **`data-vs-id` 在整份文件内唯一**（含所有变体与覆盖层）；旁注仍是一屏一份，不加变体字段。
+
 ## 2. 页面规范
 
 | 规则 | 说明 |
@@ -92,7 +126,9 @@
 | 语义（可选） | `data-vs-hint="一句人话"`：这块是什么、点了会怎样 |
 | 跨页（可选） | `data-vs-nav="<页面 id>"`：点了跳到哪一页；交互预览里真的能点（目标必须在页面清单里） |
 | 比例（可选） | `<html data-vs-ratio="16:9">`：声明页面形状（只认 `<html>`，`宽:高` 或 `auto`）；不写 = 按实测内容外框 |
-| 不写 | 密钥 / token / 真实用户数据；为画布服务的绝对定位 hack |
+| 变体（可选） | `data-vs-variant="state=empty"`：条件区域；多轴空格分隔；`data-vs-variant-label` 给场景栏命名；见 §1.3 |
+| 覆盖层（可选） | `<dialog data-vs-overlay="new-project">` + 触发元素 `data-vs-opens="new-project"`；见 §1.3 |
+| 不写 | 密钥 / token / 真实用户数据；为画布服务的绝对定位 hack；覆盖层里再套 `data-vs-opens` |
 
 ### 2.1 最小结构骨架（只保证能被画布接受；视觉按 `hci-design`）
 
@@ -106,6 +142,7 @@
 </head>
 <body>
   <main data-vs-id="page">…</main>
+  <!-- 需要时：状态区域 + 原生 dialog，见 §1.3 -->
 </body>
 </html>
 ```
@@ -177,6 +214,11 @@
 | `BAD_ID` / `DUPLICATE_ID` | 错误 | `data-vs-id` 必须 kebab-case 且全页唯一 |
 | `NO_IDS` | 提示 | 页面里没有任何 `data-vs-id`，全部元素无法标注 |
 | `BAD_RATIO` | 提示 | `data-vs-ratio` 不是合法比例（如写成 `16/9`）：按未声明处理，页面照常可读可标注 |
+| `BAD_VARIANT` | 提示 | `data-vs-variant` 不是「轴=值」/ kebab-case 不合法 / 超限：坏项或超出部分忽略，页面照常 |
+| `DUP_OVERLAY` | 错误 | 同一页覆盖层 id 重复：只有第一个可打开 |
+| `OVERLAY_NOT_DIALOG` | 错误 | `data-vs-overlay` 写在非 `<dialog>` 上：不会打开 |
+| `ORPHAN_OPENS` | 提示 | `data-vs-opens` 指向不存在的覆盖层：点了不会打开 |
+| `NESTED_OVERLAY` | 提示 | 覆盖层里又写 `data-vs-opens`：v1 只支持一层，这一项忽略 |
 | `TOO_LARGE` / `EMPTY` | 错误 | 超过 512 KB / 空文件 |
 
 ## 6. 协作回路（固定）
@@ -190,3 +232,14 @@ AI 读旁注：只处理 status=open；悬空先问用户；改完把条目标 d
 
 - 保持 `data-vs-id` 稳定是协作能持续的前提；整页重写 = 所有标注悬空。
 - 交付时说清：改了哪一页（id + title）、哪些元素（`data-vs-id`）、用户下一步点哪里。
+- 一屏一文件（R-100）：状态/弹层先问「是不是同一屏」——是就写条件区域 / `<dialog>`，不是才另建页面。
+
+### 6.1 旧分状态 / 分弹层文件合并（R-100）
+
+旧 `<name>--empty.html` / `<name>--modal.html` 仍按普通页读，行为不变；合并是显式动作：
+
+1. 先处理旧页的 `open` 旁注（插件没有跨页搬旁注的写面）：能做完的标 `done`。
+2. 选宿主屏，把旧状态页的差异部分改成 `data-vs-variant` 条件区域；旧弹层内容改成 `<dialog data-vs-overlay>`，
+   触发元素补 `data-vs-opens`；宿主顶栏 / 背景只留一份。
+3. 检查 `data-vs-id` 全文件唯一；冲突 id 重命名。
+4. 画布逐场景验收（切变体 / 开覆盖层 / Esc），旧页在 `index.json` 标 `obsolete`，确认后再删。

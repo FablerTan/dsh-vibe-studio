@@ -324,6 +324,27 @@ const UI_TEXT = {
    * 沉浸工作区 + 双运行时（R-98 / 提案 0097）。文案只在这里一份：View 不写第二份字面量，
    * 探针按这里的值断言按钮集合与禁用原因。
    */
+  /**
+   * 场景栏 / 覆盖层（R-100 / 提案 0099）：一屏一文件里的变体与 <dialog> 覆盖层。
+   * 文案只在这里一份；View 不写第二份字面量，探针按这里的值断言。
+   */
+  scene: {
+    bar: '场景',
+    screen: '屏幕',
+    overlayPrefix: '覆盖层',
+    openOverlay: '打开覆盖层',
+    openOverlayTitle: '在当前页上打开这个覆盖层（原生 <dialog>，Esc / 点遮罩关闭）',
+    closeOverlay: '关闭覆盖层',
+    closeOverlayTitle: '回到屏幕（覆盖层只是当前页的一层，不换页、不写文件）',
+    inScene: '所在场景',
+    jumpTitle: '切到元素所在的场景并选中它（只改运行时 DOM）',
+    demoHint: '演示运行时由页面脚本控制：场景栏不可用',
+    demoDisabled: '演示中',
+    demoDisabledTitle: '演示运行时读不到页面 DOM，也不注入场景隐藏属性；页面脚本自己开关 <dialog>',
+    screenTitle: '回到屏幕（关闭覆盖层）',
+    axisTitle: '切换变体：只改预览里的运行时属性，不写页面文件',
+    empty: '这一页没有变体或覆盖层',
+  },
   immersive: {
     enter: '⤢ 沉浸',
     enterTitle: '进入沉浸工作区：页面铺满整块画布，元素树 / 组件 / 标注变成左侧工具条 + 右侧滑出面板',

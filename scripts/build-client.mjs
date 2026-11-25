@@ -107,6 +107,8 @@ export const SOURCES = [
   // sketches 能力（R-60 / v0.45.0）：常量 → 规范 / 旁注 / 树 → 行级差异 → HTTP
   // → ViewModel（会话绑定 + 页面会话）→ View（theme 先于组件）→ 右栏座位装配
   'capabilities/sketches/constants.js',
+  // R-100 / 提案 0099：单文件多场景（屏幕 / 变体 / 覆盖层）——纯函数先于 ui-html（树按场景投影）
+  'capabilities/sketches/model/scene.js',
   'capabilities/sketches/model/ui-html.js',
   // R-92 / v0.83.0：项目级目录清单 → 页面目录树（纯函数；host 只做 envelope）
   'capabilities/sketches/model/page-tree.js',

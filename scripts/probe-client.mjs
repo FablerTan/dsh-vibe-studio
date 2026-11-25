@@ -4998,6 +4998,164 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   assert.deepEqual(internals.uiInsertPositionOf(built.rows, 'shell', 9), { parent: 'shell', index: 1 }, '越界按追加')
   ok('元素树投影：跳过 style / 合成 body id / 只收集 data-vs-id / parent+index / 插入位置越界归一')
 
+  // 27.3b 场景（R-100 / 提案 0099）：一屏一份 HTML 里的变体条件区域 + 原生 <dialog> 覆盖层。
+  const sceneHtml = [
+    '<!doctype html><html><body>',
+    '<main data-vs-id="shell">',
+    '<section data-vs-id="list"><button data-vs-id="btn-new" data-vs-opens="new-project">新建</button></section>',
+    '<section data-vs-id="empty" data-vs-variant="state=empty" data-vs-variant-label="空态"><button data-vs-id="empty-cta">去创建</button></section>',
+    '<section data-vs-id="error" data-vs-variant="state=error">出错</section>',
+    '</main>',
+    '<dialog data-vs-overlay="new-project" data-vs-overlay-title="新建项目"><h2>新建项目</h2><input data-vs-id="field-name"></dialog>',
+    '</body></html>',
+  ].join('')
+  const sceneInfo = internals.uiSceneOf(sceneHtml)
+  assert.equal(sceneInfo.hasScene, true, '有变体 / 覆盖层 = hasScene')
+  assert.equal(sceneInfo.axes.length, 1)
+  assert.deepEqual(sceneInfo.axes[0].values.map((value) => value.value), ['default', 'empty', 'error'], '每个轴隐含 default，值按声明顺序')
+  assert.equal(sceneInfo.axes[0].values.find((value) => value.value === 'empty').label, '空态', 'data-vs-variant-label 进入轴值标签')
+  assert.deepEqual(sceneInfo.overlays, [{ id: 'new-project', title: '新建项目', scrim: true, esc: true }], '覆盖层缺省 scrim + esc')
+  assert.equal(sceneInfo.targets['btn-new'].opens, 'new-project', '触发元素记录 data-vs-opens')
+  assert.equal(sceneInfo.targets['empty-cta'].variant, 'state=empty', '变体里的子元素继承所在场景')
+  assert.equal(sceneInfo.targets['field-name'].overlay, 'new-project', '覆盖层里的元素记录 overlay')
+  assert.deepEqual(sceneInfo.issues, [], '合规场景没有问题码')
+
+  const defaultScene = internals.uiSceneDefaultOf(sceneInfo)
+  assert.deepEqual(defaultScene, { axes: { state: 'default' }, overlay: '' }, '初始场景 = 所有轴 default + 不打开覆盖层')
+  const emptyScene = internals.uiSceneForTargetOf(sceneInfo, 'empty-cta')
+  assert.deepEqual(emptyScene, { axes: { state: 'empty' }, overlay: '' }, '跳到目标所在场景')
+  const overlayScene = internals.uiSceneForTargetOf(sceneInfo, 'field-name')
+  assert.deepEqual(overlayScene, { axes: { state: 'default' }, overlay: 'new-project' }, '覆盖层目标 = 默认变体 + 打开覆盖层')
+  assert.equal(internals.uiSceneMatchesOf('state=empty', { axes: { state: 'empty' } }), true)
+  assert.equal(internals.uiSceneMatchesOf('state=empty', defaultScene), false)
+  assert.equal(internals.uiSceneMatchesOf('state=empty layout=narrow', { axes: { state: 'empty' } }), false, '每一对轴都要匹配')
+  assert.equal(internals.uiSceneMatchesOf('state=empty layout=narrow', { axes: { state: 'empty', layout: 'narrow' } }), true, '多轴同时匹配')
+  assert.equal(internals.uiSceneMatchesOf('', defaultScene), true, '没有变体属性 = 始终显示')
+  assert.equal(internals.uiSceneHiddenOf(fakeNode('section', { 'data-vs-variant': 'state=empty' }), defaultScene), true)
+  assert.equal(internals.uiSceneHiddenOf(fakeNode('section', { 'data-vs-variant': 'state=empty' }), { axes: { state: 'empty' } }), false)
+  assert.deepEqual(internals.uiSceneNormalizeOf({ axes: { state: 'nope', ghost: 'x' }, overlay: 'nope' }, sceneInfo), { axes: { state: 'default' }, overlay: '' }, '未知轴 / 值 / 覆盖层一律丢弃')
+  assert.equal(internals.uiSceneKeyOf({ axes: { state: 'empty', layout: 'narrow' }, overlay: 'x' }), 'layout=narrow|state=empty|overlay=x', '场景键按轴排序，effect 依赖稳定')
+  assert.equal(internals.uiSceneIsDefaultOf(defaultScene), true)
+  assert.equal(internals.uiSceneIsDefaultOf(emptyScene), false)
+  assert.equal(internals.uiSceneTargetSceneOf(sceneInfo, 'empty').label, '空态', '旁注「所在场景」用轴值标签')
+  assert.equal(internals.uiSceneTargetSceneOf(sceneInfo, 'field-name').label, '覆盖层：新建项目')
+  assert.deepEqual(internals.uiSceneOpensTargetOf(sceneInfo, 'btn-new'), { id: 'new-project', title: '新建项目', exists: true })
+  assert.equal(internals.uiSceneOpensTargetOf(sceneInfo, 'shell'), null)
+  assert.deepEqual(internals.uiSceneSummaryOf(sceneInfo, emptyScene), { label: '空态', overlayTitle: '' })
+  assert.deepEqual(internals.uiSceneSummaryOf(sceneInfo, overlayScene), { label: '默认', overlayTitle: '新建项目' })
+  assert.deepEqual(internals.uiSceneDismissOf('explicit'), [], 'explicit = 只能点关闭按钮')
+  assert.deepEqual(internals.uiSceneDismissOf('scrim'), ['scrim'])
+  assert.deepEqual(internals.uiSceneDismissOf(''), ['scrim', 'esc'])
+  assert.equal(internals.uiSceneVisibleOf(sceneInfo, 'empty', defaultScene), false)
+  assert.equal(internals.uiSceneVisibleOf(sceneInfo, 'empty', emptyScene), true)
+  assert.equal(internals.uiSceneVisibleOf(sceneInfo, 'field-name', defaultScene), false, '覆盖层没打开时它的元素不可见')
+  assert.equal(internals.uiSceneVisibleOf(sceneInfo, 'field-name', overlayScene), true)
+  assert.equal(internals.uiSceneVisibleOf(sceneInfo, 'shell', overlayScene), false, '覆盖层打开时只显示覆盖层内容')
+  assert.equal(internals.uiSceneVisibleOf(sceneInfo, 'unknown-id', defaultScene), true, '页面里没有的 id 不主动清选中')
+  assert.equal(internals.uiSceneAxisLabelOf('state'), '状态')
+  assert.deepEqual(internals.uiSceneRootAttrsOf(emptyScene), { 'data-vibe-ui-scene-state': 'empty' })
+
+  const sceneBody = fakeNode('body', {}, [
+    fakeNode('main', { 'data-vs-id': 'shell' }, [
+      fakeNode('section', { 'data-vs-id': 'list' }, [fakeNode('button', { 'data-vs-id': 'btn-new', 'data-vs-opens': 'new-project' })]),
+      fakeNode('section', { 'data-vs-id': 'empty', 'data-vs-variant': 'state=empty' }, [fakeNode('button', { 'data-vs-id': 'empty-cta' })]),
+      fakeNode('section', { 'data-vs-id': 'error', 'data-vs-variant': 'state=error' }),
+    ]),
+    fakeNode('dialog', { 'data-vs-overlay': 'new-project' }, [fakeNode('input', { 'data-vs-id': 'field-name' })]),
+  ])
+  const defaultTree = internals.uiBuildPageTree({ body: sceneBody }, { scene: defaultScene })
+  assert.deepEqual(defaultTree.ids, ['body', 'shell', 'list', 'btn-new'], '默认场景：隐藏变体与未打开的 dialog 都不进树')
+  assert.equal(defaultTree.rows.find((row) => row.vsId === 'btn-new').overlay, '')
+  const emptyTree = internals.uiBuildPageTree({ body: sceneBody }, { scene: emptyScene })
+  assert.equal(emptyTree.ids.includes('empty-cta'), true, '空态场景：变体区域与其子元素进树')
+  assert.equal(emptyTree.rows.find((row) => row.vsId === 'empty').scene, 'state=empty', '树行带所在变体')
+  const overlayTree = internals.uiBuildPageTree({ body: sceneBody }, { scene: overlayScene })
+  assert.deepEqual(overlayTree.ids, ['field-name'], '覆盖层打开：树只显示 dialog 子树')
+  assert.equal(overlayTree.rows.find((row) => row.vsId === 'field-name').overlay, 'new-project')
+
+  const badVariant = internals.uiSceneIssuesOf('<div data-vs-variant="state"></div><div data-vs-variant="default=empty"></div>')
+  assert.equal(badVariant.filter((issue) => issue.code === 'BAD_VARIANT').length >= 2, true, '坏 token 与 default 轴名都报 BAD_VARIANT')
+  assert.deepEqual(internals.uiSceneIssuesOf('<div data-vs-variant="state=default"></div>'), [], '显式 state=default 合法（基础区域，与隐含默认同义）')
+  assert.equal(internals.uiSceneIssuesOf('<dialog data-vs-overlay="x"></dialog><dialog data-vs-overlay="x"></dialog>').some((issue) => issue.code === 'DUP_OVERLAY'), true)
+  assert.equal(internals.uiSceneIssuesOf('<div data-vs-overlay="x"></div>').some((issue) => issue.code === 'OVERLAY_NOT_DIALOG'), true)
+  assert.equal(internals.uiSceneIssuesOf('<button data-vs-opens="missing">x</button>').some((issue) => issue.code === 'ORPHAN_OPENS'), true)
+  assert.equal(internals.uiSceneIssuesOf('<dialog data-vs-overlay="x"><button data-vs-opens="x">x</button></dialog>').some((issue) => issue.code === 'NESTED_OVERLAY'), true)
+  assert.equal(internals.uiPageProblemList('<html><body><dialog data-vs-overlay="x"></dialog><dialog data-vs-overlay="x"></dialog></body></html>').some((p) => p.code === 'DUP_OVERLAY'), true, '场景问题码并进页面问题列表')
+
+  const sceneBar = flatten(internals.UiSceneBar({ info: sceneInfo, scene: emptyScene }))
+  assert.equal(sceneBar.filter((node) => node.props?.['data-vibe-ui-scene-value'] !== undefined).length, 3, '一个轴三个值（默认 / 空态 / 错误）')
+  assert.equal(sceneBar.filter((node) => node.props?.['data-vibe-ui-overlay-option'] !== undefined).length, 2, '覆盖层入口 = 屏幕 + 新建项目')
+  assert.equal(sceneBar.find((node) => node.props?.['data-vibe-ui-scene-value'] === 'empty').props['data-active'], 'true')
+  assert.equal(internals.UiSceneBar({ info: { hasScene: false } }), null, '普通页不画场景栏')
+  const sceneBarDemo = flatten(internals.UiSceneBar({ info: sceneInfo, scene: defaultScene, compact: true, disabled: true }))
+  assert.equal(sceneBarDemo.find((node) => node.props?.['data-vibe-ui-scene-bar'] !== undefined).props['data-disabled'], 'true', '演示态场景栏禁用')
+
+  // 预览注入（纯 DOM 形状的对象）：隐藏属性 / 根属性 / showModal / close，全部只在运行时。
+  const makeSceneDoc = () => {
+    const root = {
+      attributes: [],
+      getAttribute(name) {
+        const found = this.attributes.find((attr) => attr.name === name)
+        return found === undefined ? null : found.value
+      },
+      setAttribute(name, value) {
+        const found = this.attributes.find((attr) => attr.name === name)
+        if (found === undefined) this.attributes.push({ name, value })
+        else found.value = value
+      },
+      removeAttribute(name) {
+        this.attributes = this.attributes.filter((attr) => attr.name !== name)
+      },
+    }
+    const variant = {
+      attrs: { 'data-vs-variant': 'state=empty' },
+      hidden: false,
+      setAttribute(name) {
+        if (name === internals.UI_SCENE_HIDDEN_ATTR) this.hidden = true
+      },
+      removeAttribute(name) {
+        if (name === internals.UI_SCENE_HIDDEN_ATTR) this.hidden = false
+      },
+    }
+    const dialog = {
+      attrs: { 'data-vs-overlay': 'new-project' },
+      open: false,
+      showModal() { this.open = true },
+      close() { this.open = false },
+      getAttribute(name) { return this.attrs[name] ?? null },
+    }
+    const doc = {
+      documentElement: root,
+      querySelectorAll(selector) {
+        if (selector === '[data-vs-variant]') return [variant]
+        if (selector === 'dialog[data-vs-overlay]') return [dialog]
+        return []
+      },
+    }
+    return { doc, variant, dialog, root }
+  }
+  const injected = makeSceneDoc()
+  internals.uiApplySceneToDoc(injected.doc, defaultScene)
+  assert.equal(injected.variant.hidden, true, '默认场景隐藏 state=empty 区域')
+  assert.equal(injected.dialog.open, false)
+  internals.uiApplySceneToDoc(injected.doc, emptyScene)
+  assert.equal(injected.variant.hidden, false, '切到空态后条件区域显示')
+  assert.equal(injected.root.getAttribute('data-vibe-ui-scene-state'), 'empty', '根属性给页面 CSS 一个出口')
+  internals.uiApplySceneToDoc(injected.doc, overlayScene)
+  assert.equal(injected.dialog.open, true, '覆盖层场景调 showModal（原生 <dialog>）')
+  assert.equal(injected.root.getAttribute('data-vibe-ui-scene-overlay'), 'new-project')
+  internals.uiApplySceneToDoc(injected.doc, defaultScene)
+  assert.equal(injected.dialog.open, false, '回屏幕关闭覆盖层')
+  assert.equal(injected.root.getAttribute('data-vibe-ui-scene-overlay'), null)
+
+  internals.uiSetSceneMemory('scene-demo', emptyScene)
+  assert.deepEqual(internals.uiSceneMemoryOf('scene-demo'), emptyScene, '场景记忆只存轴 / 覆盖层')
+  internals.uiClearSceneMemory('scene-demo')
+  assert.deepEqual(internals.uiSceneMemoryOf('scene-demo'), { axes: {}, overlay: '' }, '切页清空场景记忆')
+  assert.equal(internals.uiEscapeLayerOf({ overlay: 'new-project', immersive: true, tool: 'tree', runtime: 'annotate' }), 'overlay', 'Esc 先关覆盖层，再轮到工具')
+  assert.equal(internals.uiEscapeLayerOf({ overlay: 'new-project', immersive: true, runtime: 'demo' }), 'demo', '演示层仍在覆盖层之前')
+  ok('场景：轴 / 值 / 标签解析，default 归一，多轴匹配，覆盖层反查，隐藏选中，场景树过滤，页面问题码，场景栏与演示禁用，预览注入与记忆清空')
+
   // 27.4 旁注模型：空文档 / 归一化 / 悬空 / 增删改 / 计数。
   const emptyDoc = internals.uiEmptyAnnotations('demo', 'sha256:x')
   assert.equal(emptyDoc.format, 'ui-html-annotations/v1')

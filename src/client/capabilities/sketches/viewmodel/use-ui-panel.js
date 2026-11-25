@@ -443,7 +443,7 @@ function useUiPanel(input) {
    * 而「重新载入」会丢掉这份草稿。按钮文案由 View 按 `dirty` 显示「保存并发送」。
    * 投递只发文本，不写任何文件；失败只 toast（缺会话服务 / 服务异常都不抛穿）。
    */
-  const sendAnnotations = useCallback(() => {
+  const sendAnnotations = useCallback((scene) => {
     const current = item
     if (current === null || current.status !== 'ready' || sending || saving || sendingRef.current) {
       return Promise.resolve(false)
@@ -465,6 +465,8 @@ function useUiPanel(input) {
         pageTitle: current.page.title,
         items: annotations.items,
         danglingIds: uiDanglingItems(annotations.items, uiElementIdsOf(current.page.html)).map((entry) => entry.id),
+        // R-100：告诉 AI 这条标注是在哪个变体 / 覆盖层里提的（隐藏场景里的元素也能被定位）。
+        scene: uiIsObject(scene) ? scene : null,
       })
       return Promise.resolve()
         .then(() => sendToSessionImpl(text))
@@ -534,6 +536,8 @@ function useUiPanel(input) {
   const html = uiPageHtmlOf(item)
   const pageDigest = page === null ? '' : uiAsString(page.digest)
   const idsOfPage = useMemo(() => uiElementIdsOf(html), [html])
+  // 场景声明（R-100）：变体轴 / 覆盖层 / id → 所在场景。画布场景栏与标注面板都从这一份读，不各解析一遍。
+  const sceneInfo = useMemo(() => uiSceneOf(html), [html])
   // 读失败（没有 page）不判页面问题 / 悬空：没有页面，就没有「页面是空的」这回事。
   const problems = useMemo(() => (page === null ? [] : uiPageProblemList(html)), [html, page])
   const dangling = useMemo(() => (page === null ? [] : uiDanglingItems(annotations.items, idsOfPage)), [annotations.items, idsOfPage, page])
@@ -593,6 +597,7 @@ function useUiPanel(input) {
     pageId,
     item,
     html,
+    sceneInfo,
     pageIdOfPage: item !== null && item.status === 'ready' ? item.page.id : '',
     pageTitle: item !== null && item.status === 'ready' && item.page.title !== '' ? item.page.title : pageId,
     pageDigest,

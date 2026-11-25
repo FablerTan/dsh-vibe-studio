@@ -33,6 +33,88 @@
  */
 
 /**
+ * 场景栏（R-100 / 提案 0099）：当前屏的变体轴 + 覆盖层开关。
+ *
+ * 只在页面声明了 `data-vs-variant` / `data-vs-overlay` 时出现（普通页零变化）；
+ * 切换只调 ViewModel 改内存，预览那边按场景改运行时 DOM，**不重载 iframe、不写文件**。
+ * 演示运行时禁用：那一态父页面读不到页面 DOM，页面脚本自己开关 <dialog>。
+ *
+ * @param {{ info?: Record<string, any> | null, scene?: { axes?: Record<string, string>, overlay?: string } | null,
+ *   disabled?: boolean, compact?: boolean, onPickAxis?: Function, onPickOverlay?: Function }} props
+ */
+function UiSceneBar(props) {
+  const source = props !== null && typeof props === 'object' ? props : {}
+  const info = uiIsObject(source.info) ? source.info : null
+  if (info === null || info.hasScene !== true) return null
+  const scene = uiIsObject(source.scene) ? source.scene : {}
+  const axes = uiIsObject(scene.axes) ? scene.axes : {}
+  const overlay = uiAsString(scene.overlay)
+  const disabled = source.disabled === true
+  const compact = source.compact === true
+  const onPickAxis = typeof source.onPickAxis === 'function' ? source.onPickAxis : uiNoop
+  const onPickOverlay = typeof source.onPickOverlay === 'function' ? source.onPickOverlay : uiNoop
+  const nodes = [h('span', { key: 'scene-label', className: 'vibe-ui-scene-label' }, UI_TEXT.scene.bar)]
+  const list = Array.isArray(info.axes) ? info.axes : []
+  for (const entry of list) {
+    const axis = uiAsString(entry.axis)
+    if (axis === '') continue
+    nodes.push(h('span', { key: 'axis-label-' + axis, className: 'vibe-ui-scene-axis-label' }, uiSceneAxisLabelOf(axis)))
+    const values = Array.isArray(entry.values) ? entry.values : []
+    for (const value of values) {
+      const id = uiAsString(value.value)
+      if (id === '') continue
+      nodes.push(h('button', {
+        key: 'axis-' + axis + '-' + id,
+        type: 'button',
+        className: 'vibe-ui-scene-value',
+        'data-vibe-ui-scene-axis': axis,
+        'data-vibe-ui-scene-value': id,
+        'data-active': ((uiAsString(axes[axis]) || UI_SCENE_DEFAULT) === id) ? 'true' : 'false',
+        disabled,
+        title: disabled ? UI_TEXT.scene.demoHint : UI_TEXT.scene.axisTitle,
+        onClick: () => onPickAxis(axis, id),
+      }, uiSceneValueLabelOf(info, axis, id)))
+    }
+  }
+  const overlays = Array.isArray(info.overlays) ? info.overlays : []
+  if (overlays.length > 0) {
+    nodes.push(h('span', { key: 'overlay-sep', className: 'vibe-ui-scene-sep', 'aria-hidden': 'true' }))
+    nodes.push(h('span', { key: 'overlay-label', className: 'vibe-ui-scene-axis-label' }, UI_TEXT.scene.overlayPrefix))
+    nodes.push(h('button', {
+      key: 'overlay-screen',
+      type: 'button',
+      className: 'vibe-ui-scene-value',
+      'data-vibe-ui-overlay-option': '',
+      'data-active': overlay === '' ? 'true' : 'false',
+      disabled,
+      title: UI_TEXT.scene.screenTitle,
+      onClick: () => onPickOverlay(''),
+    }, UI_TEXT.scene.screen))
+    for (const entry of overlays) {
+      const id = uiAsString(entry.id)
+      if (id === '') continue
+      const title = uiAsString(entry.title) !== '' ? uiAsString(entry.title) : id
+      nodes.push(h('button', {
+        key: 'overlay-' + id,
+        type: 'button',
+        className: 'vibe-ui-scene-value',
+        'data-vibe-ui-overlay-option': id,
+        'data-active': overlay === id ? 'true' : 'false',
+        disabled,
+        title: disabled ? UI_TEXT.scene.demoHint : title,
+        onClick: () => onPickOverlay(id),
+      }, title))
+    }
+  }
+  return h('div', {
+    className: compact ? 'vibe-ui-scene-bar vibe-ui-scene-bar-compact' : 'vibe-ui-scene-bar',
+    'data-vibe-ui-scene-bar': '',
+    'data-disabled': disabled ? 'true' : 'false',
+    title: disabled ? UI_TEXT.scene.demoHint : undefined,
+  }, nodes)
+}
+
+/**
  * 页态顶栏（R-76 / 提案 0072）：`← 主页` + 页面标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存。
  *
  * 项目 / 页面两个下拉已退役：项目 = 会话实际工作目录（主页头里只读显示），跨页切换回主页点卡片。
@@ -270,7 +352,7 @@ function UiPageHead(props) {
           : (ui.dirty === true
             ? '先保存旁注，再把页面位置与标注发给中栏会话'
             : '把页面位置与待处理标注发给中栏会话（AI 按标注改页面）'),
-        onClick: () => ui.sendAnnotations(),
+        onClick: () => ui.sendAnnotations(ui.sceneSummary),
       },
       ui.sending === true ? '发送中…' : (ui.dirty === true ? '保存并发送' : '发送给会话')
         + (counts.open > 0 ? '（' + String(counts.open) + '）' : ''),
@@ -289,6 +371,8 @@ function UiPageHead(props) {
       ui.dirty === true ? h('span', { className: 'vibe-ui-save-dot', 'data-vibe-ui-save-dot': '' }) : null,
       ),
     ),
+    // 场景栏（R-100）：有变体 / 覆盖层才占一行；普通页零变化。
+    source.sceneBar ?? null,
     layoutMenu,
   )
 }
@@ -745,6 +829,8 @@ function UiImmersiveStatus(props) {
     demo ? h('span', { className: 'vibe-ui-im-status-blocked', 'data-vibe-ui-im-blocked': '' }, UI_TEXT.immersive.demoBlocked) : null,
   ),
   h('div', { className: 'vibe-ui-im-status-right' },
+    // 场景栏（R-100）：沉浸态收在状态条里；演示态禁用。
+    source.sceneBar ?? null,
     viewportW > 0 && viewportH > 0
       ? h('span', {
         className: 'vibe-ui-viewport',
@@ -868,6 +954,21 @@ function UiCanvas(props) {
   const focusScope = useMemo(() => (focus === '' ? [] : uiSubtreeIdsOf(rows, focus)), [focus, rows])
   const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
   const danglingCount = Array.isArray(ui.dangling) ? ui.dangling.length : 0
+  /**
+   * 场景（R-100 / 提案 0099）：`{ axes, overlay }` 只活在内存，按页面 id 记（切页 / 换项目清空）。
+   * 场景声明从页面 HTML 解析（`ui.sceneInfo`，ViewModel 算一次），这里只做归一与切换动作。
+   */
+  const [scene, setScene] = useState(() => ({ axes: {}, overlay: '' }))
+  const sceneInfo = uiIsObject(ui.sceneInfo)
+    ? ui.sceneInfo
+    : { axes: [], overlays: [], targets: {}, issues: [], hasScene: false }
+  const sceneNow = useMemo(() => uiSceneNormalizeOf(scene, sceneInfo), [scene, sceneInfo])
+  const sceneKey = uiSceneKeyOf(sceneNow)
+  const sceneSummary = useMemo(() => uiSceneSummaryOf(sceneInfo, sceneNow), [sceneInfo, sceneNow])
+  const sceneNowRef = useRef(sceneNow)
+  sceneNowRef.current = sceneNow
+  const sceneInfoRef = useRef(sceneInfo)
+  sceneInfoRef.current = sceneInfo
 
   const exitFocus = useCallback(() => {
     setFocus('')
@@ -875,6 +976,48 @@ function UiCanvas(props) {
   }, [])
 
   const notify = typeof ui.notify === 'function' ? ui.notify : uiNoop
+
+  /**
+   * 应用一个场景（只写内存 + 退出聚焦 / 收起浮动框）：归一后存记忆；覆盖层开关也走这里。
+   * 场景切换不重载 iframe、不写任何文件（INV-5）。
+   */
+  const applyScene = useCallback((next) => {
+    const normalized = uiSceneNormalizeOf(next, sceneInfoRef.current)
+    uiSetSceneMemory(ui.pageId, normalized)
+    setScene(normalized)
+    exitFocus()
+    setQuick(null)
+  }, [exitFocus, ui.pageId])
+
+  /** 切某个轴的值（其它轴保持）。 */
+  const pickSceneAxis = useCallback((axis, value) => {
+    const axisId = uiAsString(axis)
+    if (axisId === '') return
+    const current = sceneNowRef.current
+    applyScene({ axes: { ...current.axes, [axisId]: uiAsString(value) }, overlay: current.overlay })
+  }, [applyScene])
+
+  /** 打开 / 关闭覆盖层（空串 = 回屏幕）；覆盖层不换页、不写历史。 */
+  const pickSceneOverlay = useCallback((id) => {
+    const current = sceneNowRef.current
+    applyScene({ axes: current.axes, overlay: uiAsString(id) })
+  }, [applyScene])
+
+  /** 原生 <dialog> 自己关了（Esc / 点遮罩）：只同步状态，且只认「关的就是当前这一层」。 */
+  const closeSceneOverlay = useCallback((id) => {
+    const current = sceneNowRef.current
+    const target = uiAsString(id)
+    if (target !== '' && current.overlay !== target) return
+    applyScene({ axes: current.axes, overlay: '' })
+  }, [applyScene])
+
+  /** 标注面板「所在场景」：切到目标所在场景并选中它（只改运行时 DOM）。 */
+  const activateSceneFor = useCallback((vsId) => {
+    const target = uiAsString(vsId)
+    const next = uiSceneForTargetOf(sceneInfoRef.current, target)
+    if (next !== null) applyScene(next)
+    ui.selectElement(target)
+  }, [applyScene, ui.selectElement])
   /**
    * 进入交互（R-97 / 提案 0096）：**不再拦未保存草稿**——进入本身只读、也不改布局，
    * 拦在这里只会让「面板就在眼前却先进不去」；真正跳转时仍由 `uiNavGuardOf` 的 DIRTY 挡住。
@@ -1021,7 +1164,8 @@ function UiCanvas(props) {
   // Esc：**先退交互预览，再收「排版」菜单，再收浮动标注框，最后退聚焦**（优先级写死，免得一次按键连退两层）。
   // v0.91.0（R-98）把沉浸插在最前：演示 → 工具面板 → 沉浸 → 交互 → 排版菜单 → 浮动标注框 → 聚焦。
   useEffect(() => {
-    if (interactive !== true && layoutMenu !== true && notesOpen !== true && quick === null && focus === '' && immersive !== true) return undefined
+    if (interactive !== true && layoutMenu !== true && notesOpen !== true && quick === null
+      && focus === '' && immersive !== true && sceneNow.overlay === '') return undefined
     if (typeof document === 'undefined' || document === null) return undefined
     const onKeyDown = (event) => {
       if (event?.key !== 'Escape') return
@@ -1031,6 +1175,7 @@ function UiCanvas(props) {
         runtime,
         tool: imTool,
         interactive,
+        overlay: sceneNow.overlay,
         layoutMenu,
         notes: notesOpen,
         quick: quick !== null,
@@ -1038,6 +1183,11 @@ function UiCanvas(props) {
       })
       if (layer === 'demo') {
         toggleDemo()
+        return
+      }
+      // 覆盖层（R-100）：先关最上面那一层，再轮到工具 / 沉浸 / 交互。
+      if (layer === 'overlay') {
+        closeSceneOverlay(sceneNow.overlay)
         return
       }
       if (layer === 'tool') {
@@ -1070,7 +1220,8 @@ function UiCanvas(props) {
     return () => {
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [interactive, layoutMenu, notesOpen, quick, focus, exitFocus, exitInteractive, immersive, runtime, imTool, exitImmersive, toggleDemo])
+  }, [interactive, layoutMenu, notesOpen, quick, focus, exitFocus, exitInteractive, immersive, runtime, imTool, exitImmersive, toggleDemo,
+    sceneNow.overlay, closeSceneOverlay])
 
   // 「排版」菜单：点别处就收（菜单与 chip 自己的点击不算）。目标元素没有 closest 的环境（老宿主 / 探针）不装监听。
   useEffect(() => {
@@ -1096,6 +1247,8 @@ function UiCanvas(props) {
     setImmersive(false)
     setNotesOpen(false)
     setRuntime(UI_RUNTIME_ANNOTATE)
+    // 场景是逐页的：换项目连记忆一起清（R-100）。
+    uiClearSceneMemory('')
   }, [ui.projectPath])
   useEffect(() => {
     if (ui.pageId !== '') return
@@ -1112,6 +1265,19 @@ function UiCanvas(props) {
     setFocus(next)
     setFocusZoom('fit')
   }, [focus, focusScope, ui.selection])
+
+  // 场景记忆（R-100）：切页读回（离开这一页就清掉，等于下次默认）；重开 tab / 换项目同样清空。
+  useEffect(() => {
+    setScene(uiSceneMemoryOf(ui.pageId))
+    return () => uiClearSceneMemory(ui.pageId)
+  }, [ui.pageId])
+
+  // 场景切换后：选中若被隐藏（变体不匹配 / 覆盖层未打开）就清空；仍可见则保留（提案 §6.2）。
+  useEffect(() => {
+    if (ui.selection === '') return
+    if (uiSceneVisibleOf(sceneInfo, ui.selection, sceneNow)) return
+    ui.selectElement('')
+  }, [sceneInfo, sceneKey, ui.selection, ui.selectElement])
 
   // 切页：回整页、收浮动框与排版菜单、tab 回「页面」（P 态不记得上次看的是哪个 tab）。
   // 沉浸态切页保留沉浸（换一页继续看），但运行时回标注：演示是逐页的，脚本状态不该跨页带走。
@@ -1188,6 +1354,35 @@ function UiCanvas(props) {
     })
   }, [ui, uiLayout])
 
+  /**
+   * 给 View 用的 ui 面（R-100）：在 ViewModel 返回值上补当前场景、场景声明与三个动作。
+   * 场景是「内容控制」，与四态摆放 / 沉浸 / 交互 / 演示并列但不互斥（不做第四种视图）。
+   */
+  const uiView = useMemo(() => ({
+    ...ui,
+    sceneInfo,
+    scene: sceneNow,
+    sceneKey,
+    sceneSummary,
+    openOverlay: pickSceneOverlay,
+    closeOverlay: closeSceneOverlay,
+    activateSceneFor,
+  }), [ui, sceneInfo, sceneNow, sceneKey, sceneSummary, pickSceneOverlay, closeSceneOverlay, activateSceneFor])
+  const sceneBar = h(UiSceneBar, {
+    info: sceneInfo,
+    scene: sceneNow,
+    onPickAxis: pickSceneAxis,
+    onPickOverlay: pickSceneOverlay,
+  })
+  const sceneBarImmersive = h(UiSceneBar, {
+    info: sceneInfo,
+    scene: sceneNow,
+    compact: true,
+    disabled: runtime === UI_RUNTIME_DEMO,
+    onPickAxis: pickSceneAxis,
+    onPickOverlay: pickSceneOverlay,
+  })
+
   // 三个视图（R-98 加第三个）：home = 项目主页；page = 四态编辑面；immersive = 沉浸工作区。
   const view = ui.pageId === '' ? 'home' : immersive === true ? 'immersive' : 'page'
   return h('div', {
@@ -1210,6 +1405,9 @@ function UiCanvas(props) {
     'data-dirty': ui.dirty === true ? 'true' : 'false',
     'data-vibe-ui-interactive': interactive === true ? 'true' : 'false',
     'data-vibe-ui-notes': notesOpen ? 'true' : 'false',
+    // 当前场景（R-100）：探针 / 样式都有出口；场景栏是否出现看页面声明，不看这里。
+    'data-vibe-ui-scene': sceneKey,
+    'data-vibe-ui-scene-overlay': sceneNow.overlay,
     ref: rootRef,
   },
   // 主页（R-76）：项目头 + 全部页面 + 删除；瞬时提示挂同一个浮层，不占文档流。
@@ -1224,7 +1422,8 @@ function UiCanvas(props) {
     )
     : view === 'page'
       ? h(UiPageHead, {
-        ui,
+        ui: uiView,
+        sceneBar,
         interactive,
         onEnterInteractive: enterInteractive,
         onExitInteractive: exitInteractive,
@@ -1260,6 +1459,11 @@ function UiCanvas(props) {
           declaredRatio: declared.ratio,
           freeSize,
           interactive,
+          scene: sceneNow,
+          sceneKey,
+          sceneInfo,
+          onOpenOverlay: pickSceneOverlay,
+          onCloseOverlay: closeSceneOverlay,
           navTitles: ui.pageTitles,
           onNavigate: ui.navigateTo,
           onMeasure,
@@ -1292,7 +1496,7 @@ function UiCanvas(props) {
             title: '收起标注框',
             onClick: () => setQuick(null),
           }, '✕'),
-          h(UiSelectionEditor, { ui, focus: '', onFocus: enterFocus, onExitFocus: exitFocus }),
+          h(UiSelectionEditor, { ui: uiView, focus: '', onFocus: enterFocus, onExitFocus: exitFocus }),
           ),
       ),
       // 下方面板在交互态**照画**（R-97）：元素树 / 标注 / 保存 / 发送都还能用。
@@ -1333,8 +1537,8 @@ function UiCanvas(props) {
           h('strong', null, UI_TEXT.tabs.annotations),
           h('span', null, String(counts.count) + ' 条'),
         ),
-        ui.selection === '' ? null : h(UiSelectionEditor, { ui, focus, onFocus: enterFocus, onExitFocus: exitFocus }),
-        h(UiAnnotationList, { ui }),
+        ui.selection === '' ? null : h(UiSelectionEditor, { ui: uiView, focus, onFocus: enterFocus, onExitFocus: exitFocus }),
+        h(UiAnnotationList, { ui: uiView }),
       ),
       ),
     )
@@ -1370,6 +1574,11 @@ function UiCanvas(props) {
           html: ui.html,
           // 演示态点选 / 高亮都不做：父页面读不到页面 DOM，传空串让装饰层也早退。
           selection: runtime === UI_RUNTIME_DEMO ? '' : ui.selection,
+          scene: sceneNow,
+          sceneKey,
+          sceneInfo,
+          onOpenOverlay: pickSceneOverlay,
+          onCloseOverlay: closeSceneOverlay,
           items: ui.items,
           ratio,
           declaredRatio: declared.ratio,
@@ -1402,7 +1611,7 @@ function UiCanvas(props) {
       runtime === UI_RUNTIME_DEMO
         ? null
         : h(UiImmersivePanel, {
-          ui,
+          ui: uiView,
           tool: imTool,
           rows,
           focusScope,
@@ -1417,6 +1626,7 @@ function UiCanvas(props) {
         ui,
         runtime,
         viewport: frame,
+        sceneBar: sceneBarImmersive,
         onExit: exitImmersive,
         onToggleDemo: toggleDemo,
         onFullscreen: onToggleHostFullscreen,
