@@ -38,6 +38,7 @@ function useUiPanel(input) {
   const [pending, setPending] = useState(null)
   const [diff, setDiff] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [sizeSaving, setSizeSaving] = useState(false)
   const [sending, setSending] = useState(false)
   /** 正在删除的页面 id（空串 = 没有删除在跑）：主页据此把确认条切成「删除中…」并禁用。 */
   const [deletingId, setDeletingId] = useState('')
@@ -258,6 +259,37 @@ function useUiPanel(input) {
 
   /** 取消确认（回到普通卡片）。 */
   const cancelDelete = useCallback(() => setConfirmingId(''), [])
+
+  /**
+   * 保存 / 清除页面尺寸（R-101 / 提案 0100）：只有用户点「应用 / 恢复默认」才调用。
+   * `size = null` = 删除本页 size.json；baseSizeDigest 来自 item，冲突由 host 回 409。
+   */
+  const saveSize = useCallback((size) => {
+    const current = item
+    if (current === null || current.status !== 'ready' || sizeSaving) return Promise.resolve(false)
+    setSizeSaving(true)
+    return saveUiSize({
+      projectPath,
+      id: current.page.id,
+      size,
+      baseSizeDigest: uiAsString(current.sizeDigest),
+      fetchImpl,
+    })
+      .then((value) => {
+        setSizeSaving(false)
+        setItem((previous) => (previous === null || previous.status !== 'ready'
+          ? previous
+          : { ...previous, size: value.size, sizeDigest: value.digest, sizeUpdatedAt: value.updatedAt, sizeError: null }))
+        notify('ok', size === null ? UI_TEXT.size.resetDone : UI_TEXT.size.saved)
+        return true
+      })
+      .catch((error) => {
+        setSizeSaving(false)
+        const hint = errorHintOf(error)
+        notify('error', errorMessageOf(error, '保存尺寸失败') + (hint === '' ? '' : ' · ' + hint))
+        return false
+      })
+  }, [fetchImpl, item, notify, projectPath, sizeSaving])
 
   /**
    * 删除一页（R-76 / 提案 0072）：物理删 `<id>.html` + 同名旁注，带 `htmlDigest` 乐观并发校验。
@@ -609,6 +641,12 @@ function useUiPanel(input) {
     notesError: item !== null && uiIsObject(item.notesError) ? item.notesError : null,
     notesStale: item !== null && item.notesStale === true,
     notesDigest: item !== null ? uiAsString(item.notesDigest) : '',
+    // R-101：页面尺寸（有 size 才出「自定义」徽标；坏文件只给 sizeError）
+    size: item !== null && uiIsObject(item.size) ? item.size : null,
+    sizeDigest: item !== null ? uiAsString(item.sizeDigest) : '',
+    sizeUpdatedAt: item !== null ? uiAsString(item.sizeUpdatedAt) : '',
+    sizeError: item !== null && uiIsObject(item.sizeError) ? item.sizeError : null,
+    sizeSaving,
     // R-77：`/` 技能 / `@` 页面检索（标注输入用）
     skills: pageSkills,
     skillsError: item !== null ? uiAsString(item.skillsError) : '',
@@ -646,6 +684,7 @@ function useUiPanel(input) {
     clearMessage,
     notify,
     save,
+    saveSize,
     sendAnnotations,
     checkUpdates,
     applyPending,

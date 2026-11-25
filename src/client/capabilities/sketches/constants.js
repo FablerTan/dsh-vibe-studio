@@ -29,11 +29,12 @@ const UI_SESSION_ACTION_SLOT = 'conversation.session.header.actions'
 /** 会话头部按钮的注册 id。 */
 const UI_SESSION_ACTION_ID = 'ui-canvas'
 
-/** canonical 路由（相对 <base>/sketches）：读面两条 + 写面两条（跑注 / 删除页面）。 */
+/** canonical 路由（相对 <base>/sketches）：读面两条 + 写面三条（旁注 / 尺寸 / 删除页面）。 */
 const UI_API_SUFFIX = {
   list: '',
   item: '/item',
   saveAnnotations: '/operations/annotations/save',
+  saveSize: '/operations/pages/size',
   deletePage: '/operations/pages/delete',
 }
 
@@ -51,6 +52,7 @@ const UI_LIMITS = {
   annotations: 500,
   prompt: 2000,
   notesBytes: 64 * 1024,
+  sizeBytes: 4 * 1024,
   noteBlocks: 50,
   noteHeading: 120,
   noteBody: 8000,
@@ -110,6 +112,10 @@ const UI_NOTES_FORMAT = 'ui-html-notes/v1'
 
 /** 设计说明文件后缀（与 host NOTES_EXT 同值；只读，插件永不写）。 */
 const UI_NOTES_EXT = '.notes.json'
+
+/** 页面尺寸契约标识 / 文件后缀（与 host SIZE_FORMAT / SIZE_EXT 同值）。 */
+const UI_SIZE_FORMAT = 'ui-html-size/v1'
+const UI_SIZE_EXT = '.size.json'
 
 /**
  * 页面状态（R-93 / 提案 0092）：只描述单页与当前前端的关系，不向上汇总、不自动推断。
@@ -197,13 +203,45 @@ const UI_TEXT = {
     homeTitle: '这一页在 HTML 里声明的比例（data-vs-ratio）；打开页面可看当前视口像素',
     homeAria: '页面比例 ',
     homeAriaUndeclared: '页面比例自适应',
-    free: '自由',
-    freeTitle: '用户拖出来的视口（只在内存，切页 / 重开 tab 清空）',
-    reset: '按声明',
-    resetTitle: '回到声明比例（自由尺寸不落盘）',
     undeclared: '自适应',
     undeclaredTitle: '这一页没有声明比例：画布按实测内容外框摆放；页态头的「排版」可以手动指定',
-    viewportTitle: '页面 CSS 视口的真实像素：声明比例下由右栏宽度决定宽或高',
+    viewportTitle: '页面 CSS 视口的真实像素；声明比例下由右栏宽度决定宽或高',
+  },
+  /**
+   * 页面尺寸（R-101 / 提案 0100）：页态头「尺寸」chip + 浮层。
+   * 声明比例页只填高（宽按当前比例推导）；自适应页填宽高；应用写本页 size.json。
+   */
+  size: {
+    chip: '尺寸',
+    chipTitle: '页面 CSS 视口的像素尺寸：点开直接填；应用后写入同目录 <id>.size.json，页面 HTML / 旁注 / index.json 不写',
+    custom: '自定义',
+    popTitle: '页面尺寸',
+    sourceAuto: '自适应',
+    customAuto: '自定义宽高',
+    customDeclared: '自定义高度',
+    width: '宽',
+    height: '高',
+    widthAuto: '宽（自动）',
+    autoTag: '按比例',
+    hintAuto: '宽高都可设。范围：宽 280–1920 · 高 240–1440 px。',
+    hintDeclared: '只改高就够了。可设 240–1080 px。',
+    saveNote: '应用后写入本页 size.json；页面 / 旁注 / index.json 不写。',
+    fitNote: '放不下时等比缩小，像素值不变。',
+    apply: '应用',
+    cancel: '取消',
+    reset: '恢复默认',
+    saving: '保存中…',
+    applyTitle: '应用（Enter）：写入本页 size.json',
+    cancelTitle: '取消（Esc）',
+    resetTitle: '清掉本页 size.json 里的尺寸：声明比例页回到按比例内接，自适应页回到按实测外框',
+    closeTitle: '关闭（Esc）',
+    invalidNumber: '请填整数像素。',
+    invalidWidth: '宽需在 280–1920 之间。',
+    invalidHeight: '高需在 240–1440 之间。',
+    invalidDeclared: '高超出这一页按声明比例允许的范围。',
+    saveFailed: '尺寸没保存成功：看提示里的原因，稍后再试。',
+    saved: '尺寸已保存（本页 size.json；页面 HTML 未改动）。',
+    resetDone: '已恢复默认尺寸（删掉本页 size.json）。',
   },
   /**
    * 手动排版（R-96 / 提案 0095）：**只对自适应页**出现，选项 = 自动 + 四态。
@@ -224,12 +262,6 @@ const UI_TEXT = {
     s2Title: 'S2：上页面 / 中元素树 / 下标注',
     p: '铺满',
     pTitle: 'P：页面铺满，底部三 tab（页面 / 元素树 / 标注）',
-  },
-  freeSize: {
-    handleTitle: '拖动调整页面视口（只改渲染视口，不写任何文件）',
-    readoutTitle: '视口像素 · 显示缩放比',
-    overflow: '内容宽于页面框',
-    overflowTitle: '页面内容比声明的框更宽：检查 min-width，或把声明换成 auto',
   },
   /** 四态摆放（R-95）：底部 tab（只在小栏 P 态出现）。 */
   tabs: { page: '页面', tree: '元素树', annotations: '标注' },
@@ -431,6 +463,7 @@ const SKETCH_ERROR_HINTS = {
   SKETCH_INVALID: '页面或旁注内容不合法：让 AI 按 ui-html/v1 规范修正后再打开。',
   SKETCH_STALE: '页面已被 AI 更新：先「检查更新」看差异，再重新载入（不会自动覆盖）。',
   SKETCH_ANNOTATIONS_STALE: '旁注已被其他窗口 / AI 修改：重新载入后再保存（不会自动覆盖）。',
+  SKETCH_SIZE_STALE: '尺寸已被其他窗口 / AI 修改：重新载入后再保存（不会自动覆盖）。',
   SKETCH_TOO_LARGE: '页面或旁注超过上限：拆成更小的页面 / 精简提示词。',
 }
 

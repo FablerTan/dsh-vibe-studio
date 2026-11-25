@@ -115,6 +115,124 @@ function UiSceneBar(props) {
 }
 
 /**
+ * 页面尺寸浮层（R-101 / 提案 0100）：声明比例页只填高（宽只读推导）；自适应页填宽高。
+ * 只画表单与本地校验；保存动作 / stale / 保存中状态都由画布传入。
+ */
+function UiSizePop(props) {
+  const source = uiIsObject(props) ? props : {}
+  const ratio = uiIsObject(source.ratio) ? source.ratio : null
+  const declaredRatio = ratio !== null && Number(ratio.ratio) > 0 ? Number(ratio.ratio) : 0
+  const draft = uiIsObject(source.draft) ? source.draft : {}
+  const width = uiAsString(draft.width)
+  const height = uiAsString(draft.height)
+  const viewport = uiIsObject(source.viewport) ? source.viewport : null
+  const scale = viewport !== null && Number(viewport.scale) > 0 ? Number(viewport.scale) : 0
+  const size = uiIsObject(source.size) ? source.size : null
+  const saving = source.saving === true
+  const error = uiIsObject(source.error) ? source.error : null
+  const errorText = uiAsString(source.formError) !== ''
+    ? uiAsString(source.formError)
+    : (error === null ? '' : uiAsString(error.message))
+  const heightNumber = Number(height)
+  const derivedWidth = declaredRatio > 0 && Number.isFinite(heightNumber) && heightNumber > 0
+    ? Math.round(heightNumber * declaredRatio)
+    : 0
+  const onDraft = typeof source.onDraft === 'function' ? source.onDraft : uiNoop
+  const onApply = typeof source.onApply === 'function' ? source.onApply : uiNoop
+  const onReset = typeof source.onReset === 'function' ? source.onReset : uiNoop
+  const onClose = typeof source.onClose === 'function' ? source.onClose : uiNoop
+  const hasSize = size !== null && Number(size.width) > 0 && Number(size.height) > 0
+  const heightField = h('label', { className: 'vibe-ui-size-field', 'data-vibe-ui-size-field': 'height' },
+    h('span', { className: 'vibe-ui-size-label' }, UI_TEXT.size.height),
+    h('span', { className: 'vibe-ui-size-input-wrap' },
+      h('input', {
+        type: 'text',
+        inputMode: 'numeric',
+        value: height,
+        'data-vibe-ui-size-input': 'height',
+        'aria-label': '页面视口高度（像素）',
+        onChange: (event) => onDraft({ height: uiAsString(event?.target?.value) }),
+        onKeyDown: (event) => {
+          if (event?.key !== 'Enter') return
+          if (typeof event.preventDefault === 'function') event.preventDefault()
+          onApply()
+        },
+      }),
+      h('span', { className: 'vibe-ui-size-unit' }, 'px'),
+    ),
+  )
+  const widthField = h('label', { className: 'vibe-ui-size-field', 'data-vibe-ui-size-field': 'width' },
+    h('span', { className: 'vibe-ui-size-label' }, UI_TEXT.size.width),
+    h('span', { className: 'vibe-ui-size-input-wrap' },
+      h('input', {
+        type: 'text',
+        inputMode: 'numeric',
+        value: width,
+        'data-vibe-ui-size-input': 'width',
+        'aria-label': '页面视口宽度（像素）',
+        onChange: (event) => onDraft({ width: uiAsString(event?.target?.value) }),
+        onKeyDown: (event) => {
+          if (event?.key !== 'Enter') return
+          if (typeof event.preventDefault === 'function') event.preventDefault()
+          onApply()
+        },
+      }),
+      h('span', { className: 'vibe-ui-size-unit' }, 'px'),
+    ),
+  )
+  const derivedField = h('div', { className: 'vibe-ui-size-field', 'data-vibe-ui-size-derived': '' },
+    h('span', { className: 'vibe-ui-size-label' }, UI_TEXT.size.widthAuto),
+    h('div', { className: 'vibe-ui-size-derived-box' },
+      h('span', { className: 'vibe-ui-size-derived-value' }, derivedWidth > 0 ? String(derivedWidth) : '—'),
+      h('span', { className: 'vibe-ui-size-unit' }, 'px'),
+      h('span', { className: 'vibe-ui-size-auto' }, UI_TEXT.size.autoTag),
+    ),
+  )
+  return h('div', {
+    className: 'vibe-ui-size-pop',
+    'data-vibe-ui-size-pop': '',
+    role: 'dialog',
+    'aria-modal': 'false',
+    'aria-label': UI_TEXT.size.popTitle,
+  },
+  h('div', { className: 'vibe-ui-size-pop-head' },
+    h('b', { className: 'vibe-ui-size-title' }, UI_TEXT.size.popTitle),
+    h('span', { className: 'vibe-ui-size-source' }, declaredRatio > 0 ? uiAsString(ratio.raw) : UI_TEXT.size.sourceAuto),
+    hasSize ? h('span', { className: 'vibe-ui-size-custom' }, declaredRatio > 0 ? UI_TEXT.size.customDeclared : UI_TEXT.size.customAuto) : null,
+    h('button', {
+      type: 'button',
+      className: 'vibe-ui-size-close',
+      'data-vibe-ui-size-close': '',
+      title: UI_TEXT.size.closeTitle,
+      'aria-label': UI_TEXT.size.closeTitle,
+      onClick: onClose,
+    }, '✕'),
+  ),
+  h('div', { className: 'vibe-ui-size-body' },
+    declaredRatio > 0
+      ? h('div', null,
+        h('div', { className: 'vibe-ui-size-row' }, heightField, derivedField),
+        h('p', { className: 'vibe-ui-size-hint' }, UI_TEXT.size.hintDeclared),
+      )
+      : h('div', null,
+        h('div', { className: 'vibe-ui-size-row' }, widthField, h('span', { className: 'vibe-ui-size-times', 'aria-hidden': 'true' }, '×'), heightField),
+        h('p', { className: 'vibe-ui-size-hint' }, UI_TEXT.size.hintAuto),
+      ),
+    errorText === '' ? null : h('p', { className: 'vibe-ui-size-error', 'data-vibe-ui-size-error': '' }, errorText),
+  ),
+  h('div', { className: 'vibe-ui-size-foot' },
+    h('p', { className: 'vibe-ui-size-note' }, UI_TEXT.size.saveNote),
+    h('p', { className: 'vibe-ui-size-note' }, UI_TEXT.size.fitNote
+      + (scale > 0 && scale < 0.999 ? ' 当前显示 ' + String(Math.round(scale * 100)) + '%。' : '')),
+    h('div', { className: 'vibe-ui-size-acts' },
+      h('button', { type: 'button', className: 'vibe-ui-size-reset', 'data-vibe-ui-size-reset': '', disabled: saving, title: UI_TEXT.size.resetTitle, onClick: onReset }, UI_TEXT.size.reset),
+      h('button', { type: 'button', className: 'vibe-ui-size-cancel', 'data-vibe-ui-size-cancel': '', disabled: saving, title: UI_TEXT.size.cancelTitle, onClick: onClose }, UI_TEXT.size.cancel),
+      h('button', { type: 'button', className: 'vibe-ui-size-apply', 'data-vibe-ui-size-apply': '', disabled: saving, title: UI_TEXT.size.applyTitle, onClick: onApply }, saving ? UI_TEXT.size.saving : UI_TEXT.size.apply),
+    ),
+  ),
+  )
+}
+/**
  * 页态顶栏（R-76 / 提案 0072）：`← 主页` + 页面标题 + 刷新 / 检查更新 / 重新载入 / 发送 / 保存。
  *
  * 项目 / 页面两个下拉已退役：项目 = 会话实际工作目录（主页头里只读显示），跨页切换回主页点卡片。
@@ -166,9 +284,11 @@ function UiPageHead(props) {
     }, ...crumbs)
   }
   const ratio = uiIsObject(source.ratio) ? source.ratio : null
-  const free = uiIsObject(source.free) ? source.free : null
+  const size = uiIsObject(source.size) ? source.size : null
   const viewport = uiIsObject(source.viewport) ? source.viewport : null
-  const onResetFree = typeof source.onResetFree === 'function' ? source.onResetFree : uiNoop
+  const sizeOpen = source.sizeOpen === true
+  const onToggleSize = typeof source.onToggleSize === 'function' ? source.onToggleSize : uiNoop
+  const onCloseSize = typeof source.onCloseSize === 'function' ? source.onCloseSize : uiNoop
   const declared = ratio !== null && Number(ratio.ratio) > 0
   const ratioChip = h('span', {
     className: 'vibe-ui-ratio-chip',
@@ -232,24 +352,39 @@ function UiPageHead(props) {
       ? h('span', { className: 'vibe-ui-layout-option-tag', 'data-vibe-ui-layout-recommended': id }, UI_TEXT.layout.recommended)
       : null,
     )))
-  const freeChip = free === null
-    ? null
-    : h('span', {
-      className: 'vibe-ui-free-chip',
-      'data-vibe-ui-free-chip': String(free.width) + 'x' + String(free.height),
-      title: UI_TEXT.ratio.freeTitle,
-    }, UI_TEXT.ratio.free + ' ' + String(free.width) + '×' + String(free.height))
   const viewportW = viewport === null ? 0 : Number(viewport.width) || 0
   const viewportH = viewport === null ? 0 : Number(viewport.height) || 0
-  const viewportScale = viewport === null ? 1 : Number(viewport.scale) || 1
-  const viewportChip = !(viewportW > 0) || !(viewportH > 0)
-    ? null
-    : h('span', {
-      className: 'vibe-ui-viewport',
-      'data-vibe-ui-viewport': String(viewportW) + 'x' + String(viewportH),
-      title: UI_TEXT.ratio.viewportTitle,
-    }, String(viewportW) + ' × ' + String(viewportH)
-      + (viewportScale < 0.999 ? ' · ' + String(Math.round(viewportScale * 100)) + '%' : ''))
+  const sizeLabel = viewportW > 0 && viewportH > 0 ? String(viewportW) + ' × ' + String(viewportH) : ''
+  // 页面尺寸（R-101）：一颗 chip 同时是读数与入口；自定义时带提醒色圆点，打开时描边。
+  const sizeChip = h('button', {
+    type: 'button',
+    className: 'vibe-ui-size-chip',
+    'data-vibe-ui-size-chip': size === null ? 'auto' : 'custom',
+    'data-vibe-ui-size-open': sizeOpen ? 'true' : 'false',
+    'aria-haspopup': 'dialog',
+    'aria-expanded': sizeOpen ? 'true' : 'false',
+    title: UI_TEXT.size.chipTitle,
+    onClick: () => onToggleSize(),
+  },
+  size === null ? null : h('span', { className: 'vibe-ui-size-dot', 'aria-hidden': 'true' }),
+  h('span', { className: 'vibe-ui-size-label' }, UI_TEXT.size.chip + (sizeLabel === '' ? '' : ' ' + sizeLabel)),
+  h('span', { className: 'vibe-ui-size-caret', 'aria-hidden': 'true' }, ' \u25be'),
+  )
+  const sizePop = sizeOpen
+    ? h(UiSizePop, {
+      ratio,
+      viewport,
+      size,
+      draft: source.sizeDraft,
+      formError: source.sizeFormError,
+      saving: source.sizeSaving === true,
+      error: source.sizeError,
+      onDraft: source.onSizeDraft,
+      onApply: source.onApplySize,
+      onReset: source.onResetSize,
+      onClose: onCloseSize,
+    })
+    : null
   // 设计说明（R-99）：只读 notes.json；有说明或坏说明才出 chip，面板是浮层（不占预览几何）。
   const notesCount = uiNotesCountOf(ui.notes)
   const notesError = uiIsObject(ui.notesError) ? ui.notesError : null
@@ -270,15 +405,6 @@ function UiPageHead(props) {
       title: notesError !== null ? UI_TEXT.notes.chipEmptyTitle : UI_TEXT.notes.chipTitle,
       onClick: () => onToggleNotes(),
     }, UI_TEXT.notes.chip + (notesCount > 0 ? ' ' + String(notesCount) : ' !'))
-  const resetFree = free === null
-    ? null
-    : h('button', {
-      type: 'button',
-      className: 'vibe-ui-mini',
-      'data-vibe-ui-free-reset': '',
-      title: UI_TEXT.ratio.resetTitle,
-      onClick: () => onResetFree(),
-    }, UI_TEXT.ratio.reset)
   return h('div', { className: 'vibe-ui-canvas-head', 'data-vibe-ui-head': '' },
     h('div', { className: 'vibe-ui-canvas-head-row' },
       h('button', {
@@ -290,11 +416,9 @@ function UiPageHead(props) {
       }, '\u2190 ' + UI_TEXT.backHome),
       titleArea,
       ratioChip,
+      sizeChip,
       layoutChip,
-      freeChip,
-      viewportChip,
       notesChip,
-      resetFree,
       // 交互预览开关（R-94 / R-97）：**同一颗 chip 原地切换**——进入后变「■ 退出交互」。
       // 不新增一行、不改页态头高度：交互态不改布局是 R-97 的核心口径（页面框像素与摆放都不动）。
       interactive === true
@@ -371,6 +495,7 @@ function UiPageHead(props) {
       ui.dirty === true ? h('span', { className: 'vibe-ui-save-dot', 'data-vibe-ui-save-dot': '' }) : null,
       ),
     ),
+    sizePop,
     // 场景栏（R-100）：有变体 / 覆盖层才占一行；普通页零变化。
     source.sceneBar ?? null,
     layoutMenu,
@@ -939,8 +1064,10 @@ function UiCanvas(props) {
    */
   const [focus, setFocus] = useState('')
   const [focusZoom, setFocusZoom] = useState('fit')
-  /** 自由尺寸（R-95）：用户在页面框上拖出来的视口；按页面 id 记内存，切页读回 / 重开 tab 清空。 */
-  const [freeSize, setFreeSize] = useState(null)
+  /** 页面尺寸浮层（R-101）：展开态 / 草稿 / 本地校验都只活在当前画布；尺寸本身来自 item.size。 */
+  const [sizeOpen, setSizeOpen] = useState(false)
+  const [sizeDraft, setSizeDraft] = useState({ width: '', height: '' })
+  const [sizeFormError, setSizeFormError] = useState('')
   /** 手动排版（R-96 / 提案 0095）：空串 = 自动；按页面 id 记内存，切页读回 / 重开 tab 清空。 */
   const [manualLayout, setManualLayout] = useState('')
   /** 「排版」菜单展开态：只活在内存，点外 / Esc / 选完都收起。 */
@@ -1139,20 +1266,87 @@ function UiCanvas(props) {
   /** 双击浮出标注框只在 P 态（R-96）：另一个开关是悬停提示，同一口径。 */
   const quickAnnotate = uiQuickAnnotateOf(uiLayout)
 
-  // 自由尺寸 / 手动排版按页面 id 记忆：切页读回来；重开 tab 时 memory 已经是空的。
+  // 手动排版按页面 id 记忆；尺寸浮层是逐页的，切页就收起（不把上一页的草稿带过去）。
   useEffect(() => {
-    setFreeSize(uiFreeSizeOf(ui.pageId))
     setManualLayout(uiManualLayoutOf(ui.pageId))
+    setSizeOpen(false)
+    setSizeFormError('')
   }, [ui.pageId])
-  const resetFree = useCallback(() => {
-    uiSetFreeSize(ui.pageId, null)
-    setFreeSize(null)
-  }, [ui.pageId])
-  const onFreeSize = useCallback((size) => {
-    const clamped = uiClampViewportSize(size)
-    uiSetFreeSize(ui.pageId, clamped)
-    setFreeSize(clamped)
-  }, [ui.pageId])
+
+  const closeSize = useCallback(() => {
+    setSizeOpen(false)
+    setSizeFormError('')
+  }, [])
+
+  /** 打开 / 收起尺寸浮层：打开时用已存尺寸，没有就用当前 frame 的像素做草稿。 */
+  const toggleSize = useCallback(() => {
+    if (sizeOpen) {
+      closeSize()
+      return
+    }
+    const saved = uiIsObject(ui.size) ? ui.size : null
+    const base = saved !== null ? saved : (frame !== null ? { width: frame.width, height: frame.height } : null)
+    setSizeDraft({ width: base !== null ? String(base.width) : '', height: base !== null ? String(base.height) : '' })
+    setSizeFormError('')
+    setSizeOpen(true)
+  }, [closeSize, frame, sizeOpen, ui.size])
+
+  const draftSize = useCallback((patch) => {
+    setSizeFormError('')
+    setSizeDraft((current) => ({ ...current, ...patch }))
+  }, [])
+
+  /** 应用尺寸：声明页只认高（宽按比例算），自适应页宽高都校验；落盘走 panel.saveSize。 */
+  const applySize = useCallback(() => {
+    const widthValue = Number(sizeDraft.width)
+    const heightValue = Number(sizeDraft.height)
+    const declaredRatio = declared.ratio > 0 ? declared.ratio : 0
+    let next = null
+    if (declaredRatio > 0) {
+      const minHeight = Math.max(UI_LAYOUT.freeMinHeight, Math.ceil(UI_LAYOUT.freeMinWidth / declaredRatio))
+      const maxHeight = Math.min(UI_LAYOUT.freeMaxHeight, Math.floor(UI_LAYOUT.freeMaxWidth / declaredRatio))
+      if (!Number.isInteger(heightValue) || heightValue < minHeight || heightValue > maxHeight) {
+        setSizeFormError(UI_TEXT.size.invalidDeclared)
+        return
+      }
+      next = uiSizeViewportOf({ size: { width: Math.round(heightValue * declaredRatio), height: heightValue }, ratio: declaredRatio })
+      if (next === null) {
+        setSizeFormError(UI_TEXT.size.invalidDeclared)
+        return
+      }
+    } else {
+      if (!Number.isInteger(widthValue) || !Number.isInteger(heightValue)) {
+        setSizeFormError(UI_TEXT.size.invalidNumber)
+        return
+      }
+      const clamped = uiClampViewportSize({ width: widthValue, height: heightValue })
+      if (clamped === null || clamped.width !== widthValue) {
+        setSizeFormError(UI_TEXT.size.invalidWidth)
+        return
+      }
+      if (clamped.height !== heightValue) {
+        setSizeFormError(UI_TEXT.size.invalidHeight)
+        return
+      }
+      next = clamped
+    }
+    const save = typeof ui.saveSize === 'function' ? ui.saveSize : null
+    if (save === null) return
+    setSizeFormError('')
+    Promise.resolve(save(next)).then((ok) => {
+      if (ok === true) closeSize()
+      else setSizeFormError(UI_TEXT.size.saveFailed)
+    })
+  }, [closeSize, declared.ratio, sizeDraft.height, sizeDraft.width, ui.saveSize])
+
+  const resetSize = useCallback(() => {
+    const save = typeof ui.saveSize === 'function' ? ui.saveSize : null
+    if (save === null) return
+    Promise.resolve(save(null)).then((ok) => {
+      if (ok === true) closeSize()
+      else setSizeFormError(UI_TEXT.size.saveFailed)
+    })
+  }, [closeSize, ui.saveSize])
   /** 选一项手动排版：空串 = 回自动；只写内存，选完收菜单。 */
   const pickLayout = useCallback((layout) => {
     const next = uiManualLayoutValueOf(layout)
@@ -1164,7 +1358,7 @@ function UiCanvas(props) {
   // Esc：**先退交互预览，再收「排版」菜单，再收浮动标注框，最后退聚焦**（优先级写死，免得一次按键连退两层）。
   // v0.91.0（R-98）把沉浸插在最前：演示 → 工具面板 → 沉浸 → 交互 → 排版菜单 → 浮动标注框 → 聚焦。
   useEffect(() => {
-    if (interactive !== true && layoutMenu !== true && notesOpen !== true && quick === null
+    if (interactive !== true && sizeOpen !== true && layoutMenu !== true && notesOpen !== true && quick === null
       && focus === '' && immersive !== true && sceneNow.overlay === '') return undefined
     if (typeof document === 'undefined' || document === null) return undefined
     const onKeyDown = (event) => {
@@ -1176,6 +1370,7 @@ function UiCanvas(props) {
         tool: imTool,
         interactive,
         overlay: sceneNow.overlay,
+        size: sizeOpen,
         layoutMenu,
         notes: notesOpen,
         quick: quick !== null,
@@ -1202,6 +1397,10 @@ function UiCanvas(props) {
         exitInteractive()
         return
       }
+      if (layer === 'size') {
+        closeSize()
+        return
+      }
       if (layer === 'layoutMenu') {
         setLayoutMenu(false)
         return
@@ -1220,8 +1419,23 @@ function UiCanvas(props) {
     return () => {
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [interactive, layoutMenu, notesOpen, quick, focus, exitFocus, exitInteractive, immersive, runtime, imTool, exitImmersive, toggleDemo,
+  }, [interactive, sizeOpen, closeSize, layoutMenu, notesOpen, quick, focus, exitFocus, exitInteractive, immersive, runtime, imTool, exitImmersive, toggleDemo,
     sceneNow.overlay, closeSceneOverlay])
+
+  // 尺寸浮层：点别处就收（浮层与 chip 自己的点击不算）。目标元素没有 closest 的环境（老宿主 / 探针）不装监听。
+  useEffect(() => {
+    if (sizeOpen !== true || typeof document === 'undefined' || document === null) return undefined
+    const onPointerDown = (event) => {
+      const target = event?.target
+      if (target !== null && target !== undefined && typeof target.closest === 'function'
+        && (target.closest('[data-vibe-ui-size-pop]') !== null || target.closest('[data-vibe-ui-size-chip]') !== null)) return
+      closeSize()
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [sizeOpen, closeSize])
 
   // 「排版」菜单：点别处就收（菜单与 chip 自己的点击不算）。目标元素没有 closest 的环境（老宿主 / 探针）不装监听。
   useEffect(() => {
@@ -1431,9 +1645,18 @@ function UiCanvas(props) {
         notesOpen,
         onToggleNotes: () => setNotesOpen((open) => open !== true),
       ratio: declared,
-      free: freeSize,
+      size: ui.size,
       viewport: frame,
-      onResetFree: resetFree,
+      sizeOpen,
+      sizeDraft,
+      sizeFormError,
+      sizeSaving: ui.sizeSaving === true,
+      sizeError: ui.sizeError,
+      onToggleSize: toggleSize,
+      onSizeDraft: draftSize,
+      onApplySize: applySize,
+      onResetSize: resetSize,
+      onCloseSize: closeSize,
       // 手动排版（R-96）：只对自适应页开入口；菜单与选中都在画布这一层收口。
       layoutAllowed: layoutManualAllowed,
       layout: uiLayout,
@@ -1457,7 +1680,7 @@ function UiCanvas(props) {
           items: ui.items,
           ratio,
           declaredRatio: declared.ratio,
-          freeSize,
+          size: ui.size,
           interactive,
           scene: sceneNow,
           sceneKey,
@@ -1471,7 +1694,6 @@ function UiCanvas(props) {
           onSelect: selectElement,
           onTree: ui.onTreeBuilt,
           onInsert: ui.insertComponent,
-          onFreeSize,
           onQuickAnnotate,
           quickAnnotate,
           hoverEnabled: uiQuickAnnotateOf(uiLayout) && interactive !== true,
@@ -1582,7 +1804,7 @@ function UiCanvas(props) {
           items: ui.items,
           ratio,
           declaredRatio: declared.ratio,
-          freeSize: null,
+          size: null,
           immersive: true,
           runtime,
           interactive: false,

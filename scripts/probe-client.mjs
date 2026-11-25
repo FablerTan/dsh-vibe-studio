@@ -5243,6 +5243,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   assert.equal(internals.uiListPath('/tmp/p'), '/sketches?projectPath=%2Ftmp%2Fp')
   assert.equal(internals.uiItemPath('/tmp/p', 'demo'), '/sketches/item?projectPath=%2Ftmp%2Fp&id=demo')
   assert.equal(internals.uiApiPath('saveAnnotations'), '/sketches/operations/annotations/save')
+  assert.equal(internals.uiApiPath('saveSize'), '/sketches/operations/pages/size')
   const pageSummary = internals.normalizeUiPageSummary({ id: 'demo', title: '演示', updatedAt: '', htmlDigest: 'd1', htmlBytes: 12, invalid: false, annotations: { count: 2, open: 1, digest: 'ad' } })
   assert.deepEqual(pageSummary, {
     id: 'demo',
@@ -5361,6 +5362,10 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     notesDigest: 'nd',
     notesStale: false,
     notesError: { code: 'SKETCH_INVALID', message: '坏说明' },
+    size: { format: 'ui-html-size/v1', page: 'demo', width: 1024, height: 768 },
+    sizeDigest: 'sd',
+    sizeUpdatedAt: '',
+    sizeError: { code: 'SKETCH_INVALID', message: '坏尺寸' },
   })
   assert.equal(itemValue.page.html, goodHtml)
   assert.equal(itemValue.annotationsDigest, 'ad')
@@ -5369,6 +5374,9 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
   assert.equal(itemValue.notesDigest, 'nd')
   assert.equal(itemValue.notesStale, false)
   assert.equal(itemValue.notesError.message, '坏说明')
+  assert.deepEqual(itemValue.size, { width: 1024, height: 768 }, 'item 归一化页面尺寸')
+  assert.equal(itemValue.sizeDigest, 'sd')
+  assert.equal(itemValue.sizeError.message, '坏尺寸')
   const staleItem = internals.normalizeUiPageItem({
     page: { id: 'demo', digest: 'd2', html: goodHtml, invalid: null },
     notes: { format: 'ui-html-notes/v1', page: 'demo', baseHtmlDigest: 'd1', summary: '', blocks: [] },
@@ -5384,6 +5392,9 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     }
     if (url.startsWith('/dsh-vibe-studio/sketches/operations/annotations/save')) {
       return respond({ id: 'demo', digest: 'new-ad', updatedAt: '2026-11-13T00:00:00.000Z' })
+    }
+    if (url.startsWith('/dsh-vibe-studio/sketches/operations/pages/size')) {
+      return respond({ id: 'demo', size: { format: 'ui-html-size/v1', page: 'demo', width: 1024, height: 768 }, digest: 'sd', updatedAt: '' })
     }
     return respond({ pages: [{ id: 'demo', title: '演示', annotations: { count: 0, open: 0, digest: '' } }] })
   }
@@ -5410,6 +5421,24 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     annotations: emptyDoc,
     baseHtmlDigest: 'd1',
     baseAnnotationsDigest: '',
+  })
+  const savedSize = await internals.saveUiSize({
+    projectPath: '/tmp/p',
+    id: 'demo',
+    size: { width: 1024, height: 768 },
+    baseSizeDigest: '',
+    fetchImpl: fakeFetch,
+  })
+  assert.deepEqual(savedSize.size, { width: 1024, height: 768 })
+  assert.equal(savedSize.digest, 'sd')
+  const sizeCall = calls[calls.length - 1]
+  assert.equal(sizeCall.url, '/dsh-vibe-studio/sketches/operations/pages/size')
+  assert.equal(sizeCall.init.method, 'POST')
+  assert.deepEqual(JSON.parse(sizeCall.init.body), {
+    projectPath: '/tmp/p',
+    id: 'demo',
+    size: { width: 1024, height: 768 },
+    baseSizeDigest: '',
   })
   let rejected = null
   await internals.fetchUiPageItem({
@@ -6157,7 +6186,9 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-layout='t'\]\s+\.vibe-ui-stage-below\s*\{[^}]*grid-template-areas:\s*'notices notices' 'tree annotations'/.test(styles), 'T 态：下方左右两列（提示通栏）')
       assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-layout='s2'\]\s+\.vibe-ui-stage\s*\{[^}]*flex-direction:\s*column/.test(styles), 'S2 态：上页面 / 中树 / 下标注')
       assert.ok(/\.vibe-ui-canvas\[data-vibe-ui-layout='p'\]\s+\.vibe-ui-tabs\s*\{[^}]*display:\s*flex/.test(styles), 'P 态才显示底部三 tab')
-      assert.ok(/\.vibe-ui-grip:where\(\[data-vibe-ui-grip='r'\]\)\s*\{[^}]*cursor:\s*ew-resize/.test(styles), '自由尺寸拖柄有样式（右 / 下 / 角）')
+      assert.ok(!/\.vibe-ui-grip/.test(styles), '拖柄样式已删除（R-101：尺寸改浮层输入）')
+      assert.ok(/\.vibe-ui-size-chip\s*\{/.test(styles), '尺寸 chip 有样式')
+      assert.ok(/\.vibe-ui-size-pop\s*\{/.test(styles), '尺寸浮层有样式')
       assert.ok(/\.vibe-ui-probe-frame\s*\{/.test(styles), '量测帧要有样式（整类名都要在样式表里，零散内联样式不算）')
 
       // 视图里出现的每个 vibe-ui-* 类名都要在本能力样式块里有规则：类名漂移 = 静默丢样式（v0.45.1 的另一半根因）。
@@ -6181,7 +6212,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.ok(nodes.some((node) => node.props?.['data-vibe-ui-page'] === 'view-page'), '未纳管目录也能列出页面')
     ok('画布装配：会话 cwd → 项目 / 主页 → 点卡片进页 / 段切换 / 无 cwd 空态 / 未纳管不再拦截')
 
-  // 27.12 页面框与页态头读数（R-95 / 提案 0094）：比例 chip / 视口像素 / 自由尺寸与还原；宽度档与浮窗按钮退役。
+  // 27.12 页面框与页态头读数（R-95 / R-101）：比例 chip / 尺寸 chip + 浮层；拖柄与旧视口 chip 退役。
   {
     assert.equal(typeof viewInternals.UiZoomToolbar, 'undefined', '预览比例档控件已退役')
     assert.equal(typeof viewInternals.useUiCanvasZoom, 'undefined', '预览比例记忆已退役')
@@ -6205,7 +6236,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     const declaredHead = renders(viewInternals.UiPageHead({
       ui: headUi,
       ratio: { declared: true, ratio: 16 / 9, raw: '16:9' },
-      free: null,
+      size: null,
       viewport: { width: 684, height: 385, scale: 1 },
     }))
     assert.equal(
@@ -6213,31 +6244,87 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       '16:9',
       '页态头显示声明的比例',
     )
-    assert.ok(declaredHead.some((node) => node.props?.['data-vibe-ui-viewport'] === '684x385'), '页态头显示当前视口像素（只读）')
-    assert.ok(
-      declaredHead.every((node) => node.props?.['data-vibe-ui-free-chip'] === undefined),
-      '没拖过自由尺寸 → 不画自由 chip',
-    )
+    const declaredSizeChip = declaredHead.find((node) => node.props?.['data-vibe-ui-size-chip'] !== undefined)
+    assert.equal(declaredSizeChip.props['data-vibe-ui-size-chip'], 'auto', '没存尺寸 → chip 标 auto')
+    assert.ok(textOf(flatten(declaredSizeChip.children)).includes('尺寸 684 × 385'), '尺寸 chip 显示当前视口像素')
+    assert.ok(declaredHead.every((node) => node.props?.['data-vibe-ui-free-chip'] === undefined), '自由 chip 退役')
+    assert.ok(declaredHead.every((node) => node.props?.['data-vibe-ui-viewport'] === undefined), '只读视口 chip 合并进尺寸 chip')
+    assert.ok(declaredHead.every((node) => node.props?.['data-vibe-ui-size-pop'] === undefined), '浮层默认关闭')
 
+    let toggles = 0
     let resets = 0
-    const freeHead = renders(viewInternals.UiPageHead({
+    let applies = 0
+    let closes = 0
+    const customHead = renders(viewInternals.UiPageHead({
       ui: headUi,
       ratio: { declared: true, ratio: 9 / 16, raw: '9:16' },
-      free: { width: 900, height: 560 },
+      size: { width: 900, height: 560 },
       viewport: { width: 900, height: 560, scale: 0.69 },
-      onResetFree: () => { resets += 1 },
+      sizeOpen: true,
+      sizeDraft: { width: '900', height: '560' },
+      sizeFormError: '',
+      sizeSaving: false,
+      sizeError: null,
+      onToggleSize: () => { toggles += 1 },
+      onSizeDraft: () => {},
+      onApplySize: () => { applies += 1 },
+      onResetSize: () => { resets += 1 },
+      onCloseSize: () => { closes += 1 },
     }))
-    assert.equal(
-      freeHead.find((node) => node.props?.['data-vibe-ui-free-chip'] !== undefined).props['data-vibe-ui-free-chip'],
-      '900x560',
-      '拖过自由尺寸 → 单独一枚 chip',
-    )
-    const reset = freeHead.find((node) => node.props?.['data-vibe-ui-free-reset'] !== undefined)
-    assert.ok(reset !== undefined, '自由尺寸要有「按声明」还原')
-    reset.props.onClick()
-    assert.equal(resets, 1, '还原只清内存（回调由画布收口）')
+    const customSizeChip = customHead.find((node) => node.props?.['data-vibe-ui-size-chip'] !== undefined)
+    assert.equal(customSizeChip.props['data-vibe-ui-size-chip'], 'custom', '存过尺寸 → chip 标 custom')
+    assert.ok(textOf(flatten(customSizeChip.children)).includes('尺寸 900 × 560'), '自定义 chip 显示当前视口')
+    customSizeChip.props.onClick()
+    assert.equal(toggles, 1, '点「尺寸」chip 开合浮层')
+    const pop = customHead.find((node) => node.props?.['data-vibe-ui-size-pop'] !== undefined)
+    assert.ok(pop !== undefined, 'sizeOpen 时画浮层')
+    assert.ok(customHead.find((node) => node.props?.['data-vibe-ui-size-input'] === 'height') !== undefined, '声明页有高输入')
+    assert.ok(customHead.every((node) => node.props?.['data-vibe-ui-size-input'] !== 'width'), '声明页不画宽输入（宽自动推导）')
+    assert.ok(customHead.find((node) => node.props?.['data-vibe-ui-size-derived'] !== undefined) !== undefined, '声明页有只读宽推导')
+    assert.ok(textOf(flatten(pop.children)).includes('只改高就够了'), '声明页提示只填高')
+    customHead.find((node) => node.props?.['data-vibe-ui-size-reset'] !== undefined).props.onClick()
+    assert.equal(resets, 1, '恢复默认只调用画布回调')
+    customHead.find((node) => node.props?.['data-vibe-ui-size-apply'] !== undefined).props.onClick()
+    assert.equal(applies, 1, '应用只调用画布回调')
+    customHead.find((node) => node.props?.['data-vibe-ui-size-close'] !== undefined).props.onClick()
+    assert.equal(closes, 1, '关闭只调用画布回调')
 
-    const autoHead = renders(viewInternals.UiPageHead({ ui: headUi, ratio: { declared: false, ratio: 0, raw: '' } }))
+    const errorHead = renders(viewInternals.UiPageHead({
+      ui: headUi,
+      ratio: { declared: true, ratio: 16 / 9, raw: '16:9' },
+      size: { width: 1280, height: 720 },
+      sizeOpen: true,
+      sizeDraft: { width: '1280', height: '720' },
+      sizeFormError: '高超出这一页按声明比例允许的范围。',
+      sizeSaving: true,
+      sizeError: null,
+      onToggleSize: () => {},
+      onSizeDraft: () => {},
+      onApplySize: () => {},
+      onResetSize: () => {},
+      onCloseSize: () => {},
+    }))
+    assert.ok(textOf(flatten(errorHead)).includes('高超出这一页按声明比例允许的范围。'), '本地校验错误显示在浮层')
+    assert.equal(errorHead.find((node) => node.props?.['data-vibe-ui-size-apply'] !== undefined).props.disabled, true, '保存中禁用应用')
+
+    const autoHead = renders(viewInternals.UiPageHead({
+      ui: headUi,
+      ratio: { declared: false, ratio: 0, raw: '' },
+      size: null,
+      sizeOpen: true,
+      sizeDraft: { width: '1024', height: '768' },
+      sizeFormError: '',
+      sizeSaving: false,
+      sizeError: null,
+      onToggleSize: () => {},
+      onSizeDraft: () => {},
+      onApplySize: () => {},
+      onResetSize: () => {},
+      onCloseSize: () => {},
+    }))
+    assert.ok(autoHead.find((node) => node.props?.['data-vibe-ui-size-input'] === 'width') !== undefined, '自适应页有宽输入')
+    assert.ok(autoHead.find((node) => node.props?.['data-vibe-ui-size-input'] === 'height') !== undefined, '自适应页有高输入')
+    assert.ok(textOf(flatten(autoHead)).includes('宽高都可设'), '自适应页提示宽高都可设')
     const autoChip = autoHead.find((node) => node.props?.['data-vibe-ui-ratio-chip'] !== undefined)
     assert.equal(autoChip.props['data-vibe-ui-ratio-chip'], 'auto', '没声明 → chip 的 data 仍是 auto')
     assert.equal(autoChip.props.children, '自适应', '读数叫「自适应」（R-96 / 提案 0095）')
@@ -6278,7 +6365,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     const legacyHead = renders(viewInternals.UiPageHead({ ui: headUi, onFloat: () => {}, onDock: () => {} }))
     assert.ok(legacyHead.every((node) => node.props?.['data-vibe-ui-float'] === undefined), '塞了旧回调也不画（已下线）')
     assert.ok(declaredHead.every((node) => node.type !== 'select'), '页态顶栏也没有任何下拉')
-    ok('页面框读数：比例 chip / 视口像素 / 自由尺寸与还原；宽度档与浮窗按钮退役')
+    ok('页面框读数：比例 chip / 尺寸 chip + 浮层（声明只填高、自适应填宽高）；拖柄与只读视口 chip 退役')
   }
 
   // 27.12.1 UI/UX 项目跟随会话的**实际工作目录**（R-85 / 提案 0081）：
@@ -6532,8 +6619,8 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       assert.equal(four(null), 's2', '缺输入 → 三段堆叠')
       assert.equal(internals.UI_LAYOUT.tallRatio, 0.6, '竖页阈值只有一份')
 
-      assert.deepEqual(internals.uiClampViewportSize({ width: 100, height: 100 }), { width: 280, height: 240 }, '自由尺寸夹到下限')
-      assert.deepEqual(internals.uiClampViewportSize({ width: 5000, height: 5000 }), { width: 1920, height: 1440 }, '自由尺寸夹到上限')
+      assert.deepEqual(internals.uiClampViewportSize({ width: 100, height: 100 }), { width: 280, height: 240 }, '页面尺寸夹到下限')
+      assert.deepEqual(internals.uiClampViewportSize({ width: 5000, height: 5000 }), { width: 1920, height: 1440 }, '页面尺寸夹到上限')
       assert.equal(internals.uiClampViewportSize({ width: 0, height: 100 }), null, '任一非法 → null')
 
       const declaredFrame = internals.uiFrameOf({ ratio: 16 / 9, boxWidth: 700, boxHeight: 300 })
@@ -6549,7 +6636,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
 
       const freeFrame = internals.uiFrameOf({ mode: 'free', viewportWidth: 900, viewportHeight: 560, boxWidth: 684, boxHeight: 385 })
       assert.equal(freeFrame.mode, 'free')
-      assert.equal(freeFrame.width, 900, '自由尺寸的视口就是用户拖出来的像素')
+      assert.equal(freeFrame.width, 900, '自定义尺寸的视口就是 size.json 的像素')
       assert.equal(freeFrame.scale, 385 / 560, '超出页面区按高缩')
       assert.equal(freeFrame.scaledWidth, 619)
       assert.equal(freeFrame.scaledHeight, 385)
@@ -6557,11 +6644,11 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
       assert.equal(measuredFrame.scale, 400 / 444, '量测回落：按固有宽缩，不重排')
       assert.equal(measuredFrame.scaledWidth, 400)
 
-      assert.equal(internals.uiFreeSizeOf('probe-free-page'), null, '没拖过 → null')
-      internals.uiSetFreeSize('probe-free-page', { width: 900, height: 560 })
-      assert.deepEqual(internals.uiFreeSizeOf('probe-free-page'), { width: 900, height: 560 }, '自由尺寸按页面记内存')
-      internals.uiSetFreeSize('probe-free-page', null)
-      assert.equal(internals.uiFreeSizeOf('probe-free-page'), null, '按声明还原 = 清掉这条记忆')
+      assert.equal(internals.uiSizeViewportOf({ size: null }), null, '没尺寸 → 回落声明 / 量测')
+      assert.deepEqual(internals.uiSizeViewportOf({ size: { width: 900, height: 560 } }), { width: 900, height: 560 }, '自适应页宽高都用')
+      assert.deepEqual(internals.uiSizeViewportOf({ size: { width: 1024, height: 768 }, ratio: 16 / 9 }), { width: 1365, height: 768 }, '声明页只取高、宽按比例推导')
+      assert.deepEqual(internals.uiSizeViewportOf({ size: { width: 900, height: 560 }, ratio: 9 / 16 }), { width: 315, height: 560 }, '竖页宽按高推导')
+      assert.deepEqual(internals.uiSizeViewportOf({ size: { width: 1920, height: 1440 }, ratio: 16 / 9 }), { width: 1920, height: 1080 }, '宽上限反过来压高')
 
       // ④3 手动排版 + 双击收口（R-96 / 提案 0095）
       assert.equal(internals.uiManualLayoutValueOf('p'), 'p', '四态值合法')
@@ -7561,6 +7648,7 @@ console.log('27. 界面页面 + 旁注（R-59 / v0.44.0：HTML 真源 + 元素�
     assert.equal(viewInternals.uiEscapeLayerOf({ immersive: true, runtime: 'annotate', tool: 'select' }), 'immersive')
     assert.equal(viewInternals.uiEscapeLayerOf({ interactive: true }), 'interactive')
     assert.equal(viewInternals.uiEscapeLayerOf({ layoutMenu: true }), 'layoutMenu')
+assert.equal(viewInternals.uiEscapeLayerOf({ size: true, layoutMenu: true }), 'size', '尺寸浮层在排版菜单之前收')
     assert.equal(viewInternals.uiEscapeLayerOf({ layoutMenu: true, notes: true }), 'layoutMenu', '排版菜单先收')
     assert.equal(viewInternals.uiEscapeLayerOf({ notes: true }), 'notes')
     assert.equal(viewInternals.uiEscapeLayerOf({ notes: true, quick: true }), 'notes', '说明抽屉在浮动标注框之前收')

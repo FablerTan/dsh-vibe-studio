@@ -9,7 +9,8 @@
  *   GET  <base>/sketches?projectPath=…                          页面清单（只读、不返回 HTML 全文）
  *   GET  <base>/sketches/item?projectPath&id=…                  单页 HTML + 旁注 + digest（只读）
  *   POST <base>/sketches/operations/annotations/save            保存旁注（带两个 baseDigest）
- *   POST <base>/sketches/operations/pages/delete                删除页面（HTML + 旁注，带 htmlDigest）
+ *   POST <base>/sketches/operations/pages/size                  保存 / 清除页面尺寸（带 baseSizeDigest）
+ *   POST <base>/sketches/operations/pages/delete                删除页面（HTML + 旁注 / notes / size，带 htmlDigest）
  */
 
 /** 拼某条 operation 的地址（相对 ROUTE_BASE；requestEnvelope 会经 apiUrl 补前缀）。 */
@@ -127,6 +128,24 @@ function normalizeUiSkill(raw) {
   return normalizeSkillEntry(raw)
 }
 
+/** 归一化页面尺寸（R-101）：只认正整数宽高；坏形状 → null（页面照常打开）。 */
+function normalizeUiSize(raw) {
+  if (!uiIsObject(raw)) return null
+  const width = Number(raw.width)
+  const height = Number(raw.height)
+  if (!Number.isInteger(width) || width <= 0 || !Number.isInteger(height) || height <= 0) return null
+  return { width, height }
+}
+
+/** 归一化尺寸读失败（非阻断：页面照常打开，回落到声明 / 量测视口）。 */
+function normalizeUiSizeError(raw) {
+  if (!uiIsObject(raw)) return null
+  return {
+    code: uiAsString(raw.code) || 'SKETCH_INVALID',
+    message: uiAsString(raw.message) || '尺寸结构不合法。',
+  }
+}
+
 /** 归一化单页响应（坏旁注给 annotationsError；坏 HTML 仍返回文本 + invalid）。 */
 function normalizeUiPageItem(value) {
   const record = uiIsObject(value) ? value : {}
@@ -162,6 +181,11 @@ function normalizeUiPageItem(value) {
     notesUpdatedAt: uiAsString(record.notesUpdatedAt),
     notesStale: record.notesStale === true || uiNotesStaleOf(notes, pageDigest),
     notesError,
+    // R-101：页面尺寸（坏 / 缺 / 超限只给 sizeError，不阻断页面）
+    size: normalizeUiSize(record.size),
+    sizeDigest: uiAsString(record.sizeDigest),
+    sizeUpdatedAt: uiAsString(record.sizeUpdatedAt),
+    sizeError: normalizeUiSizeError(record.sizeError),
     // R-77：项目可引用的技能（缺读面 / 读失败时为空 + skillsError 说明；页面照常可读）。
     skills,
     skillsError: uiAsString(record.skillsError),
@@ -214,10 +238,37 @@ function saveUiAnnotations(input) {
 }
 
 /**
+ * 保存 / 清除页面尺寸（R-101 / 提案 0100；只有用户点「应用 / 恢复默认」才调用）。
+ * `size: null` = 删除本页 size.json；`baseSizeDigest` 来自上一次 item，冲突 → 409 SKETCH_SIZE_STALE。
+ */
+function saveUiSize(input) {
+  const settings = uiIsObject(input) ? input : {}
+  return requestEnvelope(uiApiPath('saveSize'), {
+    method: 'POST',
+    body: {
+      projectPath: uiAsString(settings.projectPath),
+      id: uiAsString(settings.id),
+      size: settings.size === null || settings.size === undefined ? null : settings.size,
+      baseSizeDigest: uiAsString(settings.baseSizeDigest),
+    },
+    fetchImpl: settings.fetchImpl,
+    failureMessage: '保存尺寸失败',
+  }).then((value) => {
+    const record = uiIsObject(value) ? value : {}
+    return {
+      id: uiAsString(record.id),
+      size: normalizeUiSize(record.size),
+      digest: uiAsString(record.digest),
+      updatedAt: uiAsString(record.updatedAt),
+    }
+  })
+}
+
+/**
  * 删除页面（R-76 / 提案 0072；INV-5 例外扩一格：只在用户两次点击后调用）。
  *
  * 带 `htmlDigest`（清单里那一版的摘要）：磁盘变了 → 409 SKETCH_STALE，刷新后重试，不会删掉 AI 刚写的新版本。
- * @returns {Promise<{ id: string, annotations: boolean, notes: boolean }>} annotations / notes = 是否连带删了
+ * @returns {Promise<{ id: string, annotations: boolean, notes: boolean, size: boolean }>} annotations / notes / size = 是否连带删了
  */
 function deleteUiPage(input) {
   const settings = uiIsObject(input) ? input : {}
@@ -233,6 +284,11 @@ function deleteUiPage(input) {
   }).then((value) => {
     const record = uiIsObject(value) ? value : {}
     const deleted = uiIsObject(record.deleted) ? record.deleted : {}
-    return { id: uiAsString(record.id), annotations: deleted.annotations === true, notes: deleted.notes === true }
+    return {
+      id: uiAsString(record.id),
+      annotations: deleted.annotations === true,
+      notes: deleted.notes === true,
+      size: deleted.size === true,
+    }
   })
 }

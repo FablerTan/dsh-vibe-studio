@@ -406,8 +406,8 @@ function UiPreview(props) {
   /** 页面比例（R-95）：声明值优先；没声明时用量测外框（旧口径）。两者都没有 = 还不画。 */
   const ratio = Number(source.ratio) > 0 ? Number(source.ratio) : 0
   const declaredRatio = Number(source.declaredRatio) > 0 ? Number(source.declaredRatio) : 0
-  /** 用户拖出来的视口（null = 按声明 / 量测）；只存在内存，由画布按页面 id 记忆。沉浸态不认它（视口 = 舱）。 */
-  const freeSize = immersive ? null : uiClampViewportSize(source.freeSize)
+  /** 页面尺寸（null = 按声明 / 量测）：来自每页 size.json；声明比例页只取高、按当前比例算宽。沉浸态不认它（视口 = 舱）。 */
+  const size = immersive ? null : uiSizeViewportOf({ size: source.size, ratio: declaredRatio })
   const interactive = source.interactive === true
   /** 双击浮出标注框（R-96 / 提案 0095）：**只在 P 态**由画布打开；其它摆放双击只选中。 */
   const quickAnnotate = source.quickAnnotate === true
@@ -427,7 +427,6 @@ function UiPreview(props) {
   const frameRef = useRef(null)
   const probeRef = useRef(null)
   const boxRef = useRef(null)
-  const dragRef = useRef(null)
   const [box, setBox] = useState({ width: 0, height: 0 })
   const [pageHeight, setPageHeight] = useState(0)
   /** 固有尺寸（量测用 iframe 报上来）：{ width, height, renderWidth, renderHeight } | null */
@@ -440,7 +439,7 @@ function UiPreview(props) {
   const [hover, setHover] = useState(null)
   const callbacksRef = useRef({
     onSelect: uiNoop, onTree: uiNoop, onInsert: uiNoop, onMeasure: uiNoop,
-    onFocusLost: uiNoop, onNavigate: uiNoop, onFrame: uiNoop, onFreeSize: uiNoop, onQuickAnnotate: uiNoop,
+    onFocusLost: uiNoop, onNavigate: uiNoop, onFrame: uiNoop, onQuickAnnotate: uiNoop,
     onOpenOverlay: uiNoop, onCloseOverlay: uiNoop,
   })
   callbacksRef.current = {
@@ -451,7 +450,6 @@ function UiPreview(props) {
     onFocusLost: typeof source.onFocusLost === 'function' ? source.onFocusLost : uiNoop,
     onNavigate: typeof source.onNavigate === 'function' ? source.onNavigate : uiNoop,
     onFrame: typeof source.onFrame === 'function' ? source.onFrame : uiNoop,
-    onFreeSize: typeof source.onFreeSize === 'function' ? source.onFreeSize : uiNoop,
     onQuickAnnotate: typeof source.onQuickAnnotate === 'function' ? source.onQuickAnnotate : uiNoop,
     onOpenOverlay: typeof source.onOpenOverlay === 'function' ? source.onOpenOverlay : uiNoop,
     onCloseOverlay: typeof source.onCloseOverlay === 'function' ? source.onCloseOverlay : uiNoop,
@@ -861,48 +859,19 @@ function UiPreview(props) {
     if (hoverEnabled !== true) setHover(null)
   }, [hoverEnabled])
 
-  // 自由尺寸（R-95）：拖右 / 下 / 角改视口像素；拖动中铺遮罩，松手才恢复选中。
-  useEffect(() => {
-    if (typeof window === 'undefined' || window === null || typeof window.addEventListener !== 'function') return undefined
-    const onMove = (event) => {
-      const drag = dragRef.current
-      if (drag === null) return
-      const scale = drag.scale > 0 ? drag.scale : 1
-      const dx = (Number(event.clientX) - drag.startX) / scale
-      const dy = (Number(event.clientY) - drag.startY) / scale
-      const width = drag.edge === 'b' ? drag.width : Math.round(drag.width + dx)
-      const height = drag.edge === 'r' ? drag.height : Math.round(drag.height + dy)
-      if (Math.abs(width - drag.lastWidth) < 2 && Math.abs(height - drag.lastHeight) < 2) return
-      drag.lastWidth = width
-      drag.lastHeight = height
-      callbacksRef.current.onFreeSize({ width, height })
-    }
-    const stop = () => {
-      dragRef.current = null
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', stop)
-    window.addEventListener('pointercancel', stop)
-    return () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', stop)
-      window.removeEventListener('pointercancel', stop)
-    }
-  }, [])
-
   const canFrame = typeof document !== 'undefined' && document !== null && typeof document.createElement === 'function'
   if (!canFrame) return h('div', { className: 'vibe-ui-no-preview', 'data-vibe-ui-no-preview': '' }, UI_TEXT.noPreview)
 
-  // 视口像素：自由尺寸优先，其次声明页（比例已定，宽高由框算），最后量测外框。
-  const viewportWidth = freeSize !== null
-    ? freeSize.width
+  // 视口像素：页面尺寸优先，其次声明页（比例已定，宽高由框算），最后量测外框。
+  const viewportWidth = size !== null
+    ? size.width
     : declaredRatio > 0 ? 0 : (metrics !== null ? metrics.width : 0)
-  const viewportHeight = freeSize !== null
-    ? freeSize.height
+  const viewportHeight = size !== null
+    ? size.height
     : declaredRatio > 0 ? 0 : (metrics !== null ? metrics.renderHeight : 0)
   const frame = uiFrameOf({
     // 沉浸 / 演示：视口 = 舱（fill），声明比例与自由尺寸都不参与（提案 0097 §4 口径 1）。
-    mode: immersive ? 'fill' : freeSize !== null ? 'free' : (declaredRatio > 0 ? 'declared' : 'measured'),
+    mode: immersive ? 'fill' : size !== null ? 'free' : (declaredRatio > 0 ? 'declared' : 'measured'),
     ratio,
     boxWidth: box.width,
     boxHeight: box.height,
@@ -919,8 +888,8 @@ function UiPreview(props) {
 
   const renderWidth = immersive
     ? frame.width
-    : freeSize !== null
-      ? freeSize.width
+    : size !== null
+      ? size.width
       : declaredRatio > 0 ? frame.width : (metrics !== null ? metrics.width : 0)
   const focusLayout = focus !== '' && focusRect !== null && pageHeight > 0 && renderWidth > 0
     ? uiFocusStageOf({
@@ -949,34 +918,11 @@ function UiPreview(props) {
     stageStyle.transform = 'scale(' + String(stageScale) + ')'
     stageStyle.transformOrigin = 'top left'
   }
-  // 沉浸态不拖尺寸（视口就是舱），演示态同理：拖柄只在四态摆放的自由尺寸页出现。
-  const canResize = interactive !== true && demo !== true && immersive !== true && focus === '' && measured && stageWidth > 0
-  const resizeHandles = !canResize ? null : ['r', 'b', 'c'].map((edge) => h('span', {
-    key: 'grip-' + edge,
-    className: 'vibe-ui-grip',
-    'data-vibe-ui-grip': edge,
-    title: UI_TEXT.freeSize.handleTitle,
-    onPointerDown: (event) => {
-      if (typeof event?.preventDefault === 'function') event.preventDefault()
-      if (typeof event?.stopPropagation === 'function') event.stopPropagation()
-      const scale = (focusActive ? 1 : frame.scale) > 0 ? (focusActive ? 1 : frame.scale) : 1
-      dragRef.current = {
-        edge,
-        startX: Number(event.clientX) || 0,
-        startY: Number(event.clientY) || 0,
-        width: renderWidth > 0 ? renderWidth : frame.width,
-        height: focusActive ? pageHeight : frame.height,
-        lastWidth: renderWidth,
-        lastHeight: frame.height,
-        scale,
-      }
-    },
-  }))
   return h('div', {
     className: 'vibe-ui-preview',
     'data-vibe-ui-preview': '',
     'data-vibe-ui-preview-layout': measured ? 'frame' : 'scroll',
-    'data-vibe-ui-free': freeSize === null ? 'false' : 'true',
+    'data-vibe-ui-size': size === null ? 'false' : 'true',
     'data-vibe-ui-focusing': focus !== '' ? 'true' : 'false',
     'data-vibe-ui-interactive': interactive === true ? 'true' : 'false',
     // 双运行时出口（R-98）：探针与样式块都按它分流（demo 不画检查器视觉）。
@@ -984,7 +930,6 @@ function UiPreview(props) {
     'data-vibe-ui-immersive': immersive ? 'true' : 'false',
     // 双击浮出是否可用（R-96）：画布只在 P 态打开；这个属性也给探针一个可断言的出口。
     'data-vibe-ui-quick-annotate': quickAnnotate ? 'true' : 'false',
-    'data-vibe-ui-dragging': 'false',
     ref: boxRef,
   },
     focus === ''
@@ -1034,7 +979,6 @@ function UiPreview(props) {
           onLoad: () => setReady((value) => value + 1),
         }),
       ),
-      resizeHandles,
     ),
     // P 态悬停提示：这个元素已有的标注（只读；位置按元素外框换算到预览舱坐标）。
     hover === null

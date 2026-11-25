@@ -14,10 +14,8 @@
  * 不碰 React 之外的宿主服务、不读写项目文件（INV-2 / INV-5）；缺服务一律安全降级。
  */
 
-/** 画布记忆（模块级、一次 GUI 会话内有效）：每个页面的自由尺寸与手动排版（R-95 / R-96；都不落盘）。 */
+/** 画布记忆（模块级、一次 GUI 会话内有效）：每个页面的手动排版 / 场景（都不落盘）。 */
 const uiCanvasMemory = {
-  /** 自由尺寸（R-95 / 提案 0094）：页面 id → `{ width, height }`；只在内存，切页 / 重开 tab 清空。 */
-  free: {},
   /** 手动排版（R-96 / 提案 0095）：页面 id → `'s' | 't' | 's2' | 'p'`；没有键 = 自动。 */
   layout: {},
   /** 场景（R-100 / 提案 0099）：页面 id → `{ axes, overlay }`；只在内存，切页 / 重开 tab / 换项目清空。 */
@@ -78,7 +76,7 @@ function uiCanvasLayoutOfFour(input) {
 }
 
 /**
- * 自由尺寸钳制（R-95）：用户拖出来的视口像素夹在 `UI_LAYOUT` 的边界里；宽高任一非法 → null（整条作废）。
+ * 页面尺寸钳制（R-95 / R-101）：像素夹在 `UI_LAYOUT` 的边界里；宽高任一非法 → null（整条作废）。
  * @param {{ width?: number, height?: number } | null | undefined} input
  * @returns {{ width: number, height: number } | null}
  */
@@ -93,28 +91,26 @@ function uiClampViewportSize(input) {
   }
 }
 
-/** 读某个页面的自由尺寸（内存记忆；没有 / 非法 → null）。 */
-function uiFreeSizeOf(pageId) {
-  const id = uiAsString(pageId)
-  if (id === '') return null
-  const saved = uiCanvasMemory.free[id]
-  return uiClampViewportSize(saved)
-}
-
 /**
- * 记 / 清某个页面的自由尺寸（只写内存；`size` 为空 = 清除，回声明比例）。
- * @param {string} pageId
- * @param {{ width?: number, height?: number } | null} size
+ * 页面尺寸 → 实际视口（R-101；纯函数）：
+ *  - 没尺寸 / 非法 → null（回落到声明比例 / 量测）；
+ *  - 声明比例页只取高、宽按当前比例推导；推导宽超过 1920 时反过来压高；
+ *  - 自适应页宽高都用。
+ * @param {{ size?: { width?: number, height?: number } | null, ratio?: number }} input
+ * @returns {{ width: number, height: number } | null}
  */
-function uiSetFreeSize(pageId, size) {
-  const id = uiAsString(pageId)
-  if (id === '') return
-  const clamped = uiClampViewportSize(size)
-  if (clamped === null) {
-    delete uiCanvasMemory.free[id]
-    return
-  }
-  uiCanvasMemory.free[id] = clamped
+function uiSizeViewportOf(input) {
+  const record = uiIsObject(input) ? input : {}
+  const size = uiClampViewportSize(record.size)
+  if (size === null) return null
+  const ratio = Number(record.ratio)
+  if (!(ratio > 0) || !Number.isFinite(ratio)) return size
+  const minHeight = Math.max(UI_LAYOUT.freeMinHeight, Math.ceil(UI_LAYOUT.freeMinWidth / ratio))
+  const maxHeight = Math.min(UI_LAYOUT.freeMaxHeight, Math.floor(UI_LAYOUT.freeMaxWidth / ratio))
+  if (!(maxHeight >= minHeight)) return null
+  const height = Math.min(maxHeight, Math.max(minHeight, size.height))
+  const width = Math.min(UI_LAYOUT.freeMaxWidth, Math.max(UI_LAYOUT.freeMinWidth, Math.round(height * ratio)))
+  return { width, height }
 }
 
 /**
@@ -221,13 +217,13 @@ function uiQuickAnnotateOf(layout) {
 /**
  * Esc 分层退出（R-98 / 提案 0097；R-100 / 提案 0099 插入覆盖层；纯函数）：一次按键只退一层。
  *
- *   演示 → 覆盖层 → 工具面板 → 沉浸 → 交互预览 → 「排版」菜单 → 说明面板 → 浮动标注框 → 聚焦
+ *   演示 → 覆盖层 → 工具面板 → 沉浸 → 交互预览 → 尺寸浮层 → 「排版」菜单 → 说明面板 → 浮动标注框 → 聚焦
  *
  * 先退演示是因为它是「最外面」的一层语义（页面脚本在跑，工具都不可用）；覆盖层紧跟在演示之后：
  * 它是当前页最上面的一层内容，关掉它才回到屏幕，再按一次才轮到工具 / 沉浸。
  * @param {{ immersive?: boolean, runtime?: string, tool?: string, interactive?: boolean,
- *   overlay?: string, layoutMenu?: boolean, notes?: boolean, quick?: boolean, focus?: string }} input
- * @returns {'demo'|'overlay'|'tool'|'immersive'|'interactive'|'layoutMenu'|'notes'|'quick'|'focus'|''} 空串 = 没有可退的层
+ *   overlay?: string, size?: boolean, layoutMenu?: boolean, notes?: boolean, quick?: boolean, focus?: string }} input
+ * @returns {'demo'|'overlay'|'tool'|'immersive'|'interactive'|'size'|'layoutMenu'|'notes'|'quick'|'focus'|''} 空串 = 没有可退的层
  */
 function uiEscapeLayerOf(input) {
   const record = uiIsObject(input) ? input : {}
@@ -239,6 +235,7 @@ function uiEscapeLayerOf(input) {
     return 'immersive'
   }
   if (record.interactive === true) return 'interactive'
+  if (record.size === true) return 'size'
   if (record.layoutMenu === true) return 'layoutMenu'
   // 设计说明是只读浮层：排在排版菜单之后、浮动标注框之前，一次 Esc 只收它。
   if (record.notes === true) return 'notes'
@@ -253,8 +250,8 @@ function uiEscapeLayerOf(input) {
  * 三种输入，一个出口：
  *  - 声明比例（`mode: 'declared'`）：宽 / 高在页面区里取最大内接矩形（`w = min(框宽, 框高 × r)`），
  *    视口就是这块像素，`scale = 1`（不再整体缩放，文字不发虚）；
- *  - 自由尺寸（`mode: 'free'`）与量测回落（`mode: 'measured'`）：视口 = 给定像素，等比缩进页面区
- *    （只缩不放大），`scale` 就是显示缩放比。
+ *  - 自定义尺寸（`mode: 'free'`，R-101 起来自每页 size.json）与量测回落（`mode: 'measured'`）：
+ *    视口 = 给定像素，等比缩进页面区（只缩不放大），`scale` 就是显示缩放比。
  *
  * 页面区尺寸未知（还没量到）→ 全 0 / scale 1，调用方不画（不猜）。
  *
