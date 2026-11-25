@@ -210,11 +210,6 @@
   .a-text { color: var(--muted); font-size: 11px; line-height: 16px; }
   .a-acts { display: flex; flex-wrap: wrap; gap: 4px; }
 
-  /* ---------- 说明（基础稿里的只读摘要块） ---------- */
-  .nt-line { display: flex; flex-direction: column; gap: 1px; }
-  .nt-k { color: var(--dim); font-size: 10px; letter-spacing: .04em; }
-  .nt-v { color: var(--muted); font-size: 11px; line-height: 16px; }
-
   /* ---------- 聚焦场景（mode=focus） ---------- */
   .stage-focus { display: flex; flex-direction: column; gap: 6px; }
   .focus-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 4px 3px 3px; border: 0.5px solid #4c8dff7a; border-radius: var(--radius-md); background: var(--panel); color: var(--muted); font-size: 10px; line-height: 14px; }
@@ -450,12 +445,11 @@
     </div>
   </section>
 
-  <!-- ============ 下方面板（基础稿）：元素树 / 批注 / 说明 ============ -->
-  <div class="below base-below" data-vs-id="bl-region" data-vs-hint="下方面板：元素树、批注（选中卡 + 本页标注）、说明；选中在预览与树之间双向同步">
-    <nav class="segments" data-vs-id="bl-segments" data-vs-hint="窄栏用分段替代并排；数字 = 本页标注 / 说明块数量">
+  <!-- ============ 下方面板（基础稿）：元素树 / 批注（说明是只读浮层，不在这块） ============ -->
+  <div class="below base-below" data-vs-id="bl-region" data-vs-hint="下方面板只有元素树与批注（选中卡 + 本页标注）；设计说明是只读浮层，从页态头的「说明」打开，不占这块；选中在预览与树之间双向同步">
+    <nav class="segments" data-vs-id="bl-segments" data-vs-hint="窄栏用分段替代并排；数字 = 本页标注条数（说明走页态头 chip，不在这排分段里）">
       <span class="seg" data-vs-id="bl-seg-tree" data-on="true">元素树</span>
       <span class="seg" data-vs-id="bl-seg-annot">批注 4</span>
-      <span class="seg" data-vs-id="bl-seg-notes">说明 4</span>
     </nav>
 
     <div class="notices" data-vs-id="bl-notices" data-vs-hint="状态提示常驻面板里（不占预览高度）：悬空旁注 / 页面结构问题 / 旁注错误都在这一条">
@@ -527,14 +521,6 @@
       </div>
     </section>
 
-    <section class="pane" data-vs-id="nt-pane" data-vs-hint="说明：只读设计说明摘要（写在同目录 notes.json，插件不写页面 HTML）">
-      <div class="pane-head"><b>说明</b><span data-vs-id="nt-count">4 块</span><span class="hint" data-vs-id="nt-stale-hint">可能过期</span></div>
-      <div class="nt-line" data-vs-id="nt-summary"><span class="nt-k">摘要</span><span class="nt-v">场景栏只改预览里的运行时属性：切变体 / 开覆盖层都不重载 iframe、不写文件。</span></div>
-      <div class="nt-line" data-vs-id="nt-problem"><span class="nt-k">病象</span><span class="nt-v">状态与弹层以前各占一个文件，改一处要同步好几页。</span></div>
-      <div class="nt-line" data-vs-id="nt-approach"><span class="nt-k">做法</span><span class="nt-v">一屏一份文件：变体是条件区域，弹层是原生 dialog。</span></div>
-      <div class="nt-line" data-vs-id="nt-rule"><span class="nt-k">口径</span><span class="nt-v">说明只读：插件不写 notes.json，也不把说明注入页面。</span></div>
-      <div class="nt-line" data-vs-id="nt-more"><span class="nt-k">全部</span><span class="nt-v">打开「说明」看全文（只读浮层，Esc 收起）</span></div>
-    </section>
   </div>
 
   <!-- ============ 场景：设计说明（mode=notes）============ -->

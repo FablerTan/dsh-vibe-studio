@@ -1,7 +1,7 @@
 {
   "format": "ui-html-notes/v1",
   "page": "rightbar-ui",
-  "baseHtmlDigest": "e2a41a53f4c8a222849cc20328a2faeb40f01c53e4e513139350b4464abc3eb0",
+  "baseHtmlDigest": "cd59c2f40a83e176a9336da01724664fa6c3b43063b77986bb763534faa852cd",
   "summary": "右栏 UI/UX 画布：场景栏 + 标注 / 演示 / 聚焦 / 沉浸 / 说明 / 排版六种工作形态。",
   "blocks": [
     {
@@ -32,7 +32,7 @@
     {
       "id": "notes",
       "heading": "说明",
-      "body": "设计说明是只读浮层（摘要 + 块 + 过期提示），不改变预览几何，Esc 收起。"
+      "body": "设计说明是只读浮层（摘要 + 块 + 过期提示）：从页态头「说明」打开，Esc / ✕ 收起；不占下方面板（下方只有元素树与批注），也不改变预览几何。"
     },
     {
       "id": "jump",
