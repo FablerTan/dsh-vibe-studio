@@ -109,7 +109,8 @@
 - **页面（Pages）只是文件组织**，不是用户界面；一个文件可以按阶段 / 流程 / 组件库分页。
 - **顶层 Frame 才是屏幕**；**Flow** 是「一组相连的 Frame」，有 flow starting point，一个 Frame 只能有一个起点。
 - **覆盖层是交互动作**：`Open overlay` / `Close overlay` / `Swap overlay`，不是新页面；
-  覆盖层的位置、背景、关闭方式等设置属于**覆盖层本身**，可复用。
+  覆盖层的位置、背景、关闭方式等设置属于**覆盖层本身**，可复用。`Swap overlay` 不写入历史，
+  要让 Back 能逐层退回应改用 `Navigate to`；这条差别说明覆盖层也有「返回栈」语义。
 - **状态是变体（Variants）**：组件集用属性轴（size / state / color）与取值描述，
   `State=Default/Hover/Pressed` 是同一个组件的不同变体，不是三张屏幕。
 - **Present 模式是查看方式**：演示、缩放、聚焦都不产生新工件。
@@ -122,17 +123,27 @@
   `Previous screen` / `Open URL`。
 - 覆盖层选项直接对应行为：位置预设或手动、**点外部关闭**、**加背景遮罩**、**相对触发元素**；
   说明覆盖层被当作「有宿主、有触发、有消失条件」的实例，而不是一张孤立画板。
-- **Flow** 有起点，可在同一页放多条流程，在 View mode 里播放。
+- **Flow** 有起点（可多个），可在同一页放多条流程，每条 flow 有独立链接，在 View mode 里切换 / 播放。
 - **变体**由属性与取值组成，每个变体 = 所有属性取值的一个唯一组合；切换变体保留覆盖值。
 
-### 3.3 Storybook
+### 3.3 Sketch
+
+- **链接目标只有两种**：`Screen`（替换当前屏）与 `Overlay`（叠在上层、可堆叠）；
+  Overlay Options = Align to View / Layer、九宫格 Origin、Offset、Backdrop、点外行为（None / Closes / Allow All），
+  单条 Link 可以覆盖这些设置。
+- **Sections 是 mini pages / super frames**，用来装一条流程的多个屏幕；variant set 本身也是一个 section，
+  所以「状态组」与「流程组」共用同一种容器，但语义仍由里面的对象决定。
+- **多个 Start Point** = 一个文档里有多条 prototype；Preview / Web / iOS 是查看器，
+  Fit / Fill / Actual Size 是查看器内的缩放。
+
+### 3.4 Storybook
 
 - **一个 story = 给定 args 时组件渲染出的一个状态**；story 文件与组件同目录，按组件组织层级。
 - `args` 可在 component / story / global 三级定义并复用；`play` 把「已填写 / 校验失败」这类**过程状态**
   固化成可复现场景。
 - 新增一个状态 = 新增一个具名导出 / args，**不新增页面**；文档由 stories 汇总生成。
 
-### 3.4 Framer 与设计系统
+### 3.5 Framer 与设计系统
 
 - Framer 把 Pages（目的 / 路由）、Breakpoints（同一页的宽度档）、Component Variants（组件状态）、
   Overlays（覆盖层实例）分开；断点与状态都是属性 / 展示方式，不复制页面。
@@ -140,7 +151,7 @@
   interaction states。共同分类是：**屏幕 = 稳定的用户目的；状态 = 同一屏的数据 / 交互阶段（ideal、loading、
   empty、partial、error）；覆盖层 = 临时、可关闭、不替换底层屏幕；查看器 = 看的方式**。
 
-### 3.5 五条共同结论
+### 3.6 五条共同结论
 
 1. **按「用户目的」数屏幕**；状态不进入屏幕清单，否则 5 态 × 3 断点 × 2 主题很快就变成几十个「页面」。
 2. **状态 / 变体 = 属性轴 + 取值**；新增状态不是新增目的地，命名用 `<screen>.<state>` 或属性面板表达。
@@ -326,6 +337,10 @@ C 是结构性解法，但不该和「先理清逻辑」这一轮混在一起。
   [Create and manage pages](https://help.figma.com/hc/en-us/articles/360038511293-Create-and-manage-pages)
 - Penpot：[Prototyping](https://help.penpot.dev/user-guide/prototyping-testing/prototyping/) ·
   [Variants](https://help.penpot.dev/user-guide/design-systems/variants/)
+- Sketch：[Overlays](https://www.sketch.com/docs/prototyping/overlays/) ·
+  [Links（Screen vs Overlay）](https://www.sketch.com/docs/prototyping/adding-links/) ·
+  [Start Points](https://www.sketch.com/docs/prototyping/using-starting-points/) ·
+  [Sections](https://www.sketch.com/docs/designing/sections/)
 - Storybook：[How to write stories](https://storybook.js.org/docs/writing-stories) ·
   [Args](https://storybook.js.org/docs/writing-stories/args) ·
   [Play function](https://storybook.js.org/docs/writing-stories/play-function)
