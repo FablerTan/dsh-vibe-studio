@@ -1,5 +1,5 @@
 ---
-status: approved       # draft | approved | done | rejected
+status: done           # draft | approved | done | rejected
 created: 2026-11-25
 approved: 2026-11-25   # 用户批准后填写（日期）
 scope: src/client/capabilities/sketches/model, scripts/probe-client.mjs, src/assets/skills/project-ui, docs/sketches.md
@@ -166,4 +166,11 @@ pnpm check                                                    # 双探针 + 文�
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**2026-11-25（路径 A）**
+
+- **实现**：`ui-html.js` 新增 `uiMarkupSourceOf`（剥 HTML 注释与 `<script>` / `<style>` 内容、标签本身留着），`uiElementIdsOf` 改为先剥再采；`uiPageProblemList` 与 `use-ui-panel` 的 `idsOfPage` 两个消费者零改动。
+- **断言**：client 探针新增一节——CSS 属性选择器 / 注释 / 脚本字符串三种同名串都不算声明，真重复仍报 `DUPLICATE_ID`，删除元素后残留选择器仍判悬空。
+- **实机回放**：本仓四份页面稿跑 `uiPageProblemList`，`DUPLICATE_ID` 全部为 0（此前 `vibe-studio-uiux-home` 报 3 处，全来自同一颗 chip 的 CSS 选择器）。
+- **文档**：`docs/sketches.md` 格式表 + `project-ui` 的 `references/format.md` 问题码表各补一句采集口径（技能升到 1.10.0，基准与项目副本同步）；台账 `ui-html-spec` 补 `updatedIn` / `guard` / `exports`。
+- **偏差**：无（B / C 未采纳，故未动 `scene.js` 与规范禁令）。
+- **遗留**：`<pre>` / `<textarea>` 里贴的示例标签仍会被计作声明（§7 已登记，另开需求再处理）。

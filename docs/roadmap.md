@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.94.0（以 `package.json` 为准）· 最后更新 2026-11-25 · 已完成的老需求在
+> 当前版本 0.95.0（以 `package.json` 为准）· 最后更新 2026-11-25 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -22,7 +22,8 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-99`（v0.92.0 / [提案 0098](changes/0098-ui-notes-json.md)）设计说明外置：每页 `.notes.json`（`ui-html-notes/v1`）+ 画布只读「说明」面板，HTML 只留界面、不注入说明；删除页面连带删 notes；
+- **刚完成**：`R-102`（v0.95.0 / [提案 0101](changes/0101-ui-html-id-scan.md)）`data-vs-id` 采集只认真实标签：先剥 HTML 注释与 `style` / `script` 内容再采，CSS 属性选择器不再误报重复、悬空判定恢复；
+  `R-99`（v0.92.0 / [提案 0098](changes/0098-ui-notes-json.md)）设计说明外置：每页 `.notes.json`（`ui-html-notes/v1`）+ 画布只读「说明」面板，HTML 只留界面、不注入说明；删除页面连带删 notes；
   `R-98`（v0.91.0 / [提案 0097](changes/0097-ui-canvas-immersive-workspace.md)）UI/UX 全屏沉浸工作区 + 双运行时：页面铺满整块画布（视口 = 舱尺寸，真 reflow）、元素树 / 组件 / 标注 / 尺寸 / 聚焦变左侧工具条 + 右侧滑出面板、演示运行时在 opaque 帧里真跑页面脚本（禁联网 / 不落数据）；
   `R-97`（v0.90.0 / [提案 0096](changes/0096-ui-canvas-interactive-inline.md)）UI/UX 交互态就地化：进入交互只切预览里页面的点击语义，页态头 chip 原位切「■ 退出交互」，返回 / 面包屑搬进预览舱顶部浮层，四态摆放 / 页面框像素 / 元素树 / 标注 / 底部 tab 一律不动，进入不再拦未保存旁注；
   `R-96`（v0.89.0 / [提案 0095](changes/0095-ui-canvas-adaptive-layout.md)）UI/UX 自适应页读数改「自适应」+ 手动排版（只记内存）+ 双击浮出只在 P 态；
@@ -39,7 +40,6 @@
 - **下一步**：`R-67`（用升级后的技能重画插件自身界面，自举验收视觉基线 + 评审程序）提案
   [0064](changes/0064-vibe-studio-ui-redraw.md) 批 1 三份页面稿已落盘，等你选路；`R-32` 已交付 B（worktree 派单 + 手动合并），
   提案 [0032](changes/0032-forge-integration.md) 已批准并实施。
-  `R-102`（`data-vs-id` 采集只认真实标签：CSS 属性选择器不再误报、悬空判定修好）提案 [0101](changes/0101-ui-html-id-scan.md) 已批准（路径 A：先剥注释与 `style` / `script` 再采）。
   二期候选 = 「面板内直接插真实结构」、把可机器判定的坑做成**画布设计问题码**（脚本级交互已由 R-98 的演示运行时落地；无脚本跳转是 R-94）。
 
 ## 2. 最近需求（滚动窗口：最近六项已完成）
@@ -54,7 +54,7 @@
 | R-99 | 设计说明外置：每页 `<id>.notes.json` + 画布只读「说明」面板（HTML 只留界面） | ✅ v0.92.0 · [0098](changes/0098-ui-notes-json.md) |
 | R-100 | UI 页面稿单文件多场景：一屏一文件、变体条件区域 + 原生 `<dialog>` 覆盖层 + 画布场景栏 | ✅ v0.93.0 · [0099](changes/0099-ui-single-file-scenes.md) |
 | R-101 | UI/UX 页面像素尺寸：每页 `<id>.size.json` + 页态头尺寸浮层（声明页只填高、自适应页填宽高，拖角退役） | ✅ v0.94.0 · [0100](changes/0100-ui-page-size-sidecar.md) |
-| R-96 | UI/UX 自适应页：读数改「自适应」+ 手动改排版（仅自适应页、只记内存）+ 双击浮出只在 P 态 | ✅ v0.89.0 · [0095](changes/0095-ui-canvas-adaptive-layout.md) |
+| R-102 | UI 页面稿 `data-vs-id` 采集只认真实标签：剥注释与 `style` / `script` 内容，修 CSS 属性选择器误报 + 悬空判定 | ✅ v0.95.0 · [0101](changes/0101-ui-html-id-scan.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
@@ -67,7 +67,6 @@
 | R-25 | 局域网 / 手机网关 | **实施中** · [0083](changes/0083-remote-mobile-gateway.md) `approved`（M1 协议 → M2 网关 → M3 桌面弹层 → M4 iOS） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI；协议见 [remote-protocol.md](remote-protocol.md) |
 | R-32 | forge 套装接入（B 段：worktree 派单 + 手动合并） | **已交付 v0.63.0** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `approved`：同项目 3 / 全局 8、任务会话提交、冲突停待复核、人工开复核会话、合并到源检出当前分支、手动回收 |
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
-| R-102 | UI 页面稿 `data-vs-id` 采集只认真实标签（修 CSS 属性选择器误报 + 悬空判定失效） | **实施中** · [0101](changes/0101-ui-html-id-scan.md) `approved`（路径 A） | R-59 / R-100 | 剥离注释与 `style` / `script` 文本；唯一性与悬空判定共用同一份采集 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；

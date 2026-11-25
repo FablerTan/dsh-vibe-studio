@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.95.0](changelog/v0.95.0-ui-id-scan.md)（2026-11-25）
 - [v0.94.0](changelog/v0.94.0-ui-page-size.md)（2026-11-25）
 - [v0.93.0](changelog/v0.93.0-ui-single-file-scenes.md)（2026-11-25）
 - [v0.92.0](changelog/v0.92.0-ui-notes.md)（2026-11-25）

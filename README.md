@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.94.0**（UI/UX 页面像素尺寸：页态头「尺寸」浮层 + 每页 `<id>.size.json`；声明比例只填高、自适应填宽高，拖角退役）
+> **当前版本 v0.95.0**（UI/UX 画布：`data-vs-id` 采集只认真实标签——CSS 属性选择器 / 注释 / 脚本里的同名串不再误报重复，悬空判定不再被残留选择器掩盖）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.79.1 修复手机访问在真机上的 502：网关上游取址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），
 > 配对 / 鉴权 / 设备库不变。**需要重启该 profile 的 GUI**（host 装配面变了）。
@@ -477,6 +477,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.95.0**（2026-11-25）：UI/UX 画布修 `data-vs-id` 误报：采集只认真实标签（先剥 HTML 注释与 `<style>` / `<script>` 内容），CSS 属性选择器 / 脚本字符串 / 注释掉的旧元素不再被判重复；同一份采集喂给悬空判定，元素删了但选择器还留着时旁注恢复「悬空」提示（R-102 / 提案 0101）
 - **v0.94.0**（2026-11-25）：UI/UX 页面像素尺寸：页态头「尺寸」chip 打开浮层，声明比例页只填高（宽按比例推导）、自适应页填宽高；应用写每页 `<id>.size.json`（`ui-html-size/v1`，`sizeDigest` + 409 `SKETCH_SIZE_STALE`），恢复默认删文件；拖角 / 自由 chip / 只读视口 chip 退役，`index.json` 仍只读，删除页面连带删 size（R-101 / 提案 0100 / D90）
 - **v0.93.0**（2026-11-25）：UI 页面稿单文件多场景：一屏一文件，`data-vs-variant` 条件区域 + 原生 `<dialog data-vs-overlay>` 覆盖层 + 画布场景栏（按场景切变体 / 开覆盖层，不重载不写文件）；元素树与旁注跟随场景，隐藏目标可一键切过去；host 清单加 `scene` 计数，主页卡片显示「N 态 · M 层」；旧分状态 / 分弹层页面零破坏（R-100 / 提案 0099 / D89）
 - **v0.92.0**（2026-11-25）：设计说明外置：每页 `<id>.notes.json`（`ui-html-notes/v1`）+ 画布只读「说明」面板；`GET /sketches/item` 增量返回 `notes` / `notesDigest` / `notesStale` / `notesError`，删除页面连带删 notes；页面 HTML 只留界面、不注入说明（R-99 / 提案 0098 / D88）
