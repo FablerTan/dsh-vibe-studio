@@ -71,12 +71,6 @@
 <body>
 <main class="board" data-vs-id="board" data-vs-hint="三条需求：读数叫「自适应」/ 自适应页可手动改排版 / 双击浮出只在 P。要改哪块就直接选那一块写提示词">
   <h1 class="board-title" data-vs-id="board-title">右栏画布：自适应读数 + 手动排版（设计稿 v1）</h1>
-  <p class="board-note" data-vs-id="board-note" data-vs-hint="未定项集中在这里：路径 A/B/C、适用范围、双击在非 P 态的落点">
-    <strong>读数</strong>：未声明 / <code>auto</code> 的页面，页态头与主页条目都显示「自适应」（虚线样式保留，数据里仍是 <code>auto</code>）。
-    <strong>手动排版</strong>：只对自适应页出现入口，选完按页面 id 记内存（切页记住、重开 tab 回「自动」），不写任何文件。
-    <strong>双击</strong>：只有 P 态（窄栏 + 竖页）双击才浮出标注框，其它摆放双击 = 单击选中。<br>
-    下面三张是同一处顶栏的三种控件形态：<strong>2026-11-24 已选 A</strong>（B / C 留作对照，A 之外不再实现）。
-  </p>
   <div class="rules" data-vs-id="rules">
     <div class="rule" data-vs-id="rule-ratio"><b>1 · 读数 = 自适应</b><span>页态头 chip 与主页条目共用一份文案；<code>title</code> / <code>aria-label</code> 同步改。旧的「未声明」不再出现。</span></div>
     <div class="rule" data-vs-id="rule-manual"><b>2 · 手动排版（仅自适应页）</b><span>选项 = <code>自动</code> / 页面在左 <code>s</code> / 页面上 <code>t</code> / 三段堆叠 <code>s2</code> / 铺满 <code>p</code>；自动判出来的那项标「推荐」。</span></div>
@@ -103,7 +97,6 @@
         <div class="page" data-vs-id="a-page"><div class="doc" data-vs-id="a-doc"><div class="d-bar"><span class="dot"></span><span class="d-title">右栏面板</span><span class="d-sub">视口按当前摆放</span></div><div class="field">页面内容</div><div class="field">页面内容</div></div></div>
       </div>
     </div>
-    <p class="note" data-vs-id="a-note">代价：窄栏顶栏会折行；手动值与当前宽度不匹配时（窄栏选「页面在左」）画面会挤，用菜单里的「推荐」和 `自动` 兜。不用原生 `select`——探针断言顶栏没有下拉。</p>
   </section>
 
   <section class="variant" data-vs-id="variant-b" data-vs-hint="路径 B：只切形状，宽度仍决定四态">
@@ -123,7 +116,6 @@
         <div class="page" data-vs-id="b-page"><div class="doc" data-vs-id="b-doc"><div class="d-bar"><span class="dot"></span><span class="d-title">右栏面板</span><span class="d-sub">视口按当前摆放</span></div><div class="field">页面内容</div><div class="field">页面内容</div></div></div>
       </div>
     </div>
-    <p class="note" data-vs-id="b-note">代价：最省状态、永远与宽度协调；但想「宽栏也铺满」做不到——那要绕开宽度判据。</p>
   </section>
 
   <section class="variant" data-vs-id="variant-c" data-vs-hint="路径 C：只冻结当前自动结果，不给选另一态">
@@ -143,7 +135,6 @@
         <div class="page" data-vs-id="c-page"><div class="doc" data-vs-id="c-doc"><div class="d-bar"><span class="dot"></span><span class="d-title">右栏面板</span><span class="d-sub">锁在自动判出来的那一态</span></div><div class="field">页面内容</div></div></div>
       </div>
     </div>
-    <p class="note" data-vs-id="c-note">代价：顶栏最省，但想换另一个摆放得先拖栏宽凑过去再锁——等于没解决「手动修改」。</p>
   </section>
 
   <section class="variant" data-vs-id="variant-d" data-vs-hint="双击收口：同一个手势在 P 与非 P 态落点不同">
@@ -165,7 +156,6 @@
         <div class="pane" data-vs-id="d-pane-anno"><div class="p-head"><b>标注</b><span>2 条</span></div><div class="row-line">按钮改成主色</div><div class="row-line">标题再大一号</div></div>
       </div>
     </div>
-    <p class="note" data-vs-id="d-note">两份稿并排看：左边 P 态双击才浮框；右边 S 态双击 = 单击选中，标注就在右栏面板里，不需要浮层。<span class="tag warn">待选：非 P 态双击要不要改成「聚焦」</span></p>
   </section>
 </main>
 </body>

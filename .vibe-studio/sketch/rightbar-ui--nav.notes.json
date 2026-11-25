@@ -1,0 +1,13 @@
+{
+  "format": "ui-html-notes/v1",
+  "page": "rightbar-ui--nav",
+  "baseHtmlDigest": "cef68c3d673dcf5631c1599840ed69b752f56399605a4735917884eea4aa27dc",
+  "summary": "跳转入口只读：目标来自 data-vs-nav，标题来自清单，不写任何文件。",
+  "blocks": [
+    {
+      "id": "jump",
+      "heading": "跳转",
+      "body": "跳转目标取 data-vs-nav；标题取页面清单的 title，缺失回退页面 id。跳转不写页面、不写旁注、不进 index.json。"
+    }
+  ]
+}

@@ -212,10 +212,6 @@
         </div>
       </div>
     </div>
-    <p class="state-note" data-vs-id="state-f1-note">
-      入口 = 选中卡这一行 + <strong>双击元素树的一行</strong>（树头写着「双击聚焦」）。选中页面元素会顺手把抽屉拉到「标注」，
-      所以选中卡就在抽屉底部；点球 / ✕ 收起抽屉后只剩右下三个悬浮球（树 / 注 / ＋）。
-    </p>
   </section>
 
   <!-- ============ F2：竖状聚焦中 ============ -->
@@ -261,12 +257,6 @@
         <span class="ball" data-vs-id="f2-ball-palette" title="组件库">＋</span>
       </div>
     </div>
-    <p class="state-note" data-vs-id="state-f2-note">
-      聚焦条<strong>进流占一行</strong>（不压画面）· 元素在舱里<strong>居中</strong> · 窗口只加 0.5px 边界（没有虚线框）·
-      舱底色跟主题（<code>bg-base</code>：夜间近黑 / 白天白）· 比例读数 <code>86%</code> 的算式挂在它的 title 上，
-      夹在 20%–200% 之间 —— 窄栏里 404 宽的卡片不可能放大，只能「少缩」。退出：<code>← 整页</code> 或 <code>Esc</code>；
-      选中聚焦范围外的元素 / 切页 / 重新载入 / 元素被删都会自动退出。
-    </p>
   </section>
 
   <!-- ============ F3：横状聚焦中 ============ -->
@@ -344,11 +334,6 @@
         </div>
       </div>
     </div>
-    <p class="state-note" data-vs-id="state-f3-note">
-      横状页面聚焦不改摆放：上面预览、下面元素树 + 标注册分段内容 + 选中卡都还在；
-      聚焦期间<strong>右上角的比例档（自适应 / 1280px / 1440px / 整页）隐藏</strong>，退出后原档位回来。
-      宽条元素按宽度铺满，上下留白 = 剩余高度（不是元素被拉高）；要真实像素就切 <code>1:1</code>。
-    </p>
   </section>
 
   <!-- ============ F4：边界态（不可聚焦）============ -->
@@ -404,11 +389,6 @@
         </div>
       </div>
     </div>
-    <p class="state-note" data-vs-id="state-f4-note">
-      不可聚焦的两种情形：选中的是 <code>body</code>（合成 id），或选中的 id 已不在树里。按钮<strong>禁用置灰</strong>（不隐藏），原因只写在
-      <code>title</code> 里（body = 「先在页面里选中一块」，其余 = 「让 AI 给元素加 data-vs-id」）。
-      没有 <code>data-vs-id</code> 的元素在树里是灰行，点它只会清空选中——实现里没有额外提示；完全没选中时选中卡不渲染，所以画不出禁用按钮。
-    </p>
   </section>
 </main>
 </body>

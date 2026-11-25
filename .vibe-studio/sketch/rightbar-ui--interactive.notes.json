@@ -1,0 +1,13 @@
+{
+  "format": "ui-html-notes/v1",
+  "page": "rightbar-ui--interactive",
+  "baseHtmlDigest": "b01224c15f379313ebd9371e72f39a8482e3a75a121617f12fc4386988f45221",
+  "summary": "交互预览只让页面可交互，排版不动，退出即丢。",
+  "blocks": [
+    {
+      "id": "interactive",
+      "heading": "交互态",
+      "body": "不再要求「先保存才能进交互」（进入本身就是只读的）；真正跳转时仍按草稿守卫提示先保存。交互态不记忆：回主页 / 换项目 / 重开 tab 即退出，不写任何文件。"
+    }
+  ]
+}

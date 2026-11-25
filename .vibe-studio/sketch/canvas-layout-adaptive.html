@@ -104,12 +104,6 @@
 <body>
 <main class="board" data-vs-id="board" data-vs-hint="四种摆放并排；要改哪块就直接选那一块写提示词">
   <h1 class="board-title" data-vs-id="board-title">右栏画布：按「页面自身比例」自适应摆放（设计稿 v2）</h1>
-  <p class="board-note" data-vs-id="board-note" data-vs-hint="判据都在 constants.js 的 UI_LAYOUT：probeViewport 1280 / ratio 1.25 / intrinsicWidth 720 / sideRail 660；stack 的 560 是容器查询">
-    判据不是窗口宽度：先把被预览页面按 <code>1280px</code> 视口渲染，量正文内容的<strong>固有外框</strong>（body 子元素外框并集 + body padding），
-    得到固有宽与「高 / 宽」比例。固有宽 <code>&gt; 720</code> → 横状；否则高 / 宽 <code>≥ 1.25</code> → 竖状；量不到一律按横状（永不因为量不到就变形）。
-    竖状再由<strong>画布内宽</strong>（画布 clientWidth − 16 的左右 padding）决定 A / B：<code>≥ 660</code> 走 A，否则走 B。
-    横状 / 量不到走 C（stack），C 内部再按容器查询 <code>560px</code> 分窄栏单列与宽栏两列。
-  </p>
   <section class="state" data-vs-id="state-a" data-vs-hint="A 态：竖状页面 + 画布内宽 ≥ 660，预览占左、面板占右">
     <header class="state-head" data-vs-id="state-a-head">
       <strong>A · 竖状 + 右栏够宽</strong><code>内宽 ≥ 660</code><span class="hint">树 / 标注 / 组件 / 选中卡 全常驻，不分段</span>
@@ -178,10 +172,6 @@
         </aside>
       </div>
     </div>
-    <p class="state-note" data-vs-id="state-a-caption">
-      右列宽 <code>min(44%, 360px)</code>（下限 240）；树与标注各 <code>flex: 1 1 0</code> 平分剩余高度并各自滚动，组件库最多 92px、选中卡最多 40%。A 态没有分段：三块内容全常驻可见。<br>
-      标注卡按状态着色：未完成（<code>open</code>）带淡警告底色与描边，标记完成后去掉底色回中性卡。
-    </p>
   </section>
   <section class="state" data-vs-id="state-b" data-vs-hint="B1 态：竖状页面 + 画布内宽 < 660，整栏只放预览，其余进右下悬浮球">
     <header class="state-head" data-vs-id="state-b-head">
@@ -216,9 +206,6 @@
         </div>
       </div>
     </div>
-    <p class="state-note" data-vs-id="state-b-caption">
-      抽屉收起时球在右下 10px、竖排 gap 8；三颗分别开「元素 / 标注 / 组件」。没有第四颗「页面清单」——跨页切换回主页点卡片。「注」角标显示<strong>本页标注总数</strong>（含已完成）；有悬空标注时球变警告色并加一个「!」角标。
-    </p>
   </section>
   <section class="state" data-vs-id="state-b2" data-vs-hint="B2 态：点球 / 选中页面元素后，底部抽屉拉起来（选中元素会自动开在「标注」）">
     <header class="state-head" data-vs-id="state-b2-head">
@@ -276,9 +263,6 @@
         </div>
       </div>
     </div>
-    <p class="state-note" data-vs-id="state-b2-caption">
-      抽屉拉开时球会淡出（收起走 ✕ / Esc）；Esc 先收抽屉、再退聚焦，一次按键只退一层。<strong>选中页面元素会自动把抽屉开到「标注」</strong>；点元素树的行只选中、不自动开抽屉。
-    </p>
   </section>
   <section class="state" data-vs-id="state-c" data-vs-hint="C 态：横状页面（或量不到固有尺寸）→ 上预览 + 下（窄栏单列 / ≥560 两列）">
     <header class="state-head" data-vs-id="state-c-head">
@@ -336,9 +320,6 @@
         </div>
       </div>
     </div>
-    <p class="state-note" data-vs-id="state-c-caption">
-      窄栏（&lt; 560）单列：分段 + 一个分段内容 + 选中卡；拖宽跨过 560px 变两列（左树常驻、右列分段 / 内容 / 选中卡，「元素」分段隐藏）。比例档（自适应 / 1280px / 1440px / 整页）只在 C 保留；竖状 A / B 恒按固有宽渲染 + 整页缩，档位控件不画。
-    </p>
   </section>
 </main>
 </body>

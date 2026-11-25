@@ -171,5 +171,5 @@ issue: 设计说明（病象 / 做法 / 口径）写在页面 HTML 里，页面�
 - 2026-11-25 按路径 A 实施：host notes 读面 / 校验 / stale / 删除连带；client 归一化放在 `model/ui-html.js`、
   面板组件放在 `view/ui-canvas.js`（未新增文件，落点与 §5 略有收拢，减少新文件与挂载点）。
 - 技能 `project-ui` 1.7.0；决策 `D88`；版本 0.92.0；`pnpm check` 全绿。
-- 首批迁移：`canvas-focus` / `vibe-studio-workbench` 的说明段落已抽到同名 notes 并从 HTML 删除；`canvas-notes.html`
-  是说明面板页面稿（draft）。其余页面里的说明按需在后续改版时顺手抽出（机制已就绪，不阻断使用）。
+- 全量迁移（同日）：现有页面的说明段落已抽到同名 notes（页面级说明 / 状态说明 / 图例注 / 脚注），
+  HTML 只留界面、示意标注与示例数据；`canvas-notes.html` 是说明面板页面稿（draft）。
