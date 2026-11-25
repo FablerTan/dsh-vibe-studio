@@ -29,7 +29,9 @@
     "vibe-studio-workbench--project--modules": "vibe-studio-workbench--project",
     "vibe-studio-remote": "vibe-studio-workbench",
     "vibe-studio-workbench--adopt--preview": "vibe-studio-workbench--adopt",
-    "vibe-studio-workbench--adopt--log": "vibe-studio-workbench--adopt"
+    "vibe-studio-workbench--adopt--log": "vibe-studio-workbench--adopt",
+    "canvas-immersive-workspace": "rightbar-ui",
+    "canvas-immersive-workspace--interactive": "canvas-immersive-workspace"
   },
   "statuses": {
     "vibe-studio-uiux-home": "aligned",
@@ -62,6 +64,8 @@
     "vibe-studio-workbench--project--modules": "aligned",
     "vibe-studio-remote": "aligned",
     "vibe-studio-workbench--adopt--preview": "aligned",
-    "vibe-studio-workbench--adopt--log": "aligned"
+    "vibe-studio-workbench--adopt--log": "aligned",
+    "canvas-immersive-workspace": "draft",
+    "canvas-immersive-workspace--interactive": "draft"
   }
 }

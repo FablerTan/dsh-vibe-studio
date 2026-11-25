@@ -1,8 +1,8 @@
 ---
 name: project-ui
-version: 1.5.0
+version: 1.6.0
 description: 维护项目内 .vibe-studio/sketch/<kebab>.html（ui-html/v1 单文件 HTML 页面）、<kebab>.annotations.json（用户提示词 / 占位标注）与 index.json（目录 + 页面状态）：只负责 UI/UX 工具的契约——文件格式、data-vs-id、比例声明 data-vs-ratio、旁注协作、入口 / 子页分级、五状态、画布问题码、文件上限与组件占位语义；布局 / 视觉 / 交互 / 可及的设计与评审读 hci-design。默认只做前端页面，标注明确要求实现到正式代码时按标注接。
-whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「页面尺寸比例怎么声明 / 画布为什么摆成这样」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填 / 页面里的跳转为什么点不动」时；要定设计方案或做评审时改用 hci-design。
+whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入口下 / 目录怎么分级」「页面尺寸比例怎么声明 / 画布为什么摆成这样」「按面板里的标注改页面」「页面为什么被画布拒绝 / data-vs-id / 旁注字段怎么填 / 页面里的跳转为什么点不动 / 页面里的交互怎么写、为什么演示能点而标注态点不动」时；要定设计方案或做评审时改用 hci-design。
 ---
 
 # 界面页面：UI/UX 工具契约（ui-html/v1）
@@ -32,7 +32,11 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 ## 2. 硬规则（破一条，画布就会报问题或标注失效）
 
 - **单文件**：内联 `<style>`；不引外部 CSS / JS / 字体；图片用 `data:` URI。
-- **不写 `<script>`**：预览不执行脚本，页面是静态设计稿。
+- **脚本只做本地交互**（v1.6.0 / R-98）：`<script>` 允许，但只在画布的**演示运行时**执行，用来做 tab 切换 / 菜单 / 弹层 / 表单校验
+  这类本地状态；**标注运行时**（元素树 / 旁注）会把它剥离，页面照常可标注。
+  **禁止**取网络（`fetch` / `XMLHttpRequest` / 外链脚本与字体）、禁止写盘、不要依赖 `localStorage` / `cookie`（演示帧是不透明源，用不了）、
+  不要 `eval` / `new Function`（CSP 不给 `unsafe-eval`）。写操作（新建 / 派单 / 保存 / 删除）在演示里只是能点的占位，
+  可以给它加 `data-vs-demo="placeholder"` 表明「这里不接真数据」。
 - **可标注元素必须写 `data-vs-id`**（kebab-case、全页唯一）；可选 `data-vs-hint="一句人话"` / `data-vs-nav="<页面 id>"`。
 - **`data-vs-nav` 会真的跳**（v0.86.0 起）：页态头「▶ 交互」进入交互预览，点它就打开目标页；目标必须是**本项目里真实存在的页面 id**
   （写错 / 删页会在交互态标红不跳）。标注模式仍只选中——写跳转不影响标注。
@@ -80,7 +84,8 @@ whenToUse: 用户说「新建 / 改动 sketch 页面」「子页怎么挂到入�
 
 ## 6. 写完自检（只查工具契约）
 
-1. 结构：`<!doctype html>` / `<title>` / 内联 `<style>` 齐；无 `<script>` / 外链 / `<base>` / `<iframe>`；`data-vs-id` 全页唯一。
+1. 结构：`<!doctype html>` / `<title>` / 内联 `<style>` 齐；无外链 / `<base>` / `<iframe>`；`data-vs-id` 全页唯一；
+   若写了 `<script>`，确认它只做本地交互（不联网 / 不落数据 / 不用 storage）。
 2. 上限：页数 / 单页体积 / 旁注条数 / 提示词长度都在 `references/format.md` §1 内。
 3. 旁注：`open` 要么已完成、要么原样保留；悬空条目单独告诉用户；**不写 `annotations.json`**。
 4. 交付：说清页面 id / title、改了哪些 `data-vs-id`、用户下一步点哪里刷新。

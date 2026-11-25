@@ -164,6 +164,32 @@ function uiQuickAnnotateOf(layout) {
 }
 
 /**
+ * Esc 分层退出（R-98 / 提案 0097；纯函数）：一次按键只退一层，优先级写死在这里。
+ *
+ *   演示 → 工具面板 → 沉浸 → 交互预览 → 「排版」菜单 → 浮动标注框 → 聚焦
+ *
+ * 先退演示是因为它是「最外面」的一层语义（页面脚本在跑，工具都不可用）；沉浸排在交互前面，
+ * 因为沉浸是视图级、交互是预览级——在沉浸里按 Esc 应该先回到编辑面而不是留下一个半开的面板。
+ * @param {{ immersive?: boolean, runtime?: string, tool?: string, interactive?: boolean,
+ *   layoutMenu?: boolean, quick?: boolean, focus?: string }} input
+ * @returns {'demo'|'tool'|'immersive'|'interactive'|'layoutMenu'|'quick'|'focus'|''} 空串 = 没有可退的层
+ */
+function uiEscapeLayerOf(input) {
+  const record = uiIsObject(input) ? input : {}
+  if (record.immersive === true) {
+    if (uiAsString(record.runtime) === UI_RUNTIME_DEMO) return 'demo'
+    const tool = uiAsString(record.tool)
+    if (tool !== '' && tool !== 'select') return 'tool'
+    return 'immersive'
+  }
+  if (record.interactive === true) return 'interactive'
+  if (record.layoutMenu === true) return 'layoutMenu'
+  if (record.quick === true) return 'quick'
+  if (uiAsString(record.focus) !== '') return 'focus'
+  return ''
+}
+
+/**
  * 页面框（R-95 / 提案 0094；纯函数，探针直接测）：**页面区里那块真实视口**。
  *
  * 三种输入，一个出口：
@@ -184,6 +210,18 @@ function uiFrameOf(input) {
   const boxWidth = Number(record.boxWidth) > 0 ? Number(record.boxWidth) : 0
   const boxHeight = Number(record.boxHeight) > 0 ? Number(record.boxHeight) : 0
   if (!(boxWidth > 0) || !(boxHeight > 0)) return empty
+  // 沉浸（R-98 / 提案 0097）：页面视口 = 舱尺寸，真 reflow、不内接、不整体缩放。
+  // 这不是第四种「档位」，只是同一出口的另一种填法：宽高都取舱值，scale 恒 1。
+  if (record.mode === 'fill') {
+    return {
+      mode: 'fill',
+      width: boxWidth,
+      height: boxHeight,
+      scale: 1,
+      scaledWidth: boxWidth,
+      scaledHeight: boxHeight,
+    }
+  }
   const fixedWidth = Number(record.viewportWidth) > 0 ? Math.round(Number(record.viewportWidth)) : 0
   const fixedHeight = Number(record.viewportHeight) > 0 ? Math.round(Number(record.viewportHeight)) : 0
   if (fixedWidth > 0 && fixedHeight > 0) {

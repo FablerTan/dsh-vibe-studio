@@ -57,7 +57,9 @@
 | 规则 | 说明 |
 |---|---|
 | 单文件 | 内联 `<style>`；禁止外部 CSS / JS / 字体；图片用 `data:` URI（预览不联网） |
-| 不执行脚本 | 禁止 `<script>`；也不允许 `<base>` / `<iframe>` / `<object>` / `<embed>` |
+| 脚本只做本地交互 | `<script>` 允许（v1.6.0 / R-98）：只在画布的**演示运行时**执行，标注运行时剥离。不联网 / 不写盘 / 不用 `localStorage` / `cookie` / `eval` |
+| 仍不允许 | `<base>` / `<iframe>` / `<object>` / `<embed>`（预览拦截） |
+| 演示占位（可选） | `data-vs-demo="placeholder"`：这个控件在演示里只是能点的占位，不接真数据 |
 | 根元素 | `<!doctype html>` + `<html lang>` + `<head>`（`<meta charset>` / `<title>`）+ `<body>` |
 | 布局 | 真实 CSS（flex / grid / 变量）；插件不解释、不重排、不注入设计令牌 |
 | 可标注 | `data-vs-id="kebab"`，全页唯一；建议所有 block / 控件 / 容器都写 |
@@ -85,6 +87,21 @@
 - 骨架只演示工具契约：doctype / `lang` / `meta charset` / `title` / 内联 `<style>` / 根 `data-vs-id`。
 - **画布怎么摆**由页面比例决定（右栏宽 ≥ 660 时：竖页 → 页面在左、面板在右；宽页 → 页面上、面板下；右栏窄时：宽页三段堆叠、竖页整屏 + 底部三 tab）。页面只写真实 CSS，不写「适配画布」的 hack。
 - 字号、间距、颜色、五态、焦点环、动效降级等**不在本文件**，按 `hci-design` 的 `visual-baseline.md` 写。
+
+### 2.2 双运行时：标注 / 演示（v1.6.0 / R-98）
+
+同一份 HTML 在画布里两种跑法，**互斥**：
+
+| | 标注（缺省） | 演示（画布底部状态条 `▶ 演示`） |
+|---|---|---|
+| iframe sandbox | `allow-same-origin`（不给脚本） | `allow-scripts`（不透明源，不给同源） |
+| `<script>` | 渲染前剥离 | 保留并执行 |
+| 画布工具 | 元素树 / 点选 / 标注 / 保存都可用 | 不可用（父页面读不到页面 DOM） |
+| 可用的交互 | 原生控件（`<details>` / `<input>`）+ `data-vs-nav` 跳转 | 页面脚本能做的本地交互：tab、菜单、弹层、校验 |
+| 联网 / 写盘 / 存储 | 全都不能 | 仍然全都不能（CSP `connect-src 'none'` + 不透明源） |
+
+所以：**交互写在页面自己的脚本里，交互效果靠演示运行时验收**；标注运行时负责「哪里要改」，
+演示运行时负责「点起来对不对」。演示帧每次切换都重载，滚动与输入状态不保留。
 
 ## 3. 旁注文档
 
@@ -128,7 +145,8 @@
 | code | 级别 | 含义 |
 |---|---|---|
 | `NO_HTML` / `NO_DOCTYPE` / `NO_HEAD` / `NO_TITLE` | 错误 / 提示 | 页面骨架不完整（title 缺失只影响清单显示） |
-| `HAS_SCRIPT` / `HAS_BASE` / `HAS_IFRAME` / `HAS_OBJECT` / `HAS_EMBED` | 错误 | 预览会拦截 |
+| `HAS_BASE` / `HAS_IFRAME` / `HAS_OBJECT` / `HAS_EMBED` | 错误 | 预览会拦截 |
+| `HAS_SCRIPT` | 提示 | 标了 `<script>`：只在演示运行时执行；标注运行时剥离它，所以标注态看到的是「没有脚本的页面」 |
 | `HAS_EXTERNAL` / `HAS_RELATIVE` | 提示 | 预览不联网：外链 / 相对资源不会加载 |
 | `BAD_ID` / `DUPLICATE_ID` | 错误 | `data-vs-id` 必须 kebab-case 且全页唯一 |
 | `NO_IDS` | 提示 | 页面里没有任何 `data-vs-id`，全部元素无法标注 |

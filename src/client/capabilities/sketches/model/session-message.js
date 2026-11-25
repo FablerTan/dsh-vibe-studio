@@ -76,7 +76,8 @@ function uiSessionMessageOf(input) {
   }
   lines.push('')
   lines.push('要求：')
-  lines.push('1) 标注优先，默认落点是这一页的 HTML（ui-html/v1）：内联样式，保持 data-vs-id 稳定，新元素补 data-vs-id，不写 <script>；')
+  lines.push('1) 标注优先，默认落点是这一页的 HTML（ui-html/v1）：内联样式，保持 data-vs-id 稳定，新元素补 data-vs-id；'
+    + '交互可以写 <script>，但只做本地交互（不联网、不落数据、不用 localStorage）；')
   lines.push('2) 某条标注若要求「把这个内容实现到正式代码 / 真正接上功能」，就按标注去改项目的正式代码，页面作为设计真源可同步更新——别把「只改页面」当成硬边界；')
   lines.push('3) 按标注逐条修改 / 优化，其余部分保持与页面现有结构与视觉一致；')
   lines.push('4) 不要改 ' + UI_STORE_DIR + '/<id>.annotations.json（标注状态由用户在画布维护）；改完用一两句话说明每条标注落在了哪里（页面 / 正式代码）。')

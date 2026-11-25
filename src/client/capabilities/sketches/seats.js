@@ -67,6 +67,31 @@ function uiCanvasSendToSession(sessions, sessionId, text) {
   })
 }
 
+/**
+ * 宿主全屏动作（R-98 / 提案 0097 §4 口径 4）：与右栏自己的全屏按钮**同一调用**。
+ *
+ * `commandTarget` / `toggleFullscreen` 不在公开的座位面上（宿主内部服务），所以整段按形状探测 +
+ * try/catch：拿不到就返回 false，画布只做 tab 内沉浸（页面照样铺满，只是不占满整窗），绝不抛。
+ * 全屏是 toggle，不需要读当前状态，所以这条路不依赖 `useTabInfo`。
+ *
+ * @param {any} element 触发按钮（用它的 DOM 位置反推所在的停靠分栏）
+ * @returns {boolean} 是否真的发起了全屏切换
+ */
+function uiCanvasToggleHostFullscreen(element) {
+  const sidebarRight = uiCanvasSeats.sidebarRight
+  if (sidebarRight === null || sidebarRight === undefined) return false
+  if (typeof sidebarRight.commandTarget !== 'function') return false
+  if (typeof sidebarRight.toggleFullscreen !== 'function') return false
+  try {
+    const target = sidebarRight.commandTarget(element ?? null)
+    if (target === null || target === undefined) return false
+    sidebarRight.toggleFullscreen(target)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** tab body 座位：把宿主服务与组合根注入的项目读面接进画布（视图不认识 ctx）。 */
 function UiCanvasSeat(props) {
   const source = props !== null && typeof props === 'object' ? props : {}
@@ -75,10 +100,13 @@ function UiCanvasSeat(props) {
     (text) => uiCanvasSendToSession(uiCanvasSeats.sessions, source.sessionId, text),
     [source.sessionId],
   )
+  // 宿主全屏（R-98）：不依赖 tab 上下文，探测式调用；失败由画布提示「只在 tab 内铺满」。
+  const onToggleHostFullscreen = useCallback((element) => uiCanvasToggleHostFullscreen(element), [])
   return h(UiCanvas, {
     sessionId: source.sessionId,
     sessions: uiCanvasSeats.sessions,
     sendToSession,
+    onToggleHostFullscreen,
   })
 }
 

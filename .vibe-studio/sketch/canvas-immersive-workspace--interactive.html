@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="16:9">
+<head>
+  <meta charset="utf-8">
+  <title>UI/UX · 沉浸工作区（演示运行时）</title>
+  <style>
+    :root {
+      --bg: #0b0c0e; --app: #0f1012; --card: #17181b; --panel: #1b1c1f; --panel-3: #26272b;
+      --line: #ffffff24; --line-soft: #ffffff14; --fg: #f3f4f6; --muted: #cfd3d6; --dim: #8b8f96;
+      --accent: #4c8dff; --accent-soft: #4c8dff1f; --ok: #58cf8a; --warn: #d9a441; --violet: #a78bfa;
+      --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px;
+      --shadow: 0 16px 48px #0000008c, 0 2px 8px #00000059;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; overflow: hidden; background: var(--bg); color: var(--fg);
+      font: 13px/20px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+
+    .canvas { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    .app { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--app); }
+    .app-top {
+      display: flex; flex: 0 0 auto; align-items: center; gap: 18px;
+      height: 52px; padding: 0 18px; border-bottom: 1px solid var(--line-soft); background: #121316;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+    .brand-mark {
+      display: grid; width: 22px; height: 22px; place-items: center; border-radius: 7px;
+      background: linear-gradient(135deg, #4c8dff, #7c5cff); color: #fff; font-size: 11px; font-weight: 700;
+    }
+    .nav { display: flex; align-items: center; gap: 2px; }
+    .nav-item { padding: 6px 10px; border: 0; border-radius: 999px; background: transparent; color: var(--dim); font-size: 12px; }
+    .nav-item[data-active="true"] { background: var(--accent-soft); color: #dbe7ff; }
+    .app-top-spacer { flex: 1 1 auto; }
+    .search { width: 208px; height: 28px; padding: 0 10px; border: 1px solid var(--line-soft); border-radius: 999px; background: #0c0d0f; color: var(--muted); font-size: 11px; }
+    .avatar { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 50%; background: #2b2d33; color: var(--muted); font-size: 11px; }
+
+    .app-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: 14px; min-height: 0; padding: 18px; overflow: hidden; }
+    .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .page-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+    .page-sub { margin: 2px 0 0; color: var(--dim); font-size: 11px; line-height: 16px; }
+    .head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px;
+      border: 1px solid var(--line-soft); border-radius: 999px; background: transparent; color: var(--dim); font-size: 11px;
+    }
+    .chip[data-active="true"] { border-color: #4c8dff73; background: var(--accent-soft); color: #dbe7ff; }
+    .chip-count { color: var(--dim); font-variant-numeric: tabular-nums; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px;
+      border: 1px solid var(--line); border-radius: 8px; background: var(--panel-3); color: var(--muted); font-size: 11px;
+    }
+    .btn-primary { border-color: #4c8dffb3; background: linear-gradient(180deg, #5b98ff, #3f7ef0); color: #fff; font-weight: 500; }
+    .btn-ghost { background: transparent; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--radius-md); background: var(--card); }
+    .stat-label { color: var(--dim); font-size: 10px; line-height: 15px; }
+    .stat-value { font-size: 18px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .stat-hint { color: var(--dim); font-size: 10px; line-height: 15px; }
+
+    .columns { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 10px; min-height: 0; }
+    .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; border: 1px solid var(--line-soft); border-radius: var(--radius-md); background: var(--card); }
+    .card-head { display: flex; flex: 0 0 auto; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 12px 8px; border-bottom: 1px solid var(--line-soft); }
+    .card-title { font-size: 12px; font-weight: 600; }
+    .card-meta { color: var(--dim); font-size: 10px; }
+    .todo-list { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden auto; }
+    .todo { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line-soft); }
+    .todo:last-child { border-bottom: 0; }
+    .todo-id { color: var(--dim); font: 10px/16px ui-monospace, SFMono-Regular, monospace; }
+    .todo-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .todo-title { overflow: hidden; color: var(--fg); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .todo-meta { overflow: hidden; color: var(--dim); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 10px; white-space: nowrap; }
+    .badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .badge.ready { color: var(--accent); border-color: #4c8dff59; }
+    .badge.running { color: var(--ok); border-color: #58cf8a59; }
+    .badge.review { color: var(--warn); border-color: #d9a44159; }
+
+    .run-list { display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow: hidden auto; }
+    .run { display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: var(--radius-sm); background: #131417; }
+    .run-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .run-name { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .run-sub { color: var(--dim); font-size: 10px; line-height: 15px; }
+
+    /* ---------- 演示态 chrome：不再浮在页面中央，全部收进底部状态条 ---------- */
+    .demo-hud { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+    .live-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px #58cf8a26; }
+    .demo-title { color: #bfe9cf; font-size: 10px; white-space: nowrap; }
+    .demo-hud-sep { flex: 0 0 auto; width: 1px; height: 14px; background: #ffffff24; }
+    .demo-page {
+      display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px;
+      border: 1px solid var(--line-soft); border-radius: 999px; background: transparent;
+      color: var(--muted); font-size: 10px; white-space: nowrap;
+    }
+    .demo-exit {
+      height: 22px; padding: 0 9px; border: 1px solid #ffffff33; border-radius: 999px;
+      background: #ffffff14; color: var(--fg); font-size: 10px; white-space: nowrap;
+    }
+    .runtime-badge {
+      display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; height: 20px;
+      border: 1px solid var(--line-soft); border-radius: 999px;
+      background: #ffffff0a; color: var(--dim); font-size: 10px; white-space: nowrap;
+    }
+    .runtime-badge b { color: var(--muted); font-weight: 500; }
+    .tool-lock {
+      display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; height: 20px;
+      border: 1px solid #d9a44159; border-radius: 999px; background: #d9a44114;
+      color: var(--warn); font-size: 10px; white-space: nowrap;
+    }
+    .tool-lock::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+    .statusbar {
+      position: absolute; z-index: 20; left: 12px; right: 12px; bottom: 10px;
+      display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px;
+      border: 1px solid var(--line); border-radius: var(--radius-md); background: #1b1c1feb;
+      box-shadow: var(--shadow); backdrop-filter: blur(8px); overflow: hidden;
+    }
+    .status-page { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 10px; }
+    .status-page b { color: var(--fg); font-weight: 500; }
+    .status-viewport { color: var(--dim); font: 10px/16px ui-monospace, monospace; white-space: nowrap; }
+    .status-spacer { flex: 1 1 auto; }
+
+    /* ---------- 弹层（页面自己的交互，演示态可真的开关） ---------- */
+    .scrim { position: absolute; inset: 0; z-index: 10; background: #05060a70; }
+    .dialog {
+      position: absolute; z-index: 11; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      display: flex; flex-direction: column; width: min(440px, calc(100% - 80px));
+      border: 1px solid var(--line); border-radius: var(--radius-lg); background: #1b1c1f;
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .dialog-head { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px 10px; }
+    .dialog-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+    .dialog-sub { margin: 2px 0 0; color: var(--dim); font-size: 10px; line-height: 15px; }
+    .dialog-close { margin-left: auto; }
+    .icon-btn { display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--dim); font-size: 12px; }
+    .dialog-body { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 4px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field-label { color: var(--dim); font-size: 10px; line-height: 15px; }
+    .field-label .req { color: var(--warn); }
+    .input, .textarea {
+      width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+      background: #101114; color: var(--fg); font-size: 12px; line-height: 18px;
+    }
+    .input:focus, .textarea:focus { border-color: #4c8dffb3; outline: 2px solid #4c8dff40; outline-offset: 0; }
+    .textarea { min-height: 62px; resize: none; }
+    .field-row { display: flex; gap: 8px; }
+    .field-row .field { flex: 1 1 0; }
+    .prio-row { display: flex; gap: 6px; }
+    .prio { height: 24px; padding: 0 9px; border: 1px solid var(--line-soft); border-radius: 999px; background: transparent; color: var(--dim); font-size: 10px; }
+    .prio[data-active="true"] { border-color: #d9a44180; background: #d9a4411f; color: #f0cf8d; }
+    .dialog-foot { display: flex; align-items: center; gap: 6px; padding: 10px 16px 14px; }
+    .dialog-foot .btn { height: 28px; }
+    .dialog-foot .btn-primary { margin-left: auto; }
+    .placeholder-flag {
+      display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border: 1px solid #d9a44159;
+      border-radius: 999px; color: var(--warn); font-size: 9px; line-height: 16px; white-space: nowrap;
+    }
+    .demo-tip {
+      position: absolute; z-index: 12; left: 50%; top: calc(50% + 176px); transform: translateX(-50%);
+      padding: 5px 8px; border: 1px solid #d9a4414d; border-radius: 999px; background: #241d0f;
+      color: #f0cf8d; font-size: 10px; white-space: nowrap;
+    }
+    @media (max-width: 1040px) { .runtime-badge { display: none; } }
+    @media (max-width: 900px) { .demo-hud-sep, .demo-title { display: none; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="canvas" data-vs-id="canvas" data-vs-hint="演示运行时：页面脚本在 opaque iframe 里执行，本地交互与正式前端一致；工具暂时不可用">
+
+    <div class="app" data-vs-id="page-under-design" data-vs-hint="同一份页面稿，换成演示运行时后按真实交互跑">
+      <header class="app-top" data-vs-id="app-top">
+        <span class="brand" data-vs-id="app-brand"><span class="brand-mark" data-vs-id="brand-mark">V</span>Vibe Studio</span>
+        <nav class="nav" data-vs-id="app-nav" aria-label="主导航">
+          <button class="nav-item" type="button" data-vs-id="nav-overview">概览</button>
+          <button class="nav-item" type="button" data-vs-id="nav-todos" data-active="true">待办</button>
+          <button class="nav-item" type="button" data-vs-id="nav-projects">项目</button>
+          <button class="nav-item" type="button" data-vs-id="nav-settings">设置</button>
+        </nav>
+        <span class="app-top-spacer" data-vs-id="app-top-spacer"></span>
+        <input class="search" data-vs-id="app-search" type="search" placeholder="搜索待办、会话…" aria-label="搜索">
+        <span class="avatar" data-vs-id="app-avatar">F</span>
+      </header>
+
+      <div class="app-body" data-vs-id="app-body">
+        <div class="page-head" data-vs-id="page-head">
+          <div data-vs-id="page-heading">
+            <h1 class="page-title" data-vs-id="page-title">待办</h1>
+            <p class="page-sub" data-vs-id="page-sub">3 条待处理 · 1 条运行中 · 最后同步 12:31</p>
+          </div>
+          <div class="head-actions" data-vs-id="page-filters">
+            <button class="chip" type="button" data-vs-id="filter-all" data-active="true">全部 <span class="chip-count" data-vs-id="filter-all-count">3</span></button>
+            <button class="chip" type="button" data-vs-id="filter-mine">我负责 <span class="chip-count" data-vs-id="filter-mine-count">2</span></button>
+            <button class="chip" type="button" data-vs-id="filter-review">待复核 <span class="chip-count" data-vs-id="filter-review-count">1</span></button>
+            <button class="btn btn-primary" type="button" data-vs-id="btn-new-todo">＋ 新建待办</button>
+          </div>
+        </div>
+
+        <div class="stats" data-vs-id="stats">
+          <div class="stat" data-vs-id="stat-ready"><span class="stat-label">就绪</span><span class="stat-value">4</span><span class="stat-hint">最早一条 2 天前</span></div>
+          <div class="stat" data-vs-id="stat-running"><span class="stat-label">运行中</span><span class="stat-value">1</span><span class="stat-hint">工作树 · dsh-vibe-studio</span></div>
+          <div class="stat" data-vs-id="stat-done"><span class="stat-label">本周完成</span><span class="stat-value">12</span><span class="stat-hint">较上周 +3</span></div>
+        </div>
+
+        <div class="columns" data-vs-id="columns">
+          <section class="card" data-vs-id="card-todos">
+            <div class="card-head" data-vs-id="card-todos-head"><span class="card-title">待办队列</span><span class="card-meta">按优先级</span></div>
+            <div class="todo-list" data-vs-id="todo-list">
+              <div class="todo" data-vs-id="todo-row-1">
+                <span class="todo-id" data-vs-id="todo-id-1">T-1042</span>
+                <span class="todo-main" data-vs-id="todo-main-1"><span class="todo-title" data-vs-id="todo-title-1">UI/UX 画布：全屏沉浸工作区</span><span class="todo-meta" data-vs-id="todo-meta-1">vibe/canvas-immersive · 高 · 2 条标注</span></span>
+                <span class="badge ready" data-vs-id="todo-badge-1">就绪</span>
+              </div>
+              <div class="todo" data-vs-id="todo-row-2">
+                <span class="todo-id" data-vs-id="todo-id-2">T-1041</span>
+                <span class="todo-main" data-vs-id="todo-main-2"><span class="todo-title" data-vs-id="todo-title-2">修复会话头部按钮在窄栏被裁切</span><span class="todo-meta" data-vs-id="todo-meta-2">vibe/header-actions · 中</span></span>
+                <span class="badge running" data-vs-id="todo-badge-2">运行中</span>
+              </div>
+              <div class="todo" data-vs-id="todo-row-3">
+                <span class="todo-id" data-vs-id="todo-id-3">T-1040</span>
+                <span class="todo-main" data-vs-id="todo-main-3"><span class="todo-title" data-vs-id="todo-title-3">右栏空态引导卡文案收口</span><span class="todo-meta" data-vs-id="todo-meta-3">vibe/empty-guide · 低</span></span>
+                <span class="badge review" data-vs-id="todo-badge-3">待复核</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" data-vs-id="card-running">
+            <div class="card-head" data-vs-id="card-running-head"><span class="card-title">运行中会话</span><span class="card-meta">1 个</span></div>
+            <div class="run-list" data-vs-id="run-list">
+              <div class="run" data-vs-id="running-1">
+                <span class="run-top" data-vs-id="running-1-top"><span class="run-name" data-vs-id="running-1-name">dsh-vibe-studio · T-1041</span><span class="badge running" data-vs-id="running-1-badge">运行中</span></span>
+                <span class="run-sub" data-vs-id="running-1-sub">修复中 · 12:28 开始 · 工作树</span>
+              </div>
+              <div class="run" data-vs-id="running-2">
+                <span class="run-top" data-vs-id="running-2-top"><span class="run-name" data-vs-id="running-2-name">dsh-image-studio · 审阅</span><span class="badge" data-vs-id="running-2-badge">空闲</span></span>
+                <span class="run-sub" data-vs-id="running-2-sub">等待用户输入 · 11:54</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div class="scrim" data-vs-id="dialog-scrim" data-vs-hint="页面自己的弹层遮罩：演示态可开关，标注态点它只会选中 body"></div>
+    <section class="dialog" data-vs-id="new-todo-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-vs-hint="页面自己的表单弹层：输入 / 聚焦 / 校验都是真的，只有「创建」是功能模块占位">
+      <div class="dialog-head" data-vs-id="dialog-head">
+        <div data-vs-id="dialog-heading">
+          <h2 class="dialog-title" id="dialog-title" data-vs-id="dialog-title">新建待办</h2>
+          <p class="dialog-sub" data-vs-id="dialog-sub">写清背景与验收标准；创建后进入「就绪」，可再派单。</p>
+        </div>
+        <button class="icon-btn dialog-close" type="button" data-vs-id="dialog-close" title="关闭（Esc）">✕</button>
+      </div>
+      <div class="dialog-body" data-vs-id="dialog-body">
+        <div class="field" data-vs-id="field-title">
+          <label class="field-label" data-vs-id="field-title-label" for="todo-title-input">标题 <span class="req">*</span></label>
+          <input class="input" id="todo-title-input" data-vs-id="todo-title-input" value="修复右栏会话头部按钮被裁切" aria-label="标题">
+        </div>
+        <div class="field-row" data-vs-id="field-row-meta">
+          <div class="field" data-vs-id="field-branch">
+            <label class="field-label" data-vs-id="field-branch-label" for="todo-branch-input">分支 / 工作树</label>
+            <input class="input" id="todo-branch-input" data-vs-id="todo-branch-input" value="vibe/header-actions" aria-label="分支">
+          </div>
+          <div class="field" data-vs-id="field-prio">
+            <span class="field-label" data-vs-id="field-prio-label">优先级</span>
+            <div class="prio-row" data-vs-id="prio-row" role="radiogroup" aria-label="优先级">
+              <button class="prio" type="button" data-vs-id="prio-low" role="radio" aria-checked="false">低</button>
+              <button class="prio" type="button" data-vs-id="prio-mid" data-active="true" role="radio" aria-checked="true">中</button>
+              <button class="prio" type="button" data-vs-id="prio-high" role="radio" aria-checked="false">高</button>
+            </div>
+          </div>
+        </div>
+        <div class="field" data-vs-id="field-desc">
+          <label class="field-label" data-vs-id="field-desc-label" for="todo-desc-input">描述</label>
+          <textarea class="textarea" id="todo-desc-input" data-vs-id="todo-desc-input" aria-label="描述">窄栏（&lt;560px）时会话头的按钮被裁掉一半；需要优先收口图标按钮，再考虑折叠成菜单。</textarea>
+        </div>
+      </div>
+      <div class="dialog-foot" data-vs-id="dialog-foot">
+        <span class="placeholder-flag" data-vs-id="create-placeholder" title="功能模块：演示态只演示交互，不写数据">占位 · 不写数据</span>
+        <button class="btn btn-ghost" type="button" data-vs-id="btn-cancel">取消</button>
+        <button class="btn btn-primary" type="button" data-vs-id="btn-create" data-vs-demo="placeholder">创建待办</button>
+      </div>
+    </section>
+    <p class="demo-tip" data-vs-id="demo-tip">功能模块（创建 / 派单 / 保存）只演示交互，不接后端</p>
+
+    <footer class="statusbar" data-vs-id="demo-statusbar" data-vs-hint="演示控制全部收进底部这一条：不再有浮在页面中央的 HUD，页面顶部完整让给渲染页">
+      <span class="status-page" data-vs-id="demo-status-page">工作台 · <b>待办</b></span>
+      <span class="demo-hud" data-vs-id="demo-hud" data-vs-hint="演示控制组（原顶部浮层）：演示中 / 切页 / 退出都在状态条里，不遮页面">
+        <span class="live-dot" data-vs-id="demo-live-dot"></span>
+        <span class="demo-title" data-vs-id="demo-title">演示中 · 页面可点</span>
+        <span class="demo-hud-sep" data-vs-id="demo-hud-sep"></span>
+        <button class="demo-page" type="button" data-vs-id="demo-page-switch">页面：工作台 · 待办 ▾</button>
+        <button class="demo-exit" type="button" data-vs-id="demo-exit" title="退出演示，回标注运行时（Esc 同效）">■ 退出演示</button>
+      </span>
+      <span class="status-viewport" data-vs-id="demo-status-viewport">16:9 · 1180×664 · 100%</span>
+      <span class="status-spacer" data-vs-id="demo-status-spacer"></span>
+      <span class="runtime-badge" data-vs-id="runtime-badge"><b>脚本已启用</b> · 不联网 · 0 请求</span>
+      <span class="tool-lock" data-vs-id="demo-tools" title="演示运行在 opaque iframe 里，父页面读不到 DOM；退出演示后可标注 / 看结构">工具不可用 · 演示态</span>
+    </footer>
+  </div>
+</body>
+</html>

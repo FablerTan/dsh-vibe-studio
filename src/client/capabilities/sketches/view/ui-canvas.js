@@ -44,6 +44,8 @@ function UiPageHead(props) {
   if (ui === null) return null
   const onEnterInteractive = typeof source.onEnterInteractive === 'function' ? source.onEnterInteractive : uiNoop
   const onExitInteractive = typeof source.onExitInteractive === 'function' ? source.onExitInteractive : uiNoop
+  /** 沉浸工作区入口（R-98）：进页面后页面铺满，元素树 / 标注变工具。 */
+  const onEnterImmersive = typeof source.onEnterImmersive === 'function' ? source.onEnterImmersive : uiNoop
   /** 交互态（R-97）：页态头**照常渲染**，只把入口 chip 的文案 / 回调原地切成「■ 退出交互」。 */
   const interactive = source.interactive === true
   const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
@@ -207,6 +209,14 @@ function UiPageHead(props) {
           title: UI_TEXT.nav.enterTitle,
           onClick: () => onEnterInteractive(),
         }, UI_TEXT.nav.enter),
+      // 沉浸工作区（R-98 / 提案 0097）：页面铺满整块画布，元素树与标注收进工具条 / 滑出面板。
+      h('button', {
+        type: 'button',
+        className: 'vibe-ui-mini vibe-ui-immersive-enter',
+        'data-vibe-ui-immersive-enter': '',
+        title: UI_TEXT.immersive.enterTitle,
+        onClick: () => onEnterImmersive(),
+      }, UI_TEXT.immersive.enter),
       h('button', {
         type: 'button',
         className: 'vibe-ui-mini',
@@ -449,6 +459,249 @@ function UiCanvasTabs(props) {
 }
 
 /**
+ * 沉浸工作区左侧工具条（R-98 / 提案 0097 §4 口径 2）。
+ *
+ * 元素树 / 组件库 / 标注 / 尺寸 / 聚焦从**常驻面板**变成**工具**：一次只开一个，默认「选择」不开面板。
+ * 条子绝对定位浮在页面上（不占 iframe 像素），顺序固定按 `UI_IMMERSIVE_TOOLS`（探针按它断言按钮集合）。
+ * 演示运行时整条不画：那一态父页面读不到页面 DOM，结构 / 标注工具本来就没有对象。
+ */
+function UiImmersiveRail(props) {
+  const source = uiIsObject(props) ? props : {}
+  const tool = uiAsString(source.tool)
+  const onPick = typeof source.onPick === 'function' ? source.onPick : uiNoop
+  const onExit = typeof source.onExit === 'function' ? source.onExit : uiNoop
+  const onFullscreen = typeof source.onFullscreen === 'function' ? source.onFullscreen : uiNoop
+  return h('div', { className: 'vibe-ui-im-rail', 'data-vibe-ui-im-rail': '', role: 'toolbar', 'aria-label': UI_TEXT.immersive.panelTitle },
+    UI_IMMERSIVE_TOOLS.map((entry) => h('button', {
+      key: 'im-tool-' + entry.id,
+      type: 'button',
+      className: 'vibe-ui-im-tool',
+      'data-vibe-ui-im-tool': entry.id,
+      'data-active': tool === entry.id ? 'true' : 'false',
+      'aria-pressed': tool === entry.id ? 'true' : 'false',
+      title: entry.title,
+      onClick: () => onPick(entry.id),
+    }, entry.label)),
+    h('span', { className: 'vibe-ui-im-rail-sep', 'aria-hidden': 'true' }),
+    h('button', {
+      type: 'button',
+      className: 'vibe-ui-im-tool vibe-ui-im-rail-action',
+      'data-vibe-ui-im-fullscreen': '',
+      title: UI_TEXT.immersive.fullscreenTitle,
+      onClick: (event) => onFullscreen(event),
+    }, UI_TEXT.immersive.fullscreen),
+    h('button', {
+      type: 'button',
+      className: 'vibe-ui-im-tool vibe-ui-im-rail-action',
+      'data-vibe-ui-im-exit': '',
+      title: UI_TEXT.immersive.exitTitle,
+      onClick: () => onExit(),
+    }, UI_TEXT.immersive.exit),
+  )
+}
+
+/**
+ * 沉浸工作区右侧滑出面板（R-98）：一次只开一个工具，收起时**不渲染**（零像素，页面才是铺满的）。
+ * 内容全部复用既有子组件（元素树 / 组件库 / 选中卡 / 旁注列表），这里只做「按工具分派」。
+ */
+function UiImmersivePanel(props) {
+  const source = uiIsObject(props) ? props : {}
+  const ui = uiIsObject(source.ui) ? source.ui : null
+  if (ui === null) return null
+  const tool = uiAsString(source.tool)
+  if (tool === '' || tool === 'select') return null
+  const rows = Array.isArray(source.rows) ? source.rows : []
+  const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
+  const focus = uiAsString(source.focus)
+  const focusScope = Array.isArray(source.focusScope) ? source.focusScope : []
+  const onClose = typeof source.onClose === 'function' ? source.onClose : uiNoop
+  const onFocus = typeof source.onFocus === 'function' ? source.onFocus : uiNoop
+  const onExitFocus = typeof source.onExitFocus === 'function' ? source.onExitFocus : uiNoop
+  const viewport = uiIsObject(source.viewport) ? source.viewport : null
+  const declared = uiIsObject(source.ratio) ? source.ratio : null
+  const declaredRatio = declared !== null && Number(declared.ratio) > 0 ? uiAsString(declared.raw) : ''
+  const viewportW = viewport === null ? 0 : Number(viewport.width) || 0
+  const viewportH = viewport === null ? 0 : Number(viewport.height) || 0
+  const entry = UI_IMMERSIVE_TOOLS.find((item) => item.id === tool)
+  const title = entry === undefined ? tool : entry.label
+  let body = null
+  if (tool === 'annotate') {
+    body = [
+      ui.selection === ''
+        ? h('p', { className: 'vibe-ui-im-hint', 'data-vibe-ui-im-hint': 'selection' }, UI_TEXT.immersive.emptySelection)
+        : h(UiSelectionEditor, { key: 'im-selection', ui, focus, onFocus, onExitFocus }),
+      h('div', { key: 'im-annotations', className: 'vibe-ui-im-block' },
+        h('div', { className: 'vibe-ui-pane-head' },
+          h('strong', null, UI_TEXT.tabs.annotations),
+          h('span', null, String(counts.count) + ' 条'),
+        ),
+        h(UiAnnotationList, { ui }),
+      ),
+    ]
+  } else if (tool === 'tree') {
+    body = [
+      h('div', { key: 'im-tree-head', className: 'vibe-ui-pane-head' },
+        h('strong', null, UI_TEXT.tabs.tree),
+        h('span', null, String(rows.length) + ' 个元素'),
+      ),
+      h(UiTree, {
+        key: 'im-tree',
+        rows,
+        selection: ui.selection,
+        focusScope,
+        visible: true,
+        navTitles: ui.pageTitles,
+        onSelect: ui.selectElement,
+        onFocus,
+        onMissingId: () => ui.selectElement(''),
+        onInsert: ui.insertComponent,
+      }),
+    ]
+  } else if (tool === 'components') {
+    body = [
+      h(UiPalette, { key: 'im-palette', onInsert: ui.insertComponent, selection: ui.selection }),
+    ]
+  } else if (tool === 'size') {
+    body = [
+      h('div', { key: 'im-size', className: 'vibe-ui-im-size', 'data-vibe-ui-im-size': '' },
+        h('div', { className: 'vibe-ui-im-size-row' },
+          h('span', null, '视口'),
+          h('code', null, viewportW > 0 && viewportH > 0 ? String(viewportW) + ' × ' + String(viewportH) : '—'),
+        ),
+        h('div', { className: 'vibe-ui-im-size-row' },
+          h('span', null, '声明比例'),
+          h('code', { 'data-vibe-ui-im-size-ratio': declaredRatio === '' ? 'auto' : declaredRatio }, declaredRatio === '' ? UI_TEXT.ratio.undeclared : declaredRatio),
+        ),
+        h('p', { className: 'vibe-ui-im-hint' }, UI_TEXT.immersive.sizeHint),
+        viewportW > 0 ? null : h('p', { className: 'vibe-ui-im-hint' }, UI_TEXT.immersive.sizeUnknown),
+      ),
+    ]
+  } else if (tool === 'focus') {
+    body = [
+      focus === ''
+        ? h('p', { key: 'im-focus-none', className: 'vibe-ui-im-hint', 'data-vibe-ui-im-hint': 'focus' }, UI_TEXT.immersive.focusNone)
+        : h('div', { key: 'im-focus-on', className: 'vibe-ui-im-focus', 'data-vibe-ui-im-focus': focus },
+          h('code', null, '#' + focus),
+          h('button', {
+            type: 'button',
+            className: 'vibe-ui-mini',
+            'data-vibe-ui-im-focus-exit': '',
+            title: UI_TEXT.focus.backTitle,
+            onClick: () => onExitFocus(),
+          }, UI_TEXT.focus.back),
+        ),
+      h('p', { key: 'im-focus-hint', className: 'vibe-ui-im-hint' }, UI_TEXT.immersive.focusHint),
+    ]
+  }
+  return h('aside', {
+    className: 'vibe-ui-im-panel',
+    'data-vibe-ui-im-panel': tool,
+    'aria-label': UI_TEXT.immersive.panelTitle + '：' + title,
+  },
+  h('div', { className: 'vibe-ui-im-panel-head' },
+    h('strong', null, title),
+    h('button', {
+      type: 'button',
+      className: 'vibe-ui-im-panel-close',
+      'data-vibe-ui-im-panel-close': '',
+      title: UI_TEXT.immersive.panelClose,
+      'aria-label': UI_TEXT.immersive.panelClose,
+      onClick: () => onClose(),
+    }, '✕'),
+  ),
+  h('div', { className: 'vibe-ui-im-panel-body' }, body),
+  )
+}
+
+/**
+ * 沉浸工作区底部状态条（R-98）：页面 / 视口 / 待处理 / 保存 / 演示 / 全屏 / 退出。
+ *
+ * 演示态顶部不浮任何条（提案 §4 口径 3）——「演示中 / 不联网 / 工具不可用 / 退出演示」全在这条里，
+ * 所以演示态即使左侧工具条不画，用户也永远有出口。
+ */
+function UiImmersiveStatus(props) {
+  const source = uiIsObject(props) ? props : {}
+  const ui = uiIsObject(source.ui) ? source.ui : null
+  if (ui === null) return null
+  const demo = uiAsString(source.runtime) === UI_RUNTIME_DEMO
+  const counts = uiIsObject(ui.counts) ? ui.counts : { count: 0, open: 0 }
+  const viewport = uiIsObject(source.viewport) ? source.viewport : null
+  const viewportW = viewport === null ? 0 : Number(viewport.width) || 0
+  const viewportH = viewport === null ? 0 : Number(viewport.height) || 0
+  const title = uiAsString(ui.pageTitle) !== '' ? ui.pageTitle : '（未命名页面）'
+  const onExit = typeof source.onExit === 'function' ? source.onExit : uiNoop
+  const onToggleDemo = typeof source.onToggleDemo === 'function' ? source.onToggleDemo : uiNoop
+  const onFullscreen = typeof source.onFullscreen === 'function' ? source.onFullscreen : uiNoop
+  return h('div', {
+    className: 'vibe-ui-im-status',
+    'data-vibe-ui-im-status': '',
+    'data-vibe-ui-runtime': demo ? UI_RUNTIME_DEMO : UI_RUNTIME_ANNOTATE,
+  },
+  h('div', { className: 'vibe-ui-im-status-left' },
+    demo ? h('span', { className: 'vibe-ui-im-badge', 'data-vibe-ui-im-demo-badge': '' }, UI_TEXT.immersive.demoBadge) : null,
+    h('span', { className: 'vibe-ui-im-status-title', 'data-vibe-ui-im-status-title': '' }, title),
+    demo
+      ? h('span', { className: 'vibe-ui-im-status-note', 'data-vibe-ui-im-demo-note': '' }, UI_TEXT.immersive.demoNote)
+      : h('span', { className: 'vibe-ui-im-status-note', 'data-vibe-ui-im-note': '' }, UI_TEXT.immersive.annotateNote),
+    demo ? h('span', { className: 'vibe-ui-im-status-blocked', 'data-vibe-ui-im-blocked': '' }, UI_TEXT.immersive.demoBlocked) : null,
+  ),
+  h('div', { className: 'vibe-ui-im-status-right' },
+    viewportW > 0 && viewportH > 0
+      ? h('span', {
+        className: 'vibe-ui-viewport',
+        'data-vibe-ui-im-viewport': String(viewportW) + 'x' + String(viewportH),
+        title: UI_TEXT.ratio.viewportTitle,
+      }, String(viewportW) + ' × ' + String(viewportH))
+      : null,
+    demo
+      ? null
+      : h('span', { className: 'vibe-ui-im-count', 'data-vibe-ui-im-count': String(counts.open) },
+        String(counts.open) + ' 条待处理'),
+    demo
+      ? null
+      : h('button', {
+        type: 'button',
+        className: 'vibe-ui-mini',
+        'data-vibe-ui-im-save': '',
+        'data-vibe-ui-dirty': ui.dirty === true ? 'true' : 'false',
+        disabled: ui.dirty !== true || ui.saving === true,
+        title: (ui.dirty === true ? UI_TEXT.dirtyHint + ' · ' : '') + UI_TEXT.immersive.dirty,
+        onClick: () => ui.save(),
+      }, ui.saving === true ? '保存中…' : '保存'),
+    demo
+      ? h('button', {
+        type: 'button',
+        className: 'vibe-ui-mini vibe-ui-im-demo-toggle',
+        'data-vibe-ui-im-demo-exit': '',
+        title: UI_TEXT.immersive.demoExitTitle,
+        onClick: () => onToggleDemo(),
+      }, UI_TEXT.immersive.demoExit)
+      : h('button', {
+        type: 'button',
+        className: 'vibe-ui-mini vibe-ui-im-demo-toggle',
+        'data-vibe-ui-im-demo': '',
+        title: UI_TEXT.immersive.demoTitle,
+        onClick: () => onToggleDemo(),
+      }, UI_TEXT.immersive.demo),
+    h('button', {
+      type: 'button',
+      className: 'vibe-ui-mini',
+      'data-vibe-ui-im-fullscreen': '',
+      title: UI_TEXT.immersive.fullscreenTitle,
+      onClick: (event) => onFullscreen(event),
+    }, UI_TEXT.immersive.fullscreen),
+    h('button', {
+      type: 'button',
+      className: 'vibe-ui-mini vibe-ui-im-exit',
+      'data-vibe-ui-im-exit': '',
+      title: UI_TEXT.immersive.exitTitle,
+      onClick: () => onExit(),
+    }, UI_TEXT.immersive.exit),
+  ),
+  )
+}
+
+/**
  * 右栏画布主体（页 / tab body；项目与页面由 props 里的会话上下文驱动）。
  *
  * DOM 只有一份，四态摆放（R-95）由根节点 `data-vibe-ui-layout`（s / t / s2 / p）+ `data-vibe-ui-tab` 交给 theme.js：
@@ -481,6 +734,14 @@ function UiCanvas(props) {
    * （进入本身只读，所以也不再拦未保存草稿；真正跳转时才由 `uiNavGuardOf` 的 DIRTY 挡住）。
    */
   const [interactive, setInteractive] = useState(false)
+  /**
+   * 沉浸工作区（R-98 / 提案 0097）：只活在内存，不落盘、不记忆；切页保持沉浸、回主页退出。
+   * `runtime` = 双运行时（标注 / 演示）：演示态页面脚本真执行，但工具不可用。
+   */
+  const [immersive, setImmersive] = useState(false)
+  const [runtime, setRuntime] = useState(UI_RUNTIME_ANNOTATE)
+  /** 当前工具（左条高亮 + 右侧面板内容）：'select' = 不开面板。 */
+  const [imTool, setImTool] = useState('select')
   /** 量测用隐藏帧报上来的固有外框（只对「没声明比例」的页面有意义；量不到为 null）。 */
   const [pageBox, setPageBox] = useState(null)
   /** 画布内宽（四态判据用；容器查询判不了「属性 + 宽度」的组合，所以这里量一次）。 */
@@ -527,6 +788,53 @@ function UiCanvas(props) {
   const exitInteractive = useCallback(() => {
     setInteractive(false)
   }, [])
+  /**
+   * 进沉浸（R-98）：页面铺满整块画布，工具条 / 滑出面板 / 状态条全部浮在上面（不占 iframe 像素）。
+   * 交互预览与浮层都收起：沉浸的「真交互」由演示运行时负责，不留两套点击语义。
+   */
+  const enterImmersive = useCallback(() => {
+    setInteractive(false)
+    setQuick(null)
+    setLayoutMenu(false)
+    setRuntime(UI_RUNTIME_ANNOTATE)
+    setImTool('select')
+    setImmersive(true)
+  }, [])
+  /** 退沉浸：回四态摆放的编辑面，演示运行时一并退出（下次进来从标注态开始）。 */
+  const exitImmersive = useCallback(() => {
+    setImmersive(false)
+    setRuntime(UI_RUNTIME_ANNOTATE)
+    setImTool('select')
+  }, [])
+  /**
+   * 切运行时（R-98）：切换即重载 iframe——演示里滚动 / 输入状态不保留（首版进契约之外的取舍）。
+   * 进演示时收面板：那一态父页面读不到页面 DOM，工具本来就没有对象。
+   */
+  const toggleDemo = useCallback(() => {
+    setRuntime((current) => (current === UI_RUNTIME_DEMO ? UI_RUNTIME_ANNOTATE : UI_RUNTIME_DEMO))
+    setImTool('select')
+  }, [])
+  /** 点工具：同一颗再点一次就收起（不占像素）；「选择」永远是「收起面板」。 */
+  const pickImTool = useCallback((id) => {
+    const next = uiAsString(id)
+    const known = UI_IMMERSIVE_TOOLS.some((entry) => entry.id === next)
+    if (!known) return
+    setImTool((current) => (current === next || next === 'select' ? 'select' : next))
+  }, [])
+  /** 宿主全屏（探测式）：拿不到 sidebarRight 的 commandTarget / toggleFullscreen 就只做 tab 内沉浸。 */
+  const onToggleHostFullscreen = useCallback((event) => {
+    const toggle = typeof source.onToggleHostFullscreen === 'function' ? source.onToggleHostFullscreen : null
+    const element = event?.currentTarget ?? event?.target ?? null
+    let done = false
+    if (toggle !== null) {
+      try {
+        done = toggle(element) === true
+      } catch {
+        done = false
+      }
+    }
+    if (done !== true) notify('ok', UI_TEXT.immersive.fullscreenUnavailable)
+  }, [source.onToggleHostFullscreen, notify])
   const enterFocus = useCallback((id) => {
     const target = uiAsString(id)
     // `body` 合成 id 不能聚焦：整页就是它，聚焦它等于没聚焦（按钮也置灰，这里兜一次）。
@@ -608,30 +916,53 @@ function UiCanvas(props) {
   }, [ui.pageId])
 
   // Esc：**先退交互预览，再收「排版」菜单，再收浮动标注框，最后退聚焦**（优先级写死，免得一次按键连退两层）。
+  // v0.91.0（R-98）把沉浸插在最前：演示 → 工具面板 → 沉浸 → 交互 → 排版菜单 → 浮动标注框 → 聚焦。
   useEffect(() => {
-    if (interactive !== true && layoutMenu !== true && quick === null && focus === '') return undefined
+    if (interactive !== true && layoutMenu !== true && quick === null && focus === '' && immersive !== true) return undefined
     if (typeof document === 'undefined' || document === null) return undefined
     const onKeyDown = (event) => {
       if (event?.key !== 'Escape') return
-      if (interactive === true) {
+      // 分层顺序只写在 uiEscapeLayerOf 一处（纯函数，探针直接测）。
+      const layer = uiEscapeLayerOf({
+        immersive,
+        runtime,
+        tool: imTool,
+        interactive,
+        layoutMenu,
+        quick: quick !== null,
+        focus,
+      })
+      if (layer === 'demo') {
+        toggleDemo()
+        return
+      }
+      if (layer === 'tool') {
+        setImTool('select')
+        return
+      }
+      if (layer === 'immersive') {
+        exitImmersive()
+        return
+      }
+      if (layer === 'interactive') {
         exitInteractive()
         return
       }
-      if (layoutMenu === true) {
+      if (layer === 'layoutMenu') {
         setLayoutMenu(false)
         return
       }
-      if (quick !== null) {
+      if (layer === 'quick') {
         setQuick(null)
         return
       }
-      exitFocus()
+      if (layer === 'focus') exitFocus()
     }
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [interactive, layoutMenu, quick, focus, exitFocus, exitInteractive])
+  }, [interactive, layoutMenu, quick, focus, exitFocus, exitInteractive, immersive, runtime, imTool, exitImmersive, toggleDemo])
 
   // 「排版」菜单：点别处就收（菜单与 chip 自己的点击不算）。目标元素没有 closest 的环境（老宿主 / 探针）不装监听。
   useEffect(() => {
@@ -654,10 +985,15 @@ function UiCanvas(props) {
     if (projectPathRef.current === ui.projectPath) return
     projectPathRef.current = ui.projectPath
     setInteractive(false)
+    setImmersive(false)
+    setRuntime(UI_RUNTIME_ANNOTATE)
   }, [ui.projectPath])
   useEffect(() => {
     if (ui.pageId !== '') return
     setInteractive(false)
+    // 回主页 = 没有页面可沉浸：沉浸与演示都退掉（否则再进页面会落在演示态）。
+    setImmersive(false)
+    setRuntime(UI_RUNTIME_ANNOTATE)
   }, [ui.pageId])
 
   // 聚焦的自动退出（提案 0069 §2 目标 5）：选中别的元素 / 切页 / 重新载入，静默退出。
@@ -669,11 +1005,14 @@ function UiCanvas(props) {
   }, [focus, focusScope, ui.selection])
 
   // 切页：回整页、收浮动框与排版菜单、tab 回「页面」（P 态不记得上次看的是哪个 tab）。
+  // 沉浸态切页保留沉浸（换一页继续看），但运行时回标注：演示是逐页的，脚本状态不该跨页带走。
   useEffect(() => {
     exitFocus()
     setQuick(null)
     setLayoutMenu(false)
     setTab('page')
+    setRuntime(UI_RUNTIME_ANNOTATE)
+    setImTool('select')
   }, [ui.pageId, exitFocus])
 
   // 摆放切出 P（含手动换成别的 / 栏宽变化）：浮动标注框没有落点了，直接收起（R-96）。
@@ -739,11 +1078,15 @@ function UiCanvas(props) {
     })
   }, [ui, uiLayout])
 
-  const view = ui.pageId === '' ? 'home' : 'page'
+  // 三个视图（R-98 加第三个）：home = 项目主页；page = 四态编辑面；immersive = 沉浸工作区。
+  const view = ui.pageId === '' ? 'home' : immersive === true ? 'immersive' : 'page'
   return h('div', {
     className: 'vibe-ui-canvas',
     'data-vibe-ui-canvas': '',
     'data-vibe-ui-view': view,
+    // 双运行时（R-98）：demo 只可能出现在沉浸态；四态编辑面恒为 annotate。
+    'data-vibe-ui-runtime': view === 'immersive' ? runtime : UI_RUNTIME_ANNOTATE,
+    'data-vibe-ui-im-tool': view === 'immersive' ? imTool : 'select',
     'data-vibe-ui-layout': uiLayout,
     // 手动排版（R-96）：auto = 没手动指定；其余是用户选的态（探针与样式都有出口）。
     'data-vibe-ui-layout-manual': layoutManualNow === '' ? 'auto' : layoutManualNow,
@@ -768,11 +1111,13 @@ function UiCanvas(props) {
         projectName: canvas.projectName,
       }),
     )
-    : h(UiPageHead, {
-      ui,
-      interactive,
-      onEnterInteractive: enterInteractive,
-      onExitInteractive: exitInteractive,
+    : view === 'page'
+      ? h(UiPageHead, {
+        ui,
+        interactive,
+        onEnterInteractive: enterInteractive,
+        onExitInteractive: exitInteractive,
+        onEnterImmersive: enterImmersive,
       ratio: declared,
       free: freeSize,
       viewport: frame,
@@ -783,9 +1128,10 @@ function UiCanvas(props) {
       layoutManual: layoutManualNow,
       layoutAuto,
       layoutMenu,
-      onToggleLayout: () => setLayoutMenu((open) => open !== true),
-      onPickLayout: pickLayout,
-    }),
+        onToggleLayout: () => setLayoutMenu((open) => open !== true),
+        onPickLayout: pickLayout,
+      })
+      : null,
   // 交互态不改布局（R-97）：横幅照画。
   view === 'page' ? h(UiCanvasBanners, { ui }) : null,
   view === 'page'
@@ -891,6 +1237,69 @@ function UiCanvas(props) {
         setQuick(null)
       },
     })
+    : null,
+  // 沉浸工作区（R-98 / 提案 0097）：页面 iframe 铺满整块画布，chrome 全部浮在上面。
+  // 演示态只留底部状态条（顶部零浮层）：工具条 / 面板都不画，出口在状态条里。
+  view === 'immersive'
+    ? h('div', { className: 'vibe-ui-im-shell', 'data-vibe-ui-im': '' },
+      h(UiCanvasToast, { message: ui.message, onDismiss: ui.clearMessage }),
+      h('div', { className: 'vibe-ui-stage-preview vibe-ui-im-screen', 'data-vibe-ui-im-screen': '' },
+        h(UiPreview, {
+          html: ui.html,
+          // 演示态点选 / 高亮都不做：父页面读不到页面 DOM，传空串让装饰层也早退。
+          selection: runtime === UI_RUNTIME_DEMO ? '' : ui.selection,
+          items: ui.items,
+          ratio,
+          declaredRatio: declared.ratio,
+          freeSize: null,
+          immersive: true,
+          runtime,
+          interactive: false,
+          navTitles: ui.pageTitles,
+          onNavigate: ui.navigateTo,
+          onMeasure,
+          onFrame,
+          onSelect: selectElement,
+          onTree: ui.onTreeBuilt,
+          onInsert: ui.insertComponent,
+          focus: runtime === UI_RUNTIME_DEMO ? '' : focus,
+          focusZoom,
+          onExitFocus: exitFocus,
+          onFocusZoom: setFocusMode,
+          onFocusLost,
+        }),
+      ),
+      runtime === UI_RUNTIME_DEMO
+        ? null
+        : h(UiImmersiveRail, {
+          tool: imTool,
+          onPick: pickImTool,
+          onExit: exitImmersive,
+          onFullscreen: onToggleHostFullscreen,
+        }),
+      runtime === UI_RUNTIME_DEMO
+        ? null
+        : h(UiImmersivePanel, {
+          ui,
+          tool: imTool,
+          rows,
+          focusScope,
+          focus,
+          viewport: frame,
+          ratio: declared,
+          onClose: () => setImTool('select'),
+          onFocus: enterFocus,
+          onExitFocus: exitFocus,
+        }),
+      h(UiImmersiveStatus, {
+        ui,
+        runtime,
+        viewport: frame,
+        onExit: exitImmersive,
+        onToggleDemo: toggleDemo,
+        onFullscreen: onToggleHostFullscreen,
+      }),
+    )
     : null,
   // 检索浮层（R-78）：挂画布根，绝对定位贴住触发符号；没有检索态时组件返回 null。交互态照旧（R-97）。
   h(UiMentionLayer, { ui }),
