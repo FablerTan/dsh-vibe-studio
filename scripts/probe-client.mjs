@@ -4964,6 +4964,20 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
   assert.equal(internals.uiPageProblemList('').some((p) => p.code === 'EMPTY'), true)
   ok('页面规范：标题提取、data-vs-id 提取（含重复）、问题判定（脚本 / 外链 / 重复 id / 缺 html / 空文件）')
 
+  // 27.2b data-vs-id 采集只认真实标签（R-102 / 提案 0101）：CSS 属性选择器 / 注释 / 脚本里的同名串不算声明。
+  const styleRefHtml = '<html><head><style>.chip[data-vs-id="x"]{color:red}</style></head><body><i data-vs-id="x"></i></body></html>'
+  assert.deepEqual(internals.uiElementIdsOf(styleRefHtml), ['x'], 'CSS 属性选择器不该被算成 data-vs-id 声明')
+  assert.equal(internals.uiPageProblemList(styleRefHtml).some((p) => p.code === 'DUPLICATE_ID'), false, '自己 CSS 里的选择器不该让页面被判重复')
+  assert.deepEqual(internals.uiElementIdsOf('<html><body><!-- <i data-vs-id="old"></i> --></body></html>'), [], '注释掉的旧元素不是页面里的元素')
+  assert.deepEqual(internals.uiElementIdsOf('<html><body><script>const s = \'data-vs-id="ghost"\'</script><i data-vs-id="ghost"></i></body></html>'), ['ghost'], '脚本字符串里的同名串不算声明')
+  assert.equal(internals.uiPageProblemList('<html><body><i data-vs-id="dup"></i><i data-vs-id="dup"></i></body></html>').some((p) => p.code === 'DUPLICATE_ID'), true, '真重复仍要报（不能剥过头）')
+  const danglingAfterDelete = internals.uiDanglingItems(
+    [{ id: 'a-1', kind: 'prompt', target: 'gone', status: 'open' }],
+    internals.uiElementIdsOf('<html><head><style>.chip[data-vs-id="gone"]{}</style></head><body><i data-vs-id="keep"></i></body></html>'),
+  )
+  assert.deepEqual(danglingAfterDelete.map((entry) => entry.target), ['gone'], '元素删了、只剩 CSS 选择器时必须判悬空')
+  ok('data-vs-id 采集：CSS 属性选择器 / 注释 / 脚本里的同名串不算声明，真重复仍报，悬空判定不被残留选择器掩盖')
+
   const hardened = internals.uiPreviewHtmlOf('<html><head><title>t</title></head><body><script>alert(1)</script><div data-vs-id="a">x</div></body></html>')
   assert.equal(hardened.includes('<script'), false, '标注运行时预览加固必须移除 <script>（演示运行时另见 27.19）')
   assert.ok(hardened.includes("Content-Security-Policy"), '预览加固必须注入 CSP')
