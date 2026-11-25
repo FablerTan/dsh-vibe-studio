@@ -1,7 +1,7 @@
 {
   "format": "ui-html-notes/v1",
   "page": "rightbar-ui--page-size",
-  "baseHtmlDigest": "0d0a6b39055374ed2bf2ee403c1de0271061f7057d9eddbd2eed9e5ee5047a1d",
+  "baseHtmlDigest": "5ec08d1bac5afc3ae03b5f1bdefec981a248f5e60ba6bcc419552a52ca4e947a",
   "summary": "把「拖角改视口」换成页态头「尺寸」入口：声明比例页只填高，自适应页填宽高；应用写入每页 size.json，index.json 保持只读。",
   "blocks": [
     {
@@ -23,6 +23,11 @@
       "id": "states",
       "heading": "两个场景",
       "body": "默认场景 = 自适应页：宽 1024 / 高 768 都可编辑。切到「已声明 16:9」：只编辑高 720，宽 1280 只读自动推导，页态头也没有「排版」入口。两种场景都移除了三个拖柄；页面框放不下时等比缩小显示，像素值不变；应用后尺寸写回同目录 size.json，重开 tab 仍在。"
+    },
+    {
+      "id": "placement",
+      "heading": "为什么单独一页",
+      "body": "本页先于实现存在：提案 0100 / R-101 要定「把拖角改成品尺寸浮层」的取值、限值、开合位置与存储取舍（B 写 index.json / C 每页 size.json / D 塞旁注），需要一个不动已对齐画布本体（rightbar-ui）的地方单独推演，所以独立成一页：能单独标 draft、单独放说明与旁注，不和画布页的元素树、注解、摘要混在一起。当时的项目技能副本（.agents/skills/project-ui）写的还是「状态 / 弹层各写一份 HTML」，按它建 entry--sub 子页并登记 parents 是当时的合规做法。\n\n这条理由现在过期了：R-100 / v1.8.0 起规范是「一屏一文件」——同一屏的空 / 错 / 加载状态用 data-vs-variant，弹层用原生 dialog 加 data-vs-overlay，只有另一个用户目的（不同屏幕）才另存 --sub。尺寸浮层属于右栏画布（rightbar-ui）的覆盖层，正解是在那页写成 dialog（data-vs-overlay=\"page-size\"），页态头的尺寸 chip 用 data-vs-opens=\"page-size\" 触发；本页只保留到合并完成。\n\n收口口径：提案期可以单独一页（隔离 + 可单独标状态），落地后必须并回宿主屏。合并时把 ps-pop 的结构搬进 rightbar-ui.html 的 dialog，把画布稿里过时的「1180 × 664 · 62%」读数与拖角换成尺寸 chip，再把 index.json 里本页标 obsolete，由主页删除。本轮同时把项目技能副本重置为插件 1.9.0 的一屏一文件文本——之前读到旧文本，正是本页独立成页的直接原因。"
     },
     {
       "id": "decisions",
