@@ -23,7 +23,13 @@
     "vibe-studio-uiux-home--status-obsolete": "vibe-studio-uiux-home--status",
     "rightbar-ui--status": "rightbar-ui",
     "rightbar-ui--interactive": "rightbar-ui",
-    "rightbar-ui--nav": "rightbar-ui"
+    "rightbar-ui--nav": "rightbar-ui",
+    "vibe-studio-workbench--taskboard": "vibe-studio-workbench",
+    "vibe-studio-workbench--adopt": "vibe-studio-workbench",
+    "vibe-studio-workbench--project--modules": "vibe-studio-workbench--project",
+    "vibe-studio-remote": "vibe-studio-workbench",
+    "vibe-studio-workbench--adopt--preview": "vibe-studio-workbench--adopt",
+    "vibe-studio-workbench--adopt--log": "vibe-studio-workbench--adopt"
   },
   "statuses": {
     "vibe-studio-uiux-home": "aligned",
@@ -50,6 +56,12 @@
     "vibe-studio-worktree-task": "aligned",
     "vibe-studio-worktree-task--conflict": "aligned",
     "vibe-studio-worktree-settings": "aligned",
-    "vibe-studio-workbench--project--settings": "aligned"
+    "vibe-studio-workbench--project--settings": "aligned",
+    "vibe-studio-workbench--taskboard": "aligned",
+    "vibe-studio-workbench--adopt": "aligned",
+    "vibe-studio-workbench--project--modules": "aligned",
+    "vibe-studio-remote": "aligned",
+    "vibe-studio-workbench--adopt--preview": "aligned",
+    "vibe-studio-workbench--adopt--log": "aligned"
   }
 }

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="16:9">
+<head>
+  <meta charset="utf-8">
+  <title>Vibe Studio · 纳管已有项目（弹层）</title>
+  <style>
+    /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
+       本页 = 工作台「新建项目」入口里的「纳管已有项目」子页（OverlayDialog size=page，960px），
+       只画向导第 1 步「选目录」。差异预览 / 补齐日志是同一位置的后两步，各自单独成页
+       （vibe-studio-workbench--adopt--preview / --adopt--log），与创建子页
+       vibe-studio-workbench--new.html 同一套写法：一页一个状态，不把状态机塞进同一页。 */
+    :root {
+      --surface-canvas: #17181a;
+      --surface-raised: #1f2022;
+      --surface-sunken: #131416;
+      --border-subtle: #ffffff1f;
+      --border-strong: #6f747c;
+      --label-primary: #f1f2f4;
+      --label-secondary: #b6bcc5;
+      --label-caption: #90969f;
+      --accent: #eceef2;
+      --on-accent: #101114;
+      --danger: #f25a5a;
+      --success: #4ed17e;
+      --warn: #f7ad31;
+      --focus-ring: #7aaaff;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+      --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px;
+      --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
+      --radius-sm: 8px; --radius-md: 12px;
+      --duration-fast: 160ms;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary);
+      font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 弹层态：遮罩铺满、对话框居中；尺寸档 = page（960px），内容区自带滚动。 */
+    .stage { position: relative; display: flex; align-items: center; justify-content: center;
+             min-height: 720px; padding: var(--space-5); }
+    .scrim { position: fixed; inset: 0; background: #000000a6; }
+    .dialog {
+      position: relative; display: flex; flex-direction: column; width: 960px; max-width: 100%;
+      max-height: calc(100vh - 48px); overflow: hidden;
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      background: var(--surface-raised); box-shadow: 0 24px 64px #00000080;
+    }
+    .page { display: flex; flex-direction: column; min-height: 0; padding: var(--space-4); overflow: auto; }
+    .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+    .heading { flex: 1 1 260px; min-width: 0; }
+    h1 { margin: 0; font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
+    h2, h3 { margin: 0; font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+    .sub { margin: var(--space-1) 0 0; color: var(--label-secondary); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
+      box-shadow: inset 0 0 0 0.5px var(--border-strong);
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    @media (hover: hover) { .btn:hover { background: #ffffff14; } }
+    .btn:active { background: #ffffff24; transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    @media (hover: hover) { .btn--primary:hover { background: #ffffff; } }
+    .btn--quiet { box-shadow: none; color: var(--label-secondary); }
+    @media (hover: hover) { .btn--quiet:hover { color: var(--label-primary); background: #ffffff14; } }
+    .btn svg { flex: 0 0 auto; }
+    .badge { display: inline-flex; align-items: center; gap: var(--space-1); height: 18px; padding: 0 var(--space-2);
+             border-radius: 999px; background: #ffffff14; color: var(--label-secondary);
+             font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
+    .badge--ok { background: #4ed17e1f; color: var(--success); }
+    .badge--warn { background: #f7ad311f; color: var(--warn); }
+    /* 分段控件：新建 / 纳管（与创建子页同一套，选中只换底色与前景） */
+    .switch { display: inline-flex; padding: var(--space-1); gap: var(--space-1); border-radius: var(--radius-sm);
+              background: var(--surface-sunken); box-shadow: inset 0 0 0 0.5px var(--border-subtle); }
+    .switch button {
+      height: 24px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--label-secondary); font: inherit; cursor: pointer;
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    .switch button[aria-selected="true"] { background: var(--surface-raised); color: var(--label-primary); cursor: default; }
+    .switch button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    /* 步骤条：当前步只换底色，几何不变 */
+    .steps { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); }
+    .step { padding: var(--space-1) var(--space-2); border-radius: 999px; color: var(--label-caption);
+            font-size: var(--text-caption); line-height: var(--line-caption); }
+    .step[data-active="true"] { background: #ffffff14; color: var(--label-primary); }
+    .arrow { color: var(--label-caption); font-size: var(--text-caption); }
+    .body { margin-top: var(--space-5); }
+    .foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-5); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+    /* 表单：单列、最大 640、字段间距 14（与创建子页同口径） */
+    .form { display: flex; flex-direction: column; gap: 14px; max-width: 640px; }
+    .field { display: grid; gap: var(--space-1); min-width: 0; }
+    .label { color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); font-weight: 500; }
+    .input, .select {
+      height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong); background: var(--surface-canvas); color: var(--label-primary);
+      font: inherit; transition: border-color var(--duration-fast) ease;
+    }
+    .input:focus-visible, .select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+    .hint { display: block; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+    .check-row { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-1) 0; }
+    .check-row input { flex: 0 0 auto; width: 16px; height: 16px; margin: var(--space-1) 0 0; accent-color: var(--accent); }
+    .check-row input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .check-label { color: var(--label-primary); }
+    /* 候选目录：可点击卡片，选中用焦点色描边（不引入新色） */
+    .candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-2); }
+    .candidate { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; text-align: left;
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      background: var(--surface-sunken); color: var(--label-primary); font: inherit; cursor: pointer;
+      transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease; }
+    @media (hover: hover) { .candidate:hover { background: #ffffff14; } }
+    .candidate:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .candidate[aria-pressed="true"] { border-color: var(--focus-ring); background: #ffffff14; }
+    .candidate-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+    .candidate-path { color: var(--label-caption); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
+    .field-foot { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  </style>
+</head>
+<body>
+  <div class="stage" data-vs-id="stage">
+    <div class="scrim" data-vs-id="scrim" aria-hidden="true"></div>
+
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-vs-id="dialog"
+         data-vs-hint="纳管弹层的向导第 1 步：点「生成差异预览」后同位置换成差异预览（见 vibe-studio-workbench--adopt--preview），确认后换成补齐日志（见 vibe-studio-workbench--adopt--log）">
+      <div class="page" data-vs-id="page">
+        <header class="head" data-vs-id="head">
+          <div class="heading">
+            <h1 id="dlg-title" data-vs-id="title">纳管已有项目</h1>
+            <p class="sub" data-vs-id="subtitle">选既有目录 → 差异预览（只读）→ 确认后补齐；默认只补缺失文件，冲突项需逐项勾选才会覆盖。</p>
+          </div>
+          <div class="actions" data-vs-id="actions">
+            <div class="switch" role="tablist" aria-label="项目入口" data-vs-id="switch"
+                 data-vs-hint="创建 / 纳管是同一个弹层里的两个模式，两个子页的页头都放这个分段控件。点「新建项目」只切页（向导状态由组合根重置）；当前这一段（纳管）没有 onClick，点了不会清空已填内容">
+              <button type="button" role="tab" aria-selected="false" data-vs-id="switch-create"
+                      data-vs-nav="vibe-studio-workbench--new"
+                      data-vs-hint="切到创建子页（填表 → 计划预览 → 执行日志），换一套表单">新建项目</button>
+              <button type="button" role="tab" aria-selected="true" data-vs-id="switch-adopt"
+                      data-vs-hint="当前模式：纳管已有项目（aria-selected=true，视觉上是选中胶囊）">纳管已有项目</button>
+            </div>
+            <button class="btn" type="button" data-vs-id="btn-back" data-vs-nav="vibe-studio-workbench"
+                    data-vs-hint="关闭弹层回到工作台（onBack = closeOverlay，不写盘）。页脚的「取消」走同一个动作">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>返回看板
+            </button>
+          </div>
+        </header>
+
+        <div class="steps" data-vs-id="steps"
+             data-vs-hint="三步 items 固定为「选目录 / 差异预览 / 补齐日志」；本页是 phase=form，高亮第 1 步。planning / preview 到第 2 步，applying / done / failed / cancelled 到第 3 步">
+          <span class="step" data-active="true" data-vs-id="step-pick">选目录</span>
+          <span class="arrow" aria-hidden="true">›</span>
+          <span class="step" data-vs-id="step-preview">差异预览</span>
+          <span class="arrow" aria-hidden="true">›</span>
+          <span class="step" data-vs-id="step-log">补齐日志</span>
+        </div>
+
+        <div class="body" data-vs-id="body">
+          <div class="form" data-vs-id="form"
+               data-vs-hint="必填只判「目标目录有没有填」；路径是否合法、目录是否存在、目录名能否当 id 全部由 host 引擎判定（面板不重复实现规则）。没填就点「生成差异预览」时，表单下方多一条红色 issue：「请从候选列表选择目录，或填写目标目录的绝对路径。」">
+            <div class="field" data-vs-id="field-candidates">
+              <span class="label">候选目录（已存在但还没被管理）</span>
+              <span class="hint" data-vs-id="hint-candidates">来自扫描目录 /Users/me/projects；点一项自动填入目标路径。</span>
+              <div class="candidates" data-vs-id="candidates" role="group" aria-label="候选目录"
+                   data-vs-hint="host 扫出的「既有但未纳管」目录（目录里没有 vibe-studio.json）；点一项只把绝对路径填进下面表单，谁是项目仍由 host 判定。扫不到候选、或 profile 没配 config.projectParent 时，这里换成一行提示：「扫描目录下没有可纳管的候选目录（或 profile 里没配 config.projectParent）；可在下面直接填写目标目录的绝对路径。」">
+                <button class="candidate" type="button" aria-pressed="true" data-vs-id="candidate-my-plugin"
+                        data-vs-hint="已选中：绝对路径已填进「目标目录（绝对路径）」；选中态只换描边与底色">
+                  <span class="candidate-name">my-plugin</span>
+                  <span class="candidate-path">/Users/me/projects/my-plugin</span>
+                </button>
+                <button class="candidate" type="button" aria-pressed="false" data-vs-id="candidate-obsidian-daily-note"
+                        data-vs-hint="点它就是把 /Users/me/projects/obsidian-daily-note 填进目标目录（路径由 host 给，不在这里拼）">
+                  <span class="candidate-name">obsidian-daily-note</span>
+                  <span class="candidate-path">/Users/me/projects/obsidian-daily-note</span>
+                </button>
+                <button class="candidate" type="button" aria-pressed="false" data-vs-id="candidate-xcode-timer-app"
+                        data-vs-hint="点它就是把 /Users/me/projects/xcode-timer-app 填进目标目录（路径由 host 给，不在这里拼）">
+                  <span class="candidate-name">xcode-timer-app</span>
+                  <span class="candidate-path">/Users/me/projects/xcode-timer-app</span>
+                </button>
+              </div>
+              <div class="field-foot">
+                <button class="btn" type="button" data-vs-id="btn-rescan"
+                        data-vs-hint="重新读 GET /projects：候选目录 / 模板 / 技能都重取（只读）；请求中按加载处理，不让重复点">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>重新扫描
+                </button>
+              </div>
+            </div>
+
+            <label class="field" data-vs-id="field-path">
+              <span class="label" data-vs-id="label-path">目标目录（绝对路径）</span>
+              <input class="input" type="text" value="/Users/me/projects/my-plugin" placeholder="/Users/me/projects/my-plugin"
+                     spellcheck="false" autocomplete="off" data-vs-id="input-path"
+                     data-vs-hint="受控输入；也可以直接粘贴绝对路径，候选列表只是快捷方式。空值时点「生成差异预览」才会出 issue">
+              <span class="hint" data-vs-id="hint-path">目录必须已存在；是否存在、目录名能否当 id 由引擎判定（面板不重复实现规则）。</span>
+            </label>
+
+            <label class="field" data-vs-id="field-display-name">
+              <span class="label" data-vs-id="label-display-name">显示名称（可选）</span>
+              <input class="input" type="text" value="我的插件" placeholder="我的插件" spellcheck="false" autocomplete="off"
+                     data-vs-id="input-display-name"
+                     data-vs-hint="只对还没有 manifest 的目录生效；留空则用目录名。已纳管项目以 manifest 为准，host 忽略这里">
+              <span class="hint" data-vs-id="hint-display-name">只对还没有 manifest 的目录生效，留空则用目录名；已纳管项目以 manifest 为准。</span>
+            </label>
+
+            <label class="field" data-vs-id="field-template">
+              <span class="label" data-vs-id="label-template">模板</span>
+              <select class="select" data-vs-id="select-template"
+                      data-vs-hint="选项来自 GET /projects 的 templates（label（id））；值空 = 引擎默认模板。目标目录已有 manifest 时以 manifest 为准">
+                <option selected>DSH 插件（dsh-plugin）</option>
+                <option>Obsidian 插件（obsidian-plugin）</option>
+                <option>Xcode App（xcode-app）</option>
+              </select>
+              <span class="hint" data-vs-id="hint-template">目标目录已有 manifest 时以 manifest 的模板为准；否则用这里选的模板生成补齐计划。</span>
+            </label>
+
+            <div class="field" data-vs-id="field-skills">
+              <span class="label" data-vs-id="label-skills">技能（可选）</span>
+              <label class="check-row">
+                <input type="checkbox" checked data-vs-id="skill-project-status"
+                       data-vs-hint="勾选 = 把这份技能复制成真实副本到 .agents/skills（已有 manifest 时默认不改 manifest）">
+                <span>
+                  <span class="check-label">project-status</span>
+                  <span class="hint">维护项目内的状态库 .vibe-studio/status.json（阶段 / 健康度 / 摘要 / 当前焦点 / 下一步 / 风险 / 待决决策），供 dsh-vibe-studio 的项目工作台读取展示；只写判断，不抄 manifest 事实、不抄任务列表。</span>
+                </span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" data-vs-id="skill-project-modules">
+                <span>
+                  <span class="check-label">project-modules</span>
+                  <span class="hint">维护项目内的功能台账 .vibe-studio/modules.json（功能单元清单 / 什么时候用它 / 依赖关系），供 dsh-vibe-studio 的项目工作台「功能图」页面只读渲染；只记结构与取用契约，不抄实现细节、不抄文件清单。</span>
+                </span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" data-vs-id="skill-project-ui">
+                <span>
+                  <span class="check-label">project-ui</span>
+                  <span class="hint">维护项目内 .vibe-studio/sketch/&lt;kebab&gt;.html（ui-html/v1 单文件 HTML 页面）与 index.json：只管 UI/UX 工具的契约（data-vs-id / 比例 / 旁注 / 五状态）。</span>
+                </span>
+              </label>
+              <span class="hint" data-vs-id="hint-skills">勾选会把技能复制成真实副本到 .agents/skills；已有 manifest 时默认不改 manifest，勾选合并才写 skills。当前模板没有可选技能时，这块只留标签 + 一句「当前模板没有可选的技能。」</span>
+            </div>
+
+            <div class="foot" data-vs-id="form-actions"
+                 data-vs-hint="生成差异预览只读、不写盘；提交后整块换成「正在读取目标目录并生成补齐计划（只读，不写盘）…」+ 日志，再换成差异预览（子页 vibe-studio-workbench--adopt--preview）。目录名非法 / 模板缺失时直接进失败态（错误框 + 日志）">
+              <button class="btn btn--primary" type="button" data-vs-id="btn-gen-preview"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>生成差异预览</button>
+              <button class="btn" type="button" data-vs-id="btn-cancel" data-vs-nav="vibe-studio-workbench"
+                      data-vs-hint="取消：关闭弹层回工作台，不写盘">取消</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

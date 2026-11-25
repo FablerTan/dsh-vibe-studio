@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="16:9">
+<head>
+  <meta charset="utf-8">
+  <title>Vibe Studio · 功能图（弹层）</title>
+  <style>
+    /* 角色名与 project-ui/design.md §2 一致；值取宿主深色近似（实现侧映射 --dsw-*）。
+       本页 = 项目详情弹层动作区点「功能图」打开的下一层弹层（app.js: OverlayDialog size="page" → ModulesPanel，960px）：
+       页头（功能图 + 返回工作台 / 刷新）→ 统计摘要（单元 · 依赖 · stub / 覆盖率 / 新鲜度）→ 看板（side → capability → 单元卡）
+       → 未归属文件区块；选中单元的详情卡固定在页面底部（v0.23.6：滚动层之外的兄弟节点，可收起）。
+       台账数据是示例（71 个单元，与项目详情动作区按钮一致），字段 / 文案 / 徽标口径全部来自源码。 */
+    :root {
+      --surface-canvas: #17181a;
+      --surface-raised: #1f2022;
+      --surface-sunken: #131416;
+      --border-subtle: #ffffff1f;
+      --border-strong: #6f747c;
+      --label-primary: #f1f2f4;
+      --label-secondary: #b6bcc5;
+      --label-caption: #90969f;
+      --accent: #eceef2;
+      --on-accent: #101114;
+      --danger: #f25a5a;
+      --success: #4ed17e;
+      --warn: #f7ad31;
+      --focus-ring: #7aaaff;
+      --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+      --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px;
+      --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
+      --radius-sm: 8px; --radius-md: 12px;
+      --duration-fast: 160ms;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary);
+      font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 弹层态：遮罩铺满，对话框居中；背景页是 vibe-studio-workbench--project.html。
+       尺寸档 = page（960px）；高度定死，内容区滚动、底部详情卡不跟着滚（v0.23.6）。 */
+    .stage { position: relative; display: flex; align-items: center; justify-content: center;
+             min-height: 988px; padding: var(--space-5); }
+    .scrim { position: fixed; inset: 0; background: #000000a6; }
+    .dialog {
+      position: relative; display: flex; flex-direction: column; width: 960px; max-width: 100%;
+      height: 940px; max-height: calc(100vh - 48px); overflow: hidden;
+      border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+      background: var(--surface-raised); box-shadow: 0 24px 64px #00000080;
+    }
+    .shell { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+    .scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+    .page { display: flex; flex-direction: column; width: 100%; max-width: 960px; margin: 0 auto; padding: var(--space-4); }
+    .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+    .heading { flex: 1 1 260px; min-width: 0; }
+    h1 { margin: 0; font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
+    .sub { margin: var(--space-1) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption);
+           overflow-wrap: anywhere; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+    .btn {
+      height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--label-primary); font: inherit; cursor: pointer;
+      box-shadow: inset 0 0 0 0.5px var(--border-strong);
+      transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+    }
+    @media (hover: hover) { .btn:hover { background: #ffffff14; } }
+    .btn:active { background: #ffffff24; transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+    @media (hover: hover) { .btn--primary:hover { background: #ffffff; } }
+    .btn--quiet { box-shadow: none; color: var(--label-secondary); }
+    @media (hover: hover) { .btn--quiet:hover { color: var(--label-primary); background: #ffffff14; } }
+    .btn--icon { display: inline-flex; align-items: center; gap: var(--space-1); }
+    .btn svg { display: block; }
+    .badge { display: inline-flex; align-items: center; gap: var(--space-1); height: 18px; padding: 0 var(--space-2);
+             border-radius: 999px; background: #ffffff14; color: var(--label-secondary);
+             font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
+    .badge--ok { background: #4ed17e1f; color: var(--success); }
+    .badge--warn { background: #f7ad311f; color: var(--warn); }
+
+    /* 统计摘要条（modulesStatsTextOf / modulesCoverageTextOf / modulesFreshnessOf 三段）。 */
+    .summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3);
+               margin-top: var(--space-4); padding: 10px var(--space-3);
+               border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+               background: var(--surface-sunken); }
+    .summary-main { color: var(--label-primary); font-weight: 500; }
+    .summary-coverage { color: var(--label-secondary); }
+    .summary-fresh { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+
+    /* 看板：side 分栏 → capability 分组 → 单元卡（modulesGroupsOf 的口径）。 */
+    .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-3);
+             align-items: start; margin-top: var(--space-3); }
+    .side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .side-title { margin: 0; font-size: var(--text-caption); line-height: var(--line-caption);
+                  font-weight: 600; color: var(--label-caption); }
+    .cap { display: flex; flex-direction: column; gap: 6px; }
+    .cap-title { margin: 0; font-size: var(--text-caption); line-height: var(--line-caption);
+                 font-weight: 500; color: var(--label-secondary); }
+    .cards { display: flex; flex-direction: column; gap: 6px; }
+    .card { display: flex; flex-direction: column; gap: var(--space-1); padding: 10px var(--space-3);
+            text-align: left; border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+            background: var(--surface-sunken); color: inherit; font: inherit; cursor: pointer; }
+    @media (hover: hover) { .card:hover { border-color: var(--border-strong); } }
+    .card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    /* 选中态：实现里描边取 --dsw-alias-brand-primary（业务蓝），这里用同族令牌 --focus-ring，不写死颜色。 */
+    .card[data-active="true"] { border-color: var(--focus-ring); }
+    .mod-id { font-size: var(--text-body); line-height: 18px; font-weight: 500; color: var(--label-primary); }
+    .mod-when { font-size: var(--text-caption); line-height: var(--line-caption); color: var(--label-secondary); overflow-wrap: anywhere; }
+    .mod-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .mod-deps { font-size: var(--text-caption); line-height: var(--line-caption); color: var(--label-caption); }
+
+    /* 未归属文件区块（modulesUncoveredOf；清单为空时整块不渲染）。 */
+    .section { margin-top: var(--space-5); }
+    .section-title { margin: 0 0 var(--space-2); font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+    .files { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-3);
+             margin: 0; padding: 0; list-style: none; }
+    .files li { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption);
+                line-height: var(--line-caption); color: var(--label-secondary); overflow-wrap: anywhere; }
+    .hint { margin: var(--space-2) 0 0; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+
+    /* 底部固定详情卡（.vibe-mod-dock）：滚动层之外的兄弟节点，滚动看板时不动。 */
+    .dock { flex: 0 0 auto; padding: 10px 0 var(--space-4); border-top: 1px solid var(--border-subtle); }
+    .dock .page { padding: 0 var(--space-4); }
+    .detail { padding: var(--space-3) 14px; border: 1px solid var(--border-subtle);
+              border-radius: var(--radius-md); background: var(--surface-sunken); }
+    .detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+    .detail-main { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--space-1); min-width: 0; }
+    .detail-when { font-size: var(--text-caption); line-height: var(--line-caption); color: var(--label-secondary); overflow-wrap: anywhere; }
+    .toggle { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+              width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm);
+              background: transparent; color: var(--label-secondary); cursor: pointer; }
+    @media (hover: hover) { .toggle:hover { background: #ffffff14; color: var(--label-primary); } }
+    .toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .rows { display: flex; flex-direction: column; gap: var(--space-2); margin-top: 10px; }
+    .row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-3); }
+    .row-key { color: var(--label-caption); white-space: nowrap; }
+    .row-value { min-width: 0; overflow-wrap: anywhere; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="stage" data-vs-id="stage">
+    <div class="scrim" data-vs-id="scrim" aria-hidden="true"></div>
+
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" data-vs-id="dialog"
+         data-vs-hint="从项目详情动作区「功能图」打开，只读渲染 .vibe-studio/modules.json；页态三种都用原位文案：未登记台账 →「还没有功能台账」+ 两句引导跑 project-modules 技能；modules.json 坏掉 →「功能台账读不出来」+ modulesError；详情读取失败 → WorkspaceFailure（重试 / 返回工作台）。本页画健康态。">
+      <div class="shell" data-vs-id="shell">
+        <div class="scroll" data-vs-id="scroll" data-vs-hint="看板区：摘要 + 单元卡 + 未归属文件都在这一层滚动；台账 71 个单元，这里画前几组。">
+          <div class="page" data-vs-id="page">
+            <header class="head" data-vs-id="head">
+              <div class="heading">
+                <h1 id="dlg-title" data-vs-id="title">功能图</h1>
+                <p class="sub" data-vs-id="subtitle">Vibe Studio（本插件仓库）（只读）</p>
+              </div>
+              <div class="actions" data-vs-id="actions">
+                <button class="btn" type="button" data-vs-id="btn-back" data-vs-nav="vibe-studio-workbench--project"
+                        data-vs-hint="关闭功能图弹层，回到项目详情（源码 onBack = backToWorkspace）；按钮字面量是「返回工作台」">返回工作台</button>
+                <button class="btn btn--icon" type="button" data-vs-id="btn-refresh"
+                        data-vs-hint="重新读取功能台账与覆盖率（只读）；加载 / 刷新中禁用，文案换成「刷新中…」">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.8"/><path d="M13.6 2.6v4h-4"/></svg>
+                  <span>刷新</span>
+                </button>
+              </div>
+            </header>
+
+            <div class="summary" data-vs-id="summary" data-vs-hint="三段摘要只在读到台账时出现；台账为空数组时统计条照实显示 0 个单元。">
+              <span class="summary-main" data-vs-id="summary-stats" data-vs-hint="modulesStatsTextOf：单元数 · 依赖条数，有 stub 时再补一段 stub 数">71 个单元 · 依赖 104 条 · 39 个 stub</span>
+              <span class="summary-coverage" data-vs-id="summary-coverage" data-vs-hint="modulesCoverageTextOf：覆盖率 = 已归属 / 扫描到的代码文件；扫到 0 个文件时改说「没扫到代码文件（项目里还没有可统计的代码）」；目录过大时末尾补「目录较大，只扫了前 N 个代码文件」">覆盖率 94%（138/147 文件）· 未登记 9 个</span>
+              <span class="summary-fresh" data-vs-id="summary-fresh" data-vs-hint="modulesFreshnessOf：今天更新 / 更新于 N 天前；超期或早于项目创建时间时补「（可能过期）」并换成警告色">更新于 1 天前</span>
+            </div>
+
+            <div class="board" data-vs-id="board" data-vs-hint="modulesGroupsOf：side（host / client / 共享 / 其它）→ capability（按 id 排序）→ 组内按 role（入口 / 能力 / 适配 / 纯函数 / 界面）排序；台账里一个单元都没有时整块换成「台账里还没有单元。」">
+              <div class="side" data-vs-id="side-host">
+                <h3 class="side-title" data-vs-id="side-host-title">host 半身</h3>
+                <div class="cap" data-vs-id="cap-host-kernel">
+                  <h4 class="cap-title">kernel</h4>
+                  <div class="cards">
+                    <button class="card" type="button" data-vs-id="card-kernel-contract">
+                      <span class="mod-id">kernel-contract</span>
+                      <span class="mod-when">要注册新能力、新增 canonical 路由、统一错误信封或请求体解析时</span>
+                      <span class="mod-meta"><span class="badge">入口</span><span class="mod-deps">被依赖 14</span></span>
+                    </button>
+                    <button class="card" type="button" data-active="true" data-vs-id="card-job-runner"
+                            data-vs-hint="选中态：点卡片把该单元送进底部详情卡（aria-pressed 同步）；当前选中 job-runner">
+                      <span class="mod-id">job-runner</span>
+                      <span class="mod-when">要跑一个会写盘的异步长任务并逐行吐日志、支持取消时（脚手架 apply / 外部命令）</span>
+                      <span class="mod-meta"><span class="badge">能力</span></span>
+                    </button>
+                  </div>
+                </div>
+                <div class="cap" data-vs-id="cap-host-projects">
+                  <h4 class="cap-title">projects</h4>
+                  <div class="cards">
+                    <button class="card" type="button" data-vs-id="card-project-anchor">
+                      <span class="mod-id">project-anchor</span>
+                      <span class="mod-when">要判断某个目录「是不是被管理的项目」、扫描目录或维护最近项目缓存时</span>
+                      <span class="mod-meta"><span class="badge">能力</span><span class="badge badge--warn">stub</span><span class="mod-deps">被依赖 2</span></span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="side" data-vs-id="side-client">
+                <h3 class="side-title" data-vs-id="side-client-title">client 半身</h3>
+                <div class="cap" data-vs-id="cap-client-kernel">
+                  <h4 class="cap-title">kernel</h4>
+                  <div class="cards">
+                    <button class="card" type="button" data-vs-id="card-page-registry">
+                      <span class="mod-id">page-registry</span>
+                      <span class="mod-when">要新增 / 改页面（页面 id、切页、页面渲染映射）或排查「某页点不进去」时</span>
+                      <span class="mod-meta"><span class="badge">入口</span><span class="mod-deps">被依赖 2</span></span>
+                    </button>
+                    <button class="card" type="button" data-vs-id="card-client-api">
+                      <span class="mod-id">client-api</span>
+                      <span class="mod-when">要在 client 侧发一个 HTTP 请求、解信封、加宿主身份常量，或注册能力自己的错误码用户提示时</span>
+                      <span class="mod-meta"><span class="badge">适配</span><span class="badge badge--warn">stub</span><span class="mod-deps">被依赖 10</span></span>
+                    </button>
+                  </div>
+                </div>
+                <div class="cap" data-vs-id="cap-client-projects">
+                  <h4 class="cap-title">projects</h4>
+                  <div class="cards">
+                    <button class="card" type="button" data-vs-id="card-projects-board">
+                      <span class="mod-id">projects-board</span>
+                      <span class="mod-when">要在主页列出项目、改项目状态文案 / 色调，或处理清单读取失败与刷新时</span>
+                      <span class="mod-meta"><span class="badge">能力</span><span class="mod-deps">被依赖 1</span></span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <section class="section" data-vs-id="uncovered" data-vs-hint="modulesUncoveredOf：清单为空时整块不渲染（全覆盖或没数据），最多列 host 给的 30 条">
+              <h3 class="section-title" data-vs-id="uncovered-title">还没归到任何功能单元的文件</h3>
+              <ul class="files" data-vs-id="uncovered-list">
+                <li>src/client/capabilities/sketches/view/ui-canvas-toolbar.js</li>
+                <li>src/client/capabilities/sketches/view/ui-canvas-notes.js</li>
+                <li>src/client/capabilities/projects/view/workspace-meta.js</li>
+                <li>src/client/capabilities/tasks/view/task-sidebar.js</li>
+                <li>src/client/kernel/mention-caret.js</li>
+                <li>src/host/capabilities/sketches/model/page-tree.js</li>
+                <li>src/host/capabilities/tasks/model/activity-log.js</li>
+                <li>src/host/capabilities/projects/controller/related.js</li>
+                <li>src/host/kernel/version.js</li>
+              </ul>
+              <p class="hint" data-vs-id="uncovered-hint">补法：给相关单元加 `owns`（如 `src/tasks/**`），或为它们新登记一条单元。覆盖率只用于提示，不影响任何判断。</p>
+            </section>
+          </div>
+        </div>
+
+        <div class="dock" data-vs-id="dock" data-vs-hint="选中单元的详情固定在底部，滚动看板时不动；没选中单元时这里显示「功能单元详情」+「点任意一张卡片看它的红线、依赖与导出。」">
+          <div class="page" data-vs-id="dock-page">
+            <div class="detail" data-vs-id="detail">
+              <div class="detail-head" data-vs-id="detail-head">
+                <div class="detail-main">
+                  <span class="mod-id" data-vs-id="detail-id">job-runner</span>
+                  <span class="detail-when" data-vs-id="detail-when">要跑一个会写盘的异步长任务并逐行吐日志、支持取消时（脚手架 apply / 外部命令）</span>
+                </div>
+                <button class="toggle" type="button" data-vs-id="detail-toggle" title="收起详情" aria-label="收起详情" aria-expanded="true"
+                        data-vs-hint="右上角收起 / 展开：收起后只剩这一行标题（title / aria-label 换成「展开详情」），状态只影响展示、不重新取数">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6.2l4 4 4-4"/></svg>
+                </button>
+              </div>
+              <div class="rows" data-vs-id="detail-rows" data-vs-hint="ModulesUnitDetail 的行：降级边界 / 硬约束 / 依赖 / 可复用导出 / 别名；空字段整行省略，五行都空时换成「这条单元还没写 guard / 依赖 / 导出（level: stub 时正常）。」">
+                <div class="row" data-vs-id="detail-row-guard"><span class="row-key">降级边界</span><span class="row-value">同一时刻只允许一个写入任务；日志只留内存最近 N 行（INV-6 / D7）；job 表不落盘</span></div>
+                <div class="row" data-vs-id="detail-row-constraints"><span class="row-key">硬约束</span><span class="row-value">INV-6、D7</span></div>
+                <div class="row" data-vs-id="detail-row-depends"><span class="row-key">依赖</span><span class="row-value">kernel-contract</span></div>
+                <div class="row" data-vs-id="detail-row-exports"><span class="row-key">可复用导出</span><span class="row-value">jobs、createJobId、logBuffer</span></div>
+                <div class="row" data-vs-id="detail-row-keywords"><span class="row-key">别名</span><span class="row-value">任务、job、日志、取消、异步、jobId</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
