@@ -8,6 +8,6 @@
     "vibe-studio-workbench": "aligned",
     "vibe-studio-uiux-home": "aligned",
     "rightbar-ui": "aligned",
-    "rightbar-ui--page-size": "draft"
+    "rightbar-ui--page-size": "obsolete"
   }
 }

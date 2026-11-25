@@ -2,9 +2,9 @@
 <html lang="zh-CN" data-vs-ratio="auto">
 <head>
 <meta charset="utf-8">
-<title>右栏 UI/UX 画布 · 标注 / 聚焦 / 沉浸 / 说明 / 排版 / 演示</title>
+<title>右栏 UI/UX 画布 · 标注 / 尺寸 / 聚焦 / 沉浸 / 说明 / 排版 / 演示</title>
 <style>
-  /* 宿主右栏 UI/UX 画布本体（v0.93.0）：一屏一份文件 = 屏幕本体 + 6 个场景变体（mode=...）。
+  /* 宿主右栏 UI/UX 画布本体（v0.94.0）：一屏一份文件 = 屏幕本体 + 7 个场景变体（mode=...）。
      场景轴只有一个 mode；基础稿 = 标注模式（默认场景，含场景栏与实际可用状态）。
      浮层（设计说明 / 排版菜单）也是变体：本屏没有 dialog 覆盖层，说明与排版都在画布内。
      画布只给不匹配变体加隐藏属性；下面的根属性规则负责把「被替换的基础块」在备用场景下藏起来。 */
@@ -32,6 +32,7 @@
 
   /* ---------- 页态头 ---------- */
   .head {
+    position: relative;
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px;
     border: 0.5px solid var(--line); border-radius: var(--radius-md); background: var(--card);
   }
@@ -59,6 +60,59 @@
     font-size: 13px; font-weight: 500; white-space: nowrap;
   }
   .save .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+
+  /* ---------- 页面尺寸（R-101 / 提案 0100）：页态头「尺寸」chip + 浮层 ----------
+     chip 同时是读数与入口（自定义尺寸带提醒色圆点），替代只读的「1180 × 664 · 62%」；
+     浮层贴页态头下方、不占文档流；自适应页填宽高，声明比例的页只填高（宽按比例推导）。 */
+  .size-chip {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px;
+    border: 0.5px solid #d9a4418c; border-radius: 999px; background: #d9a44114; color: var(--muted);
+    font: 10px/16px var(--mono); white-space: nowrap;
+  }
+  .size-chip:hover { background: #d9a4411f; }
+  .size-chip .lbl { color: var(--fg); }
+  .size-chip .num { font-variant-numeric: tabular-nums; }
+  .size-chip .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--warn); }
+  .size-chip .caret { color: var(--dim); font-size: 9px; }
+  html[data-vibe-ui-scene-mode="size"] .size-chip,
+  html[data-vibe-ui-scene-mode="size-declared"] .size-chip {
+    border-color: #4c8dff8c; box-shadow: 0 0 0 2px #4c8dff33;
+  }
+
+  .sz-pop {
+    position: absolute; z-index: 40; top: calc(100% + 6px); right: 8px;
+    width: min(320px, calc(100% - 16px));
+    border: 0.5px solid #4c8dff8c; border-radius: var(--radius-md); background: var(--panel);
+    box-shadow: 0 14px 36px #00000080;
+  }
+  .sz-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px 8px; border-bottom: 0.5px solid var(--line-1); }
+  .sz-title { color: var(--fg); font-size: 13px; line-height: 18px; font-weight: 600; }
+  .sz-src { padding: 0 6px; border: 0.5px solid #4c8dff59; border-radius: 999px; color: var(--accent); font: 10px/16px var(--mono); white-space: nowrap; }
+  .sz-custom { padding: 0 6px; border: 0.5px solid #d9a4418c; border-radius: 999px; color: var(--warn); font-size: 10px; line-height: 16px; white-space: nowrap; }
+  .sz-close { display: grid; width: 28px; height: 28px; margin-left: auto; padding: 0; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--dim); font-size: 12px; }
+  .sz-close:hover { background: var(--panel-3); color: var(--fg); }
+  .sz-body { padding: 10px 12px 0; }
+  .sz-row { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
+  .sz-field { display: flex; flex: 1 1 0; flex-direction: column; gap: 4px; min-width: 0; }
+  .sz-label { color: var(--muted); font-size: 11px; line-height: 16px; }
+  .sz-input-wrap { display: flex; align-items: center; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--rail-bg); }
+  .sz-input-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px #4c8dff33; }
+  .sz-input-wrap input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font: 12px/20px var(--mono); font-variant-numeric: tabular-nums; }
+  .sz-unit { flex: 0 0 auto; margin-left: 4px; color: var(--dim); font-size: 10px; }
+  .sz-times { padding-top: 22px; color: var(--dim); font-size: 11px; }
+  .sz-derived { display: flex; align-items: center; height: 32px; padding: 0 8px; border: 0.5px dashed var(--line); border-radius: 8px; background: #ffffff05; color: var(--muted); font: 12px/20px var(--mono); font-variant-numeric: tabular-nums; }
+  .sz-auto-tag { margin-left: auto; color: var(--dim); font: 9px/16px system-ui, sans-serif; }
+  .sz-hint { margin: 8px 0 0; color: var(--dim); font-size: 10.5px; line-height: 15px; }
+  .sz-foot { padding: 8px 12px 12px; }
+  .sz-note { margin: 0; color: var(--dim); font-size: 10px; line-height: 15px; }
+  .sz-acts { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+  .sz-reset { margin-right: auto; padding: 0; border: 0; background: transparent; color: var(--dim); font-size: 10.5px; text-decoration: underline; text-underline-offset: 2px; }
+  .sz-reset:hover { color: var(--muted); }
+  .sz-ghost { height: 30px; padding: 0 12px; border: 0.5px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; }
+  .sz-ghost:hover { background: var(--panel-3); color: var(--fg); }
+  .sz-primary { height: 30px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: #0b0c0e; font-size: 12px; font-weight: 600; }
+  .sz-primary:hover { filter: brightness(1.08); }
+
 
   /* ---------- 场景栏（R-100）：变体轴 chip + 覆盖层 chip + 「N 态 · M 层」 ---------- */
   .scenebar {
@@ -94,7 +148,6 @@
   .z { padding: 1px 7px; border-radius: 999px; color: var(--muted); font-size: 10px; line-height: 14px; white-space: nowrap; }
   .z[data-on="true"] { background: var(--panel-3); color: var(--fg); }
   .doc { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; overflow: hidden; }
-  .pv-handle { position: absolute; right: 2px; bottom: 2px; z-index: 2; display: grid; width: 14px; height: 14px; place-items: center; border-radius: 4px; color: var(--dim); font-size: 10px; line-height: 1; cursor: nwse-resize; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 2px; }
   .chip.sm { padding: 0 6px; font-size: 10px; line-height: 16px; }
 
@@ -343,6 +396,8 @@
   html[data-vibe-ui-scene-mode="demo"] .base-head,
   html[data-vibe-ui-scene-mode="immersive"] .base-scene,
   html[data-vibe-ui-scene-mode="demo"] .base-scene { display: none; }
+  /* 尺寸浮层的「已声明比例」场景：这类页没有「自适应」读数，也没有手动「排版」入口。 */
+  html[data-vibe-ui-scene-mode="size-declared"] .ratio-auto-only { display: none !important; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
@@ -351,16 +406,19 @@
 <div class="rail" data-vs-id="rb-canvas" data-vs-hint="宿主右栏 UI/UX 画布本体：页态头 / 场景栏 / 预览舱 / 元素树 / 批注 / 说明；窄栏 380px 起，右栏拖宽后按宽度自适应（≥560 两列、≥660 右侧常驻面板）">
 
   <!-- ============ 页态头（基础稿；沉浸 / 演示由各自的 shell 替代） ============ -->
-  <header class="head base-head" data-vs-id="hd-bar" data-vs-hint="页态头：← 主页 / 页面标题 + 状态徽标 / 比例 · 视口 · 排版 · 说明读数 / ▶ 交互 · 沉浸 / 刷新 · 检查更新 · 重新载入 · 发送给会话 · 保存">
+  <header class="head base-head" data-vs-id="hd-bar" data-vs-hint="页态头：← 主页 / 页面标题 + 状态徽标 / 比例 · 尺寸 · 排版 · 说明读数 / ▶ 交互 · 沉浸 / 刷新 · 检查更新 · 重新载入 · 发送给会话 · 保存；「尺寸」是一颗按钮：点开填像素，应用只写本页 size.json">
     <button class="mini" type="button" data-vs-id="hd-home" title="回到主页（这个会话项目的全部页面）">← 主页</button>
     <span class="titleline" data-vs-id="hd-titleline">
       <span class="title" data-vs-id="hd-title">工作台</span>
       <span class="status" data-vs-id="hd-status" title="与当前前端一致，不需要再改代码">已对齐</span>
     </span>
-    <span class="chip" data-vs-id="hd-ratio" title="这一页没有声明比例：画布按实测内容外框摆放；页态头的「排版」可以手动指定">自适应</span>
-    <span class="chip num" data-vs-id="hd-viewport" title="页面 CSS 视口的真实像素；后面是显示缩放比">1180 × 664 · 62%</span>
-    <button class="chip" type="button" data-vs-id="hd-layout" title="自动判定：右栏内宽 372（&lt; 660）+ 横页 → 三段堆叠（S2）；手动值只记内存，切页记住、重开 tab 清空">排版：三段堆叠 ▾</button>
-    <button class="chip" type="button" data-vs-id="hd-notes" aria-haspopup="dialog" title="只读设计说明：写在同目录 notes.json，插件只读渲染，不写页面 HTML">说明 4</button>
+    <span class="chip ratio-auto-only" data-vs-id="hd-ratio" title="这一页没有声明比例：画布按实测内容外框摆放；页态头的「排版」可以手动指定">自适应</span>
+    <span class="chip" data-vs-id="hd-ratio-16-9" data-vs-variant="mode=size-declared" title="这一页在 HTML 根元素上声明了 16:9：尺寸只设高，宽按比例算；声明比例的页没有「排版」入口">16:9</span>
+    <button class="size-chip" type="button" data-vs-id="hd-size" aria-haspopup="dialog" aria-expanded="false" title="页面 CSS 视口的像素尺寸：点开直接填；应用后写入同目录 &lt;id&gt;.size.json，页面 HTML / 旁注 / index.json 不写">
+      <span class="dot" aria-hidden="true"></span><span class="lbl">尺寸</span><span class="num">1180 × 664</span><span class="caret" aria-hidden="true">▾</span>
+    </button>
+    <button class="chip ratio-auto-only" type="button" data-vs-id="hd-layout" title="自动判定：右栏内宽 372（&lt; 660）+ 横页 → 三段堆叠（S2）；手动值只记内存，切页记住、重开 tab 清空">排版：三段堆叠 ▾</button>
+    <button class="chip" type="button" data-vs-id="hd-notes" aria-haspopup="dialog" title="只读设计说明：写在同目录 notes.json，插件只读渲染，不写页面 HTML">说明 8</button>
     <button class="mini accent" type="button" data-vs-id="hd-interactive" title="进入交互预览：页面里的跳转元素变成可点；排版 / 尺寸 / 面板都不变，Esc 退出">▶ 交互</button>
     <button class="mini" type="button" data-vs-id="hd-immersive" title="进入沉浸工作区：页面铺满整块画布，元素树 / 批注变成工具条 + 滑出面板">⤢ 沉浸</button>
     <button class="mini" type="button" data-vs-id="hd-refresh" title="重读页面清单（AI 刚写的页面立刻可见）">刷新</button>
@@ -368,6 +426,74 @@
     <button class="mini" type="button" data-vs-id="hd-reload" title="丢弃本地草稿，按磁盘版本重读">重新载入</button>
     <button class="mini send" type="button" data-vs-id="hd-send" title="先保存旁注，再把页面位置与待处理标注发给中栏会话（AI 按标注改页面）">发送给会话（2）</button>
     <button class="save" type="button" data-vs-id="hd-save" title="有未保存的标注（黄点）：只写 .annotations.json，页面 HTML 永不写">保存（2）<span class="dot" data-vs-id="hd-save-dot" aria-hidden="true"></span></button>
+
+    <!-- ============ 尺寸浮层（R-101 / 提案 0100）：贴页态头下方，不占文档流 ============
+     自适应页（场景 mode=size）：宽 + 高都可填；已声明比例的页（场景 mode=size-declared）：只填高，宽按比例只读推导。
+     应用只写同目录 <id>.size.json，页面 HTML / 旁注 / index.json 都不写。 -->
+    <section class="sz-pop" id="sz-a-pop" data-vs-id="sz-a-pop" data-vs-variant="mode=size" data-vs-variant-label="尺寸浮层 · 自适应" role="dialog" aria-modal="false" aria-labelledby="sz-a-title" data-vs-hint="自适应页的尺寸浮层：宽高都可设，应用后写入本页 size.json；页面 / 旁注 / index.json 不写">
+      <div class="sz-head" data-vs-id="sz-a-head">
+        <b class="sz-title" id="sz-a-title" data-vs-id="sz-a-title">页面尺寸</b>
+        <span class="sz-src" data-vs-id="sz-a-src">自适应</span>
+        <span class="sz-custom" data-vs-id="sz-a-custom" title="宽高都是你自己设的，不是按实测外框算的">自定义宽高</span>
+        <button class="sz-close" type="button" data-vs-id="sz-a-close" title="关闭（Esc）" aria-label="关闭尺寸设置">✕</button>
+      </div>
+      <div class="sz-body" data-vs-id="sz-a-body">
+        <div class="sz-row" data-vs-id="sz-a-row">
+          <label class="sz-field" data-vs-id="sz-a-field-width">
+            <span class="sz-label">宽</span>
+            <span class="sz-input-wrap"><input type="text" inputmode="numeric" value="1180" data-vs-id="sz-a-input-width" aria-label="页面视口宽度（像素）" data-vs-hint="宽 280–1920 px"><span class="sz-unit">px</span></span>
+          </label>
+          <span class="sz-times" aria-hidden="true">×</span>
+          <label class="sz-field" data-vs-id="sz-a-field-height">
+            <span class="sz-label">高</span>
+            <span class="sz-input-wrap"><input type="text" inputmode="numeric" value="664" data-vs-id="sz-a-input-height" aria-label="页面视口高度（像素）" data-vs-hint="高 240–1440 px"><span class="sz-unit">px</span></span>
+          </label>
+        </div>
+        <p class="sz-hint" data-vs-id="sz-a-hint">宽高都可设。范围：宽 280–1920 · 高 240–1440 px。</p>
+      </div>
+      <div class="sz-foot" data-vs-id="sz-a-foot">
+        <p class="sz-note" data-vs-id="sz-a-note-save">应用后写入本页 size.json；页面 / 旁注 / index.json 不写。</p>
+        <p class="sz-note" data-vs-id="sz-a-note-fit">放不下时等比缩小，像素值不变。当前显示 62%。</p>
+        <div class="sz-acts" data-vs-id="sz-a-acts">
+          <button class="sz-reset" type="button" data-vs-id="sz-a-reset" title="清掉本页 size.json：自适应页回到按实测外框">恢复默认</button>
+          <button class="sz-ghost" type="button" data-vs-id="sz-a-cancel" title="取消（Esc）">取消</button>
+          <button class="sz-primary" type="button" data-vs-id="sz-a-apply" title="应用（Enter）：写入本页 size.json">应用</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="sz-pop" id="sz-d-pop" data-vs-id="sz-d-pop" data-vs-variant="mode=size-declared" data-vs-variant-label="尺寸浮层 · 已声明 16:9" role="dialog" aria-modal="false" aria-labelledby="sz-d-title" data-vs-hint="已声明比例的页（16:9）只填高：宽按比例只读推导；应用后写入本页 size.json">
+      <div class="sz-head" data-vs-id="sz-d-head">
+        <b class="sz-title" id="sz-d-title" data-vs-id="sz-d-title">页面尺寸</b>
+        <span class="sz-src" data-vs-id="sz-d-src">16:9</span>
+        <span class="sz-custom" data-vs-id="sz-d-custom" title="只覆盖了高，宽仍按页面声明的比例">自定义高度</span>
+        <button class="sz-close" type="button" data-vs-id="sz-d-close" title="关闭（Esc）" aria-label="关闭尺寸设置">✕</button>
+      </div>
+      <div class="sz-body" data-vs-id="sz-d-body">
+        <div class="sz-row" data-vs-id="sz-d-row">
+          <label class="sz-field" data-vs-id="sz-d-field-height">
+            <span class="sz-label">高</span>
+            <span class="sz-input-wrap"><input type="text" inputmode="numeric" value="664" data-vs-id="sz-d-input-height" aria-label="页面视口高度（像素）" data-vs-hint="高 240–1080 px；上限按宽 1920 与 16:9 折算"><span class="sz-unit">px</span></span>
+          </label>
+          <div class="sz-field" data-vs-id="sz-d-field-width">
+            <span class="sz-label">宽（自动）</span>
+            <div class="sz-derived" data-vs-id="sz-d-width-derived" title="由 16:9 与高自动算出；要改宽请改页面里的 data-vs-ratio">
+              <span data-vs-id="sz-d-width-value">1180</span><span class="sz-unit">px</span><span class="sz-auto-tag">按 16:9</span>
+            </div>
+          </div>
+        </div>
+        <p class="sz-hint" data-vs-id="sz-d-hint">只改高就够了。可设 240–1080 px。</p>
+      </div>
+      <div class="sz-foot" data-vs-id="sz-d-foot">
+        <p class="sz-note" data-vs-id="sz-d-note-save">应用后写入本页 size.json；页面 / 旁注 / index.json 不写。</p>
+        <p class="sz-note" data-vs-id="sz-d-note-fit">放不下时等比缩小，像素值不变。</p>
+        <div class="sz-acts" data-vs-id="sz-d-acts">
+          <button class="sz-reset" type="button" data-vs-id="sz-d-reset" title="清掉本页 size.json：声明比例页回到按比例内接">恢复默认</button>
+          <button class="sz-ghost" type="button" data-vs-id="sz-d-cancel" title="取消（Esc）">取消</button>
+          <button class="sz-primary" type="button" data-vs-id="sz-d-apply" title="应用（Enter）：写入本页 size.json">应用</button>
+        </div>
+      </div>
+    </section>
   </header>
 
   <!-- ============ 场景栏（v0.93.0）：视图 chip / 覆盖层 chip / N 态 · M 层 ============ -->
@@ -483,7 +609,6 @@
         </div>
       </div>
     </div>
-    <span class="pv-handle" data-vs-id="pv-handle" data-vs-hint="拖这个角改页面视口像素（只改渲染视口，不写任何文件）" aria-hidden="true">⌟</span>
   </section>
 
   <!-- ============ 场景：聚焦（mode=focus）============ -->
@@ -601,6 +726,7 @@
         <button class="nt-block" type="button" data-vs-id="nd-block-problem">病象</button>
         <button class="nt-block" type="button" data-vs-id="nd-block-approach">做法</button>
         <button class="nt-block" type="button" data-vs-id="nd-block-rule">口径</button>
+        <button class="nt-block" type="button" data-vs-id="nd-block-size">页面尺寸</button>
       </nav>
       <article class="nt-right" data-vs-id="nd-right">
         <span class="nt-label" data-vs-id="nd-label">摘要</span>
@@ -609,7 +735,7 @@
         <p class="nt-text" data-vs-id="nd-text-2">状态与弹层以前各占一个文件，改一处要同步好几页；说明又散在别处。</p>
         <span class="nt-label" data-vs-id="nd-label-3">做法</span>
         <p class="nt-text" data-vs-id="nd-text-3">一屏一份文件：变体是条件区域，弹层是原生 dialog；元素树只显示当前场景 + 当前覆盖层。</p>
-        <p class="nt-meta" data-vs-id="nd-meta">4 块 · 更新于 11-24 · baseHtmlDigest 不一致</p>
+        <p class="nt-meta" data-vs-id="nd-meta">8 块 · 更新于 11-25 · baseHtmlDigest 不一致</p>
         <p class="nt-meta" data-vs-id="nd-foot">只读浮层 · Esc / ✕ 收起 · 不改变预览几何</p>
       </article>
     </div>
