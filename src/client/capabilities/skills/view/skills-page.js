@@ -142,7 +142,7 @@ function SkillsPage(props) {
         }, creating ? '取消新建' : '新建技能'),
       ),
     ),
-    state.library.error === null ? null : h(WarningBar, { warnings: [asString(state.library.error.message)] }),
+    state.library.error === null ? null : h(ErrorBox, { error: state.library.error, title: '读取技能库失败', fallback: '读取技能库失败。' }),
     state.notice === '' ? null : h(NoticeBar, { tone: 'ok' }, state.notice),
     state.error === null ? null : h(ErrorBox, { error: state.error, title: '技能操作失败', fallback: '技能操作失败。' }),
     creating

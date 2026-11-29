@@ -52,6 +52,10 @@ import { createGateway } from '../src/host/capabilities/remote/controller/gatewa
 import { createRemoteCapability } from '../src/host/capabilities/remote/index.js'
 import { GENERIC_STATUS_BY_CODE, statusOfCode } from '../src/host/kernel/http.js'
 import { installPreCommitHook, preCommitHookText } from '../src/host/capabilities/projects/model/git.js'
+import { buildPlan } from '../src/host/capabilities/projects/model/plan.js'
+import { applyPlan } from '../src/host/capabilities/projects/model/apply.js'
+import { pruneVersions } from '../src/host/capabilities/skills/model/versions.js'
+import { SKILL_ERROR_STATUS } from '../src/host/capabilities/skills/index.js'
 import { createStoragePaths } from '../src/host/kernel/store.js'
 
 let passed = 0
@@ -5515,6 +5519,178 @@ console.log('23. 提交前钩子按工作树切闸门（R-89 / 提案 0088）')
   assert.ok(plainLines.includes('PNPM:check'), '没有 check:branch 时 worktree 仍跑 check，实际：' + plainRun.stdout)
   assert.ok(!plainLines.includes('PNPM:check:branch'), '没有 check:branch 时不许切分支态')
   ok('worktree 缺 check:branch 脚本时仍跑集成态 check（不静默放行）')
+}
+
+
+console.log('24. 技能库（R-107 / 提案 0105）')
+{
+  // 独立 DSH_HOME：中央库 = <home>/vibe-studio/skills；种子仍来自包内 src/assets/skills。
+  const skillsHome = join(root, 'skills-home')
+  const skillsParent = join(skillsHome, 'projects')
+  await mkdir(skillsParent, { recursive: true })
+  process.env.DSH_HOME = skillsHome
+  const contentRoot = join(skillsHome, 'vibe-studio')
+  const centralRoot = join(contentRoot, 'skills')
+  await mkdir(centralRoot, { recursive: true })
+
+  const built = await buildPlan({
+    kind: 'create',
+    input: { id: 'skills-proj', displayName: 'Skills Proj', template: 'dsh-plugin', skills: [], git: false },
+    config: { projectParent: skillsParent },
+    templatesRoot: templatesRootOf(),
+    skillsRoot: [centralRoot, skillsRootOf()],
+  })
+  const projectPath = built.plan.target
+  await mkdir(projectPath, { recursive: true })
+  await applyPlan({ plan: built.plan, contents: built.contents, overwrite: [], signal: undefined })
+
+  const tools = fakeTools()
+  const { routes } = boot({ projectParent: skillsParent, tools, workingDirectory: fakeWorkingDirectory(projectPath) })
+  const get = (path, query = '') => call(routeAt(routes, path), { url: path + query })
+  const post = (path, body) => call(routeAt(routes, path), { method: 'POST', body })
+  const del = (path, body) => call(routeAt(routes, path), { method: 'DELETE', body })
+
+  // 1) 列表：种子兜底可见；新建后中央库条目可编辑。
+  assert.equal(SKILL_ERROR_STATUS.SKILL_STALE, 409)
+  assert.equal(statusOfCode('SKILL_DELETE_PROTECTED'), 409)
+  const initial = await get('/dsh-vibe-studio/skills')
+  assert.equal(initial.status, 200)
+  assert.ok(initial.body.value.skills.some((skill) => skill.source === 'seed'), '空中央库时列表仍有种子兜底')
+  const created = await post('/dsh-vibe-studio/skills/operations/create', { id: 'probe-skill', name: 'Probe Skill', description: 'probe' })
+  assert.equal(created.status, 200)
+  assert.equal(created.body.value.editable, true)
+  const afterCreate = await get('/dsh-vibe-studio/skills')
+  assert.equal(afterCreate.body.value.skills.find((skill) => skill.id === 'probe-skill').source, 'user')
+  ok('技能库列表：种子兜底 + 新建技能进中央库（可编辑）；错误码表已注册')
+
+  // 2) 详情：文件树 / 整目录摘要 / 初始版本。
+  const itemPath = '/dsh-vibe-studio/skills/item'
+  const detail0 = await get(itemPath, '?id=probe-skill')
+  assert.equal(detail0.status, 200)
+  assert.deepEqual(detail0.body.value.tree.map((entry) => entry.rel), ['SKILL.md'])
+  assert.notEqual(detail0.body.value.digest, '')
+  assert.equal(detail0.body.value.versions.length, 1)
+  ok('技能详情：文件树 / 整目录摘要 / 初始版本 1 个')
+
+  // 3) 写文件 → 新版本；摘要冲突 409；路径穿越 400。
+  const savePath = '/dsh-vibe-studio/skills/operations/save'
+  const saved = await post(savePath, { id: 'probe-skill', rel: 'references/pitfalls.md', content: '# 踩坑记录\n', baseDigest: detail0.body.value.digest, reason: '新建踩坑记录文件' })
+  assert.equal(saved.status, 200)
+  const detail1 = await get(itemPath, '?id=probe-skill')
+  assert.notEqual(detail1.body.value.digest, detail0.body.value.digest)
+  assert.equal(detail1.body.value.versions.length, 2)
+  assert.equal(detail1.body.value.versions[0].reason, '新建踩坑记录文件')
+  const stale = await post(savePath, { id: 'probe-skill', rel: 'references/pitfalls.md', content: 'x', baseDigest: detail0.body.value.digest })
+  assert.equal(stale.status, 409)
+  assert.equal(stale.body.error.code, 'SKILL_STALE')
+  const traversal = await post(savePath, { id: 'probe-skill', rel: '../escape.md', content: 'x', baseDigest: detail1.body.value.digest })
+  assert.equal(traversal.status, 400)
+  assert.equal(traversal.body.error.code, 'SKILL_PATH_INVALID')
+  ok('写文件：版本快照 + 原因；摘要冲突 409；路径穿越 400')
+
+  // 4) 二进制：base64 写入 / 内联读回；`SKILL.md` 删除受保护。
+  const binary = Buffer.from([0, 1, 2, 255, 0, 3])
+  const uploaded = await post(savePath, { id: 'probe-skill', rel: 'assets/pixel.bin', content: binary.toString('base64'), encoding: 'base64', baseDigest: detail1.body.value.digest, reason: '上传二进制示例资源' })
+  assert.equal(uploaded.status, 200)
+  const detail2 = await get(itemPath, '?id=probe-skill')
+  assert.equal(detail2.body.value.tree.find((entry) => entry.rel === 'assets/pixel.bin').binary, true)
+  const readBack = await get('/dsh-vibe-studio/skills/file', '?id=probe-skill&rel=' + encodeURIComponent('assets/pixel.bin'))
+  assert.equal(readBack.body.value.encoding, 'base64')
+  assert.deepEqual(Buffer.from(readBack.body.value.content, 'base64'), binary)
+  const protectedDelete = await del('/dsh-vibe-studio/skills/operations/delete', { id: 'probe-skill', rel: 'SKILL.md', baseDigest: detail2.body.value.digest })
+  assert.equal(protectedDelete.status, 409)
+  assert.equal(protectedDelete.body.error.code, 'SKILL_DELETE_PROTECTED')
+  ok('二进制写入 / 读回；`SKILL.md` 删除被拒（409）')
+
+  // 5) 版本差异 + 恢复（恢复生成新版本，不吞历史）。
+  const versionPath = '/dsh-vibe-studio/skills/version'
+  const versionList = await get(versionPath, '?id=probe-skill')
+  const firstVersion = versionList.body.value.versions[versionList.body.value.versions.length - 1]
+  const oneVersion = await get(versionPath, '?id=probe-skill&version=' + encodeURIComponent(detail1.body.value.versions[0].version))
+  assert.ok(oneVersion.body.value.diff.files.some((file) => file.rel === 'references/pitfalls.md' && file.status === 'added'))
+  const restored = await post('/dsh-vibe-studio/skills/operations/restore', { id: 'probe-skill', version: firstVersion.version, baseDigest: detail2.body.value.digest, reason: '恢复到初始版本' })
+  assert.equal(restored.status, 200)
+  const detail3 = await get(itemPath, '?id=probe-skill')
+  assert.deepEqual(detail3.body.value.tree.map((entry) => entry.rel), ['SKILL.md'])
+  assert.equal(detail3.body.value.versions[0].action, 'restore')
+  assert.equal(detail3.body.value.versions[0].restoredFrom, firstVersion.version)
+  ok('版本差异（added）+ 恢复生成新版本（不吞历史）')
+
+  // 6) 保留策略：limit 0 只留最新一份。
+  const pruned = await pruneVersions(contentRoot, 'probe-skill', 0)
+  assert.ok(pruned.removed.length >= 1)
+  assert.equal((await get(versionPath, '?id=probe-skill')).body.value.versions.length, 1)
+  ok('版本保留：超出上限从最旧淘汰，至少保留最新一份')
+
+  // 7) 项目四态：未安装 → 链接；agent 工具三重门控与原因必填。
+  const projectApi = '/dsh-vibe-studio/skills/project'
+  const project0 = await get(projectApi, '?path=' + encodeURIComponent(projectPath))
+  assert.deepEqual(project0.body.value.entries, [])
+  assert.ok(project0.body.value.available.includes('probe-skill'))
+  const linked = await post('/dsh-vibe-studio/skills/operations/link', { path: projectPath, id: 'probe-skill', mode: 'link' })
+  assert.equal(linked.status, 200)
+  assert.equal(linked.body.value.state, 'linked')
+  assert.equal(linked.body.value.fallback, false)
+  const project1 = await get(projectApi, '?path=' + encodeURIComponent(projectPath))
+  assert.equal(project1.body.value.entries[0].state, 'linked')
+  assert.equal(project1.body.value.mode, 'link')
+  assert.equal((await get(itemPath, '?id=probe-skill')).body.value.projects[0].state, 'linked')
+  ok('项目发放：missing → link（相对软链接）；详情反过来能查到使用它的项目')
+
+  const writeTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_skill_write')
+  const recordTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_skill_record')
+  const getTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_skill_get')
+  assert.ok(writeTool !== undefined && recordTool !== undefined && getTool !== undefined)
+  const agentAt = (cwd) => ({ session: { id: 'skills-sess', header: { cwd } } })
+  assert.equal(await writeTool.options.when({ agent: agentAt(projectPath) }), true)
+  assert.equal(await writeTool.options.when({ agent: agentAt(join(skillsHome, 'elsewhere')) }), false)
+  const agentWrote = await writeTool.definition.execute({ skill: 'probe-skill', action: 'write', path: 'references/pitfalls.md', content: '# 踩坑记录\n', reason: '补一条踩坑记录（原因足够长）' }, { agent: agentAt(projectPath) })
+  assert.equal(agentWrote.skill, 'probe-skill')
+  assert.notEqual(agentWrote.version, '')
+  await assert.rejects(
+    () => writeTool.definition.execute({ skill: 'probe-skill', action: 'write', path: 'SKILL.md', content: 'x', reason: '' }, { agent: agentAt(projectPath) }),
+    (error) => error.code === 'SKILL_REASON_REQUIRED',
+  )
+  await assert.rejects(
+    () => writeTool.definition.execute({ skill: 'probe-skill', action: 'write', path: 'SKILL.md', content: 'x', reason: '合法原因但不在项目里' }, { agent: agentAt(join(skillsHome, 'elsewhere')) }),
+    (error) => error.code === 'SKILL_NOT_IN_PROJECT' || error.code === 'SKILL_PROJECT_NOT_FOUND',
+  )
+  await post('/dsh-vibe-studio/skills/operations/create', { id: 'other-skill', name: 'Other' })
+  await assert.rejects(
+    () => writeTool.definition.execute({ skill: 'other-skill', action: 'write', path: 'SKILL.md', content: 'x', reason: '未链接技能应被拒绝' }, { agent: agentAt(projectPath) }),
+    (error) => error.code === 'SKILL_NOT_LINKED',
+  )
+  const recorded = await recordTool.definition.execute({ skill: 'probe-skill', title: '软链接测试', symptom: '读不到新内容', cause: '缓存', solution: '刷新会话' }, { agent: agentAt(projectPath) })
+  assert.ok(recorded.action === 'append' || recorded.action === 'write', '记录动作：文件已存在时追加、不存在时新建')
+  const pitfalls = await get('/dsh-vibe-studio/skills/file', '?id=probe-skill&rel=references/pitfalls.md')
+  assert.ok(pitfalls.body.value.content.includes('## ') && pitfalls.body.value.content.includes('症状：读不到新内容'))
+  const got = await getTool.definition.execute({ skill: 'probe-skill' }, { agent: agentAt(projectPath) })
+  assert.ok(got.tree.some((entry) => entry.rel === 'references/pitfalls.md'))
+  ok('agent 工具：when 门控；原因必填；只写已链接；`vibe_skill_record` 追加踩坑记录')
+
+  // 8) 关闭开关：工具不可见、执行被拒（403）。
+  const offTools = fakeTools()
+  boot({ projectParent: skillsParent, tools: offTools, workingDirectory: fakeWorkingDirectory(projectPath), config: { projectParent: skillsParent, agentSkillWrite: false } })
+  const offWrite = offTools.registrations.find((entry) => entry.definition.name === 'vibe_skill_write')
+  assert.equal(await offWrite.options.when({ agent: agentAt(projectPath) }), false)
+  await assert.rejects(
+    () => offWrite.definition.execute({ skill: 'probe-skill', action: 'write', path: 'SKILL.md', content: 'x', reason: '开关关闭时应拒绝写入' }, { agent: agentAt(projectPath) }),
+    (error) => error.code === 'SKILL_AGENT_DISABLED',
+  )
+  ok('`agentSkillWrite` 关闭：写工具不可见、执行被拒（403）')
+
+  // 9) 断链：删中央库目录后项目标 broken（不 500），修复动作可重装。
+  await rm(join(centralRoot, 'probe-skill'), { recursive: true, force: true })
+  const project2 = await get(projectApi, '?path=' + encodeURIComponent(projectPath))
+  assert.equal(project2.status, 200)
+  assert.equal(project2.body.value.entries[0].state, 'broken')
+  const reinstall = await post('/dsh-vibe-studio/skills/operations/link', { path: projectPath, id: 'probe-skill', mode: 'link' })
+  assert.equal(reinstall.status, 404, '中央库目标已删：重装先给稳定 404，不留下半成品')
+  const removedBroken = await post('/dsh-vibe-studio/skills/operations/unlink', { path: projectPath, id: 'probe-skill' })
+  assert.equal(removedBroken.status, 200)
+  assert.equal(removedBroken.body.value.changed, true)
+  assert.deepEqual((await get(projectApi, '?path=' + encodeURIComponent(projectPath))).body.value.entries, [])
+  ok('断链：项目视图标 broken（200，不 500）；重装 404；移除断链 200')
 }
 
 console.log('')

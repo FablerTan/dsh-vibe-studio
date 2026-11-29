@@ -45,6 +45,8 @@
  *
  * 35. 配置会话（R-106 / 提案 0104）：读面归一（未配置 / 缺 cwd）、启动请求只发空体、
  *     按钮出现 / 禁用 / 声明坏不出现 + 点击后打开会话。
+ * 36. 技能库页面（R-107 / 提案 0105）：归一 / 列表 / 文件树 / 保存 / 版本差异与恢复 /
+ *     项目转链接 / 归属 / 种子导入 / 空态错误态 / 壳内「项目 / 技能」导航。
  *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
@@ -8840,6 +8842,248 @@ console.log('35. 配置会话（R-106 / 提案 0104）')
   assert.equal(configButtonOf(nodes), undefined, '声明坏了不出现按钮')
   assert.equal(textOf(nodes).includes('session.json 不是合法 JSON'), true, '声明坏时给一行可读告警')
   ok('不可用：按钮禁用 + 原因；声明坏：不出现按钮 + 告警行')
+}
+
+
+console.log('36. 技能库页面（R-107 / 提案 0105）')
+{
+  const { harness, view, h } = harnessFor()
+  const I = view.__internals
+
+  // 1) Model：归一与文案（坏值降级不抛）。
+  assert.equal(I.normalizeSkill(null), null)
+  assert.equal(I.normalizeSkill({ name: '缺 id' }), null)
+  const seedEntry = I.normalizeSkill({ id: 's1', name: 'S1', source: 'seed', editable: false, templates: ['t', '', 1] })
+  assert.equal(seedEntry.source, 'seed')
+  assert.equal(seedEntry.editable, false)
+  assert.deepEqual(seedEntry.templates, ['t'])
+  assert.equal(I.bytesTextOf(0), '0 B')
+  assert.equal(I.bytesTextOf(2048), '2.0 KB')
+  assert.equal(I.bytesTextOf(3 * 1024 * 1024), '3.0 MB')
+  const tree = I.normalizeTree([{ rel: 'a/b.md', type: 'file', size: 3 }, { rel: '', type: 'file' }, { rel: 'dir', type: 'dir' }])
+  assert.deepEqual(tree.map((entry) => entry.rel), ['a/b.md', 'dir'])
+  assert.equal(tree[0].depth, 1)
+  assert.equal(tree[1].type, 'dir')
+  const changes = I.normalizeVersion({ version: 'v1', operator: 'agent', reason: 'r', counts: { added: 2, modified: 1, deleted: 1 } })
+  assert.equal(I.skillChangeTextOf(changes.counts), '+2 ~1 -1')
+  assert.equal(I.skillOperatorTextOf('agent'), 'agent')
+  assert.equal(I.skillActionTextOf('restore'), '恢复版本')
+  assert.equal(I.skillStateMetaOf('broken').label, '断链')
+  assert.equal(I.skillStateMetaOf('unknown-state').label, '未安装')
+  const projectView = I.normalizeProjectView({ path: '/p', mode: 'mixed', entries: [{ path: '/p', state: 'linked' }, { path: '/p', state: 'weird' }], available: ['a', '', 1] })
+  assert.equal(projectView.mode, 'mixed')
+  assert.deepEqual(projectView.available, ['a'])
+  assert.deepEqual(projectView.entries.map((entry) => entry.state), ['linked', 'missing'])
+  const versionDetail = I.normalizeVersionDetail({
+    version: 'v2',
+    manifest: { version: 'v2', operator: 'agent', reason: '补踩坑', action: 'append', counts: { added: 1 }, files: [{ rel: 'references/pitfalls.md', status: 'added', size: 3 }] },
+    diff: { files: [{ rel: 'references/pitfalls.md', status: 'added', added: 2, removed: 0, lines: [{ op: '+', text: 'x' }, { op: '?', text: 'y' }] }] },
+    file: null,
+  })
+  assert.equal(versionDetail.manifest.reason, '补踩坑')
+  assert.deepEqual(versionDetail.diff[0].lines.map((line) => line.op), ['+', ' '])
+  assert.equal(versionDetail.diff[0].rel, 'references/pitfalls.md')
+  ok('Model：技能 / 文件树 / 版本 / 项目视图归一与文案（未知状态回落「未安装」）')
+
+  // 2) View：列表 → 详情 → 文件 → 保存（POST 写路由）。
+  const SKILLS_URL = '/dsh-vibe-studio/skills'
+  const listPayload = {
+    catalogError: '',
+    skills: [
+      {
+        id: 'alpha', name: 'Alpha', description: '演示技能', version: '1.0.0', source: 'user', editable: true,
+        templates: ['dsh-plugin'], fileCount: 2, bytes: 120, digest: 'digest-a', versionCount: 2, versionBytes: 100,
+        updatedAt: '2026-11-29T08:00:00.000Z',
+      },
+      { id: 'seed-one', name: 'Seed One', source: 'seed', editable: false, fileCount: 1, digest: 'digest-s', versionCount: 0, versionBytes: 0 },
+    ],
+  }
+  const alphaDetail = {
+    ...listPayload.skills[0],
+    tree: [
+      { rel: 'SKILL.md', type: 'file', size: 60, binary: false },
+      { rel: 'references', type: 'dir' },
+      { rel: 'references/pitfalls.md', type: 'file', size: 20, binary: false },
+    ],
+    versions: [
+      { version: '20261129T100000000Z-aaaaaa', createdAt: '2026-11-29T10:00:00.000Z', operator: 'agent', reason: '补一条踩坑记录', action: 'append', counts: { added: 1, modified: 0, deleted: 0, total: 2 }, bytes: 80, snapshotBytes: 90, fileCount: 2, parent: '', restoredFrom: '' },
+      { version: '20261129T090000000Z-bbbbbb', createdAt: '2026-11-29T09:00:00.000Z', operator: 'user', reason: '新建技能', action: 'create', counts: { added: 1, modified: 0, deleted: 0, total: 1 }, bytes: 60, snapshotBytes: 70, fileCount: 1, parent: '', restoredFrom: '' },
+    ],
+    projects: [{ path: '/tmp/p1', id: 'p1', name: 'P1', template: 'dsh-plugin', state: 'copy', version: '1.0.0', linkTarget: '' }],
+  }
+  const seedDetail = { ...listPayload.skills[1], tree: [{ rel: 'SKILL.md', type: 'file', size: 5, binary: false }], versions: [], projects: [] }
+  const calls = []
+  const skillStub = async (url, init) => {
+    const parsed = new URL(String(url), 'http://localhost')
+    const query = Object.fromEntries(parsed.searchParams)
+    calls.push({ path: parsed.pathname, query, method: (init ?? {}).method ?? 'GET', body: (init ?? {}).body })
+    if (parsed.pathname === SKILLS_URL) return responseOf(listPayload)
+    if (parsed.pathname === SKILLS_URL + '/item') return responseOf(query.id === 'seed-one' ? seedDetail : alphaDetail)
+    if (parsed.pathname === SKILLS_URL + '/file') {
+      return responseOf({ rel: query.rel, size: 20, binary: false, digest: 'digest-a', fileDigest: 'fd', inline: true, encoding: 'utf8', content: '# 踩坑记录\n', truncated: false })
+    }
+    if (parsed.pathname === SKILLS_URL + '/version') {
+      return responseOf({
+        version: query.version,
+        versions: alphaDetail.versions,
+        manifest: { version: query.version, createdAt: '2026-11-29T10:00:00.000Z', operator: 'agent', reason: '补一条踩坑记录', action: 'append', counts: { added: 1 }, files: [{ rel: 'references/pitfalls.md', status: 'added', size: 20 }] },
+        diff: { files: [{ rel: 'references/pitfalls.md', status: 'added', added: 1, removed: 0, lines: [{ op: '+', text: '# 踩坑记录' }] }], truncated: false },
+        file: null,
+      })
+    }
+    if (parsed.pathname.includes('/operations/')) return responseOf({ ok: true })
+    return failureResponse('NOT_FOUND', '未桩的路由：' + parsed.pathname)
+  }
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = skillStub
+  const templates = [{ id: 'dsh-plugin', label: 'DSH 插件' }]
+  const renderSkills = () => harness.render(h(I.SkillsPage, { templates }))
+  let nodes = flatten(await settle(harness, renderSkills))
+  const listRows = nodes.filter((node) => node.props?.['data-vibe-skill-id'] !== undefined)
+  assert.deepEqual(listRows.map((node) => node.props['data-vibe-skill-id']), ['alpha', 'seed-one'])
+  assert.ok(nodes.some((node) => node.props?.['data-vibe-skill-title'] === 'alpha'), '默认选中第一个技能并装载详情')
+  const fileRows = nodes.filter((node) => node.props?.['data-vibe-file-row'] !== undefined)
+  assert.deepEqual(fileRows.map((node) => node.props['data-vibe-file-row']), ['SKILL.md', 'references', 'references/pitfalls.md'])
+  ok('技能页：列表两行 + 默认选中 + 文件树（目录 / 文件）')
+
+  // 点文件 → 取内容 → 编辑器显示草稿。
+  const pitfallsRow = nodes.find((node) => node.props?.['data-vibe-file-row'] === 'references/pitfalls.md')
+  await pitfallsRow.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const editor = nodes.find((node) => node.props?.['data-vibe-file-content'] !== undefined)
+  assert.ok(editor !== undefined, '文本文件出现内联编辑器')
+  assert.equal(editor.props.value, '# 踩坑记录\n')
+  assert.equal(editor.props['data-vibe-file-content'], 'references/pitfalls.md')
+  ok('点文件：GET /skills/file 内容进编辑器（文本内联）')
+
+  // 改草稿 → 保存：POST /skills/operations/save（rel / content / baseDigest / reason）。
+  editor.props.onChange({ target: { value: '# 踩坑记录\n\n- 新的一条\n' } })
+  nodes = flatten(await settle(harness, renderSkills))
+  const noteInput = nodes.find((node) => node.props?.['data-vibe-save-note'] !== undefined)
+  noteInput.props.onChange({ target: { value: '补一条踩坑记录（页面）' } })
+  nodes = flatten(await settle(harness, renderSkills))
+  const saveButton = nodes.find((node) => node.props?.['data-vibe-file-save'] !== undefined)
+  assert.equal(saveButton.props.disabled, false, '草稿变化后可保存')
+  await saveButton.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const saveCall = calls.filter((entry) => entry.path === SKILLS_URL + '/operations/save').pop()
+  assert.ok(saveCall !== undefined, '保存走 canonical 写路由')
+  assert.equal(saveCall.method, 'POST')
+  const saveBody = JSON.parse(String(saveCall.body))
+  assert.equal(saveBody.id, 'alpha')
+  assert.equal(saveBody.rel, 'references/pitfalls.md')
+  assert.equal(saveBody.content, '# 踩坑记录\n\n- 新的一条\n')
+  assert.equal(saveBody.baseDigest, 'digest-a')
+  assert.equal(saveBody.reason, '补一条踩坑记录（页面）')
+  assert.ok(nodes.some((node) => String(node.text ?? '').includes('已保存')), '保存成功给确认')
+  ok('保存：POST 写路由带 id / rel / 内容 / 摘要 / 原因；成功后有确认')
+
+  // 3) 版本：列表 → 单版本 diff；恢复需二次确认。
+  const versionsTab = nodes.find((node) => node.props?.['data-vibe-skill-tab'] === 'versions')
+  versionsTab.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const versionRows = nodes.filter((node) => node.props?.['data-vibe-version'] !== undefined)
+  assert.equal(versionRows.length, 2)
+  assert.ok(nodes.some((node) => String(node.text ?? '').includes('补一条踩坑记录')), '版本行显示原因')
+  await versionRows[0].props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const diffLines = nodes.filter((node) => node.props?.['data-op'] !== undefined)
+  assert.ok(diffLines.length >= 1, '单版本显示差异行')
+  assert.equal(diffLines[0].props['data-op'], '+')
+  const restoreButton = nodes.find((node) => node.props?.['data-vibe-version-restore'] !== undefined)
+  assert.ok(restoreButton !== undefined, '版本详情给「恢复」按钮')
+  restoreButton.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const confirmRestore = nodes.find((node) => node.props?.['data-vibe-version-restore'] !== undefined)
+  await confirmRestore.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const restoreCall = calls.filter((entry) => entry.path === SKILLS_URL + '/operations/restore').pop()
+  assert.ok(restoreCall !== undefined, '二次点击才发恢复请求')
+  assert.equal(JSON.parse(String(restoreCall.body)).version, '20261129T100000000Z-aaaaaa')
+  ok('版本页：原因 / 差异行 / 恢复二次确认后 POST restore')
+
+  // 4) 项目页：副本 → 转换为链接（二次确认）；归属页：勾选写 catalog。
+  const projectsTab = nodes.find((node) => node.props?.['data-vibe-skill-tab'] === 'projects')
+  projectsTab.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const projectRow = nodes.find((node) => node.props?.['data-vibe-skill-project'] === '/tmp/p1')
+  assert.ok(projectRow !== undefined, '项目行按路径定位')
+  assert.equal(projectRow.props['data-vibe-skill-state'], 'copy')
+  const convertButton = nodes.find((node) => node.props?.['data-vibe-skill-project-action'] === 'to-link:/tmp/p1')
+  assert.ok(convertButton !== undefined, '副本给「转为链接」动作')
+  convertButton.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const confirmConvert = nodes.find((node) => node.props?.['data-vibe-skill-project-action'] === 'to-link:/tmp/p1')
+  await confirmConvert.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const convertCall = calls.filter((entry) => entry.path === SKILLS_URL + '/operations/convert').pop()
+  assert.equal(JSON.parse(String(convertCall.body)).to, 'link')
+  assert.equal(JSON.parse(String(convertCall.body)).path, '/tmp/p1')
+  ok('项目页：copy 行 → 二次确认 → POST convert（to=link）')
+
+  const assignTab = nodes.find((node) => node.props?.['data-vibe-skill-tab'] === 'assign')
+  assignTab.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const checkboxRow = nodes.find((node) => node.props?.['data-vibe-skill-assign-row'] === 'dsh-plugin')
+  assert.ok(checkboxRow !== undefined, '归属页按模板渲染')
+  const checkbox = checkboxRow.children[0]
+  assert.equal(checkbox.props.checked, true, '已归属的模板默认勾选')
+  checkbox.props.onChange({ target: { checked: false } })
+  nodes = flatten(await settle(harness, renderSkills))
+  const assignCall = calls.filter((entry) => entry.path === SKILLS_URL + '/operations/assign').pop()
+  assert.deepEqual(JSON.parse(String(assignCall.body)).templates, [])
+  ok('归属页：勾选变化 → POST assign（写 catalog，不产生技能版本）')
+
+  // 5) 种子技能：只读提示 + 从种子导入。
+  const seedRow = nodes.find((node) => node.props?.['data-vibe-skill-id'] === 'seed-one')
+  seedRow.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  assert.ok(nodes.some((node) => node.props?.['data-vibe-skill-seed-hint'] !== undefined), '种子显示只读提示')
+  const importButton = nodes.find((node) => node.props?.['data-vibe-skill-import'] !== undefined)
+  assert.ok(importButton !== undefined, '种子给「从种子导入」')
+  await importButton.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const importCall = calls.filter((entry) => entry.path === SKILLS_URL + '/operations/import').pop()
+  assert.equal(JSON.parse(String(importCall.body)).id, 'seed-one')
+  ok('种子技能：只读提示 + POST import 导入中央库')
+
+  // 6) 空库 / 读失败：空态与错误框。
+  {
+    const emptyHarness = harnessFor()
+    globalThis.fetch = async (url) => {
+      const parsed = new URL(String(url), 'http://localhost')
+      if (parsed.pathname === SKILLS_URL) return responseOf({ skills: [], catalogError: '' })
+      return responseOf({})
+    }
+    const emptyNodes = flatten(await settle(emptyHarness.harness, () => emptyHarness.harness.render(emptyHarness.h(emptyHarness.view.__internals.SkillsPage, { templates: [] }))))
+    assert.ok(emptyNodes.some((node) => node.props?.['data-vibe-skill-list-empty'] !== undefined), '空库给导入 / 新建提示')
+    ok('空态：中央库为空时提示导入种子或新建')
+  }
+  {
+    const errorHarness = harnessFor()
+    globalThis.fetch = async (url) => {
+      const parsed = new URL(String(url), 'http://localhost')
+      if (parsed.pathname === SKILLS_URL) return failureResponse('SKILL_STALE', '技能在读取后发生了变化。')
+      return responseOf({})
+    }
+    const errorNodes = flatten(await settle(errorHarness.harness, () => errorHarness.harness.render(errorHarness.h(errorHarness.view.__internals.SkillsPage, { templates: [] }))))
+    const errorBox = errorNodes.find((node) => node.props?.['data-vibe-error'] !== undefined)
+    assert.ok(errorBox !== undefined, '读失败给错误框')
+    ok('错误态：失败信封按 code 显示错误框')
+  }
+  globalThis.fetch = originalFetch
+
+  // 7) 页面注册表：技能页可被壳按 page id 渲染（切页由组合根持有，不改左栏座位）。
+  {
+    globalThis.fetch = skillStub
+    const pageHarness = harnessFor()
+    const rendered = await settle(pageHarness.harness, () => pageHarness.harness.render(pageHarness.view.__internals.renderPage('skills', { templates })))
+    const pageNodes = flatten(rendered)
+    assert.ok(pageNodes.some((node) => node.props?.['data-vibe-skills-page'] !== undefined), 'renderPage("skills") 渲染技能页')
+    assert.equal(pageHarness.view.__internals.capabilityOfPage('skills').id, 'skills')
+    assert.deepEqual(pageHarness.view.__internals.capabilitiesForPanel(pageHarness.view.__internals.PANEL_KEY).map((capability) => capability.id), ['projects', 'skills'])
+    ok('页面注册表：技能页按 page id 渲染；同面板能力「项目 / 技能」顺序稳定')
+  }
 }
 
 console.log('✔ client probe 通过：' + passed + ' 项断言')

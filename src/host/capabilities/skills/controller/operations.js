@@ -389,7 +389,13 @@ export function createOperations(deps) {
       const context = await agentContextOf(exec)
       const id = requiredString(request.id, 'id')
       const entry = context.entries.find((item) => item.id === id)
-      if (entry === undefined) throw modelError('SKILL_NOT_FOUND', '这个技能不在当前项目里。')
+      if (entry === undefined) {
+        // 中央库有、项目没装：引导先装链接；中央库也没有才是真的找不到（两种拒绝口径分开）。
+        if ((await resolveSkillDir(contentRoot(), id)) !== '') {
+          throw modelError('SKILL_NOT_LINKED', '这个技能还没装到当前项目；请先在技能页「项目」里安装为链接。')
+        }
+        throw modelError('SKILL_NOT_FOUND', '中央库里没有这个技能。')
+      }
       if (entry.state !== 'linked') throw modelError('SKILL_NOT_LINKED', '这个技能在项目里是副本（copy），不是链接；agent 只写链接模式的技能。')
       const detail = await readSkillDetail(contentRoot(), id)
       let file = null
@@ -407,7 +413,12 @@ export function createOperations(deps) {
       const context = await agentContextOf(exec)
       const id = requiredString(request.id, 'id')
       const entry = context.entries.find((item) => item.id === id)
-      if (entry === undefined) throw modelError('SKILL_NOT_FOUND', '这个技能不在当前项目里。')
+      if (entry === undefined) {
+        if ((await resolveSkillDir(contentRoot(), id)) !== '') {
+          throw modelError('SKILL_NOT_LINKED', '这个技能还没装到当前项目；请先在技能页「项目」里安装为链接。')
+        }
+        throw modelError('SKILL_NOT_FOUND', '中央库里没有这个技能。')
+      }
       if (entry.state !== 'linked') throw modelError('SKILL_NOT_LINKED', '这个技能在项目里是副本（copy），不是链接；agent 只写链接模式的技能。')
       const reason = normalizeReason(request.reason, { required: true })
       const action = asString(request.action) || 'write'
