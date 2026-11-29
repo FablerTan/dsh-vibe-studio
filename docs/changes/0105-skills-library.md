@@ -317,5 +317,14 @@ M2 只扩大覆盖面，不改变契约。
 - 项目落点解析通过 projects 的内部 operation 注入，未把 `inspectProject` 逻辑复制进 skills（能力之间零 import）。
 - agent 写未链接但在中央库存在的技能时返回 `SKILL_NOT_LINKED`（引导先安装），不是 `SKILL_NOT_FOUND`。
 
-**遗留（M2）**：存量 `copy` 项目批量迁移、项目设置页的模式批量入口、迁移前平台探测与备份策略；
-`docs/mainline.md` 的 INV-5 例外已按 D93 记入。
+**M2 已交付（v0.100.0，2026-11-29）**：
+
+- host：`project-links.js` 加软链接平台探测、轻量四态（只 lstat）、迁移计划与批量执行（`apply` 缺省 false，
+  定制需 `force` 且先备份，孤儿副本永不迁移，单条失败不中断整批）；新增 `POST /skills/operations/migrate`
+  与错误码 `SKILL_SYMLINK_UNSUPPORTED`。
+- projects：组合根注入 `skillModesOf` / `skillMigrateOf`；`skillsState` 的 `mode` 改为真实发放模式 + 逐条 `mode` + `linkError`；
+  `POST /projects/operations/skills` 加 `migrate-plan` / `migrate-links` 两个动作（返回同一形状状态 + `migration`）。
+- client：项目设置页显示发放模式与「批量转为链接」（计划 → 定制二次确认 → 覆盖迁移），链接条目改徽章与动作；
+  技能页文件工具栏补「重命名技能」。
+- 与提案的偏差：`migrate` 用单条路由 + `apply` 开关，未按动作拆两条；`copy` 按 D94 明确保留为兼容模式，不降级删除。
+- 断言：host 探针第 24 节 3 项、client 探针 2 项（模式映射 / 设置页批量入口点击 / 根重命名）。

@@ -1,7 +1,7 @@
 # 技能库（中央库 / 版本 / 项目软链接 / agent 回写）
 
 > 需求：[R-107](./roadmap.md)（并入 R-105）· 提案：[0105](./changes/0105-skills-library.md) · 决策：[D93](./decisions.md)
-> 本文是**机制的唯一说明**：中央库布局、版本 schema、项目四态、operations 与路由、agent 写入门控、恢复、错误码。
+> 本文是**机制的唯一说明**：中央库布局、版本 schema、项目四态、批量迁移、operations 与路由、agent 写入门控、恢复、错误码。
 > 技能正文的写法（frontmatter / 结构）见 [`dev-loop-skills.md`](./dev-loop-skills.md)；项目副本的旧口径见 [D78](./decisions.md)。
 
 ## 1. 它解决什么
@@ -14,7 +14,8 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 - agent 可通过 `vibe_skill_write` 回写**已链接**技能内的任意文件，但必须写明原因（≥ 8 字符）；
 - 每次写入生成**版本快照**（原因 / 文件 / diff），页面可查看与恢复；恢复本身也生成新版本。
 
-存量副本（`copy`）不自动迁移（M2 才做批量迁移）；副本是否迁移由用户在技能页显式转换。
+存量副本（`copy`）**不静默迁移**：项目设置页给发放模式与「批量转为链接」入口，技能页给单个技能的四态转换；
+两处都要用户点击，先出计划再执行，有本项目定制的副本必须二次确认且先备份（D94）。
 
 ## 2. 中央库布局
 
@@ -80,6 +81,26 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 - **新建项目**：所选技能若已在中央库，计划里生成相对软链接（`skillsMode` 变「用相对软链接」）；
   种子 / 未导入的技能仍复制真实目录。
 
+### 4.1 存量副本批量迁移（M2）
+
+入口两个，语义同一份 model（`project-links.js`），逐条结果一致：
+
+- **项目设置页 → 技能（本项目）**：顶部显示发放模式（`link` / `copy` / `mixed` / `none`）与计数，按钮「批量转为链接」；
+- **技能页 → 项目**：单个技能逐个项目转换（`to-link` / `to-link-force`）。
+
+批量迁移按「计划 → 执行」两步走，`apply` 缺省为 `false`：
+
+1. **计划**（`POST /skills/operations/migrate`，不带 `apply`）：读项目四态并**探测软链接能力**（在技能落点里建一个临时相对软链接再删），
+   把条目分成四堆——`candidates`（摘要与中央库一致，可安全转）、`customized`（有本项目定制，需 `force`）、
+   `broken`（断链，可修）、`orphan`（中央库没有对应技能，转链接会丢内容，**永不迁移**）。计划阶段一字节不写。
+2. **执行**（`apply: true`）：探测不通过直接 `409 SKILL_SYMLINK_UNSUPPORTED` 整批中止（不搬一半）；
+   `customized` 只有 `force: true` 才动，且先备份到 `.history/project-backups/<projectId>/`；
+   单个失败不中断整批，回执给 `failed: [{ id, code, message }]`。
+
+回执是整份迁移视图：`{ mode, candidates, customized, broken, orphan, planned, needsForce, symlink, applied, failed, skipped, changed }`。
+页面拿 `needsForce` 决定要不要二次确认（「确认覆盖并迁移」= `force: true`）；`copy` 保留为**兼容模式**（D94），
+不删除这条路径：显式「安装为副本 / 转为副本」照常可用。
+
 ## 5. operations 与路由
 
 页面动作与 agent 工具共用同一份 `skills.operations`（INV-7）。canonical 路由前缀 `<base>/skills`：
@@ -103,8 +124,11 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 | POST | `/operations/link` | `projectInstall` | 安装到项目（`mode: link` / `copy`） |
 | POST | `/operations/unlink` | `projectRemove` | 从项目移除（链接只摘链接） |
 | POST | `/operations/convert` | `projectConvert` | 副本 ↔ 链接（`to` / `force`） |
+| POST | `/operations/migrate` | `projectMigrate` | 存量副本批量迁移：`apply` 缺省只出计划（含软链接探测）；`apply` + `force` 才覆盖有定制的副本 |
 
 写动作都带 `baseDigest`（技能当前整目录摘要）做乐观并发；不一致返回 `409 SKILL_STALE`。
+项目侧另有一条薄适配：`POST /projects/operations/skills` 的 `migrate-plan` / `migrate-links` 两个动作
+（项目设置页用），内部调同一个 `projectMigrate`，返回刷新后的整份 `skillsState` + `migration` 回执。
 
 ## 6. agent 回写
 
@@ -158,7 +182,7 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 - **写失败回滚**：先快照 → 再写目录；写目录失败用内存里的旧内容还原，并删掉刚建的快照。
 - **坏数据降级**：坏 `catalog.json` / 坏 manifest / 断链只降级并给 `*Error`，不 500、不 crash boot。
 - **删除技能**：页面二次确认后删目录 + 版本历史 + catalog 条目；已链接项目会标 `broken`，可移除或重建后修复。
-- **M2 未做**：存量副本批量迁移、项目设置页的模式批量入口、跨机器同步 / 技能市场。
+- **仍未做**：跨机器同步 / 技能市场；`copy` 的自动迁移（保持显式点击，D94）。
 
 ## 9. 错误码
 
@@ -178,3 +202,4 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 | `SKILL_AGENT_DISABLED` | 403 | `agentSkillWrite` 关闭 |
 | `SKILL_NOT_IN_PROJECT` | 409 | 会话不在被管理项目 |
 | `SKILL_WRITE_FAILED` | 500 | 落盘失败（已回滚） |
+| `SKILL_SYMLINK_UNSUPPORTED` | 409 | 批量迁移前探测到本机 / 本文件系统不支持符号链接（技能继续按副本用） |

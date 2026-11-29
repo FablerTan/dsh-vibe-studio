@@ -15,7 +15,7 @@
     "skills-operations",
     "skills-handlers"
   ],
-  "guard": "只注册描述符：路由路径相对 <routeBase>/skills；错误码表随能力走（registerErrorStatus）；页面与 agent 工具共用同一份 operations（INV-7）",
+  "guard": "只注册描述符：路由路径相对 <routeBase>/skills；错误码表随能力走（registerErrorStatus）；页面与 agent 工具共用同一份 operations（INV-7）；M2 加 /operations/migrate（写面 12 条）；M2 加 /operations/migrate（写面 12 条），新错误码 SKILL_SYMLINK_UNSUPPORTED（迁移前探测不通过）",
   "constraints": [
     "INV-2",
     "INV-7"
@@ -28,6 +28,6 @@
     "描述符",
     "错误码"
   ],
-  "updatedIn": "0.99.0",
+  "updatedIn": "0.100.0",
   "order": 73
 }

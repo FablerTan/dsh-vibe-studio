@@ -212,7 +212,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时（v0.26.0 起含 agent-mcp：agent/created 按项目 cwd 收窄 MCP 工具）（v0.49.0 起 skillsState 增 mode / leftovers：provider 模板报「会发放哪些技能」，旧副本只作可删提示）",
+      "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时（v0.26.0 起含 agent-mcp：agent/created 按项目 cwd 收窄 MCP 工具）（v0.49.0 起 skillsState 增 mode / leftovers：provider 模板报「会发放哪些技能」，旧副本只作可删提示）；项目技能批量迁移动作（migrate-plan / migrate-links 薄适配注入的 skills operation，M2）",
       "entry": "src/host/capabilities/projects/index.js",
       "owns": [
         "src/host/capabilities/projects/index.js",
@@ -225,9 +225,10 @@
         "INV-5",
         "INV-7",
         "D35",
-        "D39"
+        "D39",
+        "D94"
       ],
-      "updatedIn": "0.64.1",
+      "updatedIn": "0.100.0",
       "keywords": [
         "projects",
         "端点",
@@ -2793,7 +2794,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改设置弹层「技能（本项目）」的状态映射、动作按钮或写请求形状（POST /projects/operations/skills）时",
+      "whenToUse": "要改项目「设置 → 技能（本项目）」的状态映射、发放模式徽章、动作按钮、批量转为链接入口或写请求形状（POST /projects/operations/skills）时",
       "entry": "src/client/capabilities/projects/model/skill-sync.js",
       "owns": [
         "src/client/capabilities/projects/model/skill-state.js",
@@ -2806,19 +2807,22 @@
         "skillActionsOf",
         "skillActionNoticeOf",
         "syncProjectSkill",
-        "useProjectSkills"
+        "useProjectSkills",
+        "skillModeMetaOf",
+        "skillMigrationTextOf"
       ],
       "dependsOn": [
         "client-api",
         "project-mcp-ui"
       ],
-      "guard": "只展示 host 判定的六种状态与版本，不在 client 重算状态（INV-1）；只有用户点击才发写请求（INV-5）；二次确认只对删除 / 重置；动作进行中禁用整块按钮；失败走统一错误提示与 hint",
+      "guard": "只展示 host 判定的六种状态 / 发放模式与版本，不在 client 重算状态（INV-1）；只有用户点击才发写请求（INV-5）；二次确认只对删除 / 重置 / 覆盖迁移；链接条目只留「移除链接」（正文在中央库）；迁移计划由本层持有（detail 重拉后不带 migration）；动作进行中禁用整块按钮；失败走统一错误提示与 hint",
       "constraints": [
         "INV-1",
         "INV-2",
         "INV-5",
         "D22",
-        "D38"
+        "D38",
+        "D94"
       ],
       "keywords": [
         "技能",
@@ -2829,9 +2833,11 @@
         "重置",
         "标记定制",
         "版本",
-        "副本"
+        "副本",
+        "发放模式",
+        "批量迁移"
       ],
-      "updatedIn": "0.82.0"
+      "updatedIn": "0.100.0"
     },
     {
       "id": "ui-page-tree",
@@ -3065,7 +3071,7 @@
         "skills-operations",
         "skills-handlers"
       ],
-      "guard": "只注册描述符：路由路径相对 <routeBase>/skills；错误码表随能力走（registerErrorStatus）；页面与 agent 工具共用同一份 operations（INV-7）",
+      "guard": "只注册描述符：路由路径相对 <routeBase>/skills；错误码表随能力走（registerErrorStatus）；页面与 agent 工具共用同一份 operations（INV-7）；M2 加 /operations/migrate（写面 12 条）；M2 加 /operations/migrate（写面 12 条），新错误码 SKILL_SYMLINK_UNSUPPORTED（迁移前探测不通过）",
       "constraints": [
         "INV-2",
         "INV-7"
@@ -3078,7 +3084,7 @@
         "描述符",
         "错误码"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.100.0"
     },
     {
       "id": "skills-operations",
@@ -3087,7 +3093,7 @@
       "kind": "controller",
       "role": "service",
       "level": "full",
-      "whenToUse": "要给技能库加 / 改库作用域（列表 / 详情 / 文件 / 版本 / 新建 / 保存 / 目录 / 重命名 / 删除 / 归属 / 恢复）、项目作用域（四态 / 安装 / 移除 / 转换）或 agent 作用域（列 / 读 / 写，带 reason 门控）的 operation 时",
+      "whenToUse": "要给技能库加 / 改库作用域（列表 / 详情 / 文件 / 版本 / 新建 / 保存 / 目录 / 重命名 / 删除 / 归属 / 恢复）、项目作用域（四态 / 安装 / 移除 / 转换）或 agent 作用域（列 / 读 / 写，带 reason 门控）的 operation 时；批量迁移（projectMigrate：apply 缺省只出计划）也在这里",
       "entry": "src/host/capabilities/skills/controller/operations.js",
       "owns": [
         "src/host/capabilities/skills/controller/operations.js"
@@ -3096,7 +3102,9 @@
         "createOperations",
         "normalizeReason",
         "REASON_MIN_LENGTH",
-        "REASON_MAX_LENGTH"
+        "REASON_MAX_LENGTH",
+        "projectMigrate",
+        "projectModes"
       ],
       "dependsOn": [
         "skills-library",
@@ -3121,7 +3129,7 @@
         "原因门控",
         "项目技能"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.100.0"
     },
     {
       "id": "skills-handlers",
@@ -3258,7 +3266,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改项目技能四态（linked / copy / missing / broken）、软链接安装 / 移除 / 副本↔链接转换、断链修复或平台降级时",
+      "whenToUse": "要改项目技能四态（linked / copy / missing / broken）、软链接安装 / 移除 / 副本↔链接转换、断链修复、平台降级、存量副本批量迁移（计划 / 探测 / 备份）时",
       "entry": "src/host/capabilities/skills/model/project-links.js",
       "owns": [
         "src/host/capabilities/skills/model/project-links.js"
@@ -3269,18 +3277,23 @@
         "readSkillProjects",
         "installIntoProject",
         "removeFromProject",
-        "convertProjectSkill"
+        "convertProjectSkill",
+        "readProjectModes",
+        "probeSymlinkSupport",
+        "planProjectMigration",
+        "migrateProjectSkills"
       ],
       "dependsOn": [
         "skills-library",
         "skills-versions"
       ],
-      "guard": "链接用相对目标（项目整体移动不悬空）；符号链接失败（EPERM / EACCES / ENOSYS / EXDEV）降级 copy，不 500；副本→链接先比摘要，有定制必须显式 force 且先备份到 .history/project-backups/；断链只降级标记 broken，不阻断会话",
+      "guard": "链接用相对目标（项目整体移动不悬空）；符号链接失败（EPERM / EACCES / ENOSYS / EXDEV）降级 copy，不 500；副本→链接先比摘要，有定制必须显式 force 且先备份到 .history/project-backups/；断链只降级标记 broken，不阻断会话；批量迁移 apply 缺省 false（只出计划）、先探测再执行、孤儿副本永不迁移、单条失败不中断整批",
       "constraints": [
         "INV-3",
         "INV-5",
         "D78",
-        "D93"
+        "D93",
+        "D94"
       ],
       "keywords": [
         "技能",
@@ -3288,9 +3301,12 @@
         "四态",
         "断链",
         "副本转换",
-        "项目发放"
+        "项目发放",
+        "批量迁移",
+        "平台探测",
+        "孤儿副本"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.100.0"
     },
     {
       "id": "skills-agent-tools",
@@ -3336,7 +3352,7 @@
       "kind": "view",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要加技能页路由 / 页面 id / 错误提示 / 四态或来源文案时",
+      "whenToUse": "要加技能页路由 / 页面 id / 错误提示 / 四态或来源文案时；批量迁移的错误码（SKILL_SYMLINK_UNSUPPORTED）也在这份提示表里；批量迁移的错误码（SKILL_SYMLINK_UNSUPPORTED）也在这份提示表里",
       "entry": "src/client/capabilities/skills/constants.js",
       "owns": [
         "src/client/capabilities/skills/constants.js"
@@ -3356,7 +3372,7 @@
         "错误提示",
         "四态"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.100.0"
     },
     {
       "id": "skills-client-api",
@@ -3439,19 +3455,20 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改技能页状态机（列表 / 选中 / 详情 / 文件草稿 / Tab / 版本 / 项目动作 / 忙碌与错误 / 二次确认）时",
+      "whenToUse": "要改技能页状态机（列表 / 选中 / 详情 / 文件草稿 / Tab / 版本 / 项目动作 / 忙碌与错误 / 二次确认 / 技能根重命名）时",
       "entry": "src/client/capabilities/skills/viewmodel/use-skills.js",
       "owns": [
         "src/client/capabilities/skills/viewmodel/use-skills.js"
       ],
       "exports": [
-        "useSkills"
+        "useSkills",
+        "renameSkill"
       ],
       "dependsOn": [
         "skills-client-api",
         "skills-client-view-model"
       ],
-      "guard": "写失败保留草稿（不丢用户输入）；成功后刷新库 / 详情 / 当前文件；二次确认由 pending 持有；错误只翻成 { message, hint, code }，不拼 HTTP",
+      "guard": "写失败保留草稿（不丢用户输入）；成功后刷新库 / 详情 / 当前文件；二次确认由 pending 持有；错误只翻成 { message, hint, code }，不拼 HTTP；技能根重命名走 rename 的 from 空串（host 会清旧 id 的版本历史与 catalog 条目），成功后切到新 id",
       "constraints": [
         "INV-2",
         "INV-3",
@@ -3466,7 +3483,7 @@
         "项目动作",
         "二次确认"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.100.0"
     },
     {
       "id": "skills-client-view",

@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "service",
   "level": "full",
-  "whenToUse": "要给技能库加 / 改库作用域（列表 / 详情 / 文件 / 版本 / 新建 / 保存 / 目录 / 重命名 / 删除 / 归属 / 恢复）、项目作用域（四态 / 安装 / 移除 / 转换）或 agent 作用域（列 / 读 / 写，带 reason 门控）的 operation 时",
+  "whenToUse": "要给技能库加 / 改库作用域（列表 / 详情 / 文件 / 版本 / 新建 / 保存 / 目录 / 重命名 / 删除 / 归属 / 恢复）、项目作用域（四态 / 安装 / 移除 / 转换）或 agent 作用域（列 / 读 / 写，带 reason 门控）的 operation 时；批量迁移（projectMigrate：apply 缺省只出计划）也在这里",
   "entry": "src/host/capabilities/skills/controller/operations.js",
   "owns": [
     "src/host/capabilities/skills/controller/operations.js"
@@ -14,7 +14,9 @@
     "createOperations",
     "normalizeReason",
     "REASON_MIN_LENGTH",
-    "REASON_MAX_LENGTH"
+    "REASON_MAX_LENGTH",
+    "projectMigrate",
+    "projectModes"
   ],
   "dependsOn": [
     "skills-library",
@@ -39,6 +41,6 @@
     "原因门控",
     "项目技能"
   ],
-  "updatedIn": "0.99.0",
+  "updatedIn": "0.100.0",
   "order": 74
 }
