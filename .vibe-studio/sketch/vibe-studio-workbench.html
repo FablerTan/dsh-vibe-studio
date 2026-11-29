@@ -188,6 +188,9 @@ html[data-vibe-ui-scene-view="task-conflict"] [data-vs-variant="view=task-confli
 html[data-vibe-ui-scene-view="task-conflict"] .group-box[data-vs-variant="view=task-conflict"] { display: flex; }
 /* 基础块在备用场景下隐藏（根属性由画布写） */
 html[data-vibe-ui-scene-view="empty"] .screen-main { display: none; }
+/* 配置会话弹层的场景：空态 / 坏声明 / 缺会话服务时，列表与动作区按钮让位（场景是运行时根属性，不写页面） */
+html:is([data-vibe-ui-scene-state="empty"], [data-vibe-ui-scene-state="error"], [data-vibe-ui-scene-state="unavailable"]) [data-vs-id="cs-list"] { display: none; }
+html[data-vibe-ui-scene-state="empty"] [data-vs-id="nf-btn-config-sessions"] { display: none; }
 html[data-vibe-ui-scene-view="adopt-preview"] .adopt-step-pick, html[data-vibe-ui-scene-view="adopt-log"] .adopt-step-pick { display: none; }
 html[data-vibe-ui-scene-view="adopt-preview"] .adopt-steps .step-pick.is-on, html[data-vibe-ui-scene-view="adopt-log"] .adopt-steps .step-pick.is-on { background: transparent; color: var(--label-caption); font-weight: 400; }
 html[data-vibe-ui-scene-view="adopt-preview"] .adopt-steps .step-preview, html[data-vibe-ui-scene-view="adopt-log"] .adopt-steps .step-log { background: #ffffff1f; color: var(--label-primary); font-weight: 500; } html[data-vibe-ui-scene-view="adopt-preview"] .adopt-steps .step-log, html[data-vibe-ui-scene-view="adopt-log"] .adopt-steps .step-preview { background: transparent; color: var(--label-caption); font-weight: 400; }
@@ -209,6 +212,7 @@ html[data-vibe-ui-scene-view="adopt-preview"] .adopt-foot-pick, html[data-vibe-u
 <p class="sub" data-vs-id="nf-sub">跨项目一屏：左边是正在运行的会话与全部项目，右边是待办。数据只在读的时候取，不在打开页面时写任何文件。</p>
 </div>
 <div class="actions" data-vs-id="nf-actions">
+<button class="btn" type="button" data-vs-id="nf-btn-config-sessions" data-vs-opens="config-sessions" data-vs-hint="打开「配置会话」：按资源声明在指定目录开会话（没有声明时这个按钮不出现）。">配置会话</button>
 <button class="btn" type="button" data-vs-id="nf-btn-remote" data-vs-opens="remote" data-vs-hint="打开「手机访问」弹层（局域网只读网关）。">手机访问</button>
 <button class="btn" type="button" data-vs-id="nf-btn-refresh" data-vs-hint="重读待办与会话（只读）。">刷新</button>
 <button class="btn btn--primary" type="button" data-vs-id="nf-btn-new" data-vs-opens="new" data-vs-hint="打开「新建项目」弹层。">＋ 新建项目</button>
@@ -1195,6 +1199,57 @@ data-vs-hint="手机访问：开关 / 地址 / 配对码 / 已配对设备。">
 <div class="dlg-foot" data-vs-id="rm-foot">
 <span class="hint" data-vs-id="rm-foot-hint">只读网关：手机端只能看工作台，不能改文件、不能派单。</span>
 <button class="btn spacer" type="button" data-vs-id="rm-btn-done">关闭</button>
+</div>
+</div>
+</dialog>
+<dialog class="dlg--sm" data-vs-overlay="config-sessions" data-vs-overlay-title="配置会话" data-vs-id="cs-dialog"
+data-vs-hint="资源声明驱动的会话入口：点「启动会话」= 装配技能副本 → 在声明目录建会话 → 投递首条提示词 → 自动打开会话。">
+<div class="dlg">
+<header class="dlg-head" data-vs-id="cs-head">
+<div class="heading">
+<h2 data-vs-id="cs-title">配置会话</h2>
+<p class="sub" data-vs-id="cs-sub">条目来自 &lt;DSH_HOME&gt;/vibe-studio/sessions.json。会话目录、首条提示词与专属技能都是资源，插件只负责启动。</p>
+</div>
+<div class="actions">
+<button class="btn" type="button" data-vs-id="cs-btn-close">关闭</button>
+</div>
+</header>
+<div class="dlg-body" data-vs-id="cs-body">
+<div class="rows" data-vs-id="cs-list" data-vs-hint="每条一行：label / 技能数 / 目录；不可用条目置灰并写明原因。">
+<div class="row" data-vs-id="cs-row-video">
+<div class="row-main">
+<span class="row-title" data-vs-id="cs-row-video-label">视频工作台配置</span>
+<span class="badge" data-vs-id="cs-row-video-skills">1 个专属技能</span>
+<span class="row-path mono" data-vs-id="cs-row-video-cwd">/home/me/.dsh/video-studio</span>
+</div>
+<div class="row-actions">
+<button class="btn btn--primary btn--sm" type="button" data-vs-id="cs-btn-start-video" data-vs-hint="启动中：按钮变「正在启动…」并禁用；成功后弹层关闭、自动跳到新会话。">启动会话</button>
+</div>
+</div>
+<div class="row" data-vs-id="cs-row-missing" data-vs-hint="目录不存在：条目置灰、按钮禁用；插件不建目录、不建会话。">
+<div class="row-main">
+<span class="row-title" data-vs-id="cs-row-missing-label">另一个配置项目</span>
+<span class="badge badge--warn" data-vs-id="cs-row-missing-badge">目录不存在</span>
+<span class="row-path mono" data-vs-id="cs-row-missing-cwd">/home/me/work/does-not-exist</span>
+</div>
+<div class="row-actions">
+<button class="btn btn--sm" type="button" disabled data-vs-id="cs-btn-start-missing">启动会话</button>
+</div>
+</div>
+</div>
+<div class="empty" data-vs-id="cs-empty" data-vs-variant="state=empty" data-vs-hint="没有 sessions.json 或清单为空：动作区的「配置会话」按钮也不出现。">
+<h2>还没有配置会话</h2>
+<p>在 <code>&lt;DSH_HOME&gt;/vibe-studio/sessions.json</code> 里声明条目后，这里会出现启动入口。</p>
+</div>
+<div class="notice notice--error" data-vs-id="cs-error" data-vs-variant="state=error" data-vs-hint="sessions.json 坏 JSON：只影响这一块，工作台其余部分照常。">
+<span>sessions.json 读取失败：JSON 解析错误（其余块不受影响）。</span>
+</div>
+<div class="notice notice--warn" data-vs-id="cs-unavailable" data-vs-variant="state=unavailable" data-vs-hint="宿主没有会话服务：条目照常列出，启动按钮禁用并说明原因。">
+<span>宿主没有提供会话服务：本次无法启动，服务恢复后可重试。</span>
+</div>
+</div>
+<div class="dlg-foot" data-vs-id="cs-foot">
+<span class="hint" data-vs-id="cs-foot-hint">技能从资源根装配到目标目录的 .agents/skills/；已有副本不覆盖，删掉副本再启动即刷新。</span>
 </div>
 </div>
 </dialog>

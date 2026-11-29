@@ -1,8 +1,8 @@
 {
   "format": "ui-html-notes/v1",
   "page": "vibe-studio-workbench",
-  "baseHtmlDigest": "1c5978ce438fc2a6c3788e563e9e5571ef8cc6c4641c12ac210426026c2cbd78",
-  "summary": "工作台是跨项目单页：左侧运行中会话 / 全部项目，右侧待办；9 个弹层都写在同一份 HTML 里。",
+  "baseHtmlDigest": "eefb6b83cc10aaf7904d4daadb9ff0016d70f17678cbb9d9fe4975915f1e758d",
+  "summary": "工作台是跨项目单页：左侧运行中会话 / 全部项目，右侧待办；10 个弹层都写在同一份 HTML 里。",
   "blocks": [
     {
       "id": "data",
@@ -12,12 +12,12 @@
     {
       "id": "dialogs",
       "heading": "弹层",
-      "body": "一屏一文件：新建 / 纳管 / 项目详情 / 设置 / 功能图 / 任务管理 / 任务详情 / 新建任务 / 手机访问共 9 个 <dialog data-vs-overlay>，触发元素写 data-vs-opens。v1 只支持一层，弹层内不再写 opens。"
+      "body": "一屏一文件：新建 / 纳管 / 项目详情 / 设置 / 功能图 / 任务管理 / 任务详情 / 新建任务 / 手机访问 / 配置会话共 10 个 <dialog data-vs-overlay>，触发元素写 data-vs-opens。v1 只支持一层，弹层内不再写 opens。"
     },
     {
       "id": "scenes",
       "heading": "场景",
-      "body": "单轴 view：empty（空态）、adopt-preview / adopt-log（纳管二、三步）、settings-skills / settings-mcp（设置另两个 Tab）、task-conflict（任务详情工作树冲突）。基础场景 = 纳管第一步 + 设置基本 + 任务可合并。"
+      "body": "单轴 view：empty（空态）、adopt-preview / adopt-log（纳管二、三步）、settings-skills / settings-mcp（设置另两个 Tab）、task-conflict（任务详情工作树冲突）。另一轴 state：配置会话弹层的空态 / 坏声明 / 缺会话服务。基础场景 = 纳管第一步 + 设置基本 + 任务可合并。"
     },
     {
       "id": "entry",
@@ -28,6 +28,11 @@
       "id": "readonly",
       "heading": "手机访问",
       "body": "只读：App 里没有写按钮，服务端只放行白名单 GET。"
+    },
+    {
+      "id": "config-sessions",
+      "heading": "配置会话",
+      "body": "资源声明驱动的会话启动：声明文件 = <DSH_HOME>/vibe-studio/sessions.json，条目带 id / label / cwd / prompt / skills。点「启动会话」先按需把资源根技能零覆盖装配进目标 .agents/skills/，再在该目录建会话并投递首条提示词，成功后自动跳到会话；cwd 不存在 / 声明坏了只把这一块降级。插件只做机制，条目与技能正文都在资源层。"
     },
     {
       "id": "dropped",
