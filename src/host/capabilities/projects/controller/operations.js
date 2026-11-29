@@ -14,8 +14,9 @@ import { applyPlan } from '../model/apply.js'
 import { createSessionHandover } from './session-handover.js'
 import { inspectProject, projectCardOf, scanProjects } from '../model/discover.js'
 import { modelError } from '../../../kernel/errors.js'
-import { assertAbsolutePath } from '../../../kernel/paths.js'
+import { assertAbsolutePath, defaultContentRootOf } from '../../../kernel/paths.js'
 import { createGitRunner } from '../model/git.js'
+import { rootsOf } from '../model/content.js'
 import { isValidId } from '../model/manifest.js'
 import {
   assertEnabledServers,
@@ -56,7 +57,7 @@ function optionalString(value) {
 /**
  * @param {{
  *   config: { projectParent?: string | null },
- *   templatesRoot: string,
+ *   templatesRoot: string（种子根；生效根列表由 contentRootOf 合成）,
  *   jobs: { start: Function, state: Function, cancel: Function },
  *   subprocess?: unknown,
  *   recentStore?: { add: Function, list: Function, remove: Function },
@@ -67,8 +68,20 @@ function optionalString(value) {
  */
 export function createOperations(options) {
   const config = options.config ?? {}
-  const templatesRoot = options.templatesRoot
-  const skillsRoot = options.skillsRoot ?? skillsRootOf()
+  const seedTemplatesRoot = options.templatesRoot
+  const seedSkillsRoot = options.skillsRoot ?? skillsRootOf()
+  /**
+   * 用户内容资源根（R-104 / 提案 0103）：每次调用现读，`assetsRoot` 保存后无需重启即生效。
+   * 缺省 / 非法时由 kernel 退回默认根（非法只降级，不抛：INV-3）。
+   */
+  const contentRoot = () => {
+    const configured = typeof options.contentRootOf === 'function' ? options.contentRootOf() : defaultContentRootOf()
+    return typeof configured === 'string' && configured.trim() !== '' ? configured.trim() : defaultContentRootOf()
+  }
+  /** 模板生效根：用户根在前，种子根兜底（同 id 用户根赢）。 */
+  const templatesRoots = () => rootsOf([join(contentRoot(), 'templates'), seedTemplatesRoot])
+  /** 技能生效根：用户根在前，种子根兜底。 */
+  const skillsRoots = () => rootsOf([join(contentRoot(), 'skills'), seedSkillsRoot])
   const jobs = options.jobs
   const git = createGitRunner({ subprocess: options.subprocess })
   const recentStore = options.recentStore
@@ -93,8 +106,8 @@ export function createOperations(options) {
   async function projects() {
     const scanned = await scanProjects({ parent: parentOf(config) })
     // 可用模板 / 技能目录（只读；面板下拉与多选用，D16 风格的读面增量字段）。
-    const templates = await listTemplates(templatesRoot)
-    const skills = await loadSkillCatalog(skillsRoot)
+    const templates = await listTemplates(templatesRoots())
+    const skills = await loadSkillCatalog(skillsRoots())
     if (recentStore === undefined || recentStore === null) return { ...scanned, templates, skills }
     const known = new Set(scanned.projects.map((item) => item.path))
     const extra = []
@@ -147,7 +160,7 @@ export function createOperations(options) {
     const template = found.manifest !== null && typeof found.manifest.template === 'string' && found.manifest.template !== ''
       ? found.manifest.template
       : DEFAULT_TEMPLATE
-    const meta = await loadTemplateMeta(templatesRoot, template)
+    const meta = await loadTemplateMeta(templatesRoots(), template)
     let dir = ''
     try {
       dir = assertSafeRelPath(meta.skills.dir)
@@ -158,13 +171,13 @@ export function createOperations(options) {
     let catalog = []
     let catalogError = ''
     try {
-      catalog = await loadSkillCatalog(skillsRoot)
+      catalog = await loadSkillCatalog(skillsRoots())
     } catch {
       catalog = []
       catalogError = '技能资产不可读，无法读取基础库版本。'
     }
     const skillDir = join(target, dir)
-    const state = await skillEntriesStateOf({ skillsRoot, dir: skillDir, catalog, projectId })
+    const state = await skillEntriesStateOf({ skillsRoot: skillsRoots(), dir: skillDir, catalog, projectId })
     const legacy = await detectLegacySkillLinks(target)
     const defaults = catalog
       .filter((skill) => Array.isArray(skill.templates) && skill.templates.includes(template))
@@ -228,7 +241,7 @@ export function createOperations(options) {
     const template = typeof found.manifest.template === 'string' && found.manifest.template !== ''
       ? found.manifest.template
       : DEFAULT_TEMPLATE
-    const meta = await loadTemplateMeta(templatesRoot, template)
+    const meta = await loadTemplateMeta(templatesRoots(), template)
     let dir = ''
     try {
       dir = assertSafeRelPath(meta.skills.dir)
@@ -238,26 +251,26 @@ export function createOperations(options) {
     const skillDir = join(target, dir)
     const projectId = found.manifest.id
     const digest = typeof input.digest === 'string' ? input.digest.trim() : ''
-    const catalog = await loadSkillCatalog(skillsRoot)
+    const catalog = await loadSkillCatalog(skillsRoots())
     const base = catalog.find((skill) => skill.id === id)
     if (action === 'install') {
       if (base === undefined) throw modelError('INVALID_INPUT', '基础库里没有这个技能，无法安装。')
-      await installSkill({ skillsRoot, dir: skillDir, id })
+      await installSkill({ skillsRoot: skillsRoots(), dir: skillDir, id })
     } else if (action === 'install-defaults') {
       // 老项目迁移入口：把模板映射里还没装的技能一次补齐（已有副本不动）。
       const defaults = catalog
         .filter((skill) => Array.isArray(skill.templates) && skill.templates.includes(template))
         .map((skill) => skill.id)
-      const current = await skillEntriesStateOf({ skillsRoot, dir: skillDir, catalog, projectId })
+      const current = await skillEntriesStateOf({ skillsRoot: skillsRoots(), dir: skillDir, catalog, projectId })
       const missing = current.entries
         .filter((entry) => entry.status === 'missing' && defaults.includes(entry.id))
         .map((entry) => entry.id)
       for (const missingId of missing) {
-        await installSkill({ skillsRoot, dir: skillDir, id: missingId })
+        await installSkill({ skillsRoot: skillsRoots(), dir: skillDir, id: missingId })
       }
     } else if (action === 'update' || action === 'reset') {
       if (base === undefined) throw modelError('INVALID_INPUT', '基础库里没有这个技能，无法更新。')
-      await updateSkill({ skillsRoot, dir: skillDir, id, digest, projectId, overwrite: action === 'reset' })
+      await updateSkill({ skillsRoot: skillsRoots(), dir: skillDir, id, digest, projectId, overwrite: action === 'reset' })
     } else if (action === 'delete') {
       await deleteSkill({ dir: skillDir, id })
     } else if (action === 'mark') {
@@ -332,7 +345,7 @@ export function createOperations(options) {
     let plan = null
     let warning = ''
     try {
-      const built = await buildPlan({ kind: 'adopt', input, config, templatesRoot, skillsRoot })
+      const built = await buildPlan({ kind: 'adopt', input, config, templatesRoot: templatesRoots(), skillsRoot: skillsRoots() })
       plan = built.plan
     } catch (error) {
       warning = error !== null && typeof error === 'object' && typeof error.message === 'string'
@@ -480,8 +493,8 @@ export function createOperations(options) {
       kind,
       input,
       config,
-      templatesRoot,
-      skillsRoot,
+      templatesRoot: templatesRoots(),
+      skillsRoot: skillsRoots(),
       ...(createdAt === '' ? {} : { now: () => createdAt }),
     })
     const plan = built.plan

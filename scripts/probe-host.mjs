@@ -41,6 +41,9 @@ import {
 import { BACKLOG_TODO_LIMIT, buildProjectTodos } from '../src/host/capabilities/projects/model/todos.js'
 import { normalizeRelatedEntries, resolveRelatedTargets } from '../src/host/capabilities/projects/model/related.js'
 import { templatesRootOf } from '../src/host/capabilities/projects/model/template.js'
+import { expandSkillFiles, loadSkillCatalog, skillsRootOf } from '../src/host/capabilities/projects/model/skills.js'
+import { dirUnder, safeIdOf } from '../src/host/capabilities/projects/model/content.js'
+import { contentRootOf, defaultContentRootOf } from '../src/host/kernel/paths.js'
 import { createJobRunner } from '../src/host/kernel/jobs.js'
 import { TASK_ERROR_STATUS, createTasksCapability } from '../src/host/capabilities/tasks/index.js'
 import { taskBriefTextOf } from '../src/host/capabilities/tasks/model/task-brief.js'
@@ -1242,6 +1245,159 @@ console.log('3.7 技能直发 provider 退役（R-91 / 提案 0090）')
   plain.ctx.dispose?.()
   ctx.dispose?.()
   ok('缺 skills 服务不影响路由与面板：不再直发后连注入都不需要（INV-3）')
+}
+
+console.log('3.8 内容资源根：包内种子 + 用户根（R-104 / 提案 0103）')
+{
+  process.env.DSH_HOME = root
+  const contentRoot = defaultContentRootOf()
+  assert.equal(contentRoot, join(root, 'vibe-studio'))
+  assert.equal(contentRootOf(null).root, contentRoot, 'assetsRoot 空 → 默认用户根')
+  assert.equal(contentRootOf('relative/dir').fallback, true, '相对路径 → 降级标记')
+  assert.equal(contentRootOf('relative/dir').root, contentRoot, '非法值退回默认根，不抛')
+  assert.equal(contentRootOf('/abs/content-root').root, '/abs/content-root', '绝对路径原样生效')
+  ok('用户根默认 = <DSH_HOME>/vibe-studio；assetsRoot 非法（相对路径）只降级、不抛（INV-3）')
+
+  // (a) 用户根为空：与只读种子逐项一致（API 输出 == loadSkillCatalog(种子根)）。
+  await rm(contentRoot, { recursive: true, force: true })
+  const seedCatalog = await loadSkillCatalog(skillsRootOf())
+  const emptyBoot = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const emptyList = await call(routeAt(emptyBoot.routes, '/dsh-vibe-studio/projects'))
+  assert.equal(emptyList.status, 200)
+  assert.deepEqual(emptyList.body.value.skills, seedCatalog)
+  emptyBoot.ctx.dispose?.()
+  ok('用户根不存在：GET /projects 的技能目录与只读种子逐项一致（顺序 / 模板归属 / 版本都不变）')
+
+  // (b) 同名技能覆盖：正文取用户根，模板归属继承种子声明（用户没写 catalog 时）。
+  await mkdir(join(contentRoot, 'skills', 'project-ui'), { recursive: true })
+  await writeFile(
+    join(contentRoot, 'skills', 'project-ui', 'SKILL.md'),
+    '---\nname: project-ui\nversion: 9.9.9\ndescription: 用户改过的页面技能\nwhenToUse: 用户自己的场景\n---\n\n# 用户版本\n\n用户正文标记\n',
+  )
+  const mergedBoot = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const mergedList = await call(routeAt(mergedBoot.routes, '/dsh-vibe-studio/projects'))
+  const uiEntry = mergedList.body.value.skills.find((skill) => skill.id === 'project-ui')
+  assert.equal(uiEntry.version, '9.9.9')
+  assert.equal(uiEntry.description, '用户改过的页面技能')
+  assert.deepEqual([...uiEntry.templates].sort(), ['dsh-plugin', 'obsidian-plugin', 'xcode-app'], '未写 catalog 时继承种子声明')
+  const mergedFiles = await expandSkillFiles([join(contentRoot, 'skills'), skillsRootOf()], 'project-ui')
+  assert.equal(mergedFiles.some((file) => file.content.includes('用户正文标记')), true, '复制取用户根正文')
+  ok('同 id 覆盖：名称 / 说明 / 版本 / 正文取用户根，模板归属继承种子声明（不要求重写 catalog）')
+  mergedBoot.ctx.dispose?.()
+
+  // (c) 用户根新增技能：写进用户 catalog 就只挂声明的模板。
+  await mkdir(join(contentRoot, 'skills', 'my-local-skill'), { recursive: true })
+  await writeFile(
+    join(contentRoot, 'skills', 'my-local-skill', 'SKILL.md'),
+    '---\nname: 我自己的技能\nversion: 1.0.0\ndescription: 只在本机复用的技能\n---\n\n# 正文\n',
+  )
+  await writeFile(
+    join(contentRoot, 'skills', 'catalog.json'),
+    JSON.stringify({ schema: 1, skills: [{ id: 'my-local-skill', templates: ['dsh-plugin'] }] }, null, 2),
+  )
+  const withMine = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const mineList = await call(routeAt(withMine.routes, '/dsh-vibe-studio/projects'))
+  const mine = mineList.body.value.skills.find((skill) => skill.id === 'my-local-skill')
+  assert.ok(mine !== undefined, '用户根新增技能应出现在候选里')
+  assert.equal(mine.name, '我自己的技能')
+  assert.deepEqual(mine.templates, ['dsh-plugin'])
+  withMine.ctx.dispose?.()
+  ok('用户根新增技能 + catalog 声明：按声明的模板出现（名称 / 说明来自 SKILL.md）')
+
+  // (d) 用户根新增但没登记 catalog：按「不限定模板」兜底出现，不必先学会写 catalog。
+  await mkdir(join(contentRoot, 'skills', 'my-undeclared'), { recursive: true })
+  await writeFile(join(contentRoot, 'skills', 'my-undeclared', 'SKILL.md'), '---\nname: 未登记技能\ndescription: 没写 catalog\n---\n')
+  const undeclared = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const undeclaredList = await call(routeAt(undeclared.routes, '/dsh-vibe-studio/projects'))
+  const loose = undeclaredList.body.value.skills.find((skill) => skill.id === 'my-undeclared')
+  assert.ok(loose !== undefined, '未登记的技能目录也要出现（不静默藏起来）')
+  assert.deepEqual(loose.templates, [], '未声明 = 不限定模板（与 catalog 全缺时的兜底一致）')
+  undeclared.ctx.dispose?.()
+  ok('用户根只丢一个技能目录（没写 catalog）：按「不限定模板」出现，不静默隐藏')
+
+  // (e) 用户根新增模板：出现在模板清单，并能按它生成计划。
+  await mkdir(join(contentRoot, 'templates', 'my-template'), { recursive: true })
+  await writeFile(
+    join(contentRoot, 'templates', 'my-template', 'template.json'),
+    JSON.stringify({ label: '我的模板', description: '用户自己的模板', variables: {}, skills: { dir: '.agents/skills' } }, null, 2),
+  )
+  await writeFile(join(contentRoot, 'templates', 'my-template', 'hello.md'), '# <displayName>\n')
+  const withTemplate = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const templateList = await call(routeAt(withTemplate.routes, '/dsh-vibe-studio/projects'))
+  const mineTemplate = templateList.body.value.templates.find((item) => item.id === 'my-template')
+  assert.ok(mineTemplate !== undefined, '用户根模板应出现在模板清单')
+  assert.equal(mineTemplate.label, '我的模板')
+  const templateRun = routeAt(withTemplate.routes, '/dsh-vibe-studio/run')
+  const templatePlan = await call(templateRun, {
+    method: 'POST',
+    body: { action: 'plan', kind: 'create', input: { id: 'demo-my-template', displayName: '用户模板演示', template: 'my-template' } },
+  })
+  assert.equal(templatePlan.body.ok, true)
+  const templateJob = await waitJob(withTemplate.routes, templatePlan.body.value.jobId)
+  assert.equal(templateJob.status, 'done')
+  assert.ok(templateJob.result.plan.files.some((file) => file.rel === 'hello.md'), '按用户模板生成计划')
+  withTemplate.ctx.dispose?.()
+  ok('用户根新增模板：出现在清单（label 取 template.json），并能按它生成计划')
+
+  // (f) 坏 catalog / 缺 template.json：降级，不 500。
+  await writeFile(join(contentRoot, 'skills', 'catalog.json'), '{ 坏 JSON')
+  await mkdir(join(contentRoot, 'templates', 'bare-template'), { recursive: true })
+  await writeFile(join(contentRoot, 'templates', 'bare-template', 'note.md'), '# bare\n')
+  const broken = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const brokenList = await call(routeAt(broken.routes, '/dsh-vibe-studio/projects'))
+  assert.equal(brokenList.status, 200, '坏资产不能让读面 500')
+  assert.ok(brokenList.body.value.skills.some((skill) => skill.id === 'project-ui'), '坏 catalog 时退回种子声明')
+  const bareTemplate = brokenList.body.value.templates.find((item) => item.id === 'bare-template')
+  assert.ok(bareTemplate !== undefined, '缺 template.json 的模板按默认元数据列出（不丢）')
+  assert.equal(bareTemplate.label, 'bare-template')
+  broken.ctx.dispose?.()
+  ok('用户根坏 catalog / 缺 template.json：降级为种子声明 + 默认元数据，读面仍 200（INV-3）')
+
+  // (g) 路径穿越：id 含 `..` / 分隔符一律拒绝（用户根是手写目录，必须在解析处拦住）。
+  assert.equal(safeIdOf('../evil'), '')
+  assert.equal(safeIdOf('a/b'), '')
+  assert.equal(await dirUnder([join(contentRoot, 'skills'), skillsRootOf()], '../evil'), '')
+  assert.equal(await expandSkillFiles([join(contentRoot, 'skills'), skillsRootOf()], '../evil').then((files) => files.length), 0)
+  ok('技能 id 含 `..` / 分隔符：safeIdOf / dirUnder / expandSkillFiles 一律拒绝（路径穿越）')
+
+  // (h) 用户根不是目录（如被文件占位）：退回只读种子，读面仍 200。
+  const brokenHome = await mkdtemp(join(tmpdir(), 'dsh-vs-content-'))
+  const previousHome = process.env.DSH_HOME
+  process.env.DSH_HOME = brokenHome
+  await writeFile(join(brokenHome, 'vibe-studio'), 'not a directory')
+  const fallback = boot({ projectParent: parent, subprocess: fakeSubprocess() })
+  const fallbackList = await call(routeAt(fallback.routes, '/dsh-vibe-studio/projects'))
+  assert.equal(fallbackList.status, 200)
+  assert.ok(fallbackList.body.value.skills.some((skill) => skill.id === 'project-ui'), '用户根不可读时退回种子')
+  assert.ok(fallbackList.body.value.templates.some((item) => item.id === 'dsh-plugin'), '模板清单同样退回种子')
+  fallback.ctx.dispose?.()
+  process.env.DSH_HOME = previousHome
+  ok('用户根不可读（被文件占位）：退回只读种子，读面仍 200（INV-3）')
+
+  // (i) assetsRoot 配置生效：用户根可指向别处（团队仓 / 独立目录）。
+  const customRoot = await mkdtemp(join(tmpdir(), 'dsh-vs-assets-'))
+  await mkdir(join(customRoot, 'skills', 'team-skill'), { recursive: true })
+  await writeFile(join(customRoot, 'skills', 'team-skill', 'SKILL.md'), '---\nname: 团队技能\ndescription: 配置指向的资源根\n---\n')
+  const configured = boot({
+    subprocess: fakeSubprocess(),
+    config: { projectParent: parent, assetsRoot: customRoot },
+  })
+  const configuredList = await call(routeAt(configured.routes, '/dsh-vibe-studio/projects'))
+  assert.ok(configuredList.body.value.skills.some((skill) => skill.id === 'team-skill'), 'assetsRoot 指向的目录生效')
+  configured.ctx.dispose?.()
+  ok('assetsRoot 配置指向自定义目录：读面从那里取用户层（保存即生效，无需重启）')
+
+  // (j) 配置非法值：仍用默认根，只是多一条 warn（不阻断）。
+  const invalid = boot({
+    subprocess: fakeSubprocess(),
+    config: { projectParent: parent, assetsRoot: 'relative/assets' },
+  })
+  const invalidList = await call(routeAt(invalid.routes, '/dsh-vibe-studio/projects'))
+  assert.equal(invalidList.status, 200)
+  assert.ok(invalidList.body.value.skills.some((skill) => skill.id === 'project-ui'))
+  invalid.ctx.dispose?.()
+  await rm(contentRoot, { recursive: true, force: true })
+  ok('assetsRoot 配了相对路径：退回默认根 + 记一条 warn，读面照常 200（INV-3）')
 }
 
 console.log('4. 纳管零覆盖')

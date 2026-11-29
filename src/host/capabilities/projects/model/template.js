@@ -1,7 +1,8 @@
 /**
  * dsh-vibe-studio — 模板加载与渲染（host Model 层）
  *
- * 模板资产随插件分发在 src/assets/templates/<template-id>/（D12）。
+ * 模板资产两层（R-104 / 提案 0103 / D91）：用户资源根 `<DSH_HOME>/vibe-studio/templates/`
+ * 优先，包内 `src/assets/templates/` 作只读种子；同 id 用户根赢，读时合并（不复制、不同步）。
  * 这里做四件事：列出模板、读模板元数据、把模板文件读成「相对路径 + 文本」、用占位符渲染。
  * 模板里不写逻辑：隐藏文件映射、占位符、路径安全都由本文件实现（INV-1）。
  *
@@ -14,13 +15,15 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { assetsRootOf } from '../../../kernel/paths.js'
 import { modelError } from '../../../kernel/errors.js'
+import { dirUnder, idsUnder, rootsOf } from './content.js'
 
 /** 模板元数据文件名（只在模板根；不写进目标项目）。 */
 export const TEMPLATE_META_FILENAME = 'template.json'
 
 /**
- * 模板根目录。**始终相对资产根解析**（kernel/paths 的 assetsRootOf），
+ * 模板**种子**根目录。**始终相对资产根解析**（kernel/paths 的 assetsRootOf），
  * 能力目录挪动不影响结果，也避免 index.js 用自己的 URL 算出仓库外的路径。
+ * 生效根是根列表（用户根在前）；本函数只给种子那一项。
  */
 export function templatesRootOf() {
   return join(assetsRootOf(), 'templates')
@@ -59,18 +62,9 @@ export function targetRelOf(rel) {
   return [...parts, mapped].join('/')
 }
 
-/** 列模板 id（目录名，跳过隐藏目录）。 */
+/** 列模板 id（跨根 union，同 id 首个根赢，跳过隐藏目录）。 */
 export async function listTemplateIds(templatesRoot) {
-  let entries
-  try {
-    entries = await readdir(templatesRoot, { withFileTypes: true })
-  } catch {
-    return []
-  }
-  return entries
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-    .map((entry) => entry.name)
-    .sort()
+  return idsUnder(rootsOf(templatesRoot))
 }
 
 /** 模板元数据的默认值（缺 template.json 时按此降级，不阻断创建）。 */
@@ -86,13 +80,15 @@ export function defaultTemplateMeta(id) {
 
 /**
  * 读模板元数据（0007 / D18）。缺失 / 损坏一律降级为默认值（只读、不抛）。
- * @param {string} templatesRoot
+ * @param {string | string[]} templatesRoot 根列表（用户根在前）
  * @param {string} id
  */
 export async function loadTemplateMeta(templatesRoot, id) {
+  const templateDir = await dirUnder(rootsOf(templatesRoot), id)
+  if (templateDir === '') return defaultTemplateMeta(id)
   let text
   try {
-    text = await readFile(join(templatesRoot, id, TEMPLATE_META_FILENAME), 'utf8')
+    text = await readFile(join(templateDir, TEMPLATE_META_FILENAME), 'utf8')
   } catch {
     return defaultTemplateMeta(id)
   }
@@ -150,8 +146,8 @@ async function walk(dir, prefix, out) {
 }
 
 /**
- * 读一个模板（文件与元数据）。
- * @param {string} templatesRoot
+ * 读一个模板（文件与元数据）。根列表里第一个含该 id 的目录生效。
+ * @param {string | string[]} templatesRoot
  * @param {string} id
  */
 export async function loadTemplate(templatesRoot, id) {
@@ -159,7 +155,10 @@ export async function loadTemplate(templatesRoot, id) {
   if (!available.includes(id)) {
     throw modelError('TEMPLATE_NOT_FOUND', '模板不存在：' + id + '（可用：' + (available.join(' / ') || '无') + '）。')
   }
-  const root = join(templatesRoot, id)
+  const root = await dirUnder(rootsOf(templatesRoot), id)
+  if (root === '') {
+    throw modelError('TEMPLATE_NOT_FOUND', '模板目录不可用：' + id + '。')
+  }
   const info = await stat(root)
   if (!info.isDirectory()) throw modelError('TEMPLATE_NOT_FOUND', '模板目录不可用：' + id + '。')
   const files = []

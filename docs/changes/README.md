@@ -21,7 +21,7 @@
 ## 当前档位
 
 - 当前版本 **v0.95.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）、[0099](0099-ui-single-file-scenes.md)（`approved`）、[0102](0102-desk-pet.md)（`draft`）、[0103](0103-content-asset-root.md)（`draft`）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）、[0099](0099-ui-single-file-scenes.md)（`approved`）、[0102](0102-desk-pet.md)（`draft`）、[0103](0103-content-asset-root.md)（`approved`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -134,7 +134,7 @@
 | [0100](0100-ui-page-size-sidecar.md) | UI/UX 页面像素尺寸：每页 `size.json` + 画布尺寸浮层（`R-101`） | **done**（v0.94.0） |
 | [0101](0101-ui-html-id-scan.md) | UI 页面稿 `data-vs-id` 采集只认真实标签：CSS 属性选择器 / 注释 / 脚本里的同名串不算声明，修误报 + 悬空判定（`R-102`） | **done**（v0.95.0，路径 A） |
 | [0102](0102-desk-pet.md) | 桌面宠物：独立宠物插件 + 本插件发布「开发循环阶段」投影（调研 / 规划 / 执行 / 测试 / 文档同步）（`R-103`） | **draft**（等你选路） |
-| [0103](0103-content-asset-root.md) | 内容资源根：模板 / 技能拆成「包内种子 + `<DSH_HOME>/vibe-studio/`」，读时合并、同 id 用户赢，P1 只读无界面变化（`R-104`） | **draft**（等你选路） |
+| [0103](0103-content-asset-root.md) | 内容资源根：模板 / 技能拆成「包内种子 + `<DSH_HOME>/vibe-studio/`」，读时合并、同 id 用户赢，P1 只读无界面变化（`R-104`） | **approved**（v0.97.0） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

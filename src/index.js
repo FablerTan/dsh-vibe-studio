@@ -26,6 +26,7 @@ import { templatesRootOf } from './host/capabilities/projects/model/template.js'
 import { createCapabilityRegistry } from './host/kernel/capability.js'
 import { configSchemaOf, normalizeConfig } from './host/kernel/config.js'
 import { createJobRunner } from './host/kernel/jobs.js'
+import { contentRootOf } from './host/kernel/paths.js'
 import { mountRoutes } from './host/kernel/routes.js'
 import { createStoragePaths } from './host/kernel/store.js'
 
@@ -143,6 +144,20 @@ export function apply(ctx, config) {
     let projectsCapability = null
     let tasksCapability = null
     const subprocess = optionalService(ctx, 'subprocess')
+    /**
+     * 用户内容资源根（R-104 / 提案 0103）：每次读现取，`assetsRoot` 保存后无需重启；
+     * 非法值只退回默认根并记一条 warn（同一个坏值只记一次，避免每次请求刷日志）。
+     */
+    let warnedAssetsRoot = null
+    const contentRootOfLive = () => {
+      const configured = pluginConfig.assetsRoot
+      const picked = contentRootOf(configured)
+      if (picked.fallback && warnedAssetsRoot !== configured) {
+        warnedAssetsRoot = configured
+        warn('配置 assetsRoot 不是绝对路径，已退回默认资源根：' + picked.root)
+      }
+      return picked.root
+    }
     // R-28 / R-79：tasks ↔ projects 的读面互相注入，用晚绑定闭包（能力之间零 import，INV-1）。
     const readSkills = (projectRoot) => {
       if (projectsCapability === null) throw new Error('projects capability unavailable')
@@ -175,6 +190,7 @@ export function apply(ctx, config) {
         routeBase: ROUTE_BASE,
         config: pluginConfig,
         templatesRoot,
+        contentRootOf: contentRootOfLive,
         jobs,
         subprocess,
         recentStore,

@@ -24,7 +24,7 @@ dsh-vibe-studio/
 ├── .vibe-studio/         # 项目内数据：status.json（AI 判断，只读）+ modules.json（功能台账，派生，只读）+ mcp.json（MCP 分配，v0.26.0 起可写）+ sketch/<kebab>.html（页面真源，只读）+ sketch/<kebab>.annotations.json（旁注，v0.44.0 起可写，D46）
 ├── src/                  # 手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx) + Config（projectParent / autoDispatch / maxRunningSessions，D21 / D28）
-│   ├── assets/           # 内容资产（非代码）：模板与技能包，随插件分发（D12）
+│   ├── assets/           # 内容资产（非代码）：模板与技能，随插件分发（D12）
 │   │   ├── templates/    # 项目模板：<template-id>/（占位符变量 + template.json 元数据，由引擎渲染）
 │   │   │   ├── dsh-plugin/        # 已落地：最小 DSH 插件骨架
 │   │   │   ├── obsidian-plugin/   # v0.8.0 已落地：Obsidian 社区插件骨架 + docs 骨架
@@ -112,7 +112,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | 目录 | 用途 | 硬性规则 |
 |---|---|---|
 | `src/` | 全部手写源码 | 唯一源码位置；不生成产物；不出现构建中间物 |
-| `src/assets/` | 内容资产：模板 / 技能包 | **不是代码**：只放模板与技能文本，不放 JS；随源码提交并通过 `files` 分发；校验逻辑不写在这里（INV-1 单一源在引擎）。模板目录可带 `template.json` 元数据（引擎读取、**不安装**进项目，D18）；技能来源目录带 `catalog.json`（名称 / 说明从各 `SKILL.md` frontmatter 读，D19） |
+| `src/assets/` | 内容资产**种子**：模板 / 技能包 | **不是代码**：只放模板与技能文本，不放 JS；随源码提交并通过 `files` 分发；校验逻辑不写在这里（INV-1 单一源在引擎）。模板目录可带 `template.json` 元数据（引擎读取、**不安装**进项目，D18）；技能来源目录带 `catalog.json`（名称 / 说明从各 `SKILL.md` frontmatter 读，D19）。用户层在 `<DSH_HOME>/vibe-studio/`，同 id 用户层赢（D91） |
 | `src/host/kernel/`、`src/client/kernel/` | 跨能力契约层 | 只放能力无关的机制（能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表；client 另含能力注册表 / 样式注入 / 通用组件）；不 import 任何 `capabilities/**` |
 | `src/host/capabilities/`、`src/client/capabilities/` | 能力纵切模块 | 一个能力一个目录（`<id>/`）；能力之间零 import、只经 kernel；新增能力 = 新目录 + 注册描述符 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |

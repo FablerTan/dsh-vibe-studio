@@ -5,7 +5,7 @@
   "kind": "kernel",
   "role": "service",
   "level": "full",
-  "whenToUse": "要在本机存插件数据（缓存 / 任务库 / 活动审计）或定位数据目录 / 资产根（模板与技能）时",
+  "whenToUse": "要在本机存插件数据（缓存 / 任务库 / 活动审计）或定位数据目录 / 资产根（包内种子 + 用户资源根）时",
   "entry": "src/host/kernel/store.js",
   "owns": [
     "src/host/kernel/store.js",
@@ -14,16 +14,18 @@
   "exports": [
     "pathOf",
     "domainPathOf",
-    "assetsRoot"
+    "assetsRoot",
+    "contentRoot"
   ],
-  "guard": "本机数据只在 <DSH_HOME 或 ~/.dsh>/storages/<插件名>/ 下；DSH_HOME 缺失时回退 ~/.dsh",
+  "guard": "本机数据只在 <DSH_HOME 或 ~/.dsh>/storages/<插件名>/ 下；DSH_HOME 缺失时回退 ~/.dsh；内容资产根分两层：包内种子 src/assets/（只读）+ 用户根 <DSH_HOME>/vibe-studio/（可用 assetsRoot 覆盖，D91）",
   "constraints": [
     "INV-10",
     "D13",
     "D17",
-    "D27"
+    "D27",
+    "D91"
   ],
-  "updatedIn": "0.16.0",
+  "updatedIn": "0.97.0",
   "keywords": [
     "存储",
     "路径",

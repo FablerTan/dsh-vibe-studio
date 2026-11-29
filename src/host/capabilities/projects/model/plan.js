@@ -30,6 +30,7 @@ import {
   serializeManifest,
 } from './manifest.js'
 import { expandSkillFiles, loadSkillCatalog, skillTargetRelOf, skillsRootOf } from './skills.js'
+import { rootsOf } from './content.js'
 import { loadTemplate, renderTemplate } from './template.js'
 import { deriveTemplateVariables } from './template-variables.js'
 
@@ -177,8 +178,8 @@ export function digestOfPlan(plan) {
  *   kind: 'create' | 'adopt',
  *   input: Record<string, unknown>,
  *   config: { projectParent?: string | null },
- *   templatesRoot: string,
- *   skillsRoot?: string,
+ *   templatesRoot: string | string[]（生效根列表；用户根在前）,
+ *   skillsRoot?: string | string[],
  *   now?: () => string,
  * }} options
  * @returns {Promise<{ plan: Record<string, any>, contents: Map<string, string> }>}
@@ -194,7 +195,9 @@ export async function buildPlan(options) {
   const configuredParent = optionalString(config.projectParent) === ''
     ? null
     : resolve(optionalString(config.projectParent))
-  const skillsRoot = typeof options.skillsRoot === 'string' && options.skillsRoot !== '' ? options.skillsRoot : skillsRootOf()
+  // 技能根列表（R-104）：调用方给的就是生效根；缺省退回种子根。
+  const givenSkillsRoots = rootsOf(options.skillsRoot)
+  const skillsRoot = givenSkillsRoots.length > 0 ? givenSkillsRoots : rootsOf(skillsRootOf())
 
   let target
   let id

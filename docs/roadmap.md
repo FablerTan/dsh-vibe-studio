@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.95.0（以 `package.json` 为准）· 最后更新 2026-11-25 · 已完成的老需求在
+> 当前版本 0.97.0（以 `package.json` 为准）· 最后更新 2026-11-29 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -22,7 +22,8 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-102`（v0.95.0 / [提案 0101](changes/0101-ui-html-id-scan.md)）`data-vs-id` 采集只认真实标签：先剥 HTML 注释与 `style` / `script` 内容再采，CSS 属性选择器不再误报重复、悬空判定恢复；
+- **刚完成**：`R-104`（v0.97.0 / [提案 0103](changes/0103-content-asset-root.md)）内容资产拆成**包内种子 + 用户资源根**（默认 `<DSH_HOME>/vibe-studio/`）：读时按 id 合并、同 id 用户根赢、模板归属继承种子声明，`assetsRoot` 可指到团队仓；用户根为空时读面与升级前逐项一致；
+  `R-102`（v0.95.0 / [提案 0101](changes/0101-ui-html-id-scan.md)）`data-vs-id` 采集只认真实标签：先剥 HTML 注释与 `style` / `script` 内容再采，CSS 属性选择器不再误报重复、悬空判定恢复；
   `R-99`（v0.92.0 / [提案 0098](changes/0098-ui-notes-json.md)）设计说明外置：每页 `.notes.json`（`ui-html-notes/v1`）+ 画布只读「说明」面板，HTML 只留界面、不注入说明；删除页面连带删 notes；
   `R-98`（v0.91.0 / [提案 0097](changes/0097-ui-canvas-immersive-workspace.md)）UI/UX 全屏沉浸工作区 + 双运行时：页面铺满整块画布（视口 = 舱尺寸，真 reflow）、元素树 / 组件 / 标注 / 尺寸 / 聚焦变左侧工具条 + 右侧滑出面板、演示运行时在 opaque 帧里真跑页面脚本（禁联网 / 不落数据）；
   `R-97`（v0.90.0 / [提案 0096](changes/0096-ui-canvas-interactive-inline.md)）UI/UX 交互态就地化：进入交互只切预览里页面的点击语义，页态头 chip 原位切「■ 退出交互」，返回 / 面包屑搬进预览舱顶部浮层，四态摆放 / 页面框像素 / 元素树 / 标注 / 底部 tab 一律不动，进入不再拦未保存旁注；
@@ -31,8 +32,6 @@
   `R-93`（v0.84.0 / [提案 0092](changes/0092-ui-page-status.md)）UI/UX 页面状态分类与筛选：
   `index.json` 的 `statuses` + 主页徽标 / 状态平铺，已失效不进主树；`R-92`（v0.83.0 / [提案 0091](changes/0091-ui-page-hierarchy.md)）UI/UX 主页按
   `sketch/index.json` 的 `parents` 渲染「入口 → 子页」树，页态加父级面包屑；缺 / 坏目录退回平铺。
-  `R-91`（v0.82.0 / [0090](changes/0090-project-skill-copies.md)）技能回到项目副本 + 面板管理；
-  `R-90`（v0.81.0 / [0089](changes/0089-plan-skill-split.md)）计划模式拆分。
 - **顺带收口（不占号）**：v0.61.0 ~ v0.85.3 的一批「用户当轮指定具体项」小收口——画布分块样式、「发送给会话」提示词边界、
   悬空判定只算 `open`、主页新建任务改弹层、派单会话进宿主 Workspace、合并冲突复核会话只建一次、分支并行账本治理
   （[0077](changes/0077-parallel-branch-workflow.md)）、项目详情去待办栏、手机网关取宿主 origin、主页条目压成一行、
@@ -49,12 +48,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
-| R-98 | UI/UX 全屏沉浸工作区 + 双运行时：页面铺满（视口 = 舱）、元素树 / 标注变工具、演示态真跑页面脚本 | ✅ v0.91.0 · [0097](changes/0097-ui-canvas-immersive-workspace.md) |
 | R-97 | UI/UX 交互态就地化：进入交互只切预览里页面的点击语义，页态头 / 排版 / 尺寸 / 元素树与标注一律不动 | ✅ v0.90.0 · [0096](changes/0096-ui-canvas-interactive-inline.md) |
 | R-99 | 设计说明外置：每页 `<id>.notes.json` + 画布只读「说明」面板（HTML 只留界面） | ✅ v0.92.0 · [0098](changes/0098-ui-notes-json.md) |
 | R-100 | UI 页面稿单文件多场景：一屏一文件、变体条件区域 + 原生 `<dialog>` 覆盖层 + 画布场景栏 | ✅ v0.93.0 · [0099](changes/0099-ui-single-file-scenes.md) |
 | R-101 | UI/UX 页面像素尺寸：每页 `<id>.size.json` + 页态头尺寸浮层（声明页只填高、自适应页填宽高，拖角退役） | ✅ v0.94.0 · [0100](changes/0100-ui-page-size-sidecar.md) |
 | R-102 | UI 页面稿 `data-vs-id` 采集只认真实标签：剥注释与 `style` / `script` 内容，修 CSS 属性选择器误报 + 悬空判定 | ✅ v0.95.0 · [0101](changes/0101-ui-html-id-scan.md) |
+| R-104 | 内容资源根：模板 / 技能 = 包内种子 + `<DSH_HOME>/vibe-studio/` 用户层（读时合并、同 id 用户根赢，`assetsRoot` 可改位置） | ✅ v0.97.0 · [0103](changes/0103-content-asset-root.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
@@ -68,7 +67,6 @@
 | R-32 | forge 套装接入（B 段：worktree 派单 + 手动合并） | **已交付 v0.63.0** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `approved`：同项目 3 / 全局 8、任务会话提交、冲突停待复核、人工开复核会话、合并到源检出当前分支、手动回收 |
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
 | R-103 | 桌面宠物（独立插件 + 开发循环阶段投影） | 提案 [0102](changes/0102-desk-pet.md) `draft`（等你选路） | — | 宠物独立包只读会话标准数据；本插件发布阶段投影（调研 / 规划 / 执行 / 测试 / 文档同步）；零 import、零自定义通道 |
-| R-104 | 内容资源根：模板 / 技能放 `<DSH_HOME>/vibe-studio/`，包内留种子 | 提案 [0103](changes/0103-content-asset-root.md) `draft` | — | 读时合并、同 id 用户赢；用户可改、升级不覆盖；技能管理页另立 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；

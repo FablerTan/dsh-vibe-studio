@@ -39,6 +39,7 @@ GUI；安装 / 卸载命令也写在那里。
   - 「项目父目录」→ `projectParent`；
   - 「任务派单 / 工作树」→ `autoDispatch` / `maxRunningSessions` / `maxRunningPerProject` /
     `worktreeMode` / `integrateCommit`（一次「保存派单设置」写入这五项）。
+  `assetsRoot`（内容资源根，§3.7）目前**只在 profile 里手填**，卡片暂不渲染。
 - **界面入口不可用时**（宿主没有配置表单，或你在无 GUI 的环境）：可以手改 profile 的
   `cordis.patch.yml`，但必须先备份、只改本插件那一行、保留同文件里的其他行 / 注释 / `!!js` 表达式；
   改完若没生效，重启**该 profile** 的 GUI 再验证。不要在 GUI 正开着配置页时又从外部改同一个文件，
@@ -58,9 +59,11 @@ GUI；安装 / 卸载命令也写在那里。
 | `maxRunningPerProject` | 整数 `1..10`，默认 `3` | **工作树模式下**同一项目的并发上限 | volatile，保存即生效 |
 | `worktreeMode` | 布尔，默认 `false` | 一个任务一个 git 工作树 / 分支 | volatile，保存即生效（前提见 §3.5） |
 | `integrateCommit` | 布尔，默认 `true` | 合并 + 集成通过后是否自动提交集成产物 | volatile，保存即生效（只在合并后有动作） |
+| `assetsRoot` | 字符串（绝对路径），缺省**未配置** | 内容资源根：你自己放的模板与技能（用户层） | volatile，保存即生效；**界面暂未提供输入框**，见 §3.7 |
 
 > volatile 的含义：值由配置编辑器就地更新，插件读取的是实时 getter；不需要重启 profile。
-> 六个键之外的值不会改变插件行为；缺省 / 非法数值由 `normalizeConfig` 兜底（非整数或小于 `1`
+> 上表七个键里界面提供六项（`assetsRoot` 需手填 profile，理由见 §3.7）；键之外的值不会改变插件行为；
+> 缺省 / 非法数值由 `normalizeConfig` 兜底（非整数或小于 `1`
 > 回落到默认值，大于 `10` 夹到 `10`），所以手写配置也尽量用合法整数。
 
 ## 3. 逐项说明
@@ -131,6 +134,25 @@ GUI；安装 / 卸载命令也写在那里。
   **不回滚已完成的合并**。
 - 如果你不希望插件在源检出里自动提交（例如想自己审一遍集成产物），把它关掉。
 
+### 3.7 `assetsRoot`：模板与技能的用户层放在哪
+
+内容资产分两层（D91 / 提案 0103）：
+
+- **种子**：插件包里的 `src/assets/`，随版本分发、只读；
+- **用户层**：`<DSH_HOME>/vibe-studio/`（默认），形状与种子对称——`templates/<id>/`、`skills/<id>/`、
+  `skills/catalog.json`。
+
+读时按 id 合并：同 id **用户层赢**（正文与元数据都取你的），模板归属（`templates[]`）继承种子的声明；
+用户层里只丢一个技能目录、不写 `catalog.json` 也会出现（按「不限定模板」列出）。
+
+- 想换位置（团队仓 / 独立目录）：在 profile 的 `cordis.patch.yml` 里给本插件加 `assetsRoot: /abs/path`。
+- 只支持**绝对路径**；写成相对路径会被忽略并退回默认根（日志一条 warn），不会阻断启动。
+- 目录不存在 = 只用种子，行为与升级前完全一致；插件**只读**这两层，不建目录、不复制、不删文件。
+- 想恢复某个被你自己覆盖的技能：删掉用户层里同名目录即可（下一次读就回到种子）。
+
+**为什么界面还没给输入框**：写盘动作（复制种子到用户层 / 同步基线 / 冲突提示）属于技能管理页（R-105），
+那一期一起做；现在手填 profile 就够了。
+
 ## 4. 推荐配置组合
 
 | 场景 | `projectParent` | `autoDispatch` | `maxRunningSessions` | `maxRunningPerProject` | `worktreeMode` | `integrateCommit` |
@@ -170,8 +192,9 @@ GUI；安装 / 卸载命令也写在那里。
 | AI 可以把待办发到哪个关联项目 | 编辑项目根的 `vibe-studio.json` 的 `related` | 项目内 `vibe-studio.json` |
 | 手机访问开关 / 配对码 / 设备撤销 | 工作台页头「手机访问」弹层 | `~/.dsh/storages/dsh-vibe-studio/remote/state.v1.json`、`devices.v1.json` |
 | 暂停自动派单（临时） | 任务页头「暂停」 | 进程内状态，重启后恢复 |
+| 自己的模板 / 技能（跨项目复用） | 直接编辑 `<DSH_HOME>/vibe-studio/`，或配 `assetsRoot` 指到你的目录 | 本机资源根，不进项目 |
 
-这些位置与 `cordis.patch.yml` 里的六个键是**两套事实**：项目文件跟着项目走、可以进 git；
+这些位置与 `cordis.patch.yml` 里的键是**两套事实**：项目文件跟着项目走、可以进 git；
 插件配置跟着 profile 走、只属于这台机器。
 
 ## 7. 常见问题

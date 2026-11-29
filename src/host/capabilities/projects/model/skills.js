@@ -1,7 +1,8 @@
 /**
  * dsh-vibe-studio — 可复制技能包与项目副本状态（host projects Model 层，0008 / D19；0090 / R-91 改写）
  *
- * 技能来源是内容资产 `src/assets/skills/`（随插件分发，D12）：
+ * 技能来源是内容资产（R-104 / 提案 0103 / D91）：用户资源根 `<DSH_HOME>/vibe-studio/skills/` 优先，
+ * 包内 `src/assets/skills/` 作只读种子；同 id 用户根赢，读时合并（不复制、不同步）。
  *  - `catalog.json` 声明有哪些基础技能、默认适用哪些模板；
  *  - 名称 / 说明 / **版本**从各 `SKILL.md` 的 frontmatter 读取（不在 catalog 抄第二份，INV-1）；
  *  - 复制时排除 `data/cache` / `node_modules`（缓存大且可再生）。
@@ -15,8 +16,9 @@ import { join } from 'node:path'
 import { assetsRootOf } from '../../../kernel/paths.js'
 // frontmatter 的唯一解析实现（0090 起从 kernel 迁入本目录，不各写一份）。
 import { parseFrontmatter } from './skill-text.js'
+import { dirUnder, idsUnder, rootsOf } from './content.js'
 
-/** 技能资产根目录（始终相对资产根解析）。 */
+/** 技能**种子**根目录（始终相对资产根解析）。生效根是根列表（用户根在前）。 */
 export function skillsRootOf() {
   return join(assetsRootOf(), 'skills')
 }
@@ -49,20 +51,9 @@ async function isDirectory(path) {
   }
 }
 
-/** 技能目录判定：目录里有 `SKILL.md`。 */
+/** 技能目录判定：目录里有 `SKILL.md`（跨根 union，同 id 首个根赢）。 */
 async function readSkillDirs(skillsRoot) {
-  let entries
-  try {
-    entries = await readdir(skillsRoot, { withFileTypes: true })
-  } catch {
-    return []
-  }
-  const out = []
-  for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name.startsWith('.') || !SKILL_ID_PATTERN.test(entry.name)) continue
-    if (await isDirectorySKill(join(skillsRoot, entry.name))) out.push(entry.name)
-  }
-  return out.sort()
+  return idsUnder(rootsOf(skillsRoot), async (id, dir) => SKILL_ID_PATTERN.test(id) && (await isDirectorySKill(dir)))
 }
 
 async function isDirectorySKill(dir) {
@@ -149,16 +140,20 @@ export async function detectInstalledSkills(dir) {
 }
 
 /**
- * 读技能元数据（id + 名称 / 说明 / 版本）。SKILL.md 不可读时用 id 兜底，不阻断。
- * @param {string} skillsRoot
+ * 读技能元数据（id + 名称 / 说明 / 版本）。根列表里第一个含该 id 的目录生效；
+ * SKILL.md 不可读时用 id 兜底，不阻断。
+ * @param {string | string[]} skillsRoot
  * @param {string} id
  */
 export async function readSkillMeta(skillsRoot, id) {
+  const dir = await dirUnder(rootsOf(skillsRoot), id)
   let text = ''
-  try {
-    text = await readFile(join(skillsRoot, id, 'SKILL.md'), 'utf8')
-  } catch {
-    /* 缺 SKILL.md：只给 id 兜底 */
+  if (dir !== '') {
+    try {
+      text = await readFile(join(dir, 'SKILL.md'), 'utf8')
+    } catch {
+      /* 缺 SKILL.md：只给 id 兜底 */
+    }
   }
   const front = parseFrontmatter(text)
   return {
@@ -171,35 +166,59 @@ export async function readSkillMeta(skillsRoot, id) {
 }
 
 /**
- * 读技能目录 + catalog（只读）。坏条目跳过；catalog 缺失时退回「按目录发现（不限定模板）」。
- * @param {string} skillsRoot
+ * 读技能目录 + catalog（只读，跨根合并）。坏条目跳过。
+ *
+ * 合并口径（提案 0103 §9 默认值 + §10 实施记录）：
+ *  - 正文 / 元数据：同 id 用户根赢（根列表先出现者生效）；
+ *  - 模板归属：第一个声明了该 id 的 catalog 说了算（用户根没写 catalog 时继承种子的声明）；
+ *    **任何 catalog 都没有声明时**，未声明的目录按「不限定模板」列出（与今天 catalog 全缺时的兜底一致），
+ *    这样用户根里只丢一个技能目录也能出现，不必先学会写 catalog。
+ * @param {string | string[]} skillsRoot 根列表（用户根在前）
  */
 export async function loadSkillCatalog(skillsRoot) {
-  const ids = await readSkillDirs(skillsRoot)
-  let raw = null
-  try {
-    raw = JSON.parse(await readFile(join(skillsRoot, 'catalog.json'), 'utf8'))
-  } catch {
-    raw = null
+  const roots = rootsOf(skillsRoot)
+  const ids = await readSkillDirs(roots)
+  /** 每根一份模板归属声明（根顺序即优先级）。 */
+  const declared = []
+  for (const root of roots) {
+    let raw = null
+    try {
+      raw = JSON.parse(await readFile(join(root, 'catalog.json'), 'utf8'))
+    } catch {
+      raw = null
+    }
+    const record = asRecord(raw)
+    const listed = Array.isArray(record.skills) ? record.skills : []
+    const map = new Map()
+    for (const item of listed) {
+      const entry = asRecord(item)
+      const id = typeof entry.id === 'string' ? entry.id.trim() : ''
+      if (id === '' || !ids.includes(id) || map.has(id)) continue
+      const templates = Array.isArray(entry.templates)
+        ? entry.templates.filter((value) => typeof value === 'string' && value.trim() !== '').map((value) => value.trim())
+        : []
+      map.set(id, templates)
+    }
+    declared.push(map)
   }
-  const record = asRecord(raw)
-  const listed = Array.isArray(record.skills) ? record.skills : []
-  const byId = new Map()
-  for (const item of listed) {
-    const entry = asRecord(item)
-    const id = typeof entry.id === 'string' ? entry.id.trim() : ''
-    if (id === '' || !ids.includes(id)) continue
-    const templates = Array.isArray(entry.templates)
-      ? entry.templates.filter((value) => typeof value === 'string' && value.trim() !== '').map((value) => value.trim())
-      : []
-    byId.set(id, templates)
+  /** 声明顺序（首个声明该 id 的根决定归属）。 */
+  const declarationsOf = (id) => {
+    for (const map of declared) {
+      if (map.has(id)) return map.get(id)
+    }
+    return null
   }
-  // catalog 缺失（或列全被跳过）时，按目录发现、不限定模板，避免「资产在但面板看不到」。
-  const ordered = byId.size > 0 ? [...byId.keys()] : ids
+  // 顺序：先按声明顺序列 id，再补「目录在但没人声明」的 id（按目录名排序）。
+  // 完全没有声明时 = 纯目录发现，与今天一致。
+  const ordered = []
+  for (const map of declared) {
+    for (const id of map.keys()) if (!ordered.includes(id)) ordered.push(id)
+  }
+  for (const id of ids) if (!ordered.includes(id)) ordered.push(id)
   const out = []
   for (const id of ordered) {
-    const meta = await readSkillMeta(skillsRoot, id)
-    out.push({ ...meta, templates: byId.get(id) ?? [] })
+    const meta = await readSkillMeta(roots, id)
+    out.push({ ...meta, templates: declarationsOf(id) ?? [] })
   }
   return out
 }
@@ -365,11 +384,13 @@ export async function detectLegacySkillLinks(target) {
 
 /**
  * 展开一个技能的文件（相对技能目录的路径 + 文本内容），排除缓存 / 依赖。
- * @param {string} skillsRoot
+ * 根列表里第一个含该 id 的目录生效；找不到返回空清单。
+ * @param {string | string[]} skillsRoot
  * @param {string} id
  */
 export async function expandSkillFiles(skillsRoot, id) {
-  const root = join(skillsRoot, id)
+  const root = await dirUnder(rootsOf(skillsRoot), id)
+  if (root === '') return []
   const out = []
   async function walk(dir, prefix) {
     let entries

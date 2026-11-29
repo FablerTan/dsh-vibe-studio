@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 114,
-  "updatedAt": "2026-11-25T21:19:32+08:00",
+  "revision": 115,
+  "updatedAt": "2026-11-25T23:31:18+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -100,7 +100,7 @@
       "kind": "kernel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要在本机存插件数据（缓存 / 任务库 / 活动审计）或定位数据目录 / 资产根（模板与技能）时",
+      "whenToUse": "要在本机存插件数据（缓存 / 任务库 / 活动审计）或定位数据目录 / 资产根（包内种子 + 用户资源根）时",
       "entry": "src/host/kernel/store.js",
       "owns": [
         "src/host/kernel/store.js",
@@ -110,14 +110,16 @@
       "exports": [
         "pathOf",
         "domainPathOf",
-        "assetsRoot"
+        "assetsRoot",
+        "contentRoot"
       ],
-      "guard": "本机数据只在 <DSH_HOME 或 ~/.dsh>/storages/<插件名>/ 下；DSH_HOME 缺失时回退 ~/.dsh",
+      "guard": "本机数据只在 <DSH_HOME 或 ~/.dsh>/storages/<插件名>/ 下；DSH_HOME 缺失时回退 ~/.dsh；内容资产根分两层：包内种子 src/assets/（只读）+ 用户根 <DSH_HOME>/vibe-studio/（可用 assetsRoot 覆盖，D91）",
       "constraints": [
         "INV-10",
         "D13",
         "D17",
-        "D27"
+        "D27",
+        "D91"
       ],
       "keywords": [
         "存储",
@@ -128,7 +130,7 @@
         "缓存",
         "本机数据"
       ],
-      "updatedIn": "0.16.0"
+      "updatedIn": "0.97.0"
     },
     {
       "id": "config",
@@ -319,12 +321,13 @@
       "kind": "model",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要渲染模板文件、派生通用变量或按落点复制技能包时",
+      "whenToUse": "要渲染模板文件、派生通用变量、按落点复制技能包，或解析「包内种子 + 用户资源根」的合并视图时",
       "entry": "src/host/capabilities/projects/model/template.js",
       "owns": [
         "src/host/capabilities/projects/model/template.js",
         "src/host/capabilities/projects/model/template-variables.js",
-        "src/host/capabilities/projects/model/skills.js"
+        "src/host/capabilities/projects/model/skills.js",
+        "src/host/capabilities/projects/model/content.js"
       ],
       "dependsOn": [
         "store-paths"
@@ -332,13 +335,14 @@
       "exports": [
         "skillEntriesOf"
       ],
-      "guard": "模板差异不进引擎分支，元数据读 template.json；三个模板统一 copy、落点统一 .agents/skills（R-91 / D78），skills.mode 读到时按 copy 处理；技能装没装以项目副本为准，版本 / 状态由 skill-entries 计算（旧 .dsh/skills 链接只提示清理）",
+      "guard": "模板差异不进引擎分支，元数据读 template.json；三个模板统一 copy、落点统一 .agents/skills（R-91 / D78），skills.mode 读到时按 copy 处理；内容资产两层 = 包内种子 + 用户根（<DSH_HOME>/vibe-studio/，D91）：同 id 用户根赢、模板归属继承种子声明、用户根为空时与只读种子逐项一致；技能装没装以项目副本为准，版本 / 状态由 skill-entries 计算（旧 .dsh/skills 链接只提示清理）",
       "constraints": [
         "INV-1",
         "D12",
         "D18",
         "D19",
-        "D78"
+        "D78",
+        "D91"
       ],
       "keywords": [
         "模板",
@@ -347,9 +351,13 @@
         "技能",
         "skills",
         "复制",
-        "落点"
+        "落点",
+        "资源根",
+        "assetsRoot",
+        "种子",
+        "合并"
       ],
-      "updatedIn": "0.82.0"
+      "updatedIn": "0.97.0"
     },
     {
       "id": "scaffold-engine",

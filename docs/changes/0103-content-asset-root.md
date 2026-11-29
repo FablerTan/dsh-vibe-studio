@@ -1,7 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-11-29
-approved:
+approved: 2026-11-29
 scope: src/host/kernel（paths / config）, src/host/capabilities/projects/model（模板与技能的合并视图）, scripts/probe-host.mjs, docs
 requires: R-104
 summary: 内容资产拆成「包内种子 + 用户资源根 `<DSH_HOME>/vibe-studio/`」：读时按 id 合并、用户根覆盖种子、用户根为空时行为与今天逐字节一致；P1 只读不写、无界面变化、无新路由，为技能管理（R-105）打底。
@@ -138,4 +138,9 @@ issue: 模板与技能只存在于插件包内，用户改不了、升级会覆�
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**2026-11-29 用户「A」选路径 A，同日实施为 v0.97.0。**
+
+- 实际改动：`kernel/paths.js`（`defaultContentRootOf` / `contentRootOf`）、`kernel/config.js`（`assetsRoot` 键 + getter）、新增 `projects/model/content.js`（根列表归一化 / 跨根列 id / 解析生效目录）、`template.js` 与 `skills.js`（读时 union，签名兼容 `string | string[]`）、`controller/operations.js`（按次现读用户根，合成根列表）、`model/plan.js`（根列表默认值）、`index.js`（注入 `contentRootOf` 闭包 + 坏值 warn 去重）。
+- 与提案的偏差：§4/§9 原写「同 id 用户根整条覆盖」；实施改为**正文 / 元数据整条覆盖、模板归属 `templates[]` 继承种子声明**——否则用户只改一版正文就得重抄 `catalog.json`，反而制造第二份事实。任何 catalog 都没有声明的目录按「不限定模板」列出（与 catalog 全缺时的既有兜底一致）。另：`assetsRoot` 每次读现取（保存即生效），不是 apply 时快照。
+- 验证：`pnpm check` 全绿；host 探针 240 → 251 项（新增 3.8 节 11 条，覆盖用户根为空逐项一致 / 覆盖 / 新增 / 坏条目 / 路径穿越 / 降级 / `assetsRoot` 生效与非法）。
+- 遗留：`assetsRoot` 的配置卡片输入框、复制种子到用户根、同步基线、冲突提示、技能管理页 → R-105；用户根里未被覆盖技能的基线更新提示同样归 R-105。

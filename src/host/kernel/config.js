@@ -1,7 +1,7 @@
 /**
  * dsh-vibe-studio — 插件配置聚合（host kernel）
  *
- * 一个根 Config，字段按能力段聚合；P0 仍只有扁平 projectParent（用户可见面不变）。
+ * 一个根 Config，字段按能力段聚合（扁平键：projectParent / tasks / 资源根）。
  * 加第二个能力的配置段时在这里加字段，不要在能力里各导一份 Config（一个 bundle 只能有一个根 Config）。
  *
  * schemastery 用 createRequire 软取：解析不到（或宿主副本过旧、没有 volatile 扩展）时降级为
@@ -36,6 +36,12 @@ export function configSchemaOf() {
     const volatileOf = (field) => (typeof field.volatile === 'function' ? field.volatile() : field)
     return z.object({
       projectParent: volatileOf(z.string()),
+      /**
+       * R-104（提案 0103）：用户内容资源根（放模板与技能副本的上游，可编辑）。
+       * 空 = 默认 `<DSH_HOME>/vibe-studio/`；非法（相对路径）只降级回默认根，不阻断 boot。
+       * 配置卡片暂不渲染这一格（随 R-105 的技能管理页一起做）。
+       */
+      assetsRoot: volatileOf(z.string()),
       // R-26：自动派单开关与并发上限（保存即生效，无需重启）。
       autoDispatch: volatileOf(z.boolean().default(true)),
       maxRunningSessions: volatileOf(z.natural().min(1).max(10).default(8)),
@@ -80,6 +86,11 @@ export function normalizeConfig(config) {
   return {
     get projectParent() {
       const value = rawOf('projectParent')
+      return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+    },
+    /** 用户内容资源根（R-104）：空 = 用默认根（由 kernel/paths.contentRootOf 决定）。 */
+    get assetsRoot() {
+      const value = rawOf('assetsRoot')
       return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
     },
     /** 自动派单（R-26）：缺省开启；只有显式 false 才关闭。 */
