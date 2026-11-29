@@ -1,7 +1,8 @@
 ---
-status: approved
+status: done
 created: 2026-11-29
 approved: 2026-11-29
+implemented: 2026-11-29
 scope: src/host/capabilities/skills（新）, src/host/capabilities/projects, src/client/capabilities/skills（新）, src/client/app.js, src/index.js, scripts, docs
 requires: R-107
 summary: 新增 `skills` 能力：中央技能库（`<contentRoot>/skills/`）按**整个文件夹**读写（文件树 / 子目录 / 文本 + 二进制文件），项目通过软链接发放，插件内能力经 operations 调用；agent 可回写**技能目录下的任意内容**，但**必须写明原因**；每次写入生成**版本快照**（原因 / 文件 / 摘要 / diff），页面可查看与恢复。
@@ -296,4 +297,25 @@ M2 只扩大覆盖面，不改变契约。
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项。）
+**M1 已交付（v0.99.0，2026-11-29）**：
+
+- host：新增 `skills` 能力（`index.js` / `controller/{handlers,operations}.js` / `model/{library-paths,library,versions,project-links,agent-tools}.js`）；
+  `kernel/skill-files.js` 收口 frontmatter / 整目录摘要 / 目录遍历（projects 与 skills 共用）；projects 增内部 operation
+  `projectSkillTarget(s)`，新项目对中央库已有技能改用相对软链接，其余仍复制。
+- agent：四个工具 `vibe_skill_list` / `get` / `write` / `record`，三重门控（`agentSkillWrite` 默认开 + 被管理项目 + 已链接技能），
+  `reason` ≥ 8 字符，写前快照 / 写后版本；恢复只放页面。
+- client：新增 `skills` 能力页（工作台壳内导航「项目 / 技能」），文件树 / 多文件编辑 / 二进制上传下载 / 版本 diff 与恢复 /
+  项目四态与转换 / 模板归属；`StudioPanel` 持有 page state 真正切页。
+- 配置：`agentSkillWrite`（默认开，volatile）。
+- 验证：`probe-host` 新增 11 项（整目录 CRUD / 摘要冲突 / 路径穿越 / 二进制 / 版本 diff 与恢复 / 50MB 保留 / 四态与断链 / agent 门控与原因）；
+  `probe-client` 新增 11 项（归一 / 列表 / 文件树 / 保存 / 版本 / 项目转换 / 归属 / 种子导入 / 空态错误态 / 页面注册）。
+
+**与提案的偏差**：
+
+- `restore` 与 `save` 分开路由（`/operations/restore`），未合并成单条 `file` operation；页面与工具仍共用 `operations`（INV-7）。
+- 单文件内联读取上限 2 MB、单文件写入 8 MB、整目录 64 MB 为本期实现值（提案未定具体数）。
+- 项目落点解析通过 projects 的内部 operation 注入，未把 `inspectProject` 逻辑复制进 skills（能力之间零 import）。
+- agent 写未链接但在中央库存在的技能时返回 `SKILL_NOT_LINKED`（引导先安装），不是 `SKILL_NOT_FOUND`。
+
+**遗留（M2）**：存量 `copy` 项目批量迁移、项目设置页的模式批量入口、迁移前平台探测与备份策略；
+`docs/mainline.md` 的 INV-5 例外已按 D93 记入。

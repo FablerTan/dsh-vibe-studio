@@ -60,9 +60,10 @@ GUI；安装 / 卸载命令也写在那里。
 | `worktreeMode` | 布尔，默认 `false` | 一个任务一个 git 工作树 / 分支 | volatile，保存即生效（前提见 §3.5） |
 | `integrateCommit` | 布尔，默认 `true` | 合并 + 集成通过后是否自动提交集成产物 | volatile，保存即生效（只在合并后有动作） |
 | `assetsRoot` | 字符串（绝对路径），缺省**未配置** | 内容资源根：你自己放的模板与技能（用户层） | volatile，保存即生效；**界面暂未提供输入框**，见 §3.7 |
+| `agentSkillWrite` | 布尔，默认 `true` | 允许 agent 通过 `vibe_skill_write` 回写已链接技能（原因必填） | volatile，保存即生效；关掉后项目会话里不再出现技能写工具 |
 
 > volatile 的含义：值由配置编辑器就地更新，插件读取的是实时 getter；不需要重启 profile。
-> 上表七个键里界面提供六项（`assetsRoot` 需手填 profile，理由见 §3.7）；键之外的值不会改变插件行为；
+> 上表八个键里界面提供六项（`assetsRoot` 需手填 profile，理由见 §3.7）；键之外的值不会改变插件行为；
 > 缺省 / 非法数值由 `normalizeConfig` 兜底（非整数或小于 `1`
 > 回落到默认值，大于 `10` 夹到 `10`），所以手写配置也尽量用合法整数。
 
@@ -133,6 +134,16 @@ GUI；安装 / 卸载命令也写在那里。
 - 项目没有 `scripts/integrate.mjs` 时这一步静默跳过，不影响合并结果；集成失败只记录活动，
   **不回滚已完成的合并**。
 - 如果你不希望插件在源检出里自动提交（例如想自己审一遍集成产物），把它关掉。
+
+### 3.6b `agentSkillWrite`：agent 能不能回写技能
+
+- 默认**开启**（D93 / [提案 0105](changes/0105-skills-library.md)）：被管理项目的会话里会出现
+  `vibe_skill_list` / `vibe_skill_get` / `vibe_skill_write` / `vibe_skill_record` 四个工具；
+  `vibe_skill_write` 可写**已链接**技能目录内任意文件（文本 / base64），但必须带 `reason`（≥ 8 字符），
+  每次写入生成版本快照（页面可恢复）。
+- 关掉后写工具（`vibe_skill_write` / `vibe_skill_record`）不再出现在会话里；读工具也不出现（四个一起走同一门控）。
+  页面上的技能管理不受影响。
+- 安全网不随开关关闭：原因、版本快照、页面恢复、路径白名单始终生效。机制见 [`skills-library.md`](skills-library.md)。
 
 ### 3.7 `assetsRoot`：模板与技能的用户层放在哪
 

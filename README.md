@@ -4,12 +4,8 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.98.0**（工作台新增「配置会话」：读资源根 `session.json`，在配置目录开一条 DSH 会话并投递提示词；目录 / 提示词 / 专属技能全在资源层，插件只做机制）
+> **当前版本 v0.99.0**（新增技能库：中央库整目录管理 + 项目软链接 + agent 全量回写（原因必填）+ 版本快照 / 恢复，工作台壳内出现「项目 / 技能」）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
-> v0.79.1 修复手机访问在真机上的 502：网关上游取址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），
-> 配对 / 鉴权 / 设备库不变。**需要重启该 profile 的 GUI**（host 装配面变了）。
-> v0.78.0 新增两个 agent 工具：在本项目会话里把子任务发布到**已声明的关联项目**，任务进目标项目「就绪」后由现有自动派单开跑；
-> `related` 写在 `vibe-studio.json`，目标必须已被插件管理；工具只写本机任务库、不写项目目录。**需要重启该 profile 的 GUI**（host 装配面变了）。
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
 > v0.76.0 新增 `xcode-app` 模板与 `project-status` / `project-modules` / `project-ui` / `hci-design` 的模板映射；
@@ -204,6 +200,12 @@ agent 工具（v0.78.0 / `R-88`，host 侧 `ctx.tools.register`，按会话 cwd 
 与「功能图 · N」同排的齿轮按钮，点开就是设置弹层。原「工作台看板页内容区左下角『设置』」浮动按钮（v0.14.0 占位 →
 v0.19.2 起真入口，v0.23.6 起只在看板页）**已退役**：外壳不再挂滚动层之外的按钮，入口跟着项目走。
 
+**「技能」页**（v0.99.0 / `R-107` / [提案 0105](docs/changes/0105-skills-library.md)）：工作台壳内导航「项目 / 技能」切过去（不新增左栏座位）。
+左侧是中央库 ∪ 种子的技能清单，右侧四页签——**文件**（整目录树 / 文本内联编辑 / 二进制上传下载 / 新建文件与目录 / 重命名 / 删除；`SKILL.md` 不可删除或改名）、
+**项目**（这个技能在各项目里是 `linked` / `copy` / `missing` / `broken`，安装 / 移除 / 副本↔链接转换）、
+**归属**（勾选适用模板，只写 `catalog.json`）、**版本**（每次写入的时间 / 操作者 / 原因 / 文件变化 / diff，可一键恢复；恢复本身也生成新版本）。
+agent 在被管理项目会话里也可通过 `vibe_skill_write` 回写已链接技能（`reason` 必填 ≥ 8 字符），由「插件」页 `agentSkillWrite` 总开关控制（默认开）。
+
 **v0.18.0 起左栏多个入口**（v0.37.0 起三个）：**工作台**（项目相关：看板 / 创建 / 纳管 / 项目工作台 / 功能图）、**任务**（任务看板）与 **UI/UX**（界面示意图编辑器）。每个入口各自对应一个独立 `main` 面板；工作台面板内不出现「项目 / 任务 / 示意图」能力导航（单能力面板自动隐藏）。
 
 **点任意项目卡**进入**项目工作台**（R-28 / v0.19.0，v0.19.1 起单页；原项目详情子页 R-12；鼠标点击或键盘 Enter / 空格）：
@@ -368,8 +370,9 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 该用哪种模式、怎么评审」，`project-ui` **只**管 UI/UX 工具契约（`ui-html/v1` 格式、`data-vs-id`、旁注、画布问题码）。
 
 开发循环四件套已通用化为内容资产（[`src/assets/skills/`](./src/assets/skills/catalog.json)）；`plan` / `ship` / `docs` 挂 `dsh-plugin` 与 `xcode-app`，`modules` 仅挂 `dsh-plugin`。
-**v0.49.0 起由插件直接发放**：本插件注册一个 skill provider，按会话 cwd 决定发哪些（cwd 里有 `vibe-studio.json` 才提供），
-正文每次按需重读——改技能只改上面那个事实源，项目与本仓都不再落副本：
+**v0.82.0 起技能复制进项目**（`.agents/skills/`，项目副本即发放事实，D78）；**v0.99.0 起加中央库**：
+`<DSH_HOME>/vibe-studio/skills/<id>/` 是整目录正文（可编辑，种子在 `src/assets/skills/` 兜底），项目优先用**相对软链接**指向它，
+改一次所有链接项目下一次会话生效；存量副本可在「技能」页显式转链接。机制见 [`docs/skills-library.md`](./docs/skills-library.md)。技能本身：
 
 - [`vibe-studio-plan`](./src/assets/skills/vibe-studio-plan/SKILL.md)：计划模式（v0.50.0 起含三阶段：需求对齐 → 成文），只讨论 / 调研 / 写文档，不写实现；
 - [`vibe-studio-modules`](./src/assets/skills/vibe-studio-modules/SKILL.md)：复用 → 升级 → 新建 + 台账；
@@ -394,17 +397,19 @@ dsh-vibe-studio/
 ├── src/                  # 全部手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx)，只做装配
 │   ├── host/
-│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs（jobId 命名空间）· job-table · log-buffer · store（pathOf / domainPathOf）· config · paths · http · errors · session（会话桥，v0.17.0）
+│   │   ├── kernel/       # 跨能力契约：capability / operations 注册表 · routes（canonical + alias）· jobs · job-table · log-buffer · store · config · paths · skill-files（技能文本 / 摘要 / 遍历，v0.99.0）· http · errors · session（会话桥）
 │   │   └── capabilities/
 │   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影；v0.28.0 条目带 revision）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单；v0.78.0 起含 AI 发布待办工具）：index.js（canonical 路由）+ controller（handlers / operations / dispatcher / tracker / worktree / agent-tool）+ model（task / task-brief / task-store / activity / todo-publish）
-│   │       └── sketches/ # 界面示意图能力（v0.29.0 / R-37）：index.js（4 条 canonical 路由）+ controller（handlers / operations；v0.64.0 起 item 增量带项目可引用技能）+ model（sketch：项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝；host 只存不解释文档语义）
+│   │       ├── sketches/ # 界面示意图能力（v0.29.0 / R-37）：index.js + controller + model（项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝）
+│   │       └── skills/   # 技能库（v0.99.0 / R-107）：index.js（读 6 + 写 11 条路由）+ controller（handlers / operations：库 / 项目 / agent 三作用域）+ model（library 整目录读写 · versions 快照/diff/50MB · project-links 四态 · agent-tools vibe_skill_*）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板；v0.37.0 起加 UI/UX 第三面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
 │   │   ├── capabilities/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
-│   │   │   └── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model（ui-html 规范 / 旁注 / 元素树 / 行级差异 / HTTP / mention 输入检索）· viewmodel（use-ui-panel 页面会话 + use-ui-canvas 会话 cwd → 项目 + 上次页面）· view（ui-canvas · ui-preview · ui-tree · ui-inspector · ui-palette · theme）· seats（两阶段注册 tab 类型 + body + 会话头部入口）
+│   │   │   ├── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model · viewmodel · view · seats（两阶段注册 tab 类型 + body + 会话头部入口）
+│   │   │   └── skills/   # 技能页（v0.99.0 / R-107）：constants · model（skill-api / skill-view）· viewmodel（use-skills）· view（skills-page / skill-files / skill-versions / skill-projects / theme）· pages（panel = 工作台）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH 插件 / Obsidian 插件 / Xcode App 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环五件套（plan / proposal / modules / ship / docs）、2026-11-16 起含 hci-design（人机交互设计与评审）与 xcode-dev-loop（Xcode 构建 / 测试 / 截图 / AX 快照））
@@ -457,6 +462,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/worktree-parallel-editing.md`](./docs/worktree-parallel-editing.md) | **工作树并行编辑与合并调研（调研稿）**：多个会话能否同时编辑一个项目、工作树隔离与合并门的路径对比、必须改的约束与待决问题 |
 | [`docs/parallel-branch-workflow.md`](./docs/parallel-branch-workflow.md) | **分支任务并行下的工作循环调研（调研稿）**：单主仓库纪律与分支派单的冲突面（账本 / 编号 / 派生件 / 闸门）、分片 + 生成 + 合并点编号的路径对比与待决问题 |
 | [`docs/xcode-dev-loop.md`](./docs/xcode-dev-loop.md) | **Xcode / SwiftUI 开发循环调研（调研稿）**：agent 如何跑 `xcodebuild` / `simctl` / `xcresulttool` 与沙箱边界、MCP（Xcode `mcpbridge` / MobileBuildMCP / Prefire）取舍、SwiftUI 截图 + AX 热点进 UI/UX 画布的路径与代价；v0.76.0 起 `xcode-app` 模板已落地；v0.77.0 起构建 / 测试 / 截图 / AX 快照由 `xcode-dev-loop` 承担（[0085](docs/changes/0085-xcode-dev-loop-skills.md)） |
+| [`docs/skills-library.md`](./docs/skills-library.md) | 技能库机制：中央库布局 / 版本 schema 与保留 / 项目四态与软链接 / operations 与路由 / agent 回写门控 / 恢复 / 错误码 |
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：5 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
 | [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查、计分阈值、与既有闸门及 `project-review` 的分工；设计稿 + 本仓校准记录（提案 [0048](./docs/changes/0048-project-diagnose-skill.md)） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
@@ -482,6 +488,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.99.0**（2026-11-29）：新增**技能库**（`R-107` / 提案 0105 / D93）：中央库 `<contentRoot>/skills/` 按**整个文件夹**管理（文件树 / 子目录 / 文本内联编辑 / 二进制上传下载），每次写入生成版本快照（原因 / 文件 / diff，每技能 50 MB 淘汰最旧），页面「版本」可看差异并恢复（恢复生成新版本）；项目 `.agents/skills/<id>` 改为**相对软链接**中央库（新项目对中央库已有技能自动用链接，存量副本可显式转换），四态 `linked / copy / missing / broken`；新增 `skills` 能力（读 6 + 写 11 条 canonical 路由）与四个 agent 工具 `vibe_skill_list / get / write / record`——agent 可回写已链接技能目录内任意文件，但 **`reason` 必填 ≥ 8 字符**，受 `agentSkillWrite`（默认开）控制；`SKILL.md` 不可删除 / 改名，恢复只放页面
 - **v0.98.0**（2026-11-29）：工作台动作区新增**「配置会话」**：读本插件配置目录（R-104 用户资源根，默认 `<DSH_HOME>/vibe-studio/`，`assetsRoot` 可改）里的 `session.json`（`label` / `prompt`），点一下就在该目录建一条 DSH 会话并投递提示词，成功后自动打开；项目根恒为资源根、不接受自定义路径，提示词不回给 client；专属技能放 `<contentRoot>/.agents/skills/`，插件不复制（技能管理仍归 R-105）；没配置时按钮不出现、声明坏时给一行告警，缺会话服务时按钮禁用（R-106 / 提案 0104 / D92）
 - **v0.97.0**（2026-11-29）：模板与技能从插件包解耦成**包内种子 + 用户资源根**：用户层默认 `<DSH_HOME>/vibe-studio/`（`templates/` / `skills/` / `skills/catalog.json`，形状与种子对称，可用配置 `assetsRoot` 指到团队仓或独立目录）；读时按 id 合并——正文与元数据同 id 用户层赢、模板归属继承种子声明、catalog 全缺时未登记目录按「不限定模板」列出；用户层为空时 `GET /projects` 的模板 / 技能清单与升级前逐项一致，插件对两层只读（不建目录、不复制、不删文件），升级不会重写用户层；`assetsRoot` 非法（相对路径）只退回默认根 + warn（R-104 / 提案 0103 / D91）
 - **v0.96.0**（2026-11-26）：三套模板的 `docs/roadmap.md` 从「新需求往下追加、不删旧行」改成**活账本 + 存档**：§0 读法 / §1 当前阶段 / §2 最近六项滚动窗口 / §3 未开工 / §4 非目标 / §5 维护规则；新增 `docs/roadmap-archive.md`（只追加、不重编），完成行从 §3 搬到 §2、最老一行搬进存档；dsh / obsidian 模板的 `scripts/check.mjs` 要求存档文件存在、`docs/roadmap.md` 超过 12KB 即红（历史先搬档）；`project-guide` / `project-review` 技能同步到新章节口径
@@ -491,4 +498,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.92.0**（2026-11-25）：设计说明外置：每页 `<id>.notes.json`（`ui-html-notes/v1`）+ 画布只读「说明」面板；`GET /sketches/item` 增量返回 `notes` / `notesDigest` / `notesStale` / `notesError`，删除页面连带删 notes；页面 HTML 只留界面、不注入说明（R-99 / 提案 0098 / D88）
 - **v0.91.0**（2026-11-25）：UI/UX 全屏沉浸工作区 + 双运行时：页面铺满画布、元素树与标注变工具、演示态真跑页面脚本
 - **v0.90.2**（2026-11-24）：文档闸门（`check-docs`）新增登记制**历史豁免表** `AUDIT_ALLOW`：配对审计只按 merge 分组，主线上「先代码、后文档」的两条提交会被误判，首条登记 `d7c4766`（其文档由 `f28a34b` / `960c2fd` 补齐），`pnpm check` 恢复全绿；新提交仍逐条查
-- **v0.90.1**（2026-11-24）：UI/UX 交互态去掉画布内导航浮层：浮层里的「← 返回 / 面包屑 / 缩放百分比」是重复信息（页态头已有父级面包屑与视口读数，且交互态不改布局、数字前后一致），改为退出只用页态头「■ 退出交互」/ `Esc`、退回归父级面包屑；`uiNavStack*` 访问栈整体退役（D86）

@@ -3,7 +3,7 @@
 > 本文件是本插件**目录布局与分层纪律的单一来源**；入口与验收纪律见 [`../AGENTS.md`](../AGENTS.md)，
 > 功能 / 用法见 [`../README.md`](../README.md)。改布局时**先改本文件**，再改代码。
 >
-> 当前布局 = `kernel` + `capabilities/{projects,tasks,sketches,remote}`：§2 是实际目录树，§3 是分层与依赖方向，
+> 当前布局 = `kernel` + `capabilities/{projects,tasks,sketches,remote,skills}`：§2 是实际目录树，§3 是分层与依赖方向，
 > §7 是迁移路线（每一步都可在代码里核对）。**每个目录 / 共享层在引入时的理由**记在对应提案与
 > [README 版本历史](../README.md#版本历史) 里；结论性依据见 [capability-architecture.md](capability-architecture.md)。
 
@@ -31,12 +31,13 @@ dsh-vibe-studio/
 │   │   │   └── xcode-app/         # v0.76.0 已落地；v0.77.0 补 docs/ 骨架（无 package.json / src）
 │   │   └── skills/       # 技能基础库 <skill-id>/ + catalog.json（v0.9.0）；三模板统一复制进项目 .agents/skills（v0.82.0 / R-91）；含 project-* ×4、vibe-studio-*、xcode-dev-loop、hci-design
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
-│   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥）
+│   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· skill-files（技能文本 / 摘要 / 遍历，v0.99.0）· http（信封 / 请求体）· errors · session（会话桥）
 │   │   └── capabilities/
-│   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover · agent-mcp）+ model（manifest · discover · recent-store · template · template-variables · skills · skill-text · skill-ops · handover · plan · apply · git · status · todos · modules · mcp · related · config-sessions）
+│   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover · agent-mcp）+ model（manifest · discover · recent-store · template · template-variables · skills · skill-ops · handover · plan · apply · git · status · todos · modules · mcp · related · config-sessions）
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker · agent-tool（v0.78.0））+ model（task · task-brief · task-store · activity · todo-publish（v0.78.0））
 │   │       ├── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 HTML 真源；v0.60.0 可删页面）：index.js（4 条 canonical 路由 + SKETCH_ERROR_STATUS）+ controller（handlers · operations）+ model（sketch：页面 HTML 只读 + 旁注原子写 / 删除页面（HTML + 旁注，带 htmlDigest）/ 两个 digest / 上限 / 符号链接拒绝；index.json 只读；host 只存不解释语义）
-│   │       └── remote/   # 局域网只读网关（v0.79.0 / R-25）：index.js（5 条 admin 路由）+ controller（gateway · pairing · operations · handlers）+ model（protocol · state-store · devices-store）；默认关闭，只白名单透传读面
+│   │       ├── remote/   # 局域网只读网关（v0.79.0 / R-25）：index.js（5 条 admin 路由）+ controller（gateway · pairing · operations · handlers）+ model（protocol · state-store · devices-store）；默认关闭，只白名单透传读面
+│   │       └── skills/   # 技能库（v0.99.0 / R-107）：index.js（读 6 + 写 11 条 canonical 路由）+ controller（handlers · operations：库 / 项目 / agent 三作用域）+ model（library-paths · library（整目录读写 + 路径安全）· versions（快照 / diff / 50MB 保留）· project-links（四态 + 软链接）· agent-tools（vibe_skill_* / reason 门控））
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.55.0 起只剩工作台一块面板，任务看板改弹层；由 scripts/build-client.mjs 拼装）
 │       ├── kernel/       # 插件身份常量 · api（信封 / 请求 / 错误提示）· skills（技能条目归一化）· mention（`/` `@` 检索：纯函数 / 状态机 / 菜单，v0.66.0）· pages（页面注册表）
 │       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
@@ -44,7 +45,8 @@ dsh-vibe-studio/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（mcp · config-session）· viewmodel（use-project-mcp）· view（mcp-section）· pages（注册进 kernel）
 │       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants（含 `OVERLAY_TASKS` / `OVERLAY_TASK` / `OVERLAY_TASK_CREATE`）· model · viewmodel（use-tasks：加载 / 轮询 / 写动作）· view（看板 / 卡片 / 列 / 列内新建 / 筛选 / 详情抽屉 task-detail / 弹层宿主 task-detail-panel / 样式块）；R-70 起不注册页面；R-71 起由工作台弹层承载（R-74 详情 / v0.62.0 新建模式）
 │       │   ├── sketches/ # 界面页面能力（HTML 真源 / 右栏 tab）：constants（座位身份 / 契约）· model（ui-html / scene / 旁注 / 元素树 / page-tree / page-status / page-nav / 差异 / HTTP / 会话消息）· viewmodel（use-ui-panel：草稿 / 选中 / 状态筛选 / 保存 / 检查更新 / 两步删除；use-ui-canvas：cwd → 项目）· view（ui-home 项目主页（树 + 状态筛选 + 删除）/ ui-status 状态组件 / ui-canvas 页态壳与摆放 / ui-preview / ui-tree / ui-inspector / ui-palette / theme）· seats（右栏 tab 类型 + body + 会话头部入口）
-│       │   └── remote/   # 手机访问弹层（v0.79.0 / R-25）：constants（路径 / 文案 / 错误提示）· model（remote-api 请求与读面归一）· viewmodel（use-remote）· view（remote-panel · theme）；不注册页面、不占座位
+│       │   ├── remote/   # 手机访问弹层（v0.79.0 / R-25）：constants（路径 / 文案 / 错误提示）· model（remote-api 请求与读面归一）· viewmodel（use-remote）· view（remote-panel · theme）；不注册页面、不占座位
+│       │   └── skills/   # 技能页（v0.99.0 / R-107，工作台壳内第二能力）：constants · model（skill-api · skill-view 归一）· viewmodel（use-skills：列表 / 草稿 / 版本 / 项目动作）· view（skills-page · skill-files · skill-versions · skill-projects · theme）· pages（注册进 kernel，panel = 工作台）
 │       └── app.js        # 组合根：一块面板的座位注册（main / sidebar.panellist：工作台）+ 面板外壳（PanelShell / StudioFrame）+ 页面注册表渲染 + **弹层分派**（`OverlayDialog`，尺寸档 default / narrow / page / board；v0.55.0 起含任务看板）+ 右栏画布注册（`registerUiCanvas`，项目 = 会话 cwd，不再跨能力注入项目读面）+ 契约导出；`app-probe.js`（v0.39.0）= 探针导出面（测试面与装配分离）
 ├── lib/                  # 构建产物：client.js（由 src/client/** 拼装，随源码提交；不手写）
 ├── docs/                 # 长期文档：一文档一主题，kebab-case（索引见 docs/README.md）
@@ -159,23 +161,10 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 3. **client 需要 JSX / TS 时**：把 `src/client/**` 迁为 TSX，补 `vite.config.ts`、`tsconfig.json`、
    `scripts/wrap-client.mjs`；产物路径不变（`lib/client.js`），`exports` 与 `GENERATED` 无需再改。
 4. **host 需要构建时**（可选）：`main` 改指 `lib/index.js`，产物同样提交。
-5. **v0.15.0 ~ v0.43.0 的结构迁移（已落地，细节见各提案与 [changelog.md](changelog.md)）**：
-   - v0.15.0 内核接缝（[0016](changes/0016-capability-kernel-p0.md)）：host `kernel` + `capabilities/projects`，client `kernel` +
-     `capabilities/projects/{model,viewmodel,view}` + `pages.js`；canonical 路由 + 旧 URL alias，operation 注册表替代 `action/kind`
-     联合，jobId 带能力前缀。**后续新增能力照此加目录 + 注册描述符，不再搬目录。**
-   - v0.16.0 第二个能力 `tasks`；v0.18.0 任务独立左栏入口；v0.29.0 第三个能力 `sketches`；v0.37.0 曾为第三对座位「UI/UX」，
-     **v0.45.0 起该座位退役**，`sketches` 改为宿主右栏 tab 类型（D47 / [0056](changes/0056-rightbar-ui-canvas.md)），
-     client 组合根回到两块面板 + 一个右栏注册函数。
-   - v0.26.0 项目 MCP（[0034](changes/0034-mcp-management.md)）、v0.34.x / v0.36.0 示意图契约与画布（[0039](changes/0039-sketch-element-model.md) /
-     [0042](changes/0042-merge-size-and-fill.md) / [0045](changes/0045-sketch-canvas-fit.md)）、v0.39.0 解耦（[0050](changes/0050-decoupling.md)）、
-     v0.42.0 `sketches` 的 View 按职责拆段（[0053](changes/0053-sketches-view-split.md)：段文件在前、入口文件只做装配）、
-     v0.43.0 开发循环四件套通用化并迁入 `src/assets/skills/`（内容资产；v0.77.0 起 plan/ship/docs 挂 dsh 与 xcode，modules 仅 dsh）、
-     v0.49.0 技能改由插件按会话 cwd 直发（[0060](changes/0060-skills-via-provider.md)）、v0.82.0 又改回项目副本并由工作台管理（[0090](changes/0090-project-skill-copies.md)）、
-     v0.44.0 `sketches` 数据形态反转（[0055](changes/0055-html-ui-canvas.md)：HTML 真源 + 旁注，原契约 / 投影 / 画布 / 编辑器整体退役；
-     分层口径不变，仍是 constants · model · viewmodel · view · pages）、
-     v0.60.0 画布落点改成**项目主页**并拆出 `view/ui-home.js`（[0072](changes/0072-ui-ux-project-home.md)：项目只跟会话 cwd、
-     两个顶栏下拉退役、主页两步删除；分层不变，仍是一页一个 view 文件 + 装配在 ui-canvas.js）。
-   - **仍然生效的口径**：目录布局以 §2 为准（不再逐版本重述）；新页面 / 新能力的落层规则见 §3；产物边界见 §6。
+5. **v0.15.0 起按能力纵切、v0.99.0 起第五个能力 `skills`**：新增能力 = `capabilities/<id>/` 目录 + 描述符注册，
+   kernel 只放跨能力机制（技能文本 / 摘要原语在 v0.99.0 上移到 `kernel/skill-files`，projects 与 skills 共用）。
+   逐版本迁移细节见各提案与 [changelog.md](changelog.md)；本文件只留生效口径。
+- **仍然生效的口径**：目录布局以 §2 为准（不再逐版本重述）；新页面 / 新能力的落层规则见 §3；产物边界见 §6。
 
 每一步都在**同一次变更**里同步：`README.md`（结构 / 文档索引 / 版本历史）、本文件、`AGENTS.md`。
 

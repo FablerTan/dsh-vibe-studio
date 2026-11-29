@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 116,
-  "updatedAt": "2026-11-29T13:59:31+08:00",
+  "revision": 118,
+  "updatedAt": "2026-11-29T18:14:42+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1588,7 +1588,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要改 host 组合根：能力装配顺序（projects / tasks / sketches）、技能直发装配（skills provider，v0.49.0）、kernel 构造、路由挂载、能力构建与 webServer 解耦（R-88 起工具不依赖 GUI）、tools 注册、可选服务解析（含 v0.64.1 的 workspaceRegistry）、teardown 时",
+      "whenToUse": "要改 host 组合根：能力装配顺序（skills / tasks / projects / sketches）、kernel 构造、路由挂载、能力构建与 webServer 解耦（R-88 起工具不依赖 GUI）、agent 工具注册（待办 + 技能回写，v0.99.0）、可选服务解析（含 workspaceRegistry）、teardown 时",
       "entry": "src/index.js",
       "owns": [
         "src/index.js"
@@ -1597,7 +1597,7 @@
         "kernel-contract",
         "config"
       ],
-      "guard": "只做装配、不堆业务；取不到服务 / slot（含 skills）时静默返回，绝不 crash boot（INV-3）；R-88 起能力先于 webServer 构建，工具缺 tools 服务时静默不注册",
+      "guard": "只做装配、不堆业务；取不到服务 / slot 时静默返回，绝不 crash boot（INV-3）；R-88 起能力先于 webServer 构建，工具缺 tools 服务时静默不注册；R-107 起 skills 能力先建、projects 的项目清单 / 落点经晚绑定闭包注入（能力之间零 import，D38）",
       "constraints": [
         "INV-3",
         "D26",
@@ -1610,7 +1610,7 @@
         "装配",
         "index"
       ],
-      "updatedIn": "0.78.0"
+      "updatedIn": "0.99.0"
     },
     {
       "id": "client-composition-root",
@@ -1619,7 +1619,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要改面板座位 / 页面渲染 / 能力接线 / 会话交接 / 工作台与任务两个面板的装配，接新能力的页面与回调，或调整探针契约面（含新增 UI 导出）时",
+      "whenToUse": "要改面板座位 / 页面渲染 / 能力接线 / 会话交接 / 工作台与任务两个面板的装配，接新能力的页面与回调（v0.99.0 起壳内能力导航真正切页：page state + selectCapability，技能页走同一面板），或调整探针契约面（含新增 UI 导出）时",
       "entry": "src/client/app.js",
       "owns": [
         "src/client/app.js",
@@ -1630,7 +1630,7 @@
         "client-capability-registry",
         "ui-components"
       ],
-      "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）；R-85 起 openNewTask 收可选 `{ projectPath }`（项目卡拖进待办块），把它写进 taskDetail 并作为 seedProjectPath 传给 TaskDetailPanel，弹层 key 带上这个路径（换项目 = 换一份新草稿）；v0.85.0（画布标注 settings-page）：settingsTab 由组合根持有，openSettings 每次打开重算（默认 facts），项目详情动作区传点击事件 = facts、状态块入口传 skills，再把 tab / onTab 透传给设置弹层；v0.94.0（R-101）起探针导出面增加 UiSizePop / uiSizeViewportOf，移除自由尺寸内存的两个导出",
+      "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）；R-85 起 openNewTask 收可选 `{ projectPath }`（项目卡拖进待办块），把它写进 taskDetail 并作为 seedProjectPath 传给 TaskDetailPanel，弹层 key 带上这个路径（换项目 = 换一份新草稿）；v0.85.0（画布标注 settings-page）：settingsTab 由组合根持有，openSettings 每次打开重算（默认 facts），项目详情动作区传点击事件 = facts、状态块入口传 skills，再把 tab / onTab 透传给设置弹层；v0.94.0（R-101）起探针导出面增加 UiSizePop / uiSizeViewportOf，移除自由尺寸内存的两个导出；v0.99.0（R-107）：StudioPanel 持有 page state（默认 home），CapabilityNav 点按钮切到该能力 home 并关弹层，pageProps 增 templates 供技能页「归属」用；探针导出面增加 SkillsPage / useSkills / 技能视图归一函数",
       "constraints": [
         "INV-3",
         "D29"
@@ -1648,7 +1648,7 @@
         "设置 tab",
         "探针导出"
       ],
-      "updatedIn": "0.94.0"
+      "updatedIn": "0.99.0"
     },
     {
       "id": "project-mcp",
@@ -2762,19 +2762,15 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改项目技能副本的安装 / 更新 / 重置 / 删除 / 标记定制，或版本解析、内容摘要、路径安全时",
+      "whenToUse": "要改项目技能副本（存量 copy 口径）的安装 / 更新 / 重置 / 删除 / 标记定制时；frontmatter 与摘要原语已上移到 kernel skill-files（R-107）",
       "entry": "src/host/capabilities/projects/model/skill-ops.js",
       "owns": [
-        "src/host/capabilities/projects/model/skill-text.js",
         "src/host/capabilities/projects/model/skill-ops.js"
       ],
       "dependsOn": [
         "template-engine"
       ],
       "exports": [
-        "parseFrontmatter",
-        "stripFrontmatter",
-        "withVersion",
         "installSkill",
         "updateSkill",
         "deleteSkill",
@@ -2796,12 +2792,9 @@
         "安装",
         "更新",
         "删除",
-        "定制",
-        "版本",
-        "摘要",
-        "frontmatter"
+        "定制"
       ],
-      "updatedIn": "0.82.0"
+      "updatedIn": "0.99.0"
     },
     {
       "id": "skill-copies-ui",
@@ -3023,6 +3016,540 @@
         "requestEnvelope"
       ],
       "updatedIn": "0.98.0"
+    },
+    {
+      "id": "skill-files",
+      "side": "host",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要解析技能 frontmatter / 改写 version 行、算整目录摘要（乐观并发）、或遍历技能目录（文本与二进制）时；projects 与 skills 两个能力共用同一份实现",
+      "entry": "src/host/kernel/skill-files.js",
+      "owns": [
+        "src/host/kernel/skill-files.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "parseFrontmatter",
+        "stripFrontmatter",
+        "withVersion",
+        "digestOfSkillFiles",
+        "digestOfContent",
+        "listSkillFiles",
+        "readSkillTree",
+        "isBinaryFile",
+        "pathInfo"
+      ],
+      "guard": "只读、不建目录、不写盘；隐藏文件（含 .history）/ 缓存 / 依赖一律排除，不跟随符号链接；文本与二进制同一摘要口径（R-107 起从 projects 上移到 kernel，INV-1）",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-4"
+      ],
+      "keywords": [
+        "技能",
+        "文件",
+        "frontmatter",
+        "摘要",
+        "遍历",
+        "二进制",
+        "digest"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-capability",
+      "side": "host",
+      "capability": "skills",
+      "kind": "controller",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要给技能库加 / 改 HTTP 端点、错误码表或能力描述符时（读 6 条 + 写 11 条；R-107）",
+      "entry": "src/host/capabilities/skills/index.js",
+      "owns": [
+        "src/host/capabilities/skills/index.js"
+      ],
+      "dependsOn": [
+        "kernel-contract",
+        "skills-operations",
+        "skills-handlers"
+      ],
+      "guard": "只注册描述符：路由路径相对 <routeBase>/skills；错误码表随能力走（registerErrorStatus）；页面与 agent 工具共用同一份 operations（INV-7）",
+      "constraints": [
+        "INV-2",
+        "INV-7"
+      ],
+      "keywords": [
+        "skills",
+        "技能库",
+        "端点",
+        "路由",
+        "描述符",
+        "错误码"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-operations",
+      "side": "host",
+      "capability": "skills",
+      "kind": "controller",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要给技能库加 / 改库作用域（列表 / 详情 / 文件 / 版本 / 新建 / 保存 / 目录 / 重命名 / 删除 / 归属 / 恢复）、项目作用域（四态 / 安装 / 移除 / 转换）或 agent 作用域（列 / 读 / 写，带 reason 门控）的 operation 时",
+      "entry": "src/host/capabilities/skills/controller/operations.js",
+      "owns": [
+        "src/host/capabilities/skills/controller/operations.js"
+      ],
+      "dependsOn": [
+        "skills-library",
+        "skills-versions",
+        "skills-project-links",
+        "kernel-contract"
+      ],
+      "exports": [
+        "createOperations",
+        "normalizeReason",
+        "REASON_MIN_LENGTH",
+        "REASON_MAX_LENGTH"
+      ],
+      "guard": "参数校验 / 原因长度 / 摘要必填只在这里一份（INV-7）；agent 写入三重门控（agentSkillWrite 开关 + 被管理项目 + 已链接技能），reason ≥ 8 字符；项目清单与落点由组合根注入（能力之间零 import）；所有错误用 modelError 稳定码",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-5",
+        "INV-7",
+        "D38",
+        "D93"
+      ],
+      "keywords": [
+        "skills",
+        "operations",
+        "技能库",
+        "agent 回写",
+        "原因门控",
+        "项目技能"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-handlers",
+      "side": "host",
+      "capability": "skills",
+      "kind": "controller",
+      "role": "adapter",
+      "level": "full",
+      "whenToUse": "要改技能库路由的 query / JSON 体读取与信封映射（含 12 MB 写体上限）时",
+      "entry": "src/host/capabilities/skills/controller/handlers.js",
+      "owns": [
+        "src/host/capabilities/skills/controller/handlers.js"
+      ],
+      "dependsOn": [
+        "kernel-contract",
+        "skills-operations"
+      ],
+      "exports": [
+        "createHandlers"
+      ],
+      "guard": "只做取参 / 读体 / 套信封；业务校验一律在 operations；坏 JSON / 超限给稳定错误码（BODY_TOO_LARGE / INVALID_INPUT），未知码 500 兜底",
+      "constraints": [
+        "INV-2",
+        "INV-3"
+      ],
+      "keywords": [
+        "skills",
+        "handlers",
+        "信封",
+        "请求体",
+        "路由"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-library",
+      "side": "host",
+      "capability": "skills",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要改中央库整目录读写（文件树 / 文本 / base64 二进制 / 新建 / 保存 / 追加 / 目录 / 重命名 / 删除 / 技能新建 / 从种子导入 / catalog 归属）或路径安全时",
+      "entry": "src/host/capabilities/skills/model/library.js",
+      "owns": [
+        "src/host/capabilities/skills/model/library.js",
+        "src/host/capabilities/skills/model/library-paths.js"
+      ],
+      "dependsOn": [
+        "skill-files",
+        "skills-versions"
+      ],
+      "exports": [
+        "listLibrary",
+        "readSkillDetail",
+        "readSkillFile",
+        "writeSkillFile",
+        "createDirectory",
+        "deleteEntry",
+        "renameEntry",
+        "createSkill",
+        "importSeed",
+        "assignTemplates",
+        "restoreVersion",
+        "readCatalog"
+      ],
+      "guard": "所有相对路径 resolve 后必须落在技能目录内，拒绝绝对 / .. / 反斜杠 / NUL / 隐藏段 / 符号链接祖先；`SKILL.md` 不可删除 / 改名，含它的目录也受保护；写前快照、写失败用内存旧内容回滚；单文件 8 MB、整目录 64 MB 上限；种子只读，导入后才能编辑",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-5",
+        "INV-6",
+        "D91",
+        "D93"
+      ],
+      "keywords": [
+        "技能库",
+        "中央库",
+        "文件树",
+        "二进制",
+        "路径安全",
+        "SKILL.md",
+        "catalog"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-versions",
+      "side": "host",
+      "capability": "skills",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要改版本快照目录 / manifest 形状、版本列表、diff 计算或保留策略（每技能 50 MB）时",
+      "entry": "src/host/capabilities/skills/model/versions.js",
+      "owns": [
+        "src/host/capabilities/skills/model/versions.js"
+      ],
+      "dependsOn": [
+        "skill-files"
+      ],
+      "exports": [
+        "VERSION_FORMAT",
+        "versionIdOf",
+        "listVersions",
+        "readVersionManifest",
+        "readSnapshotFiles",
+        "readSnapshotFile",
+        "snapshotVersion",
+        "pruneVersions",
+        "versionDiff"
+      ],
+      "guard": "快照 = 写入后的整目录（`.history/<id>/<versionId>/`）；manifest 记时间 / 操作者 / 原因 / 动作 / 前后摘要 / 文件清单 / 父版本；diff 按需由快照 vs 父快照算，不存文本；恢复生成新版本；每技能 50 MB 超出淘汰最旧、至少留最新；坏 manifest 只跳过该条",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-4",
+        "D93"
+      ],
+      "keywords": [
+        "版本",
+        "快照",
+        "manifest",
+        "diff",
+        "恢复",
+        "保留策略",
+        "50MB"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-project-links",
+      "side": "host",
+      "capability": "skills",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要改项目技能四态（linked / copy / missing / broken）、软链接安装 / 移除 / 副本↔链接转换、断链修复或平台降级时",
+      "entry": "src/host/capabilities/skills/model/project-links.js",
+      "owns": [
+        "src/host/capabilities/skills/model/project-links.js"
+      ],
+      "dependsOn": [
+        "skills-library",
+        "skills-versions"
+      ],
+      "exports": [
+        "PROJECT_SKILL_STATES",
+        "readProjectSkills",
+        "readSkillProjects",
+        "installIntoProject",
+        "removeFromProject",
+        "convertProjectSkill"
+      ],
+      "guard": "链接用相对目标（项目整体移动不悬空）；符号链接失败（EPERM / EACCES / ENOSYS / EXDEV）降级 copy，不 500；副本→链接先比摘要，有定制必须显式 force 且先备份到 .history/project-backups/；断链只降级标记 broken，不阻断会话",
+      "constraints": [
+        "INV-3",
+        "INV-5",
+        "D78",
+        "D93"
+      ],
+      "keywords": [
+        "技能",
+        "软链接",
+        "四态",
+        "断链",
+        "副本转换",
+        "项目发放"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-agent-tools",
+      "side": "host",
+      "capability": "skills",
+      "kind": "model",
+      "role": "adapter",
+      "level": "full",
+      "whenToUse": "要改 agent 技能工具（vibe_skill_list / get / write / record）、可见性门控或踩坑记录格式时",
+      "entry": "src/host/capabilities/skills/model/agent-tools.js",
+      "owns": [
+        "src/host/capabilities/skills/model/agent-tools.js"
+      ],
+      "dependsOn": [
+        "skills-operations"
+      ],
+      "exports": [
+        "SKILL_TOOL_NAMES",
+        "PITFALLS_REL",
+        "createSkillTools",
+        "renderPitfallBlock"
+      ],
+      "guard": "只在被管理项目会话可见（when 走 agentSkillWrite + cwd）；只写已链接技能；reason 必填 ≥ 8 字符且不写进正文；不做恢复；不得写技能目录外 / 项目正文 / 删除技能根或 SKILL.md；踩坑记录默认落 references/pitfalls.md",
+      "constraints": [
+        "INV-3",
+        "INV-5",
+        "INV-7",
+        "D93"
+      ],
+      "keywords": [
+        "agent",
+        "技能工具",
+        "vibe_skill_write",
+        "踩坑记录",
+        "原因",
+        "门控"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-client-constants",
+      "side": "client",
+      "capability": "skills",
+      "kind": "view",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "要加技能页路由 / 页面 id / 错误提示 / 四态或来源文案时",
+      "entry": "src/client/capabilities/skills/constants.js",
+      "owns": [
+        "src/client/capabilities/skills/constants.js"
+      ],
+      "dependsOn": [
+        "client-api"
+      ],
+      "guard": "只放取值：路由相对 ROUTE_BASE、错误提示表随能力自述（registerErrorHints）、四态与来源展示词表与 host 同值",
+      "constraints": [
+        "INV-2",
+        "INV-4"
+      ],
+      "keywords": [
+        "skills",
+        "常量",
+        "路由",
+        "错误提示",
+        "四态"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-client-api",
+      "side": "client",
+      "capability": "skills",
+      "kind": "model",
+      "role": "adapter",
+      "level": "full",
+      "whenToUse": "要加 / 改 client 侧技能库请求（读面 / 写动作 / query 拼装）时",
+      "entry": "src/client/capabilities/skills/model/skill-api.js",
+      "owns": [
+        "src/client/capabilities/skills/model/skill-api.js"
+      ],
+      "dependsOn": [
+        "client-api"
+      ],
+      "exports": [
+        "skillApi"
+      ],
+      "guard": "只发 canonical 路由、按统一信封解析；不归一业务字段、不碰 React / DOM；失败是带 code 的 StudioApiError",
+      "constraints": [
+        "INV-2",
+        "INV-3"
+      ],
+      "keywords": [
+        "skills",
+        "api",
+        "请求",
+        "信封",
+        "技能库"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-client-view-model",
+      "side": "client",
+      "capability": "skills",
+      "kind": "model",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要改技能 / 文件树 / 版本 / 项目视图的归一（坏值降级）或展示文案（字节 / 时间 / 四态 / 动作 / 变更摘要）时",
+      "entry": "src/client/capabilities/skills/model/skill-view.js",
+      "owns": [
+        "src/client/capabilities/skills/model/skill-view.js"
+      ],
+      "dependsOn": [
+        "skills-client-constants"
+      ],
+      "exports": [
+        "normalizeSkill",
+        "normalizeTree",
+        "normalizeVersion",
+        "normalizeVersionDetail",
+        "normalizeProjectView",
+        "normalizeFileContent",
+        "skillStateMetaOf",
+        "bytesTextOf",
+        "skillChangeTextOf",
+        "skillActionTextOf"
+      ],
+      "guard": "纯函数：缺 id / 坏条目跳过、未知四态回落「未安装」、未知动作回落原词；判定（摘要 / 版本 / 四态）在 host，这里不重算（INV-1）",
+      "constraints": [
+        "INV-1",
+        "INV-3"
+      ],
+      "keywords": [
+        "skills",
+        "归一化",
+        "文件树",
+        "版本",
+        "四态",
+        "文案"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-client-viewmodel",
+      "side": "client",
+      "capability": "skills",
+      "kind": "viewmodel",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要改技能页状态机（列表 / 选中 / 详情 / 文件草稿 / Tab / 版本 / 项目动作 / 忙碌与错误 / 二次确认）时",
+      "entry": "src/client/capabilities/skills/viewmodel/use-skills.js",
+      "owns": [
+        "src/client/capabilities/skills/viewmodel/use-skills.js"
+      ],
+      "dependsOn": [
+        "skills-client-api",
+        "skills-client-view-model"
+      ],
+      "exports": [
+        "useSkills"
+      ],
+      "guard": "写失败保留草稿（不丢用户输入）；成功后刷新库 / 详情 / 当前文件；二次确认由 pending 持有；错误只翻成 { message, hint, code }，不拼 HTTP",
+      "constraints": [
+        "INV-2",
+        "INV-3",
+        "INV-5"
+      ],
+      "keywords": [
+        "skills",
+        "hook",
+        "草稿",
+        "保存",
+        "版本",
+        "项目动作",
+        "二次确认"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-client-view",
+      "side": "client",
+      "capability": "skills",
+      "kind": "view",
+      "role": "ui",
+      "level": "full",
+      "whenToUse": "要改技能页布局 / 文件树 / 编辑器 / 版本 diff / 项目与归属面板 / 样式块时",
+      "entry": "src/client/capabilities/skills/view/skills-page.js",
+      "owns": [
+        "src/client/capabilities/skills/view/*.js"
+      ],
+      "dependsOn": [
+        "skills-client-viewmodel",
+        "skills-client-view-model",
+        "ui-components"
+      ],
+      "exports": [
+        "SkillsPage",
+        "SkillFilesPanel",
+        "SkillVersionsPanel",
+        "SkillProjectsPanel",
+        "SkillAssignPanel"
+      ],
+      "guard": "只画：写动作全部经 ViewModel；颜色 / 圆角 / 字体只消费宿主令牌（INV-4 / D22）；二进制不给内联编辑，只上传 / 下载；文件与技能删除都要二次确认；`SKILL.md` 的重命名 / 删除按钮禁用",
+      "constraints": [
+        "INV-4",
+        "INV-5",
+        "D22"
+      ],
+      "keywords": [
+        "skills",
+        "页面",
+        "文件树",
+        "编辑器",
+        "版本",
+        "项目",
+        "归属",
+        "样式"
+      ],
+      "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-client-pages",
+      "side": "client",
+      "capability": "skills",
+      "kind": "controller",
+      "role": "entry",
+      "level": "stub",
+      "whenToUse": "要改技能页注册或能力导航元数据（面板归属 / 顺序 / home）时",
+      "entry": "src/client/capabilities/skills/pages.js",
+      "owns": [
+        "src/client/capabilities/skills/pages.js"
+      ],
+      "dependsOn": [
+        "page-registry",
+        "client-capability-registry",
+        "skills-client-view"
+      ],
+      "guard": "只注册页面与能力元数据：panel = 工作台（不新增左栏座位），order 20 排在「项目」之后；页面渲染只透传模板清单",
+      "constraints": [
+        "INV-3",
+        "D38"
+      ],
+      "keywords": [
+        "skills",
+        "页面注册",
+        "能力导航",
+        "面板"
+      ],
+      "updatedIn": "0.99.0"
     }
   ]
 }

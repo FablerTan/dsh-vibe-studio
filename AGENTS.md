@@ -8,12 +8,10 @@
 > **当前版本 / 版本历史** 见 [README.md](./README.md)；**需求状态** 见 [docs/roadmap.md](./docs/roadmap.md)
 > （已完成的老需求在 [docs/roadmap-archive.md](./docs/roadmap-archive.md)，不必读）；硬约束见
 > [docs/mainline.md](./docs/mainline.md)，已拍板决策按编号查 [docs/decisions.md](./docs/decisions.md)。
-> 一句话现状：host（projects / tasks / sketches / remote 四个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行 / git / hook 引擎、`Config`）与 client（左栏「工作台」一个入口、宿主右栏「UI/UX」tab、
-> 「插件」页配置卡片、按项目 MCP 分配、AI 发布待办工具（R-88））两半身均已落地，分别由 `scripts/probe-host.mjs` /
-> `scripts/probe-client.mjs` 覆盖；client 源码在 `src/client/**`，由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。
-> 项目技能：开发循环五件（计划/提案/复用/收尾/文档归属；plan/proposal/ship/docs 随 dsh 与 xcode，modules 仅 dsh）+
-> 内容资产 `project-status` / `project-modules` / `project-ui` / `project-diagnose` / `xcode-dev-loop`；
-> **v0.82.0 起复制进项目、由工作台技能区块管理**（[`skill-ops.js`](./src/host/capabilities/projects/model/skill-ops.js)）。
+> 一句话现状：host（projects / tasks / sketches / remote / skills 五个能力的 canonical 路由 + 旧 alias、模板 / 计划 / 零覆盖执行 / git / hook 引擎、`Config`）与 client（左栏「工作台」一个入口 + 壳内「项目 / 技能」导航、
+> 宿主右栏「UI/UX」tab、「插件」页配置卡片、按项目 MCP 分配、agent 工具（发布待办 / 技能回写））两半身均已落地；
+> client 源码在 `src/client/**`，由 `scripts/build-client.mjs` 拼装成 `lib/client.js`。技能 = 中央库（整目录 + 版本，`docs/skills-library.md`）+ 项目软链接；
+> 存量副本仍由工作台技能区块管理。
 
 ## 0. 各目录 / 文件用途（快速地图）
 
@@ -24,9 +22,9 @@
 |---|---|---|
 | `src/` | **全部手写源码的唯一位置** | 源码不放在 `src/` 以外；不生成产物 |
 | `src/index.js` | host 组合根：`export const name` + `apply(ctx)` + `Config` | 只做装配，不堆业务逻辑；配置 schema 只在入口声明，读取走 `normalizeConfig` 的实时 getter；teardown 逐个 `capability.dispose?.()` |
-| `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件 · 检索交互（`/` `@` 纯函数 / 状态机 / 菜单）+ `capabilities/{projects,tasks,sketches,remote}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`；`sketches` 无 `pages`、走 `seats`（右栏 tab，D47）；`remote` 不注册页面、走工作台弹层；view = `ui-canvas` / `ui-preview` / `ui-tree` / `ui-inspector` / `ui-palette` / `theme`）+ `app.js` 组合根（座位注册 · 面板外壳 · 弹层分派 · 能力过滤 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
-| `src/host/` | host 半身，按能力纵切：`kernel/`（能力注册表 · operations 注册表 · 路由挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` / `domainPathOf`）· config · paths · http（信封 / 通用错误码 + 能力自述码表）· errors · session 会话桥）+ `capabilities/{projects,tasks,sketches,remote}/`（描述符 `index.js`（canonical 路由 + 旧 alias + 错误码表）· `controller/`（handlers · operations · 各能力专属：`related` / `agent-tool` / `todo-publish` / `gateway`）· `model/`） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配；`sketches` 与 client 共享信封常量 `ANNOTATIONS_FORMAT` / `SIZE_FORMAT`，**必须两侧同值**（漂移 = 保存全 400；探针断言） |
-| `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json`（`project-*` ×4、`vibe-studio-*`、`xcode-dev-loop`） | **非代码**：包内是**种子**，用户层在 `<DSH_HOME>/vibe-studio/`（D91）；校验逻辑在引擎（INV-1）；复制进项目 `.agents/skills/`；改行为 bump `version` |
+| `src/client/` | client 半身，按能力纵切：`kernel/`（身份常量 · 信封 / 错误提示注册表 · 页面注册表 · 能力注册表 `panel` 归属 · 样式注入与基础块 · 通用组件 · 检索交互（`/` `@` 纯函数 / 状态机 / 菜单）+ `capabilities/{projects,tasks,sketches,remote,skills}/`（各自 `constants` · `model` · `viewmodel` · `view` · `pages`；`sketches` 无 `pages`、走 `seats`（右栏 tab，D47）；`remote` 不注册页面、走工作台弹层；`skills` 与 projects 同面板（壳内导航））+ `app.js` 组合根（座位注册 · 面板外壳 · 弹层分派 · 能力过滤 · `openSession` 注入）+ `app-probe.js`（探针导出面，测试面与装配分离） | 能力之间零 import、只经 kernel；Model 不碰 React、不 import 上层（[structure.md](./docs/structure.md) §3）；**新增文件必须登记 `scripts/build-client.mjs` 的 `SOURCES`**，产物 `lib/client.js` 随源码提交 |
+| `src/host/` | host 半身，按能力纵切：`kernel/`（能力注册表 · operations 注册表 · 路由挂载 · jobs 命名空间 · job-table / log-buffer · store（`pathOf` / `domainPathOf`）· config · paths · http（信封 / 通用错误码 + 能力自述码表）· errors · session 会话桥）+ `capabilities/{projects,tasks,sketches,remote,skills}/`（描述符 `index.js`（canonical 路由 + 旧 alias + 错误码表）· `controller/`（handlers · operations · 各能力专属：`related` / `agent-tool` / `todo-publish` / `gateway`）· `model/`） | 业务逻辑只落能力目录；kernel 只放跨能力机制、不 import 能力；入口只做装配；`sketches` 与 client 共享信封常量 `ANNOTATIONS_FORMAT` / `SIZE_FORMAT`，**必须两侧同值**（漂移 = 保存全 400；探针断言） |
+| `src/assets/` | 内容资产：`templates/<id>/`（含 `template.json` 元数据）+ `skills/<skill-id>/` 与 `catalog.json` | **非代码**：包内是**种子**（只读），用户层中央库在 `<DSH_HOME>/vibe-studio/skills/`（D91 / D93）；校验逻辑在引擎（INV-1）；改行为 bump `version` |
 | `lib/` | **构建产物** | `client.js` 由 `scripts/build-client.mjs` 零依赖拼装；**不手写**，产物随源码提交 |
 | `vibe-studio.json` | 项目锚点（本仓亦被管理）+ 可选 `related` 关联项目（R-88） | 「被管理项目」的唯一判定（INV-10）；改它等于改本仓在插件里的身份 |
 | `.vibe-studio/` | 项目内数据：`status.json`（AI 判断）+ `modules.json`（台账）+ `mcp.json`（MCP）+ `sketch/index.json`（目录，AI 写、插件只读）+ `sketch/<kebab>.html`（真源）+ `sketch/<kebab>.annotations.json`（旁注）+ `sketch/<kebab>.notes.json`（设计说明，插件只读）+ `sketch/<kebab>.size.json`（页面尺寸；插件写、AI 只读） | **可写三处**：`mcp.json`（D39 / D57）、`sketch/*.annotations.json`（D46）与 `sketch/*.size.json`（D90），均只在用户点击后写；`.html` / `.notes.json` 只在主页删除时删（R-76 / R-99）；`status.json` / `modules.json` **插件只读**；本仓 `modules.json` 由脚本派生 |
@@ -38,8 +36,9 @@
 | `docs/changes/` | **变更提案**：README（索引 / 状态机）+ `template.md` + `NNNN-*.md` | 改运行行为前先写提案（≥ 2 条路径），用户选路后再实施；索引行只写状态，不写实施叙事 |
 | `docs/structure.md` | 结构约束的单一来源：目录 / 分层 / 产物边界 / 迁移路线 | 改布局先改它，再改代码；§7 只留**生效口径 + 一句话迁移史**，逐版本细节进提案与 changelog |
 | `docs/modules/` | **功能台账**：`units/*.json`（事实源）+ `index.json`（生成，`schema: 1`）+ `retrieval.json` + 高频条目详解 | 落功能前先查（复用优先，D31 / 提案 0025）；`owns` 覆盖由 `build-modules.mjs --check` 承重 |
+| `docs/skills-library.md` | 技能库机制的唯一说明（中央库 / 版本 / 软链接 / agent 回写 / 错误码） | 改技能读写、工具或页面行为前读（D93） |
 | `docs/product-vision.md` · `docs/capability-architecture.md` · `docs/dev-loop-skills.md` · `docs/sketches.md` · `docs/project-diagnose.md` | 产品愿景 / 多能力架构规划 / 开发循环与闸门设计 / 界面页面格式（ui-html/v1 + 旁注）/ 诊断技能设计 | 排阶段、新增能力、定闸门、改格式、做体检前读 |
-| `.agents/skills/` | **项目技能副本**（v0.82.0 / R-91）：由基础库复制，工作台「设置 → 技能」管理 | 随项目入库；改正文把 `version` 写成 `<项目 id>+<基线>` |
+| `.agents/skills/` | **项目技能落点**：v0.99.0 起优先**相对软链接**到中央库（`linked`），存量是真实副本（`copy`） | 链接项目不入库目录内容；`SKILL.md` 只在中央库改；副本改正文把 `version` 写成 `<项目 id>+<基线>`（D78 / D93） |
 | `scripts/` | 自检 / 工具脚本：`check-docs.mjs`（文档闸门）· `build-modules.mjs`（台账校验）· `eval-modules.mjs`（台账检索自测）· `build-client.mjs`（拼装 client）· `probe-host.mjs` / `probe-client.mjs`（行为断言）· `next-id.mjs` / `integrate.mjs`（编号 / 集成） | 断言条数以探针输出为准，文档不复述；新增 client 源文件必须同步 `build-client.mjs` 的清单；闸门判据写在脚本头部注释，不在文档里抄第二份 |
 | `package.json` · `cordis.patch.yml` · `pnpm-workspace.yaml` | 包元数据 / bundle patch / pnpm 安装开关 | `main` → `src/`、`exports["./client"]` → `lib/client.js`；`peerDependencies` 只声明宿主提供的 `@deepseek-ai/schemastery`（D21）；插件目录**不安装**依赖 |
 | `.gitignore` | 忽略依赖与产物 | `node_modules/` `dist/` `.pnpm-store/` `*.log` `.DS_Store` |
