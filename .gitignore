@@ -3,3 +3,6 @@ dist/
 .pnpm-store/
 *.log
 .DS_Store
+
+# 技能：链接模式指向中央库（本机路径），不入库；copy 模式的技能用 `!` 显式保留
+.agents/skills/*
