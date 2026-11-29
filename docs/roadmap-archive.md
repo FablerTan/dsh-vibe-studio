@@ -114,3 +114,4 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-97 | UI/UX 交互态就地化：进入交互只切预览里页面的点击语义，页态头 / 排版 / 尺寸 / 元素树与标注一律不动 | ✅ v0.90.0 · [0096](changes/0096-ui-canvas-interactive-inline.md) |
 | R-98 | UI/UX 全屏沉浸工作区 + 双运行时：页面铺满（视口 = 舱）、元素树 / 标注变工具、演示态真跑页面脚本 | ✅ v0.91.0 · [0097](changes/0097-ui-canvas-immersive-workspace.md) |
 | R-100 | UI 页面稿单文件多场景：一屏一文件、变体条件区域 + 原生 `<dialog>` 覆盖层 + 画布场景栏 | ✅ v0.93.0 · [0099](changes/0099-ui-single-file-scenes.md) |
+| R-101 | UI/UX 页面像素尺寸：每页 `<id>.size.json` + 页态头尺寸浮层（声明页只填高、自适应页填宽高，拖角退役） | ✅ v0.94.0 · [0100](changes/0100-ui-page-size-sidecar.md) |

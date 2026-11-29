@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto'
 import { lstat, mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { modelError } from '../../../kernel/errors.js'
-import { installPreCommitHook } from './git.js'
+import { installPostCommitHook, installPreCommitHook } from './git.js'
 import { writeManifest, writeManifestForce } from './manifest.js'
 
 function cancelled() {
@@ -211,6 +211,7 @@ export async function applyPlan(options) {
 
   let initialized = false
   let hookWritten = false
+  let postHookWritten = false
   if (plan.git.enabled) {
     if (git === undefined || git.available !== true) {
       degraded = true
@@ -235,7 +236,7 @@ export async function applyPlan(options) {
           initialized = true
           log('git init 完成（分支 main）')
         }
-      } else if (plan.git.hook) {
+      } else if (plan.git.hook || plan.git.postHook) {
         initialized = true
       }
       if (plan.git.hook && (initialized || !plan.git.init)) {
@@ -256,10 +257,28 @@ export async function applyPlan(options) {
           }
         }
       }
+      if (plan.git.postHook && (initialized || !plan.git.init)) {
+        if (signal?.aborted === true) throw cancelled()
+        try {
+          await installPostCommitHook(target)
+          postHookWritten = true
+          log('写入 .git/hooks/post-commit')
+        } catch (error) {
+          if (error !== null && typeof error === 'object' && error.code === 'EEXIST') {
+            warnings.push('.git/hooks/post-commit 已存在，未覆盖')
+            log('跳过 .git/hooks/post-commit（已存在，未覆盖）')
+          } else {
+            degraded = true
+            warnings.push('写入提交后 hook 失败：' + firstLine(error?.message))
+            diagnostics.push({ step: 'git-post-hook', message: firstLine(error?.message) })
+            log('写入提交后 hook 失败')
+          }
+        }
+      }
     }
   }
 
   for (const warning of warnings) log('警告：' + warning)
   // overwritten 是 changed 的子集（只数「覆盖既有文件」的那部分，新增写不算）。
-  return { changed, skipped, overwritten, warnings, degraded, diagnostics, git: { available: git?.available === true, initialized, hookWritten } }
+  return { changed, skipped, overwritten, warnings, degraded, diagnostics, git: { available: git?.available === true, initialized, hookWritten, postHookWritten } }
 }

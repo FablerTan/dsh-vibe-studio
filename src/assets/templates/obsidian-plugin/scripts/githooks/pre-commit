@@ -9,6 +9,23 @@
 root="$(git rev-parse --show-toplevel)" || exit 1
 cd "$root" || exit 1
 
+# 技能回写闸门（R-109 / 提案 0107）：会话里用文件修改类工具改过项目文件、却没回写技能时，
+# 宿主会在 <git-common-dir>/vibe-studio-skill-writeback 落一个标记；有标记就拒绝提交。
+# 跳过：git commit --no-verify（并在提交信息里说明「确实没有可复用经验」）；post-commit 会清掉标记。
+writeback_dir=$(git rev-parse --git-common-dir 2>/dev/null || true)
+if [ -n "$writeback_dir" ]; then
+	case "$writeback_dir" in
+		/*) ;;
+		*) writeback_dir="$root/$writeback_dir" ;;
+	esac
+	if [ -f "$writeback_dir/vibe-studio-skill-writeback" ]; then
+		echo "[pre-commit] 技能回写：这次改动还没回写技能。" >&2
+		echo "  · 解决过可复用的坑（症状 / 根因 / 修法 / 验证）：先用 vibe_skill_record 记到相关技能，再重新提交。" >&2
+		echo "  · 确实没有可复用经验：git commit --no-verify，并在提交信息里说明原因。" >&2
+		exit 1
+	fi
+fi
+
 if [ -n "$SKIP_COMMIT_CHECK" ]; then
 	echo "[pre-commit] SKIP_COMMIT_CHECK 已设置，跳过检查（交付前仍应显式跑 npm run check）"
 	exit 0

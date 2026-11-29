@@ -19,8 +19,10 @@
     "handover",
     "文案",
     "失败阶段",
-    "stderr"
+    "stderr",
+    "提交后钩子"
   ],
   "dependsOn": [],
-  "order": 9
+  "order": 9,
+  "updatedIn": "0.102.0"
 }

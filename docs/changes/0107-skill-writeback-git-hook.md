@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-30
 approved: 2026-11-30
 implemented: 2026-11-30
@@ -164,4 +164,15 @@ fi
 
 ## 10. 实施记录（v0.102.0，2026-11-30）
 
-（实施完成后回填）
+- host：`skill-guard.js` 整篇重写——B 层（turn-stopping / steer / 回合状态）删除，改为待回写标记：`MARKER_FILE_NAME`、
+  `resolveGitCommonDir`（纯 fs 解析 `.git` 目录 / worktree 的 `gitdir:` + `commondir`）、`markerPathOf`、`writeMarker` /
+  `clearMarker`、`toolKindOf`（work 只剩 `edit` / `write` / `apply_patch`）、`markerActionOf`；提示词段文案补提交口径；
+  `kernel/session.js` 删 `steerSession`；`src/index.js` 装配不再传 `steer`。
+- 钩子：两套模板的 `pre-commit` 加标记检查（放在最前，先解决回写再跑重闸门）；新增两套 `post-commit`（提交落地清标记）；
+  两套 `install-hooks.sh` 改成循环同步两个钩子。
+- 项目侧：`git.js` 加 `POST_COMMIT_HOOK_ASSET` / `postCommitHookText` / `installPostCommitHook`；`plan.git` 加 `postHook`，
+  apply 结果加 `postHookWritten`（各自独立零覆盖），交接文案同时报两个钩子；manifest `git.hooks` 声明两个。
+- 与提案的偏差：无（`bash` 不记、`--no-verify` 逃生态都按拍板实现）。
+- 探针：host 新增「git 目录 / worktree 解析、标记写 / 清、bash 与非被管理项目不动、开关关闭不落、两个钩子字节一致、
+  标记存在拒绝提交且 post-commit 清标记」；B 层的 steer 断言删除。
+- 实机验收见 §8；**需要重启该 profile 的 GUI**（装配面与 kernel 导出都变了）。

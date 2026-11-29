@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "service",
   "level": "full",
-  "whenToUse": "要改「解决完问题回写技能」的触发时：常驻提示词段（A）与回合收尾 steering（B）、工具归类（work / write）、每回合一次的限额、生效条件与缓存",
+  "whenToUse": "要改「解决完问题回写技能」的校验时：常驻提示词段（A）、待回写标记（B，`.git/vibe-studio-skill-writeback`）、工具归类（work / write）、git 公共目录解析、生效条件与缓存",
   "entry": "src/host/capabilities/skills/controller/skill-guard.js",
   "owns": [
     "src/host/capabilities/skills/controller/skill-guard.js"
@@ -15,35 +15,36 @@
     "WRITEBACK_SECTION_NAME",
     "WRITEBACK_SECTION_ORDER",
     "WRITEBACK_SECTION_TEXT",
-    "NUDGE_TEXT",
+    "MARKER_FILE_NAME",
     "WORK_TOOL_NAMES",
     "SKILL_WRITE_TOOL_NAMES",
-    "sessionIdOf",
-    "createGuardState",
-    "needsNudge",
     "toolKindOf",
-    "guardDecisionOf"
+    "markerActionOf",
+    "resolveGitCommonDir",
+    "markerPathOf",
+    "writeMarker",
+    "clearMarker"
   ],
   "dependsOn": [
-    "skills-project-links",
-    "session-bridge"
+    "skills-project-links"
   ],
-  "guard": "只在「agentSkillGuard 开 + agentSkillWrite 开 + 被管理项目 + 至少一个 linked 技能」时生效；`agent/turn-stopping` 是 serial 收尾钩子，整条链路 try/catch、失败只 warn（抛错会破坏收尾）；每回合最多 steer 一次，模型可回「无需记录」；不写任何文件、不新增路由 / operation；提示词段是同步组装，只能吃 30s 缓存（首次未命中先不注入）",
+  "guard": "只在「agentSkillGuard 开 + agentSkillWrite 开 + 被管理项目 + 至少一个 linked 技能」时落标记；`bash` 不记（无法区分读改，宁可漏也不误伤）；标记只写 `<git-common-dir>/`（不进工作区、不入库），非 git 项目静默跳过；整条链路吞异常，不影响宿主事件派发；提示词段是同步组装，只能吃 30s 缓存（首次未命中先不注入）",
   "constraints": [
-    "INV-1",
     "INV-3",
     "INV-5",
     "INV-7",
-    "D95"
+    "D96"
   ],
   "keywords": [
     "技能",
     "回写",
-    "闸门",
+    "校验",
     "提示词段",
-    "steer",
-    "回合收尾"
+    "标记",
+    "pre-commit",
+    "提交钩子",
+    "--no-verify"
   ],
-  "updatedIn": "0.101.0",
+  "updatedIn": "0.102.0",
   "order": 90
 }

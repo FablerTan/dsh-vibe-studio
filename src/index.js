@@ -261,8 +261,9 @@ export function apply(ctx, config) {
       remoteCapability = null
       warn('create remote capability failed', error)
     }
-    // R-108（提案 0106 / D95）：技能回写闸门——A 提示词段 + B 回合收尾 steering。
-    // 两层都只在「被管理项目 + 有已链接技能」时生效；开关关闭 / 缺服务时静默不装（INV-3）。
+    // R-109（提案 0107 / D96，取代 R-108 的 B 层）：技能回写校验——A 提示词段 + 待回写标记。
+    // 标记由模板钩子 pre-commit 拦截、post-commit 清除；只在「被管理项目 + 有已链接技能」时落，
+    // 开关关闭 / 缺服务时静默不装（INV-3）。
     try {
       disposeSkillGuard = installSkillGuard(ctx, {
         enabledOf: () => pluginConfig.agentSkillGuard === true && pluginConfig.agentSkillWrite === true,
@@ -270,8 +271,6 @@ export function apply(ctx, config) {
         projectTargetOf: async (cwd) => (projectsCapability === null
           ? { ok: false, code: 'SKILL_PROJECT_NOT_FOUND', message: '项目能力不可用，无法定位项目。' }
           : projectsCapability.operations.projectSkillTarget({ path: cwd })),
-        workingDirectoryOf: () => optionalService(ctx, 'workingDirectory'),
-        steer: (input) => createSessionBridge({ sessionControllerOf, workspaceRegistryOf }).steerSession(input),
         warn,
       })
     } catch (error) {

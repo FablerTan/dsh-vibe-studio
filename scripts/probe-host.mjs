@@ -51,20 +51,28 @@ import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
 import { createGateway } from '../src/host/capabilities/remote/controller/gateway.js'
 import { createRemoteCapability } from '../src/host/capabilities/remote/index.js'
 import { GENERIC_STATUS_BY_CODE, statusOfCode } from '../src/host/kernel/http.js'
-import { installPreCommitHook, preCommitHookText } from '../src/host/capabilities/projects/model/git.js'
+import {
+  installPostCommitHook,
+  installPreCommitHook,
+  postCommitHookText,
+  preCommitHookText,
+} from '../src/host/capabilities/projects/model/git.js'
 import { buildPlan } from '../src/host/capabilities/projects/model/plan.js'
 import { applyPlan } from '../src/host/capabilities/projects/model/apply.js'
 import { pruneVersions } from '../src/host/capabilities/skills/model/versions.js'
 import { SKILL_ERROR_STATUS } from '../src/host/capabilities/skills/index.js'
 import { createStoragePaths } from '../src/host/kernel/store.js'
 import {
-  NUDGE_TEXT,
+  MARKER_FILE_NAME,
   WRITEBACK_SECTION_NAME,
   WRITEBACK_SECTION_TEXT,
-  guardDecisionOf,
+  clearMarker,
   installSkillGuard,
-  needsNudge,
+  markerActionOf,
+  markerPathOf,
+  resolveGitCommonDir,
   toolKindOf,
+  writeMarker,
 } from '../src/host/capabilities/skills/controller/skill-guard.js'
 
 let passed = 0
@@ -714,9 +722,25 @@ console.log('3. 执行落盘与幂等')
     hookAssetText,
     '生成项目里的钩子副本必须与模板资产字节一致',
   )
+  assert.ok(hookAssetText.includes('vibe-studio-skill-writeback'), '提交前钩子应校验待回写标记（R-109）')
+  const postHookAssetPath = join(templatesRootOf(), 'dsh-plugin', 'scripts', 'githooks', 'post-commit')
+  assert.equal(existsSync(postHookAssetPath), true, '模板资产应含 scripts/githooks/post-commit（清标记）')
+  const postHookAssetText = await readFile(postHookAssetPath, 'utf8')
+  assert.equal(postHookAssetText, await postCommitHookText(), '宿主读到的提交后钩子正文必须就是模板资产')
+  assert.ok(postHookAssetText.includes('vibe-studio-skill-writeback'), '提交后钩子应删待回写标记')
+  assert.equal(
+    await readFile(join(target, '.git', 'hooks', 'post-commit'), 'utf8'),
+    postHookAssetText,
+    '.git/hooks/post-commit 必须与模板资产字节一致',
+  )
+  assert.equal(
+    await readFile(join(target, 'scripts', 'githooks', 'post-commit'), 'utf8'),
+    postHookAssetText,
+    '生成项目里的提交后钩子副本必须与模板资产字节一致',
+  )
   assert.equal(existsSync(join(target, 'scripts', 'install-hooks.sh')), true, '生成项目应带 hooks:install 同步脚本')
   assert.ok((await readFile(join(target, 'package.json'), 'utf8')).includes('"hooks:install"'), '模板应声明 hooks:install')
-  ok('钩子正文单一来源：模板资产 / 生成项目副本 / .git/hooks 三处字节一致（R-89）')
+  ok('钩子正文单一来源：模板资产 / 生成项目副本 / .git/hooks 三处字节一致（R-89；R-109 起含两个钩子）')
 
   assert.equal(existsSync(join(target, '.git', 'hooks', 'pre-commit')), true)
   const manifest = await readManifest(target)
@@ -5515,9 +5539,21 @@ console.log('23. 提交前钩子按工作树切闸门（R-89 / 提案 0088）')
   assert.equal(git('commit', '-q', '-m', 'init').status, 0)
 
   const hookPath = await installPreCommitHook(repoRoot)
+  const postHookPath = await installPostCommitHook(repoRoot)
   const runHook = (cwd) =>
     spawnSync('/bin/sh', [hookPath], { cwd, encoding: 'utf8', env: { ...gitEnv, PATH: binDir + ':' + process.env.PATH } })
   const linesOf = (result) => (result.stdout ?? '').split('\n').map((line) => line.trim())
+
+  // R-109：待回写标记存在 → 拒绝提交；post-commit 清掉标记（--no-verify 也让提交落地的语义）。
+  const markerFile = join(repoRoot, '.git', MARKER_FILE_NAME)
+  await writeFile(markerFile, 'session=demo at=2026-11-30T00:00:00.000Z cwd=/demo\n', 'utf8')
+  const blockedRun = runHook(repoRoot)
+  assert.equal(blockedRun.status, 1, '有待回写标记时钩子必须拒绝提交')
+  assert.ok(`${blockedRun.stdout}${blockedRun.stderr}`.includes('vibe_skill_record'), '拒绝时给出回写指引')
+  assert.equal(existsSync(markerFile), true, '被拒绝时不清标记（还没回写）')
+  spawnSync('/bin/sh', [postHookPath], { cwd: repoRoot, encoding: 'utf8', env: gitEnv })
+  assert.equal(existsSync(markerFile), false, 'post-commit 提交落地后清掉待回写标记')
+  ok('回写闸门：标记存在拒绝提交，提交后钩子清标记')
 
   const mainRun = runHook(repoRoot)
   assert.equal(mainRun.status, 0, `主检出里钩子应通过：\n${mainRun.stdout}\n${mainRun.stderr}`)
@@ -5803,35 +5839,43 @@ console.log('24. 技能库（R-107 / 提案 0105）')
   ok('迁移「中央库没有 / 种子库有」的副本：先导入种子再转链接（回执给 imported）')
 }
 
-/** 闸门用的最小会话服务：`controllerOf` 要求 create + prompt 都在。 */
-function fakeGuardSessionController(onPrompt) {
-  return {
-    async create() { return { sessionId: 'guard-created' } },
-    async prompt(request) {
-      onPrompt(request)
-      return { accepted: true }
-    },
-  }
-}
-
-console.log('25. 技能回写闸门（R-108 / 提案 0106 / D95）')
+console.log('25. 技能回写校验（R-109 / 提案 0107 / D96）')
 {
-  // 纯函数：工具归类与判定（不碰 ctx）。
+  // 纯函数：工具归类（bash 不算动过手——跑探针、查状态不该落标记）。
   assert.equal(toolKindOf('Edit'), 'work', '工具名大小写不敏感')
   assert.equal(toolKindOf('apply_patch'), 'work')
   assert.equal(toolKindOf('vibe_skill_record'), 'write')
   assert.equal(toolKindOf('vibe_skill_write'), 'write')
+  assert.equal(toolKindOf('bash'), '', 'bash 不记：只读命令不产生待回写标记')
   assert.equal(toolKindOf('read'), '')
-  assert.equal(needsNudge({ work: true, wrote: false, steered: false }), true)
-  assert.equal(needsNudge({ work: true, wrote: true, steered: false }), false, '回写过就不再提示')
-  assert.equal(needsNudge({ work: false, wrote: false, steered: false }), false, '只读回合不提示')
-  assert.equal(needsNudge({ work: true, wrote: false, steered: true }), false, '每回合只提示一次')
-  assert.equal(guardDecisionOf({ enabled: false, linked: true, work: true }).reason, 'disabled')
-  assert.equal(guardDecisionOf({ enabled: true, linked: false, work: true }).reason, 'no-linked-skill')
-  assert.equal(guardDecisionOf({ enabled: true, linked: true, work: true, turn: 1 }).nudge, true)
-  ok('闸门判定：工具归类 / 动过手没回写 / 每回合一次 / 开关与「无链接技能」')
+  assert.equal(markerActionOf('edit'), 'write')
+  assert.equal(markerActionOf('vibe_skill_record'), 'clear')
+  assert.equal(markerActionOf('bash'), '')
 
-  // 独立 DSH_HOME：项目从模板创建，技能落点里放一条指向中央库的相对软链接。
+  // .git 解析：目录 / worktree 的 gitdir 文件 / 非 git 目录。
+  const gitHome = join(root, 'guard-git')
+  const plainRepo = join(gitHome, 'plain')
+  await mkdir(join(plainRepo, '.git'), { recursive: true })
+  assert.equal(await resolveGitCommonDir(plainRepo), join(plainRepo, '.git'))
+  assert.equal(await markerPathOf(plainRepo), join(plainRepo, '.git', MARKER_FILE_NAME))
+  const wtRepo = join(gitHome, 'wt')
+  const wtCommon = join(gitHome, 'main', '.git')
+  const wtGitdir = join(wtCommon, 'worktrees', 'branch')
+  await mkdir(wtGitdir, { recursive: true })
+  await writeFile(join(wtGitdir, 'commondir'), '../..\n', 'utf8')
+  await mkdir(wtRepo, { recursive: true })
+  await writeFile(join(wtRepo, '.git'), 'gitdir: ' + wtGitdir + '\n', 'utf8')
+  assert.equal(await resolveGitCommonDir(wtRepo), wtCommon, 'worktree 的 .git 文件解析回公共目录（钩子装在这）')
+  assert.equal(await resolveGitCommonDir(join(gitHome, 'none')), '', '非 git 目录不落标记')
+  const tmpMarker = join(plainRepo, '.git', MARKER_FILE_NAME)
+  assert.equal(await writeMarker(tmpMarker, { sessionId: 's1', cwd: plainRepo }), true)
+  assert.equal(existsSync(tmpMarker), true)
+  assert.ok((await readFile(tmpMarker, 'utf8')).includes('session=s1'), '标记内容带会话 id，便于排错')
+  assert.equal(await clearMarker(tmpMarker), true)
+  assert.equal(existsSync(tmpMarker), false)
+  ok('待回写标记：git 目录 / worktree 解析、写入与清除、非 git 不落')
+
+  // 独立 DSH_HOME：项目从模板创建，技能落点里放一条指向中央库的相对软链接；补一个 .git 目录当标记落点。
   const guardHome = join(root, 'guard-home')
   const guardParent = join(guardHome, 'projects')
   await mkdir(guardParent, { recursive: true })
@@ -5855,17 +5899,16 @@ console.log('25. 技能回写闸门（R-108 / 提案 0106 / D95）')
   const guardSkillsDir = join(guardProject, '.agents/skills')
   await mkdir(guardSkillsDir, { recursive: true })
   await symlink(relative(guardSkillsDir, guardSkillDir), join(guardSkillsDir, 'guard-skill'), 'dir')
+  await mkdir(join(guardProject, '.git'), { recursive: true })
 
-  const settle = () => new Promise((done) => setTimeout(done, 20))
+  const markerOf = () => join(guardProject, '.git', MARKER_FILE_NAME)
+  const settle = () => new Promise((done) => setTimeout(done, 40))
   const session = { header: { id: 'guard-sess', cwd: guardProject } }
-  const stoppingOf = (turn) => ({ agent: { session }, turn, signal: undefined })
-  const toolCallOf = (turn, name) => ({ type: 'tool/call', data: { turn, step: 0, callId: 'c-' + String(turn), name } })
+  const toolCallOf = (name) => ({ type: 'tool/call', data: { turn: 1, step: 0, callId: 'c-' + name, name } })
 
-  const prompts = []
   const registry = fakePromptRegistry()
   const instance = boot({
     projectParent: guardParent,
-    sessionController: fakeGuardSessionController((request) => prompts.push(request)),
     workingDirectory: fakeWorkingDirectory(guardProject),
     systemPrompt: registry,
   })
@@ -5881,71 +5924,47 @@ console.log('25. 技能回写闸门（R-108 / 提案 0106 / D95）')
   assert.equal(section.text({ session: { header: { cwd: elsewhere } } }), '', '非被管理项目始终不注入')
   ok('提示词段：只在「被管理项目 + 有链接技能」的会话注入（先探测、后生效）')
 
-  instance.ctx.emit('session/event', session, toolCallOf(1, 'edit'))
-  instance.ctx.emit('agent/turn-stopping', stoppingOf(1))
+  // 标记维护：动过文件 → 落；回写技能 → 清；bash / 别处项目 → 不动。
+  instance.ctx.emit('session/event', session, toolCallOf('bash'))
   await settle()
-  assert.equal(prompts.length, 1, '动过手没回写 → 收尾提示一次')
-  assert.equal(prompts[0].mode, 'steer')
-  assert.equal(prompts[0].sessionId, 'guard-sess')
-  assert.equal(prompts[0].content[0].text, NUDGE_TEXT)
-  assert.ok(prompts[0].requestId !== '')
-  instance.ctx.emit('agent/turn-stopping', stoppingOf(1))
+  assert.equal(existsSync(markerOf()), false, 'bash 不落标记（只读命令不该挡提交）')
+  instance.ctx.emit('session/event', session, toolCallOf('edit'))
   await settle()
-  assert.equal(prompts.length, 1, '同一回合最多提示一次')
-  instance.ctx.emit('session/event', session, toolCallOf(2, 'bash'))
-  instance.ctx.emit('session/event', session, toolCallOf(2, 'vibe_skill_record'))
-  instance.ctx.emit('agent/turn-stopping', stoppingOf(2))
+  assert.equal(existsSync(markerOf()), true, 'edit 改过文件 → 落待回写标记')
+  assert.ok((await readFile(markerOf(), 'utf8')).includes('guard-sess'), '标记里带会话 id')
+  instance.ctx.emit('session/event', session, toolCallOf('vibe_skill_record'))
   await settle()
-  assert.equal(prompts.length, 1, '这一轮回写过技能就不再提示')
-  instance.ctx.emit('session/event', session, toolCallOf(3, 'read'))
-  instance.ctx.emit('agent/turn-stopping', stoppingOf(3))
+  assert.equal(existsSync(markerOf()), false, '调过回写工具 → 清标记')
+  instance.ctx.emit('session/event', session, toolCallOf('apply_patch'))
   await settle()
-  assert.equal(prompts.length, 1, '只读回合不打扰')
-  instance.ctx.emit('session/event', session, { type: 'turn/end', data: { turn: 3 } })
-  instance.ctx.emit('session/event', session, toolCallOf(4, 'write'))
-  instance.ctx.emit('agent/turn-stopping', stoppingOf(4))
+  assert.equal(existsSync(markerOf()), true, 'apply_patch 也落标记')
+  instance.ctx.emit('session/event', { header: { id: 'guard-other', cwd: elsewhere } }, toolCallOf('edit'))
   await settle()
-  assert.equal(prompts.length, 2, 'turn/end 之后新回合重新计数')
+  assert.equal(existsSync(markerOf()), true, '别处项目的工具调用不动本项目标记')
+  ok('标记维护：edit / apply_patch 落、回写清、bash 与非被管理项目不动')
+
   instance.ctx.dispose?.()
   assert.equal(registry.sections.has(WRITEBACK_SECTION_NAME), false, 'dispose 撤掉提示词段')
-  ok('收尾闸门：改文件 / 跑命令且未回写才 steer，每回合一次；回写过与只读回合都不打扰')
+  ok('dispose 清空提示词段')
 
-  // 开关关闭：提示词段留空、收尾不投递。
-  const offPrompts = []
+  // 开关关闭：提示词段留空、不落标记（钩子因此永远放行）。
+  await clearMarker(markerOf())
   const offRegistry = fakePromptRegistry()
   const off = boot({
     projectParent: guardParent,
     config: { projectParent: guardParent, agentSkillGuard: false },
-    sessionController: fakeGuardSessionController((request) => offPrompts.push(request)),
     workingDirectory: fakeWorkingDirectory(guardProject),
     systemPrompt: offRegistry,
   })
   const offSession = { header: { id: 'guard-off', cwd: guardProject } }
-  off.ctx.emit('session/event', offSession, { type: 'tool/call', data: { turn: 1, name: 'edit' } })
-  off.ctx.emit('agent/turn-stopping', { agent: { session: offSession }, turn: 1 })
+  off.ctx.emit('session/event', offSession, toolCallOf('edit'))
   await settle()
-  assert.equal(offPrompts.length, 0, 'windows 开关关闭：收尾不投递')
+  assert.equal(existsSync(markerOf()), false, '开关关闭：不落标记')
   const offSection = offRegistry.sections.get(WRITEBACK_SECTION_NAME)
   assert.ok(offSection !== undefined)
   assert.equal(offSection.text({ session: offSession }), '', '开关关闭：提示词段留空')
   off.ctx.dispose?.()
-  ok('`agentSkillGuard` 关闭：提示词段留空、收尾不投递')
-
-  // 投递失败：只 warn，不影响宿主收尾（serial 钩子里绝不抛）。
-  const failed = []
-  const failing = boot({
-    projectParent: guardParent,
-    sessionController: fakeGuardSessionController((request) => { failed.push(request); throw new Error('session prompt boom') }),
-    workingDirectory: fakeWorkingDirectory(guardProject),
-    systemPrompt: fakePromptRegistry(),
-  })
-  const failingSession = { header: { id: 'guard-fail', cwd: guardProject } }
-  failing.ctx.emit('session/event', failingSession, { type: 'tool/call', data: { turn: 1, name: 'edit' } })
-  failing.ctx.emit('agent/turn-stopping', { agent: { session: failingSession }, turn: 1 })
-  await settle()
-  assert.equal(failed.length, 1, '投递失败只算一次尝试')
-  failing.ctx.dispose?.()
-  ok('投递失败只 warn：不影响本轮收尾（serial 钩子不抛）')
+  ok('`agentSkillGuard` 关闭：提示词段留空、不落标记')
 }
 
 console.log('')

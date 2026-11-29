@@ -61,7 +61,7 @@ GUI；安装 / 卸载命令也写在那里。
 | `integrateCommit` | 布尔，默认 `true` | 合并 + 集成通过后是否自动提交集成产物 | volatile，保存即生效（只在合并后有动作） |
 | `assetsRoot` | 字符串（绝对路径），缺省**未配置** | 内容资源根：你自己放的模板与技能（用户层） | volatile，保存即生效；**界面暂未提供输入框**，见 §3.7 |
 | `agentSkillWrite` | 布尔，默认 `true` | 允许 agent 通过 `vibe_skill_write` 回写已链接技能（原因必填） | volatile，保存即生效；关掉后项目会话里不再出现技能写工具 |
-| `agentSkillGuard` | 布尔，默认 `true` | 技能回写闸门：常驻提示词段 + 回合收尾一次提醒 | volatile，保存即生效；关掉后两层都不生效（见 §3.6c） |
+| `agentSkillGuard` | 布尔，默认 `true` | 技能回写校验：常驻提示词段 + 提交前待回写标记 | volatile，保存即生效；关掉后不注入、不落标记（见 §3.6c） |
 
 > volatile 的含义：值由配置编辑器就地更新，插件读取的是实时 getter；不需要重启 profile。
 > 上表八个键里界面提供六项（`assetsRoot` 需手填 profile，理由见 §3.7）；键之外的值不会改变插件行为；
@@ -148,14 +148,16 @@ GUI；安装 / 卸载命令也写在那里。
 
 ### 3.6c `agentSkillGuard`：解决完问题会不会回写技能
 
-- 默认**开启**（D95 / [提案 0106](changes/0106-skill-writeback-gate.md)）：被管理项目里有两个动作——
+- 默认**开启**（D96 / [提案 0107](changes/0107-skill-writeback-git-hook.md)，取代 0106 的回合收尾层）：
+  被管理项目里有三个动作——
   **A** 系统提示词常驻一条回写规则（只在「被管理项目 + 有已链接技能」的会话注入）；
-  **B** 回合收尾检查：这一轮改过文件 / 跑过命令、却没调用 `vibe_skill_record` / `vibe_skill_write`，
-  就把「把经验写回技能」塞回下一轮（**每回合最多一次**）。
-- 模型可以回「无需记录」直接结束本轮（闸门不追问）；纯问答 / 只读调研不会被打扰。
-- 关掉后两层都不生效；`agentSkillWrite` 关闭时它也不动作（否则等于让模型调不存在的工具）。
-- 它不写任何文件：只发一条提示与一次 steering，提示词段与收尾提示文案见
-  [`skills-library.md`](skills-library.md) §6.1。
+  **B** 待回写标记：会话里用 `edit` / `write` / `apply_patch` 改过项目文件，就在项目的
+  `<git-common-dir>/vibe-studio-skill-writeback` 落一个标记；调过 `vibe_skill_record` / `vibe_skill_write` 就清掉；
+  **钩子**：模板的 `pre-commit` 见到标记就拒绝提交，`post-commit` 提交落地后清标记（`--no-verify` 也清）。
+- 弹窗时机在**提交那一刻**，不在回合收尾：只读调研、跑探针不会被打断。
+- 确实没有可复用经验：`git commit --no-verify`，并在提交信息里说明原因（钩子说明里写了这条）。
+- 关掉后不注入、不落标记，钩子因此永远放行；`agentSkillWrite` 关闭时它也不动作。
+- 已纳管项目用 `pnpm hooks:install` 同步两个钩子；文案见 [`skills-library.md`](skills-library.md) §6.1。
 
 ### 3.7 `assetsRoot`：模板与技能的用户层放在哪
 

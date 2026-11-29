@@ -345,44 +345,7 @@ export function createSessionBridge(options = {}) {
     }
   }
 
-  /**
-   * 向**已存在**的会话投递一条 steering（R-108 / 提案 0106：技能回写闸门用）。
-   *
-   * 与 `createAndPrompt` 的分工：那个负责「建会话 + 首条 queue」，这个只负责「把一条消息塞回正在跑的会话」。
-   * steering 会在本回合的下一个 step 边界被消费——宿主 `agent/turn-stopping` 的语义正是「有人 steering 就再跑一步」。
-   * 任何失败都收敛进返回值（调用方在 serial 收尾钩子里只 warn，绝不抛）。
-   * @param {{ sessionId: string, text: string, requestId?: string, timeoutMs?: number }} input
-   * @returns {Promise<{ ok: boolean, code: string, message: string }>}
-   */
-  async function steerSession(input) {
-    const request = asRecord(input) ?? {}
-    const sessionId = asString(request.sessionId)
-    const text = asString(request.text)
-    if (sessionId === '' || text === '') {
-      return { ok: false, code: 'SESSION_INVALID_INPUT', message: '缺少会话 id 或文本。' }
-    }
-    const controller = controllerOf()
-    if (controller === undefined || typeof controller.prompt !== 'function') {
-      return { ok: false, code: 'SESSION_UNAVAILABLE', message: '宿主没有提供会话服务（sessionController）；未投递。' }
-    }
-    const limit = typeof request.timeoutMs === 'number' && Number.isFinite(request.timeoutMs) && request.timeoutMs > 0
-      ? request.timeoutMs
-      : Math.min(timeoutMs, 5000)
-    try {
-      await controller.prompt({
-        requestId: asString(request.requestId) === '' ? randomUUID() : asString(request.requestId),
-        sessionId,
-        mode: 'steer',
-        content: [{ type: 'text', text }],
-      }, AbortSignal.timeout(limit))
-      return { ok: true, code: '', message: '' }
-    } catch (error) {
-      const timedOut = error !== null && typeof error === 'object' && error.name === 'TimeoutError'
-      return { ok: false, code: timedOut ? 'SESSION_TIMEOUT' : 'SESSION_PROMPT_FAILED', message: messageOf(error) }
-    }
-  }
-
-  return { available, resolveAgent, createAndPrompt, steerSession, listSessions }
+  return { available, resolveAgent, createAndPrompt, listSessions }
 }
 
 /**

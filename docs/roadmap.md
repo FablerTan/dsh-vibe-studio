@@ -22,7 +22,7 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-108`（v0.101.0 / [提案 0106](changes/0106-skill-writeback-gate.md)）技能回写闸门——解决完问题会不会回写技能不再靠自觉：被管理项目里常驻提示词段（A）+ 回合收尾发现「动过手没回写」就 steer 一次（B），共用 `agentSkillGuard`（默认开）。`R-107`（v0.99.0 ~ v0.100.0 / [提案 0105](changes/0105-skills-library.md)）技能库：中央库整目录读写 + 项目软链接 + 插件内 operations + agent 全量回写（原因必填）+ 版本快照 / 恢复；页面在工作台壳内「技能」导航；**M2（v0.100.0）**存量副本批量迁移（先计划 → 平台探测 → 定制先备份）+ 项目设置页发放模式与批量入口 + 技能根重命名。`R-106`（v0.98.0）工作台「配置会话」，`R-104`（v0.97.0）内容资源根见 §2。更早的已交付项见 §2 与 [roadmap-archive.md](roadmap-archive.md)。
+- **刚完成**：`R-109`（v0.102.0 / [提案 0107](changes/0107-skill-writeback-git-hook.md)）技能回写校验改挂**提交钩子**——改过文件的会话落待回写标记，`pre-commit` 拦提交、`post-commit` 清标记，逃生态 `--no-verify`；v0.101.0 的回合收尾 steering（B 层）随之撤销，只留提示词段。`R-108`（v0.101.0 / [提案 0106](changes/0106-skill-writeback-gate.md)）技能回写闸门首版。`R-107`（v0.99.0 ~ v0.100.0 / [提案 0105](changes/0105-skills-library.md)）技能库：中央库整目录读写 + 项目软链接 + 插件内 operations + agent 全量回写（原因必填）+ 版本快照 / 恢复；页面在工作台壳内「技能」导航；**M2（v0.100.0）**存量副本批量迁移（先计划 → 平台探测 → 定制先备份）+ 项目设置页发放模式与批量入口 + 技能根重命名。`R-106`（v0.98.0）工作台「配置会话」，`R-104`（v0.97.0）内容资源根见 §2。更早的已交付项见 §2 与 [roadmap-archive.md](roadmap-archive.md)。
 - **顺带收口（不占号）**：v0.61.0 ~ v0.85.3 的一批「用户当轮指定具体项」小收口——画布分块样式、「发送给会话」提示词边界、
   悬空判定只算 `open`、主页新建任务改弹层、派单会话进宿主 Workspace、合并冲突复核会话只建一次、分支并行账本治理
   （[0077](changes/0077-parallel-branch-workflow.md)）、项目详情去待办栏、手机网关取宿主 origin、主页条目压成一行、
@@ -40,12 +40,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
-| R-101 | UI/UX 页面像素尺寸：每页 `<id>.size.json` + 页态头尺寸浮层（声明页只填高、自适应页填宽高，拖角退役） | ✅ v0.94.0 · [0100](changes/0100-ui-page-size-sidecar.md) |
 | R-102 | UI 页面稿 `data-vs-id` 采集只认真实标签：剥注释与 `style` / `script` 内容，修 CSS 属性选择器误报 + 悬空判定 | ✅ v0.95.0 · [0101](changes/0101-ui-html-id-scan.md) |
 | R-104 | 内容资源根：模板 / 技能 = 包内种子 + `<DSH_HOME>/vibe-studio/` 用户层（读时合并、同 id 用户根赢，`assetsRoot` 可改位置） | ✅ v0.97.0 · [0103](changes/0103-content-asset-root.md) |
 | R-106 | 工作台「配置会话」：一条按钮，在本插件配置目录（R-104 资源根）按 `session.json` 开会话并投递提示词 | ✅ v0.98.0 · [0104](changes/0104-config-sessions.md) |
 | R-107 | 技能库管理模块：中央库整目录读写 + 项目软链接 + 插件内接口 + agent 全量回写（原因必填）+ 版本快照 / 恢复；M2 存量副本批量迁移与设置页模式入口 | ✅ v0.99.0 / v0.100.0 · [0105](changes/0105-skills-library.md) |
 | R-108 | 技能回写闸门：常驻提示词段（A）+ 回合收尾检查（B，`agent/turn-stopping` 里 steer 一次，每回合最多 1 次） | ✅ v0.101.0 · [0106](changes/0106-skill-writeback-gate.md) |
+| R-109 | 技能回写校验改挂提交钩子：宿主落待回写标记（`edit` / `write` / `apply_patch`）+ `pre-commit` 硬拦 + `post-commit` 清标记，撤掉回合收尾 steering | ✅ v0.102.0 · [0107](changes/0107-skill-writeback-git-hook.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
@@ -60,7 +60,6 @@
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
 | R-103 | 桌面宠物（独立插件 + 开发循环阶段投影） | 提案 [0102](changes/0102-desk-pet.md) `draft`（等你选路） | — | 宠物独立包只读会话标准数据；本插件发布阶段投影（调研 / 规划 / 执行 / 测试 / 文档同步）；零 import、零自定义通道 |
 | R-105 | 内容资源技能管理页：资源根写动作（复制种子 / 同步基线 / 冲突提示）与技能库浏览 | **并入 R-107** | R-104 | 0103 遗留；页面部分由 [0105](changes/0105-skills-library.md) 承接，编号保留、不再单独开工 |
-| R-109 | 技能回写校验改挂提交钩子：宿主落待回写标记 + pre-commit 硬拦 + post-commit 清标记，撤掉回合收尾 steering | **实施中** · [0107](changes/0107-skill-writeback-git-hook.md) `approved` | R-108 | 提交那一刻才校验；`--no-verify` 是唯一逃生态 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；
