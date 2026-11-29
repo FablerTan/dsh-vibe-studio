@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Vibe Studio · 技能库</title>
 <style>
-/* 设计视图 1280 宽（16:9）。单文件稿：默认场景 = 中央库列表 + 选中技能详情；
+/* 设计视图 1280 宽（16:9）。单文件稿：默认场景 = 中央库列表 + 技能文件夹详情（文件树 + 多文件编辑）；
    「项目视图」用 data-vs-variant 条件区域；「新建技能」用原生 dialog 覆盖层。
    没有脚本：切换由画布场景栏完成。 */
 :root {
@@ -70,6 +70,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .detail-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--border-subtle); }
 .detail-title { flex: 1 1 260px; min-width: 0; }
 .detail-title .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .tabs { display: flex; gap: var(--space-1); padding: 0 var(--space-4); border-bottom: 1px solid var(--border-subtle); overflow-x: auto; }
 .tab { height: 34px; padding: 0 var(--space-3); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--label-secondary); font: inherit; cursor: pointer; white-space: nowrap; }
 .tab.is-on { color: var(--label-primary); border-bottom-color: var(--accent); }
@@ -78,9 +79,16 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 @container (max-width: 900px) { .detail-body { grid-template-columns: minmax(0, 1fr); } }
 .editor { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .file-tree { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); overflow: hidden; }
+.file-tree-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-subtle); color: var(--label-secondary); font-size: var(--text-caption); }
 .file-row { display: flex; align-items: center; gap: var(--space-2); padding: 5px var(--space-3); font-size: var(--text-caption); color: var(--label-secondary); }
 .file-row.is-on { background: #ffffff14; color: var(--label-primary); }
 .file-row + .file-row { border-top: 1px solid #ffffff0a; }
+.editor-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) 0; }
+.editor-head .heading { flex: 1 1 220px; min-width: 0; }
+.editor-head .actions { flex: none; }
+.record-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.record-item { display: flex; flex-direction: column; gap: 1px; padding: var(--space-2) 0; border-top: 1px solid #ffffff0a; }
+.record-item:first-of-type { border-top: 0; padding-top: 0; }
 .code { margin: 0; padding: var(--space-3); min-height: 260px; max-height: 330px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: #0f1012; color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .side { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .card { padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); }
@@ -125,7 +133,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
   <header class="head" data-vs-id="skills-header">
     <div class="heading">
       <h1>技能库</h1>
-      <p class="sub">中央库 <code>~/.dsh/vibe-studio/skills</code> · 项目通过软链接发放 · AI 回写带备份、版本与审计</p>
+      <p class="sub">中央库 <code>~/.dsh/vibe-studio/skills</code> · 整个技能文件夹（文件树 / 子目录 / 多文本文件）· 项目通过软链接发放 · agent 追加踩坑记录</p>
     </div>
     <div class="actions" data-vs-id="skills-header-actions">
       <button class="btn" type="button" data-vs-id="skills-import-seed">从种子导入</button>
@@ -158,7 +166,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
         <button class="skill-row is-on" type="button" data-vs-id="skill-row-project-status">
           <span class="skill-line"><span class="skill-name">project-status</span><span class="badge badge--ok">已链接</span></span>
           <span class="skill-id">项目状态库 · v1.2.0 · 3 个项目</span>
-          <span class="skill-badges"><span class="badge">用户层</span><span class="badge">dsh / obsidian / xcode</span><span class="badge badge--warn">1 个项目落后</span></span>
+          <span class="skill-badges"><span class="badge">用户层</span><span class="badge">dsh / obsidian / xcode</span><span class="badge badge--warn">1 个项目落后</span><span class="badge">记录 8</span></span>
         </button>
         <button class="skill-row" type="button" data-vs-id="skill-row-project-modules">
           <span class="skill-line"><span class="skill-name">project-modules</span><span class="badge badge--info">仅种子</span></span>
@@ -201,7 +209,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
         </div>
       </header>
       <nav class="tabs" role="tablist" aria-label="技能详情标签" data-vs-id="skill-tabs">
-        <button class="tab is-on" type="button" role="tab" aria-selected="true">正文</button>
+        <button class="tab is-on" type="button" role="tab" aria-selected="true">文件</button>
         <button class="tab" type="button" role="tab" aria-selected="false">项目（3）</button>
         <button class="tab" type="button" role="tab" aria-selected="false">归属</button>
         <button class="tab" type="button" role="tab" aria-selected="false">历史（12）</button>
@@ -209,44 +217,64 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
       <div class="detail-body">
         <div class="editor" data-vs-id="skill-editor">
           <div class="file-tree" data-vs-id="skill-files">
-            <div class="file-row is-on"><span class="mono">SKILL.md</span><span class="spacer"></span><span>2.4 KB</span></div>
+            <div class="file-tree-head" data-vs-id="skill-files-head">
+              <span>文件</span><span class="meta">6 个文件 · 2 个子目录</span><span class="spacer"></span>
+              <button class="btn btn--sm" type="button" data-vs-id="skill-new-file">新建文件</button>
+              <button class="btn btn--sm" type="button" data-vs-id="skill-new-folder">新建文件夹</button>
+            </div>
+            <div class="file-row"><span class="mono">SKILL.md</span><span class="spacer"></span><span>2.4 KB</span></div>
+            <div class="file-row"><span class="mono">references/</span><span class="spacer"></span><span>4 个文件</span></div>
+            <div class="file-row is-on" data-vs-id="skill-file-pitfalls"><span class="mono">references/pitfalls.md</span><span class="badge badge--info">agent 记录 8</span><span class="spacer"></span><span>5.8 KB</span></div>
             <div class="file-row"><span class="mono">references/status-schema.md</span><span class="spacer"></span><span>1.1 KB</span></div>
             <div class="file-row"><span class="mono">references/examples.md</span><span class="spacer"></span><span>3.2 KB</span></div>
+            <div class="file-row"><span class="mono">notes/</span><span class="spacer"></span><span>1 个文件</span></div>
           </div>
-          <pre class="code" data-vs-id="skill-body">---
-name: project-status
-version: 1.2.0
-description: 维护项目内 .vibe-studio/status.json；只写判断，不抄 manifest 事实。
-whenToUse: 项目阶段 / 健康度 / 下一步 / 风险 / 待决决策需要更新时。
----
+          <div class="editor-head" data-vs-id="skill-editor-head">
+            <div class="heading">
+              <div class="line"><h3 class="mono">references/pitfalls.md</h3><span class="badge badge--info">agent 追加</span></div>
+              <p class="meta">普通文本文件；保存前整目录快照，冲突用摘要挡住；<code>SKILL.md</code> 与其它子文件在同一棵树里管理。</p>
+            </div>
+            <div class="actions">
+              <button class="btn btn--sm" type="button" data-vs-id="skill-file-rename">重命名</button>
+              <button class="btn btn--sm" type="button" data-vs-id="skill-file-delete">删除</button>
+              <button class="btn btn--sm btn--primary" type="button" data-vs-id="skill-file-save">保存</button>
+            </div>
+          </div>
+          <pre class="code" data-vs-id="skill-body"># project-status · 踩坑记录
 
-# project-status
+## 2026-11-29 · 并行分支账本撞号
 
-## 什么时候用
+- 症状：两个分支同时拿到同一个 R / 提案号。
+- 原因：分支只看各自起点，数最大号 +1。
+- 解决：用 scripts/next-id.mjs 统一分配；合并点 integrate 兜底顺延。
+- 验证：合并后 proposal / R 号不撞。
+- 关联：R-107 / 0105
 
-用户问「这个项目现在到哪一步」「有没有风险」，
-或项目刚完成一个里程碑、需要刷新下一步时。
+## 2026-11-28 · 状态文件与 modules.json 口径混淆
 
-## 写什么
-
-只写判断：阶段、健康度、摘要、当前焦点、下一步、风险、待决决策。
-不抄 manifest 的 id / template / skills，也不抄任务列表。
-
-## 最近一次由 AI 回写
-
-2026-11-29 · 会话 dsh-vibe-studio · 原因「补充并行分支的收口口径」
-（改动见「历史」；可一键回滚）</pre>
+- 症状：status.json 里抄了模块清单。
+- 原因：把「判断」和「事实」混在一个文件。
+- 解决：status 只写判断；模块清单留给 modules.json / project-modules。
+- 验证：status.json 不再出现文件清单。</pre>
         </div>
         <aside class="side" data-vs-id="skill-side">
           <div class="notice notice--info" data-vs-id="skill-agent-note">
-            <span>AI 回写：关闭。开启后，项目会话里的 agent 只能改「本项目已链接」的技能，写前备份、写后审计。</span>
+            <span>AI 回写：关闭。开启后，项目会话里的 agent 只能向「本项目已链接」技能的 <code>references/pitfalls.md</code> 追加踩坑 / 解决记录；不改 <code>SKILL.md</code>、不写其它文件，写前整目录快照、写后审计。</span>
+          </div>
+          <div class="card" data-vs-id="skill-agent-records">
+            <h3>最近 agent 记录</h3>
+            <div class="record-list">
+              <div class="record-item"><span class="meta">2026-11-29 · dsh-vibe-studio</span><strong>并行分支账本撞号</strong><span class="meta">已写入 references/pitfalls.md</span></div>
+              <div class="record-item"><span class="meta">2026-11-28 · dsh-image-studio</span><strong>状态文件与 modules.json 口径混淆</strong><span class="meta">已写入 references/pitfalls.md</span></div>
+              <div class="record-item"><span class="meta">2026-11-27 · my-app</span><strong>Xcode scheme 发现失败</strong><span class="meta">已写入 references/pitfalls.md</span></div>
+            </div>
           </div>
           <div class="card" data-vs-id="skill-meta">
             <h3>元数据</h3>
             <p class="meta">来源：用户层（覆盖种子）</p>
             <p class="meta">版本：1.2.0 · 基线 1.1.0</p>
-            <p class="meta">摘要：8f3a9c… · 3 个文件</p>
-            <p class="meta">最近写入：2026-11-29 17:02（AI）</p>
+            <p class="meta">文件夹：6 个文件 · 2 个子目录 · 12.4 KB</p>
+            <p class="meta">最近写入：2026-11-29 17:02（AI 追加）</p>
           </div>
           <div class="card" data-vs-id="skill-templates">
             <h3>模板归属</h3>
@@ -315,7 +343,7 @@ whenToUse: 项目阶段 / 健康度 / 下一步 / 风险 / 待决决策需要更
   </section>
 
   <footer class="foot" data-vs-id="skills-foot">
-    写盘只在点击后发生 · 备份在 <code>skills/.history/</code> · 审计在 <code>skills/.audit.jsonl</code> · 断链可修复、可回退为副本
+    写盘只在点击后发生 · 整目录快照在 <code>skills/.history/</code> · 审计在 <code>skills/.audit.jsonl</code> · 断链可修复、可回退为副本
   </footer>
 </div>
 
@@ -324,7 +352,7 @@ whenToUse: 项目阶段 / 健康度 / 下一步 / 风险 / 待决决策需要更
     <div class="dlg-head">
       <div class="heading">
         <h2>新建技能</h2>
-        <p class="sub">写到中央库；id 为小写 kebab-case，创建后可在详情里编辑正文与归属。</p>
+        <p class="sub">写到中央库；id 为小写 kebab-case，创建后进入<strong>文件夹管理</strong>（文件树 / 子目录 / 多文本文件），不是只编辑 SKILL.md。</p>
       </div>
     </div>
     <div class="dlg-body">
@@ -335,7 +363,8 @@ whenToUse: 项目阶段 / 健康度 / 下一步 / 风险 / 待决决策需要更
       <label class="field">
         <span class="field-label">起始内容</span>
         <select class="select" aria-label="起始内容">
-          <option>空白 SKILL.md</option>
+          <option>空白 SKILL.md + references/pitfalls.md（推荐）</option>
+          <option>仅空白 SKILL.md</option>
           <option>从种子复制</option>
           <option>从项目副本导入</option>
         </select>
@@ -348,7 +377,7 @@ whenToUse: 项目阶段 / 健康度 / 下一步 / 风险 / 待决决策需要更
         <span class="hint">未勾选任何模板 = 不限定模板（沿用现有 catalog 兜底口径）。</span>
       </div>
       <div class="notice notice--info">
-        <span>创建是写中央库，不会自动链接到任何项目；需要时在「项目」标签里逐项目发放。</span>
+        <span>创建是写中央库，不会自动链接到任何项目；agent 只能追加 <code>references/pitfalls.md</code>，其它文件由你在文件树里管理。</span>
       </div>
     </div>
     <div class="dlg-foot">
