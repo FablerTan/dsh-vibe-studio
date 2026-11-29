@@ -1,7 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-11-29
-approved:
+approved: 2026-11-29
 scope: src/host/capabilities/projects（model / controller / routes）, src/client/capabilities/projects（model / view / theme）+ client 组合根, scripts/probe-host.mjs / probe-client.mjs, docs
 requires: R-106
 summary: 工作台新增「配置会话」：按资源声明（`<DSH_HOME>/vibe-studio/sessions.json`）在任意指定目录启动 DSH 会话并投递首条提示词，声明里的专属技能按需从内容资源根装配进目标项目 `.agents/skills/`；插件只实现机制，会话清单 / 提示词 / 技能正文全部落在资源层。
@@ -155,13 +155,16 @@ issue: 想在对话里改某个项目的资源（引擎参数 / 音色 / 流程 
 
 验收标准：上述 1–5 全部符合，且 `pnpm check` 全绿。
 
-## 9. 需要你拍板
+## 9. 拍板记录
 
-- [ ] 选哪条实现路径（推荐 A；选 B / C 请说明）
-- [ ] 声明文件名：`sessions.json`（默认）还是 `config-sessions.json`
-- [ ] 启动时是否自动把声明的技能从资源根装配到目标 `.agents/skills/`（默认：是，零覆盖）
-- [ ] 首条提示词：内联在声明 JSON（默认）是否够用，还是要支持 `promptFile` 相对路径
-- [ ] 弹层里是否显示 `cwd` 明文（默认显示，便于确认目标目录）
+- [x] 实现路径：**A**（用户 2026-11-29 选定；「资源根声明 + 工作台入口」）
+- [x] 声明文件名：`sessions.json`（默认）
+- [x] 启动时自动把声明的技能从资源根装配到目标 `.agents/skills/`（默认：是，零覆盖）
+- [x] 首条提示词内联在声明 JSON（暂不支持 `promptFile`）
+- [x] 弹层显示 `cwd` 明文（便于确认目标目录）
+
+> 前端按 §4 的提示先出 `.vibe-studio/sketch/` 页面稿（动作区按钮 + 条目弹层的正常 / 不可用 / 读取失败三态），
+> 画布旁注确认后再进入实现。
 
 ## 10. 实施记录
 
