@@ -96,6 +96,9 @@ function OverlayDialog(props) {
 /** 工作台根组件：只有一个主页（跨项目待办 + 运行中会话 + 全部项目）；其余都是弹层。 */
 function StudioPanel() {
   const [overlay, setOverlay] = useState('')
+  // R-107（提案 0105）：壳内能力导航真正切页（此前只有 projects 一个能力，导航是隐藏的）。
+  // 页面 id 来自 kernel 页面注册表，组合根不写 if/else；切页时顺手关掉叠在上面的弹层。
+  const [page, setPage] = useState(PAGE_HOME)
   const [homeNotice, setHomeNotice] = useState('')
   // v0.58.0（R-74 / 提案 0070）：单条详情弹层也要读任务库，打开的是哪条待办由这里记（其余是弹层状态）。
   const [taskDetail, setTaskDetail] = useState(null)
@@ -265,6 +268,8 @@ function StudioPanel() {
 
   const pageProps = {
     workbench,
+    // R-107：技能页「归属」用工作台读面里的模板清单（同一份数据，不新增读路由）。
+    templates,
     notice: homeNotice,
     onNew: openNew,
     onOpenProject: openProject,
@@ -277,7 +282,12 @@ function StudioPanel() {
     onMoveTodo: moveTodo,
     onHandoffTodo: handoffTodo,
   }
-  const content = renderPage(PAGE_HOME, pageProps) ?? h(WorkbenchPanel, pageProps)
+  const content = renderPage(page, pageProps) ?? h(WorkbenchPanel, pageProps)
+  const selectCapability = useCallback((capability) => {
+    const home = asString(capability !== null && typeof capability === 'object' ? capability.home : '')
+    setPage(home === '' ? PAGE_HOME : home)
+    setOverlay('')
+  }, [])
 
   let overlayNode = null
   if (overlay === PAGE_CREATE) {
@@ -380,9 +390,9 @@ function StudioPanel() {
   }
 
   return h(StudioFrame, {
-    page: PAGE_HOME,
+    page,
     capabilities: capabilitiesForPanel(PANEL_KEY),
-    onSelectCapability: () => {},
+    onSelectCapability: selectCapability,
   }, content, overlayNode)
 }
 
@@ -597,6 +607,13 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     StudioFrame,
     StudioPanel,
     OverlayDialog,
+    SkillsPage,
+    useSkills,
+    normalizeSkill,
+    normalizeVersion,
+    normalizeProjectView,
+    skillStateMetaOf,
+    bytesTextOf,
     registerUiCanvas,
     UiCanvas,
     UiCanvasSeat,

@@ -66,6 +66,7 @@ export function createSkillsCapability(deps) {
       routes: [
         { id: 'list', method: 'GET', path: '', handler: handlers.list },
         { id: 'item', method: 'GET', path: '/item', handler: handlers.item },
+        { id: 'file', method: 'GET', path: '/file', handler: handlers.file },
         { id: 'version', method: 'GET', path: '/version', handler: handlers.version },
         { id: 'project', method: 'GET', path: '/project', handler: handlers.project },
         { id: 'catalog', method: 'GET', path: '/catalog', handler: handlers.catalog },

@@ -59,6 +59,7 @@ import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
 import { PROJECT_ERROR_STATUS } from '../src/host/capabilities/projects/index.js'
 import { TASK_ERROR_STATUS } from '../src/host/capabilities/tasks/index.js'
 import { REMOTE_ERROR_STATUS } from '../src/host/capabilities/remote/model/protocol.js'
+import { SKILL_ERROR_STATUS } from '../src/host/capabilities/skills/index.js'
 import { GENERIC_STATUS_BY_CODE } from '../src/host/kernel/http.js'
 
 const built = buildClient()
@@ -4689,10 +4690,13 @@ console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')
   const internals = view.__internals
 
   // R-70（提案 0066）：工作台只剩一个主页；创建 / 纳管 / 项目详情 / 功能图 / 设置改由弹层承载。
-  assert.deepEqual([...internals.pageIds()].sort(), ['home'])
+  // R-107（提案 0105）：技能页挂同一面板（壳内导航「项目 / 技能」），不新增左栏座位。
+  assert.deepEqual([...internals.pageIds()].sort(), ['home', 'skills'])
+  assert.deepEqual(internals.capabilitiesForPanel(internals.PANEL_KEY).map((capability) => capability.id), ['projects', 'skills'])
+  assert.equal(internals.capabilityOfPage('skills').id, 'skills')
   assert.equal([...internals.pageIds()].includes('sketches'), false, 'UI/UX 搬进右栏 tab 后不再注册页面（R-60）')
   assert.equal([...internals.pageIds()].includes('tasks'), false, '任务面板并入主页后不再注册页面')
-  ok('kernel 页面表只剩工作台主页（home）；UI/UX / 任务都不再占页面')
+  ok('kernel 页面表 = 工作台主页（home）+ 技能页（skills）；壳内能力导航「项目 / 技能」')
 
   internals.registerPage({ id: 'probe-page', render: () => 'probe-render' })
   internals.setDefaultPage('probe-page')
@@ -7780,7 +7784,7 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
   // A3（R-54）：跨半身同值断言 —— client 能力自述的提示码集必须与 host 能力自述的状态码集对得上，
   // 且任何能力码都不许再出现在 kernel 通用表里。加码只改一侧 → 这里直接红。
   const snapshot = internals.errorHintsSnapshot()
-  assert.deepEqual(Object.keys(snapshot).sort(), ['projects', 'remote', 'sketches', 'tasks'], '能力提示表按能力分组注册')
+  assert.deepEqual(Object.keys(snapshot).sort(), ['projects', 'remote', 'sketches', 'skills', 'tasks'], '能力提示表按能力分组注册')
   // client 独有的合成码（host 不产出）：目标目录无法生成补齐计划时由 ViewModel 造。
   const CLIENT_ONLY_PROJECT_CODES = ['PLAN_UNAVAILABLE']
   // host 有状态码、但不需要专门用户提示（走通用兜底）的项目码。
@@ -7791,7 +7795,8 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
   assert.deepEqual(Object.keys(snapshot.tasks).sort(), Object.keys(TASK_ERROR_STATUS).sort(), 'tasks 的 client 提示码集 == host 状态码集')
   assert.deepEqual(Object.keys(snapshot.sketches).sort(), Object.keys(SKETCH_ERROR_STATUS).sort(), 'sketches 的 client 提示码集 == host 状态码集')
   assert.deepEqual(Object.keys(snapshot.remote).sort(), Object.keys(REMOTE_ERROR_STATUS).sort(), 'remote 的 client 提示码集 == host 状态码集（R-25）')
-  const capabilityCodes = [...Object.keys(snapshot.projects), ...Object.keys(snapshot.tasks), ...Object.keys(snapshot.sketches), ...Object.keys(snapshot.remote)].filter((code) => !CLIENT_ONLY_PROJECT_CODES.includes(code))
+  assert.deepEqual(Object.keys(snapshot.skills).sort(), Object.keys(SKILL_ERROR_STATUS).sort(), 'skills 的 client 提示码集 == host 状态码集（R-107）')
+  const capabilityCodes = [...Object.keys(snapshot.projects), ...Object.keys(snapshot.tasks), ...Object.keys(snapshot.sketches), ...Object.keys(snapshot.remote), ...Object.keys(snapshot.skills)].filter((code) => !CLIENT_ONLY_PROJECT_CODES.includes(code))
   for (const code of capabilityCodes) {
     assert.equal(GENERIC_STATUS_BY_CODE[code], undefined, code + ' 属能力词表，不应留在 kernel 通用表')
   }

@@ -80,6 +80,17 @@ export const SOURCES = [
   'capabilities/projects/view/create-panel.js',
   'capabilities/projects/view/adopt-panel.js',
   'capabilities/projects/pages.js',
+  // skills 能力（R-107 / 提案 0105）：常量 → HTTP → 归一 → ViewModel → 样式块 → 视图 → 页面注册
+  'capabilities/skills/constants.js',
+  'capabilities/skills/model/skill-api.js',
+  'capabilities/skills/model/skill-view.js',
+  'capabilities/skills/viewmodel/use-skills.js',
+  'capabilities/skills/view/theme.js',
+  'capabilities/skills/view/skill-files.js',
+  'capabilities/skills/view/skill-versions.js',
+  'capabilities/skills/view/skill-projects.js',
+  'capabilities/skills/view/skills-page.js',
+  'capabilities/skills/pages.js',
   // tasks 能力：常量 → Model → ViewModel → 样式块 → 视图组件 → 看板面板
   // （R-70 起没有独立面板 / 页面；v0.55.0 / R-71 起看板由工作台「任务管理」弹层承载）
   'capabilities/tasks/constants.js',

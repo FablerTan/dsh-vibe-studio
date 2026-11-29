@@ -296,8 +296,9 @@ console.log('1. 路由注册与降级')
   // projects canonical 10 条（能力命名空间；R-34 的 /operations/mcp、R-91 的 /operations/skills、
   // R-106 的 /operations/session 是写路由，R-70 的 /workbench 是读路由）
   // + 旧插件级 alias 4 条 + tasks canonical 15 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条、R-79 加技能读面）
-  // + sketches canonical 5 条 + remote canonical 5 条（R-25 手机访问）= 39 条。
-  assert.equal(routes.length, 39)
+  // + sketches canonical 5 条 + remote canonical 5 条（R-25 手机访问）
+  // + skills canonical 17 条（R-107：读 6 + 写 11）= 56 条。
+  assert.equal(routes.length, 56)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -324,6 +325,23 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/sketches/operations/annotations/save',
       '/dsh-vibe-studio/sketches/operations/pages/delete',
       '/dsh-vibe-studio/sketches/operations/pages/size',
+      '/dsh-vibe-studio/skills',
+      '/dsh-vibe-studio/skills/catalog',
+      '/dsh-vibe-studio/skills/file',
+      '/dsh-vibe-studio/skills/item',
+      '/dsh-vibe-studio/skills/operations/assign',
+      '/dsh-vibe-studio/skills/operations/convert',
+      '/dsh-vibe-studio/skills/operations/create',
+      '/dsh-vibe-studio/skills/operations/delete',
+      '/dsh-vibe-studio/skills/operations/import',
+      '/dsh-vibe-studio/skills/operations/link',
+      '/dsh-vibe-studio/skills/operations/mkdir',
+      '/dsh-vibe-studio/skills/operations/rename',
+      '/dsh-vibe-studio/skills/operations/restore',
+      '/dsh-vibe-studio/skills/operations/save',
+      '/dsh-vibe-studio/skills/operations/unlink',
+      '/dsh-vibe-studio/skills/project',
+      '/dsh-vibe-studio/skills/version',
       '/dsh-vibe-studio/state',
       '/dsh-vibe-studio/tasks',
       '/dsh-vibe-studio/tasks/item',
@@ -342,10 +360,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 39)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 56)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 10 + alias 4 + tasks 15 + sketches 5 + remote 5 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 10 + alias 4 + tasks 15 + sketches 5 + remote 5 + skills 17 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -376,7 +394,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 39)
+  assert.equal(strictRoutes.length, 56)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -406,7 +424,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 39)
+  assert.equal(proxyRoutes.length, 56)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -2489,14 +2507,14 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 24)
+  assert.equal(guardedRoutes.length, 41)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
   assert.equal(guardedList.status, 200)
   const bareTasks = fakeCtx({})
   apply(bareTasks, {})
-  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 5 条 + remote 5 条路由与读面照常')
+  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 5 条 + remote 5 条 + skills 17 条路由与读面照常')
 }
 
 console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
@@ -4977,15 +4995,18 @@ console.log('21. AI 发布待办：related + vibe_todo_publish / vibe_todo_list�
     tools,
     workingDirectory: fakeWorkingDirectory(projectA),
   })
-  assert.equal(tools.registrations.length, 2)
+  // R-107（提案 0105）：除两个待办工具外，再注册四个技能工具（list / get / write / record）。
+  assert.equal(tools.registrations.length, 6)
   const publishTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_todo_publish')
   const listTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_todo_list')
   assert.ok(publishTool !== undefined && listTool !== undefined)
+  const skillTools = tools.registrations.filter((entry) => entry.definition.name.startsWith('vibe_skill_'))
+  assert.deepEqual(skillTools.map((entry) => entry.definition.name).sort(), ['vibe_skill_get', 'vibe_skill_list', 'vibe_skill_record', 'vibe_skill_write'])
   const agentAt = (cwd) => ({ __cwd: cwd, session: { id: 'sess-a', header: { cwd } } })
   assert.equal(await publishTool.options.when({ agent: agentAt(join(projectA, 'src', 'deep')) }), true)
   assert.equal(await publishTool.options.when({ agent: agentAt(unmanaged) }), false)
   assert.equal(await listTool.options.when({ agent: agentAt(unmanaged) }), false)
-  ok('工具注册两份（publish / list）；when 只对被管理项目（含子目录）返回 true')
+  ok('工具注册六份（publish / list + 四个技能工具）；when 只对被管理项目（含子目录）返回 true')
 
   // 4) 项目目录零写入快照（工具只写任务库）。
   const snapshotOf = async (dir) => (await readdir(dir, { withFileTypes: true }))
@@ -5083,7 +5104,7 @@ console.log('21. AI 发布待办：related + vibe_todo_publish / vibe_todo_list�
   const noWebTools = fakeTools()
   const noWeb = boot({ projectParent: parent, tools: noWebTools, workingDirectory: fakeWorkingDirectory(projectA), withWebServer: false })
   assert.equal(noWeb.routes.length, 0)
-  assert.equal(noWebTools.registrations.length, 2)
+  assert.equal(noWebTools.registrations.length, 6)
   assert.doesNotThrow(() => boot({ projectParent: parent, workingDirectory: fakeWorkingDirectory(projectA), withWebServer: false }))
   ok('组合根拆分：无 webServer 时工具仍注册；无 tools 服务时 apply 不抛（INV-3）')
 

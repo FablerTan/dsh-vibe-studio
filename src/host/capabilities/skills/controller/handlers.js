@@ -55,6 +55,7 @@ export function createHandlers(deps) {
   return {
     list: getHandler(() => operations.libraryList()),
     item: getHandler((query) => operations.libraryItem(query)),
+    file: getHandler((query) => operations.libraryFile(query)),
     version: getHandler((query) => operations.libraryVersion(query)),
     project: getHandler((query) => operations.projectView(query)),
     catalog: getHandler(() => operations.libraryCatalog()),
