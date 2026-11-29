@@ -136,7 +136,7 @@
 | [0102](0102-desk-pet.md) | 桌面宠物：独立宠物插件 + 本插件发布「开发循环阶段」投影（调研 / 规划 / 执行 / 测试 / 文档同步）（`R-103`） | **draft**（等你选路） |
 | [0103](0103-content-asset-root.md) | 内容资源根：模板 / 技能拆成「包内种子 + `<DSH_HOME>/vibe-studio/`」，读时合并、同 id 用户赢，P1 只读无界面变化（`R-104`） | **approved**（v0.97.0） |
 | [0104](0104-config-sessions.md) | 工作台「配置会话」：一个按钮，在本插件配置目录（`<DSH_HOME>/vibe-studio/`）按 `session.json` 开会话，插件只做机制（`R-106`） | **done**（v0.98.0，路径 A） |
-| [0105](0105-skills-library.md) | 技能库：中央库整目录管理（文件树 / 子目录 / 多文本文件）+ 项目软链接发放 + 插件内 operations + agent `vibe_skill_record` 追加踩坑记录 / `vibe_skill_update` 改正文（**原因必填**）（备份 / 审计 / 回滚）；并入 `R-105`（`R-107`） | **draft**（等你选路） |
+| [0105](0105-skills-library.md) | 技能库：中央库整目录管理（文件树 / 子目录 / 文本 + 二进制）+ 项目软链接发放 + 插件内 operations + agent `vibe_skill_write` 全量回写（**原因必填**）+ 版本快照 / diff / 恢复；并入 `R-105`（`R-107`） | **draft**（等你选路） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
