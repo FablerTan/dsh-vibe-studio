@@ -10,13 +10,14 @@
  * 0090 起技能复制进项目 `.agents/skills/<id>/`，项目副本是**发放事实**；
  * 本文件负责「基础库解析 + 副本状态 + 内容摘要」，落盘由 skill-ops.js 执行（INV-5 点击后写）。
  */
-import { createHash } from 'node:crypto'
 import { lstat, readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { assetsRootOf } from '../../../kernel/paths.js'
-// frontmatter 的唯一解析实现（0090 起从 kernel 迁入本目录，不各写一份）。
-import { parseFrontmatter } from './skill-text.js'
+// frontmatter 与整目录摘要的唯一实现（R-107 / 提案 0105 上移到 kernel，skills 能力共用）。
+import { digestOfSkillFiles, parseFrontmatter } from '../../../kernel/skill-files.js'
 import { dirUnder, idsUnder, rootsOf } from './content.js'
+
+export { digestOfSkillFiles }
 
 /** 技能**种子**根目录（始终相对资产根解析）。生效根是根列表（用户根在前）。 */
 export function skillsRootOf() {
@@ -87,19 +88,6 @@ export function compareVersions(left, right) {
     if (a[index] !== b[index]) return a[index] < b[index] ? -1 : 1
   }
   return 0
-}
-
-/** 技能目录内容摘要：按相对路径排序后对 `rel\0content\0` 取 sha256（乐观并发用）。 */
-export function digestOfSkillFiles(files) {
-  const hash = createHash('sha256')
-  const ordered = [...(Array.isArray(files) ? files : [])].sort((left, right) => left.rel.localeCompare(right.rel))
-  for (const file of ordered) {
-    hash.update(file.rel)
-    hash.update('\0')
-    hash.update(file.content)
-    hash.update('\0')
-  }
-  return hash.digest('hex')
 }
 
 /** 读一个技能目录的内容摘要；目录缺失返回空串。 */

@@ -51,6 +51,11 @@ export function configSchemaOf() {
       worktreeMode: volatileOf(z.boolean().default(false)),
       // R-83（提案 0080）：合并后集成成功即自动提交集成产物（默认开；关掉 = 只写工作区）。
       integrateCommit: volatileOf(z.boolean().default(true)),
+      /**
+       * R-107（提案 0105 / D93）：agent 回写技能。默认开；关掉后 `vibe_skill_*` 写工具不再出现在项目会话里。
+       * 写入仍强制 `reason`（≥ 8 字符）、版本快照与页面恢复（安全网不随开关关闭）。
+       */
+      agentSkillWrite: volatileOf(z.boolean().default(true)),
     })
   } catch {
     return undefined
@@ -117,6 +122,11 @@ export function normalizeConfig(config) {
     /** 合并后自动提交集成产物（R-83）：缺省开启；只有显式 false 才关闭。 */
     get integrateCommit() {
       const value = rawOf('integrateCommit')
+      return value === undefined || value === null ? true : value !== false
+    },
+    /** agent 回写技能（R-107）：缺省开启；只有显式 false 才关闭。 */
+    get agentSkillWrite() {
+      const value = rawOf('agentSkillWrite')
       return value === undefined || value === null ? true : value !== false
     },
   }

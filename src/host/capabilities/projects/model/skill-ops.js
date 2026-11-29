@@ -14,6 +14,7 @@
 import { lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
 import { modelError } from '../../../kernel/errors.js'
+import { withVersion } from '../../../kernel/skill-files.js'
 import {
   SKILL_ID_PATTERN,
   digestOfSkillFiles,
@@ -22,7 +23,6 @@ import {
   readSkillDigest,
   readSkillMeta,
 } from './skills.js'
-import { withVersion } from './skill-text.js'
 
 /** 解析副本目录；id 非法或其结果越出落点一律拒绝。 */
 function targetOf(dir, id) {

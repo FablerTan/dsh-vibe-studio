@@ -221,6 +221,64 @@ export function createOperations(options) {
   }
 
   /**
+   * 项目技能落点（R-107 / 提案 0105）：给 skills 能力的**内部 operation**（不注册 HTTP 路由）。
+   * skills 能力不 import projects 目录（D38），由组合根把本函数注入过去；返回项目身份 + 落点绝对路径。
+   * @param {{ path?: unknown }} input
+   */
+  async function projectSkillTarget(input) {
+    const request = asRecord(input)
+    const target = assertAbsolutePath(request.path, 'path')
+    const found = await inspectProject({ target, parent: parentOf(config) })
+    if (found.manifest === null) {
+      return { ok: false, code: 'SKILL_PROJECT_NOT_FOUND', message: '该目录不是被管理的项目（找不到合法的 vibe-studio.json）。' }
+    }
+    const template = typeof found.manifest.template === 'string' && found.manifest.template !== ''
+      ? found.manifest.template
+      : DEFAULT_TEMPLATE
+    let meta
+    try {
+      meta = await loadTemplateMeta(templatesRoots(), template)
+    } catch {
+      return { ok: false, code: 'SKILL_DIR_INVALID', message: '模板不可读，无法确定技能落点。' }
+    }
+    let dir = ''
+    try {
+      dir = assertSafeRelPath(meta.skills.dir)
+    } catch {
+      return { ok: false, code: 'SKILL_DIR_INVALID', message: '模板的技能落点不合法，无法读写技能。' }
+    }
+    return {
+      ok: true,
+      id: typeof found.manifest.id === 'string' ? found.manifest.id : '',
+      name: typeof found.manifest.displayName === 'string' && found.manifest.displayName !== '' ? found.manifest.displayName : found.manifest.id,
+      path: target,
+      template,
+      skillsDir: join(target, dir),
+    }
+  }
+
+  /** 全部被管理项目的技能落点（skills 能力列「这个技能用在哪些项目」用；单个失败跳过）。 */
+  async function projectSkillTargets() {
+    let listed
+    try {
+      listed = await projects()
+    } catch {
+      return []
+    }
+    const out = []
+    for (const card of Array.isArray(listed?.projects) ? listed.projects : []) {
+      if (typeof card?.path !== 'string' || card.path === '') continue
+      try {
+        const target = await projectSkillTarget({ path: card.path })
+        if (target.ok === true) out.push(target)
+      } catch {
+        /* 单个项目解析失败不影响其余 */
+      }
+    }
+    return out
+  }
+
+  /**
    * 技能管理写动作（0090 / R-91；INV-5 新例外：只在用户于技能区块点击时写）：
    *  - install：从基础库复制一份新副本（已存在 → SKILL_EXISTS）；
    *  - update / reset：更新到基础库当前版本（摘要不一致 → SKILL_STALE；已定制 → 需 reset）；
@@ -648,5 +706,18 @@ export function createOperations(options) {
     return jobs.cancel(jobId)
   }
 
-  return { projects, workbench, project, projectSkills, projectSkillSync, projectMcp, startConfigSession, run, jobState, cancelJob }
+  return {
+    projects,
+    workbench,
+    project,
+    projectSkills,
+    projectSkillSync,
+    projectSkillTarget,
+    projectSkillTargets,
+    projectMcp,
+    startConfigSession,
+    run,
+    jobState,
+    cancelJob,
+  }
 }

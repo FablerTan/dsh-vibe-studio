@@ -17,6 +17,8 @@
 import { createProjectsCapability } from './host/capabilities/projects/index.js'
 import { createRemoteCapability } from './host/capabilities/remote/index.js'
 import { installAgentMcp } from './host/capabilities/projects/controller/agent-mcp.js'
+import { createSkillsCapability } from './host/capabilities/skills/index.js'
+import { createSkillTools } from './host/capabilities/skills/model/agent-tools.js'
 import { createSketchesCapability } from './host/capabilities/sketches/index.js'
 import { createTasksCapability } from './host/capabilities/tasks/index.js'
 import { createTodoTools } from './host/capabilities/tasks/controller/agent-tool.js'
@@ -142,6 +144,7 @@ export function apply(ctx, config) {
     // 能力不依赖 webServer：先建能力（root ctx / 可选服务），路由在 webServer 子 fiber 里只做挂载。
     // R-88：工具也不依赖 GUI——没有 webServer 时 tasks / projects 能力与工具照常可用。
     let projectsCapability = null
+    let skillsCapability = null
     let tasksCapability = null
     const subprocess = optionalService(ctx, 'subprocess')
     /**
@@ -166,6 +169,23 @@ export function apply(ctx, config) {
     const readTasks = (query) => {
       if (tasksCapability === null) throw new Error('tasks capability unavailable')
       return tasksCapability.operations.list(query)
+    }
+    // R-107（提案 0105）：技能库能力。先建它、再用晚绑定闭包读 projects 的项目清单 / 落点（能力之间零 import）。
+    try {
+      skillsCapability = createSkillsCapability({
+        contentRootOf: contentRootOfLive,
+        projectsOf: async () => (projectsCapability === null ? [] : projectsCapability.operations.projectSkillTargets()),
+        projectTargetOf: async (path) => (projectsCapability === null
+          ? { ok: false, code: 'SKILL_PROJECT_NOT_FOUND', message: '项目能力不可用，无法定位项目技能落点。' }
+          : projectsCapability.operations.projectSkillTarget({ path })),
+        agentSkillWrite: () => pluginConfig.agentSkillWrite,
+        workingDirectoryOf: () => optionalService(ctx, 'workingDirectory'),
+        warn,
+      })
+      capabilities.push(skillsCapability)
+    } catch (error) {
+      skillsCapability = null
+      warn('create skills capability failed', error)
     }
     try {
       tasksCapability = createTasksCapability({
@@ -229,31 +249,42 @@ export function apply(ctx, config) {
       remoteCapability = null
       warn('create remote capability failed', error)
     }
-    // R-88（提案 0086）：AI 发布待办工具。只在 tools 服务存在时注册；缺服务 / 重名只 warn（INV-3）。
-    if (tasksCapability !== null && typeof ctx.inject === 'function') {
-      try {
-        const todoTools = createTodoTools({
-          operations: tasksCapability.operations,
-          projectContextOf: (cwd) => projectContextOf(cwd),
-          workingDirectoryOf: () => optionalService(ctx, 'workingDirectory'),
-          warn,
-        })
-        if (todoTools.length > 0) {
-          toolsChild = ctx.inject(['tools'], (toolCtx) => {
-            try {
-              const tools = toolCtx?.tools
-              if (tools === null || tools === undefined || typeof tools.register !== 'function') return
-              for (const item of todoTools) {
-                const dispose = tools.register(item.definition, item.options)
-                if (typeof dispose === 'function') disposers.push(dispose)
-              }
-            } catch (error) {
-              warn('register todo tools failed', error)
-            }
-          })
+    // R-88（提案 0086）/ R-107（提案 0105）：agent 工具（发布待办 + 技能回写）。
+    // 只在 tools 服务存在时注册；缺服务 / 重名只 warn（INV-3）。
+    if (typeof ctx.inject === 'function') {
+      const toolItems = []
+      if (tasksCapability !== null) {
+        try {
+          toolItems.push(...createTodoTools({
+            operations: tasksCapability.operations,
+            projectContextOf: (cwd) => projectContextOf(cwd),
+            workingDirectoryOf: () => optionalService(ctx, 'workingDirectory'),
+            warn,
+          }))
+        } catch (error) {
+          warn('set up todo tools failed', error)
         }
-      } catch (error) {
-        warn('set up todo tools failed', error)
+      }
+      if (skillsCapability !== null) {
+        try {
+          toolItems.push(...createSkillTools({ operations: skillsCapability.operations }))
+        } catch (error) {
+          warn('set up skill tools failed', error)
+        }
+      }
+      if (toolItems.length > 0) {
+        toolsChild = ctx.inject(['tools'], (toolCtx) => {
+          try {
+            const tools = toolCtx?.tools
+            if (tools === null || tools === undefined || typeof tools.register !== 'function') return
+            for (const item of toolItems) {
+              const dispose = tools.register(item.definition, item.options)
+              if (typeof dispose === 'function') disposers.push(dispose)
+            }
+          } catch (error) {
+            warn('register agent tools failed', error)
+          }
+        })
       }
     }
     // 能力只声明描述符；canonical / alias 路由统一由 kernel 生成并挂载（只挂一次）。
