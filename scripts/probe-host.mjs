@@ -5671,6 +5671,9 @@ console.log('24. 技能库（R-107 / 提案 0105）')
   assert.ok(pitfalls.body.value.content.includes('## ') && pitfalls.body.value.content.includes('症状：读不到新内容'))
   const got = await getTool.definition.execute({ skill: 'probe-skill' }, { agent: agentAt(projectPath) })
   assert.ok(got.tree.some((entry) => entry.rel === 'references/pitfalls.md'))
+  const gotFile = await getTool.definition.execute({ skill: 'probe-skill', file: 'references/pitfalls.md' }, { agent: agentAt(projectPath) })
+  assert.deepEqual(Object.keys(gotFile.file).sort(), ['binary', 'content', 'encoding', 'inline', 'rel', 'size', 'truncated'])
+  assert.ok(gotFile.file.content.includes('症状'))
   ok('agent 工具：when 门控；原因必填；只写已链接；`vibe_skill_record` 追加踩坑记录')
 
   // 8) 关闭开关：工具不可见、执行被拒（403）。

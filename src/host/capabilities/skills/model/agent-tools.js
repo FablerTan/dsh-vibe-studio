@@ -161,8 +161,20 @@ export function createSkillTools(deps) {
   async function executeGet(rawArgs, exec) {
     const args = asRecord(rawArgs)
     const value = await operations.agentGet({ id: args.skill, rel: args.file }, exec)
-    // host 的 output 是必填契约：没读指定文件时不要把 file:null 交给校验器。
-    if (value !== null && typeof value === 'object' && value.file === null) delete value.file
+    if (value === null || typeof value !== 'object') return value
+    // host 的 output 是必填契约且 additionalProperties:false：只给声明的字段。
+    if (value.file === null || value.file === undefined) delete value.file
+    else {
+      const file = asRecord(value.file)
+      value.file = {
+        rel: asString(file.rel),
+        size: Number.isInteger(file.size) ? file.size : 0,
+        binary: file.binary === true,
+        encoding: asString(file.encoding) || (file.binary === true ? 'base64' : 'utf8'),
+        content: asString(file.content),
+        ...(file.inline === false ? { inline: false, truncated: true } : { inline: true, truncated: false }),
+      }
+    }
     return value
   }
 
