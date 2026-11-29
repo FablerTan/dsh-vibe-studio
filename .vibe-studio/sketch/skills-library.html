@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="16:9">
+<head>
+<meta charset="utf-8">
+<title>Vibe Studio · 技能库</title>
+<style>
+/* 设计视图 1280 宽（16:9）。单文件稿：默认场景 = 中央库列表 + 选中技能详情；
+   「项目视图」用 data-vs-variant 条件区域；「新建技能」用原生 dialog 覆盖层。
+   没有脚本：切换由画布场景栏完成。 */
+:root {
+  --surface-canvas: #17181a; --surface-raised: #1f2022; --surface-sunken: #131416;
+  --border-subtle: #ffffff1f; --border-strong: #6f747c;
+  --label-primary: #f1f2f4; --label-secondary: #b6bcc5; --label-caption: #90969f;
+  --accent: #eceef2; --on-accent: #101114; --danger: #f25a5a; --success: #4ed17e;
+  --warn: #f7ad31; --focus-ring: #7aaaff;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
+  --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px;
+  --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px;
+  --radius-sm: 8px; --radius-md: 12px; --duration-fast: 160ms;
+  --design-width: 1280px; --design-height: 720px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary); font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, p, dl, dd, figure { margin: 0; }
+h1 { font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
+h2 { font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+h3 { font-size: var(--text-body); line-height: var(--line-body); font-weight: 500; }
+ul { margin: 0; padding: 0; list-style: none; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
+.page { display: flex; flex-direction: column; max-width: var(--design-width); min-height: var(--design-height); margin: 0 auto; padding: var(--space-5); gap: var(--space-4); container-type: inline-size; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.heading { flex: 1 1 320px; min-width: 0; }
+.sub { margin-top: var(--space-1); color: var(--label-secondary); overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.btn { display: inline-flex; align-items: center; gap: var(--space-1); height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--label-primary); font: inherit; cursor: pointer; box-shadow: inset 0 0 0 0.5px var(--border-strong); transition: background var(--duration-fast) ease; }
+.btn:hover { background: #ffffff14; }
+.btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.btn--quiet { box-shadow: none; color: var(--label-secondary); }
+.btn--danger { color: var(--danger); }
+.btn--sm { height: 24px; padding: 0 var(--space-2); font-size: var(--text-caption); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
+.seg { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--surface-sunken); box-shadow: inset 0 0 0 0.5px var(--border-subtle); }
+.seg button { height: 26px; padding: 0 var(--space-3); border: 0; border-radius: 999px; background: transparent; color: var(--label-secondary); font: inherit; font-size: var(--text-caption); cursor: pointer; }
+.seg button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+.search { flex: 1 1 220px; max-width: 320px; height: 30px; padding: 0 var(--space-3); border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--surface-sunken); color: var(--label-primary); font: inherit; font-size: var(--text-caption); }
+.search:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 var(--space-2); border-radius: 999px; background: #ffffff14; color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
+.badge--ok { background: #4ed17e1f; color: var(--success); }
+.badge--warn { background: #f7ad311f; color: var(--warn); }
+.badge--info { background: #7aaaff1a; color: var(--focus-ring); }
+.badge--danger { background: #f25a5a1a; color: var(--danger); }
+.spacer { margin-left: auto; }
+.meta { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
+.main { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: var(--space-4); align-items: start; min-height: 0; }
+@container (max-width: 900px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.panel { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-raised); overflow: hidden; }
+.list-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.list-head .count { color: var(--label-caption); font-size: var(--text-caption); }
+.list { display: flex; flex-direction: column; }
+.skill-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: var(--space-3) var(--space-4); border: 0; border-bottom: 1px solid #ffffff0a; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.skill-row:hover { background: #ffffff0d; }
+.skill-row.is-on { background: #ffffff14; box-shadow: inset 2px 0 0 var(--accent); }
+.skill-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.skill-line { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.skill-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.skill-id { color: var(--label-caption); font-size: var(--text-caption); overflow-wrap: anywhere; }
+.skill-badges { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: 2px; }
+.detail { display: flex; flex-direction: column; min-width: 0; }
+.detail-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.detail-title { flex: 1 1 260px; min-width: 0; }
+.detail-title .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tabs { display: flex; gap: var(--space-1); padding: 0 var(--space-4); border-bottom: 1px solid var(--border-subtle); overflow-x: auto; }
+.tab { height: 34px; padding: 0 var(--space-3); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--label-secondary); font: inherit; cursor: pointer; white-space: nowrap; }
+.tab.is-on { color: var(--label-primary); border-bottom-color: var(--accent); }
+.tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.detail-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-4); padding: var(--space-4); }
+@container (max-width: 900px) { .detail-body { grid-template-columns: minmax(0, 1fr); } }
+.editor { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.file-tree { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); overflow: hidden; }
+.file-row { display: flex; align-items: center; gap: var(--space-2); padding: 5px var(--space-3); font-size: var(--text-caption); color: var(--label-secondary); }
+.file-row.is-on { background: #ffffff14; color: var(--label-primary); }
+.file-row + .file-row { border-top: 1px solid #ffffff0a; }
+.code { margin: 0; padding: var(--space-3); min-height: 260px; max-height: 330px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: #0f1012; color: var(--label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.side { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.card { padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); }
+.card h3 { margin-bottom: var(--space-2); color: var(--label-secondary); font-size: var(--text-caption); font-weight: 500; }
+.check-row { display: flex; align-items: flex-start; gap: var(--space-2); padding: 4px 0; color: var(--label-secondary); font-size: var(--text-caption); }
+.check-row input { margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+.notice { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: #f7ad311a; font-size: var(--text-caption); line-height: var(--line-caption); }
+.notice--info { background: #7aaaff1a; }
+.notice--ok { background: #4ed17e14; }
+.use-row { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) 0; border-top: 1px solid #ffffff0a; }
+.use-row:first-of-type { border-top: 0; }
+.use-line { display: flex; align-items: center; gap: var(--space-2); }
+.use-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foot { margin-top: auto; padding-top: var(--space-3); color: var(--label-caption); font-size: var(--text-caption); }
+/* 项目视图（data-vs-variant） */
+.project-view { display: flex; flex-direction: column; gap: var(--space-3); }
+.project-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-caption); }
+.table th, .table td { padding: var(--space-2) var(--space-3); text-align: left; border-bottom: 1px solid var(--border-subtle); vertical-align: top; }
+.table th { color: var(--label-caption); font-weight: 500; }
+.table tr:last-child td { border-bottom: 0; }
+/* 弹层 */
+dialog[data-vs-overlay] { margin: auto; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--surface-raised); color: var(--label-primary); width: min(560px, 94vw); max-width: 94vw; max-height: 88vh; overflow: hidden; box-shadow: 0 24px 64px #00000099; }
+dialog[data-vs-overlay]::backdrop { background: rgba(10, 11, 12, .62); }
+.dlg { display: flex; flex-direction: column; max-height: 88vh; min-height: 0; }
+.dlg-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+.dlg-head .heading { flex: 1; }
+.dlg-body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-5); overflow: auto; }
+.dlg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border-subtle); }
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.field-label { color: var(--label-secondary); font-size: var(--text-caption); font-weight: 500; }
+.input, .select { width: 100%; padding: 6px var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--label-primary); font: inherit; }
+.hint { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+/* 场景切换：备用场景默认隐藏（画布也会隐藏不匹配的变体；这条保证直接打开文件时就是默认场景） */
+[data-vs-variant] { display: none; }
+html[data-vibe-ui-scene-view="project"] .main { display: none; }
+html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { display: flex; }
+</style>
+</head>
+<body>
+<div class="page" data-vs-id="skills-page">
+  <header class="head" data-vs-id="skills-header">
+    <div class="heading">
+      <h1>技能库</h1>
+      <p class="sub">中央库 <code>~/.dsh/vibe-studio/skills</code> · 项目通过软链接发放 · AI 回写带备份、版本与审计</p>
+    </div>
+    <div class="actions" data-vs-id="skills-header-actions">
+      <button class="btn" type="button" data-vs-id="skills-import-seed">从种子导入</button>
+      <button class="btn" type="button" data-vs-id="skills-import-project">从项目导入</button>
+      <button class="btn btn--primary" type="button" data-vs-opens="new-skill" data-vs-id="skills-new">新建技能</button>
+    </div>
+  </header>
+
+  <div class="toolbar" data-vs-id="skills-toolbar">
+    <div class="seg" role="tablist" aria-label="技能库视图" data-vs-id="skills-view-switch">
+      <button type="button" role="tab" aria-selected="true">库视图</button>
+      <button type="button" role="tab" aria-selected="false">项目视图</button>
+    </div>
+    <input class="search" type="search" placeholder="搜索技能 / 模板 / 项目" aria-label="搜索技能" data-vs-id="skills-search">
+    <span class="meta" data-vs-id="skills-count">中央库 13 · 用户层 3 / 种子 10</span>
+    <span class="spacer"></span>
+    <span class="badge badge--warn" data-vs-id="skills-agent-write" title="agent 回写默认关闭；在插件设置里显式开启">AI 回写：关闭</span>
+    <span class="badge badge--ok" data-vs-id="skills-symlink-mode">发放：软链接</span>
+  </div>
+
+  <main class="main" data-vs-id="skills-library">
+    <section class="panel" aria-label="技能列表" data-vs-id="skills-list-panel">
+      <div class="list-head">
+        <h2>中央库</h2>
+        <span class="count">按 id 排序</span>
+        <span class="spacer"></span>
+        <span class="badge" title="有用户层覆盖的技能数">用户 3</span>
+      </div>
+      <div class="list" data-vs-id="skills-list">
+        <button class="skill-row is-on" type="button" data-vs-id="skill-row-project-status">
+          <span class="skill-line"><span class="skill-name">project-status</span><span class="badge badge--ok">已链接</span></span>
+          <span class="skill-id">项目状态库 · v1.2.0 · 3 个项目</span>
+          <span class="skill-badges"><span class="badge">用户层</span><span class="badge">dsh / obsidian / xcode</span><span class="badge badge--warn">1 个项目落后</span></span>
+        </button>
+        <button class="skill-row" type="button" data-vs-id="skill-row-project-modules">
+          <span class="skill-line"><span class="skill-name">project-modules</span><span class="badge badge--info">仅种子</span></span>
+          <span class="skill-id">功能台账 · v1.1.0 · 2 个项目</span>
+          <span class="skill-badges"><span class="badge">种子</span><span class="badge">dsh / obsidian / xcode</span></span>
+        </button>
+        <button class="skill-row" type="button" data-vs-id="skill-row-project-ui">
+          <span class="skill-line"><span class="skill-name">project-ui</span><span class="badge badge--ok">已链接</span></span>
+          <span class="skill-id">界面页面契约 · v1.4.0 · 3 个项目</span>
+          <span class="skill-badges"><span class="badge">用户层</span><span class="badge">dsh / obsidian / xcode</span></span>
+        </button>
+        <button class="skill-row" type="button" data-vs-id="skill-row-vibe-studio-plan">
+          <span class="skill-line"><span class="skill-name">vibe-studio-plan</span><span class="badge">副本</span></span>
+          <span class="skill-id">计划模式 · v1.0.0 · 1 个项目</span>
+          <span class="skill-badges"><span class="badge">种子</span><span class="badge">dsh / xcode</span><span class="badge badge--warn">待迁移</span></span>
+        </button>
+        <button class="skill-row" type="button" data-vs-id="skill-row-hci-design">
+          <span class="skill-line"><span class="skill-name">hci-design</span><span class="badge badge--ok">已链接</span></span>
+          <span class="skill-id">人机界面原则 · v1.0.0 · 3 个项目</span>
+          <span class="skill-badges"><span class="badge">种子</span><span class="badge">dsh / obsidian / xcode</span></span>
+        </button>
+        <button class="skill-row" type="button" data-vs-id="skill-row-xcode-dev-loop">
+          <span class="skill-line"><span class="skill-name">xcode-dev-loop</span><span class="badge">未使用</span></span>
+          <span class="skill-id">Xcode 构建 / 测试 / 截图 · v1.0.0 · 0 个项目</span>
+          <span class="skill-badges"><span class="badge">种子</span><span class="badge">xcode-app</span></span>
+        </button>
+      </div>
+    </section>
+
+    <section class="panel detail" aria-label="技能详情" data-vs-id="skills-detail">
+      <header class="detail-head">
+        <div class="detail-title">
+          <div class="line"><h2>project-status</h2><span class="badge badge--info">用户层</span><span class="badge">v1.2.0</span></div>
+          <p class="meta">维护 <code>.vibe-studio/status.json</code>：阶段 / 健康度 / 摘要 / 当前焦点 / 下一步 / 风险 / 待决决策。<code>digest 8f3a…</code></p>
+        </div>
+        <div class="actions">
+          <button class="btn btn--sm" type="button" data-vs-id="skill-copy-prompt">复制提示词</button>
+          <button class="btn btn--sm" type="button" data-vs-id="skill-save">保存</button>
+          <button class="btn btn--sm btn--danger" type="button" data-vs-id="skill-delete">删除</button>
+        </div>
+      </header>
+      <nav class="tabs" role="tablist" aria-label="技能详情标签" data-vs-id="skill-tabs">
+        <button class="tab is-on" type="button" role="tab" aria-selected="true">正文</button>
+        <button class="tab" type="button" role="tab" aria-selected="false">项目（3）</button>
+        <button class="tab" type="button" role="tab" aria-selected="false">归属</button>
+        <button class="tab" type="button" role="tab" aria-selected="false">历史（12）</button>
+      </nav>
+      <div class="detail-body">
+        <div class="editor" data-vs-id="skill-editor">
+          <div class="file-tree" data-vs-id="skill-files">
+            <div class="file-row is-on"><span class="mono">SKILL.md</span><span class="spacer"></span><span>2.4 KB</span></div>
+            <div class="file-row"><span class="mono">references/status-schema.md</span><span class="spacer"></span><span>1.1 KB</span></div>
+            <div class="file-row"><span class="mono">references/examples.md</span><span class="spacer"></span><span>3.2 KB</span></div>
+          </div>
+          <pre class="code" data-vs-id="skill-body">---
+name: project-status
+version: 1.2.0
+description: 维护项目内 .vibe-studio/status.json；只写判断，不抄 manifest 事实。
+whenToUse: 项目阶段 / 健康度 / 下一步 / 风险 / 待决决策需要更新时。
+---
+
+# project-status
+
+## 什么时候用
+
+用户问「这个项目现在到哪一步」「有没有风险」，
+或项目刚完成一个里程碑、需要刷新下一步时。
+
+## 写什么
+
+只写判断：阶段、健康度、摘要、当前焦点、下一步、风险、待决决策。
+不抄 manifest 的 id / template / skills，也不抄任务列表。
+
+## 最近一次由 AI 回写
+
+2026-11-29 · 会话 dsh-vibe-studio · 原因「补充并行分支的收口口径」
+（改动见「历史」；可一键回滚）</pre>
+        </div>
+        <aside class="side" data-vs-id="skill-side">
+          <div class="notice notice--info" data-vs-id="skill-agent-note">
+            <span>AI 回写：关闭。开启后，项目会话里的 agent 只能改「本项目已链接」的技能，写前备份、写后审计。</span>
+          </div>
+          <div class="card" data-vs-id="skill-meta">
+            <h3>元数据</h3>
+            <p class="meta">来源：用户层（覆盖种子）</p>
+            <p class="meta">版本：1.2.0 · 基线 1.1.0</p>
+            <p class="meta">摘要：8f3a9c… · 3 个文件</p>
+            <p class="meta">最近写入：2026-11-29 17:02（AI）</p>
+          </div>
+          <div class="card" data-vs-id="skill-templates">
+            <h3>模板归属</h3>
+            <label class="check-row"><input type="checkbox" checked disabled> dsh-plugin</label>
+            <label class="check-row"><input type="checkbox" checked disabled> obsidian-plugin</label>
+            <label class="check-row"><input type="checkbox" checked disabled> xcode-app</label>
+          </div>
+          <div class="card" data-vs-id="skill-projects">
+            <h3>使用项目</h3>
+            <div class="use-row">
+              <div class="use-line"><span class="use-name">dsh-vibe-studio</span><span class="badge badge--ok">链接</span></div>
+              <span class="meta">/home/fabler/dsh/dsh-plugin/self-made/dsh-vibe-studio</span>
+            </div>
+            <div class="use-row">
+              <div class="use-line"><span class="use-name">dsh-image-studio</span><span class="badge badge--ok">链接</span></div>
+              <span class="meta">/home/fabler/dsh/dsh-plugin/self-made/dsh-image-studio</span>
+            </div>
+            <div class="use-row">
+              <div class="use-line"><span class="use-name">my-app</span><span class="badge badge--warn">副本 · 落后</span></div>
+              <span class="meta">v1.1.0 副本；「转为软链接」会先备份项目定制</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <section class="project-view" data-vs-variant="view=project" data-vs-variant-label="项目视图" data-vs-id="skills-project-view">
+    <div class="project-head">
+      <h2>项目发放</h2>
+      <span class="meta">项目 = 一组软链接；内容始终来自中央库。副本是兼容模式，可逐项目转换。</span>
+      <span class="spacer"></span>
+      <span class="badge badge--ok">链接 2</span><span class="badge badge--warn">副本 1</span><span class="badge badge--danger">断链 0</span>
+    </div>
+    <div class="panel">
+      <table class="table">
+        <thead><tr><th>项目</th><th>模式</th><th>技能</th><th>状态</th><th>动作</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>dsh-vibe-studio</strong><br><span class="meta">/home/fabler/dsh/dsh-plugin/self-made/dsh-vibe-studio</span></td>
+            <td><span class="badge badge--ok">软链接</span></td>
+            <td>project-status · project-modules · project-ui · hci-design</td>
+            <td><span class="badge badge--ok">全部同步</span></td>
+            <td><button class="btn btn--sm" type="button">管理技能</button></td>
+          </tr>
+          <tr>
+            <td><strong>dsh-image-studio</strong><br><span class="meta">/home/fabler/dsh/dsh-plugin/self-made/dsh-image-studio</span></td>
+            <td><span class="badge badge--ok">软链接</span></td>
+            <td>project-status · project-ui</td>
+            <td><span class="badge badge--ok">全部同步</span></td>
+            <td><button class="btn btn--sm" type="button">管理技能</button></td>
+          </tr>
+          <tr>
+            <td><strong>my-app</strong><br><span class="meta">/Users/me/code/my-app</span></td>
+            <td><span class="badge badge--warn">副本</span></td>
+            <td>project-status（v1.1.0）· project-modules</td>
+            <td><span class="badge badge--warn">1 个落后</span></td>
+            <td><button class="btn btn--sm" type="button">转为软链接</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="notice">
+      <span>转为软链接会先检查副本是否带项目定制版本（<code>&lt;projectId&gt;+&lt;baseline&gt;</code>）；有定制时先备份到 <code>.history/projects/</code>，再替换为链接，不静默丢内容。</span>
+    </div>
+  </section>
+
+  <footer class="foot" data-vs-id="skills-foot">
+    写盘只在点击后发生 · 备份在 <code>skills/.history/</code> · 审计在 <code>skills/.audit.jsonl</code> · 断链可修复、可回退为副本
+  </footer>
+</div>
+
+<dialog data-vs-overlay="new-skill" data-vs-overlay-title="新建技能" data-vs-id="new-skill-dialog">
+  <div class="dlg">
+    <div class="dlg-head">
+      <div class="heading">
+        <h2>新建技能</h2>
+        <p class="sub">写到中央库；id 为小写 kebab-case，创建后可在详情里编辑正文与归属。</p>
+      </div>
+    </div>
+    <div class="dlg-body">
+      <label class="field">
+        <span class="field-label">技能 id</span>
+        <input class="input" value="my-skill" aria-label="技能 id">
+      </label>
+      <label class="field">
+        <span class="field-label">起始内容</span>
+        <select class="select" aria-label="起始内容">
+          <option>空白 SKILL.md</option>
+          <option>从种子复制</option>
+          <option>从项目副本导入</option>
+        </select>
+      </label>
+      <div class="field">
+        <span class="field-label">模板归属</span>
+        <label class="check-row"><input type="checkbox" checked> dsh-plugin</label>
+        <label class="check-row"><input type="checkbox"> obsidian-plugin</label>
+        <label class="check-row"><input type="checkbox"> xcode-app</label>
+        <span class="hint">未勾选任何模板 = 不限定模板（沿用现有 catalog 兜底口径）。</span>
+      </div>
+      <div class="notice notice--info">
+        <span>创建是写中央库，不会自动链接到任何项目；需要时在「项目」标签里逐项目发放。</span>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <span class="spacer"></span>
+      <button class="btn" type="button">取消</button>
+      <button class="btn btn--primary" type="button">创建</button>
+    </div>
+  </div>
+</dialog>
+</body>
+</html>

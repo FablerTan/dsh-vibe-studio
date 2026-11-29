@@ -20,8 +20,8 @@
 
 ## 当前档位
 
-- 当前版本 **v0.95.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）、[0099](0099-ui-single-file-scenes.md)（`approved`）、[0102](0102-desk-pet.md)（`draft`）、[0103](0103-content-asset-root.md)（`approved`）、[0104](0104-config-sessions.md)（`done`）。
+- 当前版本 **v0.98.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）、[0099](0099-ui-single-file-scenes.md)（`approved`）、[0102](0102-desk-pet.md)（`draft`）、[0103](0103-content-asset-root.md)（`approved`）、[0104](0104-config-sessions.md)（`done`）、[0105](0105-skills-library.md)（`draft`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -136,6 +136,7 @@
 | [0102](0102-desk-pet.md) | 桌面宠物：独立宠物插件 + 本插件发布「开发循环阶段」投影（调研 / 规划 / 执行 / 测试 / 文档同步）（`R-103`） | **draft**（等你选路） |
 | [0103](0103-content-asset-root.md) | 内容资源根：模板 / 技能拆成「包内种子 + `<DSH_HOME>/vibe-studio/`」，读时合并、同 id 用户赢，P1 只读无界面变化（`R-104`） | **approved**（v0.97.0） |
 | [0104](0104-config-sessions.md) | 工作台「配置会话」：一个按钮，在本插件配置目录（`<DSH_HOME>/vibe-studio/`）按 `session.json` 开会话，插件只做机制（`R-106`） | **done**（v0.98.0，路径 A） |
+| [0105](0105-skills-library.md) | 技能库：中央库（`<contentRoot>/skills/`）读写 + 项目软链接发放 + 插件内 operations + agent `vibe_skill_*` 回写（备份 / 审计 / 回滚）；并入 `R-105`（`R-107`） | **draft**（等你选路） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
