@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto'
 import { chmod, cp, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { existsSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { apply, Config, name } from '../src/index.js'
 import { createLogBuffer } from '../src/host/kernel/log-buffer.js'
@@ -57,6 +57,15 @@ import { applyPlan } from '../src/host/capabilities/projects/model/apply.js'
 import { pruneVersions } from '../src/host/capabilities/skills/model/versions.js'
 import { SKILL_ERROR_STATUS } from '../src/host/capabilities/skills/index.js'
 import { createStoragePaths } from '../src/host/kernel/store.js'
+import {
+  NUDGE_TEXT,
+  WRITEBACK_SECTION_NAME,
+  WRITEBACK_SECTION_TEXT,
+  guardDecisionOf,
+  installSkillGuard,
+  needsNudge,
+  toolKindOf,
+} from '../src/host/capabilities/skills/controller/skill-guard.js'
 
 let passed = 0
 function ok(label) {
@@ -116,11 +125,13 @@ function fakeCtx(services) {
       const wantWeb = names.includes('webServer') && services.webServer !== undefined
       const wantSkills = names.includes('skills') && services.skills !== undefined
       const wantTools = names.includes('tools') && services.tools !== undefined
-      if (!wantWeb && !wantSkills && !wantTools) return { dispose() {} }
+      const wantPrompt = names.includes('systemPrompt') && services.systemPrompt !== undefined
+      if (!wantWeb && !wantSkills && !wantTools && !wantPrompt) return { dispose() {} }
       callback({
         ...(wantWeb ? { webServer: services.webServer } : {}),
         ...(wantSkills ? { skills: services.skills } : {}),
         ...(wantTools ? { tools: services.tools } : {}),
+        ...(wantPrompt ? { systemPrompt: services.systemPrompt } : {}),
         on,
         ...(services.subprocess === undefined ? {} : { subprocess: services.subprocess }),
         ...(services.loader === undefined ? {} : { loader: services.loader }),
@@ -141,6 +152,7 @@ function fakeCtx(services) {
   if (services.skills !== undefined) ctx.skills = services.skills
   if (services.tools !== undefined) ctx.tools = services.tools
   if (services.workingDirectory !== undefined) ctx.workingDirectory = services.workingDirectory
+  if (services.systemPrompt !== undefined) ctx.systemPrompt = services.systemPrompt
   return ctx
 }
 
@@ -156,6 +168,18 @@ function fakeTools() {
         const at = registrations.indexOf(entry)
         if (at >= 0) registrations.splice(at, 1)
       }
+    },
+  }
+}
+
+/** 假 systemPrompt 注册表（R-108）：记录注册的提示词段，返回可摘除的 disposer。 */
+function fakePromptRegistry() {
+  const sections = new Map()
+  return {
+    sections,
+    section(entry) {
+      sections.set(entry.name, entry)
+      return () => sections.delete(entry.name)
     },
   }
 }
@@ -210,9 +234,9 @@ function fakeSkillRegistry() {
 }
 
 /** 起一个装配好的 host（返回路由表与 ctx）。config 用来模拟 volatile 配置引用。 */
-function boot({ projectParent, subprocess, config, sessionController, loader, skills, tools, workingDirectory, worktrees, workspaceRegistry, withWebServer = true } = {}) {
+function boot({ projectParent, subprocess, config, sessionController, loader, skills, tools, workingDirectory, worktrees, workspaceRegistry, systemPrompt, withWebServer = true } = {}) {
   const webServer = withWebServer === true ? fakeWebServer() : undefined
-  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader, skills, tools, workingDirectory, worktrees, workspaceRegistry })
+  const ctx = fakeCtx({ webServer, subprocess, sessionController, loader, skills, tools, workingDirectory, worktrees, workspaceRegistry, systemPrompt })
   apply(ctx, config === undefined ? (projectParent === undefined ? {} : { projectParent }) : config)
   return { ctx, routes: webServer === undefined ? [] : webServer.routes }
 }
@@ -5777,6 +5801,151 @@ console.log('24. 技能库（R-107 / 提案 0105）')
   assert.equal((await get(projectApi, '?path=' + encodeURIComponent(projectPath))).body.value.entries.find((entry) => entry.id === seedSkillId).state, 'linked')
   assert.equal((await get(itemPath, '?id=' + seedSkillId)).body.value.source, 'user', '导入后中央库可编辑（不再是只读种子）')
   ok('迁移「中央库没有 / 种子库有」的副本：先导入种子再转链接（回执给 imported）')
+}
+
+/** 闸门用的最小会话服务：`controllerOf` 要求 create + prompt 都在。 */
+function fakeGuardSessionController(onPrompt) {
+  return {
+    async create() { return { sessionId: 'guard-created' } },
+    async prompt(request) {
+      onPrompt(request)
+      return { accepted: true }
+    },
+  }
+}
+
+console.log('25. 技能回写闸门（R-108 / 提案 0106 / D95）')
+{
+  // 纯函数：工具归类与判定（不碰 ctx）。
+  assert.equal(toolKindOf('Edit'), 'work', '工具名大小写不敏感')
+  assert.equal(toolKindOf('apply_patch'), 'work')
+  assert.equal(toolKindOf('vibe_skill_record'), 'write')
+  assert.equal(toolKindOf('vibe_skill_write'), 'write')
+  assert.equal(toolKindOf('read'), '')
+  assert.equal(needsNudge({ work: true, wrote: false, steered: false }), true)
+  assert.equal(needsNudge({ work: true, wrote: true, steered: false }), false, '回写过就不再提示')
+  assert.equal(needsNudge({ work: false, wrote: false, steered: false }), false, '只读回合不提示')
+  assert.equal(needsNudge({ work: true, wrote: false, steered: true }), false, '每回合只提示一次')
+  assert.equal(guardDecisionOf({ enabled: false, linked: true, work: true }).reason, 'disabled')
+  assert.equal(guardDecisionOf({ enabled: true, linked: false, work: true }).reason, 'no-linked-skill')
+  assert.equal(guardDecisionOf({ enabled: true, linked: true, work: true, turn: 1 }).nudge, true)
+  ok('闸门判定：工具归类 / 动过手没回写 / 每回合一次 / 开关与「无链接技能」')
+
+  // 独立 DSH_HOME：项目从模板创建，技能落点里放一条指向中央库的相对软链接。
+  const guardHome = join(root, 'guard-home')
+  const guardParent = join(guardHome, 'projects')
+  await mkdir(guardParent, { recursive: true })
+  process.env.DSH_HOME = guardHome
+  const guardContentRoot = join(guardHome, 'vibe-studio')
+  const guardCentral = join(guardContentRoot, 'skills')
+  await mkdir(guardCentral, { recursive: true })
+  const guardBuilt = await buildPlan({
+    kind: 'create',
+    input: { id: 'guard-proj', displayName: 'Guard Proj', template: 'dsh-plugin', skills: [], git: false },
+    config: { projectParent: guardParent },
+    templatesRoot: templatesRootOf(),
+    skillsRoot: [guardCentral, skillsRootOf()],
+  })
+  const guardProject = guardBuilt.plan.target
+  await mkdir(guardProject, { recursive: true })
+  await applyPlan({ plan: guardBuilt.plan, contents: guardBuilt.contents, overwrite: [], signal: undefined })
+  const guardSkillDir = join(guardCentral, 'guard-skill')
+  await mkdir(guardSkillDir, { recursive: true })
+  await writeFile(join(guardSkillDir, 'SKILL.md'), '# guard-skill\n', 'utf8')
+  const guardSkillsDir = join(guardProject, '.agents/skills')
+  await mkdir(guardSkillsDir, { recursive: true })
+  await symlink(relative(guardSkillsDir, guardSkillDir), join(guardSkillsDir, 'guard-skill'), 'dir')
+
+  const settle = () => new Promise((done) => setTimeout(done, 20))
+  const session = { header: { id: 'guard-sess', cwd: guardProject } }
+  const stoppingOf = (turn) => ({ agent: { session }, turn, signal: undefined })
+  const toolCallOf = (turn, name) => ({ type: 'tool/call', data: { turn, step: 0, callId: 'c-' + String(turn), name } })
+
+  const prompts = []
+  const registry = fakePromptRegistry()
+  const instance = boot({
+    projectParent: guardParent,
+    sessionController: fakeGuardSessionController((request) => prompts.push(request)),
+    workingDirectory: fakeWorkingDirectory(guardProject),
+    systemPrompt: registry,
+  })
+  const section = registry.sections.get(WRITEBACK_SECTION_NAME)
+  assert.ok(section !== undefined, '装了 systemPrompt 就注册提示词段')
+  assert.equal(section.order, 5100)
+  assert.equal(section.text({ session }), '', '首次组装还没有判定结果：本轮不注入')
+  await settle()
+  assert.equal(section.text({ session }), WRITEBACK_SECTION_TEXT, '判定命中后注入常驻规则')
+  const elsewhere = join(guardHome, 'elsewhere')
+  assert.equal(section.text({ session: { header: { cwd: elsewhere } } }), '')
+  await settle()
+  assert.equal(section.text({ session: { header: { cwd: elsewhere } } }), '', '非被管理项目始终不注入')
+  ok('提示词段：只在「被管理项目 + 有链接技能」的会话注入（先探测、后生效）')
+
+  instance.ctx.emit('session/event', session, toolCallOf(1, 'edit'))
+  instance.ctx.emit('agent/turn-stopping', stoppingOf(1))
+  await settle()
+  assert.equal(prompts.length, 1, '动过手没回写 → 收尾提示一次')
+  assert.equal(prompts[0].mode, 'steer')
+  assert.equal(prompts[0].sessionId, 'guard-sess')
+  assert.equal(prompts[0].content[0].text, NUDGE_TEXT)
+  assert.ok(prompts[0].requestId !== '')
+  instance.ctx.emit('agent/turn-stopping', stoppingOf(1))
+  await settle()
+  assert.equal(prompts.length, 1, '同一回合最多提示一次')
+  instance.ctx.emit('session/event', session, toolCallOf(2, 'bash'))
+  instance.ctx.emit('session/event', session, toolCallOf(2, 'vibe_skill_record'))
+  instance.ctx.emit('agent/turn-stopping', stoppingOf(2))
+  await settle()
+  assert.equal(prompts.length, 1, '这一轮回写过技能就不再提示')
+  instance.ctx.emit('session/event', session, toolCallOf(3, 'read'))
+  instance.ctx.emit('agent/turn-stopping', stoppingOf(3))
+  await settle()
+  assert.equal(prompts.length, 1, '只读回合不打扰')
+  instance.ctx.emit('session/event', session, { type: 'turn/end', data: { turn: 3 } })
+  instance.ctx.emit('session/event', session, toolCallOf(4, 'write'))
+  instance.ctx.emit('agent/turn-stopping', stoppingOf(4))
+  await settle()
+  assert.equal(prompts.length, 2, 'turn/end 之后新回合重新计数')
+  instance.ctx.dispose?.()
+  assert.equal(registry.sections.has(WRITEBACK_SECTION_NAME), false, 'dispose 撤掉提示词段')
+  ok('收尾闸门：改文件 / 跑命令且未回写才 steer，每回合一次；回写过与只读回合都不打扰')
+
+  // 开关关闭：提示词段留空、收尾不投递。
+  const offPrompts = []
+  const offRegistry = fakePromptRegistry()
+  const off = boot({
+    projectParent: guardParent,
+    config: { projectParent: guardParent, agentSkillGuard: false },
+    sessionController: fakeGuardSessionController((request) => offPrompts.push(request)),
+    workingDirectory: fakeWorkingDirectory(guardProject),
+    systemPrompt: offRegistry,
+  })
+  const offSession = { header: { id: 'guard-off', cwd: guardProject } }
+  off.ctx.emit('session/event', offSession, { type: 'tool/call', data: { turn: 1, name: 'edit' } })
+  off.ctx.emit('agent/turn-stopping', { agent: { session: offSession }, turn: 1 })
+  await settle()
+  assert.equal(offPrompts.length, 0, 'windows 开关关闭：收尾不投递')
+  const offSection = offRegistry.sections.get(WRITEBACK_SECTION_NAME)
+  assert.ok(offSection !== undefined)
+  assert.equal(offSection.text({ session: offSession }), '', '开关关闭：提示词段留空')
+  off.ctx.dispose?.()
+  ok('`agentSkillGuard` 关闭：提示词段留空、收尾不投递')
+
+  // 投递失败：只 warn，不影响宿主收尾（serial 钩子里绝不抛）。
+  const failed = []
+  const failing = boot({
+    projectParent: guardParent,
+    sessionController: fakeGuardSessionController((request) => { failed.push(request); throw new Error('session prompt boom') }),
+    workingDirectory: fakeWorkingDirectory(guardProject),
+    systemPrompt: fakePromptRegistry(),
+  })
+  const failingSession = { header: { id: 'guard-fail', cwd: guardProject } }
+  failing.ctx.emit('session/event', failingSession, { type: 'tool/call', data: { turn: 1, name: 'edit' } })
+  failing.ctx.emit('agent/turn-stopping', { agent: { session: failingSession }, turn: 1 })
+  await settle()
+  assert.equal(failed.length, 1, '投递失败只算一次尝试')
+  failing.ctx.dispose?.()
+  ok('投递失败只 warn：不影响本轮收尾（serial 钩子不抛）')
 }
 
 console.log('')

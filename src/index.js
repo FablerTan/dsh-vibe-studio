@@ -18,6 +18,7 @@ import { createProjectsCapability } from './host/capabilities/projects/index.js'
 import { createRemoteCapability } from './host/capabilities/remote/index.js'
 import { installAgentMcp } from './host/capabilities/projects/controller/agent-mcp.js'
 import { createSkillsCapability } from './host/capabilities/skills/index.js'
+import { installSkillGuard } from './host/capabilities/skills/controller/skill-guard.js'
 import { createSkillTools } from './host/capabilities/skills/model/agent-tools.js'
 import { createSketchesCapability } from './host/capabilities/sketches/index.js'
 import { createTasksCapability } from './host/capabilities/tasks/index.js'
@@ -30,6 +31,7 @@ import { configSchemaOf, normalizeConfig } from './host/kernel/config.js'
 import { createJobRunner } from './host/kernel/jobs.js'
 import { contentRootOf } from './host/kernel/paths.js'
 import { mountRoutes } from './host/kernel/routes.js'
+import { createSessionBridge } from './host/kernel/session.js'
 import { createStoragePaths } from './host/kernel/store.js'
 
 /** 插件名 = 目录名 = 包名 = 路由前缀。 */
@@ -145,6 +147,8 @@ export function apply(ctx, config) {
     // R-88：工具也不依赖 GUI——没有 webServer 时 tasks / projects 能力与工具照常可用。
     let projectsCapability = null
     let skillsCapability = null
+    /** R-108：技能回写闸门的释放器（teardown 时退订事件 + 撤提示词段）。 */
+    let disposeSkillGuard = () => {}
     let tasksCapability = null
     const subprocess = optionalService(ctx, 'subprocess')
     /**
@@ -257,6 +261,22 @@ export function apply(ctx, config) {
       remoteCapability = null
       warn('create remote capability failed', error)
     }
+    // R-108（提案 0106 / D95）：技能回写闸门——A 提示词段 + B 回合收尾 steering。
+    // 两层都只在「被管理项目 + 有已链接技能」时生效；开关关闭 / 缺服务时静默不装（INV-3）。
+    try {
+      disposeSkillGuard = installSkillGuard(ctx, {
+        enabledOf: () => pluginConfig.agentSkillGuard === true && pluginConfig.agentSkillWrite === true,
+        contentRootOf: contentRootOfLive,
+        projectTargetOf: async (cwd) => (projectsCapability === null
+          ? { ok: false, code: 'SKILL_PROJECT_NOT_FOUND', message: '项目能力不可用，无法定位项目。' }
+          : projectsCapability.operations.projectSkillTarget({ path: cwd })),
+        workingDirectoryOf: () => optionalService(ctx, 'workingDirectory'),
+        steer: (input) => createSessionBridge({ sessionControllerOf, workspaceRegistryOf }).steerSession(input),
+        warn,
+      })
+    } catch (error) {
+      warn('install skill guard failed', error)
+    }
     // R-88（提案 0086）/ R-107（提案 0105）：agent 工具（发布待办 + 技能回写）。
     // 只在 tools 服务存在时注册；缺服务 / 重名只 warn（INV-3）。
     if (typeof ctx.inject === 'function') {
@@ -315,6 +335,11 @@ export function apply(ctx, config) {
     return () => {
       try {
         disposeAgentMcp()
+      } catch {
+        /* 幂等清理 */
+      }
+      try {
+        disposeSkillGuard()
       } catch {
         /* 幂等清理 */
       }

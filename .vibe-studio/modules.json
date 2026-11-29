@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 120,
-  "updatedAt": "2026-11-29T18:51:24+08:00",
+  "revision": 121,
+  "updatedAt": "2026-11-29T18:58:10+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -15,7 +15,7 @@
       "kind": "kernel",
       "role": "service",
       "level": "full",
-      "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话（含工作台要的会话名 / 状态 / 时间线进度）、取会话当前 cwd（发布工具 / MCP 过滤共用）或订阅会话事件时（交接 / 派单都走它）",
+      "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话（含工作台要的会话名 / 状态 / 时间线进度）、取会话当前 cwd（发布工具 / MCP 过滤共用）或订阅会话事件时（交接 / 派单都走它）；R-108 起还向已存在会话投递 steering（`steerSession`，技能回写闸门用）",
       "entry": "src/host/kernel/session.js",
       "owns": [
         "src/host/kernel/session.js"
@@ -27,7 +27,8 @@
       "exports": [
         "agentCwdOf",
         "createSessionBridge",
-        "subscribeSessionEvents"
+        "subscribeSessionEvents",
+        "steerSession"
       ],
       "guard": "缺 ctx.sessionController 时返回降级结果，调用方必须降级而不是抛错；ctx.workspaceRegistry 是可选服务，缺服务 / 解析失败退回 create({ cwd })（会话不分组但派单 / 交接照常）；v0.67.0 / R-80 起 listSessions 的补充读（title 投影 / state().pendingInput / projections().timeline）全部可选：缺方法或单会话失败只按空值降级",
       "constraints": [
@@ -54,7 +55,7 @@
         "timeline"
       ],
       "detail": "docs/modules/session-bridge.md",
-      "updatedIn": "0.78.0"
+      "updatedIn": "0.101.0"
     },
     {
       "id": "job-runner",
@@ -139,7 +140,7 @@
       "kind": "kernel",
       "role": "adapter",
       "level": "full",
-      "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions / worktreeMode / integrateCommit）时",
+      "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions / worktreeMode / integrateCommit / agentSkillWrite / agentSkillGuard）时",
       "entry": "src/host/kernel/config.js",
       "owns": [
         "src/host/kernel/config.js"
@@ -163,7 +164,7 @@
         "工作树模式",
         "自动提交集成"
       ],
-      "updatedIn": "0.71.0"
+      "updatedIn": "0.101.0"
     },
     {
       "id": "kernel-contract",
@@ -1589,7 +1590,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要改 host 组合根：能力装配顺序（skills / tasks / projects / sketches）、kernel 构造、路由挂载、能力构建与 webServer 解耦（R-88 起工具不依赖 GUI）、agent 工具注册（待办 + 技能回写，v0.99.0）、可选服务解析（含 workspaceRegistry）、teardown 时",
+      "whenToUse": "要改 host 组合根：能力装配顺序（skills / tasks / projects / sketches）、kernel 构造、路由挂载、能力构建与 webServer 解耦（R-88 起工具不依赖 GUI）、agent 工具注册（待办 + 技能回写，v0.99.0）、可选服务解析（含 workspaceRegistry）、teardown 时；R-108 起还装配技能回写闸门（installSkillGuard，A 提示词段 + B 收尾 steering）",
       "entry": "src/index.js",
       "owns": [
         "src/index.js"
@@ -1611,7 +1612,7 @@
         "装配",
         "index"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.101.0"
     },
     {
       "id": "client-composition-root",
@@ -3566,6 +3567,54 @@
         "面板"
       ],
       "updatedIn": "0.99.0"
+    },
+    {
+      "id": "skills-skill-guard",
+      "side": "host",
+      "capability": "skills",
+      "kind": "controller",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要改「解决完问题回写技能」的触发时：常驻提示词段（A）与回合收尾 steering（B）、工具归类（work / write）、每回合一次的限额、生效条件与缓存",
+      "entry": "src/host/capabilities/skills/controller/skill-guard.js",
+      "owns": [
+        "src/host/capabilities/skills/controller/skill-guard.js"
+      ],
+      "dependsOn": [
+        "skills-project-links",
+        "session-bridge"
+      ],
+      "exports": [
+        "installSkillGuard",
+        "WRITEBACK_SECTION_NAME",
+        "WRITEBACK_SECTION_ORDER",
+        "WRITEBACK_SECTION_TEXT",
+        "NUDGE_TEXT",
+        "WORK_TOOL_NAMES",
+        "SKILL_WRITE_TOOL_NAMES",
+        "sessionIdOf",
+        "createGuardState",
+        "needsNudge",
+        "toolKindOf",
+        "guardDecisionOf"
+      ],
+      "guard": "只在「agentSkillGuard 开 + agentSkillWrite 开 + 被管理项目 + 至少一个 linked 技能」时生效；`agent/turn-stopping` 是 serial 收尾钩子，整条链路 try/catch、失败只 warn（抛错会破坏收尾）；每回合最多 steer 一次，模型可回「无需记录」；不写任何文件、不新增路由 / operation；提示词段是同步组装，只能吃 30s 缓存（首次未命中先不注入）",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-5",
+        "INV-7",
+        "D95"
+      ],
+      "keywords": [
+        "技能",
+        "回写",
+        "闸门",
+        "提示词段",
+        "steer",
+        "回合收尾"
+      ],
+      "updatedIn": "0.101.0"
     }
   ]
 }

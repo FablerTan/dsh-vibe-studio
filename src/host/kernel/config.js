@@ -56,6 +56,11 @@ export function configSchemaOf() {
        * 写入仍强制 `reason`（≥ 8 字符）、版本快照与页面恢复（安全网不随开关关闭）。
        */
       agentSkillWrite: volatileOf(z.boolean().default(true)),
+      /**
+       * R-108（提案 0106 / D95）：技能回写闸门——被管理项目里「动过手却没回写」时，
+       * 提示词段常驻规则 + 回合收尾用一次 steering 提醒。默认开；关掉后两层都不生效。
+       */
+      agentSkillGuard: volatileOf(z.boolean().default(true)),
     })
   } catch {
     return undefined
@@ -127,6 +132,11 @@ export function normalizeConfig(config) {
     /** agent 回写技能（R-107）：缺省开启；只有显式 false 才关闭。 */
     get agentSkillWrite() {
       const value = rawOf('agentSkillWrite')
+      return value === undefined || value === null ? true : value !== false
+    },
+    /** 技能回写闸门（R-108）：缺省开启；只有显式 false 才关闭。 */
+    get agentSkillGuard() {
+      const value = rawOf('agentSkillGuard')
       return value === undefined || value === null ? true : value !== false
     },
   }

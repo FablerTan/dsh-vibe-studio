@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "entry",
   "level": "stub",
-  "whenToUse": "要改 host 组合根：能力装配顺序（skills / tasks / projects / sketches）、kernel 构造、路由挂载、能力构建与 webServer 解耦（R-88 起工具不依赖 GUI）、agent 工具注册（待办 + 技能回写，v0.99.0）、可选服务解析（含 workspaceRegistry）、teardown 时",
+  "whenToUse": "要改 host 组合根：能力装配顺序（skills / tasks / projects / sketches）、kernel 构造、路由挂载、能力构建与 webServer 解耦（R-88 起工具不依赖 GUI）、agent 工具注册（待办 + 技能回写，v0.99.0）、可选服务解析（含 workspaceRegistry）、teardown 时；R-108 起还装配技能回写闸门（installSkillGuard，A 提示词段 + B 收尾 steering）",
   "entry": "src/index.js",
   "owns": [
     "src/index.js"
@@ -27,6 +27,6 @@
     "装配",
     "index"
   ],
-  "updatedIn": "0.99.0",
+  "updatedIn": "0.101.0",
   "order": 42
 }

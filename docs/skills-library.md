@@ -1,7 +1,7 @@
 # 技能库（中央库 / 版本 / 项目软链接 / agent 回写）
 
 > 需求：[R-107](./roadmap.md)（并入 R-105）· 提案：[0105](./changes/0105-skills-library.md) · 决策：[D93](./decisions.md)
-> 本文是**机制的唯一说明**：中央库布局、版本 schema、项目四态、批量迁移、operations 与路由、agent 写入门控、恢复、错误码。
+> 本文是**机制的唯一说明**：中央库布局、版本 schema、项目四态、批量迁移、operations 与路由、agent 写入门控与回写闸门、恢复、错误码。
 > 技能正文的写法（frontmatter / 结构）见 [`dev-loop-skills.md`](./dev-loop-skills.md)；项目副本的旧口径见 [D78](./decisions.md)。
 
 ## 1. 它解决什么
@@ -156,6 +156,21 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 - 每次写入生成版本快照；agent **没有恢复入口**（恢复只在页面）。
 - 单文件 ≤ 8 MB、整目录 ≤ 64 MB；路径穿越 / 绝对路径 / 隐藏段一律拒绝。
 
+### 6.1 回写闸门（R-108 / D95）
+
+工具只是「能不能写」；**会不会写**由闸门负责，两层共用开关 `agentSkillGuard`（默认开）：
+
+| 层 | 机制 | 说明 |
+|---|---|---|
+| A 提示词段 | `systemPrompt.section('vibe-studio:skill-writeback', order 5100)` | 常驻规则：非平凡问题后用 `vibe_skill_record` 记一条、改正文用 `vibe_skill_write` 并写原因、**没可复用经验就别写** |
+| B 回合收尾 | `agent/turn-stopping`（serial） | 这一轮 `work`（`edit` / `write` / `apply_patch` / `bash`）且**没** `wrote`（`vibe_skill_record` / `vibe_skill_write`）→ 经 `sessionController.prompt({ mode: 'steer' })` 塞一次收尾要求 |
+
+- 生效条件四件套：`agentSkillGuard` 开 **且** `agentSkillWrite` 开 **且** 会话在被管理项目 **且** 项目里至少一个 `linked` 技能。
+- **每回合最多提示 1 次**（`turn/end` 清状态）；模型可以回「无需记录」直接结束，闸门不追问。
+- 提示词段是同步组装的，生效判定走 30s 缓存：第一次取不到结论先不注入，探测完下一次组装生效。
+- 失败只 warn：`agent/turn-stopping` 抛错会破坏收尾，所以整条链路 try/catch；投递用 5s 超时、不重试。
+- 不写文件、不加路由、不改工具契约——它只「提示 + 投递一次」。
+
 踩坑记录段落形状（`references/pitfalls.md`，普通文本文件）：
 
 ```md
@@ -174,6 +189,7 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 |---|---|---|
 | `assetsRoot` | 空（`<DSH_HOME>/vibe-studio/`） | 用户资源根；中央库 = `<assetsRoot>/skills/` |
 | `agentSkillWrite` | **开启** | agent 回写技能；关闭后 `vibe_skill_write` / `vibe_skill_record` 不可见 |
+| `agentSkillGuard` | **开启** | 技能回写闸门（提示词段 + 回合收尾一次提醒）；关闭后两层都不生效 |
 
 保存即生效，无需重启（volatile 配置）。
 

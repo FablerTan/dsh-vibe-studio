@@ -5,7 +5,7 @@
   "kind": "kernel",
   "role": "adapter",
   "level": "full",
-  "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions / worktreeMode / integrateCommit）时",
+  "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions / worktreeMode / integrateCommit / agentSkillWrite / agentSkillGuard）时",
   "entry": "src/host/kernel/config.js",
   "owns": [
     "src/host/kernel/config.js"
@@ -18,7 +18,7 @@
     "INV-4",
     "D21"
   ],
-  "updatedIn": "0.71.0",
+  "updatedIn": "0.101.0",
   "keywords": [
     "配置",
     "config",

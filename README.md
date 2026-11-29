@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.100.0**（技能库 M2：存量副本批量迁移（先计划 → 平台探测 → 定制先备份）+ 项目设置页发放模式与批量入口 + 技能根重命名）
+> **当前版本 v0.101.0**（技能回写闸门：被管理项目里常驻提示词段 + 回合收尾发现「动过手没回写」就 steer 一次，让「解决完问题回写技能」不再靠自觉）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -205,8 +205,7 @@ v0.19.2 起真入口，v0.23.6 起只在看板页）**已退役**：外壳不再
 **项目**（这个技能在各项目里是 `linked` / `copy` / `missing` / `broken`，安装 / 移除 / 副本↔链接转换）、
 **归属**（勾选适用模板，只写 `catalog.json`）、**版本**（每次写入的时间 / 操作者 / 原因 / 文件变化 / diff，可一键恢复；恢复本身也生成新版本）。
 agent 在被管理项目会话里也可通过 `vibe_skill_write` 回写已链接技能（`reason` 必填 ≥ 8 字符），由「插件」页 `agentSkillWrite` 总开关控制（默认开）。
-**v0.100.0 起存量副本可批量迁移**：项目「设置 → 技能」显示发放模式（`link` / `copy` / `mixed`），点「批量转为链接」先出计划（含软链接平台探测），
-有本项目定制的副本要再确认一次「覆盖并迁移」且先备份；链接条目的正文在中央库改，设置页只留「移除链接」。
+**v0.100.0 起存量副本可批量迁移**：设置页显示发放模式，点「批量转为链接」先出计划（含平台探测），有定制的副本要再确认一次且先备份。
 
 **v0.18.0 起左栏多个入口**（v0.37.0 起三个）：**工作台**（项目相关：看板 / 创建 / 纳管 / 项目工作台 / 功能图）、**任务**（任务看板）与 **UI/UX**（界面示意图编辑器）。每个入口各自对应一个独立 `main` 面板；工作台面板内不出现「项目 / 任务 / 示意图」能力导航（单能力面板自动隐藏）。
 
@@ -490,7 +489,8 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
-- **v0.100.0**（2026-11-29）：技能库 **M2**：存量副本批量迁移——`POST /skills/operations/migrate` 默认只出计划（分可安全转 / 有定制 / 断链 / 孤儿四堆），执行前先探测符号链接能力（不支持整批中止），有本项目定制的副本要 `force` 且先备份到 `.history/project-backups/`，单个失败不中断整批；项目 `skillsState` 不再写死 `copy`，改由技能库轻量四态给 `mode`（`link` / `copy` / `mixed` / `none`）与逐条 `mode`；项目设置页显示发放模式 + 「批量转为链接」（经 `POST /projects/operations/skills` 的 `migrate-plan` / `migrate-links`）；技能页补「重命名技能」（`from` 空串的技能根重命名）；`copy` 保留为兼容模式（D94）
+- **v0.101.0**（2026-11-30）：新增**技能回写闸门**（`R-108` / 提案 0106 / D95）：被管理项目里 **A** 常驻一条回写规则（`systemPrompt` 段，只在有已链接技能的会话注入），**B** 回合收尾（`agent/turn-stopping`）发现这一轮改过文件 / 跑过命令却没调 `vibe_skill_record` / `vibe_skill_write`，就经 `sessionController` 的 steering 把「写回经验」塞回下一轮——每回合最多一次，可回「无需记录」结束；共用新配置 `agentSkillGuard`（默认开），`agentSkillWrite` 关闭时不动，失败只 warn 不破坏收尾
+- **v0.100.0**（2026-11-29）：技能库 **M2**：存量副本批量迁移——`POST /skills/operations/migrate` 默认只出计划（可安全转 / 有定制 / 断链 / 孤儿），执行前先探测符号链接能力（不支持整批中止），有定制的副本要 `force` 且先备份，单个失败不中断整批；项目 `skillsState` 改由技能库轻量四态给 `mode` 与逐条 `mode`；设置页显示发放模式 + 「批量转为链接」；技能页补「重命名技能」；`copy` 保留为兼容模式（D94）
 - **v0.99.0**（2026-11-29）：新增**技能库**（`R-107` / 提案 0105 / D93）：中央库 `<contentRoot>/skills/` 按**整个文件夹**管理（文件树 / 子目录 / 文本内联编辑 / 二进制上传下载），每次写入生成版本快照（原因 / 文件 / diff，每技能 50 MB 淘汰最旧），页面「版本」可看差异并恢复（恢复生成新版本）；项目 `.agents/skills/<id>` 改为**相对软链接**中央库（新项目对中央库已有技能自动用链接，存量副本可显式转换），四态 `linked / copy / missing / broken`；新增 `skills` 能力（读 6 + 写 11 条 canonical 路由）与四个 agent 工具 `vibe_skill_list / get / write / record`——agent 可回写已链接技能目录内任意文件，但 **`reason` 必填 ≥ 8 字符**，受 `agentSkillWrite`（默认开）控制；`SKILL.md` 不可删除 / 改名，恢复只放页面
 - **v0.98.0**（2026-11-29）：工作台动作区新增**「配置会话」**：读本插件配置目录（R-104 用户资源根，默认 `<DSH_HOME>/vibe-studio/`，`assetsRoot` 可改）里的 `session.json`（`label` / `prompt`），点一下就在该目录建一条 DSH 会话并投递提示词，成功后自动打开；项目根恒为资源根、不接受自定义路径，提示词不回给 client；专属技能放 `<contentRoot>/.agents/skills/`，插件不复制（技能管理仍归 R-105）；没配置时按钮不出现、声明坏时给一行告警，缺会话服务时按钮禁用（R-106 / 提案 0104 / D92）
 - **v0.97.0**（2026-11-29）：模板与技能从插件包解耦成**包内种子 + 用户资源根**：用户层默认 `<DSH_HOME>/vibe-studio/`（`templates/` / `skills/` / `skills/catalog.json`，形状与种子对称，可用配置 `assetsRoot` 指到团队仓或独立目录）；读时按 id 合并——正文与元数据同 id 用户层赢、模板归属继承种子声明、catalog 全缺时未登记目录按「不限定模板」列出；用户层为空时 `GET /projects` 的模板 / 技能清单与升级前逐项一致，插件对两层只读（不建目录、不复制、不删文件），升级不会重写用户层；`assetsRoot` 非法（相对路径）只退回默认根 + warn（R-104 / 提案 0103 / D91）
@@ -499,4 +499,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.94.0**（2026-11-25）：UI/UX 页面像素尺寸：页态头「尺寸」chip 打开浮层，声明比例页只填高（宽按比例推导）、自适应页填宽高；应用写每页 `<id>.size.json`（`ui-html-size/v1`，`sizeDigest` + 409 `SKETCH_SIZE_STALE`），恢复默认删文件；拖角 / 自由 chip / 只读视口 chip 退役，`index.json` 仍只读，删除页面连带删 size（R-101 / 提案 0100 / D90）
 - **v0.93.0**（2026-11-25）：UI 页面稿单文件多场景：一屏一文件，`data-vs-variant` 条件区域 + 原生 `<dialog data-vs-overlay>` 覆盖层 + 画布场景栏（按场景切变体 / 开覆盖层，不重载不写文件）；元素树与旁注跟随场景，隐藏目标可一键切过去；host 清单加 `scene` 计数，主页卡片显示「N 态 · M 层」；旧分状态 / 分弹层页面零破坏（R-100 / 提案 0099 / D89）
 - **v0.92.0**（2026-11-25）：设计说明外置：每页 `<id>.notes.json`（`ui-html-notes/v1`）+ 画布只读「说明」面板；`GET /sketches/item` 增量返回 `notes` / `notesDigest` / `notesStale` / `notesError`，删除页面连带删 notes；页面 HTML 只留界面、不注入说明（R-99 / 提案 0098 / D88）
-- **v0.91.0**（2026-11-25）：UI/UX 全屏沉浸工作区 + 双运行时：页面铺满画布、元素树与标注变工具、演示态真跑页面脚本
