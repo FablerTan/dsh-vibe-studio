@@ -1,0 +1,31 @@
+{
+  "id": "skills-client-pages",
+  "side": "client",
+  "capability": "skills",
+  "kind": "controller",
+  "role": "entry",
+  "level": "stub",
+  "whenToUse": "要改技能页注册或能力导航元数据（面板归属 / 顺序 / home）时",
+  "entry": "src/client/capabilities/skills/pages.js",
+  "owns": [
+    "src/client/capabilities/skills/pages.js"
+  ],
+  "dependsOn": [
+    "page-registry",
+    "client-capability-registry",
+    "skills-client-view"
+  ],
+  "guard": "只注册页面与能力元数据：panel = 工作台（不新增左栏座位），order 20 排在「项目」之后；页面渲染只透传模板清单",
+  "constraints": [
+    "INV-3",
+    "D38"
+  ],
+  "keywords": [
+    "skills",
+    "页面注册",
+    "能力导航",
+    "面板"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 85
+}

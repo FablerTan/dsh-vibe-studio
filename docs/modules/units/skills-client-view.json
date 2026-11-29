@@ -1,0 +1,43 @@
+{
+  "id": "skills-client-view",
+  "side": "client",
+  "capability": "skills",
+  "kind": "view",
+  "role": "ui",
+  "level": "full",
+  "whenToUse": "要改技能页布局 / 文件树 / 编辑器 / 版本 diff / 项目与归属面板 / 样式块时",
+  "entry": "src/client/capabilities/skills/view/skills-page.js",
+  "owns": [
+    "src/client/capabilities/skills/view/*.js"
+  ],
+  "exports": [
+    "SkillsPage",
+    "SkillFilesPanel",
+    "SkillVersionsPanel",
+    "SkillProjectsPanel",
+    "SkillAssignPanel"
+  ],
+  "dependsOn": [
+    "skills-client-viewmodel",
+    "skills-client-view-model",
+    "ui-components"
+  ],
+  "guard": "只画：写动作全部经 ViewModel；颜色 / 圆角 / 字体只消费宿主令牌（INV-4 / D22）；二进制不给内联编辑，只上传 / 下载；文件与技能删除都要二次确认；`SKILL.md` 的重命名 / 删除按钮禁用",
+  "constraints": [
+    "INV-4",
+    "INV-5",
+    "D22"
+  ],
+  "keywords": [
+    "skills",
+    "页面",
+    "文件树",
+    "编辑器",
+    "版本",
+    "项目",
+    "归属",
+    "样式"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 84
+}

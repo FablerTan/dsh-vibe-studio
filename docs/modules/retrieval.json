@@ -242,6 +242,39 @@
         "project-related",
         "project-anchor"
       ]
+    },
+    {
+      "query": "想改中央技能库的文件树、子目录和二进制上传",
+      "expect": [
+        "skills-library"
+      ]
+    },
+    {
+      "query": "agent 回写技能被拒绝了，原因要写多长、开关在哪",
+      "expect": [
+        "skills-agent-tools",
+        "skills-operations"
+      ]
+    },
+    {
+      "query": "技能版本历史存在哪，怎么恢复到旧版本",
+      "expect": [
+        "skills-versions"
+      ]
+    },
+    {
+      "query": "项目里的技能怎么从副本改成软链接",
+      "expect": [
+        "skills-project-links",
+        "skills-operations"
+      ]
+    },
+    {
+      "query": "技能页的文件树和编辑器怎么渲染",
+      "expect": [
+        "skills-client-view",
+        "skills-client-viewmodel"
+      ]
     }
   ]
 }

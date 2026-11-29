@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "entry",
   "level": "stub",
-  "whenToUse": "要改面板座位 / 页面渲染 / 能力接线 / 会话交接 / 工作台与任务两个面板的装配，接新能力的页面与回调，或调整探针契约面（含新增 UI 导出）时",
+  "whenToUse": "要改面板座位 / 页面渲染 / 能力接线 / 会话交接 / 工作台与任务两个面板的装配，接新能力的页面与回调（v0.99.0 起壳内能力导航真正切页：page state + selectCapability，技能页走同一面板），或调整探针契约面（含新增 UI 导出）时",
   "entry": "src/client/app.js",
   "owns": [
     "src/client/app.js",
@@ -16,7 +16,7 @@
     "client-capability-registry",
     "ui-components"
   ],
-  "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）；R-85 起 openNewTask 收可选 `{ projectPath }`（项目卡拖进待办块），把它写进 taskDetail 并作为 seedProjectPath 传给 TaskDetailPanel，弹层 key 带上这个路径（换项目 = 换一份新草稿）；v0.85.0（画布标注 settings-page）：settingsTab 由组合根持有，openSettings 每次打开重算（默认 facts），项目详情动作区传点击事件 = facts、状态块入口传 skills，再把 tab / onTab 透传给设置弹层；v0.94.0（R-101）起探针导出面增加 UiSizePop / uiSizeViewportOf，移除自由尺寸内存的两个导出",
+  "guard": "只做装配：座位 / 弹层分派 / 跨能力接线；弹层尺寸档 default / narrow / page / board / detail（v0.58.0 起 --detail = min(640px,100%) × min(86vh,100%)）；opened overlay kinds 含 tasks / task-detail / task-create（v0.62.0：openNewTask 打开详情弹层的新建模式，成功后关弹层并重拉主页）；看板与两个任务弹层打开时主页轮询都暂停（isHidden 走 ref）；R-85 起 openNewTask 收可选 `{ projectPath }`（项目卡拖进待办块），把它写进 taskDetail 并作为 seedProjectPath 传给 TaskDetailPanel，弹层 key 带上这个路径（换项目 = 换一份新草稿）；v0.85.0（画布标注 settings-page）：settingsTab 由组合根持有，openSettings 每次打开重算（默认 facts），项目详情动作区传点击事件 = facts、状态块入口传 skills，再把 tab / onTab 透传给设置弹层；v0.94.0（R-101）起探针导出面增加 UiSizePop / uiSizeViewportOf，移除自由尺寸内存的两个导出；v0.99.0（R-107）：StudioPanel 持有 page state（默认 home），CapabilityNav 点按钮切到该能力 home 并关弹层，pageProps 增 templates 供技能页「归属」用；探针导出面增加 SkillsPage / useSkills / 技能视图归一函数",
   "constraints": [
     "INV-3",
     "D29"
@@ -34,6 +34,6 @@
     "设置 tab",
     "探针导出"
   ],
-  "updatedIn": "0.94.0",
+  "updatedIn": "0.99.0",
   "order": 43
 }

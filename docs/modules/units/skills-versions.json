@@ -1,0 +1,45 @@
+{
+  "id": "skills-versions",
+  "side": "host",
+  "capability": "skills",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要改版本快照目录 / manifest 形状、版本列表、diff 计算或保留策略（每技能 50 MB）时",
+  "entry": "src/host/capabilities/skills/model/versions.js",
+  "owns": [
+    "src/host/capabilities/skills/model/versions.js"
+  ],
+  "exports": [
+    "VERSION_FORMAT",
+    "versionIdOf",
+    "listVersions",
+    "readVersionManifest",
+    "readSnapshotFiles",
+    "readSnapshotFile",
+    "snapshotVersion",
+    "pruneVersions",
+    "versionDiff"
+  ],
+  "dependsOn": [
+    "skill-files"
+  ],
+  "guard": "快照 = 写入后的整目录（`.history/<id>/<versionId>/`）；manifest 记时间 / 操作者 / 原因 / 动作 / 前后摘要 / 文件清单 / 父版本；diff 按需由快照 vs 父快照算，不存文本；恢复生成新版本；每技能 50 MB 超出淘汰最旧、至少留最新；坏 manifest 只跳过该条",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "INV-4",
+    "D93"
+  ],
+  "keywords": [
+    "版本",
+    "快照",
+    "manifest",
+    "diff",
+    "恢复",
+    "保留策略",
+    "50MB"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 77
+}

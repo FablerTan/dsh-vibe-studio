@@ -1,0 +1,52 @@
+{
+  "id": "skills-library",
+  "side": "host",
+  "capability": "skills",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要改中央库整目录读写（文件树 / 文本 / base64 二进制 / 新建 / 保存 / 追加 / 目录 / 重命名 / 删除 / 技能新建 / 从种子导入 / catalog 归属）或路径安全时",
+  "entry": "src/host/capabilities/skills/model/library.js",
+  "owns": [
+    "src/host/capabilities/skills/model/library.js",
+    "src/host/capabilities/skills/model/library-paths.js"
+  ],
+  "exports": [
+    "listLibrary",
+    "readSkillDetail",
+    "readSkillFile",
+    "writeSkillFile",
+    "createDirectory",
+    "deleteEntry",
+    "renameEntry",
+    "createSkill",
+    "importSeed",
+    "assignTemplates",
+    "restoreVersion",
+    "readCatalog"
+  ],
+  "dependsOn": [
+    "skill-files",
+    "skills-versions"
+  ],
+  "guard": "所有相对路径 resolve 后必须落在技能目录内，拒绝绝对 / .. / 反斜杠 / NUL / 隐藏段 / 符号链接祖先；`SKILL.md` 不可删除 / 改名，含它的目录也受保护；写前快照、写失败用内存旧内容回滚；单文件 8 MB、整目录 64 MB 上限；种子只读，导入后才能编辑",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "INV-5",
+    "INV-6",
+    "D91",
+    "D93"
+  ],
+  "keywords": [
+    "技能库",
+    "中央库",
+    "文件树",
+    "二进制",
+    "路径安全",
+    "SKILL.md",
+    "catalog"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 76
+}

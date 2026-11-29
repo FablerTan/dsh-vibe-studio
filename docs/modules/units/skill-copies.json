@@ -5,16 +5,12 @@
   "kind": "model",
   "role": "service",
   "level": "full",
-  "whenToUse": "要改项目技能副本的安装 / 更新 / 重置 / 删除 / 标记定制，或版本解析、内容摘要、路径安全时",
+  "whenToUse": "要改项目技能副本（存量 copy 口径）的安装 / 更新 / 重置 / 删除 / 标记定制时；frontmatter 与摘要原语已上移到 kernel skill-files（R-107）",
   "entry": "src/host/capabilities/projects/model/skill-ops.js",
   "owns": [
-    "src/host/capabilities/projects/model/skill-text.js",
     "src/host/capabilities/projects/model/skill-ops.js"
   ],
   "exports": [
-    "parseFrontmatter",
-    "stripFrontmatter",
-    "withVersion",
     "installSkill",
     "updateSkill",
     "deleteSkill",
@@ -39,11 +35,8 @@
     "安装",
     "更新",
     "删除",
-    "定制",
-    "版本",
-    "摘要",
-    "frontmatter"
+    "定制"
   ],
-  "updatedIn": "0.82.0",
+  "updatedIn": "0.99.0",
   "order": 65
 }

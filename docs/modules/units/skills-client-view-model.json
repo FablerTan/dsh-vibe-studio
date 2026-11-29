@@ -1,0 +1,43 @@
+{
+  "id": "skills-client-view-model",
+  "side": "client",
+  "capability": "skills",
+  "kind": "model",
+  "role": "pure",
+  "level": "full",
+  "whenToUse": "要改技能 / 文件树 / 版本 / 项目视图的归一（坏值降级）或展示文案（字节 / 时间 / 四态 / 动作 / 变更摘要）时",
+  "entry": "src/client/capabilities/skills/model/skill-view.js",
+  "owns": [
+    "src/client/capabilities/skills/model/skill-view.js"
+  ],
+  "exports": [
+    "normalizeSkill",
+    "normalizeTree",
+    "normalizeVersion",
+    "normalizeVersionDetail",
+    "normalizeProjectView",
+    "normalizeFileContent",
+    "skillStateMetaOf",
+    "bytesTextOf",
+    "skillChangeTextOf",
+    "skillActionTextOf"
+  ],
+  "dependsOn": [
+    "skills-client-constants"
+  ],
+  "guard": "纯函数：缺 id / 坏条目跳过、未知四态回落「未安装」、未知动作回落原词；判定（摘要 / 版本 / 四态）在 host，这里不重算（INV-1）",
+  "constraints": [
+    "INV-1",
+    "INV-3"
+  ],
+  "keywords": [
+    "skills",
+    "归一化",
+    "文件树",
+    "版本",
+    "四态",
+    "文案"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 82
+}

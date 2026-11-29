@@ -1,0 +1,33 @@
+{
+  "id": "skills-client-api",
+  "side": "client",
+  "capability": "skills",
+  "kind": "model",
+  "role": "adapter",
+  "level": "full",
+  "whenToUse": "要加 / 改 client 侧技能库请求（读面 / 写动作 / query 拼装）时",
+  "entry": "src/client/capabilities/skills/model/skill-api.js",
+  "owns": [
+    "src/client/capabilities/skills/model/skill-api.js"
+  ],
+  "exports": [
+    "skillApi"
+  ],
+  "dependsOn": [
+    "client-api"
+  ],
+  "guard": "只发 canonical 路由、按统一信封解析；不归一业务字段、不碰 React / DOM；失败是带 code 的 StudioApiError",
+  "constraints": [
+    "INV-2",
+    "INV-3"
+  ],
+  "keywords": [
+    "skills",
+    "api",
+    "请求",
+    "信封",
+    "技能库"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 81
+}

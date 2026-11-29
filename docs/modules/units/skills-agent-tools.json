@@ -1,0 +1,39 @@
+{
+  "id": "skills-agent-tools",
+  "side": "host",
+  "capability": "skills",
+  "kind": "model",
+  "role": "adapter",
+  "level": "full",
+  "whenToUse": "要改 agent 技能工具（vibe_skill_list / get / write / record）、可见性门控或踩坑记录格式时",
+  "entry": "src/host/capabilities/skills/model/agent-tools.js",
+  "owns": [
+    "src/host/capabilities/skills/model/agent-tools.js"
+  ],
+  "exports": [
+    "SKILL_TOOL_NAMES",
+    "PITFALLS_REL",
+    "createSkillTools",
+    "renderPitfallBlock"
+  ],
+  "dependsOn": [
+    "skills-operations"
+  ],
+  "guard": "只在被管理项目会话可见（when 走 agentSkillWrite + cwd）；只写已链接技能；reason 必填 ≥ 8 字符且不写进正文；不做恢复；不得写技能目录外 / 项目正文 / 删除技能根或 SKILL.md；踩坑记录默认落 references/pitfalls.md",
+  "constraints": [
+    "INV-3",
+    "INV-5",
+    "INV-7",
+    "D93"
+  ],
+  "keywords": [
+    "agent",
+    "技能工具",
+    "vibe_skill_write",
+    "踩坑记录",
+    "原因",
+    "门控"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 79
+}

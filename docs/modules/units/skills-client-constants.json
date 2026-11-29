@@ -1,0 +1,30 @@
+{
+  "id": "skills-client-constants",
+  "side": "client",
+  "capability": "skills",
+  "kind": "view",
+  "role": "pure",
+  "level": "stub",
+  "whenToUse": "要加技能页路由 / 页面 id / 错误提示 / 四态或来源文案时",
+  "entry": "src/client/capabilities/skills/constants.js",
+  "owns": [
+    "src/client/capabilities/skills/constants.js"
+  ],
+  "dependsOn": [
+    "client-api"
+  ],
+  "guard": "只放取值：路由相对 ROUTE_BASE、错误提示表随能力自述（registerErrorHints）、四态与来源展示词表与 host 同值",
+  "constraints": [
+    "INV-2",
+    "INV-4"
+  ],
+  "keywords": [
+    "skills",
+    "常量",
+    "路由",
+    "错误提示",
+    "四态"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 80
+}

@@ -1,0 +1,42 @@
+{
+  "id": "skill-files",
+  "side": "host",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "pure",
+  "level": "full",
+  "whenToUse": "要解析技能 frontmatter / 改写 version 行、算整目录摘要（乐观并发）、或遍历技能目录（文本与二进制）时；projects 与 skills 两个能力共用同一份实现",
+  "entry": "src/host/kernel/skill-files.js",
+  "owns": [
+    "src/host/kernel/skill-files.js"
+  ],
+  "exports": [
+    "parseFrontmatter",
+    "stripFrontmatter",
+    "withVersion",
+    "digestOfSkillFiles",
+    "digestOfContent",
+    "listSkillFiles",
+    "readSkillTree",
+    "isBinaryFile",
+    "pathInfo"
+  ],
+  "dependsOn": [],
+  "guard": "只读、不建目录、不写盘；隐藏文件（含 .history）/ 缓存 / 依赖一律排除，不跟随符号链接；文本与二进制同一摘要口径（R-107 起从 projects 上移到 kernel，INV-1）",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "INV-4"
+  ],
+  "keywords": [
+    "技能",
+    "文件",
+    "frontmatter",
+    "摘要",
+    "遍历",
+    "二进制",
+    "digest"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 72
+}

@@ -1,0 +1,42 @@
+{
+  "id": "skills-project-links",
+  "side": "host",
+  "capability": "skills",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要改项目技能四态（linked / copy / missing / broken）、软链接安装 / 移除 / 副本↔链接转换、断链修复或平台降级时",
+  "entry": "src/host/capabilities/skills/model/project-links.js",
+  "owns": [
+    "src/host/capabilities/skills/model/project-links.js"
+  ],
+  "exports": [
+    "PROJECT_SKILL_STATES",
+    "readProjectSkills",
+    "readSkillProjects",
+    "installIntoProject",
+    "removeFromProject",
+    "convertProjectSkill"
+  ],
+  "dependsOn": [
+    "skills-library",
+    "skills-versions"
+  ],
+  "guard": "链接用相对目标（项目整体移动不悬空）；符号链接失败（EPERM / EACCES / ENOSYS / EXDEV）降级 copy，不 500；副本→链接先比摘要，有定制必须显式 force 且先备份到 .history/project-backups/；断链只降级标记 broken，不阻断会话",
+  "constraints": [
+    "INV-3",
+    "INV-5",
+    "D78",
+    "D93"
+  ],
+  "keywords": [
+    "技能",
+    "软链接",
+    "四态",
+    "断链",
+    "副本转换",
+    "项目发放"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 78
+}

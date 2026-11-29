@@ -1,0 +1,44 @@
+{
+  "id": "skills-operations",
+  "side": "host",
+  "capability": "skills",
+  "kind": "controller",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要给技能库加 / 改库作用域（列表 / 详情 / 文件 / 版本 / 新建 / 保存 / 目录 / 重命名 / 删除 / 归属 / 恢复）、项目作用域（四态 / 安装 / 移除 / 转换）或 agent 作用域（列 / 读 / 写，带 reason 门控）的 operation 时",
+  "entry": "src/host/capabilities/skills/controller/operations.js",
+  "owns": [
+    "src/host/capabilities/skills/controller/operations.js"
+  ],
+  "exports": [
+    "createOperations",
+    "normalizeReason",
+    "REASON_MIN_LENGTH",
+    "REASON_MAX_LENGTH"
+  ],
+  "dependsOn": [
+    "skills-library",
+    "skills-versions",
+    "skills-project-links",
+    "kernel-contract"
+  ],
+  "guard": "参数校验 / 原因长度 / 摘要必填只在这里一份（INV-7）；agent 写入三重门控（agentSkillWrite 开关 + 被管理项目 + 已链接技能），reason ≥ 8 字符；项目清单与落点由组合根注入（能力之间零 import）；所有错误用 modelError 稳定码",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "INV-5",
+    "INV-7",
+    "D38",
+    "D93"
+  ],
+  "keywords": [
+    "skills",
+    "operations",
+    "技能库",
+    "agent 回写",
+    "原因门控",
+    "项目技能"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 74
+}

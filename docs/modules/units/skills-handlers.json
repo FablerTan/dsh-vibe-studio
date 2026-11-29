@@ -1,0 +1,34 @@
+{
+  "id": "skills-handlers",
+  "side": "host",
+  "capability": "skills",
+  "kind": "controller",
+  "role": "adapter",
+  "level": "full",
+  "whenToUse": "要改技能库路由的 query / JSON 体读取与信封映射（含 12 MB 写体上限）时",
+  "entry": "src/host/capabilities/skills/controller/handlers.js",
+  "owns": [
+    "src/host/capabilities/skills/controller/handlers.js"
+  ],
+  "exports": [
+    "createHandlers"
+  ],
+  "dependsOn": [
+    "kernel-contract",
+    "skills-operations"
+  ],
+  "guard": "只做取参 / 读体 / 套信封；业务校验一律在 operations；坏 JSON / 超限给稳定错误码（BODY_TOO_LARGE / INVALID_INPUT），未知码 500 兜底",
+  "constraints": [
+    "INV-2",
+    "INV-3"
+  ],
+  "keywords": [
+    "skills",
+    "handlers",
+    "信封",
+    "请求体",
+    "路由"
+  ],
+  "updatedIn": "0.99.0",
+  "order": 75
+}
