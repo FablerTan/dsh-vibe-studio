@@ -35,6 +35,7 @@ import { readProjectStatus } from '../model/status.js'
 import { buildProjectTodos } from '../model/todos.js'
 import { buildWorkbench } from '../model/workbench.js'
 import { createSessionBridge } from '../../../kernel/session.js'
+import { readConfigSession } from '../model/config-sessions.js'
 
 const TEMPLATE_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/
 
@@ -327,7 +328,55 @@ export function createOperations(options) {
       }
     }
     const aggregated = buildWorkbench({ projects: listed.projects, taskList, sessions })
-    return { ...listed, ...aggregated, todosError, sessionsError, updatedAt: new Date().toISOString() }
+    // R-106（提案 0104）：「配置会话」读面——项目根恒为资源根，只回 label / cwd / 可用性；
+    // 提示词是资源层内容，不回给 client（也避免把长文本塞进工作台清单）。
+    const declared = await readConfigSession(contentRoot())
+    const configSession = declared.session === null
+      ? null
+      : {
+        label: declared.session.label,
+        cwd: declared.session.cwd,
+        available: sessionBridge.available(),
+        reason: sessionBridge.available() ? '' : '宿主没有提供会话服务。',
+      }
+    return {
+      ...listed,
+      ...aggregated,
+      todosError,
+      sessionsError,
+      configSession,
+      configSessionError: declared.error,
+      updatedAt: new Date().toISOString(),
+    }
+  }
+
+  /**
+   * 启动配置会话（R-106 / 提案 0104；INV-5：只有用户点击才走到这里）。
+   *
+   * 只做三件事：读声明 → 校验资源根可用 → 在资源根建会话并投递首条提示词。
+   * 声明缺失 / 坏 / 缺会话服务都抛带 code 的领域错误，由 HTTP 层映射（INV-3）。
+   * @returns {Promise<{ sessionId: string, cwd: string, delivered: true }>}
+   */
+  async function startConfigSession() {
+    const declared = await readConfigSession(contentRoot())
+    if (declared.error !== '') throw modelError('CONFIG_SESSION_INVALID', declared.error)
+    if (declared.session === null) {
+      throw modelError('CONFIG_SESSION_NOT_CONFIGURED', '还没有配置会话：在资源配置目录放一份 session.json（或先配置 assetsRoot）。')
+    }
+    const bridge = createSessionBridge({
+      sessionControllerOf: options.sessionControllerOf,
+      workspaceRegistryOf: options.workspaceRegistryOf,
+    })
+    if (!bridge.available()) {
+      throw modelError('SESSION_UNAVAILABLE', '宿主没有提供会话服务（sessionController）；本次没有创建会话。')
+    }
+    const posted = await bridge.createAndPrompt({ cwd: declared.session.cwd, text: declared.session.prompt })
+    if (posted.delivered !== true) {
+      const code = typeof posted.code === 'string' && posted.code !== '' ? posted.code : 'SESSION_CREATE_FAILED'
+      const message = typeof posted.message === 'string' && posted.message !== '' ? posted.message : '创建配置会话失败。'
+      throw modelError(code, message)
+    }
+    return { sessionId: posted.sessionId, cwd: declared.session.cwd, delivered: true }
   }
 
   /** 单项目详情 + 差异计划（只读；模板缺失时返回 plan=null 与 warning，不失败）。 */
@@ -599,5 +648,5 @@ export function createOperations(options) {
     return jobs.cancel(jobId)
   }
 
-  return { projects, workbench, project, projectSkills, projectSkillSync, projectMcp, run, jobState, cancelJob }
+  return { projects, workbench, project, projectSkills, projectSkillSync, projectMcp, startConfigSession, run, jobState, cancelJob }
 }

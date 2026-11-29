@@ -43,6 +43,9 @@
  *      v0.37.0 / R-51（提案 0046）：示意图独立左栏入口——第三对座位 / 能力 panel / 面板装配（默认最近项目 /
  *      记住上次草图 / 打开切换器重读清单 / 下拉换项目）/ 未保存切换二次确认 / 跨面板草稿恢复 / 工作台无旧入口。
  *
+ * 35. 配置会话（R-106 / 提案 0104）：读面归一（未配置 / 缺 cwd）、启动请求只发空体、
+ *     按钮出现 / 禁用 / 声明坏不出现 + 点击后打开会话。
+ *
  * 运行：node scripts/probe-client.mjs（已纳入 pnpm check）
  */
 import assert from 'node:assert/strict'
@@ -8716,4 +8719,122 @@ console.log('34. 手机访问弹层（R-25 / 提案 0083）')
 }
 
 console.log('')
+console.log('35. 配置会话（R-106 / 提案 0104）')
+{
+  // Model：读面归一。
+  assert.equal(internals.normalizeConfigSession(undefined), null, '没有声明 = null（按钮不出现）')
+  assert.equal(internals.normalizeConfigSession({ label: '缺目录' }), null, '缺 cwd 视为不可用')
+  const normalized = internals.normalizeConfigSession({ label: '  ', cwd: '/root/.dsh/vibe-studio', available: true, reason: '' })
+  assert.equal(normalized.label, '配置会话', 'label 缺省回退')
+  assert.equal(normalized.cwd, '/root/.dsh/vibe-studio')
+  assert.equal(normalized.available, true)
+  assert.equal(
+    internals.normalizeConfigSession({ cwd: '/x', available: false, reason: '宿主没有提供会话服务。' }).reason,
+    '宿主没有提供会话服务。',
+    '不可用原因原样带出',
+  )
+  const normalizedBoard = internals.normalizeWorkbench({
+    configSession: { cwd: '/x', available: false, reason: '宿主没有提供会话服务。' },
+    configSessionError: 'session.json 不是合法 JSON。',
+  })
+  assert.equal(normalizedBoard.configSession.available, false)
+  assert.equal(normalizedBoard.configSessionError, 'session.json 不是合法 JSON。')
+  ok('读面归一：未配置 / 缺 cwd / label 回退 / 可用性与错误说明')
+
+  // Model：启动动作只发一次 POST 空体；回执只取 sessionId / cwd / delivered。
+  const calls = []
+  const started = await internals.startConfigSession({
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), method: init.method, body: init.body })
+      return responseOf({ sessionId: 's-1', cwd: '/root/.dsh/vibe-studio', delivered: true })
+    },
+  })
+  assert.equal(calls.length, 1)
+  assert.ok(String(calls[0].url).endsWith('/dsh-vibe-studio/projects/operations/session'))
+  assert.equal(calls[0].method, 'POST')
+  assert.equal(calls[0].body, '{}', 'client 不带目录 / 提示词（都在 host 资源声明里）')
+  assert.equal(started.sessionId, 's-1')
+  assert.equal(started.delivered, true)
+  await assert.rejects(
+    internals.startConfigSession({ fetchImpl: async () => failureResponse('CONFIG_SESSION_NOT_CONFIGURED', '还没有配置会话。') }),
+    /还没有配置会话/,
+  )
+  ok('启动动作：POST 空体 + 回执归一；错误信封按 code 透出')
+
+  // View：按钮出现条件 / 禁用 / 点击启动并打开会话 / 声明坏的告警行。
+  const { harness, view, h } = harnessFor()
+  const boardOf = (session, extra) => ({
+    workbench: {
+      state: {
+        data: {
+          parent: null,
+          projects: [],
+          candidates: [],
+          templates: [],
+          skills: [],
+          warnings: [],
+          todos: { backlog: [], review: [], ready: [], in_progress: [], done: [], cancelled: [] },
+          counts: { backlog: 0, review: 0, ready: 0, in_progress: 0, done: 0, cancelled: 0 },
+          hidden: { backlog: 0, review: 0, ready: 0 },
+          sessions: [],
+          sessionsHidden: 0,
+          sessionsError: '',
+          todosError: '',
+          configSession: session,
+          configSessionError: '',
+          ...(extra ?? {}),
+        },
+        phase: 'ready',
+        error: null,
+      },
+      reload: async () => {},
+    },
+    notice: '',
+    onNew() {},
+    onOpenProject() {},
+    onOpenSession() {},
+    onOpenTasks() {},
+    onNewTask() {},
+    onOpenTaskDetail() {},
+    onMoveTodo: async () => {},
+    onHandoffTodo: async () => {},
+  })
+  const configButtonOf = (nodes) => nodes.find((node) => node.props?.['data-vibe-wb-config-session'] !== undefined)
+
+  let nodes = flatten(await settle(harness, () => harness.render(h(view.__internals.WorkbenchPanel, boardOf(null)))))
+  assert.equal(configButtonOf(nodes), undefined, '没有声明：动作区不出现「配置会话」')
+
+  const opened = []
+  let startCalls = 0
+  const props = {
+    ...boardOf({ label: '本插件配置', cwd: '/root/.dsh/vibe-studio', available: true, reason: '' }),
+    onOpenSession: (sessionId) => opened.push(sessionId),
+    onStartConfigSession: async () => {
+      startCalls += 1
+      return { sessionId: 's-9', cwd: '/root/.dsh/vibe-studio', delivered: true }
+    },
+  }
+  const renderFn = () => harness.render(h(view.__internals.WorkbenchPanel, props))
+  nodes = flatten(await settle(harness, renderFn))
+  const button = configButtonOf(nodes)
+  assert.ok(button !== undefined, '有声明：动作区出现「配置会话」')
+  assert.equal(String(button.props.title).includes('/root/.dsh/vibe-studio'), true, '悬停说明配置目录')
+  await button.props.onClick()
+  nodes = flatten(await settle(harness, renderFn))
+  assert.equal(startCalls, 1, '点一次只启动一次')
+  assert.deepEqual(opened, ['s-9'], '启动成功自动打开返回的会话')
+  ok('按钮：有声明才出现、点击启动并打开会话')
+
+  nodes = flatten(await settle(harness, () =>
+    harness.render(h(view.__internals.WorkbenchPanel, boardOf({ label: '本插件配置', cwd: '/root/.dsh/vibe-studio', available: false, reason: '宿主没有提供会话服务。' })))))
+  const disabled = configButtonOf(nodes)
+  assert.equal(disabled.props.disabled, true, '不可用 / 缺会话服务时禁用')
+  assert.equal(String(disabled.props.title).includes('宿主没有提供会话服务'), true, '禁用原因写在 title')
+
+  nodes = flatten(await settle(harness, () => harness.render(h(view.__internals.WorkbenchPanel, boardOf(null, { configSessionError: 'session.json 不是合法 JSON。' })))))
+  assert.equal(configButtonOf(nodes), undefined, '声明坏了不出现按钮')
+  assert.equal(textOf(nodes).includes('session.json 不是合法 JSON'), true, '声明坏时给一行可读告警')
+  ok('不可用：按钮禁用 + 原因；声明坏：不出现按钮 + 告警行')
+}
+
 console.log('✔ client probe 通过：' + passed + ' 项断言')

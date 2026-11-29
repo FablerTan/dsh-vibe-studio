@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.97.0**（内容资产拆成「包内种子 + 用户资源根 `<DSH_HOME>/vibe-studio/`」：读时按 id 合并、同 id 用户根赢，可配 `assetsRoot` 指到团队仓；用户根为空时与升级前逐项一致）
+> **当前版本 v0.98.0**（工作台新增「配置会话」：读资源根 `session.json`，在配置目录开一条 DSH 会话并投递提示词；目录 / 提示词 / 专属技能全在资源层，插件只做机制）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.79.1 修复手机访问在真机上的 502：网关上游取址改用宿主 `ctx.webServer.getOrigin()`（旧对象的 `.origin` 兼容），
 > 配对 / 鉴权 / 设备库不变。**需要重启该 profile 的 GUI**（host 装配面变了）。
@@ -51,6 +51,10 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
   左「项目状态（AI 维护的状态库）」+ 右「此项目待办（任务投影）」；**插件事实（manifest）与补齐差异**
   在「设置」弹层里（事实在上、只读差异在下）。状态库是项目内 `.vibe-studio/status.json`，
   由技能 `project-status` 维护、插件只读。
+- **配置会话**（v0.98.0 / `R-106` / [提案 0104](docs/changes/0104-config-sessions.md)）：动作区一个「配置会话」按钮——
+  读本插件**配置目录**里的 `session.json`，在该目录开一条 DSH 会话并投递提示词（目录与提示词都是资源层内容，
+  插件代码里不出现具体资源名）。专属技能就放在该目录 `.agents/skills/`，宿主自动发给会话；没配置时按钮不出现。
+  这就是「资源层（模板 / 技能 / 提示词）与实现层（`src/`）分离」的入口，详见 [`docs/config-sessions.md`](./docs/config-sessions.md)。
 - **功能图**（v0.23.0 / v0.23.1 已落地，`R-29`，[提案 0028](docs/changes/0028-project-module-graph.md)）：工作台里点「功能图」进二级页，
   **只读**渲染项目内 `.vibe-studio/modules.json`（由技能 `project-modules` 维护）——按 host / client 分栏、
   按能力分组，卡片写「什么时候用 + 被依赖 N」，点开看降级边界 / 硬约束 / 依赖 / 导出；
@@ -445,6 +449,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/structure.md`](./docs/structure.md) | 目录布局、分层与依赖方向（MVVM / MVC）、产物边界、迁移路线、自检 |
 | [`docs/sketches.md`](./docs/sketches.md) | **界面页面（ui-html/v1 + ui-html-annotations/v1）**：AI 写的单文件 HTML 页面规范（`data-vs-id` / 不执行脚本 / 内联样式 / CSP 加固）、旁注（提示词 / 占位 / 悬空 / 冲突）、面板交互、错误码与旧 `ui-sketch/v3` 迁移口径 |
 | [`docs/ui-artifact-model.md`](./docs/ui-artifact-model.md) | **UI 页面稿的对象模型（调研稿）**：弹窗 / 状态 / 聚焦视图为什么混在一起；Figma / Penpot / Storybook 的屏幕 / 变体 / 覆盖层 / 查看方式分离法；五轴模型与三条落地路径对比 |
+| [`docs/config-sessions.md`](./docs/config-sessions.md) | **配置会话**：工作台「配置会话」按钮 → 资源根 `session.json` → 在配置目录开会话并投递提示词（资源层与实现层分离） |
 | [`docs/project-settings.md`](./docs/project-settings.md) | **项目设置弹层**：项目详情 → 设置的四个 Tab、默认落点与状态归属、ARIA 与写盘边界 |
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
@@ -477,6 +482,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.98.0**（2026-11-29）：工作台动作区新增**「配置会话」**：读本插件配置目录（R-104 用户资源根，默认 `<DSH_HOME>/vibe-studio/`，`assetsRoot` 可改）里的 `session.json`（`label` / `prompt`），点一下就在该目录建一条 DSH 会话并投递提示词，成功后自动打开；项目根恒为资源根、不接受自定义路径，提示词不回给 client；专属技能放 `<contentRoot>/.agents/skills/`，插件不复制（技能管理仍归 R-105）；没配置时按钮不出现、声明坏时给一行告警，缺会话服务时按钮禁用（R-106 / 提案 0104 / D92）
 - **v0.97.0**（2026-11-29）：模板与技能从插件包解耦成**包内种子 + 用户资源根**：用户层默认 `<DSH_HOME>/vibe-studio/`（`templates/` / `skills/` / `skills/catalog.json`，形状与种子对称，可用配置 `assetsRoot` 指到团队仓或独立目录）；读时按 id 合并——正文与元数据同 id 用户层赢、模板归属继承种子声明、catalog 全缺时未登记目录按「不限定模板」列出；用户层为空时 `GET /projects` 的模板 / 技能清单与升级前逐项一致，插件对两层只读（不建目录、不复制、不删文件），升级不会重写用户层；`assetsRoot` 非法（相对路径）只退回默认根 + warn（R-104 / 提案 0103 / D91）
 - **v0.96.0**（2026-11-26）：三套模板的 `docs/roadmap.md` 从「新需求往下追加、不删旧行」改成**活账本 + 存档**：§0 读法 / §1 当前阶段 / §2 最近六项滚动窗口 / §3 未开工 / §4 非目标 / §5 维护规则；新增 `docs/roadmap-archive.md`（只追加、不重编），完成行从 §3 搬到 §2、最老一行搬进存档；dsh / obsidian 模板的 `scripts/check.mjs` 要求存档文件存在、`docs/roadmap.md` 超过 12KB 即红（历史先搬档）；`project-guide` / `project-review` 技能同步到新章节口径
 - **v0.95.0**（2026-11-25）：UI/UX 画布修 `data-vs-id` 误报：采集只认真实标签（先剥 HTML 注释与 `<style>` / `<script>` 内容），CSS 属性选择器 / 脚本字符串 / 注释掉的旧元素不再被判重复；同一份采集喂给悬空判定，元素删了但选择器还留着时旁注恢复「悬空」提示（R-102 / 提案 0101）
@@ -486,4 +492,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.91.0**（2026-11-25）：UI/UX 全屏沉浸工作区 + 双运行时：页面铺满画布、元素树与标注变工具、演示态真跑页面脚本
 - **v0.90.2**（2026-11-24）：文档闸门（`check-docs`）新增登记制**历史豁免表** `AUDIT_ALLOW`：配对审计只按 merge 分组，主线上「先代码、后文档」的两条提交会被误判，首条登记 `d7c4766`（其文档由 `f28a34b` / `960c2fd` 补齐），`pnpm check` 恢复全绿；新提交仍逐条查
 - **v0.90.1**（2026-11-24）：UI/UX 交互态去掉画布内导航浮层：浮层里的「← 返回 / 面包屑 / 缩放百分比」是重复信息（页态头已有父级面包屑与视口读数，且交互态不改布局、数字前后一致），改为退出只用页态头「■ 退出交互」/ `Esc`、退回归父级面包屑；`uiNavStack*` 访问栈整体退役（D86）
-- **v0.90.0**（2026-11-24）：UI/UX 交互态就地化：页态头「▶ 交互」现在只把预览里的点击换成「跳转」，同一颗 chip 原位变「■ 退出交互」，返回 / 面包屑 / 缩放读数搬进预览舱顶部浮层（绝对定位、不占流），所以四态摆放、页面框像素、元素树 / 标注 / 底部 tab 全都不动；交互态面板也不禁用（选中 / 提示词 / 保存 / 发送照用），进入不再拦未保存旁注、跳转仍按草稿守卫（R-97 / 提案 0096 / D85）

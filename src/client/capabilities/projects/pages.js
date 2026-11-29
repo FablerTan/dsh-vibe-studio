@@ -18,6 +18,8 @@ const PROJECT_PAGES = [
       onNew: props.onNew,
       onOpenProject: props.onOpenProject,
       onOpenSession: props.onOpenSession,
+      // R-106（提案 0104）：配置会话（资源声明驱动；按钮由视图按读面决定是否出现）。
+      onStartConfigSession: props.onStartConfigSession,
       // v0.55.0（R-71）：任务管理弹层（原五列看板回归）。
       onOpenTasks: props.onOpenTasks,
       // R-25（提案 0083）：手机访问弹层（局域网只读网关的开关 / 配对 / 撤销）。

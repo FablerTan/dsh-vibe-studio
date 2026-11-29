@@ -76,6 +76,20 @@ export function createHandlers(options) {
     return undefined
   }
 
+  /**
+   * 启动配置会话（R-106 / 提案 0104）：无请求体，目标目录与提示词都来自资源声明。
+   * 读面在 `workbench()` 的 `configSession` 字段，这里只做写动作。
+   */
+  async function configSession(req, res) {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    try {
+      sendOk(res, await operations.startConfigSession())
+    } catch (error) {
+      sendFailure(res, error)
+    }
+    return undefined
+  }
+
   async function item(req, res) {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const params = requestUrl(req).searchParams
@@ -195,5 +209,5 @@ export function createHandlers(options) {
     return undefined
   }
 
-  return { list, workbench, item, plan, apply, mcp, skillsSync, jobState, cancel, legacyRun }
+  return { list, workbench, item, plan, apply, mcp, skillsSync, configSession, jobState, cancel, legacyRun }
 }

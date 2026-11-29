@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.98.0](changelog/v0.98.0-config-session.md)（2026-11-29）
 - [v0.97.0](changelog/v0.97.0-content-asset-root.md)（2026-11-29）
 - [v0.96.0](changelog/v0.96.0-template-roadmap-ledger.md)（2026-11-26）
 - [v0.95.0](changelog/v0.95.0-ui-id-scan.md)（2026-11-25）

@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 115,
-  "updatedAt": "2026-11-25T23:31:18+08:00",
+  "revision": 116,
+  "updatedAt": "2026-11-29T13:59:31+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -2967,6 +2967,62 @@
         "交互预览"
       ],
       "updatedIn": "0.90.1"
+    },
+    {
+      "id": "config-session",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "pure",
+      "level": "stub",
+      "whenToUse": "要在工作台按资源声明在本插件配置目录开一条 DSH 会话（配置会话 / R-106）时",
+      "entry": "src/host/capabilities/projects/model/config-sessions.js",
+      "owns": [
+        "src/host/capabilities/projects/model/config-sessions.js"
+      ],
+      "dependsOn": [],
+      "guard": "只读 <contentRoot>/session.json；不建目录、不写盘、不生成文案；缺文件 = 未配置，坏 JSON / 缺 prompt = 可读原因（INV-3 / INV-5）",
+      "constraints": [
+        "INV-3",
+        "INV-5",
+        "D91"
+      ],
+      "keywords": [
+        "配置会话",
+        "session.json",
+        "资源根",
+        "contentRoot",
+        "启动会话",
+        "R-106"
+      ],
+      "updatedIn": "0.98.0"
+    },
+    {
+      "id": "config-session-ui",
+      "side": "client",
+      "capability": "projects",
+      "kind": "model",
+      "role": "adapter",
+      "level": "stub",
+      "whenToUse": "要在工作台发「启动配置会话」请求并把回执归一（配置会话按钮 / R-106）时",
+      "entry": "src/client/capabilities/projects/model/config-session.js",
+      "owns": [
+        "src/client/capabilities/projects/model/config-session.js"
+      ],
+      "dependsOn": [
+        "client-api"
+      ],
+      "guard": "只发 POST /projects/operations/session（空体）；不拼目录、不带提示词（都在 host 资源声明里）；错误按信封 code 透出（INV-2）",
+      "constraints": [
+        "INV-2"
+      ],
+      "keywords": [
+        "配置会话",
+        "启动",
+        "sessionId",
+        "requestEnvelope"
+      ],
+      "updatedIn": "0.98.0"
     }
   ]
 }

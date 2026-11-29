@@ -31,6 +31,7 @@
 | [../AGENTS.md](../AGENTS.md) | 入口与硬性纪律：各目录用途、文档在哪、验收命令（动手前必读） |
 | [../scripts/next-id.mjs](../scripts/next-id.mjs) · [integrate.mjs](../scripts/integrate.mjs) | **分支工作流工具**：编号分配（扫主仓 + 所有本地分支）· 合并点集成（撞号顺延 / 分配版本 / 重生成索引）；用法见 [changes/README.md](changes/README.md)「并行分支 / 工作树模式」 |
 | [project-settings.md](project-settings.md) | **项目设置弹层（项目详情 → 设置）**：四个 Tab（插件事实 / MCP / 技能 / 补齐差异）的入口、默认落点、状态归属、ARIA 与写盘边界；改设置弹层前读 |
+| [config-sessions.md](config-sessions.md) | **配置会话**：工作台「配置会话」按钮、`<contentRoot>/session.json` 字段与默认值、专属技能落点、错误码，以及资源层 / 实现层分离的口径 |
 | [plugin-config.md](plugin-config.md) | **安装后的配置 / 上手 / 排错帮助**：六个配置键怎么填、怎么组合、配完怎么用、没生效先查哪里。 |
 
 > 结构图：当前以 [structure.md](structure.md) §2 的目录树与 §3 的依赖方向为准，**不另维护图形文件**；

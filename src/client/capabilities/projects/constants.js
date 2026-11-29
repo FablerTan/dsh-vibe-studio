@@ -30,6 +30,8 @@ const PROJECTS_PATHS = {
   mcp: '/projects/operations/mcp',
   // R-91（提案 0090）：技能副本安装 / 更新 / 重置 / 删除 / 标记定制（读面在 item 的 skillsState 字段）。
   skills: '/projects/operations/skills',
+  // R-106（提案 0104）：启动配置会话（读面在 workbench 的 configSession 字段）。
+  session: '/projects/operations/session',
   jobs: '/projects/jobs',
   cancel: '/projects/jobs/cancel',
 }
@@ -53,5 +55,8 @@ const PROJECT_ERROR_HINTS = {
   SKILL_INVALID: '这个副本没有可用的基线版本，不能标记为定制。',
   SKILL_DIR_INVALID: '技能落点路径不合法：检查模板声明的 skills.dir。',
   SKILL_WRITE_FAILED: '写技能副本失败：检查目录权限后重试。',
+  // R-106（提案 0104）：配置会话
+  CONFIG_SESSION_NOT_CONFIGURED: '还没有配置会话：在资源配置目录放一份 session.json（或先配置 assetsRoot）。',
+  CONFIG_SESSION_INVALID: '配置会话声明不可用：检查 session.json（需要非空的 prompt）。',
 }
 registerErrorHints('projects', PROJECT_ERROR_HINTS)

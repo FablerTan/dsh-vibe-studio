@@ -33,7 +33,7 @@ dsh-vibe-studio/
 │   ├── host/             # host 半身（v0.4.0 起；v0.15.0 按能力纵切）
 │   │   ├── kernel/       # 跨能力契约：capability（能力注册表）· operations（operation 注册表）· routes（canonical + alias 挂载）· jobs（jobId 命名空间）· job-table · log-buffer · store（本机存储路径）· config（根 Config 聚合）· paths（资产根）· http（信封 / 请求体）· errors · session（会话桥）
 │   │   └── capabilities/
-│   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover · agent-mcp）+ model（manifest · discover · recent-store · template · template-variables · skills · skill-text · skill-ops（v0.82.0）· handover · plan · apply · git · status · todos · modules · mcp · related（v0.78.0））
+│   │       ├── projects/ # 项目能力：index.js（描述符：canonical 路由 + 旧 URL alias）+ controller（handlers · operations · session-handover · agent-mcp）+ model（manifest · discover · recent-store · template · template-variables · skills · skill-text · skill-ops · handover · plan · apply · git · status · todos · modules · mcp · related · config-sessions）
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker · agent-tool（v0.78.0））+ model（task · task-brief · task-store · activity · todo-publish（v0.78.0））
 │   │       ├── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 HTML 真源；v0.60.0 可删页面）：index.js（4 条 canonical 路由 + SKETCH_ERROR_STATUS）+ controller（handlers · operations）+ model（sketch：页面 HTML 只读 + 旁注原子写 / 删除页面（HTML + 旁注，带 htmlDigest）/ 两个 digest / 上限 / 符号链接拒绝；index.json 只读；host 只存不解释语义）
 │   │       └── remote/   # 局域网只读网关（v0.79.0 / R-25）：index.js（5 条 admin 路由）+ controller（gateway · pairing · operations · handlers）+ model（protocol · state-store · devices-store）；默认关闭，只白名单透传读面
@@ -41,7 +41,7 @@ dsh-vibe-studio/
 │       ├── kernel/       # 插件身份常量 · api（信封 / 请求 / 错误提示）· skills（技能条目归一化）· mention（`/` `@` 检索：纯函数 / 状态机 / 菜单，v0.66.0）· pages（页面注册表）
 │       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
 │       ├── capabilities/
-│       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（mcp）· viewmodel（use-project-mcp）· view（mcp-section）· pages（四页注册进 kernel）
+│       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（mcp · config-session）· viewmodel（use-project-mcp）· view（mcp-section）· pages（注册进 kernel）
 │       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants（含 `OVERLAY_TASKS` / `OVERLAY_TASK` / `OVERLAY_TASK_CREATE`）· model · viewmodel（use-tasks：加载 / 轮询 / 写动作）· view（看板 / 卡片 / 列 / 列内新建 / 筛选 / 详情抽屉 task-detail / 弹层宿主 task-detail-panel / 样式块）；R-70 起不注册页面；R-71 起由工作台弹层承载（R-74 详情 / v0.62.0 新建模式）
 │       │   ├── sketches/ # 界面页面能力（HTML 真源 / 右栏 tab）：constants（座位身份 / 契约）· model（ui-html / scene / 旁注 / 元素树 / page-tree / page-status / page-nav / 差异 / HTTP / 会话消息）· viewmodel（use-ui-panel：草稿 / 选中 / 状态筛选 / 保存 / 检查更新 / 两步删除；use-ui-canvas：cwd → 项目）· view（ui-home 项目主页（树 + 状态筛选 + 删除）/ ui-status 状态组件 / ui-canvas 页态壳与摆放 / ui-preview / ui-tree / ui-inspector / ui-palette / theme）· seats（右栏 tab 类型 + body + 会话头部入口）
 │       │   └── remote/   # 手机访问弹层（v0.79.0 / R-25）：constants（路径 / 文案 / 错误提示）· model（remote-api 请求与读面归一）· viewmodel（use-remote）· view（remote-panel · theme）；不注册页面、不占座位

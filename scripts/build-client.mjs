@@ -60,6 +60,8 @@ export const SOURCES = [
   'capabilities/projects/model/handover.js',
   'capabilities/projects/model/job.js',
   'capabilities/projects/model/workbench.js',
+  // R-106（提案 0104）：配置会话的启动动作（host operation 的 client 适配）
+  'capabilities/projects/model/config-session.js',
   'capabilities/projects/viewmodel/job-tracker.js',
   'capabilities/projects/viewmodel/use-workbench.js',
   'capabilities/projects/viewmodel/use-project-detail.js',

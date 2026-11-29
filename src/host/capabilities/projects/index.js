@@ -34,6 +34,9 @@ export const PROJECT_ERROR_STATUS = {
   SKILL_INVALID: 500,
   SKILL_DIR_INVALID: 500,
   SKILL_WRITE_FAILED: 500,
+  // R-106（提案 0104）：工作台「配置会话」——按资源声明在本插件配置目录开会话。
+  CONFIG_SESSION_NOT_CONFIGURED: 404,
+  CONFIG_SESSION_INVALID: 409,
 }
 
 /**
@@ -68,6 +71,8 @@ export function createProjectsCapability(deps) {
         { id: 'mcp', method: 'POST', path: '/operations/mcp', handler: handlers.mcp },
         // R-91（提案 0090）：技能副本安装 / 更新 / 重置 / 删除 / 标记定制（读面在 item 的 skillsState 字段）。
         { id: 'skills', method: 'POST', path: '/operations/skills', handler: handlers.skillsSync },
+        // R-106（提案 0104）：启动配置会话（读面在 workbench 的 configSession 字段）。
+        { id: 'configSession', method: 'POST', path: '/operations/session', handler: handlers.configSession },
         { id: 'jobState', method: 'GET', path: '/jobs', handler: handlers.jobState },
         { id: 'cancel', method: 'POST', path: '/jobs/cancel', handler: handlers.cancel },
       ],

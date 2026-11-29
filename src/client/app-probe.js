@@ -181,6 +181,8 @@ function probeInternalsOf(assembly) {
     useWorkbench,
     fetchWorkbench,
     normalizeWorkbench,
+    normalizeConfigSession,
+    startConfigSession,
     workbenchRelativeText,
     workbenchDirNameOf,
     WorkspacePanel,

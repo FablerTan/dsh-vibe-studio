@@ -133,6 +133,24 @@ function normalizeWorkbench(payload) {
     sessionsHidden: workbenchCountOf(record.sessionsHidden),
     todosError: asString(record.todosError),
     sessionsError: asString(record.sessionsError),
+    // R-106（提案 0104）：配置会话读面（未配置 = null；坏声明 = 空 + 说明）。
+    configSession: normalizeConfigSession(record.configSession),
+    configSessionError: asString(record.configSessionError),
+  }
+}
+
+/** 配置会话读面归一（R-106）：只信任 label / cwd；cwd 缺失按未配置处理。 */
+function normalizeConfigSession(raw) {
+  const entry = asRecord(raw)
+  if (entry === undefined || entry === null) return null
+  const cwd = asString(entry.cwd).trim()
+  if (cwd === '') return null
+  const label = asString(entry.label).trim()
+  return {
+    label: label === '' ? '配置会话' : label,
+    cwd,
+    available: entry.available === true,
+    reason: asString(entry.reason),
   }
 }
 

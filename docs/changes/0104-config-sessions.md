@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-29
 approved: 2026-11-29
 scope: src/host/capabilities/projects（model / controller / routes）, src/client/capabilities/projects（model / view）+ client 组合根, scripts/probe-host.mjs / probe-client.mjs, docs
@@ -151,4 +151,11 @@ issue: 想把「改本插件的资源（模板 / 技能 / 配置）」变成一�
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**2026-11-29 落地（v0.98.0）**：
+
+- host：`projects/model/config-sessions.js`（只读 `<contentRoot>/session.json`，校验 `prompt` / `label`）+ `operations.startConfigSession()` + `POST /projects/operations/session` + 读面 `configSession` / `configSessionError` + 错误码 `CONFIG_SESSION_NOT_CONFIGURED` / `CONFIG_SESSION_INVALID`。
+- client：工作台动作区「配置会话」按钮（有声明才出现、不可用禁用 + 原因、忙碌态、成功后自动打开会话、声明坏给一行告警）；`startConfigSession` 只发空体 POST。
+- 资源交付：`<DSH_HOME>/vibe-studio/session.json` 与 `.agents/skills/vibe-studio-config/`（用户层；不进仓库）。
+- 偏差：无（按收窄后的单条设计落地）；`CONFIG_SESSION_ROOT_MISSING` 未单独用——根目录缺失时 `session.json` 读不到，按「未配置」处理。
+- 验证：`pnpm check` 全绿；host 探针 19.6 节、client 探针 35 节覆盖读面 / 启动 / 降级 / 按钮。
+- 遗留：技能复制 / 同步 / 冲突提示仍归 `R-105`；目标目录若指到别处，只改 `assetsRoot`，不改代码。

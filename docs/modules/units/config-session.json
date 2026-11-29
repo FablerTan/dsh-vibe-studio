@@ -1,0 +1,30 @@
+{
+  "id": "config-session",
+  "side": "host",
+  "capability": "projects",
+  "kind": "model",
+  "role": "pure",
+  "level": "stub",
+  "whenToUse": "要在工作台按资源声明在本插件配置目录开一条 DSH 会话（配置会话 / R-106）时",
+  "entry": "src/host/capabilities/projects/model/config-sessions.js",
+  "owns": [
+    "src/host/capabilities/projects/model/config-sessions.js"
+  ],
+  "guard": "只读 <contentRoot>/session.json；不建目录、不写盘、不生成文案；缺文件 = 未配置，坏 JSON / 缺 prompt = 可读原因（INV-3 / INV-5）",
+  "constraints": [
+    "INV-3",
+    "INV-5",
+    "D91"
+  ],
+  "keywords": [
+    "配置会话",
+    "session.json",
+    "资源根",
+    "contentRoot",
+    "启动会话",
+    "R-106"
+  ],
+  "dependsOn": [],
+  "updatedIn": "0.98.0",
+  "order": 70
+}

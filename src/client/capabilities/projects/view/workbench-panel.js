@@ -317,6 +317,8 @@ function WorkbenchPanel(props) {
   const [collapsedOpen, setCollapsedOpen] = useState(false)
   const [busyTaskId, setBusyTaskId] = useState('')
   const [notice, setNotice] = useState('')
+  // R-106（提案 0104）：配置会话按钮的忙碌态（建会话 + 投递是短动作，按钮内提示即可）。
+  const [startingSession, setStartingSession] = useState(false)
   // R-85：拖动中的项目卡（{ path, name }）；null = 没有拖动。纯前端状态，不发请求、不写盘。
   // 拖动源与落点都在本页，落点判据是「块上的 dragover / drop」，不靠坐标（提案 0081 路径 A）。
   const [dragProject, setDragProject] = useState(null)
@@ -394,6 +396,25 @@ function WorkbenchPanel(props) {
 
   const failText = (error, fallback) => errorMessageOf(error, fallback)
 
+  // R-106：配置会话 = 在本插件配置目录开会话；目标目录与首条提示词全在 host 的资源声明里，
+  // 这里只发动作、打开返回的会话，不拼路径、不带提示词（INV-2 / INV-7）。
+  const startConfigSessionNow = async () => {
+    if (startingSession) return
+    if (typeof props.onStartConfigSession !== 'function') return
+    setStartingSession(true)
+    try {
+      const result = await props.onStartConfigSession()
+      const sessionId = result !== null && result !== undefined ? asString(result.sessionId) : ''
+      if (sessionId !== '' && typeof props.onOpenSession === 'function') props.onOpenSession(sessionId)
+      setNotice(sessionId === '' ? '配置会话已启动' : '已打开配置会话')
+      await reload()
+    } catch (error) {
+      setNotice(failText(error, '启动配置会话失败。'))
+    } finally {
+      setStartingSession(false)
+    }
+  }
+
   const runTodoAction = async (todo) => {
     if (busyTaskId !== '') return
     setBusyTaskId(todo.taskId)
@@ -420,6 +441,8 @@ function WorkbenchPanel(props) {
   const counts = data === null ? {} : data.counts
   const hidden = data === null ? {} : data.hidden
   const todoSum = counts.backlog + counts.review + counts.ready
+  // 未配置 = null（按钮不出现）；声明坏了 = 空 + 说明（按钮不出现、给一行告警）。
+  const configSession = data === null ? null : (data.configSession ?? null)
 
   const header = h('div', { className: 'vibe-head' },
     h('div', { className: 'vibe-heading' },
@@ -427,6 +450,17 @@ function WorkbenchPanel(props) {
       h('p', { className: 'vibe-subtitle' }, '跨项目一屏：左侧是正在运行的会话与项目，右侧是待办。'),
     ),
     h('div', { className: 'vibe-actions' },
+      // R-106（提案 0104）：配置会话——资源声明驱动，项目根 = 本插件配置目录（R-104 用户资源根）。
+      configSession === null ? null : h('button', {
+        type: 'button',
+        className: buttonClass('secondary'),
+        'data-vibe-wb-config-session': '',
+        disabled: startingSession || configSession.available !== true,
+        title: configSession.available === true
+          ? '在配置目录开会话：' + configSession.cwd
+          : '配置会话暂不可用：' + (configSession.reason === '' ? '先检查资源声明' : configSession.reason),
+        onClick: startConfigSessionNow,
+      }, startingSession ? '启动中…' : '配置会话'),
       // R-25（提案 0083）：手机访问入口（局域网只读网关的桌面配对 / 开关；弹层，不占座位）。
       h('button', {
         type: 'button',
@@ -464,6 +498,9 @@ function WorkbenchPanel(props) {
     )
 
   const noticeLine = asString(props.notice) === '' ? null : h(NoticeBar, { tone: 'ok' }, props.notice)
+  const configSessionLine = data !== null && asString(data.configSessionError) !== ''
+    ? h(WarningBar, { warnings: [data.configSessionError] })
+    : null
   const staleLine = data !== null && failure !== null
     ? h('div', { className: 'vibe-stale', role: 'status' }, '刷新失败：' + errorMessageOf(failure) + '（下面是上一次的结果）')
     : null
@@ -611,6 +648,7 @@ function WorkbenchPanel(props) {
       header,
       metaLine,
       noticeLine,
+      configSessionLine,
       staleLine,
       body,
     ),

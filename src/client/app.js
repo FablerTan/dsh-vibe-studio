@@ -183,6 +183,9 @@ function StudioPanel() {
     openSessionNow(asString(sessionId))
   }, [])
 
+  // R-106（提案 0104）：配置会话——写动作只有 host operation 一处，组合根只做接线。
+  const startConfigSessionNow = useCallback(() => startConfigSession(), [])
+
   // v0.85.0：可选指定打开时停在哪个 Tab（项目详情动作区传进来的是点击事件 → 默认 facts）。
   const openSettings = useCallback((nextTab) => {
     setSettingsTab(typeof nextTab === 'string' && nextTab !== '' ? nextTab : 'facts')
@@ -266,6 +269,7 @@ function StudioPanel() {
     onNew: openNew,
     onOpenProject: openProject,
     onOpenSession: openSession,
+    onStartConfigSession: startConfigSessionNow,
     onOpenTasks: openTasks,
     onOpenRemote: openRemote,
     onOpenTaskDetail: openTaskDetail,

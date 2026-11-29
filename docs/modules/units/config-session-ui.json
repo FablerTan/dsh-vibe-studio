@@ -1,0 +1,28 @@
+{
+  "id": "config-session-ui",
+  "side": "client",
+  "capability": "projects",
+  "kind": "model",
+  "role": "adapter",
+  "level": "stub",
+  "whenToUse": "要在工作台发「启动配置会话」请求并把回执归一（配置会话按钮 / R-106）时",
+  "entry": "src/client/capabilities/projects/model/config-session.js",
+  "owns": [
+    "src/client/capabilities/projects/model/config-session.js"
+  ],
+  "guard": "只发 POST /projects/operations/session（空体）；不拼目录、不带提示词（都在 host 资源声明里）；错误按信封 code 透出（INV-2）",
+  "constraints": [
+    "INV-2"
+  ],
+  "keywords": [
+    "配置会话",
+    "启动",
+    "sessionId",
+    "requestEnvelope"
+  ],
+  "dependsOn": [
+    "client-api"
+  ],
+  "updatedIn": "0.98.0",
+  "order": 71
+}

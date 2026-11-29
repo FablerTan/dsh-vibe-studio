@@ -293,10 +293,11 @@ console.log('1. 路由注册与降级')
 {
   assert.equal(name, 'dsh-vibe-studio')
   const { routes } = boot({ projectParent: parent })
-  // projects canonical 9 条（能力命名空间；R-34 的 /operations/mcp、R-91 的 /operations/skills 是写路由，R-70 的 /workbench 是读路由）
+  // projects canonical 10 条（能力命名空间；R-34 的 /operations/mcp、R-91 的 /operations/skills、
+  // R-106 的 /operations/session 是写路由，R-70 的 /workbench 是读路由）
   // + 旧插件级 alias 4 条 + tasks canonical 15 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条、R-79 加技能读面）
-  // + sketches canonical 5 条 + remote canonical 5 条（R-25 手机访问）= 38 条。
-  assert.equal(routes.length, 38)
+  // + sketches canonical 5 条 + remote canonical 5 条（R-25 手机访问）= 39 条。
+  assert.equal(routes.length, 39)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -309,6 +310,7 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/projects/operations/apply',
       '/dsh-vibe-studio/projects/operations/mcp',
       '/dsh-vibe-studio/projects/operations/plan',
+      '/dsh-vibe-studio/projects/operations/session',
       '/dsh-vibe-studio/projects/operations/skills',
       '/dsh-vibe-studio/projects/workbench',
       '/dsh-vibe-studio/remote',
@@ -340,10 +342,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 38)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 39)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 9 + alias 4 + tasks 15 + sketches 5 + remote 5 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 10 + alias 4 + tasks 15 + sketches 5 + remote 5 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -374,7 +376,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 38)
+  assert.equal(strictRoutes.length, 39)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -404,7 +406,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 38)
+  assert.equal(proxyRoutes.length, 39)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -419,7 +421,8 @@ console.log('1.5 canonical 与 alias 双入口（R-21 / 路径 B）')
   await mkdir(isoParent, { recursive: true })
   const { routes } = boot({ projectParent: isoParent })
 
-  // 1) canonical 命名空间：/projects 下 9 条 operation（R-70 加 /workbench 读路由，R-91 加 /operations/skills 写路由）
+  // 1) canonical 命名空间：/projects 下 10 条 operation（R-70 加 /workbench 读路由，
+  //    R-91 加 /operations/skills 写路由，R-106 加 /operations/session 写路由）
   const canonical = routes.filter((route) => route.path.startsWith('/dsh-vibe-studio/projects'))
   assert.deepEqual(
     canonical.map((route) => route.path).sort(),
@@ -431,15 +434,16 @@ console.log('1.5 canonical 与 alias 双入口（R-21 / 路径 B）')
       '/dsh-vibe-studio/projects/operations/apply',
       '/dsh-vibe-studio/projects/operations/mcp',
       '/dsh-vibe-studio/projects/operations/plan',
+      '/dsh-vibe-studio/projects/operations/session',
       '/dsh-vibe-studio/projects/operations/skills',
       '/dsh-vibe-studio/projects/workbench',
     ],
   )
   assert.deepEqual(
     canonical.map((route) => route.method).sort(),
-    ['GET', 'GET', 'GET', 'GET', 'POST', 'POST', 'POST', 'POST', 'POST'],
+    ['GET', 'GET', 'GET', 'GET', 'POST', 'POST', 'POST', 'POST', 'POST', 'POST'],
   )
-  ok('canonical 9 条 operation 挂在 /dsh-vibe-studio/projects 下（方法齐全）')
+  ok('canonical 10 条 operation 挂在 /dsh-vibe-studio/projects 下（方法齐全）')
 
   // 2) 详情 parity：canonical /projects/item 与旧 /project 是同一 handler，响应逐字段一致
   const parityTarget = join(isoParent, 'parity-demo')
@@ -2283,9 +2287,9 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     ],
   )
   assert.equal(board.routes.filter((route) => route.aliases === undefined && route.capability === 'tasks').length, 15)
-  assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 9)
+  assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias !== true).length, 10)
   assert.equal(board.routes.filter((route) => route.capability === 'projects' && route.alias === true).length, 4)
-  ok('tasks 15 条 canonical 路由存在且无 alias；projects 9 canonical + 4 alias')
+  ok('tasks 15 条 canonical 路由存在且无 alias；projects 10 canonical + 4 alias')
 
   // 1.5) R-79：任务正文的技能读面（只读）——正常返回项目技能；缺 project 400；缺注入降级成空清单。
   const skillsRoute = routeAt(board.routes, '/dsh-vibe-studio/tasks/skills')
@@ -2485,7 +2489,7 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 23)
+  assert.equal(guardedRoutes.length, 24)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
@@ -4749,6 +4753,108 @@ console.log('19.5 工作台主页读面（R-70 / 提案 0066）')
   assert.deepEqual(degraded.body.value.sessions, [])
   assert.ok(degraded.body.value.sessionsError.includes('会话服务'), '缺服务要有可读说明（INV-3）')
   ok('缺会话服务：待办照常，sessions 空 + sessionsError 说明（读写面永不 crash）')
+}
+
+console.log('19.6 配置会话（R-106 / 提案 0104）')
+{
+  // 独立资源根：不碰前面小节在默认根里写的模板 / 技能夹具。
+  const sessionRoot = join(root, 'config-session-root')
+  await mkdir(sessionRoot, { recursive: true })
+  const workbenchUrl = '/dsh-vibe-studio/projects/workbench'
+  const sessionUrl = '/dsh-vibe-studio/projects/operations/session'
+  const quiet = {
+    async create() { return { sessionId: 'unused' } },
+    async prompt() { return { accepted: true } },
+    async list() { return { items: [] } },
+  }
+
+  // 1) 没有 session.json = 未配置：读面 null、无错误说明；启动给 404。
+  const empty = boot({ projectParent: parent, config: { assetsRoot: sessionRoot }, sessionController: quiet })
+  const emptyRead = await call(routeAt(empty.routes, workbenchUrl), { url: workbenchUrl })
+  assert.equal(emptyRead.status, 200)
+  assert.equal(emptyRead.body.value.configSession, null)
+  assert.equal(emptyRead.body.value.configSessionError, '')
+  const emptyStart = await call(routeAt(empty.routes, sessionUrl), { method: 'POST', body: {} })
+  assert.equal(emptyStart.status, 404)
+  assert.equal(emptyStart.body.error.code, 'CONFIG_SESSION_NOT_CONFIGURED')
+  ok('没有 session.json：读面 null + 无错误；启动 404 CONFIG_SESSION_NOT_CONFIGURED')
+
+  // 2) 坏 JSON：只降级这一块，别的块照常；启动 409。
+  await writeFile(join(sessionRoot, 'session.json'), '{ bad json', 'utf8')
+  const brokenRead = await call(routeAt(empty.routes, workbenchUrl), { url: workbenchUrl })
+  assert.equal(brokenRead.status, 200)
+  assert.equal(brokenRead.body.value.configSession, null)
+  assert.ok(brokenRead.body.value.configSessionError.includes('JSON'), '坏 JSON 要给可读原因')
+  assert.equal(brokenRead.body.value.sessionsError, '', '配置会话坏了不影响会话清单字段')
+  const brokenStart = await call(routeAt(empty.routes, sessionUrl), { method: 'POST', body: {} })
+  assert.equal(brokenStart.status, 409)
+  assert.equal(brokenStart.body.error.code, 'CONFIG_SESSION_INVALID')
+  ok('坏 JSON：读面 null + configSessionError；启动 409 CONFIG_SESSION_INVALID（其余块不受影响）')
+
+  // 3) 合法声明：读面带 label / cwd（= 资源根）/ available；启动在资源根建会话并投递提示词。
+  const prompt = '只改资源配置目录里的模板与技能，不要动 src/；改完把结论写回资源目录。'
+  await writeFile(
+    join(sessionRoot, 'session.json'),
+    JSON.stringify({ schema: 1, label: '本插件配置', prompt }, null, 2) + '\n',
+    'utf8',
+  )
+  const controller = {
+    created: [],
+    prompted: [],
+    async create(request) {
+      this.created.push(request)
+      return { sessionId: 'session-config-1' }
+    },
+    async prompt(request) {
+      this.prompted.push(request)
+      return { accepted: true }
+    },
+  }
+  const live = boot({ projectParent: parent, config: { assetsRoot: sessionRoot }, sessionController: controller })
+  const listed = await call(routeAt(live.routes, workbenchUrl), { url: workbenchUrl })
+  assert.equal(listed.status, 200)
+  assert.equal(listed.body.value.configSession.label, '本插件配置')
+  assert.equal(listed.body.value.configSession.cwd, sessionRoot, '项目根恒为资源根')
+  assert.equal(listed.body.value.configSession.available, true)
+  assert.equal(listed.body.value.configSession.reason, '')
+  assert.equal(listed.body.value.configSessionError, '')
+  assert.equal(Object.hasOwn(listed.body.value.configSession, 'prompt'), false, '提示词是资源层内容，不回给 client')
+  ok('合法声明：读面带 label / cwd（= 资源根）/ available，不回提示词')
+
+  const started = await call(routeAt(live.routes, sessionUrl), { method: 'POST', body: {} })
+  assert.equal(started.status, 200)
+  assert.equal(started.body.value.sessionId, 'session-config-1')
+  assert.equal(started.body.value.cwd, sessionRoot)
+  assert.equal(started.body.value.delivered, true)
+  assert.deepEqual(controller.created.map((request) => request.cwd), [sessionRoot])
+  assert.equal(controller.prompted.length, 1)
+  assert.equal(controller.prompted[0].sessionId, 'session-config-1')
+  assert.equal(controller.prompted[0].content[0].text, prompt)
+  ok('启动：在资源根建会话 + 投递声明里的提示词（client 不拼路径 / 不带 prompt）')
+
+  // 4) 缺会话服务：读面 available=false + 原因；启动 503。
+  const offline = boot({ projectParent: parent, config: { assetsRoot: sessionRoot } })
+  const offlineRead = await call(routeAt(offline.routes, workbenchUrl), { url: workbenchUrl })
+  assert.equal(offlineRead.body.value.configSession.available, false)
+  assert.ok(offlineRead.body.value.configSession.reason.includes('会话服务'), '缺服务要有可读原因')
+  const offlineStart = await call(routeAt(offline.routes, sessionUrl), { method: 'POST', body: {} })
+  assert.equal(offlineStart.status, 503)
+  assert.equal(offlineStart.body.error.code, 'SESSION_UNAVAILABLE')
+  ok('缺会话服务：读面 available=false + 原因；启动 503 SESSION_UNAVAILABLE')
+
+  // 5) 会话服务建会话失败：错误码透传，不改资源文件。
+  const failing = boot({
+    projectParent: parent,
+    config: { assetsRoot: sessionRoot },
+    sessionController: {
+      async create() { throw new Error('boom') },
+      async prompt() { return { accepted: true } },
+    },
+  })
+  const failed = await call(routeAt(failing.routes, sessionUrl), { method: 'POST', body: {} })
+  assert.equal(failed.status, 502)
+  assert.equal(failed.body.error.code, 'SESSION_CREATE_FAILED')
+  ok('建会话失败：502 SESSION_CREATE_FAILED（不写任何文件）')
 }
 
 console.log('20. 错误码状态表（A3 先行安全网，R-54 / 提案 0050）')
