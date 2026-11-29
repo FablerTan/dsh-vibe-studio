@@ -19,7 +19,7 @@
  */
 import { createHash } from 'node:crypto'
 import { lstat, readdir, readFile, stat } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { modelError } from '../../../kernel/errors.js'
 import { assertAbsolutePath } from '../../../kernel/paths.js'
 import { inspectProject, isWithin } from './discover.js'
@@ -43,6 +43,23 @@ async function exists(path) {
     return true
   } catch {
     return false
+  }
+}
+
+/**
+ * 中央库（用户根，不含种子）里的技能目录；没有返回空串（R-107 / 提案 0105）。
+ * 只认真实目录：符号链接 / 缺失 / 没有 `SKILL.md` 都按「不在中央库」处理（回退复制）。
+ */
+async function centralSkillDirOf(userSkillsRoot, id) {
+  if (typeof userSkillsRoot !== 'string' || userSkillsRoot === '') return ''
+  const dir = join(userSkillsRoot, id)
+  try {
+    const info = await lstat(dir)
+    if (!info.isDirectory() || info.isSymbolicLink()) return ''
+    await stat(join(dir, 'SKILL.md'))
+    return dir
+  } catch {
+    return ''
   }
 }
 
@@ -318,13 +335,23 @@ export async function buildPlan(options) {
     installSkills = requestedSkills
   }
 
+  // 中央库已有的技能 → 项目里建相对软链接（R-107）；种子 / 未导入的仍复制真实目录。
+  const skillRoots = rootsOf(skillsRoot)
+  const centralRoot = skillRoots.length > 0 ? skillRoots[0] : ''
+  const centralIds = new Set()
+  for (const skillId of installSkills) {
+    if ((await centralSkillDirOf(centralRoot, skillId)) !== '') centralIds.add(skillId)
+  }
+
   const variables = deriveTemplateVariables({ id, displayName, createdAt, meta })
   variables.skillsSource = installSkills.length === 0 ? '（未选择技能）' : 'dsh-vibe-studio 内置技能（src/assets/skills）'
   variables.skillsMode = installSkills.length === 0
     ? '（未安装）'
-    : linkDir === ''
-      ? '拷贝真实目录（随项目入库）'
-      : '拷贝真实目录 + ' + linkDir + ' 相对链接'
+    : centralIds.size > 0
+      ? '中央库已有的技能用相对软链接（共用正文）；其余拷贝真实目录'
+      : linkDir === ''
+        ? '拷贝真实目录（随项目入库）'
+        : '拷贝真实目录 + ' + linkDir + ' 相对链接'
 
   const contents = new Map()
   const files = []
@@ -334,8 +361,21 @@ export async function buildPlan(options) {
     files.push({ rel: file.rel, ...(await describeExistingFile(join(target, file.rel), rendered)) })
   }
 
-  // —— 技能文件（真实目录拷贝，排除缓存；与模板文件同一套零覆盖 / 冲突判定）——
+  /** 计划里的链接（中央库技能 + 模板声明 linkDir 的发现链接；同一 rel 只留首条）。 */
+  const links = []
+  const linkedRels = new Set()
+
+  // —— 技能文件（R-107：中央库已有的技能建**相对软链接**；其余仍复制真实目录）——
+  // 链接 = 项目共用中央库正文（改一次、所有链接项目下一次会话看到新内容）；种子 / 未导入的技能仍复制。
   for (const skillId of installSkills) {
+    if (centralIds.has(skillId)) {
+      const centralDir = join(centralRoot, skillId)
+      const rel = skillTargetRelOf(skillsDir, skillId, '')
+      const linkExists = await exists(join(target, rel))
+      links.push({ rel, target: relative(join(target, skillsDir), centralDir), action: linkExists ? 'skip' : 'write' })
+      linkedRels.add(rel)
+      continue
+    }
     const expanded = await expandSkillFiles(skillsRoot, skillId)
     if (expanded.length === 0) {
       warnings.push('技能 ' + skillId + ' 没有可复制文件（目录缺失或为空），已跳过。')
@@ -357,13 +397,14 @@ export async function buildPlan(options) {
   }
 
   // —— 技能发现链接（模板声明 linkDir 时；相对链接，项目整体移动不悬空）——
-  const links = []
   if (linkDir !== '') {
     for (const skillId of installSkills) {
       const rel = linkDir + '/' + skillId
+      if (linkedRels.has(rel)) continue
       const linkTarget = linkBase + '/' + skillId
       const linkExists = await exists(join(target, rel))
       links.push({ rel, target: linkTarget, action: linkExists ? 'skip' : 'write' })
+      linkedRels.add(rel)
     }
   }
 
