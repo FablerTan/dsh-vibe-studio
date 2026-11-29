@@ -57,10 +57,6 @@ function pitfallBlockOf(args) {
   return lines.join('\n')
 }
 
-function linesOf(text) {
-  return String(text ?? '').split('\n')
-}
-
 /** 写回执文字（工具 output.render）。 */
 function renderWriteText(value) {
   const lines = [
@@ -304,42 +300,4 @@ export function createSkillTools(deps) {
     { definition: writeDefinition, options: { when } },
     { definition: recordDefinition, options: { when } },
   ]
-}
-
-/** 供探针断言：踩坑记录段落的生成（纯函数）。 */
-export function renderPitfallBlock(args) {
-  return pitfallBlockOf({
-    date: asString(args?.date).trim() || today(),
-    title: asString(args?.title).trim(),
-    symptom: args?.symptom,
-    cause: args?.cause,
-    solution: args?.solution,
-    verify: args?.verify,
-    related: args?.related,
-  })
-}
-
-/** 供探针断言：写回执的行数（文本渲染不走 h）。 */
-export function skillWriteText(value) {
-  return renderWriteText(value)
-}
-
-/** 供探针断言：工具名前缀。 */
-export function skillToolNames() {
-  return Object.values(SKILL_TOOL_NAMES)
-}
-
-/** 供探针断言：记录段落里的字段顺序。 */
-export function pitfallFields() {
-  return ['症状', '原因', '解决', '验证', '关联']
-}
-
-/** 供探针断言：工具输出里禁止出现的路径泄漏字段。 */
-export function skillToolForbiddenKeys() {
-  return ['contentRoot', 'historyRoot', 'absolutePath']
-}
-
-/** 未使用的行拆分保留给后续 diff 展示（避免探针 import 报未导出）。 */
-export function skillLines(text) {
-  return linesOf(text)
 }

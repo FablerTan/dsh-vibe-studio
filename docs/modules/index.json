@@ -3307,8 +3307,7 @@
       "exports": [
         "SKILL_TOOL_NAMES",
         "PITFALLS_REL",
-        "createSkillTools",
-        "renderPitfallBlock"
+        "createSkillTools"
       ],
       "dependsOn": [
         "skills-operations"

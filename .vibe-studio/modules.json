@@ -3320,8 +3320,7 @@
       "exports": [
         "SKILL_TOOL_NAMES",
         "PITFALLS_REL",
-        "createSkillTools",
-        "renderPitfallBlock"
+        "createSkillTools"
       ],
       "guard": "只在被管理项目会话可见（when 走 agentSkillWrite + cwd）；只写已链接技能；reason 必填 ≥ 8 字符且不写进正文；不做恢复；不得写技能目录外 / 项目正文 / 删除技能根或 SKILL.md；踩坑记录默认落 references/pitfalls.md",
       "constraints": [
