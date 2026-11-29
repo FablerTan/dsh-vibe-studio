@@ -68,6 +68,75 @@ function renderWriteText(value) {
   return lines.join('\n')
 }
 
+/** 项目身份（多个工具共用）。 */
+const PROJECT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: { path: { type: 'string' }, id: { type: 'string' }, name: { type: 'string' }, template: { type: 'string' } },
+  required: ['path', 'id', 'name', 'template'],
+}
+
+/** 写 / 记录工具的规范输出（host 要求 output 必填）。 */
+const WRITE_OUTPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    project: PROJECT_SCHEMA,
+    skill: { type: 'string' },
+    action: { type: 'string' },
+    rel: { type: 'string' },
+    version: { type: 'string' },
+    digest: { type: 'string' },
+    reason: { type: 'string' },
+    note: { type: 'string' },
+  },
+  required: ['project', 'skill', 'action', 'rel', 'version', 'digest', 'reason', 'note'],
+}
+
+/** 读工具的规范输出（`file` 缺省 = 只读树）。 */
+const GET_OUTPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    project: PROJECT_SCHEMA,
+    skill: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { id: { type: 'string' }, name: { type: 'string' }, version: { type: 'string' }, digest: { type: 'string' } },
+      required: ['id', 'name', 'version', 'digest'],
+    },
+    tree: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          rel: { type: 'string' },
+          type: { type: 'string' },
+          size: { type: 'number' },
+          binary: { type: 'boolean' },
+        },
+        required: ['rel', 'type', 'size', 'binary'],
+      },
+    },
+    file: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        rel: { type: 'string' },
+        size: { type: 'number' },
+        binary: { type: 'boolean' },
+        encoding: { type: 'string' },
+        content: { type: 'string' },
+        inline: { type: 'boolean' },
+        truncated: { type: 'boolean' },
+      },
+      required: ['rel', 'size', 'binary', 'encoding', 'content'],
+    },
+  },
+  required: ['project', 'skill', 'tree'],
+}
+
 /**
  * @param {{ operations: Record<string, Function> }} deps
  */
@@ -91,7 +160,10 @@ export function createSkillTools(deps) {
 
   async function executeGet(rawArgs, exec) {
     const args = asRecord(rawArgs)
-    return await operations.agentGet({ id: args.skill, rel: args.file }, exec)
+    const value = await operations.agentGet({ id: args.skill, rel: args.file }, exec)
+    // host 的 output 是必填契约：没读指定文件时不要把 file:null 交给校验器。
+    if (value !== null && typeof value === 'object' && value.file === null) delete value.file
+    return value
   }
 
   async function executeWrite(rawArgs, exec) {
@@ -210,6 +282,22 @@ export function createSkillTools(deps) {
       },
       required: ['skill'],
     },
+    output: {
+      schema: GET_OUTPUT_SCHEMA,
+      render(args, value) {
+        const lines = [
+          '技能 `' + value.skill.id + '`（' + (value.skill.version === '' ? '无版本' : value.skill.version) + '）',
+          '文件（' + String(Array.isArray(value.tree) ? value.tree.length : 0) + '）：',
+        ]
+        for (const entry of Array.isArray(value.tree) ? value.tree : []) {
+          lines.push('- ' + entry.rel + (entry.type === 'dir' ? '/' : '') + (entry.binary ? '（二进制）' : ''))
+        }
+        if (value.file !== undefined && value.file !== null) {
+          lines.push('', '文件 ' + value.file.rel + '：', asString(value.file.content))
+        }
+        return [{ type: 'text', text: lines.join('\n') }]
+      },
+    },
     async execute(rawArgs, exec) {
       return await executeGet(rawArgs, exec)
     },
@@ -241,26 +329,7 @@ export function createSkillTools(deps) {
       required: ['skill', 'action', 'reason'],
     },
     output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          project: {
-            type: 'object',
-            additionalProperties: false,
-            properties: { path: { type: 'string' }, id: { type: 'string' }, name: { type: 'string' }, template: { type: 'string' } },
-            required: ['path', 'id', 'name', 'template'],
-          },
-          skill: { type: 'string' },
-          action: { type: 'string' },
-          rel: { type: 'string' },
-          version: { type: 'string' },
-          digest: { type: 'string' },
-          reason: { type: 'string' },
-          note: { type: 'string' },
-        },
-        required: ['project', 'skill', 'action', 'rel', 'version', 'digest', 'reason', 'note'],
-      },
+      schema: WRITE_OUTPUT_SCHEMA,
       render(args, value) {
         return [{ type: 'text', text: renderWriteText(value) }]
       },
@@ -288,6 +357,12 @@ export function createSkillTools(deps) {
         date: { type: 'string', description: '可选：日期 YYYY-MM-DD，默认今天。' },
       },
       required: ['skill', 'title', 'symptom', 'cause', 'solution'],
+    },
+    output: {
+      schema: WRITE_OUTPUT_SCHEMA,
+      render(args, value) {
+        return [{ type: 'text', text: renderWriteText(value) }]
+      },
     },
     async execute(rawArgs, exec) {
       return await executeRecord(rawArgs, exec)

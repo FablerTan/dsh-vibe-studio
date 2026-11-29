@@ -5641,6 +5641,11 @@ console.log('24. 技能库（R-107 / 提案 0105）')
   const recordTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_skill_record')
   const getTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_skill_get')
   assert.ok(writeTool !== undefined && recordTool !== undefined && getTool !== undefined)
+  // host 的 tools 契约要求 output 必填（schema + render）：缺了在真机上注册 / 执行会被拒。
+  for (const entry of tools.registrations.filter((item) => item.definition.name.startsWith('vibe_skill_'))) {
+    assert.equal(typeof entry.definition.output?.schema, 'object', entry.definition.name + ' 缺 output.schema')
+    assert.equal(typeof entry.definition.output?.render, 'function', entry.definition.name + ' 缺 output.render')
+  }
   const agentAt = (cwd) => ({ session: { id: 'skills-sess', header: { cwd } } })
   assert.equal(await writeTool.options.when({ agent: agentAt(projectPath) }), true)
   assert.equal(await writeTool.options.when({ agent: agentAt(join(skillsHome, 'elsewhere')) }), false)
