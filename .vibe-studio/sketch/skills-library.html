@@ -150,7 +150,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
     <input class="search" type="search" placeholder="搜索技能 / 模板 / 项目" aria-label="搜索技能" data-vs-id="skills-search">
     <span class="meta" data-vs-id="skills-count">中央库 13 · 用户层 3 / 种子 10</span>
     <span class="spacer"></span>
-    <span class="badge badge--warn" data-vs-id="skills-agent-write" title="agent 回写默认关闭；开启后写任意文件必须写明原因，每次写入生成版本">AI 回写：关闭（原因必填）</span>
+    <span class="badge badge--ok" data-vs-id="skills-agent-write" title="agent 回写默认开启；写任意文件必须写明原因，每次写入生成版本；可在插件设置关闭">AI 回写：开启（原因必填）</span>
     <span class="badge badge--ok" data-vs-id="skills-symlink-mode">发放：软链接</span>
   </div>
 
@@ -264,7 +264,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
         </div>
         <aside class="side" data-vs-id="skill-side">
           <div class="notice notice--info" data-vs-id="skill-agent-note">
-            <span>AI 回写：关闭。开启后，项目会话里的 agent 可写「本项目已链接」技能目录内<strong>任意文件</strong>（正文 / 子文件 / 脚本 / 二进制），但<strong>必须写明原因</strong>；每次写入生成版本（原因 / 文件 / diff），可在「版本」里查看与恢复。技能目录外 / 技能根删除仍拒绝。</span>
+            <span>AI 回写：开启（默认，可在插件设置关闭）。项目会话里的 agent 可写「本项目已链接」技能目录内<strong>任意文件</strong>（正文 / 子文件 / 脚本 / 二进制），但<strong>必须写明原因</strong>；每次写入生成版本（原因 / 文件 / diff），可在「版本」里查看与恢复。技能目录外 / 技能根删除仍拒绝。</span>
           </div>
           <div class="card" data-vs-id="skill-versions">
             <h3>最近版本</h3>
@@ -277,7 +277,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
           <div class="card" data-vs-id="skill-meta">
             <h3>元数据</h3>
             <p class="meta">来源：用户层（覆盖种子）</p>
-            <p class="meta">内容版本：v12 · 保留 50 个 / 50 MB</p>
+            <p class="meta">内容版本：v12 · 版本总量 50 MB</p>
             <p class="meta">文件夹：8 个文件 · 3 个子目录 · 18.6 KB</p>
             <p class="meta">最近写入：2026-11-29 17:02（AI）</p>
           </div>
