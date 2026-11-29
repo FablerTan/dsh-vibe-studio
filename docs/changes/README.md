@@ -135,7 +135,7 @@
 | [0101](0101-ui-html-id-scan.md) | UI 页面稿 `data-vs-id` 采集只认真实标签：CSS 属性选择器 / 注释 / 脚本里的同名串不算声明，修误报 + 悬空判定（`R-102`） | **done**（v0.95.0，路径 A） |
 | [0102](0102-desk-pet.md) | 桌面宠物：独立宠物插件 + 本插件发布「开发循环阶段」投影（调研 / 规划 / 执行 / 测试 / 文档同步）（`R-103`） | **draft**（等你选路） |
 | [0103](0103-content-asset-root.md) | 内容资源根：模板 / 技能拆成「包内种子 + `<DSH_HOME>/vibe-studio/`」，读时合并、同 id 用户赢，P1 只读无界面变化（`R-104`） | **approved**（v0.97.0） |
-| [0104](0104-config-sessions.md) | 工作台「配置会话」：资源声明（`<DSH_HOME>/vibe-studio/sessions.json`）驱动开会话 + 按需装配专属技能，插件只做机制（`R-106`） | **approved**（2026-11-29，路径 A；前端页面稿待确认） |
+| [0104](0104-config-sessions.md) | 工作台「配置会话」：一个按钮，在本插件配置目录（`<DSH_HOME>/vibe-studio/`）按 `session.json` 开会话，插件只做机制（`R-106`） | **approved**（2026-11-29，路径 A） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
