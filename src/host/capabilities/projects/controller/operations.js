@@ -65,6 +65,8 @@ function optionalString(value) {
  *   sessionControllerOf?: () => unknown,
  *   workspaceRegistryOf?: () => unknown,
  *   loaderOf?: () => unknown,
+ *   skillModesOf?: (input: { path: string }) => Promise<Record<string, any> | null>,
+ *   skillMigrateOf?: (input: { path: string, ids?: string[], force?: boolean, apply?: boolean }) => Promise<Record<string, any>>,
  * }} options
  */
 export function createOperations(options) {
@@ -95,6 +97,10 @@ export function createOperations(options) {
   const readTasks = typeof options.readTasks === 'function' ? options.readTasks : null
   // 宿主配置加载器（可选服务）：读全局 MCP 行用（R-34）；拿不到时读面给空清单 + 错误，不影响其它字段。
   const loaderOf = typeof options.loaderOf === 'function' ? options.loaderOf : () => undefined
+  // R-107（提案 0105）M2：技能库的轻量模式读面与批量迁移由组合根注入（能力之间零 import，INV-1）。
+  // 缺省时技能状态退回「只有副本口径」，迁移动作给稳定错误码（不假装成功）。
+  const skillModesOf = typeof options.skillModesOf === 'function' ? options.skillModesOf : null
+  const skillMigrateOf = typeof options.skillMigrateOf === 'function' ? options.skillMigrateOf : null
 
   /**
    * 项目清单（只读）。
@@ -180,6 +186,14 @@ export function createOperations(options) {
     const skillDir = join(target, dir)
     const state = await skillEntriesStateOf({ skillsRoot: skillsRoots(), dir: skillDir, catalog, projectId })
     const legacy = await detectLegacySkillLinks(target)
+    // R-107 / M2：副本 / 链接的发放模式由技能库能力的轻量读面给（只 lstat，不读正文）；
+    // 拿不到就按副本口径，并留一句说明（降级不致命，INV-3）。
+    const modes = await projectModesOf(target)
+    const modeById = new Map()
+    if (modes !== null) {
+      for (const entry of Array.isArray(modes.entries) ? modes.entries : []) modeById.set(entry.id, entry.state)
+    }
+    const entries = state.entries.map((entry) => ({ ...entry, mode: linkModeOf(modeById.get(entry.id)) }))
     const defaults = catalog
       .filter((skill) => Array.isArray(skill.templates) && skill.templates.includes(template))
       .map((skill) => skill.id)
@@ -188,13 +202,32 @@ export function createOperations(options) {
     const skills = await skillEntriesOf(state.installed, catalog, skillDir)
     return {
       dir,
-      mode: 'copy',
+      mode: modes === null ? 'copy' : modes.mode,
+      linkError: modes === null ? '技能库能力不可用：无法判断副本 / 链接模式。' : modes.error,
       installed: state.installed,
-      entries: state.entries,
+      entries,
       defaults,
       legacy,
       skills,
       error: state.error !== '' ? state.error : catalogError,
+    }
+  }
+
+  /** 技能条目在项目里的发放模式（拿不到 / missing 时按副本口径显示，动作不变）。 */
+  function linkModeOf(state) {
+    if (state === 'linked') return 'linked'
+    if (state === 'broken') return 'broken'
+    return 'copy'
+  }
+
+  /** 轻量模式读面（缺技能库能力时返回 null，不抛）。 */
+  async function projectModesOf(target) {
+    if (skillModesOf === null) return null
+    try {
+      const view = await skillModesOf({ path: target })
+      return view !== null && typeof view === 'object' ? view : null
+    } catch {
+      return null
     }
   }
 
@@ -292,7 +325,25 @@ export function createOperations(options) {
     const target = assertAbsolutePath(input.path, 'path')
     const action = typeof input.action === 'string' ? input.action.trim() : ''
     const id = typeof input.id === 'string' ? input.id.trim() : ''
-    if (action !== 'install-defaults' && id === '') throw modelError('INVALID_INPUT', '缺少技能 id。')
+    const isMigration = action === 'migrate-plan' || action === 'migrate-links'
+    if (action !== 'install-defaults' && !isMigration && id === '') throw modelError('INVALID_INPUT', '缺少技能 id。')
+    // R-107 / M2：存量副本批量迁移（先计划、再执行；执行时有本项目定制的副本必须 force，转换前备份）。
+    // 语义都在技能库能力（INV-1 / INV-7），这里只做落点解析 + 刷新状态。
+    if (isMigration) {
+      if (skillMigrateOf === null) {
+        throw modelError('SKILL_MIGRATION_UNAVAILABLE', '技能库能力不可用，无法迁移；请重启该 profile 的 GUI 后重试。')
+      }
+      const migration = await skillMigrateOf({
+        path: target,
+        force: input.force === true,
+        apply: action === 'migrate-links',
+      })
+      const migrated = await inspectProject({ target, parent: parentOf(config) })
+      if (migrated.manifest === null) throw modelError('NOT_A_PROJECT', '该目录不是被管理的项目（找不到合法的 vibe-studio.json）。')
+      const refreshed = await skillsStateOf(target, migrated)
+      if (refreshed === null) throw modelError('SKILL_DIR_INVALID', '模板的技能落点不合法，无法读取技能状态。')
+      return { path: target, action, id: '', migration, ...refreshed }
+    }
     const found = await inspectProject({ target, parent: parentOf(config) })
     if (found.manifest === null) {
       throw modelError('NOT_A_PROJECT', '该目录不是被管理的项目（找不到合法的 vibe-studio.json）。')
@@ -336,7 +387,7 @@ export function createOperations(options) {
       if (base === undefined) throw modelError('INVALID_INPUT', '只有基础库里的技能才能标记定制版本。')
       await markSkillCustom({ dir: skillDir, id, projectId, digest, baseVersion: base.version })
     } else {
-      throw modelError('INVALID_INPUT', 'action 只能是 install / update / reset / delete / mark。')
+      throw modelError('INVALID_INPUT', 'action 只能是 install / update / reset / delete / mark / migrate-plan / migrate-links。')
     }
     const state = await skillsStateOf(target, found)
     if (state === null) throw modelError('SKILL_DIR_INVALID', '模板的技能落点不合法，无法读取技能状态。')

@@ -3,7 +3,8 @@
  *
  * 三组作用域，参数形状 / 校验 / 错误码只有这一份（INV-7：页面动作与 agent 工具共用）：
  *  - **库作用域**：列表 / 详情 / 文件内容 / 版本 / 新建 / 导入 / 保存 / 目录 / 重命名 / 删除 / 归属 / 恢复；
- *  - **项目作用域**：项目技能四态 / 安装 / 移除 / 副本↔链接转换（项目清单与落点由组合根注入，能力之间零 import）；
+ *  - **项目作用域**：项目技能四态 / 安装 / 移除 / 副本↔链接转换 / 存量副本批量迁移（项目清单与落点由组合根注入，
+ *    能力之间零 import）；
  *  - **agent 作用域**：在项目会话里读写**已链接**技能；三重门控（`agentSkillWrite` + 被管理项目 + 已链接技能），
  *    `reason` 必填且 ≥ 8 个字符，带 `baseDigest` 乐观并发。
  *
@@ -26,7 +27,15 @@ import {
   restoreVersion,
   writeSkillFile,
 } from '../model/library.js'
-import { readProjectSkills, readSkillProjects, installIntoProject, removeFromProject, convertProjectSkill } from '../model/project-links.js'
+import {
+  readProjectSkills,
+  readSkillProjects,
+  installIntoProject,
+  removeFromProject,
+  convertProjectSkill,
+  readProjectModes,
+  migrateProjectSkills,
+} from '../model/project-links.js'
 import { listVersions, readSnapshotFile, readVersionManifest, versionDiff } from '../model/versions.js'
 
 /** 写入原因的最小长度（提案 0105 拍板：≥ 8 个字符）。 */
@@ -361,6 +370,29 @@ export function createOperations(deps) {
         id: requiredString(request.id, 'id'),
         to: request.to === 'copy' ? 'copy' : 'link',
         force: request.force === true,
+      })
+    },
+
+    /** 项目发放模式（轻量四态：只 lstat，不读正文；给项目设置页显示用）。 */
+    async projectModes(input) {
+      const request = asRecord(input)
+      const project = await projectOf(request.path)
+      return await readProjectModes({ project, contentRoot: contentRoot() })
+    },
+
+    /**
+     * 存量副本批量迁移：`apply !== true` 只出计划（含软链接平台探测结果），
+     * `apply: true` 才开始转（有本项目定制的副本必须 `force`，转换前会自动备份）。
+     */
+    async projectMigrate(input) {
+      const request = asRecord(input)
+      const project = await projectOf(request.path)
+      return await migrateProjectSkills({
+        project,
+        contentRoot: contentRoot(),
+        ids: Array.isArray(request.ids) ? request.ids : [],
+        force: request.force === true,
+        apply: request.apply === true,
       })
     },
 

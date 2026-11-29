@@ -301,8 +301,8 @@ console.log('1. 路由注册与降级')
   // R-106 的 /operations/session 是写路由，R-70 的 /workbench 是读路由）
   // + 旧插件级 alias 4 条 + tasks canonical 15 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条、R-79 加技能读面）
   // + sketches canonical 5 条 + remote canonical 5 条（R-25 手机访问）
-  // + skills canonical 17 条（R-107：读 6 + 写 11）= 56 条。
-  assert.equal(routes.length, 56)
+  // + skills canonical 18 条（R-107：读 6 + 写 12；M2 加 /operations/migrate）= 57 条。
+  assert.equal(routes.length, 57)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -339,6 +339,7 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/skills/operations/delete',
       '/dsh-vibe-studio/skills/operations/import',
       '/dsh-vibe-studio/skills/operations/link',
+      '/dsh-vibe-studio/skills/operations/migrate',
       '/dsh-vibe-studio/skills/operations/mkdir',
       '/dsh-vibe-studio/skills/operations/rename',
       '/dsh-vibe-studio/skills/operations/restore',
@@ -364,10 +365,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 56)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 57)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 10 + alias 4 + tasks 15 + sketches 5 + remote 5 + skills 17 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 10 + alias 4 + tasks 15 + sketches 5 + remote 5 + skills 18 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -398,7 +399,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 56)
+  assert.equal(strictRoutes.length, 57)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -428,7 +429,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 56)
+  assert.equal(proxyRoutes.length, 57)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -2511,14 +2512,14 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 41)
+  assert.equal(guardedRoutes.length, 42)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
   assert.equal(guardedList.status, 200)
   const bareTasks = fakeCtx({})
   apply(bareTasks, {})
-  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 5 条 + remote 5 条 + skills 17 条路由与读面照常')
+  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 5 条 + remote 5 条 + skills 18 条路由与读面照常')
 }
 
 console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
@@ -5699,6 +5700,62 @@ console.log('24. 技能库（R-107 / 提案 0105）')
   assert.equal(removedBroken.body.value.changed, true)
   assert.deepEqual((await get(projectApi, '?path=' + encodeURIComponent(projectPath))).body.value.entries, [])
   ok('断链：项目视图标 broken（200，不 500）；重装 404；移除断链 200')
+
+  // 10) M2 存量副本批量迁移：先计划（不写盘）→ 定制需 force（先备份）→ 转链接；projects 读面跟着变。
+  assert.equal(SKILL_ERROR_STATUS.SKILL_SYMLINK_UNSUPPORTED, 409)
+  await post('/dsh-vibe-studio/skills/operations/create', { id: 'mig-skill', name: 'Mig Skill' })
+  const migBase = await get(itemPath, '?id=mig-skill')
+  const migSaved = await post(savePath, { id: 'mig-skill', rel: 'references/pitfalls.md', content: '# 迁移演示\n', baseDigest: migBase.body.value.digest, reason: '迁移演示：新建子文件' })
+  assert.equal(migSaved.status, 200)
+  const migCopy = await post('/dsh-vibe-studio/skills/operations/link', { path: projectPath, id: 'mig-skill', mode: 'copy' })
+  assert.equal(migCopy.body.value.state, 'copy')
+  const migratePath = '/dsh-vibe-studio/skills/operations/migrate'
+  const plan = await post(migratePath, { path: projectPath })
+  assert.equal(plan.status, 200)
+  assert.deepEqual(plan.body.value.candidates, ['mig-skill'])
+  assert.equal(plan.body.value.symlink.supported, true)
+  assert.deepEqual(plan.body.value.applied, [])
+  assert.equal(plan.body.value.changed, false)
+  assert.equal((await get(projectApi, '?path=' + encodeURIComponent(projectPath))).body.value.entries[0].state, 'copy')
+  ok('迁移计划：默认不写盘（applied 为空），先探软链接能力')
+
+  // 项目副本被本项目改过 → 进 customized：不带 force 不迁移（不静默丢定制），带 force 先备份再转。
+  await writeFile(join(projectPath, '.agents/skills/mig-skill/references/pitfalls.md'), '# 本项目定制\n', 'utf8')
+  const plan2 = await post(migratePath, { path: projectPath })
+  assert.deepEqual(plan2.body.value.candidates, [])
+  assert.deepEqual(plan2.body.value.customized, ['mig-skill'])
+  const skipped = await post(migratePath, { path: projectPath, apply: true })
+  assert.deepEqual(skipped.body.value.applied, [])
+  assert.deepEqual(skipped.body.value.skipped, ['mig-skill'])
+  assert.equal((await get(projectApi, '?path=' + encodeURIComponent(projectPath))).body.value.entries[0].state, 'copy')
+  const forced = await post(migratePath, { path: projectPath, apply: true, force: true })
+  assert.equal(forced.status, 200)
+  assert.deepEqual(forced.body.value.applied.map((item) => item.id), ['mig-skill'])
+  assert.equal(forced.body.value.mode, 'link')
+  assert.equal((await get(projectApi, '?path=' + encodeURIComponent(projectPath))).body.value.entries[0].state, 'linked')
+  const migManifest = JSON.parse(await readFile(join(projectPath, MANIFEST_FILENAME), 'utf8'))
+  const backupIds = await readdir(join(centralRoot, '.history', 'project-backups', String(migManifest.id))).catch(() => [])
+  assert.ok(backupIds.some((name) => name.startsWith('mig-skill-')), '覆盖迁移前必须备份项目副本')
+  ok('批量迁移：有定制的副本默认跳过；force 才覆盖且先备份到 .history/project-backups/')
+
+  // 11) projects 读面：发放模式 + 逐条 mode；设置页批量入口（migrate-plan / migrate-links）同一形状。
+  const projItem = await get('/dsh-vibe-studio/projects/item', '?path=' + encodeURIComponent(projectPath))
+  assert.equal(projItem.status, 200)
+  assert.equal(projItem.body.value.skillsState.mode, 'link')
+  assert.equal(projItem.body.value.skillsState.entries.find((entry) => entry.id === 'mig-skill').mode, 'linked')
+  assert.equal(projItem.body.value.skillsState.linkError, '')
+  await post('/dsh-vibe-studio/skills/operations/link', { path: projectPath, id: 'other-skill', mode: 'copy' })
+  const projSkillsPath = '/dsh-vibe-studio/projects/operations/skills'
+  const migPlan = await post(projSkillsPath, { path: projectPath, action: 'migrate-plan' })
+  assert.equal(migPlan.status, 200)
+  assert.deepEqual(migPlan.body.value.migration.candidates, ['other-skill'])
+  assert.equal(migPlan.body.value.mode, 'mixed')
+  const migLinks = await post(projSkillsPath, { path: projectPath, action: 'migrate-links' })
+  assert.equal(migLinks.status, 200)
+  assert.deepEqual(migLinks.body.value.migration.applied.map((item) => item.id), ['other-skill'])
+  assert.equal(migLinks.body.value.mode, 'link')
+  assert.deepEqual((await get(projectApi, '?path=' + encodeURIComponent(projectPath))).body.value.entries.map((entry) => entry.state), ['linked', 'linked'])
+  ok('项目设置页：skillsState 带发放模式与逐条 mode；migrate-plan / migrate-links 返回同一形状状态 + migration')
 }
 
 console.log('')

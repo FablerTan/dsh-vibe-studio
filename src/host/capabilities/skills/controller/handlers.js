@@ -70,5 +70,6 @@ export function createHandlers(deps) {
     link: postHandler((input) => operations.projectInstall(input)),
     unlink: postHandler((input) => operations.projectRemove(input)),
     convert: postHandler((input) => operations.projectConvert(input)),
+    migrate: postHandler((input) => operations.projectMigrate(input)),
   }
 }

@@ -6,8 +6,8 @@
  *   - routes：canonical operation（路径相对 <routeBase>/skills）；
  *   - 错误码表：词表随能力走（kernel 只合并与兜底）。
  *
- * 读面四条（列表 / 详情 / 版本 / 项目）+ 目录一条（模板归属）+ 写面 11 条（create / import / save /
- * mkdir / rename / delete / assign / restore / link / unlink / convert）。页面与 agent 工具共用
+ * 读面四条（列表 / 详情 / 版本 / 项目）+ 目录一条（模板归属）+ 写面 12 条（create / import / save /
+ * mkdir / rename / delete / assign / restore / link / unlink / convert / migrate）。页面与 agent 工具共用
  * `operations`（INV-7），本文件只装配。
  */
 import { registerErrorStatus } from '../../kernel/http.js'
@@ -37,6 +37,8 @@ export const SKILL_ERROR_STATUS = {
   SKILL_REASON_REQUIRED: 400,
   SKILL_AGENT_DISABLED: 403,
   SKILL_NOT_IN_PROJECT: 409,
+  // 迁移前先探软链接能力：平台 / 权限不支持时整批中止，技能继续按副本用（不静默降级成「搬一半」）。
+  SKILL_SYMLINK_UNSUPPORTED: 409,
 }
 
 /**
@@ -81,6 +83,7 @@ export function createSkillsCapability(deps) {
         { id: 'link', method: 'POST', path: '/operations/link', handler: handlers.link },
         { id: 'unlink', method: 'POST', path: '/operations/unlink', handler: handlers.unlink },
         { id: 'convert', method: 'POST', path: '/operations/convert', handler: handlers.convert },
+        { id: 'migrate', method: 'POST', path: '/operations/migrate', handler: handlers.migrate },
       ],
       aliases: [],
     },

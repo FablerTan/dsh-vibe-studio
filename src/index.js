@@ -219,6 +219,14 @@ export function apply(ctx, config) {
         // R-34：全局 MCP 行读面（项目设置页的「MCP」区块用）；缺 loader 时只给空清单 + 错误。
         loaderOf: () => optionalService(ctx, 'loader'),
         readTasks: tasksCapability === null ? undefined : readTasks,
+        // R-107 / M2：存量副本批量迁移——skills 的模式读面与迁移 operation 注入 projects
+        // （能力之间零 import；skills 建不出来时这里缺省，设置页退回副本口径 + 动作给 503）。
+        skillModesOf: skillsCapability === null
+          ? undefined
+          : async (input) => skillsCapability.operations.projectModes(input),
+        skillMigrateOf: skillsCapability === null
+          ? undefined
+          : async (input) => skillsCapability.operations.projectMigrate(input),
       })
       capabilities.push(projectsCapability)
     } catch (error) {

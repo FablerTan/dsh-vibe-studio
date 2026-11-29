@@ -11,6 +11,9 @@
  * 副本 → 链接转换会先校验内容摘要；有项目定制（摘要不同）时必须显式 `force`，且先把副本备份到
  * `<contentRoot>/skills/.history/project-backups/`（不静默丢定制）。
  *
+ * 批量迁移（M2）：先在项目技能落点里探一次软链接能力（平台 / 权限 / 文件系统），再逐个转；
+ * 默认只出**计划**（`apply !== true` 时一字节都不写），有本项目定制的副本必须 `force` 才动，且先备份。
+ *
  * 本文件只碰文件系统；项目清单 / 模板落点由组合根注入的 `projectTargetOf` 提供（能力之间零 import）。
  */
 import { cp, lstat, mkdir, readlink, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
@@ -29,6 +32,14 @@ const MAX_PROJECT_SKILLS = 200
 
 /** 软链接失败里可以降级为 copy 的错误码（其余照常抛）。 */
 const SYMLINK_FALLBACK_CODES = new Set(['EPERM', 'EACCES', 'ENOSYS', 'EXDEV', 'EINVAL', 'UNKNOWN'])
+
+/** 平台软链接探测的临时名字前缀（探测完立刻删；不是技能 id 形状，扫描会被忽略）。 */
+const PROBE_LINK_PREFIX = '.vibe-studio-probe-'
+
+/** 错误对象上的系统错误码（取不到给空串）。 */
+function errorCodeOf(error) {
+  return error !== null && typeof error === 'object' && typeof error.code === 'string' ? error.code : ''
+}
 
 /** 项目展示用相对路径（`skills.dir` 在项目内的相对形状）。 */
 function relDirOf(project, skillsDir) {
@@ -145,24 +156,182 @@ export async function readProjectSkills(input) {
   for (const id of ids) entries.push(await entryStateOf({ project, contentRoot, id }))
   const centralIds = await listCentralIds(contentRoot)
   const available = centralIds.filter((id) => !ids.includes(id)).sort()
-  const modes = new Set(entries.map((entry) => entry.state))
-  const mode = entries.length === 0
-    ? 'none'
-    : modes.size === 1 && modes.has('linked')
-      ? 'link'
-      : modes.size === 1 && modes.has('copy')
-        ? 'copy'
-        : 'mixed'
   return {
     path: String(project.path ?? ''),
     id: String(project.id ?? ''),
     name: String(project.name ?? ''),
     template: String(project.template ?? ''),
     dir: relDirOf(project, skillsDir),
-    mode,
+    mode: modeOf(entries),
     entries,
     available,
     error: '',
+  }
+}
+
+/** 发放模式：全链接 / 全副本 / 混合 / 还没装。 */
+function modeOf(entries) {
+  if (entries.length === 0) return 'none'
+  const states = new Set(entries.map((entry) => entry.state))
+  if (states.size === 1 && states.has('linked')) return 'link'
+  if (states.size === 1 && states.has('copy')) return 'copy'
+  return 'mixed'
+}
+
+/**
+ * 轻量四态：只 `lstat` / `realpath`，不读任何文件内容（项目设置页显示发放模式用，随 `GET /projects/item` 走）。
+ * @param {{ project: Record<string, any>, contentRoot: string, id: string }} input
+ */
+async function lightEntryOf(input) {
+  const project = input?.project ?? {}
+  const id = String(input?.id ?? '')
+  const skillsDir = typeof project.skillsDir === 'string' ? project.skillsDir : ''
+  const target = join(skillsDir, id)
+  let info = null
+  try {
+    info = await lstat(target)
+  } catch {
+    info = null
+  }
+  if (info === null) return { id, state: 'missing', linkTarget: '' }
+  if (info.isSymbolicLink()) {
+    const resolved = await realpath(target).catch(() => '')
+    const centralDir = skillDirOf(libraryRootOf(String(input?.contentRoot ?? '')), id)
+    const centralResolved = await realpath(centralDir).catch(() => '')
+    const isCentral = resolved !== '' && centralResolved !== '' && resolved === centralResolved
+    return { id, state: isCentral ? 'linked' : 'broken', linkTarget: await readlink(target).catch(() => '') }
+  }
+  return { id, state: info.isDirectory() ? 'copy' : 'broken', linkTarget: '' }
+}
+
+/**
+ * 项目发放模式（轻量读面）：`{ mode, entries: [{ id, state, linkTarget }] }`。
+ * @param {{ project: Record<string, any>, contentRoot: string }} input
+ */
+export async function readProjectModes(input) {
+  const project = input?.project ?? {}
+  const contentRoot = String(input?.contentRoot ?? '')
+  const skillsDir = typeof project.skillsDir === 'string' ? project.skillsDir : ''
+  const base = {
+    path: String(project.path ?? ''),
+    id: String(project.id ?? ''),
+    name: String(project.name ?? ''),
+    dir: relDirOf(project, skillsDir),
+  }
+  if (skillsDir === '') return { ...base, mode: 'none', entries: [], error: '模板没有声明技能落点。' }
+  const ids = await entriesOf(skillsDir)
+  const entries = []
+  for (const id of ids) entries.push(await lightEntryOf({ project, contentRoot, id }))
+  return { ...base, mode: modeOf(entries), entries, error: '' }
+}
+
+/**
+ * 平台软链接探测（迁移前先探：Windows 权限 / 网络盘 / 容器可能不支持）。
+ * 在技能落点目录里建一个临时相对软链接再删掉，不碰任何技能内容。
+ * @param {string} skillsDir
+ * @returns {Promise<{ supported: boolean, code: string, message: string }>}
+ */
+export async function probeSymlinkSupport(skillsDir) {
+  const dir = typeof skillsDir === 'string' ? skillsDir.trim() : ''
+  if (dir === '') return { supported: false, code: 'SKILL_DIR_INVALID', message: '模板没有声明技能落点，无法迁移。' }
+  const target = join(dir, PROBE_LINK_PREFIX + Date.now().toString(36))
+  try {
+    await mkdir(dir, { recursive: true })
+    await symlink('.', target, 'dir')
+  } catch (error) {
+    const code = errorCodeOf(error) || 'UNKNOWN'
+    return { supported: false, code, message: '这个文件系统 / 账号不支持创建符号链接（' + code + '）：迁移已中止，技能仍按副本使用。' }
+  } finally {
+    await rm(target, { force: true }).catch(() => {})
+  }
+  return { supported: true, code: '', message: '' }
+}
+
+/**
+ * 迁移计划（**不写盘**）：把存量副本分成「可安全转」「有本项目定制需 force」「断链可修」「中央库没有的孤儿」。
+ * 孤儿副本转链接会丢内容，所以永远不进迁移目标（页面提示手工处理）。
+ * @param {{ project: Record<string, any>, contentRoot: string, ids?: string[] }} input
+ */
+export async function planProjectMigration(input) {
+  const project = input?.project ?? {}
+  const contentRoot = String(input?.contentRoot ?? '')
+  const view = await readProjectSkills({ project, contentRoot })
+  if (view.dir === '') throw modelError('SKILL_DIR_INVALID', '模板没有声明技能落点，无法迁移。')
+  const wanted = Array.isArray(input?.ids)
+    ? input.ids.map((id) => safeSkillIdOf(id)).filter((id) => id !== '')
+    : []
+  const entries = view.entries.filter((entry) => wanted.length === 0 || wanted.includes(entry.id))
+  const candidates = []
+  const customized = []
+  const broken = []
+  const orphan = []
+  for (const entry of entries) {
+    if (entry.state === 'broken') {
+      broken.push(entry.id)
+      continue
+    }
+    if (entry.state !== 'copy') continue
+    if (!entry.centralExists) {
+      orphan.push(entry.id)
+      continue
+    }
+    if (entry.localDigest !== '' && entry.localDigest === entry.digest) candidates.push(entry.id)
+    else customized.push(entry.id)
+  }
+  return {
+    path: String(project.path ?? ''),
+    id: String(project.id ?? ''),
+    name: String(project.name ?? ''),
+    dir: view.dir,
+    mode: view.mode,
+    candidates,
+    customized,
+    broken,
+    orphan,
+    planned: candidates.length + broken.length,
+    needsForce: customized.length,
+  }
+}
+
+/**
+ * 批量把项目里的副本转成软链接（M2 迁移收口）。
+ * - `apply !== true`：只出计划（含平台探测结果），不写盘；
+ * - `apply === true`：先探测，再逐个转换（有定制的副本只有 `force` 才转，转换前备份）；
+ * - 单个失败不中断整批（记进 `failed`），每条形如 `{ id, state, fallback, changed }`。
+ * @param {{ project: Record<string, any>, contentRoot: string, ids?: string[], force?: boolean, apply?: boolean }} input
+ */
+export async function migrateProjectSkills(input) {
+  const project = input?.project ?? {}
+  const contentRoot = String(input?.contentRoot ?? '')
+  const skillsDir = typeof project.skillsDir === 'string' ? project.skillsDir : ''
+  if (skillsDir === '') throw modelError('SKILL_DIR_INVALID', '模板没有声明技能落点，无法迁移。')
+  const plan = await planProjectMigration(input)
+  const force = input?.force === true
+  const symlink = await probeSymlinkSupport(skillsDir)
+  const skipped = force ? [] : plan.customized
+  const base = { ...plan, symlink, skipped }
+  const targets = [...plan.candidates, ...plan.broken, ...(force ? plan.customized : [])]
+  if (input?.apply !== true || targets.length === 0) {
+    return { ...base, applied: [], failed: [], changed: false }
+  }
+  if (!symlink.supported) throw modelError('SKILL_SYMLINK_UNSUPPORTED', symlink.message)
+  const applied = []
+  const failed = []
+  for (const id of targets) {
+    try {
+      const result = await convertProjectSkill({ project, contentRoot, id, to: 'link', force })
+      applied.push({ id, state: result.state, fallback: result.fallback === true, changed: result.changed === true })
+    } catch (error) {
+      failed.push({ id, code: errorCodeOf(error) || 'UNKNOWN', message: String(error !== null && typeof error === 'object' ? error.message ?? '' : '') })
+    }
+  }
+  const after = applied.length === 0 ? null : await readProjectModes({ project, contentRoot }).catch(() => null)
+  return {
+    ...base,
+    applied,
+    failed,
+    changed: applied.some((item) => item.changed === true),
+    mode: after === null ? plan.mode : after.mode,
   }
 }
 
@@ -216,7 +385,7 @@ async function linkInto(skillsDir, contentRoot, id) {
     await symlink(linkTarget, target, 'dir')
     return { mode: 'linked', fallback: false, linkTarget }
   } catch (error) {
-    const code = error !== null && typeof error === 'object' && typeof error.code === 'string' ? error.code : ''
+    const code = errorCodeOf(error)
     if (!SYMLINK_FALLBACK_CODES.has(code)) throw error
     await copyInto(skillsDir, centralDir, id)
     return { mode: 'copy', fallback: true, linkTarget: '' }
