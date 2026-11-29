@@ -692,10 +692,11 @@ export async function createSkill(input) {
   const libraryRoot = libraryRootOf(contentRoot)
   const target = skillDirOf(libraryRoot, id)
   if ((await pathInfo(target)) !== null) throw modelError('SKILL_EXISTS', '中央库里已有同名技能。')
-  if ((await pathInfo(join(seedsRootOf(), id))) !== null) {
+  const fromSeed = input?.fromSeed === true
+  // 种子冲突只挡「新建」：从种子导入本来就该有同名种子（否则「导入」永远 409）。
+  if (!fromSeed && (await pathInfo(join(seedsRootOf(), id))) !== null) {
     throw modelError('SKILL_EXISTS', '种子库里已有同名技能；请用「从种子导入」再编辑。')
   }
-  const fromSeed = input?.fromSeed === true
   const sourceDir = fromSeed ? join(seedsRootOf(), safeSkillIdOf(input?.seedId) || id) : ''
   if (fromSeed && (await pathInfo(sourceDir)) === null) throw modelError('SKILL_NOT_FOUND', '种子库里没有这个技能。')
   try {

@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmod, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { existsSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -5756,6 +5756,27 @@ console.log('24. 技能库（R-107 / 提案 0105）')
   assert.equal(migLinks.body.value.mode, 'link')
   assert.deepEqual((await get(projectApi, '?path=' + encodeURIComponent(projectPath))).body.value.entries.map((entry) => entry.state), ['linked', 'linked'])
   ok('项目设置页：skillsState 带发放模式与逐条 mode；migrate-plan / migrate-links 返回同一形状状态 + migration')
+
+  // 12) 副本在中央库没有、但种子库有：迁移先导入种子再转链接（不丢内容、不静默）。
+  const seedSkillId = 'project-ui'
+  const seedDir = join(skillsRootOf(), seedSkillId)
+  const seedCopyDir = join(projectPath, '.agents/skills', seedSkillId)
+  await mkdir(join(projectPath, '.agents/skills'), { recursive: true })
+  await cp(seedDir, seedCopyDir, { recursive: true })
+  const seedPlan = await post(migratePath, { path: projectPath })
+  // 顺带盯住「从种子导入」本身：种子同名不该挡住导入（否则这条路径永远 409）。
+  const importRoute = '/dsh-vibe-studio/skills/operations/import'
+  assert.equal((await post(importRoute, { id: 'project-status' })).status, 200, '导入种子：同名种子不挡导入')
+  assert.equal((await post(importRoute, { id: 'project-status' })).status, 409, '再导入一次：中央库已有 → 409')
+  assert.deepEqual(seedPlan.body.value.importable, [seedSkillId], '中央库没有但种子库有的副本进 importable')
+  assert.deepEqual(seedPlan.body.value.orphan, [])
+  const seedApplied = await post(migratePath, { path: projectPath, apply: true })
+  assert.equal(seedApplied.status, 200)
+  assert.deepEqual(seedApplied.body.value.imported, [seedSkillId], '迁移时先从种子导入中央库')
+  assert.deepEqual(seedApplied.body.value.applied.map((item) => item.id), [seedSkillId])
+  assert.equal((await get(projectApi, '?path=' + encodeURIComponent(projectPath))).body.value.entries.find((entry) => entry.id === seedSkillId).state, 'linked')
+  assert.equal((await get(itemPath, '?id=' + seedSkillId)).body.value.source, 'user', '导入后中央库可编辑（不再是只读种子）')
+  ok('迁移「中央库没有 / 种子库有」的副本：先导入种子再转链接（回执给 imported）')
 }
 
 console.log('')

@@ -320,8 +320,9 @@ M2 只扩大覆盖面，不改变契约。
 **M2 已交付（v0.100.0，2026-11-29）**：
 
 - host：`project-links.js` 加软链接平台探测、轻量四态（只 lstat）、迁移计划与批量执行（`apply` 缺省 false，
-  定制需 `force` 且先备份，孤儿副本永不迁移，单条失败不中断整批）；新增 `POST /skills/operations/migrate`
-  与错误码 `SKILL_SYMLINK_UNSUPPORTED`。
+  定制需 `force` 且先备份，孤儿副本永不迁移，单条失败不中断整批；「中央库没有、种子库有」的副本先导入种子再转链接）；
+  新增 `POST /skills/operations/migrate` 与错误码 `SKILL_SYMLINK_UNSUPPORTED`；顺带修掉 `import` 被「种子同名」守卫
+  误挡的 bug（之前「从种子导入」永远 409）。
 - projects：组合根注入 `skillModesOf` / `skillMigrateOf`；`skillsState` 的 `mode` 改为真实发放模式 + 逐条 `mode` + `linkError`；
   `POST /projects/operations/skills` 加 `migrate-plan` / `migrate-links` 两个动作（返回同一形状状态 + `migration`）。
 - client：项目设置页显示发放模式与「批量转为链接」（计划 → 定制二次确认 → 覆盖迁移），链接条目改徽章与动作；

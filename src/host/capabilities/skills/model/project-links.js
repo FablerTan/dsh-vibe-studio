@@ -20,9 +20,9 @@ import { cp, lstat, mkdir, readlink, readdir, realpath, rm, symlink, writeFile }
 import { dirname, join, relative } from 'node:path'
 import { modelError } from '../../../kernel/errors.js'
 import { digestOfSkillFiles, listSkillFiles, pathInfo } from '../../../kernel/skill-files.js'
-import { libraryRootOf, safeSkillIdOf, skillDirOf } from './library-paths.js'
+import { libraryRootOf, safeSkillIdOf, seedsRootOf, skillDirOf } from './library-paths.js'
 import { versionIdOf } from './versions.js'
-import { readSkillMeta } from './library.js'
+import { importSeed, readSkillMeta } from './library.js'
 
 /** 项目技能四态。 */
 export const PROJECT_SKILL_STATES = ['linked', 'copy', 'missing', 'broken']
@@ -264,6 +264,7 @@ export async function planProjectMigration(input) {
   const candidates = []
   const customized = []
   const broken = []
+  const importable = []
   const orphan = []
   for (const entry of entries) {
     if (entry.state === 'broken') {
@@ -272,7 +273,9 @@ export async function planProjectMigration(input) {
     }
     if (entry.state !== 'copy') continue
     if (!entry.centralExists) {
-      orphan.push(entry.id)
+      // 中央库没有，但种子库有 → 迁移时先导入再转链接（种子是只读资产，导入会生成版本）。
+      if ((await pathInfo(join(seedsRootOf(), entry.id))) !== null) importable.push(entry.id)
+      else orphan.push(entry.id)
       continue
     }
     if (entry.localDigest !== '' && entry.localDigest === entry.digest) candidates.push(entry.id)
@@ -287,8 +290,9 @@ export async function planProjectMigration(input) {
     candidates,
     customized,
     broken,
+    importable,
     orphan,
-    planned: candidates.length + broken.length,
+    planned: candidates.length + broken.length + importable.length,
     needsForce: customized.length,
   }
 }
@@ -310,15 +314,17 @@ export async function migrateProjectSkills(input) {
   const symlink = await probeSymlinkSupport(skillsDir)
   const skipped = force ? [] : plan.customized
   const base = { ...plan, symlink, skipped }
-  const targets = [...plan.candidates, ...plan.broken, ...(force ? plan.customized : [])]
+  const targets = [...plan.candidates, ...plan.broken, ...plan.importable, ...(force ? plan.customized : [])]
   if (input?.apply !== true || targets.length === 0) {
-    return { ...base, applied: [], failed: [], changed: false }
+    return { ...base, applied: [], failed: [], imported: [], changed: false }
   }
   if (!symlink.supported) throw modelError('SKILL_SYMLINK_UNSUPPORTED', symlink.message)
   const applied = []
   const failed = []
+  const imported = []
   for (const id of targets) {
     try {
+      await ensureCentral({ contentRoot, id, imported })
       const result = await convertProjectSkill({ project, contentRoot, id, to: 'link', force })
       applied.push({ id, state: result.state, fallback: result.fallback === true, changed: result.changed === true })
     } catch (error) {
@@ -330,9 +336,24 @@ export async function migrateProjectSkills(input) {
     ...base,
     applied,
     failed,
+    imported,
     changed: applied.some((item) => item.changed === true),
     mode: after === null ? plan.mode : after.mode,
   }
+}
+
+/**
+ * 转链接前保证中央库有正文：已有就跳过；没有但种子库里有时先导入（幂等，记进 `imported`）；
+ * 两边都没有就拒绝这一条（副本原样保留，不丢内容）。
+ */
+async function ensureCentral(input) {
+  const id = input.id
+  if ((await pathInfo(skillDirOf(libraryRootOf(input.contentRoot), id))) !== null) return
+  if ((await pathInfo(join(seedsRootOf(), id))) === null) {
+    throw modelError('SKILL_NOT_FOUND', '中央库与种子库都没有这个技能，无法转链接（副本已保留）。')
+  }
+  await importSeed({ contentRoot: input.contentRoot, id, operator: 'user', reason: '存量副本迁移：先从种子导入中央库' })
+  input.imported.push(id)
 }
 
 /** 中央库里的技能 id（只读目录，不读正文）。 */

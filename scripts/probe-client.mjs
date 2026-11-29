@@ -3813,6 +3813,35 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(
     internals.skillMigrationTextOf({
       symlink: { supported: true, code: '', message: '' },
+      applied: [],
+      failed: [],
+      skipped: [],
+      orphan: [],
+      importable: ['project-ui'],
+      imported: [],
+      customized: [],
+      planned: 2,
+    }),
+    '计划：可安全转 2 个（其中 1 个先从种子导入：project-ui）。',
+    '中央库没有但种子库有的副本在计划里写明「先导入」',
+  )
+  assert.equal(
+    internals.skillMigrationTextOf({
+      symlink: { supported: true, code: '', message: '' },
+      applied: [{ id: 'project-ui', state: 'linked', fallback: false }],
+      failed: [],
+      skipped: [],
+      orphan: [],
+      importable: [],
+      imported: ['project-ui'],
+      customized: [],
+      planned: 1,
+    }),
+    '已转 1 个为链接；先从种子导入 1 个到中央库（project-ui）。',
+  )
+  assert.equal(
+    internals.skillMigrationTextOf({
+      symlink: { supported: true, code: '', message: '' },
       applied: [{ id: 'other-skill', state: 'linked', fallback: false }],
       failed: [],
       skipped: ['mine'],
@@ -3820,7 +3849,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
       customized: ['mine'],
       planned: 1,
     }),
-    '已转 1 个为链接；跳过 1 个有本项目定制的副本：mine；中央库没有对应技能的副本 1 个（loose）：转链接会丢内容，已跳过。',
+    '已转 1 个为链接；跳过 1 个有本项目定制的副本：mine；中央库与种子库都没有对应技能的副本 1 个（loose）：转链接会丢内容，已跳过。',
   )
   assert.equal(
     internals.skillMigrationTextOf({

@@ -91,13 +91,15 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 批量迁移按「计划 → 执行」两步走，`apply` 缺省为 `false`：
 
 1. **计划**（`POST /skills/operations/migrate`，不带 `apply`）：读项目四态并**探测软链接能力**（在技能落点里建一个临时相对软链接再删），
-   把条目分成四堆——`candidates`（摘要与中央库一致，可安全转）、`customized`（有本项目定制，需 `force`）、
-   `broken`（断链，可修）、`orphan`（中央库没有对应技能，转链接会丢内容，**永不迁移**）。计划阶段一字节不写。
+   把条目分成五堆——`candidates`（摘要与中央库一致，可安全转）、`customized`（有本项目定制，需 `force`）、
+   `broken`（断链，可修）、`importable`（中央库没有但**种子库有**：执行时先导入种子再转链接）、
+   `orphan`（两边都没有，转链接会丢内容，**永不迁移**）。计划阶段一字节不写。
 2. **执行**（`apply: true`）：探测不通过直接 `409 SKILL_SYMLINK_UNSUPPORTED` 整批中止（不搬一半）；
    `customized` 只有 `force: true` 才动，且先备份到 `.history/project-backups/<projectId>/`；
-   单个失败不中断整批，回执给 `failed: [{ id, code, message }]`。
+   单个失败不中断整批，回执给 `failed: [{ id, code, message }]`；`importable` 先走 `importSeed`（生成版本），
+   导入的 id 记进 `imported`，保证「存量副本 → 中央库 → 链接」不断链。
 
-回执是整份迁移视图：`{ mode, candidates, customized, broken, orphan, planned, needsForce, symlink, applied, failed, skipped, changed }`。
+回执是整份迁移视图：`{ mode, candidates, customized, broken, importable, orphan, planned, needsForce, symlink, applied, failed, imported, skipped, changed }`。
 页面拿 `needsForce` 决定要不要二次确认（「确认覆盖并迁移」= `force: true`）；`copy` 保留为**兼容模式**（D94），
 不删除这条路径：显式「安装为副本 / 转为副本」照常可用。
 

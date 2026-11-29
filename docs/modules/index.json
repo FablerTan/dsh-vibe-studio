@@ -2815,7 +2815,7 @@
         "client-api",
         "project-mcp-ui"
       ],
-      "guard": "只展示 host 判定的六种状态 / 发放模式与版本，不在 client 重算状态（INV-1）；只有用户点击才发写请求（INV-5）；二次确认只对删除 / 重置 / 覆盖迁移；链接条目只留「移除链接」（正文在中央库）；迁移计划由本层持有（detail 重拉后不带 migration）；动作进行中禁用整块按钮；失败走统一错误提示与 hint",
+      "guard": "只展示 host 判定的六种状态 / 发放模式与版本，不在 client 重算状态（INV-1）；只有用户点击才发写请求（INV-5）；二次确认只对删除 / 重置 / 覆盖迁移；链接条目只留「移除链接」（正文在中央库）；迁移计划由本层持有（detail 重拉后不带 migration）；动作进行中禁用整块按钮；失败走统一错误提示与 hint；迁移回执含 importable / imported（中央库没有但种子库有的副本先导入再转链接）",
       "constraints": [
         "INV-1",
         "INV-2",
@@ -3171,7 +3171,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改中央库整目录读写（文件树 / 文本 / base64 二进制 / 新建 / 保存 / 追加 / 目录 / 重命名 / 删除 / 技能新建 / 从种子导入 / catalog 归属）或路径安全时",
+      "whenToUse": "要改中央库整目录读写（文件树 / 文本 / base64 二进制 / 新建 / 保存 / 追加 / 目录 / 重命名 / 删除 / 技能新建 / 从种子导入 / catalog 归属）或路径安全时；从种子导入（importSeed）只挡「中央库已有」，不被同名种子挡住（M2 迁移要用）",
       "entry": "src/host/capabilities/skills/model/library.js",
       "owns": [
         "src/host/capabilities/skills/model/library.js",
@@ -3213,7 +3213,7 @@
         "SKILL.md",
         "catalog"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.100.0"
     },
     {
       "id": "skills-versions",
