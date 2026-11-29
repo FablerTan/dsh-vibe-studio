@@ -57,6 +57,7 @@ const SKILLS_ERROR_HINTS = {
   SKILL_REASON_REQUIRED: '写技能必须写明原因（至少 8 个字符），格式在 /operations 的 reason 字段。',
   SKILL_AGENT_DISABLED: 'agent 回写技能已关闭：在插件设置里开启 agentSkillWrite。',
   SKILL_NOT_IN_PROJECT: '当前会话不在被管理项目里，无法定位技能。',
+  SKILL_SYMLINK_UNSUPPORTED: '这个文件系统 / 账号不支持符号链接：迁移已中止，技能继续按副本使用（副本模式照常可用）。',
 }
 registerErrorHints('skills', SKILLS_ERROR_HINTS)
 

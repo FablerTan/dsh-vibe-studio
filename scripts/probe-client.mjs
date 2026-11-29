@@ -76,6 +76,8 @@ const APPLY_URL = '/dsh-vibe-studio/projects/operations/apply'
 const MCP_URL = '/dsh-vibe-studio/projects/operations/mcp'
 const JOBS_URL = '/dsh-vibe-studio/projects/jobs'
 const CANCEL_URL = '/dsh-vibe-studio/projects/jobs/cancel'
+// R-107 / M2（提案 0105）：技能发放模式与存量副本批量迁移（读面在 ITEM_URL 的 skillsState 字段）。
+const SKILLS_URL = '/dsh-vibe-studio/projects/operations/skills'
 // R-70（提案 0066）：主页只有一个读面（清单 + 跨项目待办 + 运行中会话）。
 const WORKBENCH_URL = '/dsh-vibe-studio/projects/workbench'
 // 任务库只保留数据面：主页待办的读 / 写都走这些 canonical 路由。
@@ -3730,9 +3732,11 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.deepEqual(normalizedSkills.skillsState, {
     dir: '.agents/skills',
     mode: 'copy',
+    linkError: '',
     installed: ['project-status'],
     entries: [],
     defaults: [],
+    migration: null,
     legacy: { links: [], copies: [] },
     error: '',
   })
@@ -3764,6 +3768,72 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(providerSkills.skillsState.entries[1].status, 'unverified', '坏状态值按未确认降级，不猜成已同步')
   assert.deepEqual(providerSkills.skillsState.defaults, ['project-status', 'vibe-studio-plan'])
   assert.deepEqual(providerSkills.skillsState.legacy, { links: ['project-status'], copies: ['project-guide'] })
+
+  // R-107 / M2：发放模式（host 技能库四态给）+ 迁移回执归一化 / 文案（纯函数，不联网）。
+  const migratableProject = internals.normalizeProjectDetail({
+    path: '/tmp/vibe-projects/demo-plugin',
+    dirName: 'demo-plugin',
+    managed: true,
+    projection: undefined,
+    manifest: { schema: 1, id: 'demo-plugin', displayName: '演示插件', template: 'dsh-plugin', skills: [], git: { enabled: true, hooks: [] }, createdAt: '2026-11-04T00:00:00.000Z' },
+    skillsState: {
+      dir: '.agents/skills',
+      mode: 'mixed',
+      linkError: '',
+      installed: ['mig-skill'],
+      entries: [{ id: 'mig-skill', name: 'mig-skill', status: 'synced', mode: 'linked', installed: true }],
+      defaults: [],
+      migration: {
+        path: '/tmp/vibe-projects/demo-plugin',
+        mode: 'mixed',
+        candidates: ['other-skill'],
+        customized: [],
+        broken: [],
+        orphan: [],
+        skipped: [],
+        applied: [],
+        failed: [],
+        planned: 1,
+        needsForce: 0,
+        changed: false,
+        symlink: { supported: true, code: '', message: '' },
+      },
+      legacy: { links: [], copies: [] },
+      error: '',
+    },
+  })
+  assert.equal(migratableProject.skillsState.mode, 'mixed', '发放模式取 host 结论，不再写死 copy')
+  assert.equal(migratableProject.skillsState.entries[0].mode, 'linked')
+  assert.equal(internals.skillStatusMetaOf('synced', 'linked').label, '链接', '链接条目按模式出徽章')
+  assert.equal(internals.skillStatusMetaOf('synced', 'copy').label, '已同步')
+  assert.deepEqual(internals.skillActionsOf(migratableProject.skillsState.entries[0]).map((action) => action.action), ['delete'], '链接条目只留移除')
+  assert.equal(internals.skillModeMetaOf('mixed').label, '混合模式')
+  assert.equal(internals.skillModeMetaOf('bogus').label, '副本模式')
+  assert.equal(internals.skillMigrationTextOf(migratableProject.skillsState.migration), '计划：可安全转 1 个。')
+  assert.equal(
+    internals.skillMigrationTextOf({
+      symlink: { supported: true, code: '', message: '' },
+      applied: [{ id: 'other-skill', state: 'linked', fallback: false }],
+      failed: [],
+      skipped: ['mine'],
+      orphan: ['loose'],
+      customized: ['mine'],
+      planned: 1,
+    }),
+    '已转 1 个为链接；跳过 1 个有本项目定制的副本：mine；中央库没有对应技能的副本 1 个（loose）：转链接会丢内容，已跳过。',
+  )
+  assert.equal(
+    internals.skillMigrationTextOf({
+      symlink: { supported: false, code: 'EPERM', message: 'x' },
+      applied: [],
+      failed: [],
+      skipped: [],
+      orphan: [],
+      customized: [],
+      planned: 0,
+    }),
+    '本机不支持符号链接（EPERM）：迁移已中止，技能继续按副本使用。',
+  )
 
   // 0090 / R-91：状态映射 / 动作 / 版本说明 / 写请求形状（纯函数 + 假 fetch，不联网）。
   assert.equal(internals.skillStatusMetaOf('modified').label, '已定制')
@@ -3855,7 +3925,17 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
     },
     todosError: '',
     // v0.23.7：技能副本由 host 扫描项目落点给出；manifest.skills 只是声明，不能当安装事实。
-    skillsState: { dir: '.agents/skills', installed: ['project-guide'], error: '' },
+    // R-107 / M2：发放模式与逐条 mode 由技能库能力的四态给（这里给一个副本条目，走「已安装」分支）。
+    skillsState: {
+      dir: '.agents/skills',
+      mode: 'copy',
+      linkError: '',
+      installed: ['project-guide'],
+      entries: [{ id: 'project-guide', name: 'project-guide', description: '项目指引', version: '1.1.0', baseVersion: '1.1.0', status: 'outdated', mode: 'copy', digest: 'abc', installed: true }],
+      defaults: ['project-guide'],
+      legacy: { links: [], copies: [] },
+      error: '',
+    },
   }
   const calls = []
   let detailOk = true
@@ -3883,6 +3963,39 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
       assert.ok(url.includes(encodeURIComponent(project.path)), '详情请求应带编码后的绝对路径')
       if (!detailOk) throw new Error('offline')
       return responseOf(detailPayload)
+    }
+    if (url === SKILLS_URL) {
+      const body = init !== undefined && typeof init.body === 'string' ? JSON.parse(init.body) : {}
+      if (body.action === 'migrate-plan' || body.action === 'migrate-links') {
+        // 真实形状：这条路由直接回整份 skillsState（含 migration），不是 { skillsState } 包一层。
+        const applied = body.action === 'migrate-links' ? [{ id: 'project-guide', state: 'linked', fallback: false }] : []
+        return responseOf({
+          dir: '.agents/skills',
+          mode: body.action === 'migrate-links' ? 'link' : 'copy',
+          linkError: '',
+          installed: ['project-guide'],
+          entries: [{ id: 'project-guide', name: 'project-guide', description: '项目指引', version: '1.1.0', baseVersion: '1.1.0', status: 'synced', mode: body.action === 'migrate-links' ? 'linked' : 'copy', digest: 'abc', installed: true }],
+          defaults: ['project-guide'],
+          legacy: { links: [], copies: [] },
+          migration: {
+            path: project.path,
+            mode: 'copy',
+            candidates: ['project-guide'],
+            customized: [],
+            broken: [],
+            orphan: [],
+            skipped: [],
+            applied,
+            failed: [],
+            planned: 1,
+            needsForce: 0,
+            changed: applied.length > 0,
+            symlink: { supported: true, code: '', message: '' },
+          },
+          error: '',
+        })
+      }
+      throw new Error('未预期的技能动作：' + String(body.action))
     }
     throw new Error('未预期的请求：' + url)
   }
@@ -4012,6 +4125,21 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-panel'] === 'skills'))
   assert.ok(nodes.some((node) => node.props !== undefined && node.props['data-vibe-skills-section'] !== undefined), '技能 tab 应渲染技能区块')
+  text = textOf(nodes)
+  assert.ok(text.includes('发放模式：副本模式'), '技能区块应显示发放模式（不再是常量口径）')
+  const migrateButton = nodes.find((node) => node.props !== undefined && node.props['data-vibe-skills-migrate-button'] !== undefined)
+  assert.ok(migrateButton !== undefined && migrateButton.type === 'button', '技能区块应有「批量转为链接」入口')
+  assert.equal(migrateButton.props.disabled, false)
+  const beforeMigrate = calls.filter((call) => call.url === SKILLS_URL).length
+  migrateButton.props.onClick()
+  nodes = flatten(await settleAfter(harness, renderFn, 100))
+  const migrateCalls = calls.filter((call) => call.url === SKILLS_URL)
+  assert.equal(migrateCalls.length, beforeMigrate + 1, '第一次点击只发计划请求')
+  assert.equal(migrateCalls[migrateCalls.length - 1].method, 'POST')
+  assert.equal(migrateCalls[migrateCalls.length - 1].body.action, 'migrate-plan')
+  assert.equal(migrateCalls[migrateCalls.length - 1].body.force, undefined, '计划请求不带 force')
+  text = textOf(nodes)
+  assert.ok(text.includes('计划：可安全转 1 个'), '计划结果应回显在技能区块')
   assert.equal(nodes.some((node) => node.props !== undefined && node.props['data-vibe-settings-facts'] !== undefined), false, '切换 tab 后不保留插件事实')
   // 切到「MCP」tab。
   settingsTabOf(nodes, 'mcp').props.onClick()
@@ -4032,14 +4160,16 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.ok(text.includes('计划摘要：digest-detai'))
   ok('项目详情「设置」→ 设置弹层：Tab 分栏（插件事实 / MCP / 技能 / 补齐差异），默认插件事实、切 tab 只渲染该模块，切页不重复请求')
 
+  // 迁移计划那一步改了技能状态 → 组合根重拉过一次详情（+1），所以刷新前后按「点击前」的计数比。
+  const itemCallsBeforeRefresh = itemCallCount()
   buttonByLabel(nodes, '刷新').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
-  assert.equal(itemCallCount(), beforeSettings + 1, '设置弹层「刷新」重新只读拉取')
+  assert.equal(itemCallCount(), itemCallsBeforeRefresh + 1, '设置弹层「刷新」重新只读拉取')
   assert.equal(titleOf(nodes), '设置')
   buttonByLabel(nodes, '返回项目详情').props.onClick()
   nodes = flatten(await settleAfter(harness, renderFn, 100))
   assert.equal(titleOf(nodes), '项目工作台')
-  assert.equal(itemCallCount(), beforeSettings + 1, '返回项目详情不重新请求')
+  assert.equal(itemCallCount(), itemCallsBeforeRefresh + 1, '返回项目详情不重新请求')
   ok('设置弹层「刷新」重新只读拉取；「返回项目详情」回到项目详情（不重复请求）')
 
   nodes.find((node) => node.props !== undefined && node.props['data-vibe-open-settings'] !== undefined).props.onClick()
@@ -8945,6 +9075,28 @@ console.log('36. 技能库页面（R-107 / 提案 0105）')
   const fileRows = nodes.filter((node) => node.props?.['data-vibe-file-row'] !== undefined)
   assert.deepEqual(fileRows.map((node) => node.props['data-vibe-file-row']), ['SKILL.md', 'references', 'references/pitfalls.md'])
   ok('技能页：列表两行 + 默认选中 + 文件树（目录 / 文件）')
+
+  // R-107 / M2：技能根重命名（host renameEntry 的 `from: ''` 分支终于在页面上有入口）。
+  const renameSkillEntry = nodes.find((node) => node.props?.['data-vibe-skill-rename'] !== undefined)
+  assert.ok(renameSkillEntry !== undefined && renameSkillEntry.type === 'button', '文件工具栏应有「重命名技能」')
+  renameSkillEntry.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const skillIdField = nodes.find((node) => node.props?.['data-vibe-field'] === 'skill-rename-id')
+  assert.ok(skillIdField !== undefined, '重命名技能出现 id 输入框')
+  assert.equal(skillIdField.props.value, 'alpha', '预填当前技能 id')
+  skillIdField.props.onChange({ target: { value: 'alpha-two' } })
+  nodes = flatten(await settle(harness, renderSkills))
+  const renameSubmit = nodes.find((node) => node.props?.['data-vibe-skill-rename-submit'] !== undefined)
+  assert.ok(renameSubmit !== undefined && renameSubmit.props.disabled === false)
+  await renameSubmit.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const renameCalls = calls.filter((call) => call.path === SKILLS_URL + '/operations/rename')
+  assert.equal(renameCalls.length, 1, '重命名只发一条 rename 请求')
+  const renameBody = JSON.parse(renameCalls[0].body)
+  assert.equal(renameBody.from, '', '技能根重命名用 from: 空串')
+  assert.equal(renameBody.to, 'alpha-two')
+  assert.ok(renameBody.baseDigest !== '', '重命名带整目录摘要（防覆盖别人的改动）')
+  ok('技能页：技能根重命名（from 空串 + id 输入 + 摘要守卫）')
 
   // 点文件 → 取内容 → 编辑器显示草稿。
   const pitfallsRow = nodes.find((node) => node.props?.['data-vibe-file-row'] === 'references/pitfalls.md')

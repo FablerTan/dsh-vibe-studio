@@ -164,6 +164,8 @@ function probeInternalsOf(assembly) {
     skillVersionTextOf,
     skillActionsOf,
     skillActionNoticeOf,
+    skillModeMetaOf,
+    skillMigrationTextOf,
     syncProjectSkill,
     normalizeJob,
     appendLines,

@@ -97,6 +97,8 @@ function SkillFilesPanel(props) {
   const [newRel, setNewRel] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [renameTo, setRenameTo] = useState('')
+  const [renamingSkill, setRenamingSkill] = useState(false)
+  const [skillIdDraft, setSkillIdDraft] = useState('')
   const [pendingDelete, setPendingDelete] = useState('')
   const [collapsed, setCollapsed] = useState([])
   const busy = state.busy !== ''
@@ -159,8 +161,47 @@ function SkillFilesPanel(props) {
           },
         }),
       ),
+      h('button', {
+        type: 'button',
+        className: buttonClass('secondary'),
+        disabled: !skill.editable || busy,
+        title: '改技能目录名（id）：会清掉旧 id 的版本历史与模板归属条目',
+        'data-vibe-skill-rename': '',
+        onClick() {
+          setRenamingSkill(true)
+          setSkillIdDraft(skill.id)
+        },
+      }, '重命名技能'),
       h('span', { className: 'vibe-field-hint' }, skill.editable ? '改整个技能文件夹：正文 / 子文件 / 脚本 / 资源' : '种子只读：先「从种子导入」到中央库'),
     ),
+    renamingSkill ? h('div', { className: 'vibe-skills-inline-form', 'data-vibe-skill-rename-form': '' },
+      h(Field, {
+        field: 'skill-rename-id',
+        label: '新技能 id（小写 kebab-case）',
+        value: skillIdDraft,
+        placeholder: 'my-skill',
+        onChange: setSkillIdDraft,
+      }),
+      h('button', {
+        type: 'button',
+        className: buttonClass('primary'),
+        disabled: busy || skillIdDraft.trim() === '' || skillIdDraft.trim() === skill.id,
+        'data-vibe-skill-rename-submit': '',
+        onClick() {
+          actions.renameSkill(skillIdDraft.trim())
+          setRenamingSkill(false)
+        },
+      }, '确认重命名'),
+      h('button', {
+        type: 'button',
+        className: buttonClass('secondary'),
+        onClick() {
+          setRenamingSkill(false)
+          setSkillIdDraft('')
+        },
+      }, '取消'),
+      h('span', { className: 'vibe-field-hint' }, '项目里的链接按 id 定位：改完要重新安装到相关项目。'),
+    ) : null,
     newMode === '' ? null : h('div', { className: 'vibe-skills-inline-form', 'data-vibe-skill-new-form': newMode },
       h(Field, {
         field: 'skill-new-rel',

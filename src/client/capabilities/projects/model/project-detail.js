@@ -48,13 +48,17 @@ function normalizeDetailManifest(raw) {
 /** 技能状态枚举（host 判定；坏值按 unverified，不猜成「已同步」）。 */
 const SKILL_STATUS_VALUES = ['missing', 'synced', 'outdated', 'modified', 'foreign', 'unverified', 'custom']
 
-/** 单个技能条目归一化（0090 / R-91：版本 + 状态 + 摘要）。 */
+/** 发放模式枚举（R-107 / M2：host 技能库四态给的结论；坏值按副本）。 */
+const SKILL_ENTRY_MODES = ['linked', 'copy', 'broken']
+
+/** 单个技能条目归一化（0090 / R-91：版本 + 状态 + 摘要；M2 加发放模式）。 */
 function normalizeSkillStateEntry(raw) {
   const record = asRecord(raw)
   if (record === undefined) return null
   const id = asString(record.id).trim()
   if (id === '') return null
   const status = asString(record.status)
+  const mode = asString(record.mode)
   return {
     id,
     name: asString(record.name).trim() || id,
@@ -62,8 +66,48 @@ function normalizeSkillStateEntry(raw) {
     version: asString(record.version),
     baseVersion: asString(record.baseVersion),
     status: SKILL_STATUS_VALUES.includes(status) ? status : 'unverified',
+    mode: SKILL_ENTRY_MODES.includes(mode) ? mode : 'copy',
     digest: asString(record.digest),
     installed: record.installed === true,
+  }
+}
+
+/** 迁移回执归一化（R-107 / M2）：缺字段给安全默认值，视图不用判 null。 */
+function normalizeSkillMigration(raw) {
+  const record = asRecord(raw)
+  if (record === undefined) return null
+  const symlink = asRecord(record.symlink) ?? {}
+  const idList = (value) => detailStringsOf(value)
+  const applied = []
+  for (const item of Array.isArray(record.applied) ? record.applied : []) {
+    const entry = asRecord(item)
+    if (entry === undefined) continue
+    const id = asString(entry.id).trim()
+    if (id === '') continue
+    applied.push({ id, state: asString(entry.state) === 'linked' ? 'linked' : 'copy', fallback: entry.fallback === true })
+  }
+  const failed = []
+  for (const item of Array.isArray(record.failed) ? record.failed : []) {
+    const entry = asRecord(item)
+    if (entry === undefined) continue
+    const id = asString(entry.id).trim()
+    if (id === '') continue
+    failed.push({ id, code: asString(entry.code), message: asString(entry.message) })
+  }
+  return {
+    path: asString(record.path),
+    mode: asString(record.mode),
+    applied,
+    failed,
+    skipped: idList(record.skipped),
+    candidates: idList(record.candidates),
+    customized: idList(record.customized),
+    broken: idList(record.broken),
+    orphan: idList(record.orphan),
+    planned: typeof record.planned === 'number' ? record.planned : 0,
+    needsForce: typeof record.needsForce === 'number' ? record.needsForce : 0,
+    changed: record.changed === true,
+    symlink: { supported: symlink.supported === true, code: asString(symlink.code), message: asString(symlink.message) },
   }
 }
 
@@ -71,6 +115,7 @@ function normalizeSkillStateEntry(raw) {
  * 技能副本状态（0090 / R-91）：host 的 `skillsState` 是「基础库 ∪ 项目副本 + 版本状态 + 旧口径遗留」。
  * 缺字段 / 坏形状给 null（未知）——**不拿 manifest.skills 反推安装状态**：
  * 声明是创建时的记录，副本才是发放事实；视图只按 host 的结论决定提示与动作。
+ * R-107 / M2：`mode` 不再是常量的副本口径，由技能库能力的四态给（link / copy / mixed / none）。
  */
 function normalizeSkillsState(raw) {
   const record = asRecord(raw)
@@ -81,12 +126,16 @@ function normalizeSkillsState(raw) {
     if (entry !== null) entries.push(entry)
   }
   const legacy = asRecord(record.legacy)
+  const mode = asString(record.mode)
+  const modes = ['link', 'copy', 'mixed', 'none']
   return {
     dir: asString(record.dir),
-    mode: 'copy',
+    mode: modes.includes(mode) ? mode : 'copy',
+    linkError: asString(record.linkError),
     installed: detailStringsOf(record.installed),
     entries,
     defaults: detailStringsOf(record.defaults),
+    migration: normalizeSkillMigration(record.migration),
     legacy: {
       links: legacy === undefined ? [] : detailStringsOf(legacy.links),
       copies: legacy === undefined ? [] : detailStringsOf(legacy.copies),

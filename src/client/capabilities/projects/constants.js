@@ -55,6 +55,9 @@ const PROJECT_ERROR_HINTS = {
   SKILL_INVALID: '这个副本没有可用的基线版本，不能标记为定制。',
   SKILL_DIR_INVALID: '技能落点路径不合法：检查模板声明的 skills.dir。',
   SKILL_WRITE_FAILED: '写技能副本失败：检查目录权限后重试。',
+  // R-107 / M2：存量副本批量迁移
+  SKILL_MIGRATION_UNAVAILABLE: '技能库能力不可用（本部署缺 skills 能力）：重启该 profile 的 GUI 后重试。',
+  SKILL_SYMLINK_UNSUPPORTED: '这个文件系统 / 账号不支持符号链接：迁移已中止，技能继续按副本使用（副本模式照常可用）。',
   // R-106（提案 0104）：配置会话
   CONFIG_SESSION_NOT_CONFIGURED: '还没有配置会话：在资源配置目录放一份 session.json（或先配置 assetsRoot）。',
   CONFIG_SESSION_INVALID: '配置会话声明不可用：检查 session.json（需要非空的 prompt）。',

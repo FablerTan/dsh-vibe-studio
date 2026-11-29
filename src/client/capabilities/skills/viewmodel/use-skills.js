@@ -283,6 +283,23 @@ function useSkills(options) {
     return result
   }
 
+  /** 重命名技能目录（id）：host 会清掉旧 id 的版本历史与 catalog 条目（`from: ''`）。 */
+  async function renameSkill(nextId) {
+    const current = detail.data
+    if (current === null) return null
+    const target = asString(nextId).trim()
+    if (target === '' || target === current.id) return null
+    const result = await runAction('rename-skill', () => skillApi.rename({
+      id: current.id,
+      from: '',
+      to: target,
+      baseDigest: current.digest,
+      reason: '用户在技能页重命名技能目录（旧 id 的版本历史一并清掉）',
+    }), '已重命名技能 ' + current.id + ' → ' + target + '（记得同步项目里的技能引用）。', { id: current.id, reloadFile: false })
+    if (result !== null) setSelectedId(target)
+    return result
+  }
+
   async function assignTemplates(templates) {
     const current = detail.data
     if (current === null) return null
@@ -358,6 +375,7 @@ function useSkills(options) {
       uploadFile,
       createDir,
       renameEntry,
+      renameSkill,
       deleteEntry,
       deleteSkill,
       assignTemplates,

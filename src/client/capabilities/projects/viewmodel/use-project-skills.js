@@ -4,6 +4,8 @@
  * 状态来自 `detail.skillsState`（host 只读读面：基础库 ∪ 副本 + 版本状态）；
  * 动作只经 Model（`syncProjectSkill` → POST /projects/operations/skills）写，视图不直接发请求。
  * 成功后回调组合根重拉详情（与设置页其它内容同一份 detail，不额外请求）。
+ * R-107 / M2：迁移的**计划**（含「有定制需确认覆盖」）只活在这一次会话里——detail 重拉后不带它，
+ * 所以 `migration` 由本层自己持有，页面拿它决定要不要二次确认。
  */
 
 /**
@@ -17,11 +19,19 @@ function useProjectSkills(options) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
+  const [migration, setMigration] = useState(null)
 
-  const run = useCallback((action, id, digest) => {
+  useEffect(() => {
+    setMigration(null)
+    setNotice('')
+    setError(null)
+  }, [path])
+
+  const run = useCallback((action, id, digest, options) => {
     const act = asString(action)
     const target = asString(id)
     if (act === '') return undefined
+    const extra = options !== null && typeof options === 'object' ? options : {}
     setBusy(act + ':' + target)
     setError(null)
     setNotice('')
@@ -32,6 +42,7 @@ function useProjectSkills(options) {
         action: act,
         id: target,
         digest: asString(digest),
+        force: extra.force === true,
         fetchImpl: settings.fetchImpl,
       })
     } catch (caught) {
@@ -42,7 +53,10 @@ function useProjectSkills(options) {
     return Promise.resolve(pending)
       .then((next) => {
         setBusy('')
-        setNotice(skillActionNoticeOf(act, target))
+        const nextMigration = next === null || next === undefined ? null : next.migration
+        if (nextMigration !== null && nextMigration !== undefined) setMigration(nextMigration)
+        const migrationText = act === 'migrate-plan' || act === 'migrate-links' ? skillMigrationTextOf(nextMigration) : ''
+        setNotice(migrationText === '' ? skillActionNoticeOf(act, target) : migrationText)
         onSaved(next)
         return next
       })
@@ -53,5 +67,5 @@ function useProjectSkills(options) {
       })
   }, [onSaved, path, settings.fetchImpl])
 
-  return { path, skillsState, busy, error, notice, run }
+  return { path, skillsState, migration, busy, error, notice, run }
 }
