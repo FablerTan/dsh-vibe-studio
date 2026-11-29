@@ -21,7 +21,7 @@
 ## 当前档位
 
 - 当前版本 **v0.98.0**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）、[0099](0099-ui-single-file-scenes.md)（`approved`）、[0102](0102-desk-pet.md)（`draft`）、[0103](0103-content-asset-root.md)（`approved`）、[0104](0104-config-sessions.md)（`done`）、[0105](0105-skills-library.md)（`done`）、[0106](0106-skill-writeback-gate.md)（`done`）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）、[0099](0099-ui-single-file-scenes.md)（`approved`）、[0102](0102-desk-pet.md)（`draft`）、[0103](0103-content-asset-root.md)（`approved`）、[0104](0104-config-sessions.md)（`done`）、[0105](0105-skills-library.md)（`done`）、[0106](0106-skill-writeback-gate.md)（`done`）、[0107](0107-skill-writeback-git-hook.md)（`approved`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -138,6 +138,7 @@
 | [0104](0104-config-sessions.md) | 工作台「配置会话」：一个按钮，在本插件配置目录（`<DSH_HOME>/vibe-studio/`）按 `session.json` 开会话，插件只做机制（`R-106`） | **done**（v0.98.0，路径 A） |
 | [0105](0105-skills-library.md) | 技能库：中央库整目录管理（文件树 / 子目录 / 文本 + 二进制）+ 项目软链接发放 + 插件内 operations + agent `vibe_skill_write` 全量回写（**原因必填**）+ 版本快照 / diff / 恢复；并入 `R-105`（`R-107`） | **done**（v0.99.0，2026-11-29；M1 已交付（v0.99.0）、M2 存量副本迁移已交付（v0.100.0）） |
 | [0106](0106-skill-writeback-gate.md) | 技能回写闸门：常驻提示词段（A）+ 回合收尾检查（B，`agent/turn-stopping` 里 steer 一次）（`R-108`） | **done**（v0.101.0） |
+| [0107](0107-skill-writeback-git-hook.md) | 技能回写校验改挂提交钩子：宿主落待回写标记 + pre-commit 硬拦 + post-commit 清标记，撤掉回合收尾 steering（`R-109`） | **approved** |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
