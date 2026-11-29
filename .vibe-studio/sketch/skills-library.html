@@ -133,7 +133,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
   <header class="head" data-vs-id="skills-header">
     <div class="heading">
       <h1>技能库</h1>
-      <p class="sub">中央库 <code>~/.dsh/vibe-studio/skills</code> · 整个技能文件夹（文件树 / 子目录 / 多文本文件）· 项目通过软链接发放 · agent 追加踩坑记录</p>
+      <p class="sub">中央库 <code>~/.dsh/vibe-studio/skills</code> · 整个技能文件夹（文件树 / 子目录 / 多文本文件）· 项目通过软链接发放 · agent 追加踩坑记录 / 改正文需原因</p>
     </div>
     <div class="actions" data-vs-id="skills-header-actions">
       <button class="btn" type="button" data-vs-id="skills-import-seed">从种子导入</button>
@@ -150,7 +150,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
     <input class="search" type="search" placeholder="搜索技能 / 模板 / 项目" aria-label="搜索技能" data-vs-id="skills-search">
     <span class="meta" data-vs-id="skills-count">中央库 13 · 用户层 3 / 种子 10</span>
     <span class="spacer"></span>
-    <span class="badge badge--warn" data-vs-id="skills-agent-write" title="agent 回写默认关闭；在插件设置里显式开启">AI 回写：关闭</span>
+    <span class="badge badge--warn" data-vs-id="skills-agent-write" title="agent 回写默认关闭；开启后追加踩坑记录，改正文必须写明原因">AI 回写：关闭（正文需原因）</span>
     <span class="badge badge--ok" data-vs-id="skills-symlink-mode">发放：软链接</span>
   </div>
 
@@ -222,7 +222,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
               <button class="btn btn--sm" type="button" data-vs-id="skill-new-file">新建文件</button>
               <button class="btn btn--sm" type="button" data-vs-id="skill-new-folder">新建文件夹</button>
             </div>
-            <div class="file-row"><span class="mono">SKILL.md</span><span class="spacer"></span><span>2.4 KB</span></div>
+            <div class="file-row"><span class="mono">SKILL.md</span><span class="badge badge--warn">agent 改过</span><span class="spacer"></span><span>2.4 KB</span></div>
             <div class="file-row"><span class="mono">references/</span><span class="spacer"></span><span>4 个文件</span></div>
             <div class="file-row is-on" data-vs-id="skill-file-pitfalls"><span class="mono">references/pitfalls.md</span><span class="badge badge--info">agent 记录 8</span><span class="spacer"></span><span>5.8 KB</span></div>
             <div class="file-row"><span class="mono">references/status-schema.md</span><span class="spacer"></span><span>1.1 KB</span></div>
@@ -259,12 +259,13 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
         </div>
         <aside class="side" data-vs-id="skill-side">
           <div class="notice notice--info" data-vs-id="skill-agent-note">
-            <span>AI 回写：关闭。开启后，项目会话里的 agent 只能向「本项目已链接」技能的 <code>references/pitfalls.md</code> 追加踩坑 / 解决记录；不改 <code>SKILL.md</code>、不写其它文件，写前整目录快照、写后审计。</span>
+            <span>AI 回写：关闭。开启后，项目会话里的 agent 可向「本项目已链接」技能的 <code>references/pitfalls.md</code> 追加踩坑 / 解决记录；改 <code>SKILL.md</code> 或其它文本文件<strong>必须写明原因</strong>，写前整目录快照、写后审计（原因 + 差异）、可回滚。二进制 / 任意路径仍拒绝。</span>
           </div>
           <div class="card" data-vs-id="skill-agent-records">
             <h3>最近 agent 记录</h3>
             <div class="record-list">
-              <div class="record-item"><span class="meta">2026-11-29 · dsh-vibe-studio</span><strong>并行分支账本撞号</strong><span class="meta">已写入 references/pitfalls.md</span></div>
+              <div class="record-item"><span class="meta">2026-11-29 · dsh-vibe-studio · <span class="badge badge--warn">正文</span></span><strong>改 SKILL.md</strong><span class="meta">原因：补充并行分支的收口口径 · 查看差异 / 回滚</span></div>
+              <div class="record-item"><span class="meta">2026-11-29 · dsh-vibe-studio</span><strong>并行分支账本撞号</strong><span class="meta">已追加 references/pitfalls.md</span></div>
               <div class="record-item"><span class="meta">2026-11-28 · dsh-image-studio</span><strong>状态文件与 modules.json 口径混淆</strong><span class="meta">已写入 references/pitfalls.md</span></div>
               <div class="record-item"><span class="meta">2026-11-27 · my-app</span><strong>Xcode scheme 发现失败</strong><span class="meta">已写入 references/pitfalls.md</span></div>
             </div>
@@ -343,7 +344,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
   </section>
 
   <footer class="foot" data-vs-id="skills-foot">
-    写盘只在点击后发生 · 整目录快照在 <code>skills/.history/</code> · 审计在 <code>skills/.audit.jsonl</code> · 断链可修复、可回退为副本
+    写盘只在点击后发生 · 整目录快照在 <code>skills/.history/</code> · 审计在 <code>skills/.audit.jsonl</code>（含原因与差异）· 断链可修复、可回退为副本
   </footer>
 </div>
 
@@ -377,7 +378,7 @@ html[data-vibe-ui-scene-view="project"] [data-vs-variant="view=project"] { displ
         <span class="hint">未勾选任何模板 = 不限定模板（沿用现有 catalog 兜底口径）。</span>
       </div>
       <div class="notice notice--info">
-        <span>创建是写中央库，不会自动链接到任何项目；agent 只能追加 <code>references/pitfalls.md</code>，其它文件由你在文件树里管理。</span>
+        <span>创建是写中央库，不会自动链接到任何项目；agent 默认追加 <code>references/pitfalls.md</code>，改 <code>SKILL.md</code> / 其它文本文件必须写明原因。</span>
       </div>
     </div>
     <div class="dlg-foot">

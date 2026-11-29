@@ -4,8 +4,8 @@ created: 2026-11-29
 approved:
 scope: src/host/capabilities/skills（新）, src/host/capabilities/projects, src/client/capabilities/skills（新）, src/client/app.js, src/index.js, scripts, docs
 requires: R-107
-summary: 新增 `skills` 能力：中央技能库（`<contentRoot>/skills/`）按**整个文件夹**读写（文件树 / 子目录 / 多文本文件），项目通过软链接发放，插件内能力经 operations 调用，agent 用 `vibe_skill_record` 向约定 notes 文件追加踩坑 / 解决记录；带备份 / 版本 / 审计 / 回滚。
-issue: 技能只能以项目副本或包内种子存在，没有统一编辑面；agent 会话被沙盒限制在项目目录内，无法把踩坑经验写回技能目录的子文件夹，技能不会随项目进化。
+summary: 新增 `skills` 能力：中央技能库（`<contentRoot>/skills/`）按**整个文件夹**读写（文件树 / 子目录 / 多文本文件），项目通过软链接发放，插件内能力经 operations 调用；agent 用 `vibe_skill_record` 追加踩坑记录，用 `vibe_skill_update` 改正文 / 其它文本文件时**必须写明原因**；带备份 / 版本 / 审计 / 回滚。
+issue: 技能只能以项目副本或包内种子存在，没有统一编辑面；agent 会话被沙盒限制在项目目录内，无法把踩坑经验写回技能目录的子文件夹，也不能在确有需要时改正文，技能不会随项目进化。
 ---
 
 # 0105 技能库：中央库整目录、项目软链接与 agent 踩坑回写
@@ -41,6 +41,7 @@ issue: 技能只能以项目副本或包内种子存在，没有统一编辑面�
 4. agent 通过接口**绕过会话沙盒**回写技能，让技能在使用中越来越好用。
 5. agent 回写的内容**主要是踩坑记录和解决方法**，放在技能目录下的子文件夹（如 `references/pitfalls.md`），
    不是每次重写 `SKILL.md`；前端要管理**整个技能文件夹**，不是单个 `SKILL.md`。
+6. **`SKILL.md` 正文的回写要留口子**：有时确实需要改正文，但必须**写明原因**才放行，事后可查、可回滚。
 
 **问题**：现在没有中央库写面、没有统一接口、没有 agent 工具；项目副本又让「改一次、所有项目跟上」
 不成立。agent 会话只能改项目目录，改不到资源根，所以「用出来的经验」沉淀不回去。
@@ -62,8 +63,9 @@ issue: 技能只能以项目副本或包内种子存在，没有统一编辑面�
 4. **插件内接口**：`skills.operations` 同时提供「库作用域」与「项目作用域」；由组合根注入
    projects / sketches / tasks，能力之间零 import（INV-1 / D38）。
 5. **agent 工具**：`vibe_skill_list` / `vibe_skill_get`（文件夹 + 指定文件内容）/ `vibe_skill_record`
-   （向**该项目已链接**技能的 `references/pitfalls.md` **追加**踩坑 / 解决记录）；只在被管理项目会话可见，
-   带 `baseDigest` 与 `reason`，自动整目录快照备份 / 审计 / 回滚；**不提供任意子文件改写**。
+   （向**该项目已链接**技能的 `references/pitfalls.md` **追加**踩坑 / 解决记录）/ `vibe_skill_update`
+   （改 `SKILL.md` 或其它**文本文件**，必须带非空 `reason` 才放行）；只在被管理项目会话可见，
+   带 `baseDigest`，自动整目录快照备份 / 审计 / 回滚；不得写二进制、不得写任意路径。
 6. **安全网**：所有写动作有内容摘要乐观并发；写前整目录快照；写后审计；页面可回滚；坏链接 / 坏文件只降级，
    不 500、不 crash boot（INV-3）。
 7. **向后兼容**：现有副本项目不改也能继续用；链接模式先给新项目 / 显式转换的项目；不做静默迁移。
@@ -74,7 +76,8 @@ issue: 技能只能以项目副本或包内种子存在，没有统一编辑面�
 - 不改宿主 `skill-filesystem` provider 的发现规则；不注册第二个 provider；不做「插件直发」回归（D48）。
 - 不做项目级正文分叉（软链接 = 共用正文）；项目级覆写 / 变体留到后续需求。
 - 不做二进制 / 图片 / 超大文件编辑；单文件与整目录上限沿用现有技能复制口径；二进制文件只在树里展示。
-- 不做 agent 任意子文件改写：agent 只追加约定的 `references/pitfalls.md`；其它文件编辑由用户在页面做。
+- 不做 agent 任意子文件改写：agent 默认只追加约定的 `references/pitfalls.md`；**正文 / 其它文本文件写入是受限口子**——
+  仅在 `agentSkillWrite` 开启且 `reason` 非空时放行，必须落审计并可回滚；二进制 / 任意路径仍拒绝。
 - 不做跨插件 HTTP / Cordis 服务；本期接口 = 插件内 `operations` + agent 工具，client 页面走本能力自己的路由。
 - 不做后台静默写：agent 工具必须由 `agentSkillWrite` 开关 + 被管理项目会话 + 已链接技能三重门控。
 - 不做「删技能自动清理所有项目链接」的隐式级联；删除前先展示受影响项目，由用户确认。
@@ -87,7 +90,7 @@ issue: 技能只能以项目副本或包内种子存在，没有统一编辑面�
 | INV-2 双半身单向契约 | **是** | client 只经 `GET /skills` / `GET /skills/item` / `GET /skills/project` 与 `POST /skills/operations/*`；host 只用 `node:` + 可选服务；不跨能力 import |
 | INV-3 永不 crash boot | **是** | 资源根缺失 / 坏 `catalog.json` / 坏文件 / 断链只降级并给 `*Error`；能力构造失败只 warn，其余能力照常 |
 | INV-4 零外部依赖 | 否 | 只用 `node:fs` / `node:path` / `node:crypto` |
-| INV-5 副作用只在用户点击后 | **是（新增例外）** | 新增三处写面：① 用户在技能页对**整个文件夹**新建 / 保存 / 重命名 / 删除 / 归属 / 链接；② 用户显式开启 `agentSkillWrite` 后，agent 工具向 `references/pitfalls.md` 追加记录；③ 写前整目录快照备份 / 写后审计。全部带摘要校验与目标白名单，不写项目正文 |
+| INV-5 副作用只在用户点击后 | **是（新增例外）** | 新增三处写面：① 用户在技能页对**整个文件夹**新建 / 保存 / 重命名 / 删除 / 归属 / 链接；② 用户显式开启 `agentSkillWrite` 后，agent 可向 `references/pitfalls.md` 追加记录；③ 同一开关下，agent 改 `SKILL.md` / 其它文本文件**必须带非空 `reason`**，写前整目录快照 / 写后审计（含原因与差异）/ 可回滚。全部带摘要校验与目标白名单，不写项目正文 |
 | INV-6 长任务不阻塞 | 否（本期） | 单技能读写是短写；批量迁移项目数多时再评估 job，本期先按单项目 / 单技能动作 |
 | INV-7 面板与工具共用 operation 层 | **是** | 页面动作与 `vibe_skill_*` 工具都调 `skills.operations`；参数形状 / 校验 / 错误信封只有一份 |
 | INV-8 文档与代码同变更 | **是** | 需更新 README、AGENTS 目录表、structure、mainline（INV-5 例外）、decisions（D93）、roadmap、changes 索引、docs 索引、plugin-config；新增 `docs/skills-library.md` |
@@ -99,8 +102,9 @@ issue: 技能只能以项目副本或包内种子存在，没有统一编辑面�
 > **R-107 例外（2026-11-29，D93）**：用户在技能页点击新建 / 保存 / 重命名 / 删除 / 归属 / 链接动作时，插件可写
 > 用户资源根 `<contentRoot>/skills/`（中央库文本文件、子目录、`catalog.json`、备份与审计）；
 > 用户在插件设置显式开启 `agentSkillWrite` 后，被管理项目会话可通过 `vibe_skill_record` 向**该项目已链接**技能的
-> `references/pitfalls.md` 追加踩坑 / 解决记录；写入必须带 `baseDigest` 与 `reason`，写前整目录快照备份、
-> 写后审计、可回滚；**不得改 `SKILL.md`、不得写其它文件、不得写任意路径**。
+> `references/pitfalls.md` 追加踩坑 / 解决记录；也可通过 `vibe_skill_update` 写 `SKILL.md` 或其它**文本文件**，
+> 但**必须带非空 `reason`**（写入原因），并带 `baseDigest`；写前整目录快照、写后审计（含原因与差异）、可回滚；
+> **不得写二进制、不得写任意路径、不得写项目正文**。
 
 ## 4. 实现路径调研（≥ 2 条）
 
@@ -118,9 +122,10 @@ issue: 技能只能以项目副本或包内种子存在，没有统一编辑面�
 
 | 方案 | 做法 | 代价 / 风险 | 结论 |
 |---|---|---|---|
-| **A（推荐）** | agent 只向 `references/pitfalls.md` 追加结构化记录；页面管理整个技能文件夹（树 + 多文件编辑器 + 文件级历史） | 需要一个固定的 notes 约定；但写面最窄、可审、可回滚，且正文仍由用户/技能作者控制 | **推荐** |
-| B | agent 直接重写 `SKILL.md`；页面只编辑 `SKILL.md` | 一次误改会破坏主指令；子文件夹（踩坑记录）无法沉淀 | 不满足「文件夹管理 + 经验累积」 |
-| C | agent 可写技能目录下任意文本文件 | 沙盒绕过面过大；文件多了以后难以审计 / 回滚 | 不推荐 |
+| **A（推荐）** | agent 默认向 `references/pitfalls.md` 追加结构化记录；**改 `SKILL.md` / 其它文本文件是受限口子**：必须带非空 `reason`，写后审计原因与差异；页面管理整个技能文件夹（树 + 多文件编辑器 + 文件级历史） | 写面比「只追加」宽，但原因 + 整目录快照 + 差异 + 回滚把风险收在可审范围内；正文仍可被追加的经验反哺 | **推荐** |
+| B | agent 只追加 `references/pitfalls.md`，任何正文都不写；正文只能由用户在页面改 | 最安全；但「有时正文确实要改」时 agent 只能干看着，回写口子不够 | 备选（比 A 保守） |
+| C | agent 可写技能目录下任意文本文件，不需要原因 | 沙盒绕过面过大；文件多了以后难以审计 / 回滚 | 不推荐 |
+| D | agent 改正文先写待审 diff，用户在技能页确认后才落盘 | 最可控；但多一步人工，且「写明原因才放行」被降级成「用户确认才放行」 | 不选（用户要原因门控） |
 
 记录格式（P1 约定，写在 `references/pitfalls.md`，页面按普通文本文件管理）：
 
@@ -135,6 +140,7 @@ issue: 技能只能以项目副本或包内种子存在，没有统一编辑面�
 ```
 
 > 约定只定「文件名 + 段落形状」，不新增 JSON 台账；`SKILL.md` 仍是技能主指令，踩坑记录是它的附录。
+> **`reason` 只进审计与页面历史，不写进技能正文**；用户在「历史」里看原因 + 差异，再决定是否回滚。
 
 ### 4.2 建议分两期落（同一提案）
 
@@ -154,9 +160,9 @@ M1 就能让「agent 改中央库 → 链接项目下一次会话看到新内容
 | `src/host/capabilities/skills/index.js`（新） | 能力描述符；路由：`GET /skills`、`GET /skills/item`（含文件树 / 指定文件内容）、`GET /skills/project`；写路由 `POST /skills/operations/{create,save,delete,assign,file,link,unlink,convert,import,rollback}`；错误码表 |
 | `src/host/capabilities/skills/controller/operations.js`（新） | 库作用域 / 项目作用域 / agent 作用域三组 operation；参数校验、摘要校验、回执形状 |
 | `src/host/capabilities/skills/controller/handlers.js`（新） | 统一信封；无请求体 / 坏 JSON / 缺参的稳定错误码 |
-| `src/host/capabilities/skills/model/library.js`（新） | 中央库**整目录**读 / 写：文件树（目录 + 文件 + 大小 + 文本 / 二进制标记）、文本文件新建 / 保存 / 重命名 / 删除、子目录新建 / 重命名 / 删除；路径安全（拒绝 `..` / 绝对路径 / 符号链接）；`catalog.json` 读写；`digestOfSkillFiles` 复用；整目录快照备份到 `<contentRoot>/skills/.history/<id>/<时间戳>/`；审计追加到 `<contentRoot>/skills/.audit.jsonl` |
+| `src/host/capabilities/skills/model/library.js`（新） | 中央库**整目录**读 / 写：文件树（目录 + 文件 + 大小 + 文本 / 二进制标记）、文本文件新建 / 保存 / 重命名 / 删除、子目录新建 / 重命名 / 删除；路径安全（拒绝 `..` / 绝对路径 / 符号链接）；`catalog.json` 读写；`digestOfSkillFiles` 复用；整目录快照备份到 `<contentRoot>/skills/.history/<id>/<时间戳>/`；审计追加到 `<contentRoot>/skills/.audit.jsonl`（含 `scope: notes|body`、`reason`、`file`、前后摘要、diff） |
 | `src/host/capabilities/skills/model/project-links.js`（新） | 项目技能四态（`linked` / `copy` / `missing` / `broken`）；软链接安装 / 移除 / 副本↔链接转换；平台不支持 symlink 时降级 copy；断链修复；迁移前备份 |
-| `src/host/capabilities/skills/model/agent-tools.js`（新） | `vibe_skill_list` / `vibe_skill_get`（树 + 指定文件内容）/ `vibe_skill_record`（只追加 `references/pitfalls.md`）；`when` 三重门控；只解析项目已链接 id；写后返回文件路径 / 新摘要 / 版本 |
+| `src/host/capabilities/skills/model/agent-tools.js`（新） | `vibe_skill_list` / `vibe_skill_get`（树 + 指定文件内容）/ `vibe_skill_record`（追加 `references/pitfalls.md`）/ `vibe_skill_update`（改 `SKILL.md` / 其它文本文件，**`reason` 必填且非空**）；`when` 三重门控；只解析项目已链接 id；写后返回文件路径 / 新摘要 / 版本 / 原因 |
 | `src/host/capabilities/skills/model/skill-text.js`（迁移） | 从 projects 迁入 `parseFrontmatter` / `withVersion` / 版本解析（或从 kernel 共享）；projects 不再各写一份 |
 | `src/host/capabilities/projects/model/skills.js` · `skill-ops.js` | 读面 / 写面改为调用注入的 `skills` operations；保留项目设置页现有的形状；删除重复的复制 / 摘要实现 |
 | `src/host/capabilities/projects/controller/operations.js` | `projectSkills` / `skillsStateOf` 改为委托 `skills.operations`；`projectSkillSync` 保留路由，内部转 `skills` 的链接 / 副本动作 |
@@ -170,7 +176,7 @@ M1 就能让「agent 改中央库 → 链接项目下一次会话看到新内容
 | `src/client/capabilities/skills/constants.js`（新） | 页面 id / 路由 / 错误提示词表 / overlay id |
 | `src/client/capabilities/skills/model/*.js`（新） | 库 / 项目 / 审计读面归一；写请求；摘要 / 版本展示；坏值降级 |
 | `src/client/capabilities/skills/viewmodel/*.js`（新） | 列表选择、草稿、保存、项目视图、迁移确认、回滚确认、loading / error |
-| `src/client/capabilities/skills/view/*.js`（新） | 库列表 / 详情 / **文件树 + 多文件编辑器 + 文件与子目录动作** / 项目视图 / 归属 / 记录 / 审计；样式走 `vibe-*` 与宿主令牌 |
+| `src/client/capabilities/skills/view/*.js`（新） | 库列表 / 详情 / **文件树 + 多文件编辑器 + 文件与子目录动作** / 项目视图 / 归属 / 记录 / 审计（含 agent 写入原因与差异、回滚）；样式走 `vibe-*` 与宿主令牌 |
 | `src/client/capabilities/skills/pages.js`（新） | 注册页面 + `registerCapability({ id: 'skills', panel: PANEL_KEY, home: ... })` |
 | `src/client/app.js` | 注入页面 props / 打开方式；确认多能力面板的 `CapabilityNav` 自动出现 |
 | `scripts/build-client.mjs` | `SOURCES` 登记全部新文件 |
@@ -182,7 +188,7 @@ M1 就能让「agent 改中央库 → 链接项目下一次会话看到新内容
 | `scripts/probe-host.mjs` | 中央库整目录 CRUD（文件 / 子目录 / 重命名 / 删除）/ 摘要冲突 / 路径穿越与符号链接拒绝 / 二进制拒绝 / 整目录备份审计 / 项目四态 / 链接安装移除转换 / agent 门控与 `vibe_skill_record` 追加 / 断链降级 |
 | `scripts/probe-client.mjs` | 页面注册 / 能力导航 / 列表详情 / 文件树选择 / 多文件编辑保存 / 文件与子目录动作 / 记录视图 / 项目视图 / 审计 / 空态错误态 / 新建弹层 |
 | `docs/skills-library.md`（新） | 中央库整目录 / 链接发放 / operations / agent 工具 / `references/pitfalls.md` 约定 / 审计与回滚 / 迁移 / 错误码的唯一说明 |
-| `README.md` · `AGENTS.md` · `docs/structure.md` · `docs/mainline.md` · `docs/decisions.md` · `docs/roadmap.md` · `docs/changes/README.md` · `docs/README.md` · `docs/plugin-config.md` | 行为 / 目录 / 结构 / INV-5 例外 / D93 / 需求状态 / 索引 / 新配置键 |
+| `README.md` · `AGENTS.md` · `docs/structure.md` · `docs/mainline.md` · `docs/decisions.md` · `docs/roadmap.md` · `docs/changes/README.md` · `docs/README.md` · `docs/plugin-config.md` | 行为 / 目录 / 结构 / INV-5 例外 / D93 / 需求状态 / 索引 / 新配置键（`agentSkillWrite`）与「正文回写需原因」口径 |
 | `.vibe-studio/sketch/skills-library.html` | 完整页面稿（本提案同轮先落）；`.vibe-studio/sketch/index.json` 标 `draft` |
 | `docs/modules/units/*.json` | 新 JS 文件的台账单元；`build-modules --check` 全覆盖 |
 
@@ -194,8 +200,9 @@ M1 就能让「agent 改中央库 → 链接项目下一次会话看到新内容
 | 中央库为空 | 只有包内种子，没有写入口 | 技能页列出种子 + 用户根；可「从种子导入」到中央库，之后可编辑 |
 | 项目技能 | `.agents/skills/` 副本，装 / 更 / 重置 / 删 / 标记定制 | 增加 `linked` / `copy` / `broken` 四态；链接项目的内容跟着中央库走 |
 | 改一个技能 | 只能改某个项目副本里的 `SKILL.md` | 改中央库**整个文件夹**一次（正文 / `references/**` / 子目录）；所有链接到它的项目下一次会话看到新内容 |
-| agent 会话 | 只能在项目目录里写文件，改不到资源根 | 开启 `agentSkillWrite` 后，`vibe_skill_record` 由 host 向 `references/pitfalls.md` 追加踩坑 / 解决记录；只限本项目已链接技能，带摘要 / 原因 / 整目录备份 / 审计；不改 `SKILL.md` |
-| 误改 / 坏改 | 只能手工恢复 | 技能页「历史」可看每次写入（用户 / agent）并回滚；写前自动备份 |
+| agent 会话 | 只能在项目目录里写文件，改不到资源根 | 开启 `agentSkillWrite` 后，`vibe_skill_record` 由 host 向 `references/pitfalls.md` 追加踩坑 / 解决记录；`vibe_skill_update` 可改正文 / 其它文本文件，但 `reason` 必填；只限本项目已链接技能，带摘要 / 原因 / 整目录备份 / 审计 |
+| agent 改正文 | 改不到中央库；只能把结论留在会话里 | 开启后 `vibe_skill_update` 可写 `SKILL.md` / 其它文本文件；**空原因直接拒绝**，页面「历史」显示原因 + 文件 + 差异，可回滚 |
+| 误改 / 坏改 | 只能手工恢复 | 技能页「历史」可看每次写入（用户 / agent）的原因、文件与差异并回滚；写前整目录快照 |
 | 断链 | 无概念 | 项目视图标 `broken`，给「修复链接 / 转为副本」动作；不阻断会话 |
 | 子文件与踩坑记录 | 只能靠编辑器 / 会话手写，插件看不见 | 文件树管理子目录与文本文件；`references/pitfalls.md` 可编辑；agent 追加的记录在「历史」里可追溯 |
 
@@ -205,7 +212,8 @@ M1 就能让「agent 改中央库 → 链接项目下一次会话看到新内容
 |---|---|---|
 | 平台不支持 symlink（Windows 权限 / 文件系统） | 链接创建失败 | 检测失败即降级 `copy` 并提示；不把链接设为唯一模式；M2 前先做平台探测 |
 | agent 追加的记录质量差 / 重复 | 踩坑文件变噪音 | 记录必须带标题 + 原因 + 解决；页面可编辑 / 删除；按 `baseDigest` 与目标文件校验；保留最近 N 次快照 |
-| agent 写坏中央库，影响所有链接项目 | 多个项目同时看到坏内容 | 默认 `agentSkillWrite = false`；agent 只能追加 `references/pitfalls.md`，不能改 `SKILL.md`；写前整目录快照备份、写后审计、页面一键回滚；摘要校验挡住并发 |
+| agent 改坏正文，影响所有链接项目 | 多个项目同时看到坏指令 | 默认 `agentSkillWrite = false`；正文写入必须带非空 `reason`；写前整目录快照、写后审计（原因 + diff）、页面一键回滚；摘要校验挡住并发；必要时把 `agentSkillWrite` 关掉即回到只读 |
+| `reason` 写成空话 / 敷衍 | 审计有字但不可用 | 强制非空并设最小长度；页面「历史」把原因与 diff 并排展示；原因质量差时用户可回滚并在后续复盘中收紧提示词 |
 | 文件树路径穿越 / 符号链接 | 写到技能目录之外 | 所有文件动作 resolve 后必须落在技能目录内；拒绝 `..` / 绝对路径 / 符号链接 / 隐藏的系统文件；探针覆盖 |
 | 整目录快照占用增长 | 磁盘变大 | 只备份文本文件、按技能保留最近 N 次（默认 20），超出淘汰最旧；文档写清 |
 | 宿主技能目录缓存不刷新 | 下一轮模型步仍读旧正文 | 写入走可观测的 host fs（`fs/observed`）或可靠地 touch 项目链接触发 watcher；探针覆盖「写后读到新内容」 |
@@ -230,8 +238,9 @@ M1 就能让「agent 改中央库 → 链接项目下一次会话看到新内容
   3. 项目四态：`linked` / `copy` / `missing` / `broken` 判定；链接安装 / 移除 / 转换；断链修复。
   4. 平台 symlink 失败 → 降级 `copy`，不 500。
   5. agent 工具：开关关闭不可见；非项目 cwd 不可见；`copy` 技能拒绝；未链接 id 拒绝；`baseDigest` 不符 409；
-     `vibe_skill_record` 只追加 `references/pitfalls.md`（不存在则创建），不改 `SKILL.md` / 其它文件；
-     成功后文件内容 / 摘要 / 审计变化；路径穿越 / 绝对路径 id 拒绝。
+     `vibe_skill_record` 追加 `references/pitfalls.md`（不存在则创建）；
+     `vibe_skill_update` 写 `SKILL.md` / 其它文本文件时 **`reason` 为空 / 缺失直接拒绝**，合法原因写入审计与回执；
+     正文 / 其它文件写入前后有差异可读、可回滚；路径穿越 / 绝对路径 id / 二进制 / 未链接技能拒绝。
   6. 写后通过 `skills` 读面拿到新内容（覆盖缓存刷新）。
 - client 探针新增：页面注册与能力导航、列表 / 详情、文件树选择、多文件编辑保存、文件与子目录动作、
   记录视图、项目视图、审计 / 回滚、空态 / 错误态、新建 / 删除 / 迁移确认弹层。
@@ -243,7 +252,8 @@ M1 就能让「agent 改中央库 → 链接项目下一次会话看到新内容
 3. 把一个测试项目 `.agents/skills/project-status` 转成链接；在该项目开新会话，确认技能目录（含
    `references/pitfalls.md`）是改后的内容。
 4. 在插件设置开启 `agentSkillWrite`；在项目会话里让 agent 调 `vibe_skill_record` 追加一条踩坑记录；
-   确认 `references/pitfalls.md` 多出一段、`SKILL.md` 未变，技能页「历史」有记录，可回滚。
+   再让 agent 调 `vibe_skill_update` 改 `SKILL.md` 一行并给出原因；确认：
+   `references/pitfalls.md` 多出一段、`SKILL.md` 的改动带原因、空原因被拒、技能页「历史」有原因 + 差异 + 回滚。
 5. 断开一个链接（删目标 / 改指向）：项目视图标 `broken`，修复动作可用。
 6. 关闭 `agentSkillWrite`：工具不再出现在项目会话。
 
@@ -254,7 +264,9 @@ M1 就能让「agent 改中央库 → 链接项目下一次会话看到新内容
 - [ ] 实现路径：**A**（新 `skills` 能力 + 中央库 + 软链接 + operations + agent 工具）
 - [ ] 分两期：M1 中央库 / 页面 / 接口 / 工具 + 新项目链接；M2 存量副本迁移
 - [ ] `agentSkillWrite` 默认值：**关**（推荐，用户在插件设置显式开启）还是开
-- [ ] agent 工具首期范围：只 `record` 追加 `references/pitfalls.md`（推荐）还是同时允许改 `SKILL.md` / 其它文件
+- [ ] agent 工具首期范围：`record` 追加 `references/pitfalls.md` + `update` 改正文 / 其它文本文件（推荐；`update` 必须带原因）
+- [ ] 正文回写的放行条件：**非空 `reason` 即可**（推荐，符合「写明原因才放行」）还是额外要用户在页面确认 / 单独开关
+- [ ] `reason` 最小长度：建议 ≥ 8 个字符，避免「改一下」这种空话
 - [ ] 踩坑记录落点：固定 `references/pitfalls.md`（推荐）还是允许每个技能自定义路径
 - [ ] 文件管理范围：文本文件 + 子目录增删改（推荐），二进制只展示不编辑
 - [ ] Windows / symlink 失败时：降级 `copy`（推荐）还是隐藏链接模式
