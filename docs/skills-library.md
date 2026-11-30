@@ -168,6 +168,11 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 - 每次写入生成版本快照；agent **没有恢复入口**（恢复只在页面）。
 - 单文件 ≤ 8 MB、整目录 ≤ 64 MB；路径穿越 / 绝对路径 / 隐藏段一律拒绝。
 
+**回执契约**：工具返回值必须**严格落在各自 `output.schema` 声明内**——宿主按
+`additionalProperties: false` 校验，多一个字段就抛 `INVALID_TOOL_OUTPUT`（写入已完成，但调用报失败）。
+所以 `project` 恒为 `{ path, id, name, template }`，内部视图里的 `managed` / `dir` 不外露（R-112）；
+探针用同一份 schema 校验四个工具的回执，字段漂移直接红。
+
 **坑库归属**：技能里的 `references/pitfalls.md` 只有**中央库这一份**（`src/assets/skills/` 里是同内容的只读种子）。
 项目会话不另攒坑库文件——要登记就调 `vibe_skill_record`，写入即落在中央库并留一版快照（页面可回滚）；
 项目侧的交付说明只回报「已登记」或「与既有条目同类」。

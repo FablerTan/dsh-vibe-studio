@@ -76,6 +76,24 @@ const PROJECT_SCHEMA = {
   required: ['path', 'id', 'name', 'template'],
 }
 
+/** 回执里的项目身份：只给 schema 声明的四个字段（内部视图另带 `managed` / `dir`，不外露）。 */
+function projectIn(value) {
+  const record = asRecord(value)
+  return {
+    path: asString(record.path),
+    id: asString(record.id),
+    name: asString(record.name),
+    template: asString(record.template),
+  }
+}
+
+/** host 的 output 是必填契约且 `additionalProperties: false`：回执一律按 schema 裁剪（R-112）。 */
+function narrowProject(value) {
+  if (value === null || typeof value !== 'object') return value
+  value.project = projectIn(value.project)
+  return value
+}
+
 /** 写 / 记录工具的规范输出（host 要求 output 必填）。 */
 const WRITE_OUTPUT_SCHEMA = {
   type: 'object',
@@ -155,7 +173,7 @@ export function createSkillTools(deps) {
   }
 
   async function executeList(rawArgs, exec) {
-    return await operations.agentList(exec)
+    return narrowProject(await operations.agentList(exec))
   }
 
   async function executeGet(rawArgs, exec) {
@@ -175,12 +193,12 @@ export function createSkillTools(deps) {
         ...(file.inline === false ? { inline: false, truncated: true } : { inline: true, truncated: false }),
       }
     }
-    return value
+    return narrowProject(value)
   }
 
   async function executeWrite(rawArgs, exec) {
     const args = asRecord(rawArgs)
-    return await operations.agentWrite({
+    return narrowProject(await operations.agentWrite({
       id: args.skill,
       rel: args.path,
       action: args.action,
@@ -189,7 +207,7 @@ export function createSkillTools(deps) {
       to: args.to,
       reason: args.reason,
       baseDigest: args.baseDigest,
-    }, exec)
+    }, exec))
   }
 
   async function executeRecord(rawArgs, exec) {
@@ -224,14 +242,14 @@ export function createSkillTools(deps) {
     const content = first
       ? '# 踩坑记录\n\n' + block
       : (existing.endsWith('\n') ? '\n' : '\n\n') + block
-    return await operations.agentWrite({
+    return narrowProject(await operations.agentWrite({
       id: skill,
       rel: PITFALLS_REL,
       action: first ? 'write' : 'append',
       content,
       reason: '踩坑记录：' + title,
       baseDigest,
-    }, exec)
+    }, exec))
   }
 
   const listDefinition = {

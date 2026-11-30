@@ -124,4 +124,8 @@ project: { path, id, name, template, managed: project.managed === true, dir: asS
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+- **2026-12-01 实施（路径 A + 补探针）**：`agent-tools.js` 加 `projectIn` / `narrowProject`，`executeList` / `executeGet` / `executeWrite` / `executeRecord` 返回前把 `project` 收成四字段；内部视图（`readProjectSkills` / `readProjectModes`）与 operation 层不动。
+- **探针**：`probe-host.mjs` 加零依赖 `schemaViolationsOf`（object / array / 标量 / required / additionalProperties / items / enum / const / oneOf 子集）与 `assertToolOutput`，对四个技能工具、两个待办工具的 execute 返回值按各自 `output.schema` 断言；另加「所有注册工具都必须有 `output.schema` + `render`」。
+- **验证**：`pnpm check` 全绿；反向验证——把裁剪改回直通后探针立即红（`vibe_skill_write 回执 的回执必须落在 output.schema 内`），恢复后绿；实机需重启该 profile 的 GUI（重启前仍走旧实例，会继续报假失败但写入照常落盘）。
+- **偏差**：无。
+- **遗留**：中央库 `pitfalls.md` 若因假失败重试产生重复条目，需在页面按版本核对 / 清理（不属本提案代码面）。

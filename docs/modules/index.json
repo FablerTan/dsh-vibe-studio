@@ -3374,7 +3374,7 @@
       "dependsOn": [
         "skills-operations"
       ],
-      "guard": "只在被管理项目会话可见（when 走 agentSkillWrite + cwd）；只写已链接技能；reason 必填 ≥ 8 字符且不写进正文；不做恢复；不得写技能目录外 / 项目正文 / 删除技能根或 SKILL.md；踩坑记录默认落 references/pitfalls.md",
+      "guard": "只在被管理项目会话可见（when 走 agentSkillWrite + cwd）；回执必须严格落在各自 output.schema 声明内（project 只给 path/id/name/template，不外露 managed/dir）；只写已链接技能；reason 必填 ≥ 8 字符且不写进正文；不做恢复；不得写技能目录外 / 项目正文 / 删除技能根或 SKILL.md；踩坑记录默认落 references/pitfalls.md",
       "constraints": [
         "INV-3",
         "INV-5",
@@ -3389,7 +3389,7 @@
         "原因",
         "门控"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.104.1"
     },
     {
       "id": "skills-client-constants",

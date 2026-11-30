@@ -1,0 +1,16 @@
+{
+  "format": "ui-html-annotations/v1",
+  "page": "rightbar-ui",
+  "baseHtmlDigest": "cd59c2f40a83e176a9336da01724664fa6c3b43063b77986bb763534faa852cd",
+  "updatedAt": "2026-11-25T14:15:08.925Z",
+  "items": [
+    {
+      "id": "a-1",
+      "kind": "prompt",
+      "target": "nt-pane",
+      "prompt": "这个不应该写在这吧",
+      "status": "done",
+      "createdAt": "2026-11-25T13:36:21.483Z"
+    }
+  ]
+}

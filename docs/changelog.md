@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.104.1](changelog/v0.104.1-skill-tool-output-schema.md)（2026-12-01）
 - [v0.104.0](changelog/v0.104.0-skill-target-any-dir.md)（2026-11-30）
 - [v0.103.0](changelog/v0.103.0-prompt-only-skill-writeback.md)（2026-11-30）
 - [v0.102.0](changelog/v0.102.0-skill-writeback-hook.md)（2026-11-30）

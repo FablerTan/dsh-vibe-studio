@@ -1,0 +1,16 @@
+{
+  "format": "ui-html-annotations/v1",
+  "page": "rightbar-ui--page-size",
+  "baseHtmlDigest": "0d0a6b39055374ed2bf2ee403c1de0271061f7057d9eddbd2eed9e5ee5047a1d",
+  "updatedAt": "2026-11-25T14:30:23.931Z",
+  "items": [
+    {
+      "id": "a-1",
+      "kind": "prompt",
+      "target": "ps-shell",
+      "prompt": "这个页面为啥要单独列一个html，这个为什么不并到上级html里面，当时你是怎么考虑的？有什么特别的用意吗？还是说当前的ui skills规范有点混乱",
+      "status": "open",
+      "createdAt": "2026-11-25T14:29:08.963Z"
+    }
+  ]
+}

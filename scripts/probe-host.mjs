@@ -70,6 +70,59 @@ function ok(label) {
 }
 
 /**
+ * 按宿主 enforced JSON Schema 子集校验工具回执（R-112）：只实现本仓用到的关键字
+ * （object / array / 标量 / required / additionalProperties / items / enum / const / oneOf）。
+ * 返回违规字符串（空数组 = 合规）；多给字段、少必填字段、类型不符都算违规。
+ */
+function schemaViolationsOf(schema, value, path = 'value') {
+  const node = schema !== null && typeof schema === 'object' ? schema : {}
+  if (Array.isArray(node.oneOf)) {
+    const branches = node.oneOf.map((branch) => schemaViolationsOf(branch, value, path))
+    return branches.every((list) => list.length > 0) ? [path + ' 不匹配任何 oneOf 分支'] : []
+  }
+  if (node.type === 'object') {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return [path + ' 应为 object']
+    const properties = node.properties ?? {}
+    const violations = []
+    for (const key of node.required ?? []) {
+      if (!Object.prototype.hasOwnProperty.call(value, key)) violations.push(path + '.' + key + ' 缺失')
+    }
+    if (node.additionalProperties === false) {
+      for (const key of Object.keys(value)) {
+        if (!Object.prototype.hasOwnProperty.call(properties, key)) violations.push(path + '.' + key + ' 未在 schema 声明')
+      }
+    }
+    for (const [key, sub] of Object.entries(properties)) {
+      if (Object.prototype.hasOwnProperty.call(value, key)) violations.push(...schemaViolationsOf(sub, value[key], path + '.' + key))
+    }
+    return violations
+  }
+  if (node.type === 'array') {
+    if (!Array.isArray(value)) return [path + ' 应为 array']
+    if (node.items === undefined) return []
+    const violations = []
+    value.forEach((item, index) => violations.push(...schemaViolationsOf(node.items, item, path + '[' + index + ']')))
+    return violations
+  }
+  const violations = []
+  const typeOk = node.type === undefined
+    || (node.type === 'string' && typeof value === 'string')
+    || (node.type === 'boolean' && typeof value === 'boolean')
+    || (node.type === 'number' && typeof value === 'number')
+    || (node.type === 'integer' && Number.isInteger(value))
+    || (node.type === 'null' && value === null)
+  if (!typeOk) violations.push(path + ' 应为 ' + node.type)
+  if (Array.isArray(node.enum) && !node.enum.includes(value)) violations.push(path + ' 不在 enum 内')
+  if (Object.prototype.hasOwnProperty.call(node, 'const') && value !== node.const) violations.push(path + ' 不等于 const')
+  return violations
+}
+
+/** 断言某个工具的 execute 返回值落在它自己的 output.schema 内（R-112：回执非法会让宿主丢掉已完成的写入）。 */
+function assertToolOutput(tool, value, label) {
+  assert.deepEqual(schemaViolationsOf(tool.definition.output.schema, value), [], label + ' 的回执必须落在 output.schema 内')
+}
+
+/**
  * 技能行数按**正文**计：frontmatter 是元数据（name / version / description / whenToUse），
  * 不占「主文件 ≤ 100 行」的提示词预算（0090 / R-91 给每个技能加了 version 行）。
  * @param {string} text
@@ -5031,6 +5084,11 @@ console.log('21. AI 发布待办：related + vibe_todo_publish / vibe_todo_list�
   })
   // R-107（提案 0105）：除两个待办工具外，再注册四个技能工具（list / get / write / record）。
   assert.equal(tools.registrations.length, 6)
+  // 六个工具都必须带 output 契约（宿主缺 output 会在注册 / 执行时拒绝）。
+  for (const entry of tools.registrations) {
+    assert.equal(typeof entry.definition.output?.schema, 'object', entry.definition.name + ' 缺 output.schema')
+    assert.equal(typeof entry.definition.output?.render, 'function', entry.definition.name + ' 缺 output.render')
+  }
   const publishTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_todo_publish')
   const listTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_todo_list')
   assert.ok(publishTool !== undefined && listTool !== undefined)
@@ -5061,6 +5119,7 @@ console.log('21. AI 发布待办：related + vibe_todo_publish / vibe_todo_list�
     dedupeKey: 'remote/api',
   }
   const firstPublish = await publishTool.definition.execute(publishArgs, { agent: agentAt(projectA), signal })
+  assertToolOutput(publishTool, firstPublish, 'vibe_todo_publish 回执')
   assert.match(firstPublish.taskId, /^t_[0-9a-f-]{36}$/)
   assert.equal(firstPublish.created, true)
   assert.equal(firstPublish.target.id, 'rel-b')
@@ -5069,6 +5128,7 @@ console.log('21. AI 发布待办：related + vibe_todo_publish / vibe_todo_list�
   assert.equal(firstPublish.queued, true)
   assert.equal(firstPublish.dispatch.paused, false)
   const secondPublish = await publishTool.definition.execute(publishArgs, { agent: agentAt(projectA), signal })
+  assertToolOutput(publishTool, secondPublish, 'vibe_todo_publish 回执（dedupeKey 命中）')
   assert.equal(secondPublish.taskId, firstPublish.taskId)
   assert.equal(secondPublish.created, false)
 
@@ -5116,10 +5176,12 @@ console.log('21. AI 发布待办：related + vibe_todo_publish / vibe_todo_list�
   // 8) 列表：只回本项目发布的；target / status / limit 过滤；带派单摘要。
   await publishTool.definition.execute({ target: 'rel-d', title: '插件侧补配对调用', body: '调用宿主接口并处理错误。', dedupeKey: 'remote/call' }, { agent: agentAt(projectA), signal })
   const allPublished = await listTool.definition.execute({}, { agent: agentAt(projectA), signal })
+  assertToolOutput(listTool, allPublished, 'vibe_todo_list 回执')
   assert.equal(allPublished.tasks.length, 2)
   assert.ok(allPublished.tasks.every((task) => task.targetProjectId === 'rel-b' || task.targetProjectId === 'rel-d'))
   assert.equal(allPublished.dispatch.enabled, true)
   const onlyB = await listTool.definition.execute({ target: 'rel-b' }, { agent: agentAt(projectA), signal })
+  assertToolOutput(listTool, onlyB, 'vibe_todo_list 回执（target 过滤）')
   assert.equal(onlyB.tasks.length, 1)
   assert.equal(onlyB.tasks[0].targetProjectId, 'rel-b')
   const limited = await listTool.definition.execute({ limit: 1 }, { agent: agentAt(projectA), signal })
@@ -5678,7 +5740,8 @@ console.log('24. 技能库（R-107 / 提案 0105）')
   const writeTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_skill_write')
   const recordTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_skill_record')
   const getTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_skill_get')
-  assert.ok(writeTool !== undefined && recordTool !== undefined && getTool !== undefined)
+  const skillListTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_skill_list')
+  assert.ok(writeTool !== undefined && recordTool !== undefined && getTool !== undefined && skillListTool !== undefined)
   // host 的 tools 契约要求 output 必填（schema + render）：缺了在真机上注册 / 执行会被拒。
   for (const entry of tools.registrations.filter((item) => item.definition.name.startsWith('vibe_skill_'))) {
     assert.equal(typeof entry.definition.output?.schema, 'object', entry.definition.name + ' 缺 output.schema')
@@ -5688,6 +5751,7 @@ console.log('24. 技能库（R-107 / 提案 0105）')
   assert.equal(await writeTool.options.when({ agent: agentAt(projectPath) }), true)
   assert.equal(await writeTool.options.when({ agent: agentAt(join(skillsHome, 'elsewhere')) }), false)
   const agentWrote = await writeTool.definition.execute({ skill: 'probe-skill', action: 'write', path: 'references/pitfalls.md', content: '# 踩坑记录\n', reason: '补一条踩坑记录（原因足够长）' }, { agent: agentAt(projectPath) })
+  assertToolOutput(writeTool, agentWrote, 'vibe_skill_write 回执')
   assert.equal(agentWrote.skill, 'probe-skill')
   assert.notEqual(agentWrote.version, '')
   await assert.rejects(
@@ -5705,14 +5769,21 @@ console.log('24. 技能库（R-107 / 提案 0105）')
     (error) => error.code === 'SKILL_NOT_LINKED',
   )
   const recorded = await recordTool.definition.execute({ skill: 'probe-skill', title: '软链接测试', symptom: '读不到新内容', cause: '缓存', solution: '刷新会话' }, { agent: agentAt(projectPath) })
+  assertToolOutput(recordTool, recorded, 'vibe_skill_record 回执')
   assert.ok(recorded.action === 'append' || recorded.action === 'write', '记录动作：文件已存在时追加、不存在时新建')
   const pitfalls = await get('/dsh-vibe-studio/skills/file', '?id=probe-skill&rel=references/pitfalls.md')
   assert.ok(pitfalls.body.value.content.includes('## ') && pitfalls.body.value.content.includes('症状：读不到新内容'))
   const got = await getTool.definition.execute({ skill: 'probe-skill' }, { agent: agentAt(projectPath) })
+  assertToolOutput(getTool, got, 'vibe_skill_get 回执（只读树）')
   assert.ok(got.tree.some((entry) => entry.rel === 'references/pitfalls.md'))
   const gotFile = await getTool.definition.execute({ skill: 'probe-skill', file: 'references/pitfalls.md' }, { agent: agentAt(projectPath) })
+  assertToolOutput(getTool, gotFile, 'vibe_skill_get 回执（带文件）')
   assert.deepEqual(Object.keys(gotFile.file).sort(), ['binary', 'content', 'encoding', 'inline', 'rel', 'size', 'truncated'])
   assert.ok(gotFile.file.content.includes('症状'))
+  const listedSkills = await skillListTool.definition.execute({}, { agent: agentAt(projectPath) })
+  assertToolOutput(skillListTool, listedSkills, 'vibe_skill_list 回执')
+  assert.deepEqual(Object.keys(listedSkills.project).sort(), ['id', 'name', 'path', 'template'], 'project 只给 schema 声明的四个字段')
+  assert.ok(listedSkills.skills.some((entry) => entry.id === 'probe-skill'))
   ok('agent 工具：when 门控；原因必填；只写已链接；`vibe_skill_record` 追加踩坑记录')
 
   // 8) 关闭开关：工具不可见、执行被拒（403）。
