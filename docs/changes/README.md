@@ -20,8 +20,8 @@
 
 ## 当前档位
 
-- 当前版本 **v0.104.1**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）、[0099](0099-ui-single-file-scenes.md)（`approved`）、[0102](0102-desk-pet.md)（`draft`）、[0103](0103-content-asset-root.md)（`approved`）、[0104](0104-config-sessions.md)（`done`）、[0105](0105-skills-library.md)（`done`）、[0106](0106-skill-writeback-gate.md)（`done`）、[0107](0107-skill-writeback-git-hook.md)（`done`）、[0108](0108-skill-target-any-dir.md)（`approved`）、[0109](0109-prompt-only-skill-writeback.md)（`approved`）、[0110](0110-skill-tool-output-schema.md)（`approved`）。
+- 当前版本 **v0.104.2**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）、[0099](0099-ui-single-file-scenes.md)（`approved`）、[0102](0102-desk-pet.md)（`draft`）、[0103](0103-content-asset-root.md)（`approved`）、[0104](0104-config-sessions.md)（`done`）、[0105](0105-skills-library.md)（`done`）、[0106](0106-skill-writeback-gate.md)（`done`）、[0107](0107-skill-writeback-git-hook.md)（`done`）、[0108](0108-skill-target-any-dir.md)（`approved`）、[0109](0109-prompt-only-skill-writeback.md)（`approved`）、[0110](0110-skill-tool-output-schema.md)（`approved`）、[0111](0111-skill-record-local-date.md)（`approved`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -142,6 +142,7 @@
 | [0108](0108-skill-target-any-dir.md) | 技能能力脱离「被管理项目」：技能落点放宽到任意目录（manifest 可选，默认 `.agents/skills`），四态 / 工具 / 回写提示词段对任意目录可用（`R-110`） | **approved**（用户选路径 A） |
 | [0109](0109-prompt-only-skill-writeback.md) | 技能回写回到纯提示词：撤掉提交钩子校验与待回写标记（含 post-commit 与 plan / apply / handover 字段），只保留系统提示词段（`R-111`） | **approved**（用户当轮指定路径 A） |
 | [0110](0110-skill-tool-output-schema.md) | 技能 agent 工具回执裁到 `output.schema` 声明内（`project` 去掉 `managed` / `dir`）+ 探针按 schema 校验工具输出（`R-112`） | **approved**（用户 2026-12-01 选定路径 A + 补探针） |
+| [0111](0111-skill-record-local-date.md) | 踩坑记录默认日期改用本地时区（`today()` 不再用 UTC 的 `toISOString`）+ 探针断言默认日期 = 本地当天（`R-113`） | **approved**（用户 2026-12-01「一起修了吧」） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
