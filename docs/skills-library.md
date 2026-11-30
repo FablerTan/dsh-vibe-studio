@@ -65,7 +65,18 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 - **恢复**：把旧版本文件写回技能目录（多余的当前文件删除、空目录清理），并生成 `action: restore` + `restoredFrom` 的**新版本**；旧 manifest 不改写。
 - 坏 manifest / 坏版本目录只跳过该条，列表照常返回其余（INV-3）。
 
-## 4. 项目四态与发放
+## 4. 技能落点与四态发放
+
+**落点 = 一个目录里技能所在的宿主目录**（R-110 / D98），不再要求它是「被管理项目」：
+
+| 情形 | 落点 | 判定依据 |
+|---|---|---|
+| 有 `vibe-studio.json`（被管理项目） | 模板 `skills.dir`（默认 `.agents/skills`） | manifest + 模板元数据（INV-1 单一实现源） |
+| 没有 manifest（任意目录） | `<落点根>/.agents/skills` | 从传入目录**向上**找 manifest（最多 32 层，遇 git 根停）；都没有就用最近的 git 根或该目录本身 |
+
+- 落点解析 ≠ 纳管判定（INV-10 不变）：任意目录只是**技能落点**，不进项目清单、不写 manifest、不参与工作台 / 派单。
+- 传入路径可以是子目录（会话 cwd 常在子目录）：解析结果落到项目根 / git 根，页面显示落点绝对路径。
+- 开关 `skillTargetAnyDir`（默认开）关掉即回到「只认被管理项目」的旧口径（`SKILL_TARGET_NOT_FOUND`）。
 
 | 状态 | 判定 | 页面动作 |
 |---|---|---|
@@ -134,7 +145,7 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 
 ## 6. agent 回写
 
-四个工具（只在被管理项目会话可见）：
+四个工具（在**技能落点**会话可见，含任意目录）：
 
 | 工具 | 作用 |
 |---|---|
@@ -146,8 +157,9 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 门控（三重）：
 
 1. 配置 `agentSkillWrite` **默认开启**，可在「插件」页关闭；关闭后写工具不出现在会话里。
-2. 会话 cwd 必须落在**被管理项目**（有合法 `vibe-studio.json`）。
-3. 目标技能在该项目里必须是 **`linked`**；`copy` / `missing` / `broken` 一律拒绝（先转链接）。
+2. 会话 cwd 要能解析出**技能落点**（被管理项目走模板落点；任意目录走 `.agents/skills`），
+   且落点里**至少一个 `linked` 技能**——只有副本的落点不再出现工具（R-110 收紧点，以前会出现但写不了）。
+3. 目标技能在该落点里必须是 **`linked`**；`copy` / `missing` / `broken` 一律拒绝（先转链接）。
 
 写入规则：
 
@@ -164,7 +176,8 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 |---|---|---|
 | 提示词段 | `systemPrompt.section('vibe-studio:skill-writeback', order 5100)` | 常驻规则：非平凡问题后用 `vibe_skill_record` 记一条、改正文用 `vibe_skill_write` 并写原因、收尾（尤其提交前）自检、**没可复用经验就别写** |
 
-- 生效条件：`agentSkillGuard` 开 **且** `agentSkillWrite` 开 **且** 会话在被管理项目 **且** 项目里至少一个 `linked` 技能。
+- 生效条件：`agentSkillGuard` 开 **且** `agentSkillWrite` 开 **且** 会话 cwd 能解析出技能落点（R-110 起含任意目录）
+  **且** 落点里至少一个 `linked` 技能。
 - **纯提示词**：插件不监听工具调用、不写 `.git/` 标记、不在提交时拦截——`git commit` 不会因回写被拒绝；
   模板 `pre-commit` 只跑项目自带检查（`pnpm check` / `check:branch`），与回写无关。
 - 提示词段是同步组装的，生效判定走 30s 缓存：第一次取不到结论先不注入，探测完下一次组装生效。
@@ -190,7 +203,8 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 |---|---|---|
 | `assetsRoot` | 空（`<DSH_HOME>/vibe-studio/`） | 用户资源根；中央库 = `<assetsRoot>/skills/` |
 | `agentSkillWrite` | **开启** | agent 回写技能；关闭后 `vibe_skill_write` / `vibe_skill_record` 不可见 |
-| `agentSkillGuard` | **开启** | 技能回写校验（提示词段 + 提交前待回写标记）；关闭后不注入、不落标记（钩子自然放行） |
+| `agentSkillGuard` | **开启** | 技能回写提示词段；关闭后不注入（回写没有其它层） |
+| `skillTargetAnyDir` | **开启** | 技能落点放开到任意目录（没有 manifest 也认 `.agents/skills`）；关闭后只有被管理项目能收发技能 |
 
 保存即生效，无需重启（volatile 配置）。
 
@@ -214,7 +228,8 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 | `SKILL_DELETE_PROTECTED` | 409 | 删除 / 改名 `SKILL.md` 或含它的目录 |
 | `SKILL_FILE_TOO_LARGE` / `SKILL_TOO_LARGE` | 413 | 单文件 8 MB / 整目录 64 MB |
 | `SKILL_VERSION_NOT_FOUND` | 404 | 版本或快照缺失 / 坏 manifest |
-| `SKILL_PROJECT_NOT_FOUND` / `SKILL_DIR_INVALID` | 404 / 409 | 项目未纳管 / 模板没声明落点 |
+| `SKILL_TARGET_NOT_FOUND` | 404 | 目录不存在 / 不能当技能落点（`skillTargetAnyDir` 关闭时的非纳管目录也走它） |
+| `SKILL_PROJECT_NOT_FOUND` / `SKILL_DIR_INVALID` | 404 / 409 | 旧口径兼容码（未纳管） / 模板没声明落点 |
 | `SKILL_LOCAL_CHANGED` | 409 | 副本与中央库不同，转链接需 `force` |
 | `SKILL_NOT_LINKED` | 409 | agent 写副本 / 未安装的技能 |
 | `SKILL_REASON_REQUIRED` | 400 | 原因缺失或 < 8 字符 |

@@ -62,6 +62,12 @@ export function configSchemaOf() {
        * 提交钩子校验均已撤销。
        */
       agentSkillGuard: volatileOf(z.boolean().default(true)),
+      /**
+       * R-110（提案 0108 / D98）：技能落点放开到任意目录——没有 `vibe-studio.json` 的目录也按
+       * `<目录>/.agents/skills` 当作落点。默认开；关掉即回到「只认被管理项目」的旧口径（回滚杠杆）。
+       * 只影响技能落点，不改变「被管理项目」的判定（INV-10）。
+       */
+      skillTargetAnyDir: volatileOf(z.boolean().default(true)),
     })
   } catch {
     return undefined
@@ -138,6 +144,11 @@ export function normalizeConfig(config) {
     /** 技能回写提示词（R-111）：缺省开启；只有显式 false 才关闭。 */
     get agentSkillGuard() {
       const value = rawOf('agentSkillGuard')
+      return value === undefined || value === null ? true : value !== false
+    },
+    /** 技能落点放开到任意目录（R-110）：缺省开启；只有显式 false 才回到「只认被管理项目」。 */
+    get skillTargetAnyDir() {
+      const value = rawOf('skillTargetAnyDir')
       return value === undefined || value === null ? true : value !== false
     },
   }

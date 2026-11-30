@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "entry",
   "level": "stub",
-  "whenToUse": "要给技能库加 / 改 HTTP 端点、错误码表或能力描述符时（读 6 条 + 写 11 条；R-107）",
+  "whenToUse": "要给技能库加 / 改 HTTP 端点、错误码表或能力描述符时（读 6 条 + 写 13 条；R-107 / R-110）",
   "entry": "src/host/capabilities/skills/index.js",
   "owns": [
     "src/host/capabilities/skills/index.js"
@@ -15,10 +15,11 @@
     "skills-operations",
     "skills-handlers"
   ],
-  "guard": "只注册描述符：路由路径相对 <routeBase>/skills；错误码表随能力走（registerErrorStatus）；页面与 agent 工具共用同一份 operations（INV-7）；M2 加 /operations/migrate（写面 12 条）；M2 加 /operations/migrate（写面 12 条），新错误码 SKILL_SYMLINK_UNSUPPORTED（迁移前探测不通过）",
+  "guard": "只注册描述符：路由路径相对 <routeBase>/skills；错误码表随能力走（registerErrorStatus）；页面与 agent 工具共用同一份 operations（INV-7）；错误码含 SKILL_TARGET_NOT_FOUND（R-110 落点放开）与 SKILL_SYMLINK_UNSUPPORTED（迁移探测）",
   "constraints": [
     "INV-2",
-    "INV-7"
+    "INV-7",
+    "D98"
   ],
   "keywords": [
     "skills",
@@ -28,6 +29,6 @@
     "描述符",
     "错误码"
   ],
-  "updatedIn": "0.100.0",
+  "updatedIn": "0.104.0",
   "order": 73
 }

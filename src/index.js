@@ -174,13 +174,14 @@ export function apply(ctx, config) {
       if (tasksCapability === null) throw new Error('tasks capability unavailable')
       return tasksCapability.operations.list(query)
     }
-    // R-107（提案 0105）：技能库能力。先建它、再用晚绑定闭包读 projects 的项目清单 / 落点（能力之间零 import）。
+    // R-107（提案 0105）/ R-110（提案 0108）：技能库能力。先建它、再用晚绑定闭包读 projects 的落点解析
+    // （能力之间零 import）；落点可以是任意目录，`skillTargetAnyDir` 关掉即回到只认被管理项目。
     try {
       skillsCapability = createSkillsCapability({
         contentRootOf: contentRootOfLive,
         projectsOf: async () => (projectsCapability === null ? [] : projectsCapability.operations.projectSkillTargets()),
         projectTargetOf: async (path) => (projectsCapability === null
-          ? { ok: false, code: 'SKILL_PROJECT_NOT_FOUND', message: '项目能力不可用，无法定位项目技能落点。' }
+          ? { ok: false, code: 'SKILL_TARGET_NOT_FOUND', message: '项目能力不可用，无法定位技能落点。' }
           : projectsCapability.operations.projectSkillTarget({ path })),
         agentSkillWrite: () => pluginConfig.agentSkillWrite,
         workingDirectoryOf: () => optionalService(ctx, 'workingDirectory'),
@@ -261,14 +262,14 @@ export function apply(ctx, config) {
       remoteCapability = null
       warn('create remote capability failed', error)
     }
-    // R-111（提案 0109 / D97）：技能回写只靠提示词段——被管理项目里至少一个已链接技能时注入；
-    // 0107 的待回写标记与提交钩子校验已撤销；开关关闭 / 缺 systemPrompt 时静默不装（INV-3）。
+    // R-111（提案 0109 / D97）：技能回写只靠提示词段——cwd 解析出的技能落点里至少一个已链接技能时注入
+    // （R-110 起落点含任意目录）；0107 的标记与提交钩子校验已撤销；开关关闭 / 缺 systemPrompt 时静默不装。
     try {
       disposeSkillGuard = installSkillGuard(ctx, {
         enabledOf: () => pluginConfig.agentSkillGuard === true && pluginConfig.agentSkillWrite === true,
         contentRootOf: contentRootOfLive,
         projectTargetOf: async (cwd) => (projectsCapability === null
-          ? { ok: false, code: 'SKILL_PROJECT_NOT_FOUND', message: '项目能力不可用，无法定位项目。' }
+          ? { ok: false, code: 'SKILL_TARGET_NOT_FOUND', message: '项目能力不可用，无法定位技能落点。' }
           : projectsCapability.operations.projectSkillTarget({ path: cwd })),
         warn,
       })

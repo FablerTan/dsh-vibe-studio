@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.103.0**（技能回写回到**纯提示词**：撤掉提交钩子校验与待回写标记，`git commit` 不再因回写被拦；`pre-commit` 只跑项目自带检查）
+> **当前版本 v0.104.0**（技能能力脱离「被管理项目」：技能落点可以是**任意目录**——没有 `vibe-studio.json` 就用 `.agents/skills`，四态 / agent 工具 / 回写提示词段都按落点判定）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -489,6 +489,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.104.0**（2026-11-30）：技能能力脱离「被管理项目」（`R-110` / 提案 0108 / D98）：技能落点 = **任意目录**——有 `vibe-studio.json` 走模板 `skills.dir`，没有就用 `<落点根>/.agents/skills`；传入路径可以是子目录（向上找 manifest，最多 32 层、遇 git 根停）；四态 / 链接 / 转换 / 迁移 / agent 工具 / 回写提示词段都按落点判定，技能页「项目」tab 新增「任意目录」区块（查路径 → 四态 → 安装 / 移除 / 转换）；agent 工具收紧为「落点里至少一个 `linked` 技能」（只有 copy 不再出现工具）；新增 `skillTargetAnyDir` 开关（默认开，关掉回到只认被管理项目）与错误码 `SKILL_TARGET_NOT_FOUND`；INV-10（纳管判定）不变，任意目录只是技能落点
 - **v0.103.0**（2026-11-30）：技能回写回到**纯提示词**（`R-111` / 提案 0109 / D97）：撤掉 v0.102.0 的待回写标记、`tool/call` 订阅与模板 `pre-commit` 里的技能校验块，`post-commit` 整个退役（`install-hooks.sh` 只同步 `pre-commit`）；`plan` / `apply` / 交接的 `postHook` 字段移除；只保留系统提示词段（收尾自检口径，去掉 `--no-verify` 表述），`agentSkillGuard` 收窄为只控提示词；`git commit` 不再被回写拦截
 - **v0.102.0**（2026-11-30）：技能回写校验改挂**提交钩子**（`R-109` / 提案 0107 / D96）：会话里用 `edit` / `write` / `apply_patch` 改过项目文件却没回写技能时，宿主在 `<git-common-dir>/vibe-studio-skill-writeback` 落标记，模板 `pre-commit` 拒绝提交并给两条出路（先 `vibe_skill_record` / `git commit --no-verify` 并说明），新增 `post-commit` 提交落地后清标记；`bash` 不记（只读命令不误伤）；撤掉回合收尾 steering 与 `steerSession`，`agentSkillGuard` 关掉即不注入、不落标记
 - **v0.101.0**（2026-11-30）：技能回写闸门首版（`R-108` / 提案 0106 / D95）：常驻提示词段 + 回合收尾发现「动过手没回写」就 steer 一次，共用 `agentSkillGuard`；B 层已在 v0.102.0 撤销
@@ -498,5 +499,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.97.0**（2026-11-29）：模板与技能从插件包解耦成**包内种子 + 用户资源根**：用户层默认 `<DSH_HOME>/vibe-studio/`（`templates/` / `skills/` / `skills/catalog.json`，形状与种子对称，可用配置 `assetsRoot` 指到团队仓或独立目录）；读时按 id 合并——正文与元数据同 id 用户层赢、模板归属继承种子声明、catalog 全缺时未登记目录按「不限定模板」列出；用户层为空时 `GET /projects` 的模板 / 技能清单与升级前逐项一致，插件对两层只读（不建目录、不复制、不删文件），升级不会重写用户层；`assetsRoot` 非法（相对路径）只退回默认根 + warn（R-104 / 提案 0103 / D91）
 - **v0.96.0**（2026-11-26）：三套模板的 `docs/roadmap.md` 改成**活账本 + 存档**（§2 最近六项滚动窗口 / §3 未开工 / `roadmap-archive.md` 历史快照），体量棘轮开始管它
 - **v0.95.0**（2026-11-25）：UI/UX 画布修 `data-vs-id` 误报：采集只认真实标签（先剥 HTML 注释与 `<style>` / `<script>` 内容），CSS 属性选择器 / 脚本字符串 / 注释掉的旧元素不再被判重复；同一份采集喂给悬空判定，元素删了但选择器还留着时旁注恢复「悬空」提示（R-102 / 提案 0101）
-- **v0.94.0**（2026-11-25）：UI/UX 页面像素尺寸：页态头「尺寸」chip 打开浮层，声明比例页只填高（宽按比例推导）、自适应页填宽高；应用写每页 `<id>.size.json`（`ui-html-size/v1`，`sizeDigest` + 409 `SKETCH_SIZE_STALE`），恢复默认删文件；拖角 / 自由 chip / 只读视口 chip 退役，`index.json` 仍只读，删除页面连带删 size（R-101 / 提案 0100 / D90）
-- **v0.93.0**（2026-11-25）：UI 页面稿单文件多场景：一屏一文件，`data-vs-variant` 条件区域 + 原生 `<dialog data-vs-overlay>` 覆盖层 + 画布场景栏（按场景切变体 / 开覆盖层，不重载不写文件）；元素树与旁注跟随场景，隐藏目标可一键切过去；host 清单加 `scene` 计数，主页卡片显示「N 态 · M 层」；旧分状态 / 分弹层页面零破坏（R-100 / 提案 0099 / D89）

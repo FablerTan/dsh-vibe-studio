@@ -3497,7 +3497,9 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   const noSkills = await call(itemRoute, { url: itemUrlOf(target) })
   const noSkillsState = noSkills.body.value.skillsState
   assert.equal(noSkillsState.dir, '.agents/skills')
-  assert.equal(noSkillsState.mode, 'copy')
+  // R-110 / 提案 0108：没有 manifest 的目录也是合法技能落点，模式读面不再降级成「副本口径」。
+  assert.equal(noSkillsState.mode, 'none')
+  assert.equal(noSkillsState.linkError, '')
   assert.deepEqual(noSkillsState.installed, [])
   assert.deepEqual(noSkillsState.defaults, dshSkillIds)
   assert.ok(noSkillsState.entries.every((entry) => entry.status === 'missing'))
@@ -5692,9 +5694,10 @@ console.log('24. 技能库（R-107 / 提案 0105）')
     () => writeTool.definition.execute({ skill: 'probe-skill', action: 'write', path: 'SKILL.md', content: 'x', reason: '' }, { agent: agentAt(projectPath) }),
     (error) => error.code === 'SKILL_REASON_REQUIRED',
   )
+  // R-110 / 提案 0108：落点不再要求 manifest——目录不存在 / 解析不出落点时给 SKILL_TARGET_NOT_FOUND。
   await assert.rejects(
-    () => writeTool.definition.execute({ skill: 'probe-skill', action: 'write', path: 'SKILL.md', content: 'x', reason: '合法原因但不在项目里' }, { agent: agentAt(join(skillsHome, 'elsewhere')) }),
-    (error) => error.code === 'SKILL_NOT_IN_PROJECT' || error.code === 'SKILL_PROJECT_NOT_FOUND',
+    () => writeTool.definition.execute({ skill: 'probe-skill', action: 'write', path: 'SKILL.md', content: 'x', reason: '合法原因但落点不可用' }, { agent: agentAt(join(skillsHome, 'elsewhere')) }),
+    (error) => error.code === 'SKILL_NOT_IN_PROJECT' || error.code === 'SKILL_TARGET_NOT_FOUND' || error.code === 'SKILL_PROJECT_NOT_FOUND',
   )
   await post('/dsh-vibe-studio/skills/operations/create', { id: 'other-skill', name: 'Other' })
   await assert.rejects(
@@ -5894,6 +5897,121 @@ console.log('25. 技能回写提示词（R-111 / 提案 0109 / D97）')
   assert.equal(offSection.text({ session: offSession }), '', '开关关闭：提示词段留空')
   off.ctx.dispose?.()
   ok('`agentSkillGuard` 关闭：提示词段留空、不落标记')
+}
+
+console.log('26. 技能落点放开到任意目录（R-110 / 提案 0108 / D98）')
+{
+  // 独立 DSH_HOME：中央库只有一条技能；两个「非纳管」目录（只有 .git）+ 一个被管理项目（模板落点）。
+  const anyHome = join(root, 'any-home')
+  await mkdir(anyHome, { recursive: true })
+  process.env.DSH_HOME = anyHome
+  const anyContentRoot = join(anyHome, 'vibe-studio')
+  const anyCentral = join(anyContentRoot, 'skills')
+  await mkdir(anyCentral, { recursive: true })
+  const anySkillDir = join(anyCentral, 'any-skill')
+  await mkdir(join(anySkillDir, 'references'), { recursive: true })
+  await writeFile(join(anySkillDir, 'SKILL.md'), '---\nname: any-skill\ndescription: 任意目录探针\n---\n\n# any-skill\n', 'utf8')
+
+  const plainRepo = join(anyHome, 'plain-repo')
+  const plainNested = join(plainRepo, 'src', 'deep')
+  await mkdir(plainNested, { recursive: true })
+  await mkdir(join(plainRepo, '.git'), { recursive: true })
+  const copyRepo = join(anyHome, 'copy-repo')
+  await mkdir(copyRepo, { recursive: true })
+  await mkdir(join(copyRepo, '.git'), { recursive: true })
+
+  // 被管理项目：模板落点 + 子目录会话（上溯找到项目根，而不是把子目录当落点）。
+  const managedParent = join(anyHome, 'projects')
+  await mkdir(managedParent, { recursive: true })
+  const managedBuilt = await buildPlan({
+    kind: 'create',
+    input: { id: 'any-managed', displayName: 'Any Managed', template: 'dsh-plugin', skills: [], git: false },
+    config: { projectParent: managedParent },
+    templatesRoot: templatesRootOf(),
+    skillsRoot: [anyCentral, skillsRootOf()],
+  })
+  const managedProject = managedBuilt.plan.target
+  await mkdir(managedProject, { recursive: true })
+  await applyPlan({ plan: managedBuilt.plan, contents: managedBuilt.contents, overwrite: [], signal: undefined })
+  const managedNested = join(managedProject, 'src', 'app')
+  await mkdir(managedNested, { recursive: true })
+
+  const tools = fakeTools()
+  const { routes } = boot({ projectParent: managedParent, tools, workingDirectory: fakeWorkingDirectory(plainNested) })
+  const get = (path, query = '') => call(routeAt(routes, path), { url: path + query })
+  const post = (path, body) => call(routeAt(routes, path), { method: 'POST', body })
+  const projectPath = '/dsh-vibe-studio/skills/project'
+  const query = (dir) => get(projectPath, '?path=' + encodeURIComponent(dir))
+
+  // 1) 落点解析：非纳管目录也认（git 根 + .agents/skills）；子目录上溯；被管理项目仍走模板落点。
+  const plainView = await query(plainNested)
+  assert.equal(plainView.status, 200, '非纳管目录也能当技能落点')
+  assert.equal(plainView.body.value.managed, false)
+  assert.equal(plainView.body.value.path, plainRepo, '子目录上溯到 git 根')
+  assert.equal(plainView.body.value.skillsDir, join(plainRepo, '.agents', 'skills'))
+  assert.equal(plainView.body.value.exists, false, '落点目录还不存在')
+  assert.equal(plainView.body.value.mode, 'none')
+  const managedView = await query(managedNested)
+  assert.equal(managedView.body.value.managed, true)
+  assert.equal(managedView.body.value.path, managedProject, '被管理项目的子目录上溯到项目根')
+  assert.equal(managedView.body.value.skillsDir, join(managedProject, '.agents', 'skills'))
+  ok('落点解析：任意目录（git 根 + 默认 .agents/skills）与子目录上溯；被管理项目仍走模板落点')
+
+  // 2) 四态 / 安装 / 转换对任意目录可用：missing → link（相对软链接）→ copy → link。
+  const linked = await post('/dsh-vibe-studio/skills/operations/link', { path: plainNested, id: 'any-skill', mode: 'link' })
+  assert.equal(linked.status, 200)
+  assert.equal(linked.body.value.state, 'linked')
+  assert.equal(linked.body.value.fallback, false)
+  const plainLinks = join(plainRepo, '.agents', 'skills')
+  const linkTarget = await readlink(join(plainLinks, 'any-skill'))
+  assert.equal(linkTarget, relative(plainLinks, anySkillDir), '链接是相对目标（项目整体搬家不悬空）')
+  const afterLink = await query(plainRepo)
+  assert.equal(afterLink.body.value.mode, 'link')
+  assert.equal(afterLink.body.value.exists, true)
+  assert.equal(afterLink.body.value.entries[0].state, 'linked')
+  const copied = await post('/dsh-vibe-studio/skills/operations/convert', { path: plainRepo, id: 'any-skill', to: 'copy' })
+  assert.equal(copied.status, 200)
+  assert.equal(copied.body.value.state, 'copy')
+  const backToLink = await post('/dsh-vibe-studio/skills/operations/convert', { path: plainRepo, id: 'any-skill', to: 'link' })
+  assert.equal(backToLink.body.value.state, 'linked')
+  ok('任意目录四态：missing → link（相对链接）→ copy → link，全部走既有 operations')
+
+  // 3) agent 工具可见性按落点判定：有链接才有工具；只有副本不给（R-110 收紧点）。
+  const writeTool = tools.registrations.find((entry) => entry.definition.name === 'vibe_skill_write')
+  const agentAt = (cwd) => ({ agent: { session: { id: 'any-sess', header: { cwd } } }, session: { id: 'any-sess', header: { cwd } } })
+  assert.ok(writeTool !== undefined, '技能工具已注册')
+  assert.equal(await writeTool.options.when(agentAt(plainNested)), true, '非纳管目录 + 链接技能：工具可见')
+  const copyLinked = await post('/dsh-vibe-studio/skills/operations/link', { path: copyRepo, id: 'any-skill', mode: 'copy' })
+  assert.equal(copyLinked.body.value.state, 'copy')
+  assert.equal(await writeTool.options.when(agentAt(copyRepo)), false, '只有副本的落点不给工具')
+  await post('/dsh-vibe-studio/skills/operations/convert', { path: copyRepo, id: 'any-skill', to: 'link' })
+  assert.equal(await writeTool.options.when(agentAt(copyRepo)), true, '转链接后工具恢复')
+  const listed = await writeTool.definition.execute
+  assert.equal(typeof listed, 'function')
+  ok('agent 工具按落点判定：链接可见、copy-only 不可见、转链接即恢复')
+
+  // 4) 回写提示词段也按落点生效：非纳管目录 + 链接技能 → 注入。
+  const registry = fakePromptRegistry()
+  const promptBoot = boot({ projectParent: managedParent, workingDirectory: fakeWorkingDirectory(plainNested), systemPrompt: registry })
+  const section = registry.sections.get(WRITEBACK_SECTION_NAME)
+  assert.ok(section !== undefined)
+  const anySession = { header: { id: 'any-prompt', cwd: plainNested } }
+  assert.equal(section.text({ session: anySession }), '')
+  await new Promise((done) => setTimeout(done, 40))
+  assert.equal(section.text({ session: anySession }), WRITEBACK_SECTION_TEXT, '非纳管落点也注入回写规则')
+  promptBoot.ctx.dispose?.()
+  ok('回写提示词段：任意技能落点 + 链接技能即注入')
+
+  // 5) 开关回滚：skillTargetAnyDir 关闭 → 非纳管目录退回旧口径（SKILL_TARGET_NOT_FOUND）。
+  const offBoot = boot({ config: { skillTargetAnyDir: false }, tools: fakeTools() })
+  const offView = await call(routeAt(offBoot.routes, projectPath), { url: projectPath + '?path=' + encodeURIComponent(plainNested) })
+  assert.equal(offView.status, 404)
+  assert.equal(offView.body.error.code, 'SKILL_TARGET_NOT_FOUND')
+  const offManaged = await call(routeAt(offBoot.routes, projectPath), { url: projectPath + '?path=' + encodeURIComponent(managedProject) })
+  assert.equal(offManaged.status, 200, '开关关闭不影响被管理项目')
+  assert.equal(offManaged.body.value.managed, true)
+  offBoot.ctx.dispose?.()
+  ok('skillTargetAnyDir 关闭：回到只认被管理项目（回滚杠杆），被管理项目不受影响')
 }
 
 console.log('')

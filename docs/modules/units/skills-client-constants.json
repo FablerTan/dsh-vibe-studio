@@ -5,7 +5,7 @@
   "kind": "view",
   "role": "pure",
   "level": "stub",
-  "whenToUse": "要加技能页路由 / 页面 id / 错误提示 / 四态或来源文案时；批量迁移的错误码（SKILL_SYMLINK_UNSUPPORTED）也在这份提示表里；批量迁移的错误码（SKILL_SYMLINK_UNSUPPORTED）也在这份提示表里",
+  "whenToUse": "要加技能页路由 / 页面 id / 错误提示 / 四态或来源文案时；迁移探测（SKILL_SYMLINK_UNSUPPORTED）与落点不可用（SKILL_TARGET_NOT_FOUND）的提示也在这份表里",
   "entry": "src/client/capabilities/skills/constants.js",
   "owns": [
     "src/client/capabilities/skills/constants.js"
@@ -25,6 +25,6 @@
     "错误提示",
     "四态"
   ],
-  "updatedIn": "0.100.0",
+  "updatedIn": "0.104.0",
   "order": 80
 }

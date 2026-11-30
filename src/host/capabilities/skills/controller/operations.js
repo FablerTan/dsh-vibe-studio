@@ -113,19 +113,19 @@ export function createOperations(deps) {
     return root
   }
 
-  /** 解析项目落点（注入的 projects operation；失败给稳定错误码）。 */
+  /** 解析技能落点（注入的 projects operation；失败给稳定错误码）。落点可以是任意目录（R-110）。 */
   async function projectOf(path) {
     const target = requiredString(path, 'path')
     let info
     try {
       info = await projectTargetOf(target)
     } catch (error) {
-      warn('解析项目技能落点失败', error)
-      throw modelError('SKILL_PROJECT_NOT_FOUND', '读取项目失败；确认它是被管理的项目。')
+      warn('解析技能落点失败', error)
+      throw modelError('SKILL_TARGET_NOT_FOUND', '解析技能落点失败；确认这个目录存在且可读。')
     }
     const value = asRecord(info)
     if (value.ok !== true) {
-      throw modelError(asString(value.code) || 'SKILL_PROJECT_NOT_FOUND', asString(value.message) || '该目录不是被管理的项目（找不到合法的 vibe-studio.json）。')
+      throw modelError(asString(value.code) || 'SKILL_TARGET_NOT_FOUND', asString(value.message) || '这个目录不是可用的技能落点。')
     }
     return value
   }
@@ -193,8 +193,9 @@ export function createOperations(deps) {
   }
 
   /**
-   * 解析 agent 所在项目（三重门控的第一、二重）。`when` 与各 agent operation 共用；
+   * 解析 agent 所在技能落点（三重门控的第一、二重）。`when` 与各 agent operation 共用；
    * 失败抛 modelError，由调用方（工具的 `when` / `execute`）兜住。
+   * 落点可以是任意目录（R-110）：不再要求 `vibe-studio.json`。
    * @param {{ agent?: any, signal?: any }} exec
    */
   async function agentContextOf(exec) {
@@ -202,7 +203,7 @@ export function createOperations(deps) {
       throw modelError('SKILL_AGENT_DISABLED', 'agent 回写技能已关闭（插件设置里可开启 agentSkillWrite）。')
     }
     const cwd = await agentCwdOf(asRecord(exec).agent, workingDirectoryOf, asRecord(exec).signal)
-    if (cwd === '') throw modelError('SKILL_NOT_IN_PROJECT', '当前会话没有工作目录，无法定位项目。')
+    if (cwd === '') throw modelError('SKILL_NOT_IN_PROJECT', '当前会话没有工作目录，无法定位技能落点。')
     const project = await projectOf(cwd)
     const view = await readProjectSkills({ project, contentRoot: contentRoot() })
     return {
@@ -211,6 +212,8 @@ export function createOperations(deps) {
         id: asString(project.id),
         name: asString(project.name),
         template: asString(project.template),
+        managed: project.managed === true,
+        dir: asString(project.skillsDir),
       },
       entries: view.entries,
     }
@@ -411,7 +414,7 @@ export function createOperations(deps) {
           version: entry.version,
           digest: entry.digest,
         })),
-        note: linked.length === 0 ? '这个项目还没有已链接的技能；请先在技能页把技能安装为链接。' : '',
+        note: linked.length === 0 ? '这个技能落点还没有已链接的技能；请先在技能页「项目」里安装为链接。' : '',
       }
     },
 
@@ -424,11 +427,11 @@ export function createOperations(deps) {
       if (entry === undefined) {
         // 中央库有、项目没装：引导先装链接；中央库也没有才是真的找不到（两种拒绝口径分开）。
         if ((await resolveSkillDir(contentRoot(), id)) !== '') {
-          throw modelError('SKILL_NOT_LINKED', '这个技能还没装到当前项目；请先在技能页「项目」里安装为链接。')
+          throw modelError('SKILL_NOT_LINKED', '这个技能还没装到当前技能落点；请先在技能页「项目」里安装为链接。')
         }
         throw modelError('SKILL_NOT_FOUND', '中央库里没有这个技能。')
       }
-      if (entry.state !== 'linked') throw modelError('SKILL_NOT_LINKED', '这个技能在项目里是副本（copy），不是链接；agent 只写链接模式的技能。')
+      if (entry.state !== 'linked') throw modelError('SKILL_NOT_LINKED', '这个技能在这个落点里是副本（copy），不是链接；agent 只写链接模式的技能。')
       const detail = await readSkillDetail(contentRoot(), id)
       let file = null
       const rel = asString(request.rel).trim()
@@ -447,11 +450,11 @@ export function createOperations(deps) {
       const entry = context.entries.find((item) => item.id === id)
       if (entry === undefined) {
         if ((await resolveSkillDir(contentRoot(), id)) !== '') {
-          throw modelError('SKILL_NOT_LINKED', '这个技能还没装到当前项目；请先在技能页「项目」里安装为链接。')
+          throw modelError('SKILL_NOT_LINKED', '这个技能还没装到当前技能落点；请先在技能页「项目」里安装为链接。')
         }
         throw modelError('SKILL_NOT_FOUND', '中央库里没有这个技能。')
       }
-      if (entry.state !== 'linked') throw modelError('SKILL_NOT_LINKED', '这个技能在项目里是副本（copy），不是链接；agent 只写链接模式的技能。')
+      if (entry.state !== 'linked') throw modelError('SKILL_NOT_LINKED', '这个技能在这个落点里是副本（copy），不是链接；agent 只写链接模式的技能。')
       const reason = normalizeReason(request.reason, { required: true })
       const action = asString(request.action) || 'write'
       const rel = asString(request.rel).trim()
@@ -487,12 +490,15 @@ export function createOperations(deps) {
       }
     },
 
-    /** 工具可见性（`when`）：开关开 + 被管理项目；不读技能内容，避免每个模型步扫目录。 */
+    /**
+     * 工具可见性（`when`）：开关开 + 能解析出技能落点 + **落点里至少一个链接技能**。
+     * R-110 / 提案 0108 §6 的收紧点：只有副本（copy）的落点不再出现工具（以前会出现但写不了）。
+     */
     async agentVisible(exec) {
       if (agentSkillWrite() !== true) return false
       try {
-        await agentContextOf(exec)
-        return true
+        const context = await agentContextOf(exec)
+        return context.entries.some((entry) => entry.state === 'linked')
       } catch {
         return false
       }

@@ -1,9 +1,9 @@
 /**
  * dsh-vibe-studio — 技能回写提示词（host skills 能力，R-107 / 提案 0105；R-111 / 提案 0109 起只留提示词层）
  *
- * 回写依赖一层常驻提示词：给 `systemPrompt` 注册一段规则（按会话过滤：只有被管理项目里至少一个
- * 已链接技能时才注入）。**不监听工具调用、不写 `.git/` 标记、不在提交时拦截**——0107 的提交钩子层
- * 已由 0109 撤销（用户要求「纯提示词实现」）。
+ * 回写依赖一层常驻提示词：给 `systemPrompt` 注册一段规则（按会话过滤：只有 cwd 能解析出**技能落点**、
+ * 且落点里至少一个已链接技能时才注入；落点可以是任意目录，R-110 / 提案 0108）。
+ * **不监听工具调用、不写 `.git/` 标记、不在提交时拦截**——0107 的提交钩子层已由 0109 撤销。
  *
  * 纪律：
  *  - 不订阅 `session/event`、不 steering：回合收尾与提交都不被插件打断；
@@ -21,7 +21,7 @@ export const WRITEBACK_SECTION_ORDER = 5100
 /** 提示词段正文：只有回写规则与收尾自检，不再提钩子 / `--no-verify`。 */
 export const WRITEBACK_SECTION_TEXT = [
   '## 技能回写（vibe-studio）',
-  '这个会话在被管理的 vibe-studio 项目里，项目技能以软链接指向中央技能库。',
+  '这个会话在技能落点目录里（被管理项目，或任意目录的 `.agents/skills`），技能以软链接指向中央技能库。',
   '- 解决了一个非平凡问题（踩坑、根因、绕过平台限制）后，用 `vibe_skill_record` 往相关技能的',
   '  `references/pitfalls.md` 追加一条：标题 / 症状 / 原因 / 解决 / 验证。',
   '- 要改技能正文或子文件（不是踩坑）时用 `vibe_skill_write`，`reason` 写清为什么改（≥ 8 个字符）。',
@@ -66,7 +66,7 @@ export function installSkillGuard(ctx, deps) {
   let disposed = false
   let child = null
 
-  /** 项目里至少有一个**已链接**技能才注入（`linked` 才有回写落点）。 */
+  /** 落点里至少有一个**已链接**技能才注入（`linked` 才有回写落点）。 */
   async function eligibleOf(cwd) {
     if (!enabledOf() || asString(cwd) === '') return { ok: false }
     const cached = eligibility.get(cwd)

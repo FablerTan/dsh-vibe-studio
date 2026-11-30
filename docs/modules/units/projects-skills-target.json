@@ -1,0 +1,36 @@
+{
+  "id": "projects-skills-target",
+  "side": "host",
+  "capability": "projects",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要改「技能落点根」的解析时（R-110）：从目录上溯找 manifest（有界 32 层、遇 git 根停 / 都没有就用 git 根或目录本身），以及落点目录存在性判断",
+  "entry": "src/host/capabilities/projects/model/skills-target.js",
+  "owns": [
+    "src/host/capabilities/projects/model/skills-target.js"
+  ],
+  "exports": [
+    "AGENTS_SKILLS_REL",
+    "MAX_SKILL_ROOT_WALK",
+    "directoryExists",
+    "resolveSkillsRoot"
+  ],
+  "dependsOn": [],
+  "guard": "只读：读 manifest 与目录存在性，不解析模板（模板落点知识仍只有 controller/operations.js 一处，INV-1）；上溯有界 32 层、遇 git 根即停，避免把技能落到别人的仓库；manifest 坏掉按「没有 manifest」继续上溯，不抛（坏 manifest 的错误留给检视面）",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "D98"
+  ],
+  "keywords": [
+    "技能落点",
+    "上溯",
+    "git 根",
+    "manifest 可选",
+    ".agents/skills",
+    "任意目录"
+  ],
+  "updatedIn": "0.104.0",
+  "order": 8
+}

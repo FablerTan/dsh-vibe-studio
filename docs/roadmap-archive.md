@@ -116,3 +116,4 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-100 | UI 页面稿单文件多场景：一屏一文件、变体条件区域 + 原生 `<dialog>` 覆盖层 + 画布场景栏 | ✅ v0.93.0 · [0099](changes/0099-ui-single-file-scenes.md) |
 | R-101 | UI/UX 页面像素尺寸：每页 `<id>.size.json` + 页态头尺寸浮层（声明页只填高、自适应页填宽高，拖角退役） | ✅ v0.94.0 · [0100](changes/0100-ui-page-size-sidecar.md) |
 | R-102 | UI 页面稿 `data-vs-id` 采集只认真实标签：剥注释与 `style` / `script` 内容，修 CSS 属性选择器误报 + 悬空判定 | ✅ v0.95.0 · [0101](changes/0101-ui-html-id-scan.md) |
+| R-104 | 内容资源根：模板 / 技能 = 包内种子 + `<DSH_HOME>/vibe-studio/` 用户层（读时合并、同 id 用户根赢，`assetsRoot` 可改位置） | ✅ v0.97.0 · [0103](changes/0103-content-asset-root.md) |

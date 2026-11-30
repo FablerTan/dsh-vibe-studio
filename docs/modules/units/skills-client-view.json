@@ -5,7 +5,7 @@
   "kind": "view",
   "role": "ui",
   "level": "full",
-  "whenToUse": "要改技能页布局 / 文件树 / 编辑器 / 版本 diff / 项目与归属面板 / 样式块时",
+  "whenToUse": "要改技能页布局 / 文件树 / 编辑器 / 版本 diff / 项目与归属面板 / 「任意目录」区块 / 样式块时",
   "entry": "src/client/capabilities/skills/view/skills-page.js",
   "owns": [
     "src/client/capabilities/skills/view/*.js"
@@ -15,7 +15,8 @@
     "SkillFilesPanel",
     "SkillVersionsPanel",
     "SkillProjectsPanel",
-    "SkillAssignPanel"
+    "SkillAssignPanel",
+    "SkillAnyDirPanel"
   ],
   "dependsOn": [
     "skills-client-viewmodel",
@@ -26,7 +27,8 @@
   "constraints": [
     "INV-4",
     "INV-5",
-    "D22"
+    "D22",
+    "D98"
   ],
   "keywords": [
     "skills",
@@ -38,6 +40,6 @@
     "归属",
     "样式"
   ],
-  "updatedIn": "0.99.0",
+  "updatedIn": "0.104.0",
   "order": 84
 }

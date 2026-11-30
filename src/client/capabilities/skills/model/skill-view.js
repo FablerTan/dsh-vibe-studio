@@ -140,6 +140,10 @@ function normalizeProjectView(raw) {
     name: asString(entry.name),
     template: asString(entry.template),
     dir: asString(entry.dir),
+    // R-110 / 提案 0108：落点可以是任意目录，页面要显示解析出的绝对路径与是否存在。
+    skillsDir: asString(entry.skillsDir),
+    managed: entry.managed === true,
+    exists: entry.exists === true,
     mode: asString(entry.mode) === 'link' ? 'link' : (asString(entry.mode) === 'copy' ? 'copy' : (asString(entry.mode) === 'mixed' ? 'mixed' : 'none')),
     entries,
     available: (Array.isArray(entry.available) ? entry.available : []).filter((id) => typeof id === 'string' && id !== ''),

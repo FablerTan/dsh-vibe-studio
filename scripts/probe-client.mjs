@@ -9078,6 +9078,25 @@ console.log('36. 技能库页面（R-107 / 提案 0105）')
     calls.push({ path: parsed.pathname, query, method: (init ?? {}).method ?? 'GET', body: (init ?? {}).body })
     if (parsed.pathname === SKILLS_URL) return responseOf(listPayload)
     if (parsed.pathname === SKILLS_URL + '/item') return responseOf(query.id === 'seed-one' ? seedDetail : alphaDetail)
+    if (parsed.pathname === SKILLS_URL + '/project') {
+      // R-110 / 提案 0108：任意目录读面（落点绝对路径 + 是否纳管 + 目录是否存在 + 四态）。
+      if (query.path === '/tmp/broken-repo') return failureResponse('SKILL_TARGET_NOT_FOUND', '这个目录不能当技能落点。')
+      const path = String(query.path ?? '')
+      return responseOf({
+        path,
+        id: '',
+        name: path.split('/').filter((part) => part !== '').pop() ?? '',
+        template: '',
+        dir: '.agents/skills',
+        skillsDir: path + '/.agents/skills',
+        managed: false,
+        exists: false,
+        mode: 'none',
+        entries: [],
+        available: ['alpha'],
+        error: '',
+      })
+    }
     if (parsed.pathname === SKILLS_URL + '/file') {
       return responseOf({ rel: query.rel, size: 20, binary: false, digest: 'digest-a', fileDigest: 'fd', inline: true, encoding: 'utf8', content: '# 踩坑记录\n', truncated: false })
     }
@@ -9201,6 +9220,46 @@ console.log('36. 技能库页面（R-107 / 提案 0105）')
   assert.equal(JSON.parse(String(convertCall.body)).to, 'link')
   assert.equal(JSON.parse(String(convertCall.body)).path, '/tmp/p1')
   ok('项目页：copy 行 → 二次确认 → POST convert（to=link）')
+
+  // R-110 / 提案 0108：任意目录区块——填路径查询四态（第一次 GET /skills/project）→ 安装为链接（二次确认）。
+  const anyDirInput = nodes.find((node) => node.props?.['data-vibe-anydir-path'] !== undefined)
+  assert.ok(anyDirInput !== undefined, '项目页给「任意目录」路径输入')
+  anyDirInput.props.onChange({ target: { value: '/tmp/plain-repo' } })
+  nodes = flatten(await settle(harness, renderSkills))
+  const anyDirQueryButton = nodes.find((node) => node.props?.['data-vibe-anydir-query'] !== undefined)
+  assert.ok(anyDirQueryButton !== undefined && anyDirQueryButton.props.disabled === false, '填了路径就能查询')
+  await anyDirQueryButton.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const anyDirCall = calls.filter((entry) => entry.path === SKILLS_URL + '/project').pop()
+  assert.equal(anyDirCall.query.path, '/tmp/plain-repo', '查询走 GET /skills/project（path 入参）')
+  const anyDirResult = nodes.find((node) => node.props?.['data-vibe-skill-anydir-result'] !== undefined)
+  assert.equal(anyDirResult.props['data-vibe-skill-anydir-result'], '/tmp/plain-repo', '结果给解析出的落点根')
+  const anyDirRow = nodes.find((node) => node.props?.['data-vibe-skill-anydir-state'] !== undefined)
+  assert.equal(anyDirRow.props['data-vibe-skill-anydir-state'], 'missing', '没装过 → missing')
+  assert.ok(nodes.some((node) => String(node.text ?? '').includes('/tmp/plain-repo/.agents/skills')), '显示落点绝对路径（写盘前可见）')
+  const anyDirInstall = nodes.filter((node) => node.props?.['data-vibe-skill-anydir-action'] === 'link').pop()
+  assert.ok(anyDirInstall !== undefined, 'missing 给「安装为链接」')
+  await anyDirInstall.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const anyDirConfirm = nodes.filter((node) => node.props?.['data-vibe-skill-anydir-action'] === 'link').pop()
+  assert.equal(calls.filter((entry) => entry.path === SKILLS_URL + '/operations/link').length, 0, '第一次点击只要求确认，不发请求')
+  await anyDirConfirm.props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const anyDirLinkCall = calls.filter((entry) => entry.path === SKILLS_URL + '/operations/link').pop()
+  assert.equal(JSON.parse(String(anyDirLinkCall.body)).path, '/tmp/plain-repo', '安装走既有 link 路由（path = 任意目录）')
+  assert.equal(JSON.parse(String(anyDirLinkCall.body)).mode, 'link')
+  assert.equal(JSON.parse(String(anyDirLinkCall.body)).id, 'alpha')
+  ok('任意目录：查询四态 + 显示落点绝对路径 + 安装为链接（复用 link 路由，二次确认）')
+
+  // 任意目录失败态：落点不可用时给错误框（code 进 data 属性）。
+  const brokenInput = nodes.find((node) => node.props?.['data-vibe-anydir-path'] !== undefined)
+  brokenInput.props.onChange({ target: { value: '/tmp/broken-repo' } })
+  nodes = flatten(await settle(harness, renderSkills))
+  await nodes.find((node) => node.props?.['data-vibe-anydir-query'] !== undefined).props.onClick()
+  nodes = flatten(await settle(harness, renderSkills))
+  const anyDirError = nodes.find((node) => node.props?.['data-vibe-error'] === 'SKILL_TARGET_NOT_FOUND')
+  assert.ok(anyDirError !== undefined, '落点不可用给错误框（SKILL_TARGET_NOT_FOUND）')
+  ok('任意目录：失败态按 code 显示错误框')
 
   const assignTab = nodes.find((node) => node.props?.['data-vibe-skill-tab'] === 'assign')
   assignTab.props.onClick()

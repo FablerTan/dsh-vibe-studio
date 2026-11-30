@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "service",
   "level": "full",
-  "whenToUse": "要改项目技能四态（linked / copy / missing / broken）、软链接安装 / 移除 / 副本↔链接转换、断链修复、平台降级、存量副本批量迁移（计划 / 探测 / 备份）时",
+  "whenToUse": "要改项目技能四态（linked / copy / missing / broken）、软链接安装 / 移除 / 副本↔链接转换、断链修复、平台降级、存量副本批量迁移（计划 / 探测 / 备份）、或四态读面字段（skillsDir / managed / exists，R-110）时",
   "entry": "src/host/capabilities/skills/model/project-links.js",
   "owns": [
     "src/host/capabilities/skills/model/project-links.js"
@@ -26,13 +26,14 @@
     "skills-library",
     "skills-versions"
   ],
-  "guard": "链接用相对目标（项目整体移动不悬空）；符号链接失败（EPERM / EACCES / ENOSYS / EXDEV）降级 copy，不 500；副本→链接先比摘要，有定制必须显式 force 且先备份到 .history/project-backups/；断链只降级标记 broken，不阻断会话；批量迁移 apply 缺省 false（只出计划）、先探测再执行、孤儿副本永不迁移、单条失败不中断整批",
+  "guard": "链接用相对目标（落点整体移动不悬空）；符号链接失败（EPERM / EACCES / ENOSYS / EXDEV）降级 copy，不 500；副本→链接先比摘要，有定制必须显式 force 且先备份到 .history/project-backups/；断链只降级标记 broken，不阻断会话；批量迁移 apply 缺省 false（只出计划）、先探测再执行、孤儿副本永不迁移、单条失败不中断整批；落点可以是任意目录（R-110），读面带 skillsDir / managed / exists",
   "constraints": [
     "INV-3",
     "INV-5",
     "D78",
     "D93",
-    "D94"
+    "D94",
+    "D98"
   ],
   "keywords": [
     "技能",
@@ -45,6 +46,6 @@
     "平台探测",
     "孤儿副本"
   ],
-  "updatedIn": "0.100.0",
+  "updatedIn": "0.104.0",
   "order": 78
 }

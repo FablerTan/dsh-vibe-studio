@@ -9,7 +9,7 @@
  * 只有执行期的意外才算任务 failed。覆盖授权（0031 / D35）同样在这里收口：
  * `overwrite` 的形状校验在 assertRequestShape，是否命中当前冲突集在重算计划之后校验。
  */
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { applyPlan } from '../model/apply.js'
 import { createSessionHandover } from './session-handover.js'
 import { inspectProject, projectCardOf, scanProjects } from '../model/discover.js'
@@ -32,6 +32,7 @@ import { assertSafeRelPath, listTemplates, loadTemplateMeta } from '../model/tem
 import { detectLegacySkillLinks, loadSkillCatalog, skillEntriesOf, skillEntriesStateOf, skillsRootOf } from '../model/skills.js'
 import { deleteSkill, installSkill, markSkillCustom, updateSkill } from '../model/skill-ops.js'
 import { readProjectStatus } from '../model/status.js'
+import { AGENTS_SKILLS_REL, directoryExists, resolveSkillsRoot } from '../model/skills-target.js'
 import { buildProjectTodos } from '../model/todos.js'
 import { buildWorkbench } from '../model/workbench.js'
 import { createSessionBridge } from '../../../kernel/session.js'
@@ -254,19 +255,37 @@ export function createOperations(options) {
   }
 
   /**
-   * 项目技能落点（R-107 / 提案 0105）：给 skills 能力的**内部 operation**（不注册 HTTP 路由）。
-   * skills 能力不 import projects 目录（D38），由组合根把本函数注入过去；返回项目身份 + 落点绝对路径。
+   * 技能落点（R-107 / 提案 0105；R-110 / 提案 0108 起**任意目录**都能是落点）：给 skills 能力的
+   * **内部 operation**（不注册 HTTP 路由）。skills 能力不 import projects 目录（D38），由组合根注入。
+   *
+   * 落点解析 ≠ 纳管判定（INV-10 不变）：有 `vibe-studio.json` → 模板 `skills.dir`（`managed: true`，行为不变）；
+   * 没有 manifest → `<落点根>/.agents/skills`（`managed: false`），关掉 `skillTargetAnyDir` 即回到旧口径。
+   * 入参可以是子目录：上溯找 manifest（有界 32 层，遇 git 根停），都没有就用最近的 git 根或目录本身。
    * @param {{ path?: unknown }} input
    */
   async function projectSkillTarget(input) {
     const request = asRecord(input)
     const target = assertAbsolutePath(request.path, 'path')
-    const found = await inspectProject({ target, parent: parentOf(config) })
-    if (found.manifest === null) {
-      return { ok: false, code: 'SKILL_PROJECT_NOT_FOUND', message: '该目录不是被管理的项目（找不到合法的 vibe-studio.json）。' }
+    const inspected = await inspectProject({ target, parent: parentOf(config) })
+    const resolved = await resolveSkillsRoot(inspected.path)
+    if (resolved.manifest === null) {
+      if (config.skillTargetAnyDir === false) {
+        return { ok: false, code: 'SKILL_TARGET_NOT_FOUND', message: '未纳管的目录不作技能落点（插件设置里已关闭 skillTargetAnyDir）。' }
+      }
+      const skillsDir = join(resolved.root, AGENTS_SKILLS_REL)
+      return {
+        ok: true,
+        managed: false,
+        exists: await directoryExists(skillsDir),
+        id: '',
+        name: basename(resolved.root),
+        path: resolved.root,
+        template: '',
+        skillsDir,
+      }
     }
-    const template = typeof found.manifest.template === 'string' && found.manifest.template !== ''
-      ? found.manifest.template
+    const template = typeof resolved.manifest.template === 'string' && resolved.manifest.template !== ''
+      ? resolved.manifest.template
       : DEFAULT_TEMPLATE
     let meta
     try {
@@ -280,13 +299,16 @@ export function createOperations(options) {
     } catch {
       return { ok: false, code: 'SKILL_DIR_INVALID', message: '模板的技能落点不合法，无法读写技能。' }
     }
+    const skillsDir = join(resolved.root, dir)
     return {
       ok: true,
-      id: typeof found.manifest.id === 'string' ? found.manifest.id : '',
-      name: typeof found.manifest.displayName === 'string' && found.manifest.displayName !== '' ? found.manifest.displayName : found.manifest.id,
-      path: target,
+      managed: true,
+      exists: await directoryExists(skillsDir),
+      id: typeof resolved.manifest.id === 'string' ? resolved.manifest.id : '',
+      name: typeof resolved.manifest.displayName === 'string' && resolved.manifest.displayName !== '' ? resolved.manifest.displayName : resolved.manifest.id,
+      path: resolved.root,
       template,
-      skillsDir: join(target, dir),
+      skillsDir,
     }
   }
 

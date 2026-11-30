@@ -5,7 +5,7 @@
   "kind": "kernel",
   "role": "adapter",
   "level": "full",
-  "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions / worktreeMode / integrateCommit / agentSkillWrite / agentSkillGuard）时",
+  "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions / worktreeMode / integrateCommit / agentSkillWrite / agentSkillGuard / skillTargetAnyDir）时",
   "entry": "src/host/kernel/config.js",
   "owns": [
     "src/host/kernel/config.js"
@@ -13,12 +13,13 @@
   "exports": [
     "normalizeConfig"
   ],
-  "guard": "配置 schema 由宿主 @deepseek-ai/schemastery 提供，取不到时降级为无 Config；读取走实时 getter；R-83 起含 integrateCommit（缺省 true，只有显式 false 才关）",
+  "guard": "配置 schema 由宿主 @deepseek-ai/schemastery 提供，取不到时降级为无 Config；读取走实时 getter；R-83 起含 integrateCommit（缺省 true，只有显式 false 才关）；R-110 起含 skillTargetAnyDir（缺省 true，关掉回到只认被管理项目）",
   "constraints": [
     "INV-4",
-    "D21"
+    "D21",
+    "D98"
   ],
-  "updatedIn": "0.101.0",
+  "updatedIn": "0.104.0",
   "keywords": [
     "配置",
     "config",

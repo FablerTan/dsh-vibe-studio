@@ -148,8 +148,10 @@ export async function readProjectSkills(input) {
   const project = input?.project ?? {}
   const contentRoot = String(input?.contentRoot ?? '')
   const skillsDir = typeof project.skillsDir === 'string' ? project.skillsDir : ''
+  // R-110 / 提案 0108：落点可以是任意目录，读面带上绝对落点 / 是否纳管 / 目录是否存在。
+  const place = { skillsDir, managed: project.managed === true, exists: project.exists === true }
   if (skillsDir === '') {
-    return { path: project.path ?? '', id: project.id ?? '', name: project.name ?? '', template: project.template ?? '', dir: '', entries: [], available: [], error: '模板没有声明技能落点。' }
+    return { path: project.path ?? '', id: project.id ?? '', name: project.name ?? '', template: project.template ?? '', dir: '', ...place, entries: [], available: [], error: '模板没有声明技能落点。' }
   }
   const ids = await entriesOf(skillsDir)
   const entries = []
@@ -162,6 +164,7 @@ export async function readProjectSkills(input) {
     name: String(project.name ?? ''),
     template: String(project.template ?? ''),
     dir: relDirOf(project, skillsDir),
+    ...place,
     mode: modeOf(entries),
     entries,
     available,
@@ -217,6 +220,10 @@ export async function readProjectModes(input) {
     id: String(project.id ?? ''),
     name: String(project.name ?? ''),
     dir: relDirOf(project, skillsDir),
+    // R-110 / 提案 0108：落点可以是任意目录——页面要显示解析出的绝对路径、是否纳管、目录是否已存在。
+    skillsDir,
+    managed: project.managed === true,
+    exists: project.exists === true,
   }
   if (skillsDir === '') return { ...base, mode: 'none', entries: [], error: '模板没有声明技能落点。' }
   const ids = await entriesOf(skillsDir)

@@ -60,11 +60,12 @@ GUI；安装 / 卸载命令也写在那里。
 | `worktreeMode` | 布尔，默认 `false` | 一个任务一个 git 工作树 / 分支 | volatile，保存即生效（前提见 §3.5） |
 | `integrateCommit` | 布尔，默认 `true` | 合并 + 集成通过后是否自动提交集成产物 | volatile，保存即生效（只在合并后有动作） |
 | `assetsRoot` | 字符串（绝对路径），缺省**未配置** | 内容资源根：你自己放的模板与技能（用户层） | volatile，保存即生效；**界面暂未提供输入框**，见 §3.7 |
-| `agentSkillWrite` | 布尔，默认 `true` | 允许 agent 通过 `vibe_skill_write` 回写已链接技能（原因必填） | volatile，保存即生效；关掉后项目会话里不再出现技能写工具 |
-| `agentSkillGuard` | 布尔，默认 `true` | 技能回写提示词：常驻提示词段（只在被管理项目 + 有已链接技能的会话注入） | volatile，保存即生效；关掉后不注入（见 §3.6c） |
+| `agentSkillWrite` | 布尔，默认 `true` | 允许 agent 通过 `vibe_skill_write` 回写已链接技能（原因必填） | volatile，保存即生效；关掉后会话里不再出现技能工具 |
+| `agentSkillGuard` | 布尔，默认 `true` | 技能回写提示词：常驻提示词段（只在技能落点 + 有已链接技能的会话注入） | volatile，保存即生效；关掉后不注入（见 §3.6c） |
+| `skillTargetAnyDir` | 布尔，默认 `true` | 技能落点放开到任意目录（没有 `vibe-studio.json` 也认 `.agents/skills`） | volatile，保存即生效；关掉后只有被管理项目能收发技能（见 §3.6d） |
 
 > volatile 的含义：值由配置编辑器就地更新，插件读取的是实时 getter；不需要重启 profile。
-> 上表八个键里界面提供六项（`assetsRoot` 需手填 profile，理由见 §3.7）；键之外的值不会改变插件行为；
+> 上表九个键里界面提供七项（`assetsRoot` 需手填 profile，理由见 §3.7）；键之外的值不会改变插件行为；
 > 缺省 / 非法数值由 `normalizeConfig` 兜底（非整数或小于 `1`
 > 回落到默认值，大于 `10` 夹到 `10`），所以手写配置也尽量用合法整数。
 
@@ -138,7 +139,8 @@ GUI；安装 / 卸载命令也写在那里。
 
 ### 3.6b `agentSkillWrite`：agent 能不能回写技能
 
-- 默认**开启**（D93 / [提案 0105](changes/0105-skills-library.md)）：被管理项目的会话里会出现
+- 默认**开启**（D93 / [提案 0105](changes/0105-skills-library.md)）：会话 cwd 所在的**技能落点**
+  （被管理项目，或任意目录的 `.agents/skills`；R-110 / D98）里至少一个技能已链接时，会出现
   `vibe_skill_list` / `vibe_skill_get` / `vibe_skill_write` / `vibe_skill_record` 四个工具；
   `vibe_skill_write` 可写**已链接**技能目录内任意文件（文本 / base64），但必须带 `reason`（≥ 8 字符），
   每次写入生成版本快照（页面可恢复）。
@@ -149,7 +151,7 @@ GUI；安装 / 卸载命令也写在那里。
 ### 3.6c `agentSkillGuard`：解决完问题会不会回写技能
 
 - 默认**开启**（R-111 / [提案 0109](changes/0109-prompt-only-skill-writeback.md)，撤销 0107 的钩子层）：
-  被管理项目里、且至少一个技能已链接时，系统提示词常驻一条回写规则（`vibe-studio:skill-writeback`，order 5100）——
+  会话 cwd 的技能落点里、且至少一个技能已链接时，系统提示词常驻一条回写规则（`vibe-studio:skill-writeback`，order 5100）——
   解决完非平凡问题后用 `vibe_skill_record` 记一条、改正文用 `vibe_skill_write` 并写原因、
   收尾（尤其提交前）自检、没有可复用经验就别写。
 - **纯提示词**：插件不监听工具调用、不写待回写标记、不在提交时拦截；`git commit` 不会因回写被拒绝。
@@ -157,6 +159,15 @@ GUI；安装 / 卸载命令也写在那里。
 - 关掉后不注入提示词段；`agentSkillWrite` 关闭时它也不动作。R-108 的回合收尾 steering 与 R-109 的
   提交钩子校验均已撤销（D95 / D96 只作历史）。
 - 机制与生效条件见 [`skills-library.md`](skills-library.md) §6.1。
+
+### 3.6d `skillTargetAnyDir`：技能落点要不要放开到任意目录
+
+- 默认**开启**（R-110 / [提案 0108](changes/0108-skill-target-any-dir.md)）：技能落点不再要求目标目录是「被管理项目」——
+  有 `vibe-studio.json` 走模板 `skills.dir`，没有就用 `<落点根>/.agents/skills`（从会话 cwd 向上找 manifest，
+  最多 32 层、遇 git 根停）。技能页「项目」tab 的「任意目录」区块就是它的入口。
+- 关掉后回到旧口径：非纳管目录一律 `SKILL_TARGET_NOT_FOUND`（技能页只能给被管理项目发放）。
+- **不改「被管理项目」的判定**（INV-10）：任意目录只是技能落点，不进项目清单、不写 manifest、不参与工作台 / 派单。
+- 机制见 [`skills-library.md`](skills-library.md) §4。
 
 ### 3.7 `assetsRoot`：模板与技能的用户层放在哪
 

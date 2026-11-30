@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "entry",
   "level": "stub",
-  "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时（v0.26.0 起含 agent-mcp：agent/created 按项目 cwd 收窄 MCP 工具）（v0.49.0 起 skillsState 增 mode / leftovers：provider 模板报「会发放哪些技能」，旧副本只作可删提示）；项目技能批量迁移动作（migrate-plan / migrate-links 薄适配注入的 skills operation，M2）",
+  "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时（v0.26.0 起含 agent-mcp：agent/created 按项目 cwd 收窄 MCP 工具）；项目技能落点解析（projectSkillTarget：manifest 可选、默认 .agents/skills、cwd 上溯，R-110）与批量迁移薄适配（migrate-plan / migrate-links，M2）",
   "entry": "src/host/capabilities/projects/index.js",
   "owns": [
     "src/host/capabilities/projects/index.js",
@@ -19,9 +19,10 @@
     "INV-7",
     "D35",
     "D39",
-    "D94"
+    "D94",
+    "D98"
   ],
-  "updatedIn": "0.100.0",
+  "updatedIn": "0.104.0",
   "keywords": [
     "projects",
     "端点",
@@ -30,5 +31,6 @@
     "描述符",
     "mcp"
   ],
-  "order": 5
+  "order": 5,
+  "guard": ""
 }

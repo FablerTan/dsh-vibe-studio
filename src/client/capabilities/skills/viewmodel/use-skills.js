@@ -14,6 +14,23 @@ const SKILLS_EMPTY_LIBRARY = { loading: true, error: null, skills: [] }
 const SKILLS_EMPTY_DETAIL = { loading: false, error: null, data: null }
 const SKILLS_EMPTY_FILE = { loading: false, error: null, data: null }
 const SKILLS_EMPTY_VERSION = { loading: false, error: null, data: null }
+const SKILLS_EMPTY_ANY_DIR = { path: '', loading: false, error: null, view: null, entry: null }
+
+/**
+ * 发放动作 → API 调用（项目行与「任意目录」行共用；R-110 起 path 可以是任意目录）。
+ * @param {string} action link / copy / unlink / to-link / to-copy
+ * @param {string} path 落点目录绝对路径
+ * @param {string} id 技能 id
+ * @param {boolean} force 转链接时覆盖本项目定制（先备份）
+ */
+function projectSkillRequestOf(action, path, id, force) {
+  if (action === 'link') return skillApi.link({ path, id, mode: 'link' })
+  if (action === 'copy') return skillApi.link({ path, id, mode: 'copy' })
+  if (action === 'unlink') return skillApi.unlink({ path, id })
+  if (action === 'to-link') return skillApi.convert({ path, id, to: 'link', force })
+  if (action === 'to-copy') return skillApi.convert({ path, id, to: 'copy' })
+  throw new Error('未知的发放动作：' + action)
+}
 
 /**
  * @param {{ isHidden?: () => boolean }} [options] isHidden：面板不可见时跳过轮询 / 自动重取（当前无轮询）
@@ -32,6 +49,7 @@ function useSkills(options) {
   const [actionError, setActionError] = useState(null)
   const [versionDetail, setVersionDetail] = useState(SKILLS_EMPTY_VERSION)
   const [pending, setPending] = useState(null)
+  const [anyDir, setAnyDir] = useState(SKILLS_EMPTY_ANY_DIR)
   const selectedRef = useRef('')
   selectedRef.current = selectedId
 
@@ -151,6 +169,9 @@ function useSkills(options) {
     setDraft('')
     setVersionDetail(SKILLS_EMPTY_VERSION)
     setActionError(null)
+    // 换技能后旧的「任意目录」结果属于上一个技能：清掉，路径还在就重查。
+    setAnyDir((previous) => ({ ...previous, view: null, entry: null, error: null }))
+    if (asString(anyDir.path) !== '') void queryAnyDir(anyDir.path)
   }, [selectedId])
 
   function selectSkill(id) {
@@ -349,18 +370,73 @@ function useSkills(options) {
       return null
     }
     setPending(null)
-    return await runAction(key, () => {
-      if (action === 'link') return skillApi.link({ path, id: current.id, mode: 'link' })
-      if (action === 'copy') return skillApi.link({ path, id: current.id, mode: 'copy' })
-      if (action === 'unlink') return skillApi.unlink({ path, id: current.id })
-      if (action === 'to-link') return skillApi.convert({ path, id: current.id, to: 'link', force: settingsLocal.force === true })
-      if (action === 'to-copy') return skillApi.convert({ path, id: current.id, to: 'copy' })
-      throw new Error('未知的项目动作：' + action)
-    }, '已更新项目里的技能（' + asString(record.name || path) + '）。', { id: current.id, reloadFile: false })
+    return await runAction(
+      key,
+      () => projectSkillRequestOf(action, path, current.id, settingsLocal.force === true),
+      '已更新项目里的技能（' + asString(record.name || path) + '）。',
+      { id: current.id, reloadFile: false },
+    )
+  }
+
+  /**
+   * 「任意目录」查询（R-110 / 提案 0108）：拿这个技能在给定目录里的四态。
+   * 目录里没有这个技能时按 missing 给行（页面直接给「安装为链接 / 副本」）。
+   */
+  async function queryAnyDir(path) {
+    const target = asString(path).trim()
+    const current = detail.data
+    if (target === '' || current === null) return null
+    setAnyDir({ path: target, loading: true, error: null, view: null, entry: null })
+    try {
+      const value = await skillApi.readProject(target)
+      const view = normalizeProjectView(value)
+      const found = view === null ? null : view.entries.find((entry) => entry.id === current.id)
+      const entry = found !== undefined && found !== null
+        ? found
+        : (view === null ? null : {
+          path: view.path,
+          id: current.id,
+          name: view.name === '' ? view.path : view.name,
+          template: view.template,
+          state: 'missing',
+          version: '',
+          linkTarget: '',
+        })
+      const next = { path: target, loading: false, error: null, view, entry }
+      setAnyDir(next)
+      return next
+    } catch (error) {
+      const next = { path: target, loading: false, error: failureOf(error, '读取这个目录的技能状态失败。'), view: null, entry: null }
+      setAnyDir(next)
+      return next
+    }
+  }
+
+  /** 任意目录里的发放动作：与项目行同一组动作，成功后重查该目录（项目列表也会刷新）。 */
+  async function anyDirAction(action, options) {
+    const current = detail.data
+    const path = asString(anyDir.path)
+    if (current === null || path === '') return null
+    const settingsLocal = options === null || typeof options !== 'object' ? {} : options
+    const key = 'any:' + asString(action) + ':' + path
+    const confirmKey = asString(settingsLocal.confirmKey)
+    if (confirmKey !== '' && (pending === null || pending.key !== confirmKey)) {
+      setPending({ key: confirmKey, action, path })
+      return null
+    }
+    setPending(null)
+    const result = await runAction(
+      key,
+      () => projectSkillRequestOf(action, path, current.id, settingsLocal.force === true),
+      '已更新 ' + path + ' 里的技能（' + current.id + '）。',
+      { id: current.id, reloadFile: false },
+    )
+    if (result !== null) await queryAnyDir(path)
+    return result
   }
 
   return {
-    state: { library, selectedId, detail, tab, file, draft, note, busy, notice, error: actionError, versionDetail, pending },
+    state: { library, selectedId, detail, tab, file, draft, note, busy, notice, error: actionError, versionDetail, pending, anyDir },
     actions: {
       refresh,
       selectSkill,
@@ -382,6 +458,8 @@ function useSkills(options) {
       openVersion,
       restoreVersion,
       projectAction,
+      queryAnyDir,
+      anyDirAction,
       clearNotice: () => setNotice(''),
       clearError: () => setActionError(null),
       clearPending: () => setPending(null),

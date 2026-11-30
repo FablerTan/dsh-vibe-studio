@@ -5,7 +5,7 @@
   "kind": "viewmodel",
   "role": "service",
   "level": "full",
-  "whenToUse": "要改技能页状态机（列表 / 选中 / 详情 / 文件草稿 / Tab / 版本 / 项目动作 / 忙碌与错误 / 二次确认 / 技能根重命名）时",
+  "whenToUse": "要改技能页状态机（列表 / 选中 / 详情 / 文件草稿 / Tab / 版本 / 项目动作 / 任意目录查询与发放 / 忙碌与错误 / 二次确认 / 技能根重命名）时",
   "entry": "src/client/capabilities/skills/viewmodel/use-skills.js",
   "owns": [
     "src/client/capabilities/skills/viewmodel/use-skills.js"
@@ -18,11 +18,12 @@
     "skills-client-api",
     "skills-client-view-model"
   ],
-  "guard": "写失败保留草稿（不丢用户输入）；成功后刷新库 / 详情 / 当前文件；二次确认由 pending 持有；错误只翻成 { message, hint, code }，不拼 HTTP；技能根重命名走 rename 的 from 空串（host 会清旧 id 的版本历史与 catalog 条目），成功后切到新 id",
+  "guard": "写失败保留草稿（不丢用户输入）；成功后刷新库 / 详情 / 当前文件（任意目录动作后再重查该目录）；二次确认由 pending 持有；错误只翻成 { message, hint, code }，不拼 HTTP；技能根重命名走 rename 的 from 空串（host 会清旧 id 的版本历史与 catalog 条目），成功后切到新 id",
   "constraints": [
     "INV-2",
     "INV-3",
-    "INV-5"
+    "INV-5",
+    "D98"
   ],
   "keywords": [
     "skills",
@@ -33,6 +34,6 @@
     "项目动作",
     "二次确认"
   ],
-  "updatedIn": "0.100.0",
+  "updatedIn": "0.104.0",
   "order": 83
 }

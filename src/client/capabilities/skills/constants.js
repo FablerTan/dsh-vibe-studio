@@ -51,6 +51,7 @@ const SKILLS_ERROR_HINTS = {
   SKILL_WRITE_FAILED: '写技能失败（已回滚）：检查用户资源根权限后重试。',
   SKILL_VERSION_NOT_FOUND: '版本不存在或清单损坏：刷新版本列表后重试。',
   SKILL_PROJECT_NOT_FOUND: '这个目录不是被管理的项目：确认它有合法的 vibe-studio.json。',
+  SKILL_TARGET_NOT_FOUND: '这个目录不能当技能落点：确认路径存在且是目录；可改用项目页或「任意目录」区块的绝对路径。',
   SKILL_DIR_INVALID: '模板没有声明可用的技能落点：检查模板的 skills.dir。',
   SKILL_LOCAL_CHANGED: '项目副本与中央库内容不同（可能被本项目改过）：确认覆盖前会先备份副本。',
   SKILL_NOT_LINKED: '这个技能在项目里是副本（copy），不是链接：先在「项目」页把它转为链接。',
