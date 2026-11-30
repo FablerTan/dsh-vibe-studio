@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.104.0（以 `package.json` 为准）· 最后更新 2026-11-30 · 已完成的老需求在
+> 当前版本 0.104.1（以 `package.json` 为准）· 最后更新 2026-12-01 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -22,10 +22,14 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
-- **刚完成**：`R-110`（v0.104.0 / [提案 0108](changes/0108-skill-target-any-dir.md)）技能能力脱离「被管理项目」——落点放宽到**任意目录**
-  （有 manifest 走模板落点，没有用 `.agents/skills`；cwd 上溯 32 层、遇 git 根停），四态 / agent 工具 / 回写提示词段都按落点判定，
-  技能页多了「任意目录」区块；`skillTargetAnyDir` 默认开，INV-10（纳管判定）不变。
-  `R-111`（v0.103.0 / [提案 0109](changes/0109-prompt-only-skill-writeback.md)）技能回写回到**纯提示词**——撤掉提交钩子校验与待回写标记（`post-commit` 退役），`git commit` 不再被拦；`R-109`（v0.102.0）的钩子版已被它撤销，`R-108`（v0.101.0）的回合收尾 steering 更早已撤。`R-107`（v0.99.0 ~ v0.100.0 / [提案 0105](changes/0105-skills-library.md)）技能库：中央库整目录读写 + 项目软链接 + 插件内 operations + agent 全量回写（原因必填）+ 版本快照 / 恢复；页面在工作台壳内「技能」导航；**M2（v0.100.0）**存量副本批量迁移（先计划 → 平台探测 → 定制先备份）+ 项目设置页发放模式与批量入口 + 技能根重命名。`R-106`（v0.98.0）工作台「配置会话」，`R-104`（v0.97.0）内容资源根见 §2。更早的已交付项见 §2 与 [roadmap-archive.md](roadmap-archive.md)。
+- **刚完成**：`R-112`（v0.104.1 / [提案 0110](changes/0110-skill-tool-output-schema.md)）技能 agent 工具回执裁到 `output.schema` 声明内
+  （`project` 不再外露 `managed` / `dir`），修掉「写入成功、回执被判非法」的假失败；探针改为按 schema 校验工具输出。
+  `R-110`（v0.104.0 / [0108](changes/0108-skill-target-any-dir.md)）技能能力脱离「被管理项目」——落点放宽到**任意目录**
+  （有 manifest 走模板落点，没有用 `.agents/skills`；cwd 上溯 32 层、遇 git 根停），四态 / agent 工具 / 回写提示词段按落点判定；
+  `skillTargetAnyDir` 默认开，INV-10 不变。`R-111`（v0.103.0 / [0109](changes/0109-prompt-only-skill-writeback.md)）技能回写回到**纯提示词**
+  （撤掉提交钩子校验与待回写标记）；`R-107`（v0.99.0 ~ v0.100.0 / [0105](changes/0105-skills-library.md)）技能库：中央库整目录读写 + 项目软链接
+  + agent 全量回写（原因必填）+ 版本快照 / 恢复，M2 存量副本批量迁移；`R-106`（v0.98.0）配置会话、`R-104`（v0.97.0）内容资源根见存档。
+  更早的已交付项见 [roadmap-archive.md](roadmap-archive.md)。
 - **顺带收口（不占号）**：v0.61.0 ~ v0.85.3 的一批「用户当轮指定具体项」小收口——画布分块样式、「发送给会话」提示词边界、
   悬空判定只算 `open`、主页新建任务改弹层、派单会话进宿主 Workspace、合并冲突复核会话只建一次、分支并行账本治理
   （[0077](changes/0077-parallel-branch-workflow.md)）、项目详情去待办栏、手机网关取宿主 origin、主页条目压成一行、
@@ -43,12 +47,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
-| R-106 | 工作台「配置会话」：一条按钮，在本插件配置目录（R-104 资源根）按 `session.json` 开会话并投递提示词 | ✅ v0.98.0 · [0104](changes/0104-config-sessions.md) |
 | R-107 | 技能库管理模块：中央库整目录读写 + 项目软链接 + 插件内接口 + agent 全量回写（原因必填）+ 版本快照 / 恢复；M2 存量副本批量迁移与设置页模式入口 | ✅ v0.99.0 / v0.100.0 · [0105](changes/0105-skills-library.md) |
 | R-108 | 技能回写闸门：常驻提示词段（A）+ 回合收尾检查（B，`agent/turn-stopping` 里 steer 一次，每回合最多 1 次） | ✅ v0.101.0 · [0106](changes/0106-skill-writeback-gate.md) |
 | R-109 | 技能回写校验改挂提交钩子：宿主落待回写标记（`edit` / `write` / `apply_patch`）+ `pre-commit` 硬拦 + `post-commit` 清标记，撤掉回合收尾 steering | ✅ v0.102.0 · [0107](changes/0107-skill-writeback-git-hook.md) |
 | R-111 | 技能回写回到纯提示词：撤掉提交钩子校验与待回写标记（含 post-commit），只保留系统提示词段 | ✅ v0.103.0 · [0109](changes/0109-prompt-only-skill-writeback.md) |
 | R-110 | 技能能力脱离「被管理项目」：落点放宽到任意目录（manifest 可选、默认 `.agents/skills`、cwd 上溯），四态 / 工具 / 回写提示词段按落点判定 | ✅ v0.104.0 · [0108](changes/0108-skill-target-any-dir.md) |
+| R-112 | 技能 agent 工具回执裁到 `output.schema` 声明内（`project` 去掉 `managed` / `dir`），探针按 schema 校验工具输出 | ✅ v0.104.1 · [0110](changes/0110-skill-tool-output-schema.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
