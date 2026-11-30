@@ -156,23 +156,21 @@ R-107 把模型改成 **一个中央库 + 项目软链接**：
 - 每次写入生成版本快照；agent **没有恢复入口**（恢复只在页面）。
 - 单文件 ≤ 8 MB、整目录 ≤ 64 MB；路径穿越 / 绝对路径 / 隐藏段一律拒绝。
 
-### 6.1 回写校验（R-109 / D96，取代 0106 的回合收尾 B 层）
+### 6.1 回写提示词（R-111 / D97，撤销 0107 的提交钩子层）
 
-工具只是「能不能写」；**会不会写**由两层校验负责，共用开关 `agentSkillGuard`（默认开）：
+工具只是「能不能写」；**会不会写**只靠一层常驻提示词（`agentSkillGuard` 默认开）：
 
 | 层 | 机制 | 说明 |
 |---|---|---|
-| A 提示词段 | `systemPrompt.section('vibe-studio:skill-writeback', order 5100)` | 常驻规则：非平凡问题后用 `vibe_skill_record` 记一条、改正文用 `vibe_skill_write` 并写原因、**没可复用经验就别写**、提交前有钩子校验 |
-| B 待回写标记 | `<git-common-dir>/vibe-studio-skill-writeback` | 会话里用 `edit` / `write` / `apply_patch` 改过项目文件 → 落标记；调 `vibe_skill_record` / `vibe_skill_write` → 清标记；`bash` 不记（跑探针、查状态不该挡提交） |
-| 钩子 | 模板 `scripts/githooks/{pre-commit,post-commit}` | `pre-commit` 见标记拒绝提交并给两条出路；`post-commit` 提交落地后清标记（`--no-verify` 也会清） |
+| 提示词段 | `systemPrompt.section('vibe-studio:skill-writeback', order 5100)` | 常驻规则：非平凡问题后用 `vibe_skill_record` 记一条、改正文用 `vibe_skill_write` 并写原因、收尾（尤其提交前）自检、**没可复用经验就别写** |
 
 - 生效条件：`agentSkillGuard` 开 **且** `agentSkillWrite` 开 **且** 会话在被管理项目 **且** 项目里至少一个 `linked` 技能。
-- 逃生态：`git commit --no-verify`（提交信息里说明「确实没有可复用经验」）；钩子说明里写明这条。
-- 已纳管项目用 `pnpm hooks:install`（dsh-plugin 模板）或 `sh scripts/install-hooks.sh`（obsidian 模板）同步两个钩子；钩子正文只有模板资产一份。
+- **纯提示词**：插件不监听工具调用、不写 `.git/` 标记、不在提交时拦截——`git commit` 不会因回写被拒绝；
+  模板 `pre-commit` 只跑项目自带检查（`pnpm check` / `check:branch`），与回写无关。
 - 提示词段是同步组装的，生效判定走 30s 缓存：第一次取不到结论先不注入，探测完下一次组装生效。
-- 标记只写 `.git/`（不进工作区、不入库）；项目不是 git 仓库 / 缺服务时静默不落，绝不 crash。
+- R-108 的回合收尾 steering 与 R-109 的提交钩子校验均已撤销（D95 / D96 只作历史记录）。
 
-已知漏检：用 `bash` 间接改文件（`sed -i` / heredoc / `mv`）不落标记——`bash` 无法区分读改，宁可漏也不误伤；A 层规则仍然要求回写。
+已知取舍：回写全靠模型自觉，没有硬闸门；`bash` 里间接改文件也不受约束（本就没有标记层）。
 
 踩坑记录段落形状（`references/pitfalls.md`，普通文本文件）：
 

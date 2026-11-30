@@ -261,9 +261,8 @@ export function apply(ctx, config) {
       remoteCapability = null
       warn('create remote capability failed', error)
     }
-    // R-109（提案 0107 / D96，取代 R-108 的 B 层）：技能回写校验——A 提示词段 + 待回写标记。
-    // 标记由模板钩子 pre-commit 拦截、post-commit 清除；只在「被管理项目 + 有已链接技能」时落，
-    // 开关关闭 / 缺服务时静默不装（INV-3）。
+    // R-111（提案 0109 / D97）：技能回写只靠提示词段——被管理项目里至少一个已链接技能时注入；
+    // 0107 的待回写标记与提交钩子校验已撤销；开关关闭 / 缺 systemPrompt 时静默不装（INV-3）。
     try {
       disposeSkillGuard = installSkillGuard(ctx, {
         enabledOf: () => pluginConfig.agentSkillGuard === true && pluginConfig.agentSkillWrite === true,

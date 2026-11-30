@@ -57,8 +57,9 @@ export function configSchemaOf() {
        */
       agentSkillWrite: volatileOf(z.boolean().default(true)),
       /**
-       * R-108（提案 0106 / D95）：技能回写闸门——被管理项目里「动过手却没回写」时，
-       * 提示词段常驻规则 + 回合收尾用一次 steering 提醒。默认开；关掉后两层都不生效。
+       * R-111（提案 0109 / D97）：技能回写提示词——被管理项目里常驻一段「解决完问题回写技能」的规则。
+       * 默认开；关掉后不注入（回写不再有钩子 / 标记等其它层）。R-108 的收尾 steering 与 R-109 的
+       * 提交钩子校验均已撤销。
        */
       agentSkillGuard: volatileOf(z.boolean().default(true)),
     })
@@ -134,7 +135,7 @@ export function normalizeConfig(config) {
       const value = rawOf('agentSkillWrite')
       return value === undefined || value === null ? true : value !== false
     },
-    /** 技能回写闸门（R-108）：缺省开启；只有显式 false 才关闭。 */
+    /** 技能回写提示词（R-111）：缺省开启；只有显式 false 才关闭。 */
     get agentSkillGuard() {
       const value = rawOf('agentSkillGuard')
       return value === undefined || value === null ? true : value !== false

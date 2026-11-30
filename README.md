@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.102.0**（技能回写校验改挂提交钩子：改过文件的会话里落「待回写」标记，`pre-commit` 拦提交、`post-commit` 清标记，`--no-verify` 是逃生态；回合收尾 steering 已撤）
+> **当前版本 v0.103.0**（技能回写回到**纯提示词**：撤掉提交钩子校验与待回写标记，`git commit` 不再因回写被拦；`pre-commit` 只跑项目自带检查）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -489,6 +489,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.103.0**（2026-11-30）：技能回写回到**纯提示词**（`R-111` / 提案 0109 / D97）：撤掉 v0.102.0 的待回写标记、`tool/call` 订阅与模板 `pre-commit` 里的技能校验块，`post-commit` 整个退役（`install-hooks.sh` 只同步 `pre-commit`）；`plan` / `apply` / 交接的 `postHook` 字段移除；只保留系统提示词段（收尾自检口径，去掉 `--no-verify` 表述），`agentSkillGuard` 收窄为只控提示词；`git commit` 不再被回写拦截
 - **v0.102.0**（2026-11-30）：技能回写校验改挂**提交钩子**（`R-109` / 提案 0107 / D96）：会话里用 `edit` / `write` / `apply_patch` 改过项目文件却没回写技能时，宿主在 `<git-common-dir>/vibe-studio-skill-writeback` 落标记，模板 `pre-commit` 拒绝提交并给两条出路（先 `vibe_skill_record` / `git commit --no-verify` 并说明），新增 `post-commit` 提交落地后清标记；`bash` 不记（只读命令不误伤）；撤掉回合收尾 steering 与 `steerSession`，`agentSkillGuard` 关掉即不注入、不落标记
 - **v0.101.0**（2026-11-30）：技能回写闸门首版（`R-108` / 提案 0106 / D95）：常驻提示词段 + 回合收尾发现「动过手没回写」就 steer 一次，共用 `agentSkillGuard`；B 层已在 v0.102.0 撤销
 - **v0.100.0**（2026-11-29）：技能库 **M2**：存量副本批量迁移——`POST /skills/operations/migrate` 默认只出计划（可安全转 / 有定制 / 断链 / 孤儿），执行前先探测符号链接能力（不支持整批中止），有定制的副本要 `force` 且先备份，单个失败不中断整批；项目 `skillsState` 改由技能库轻量四态给 `mode` 与逐条 `mode`；设置页显示发放模式 + 「批量转为链接」；技能页补「重命名技能」；`copy` 保留为兼容模式（D94）

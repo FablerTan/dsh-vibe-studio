@@ -45,9 +45,7 @@ function gitTextOf(plan, outcome) {
     : (git.init === true ? (degraded ? '未完成（降级）' : '未完成') : '已有仓库')
   const hookWritten = run.hookWritten === true
   const hookText = hookWritten ? '已写入' : (git.hook === true ? '未写入' : '已有')
-  const postHookWritten = run.postHookWritten === true
-  const postHookText = postHookWritten ? '已写入' : (git.postHook === true ? '未写入' : '已有')
-  return initText + '，提交前 hook：' + hookText + '，提交后 hook：' + postHookText
+  return initText + '，提交前 hook：' + hookText
 }
 
 /** manifest 动作 → 一句话。 */

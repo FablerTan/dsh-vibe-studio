@@ -414,19 +414,17 @@ export async function buildPlan(options) {
     displayName,
     template,
     skills: finalSkills,
-    git: { enabled: gitEnabled, hooks: gitEnabled ? ['pre-commit', 'post-commit'] : [] },
+    git: { enabled: gitEnabled, hooks: gitEnabled ? ['pre-commit'] : [] },
     createdAt,
   })
   const manifestText = serializeManifest(manifestObject)
 
   const hasGit = await exists(join(target, '.git'))
   const hasHook = await exists(join(target, '.git', 'hooks', 'pre-commit'))
-  const hasPostHook = await exists(join(target, '.git', 'hooks', 'post-commit'))
   const git = {
     enabled: gitEnabled,
     init: gitEnabled && !hasGit,
     hook: gitEnabled && !hasHook,
-    postHook: gitEnabled && !hasPostHook,
   }
 
   const plan = {

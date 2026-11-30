@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "service",
   "level": "stub",
-  "whenToUse": "要做计划预览、零覆盖执行、幂等校验或 git init / 提交前与提交后 hook 时",
+  "whenToUse": "要做计划预览、零覆盖执行、幂等校验或 git init / 提交前 hook 时",
   "entry": "src/host/capabilities/projects/model/plan.js",
   "owns": [
     "src/host/capabilities/projects/model/plan.js",
@@ -16,7 +16,7 @@
     "template-engine",
     "project-anchor"
   ],
-  "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；三个模板统一把所选技能复制进 .agents/skills（R-91 / D78），不再有 provider 分支；缺 subprocess 时 git 步骤降级跳过；提交前 / 提交后钩子正文只取模板资产 scripts/githooks/{pre-commit,post-commit}，各自零覆盖；linked worktree 里预提交钩子自动切 check:branch（R-89）；v0.102.0 起 post-commit 清「待回写技能」标记（R-109）",
+  "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；三个模板统一把所选技能复制进 .agents/skills（R-91 / D78），不再有 provider 分支；缺 subprocess 时 git 步骤降级跳过；提交前钩子正文只取模板资产 scripts/githooks/pre-commit，零覆盖；linked worktree 里预提交钩子自动切 check:branch（R-89）；R-111 起不再装 post-commit（回写校验已回到提示词层）",
   "constraints": [
     "INV-1",
     "INV-5",
@@ -25,9 +25,9 @@
     "D14",
     "D35",
     "D78",
-    "D96"
+    "D97"
   ],
-  "updatedIn": "0.102.0",
+  "updatedIn": "0.103.0",
   "keywords": [
     "计划",
     "plan",
@@ -37,8 +37,7 @@
     "零覆盖",
     "git",
     "hook",
-    "post-commit",
-    "回写标记"
+    "pre-commit"
   ],
   "order": 8
 }

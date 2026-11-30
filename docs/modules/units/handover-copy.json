@@ -20,9 +20,9 @@
     "文案",
     "失败阶段",
     "stderr",
-    "提交后钩子"
+    "提交前钩子"
   ],
   "dependsOn": [],
   "order": 9,
-  "updatedIn": "0.102.0"
+  "updatedIn": "0.103.0"
 }

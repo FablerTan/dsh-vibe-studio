@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.103.0](changelog/v0.103.0-prompt-only-skill-writeback.md)（2026-11-30）
 - [v0.102.0](changelog/v0.102.0-skill-writeback-hook.md)（2026-11-30）
 - [v0.101.0](changelog/v0.101.0-skill-writeback-gate.md)（2026-11-30）
 - [v0.100.0](changelog/v0.100.0-skill-migration.md)（2026-11-29）

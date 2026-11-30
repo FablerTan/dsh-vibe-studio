@@ -18,7 +18,7 @@ esac
 mkdir -p "$hooks_dir" 2>/dev/null || true
 
 installed=0
-for name in pre-commit post-commit; do
+for name in pre-commit; do
 	template="$root/scripts/githooks/$name"
 	if [ ! -f "$template" ]; then
 		echo "[hooks] 找不到模板（$template），跳过 $name"
@@ -38,6 +38,6 @@ for name in pre-commit post-commit; do
 done
 
 if [ "$installed" -eq 0 ]; then
-	echo "[hooks] 两个钩子都已是最新（pre-commit / post-commit）"
+	echo "[hooks] 钩子已是最新（pre-commit）"
 fi
 exit 0

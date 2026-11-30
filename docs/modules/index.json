@@ -360,7 +360,7 @@
       "kind": "model",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要做计划预览、零覆盖执行、幂等校验或 git init / 提交前与提交后 hook 时",
+      "whenToUse": "要做计划预览、零覆盖执行、幂等校验或 git init / 提交前 hook 时",
       "entry": "src/host/capabilities/projects/model/plan.js",
       "owns": [
         "src/host/capabilities/projects/model/plan.js",
@@ -371,7 +371,7 @@
         "template-engine",
         "project-anchor"
       ],
-      "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；三个模板统一把所选技能复制进 .agents/skills（R-91 / D78），不再有 provider 分支；缺 subprocess 时 git 步骤降级跳过；提交前 / 提交后钩子正文只取模板资产 scripts/githooks/{pre-commit,post-commit}，各自零覆盖；linked worktree 里预提交钩子自动切 check:branch（R-89）；v0.102.0 起 post-commit 清「待回写技能」标记（R-109）",
+      "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；三个模板统一把所选技能复制进 .agents/skills（R-91 / D78），不再有 provider 分支；缺 subprocess 时 git 步骤降级跳过；提交前钩子正文只取模板资产 scripts/githooks/pre-commit，零覆盖；linked worktree 里预提交钩子自动切 check:branch（R-89）；R-111 起不再装 post-commit（回写校验已回到提示词层）",
       "constraints": [
         "INV-1",
         "INV-5",
@@ -380,9 +380,9 @@
         "D14",
         "D35",
         "D78",
-        "D96"
+        "D97"
       ],
-      "updatedIn": "0.102.0",
+      "updatedIn": "0.103.0",
       "keywords": [
         "计划",
         "plan",
@@ -392,8 +392,7 @@
         "零覆盖",
         "git",
         "hook",
-        "post-commit",
-        "回写标记"
+        "pre-commit"
       ]
     },
     {
@@ -418,10 +417,10 @@
         "文案",
         "失败阶段",
         "stderr",
-        "提交后钩子"
+        "提交前钩子"
       ],
       "dependsOn": [],
-      "updatedIn": "0.102.0"
+      "updatedIn": "0.103.0"
     },
     {
       "id": "workspace-read",
@@ -3569,7 +3568,7 @@
       "kind": "controller",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改「解决完问题回写技能」的校验时：常驻提示词段（A）、待回写标记（B，`.git/vibe-studio-skill-writeback`）、工具归类（work / write）、git 公共目录解析、生效条件与缓存",
+      "whenToUse": "要改「解决完问题回写技能」的提示词时：常驻提示词段、生效判定与 30s 缓存（只在被管理项目 + 有已链接技能时注入）",
       "entry": "src/host/capabilities/skills/controller/skill-guard.js",
       "owns": [
         "src/host/capabilities/skills/controller/skill-guard.js"
@@ -3578,38 +3577,25 @@
         "installSkillGuard",
         "WRITEBACK_SECTION_NAME",
         "WRITEBACK_SECTION_ORDER",
-        "WRITEBACK_SECTION_TEXT",
-        "MARKER_FILE_NAME",
-        "WORK_TOOL_NAMES",
-        "SKILL_WRITE_TOOL_NAMES",
-        "toolKindOf",
-        "markerActionOf",
-        "resolveGitCommonDir",
-        "markerPathOf",
-        "writeMarker",
-        "clearMarker"
+        "WRITEBACK_SECTION_TEXT"
       ],
       "dependsOn": [
         "skills-project-links"
       ],
-      "guard": "只在「agentSkillGuard 开 + agentSkillWrite 开 + 被管理项目 + 至少一个 linked 技能」时落标记；`bash` 不记（无法区分读改，宁可漏也不误伤）；标记只写 `<git-common-dir>/`（不进工作区、不入库），非 git 项目静默跳过；整条链路吞异常，不影响宿主事件派发；提示词段是同步组装，只能吃 30s 缓存（首次未命中先不注入）",
+      "guard": "只在「agentSkillGuard 开 + agentSkillWrite 开 + 被管理项目 + 至少一个 linked 技能」时注入提示词段；不监听工具调用、不写 `.git/` 标记、不在提交时拦截（R-111）；提示词段是同步组装，只能吃 30s 缓存（首次未命中先不注入），判定失败静默不注入",
       "constraints": [
         "INV-3",
-        "INV-5",
-        "INV-7",
-        "D96"
+        "D97"
       ],
       "keywords": [
         "技能",
         "回写",
-        "校验",
         "提示词段",
-        "标记",
-        "pre-commit",
-        "提交钩子",
-        "--no-verify"
+        "生效判定",
+        "缓存",
+        "收尾自检"
       ],
-      "updatedIn": "0.102.0"
+      "updatedIn": "0.103.0"
     }
   ]
 }

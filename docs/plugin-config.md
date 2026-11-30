@@ -61,7 +61,7 @@ GUI；安装 / 卸载命令也写在那里。
 | `integrateCommit` | 布尔，默认 `true` | 合并 + 集成通过后是否自动提交集成产物 | volatile，保存即生效（只在合并后有动作） |
 | `assetsRoot` | 字符串（绝对路径），缺省**未配置** | 内容资源根：你自己放的模板与技能（用户层） | volatile，保存即生效；**界面暂未提供输入框**，见 §3.7 |
 | `agentSkillWrite` | 布尔，默认 `true` | 允许 agent 通过 `vibe_skill_write` 回写已链接技能（原因必填） | volatile，保存即生效；关掉后项目会话里不再出现技能写工具 |
-| `agentSkillGuard` | 布尔，默认 `true` | 技能回写校验：常驻提示词段 + 提交前待回写标记 | volatile，保存即生效；关掉后不注入、不落标记（见 §3.6c） |
+| `agentSkillGuard` | 布尔，默认 `true` | 技能回写提示词：常驻提示词段（只在被管理项目 + 有已链接技能的会话注入） | volatile，保存即生效；关掉后不注入（见 §3.6c） |
 
 > volatile 的含义：值由配置编辑器就地更新，插件读取的是实时 getter；不需要重启 profile。
 > 上表八个键里界面提供六项（`assetsRoot` 需手填 profile，理由见 §3.7）；键之外的值不会改变插件行为；
@@ -148,16 +148,15 @@ GUI；安装 / 卸载命令也写在那里。
 
 ### 3.6c `agentSkillGuard`：解决完问题会不会回写技能
 
-- 默认**开启**（D96 / [提案 0107](changes/0107-skill-writeback-git-hook.md)，取代 0106 的回合收尾层）：
-  被管理项目里有三个动作——
-  **A** 系统提示词常驻一条回写规则（只在「被管理项目 + 有已链接技能」的会话注入）；
-  **B** 待回写标记：会话里用 `edit` / `write` / `apply_patch` 改过项目文件，就在项目的
-  `<git-common-dir>/vibe-studio-skill-writeback` 落一个标记；调过 `vibe_skill_record` / `vibe_skill_write` 就清掉；
-  **钩子**：模板的 `pre-commit` 见到标记就拒绝提交，`post-commit` 提交落地后清标记（`--no-verify` 也清）。
-- 弹窗时机在**提交那一刻**，不在回合收尾：只读调研、跑探针不会被打断。
-- 确实没有可复用经验：`git commit --no-verify`，并在提交信息里说明原因（钩子说明里写了这条）。
-- 关掉后不注入、不落标记，钩子因此永远放行；`agentSkillWrite` 关闭时它也不动作。
-- 已纳管项目用 `pnpm hooks:install` 同步两个钩子；文案见 [`skills-library.md`](skills-library.md) §6.1。
+- 默认**开启**（R-111 / [提案 0109](changes/0109-prompt-only-skill-writeback.md)，撤销 0107 的钩子层）：
+  被管理项目里、且至少一个技能已链接时，系统提示词常驻一条回写规则（`vibe-studio:skill-writeback`，order 5100）——
+  解决完非平凡问题后用 `vibe_skill_record` 记一条、改正文用 `vibe_skill_write` 并写原因、
+  收尾（尤其提交前）自检、没有可复用经验就别写。
+- **纯提示词**：插件不监听工具调用、不写待回写标记、不在提交时拦截；`git commit` 不会因回写被拒绝。
+  模板 `pre-commit` 只跑项目自带检查（`pnpm check` / `check:branch`），与回写无关。
+- 关掉后不注入提示词段；`agentSkillWrite` 关闭时它也不动作。R-108 的回合收尾 steering 与 R-109 的
+  提交钩子校验均已撤销（D95 / D96 只作历史）。
+- 机制与生效条件见 [`skills-library.md`](skills-library.md) §6.1。
 
 ### 3.7 `assetsRoot`：模板与技能的用户层放在哪
 
