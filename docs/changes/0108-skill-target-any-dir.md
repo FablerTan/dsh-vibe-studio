@@ -1,7 +1,7 @@
 ---
-status: draft
+status: approved
 created: 2026-11-30
-approved:
+approved: 2026-11-30
 scope: src/host/capabilities/projects, src/host/capabilities/skills, src/client/capabilities/skills, src/index.js, scripts, docs
 requires: R-110
 summary: 技能能力脱离「被管理项目」：技能落点放宽到任意目录（有 manifest 走模板落点，否则 .agents/skills），四态 / 链接 / agent 工具 / 回写提示词段都对任意目录可用，中央库与版本机制不变。
@@ -108,7 +108,7 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
 | `src/host/capabilities/projects/controller/operations.js` | `projectSkillTarget` 语义放宽：manifest 可选、默认落点、cwd 上溯、返回 `managed` / `exists` |
 | `src/host/capabilities/projects/model/discover.js`（或新 `skills-target.js`） | 上溯找根（有界 32 层，遇 git 根停）的小工具；不复制模板解析 |
 | `src/host/capabilities/skills/controller/operations.js` | 落点错误文案与码；`agentContextOf` / `agentVisible` 按落点判定 |
-| `src/host/capabilities/skills/controller/skill-guard.js` | `eligibleOf` 用落点判定；标记根沿用解析出的落点根 |
+| `src/host/capabilities/skills/controller/skill-guard.js` | `eligibleOf` 用落点判定（R-111 起只有提示词段，无标记 / 无钩子） |
 | `src/host/capabilities/skills/index.js` / `controller/handlers.js` | 错误码表加 `SKILL_TARGET_NOT_FOUND` |
 | `src/client/capabilities/skills/view/skill-projects.js` / `viewmodel/use-skills.js` / `model/skill-api.js` | 「任意目录」输入 + 四态 + 动作 + 查询请求；空态与失败态 |
 | `src/index.js` | 注释与门控说明更新 |
@@ -146,7 +146,7 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
 自动化（`pnpm check`，预期全绿）：
 
 - `scripts/probe-host.mjs`：无 manifest 目录 + `.agents/skills`（linked / missing / broken / copy 四态）、
-  cwd 子目录上溯、安装 / 移除 / 转链接、`agentVisible` 对任意落点、回写标记写入与清除、
+  cwd 子目录上溯、安装 / 移除 / 转链接、`agentVisible` 对任意落点、回写提示词段注入、开关回滚、
 - `scripts/probe-client.mjs`：技能页「任意目录」区块（输入 / 查询 / 四态 / 动作 / 空态 / 失败态）；
 - `node scripts/build-modules.mjs --check`：新增 / 改动的 `src/**/*.js` 有台账单元。
 
@@ -157,13 +157,28 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
 2. 在同一目录起会话 → `vibe_skill_list` 能看到该技能，`vibe_skill_record` 能写；
 3. 被管理项目里四态与发放行为与 v0.103.0 一致（回归）。
 
-## 9. 需要你拍板
+## 9. 拍板结果（2026-11-30）
 
-- [ ] 实现路径：A（推荐）/ B / C；
-- [ ] 上溯规则：建议「先上溯找 manifest（有界 32 层，遇 git 根停）；没有 manifest 用最近的 git 根或 cwd 本身」；
-- [ ] 是否加 `skillTargetAnyDir` 开关（建议加，默认开，作为回滚杠杆）；
-- [ ] agent 工具可见性收紧（copy-only 项目不再出现工具）是否接受（建议接受）；
+- [x] 实现路径：**A**（放宽落点解析；B / C / D 记录为否决，见 §4）；
+- [x] 上溯规则：先上溯找 manifest（有界 32 层，遇 git 根停）；没有 manifest 用最近的 git 根或 cwd 本身；
+- [x] 加 `skillTargetAnyDir` 开关（默认开，作为回滚杠杆）；
+- [x] 接受 agent 工具可见性收紧（只有 `copy` 的落点不再出现工具）。
 
-## 10. 实施记录
+## 10. 实施记录（v0.104.0）
 
-（批准后填写。）
+**落点解析**（`projects` 能力）：新增 `model/skills-target.js`（`resolveSkillsRoot` 上溯 + `directoryExists`，
+只读 manifest 与目录存在性，不解析模板）；`projectSkillTarget` 改为返回
+`{ ok, managed, exists, id, name, path, template, skillsDir }` —— 无 manifest 时 `skillsDir = <落点根>/.agents/skills`，
+`skillTargetAnyDir: false` 时给 `SKILL_TARGET_NOT_FOUND`。`kernel/config.js` 加该开关（volatile，默认开）。
+
+**落点判定下沉**（`skills` 能力）：`projectOf` 的错误码 / 文案改为落点口径（`SKILL_PROJECT_NOT_FOUND` 保留兼容）；
+`agentContextOf` 的 project 多带 `managed` / `dir`；`agentVisible` 改为「落点里至少一个 `linked`」；
+`readProjectModes` / `readProjectSkills` 读面加 `skillsDir` / `managed` / `exists`；提示词段文案改成「技能落点目录」。
+
+**页面**：技能页「项目」tab 新增「任意目录」区块（`SkillAnyDirPanel`）——路径输入 → `GET /skills/project` →
+四态徽标 + 落点绝对路径 + 是否已存在 + 安装 / 移除 / 转换（带二次确认）；`use-skills` 加 `anyDir` 状态、
+`queryAnyDir` / `anyDirAction`，动作与项目行共用 `projectSkillRequestOf`；错误提示表加 `SKILL_TARGET_NOT_FOUND`。
+
+**验证**：`pnpm check` 全绿——host 探针 281 项（新增第 26 节 5 组：落点解析与子目录上溯、任意目录四态、
+工具可见性收紧、提示词段对任意落点、`skillTargetAnyDir` 回滚）、client 探针 283 项（新增 2 组：任意目录
+查询 + 安装、失败态错误框）。已知取舍：被管理项目里**没有任何链接技能**时工具也不出现（与 copy-only 同口径）。
