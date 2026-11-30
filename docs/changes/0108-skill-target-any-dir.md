@@ -4,8 +4,8 @@ created: 2026-11-30
 approved:
 scope: src/host/capabilities/projects, src/host/capabilities/skills, src/client/capabilities/skills, src/index.js, scripts, docs
 requires: R-110
-summary: 技能能力脱离「被管理项目」：技能落点放宽到任意目录（有 manifest 走模板落点，否则 .agents/skills），四态 / 链接 / agent 工具 / 回写校验 / 钩子安装都对任意目录可用，中央库与版本机制不变。
-issue: 技能库的库面本来与项目无关，但落点解析、四态发放、agent 回写与提交钩子都要求合法 vibe-studio.json，导致非纳管仓库用不了技能库。
+summary: 技能能力脱离「被管理项目」：技能落点放宽到任意目录（有 manifest 走模板落点，否则 .agents/skills），四态 / 链接 / agent 工具 / 回写提示词段都对任意目录可用，中央库与版本机制不变。
+issue: 技能库的库面本来与项目无关，但落点解析、四态发放与 agent 回写都要求合法 vibe-studio.json，导致非纳管仓库用不了技能库。
 ---
 
 # 0108 技能能力脱离「被管理项目」
@@ -55,11 +55,9 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
    `path` 允许是会话 cwd / 子目录：先上溯找 manifest（有界 32 层），找不到再用最近的 git 根或 cwd 本身。
 2. **四态发放对任意目录可用**：技能页「项目」tab 增加「任意目录」区块（输入路径 → 四态 → 安装 / 移除 /
    转链接 / 转副本），动作复用现有 `link` / `unlink` / `convert` operations 与四态判定。
-3. **agent 工具与回写校验按落点判定**：`agentVisible` / `eligibleOf` 不再要求 manifest，只要求
-   「cwd 能解析出技能落点，且落点里至少一个 `linked`」；标记仍只写 `.git/`。
-4. **任意目录装钩子**：给一个「安装 / 同步提交钩子」动作（复用模板资产 `pre-commit` / `post-commit`，
-   正文仍只有模板一份），不再只靠创建 / 纳管。
-5. **文档 / 决策同步**：`skills-library.md` §4 / §6 / §6.1、`mainline.md` 的 INV-5 例外措辞、
+3. **agent 工具与回写提示词段按落点判定**：`agentVisible` / `eligibleOf` 不再要求 manifest，只要求
+   「cwd 能解析出技能落点，且落点里至少一个 `linked`」。
+4. **文档 / 决策同步**：`skills-library.md` §4 / §6 / §6.1、`mainline.md` 的 INV-5 例外措辞、
    D93 第 2 条门控修订 + 新决策（技能落点口径）。
 
 ### 非目标
@@ -68,7 +66,8 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
 - 不改「被管理项目」的判定（INV-10）：`vibe-studio.json` 仍是唯一锚点，任意目录只是**技能落点**，
   不因此进入项目清单、不写 manifest、不参与工作台 / 任务派单。
 - 不改库面 / 版本 / 文件树 / 恢复语义；不改 `copy` 存量口径与迁移策略。
-- 不给非 git 目录做提交钩子 / 待回写标记（自然不生效，静默降级）。
+- 不给任意目录推广提交钩子（R-111 / [0109](0109-prompt-only-skill-writeback.md) 起回写只靠提示词段，
+  钩子只跑项目自带检查）。
 - 不做跨机器同步 / 技能市场 / 全局（无项目）技能落点。
 
 ## 3. 约束自检（对照 mainline）
@@ -76,10 +75,10 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
 | 约束 / 红线 | 是否触及 | 说明 |
 |---|---|---|
 | INV-1 脚手架规则单一实现源 | 是（收窄） | 落点判定仍只有一处：模板 `skills.dir` 仍由 projects 的模板引擎读，skills 只用注入结果；skills 不复制模板解析 |
-| INV-2 双半身单向契约 | 否 | client 只经路由 + 注入；host 只 `node:`；能力之间零 import（`targetOf` / `installHooksOf` 由组合根注入） |
+| INV-2 双半身单向契约 | 否 | client 只经路由 + 注入；host 只 `node:`；能力之间零 import（`targetOf` 由组合根注入） |
 | INV-3 永不 crash boot | 是 | 落点不可解析给稳定错误码；缺 `webServer` / 缺 projects 时技能能力照常装配、工具静默不注册 |
 | INV-4 零外部运行时依赖 | 否 | 只用 `node:fs` / `node:path` 与模板资产 |
-| INV-5 副作用只在用户点击后 | 是（新增写盘点） | 新增：任意目录的 `.agents/skills/`（mkdir + 软链接）、`.git/hooks/`（装钩子），全部只在用户点击后发生；取消 = 停手，已写文件逐行回报（沿用现状） |
+| INV-5 副作用只在用户点击后 | 是（新增写盘点） | 新增：任意目录的 `.agents/skills/`（mkdir + 软链接），只在用户点击后发生；取消 = 停手，已写文件逐行回报（沿用现状） |
 | INV-6 长任务不阻塞 | 否 | 都是小文件同步动作，无长任务 |
 | INV-7 面板与工具共用 operation 层 | 是（沿用） | 页面与工具共用 `link` / `unlink` / `convert` / 新落点 resolver；不新增第二套判定 |
 | INV-8 文档与代码同变更 | 是 | 见 §5 文档清单 |
@@ -108,12 +107,12 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
 |---|---|
 | `src/host/capabilities/projects/controller/operations.js` | `projectSkillTarget` 语义放宽：manifest 可选、默认落点、cwd 上溯、返回 `managed` / `exists` |
 | `src/host/capabilities/projects/model/discover.js`（或新 `skills-target.js`） | 上溯找根（有界 32 层，遇 git 根停）的小工具；不复制模板解析 |
-| `src/host/capabilities/skills/controller/operations.js` | 落点错误文案与码；`agentContextOf` / `agentVisible` 按落点判定；新增 `hooksInstall` operation |
+| `src/host/capabilities/skills/controller/operations.js` | 落点错误文案与码；`agentContextOf` / `agentVisible` 按落点判定 |
 | `src/host/capabilities/skills/controller/skill-guard.js` | `eligibleOf` 用落点判定；标记根沿用解析出的落点根 |
-| `src/host/capabilities/skills/index.js` / `controller/handlers.js` | 新路由 `POST /skills/operations/hooks`；错误码表加 `SKILL_TARGET_NOT_FOUND` |
-| `src/client/capabilities/skills/view/skill-projects.js` / `viewmodel/use-skills.js` / `model/skill-api.js` | 「任意目录」输入 + 四态 + 动作 + 查询 / 装钩子请求；空态与失败态 |
-| `src/index.js` | 注入 `installHooksOf`（复用 projects 的钩子写入，单源）；注释与门控说明更新 |
-| `scripts/probe-host.mjs` | 技能探针扩展：任意目录四态 / 上溯 / 工具 when / 标记 / 钩子 |
+| `src/host/capabilities/skills/index.js` / `controller/handlers.js` | 错误码表加 `SKILL_TARGET_NOT_FOUND` |
+| `src/client/capabilities/skills/view/skill-projects.js` / `viewmodel/use-skills.js` / `model/skill-api.js` | 「任意目录」输入 + 四态 + 动作 + 查询请求；空态与失败态 |
+| `src/index.js` | 注释与门控说明更新 |
+| `scripts/probe-host.mjs` | 技能探针扩展：任意目录四态 / 上溯 / 工具 when / 提示词段 |
 | `scripts/probe-client.mjs` | 技能页「任意目录」区块渲染与动作 |
 | `docs/skills-library.md` | §4 落点判定、§6 工具门控、§6.1 回写校验口径、§7 配置（若加开关） |
 | `docs/mainline.md` | INV-5 例外措辞（「被管理项目」→「技能落点目录」） |
@@ -128,10 +127,9 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
   看到四态，可以安装为链接 / 副本、移除、转链接（有定制仍要 `force` + 先备份）；被管理项目列表与动作不变。
 - **agent 工具**：在「有 `.agents/skills` 且至少一个 `linked`」的任意目录里可见（不再要求 manifest）；
   **收紧点**：只有 `copy` 的项目里工具不再出现（以前会出现但写不了，现在直接不出现）。
-- **回写校验**：任意技能落点生效（仍要 `linked`），标记仍只写 `.git/`；非 git 目录静默不生效。
+- **回写提示词段**：任意技能落点生效（仍要 `linked`）；非项目目录也按落点判定是否注入。
 - **错误码**：新增 `SKILL_TARGET_NOT_FOUND`（「这个目录不是技能落点」）；`SKILL_PROJECT_NOT_FOUND` 保留兼容。
 - **子目录会话**：cwd 在项目子目录时也能找到落点（现状是工具不可见）。
-- **钩子**：可以从技能页给任意 git 目录安装 / 同步两个钩子（正文来自模板资产）。
 - **被管理项目**：落点与行为完全不变（有 manifest 仍走模板落点）。
 
 ## 7. 风险与回滚
@@ -142,7 +140,6 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
 | 上溯找到父仓库的落点 | 技能装到意料之外的目录 | 上溯有界且遇 git 根即停；区块里显示解析出的落点绝对路径，用户确认后才写 |
 | agent 工具可见性收紧 | copy-only 项目里工具消失 | 文档写清；先转链接即恢复；`agentSkillWrite` 开关不变 |
 | 任意目录写盘面变大 | 破坏面增加 | 动作全部用户点击触发；若加 `skillTargetAnyDir` 开关（默认开），关掉即回到旧口径 |
-| 非 git 目录没有钩子 | 回写校验静默不生效 | 文档写明「标记 / 钩子依赖 git」，不假装有校验 |
 
 ## 8. 验证
 
@@ -150,7 +147,6 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
 
 - `scripts/probe-host.mjs`：无 manifest 目录 + `.agents/skills`（linked / missing / broken / copy 四态）、
   cwd 子目录上溯、安装 / 移除 / 转链接、`agentVisible` 对任意落点、回写标记写入与清除、
-  任意目录钩子安装（两钩子字节与资产一致）；
 - `scripts/probe-client.mjs`：技能页「任意目录」区块（输入 / 查询 / 四态 / 动作 / 空态 / 失败态）；
 - `node scripts/build-modules.mjs --check`：新增 / 改动的 `src/**/*.js` 有台账单元。
 
@@ -159,8 +155,7 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
 1. 在非纳管目录（如 `/home/fabler/dsh/deepseek-harness`）打开技能页 → 输入该路径 → 安装一个技能为链接，
    `.agents/skills/<id>` 出现且指向中央库；
 2. 在同一目录起会话 → `vibe_skill_list` 能看到该技能，`vibe_skill_record` 能写；
-3. 装钩子后，改一个项目文件并 `git commit` → 被 `pre-commit` 拒绝；回写后放行；
-4. 被管理项目里四态与发放行为与 v0.102.0 一致（回归）。
+3. 被管理项目里四态与发放行为与 v0.103.0 一致（回归）。
 
 ## 9. 需要你拍板
 
@@ -168,7 +163,6 @@ issue: 技能库的库面本来与项目无关，但落点解析、四态发放�
 - [ ] 上溯规则：建议「先上溯找 manifest（有界 32 层，遇 git 根停）；没有 manifest 用最近的 git 根或 cwd 本身」；
 - [ ] 是否加 `skillTargetAnyDir` 开关（建议加，默认开，作为回滚杠杆）；
 - [ ] agent 工具可见性收紧（copy-only 项目不再出现工具）是否接受（建议接受）；
-- [ ] 钩子安装入口：建议放技能页「任意目录」区块内（被管理项目仍走项目设置页）。
 
 ## 10. 实施记录
 
