@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.104.1**（技能 agent 工具回执裁到 `output.schema` 声明内：`project` 不再外露 `managed` / `dir`，修掉「写入成功、回执被判非法」的假失败）
+> **当前版本 v0.104.2**（踩坑记录默认日期改用本地时区：`today()` 不再用 UTC 的 `toISOString`，东八区凌晨不再把记录标成前一天）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -22,7 +22,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > v0.71.0 再补一步：集成通过闸门后**自动提交**这条集成提交（插件页「变更请求与工作树」有开关），源检出保持干净、能连着合并下一个任务。
 > v0.72.0 任务详情的「合并」改成两段式：第一次点只合并，成功后同一位置的按钮变**「跳转会话」**，第二次点才打开这条任务的会话（合并那一下不再自动跳走）。
 > v0.73.0 项目详情弹层去掉待办栏（用户「暂时不需要」），状态块单列占满；宿主读面仍返回 `todos`。
-> **v0.71.0 / v0.72.0 / v0.78.0 / v0.79.0 / v0.79.1 / v0.94.0 / v0.104.1 改了 host 或 client，需要重启该 profile 的 GUI**；**v0.68.0 只动仓库工具链与文档、v0.96.0 只动模板内容资产，不需要重启**。
+> **v0.71.0 / v0.72.0 / v0.78.0 / v0.79.0 / v0.79.1 / v0.94.0 / v0.104.1 / v0.104.2 改了 host 或 client，需要重启该 profile 的 GUI**；**v0.68.0 只动仓库工具链与文档、v0.96.0 只动模板内容资产，不需要重启**。
 
 ## 这个插件要做什么（规划）
 
@@ -489,6 +489,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.104.2**（2026-12-01）：踩坑记录默认日期改用**本地时区**（`R-113` / 提案 0111）：`vibe_skill_record` 不传 `date` 时原来取 UTC 日期（`toISOString`），东八区 00:00–08:00 写记录会标成前一天；`today()` 改成本机年月日拼串，探针断言默认日期 = 本地当天且实现不回退到 UTC
 - **v0.104.1**（2026-12-01）：修技能 agent 工具回执（`R-112` / 提案 0110 / D99）：v0.104.0 给项目对象加了 `managed` / `dir` 却没同步 `output.schema`，宿主按 `additionalProperties: false` 校验后抛 `INVALID_TOOL_OUTPUT`——写入已落盘、回执却报失败；四个工具返回前统一裁到声明字段（`project` 恒为 `path / id / name / template`），探针新增零依赖 schema 校验，回执漂移即红
 - **v0.104.0**（2026-11-30）：技能能力脱离「被管理项目」（`R-110` / 提案 0108 / D98）：技能落点 = **任意目录**——有 `vibe-studio.json` 走模板 `skills.dir`，没有就用 `<落点根>/.agents/skills`；传入路径可以是子目录（向上找 manifest，最多 32 层、遇 git 根停）；四态 / 链接 / 转换 / 迁移 / agent 工具 / 回写提示词段都按落点判定，技能页「项目」tab 新增「任意目录」区块（查路径 → 四态 → 安装 / 移除 / 转换）；agent 工具收紧为「落点里至少一个 `linked` 技能」（只有 copy 不再出现工具）；新增 `skillTargetAnyDir` 开关（默认开，关掉回到只认被管理项目）与错误码 `SKILL_TARGET_NOT_FOUND`；INV-10（纳管判定）不变，任意目录只是技能落点
 - **v0.103.0**（2026-11-30）：技能回写回到**纯提示词**（`R-111` / 提案 0109 / D97）：撤掉 v0.102.0 的待回写标记、`tool/call` 订阅与模板 `pre-commit` 里的技能校验块，`post-commit` 整个退役（`install-hooks.sh` 只同步 `pre-commit`）；`plan` / `apply` / 交接的 `postHook` 字段移除；只保留系统提示词段（收尾自检口径，去掉 `--no-verify` 表述），`agentSkillGuard` 收窄为只控提示词；`git commit` 不再被回写拦截
@@ -497,4 +498,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.100.0**（2026-11-29）：技能库 **M2**：存量副本批量迁移——`POST /skills/operations/migrate` 默认只出计划（可安全转 / 有定制 / 断链 / 孤儿），执行前先探测符号链接能力（不支持整批中止），有定制的副本要 `force` 且先备份，单个失败不中断整批；项目 `skillsState` 改由技能库轻量四态给 `mode` 与逐条 `mode`；设置页显示发放模式 + 「批量转为链接」；技能页补「重命名技能」；`copy` 保留为兼容模式（D94）
 - **v0.99.0**（2026-11-29）：新增**技能库**（`R-107` / 提案 0105 / D93）：中央库 `<contentRoot>/skills/` 按**整个文件夹**管理（文件树 / 子目录 / 文本内联编辑 / 二进制上传下载），每次写入生成版本快照（原因 / 文件 / diff，每技能 50 MB 淘汰最旧），页面「版本」可看差异并恢复（恢复生成新版本）；项目 `.agents/skills/<id>` 改为**相对软链接**中央库（新项目对中央库已有技能自动用链接，存量副本可显式转换），四态 `linked / copy / missing / broken`；新增 `skills` 能力（读 6 + 写 11 条 canonical 路由）与四个 agent 工具 `vibe_skill_list / get / write / record`——agent 可回写已链接技能目录内任意文件，但 **`reason` 必填 ≥ 8 字符**，受 `agentSkillWrite`（默认开）控制；`SKILL.md` 不可删除 / 改名，恢复只放页面
 - **v0.98.0**（2026-11-29）：工作台动作区新增**「配置会话」**：读本插件配置目录（R-104 用户资源根，默认 `<DSH_HOME>/vibe-studio/`，`assetsRoot` 可改）里的 `session.json`（`label` / `prompt`），点一下就在该目录建一条 DSH 会话并投递提示词，成功后自动打开；项目根恒为资源根、不接受自定义路径，提示词不回给 client；专属技能放 `<contentRoot>/.agents/skills/`，插件不复制（技能管理仍归 R-105）；没配置时按钮不出现、声明坏时给一行告警，缺会话服务时按钮禁用（R-106 / 提案 0104 / D92）
-- **v0.97.0**（2026-11-29）：模板与技能从插件包解耦成**包内种子 + 用户资源根**：用户层默认 `<DSH_HOME>/vibe-studio/`（`templates/` / `skills/` / `skills/catalog.json`，形状与种子对称，可用配置 `assetsRoot` 指到团队仓或独立目录）；读时按 id 合并——正文与元数据同 id 用户层赢、模板归属继承种子声明、catalog 全缺时未登记目录按「不限定模板」列出；用户层为空时 `GET /projects` 的模板 / 技能清单与升级前逐项一致，插件对两层只读（不建目录、不复制、不删文件），升级不会重写用户层；`assetsRoot` 非法（相对路径）只退回默认根 + warn（R-104 / 提案 0103 / D91）

@@ -33,9 +33,15 @@ function asString(value) {
   return typeof value === 'string' ? value : ''
 }
 
-/** 今天（`YYYY-MM-DD`，版本清单与记录用）。 */
+/**
+ * 今天（`YYYY-MM-DD`，记录用）。按**本机时区**取：记录日期是给人检索时间线用的，
+ * `toISOString()` 是 UTC，东八区 00:00–08:00 写记录会标成前一天（R-113）。
+ */
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return now.getFullYear() + '-' + month + '-' + day
 }
 
 /** 踩坑记录段落（提案 0105 §4.1 的形状；缺字段的行省略）。 */

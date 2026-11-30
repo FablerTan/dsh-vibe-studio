@@ -5773,6 +5773,13 @@ console.log('24. 技能库（R-107 / 提案 0105）')
   assert.ok(recorded.action === 'append' || recorded.action === 'write', '记录动作：文件已存在时追加、不存在时新建')
   const pitfalls = await get('/dsh-vibe-studio/skills/file', '?id=probe-skill&rel=references/pitfalls.md')
   assert.ok(pitfalls.body.value.content.includes('## ') && pitfalls.body.value.content.includes('症状：读不到新内容'))
+  // R-113：缺省日期用本机时区，不能回到 UTC（东八区凌晨会标成前一天）。
+  const now = new Date()
+  const localToday = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0')
+  assert.ok(pitfalls.body.value.content.includes('## ' + localToday + ' · 软链接测试'), '踩坑记录默认日期 = 本地当天')
+  const agentToolsSource = await readFile(new URL('../src/host/capabilities/skills/model/agent-tools.js', import.meta.url), 'utf8')
+  const todayBody = (agentToolsSource.match(/function today\(\)[\s\S]*?\n\}/) ?? [''])[0]
+  assert.equal(todayBody.includes('toISOString'), false, '记录日期不回到 UTC（toISOString）')
   const got = await getTool.definition.execute({ skill: 'probe-skill' }, { agent: agentAt(projectPath) })
   assertToolOutput(getTool, got, 'vibe_skill_get 回执（只读树）')
   assert.ok(got.tree.some((entry) => entry.rel === 'references/pitfalls.md'))
