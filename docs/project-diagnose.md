@@ -32,7 +32,7 @@
 | 1 | `README.md` 正文（界面示意图段）与文档索引行、`project-sketch` 技能索引行 | `ui-sketch/v2` / 11 个原语 | `ui-sketch/v3`（[`sketch-contract.js`](../src/client/capabilities/sketches/model/sketch-contract.js) 常量）/ 12 个原语（含 `screen`） |
 | 2 | [`docs/README.md`](README.md) 的 `sketches.md` 索引行 | 同一行内「v2」+「12 个原语」+「口径以提案 0039 为准」 | v3 由提案 0042 落地，0039 只到 v2 模型 |
 | 3 | [`docs/mainline.md`](mainline.md) 版本基线 | `v0.33.4` | `package.json` 现版本 |
-| 4 | [`docs/structure.md`](structure.md) `.vibe-studio/` 说明 | `mcp.json` 唯一可写 / 插件只读 | D39 + D40 后有两处可写（`mcp.json`、`sketch/**`） |
+| 4 | [`docs/structure.md`](structure.md) `.vibe-studio/` 说明 | `mcp.json` 唯一可写 / 插件只读 | D39 + D40 + D90 后有三处可写（`mcp.json`、`sketch/*.annotations.json`、`sketch/*.size.json`） |
 | 5 | [`docs/dev-loop-skills.md`](dev-loop-skills.md) 状态行 | 「B 阶段待提案」 | `R-29` 已落地（v0.23.0 起） |
 
 > 这 5 处**不在本轮修**（用户 2026-11-11 拍板「腐化另记」），它们同时是诊断技能第一个真实校准用例：
@@ -137,7 +137,7 @@
 | `project-review`（内容资产，`obsidian-plugin` 模板） | **按模板分工**：Obsidian 项目用它，DSH 插件项目用本技能；两者**互不 import**，各自维护 checks，避免一份清单漂成两份 |
 | `src/assets/skills/vibe-studio-*`（开发循环技能，v0.82.0 起复制进项目副本） | 本技能是**内容资产**，不占工作技能名额（守 [dev-loop-skills.md](dev-loop-skills.md) §3 P3 与 decisions.md D38）；不接它们的触发时刻 |
 | `project-status` / `project-modules` | 报告可以**建议**更新状态库 / 台账，但**不写**（AI 判断与台账维护仍是各自技能的职责） |
-| 本仓的「严格模式」（`docs/modules/`、闸门九件事、提案流程） | 本仓是 dsh-plugin 项目，可直接用本技能体检；被管理项目若无这些机制，对应检查标 `n-a` 而不报错 |
+| 本仓的「严格模式」（`docs/modules/`、闸门十件事、提案流程） | 本仓是 dsh-plugin 项目，可直接用本技能体检；被管理项目若无这些机制，对应检查标 `n-a` 而不报错 |
 
 ## 6. 落位与分发
 
