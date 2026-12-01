@@ -5,7 +5,7 @@
   "kind": "controller",
   "role": "adapter",
   "level": "full",
-  "whenToUse": "要加 / 改同步的 HTTP 路由（状态 / 计划 / 保存远端 / 清空 / 测试连接 / 执行 / job 进度 / 取消），或调整开关门控、计划摘要校验、job 命名空间与结果信封时",
+  "whenToUse": "要加 / 改同步的 HTTP 路由（状态 / 计划 / 保存远端 / 清空 / 测试连接 / 执行 / job 进度 / 取消），或调整开关门控、计划摘要校验、集合根创建、任务首行日志、job 命名空间与结果信封时",
   "entry": "src/host/capabilities/sync/controller/operations.js",
   "owns": [
     "src/host/capabilities/sync/index.js",
@@ -35,8 +35,10 @@
     "planDigest",
     "job",
     "SYNC_DISABLED",
-    "错误码"
+    "错误码",
+    "集合根",
+    "首行日志"
   ],
-  "updatedIn": "0.107.0",
+  "updatedIn": "0.107.2",
   "order": 94
 }

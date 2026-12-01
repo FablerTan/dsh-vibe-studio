@@ -1010,6 +1010,49 @@ function harnessFor() {
   return { harness, view, h, renderFn }
 }
 
+/**
+ * 假计时器：只接管 >= 700ms 的「轮询」计时，`settle` 的 0ms 微任务泵仍走真计时器。
+ * 探针据此手动推进轮询轮次（真实等待会让「首轮没日志」这种时序在测试里不可复现）。
+ */
+function fakePollTimers() {
+  const realSetTimeout = globalThis.setTimeout
+  const realClearTimeout = globalThis.clearTimeout
+  const timers = []
+  globalThis.setTimeout = (fn, ms) => {
+    if (typeof ms === 'number' && ms >= 700) {
+      const handle = { fn, ms, cleared: false, ran: false }
+      timers.push(handle)
+      return handle
+    }
+    return realSetTimeout(fn, ms)
+  }
+  globalThis.clearTimeout = (handle) => {
+    if (handle !== null && typeof handle === 'object' && 'cleared' in handle) {
+      handle.cleared = true
+      return
+    }
+    realClearTimeout(handle)
+  }
+  return {
+    timers,
+    /** 还没跑过的轮询计时器（下一条该推进的）。 */
+    pending() {
+      return timers.filter((timer) => timer.ms === 700 && timer.ran === false)
+    },
+    async fire() {
+      const next = this.pending()[0]
+      if (next === undefined) throw new Error('没有待推进的轮询计时器')
+      next.ran = true
+      await next.fn()
+      return next
+    },
+    restore() {
+      globalThis.setTimeout = realSetTimeout
+      globalThis.clearTimeout = realClearTimeout
+    },
+  }
+}
+
 function responseOf(value) {
   return { json: async () => ({ ok: true, value }) }
 }
@@ -3653,6 +3696,27 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(internals.statusStaleOf({ updatedAt: '2026-11-03T00:00:00.000Z' }, createdManifest, Date.parse('2026-11-05T00:00:00.000Z')), true)
   assert.equal(internals.statusStaleOf({ updatedAt: '2026-10-01T00:00:00.000Z' }, createdManifest, Date.parse('2026-11-05T00:00:00.000Z')), true)
   assert.equal(internals.statusStaleOf(null, createdManifest, t0), false)
+  // 任务日志行是 host 的 `{ n, text }` 形状：只认字符串会把所有行丢掉（页面永远「还没有执行日志」）。
+  const objectLineJob = internals.normalizeJob({
+    jobId: 'job-apply',
+    status: 'running',
+    next: 4,
+    lines: [
+      { n: 1, text: '开始执行计划：/tmp/vibe-projects/demo-plugin' },
+      { n: 2, text: '写入 AGENTS.md' },
+      { n: 3, text: '' },
+    ],
+  })
+  assert.deepEqual(
+    objectLineJob.lines,
+    ['开始执行计划：/tmp/vibe-projects/demo-plugin', '写入 AGENTS.md'],
+    '日志行取 {n,text}.text（空行丢弃）',
+  )
+  assert.deepEqual(
+    internals.normalizeJob({ jobId: 'x', status: 'running', lines: ['纯字符串仍然兼容'] }).lines,
+    ['纯字符串仍然兼容'],
+    '字符串形状保留（旧 host / 探针桩）',
+  )
 
   // v0.27.0（R-35）：待办 = 任务投影，只认 kind task；旧 host 多给的 decision / diff / 未知 kind 一律丢掉。
   const todos = internals.normalizeProjectTodos({
@@ -9400,6 +9464,20 @@ console.log('31. 资源根跨设备同步（R-115 / 提案 0114）')
   })
   assert.equal(JSON.stringify(normalizedState).includes('SHOULD-NOT-APPEAR'), false, '状态归一不携带凭据')
   assert.equal(normalizedState.remote.hasSecret, true)
+  // host 的日志行是 `{ n, text }`：只认字符串会让面板一直「（还没有执行日志）」，即使任务早有日志。
+  const objectLineSyncJob = internals.normalizeSyncJob({
+    jobId: 'sync:apply-1',
+    status: 'running',
+    next: 4,
+    lines: [
+      { n: 1, text: '开始执行：推送 2 · 拉取 0 · 远端删除 0 · 本地删除 0' },
+      { n: 2, text: '推送 skills/a/SKILL.md' },
+    ],
+  })
+  assert.deepEqual(objectLineSyncJob.lines, [
+    '开始执行：推送 2 · 拉取 0 · 远端删除 0 · 本地删除 0',
+    '推送 skills/a/SKILL.md',
+  ], '同步日志行取 {n,text}.text')
   // 配置卡片第三块：syncEnabled 的取值与写操作（R-115）
   assert.deepEqual(internals.syncSettingsOf({ value: { syncEnabled: true } }), { enabled: true })
   assert.deepEqual(internals.syncSettingsOf({ value: {} }), { enabled: false })
@@ -9504,6 +9582,137 @@ console.log('31. 资源根跨设备同步（R-115 / 提案 0114）')
   assert.deepEqual(applyBody.push, [], '拉取方向不带推送条目')
   assert.equal(Array.isArray(applyBody.pull), true)
   ok('同步页动作：选边后按钮可用；POST apply 带 planDigest + 冲突选择 + 该方向的条目')
+
+  const pollPlan = {
+    format: 'vibe-sync-plan/v1',
+    remote: { url: 'https://nas.lan:5006/vibe-studio', username: 'fabler', exists: true, reachable: true },
+    baseline: { files: 0, syncedAt: '', stale: false },
+    local: { files: 1, bytes: 4, dirs: 0 },
+    groups: {
+      push: [{ rel: 'skills/a/SKILL.md', size: 4 }],
+      pull: [],
+      removeRemote: [],
+      removeLocal: [],
+      conflicts: [],
+      identical: [],
+    },
+    summary: { push: 1, pull: 0, removeRemote: 0, removeLocal: 0, conflicts: 0, identical: 0 },
+    notes: [],
+    skipped: [],
+    baselineError: '',
+    planDigest: 'digest-poll',
+  }
+  // 3b) 轮询必须自驱：首轮没有新日志（任务还在跑）时也要续下一轮。
+  // 旧写法把 setTimeout 只排一次、依赖 [job.id, job.status, job.lines.length]：
+  // 首轮恰好没有新行时依赖不变，effect 不重跑，计时器不再续期 —— 界面永久停在「（还没有执行日志）」。
+  {
+    const clock = fakePollTimers()
+    let pollRounds = 0
+    globalThis.fetch = async (url, init) => {
+      const parsed = new URL(String(url), 'http://localhost')
+      const method = (init ?? {}).method ?? 'GET'
+      syncCalls.push({ path: parsed.pathname, method, body: (init ?? {}).body })
+      if (parsed.pathname === '/dsh-vibe-studio/sync') {
+        return responseOf({
+          enabled: true,
+          remote: { url: 'https://nas.lan:5006/vibe-studio', username: 'fabler', hasSecret: true, configured: true, updatedAt: '', fallback: '' },
+          baseline: { files: 0, syncedAt: '', stale: false },
+          lastRun: { syncedAt: '', counts: null, failed: 0 },
+          backupsRoot: '',
+        })
+      }
+      if (parsed.pathname === '/dsh-vibe-studio/sync/plan') return responseOf(pollPlan)
+      if (parsed.pathname === '/dsh-vibe-studio/sync/operations/apply') return responseOf({ jobId: 'sync:apply-poll' })
+      if (parsed.pathname === '/dsh-vibe-studio/sync/jobs') {
+        pollRounds += 1
+        // 第一轮：任务刚开始，一行日志都还没有（这正是旧代码停摆的那一刻）。
+        if (pollRounds === 1) {
+          return responseOf({ jobId: 'sync:apply-poll', status: 'running', next: 1, lines: [] })
+        }
+        return responseOf({
+          jobId: 'sync:apply-poll',
+          status: 'done',
+          next: 3,
+          lines: [{ n: 2, text: '推送 skills/a/SKILL.md' }, { n: 3, text: '完成：推送 1。' }],
+          result: { counts: { push: 1 }, failed: [], snapshot: '' },
+        })
+      }
+      return failureResponse('NOT_FOUND', '未桩的路由：' + parsed.pathname)
+    }
+    const pollHarness = createRuntime()
+    const pollView = definition.factory(() => pollHarness.runtime)
+    const renderPoll = () => pollHarness.render(pollHarness.runtime.createElement(pollView.__internals.SyncPage))
+    let pollNodes = flatten(await settle(pollHarness, renderPoll))
+    pollNodes.find((node) => node.props?.['data-vibe-sync-push'] !== undefined).props.onClick()
+    pollNodes = flatten(await settle(pollHarness, renderPoll))
+    assert.equal(textOf(pollNodes).includes('（还没有执行日志）'), true, '起任务但还没有日志时显示占位文案')
+    assert.equal(clock.pending().length, 1, '起任务后挂上第一次轮询')
+    await clock.fire()
+    pollNodes = flatten(await settle(pollHarness, renderPoll))
+    assert.equal(pollRounds, 1, '第一次轮询已发出')
+    assert.equal(clock.pending().length, 1, '首轮没有新日志仍要续下一轮（旧写法在这里永久停摆）')
+    await clock.fire()
+    pollNodes = flatten(await settle(pollHarness, renderPoll))
+    assert.equal(pollRounds, 2, '第二轮轮询发出并拿到终态')
+    assert.ok(textOf(pollNodes).includes('推送 skills/a/SKILL.md'), '终态日志行渲染出来（{n,text} 已转文本）')
+    assert.ok(textOf(pollNodes).includes('同步完成'), '终态给结论：' + textOf(pollNodes).slice(0, 80))
+    assert.equal(clock.pending().length, 0, '终态之后不再续期（不空转）')
+    pollHarness.unmount()
+    clock.restore()
+    globalThis.fetch = syncStub
+    harness.unmount()
+    ok('轮询自驱：首轮空日志继续轮 → 第二轮拿到终态与日志行；终态停轮；卸载清计时器')
+  }
+
+  // 3c) 任务失败要把 host 的错误码与提示显示出来（否则只剩一句「同步失败：看错误与日志」）。
+  {
+    const clock = fakePollTimers()
+    const failMessage = '远端集合不存在，而这个 WebDAV 不允许直接新建它（MKCOL 405）：先在 NAS 上把该目录建好（共享根通常不能在 WebDAV 里新建），或把地址改成已存在共享下的子目录。'
+    globalThis.fetch = async (url, init) => {
+      const parsed = new URL(String(url), 'http://localhost')
+      const method = (init ?? {}).method ?? 'GET'
+      syncCalls.push({ path: parsed.pathname, method, body: (init ?? {}).body })
+      if (parsed.pathname === '/dsh-vibe-studio/sync') {
+        return responseOf({
+          enabled: true,
+          remote: { url: 'http://nas:5005/vibe-studio', username: 'fabler', hasSecret: true, configured: true, updatedAt: '', fallback: '' },
+          baseline: { files: 0, syncedAt: '', stale: false },
+          lastRun: { syncedAt: '', counts: null, failed: 0 },
+          backupsRoot: '',
+        })
+      }
+      if (parsed.pathname === '/dsh-vibe-studio/sync/plan') return responseOf(pollPlan)
+      if (parsed.pathname === '/dsh-vibe-studio/sync/operations/apply') return responseOf({ jobId: 'sync:apply-fail' })
+      if (parsed.pathname === '/dsh-vibe-studio/sync/jobs') {
+        return responseOf({
+          jobId: 'sync:apply-fail',
+          status: 'failed',
+          next: 2,
+          lines: [{ n: 1, text: '开始执行：推送 1 · 拉取 0 · 远端删除 0 · 本地删除 0' }],
+          error: { code: 'SYNC_REMOTE_MISSING', message: failMessage },
+        })
+      }
+      return failureResponse('NOT_FOUND', '未桩的路由：' + parsed.pathname)
+    }
+    const failHarness = createRuntime()
+    const failView = definition.factory(() => failHarness.runtime)
+    const renderFail = () => failHarness.render(failHarness.runtime.createElement(failView.__internals.SyncPage))
+    let failNodes = flatten(await settle(failHarness, renderFail))
+    failNodes.find((node) => node.props?.['data-vibe-sync-push'] !== undefined).props.onClick()
+    failNodes = flatten(await settle(failHarness, renderFail))
+    await clock.fire()
+    failNodes = flatten(await settle(failHarness, renderFail))
+    const errorBox = failNodes.find((node) => node.props?.['data-vibe-error'] === 'SYNC_REMOTE_MISSING')
+    assert.ok(errorBox !== undefined, '失败任务显示错误框（data-vibe-error = 错误码）')
+    assert.ok(textOf(failNodes).includes('先在 NAS 上把该目录建好'), '错误框显示 host 的具体原因')
+    assert.ok(textOf(failNodes).includes('先在 NAS 上建好目录'), '错误框显示该错误码的处理提示')
+    assert.equal(clock.pending().length, 0, '失败终态不再轮询')
+    failHarness.unmount()
+    assert.equal(clock.timers.every((timer) => timer.cleared === true), true, '卸载时清掉计时器（不留悬挂轮询）')
+    clock.restore()
+    globalThis.fetch = syncStub
+    ok('任务失败：错误码 + 原因 + 处理提示显示出来，终态停止轮询')
+  }
 
   // 4) 关闭 / 未配置两种空态；未配置时不发计划请求。
   {

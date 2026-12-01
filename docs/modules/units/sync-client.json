@@ -5,7 +5,7 @@
   "kind": "view",
   "role": "ui",
   "level": "full",
-  "whenToUse": "要改「同步」页（标题行 + 状态事实行 / 四个差异分组 / 冲突逐项选边 / 动作条 / 进度日志 / 页头「设置」弹窗），或改同步的选择状态与提交信封、错误提示、样式块时",
+  "whenToUse": "要改「同步」页（标题行 + 状态事实行 / 四个差异分组 / 冲突逐项选边 / 动作条 / 进度日志 / 失败错误框 / 页头「设置」弹窗），或改同步的选择状态与提交信封、日志行归一、轮询、错误提示、样式块时",
   "entry": "src/client/capabilities/sync/view/sync-page.js",
   "owns": [
     "src/client/capabilities/sync/constants.js",
@@ -52,8 +52,10 @@
     "拉取",
     "进度日志",
     "设置弹窗",
-    "滚动层"
+    "滚动层",
+    "自驱轮询",
+    "日志行"
   ],
-  "updatedIn": "0.107.1",
+  "updatedIn": "0.107.2",
   "order": 95
 }

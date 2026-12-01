@@ -6112,7 +6112,8 @@ console.log('27. 资源根跨设备同步（R-115 / 提案 0114）')
     const settings = options !== null && typeof options === 'object' ? options : {}
     const base = 'http://nas.test/dav/vibe-studio'
     const files = new Map()
-    const dirs = new Set([''])
+    // collectionMissing：集合根本身不存在（NAS 上删掉目录 / 指向新集合的场景）。
+    const dirs = new Set(settings.collectionMissing === true ? [] : [''])
     const calls = []
     const etagOf = (buffer) => '"' + createHash('sha1').update(buffer).digest('hex').slice(0, 16) + '"'
     const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -6149,7 +6150,8 @@ console.log('27. 资源根跨设备同步（R-115 / 提案 0114）')
       }
       if (method === 'PROPFIND') {
         const knownDirs = allDirs()
-        if (rel !== '' && !files.has(rel) && !knownDirs.has(rel)) return { status: 404, headers: {}, body: Buffer.alloc(0) }
+        // 集合根本身也走这条判断：不存在就 404（真实服务端就是这么回的）。
+        if (!files.has(rel) && !knownDirs.has(rel)) return { status: 404, headers: {}, body: Buffer.alloc(0) }
         const items = [entryXml(rel, rel === '' || knownDirs.has(rel))]
         if (settings.evil === true && rel === '') {
           items.push('<d:response><d:href>/dav/other/leak.txt</d:href><d:propstat><d:prop><d:resourcetype/></d:prop></d:propstat></d:response>')
@@ -6172,6 +6174,10 @@ console.log('27. 资源根跨设备同步（R-115 / 提案 0114）')
         return { status: 200, headers: { etag: etagOf(files.get(rel)) }, body: files.get(rel) }
       }
       if (method === 'PUT') {
+        const parentOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
+        const parent = parentOf(rel)
+        // 父目录不存在 → 409（真实服务端行为；客户端据此补 MKCOL 后重试）。
+        if (!allDirs().has(parent)) return { status: 409, headers: {}, body: Buffer.alloc(0) }
         if (headers['if-none-match'] === '*' && files.has(rel)) return { status: 412, headers: {}, body: Buffer.alloc(0) }
         if (headers['if-match'] !== undefined && (!files.has(rel) || etagOf(files.get(rel)) !== headers['if-match'])) {
           return { status: 412, headers: {}, body: Buffer.alloc(0) }
@@ -6181,7 +6187,13 @@ console.log('27. 资源根跨设备同步（R-115 / 提案 0114）')
         return { status: existed ? 204 : 201, headers: { etag: etagOf(files.get(rel)) }, body: Buffer.alloc(0) }
       }
       if (method === 'MKCOL') {
+        // refuseRootCreate：共享根不允许新建目录 → MKCOL 集合根回 405 且集合仍不存在（NAS 实况）。
+        if (settings.refuseRootCreate === true && rel === '') return { status: 405, headers: {}, body: Buffer.alloc(0) }
         if (allDirs().has(rel)) return { status: 405, headers: {}, body: Buffer.alloc(0) }
+        const parentOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
+        const parent = parentOf(rel)
+        // 集合根的上级是共享目录（在集合地址之外），不参与这棵树的父子判断。
+        if (rel !== '' && !allDirs().has(parent)) return { status: 409, headers: {}, body: Buffer.alloc(0) }
         dirs.add(rel)
         return { status: 201, headers: {}, body: Buffer.alloc(0) }
       }
@@ -6388,6 +6400,69 @@ console.log('27. 资源根跨设备同步（R-115 / 提案 0114）')
   assert.equal(changed.baselineReset, true)
   assert.equal((await operationsA.state()).baseline.files, 0)
   ok('远端地址变更：基线整体作废（不同集合不能拿来比）')
+
+  // 9) 集合根不存在：差异页先提示，执行时先 MKCOL 建集合根，再逐项推送（同目录只建一次）。
+  {
+    const homeRootless = await mkdtemp(join(tmpdir(), 'sync-rootless-'))
+    const contentRootless = join(homeRootless, 'vibe-studio')
+    await mkdir(join(contentRootless, 'skills'), { recursive: true })
+    await writeFile(join(contentRootless, 'skills', 'a.md'), 'a\n')
+    await writeFile(join(contentRootless, 'skills', 'b.md'), 'b\n')
+    const serverRootless = fakeWebdav({ collectionMissing: true })
+    const fixtureRootless = syncFixture(homeRootless, contentRootless, serverRootless.request)
+    await fixtureRootless.operations.remoteSave({ url: serverRootless.base, username: 'u', secret: 's3cret' })
+    const planRootless = await fixtureRootless.operations.plan()
+    assert.equal(planRootless.remote.exists, false, '读面如实反映集合不存在')
+    assert.equal(
+      planRootless.notes.some((note) => note.includes('远端集合还不存在')),
+      true,
+      '差异页提示集合缺失与创建风险：' + JSON.stringify(planRootless.notes),
+    )
+    assert.equal(planRootless.groups.push.length, 2)
+    const rootJob = await fixtureRootless.operations.apply({
+      planDigest: planRootless.planDigest,
+      push: planRootless.groups.push.map((item) => item.rel),
+    })
+    const rootDone = await waitJob(fixtureRootless.operations, rootJob.jobId)
+    assert.equal(rootDone.status, 'done', '建好集合根之后逐项推送成功：' + JSON.stringify(rootDone.error))
+    assert.equal(serverRootless.files.size, 2)
+    assert.equal(serverRootless.calls.includes('MKCOL '), true, '先 MKCOL 集合根（rel 为空）')
+    assert.equal(
+      serverRootless.calls.filter((call) => call === 'MKCOL skills').length,
+      1,
+      '同一目录只建一次（逐文件重复 MKCOL 曾让一次推送多发几百个请求）',
+    )
+    // 日志第一行必须在任务一起来就有：空等第一个文件时界面显示的是「还没有执行日志」。
+    assert.equal(rootDone.lines[0].text.startsWith('开始执行：推送 2'), true, '首行日志：' + rootDone.lines[0].text)
+    assert.equal(rootDone.lines.some((line) => line.text.includes('已创建远端集合')), true, '建集合要留一行日志')
+    fixtureRootless.jobs.dispose?.()
+    await rm(homeRootless, { recursive: true, force: true })
+    ok('集合根缺失：差异页先提示 → 执行时先建集合根再推送；同目录只 MKCOL 一次；首行日志立即出现')
+  }
+
+  // 10) 服务端不允许建集合根（NAS 共享根）：整批快速失败，一次 PUT 都不发。
+  {
+    const homeRefuse = await mkdtemp(join(tmpdir(), 'sync-refuse-'))
+    const contentRefuse = join(homeRefuse, 'vibe-studio')
+    await mkdir(contentRefuse, { recursive: true })
+    await writeFile(join(contentRefuse, 'a.md'), 'a\n')
+    const serverRefuse = fakeWebdav({ collectionMissing: true, refuseRootCreate: true })
+    const fixtureRefuse = syncFixture(homeRefuse, contentRefuse, serverRefuse.request)
+    await fixtureRefuse.operations.remoteSave({ url: serverRefuse.base, username: 'u', secret: 's3cret' })
+    const planRefuse = await fixtureRefuse.operations.plan()
+    const refuseJob = await fixtureRefuse.operations.apply({
+      planDigest: planRefuse.planDigest,
+      push: planRefuse.groups.push.map((item) => item.rel),
+    })
+    const refuseDone = await waitJob(fixtureRefuse.operations, refuseJob.jobId)
+    assert.equal(refuseDone.status, 'failed', '建不了集合就整批失败，不逐项空转')
+    assert.equal(refuseDone.error.code, 'SYNC_REMOTE_MISSING')
+    assert.ok(refuseDone.error.message.includes('先在 NAS 上把该目录建好'), '错误要说清怎么解决：' + refuseDone.error.message)
+    assert.equal(serverRefuse.calls.some((call) => call.startsWith('PUT')), false, '失败前不该发任何 PUT')
+    fixtureRefuse.jobs.dispose?.()
+    await rm(homeRefuse, { recursive: true, force: true })
+    ok('共享根建不了集合：一次 MKCOL + 一次 PROPFIND 后整批失败，错误文案给出可行动做法')
+  }
 
   fixtureA.jobs.dispose?.()
   fixtureB.jobs.dispose?.()

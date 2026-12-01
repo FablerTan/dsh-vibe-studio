@@ -189,6 +189,11 @@ export function createOperations(deps) {
     const ignored = new Set(local.skipped.map((item) => item.rel))
     const groups = buildPlan({ local: local.files, remote: remoteTree.files, baseline, ignored })
     const digest = planDigestOf(local.files, remoteTree.files)
+    // 集合根不存在时提前说清楚：这一步只读，真正的创建发生在执行（apply）里。
+    const notes = Array.isArray(groups.notes) ? groups.notes.slice() : []
+    if (remoteTree.exists !== true) {
+      notes.unshift('远端集合还不存在：首次推送会先尝试创建它；NAS 的共享根通常不允许在 WebDAV 里新建目录，先在 NAS 上建好再推。')
+    }
     const plan = {
       format: 'vibe-sync-plan/v1',
       remote: {
@@ -212,7 +217,7 @@ export function createOperations(deps) {
         identical: groups.identical,
       },
       summary: groups.summary,
-      notes: groups.notes,
+      notes,
       skipped: local.skipped,
       baselineError: baselineRead.error === null ? '' : baselineRead.error.message,
       planDigest: digest,
@@ -273,6 +278,17 @@ export function createOperations(deps) {
       kind: 'sync',
       action: 'apply',
       run: async ({ log, signal }) => {
+        // 先给一行日志：任务一起来界面就有反馈，不必等第一个文件搬完。
+        log('开始执行：推送 ' + selection.push.length + ' · 拉取 ' + selection.pull.length
+          + ' · 远端删除 ' + selection.removeRemote.length + ' · 本地删除 ' + selection.removeLocal.length
+          + (selection.conflicts.length > 0 ? ' · 冲突 ' + selection.conflicts.length : ''))
+        // 会写远端时先保证集合根存在：建不了就整批中止（否则每个文件都会 409，白跑一趟）。
+        const writesRemote = selection.push.length > 0 || selection.removeRemote.length > 0
+          || selection.conflicts.some((item) => item.choose === 'local')
+        if (writesRemote && fresh.remoteTree.exists !== true) {
+          const made = await fresh.client.ensureRoot()
+          log(made.created === true ? '已创建远端集合：' + fresh.remote.url : '远端集合已存在')
+        }
         let outcome
         try {
           outcome = await runApply({

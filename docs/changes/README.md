@@ -20,7 +20,7 @@
 
 ## 当前档位
 
-- 当前版本 **v0.107.1**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
+- 当前版本 **v0.107.2**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
 - **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0102](0102-desk-pet.md)（`draft`）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。

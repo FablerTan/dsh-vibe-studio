@@ -6,7 +6,7 @@
 <style>
 /* 设计视图 1280 宽（16:9）。本文件按 ui-html/v1「单文件多场景」写：
    屏幕本体 = 同步页默认态（已配远端、有差异）；
-   未配置 / 读取中 / 连接失败三种状态用 data-vs-variant 条件区域（场景根属性 = data-vibe-ui-scene-state）；
+   未配置 / 读取中 / 连接失败 / 任务失败四种状态用 data-vs-variant 条件区域（场景根属性 = data-vibe-ui-scene-state）；
    「远端设置」用同一文件里的原生 dialog 覆盖层。没有脚本，也没有外部资源。 */
 :root { --surface-canvas: #17181a; --surface-raised: #1f2022; --surface-sunken: #131416; --border-subtle: #ffffff1f; --border-strong: #6f747c; --label-primary: #f1f2f4; --label-secondary: #b6bcc5; --label-caption: #90969f; --accent: #eceef2; --on-accent: #101114; --danger: #f25a5a; --success: #4ed17e; --warn: #f7ad31; --focus-ring: #7aaaff; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px; --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px; --radius-sm: 8px; --radius-md: 12px; --duration-fast: 160ms; --design-width: 1280px; --design-height: 720px; }
 * { box-sizing: border-box; }
@@ -86,6 +86,8 @@ html[data-vibe-ui-scene-state="empty"] .sync-main, html[data-vibe-ui-scene-state
 html[data-vibe-ui-scene-state="empty"] [data-vs-variant="state=empty"] { display: flex; }
 html[data-vibe-ui-scene-state="error"] [data-vs-variant="state=error"] { display: flex; }
 html[data-vibe-ui-scene-state="loading"] [data-vs-variant="state=loading"] { display: flex; }
+/* 任务失败只是多一条错误条：状态行、差异、日志都还在（真实页面也是在动作条上方插入错误框）。 */
+html[data-vibe-ui-scene-state="job-failed"] [data-vs-variant="state=job-failed"] { display: flex; }
 html[data-vibe-ui-scene-state="empty"] .sync-status { display: none; }
 html[data-vibe-ui-scene-state="loading"] .sync-status { display: none; }
 </style>
@@ -224,7 +226,7 @@ html[data-vibe-ui-scene-state="loading"] .sync-status { display: none; }
       <button class="btn btn--primary" type="button" data-vs-opens="sync-remote" data-vs-id="sync-empty-configure">配置远端</button>
       <button class="btn btn--quiet" type="button" data-vs-id="sync-empty-help">看 WebDAV 地址怎么写</button>
     </div>
-    <p class="hint">提示：集合（目录）不存在也能先填地址，首次推送会自动创建。</p>
+    <p class="hint">提示：集合（目录）不存在也能先填地址，首次推送会尝试创建；NAS 的共享根通常建不了，先在 NAS 上把目录建好。</p>
   </section>
 
   <section class="notice notice--error" data-vs-variant="state=error" data-vs-variant-label="同步 · 连接失败" data-vs-id="sync-error">
@@ -235,6 +237,12 @@ html[data-vibe-ui-scene-state="loading"] .sync-status { display: none; }
       <button class="btn btn--quiet" type="button" data-vs-opens="sync-remote" data-vs-id="sync-error-settings">检查远端设置</button>
     </div>
     <p class="hint">常见原因：NAS 没开机 / WebDAV 服务没启用 / 端口写错 / 证书过期 / 账号没有该目录权限。</p>
+  </section>
+
+  <section class="notice notice--error" data-vs-variant="state=job-failed" data-vs-variant-label="同步 · 任务失败" data-vs-id="sync-job-error">
+    <h2>同步失败</h2>
+    <p class="sub">远端集合不存在，而这个 WebDAV 不允许直接新建它（MKCOL 405）：先在 NAS 上把该目录建好，或把地址改成已存在共享下的子目录。</p>
+    <p class="hint">错误码 SYNC_REMOTE_MISSING · 处理建议：先在 NAS 上建好目录，或把地址改成已存在共享下的子目录。</p>
   </section>
 
   <section class="notice" data-vs-variant="state=loading" data-vs-variant-label="同步 · 读取差异" data-vs-id="sync-loading" aria-busy="true">
@@ -249,9 +257,9 @@ html[data-vibe-ui-scene-state="loading"] .sync-status { display: none; }
 
   <footer class="foot" data-vs-id="sync-foot">
     <div class="log" aria-label="执行日志" data-vs-id="sync-log">
-      <div class="log-line" data-vs-id="sync-log-line-1"><span class="ok">✓</span><span>比较完成：251 个本地文件 / 254 个远端条目（178 个目录）</span></div>
-      <div class="log-line" data-vs-id="sync-log-line-2"><span class="warn">!</span><span>2 个文件两边都改过，等你选一侧</span></div>
-      <div class="log-line" data-vs-id="sync-log-line-3"><span>·</span><span>.history 按并集处理：远端独有 12 个版本目录会直接拉取</span></div>
+      <div class="log-line" data-vs-id="sync-log-line-1"><span>·</span><span>开始执行：推送 2 · 拉取 2 · 远端删除 0 · 本地删除 0</span></div>
+      <div class="log-line" data-vs-id="sync-log-line-2"><span class="ok">✓</span><span>已创建远端集合：https://nas.lan:5006/vibe-studio</span></div>
+      <div class="log-line" data-vs-id="sync-log-line-3"><span>·</span><span>推送 skills/project-ui/SKILL.md</span></div>
     </div>
     <div class="foot-bar" data-vs-id="sync-foot-bar">
       <span class="count-hint" data-vs-id="sync-selected-hint">已选：推送 2 · 拉取 2 · 删除 0</span>
@@ -276,7 +284,7 @@ html[data-vibe-ui-scene-state="loading"] .sync-status { display: none; }
       <div class="field">
         <label class="field-label" for="sync-remote-url">WebDAV 集合地址</label>
         <input class="input" id="sync-remote-url" type="url" value="https://nas.lan:5006/vibe-studio" data-vs-id="sync-remote-url">
-        <span class="hint">指向一个目录（集合）；不存在时首次推送会创建。推荐 https。</span>
+        <span class="hint">指向一个目录（集合）；不存在时首次推送会尝试创建，NAS 共享根通常要先在 NAS 上建好。推荐 https。</span>
       </div>
       <div class="field">
         <label class="field-label" for="sync-remote-user">用户名</label>

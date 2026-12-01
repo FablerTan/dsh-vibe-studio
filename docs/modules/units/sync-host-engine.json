@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "service",
   "level": "full",
-  "whenToUse": "要改资源根与 WebDAV 集合的同步引擎（最小 WebDAV 客户端 / 本地清单 / 三方比较 / 推送与拉取 / 快照 / 基线 / 远端配置）时；或排查「计划只读却不读」「冲突判定错了」「拉取没备份」「.history 被删了」这一类问题时",
+  "whenToUse": "要改资源根与 WebDAV 集合的同步引擎（最小 WebDAV 客户端 / 集合根创建 / 本地清单 / 三方比较 / 推送与拉取 / 快照 / 基线 / 远端配置）时；或排查「计划只读却不读」「冲突判定错了」「拉取没备份」「.history 被删了」「推送逐项 409」这一类问题时",
   "entry": "src/host/capabilities/sync/model/webdav.js",
   "owns": [
     "src/host/capabilities/sync/model/webdav.js",
@@ -54,8 +54,10 @@
     "基线",
     "冲突",
     "快照",
-    "ETag"
+    "ETag",
+    "ensureRoot",
+    "MKCOL 405"
   ],
-  "updatedIn": "0.107.0",
+  "updatedIn": "0.107.2",
   "order": 93
 }

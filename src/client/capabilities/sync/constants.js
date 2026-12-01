@@ -26,6 +26,9 @@ const SYNC_PATHS = {
 /** 执行中轮询 job 的间隔（毫秒）。 */
 const SYNC_POLL_INTERVAL_MS = 700
 
+/** 轮询连续失败多少次才判任务状态读取失败（偶发一次不打断）。 */
+const SYNC_POLL_MAX_FAILURES = 3
+
 /** client 侧日志行数上限（防止长同步把内存撑大）。 */
 const SYNC_LOG_MAX_LINES = 300
 
@@ -57,7 +60,7 @@ const SYNC_ERROR_HINTS = {
   SYNC_REMOTE_NOT_CONFIGURED: '还没配远端：先点页头的「设置」填 WebDAV 集合地址、用户名与应用密码。',
   SYNC_REMOTE_UNREACHABLE: '连不上 NAS：确认它在线、WebDAV 服务已启用、端口与地址一致。',
   SYNC_AUTH_FAILED: '认证被拒：检查用户名与应用密码，并确认该目录对账号可读写。',
-  SYNC_REMOTE_MISSING: '远端集合不存在：检查地址是否指向一个 WebDAV 目录（首次推送会自动创建）。',
+  SYNC_REMOTE_MISSING: '远端集合不存在：首次推送会尝试创建；NAS 共享根通常建不了，先在 NAS 上建好目录，或把地址改成已存在共享下的子目录。',
   SYNC_REMOTE_UNSUPPORTED: '这个 WebDAV 服务缺少同步需要的方法（PROPFIND / PUT / MKCOL）：换服务或换目录。',
   SYNC_REMOTE_STATUS: '远端返回异常：看日志里的状态码，必要时先「测试连接」。',
   SYNC_STALE: '差异在你确认之后变了：点「重新读取差异」再选一次。',

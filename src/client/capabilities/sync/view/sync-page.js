@@ -294,6 +294,15 @@ function SyncPage() {
         planReady && plan !== null && Array.isArray(plan.notes) && plan.notes.length > 0
           ? h(NoticeBar, null, plan.notes.join('；'))
           : null,
+        // 任务失败的原因必须显示出来：只有一句「同步失败：看错误与日志」时，日志里往往什么都没有
+        // （例如远端集合建不了），用户只能干等。
+        state.job.error !== null
+          ? h(ErrorBox, {
+            error: state.job.error,
+            title: '同步失败',
+            fallback: '看下方日志与「设置」里的远端配置后重试。',
+          })
+          : null,
         enabled && configured ? h('footer', { className: 'vibe-sync-foot', 'data-vibe-sync-foot': '' },
           h('div', { className: 'vibe-sync-log', 'data-vibe-sync-log': '', role: 'log', 'aria-live': 'polite' },
             state.job.lines.length === 0

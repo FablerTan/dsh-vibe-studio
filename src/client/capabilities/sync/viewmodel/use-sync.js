@@ -20,6 +20,7 @@ function useSync() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [draft, setDraft] = useState({ url: '', username: '', secret: '' })
   const sinceRef = useRef(0)
+  const pollFailsRef = useRef(0)
 
   function failureOf(error, fallback) {
     return {
@@ -88,7 +89,7 @@ function useSync() {
       const record = asRecord(value) ?? {}
       setNotice(record.exists === true
         ? '连接成功：集合存在。'
-        : '连接成功，但集合还不存在：首次推送会自动创建。')
+        : '连接成功，但集合还不存在：首次推送会尝试创建；NAS 共享根通常要先在 NAS 上建好目录。')
     } catch (error) {
       setActionError(failureOf(error, '测试连接失败。'))
     } finally {
@@ -145,10 +146,13 @@ function useSync() {
     }
     setBusy(action)
     setActionError(null)
+    // 起任务前 host 还要重算一次差异（会发网络请求），先给一句在途提示，别让界面像卡死。
+    setNotice('正在重新比对差异并启动任务…')
     try {
       const value = await syncApi.apply(payload)
       const jobId = asString(asRecord(value)?.jobId)
       sinceRef.current = 0
+      pollFailsRef.current = 0
       setJob({ id: jobId, status: 'running', lines: [], error: null, counts: null, snapshot: '', failed: [] })
       setNotice(action === 'push' ? '开始推送…（逐项日志在下方）' : '开始拉取…（先做本地快照）')
     } catch (error) {
@@ -174,46 +178,64 @@ function useSync() {
     void loadState()
   }, [])
 
-  // 执行中轮询：终态即停；终态 done 后重取差异（基线已变）。
+  // 执行中轮询：自驱循环（每一轮自己续下一轮），只有终态或卸载才停。
+  // 曾经的写法是「setTimeout 只排一次 + 依赖 [job.id, job.status, job.lines.length]」：
+  // 首轮恰好没有新日志时这三个依赖都没变，effect 不会重跑 → 计时器不再续期，
+  // 界面就永久停在「（还没有执行日志）」，即使后台任务早就跑完了。
   useEffect(() => {
-    if (asString(job.id) === '' || isSyncJobTerminal(job.status)) return undefined
+    const jobId = asString(job.id)
+    if (jobId === '' || isSyncJobTerminal(job.status)) return undefined
     let disposed = false
-    const timer = setTimeout(async () => {
+    let timer = null
+    const tick = async () => {
+      if (disposed) return
       try {
-        const value = await syncApi.readJob(job.id, sinceRef.current)
+        const value = await syncApi.readJob(jobId, sinceRef.current)
         if (disposed) return
         const next = normalizeSyncJob(value)
-        if (next === null) return
-        sinceRef.current = next.next
-        setJob((previous) => {
-          const lines = previous.lines.concat(next.lines)
-          return {
-            ...previous,
-            status: next.status,
-            lines: lines.length > SYNC_LOG_MAX_LINES ? lines.slice(lines.length - SYNC_LOG_MAX_LINES) : lines,
-            error: next.error,
-            counts: next.counts,
-            snapshot: next.snapshot,
-            failed: next.failed,
+        if (next !== null) {
+          pollFailsRef.current = 0
+          sinceRef.current = next.next
+          setJob((previous) => {
+            const lines = previous.lines.concat(next.lines)
+            return {
+              ...previous,
+              status: next.status,
+              lines: lines.length > SYNC_LOG_MAX_LINES ? lines.slice(lines.length - SYNC_LOG_MAX_LINES) : lines,
+              error: next.error,
+              counts: next.counts,
+              snapshot: next.snapshot,
+              failed: next.failed,
+            }
+          })
+          if (next.status === 'done') {
+            setNotice('同步完成：' + (next.failed.length > 0 ? '有 ' + next.failed.length + ' 项失败，看日志。' : '全部成功。'))
+            void loadPlan()
+            return
           }
-        })
-        if (next.status === 'done') {
-          setNotice('同步完成：' + (next.failed.length > 0 ? '有 ' + next.failed.length + ' 项失败，看日志。' : '全部成功。'))
-          void loadPlan()
-        } else if (next.status === 'failed' || next.status === 'cancelled') {
-          setNotice(next.status === 'failed' ? '同步失败：看错误与日志。' : '同步已取消。')
+          if (isSyncJobTerminal(next.status)) {
+            setNotice(next.status === 'failed' ? '同步失败：看错误与日志。' : '同步已取消。')
+            return
+          }
         }
       } catch (error) {
-        if (!disposed) {
+        if (disposed) return
+        pollFailsRef.current += 1
+        // 偶发抖动（宿主忙 / 代理超时）不该直接判任务失败：连续失败到上限才收摊。
+        if (pollFailsRef.current >= SYNC_POLL_MAX_FAILURES) {
           setJob((previous) => ({ ...previous, status: 'failed', error: failureOf(error, '读取同步进度失败。') }))
+          setNotice('读取同步进度连续失败：任务可能仍在跑，点「重新读取差异」确认结果。')
+          return
         }
       }
-    }, SYNC_POLL_INTERVAL_MS)
+      if (!disposed) timer = setTimeout(tick, SYNC_POLL_INTERVAL_MS)
+    }
+    timer = setTimeout(tick, SYNC_POLL_INTERVAL_MS)
     return () => {
       disposed = true
-      clearTimeout(timer)
+      if (timer !== null) clearTimeout(timer)
     }
-  }, [job.id, job.status, job.lines.length])
+  }, [job.id, job.status])
 
   const unresolved = unresolvedSyncConflictsOf(plan, selection)
   const countsOfSelection = syncSelectionCountsOf(selection)

@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 135,
-  "updatedAt": "2026-12-02T00:43:17+08:00",
+  "revision": 136,
+  "updatedAt": "2026-12-02T01:10:31+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1133,7 +1133,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要做创建 / 纳管向导（表单必填 → 计划预览 → 执行日志 → 完成交接），或加一种新的项目流程时",
+      "whenToUse": "要做创建 / 纳管向导（表单必填 → 计划预览 → 执行日志 → 完成交接），或加一种新的项目流程时；日志行形状（{ n, text }）由这里归一",
       "entry": "src/client/capabilities/projects/viewmodel/use-create-wizard.js",
       "owns": [
         "src/client/capabilities/projects/model/create-form.js",
@@ -1175,9 +1175,10 @@
         "计划预览",
         "执行日志",
         "job 轮询",
-        "交接"
+        "交接",
+        "日志行"
       ],
-      "updatedIn": "0.24.0"
+      "updatedIn": "0.107.2"
     },
     {
       "id": "projects-workspace",
@@ -3713,7 +3714,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改资源根与 WebDAV 集合的同步引擎（最小 WebDAV 客户端 / 本地清单 / 三方比较 / 推送与拉取 / 快照 / 基线 / 远端配置）时；或排查「计划只读却不读」「冲突判定错了」「拉取没备份」「.history 被删了」这一类问题时",
+      "whenToUse": "要改资源根与 WebDAV 集合的同步引擎（最小 WebDAV 客户端 / 集合根创建 / 本地清单 / 三方比较 / 推送与拉取 / 快照 / 基线 / 远端配置）时；或排查「计划只读却不读」「冲突判定错了」「拉取没备份」「.history 被删了」「推送逐项 409」这一类问题时",
       "entry": "src/host/capabilities/sync/model/webdav.js",
       "owns": [
         "src/host/capabilities/sync/model/webdav.js",
@@ -3762,9 +3763,11 @@
         "基线",
         "冲突",
         "快照",
-        "ETag"
+        "ETag",
+        "ensureRoot",
+        "MKCOL 405"
       ],
-      "updatedIn": "0.107.0"
+      "updatedIn": "0.107.2"
     },
     {
       "id": "sync-host-controller",
@@ -3773,7 +3776,7 @@
       "kind": "controller",
       "role": "adapter",
       "level": "full",
-      "whenToUse": "要加 / 改同步的 HTTP 路由（状态 / 计划 / 保存远端 / 清空 / 测试连接 / 执行 / job 进度 / 取消），或调整开关门控、计划摘要校验、job 命名空间与结果信封时",
+      "whenToUse": "要加 / 改同步的 HTTP 路由（状态 / 计划 / 保存远端 / 清空 / 测试连接 / 执行 / job 进度 / 取消），或调整开关门控、计划摘要校验、集合根创建、任务首行日志、job 命名空间与结果信封时",
       "entry": "src/host/capabilities/sync/controller/operations.js",
       "owns": [
         "src/host/capabilities/sync/index.js",
@@ -3803,9 +3806,11 @@
         "planDigest",
         "job",
         "SYNC_DISABLED",
-        "错误码"
+        "错误码",
+        "集合根",
+        "首行日志"
       ],
-      "updatedIn": "0.107.0"
+      "updatedIn": "0.107.2"
     },
     {
       "id": "sync-client",
@@ -3814,7 +3819,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改「同步」页（标题行 + 状态事实行 / 四个差异分组 / 冲突逐项选边 / 动作条 / 进度日志 / 页头「设置」弹窗），或改同步的选择状态与提交信封、错误提示、样式块时",
+      "whenToUse": "要改「同步」页（标题行 + 状态事实行 / 四个差异分组 / 冲突逐项选边 / 动作条 / 进度日志 / 失败错误框 / 页头「设置」弹窗），或改同步的选择状态与提交信封、日志行归一、轮询、错误提示、样式块时",
       "entry": "src/client/capabilities/sync/view/sync-page.js",
       "owns": [
         "src/client/capabilities/sync/constants.js",
@@ -3861,9 +3866,11 @@
         "拉取",
         "进度日志",
         "设置弹窗",
-        "滚动层"
+        "滚动层",
+        "自驱轮询",
+        "日志行"
       ],
-      "updatedIn": "0.107.1"
+      "updatedIn": "0.107.2"
     }
   ]
 }

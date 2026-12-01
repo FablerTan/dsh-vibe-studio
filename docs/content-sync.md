@@ -41,6 +41,10 @@
 读面（`GET <base>/sync`）只回 `{ url, username, hasSecret, configured }`——**凭据明文永不出现在客户端**，
 也不写日志。`http://` 地址在页面上标「明文传输」，只建议可信内网。
 
+集合根可以不存在：首次推送会先 `MKCOL` 建它（见 §6 第 1 条）。**但 WebDAV 一般不能在共享根新建顶层目录**
+（Synology / DSM 回 `MKCOL 405` 而集合仍不存在）——这种地址只会得到一句可行动的报错，
+要先用 DSM 建好该共享目录，或把地址写成「已存在共享 / 子目录」，例如 `http://nas:5005/SiYuan/vibe-studio`。
+
 ## 3. 路由
 
 canonical 前缀 `<base>/sync`（`syncEnabled` 关闭时仍注册，但每个 operation 都回 `SYNC_DISABLED`——
@@ -102,17 +106,22 @@ volatile 配置保存后不重启也要能开，所以不用「关掉就不注�
   "conflicts": [{ "rel": "skills/x/SKILL.md", "choose": "local | remote" }] }
 ```
 
-1. **摘要校验**：先重算差异，`planDigest` 对不上 → 整批 `409 SYNC_STALE`（差异在用户确认后变了）；
+1. **先确认集合根**：会写远端时先 `MKCOL` 集合根本身（`ensureParent` 只补文件上方那几段，集合根没人建 →
+   每个文件都 409）。405 先按「已存在」处理，再用一次 `PROPFIND Depth: 0` 证伪——NAS 共享根就是
+   「MKCOL 回 405 但集合并不存在」；证伪成立 → 整批失败 `SYNC_REMOTE_MISSING` 并给出可行动文案
+   （先在 NAS 上建目录 / 换到已存在共享下的子目录），**不逐项空转**。同一目录只 `MKCOL` 一次（客户端去重）。
+   任务的第一行日志（`开始执行：推送 N · 拉取 M · …`）在任务一起来就写，界面不必等第一个文件搬完。
+2. **摘要校验**：先重算差异，`planDigest` 对不上 → 整批 `409 SYNC_STALE`（差异在用户确认后变了）；
    选择里的每个 rel 都要在最新分组里，否则该项 `SYNC_STALE`。
-2. **先快照**：本次会写本地（拉取 / 本地删除 / 冲突选远端）时，先把整个内容根复制到
+3. **先快照**：本次会写本地（拉取 / 本地删除 / 冲突选远端）时，先把整个内容根复制到
    `sync/backups/<时间戳>/`；快照失败 = 整批中止。保留最近 **5 份**、总量 **256 MB**，超出从最旧淘汰。
-3. **推送**：`MKCOL` 补齐父链（已存在 405 视为成功）→ `PUT`；改动带 `If-Match: <基线/远端 ETag>`，
+4. **推送**：`MKCOL` 补齐父链（已存在 405 视为成功）→ `PUT`；改动带 `If-Match: <基线/远端 ETag>`，
    新增带 `If-None-Match: *`；412 → 该项 `SYNC_STALE`（不覆盖别人）。写成功后用响应头或再 `PROPFIND Depth:0` 取新 ETag 记进基线。
-4. **拉取**：`GET` → 校验大小上限 → 同目录临时文件 + `rename` 原子落盘 → 基线更新。
-5. **删除**：`removeRemote` 真 `DELETE`（404 视为已完成）；`removeLocal` 把文件**移进本次快照目录**。
-6. **冲突**：`choose: local` → 强制 `PUT`（仍带 `If-Match`）；`choose: remote` → 强制 `GET` 覆盖。
-7. **逐项失败不中断**：失败项进 `result.failed: [{ rel, code, message }]`，基线只更新成功项，重试从剩余项继续。
-8. **取消**：每项前检查取消信号；取消后已完成项保留、剩余项不执行，基线照旧落盘。
+5. **拉取**：`GET` → 校验大小上限 → 同目录临时文件 + `rename` 原子落盘 → 基线更新。
+6. **删除**：`removeRemote` 真 `DELETE`（404 视为已完成）；`removeLocal` 把文件**移进本次快照目录**。
+7. **冲突**：`choose: local` → 强制 `PUT`（仍带 `If-Match`）；`choose: remote` → 强制 `GET` 覆盖。
+8. **逐项失败不中断**：失败项进 `result.failed: [{ rel, code, message }]`，基线只更新成功项，重试从剩余项继续。
+9. **取消**：每项前检查取消信号；取消后已完成项保留、剩余项不执行，基线照旧落盘。
 
 ## 7. 配置与入口
 
@@ -127,6 +136,12 @@ volatile 配置保存后不重启也要能开，所以不用「关掉就不注�
 页根是 `.vibe-root` 滚动层（与工作台主页同一条）：内容高过面板时页面自己上下滚，宿主 `.centerCol` 的
 `overflow: hidden` 不再裁掉底部。页面只经路由取数（INV-2），判定在 host（INV-7）。
 
+执行期反馈（v0.107.2 起）：job 读面 `GET /jobs?job=<id>&since=<n>` 的日志行是 **`{ n, text }` 对象**
+（`n` 是行号，`since` 增量读；客户端归一化成文本后再渲染）；`GET /plan` 在集合根不存在时把这件事写进
+`notes`。页面的轮询是**自驱循环**（每轮自己续下一轮，终态 / 卸载才停，连续 3 次读失败才收摊），
+所以「首轮还没有日志」不会再让面板永久停在占位文案；任务失败时页面按 `job.error.code` 显示错误框
+（错误码 + host 原因 + 该码的处理提示）。
+
 ## 8. 错误码
 
 | 码 | HTTP | 何时 |
@@ -137,7 +152,7 @@ volatile 配置保存后不重启也要能开，所以不用「关掉就不注�
 | `SYNC_PATH_INVALID` | 400 | 远端 href 越界、相对路径含 `..` / 绝对路径 / 反斜杠 / NUL |
 | `SYNC_REMOTE_UNREACHABLE` | 502 | DNS / 拒绝连接 / 超时 / 证书 |
 | `SYNC_AUTH_FAILED` | 401 | 远端 401 / 403 |
-| `SYNC_REMOTE_MISSING` | 404 | 集合或路径不存在 |
+| `SYNC_REMOTE_MISSING` | 404 | 集合或路径不存在；含「集合根建不了」（`MKCOL` 405/403 + `PROPFIND` 仍 404，如 NAS 共享根） |
 | `SYNC_REMOTE_UNSUPPORTED` | 502 | 405 / 501：服务端缺少 PROPFIND / PUT / MKCOL |
 | `SYNC_REMOTE_STATUS` | 502 | 其它非预期状态（含 409 / 507 / 目录数超限） |
 | `SYNC_STALE` | 409 | 计划摘要过期 / `If-Match` 412 / 远端文件消失 |
@@ -160,6 +175,8 @@ volatile 配置保存后不重启也要能开，所以不用「关掉就不注�
 
 `node scripts/probe-host.mjs` 第 27 节（假 WebDAV 服务端 + 临时 `DSH_HOME`）覆盖：
 计划只读、推送 / 拉取闭环、新设备全量拉取、冲突未选边 / 摘要过期、删除走快照、`.history` 并集、
-401 / 越界 href / 开关关闭 / 单文件超限 / 地址变更作废基线；纯函数 `parsePropfind` / `relOfHref` / `assertSafeRel`。
+401 / 越界 href / 开关关闭 / 单文件超限 / 地址变更作废基线、集合根缺失时先建集合再推（同目录只 MKCOL 一次）、
+共享根建不了集合时整批快速失败且不发 PUT；纯函数 `parsePropfind` / `relOfHref` / `assertSafeRel`。
 `node scripts/probe-client.mjs` 第 31 节覆盖：选择状态与提交信封、冲突未选完禁用按钮、关闭 / 未配置空态、
-凭据不进视图状态、`POST apply` 的 body 形状。断言条数以脚本输出为准。
+凭据不进视图状态、`POST apply` 的 body 形状、`{n,text}` 日志行归一、轮询首轮空日志仍续轮、
+任务失败显示错误码与提示。断言条数以脚本输出为准。

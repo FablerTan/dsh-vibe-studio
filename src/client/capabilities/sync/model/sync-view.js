@@ -287,7 +287,14 @@ function normalizeSyncJob(value) {
   if (record === undefined) return null
   const lines = []
   for (const line of Array.isArray(record.lines) ? record.lines : []) {
-    if (typeof line === 'string') lines.push(line)
+    // host 的日志行是 `{ n, text }`（带行号，便于 since 增量读）；字符串形状留着给旧 host / 探针。
+    if (typeof line === 'string') {
+      lines.push(line)
+      continue
+    }
+    const entry = asRecord(line)
+    const text = entry === undefined ? '' : asString(entry.text)
+    if (text !== '') lines.push(text)
   }
   const result = asRecord(record.result)
   const error = asRecord(record.error)

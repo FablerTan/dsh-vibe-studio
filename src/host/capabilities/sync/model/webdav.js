@@ -323,6 +323,11 @@ export function createWebdavClient(input) {
     return origin + hrefBase + (encoded === '' ? '' : '/' + encoded)
   }
 
+  /** 集合根是否已确认可用（一次 MKCOL 探明后不再重复）。 */
+  let rootReady = false
+  /** 已确认存在的目录（避免逐文件重复 MKCOL 同一条路径）。 */
+  const dirsReady = new Set()
+
   async function call(method, rel, options) {
     const config = options !== null && typeof options === 'object' ? options : {}
     const headers = { ...(config.headers ?? {}) }
@@ -407,7 +412,8 @@ export function createWebdavClient(input) {
     else if (config.ifNoneMatch === true) headers['if-none-match'] = '*'
     const response = await call('PUT', rel, { headers, body })
     if (response.status === 409 || response.status === 404) {
-      // 父目录不存在：补齐后重试一次（首次推送的场景）。
+      // 父目录或集合根不存在：补齐后重试一次（首次推送的场景）。
+      await ensureRoot()
       await ensureParent(rel)
       const retry = await call('PUT', rel, { headers, body })
       expectStatus(retry, [200, 201, 204], 'PUT')
@@ -425,16 +431,60 @@ export function createWebdavClient(input) {
     return { created: true }
   }
 
+  /**
+   * 确保**集合根**存在：缺则创建（本客户端只做一次）。
+   *
+   * 为什么单列一步：`ensureParent` 只补文件上方那几段目录，集合根本身没人创建；
+   * 集合根不存在时每个文件的 PUT 都会 409，症状正是「推送跑很久、每项都失败」。
+   * MKCOL 一条请求就能判明：201/204 = 刚建好，405 = 已存在（多数实现如此回），
+   * 403 = 服务端不允许创建（NAS 共享根就是这种情况，顶层目录得在 NAS 上建）。
+   * @returns {Promise<{ created: boolean }>}
+   */
+  async function ensureRoot() {
+    if (rootReady) return { created: false }
+    const response = await call('MKCOL', '')
+    if (response.status === 405) {
+      // 405 有两种含义：集合已存在（多数实现），或服务端根本不允许在这里建目录
+      // （NAS 的共享根就是后者——MKCOL 回 405，但集合并不存在）。用一次 PROPFIND 证伪。
+      const check = await call('PROPFIND', '', { depth: 0, headers: XML_HEADERS, body: Buffer.from(PROPFIND_BODY, 'utf8') })
+      if (check.status === 200 || check.status === 207) {
+        rootReady = true
+        return { created: false }
+      }
+      if (check.status === 404) {
+        throw webdavError('SYNC_REMOTE_MISSING', '远端集合不存在，而这个 WebDAV 不允许直接新建它（MKCOL 405）：先在 NAS 上把该目录建好（共享根通常不能在 WebDAV 里新建），或把地址改成已存在共享下的子目录，例如 http://nas:5005/SiYuan/vibe-studio。')
+      }
+      expectStatus(check, [200, 207], 'PROPFIND')
+    }
+    if (response.status === 401) {
+      throw webdavError('SYNC_AUTH_FAILED', '远端拒绝认证（401）：检查用户名与应用密码，以及该目录的读写权限。')
+    }
+    if (response.status === 403) {
+      throw webdavError('SYNC_REMOTE_MISSING', '远端集合不存在，而这个 WebDAV 不允许直接新建它（403）：先在 NAS 上把该目录建好（共享根通常不能在 WebDAV 里新建），或把地址改成已存在共享下的子目录，例如 http://nas:5005/SiYuan/vibe-studio。')
+    }
+    if (response.status === 409) {
+      throw webdavError('SYNC_REMOTE_MISSING', '远端集合的上级目录不存在（409）：先在 NAS 上按地址把目录建好，再同步。')
+    }
+    expectStatus(response, [200, 201, 204], 'MKCOL 集合根')
+    rootReady = true
+    return { created: true }
+  }
+
   async function ensureParent(rel) {
     const segments = asString(rel).split('/')
     if (segments.length <= 1) return
     let current = ''
     for (const segment of segments.slice(0, -1)) {
       current = current === '' ? segment : current + '/' + segment
+      if (dirsReady.has(current)) continue
       try {
         await mkcol(current)
+        dirsReady.add(current)
       } catch (error) {
-        if (error !== null && typeof error === 'object' && error.code === 'SYNC_REMOTE_MISSING') continue
+        if (error !== null && typeof error === 'object' && error.code === 'SYNC_REMOTE_MISSING') {
+          dirsReady.add(current)
+          continue
+        }
         throw error
       }
     }
@@ -448,5 +498,5 @@ export function createWebdavClient(input) {
     return { removed: true }
   }
 
-  return { url, origin, basePath, stat, listTree, get, put, mkcol, ensureParent, remove }
+  return { url, origin, basePath, stat, listTree, get, put, mkcol, ensureRoot, ensureParent, remove }
 }

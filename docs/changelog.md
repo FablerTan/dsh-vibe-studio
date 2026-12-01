@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.107.2](changelog/v0.107.2-sync-push-feedback.md)（2026-12-01）
 - [v0.107.1](changelog/v0.107.1-sync-page-scroll-settings.md)（2026-12-02）
 - [v0.107.0](changelog/v0.107.0-content-root-webdav-sync.md)（2026-12-02）
 - [v0.106.0](changelog/v0.106.0-file-split-and-cross-half-enums.md)（2026-12-01）

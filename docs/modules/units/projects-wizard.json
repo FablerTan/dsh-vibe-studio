@@ -5,7 +5,7 @@
   "kind": "model",
   "role": "service",
   "level": "full",
-  "whenToUse": "要做创建 / 纳管向导（表单必填 → 计划预览 → 执行日志 → 完成交接），或加一种新的项目流程时",
+  "whenToUse": "要做创建 / 纳管向导（表单必填 → 计划预览 → 执行日志 → 完成交接），或加一种新的项目流程时；日志行形状（{ n, text }）由这里归一",
   "entry": "src/client/capabilities/projects/viewmodel/use-create-wizard.js",
   "owns": [
     "src/client/capabilities/projects/model/create-form.js",
@@ -40,7 +40,7 @@
     "INV-6",
     "D35"
   ],
-  "updatedIn": "0.24.0",
+  "updatedIn": "0.107.2",
   "keywords": [
     "创建向导",
     "纳管向导",
@@ -48,7 +48,8 @@
     "计划预览",
     "执行日志",
     "job 轮询",
-    "交接"
+    "交接",
+    "日志行"
   ],
   "order": 25
 }
