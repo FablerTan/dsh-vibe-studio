@@ -150,6 +150,9 @@ export const SOURCES = [
   'capabilities/sketches/view/theme-pages.js',
   'capabilities/sketches/view/theme-notices.js',
   'capabilities/sketches/view/theme.js',
+  // v0.106.0：预览的运行时注入（纯 DOM）与量测口径各自成文件，ui-preview.js 只留预览框本体
+  'capabilities/sketches/view/ui-preview-measure.js',
+  'capabilities/sketches/view/ui-preview-doc.js',
   'capabilities/sketches/view/ui-preview.js',
   'capabilities/sketches/view/ui-tree.js',
   'capabilities/sketches/view/ui-inspector.js',
