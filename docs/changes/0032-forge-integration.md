@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-06
 approved: 2026-11-15
 scope: src/index.js, src/host/kernel/session.js, src/host/kernel/config.js, src/host/capabilities/tasks, src/client/capabilities/tasks, src/client/capabilities/projects, scripts/, docs/

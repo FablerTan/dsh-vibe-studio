@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-30
 approved: 2026-11-30
 scope: src/host/capabilities/skills/controller, src/host/capabilities/projects/model, src/assets/templates, src/index.js, scripts, docs

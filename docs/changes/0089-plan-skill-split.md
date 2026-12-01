@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-17
 approved: 2026-11-17
 scope: src/assets/skills, src/assets/templates, scripts/probe-host.mjs, docs

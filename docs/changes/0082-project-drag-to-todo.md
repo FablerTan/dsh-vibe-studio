@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-16
 approved: 2026-11-16
 scope: src/client/app.js, src/client/capabilities/projects/view, src/client/capabilities/tasks/view, scripts/probe-client.mjs, docs/modules/units, .vibe-studio/sketch

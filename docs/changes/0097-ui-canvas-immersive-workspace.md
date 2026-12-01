@@ -1,5 +1,5 @@
 ---
-status: approved        # draft | approved | done | rejected
+status: done            # 2026-11-25 实施（v0.91.0）
 created: 2026-11-25
 approved: 2026-11-26    # 用户「按 A 开始」
 scope: src/client/capabilities/sketches, src/assets/skills/project-ui, docs/sketches.md
@@ -211,4 +211,3 @@ R-97 只做「交互态就地化」（[0096](0096-ui-canvas-interactive-inline.m
 **已知取舍（按提案 §7）**：演示态没有实时元素树 / 标注（opaque 帧读不到页面 DOM），工具条不画、原因写在状态条；
 切换运行时重载 iframe，滚动与输入状态不保留；页面脚本死循环只卡 iframe，父页面「退出演示」仍可点（退出即卸载）。
 `localStorage` / `cookie` 在不透明源不可用，技能里已写明「别依赖 storage」。
-

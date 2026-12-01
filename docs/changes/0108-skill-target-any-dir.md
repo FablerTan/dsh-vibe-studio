@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-30
 approved: 2026-11-30
 scope: src/host/capabilities/projects, src/host/capabilities/skills, src/client/capabilities/skills, src/index.js, scripts, docs

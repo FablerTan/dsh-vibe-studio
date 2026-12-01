@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-29
 approved: 2026-11-29
 scope: src/host/kernel（paths / config）, src/host/capabilities/projects/model（模板与技能的合并视图）, scripts/probe-host.mjs, docs

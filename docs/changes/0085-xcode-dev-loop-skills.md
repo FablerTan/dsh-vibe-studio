@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-16
 approved: 2026-11-16
 scope: src/assets/skills/vibe-studio-plan, src/assets/skills/vibe-studio-ship, src/assets/skills/vibe-studio-docs, src/assets/skills/xcode-dev-loop, src/assets/skills/catalog.json, src/assets/templates/xcode-app/**, scripts/probe-host.mjs, docs

@@ -21,7 +21,7 @@
 ## 当前档位
 
 - 当前版本 **v0.104.2**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0032](0032-forge-integration.md)（`approved`）、[0064](0064-vibe-studio-ui-redraw.md)（`draft`）、[0082](0082-project-drag-to-todo.md)（`approved`）、[0083](0083-remote-mobile-gateway.md)（`approved`）、[0084](0084-xcode-app-template.md)（`approved`）、[0085](0085-xcode-dev-loop-skills.md)（`approved`）、[0089](0089-plan-skill-split.md)（`approved`）、[0097](0097-ui-canvas-immersive-workspace.md)（`approved`）、[0099](0099-ui-single-file-scenes.md)（`approved`）、[0102](0102-desk-pet.md)（`draft`）、[0103](0103-content-asset-root.md)（`approved`）、[0104](0104-config-sessions.md)（`done`）、[0105](0105-skills-library.md)（`done`）、[0106](0106-skill-writeback-gate.md)（`done`）、[0107](0107-skill-writeback-git-hook.md)（`done`）、[0108](0108-skill-target-any-dir.md)（`approved`）、[0109](0109-prompt-only-skill-writeback.md)（`approved`）、[0110](0110-skill-tool-output-schema.md)（`approved`）、[0111](0111-skill-record-local-date.md)（`approved`）。
+- **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你选路）、[0083](0083-remote-mobile-gateway.md)（`approved`，M1 ~ M3 已落地 v0.79.0；M4 iOS 客户端在独立仓）、[0102](0102-desk-pet.md)（`draft`，等你选路）。其余已实施的批次一律 `done`（用户 2026-12-01 确认实机验收已完成）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -63,7 +63,7 @@
 | [0029](0029-project-skill-install-state.md) | 技能安装判定按项目落点副本（`R-28` 修正） | **done**（v0.23.7） |
 | [0030](0030-adopt-preview-display-name.md) | 纳管预览带上显示名称（`R-30`） | **done**（v0.23.8） |
 | [0031](0031-conflict-overwrite.md) | 内容冲突提示与覆盖授权（`R-31`） | **done**（v0.24.0） |
-| [0032](0032-forge-integration.md) | forge 套装接入：B 段 = 派单进 worktree + 手动合并 + 回收（`R-32`） | **approved**（2026-11-15 批准；v0.63.0 实施） |
+| [0032](0032-forge-integration.md) | forge 套装接入：B 段 = 派单进 worktree + 手动合并 + 回收（`R-32`） | **done**（v0.63.0） |
 | [0033](0033-todo-quick-add.md) | 工作台「新建待办」快捷录入（`R-33`） | **done**（v0.25.0） |
 | [0034](0034-mcp-management.md) | 按项目分配 MCP：白名单 + 会话级可见性过滤（`R-34`） | **done**（v0.26.0） |
 | [0035](0035-todo-task-projection.md) | 工作台「待办」改为任务投影（`R-35`） | **done**（v0.27.0） |
@@ -113,14 +113,14 @@
 | [0079](0079-mention-trigger-anchor.md) | `/` 检索触发边界对齐 DSH 官方 composer（行首 / 空白 / 标点后），任务正文下拉改贴 `/` 弹出，预选行高亮可见（R-82） | **done** |
 | [0080](0080-merge-integrate-commit.md) | 合并 + 集成成功后自动提交集成产物（默认开、插件页可关；连续合并不再被脏工作区挡住，`R-83`） | **done**（v0.71.0） |
 | [0081](0081-ui-canvas-worktree-session.md) | UI/UX 画布的项目改跟会话的**实际工作目录**（workingDirectory 投影），工作树派单会话不再停留在源检出（R-85） | **done** |
-| [0082](0082-project-drag-to-todo.md) | 工作台把项目卡拖到待办区即打开新建任务弹层并自动关联该项目；拖动期间待办区变成居中投放区 | **approved** |
+| [0082](0082-project-drag-to-todo.md) | 工作台把项目卡拖到待办区即打开新建任务弹层并自动关联该项目；拖动期间待办区变成居中投放区 | **done**（v0.75.0） |
 | [0083](0083-remote-mobile-gateway.md) | 局域网只读远程网关 + 原生 iOS 工作台（配对 / 设备 token / 窄 API，`R-25`） | **approved**（实施中；协议见 [remote-protocol.md](../remote-protocol.md)） |
-| [0084](0084-xcode-app-template.md) | 新增 Xcode App 模板（`xcode-app`）+ `project-status` / `project-modules` / `project-ui` / `hci-design` 映射；Xcode 先建项目，插件「纳管」接入工作流（R-86） | **approved**（v0.76.0） |
-| [0085](0085-xcode-dev-loop-skills.md) | 通用化 `vibe-studio-plan` / `ship` / `docs` 并挂 `xcode-app`；补 `docs/` 骨架；新增 `xcode-dev-loop`（构建 / 测试 / 模拟器 / 截图 / AX 快照）；`modules` 不通用化（R-87） | **approved**（v0.77.0） |
+| [0084](0084-xcode-app-template.md) | 新增 Xcode App 模板（`xcode-app`）+ `project-status` / `project-modules` / `project-ui` / `hci-design` 映射；Xcode 先建项目，插件「纳管」接入工作流（R-86） | **done**（v0.76.0） |
+| [0085](0085-xcode-dev-loop-skills.md) | 通用化 `vibe-studio-plan` / `ship` / `docs` 并挂 `xcode-app`；补 `docs/` 骨架；新增 `xcode-dev-loop`（构建 / 测试 / 模拟器 / 截图 / AX 快照）；`modules` 不通用化（R-87） | **done**（v0.77.0） |
 | [0086](0086-agent-todo-tools.md) | AI 发布待办：`vibe-studio.json` 的 `related` 关联声明 + `vibe_todo_publish` / `vibe_todo_list`；只写任务库、默认进就绪队列复用自动派单（`R-88`） | **done**（v0.78.0） |
 | [0087](0087-project-scoped-task-store.md) | 任务库下沉到被管理项目的 .vibe-studio/tasks.v1.json，无归属任务落机器级收件库，旧库一次性迁移 | **rejected** |
 | [0088](0088-pre-commit-hook-branch-aware.md) | 提交前钩子感知 linked worktree 改跑 check:branch，钩子正文落进 dsh-plugin 模板资产；文档闸门按 git-common-dir 推导上级仓根 | **done**（v0.80.0） |
-| [0089](0089-plan-skill-split.md) | 把 vibe-studio-plan 拆成「计划模式壳 + 提案流程」两个主题技能，落位判据下沉 references/placement.md，P3 工作技能上限放宽到 5 | **approved** |
+| [0089](0089-plan-skill-split.md) | 把 vibe-studio-plan 拆成「计划模式壳 + 提案流程」两个主题技能，落位判据下沉 references/placement.md，P3 工作技能上限放宽到 5 | **done**（v0.81.0） |
 | [0090](0090-project-skill-copies.md) | 技能回到「插件复制进项目 + 面板管理」：副本即事实、退役直发 provider、基础技能带版本，项目改动标 `<项目 id>+<基线版本>`（`R-91`） | **done**（v0.82.0） |
 | [0091](0091-ui-page-hierarchy.md) | UI/UX 页面目录按入口分级：主页渲染「入口 → 子页」树，`sketch/index.json` 声明 parents、插件只读（`R-92`） | **done**（v0.83.0） |
 | [0092](0092-ui-page-status.md) | UI/UX 页面状态分类与筛选：`index.json` 的 `statuses` + 主页徽标 / 状态平铺（`R-93`） | **done**（v0.84.0） |
@@ -128,21 +128,21 @@
 | [0094](0094-ui-canvas-ratio-layout.md) | UI/UX 画布按比例四态摆放（S/T/S2/P），页面声明 `data-vs-ratio`，退役 1280/1440 档位（`R-95`） | **done**（v0.87.0，路径 A） |
 | [0095](0095-ui-canvas-adaptive-layout.md) | UI/UX 画布自适应页：比例读数「自适应」+ 手动改排版（内存态）+ 双击浮出只在 P 态（`R-96`） | **done**（v0.89.0，路径 A） |
 | [0096](0096-ui-canvas-interactive-inline.md) | UI/UX 交互态就地化：进入交互只切预览的点击语义，排版 / 尺寸 / 面板一律不动（`R-97`） | **done**（v0.90.0，路径 A） |
-| [0097](0097-ui-canvas-immersive-workspace.md) | UI/UX 全屏沉浸工作区：页面铺满 + 元素树/标注工具化 + 双运行时（标注禁脚本 / 演示跑脚本） | **approved** |
+| [0097](0097-ui-canvas-immersive-workspace.md) | UI/UX 全屏沉浸工作区：页面铺满 + 元素树/标注工具化 + 双运行时（标注禁脚本 / 演示跑脚本） | **done**（v0.91.0） |
 | [0098](0098-ui-notes-json.md) | 设计说明外置：每页 notes.json + 画布只读「说明」面板（`R-99`） | **done**（v0.92.0） |
 | [0099](0099-ui-single-file-scenes.md) | UI 页面稿单文件多场景：一屏一文件，`data-vs-variant` 条件区域 + 原生 `<dialog>` 覆盖层 + 画布场景栏（`R-100`） | **done**（C1 + O1；v0.93.0 实施，3 屏重写、旧页已清除） |
 | [0100](0100-ui-page-size-sidecar.md) | UI/UX 页面像素尺寸：每页 `size.json` + 画布尺寸浮层（`R-101`） | **done**（v0.94.0） |
 | [0101](0101-ui-html-id-scan.md) | UI 页面稿 `data-vs-id` 采集只认真实标签：CSS 属性选择器 / 注释 / 脚本里的同名串不算声明，修误报 + 悬空判定（`R-102`） | **done**（v0.95.0，路径 A） |
 | [0102](0102-desk-pet.md) | 桌面宠物：独立宠物插件 + 本插件发布「开发循环阶段」投影（调研 / 规划 / 执行 / 测试 / 文档同步）（`R-103`） | **draft**（等你选路） |
-| [0103](0103-content-asset-root.md) | 内容资源根：模板 / 技能拆成「包内种子 + `<DSH_HOME>/vibe-studio/`」，读时合并、同 id 用户赢，P1 只读无界面变化（`R-104`） | **approved**（v0.97.0） |
+| [0103](0103-content-asset-root.md) | 内容资源根：模板 / 技能拆成「包内种子 + `<DSH_HOME>/vibe-studio/`」，读时合并、同 id 用户赢，P1 只读无界面变化（`R-104`） | **done**（v0.97.0） |
 | [0104](0104-config-sessions.md) | 工作台「配置会话」：一个按钮，在本插件配置目录（`<DSH_HOME>/vibe-studio/`）按 `session.json` 开会话，插件只做机制（`R-106`） | **done**（v0.98.0，路径 A） |
 | [0105](0105-skills-library.md) | 技能库：中央库整目录管理（文件树 / 子目录 / 文本 + 二进制）+ 项目软链接发放 + 插件内 operations + agent `vibe_skill_write` 全量回写（**原因必填**）+ 版本快照 / diff / 恢复；并入 `R-105`（`R-107`） | **done**（v0.99.0，2026-11-29；M1 已交付（v0.99.0）、M2 存量副本迁移已交付（v0.100.0）） |
 | [0106](0106-skill-writeback-gate.md) | 技能回写闸门：常驻提示词段（A）+ 回合收尾检查（B，`agent/turn-stopping` 里 steer 一次）（`R-108`） | **done**（v0.101.0） |
 | [0107](0107-skill-writeback-git-hook.md) | 技能回写校验改挂提交钩子：宿主落待回写标记 + pre-commit 硬拦 + post-commit 清标记，撤掉回合收尾 steering（`R-109`） | **done**（v0.102.0） |
-| [0108](0108-skill-target-any-dir.md) | 技能能力脱离「被管理项目」：技能落点放宽到任意目录（manifest 可选，默认 `.agents/skills`），四态 / 工具 / 回写提示词段对任意目录可用（`R-110`） | **approved**（用户选路径 A） |
-| [0109](0109-prompt-only-skill-writeback.md) | 技能回写回到纯提示词：撤掉提交钩子校验与待回写标记（含 post-commit 与 plan / apply / handover 字段），只保留系统提示词段（`R-111`） | **approved**（用户当轮指定路径 A） |
-| [0110](0110-skill-tool-output-schema.md) | 技能 agent 工具回执裁到 `output.schema` 声明内（`project` 去掉 `managed` / `dir`）+ 探针按 schema 校验工具输出（`R-112`） | **approved**（用户 2026-12-01 选定路径 A + 补探针） |
-| [0111](0111-skill-record-local-date.md) | 踩坑记录默认日期改用本地时区（`today()` 不再用 UTC 的 `toISOString`）+ 探针断言默认日期 = 本地当天（`R-113`） | **approved**（用户 2026-12-01「一起修了吧」） |
+| [0108](0108-skill-target-any-dir.md) | 技能能力脱离「被管理项目」：技能落点放宽到任意目录（manifest 可选，默认 `.agents/skills`），四态 / 工具 / 回写提示词段对任意目录可用（`R-110`） | **done**（v0.104.0） |
+| [0109](0109-prompt-only-skill-writeback.md) | 技能回写回到纯提示词：撤掉提交钩子校验与待回写标记（含 post-commit 与 plan / apply / handover 字段），只保留系统提示词段（`R-111`） | **done**（v0.103.0） |
+| [0110](0110-skill-tool-output-schema.md) | 技能 agent 工具回执裁到 `output.schema` 声明内（`project` 去掉 `managed` / `dir`）+ 探针按 schema 校验工具输出（`R-112`） | **done**（v0.104.1） |
+| [0111](0111-skill-record-local-date.md) | 踩坑记录默认日期改用本地时区（`today()` 不再用 UTC 的 `toISOString`）+ 探针断言默认日期 = 本地当天（`R-113`） | **done**（v0.104.2） |
 | [0112](0112-project-audit-round2.md) | 项目诊断报告：第二轮（结构健康 0 分 + 活文档腐化清单） | **done**（纯文档，2026-12-01） |
 
 > 索引只登记提案，不登记 [模板](template.md)。

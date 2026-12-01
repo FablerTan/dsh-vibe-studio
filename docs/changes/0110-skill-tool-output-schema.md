@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-12-01
 approved: 2026-12-01
 scope: src/host/capabilities/skills/model, scripts/probe-host.mjs, docs, README.md, package.json

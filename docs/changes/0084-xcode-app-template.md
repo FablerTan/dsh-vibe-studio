@@ -1,5 +1,5 @@
 ---
-status: approved
+status: done
 created: 2026-11-16
 approved: 2026-11-16
 scope: src/assets/templates/xcode-app, src/assets/skills/catalog.json, scripts/probe-host.mjs, docs, README.md, package.json
