@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.105.0](changelog/v0.105.0-doc-gate-live-facts.md)（2026-12-01）
 - [v0.104.2](changelog/v0.104.2-skill-record-local-date.md)（2026-12-01）
 - [v0.104.1](changelog/v0.104.1-skill-tool-output-schema.md)（2026-12-01）
 - [v0.104.0](changelog/v0.104.0-skill-target-any-dir.md)（2026-11-30）

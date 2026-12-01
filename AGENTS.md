@@ -87,10 +87,10 @@
    - **两个探针是行为测试**：host 覆盖数据面 / 引擎 / 计划与执行 / 路径安全 / 降级 / 任务调度 / 工作台读面 / 按项目 MCP；
      client 覆盖注册契约 / 信封与错误码 / 渲染与交互 / 空态与错误态（假 ctx / 假 fetch / 假 React，零联网）。
      逐节清单在脚本里，**条数以脚本输出为准**。
-   - **`check-docs.mjs` 是文档闸门**：配对 / 索引覆盖 / 链接不悬空 / 版本一致（v0.45.1 起判据收紧：**README 顶部横幅的
-     `当前版本 vX.Y.Z` 必须等于 `package.json`**；旧的「出现过就算过」曾让横幅落后两个版本仍全绿）/ 头部流水棘轮 / 提案状态一致 /
-     能力精确配对 / 易变计数禁令 / 豁免留痕 / **文档体量棘轮**（只锁活文档；`changelog` / `decisions` /
-     `roadmap-archive` 三份只追加档案不设预算）。
+   - **`check-docs.mjs` 是文档闸门**：配对 / 索引覆盖 / 链接不悬空 / 版本一致（**README 横幅 `当前版本 vX.Y.Z` 必须等于
+     `package.json`**）/ 头部流水棘轮 / 提案状态一致 / 能力精确配对 / 易变计数禁令 / 豁免留痕 / **文档体量棘轮**（只锁活文档；
+     `changelog` / `decisions` / `roadmap-archive` 三份只追加档案不设预算）/ **活文档事实**（mainline 与 roadmap 头部版本基线
+     = `package.json`、活文档里的 `capabilities/{...}` = 源码目录）。
      判据写在脚本头部注释里（不在文档里抄第二份），设计与升级历史见
      [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) §8。
    - **`build-modules.mjs --check` 校验台账**：`src/**/*.js`（排除 `src/assets/**`）每文件恰好一条单元覆盖、

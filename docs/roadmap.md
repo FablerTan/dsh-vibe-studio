@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.104.2（以 `package.json` 为准）· 最后更新 2026-12-01 · 已完成的老需求在
+> 当前版本 0.105.0（以 `package.json` 为准）· 最后更新 2026-12-01 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -49,12 +49,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
-| R-108 | 技能回写闸门：常驻提示词段（A）+ 回合收尾检查（B，`agent/turn-stopping` 里 steer 一次，每回合最多 1 次） | ✅ v0.101.0 · [0106](changes/0106-skill-writeback-gate.md) |
 | R-109 | 技能回写校验改挂提交钩子：宿主落待回写标记（`edit` / `write` / `apply_patch`）+ `pre-commit` 硬拦 + `post-commit` 清标记，撤掉回合收尾 steering | ✅ v0.102.0 · [0107](changes/0107-skill-writeback-git-hook.md) |
 | R-111 | 技能回写回到纯提示词：撤掉提交钩子校验与待回写标记（含 post-commit），只保留系统提示词段 | ✅ v0.103.0 · [0109](changes/0109-prompt-only-skill-writeback.md) |
 | R-110 | 技能能力脱离「被管理项目」：落点放宽到任意目录（manifest 可选、默认 `.agents/skills`、cwd 上溯），四态 / 工具 / 回写提示词段按落点判定 | ✅ v0.104.0 · [0108](changes/0108-skill-target-any-dir.md) |
 | R-112 | 技能 agent 工具回执裁到 `output.schema` 声明内（`project` 去掉 `managed` / `dir`），探针按 schema 校验工具输出 | ✅ v0.104.1 · [0110](changes/0110-skill-tool-output-schema.md) |
 | R-113 | 踩坑记录默认日期改用本地时区（不再用 UTC 的 `toISOString`），探针断言默认日期 = 本地当天 | ✅ v0.104.2 · [0111](changes/0111-skill-record-local-date.md) |
+| R-114 | 文档闸门补两条活文档事实检查：mainline / roadmap 头部版本基线 = `package.json`、活文档 `capabilities/{...}` 枚举 = 源码目录 | ✅ v0.105.0 · [0113](changes/0113-doc-gate-live-facts.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 
@@ -68,7 +68,6 @@
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
 | R-103 | 桌面宠物（独立插件 + 开发循环阶段投影） | 提案 [0102](changes/0102-desk-pet.md) `draft`（等你选路） | — | 宠物独立包只读会话标准数据；本插件发布阶段投影（调研 / 规划 / 执行 / 测试 / 文档同步）；零 import、零自定义通道 |
 | R-105 | 内容资源技能管理页：资源根写动作（复制种子 / 同步基线 / 冲突提示）与技能库浏览 | **并入 R-107** | R-104 | 0103 遗留；页面部分由 [0105](changes/0105-skills-library.md) 承接，编号保留、不再单独开工 |
-| R-114 | 文档闸门补两条活文档事实检查（版本基线 / 能力枚举） | 提案 [0113](changes/0113-doc-gate-live-facts.md) `draft`（等你选路） | R-53 / R-55 | 只做机器可判定的两条：mainline / roadmap 头部版本 = `package.json`、能力枚举 = 源码目录；叙述型计数仍靠体检 |
 
 **候选（不占号，用户提出或闭环完成后再评估）**：项目父目录的目录选择器、创建完成后「打开目录」、
 自定义模板目录、面板状态记忆、项目详情页的结构 / 流程可视化；

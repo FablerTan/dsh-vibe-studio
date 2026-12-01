@@ -21,9 +21,9 @@
 |---|---|---|
 | 1 | 配对规则是 `mode: 'any'`：改 `src/**` 只要碰 `README.md` 或 `docs/**` 任一文件就过 | `scripts/check-docs.mjs` 的 `MAP`（源码 → 文档配对） |
 | 2 | 易变计数禁令只覆盖固定几份文件 + 固定词形（「项断言 / 条单元 / 个源码文件」），「N 个原语 / N 个技能 / N 条路由」不在网内 | `scripts/check-docs.mjs` 的 `VOLATILE_COUNT` 与其文件清单 |
-| 3 | 版本一致只校 `package.json` ↔ README 一次，不校 mainline 版本基线、结构文档「最后一步」、格式常量 | `scripts/check-docs.mjs` 的版本检查 |
+| 3 | ~~不校 mainline 版本基线~~（**v0.105.0 / 0113 起已接管**：mainline + roadmap 头部版本基线纳入闸门）；仍不校结构文档「最后一步」与格式常量 | `scripts/check-docs.mjs` 的 `checkLiveFacts` |
 | 4 | 索引 / 链接只验**存在性**，索引行描述与正文冲突仍全绿 | `docs/README.md` 的 `sketches.md` 行（说 `ui-sketch/v2`）vs [`docs/sketches.md`](sketches.md)（v3） |
-| 5 | 无「结构树 ↔ 真实目录」「状态词 ↔ roadmap」检查 | README 结构树的 `docs/` 子树漏 `sketches.md`；`.agents/skills/` 只列一个 |
+| 5 | ~~无「结构树 ↔ 真实目录」检查~~（**v0.105.0 / 0113 起 `capabilities/{...}` 枚举已与源码目录对账**）；仍不校 README 结构树全量与「状态词 ↔ roadmap」 | `scripts/check-docs.mjs` 的 `checkLiveFacts` |
 
 ### 1.2 已腐化的样本（本轮人工查出，闸门全绿）
 

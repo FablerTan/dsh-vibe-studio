@@ -2,7 +2,7 @@
 /**
  * dsh-vibe-studio — 文档 ↔ 源码同步校验
  *
- * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，十件事：
+ * 把仓库级纪律「改动插件同步更新其 README / docs」机器化，十二件事：
  *   1. 配对：在**本次变更集合**（默认 = 相对 HEAD 的工作区 + 暂存区 + 未跟踪文件）里，
  *      若改了源码 / 装配面却没有同步触碰对应的面向读者的文档，则失败退出。
  *   2. 索引覆盖：`docs/*.md` 必须登记在 `docs/README.md` 的索引表里（新增文档不在索引 = 失败）。
@@ -21,6 +21,13 @@
  *      都必须在 commit message 里留下 `allow=<理由>` —— 豁免可以被查，才算豁免，否则就是绕过。
  *  10. **文档体量棘轮**：活文档有字节预算，只许持平或下降——超了就是把「已经发生的事」留在了活文档里，
  *      该搬进 `docs/roadmap-archive.md` / README「版本历史」/ 提案正文。
+ *  11. **活文档事实 · 版本基线**：`docs/mainline.md` 的 `> 版本基线：vX.Y.Z` 与 `docs/roadmap.md` 的
+ *      `> 当前版本 X.Y.Z` 必须等于 `package.json` 的 version（README 横幅由第 4 条守）。取不到该行也报错——
+ *      静默跳过等于失去保护（2026-12-01 / R-114 / 提案 0113：mainline 曾落后 60 多个版本没人发现）。
+ *  12. **活文档事实 · 能力枚举**：活文档里 `capabilities/{a,b,c}` 字面量的集合必须等于 `src/host/capabilities/`
+ *      （及 `src/client/capabilities/`，两半身还要互相相等）。只认这个字面量、只扫活文档、跳过 README「版本历史」段；
+ *      占位写法（`{...}`、`{a,b,c}`、`{<id>}` 这类不含任何真实能力名的）不算声明；
+ *      要写历史枚举请在该行加 `<!-- gate:skip-live-facts -->` 或改写句子。
  *
  * 用法：
  *   node scripts/check-docs.mjs                  # 相对 HEAD 检查（工作区 + 暂存区 + 未跟踪）
@@ -457,6 +464,119 @@ function checkDocSize() {
   return { problems, notes }
 }
 
+/** ---------- 活文档事实（版本基线 / 能力枚举，第 11 / 12 条 · 2026-12-01 / R-114 / 提案 0113） ---------- */
+
+/** 只扫「描述现在」的活文档：提案 / changelog / archive / decisions 是快照，不参与对账。 */
+const LIVE_FACT_DOCS = ['AGENTS.md', 'README.md', 'docs/mainline.md', 'docs/structure.md', 'docs/roadmap.md']
+
+/** 要写历史枚举（例如「v0.15.0 时只有 capabilities/{projects}」）时在该行加这个标记。 */
+const LIVE_FACT_SKIP = '<!-- gate:skip-live-facts -->'
+
+/** 版本基线行：取不到也算错（静默跳过 = 失去保护）。 */
+const VERSION_BASELINE = [
+  ['docs/mainline.md', /^>\s*版本基线[：:]\s*v?(\d+\.\d+\.\d+)/m],
+  ['docs/roadmap.md', /^>\s*当前版本\s*v?(\d+\.\d+\.\d+)/m],
+]
+
+/** 能力目录集合（只认目录、跳过`.` 开头的临时产物）；读不到返回 null。 */
+function capabilityDirsOf(rel) {
+  try {
+    return readdirSync(resolve(ROOT, rel), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .map((entry) => entry.name)
+      .sort()
+  } catch {
+    return null
+  }
+}
+
+function checkLiveFacts() {
+  const problems = []
+  const notes = []
+
+  // F1 版本基线 = package.json（README 横幅由第 4 条守）
+  let version = ''
+  try {
+    version = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')).version ?? ''
+  } catch {
+    version = ''
+  }
+  if (version === '') problems.push('package.json 读不到 version —— 活文档版本基线无法对账')
+  for (const [rel, pattern] of VERSION_BASELINE) {
+    const text = readOrNull(rel)
+    if (text == null) {
+      problems.push(`${rel} 不存在（活文档事实检查的必读文件）`)
+      continue
+    }
+    const hit = pattern.exec(text)
+    if (hit == null) {
+      problems.push(
+        `${rel} 头部缺「版本基线 / 当前版本 vX.Y.Z」行 —— 该行与 package.json 对账，删不得；讲历史请改写成普通句子`,
+      )
+      continue
+    }
+    if (version !== '' && hit[1] !== version) {
+      problems.push(`${rel} 版本基线 v${hit[1]} ≠ package.json ${version}（活文档只写现在）`)
+    } else if (version !== '') {
+      notes.push(`${rel} 版本基线 = ${version}`)
+    }
+  }
+
+  // F2 能力枚举 = 源码目录（两半身还要互相相等）
+  const hostDirs = capabilityDirsOf('src/host/capabilities')
+  const clientDirs = capabilityDirsOf('src/client/capabilities')
+  if (hostDirs == null || clientDirs == null) {
+    problems.push('src/{host,client}/capabilities 目录读不到 —— 能力枚举无法对账')
+  } else if (hostDirs.join(',') !== clientDirs.join(',')) {
+    problems.push(`能力目录两半身不一致：host [${hostDirs.join(', ')}] vs client [${clientDirs.join(', ')}]`)
+  }
+  const expected = hostDirs ?? clientDirs ?? []
+  const expectedText = expected.join(',')
+  if (expected.length > 0) {
+    let scanned = 0
+    for (const rel of LIVE_FACT_DOCS) {
+      let text = readOrNull(rel)
+      if (text == null) continue
+      // README 的「版本历史」允许写历史枚举（历史是当时的快照）。
+      if (rel === 'README.md') {
+        const cut = text.indexOf(README_HISTORY_HEADING)
+        if (cut >= 0) text = text.slice(0, cut)
+      }
+      let inFence = false
+      for (const [index, line] of text.split('\n').entries()) {
+        if (/^\s*```/.test(line)) {
+          inFence = !inFence
+          continue
+        }
+        if (inFence) continue
+        if (line.includes(LIVE_FACT_SKIP)) continue
+        for (const match of line.matchAll(/capabilities\/\{([^}]*)\}/g)) {
+          const names = match[1]
+            .split(',')
+            .map((name) => name.trim())
+            .filter(Boolean)
+            .sort()
+          // 占位写法（`{...}` / `{<id>}` / `{a,b,c}`）不是声明：至少要有一个真实能力名才算。
+          const isClaim = names.length > 0
+            && names.every((name) => /^[a-z][a-z0-9-]*$/.test(name))
+            && names.some((name) => expected.includes(name))
+          if (!isClaim) continue
+          scanned += 1
+          if (names.join(',') !== expectedText) {
+            problems.push(
+              `${rel}:${index + 1} 能力枚举 {${names.join(', ')}} ≠ 源码目录 {${expectedText}} —— ` +
+                `加 / 删能力时同变更改活文档（历史枚举请加 ${LIVE_FACT_SKIP}）`,
+            )
+          }
+        }
+      }
+    }
+    if (scanned > 0) notes.push(`活文档能力枚举 ${scanned} 处与 src/**/capabilities 一致：{${expectedText}}`)
+  }
+
+  return { problems, notes }
+}
+
 /** 索引与顶层文档：相对链接必须不悬空（提案正文 `changes/NNNN-*.md` 不查）。 */
 const LINK_CHECK_FILES = [
   'README.md',
@@ -683,8 +803,12 @@ function main() {
   const docSize = checkDocSize()
   hardErrors.push(...docSize.problems)
 
+  // 活文档事实：版本基线 / 能力枚举（结构性问题，不接受 --allow 豁免）。
+  const liveFacts = checkLiveFacts()
+  hardErrors.push(...liveFacts.problems)
+
   for (const message of hardErrors) console.error(`✖ ${message}`)
-  for (const note of [...headerFlow.notes, ...docSize.notes]) console.log(`· ${note}`)
+  for (const note of [...headerFlow.notes, ...docSize.notes, ...liveFacts.notes]) console.log(`· ${note}`)
 
   const failed = hardErrors.length > 0 || warnings > 0 || (pairingErrors > 0 && opts.allow == null)
   if (!failed) {

@@ -1,7 +1,7 @@
 ---
-status: draft          # draft | approved | done | rejected
+status: done           # draft | approved | done | rejected（2026-12-01 用户选路径 A，当日实施并反向自测）
 created: 2026-12-01
-approved:              # 用户批准后填写（日期）
+approved: 2026-12-01   # 用户「A」
 scope: scripts/check-docs.mjs, AGENTS.md, docs/structure.md, docs/project-diagnose.md
 requires: R-114
 summary: 文档闸门补两条「活文档事实」检查：mainline / roadmap 头部版本基线必须等于 `package.json`，活文档里的 `capabilities/{...}` 能力枚举必须等于 `src/{host,client}/capabilities/` 实际目录（并互相对齐）
@@ -126,4 +126,23 @@ node scripts/check-docs.mjs       # 单独跑，预期 0
 
 ## 10. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项）
+**2026-12-01 按路径 A 实施（v0.105.0）**，与提案一致，无偏差。
+
+- `scripts/check-docs.mjs`：头注释「十件事 → 十二件事」并写清第 11 / 12 条判据；新增 `checkLiveFacts()`
+  （`VERSION_BASELINE` 两处正则 + `capabilityDirsOf()` 两次目录读取 + 活文档枚举扫描），在 `main()` 里与体量棘轮并列
+  push 进 `hardErrors`、`notes` 一并打印。判据细节：F1 取不到版本行**报错**；F2 只认 `capabilities/{...}` 字面量、
+  跳过 README「版本历史」段与代码围栏、支持 `<!-- gate:skip-live-facts -->` 行级豁免；两条都不进 `--allow` 通道。
+- 文档同变更：`AGENTS.md` §2 闸门清单、`docs/structure.md:69`（十件事 → 十二件事）、`docs/project-diagnose.md` §1.1
+  盲区表第 3 / 5 条标「部分关闭」、`docs/decisions.md` D100、`docs/roadmap.md`（R-114 落地 + 窗口滚动，R-108 移档）、
+  `docs/roadmap-archive.md`（R-108 行）、`README.md` 版本历史、`docs/changelog/v0.105.0-*.md`。
+- 反向自测（§8 五步，全部实测通过）：
+  1. `mainline` 版本基线改 `v0.99.0` → ✖「版本基线 v0.99.0 ≠ package.json 0.104.2（活文档只写现在）」；
+  2. `roadmap:24` 枚举删 `skills` → ✖ 指名 `docs/roadmap.md:24` 并给出两个集合；
+  3. `src/client/capabilities/` 加临时目录 → ✖「能力目录两半身不一致：host [...] vs client [..., zz-temp]」；
+  4. 三处改回 → 绿（`node scripts/check-docs.mjs` 退出码 0）；
+  5. 带 `<!-- gate:skip-live-facts -->` 的历史行 → 不计入（仍报「活文档能力枚举 5 处一致」）。
+- 正向：当前活文档 5 处 `capabilities/{...}` 全绿（`AGENTS.md:25,26`、`structure.md:6`、`roadmap.md:24`、`mainline.md:17`），
+  两处版本基线都等于 `package.json`。
+- `pnpm check` 全绿；**不需要重启该 profile 的 GUI**（只动仓库工具链与文档）。
+- 遗留：叙述型计数（路由数 / 可写位置数 / 闸门件数）仍未进闸门 → 已写进 `project-diagnose` 的必查清单；
+  `README` 结构树全量核对与「状态词 ↔ roadmap」检查仍未接管（`project-diagnose.md` §1.1 保留为盲区）。

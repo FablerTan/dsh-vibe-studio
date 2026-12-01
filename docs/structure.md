@@ -66,7 +66,7 @@ dsh-vibe-studio/
 │   ├── product-vision.md # 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
 ├── scripts/              # 自检 / 工具脚本
-│   ├── check-docs.mjs    # 文档闸门十件事：配对 / 索引 / 链接 / 版本 / 流水棘轮 / 提案状态 / 能力配对 / 计数 / 豁免留痕 / 体量棘轮
+│   ├── check-docs.mjs    # 文档闸门十二件事：配对 / 索引 / 链接 / 版本 / 流水棘轮 / 提案状态 / 能力配对 / 计数 / 豁免留痕 / 体量棘轮 / 活文档事实（版本基线 + 能力枚举）
 │   ├── build-modules.mjs # 功能台账校验：文件全覆盖 + entry / constraints / detail / full 完备性（--json 展开）
 │   ├── eval-modules.mjs  # 台账检索自测：retrieval.json 用例的 hit@1 / hit@3 对比基线（--verbose 看 top3）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
