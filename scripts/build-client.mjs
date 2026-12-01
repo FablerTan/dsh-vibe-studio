@@ -69,6 +69,10 @@ export const SOURCES = [
   'capabilities/projects/viewmodel/use-project-skills.js',
   'capabilities/projects/viewmodel/use-create-wizard.js',
   'capabilities/projects/viewmodel/use-adopt-wizard.js',
+  // v0.106.0 起 projects 样式块按分节拆成 3 份（之子必须在 theme.js 之前：汇总靠它们各自的 const）
+  'capabilities/projects/view/theme-cards.js',
+  'capabilities/projects/view/theme-workbench.js',
+  'capabilities/projects/view/theme-home.js',
   'capabilities/projects/view/theme.js',
   'capabilities/projects/view/components.js',
   'capabilities/projects/view/settings-card.js',
