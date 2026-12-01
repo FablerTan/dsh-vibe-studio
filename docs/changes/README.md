@@ -21,7 +21,7 @@
 ## 当前档位
 
 - 当前版本 **v0.104.2**（见 [README 版本历史](../../README.md#版本历史)；完整流水见 [docs/changelog.md](../changelog.md)）。
-- **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你选路）、[0083](0083-remote-mobile-gateway.md)（`approved`，M1 ~ M3 已落地 v0.79.0；M4 iOS 客户端在独立仓）、[0102](0102-desk-pet.md)（`draft`，等你选路）。其余已实施的批次一律 `done`（用户 2026-12-01 确认实机验收已完成）。
+- **活跃提案**：[0064](0064-vibe-studio-ui-redraw.md)（`draft`，等你选路）、[0083](0083-remote-mobile-gateway.md)（`approved`，M1 ~ M3 已落地 v0.79.0；M4 iOS 客户端在独立仓）、[0102](0102-desk-pet.md)（`draft`，等你选路）、[0113](0113-doc-gate-live-facts.md)（`draft`，等你选路）。其余已实施的批次一律 `done`（用户 2026-12-01 确认实机验收已完成）。
 - 其余提案均已 `done`；[0001](0001-host-endpoints-and-job-runner.md) 为 `rejected`（用户 2026-11-04 暂缓，
   文件保留作历史记录，数据面设计已由 [0002](0002-project-anchor-and-scaffold-engine.md) 取代）。
 
@@ -144,6 +144,7 @@
 | [0110](0110-skill-tool-output-schema.md) | 技能 agent 工具回执裁到 `output.schema` 声明内（`project` 去掉 `managed` / `dir`）+ 探针按 schema 校验工具输出（`R-112`） | **done**（v0.104.1） |
 | [0111](0111-skill-record-local-date.md) | 踩坑记录默认日期改用本地时区（`today()` 不再用 UTC 的 `toISOString`）+ 探针断言默认日期 = 本地当天（`R-113`） | **done**（v0.104.2） |
 | [0112](0112-project-audit-round2.md) | 项目诊断报告：第二轮（结构健康 0 分 + 活文档腐化清单） | **done**（纯文档，2026-12-01） |
+| [0113](0113-doc-gate-live-facts.md) | 文档闸门补两条活文档事实检查：mainline / roadmap 头部版本基线 = `package.json`、能力枚举 = `src/{host,client}/capabilities/` 实际目录（`R-114`） | **draft**（等你选路：A 加进 `check-docs` / B 文档派生 / C 只写诊断技能） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
