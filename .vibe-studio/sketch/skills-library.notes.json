@@ -19,6 +19,11 @@
       "body": "旧稿画了代码里不存在的：搜索框、库视图 / 项目视图切换、从项目导入、复制提示词、详情头的保存按钮、右侧「最近版本 / 元数据 / 模板归属 / 使用项目」卡片、新建技能弹层、项目表格视图（管理技能按钮）。\n本次全部删除；项目与归属改为详情页签内的真实区块，新建技能改为页头下方内联表单。"
     },
     {
+      "id": "annotations",
+      "heading": "画布标注落地（a-1 / a-2）",
+      "body": "a-1 文件图标：改用宿主官方库的几何。markdown / image 取 @deepseek-ai/dsh-client-ui-primitives 的 FileTypeIcon（28 viewBox：正文 currentColor，折角与字形白色，markdown 字形 1.22 倍、image 1.12 倍），文件夹与折叠箭头取同库 IconFolderOpen/Close、IconChevronDown/Right（16 viewBox，1px 描边）。全部内联成 sprite（symbol + use），不引外部资源。\n\na-2 页边距：.vibe-skills 改为上下 28px / 24px、左右 clamp(20px, 4vw, 40px)，与宿主 .vibe-root 的横向内边距同档，标题行不再贴边。\n\n两条都只落在页面稿。正式代码仍是 skill-files.js 的 ▢/▤/▸/▾ 字符与 theme.js .vibe-skills 的 2px 内边距；等实现阶段再按这张稿落。"
+    },
+    {
       "id": "unpainted",
       "heading": "代码有、本稿没画的状态",
       "body": "成功提示条（NoticeBar）与错误框（ErrorBox）、读取中、未选择技能、没有被管理项目、模板清单不可用、任意目录查询中 / 查询失败、新建文件 / 新建目录的内联表单、重命名技能 / 文件的内联输入、删除技能 / 删除文件 / 恢复版本的两步确认文案、二进制文件的下载 / 上传替换、只读禁用态。\n这些都按条件出现，默认场景不出现；重写时一并纳入状态清单。"
