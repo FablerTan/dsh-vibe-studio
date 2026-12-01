@@ -90,7 +90,7 @@
    - **`check-docs.mjs` 是文档闸门**：配对 / 索引覆盖 / 链接不悬空 / 版本一致（**README 横幅 `当前版本 vX.Y.Z` 必须等于
      `package.json`**）/ 头部流水棘轮 / 提案状态一致 / 能力精确配对 / 易变计数禁令 / 豁免留痕 / **文档体量棘轮**（只锁活文档；
      `changelog` / `decisions` / `roadmap-archive` 三份只追加档案不设预算）/ **活文档事实**（mainline 与 roadmap 头部版本基线
-     = `package.json`、活文档里的 `capabilities/{...}` = 源码目录）。
+     = `package.json`、活文档里的 `capabilities/{...}` = 源码目录；分支态跳过枚举这条）。
      判据写在脚本头部注释里（不在文档里抄第二份），设计与升级历史见
      [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) §8。
    - **`build-modules.mjs --check` 校验台账**：`src/**/*.js`（排除 `src/assets/**`）每文件恰好一条单元覆盖、

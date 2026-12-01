@@ -144,5 +144,9 @@ node scripts/check-docs.mjs       # 单独跑，预期 0
 - 正向：当前活文档 5 处 `capabilities/{...}` 全绿（`AGENTS.md:25,26`、`structure.md:6`、`roadmap.md:24`、`mainline.md:17`），
   两处版本基线都等于 `package.json`。
 - `pnpm check` 全绿；**不需要重启该 profile 的 GUI**（只动仓库工具链与文档）。
+**实施后补的一处口径**（直觉之外但必须做）：第 12 条在**分支态（`--branch`）跳过**——并行分支只写自己的分片、
+不碰 `roadmap` / `mainline` 等共享账本（INV-8 / 提案 0077），分支新增能力目录时活文档仍写旧枚举是正常的；
+能力目录与活文档的同步由合并点做。实测：临时加 `src/host/capabilities/zz-temp` 后，`--branch` 不报枚举错，集成态照报。
+
 - 遗留：叙述型计数（路由数 / 可写位置数 / 闸门件数）仍未进闸门 → 已写进 `project-diagnose` 的必查清单；
   `README` 结构树全量核对与「状态词 ↔ roadmap」检查仍未接管（`project-diagnose.md` §1.1 保留为盲区）。

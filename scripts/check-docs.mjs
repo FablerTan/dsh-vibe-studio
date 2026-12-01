@@ -28,6 +28,8 @@
  *      （及 `src/client/capabilities/`，两半身还要互相相等）。只认这个字面量、只扫活文档、跳过 README「版本历史」段；
  *      占位写法（`{...}`、`{a,b,c}`、`{<id>}` 这类不含任何真实能力名的）不算声明；
  *      要写历史枚举请在该行加 `<!-- gate:skip-live-facts -->` 或改写句子。
+ *      **分支态（`--branch`）跳过这一条**：并行分支只写自己的分片、不碰 `roadmap` / `mainline` 这些共享账本
+ *      （INV-8 / 提案 0077），能力目录与活文档的同步由合并点做。
  *
  * 用法：
  *   node scripts/check-docs.mjs                  # 相对 HEAD 检查（工作区 + 暂存区 + 未跟踪）
@@ -490,7 +492,7 @@ function capabilityDirsOf(rel) {
   }
 }
 
-function checkLiveFacts() {
+function checkLiveFacts({ skipEnum = false } = {}) {
   const problems = []
   const notes = []
 
@@ -522,7 +524,9 @@ function checkLiveFacts() {
     }
   }
 
-  // F2 能力枚举 = 源码目录（两半身还要互相相等）
+  // F2 能力枚举 = 源码目录（两半身还要互相相等）。分支态跳过：活文档是共享账本，由合并点同步。
+  if (skipEnum) return { problems, notes }
+
   const hostDirs = capabilityDirsOf('src/host/capabilities')
   const clientDirs = capabilityDirsOf('src/client/capabilities')
   if (hostDirs == null || clientDirs == null) {
@@ -804,7 +808,7 @@ function main() {
   hardErrors.push(...docSize.problems)
 
   // 活文档事实：版本基线 / 能力枚举（结构性问题，不接受 --allow 豁免）。
-  const liveFacts = checkLiveFacts()
+  const liveFacts = checkLiveFacts({ skipEnum: branchMode })
   hardErrors.push(...liveFacts.problems)
 
   for (const message of hardErrors) console.error(`✖ ${message}`)
