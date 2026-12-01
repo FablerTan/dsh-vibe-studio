@@ -5,10 +5,12 @@
   "kind": "model",
   "role": "service",
   "level": "full",
-  "whenToUse": "要改页面 HTML / 旁注 / 尺寸的存储（目录 / 上限 / 原子写 / 符号链接 / digest）、目录清单 index.json 的只读解析（parents / statuses / indexError）、清单里的页面比例声明（<html data-vs-ratio>）、删页面（HTML + 同名旁注 / notes / size，带 htmlDigest）时，或清单里的场景计数（变体取值 / <dialog> 覆盖层）",
+  "whenToUse": "要改页面 HTML / 旁注 / 尺寸的存储（目录 / 上限 / 原子写 / 符号链接 / digest）、目录清单 index.json 的只读解析（parents / statuses / indexError）、清单里的页面比例声明（<html data-vs-ratio>）、删页面（HTML + 同名旁注 / notes / size，带 htmlDigest）时，或清单里的场景计数（变体取值 / <dialog> 覆盖层）；或要改读面（旁注 / 说明 / 尺寸解析、目录清单容错）与写面（保存 / 删除的摘要与符号链接守卫）各自那一份时",
   "entry": "src/host/capabilities/sketches/model/sketch.js",
   "owns": [
-    "src/host/capabilities/sketches/model/sketch.js"
+    "src/host/capabilities/sketches/model/sketch.js",
+    "src/host/capabilities/sketches/model/sketch-read.js",
+    "src/host/capabilities/sketches/model/sketch-write.js"
   ],
   "exports": [
     "ANNOTATIONS_FORMAT",
@@ -88,6 +90,6 @@
     "size.json",
     "SKETCH_SIZE_STALE"
   ],
-  "updatedIn": "0.94.0",
+  "updatedIn": "0.106.0",
   "order": 46
 }

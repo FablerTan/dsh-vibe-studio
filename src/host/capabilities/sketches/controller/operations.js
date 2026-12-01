@@ -2,7 +2,8 @@
  * dsh-vibe-studio — sketches 能力的 operation 层（host Controller 层，R-59 / 提案 0055）
  *
  * 面板路由与将来的 `sketch_*` agent 工具**共用这一层**（INV-7）：入参形状、路径解析、
- * 错误码与结果信封只有一份；这里只做编排，存储语义全在 ../model/sketch.js。
+ * 错误码与结果信封只有一份；这里只做编排，存储语义在 ../model/sketch.js（常量 / 格式归一）、
+ * ../model/sketch-read.js（只读解析）与 ../model/sketch-write.js（用户点击后才写）。
  *
  * 每个 operation = `(input) => Promise<value>`：
  *   list             { projectPath }
@@ -18,15 +19,13 @@
  * 缺注入 / 读失败都只降级成空清单（INV-3），不影响页面读取。
  */
 import { asRecord } from '../../../kernel/http.js'
+import { assertPageId, assertProjectRoot } from '../model/sketch.js'
+import { listPages, readPage } from '../model/sketch-read.js'
 import {
-  assertPageId,
-  assertProjectRoot,
   deletePage as deletePageInStore,
-  listPages,
-  readPage,
   saveAnnotations as saveAnnotationsInStore,
   saveSize as saveSizeInStore,
-} from '../model/sketch.js'
+} from '../model/sketch-write.js'
 
 /**
  * @param {{
