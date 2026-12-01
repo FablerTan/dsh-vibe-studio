@@ -135,6 +135,13 @@ export const SOURCES = [
   'capabilities/sketches/model/session-message.js',
   'capabilities/sketches/viewmodel/use-ui-canvas.js',
   'capabilities/sketches/viewmodel/use-ui-panel.js',
+  // v0.106.0 起 sketches 样式块按分节拆成 6 份（之子必须在 theme.js 之前：汇总靠它们各自的 const）
+  'capabilities/sketches/view/theme-canvas.js',
+  'capabilities/sketches/view/theme-immersive.js',
+  'capabilities/sketches/view/theme-size.js',
+  'capabilities/sketches/view/theme-home.js',
+  'capabilities/sketches/view/theme-pages.js',
+  'capabilities/sketches/view/theme-notices.js',
   'capabilities/sketches/view/theme.js',
   'capabilities/sketches/view/ui-preview.js',
   'capabilities/sketches/view/ui-tree.js',

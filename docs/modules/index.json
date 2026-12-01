@@ -2459,7 +2459,7 @@
         "尺寸浮层",
         "size.json"
       ],
-      "updatedIn": "0.94.0"
+      "updatedIn": "0.106.0"
     },
     {
       "id": "ui-canvas-session",
