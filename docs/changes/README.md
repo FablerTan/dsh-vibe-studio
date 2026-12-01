@@ -143,6 +143,7 @@
 | [0109](0109-prompt-only-skill-writeback.md) | 技能回写回到纯提示词：撤掉提交钩子校验与待回写标记（含 post-commit 与 plan / apply / handover 字段），只保留系统提示词段（`R-111`） | **approved**（用户当轮指定路径 A） |
 | [0110](0110-skill-tool-output-schema.md) | 技能 agent 工具回执裁到 `output.schema` 声明内（`project` 去掉 `managed` / `dir`）+ 探针按 schema 校验工具输出（`R-112`） | **approved**（用户 2026-12-01 选定路径 A + 补探针） |
 | [0111](0111-skill-record-local-date.md) | 踩坑记录默认日期改用本地时区（`today()` 不再用 UTC 的 `toISOString`）+ 探针断言默认日期 = 本地当天（`R-113`） | **approved**（用户 2026-12-01「一起修了吧」） |
+| [0112](0112-project-audit-round2.md) | 项目诊断报告：第二轮（结构健康 0 分 + 活文档腐化清单） | **done**（纯文档，2026-12-01） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 
