@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.107.0**（资源根跨设备同步（WebDAV）：整个 `<contentRoot>` 与 NAS 双向对齐——手动看差异 → 推送 / 拉取，冲突逐项选，`.history` 只增不删；新能力 `sync`（页面 + 8 条路由）与配置键 `syncEnabled`）
+> **当前版本 v0.107.1**（修「同步」页不能上下滚动（页根补 `.vibe-root` 滚动层）+ 远端地址 / 账号 / 密码 / 测试 / 清空收进页头「设置」弹窗，页面只留一行状态事实）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -376,7 +376,8 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 改一次所有链接项目下一次会话生效；存量副本可在「技能」页逐个转换，或在项目「设置 → 技能」批量转（v0.100.0，先计划 + 先备份，D94）。机制见 [`docs/skills-library.md`](./docs/skills-library.md)。技能本身：
 
 **「同步」页**（v0.107.0 / `R-115` / [提案 0114](docs/changes/0114-content-root-webdav-sync.md)）：壳内导航第三项。
-填 NAS 的 WebDAV 集合地址 + 应用密码，「重新读取差异」后按冲突 / 推送 / 拉取 / 删除分组；
+页头「设置」里填 NAS 的 WebDAV 集合地址 + 应用密码（v0.107.1 起可改项都收进这个弹窗，页面只留一行状态事实）；
+「重新读取差异」后按冲突 / 推送 / 拉取 / 删除分组；
 勾选后点「推送 / 拉取」，冲突逐项选一侧，拉取前整树快照，`.history` 只增不删。机制见 [`docs/content-sync.md`](./docs/content-sync.md)。
 
 - [`vibe-studio-plan`](./src/assets/skills/vibe-studio-plan/SKILL.md)：计划模式（v0.50.0 起含三阶段：需求对齐 → 成文），只讨论 / 调研 / 写文档，不写实现；
@@ -496,6 +497,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.107.1**（2026-12-02）：修「同步」页不能上下滚动（页根补 `.vibe-root` 滚动层）+ 远端地址 / 账号 / 密码 / 测试 / 清空收进页头「设置」弹窗，页面只留一行状态事实
 - **v0.107.0**（2026-12-01）：资源根跨设备同步（WebDAV）：整个 `<contentRoot>` 与 NAS 双向对齐——手动看差异 → 推送 / 拉取，冲突逐项选，`.history` 只增不删；新能力 `sync`（页面 + 8 条路由）与配置键 `syncEnabled`
 - **v0.106.0**（2026-12-01）：存量 **7 个大文件按职责拆分**（纯搬运，行为不变；清单见 [changelog](docs/changelog.md)），并按文件补跨半身枚举同值断言
 - **v0.105.0**（2026-12-01）：文档闸门补两条**活文档事实**检查（`R-114` / 提案 0113 / D100）：mainline 的「版本基线」与 roadmap 的「当前版本」必须等于 `package.json`（取不到该行也报错）；活文档的 `capabilities/{...}` 枚举必须等于 `src/{host,client}/capabilities/` 且两半身相等（历史枚举加 `<!-- gate:skip-live-facts -->`）。两条不接受 `--allow` 豁免
@@ -505,4 +507,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.103.0**（2026-11-30）：技能回写回到**纯提示词**（`R-111` / 提案 0109 / D97）：撤掉 v0.102.0 的待回写标记、`tool/call` 订阅与模板 `pre-commit` 里的技能校验块，`post-commit` 整个退役（`install-hooks.sh` 只同步 `pre-commit`）；`plan` / `apply` / 交接的 `postHook` 字段移除；只保留系统提示词段（收尾自检口径，去掉 `--no-verify` 表述），`agentSkillGuard` 收窄为只控提示词；`git commit` 不再被回写拦截
 - **v0.102.0**（2026-11-30）：技能回写校验改挂**提交钩子**（`R-109` / 提案 0107 / D96）：会话里用 `edit` / `write` / `apply_patch` 改过项目文件却没回写技能时，宿主在 `<git-common-dir>/vibe-studio-skill-writeback` 落标记，模板 `pre-commit` 拒绝提交并给两条出路（先 `vibe_skill_record` / `git commit --no-verify` 并说明），新增 `post-commit` 提交落地后清标记；`bash` 不记（只读命令不误伤）；撤掉回合收尾 steering 与 `steerSession`，`agentSkillGuard` 关掉即不注入、不落标记
 - **v0.101.0**（2026-11-30）：技能回写闸门首版（`R-108` / 提案 0106 / D95）：常驻提示词段 + 回合收尾发现「动过手没回写」就 steer 一次，共用 `agentSkillGuard`；B 层已在 v0.102.0 撤销
-- **v0.100.0**（2026-11-29）：技能库 **M2**：存量副本批量迁移（计划 → 探测符号链接 → `force` 先备份 → 执行，单个失败不中断；`copy` 保留兼容，D94）

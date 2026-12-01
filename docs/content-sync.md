@@ -121,8 +121,11 @@ volatile 配置保存后不重启也要能开，所以不用「关掉就不注�
 | `syncEnabled` | **关闭** | 关着时 `sync` 的每个 operation 回 `SYNC_DISABLED`（页面显示「同步未启用」）；保存即生效，不用重启。开关在「插件」页配置卡片第三块「资源根同步（WebDAV）」 |
 
 界面：工作台壳内导航「项目 / 技能 / **同步**」（不新增左栏座位）。页面稿
-[`.vibe-studio/sketch/vibe-studio-sync.html`](../.vibe-studio/sketch/vibe-studio-sync.html)（`ui-html/v1`，四态 + 远端设置弹层）。
-页面只经路由取数（INV-2），判定在 host（INV-7）。
+[`.vibe-studio/sketch/vibe-studio-sync.html`](../.vibe-studio/sketch/vibe-studio-sync.html)（`ui-html/v1`，四态 + 设置弹层）。
+页面 = 标题行 + 一行状态事实（地址 / 用户 / 基线 / 上次结果）+ 四个差异分组 + 动作条；
+**可改项（地址 / 账号 / 应用密码 / 测试连接 / 清空 / 保存）都在页头「设置」打开的弹窗里**（v0.107.1 起）。
+页根是 `.vibe-root` 滚动层（与工作台主页同一条）：内容高过面板时页面自己上下滚，宿主 `.centerCol` 的
+`overflow: hidden` 不再裁掉底部。页面只经路由取数（INV-2），判定在 host（INV-7）。
 
 ## 8. 错误码
 

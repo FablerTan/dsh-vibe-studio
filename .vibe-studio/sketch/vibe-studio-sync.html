@@ -33,15 +33,10 @@ h1 { font-size: var(--text-display); line-height: var(--line-display); font-weig
 .badge--warn { background: #f7ad311f; color: var(--warn); }
 .badge--danger { background: #f25a5a1f; color: var(--danger); }
 .meta { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
-/* 远端状态卡 */
-.card { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-raised); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
-.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.card-head h2 { font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
-.card-head .actions { margin-left: auto; }
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }
-.fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.fact dt { color: var(--label-caption); font-size: var(--text-caption); }
-.fact dd { overflow-wrap: anywhere; }
+/* 远端状态行（可改项在弹窗里，页面上只留一行事实） */
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: 20px; }
+.status-text { color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
+.status-note { margin-left: auto; color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
 /* 差异区 */
 .sections { display: flex; flex-direction: column; gap: var(--space-3); }
 .section { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-raised); overflow: hidden; }
@@ -91,8 +86,8 @@ html[data-vibe-ui-scene-state="empty"] .sync-main, html[data-vibe-ui-scene-state
 html[data-vibe-ui-scene-state="empty"] [data-vs-variant="state=empty"] { display: flex; }
 html[data-vibe-ui-scene-state="error"] [data-vs-variant="state=error"] { display: flex; }
 html[data-vibe-ui-scene-state="loading"] [data-vs-variant="state=loading"] { display: flex; }
-html[data-vibe-ui-scene-state="empty"] .sync-remote { display: none; }
-html[data-vibe-ui-scene-state="loading"] .sync-remote { display: none; }
+html[data-vibe-ui-scene-state="empty"] .sync-status { display: none; }
+html[data-vibe-ui-scene-state="loading"] .sync-status { display: none; }
 </style>
 </head>
 <body>
@@ -103,28 +98,16 @@ html[data-vibe-ui-scene-state="loading"] .sync-remote { display: none; }
       <p class="sub">把资源根（技能库 · 模板 · 配置会话）经 WebDAV 与 NAS 对齐。先看差异，再决定推还是拉。</p>
     </div>
     <div class="actions" data-vs-id="sync-header-actions">
-      <span class="badge badge--ok" data-vs-id="sync-badge-safety">拉取前自动快照 · 冲突不自动覆盖</span>
       <button class="btn" type="button" data-vs-id="sync-refresh">重新读取差异</button>
-      <button class="btn" type="button" data-vs-opens="sync-remote" data-vs-id="sync-remote-open">远端设置</button>
+      <button class="btn" type="button" data-vs-opens="sync-remote" data-vs-id="sync-settings-open">设置</button>
     </div>
   </header>
 
-  <section class="card sync-remote" aria-label="远端状态" data-vs-id="sync-remote-card">
-    <div class="card-head">
-      <h2>远端</h2>
-      <span class="badge badge--ok" data-vs-id="sync-remote-online">已连接</span>
-      <span class="badge badge--warn" data-vs-id="sync-remote-plaintext" title="http:// 明文传输，仅建议内网">明文传输（仅内网）</span>
-      <div class="actions">
-        <button class="btn btn--sm" type="button" data-vs-id="sync-remote-test">测试连接</button>
-      </div>
-    </div>
-    <dl class="facts">
-      <div class="fact" data-vs-id="sync-fact-url"><dt>集合地址</dt><dd class="mono">https://nas.lan:5006/vibe-studio</dd></div>
-      <div class="fact" data-vs-id="sync-fact-lastsync"><dt>上次同步</dt><dd>2026-12-01 21:40（本机推送 3 项）</dd></div>
-      <div class="fact" data-vs-id="sync-fact-baseline"><dt>同步基线</dt><dd>251 个文件 · 4.6 MB</dd></div>
-      <div class="fact" data-vs-id="sync-fact-history"><dt>版本历史</dt><dd>并集处理：只增不删</dd></div>
-    </dl>
-  </section>
+  <div class="status sync-status" data-vs-id="sync-status">
+    <span class="badge badge--warn" data-vs-id="sync-remote-plaintext" title="http:// 明文传输，仅建议内网">明文传输（仅内网）</span>
+    <span class="status-text" data-vs-id="sync-status-facts">https://nas.lan:5006/vibe-studio · 用户 fabler · 基线 251 个文件 · 上次 2026-12-01 21:40</span>
+    <span class="status-note" data-vs-id="sync-status-note">拉取前自动快照 · 冲突不自动覆盖</span>
+  </div>
 
   <main class="sync-main sections" data-vs-id="sync-diff">
     <section class="section" aria-label="冲突" data-vs-id="sync-conflicts">
@@ -280,11 +263,11 @@ html[data-vibe-ui-scene-state="loading"] .sync-remote { display: none; }
   </footer>
 </div>
 
-<dialog data-vs-overlay="sync-remote" data-vs-overlay-title="远端设置" data-vs-id="sync-remote-dialog">
+<dialog data-vs-overlay="sync-remote" data-vs-overlay-title="同步设置" data-vs-id="sync-remote-dialog">
   <div class="dlg" data-vs-id="sync-remote-form">
     <header class="dlg-head">
       <div class="heading">
-        <h2>远端设置</h2>
+        <h2>同步设置</h2>
         <p class="sub">凭据只存本机（0600），不会随同步写出去。</p>
       </div>
       <button class="btn btn--sm btn--quiet" type="button" data-vs-id="sync-remote-close">关闭</button>
@@ -304,13 +287,7 @@ html[data-vibe-ui-scene-state="loading"] .sync-remote { display: none; }
         <input class="input" id="sync-remote-secret" type="password" value="" placeholder="已保存（留空表示沿用原值）" data-vs-id="sync-remote-secret">
         <span class="hint">建议在 NAS 上单独生成一个应用专用密码，随时可吊销。</span>
       </div>
-      <div class="field">
-        <label class="field-label" for="sync-remote-enabled">启用同步</label>
-        <select class="input" id="sync-remote-enabled" data-vs-id="sync-remote-enabled">
-          <option selected>开启（壳内导航出现「同步」）</option>
-          <option>关闭（不注册路由，页面不出现）</option>
-        </select>
-      </div>
+      <p class="hint" data-vs-id="sync-enable-hint">同步开关在左栏「插件」页的配置卡片里（syncEnabled）；关掉后页面不再发起任何远端请求，这里也存不了。</p>
     </div>
     <footer class="dlg-foot">
       <button class="btn btn--quiet" type="button" data-vs-id="sync-remote-clear">清空远端配置</button>

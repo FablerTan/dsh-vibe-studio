@@ -54,7 +54,7 @@ const SYNC_JOB_TERMINAL = { done: true, failed: true, cancelled: true }
 /** 「错误码 → 用户提示」表。 */
 const SYNC_ERROR_HINTS = {
   SYNC_DISABLED: '同步关闭中：在左栏「插件」页打开 dsh-vibe-studio 的 syncEnabled，保存后立即可用。',
-  SYNC_REMOTE_NOT_CONFIGURED: '还没配远端：先点「远端设置」填 WebDAV 集合地址、用户名与应用密码。',
+  SYNC_REMOTE_NOT_CONFIGURED: '还没配远端：先点页头的「设置」填 WebDAV 集合地址、用户名与应用密码。',
   SYNC_REMOTE_UNREACHABLE: '连不上 NAS：确认它在线、WebDAV 服务已启用、端口与地址一致。',
   SYNC_AUTH_FAILED: '认证被拒：检查用户名与应用密码，并确认该目录对账号可读写。',
   SYNC_REMOTE_MISSING: '远端集合不存在：检查地址是否指向一个 WebDAV 目录（首次推送会自动创建）。',

@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 134,
-  "updatedAt": "2026-12-01T23:26:12+08:00",
+  "revision": 135,
+  "updatedAt": "2026-12-02T00:43:17+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -3814,7 +3814,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改「同步」页（状态条 / 远端卡片 / 四个差异分组 / 冲突逐项选边 / 动作条 / 进度日志 / 远端设置弹层），或改同步的选择状态与提交信封、错误提示、样式块时",
+      "whenToUse": "要改「同步」页（标题行 + 状态事实行 / 四个差异分组 / 冲突逐项选边 / 动作条 / 进度日志 / 页头「设置」弹窗），或改同步的选择状态与提交信封、错误提示、样式块时",
       "entry": "src/client/capabilities/sync/view/sync-page.js",
       "owns": [
         "src/client/capabilities/sync/constants.js",
@@ -3859,9 +3859,11 @@
         "冲突选边",
         "推送",
         "拉取",
-        "进度日志"
+        "进度日志",
+        "设置弹窗",
+        "滚动层"
       ],
-      "updatedIn": "0.107.0"
+      "updatedIn": "0.107.1"
     }
   ]
 }
