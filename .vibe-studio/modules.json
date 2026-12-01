@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 121,
-  "updatedAt": "2026-11-29T18:58:10+08:00",
+  "revision": 134,
+  "updatedAt": "2026-12-01T23:26:12+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -15,7 +15,7 @@
       "kind": "kernel",
       "role": "service",
       "level": "full",
-      "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话（含工作台要的会话名 / 状态 / 时间线进度）、取会话当前 cwd（发布工具 / MCP 过滤共用）或订阅会话事件时（交接 / 派单都走它）；R-108 起还向已存在会话投递 steering（`steerSession`，技能回写闸门用）",
+      "whenToUse": "需要在 host 侧建 DSH 会话（并让它落进宿主左栏对应项目目录的 Workspace 分组）、投递 prompt、列会话（含工作台要的会话名 / 状态 / 时间线进度）、取会话当前 cwd（发布工具 / MCP 过滤共用）或订阅会话事件时（交接 / 派单都走它）",
       "entry": "src/host/kernel/session.js",
       "owns": [
         "src/host/kernel/session.js"
@@ -27,8 +27,7 @@
       "exports": [
         "agentCwdOf",
         "createSessionBridge",
-        "subscribeSessionEvents",
-        "steerSession"
+        "subscribeSessionEvents"
       ],
       "guard": "缺 ctx.sessionController 时返回降级结果，调用方必须降级而不是抛错；ctx.workspaceRegistry 是可选服务，缺服务 / 解析失败退回 create({ cwd })（会话不分组但派单 / 交接照常）；v0.67.0 / R-80 起 listSessions 的补充读（title 投影 / state().pendingInput / projections().timeline）全部可选：缺方法或单会话失败只按空值降级",
       "constraints": [
@@ -55,7 +54,7 @@
         "timeline"
       ],
       "detail": "docs/modules/session-bridge.md",
-      "updatedIn": "0.101.0"
+      "updatedIn": "0.102.0"
     },
     {
       "id": "job-runner",
@@ -140,7 +139,7 @@
       "kind": "kernel",
       "role": "adapter",
       "level": "full",
-      "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions / worktreeMode / integrateCommit / agentSkillWrite / agentSkillGuard）时",
+      "whenToUse": "要读数或新增插件级配置项（projectParent / autoDispatch / maxRunningSessions / worktreeMode / integrateCommit / agentSkillWrite / agentSkillGuard / skillTargetAnyDir）时",
       "entry": "src/host/kernel/config.js",
       "owns": [
         "src/host/kernel/config.js"
@@ -149,10 +148,11 @@
       "exports": [
         "normalizeConfig"
       ],
-      "guard": "配置 schema 由宿主 @deepseek-ai/schemastery 提供，取不到时降级为无 Config；读取走实时 getter；R-83 起含 integrateCommit（缺省 true，只有显式 false 才关）",
+      "guard": "配置 schema 由宿主 @deepseek-ai/schemastery 提供，取不到时降级为无 Config；读取走实时 getter；R-83 起含 integrateCommit（缺省 true，只有显式 false 才关）；R-110 起含 skillTargetAnyDir（缺省 true，关掉回到只认被管理项目）",
       "constraints": [
         "INV-4",
-        "D21"
+        "D21",
+        "D98"
       ],
       "keywords": [
         "配置",
@@ -164,7 +164,7 @@
         "工作树模式",
         "自动提交集成"
       ],
-      "updatedIn": "0.101.0"
+      "updatedIn": "0.104.0"
     },
     {
       "id": "kernel-contract",
@@ -220,7 +220,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时（v0.26.0 起含 agent-mcp：agent/created 按项目 cwd 收窄 MCP 工具）（v0.49.0 起 skillsState 增 mode / leftovers：provider 模板报「会发放哪些技能」，旧副本只作可删提示）；项目技能批量迁移动作（migrate-plan / migrate-links 薄适配注入的 skills operation，M2）",
+      "whenToUse": "要给项目能力加 / 改 HTTP 端点、入参校验或能力描述符时（v0.26.0 起含 agent-mcp：agent/created 按项目 cwd 收窄 MCP 工具）；项目技能落点解析（projectSkillTarget：manifest 可选、默认 .agents/skills、cwd 上溯，R-110）与批量迁移薄适配（migrate-plan / migrate-links，M2）",
       "entry": "src/host/capabilities/projects/index.js",
       "owns": [
         "src/host/capabilities/projects/index.js",
@@ -229,12 +229,14 @@
       "dependsOn": [
         "kernel-contract"
       ],
+      "guard": "",
       "constraints": [
         "INV-5",
         "INV-7",
         "D35",
         "D39",
-        "D94"
+        "D94",
+        "D98"
       ],
       "keywords": [
         "projects",
@@ -244,7 +246,7 @@
         "描述符",
         "mcp"
       ],
-      "updatedIn": "0.100.0"
+      "updatedIn": "0.104.0"
     },
     {
       "id": "project-anchor",
@@ -362,6 +364,41 @@
       "updatedIn": "0.97.0"
     },
     {
+      "id": "projects-skills-target",
+      "side": "host",
+      "capability": "projects",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要改「技能落点根」的解析时（R-110）：从目录上溯找 manifest（有界 32 层、遇 git 根停 / 都没有就用 git 根或目录本身），以及落点目录存在性判断",
+      "entry": "src/host/capabilities/projects/model/skills-target.js",
+      "owns": [
+        "src/host/capabilities/projects/model/skills-target.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "AGENTS_SKILLS_REL",
+        "MAX_SKILL_ROOT_WALK",
+        "directoryExists",
+        "resolveSkillsRoot"
+      ],
+      "guard": "只读：读 manifest 与目录存在性，不解析模板（模板落点知识仍只有 controller/operations.js 一处，INV-1）；上溯有界 32 层、遇 git 根即停，避免把技能落到别人的仓库；manifest 坏掉按「没有 manifest」继续上溯，不抛（坏 manifest 的错误留给检视面）",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "D98"
+      ],
+      "keywords": [
+        "技能落点",
+        "上溯",
+        "git 根",
+        "manifest 可选",
+        ".agents/skills",
+        "任意目录"
+      ],
+      "updatedIn": "0.104.0"
+    },
+    {
       "id": "scaffold-engine",
       "side": "host",
       "capability": "projects",
@@ -379,7 +416,7 @@
         "template-engine",
         "project-anchor"
       ],
-      "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；三个模板统一把所选技能复制进 .agents/skills（R-91 / D78），不再有 provider 分支；缺 subprocess 时 git 步骤降级跳过；提交前钩子正文只取模板资产 scripts/githooks/pre-commit，linked worktree 里自动切 check:branch（R-89）",
+      "guard": "plan 零写入；apply 只在用户确认后发生，默认零覆盖既有文件；内容冲突仅在预览里逐项勾选后经 overwrite 白名单覆盖（R-31）；三个模板统一把所选技能复制进 .agents/skills（R-91 / D78），不再有 provider 分支；缺 subprocess 时 git 步骤降级跳过；提交前钩子正文只取模板资产 scripts/githooks/pre-commit，零覆盖；linked worktree 里预提交钩子自动切 check:branch（R-89）；R-111 起不再装 post-commit（回写校验已回到提示词层）",
       "constraints": [
         "INV-1",
         "INV-5",
@@ -387,7 +424,8 @@
         "D11",
         "D14",
         "D35",
-        "D78"
+        "D78",
+        "D97"
       ],
       "keywords": [
         "计划",
@@ -397,9 +435,10 @@
         "幂等",
         "零覆盖",
         "git",
-        "hook"
+        "hook",
+        "pre-commit"
       ],
-      "updatedIn": "0.80.0"
+      "updatedIn": "0.103.0"
     },
     {
       "id": "handover-copy",
@@ -423,8 +462,10 @@
         "handover",
         "文案",
         "失败阶段",
-        "stderr"
-      ]
+        "stderr",
+        "提交前钩子"
+      ],
+      "updatedIn": "0.103.0"
     },
     {
       "id": "workspace-read",
@@ -691,12 +732,14 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收 / 复核会话操作时（v0.65.1 起复核会话按 reviewSessionId 幂等，并支持会话结束回写）；R-81 起，合并成功后自动跑 integrate 并把结果记进任务活动；R-88 起错误码表含 TODO_*（工具错误）",
+      "whenToUse": "要给任务能力加 / 改 HTTP 端点（14 条 canonical）或派单 / 合并 / 回收 / 复核会话操作时（v0.65.1 起复核会话按 reviewSessionId 幂等，并支持会话结束回写）；R-81 起，合并成功后自动跑 integrate 并把结果记进任务活动；R-88 起错误码表含 TODO_*（工具错误）；或要改任务入参校验（id / revision / since / project 过滤）、工作树预检与手动合并、复核会话开收时",
       "entry": "src/host/capabilities/tasks/index.js",
       "owns": [
         "src/host/capabilities/tasks/index.js",
         "src/host/capabilities/tasks/controller/handlers.js",
-        "src/host/capabilities/tasks/controller/operations.js"
+        "src/host/capabilities/tasks/controller/operations.js",
+        "src/host/capabilities/tasks/controller/operations-input.js",
+        "src/host/capabilities/tasks/controller/operations-worktree.js"
       ],
       "dependsOn": [
         "kernel-contract",
@@ -716,7 +759,7 @@
         "复核会话",
         "幂等"
       ],
-      "updatedIn": "0.78.0"
+      "updatedIn": "0.106.0"
     },
     {
       "id": "page-registry",
@@ -1228,7 +1271,7 @@
         "tab",
         "分栏"
       ],
-      "updatedIn": "0.85.0"
+      "updatedIn": "0.106.0"
     },
     {
       "id": "tasks-client-constants",
@@ -1590,7 +1633,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要改 host 组合根：能力装配顺序（skills / tasks / projects / sketches）、kernel 构造、路由挂载、能力构建与 webServer 解耦（R-88 起工具不依赖 GUI）、agent 工具注册（待办 + 技能回写，v0.99.0）、可选服务解析（含 workspaceRegistry）、teardown 时；R-108 起还装配技能回写闸门（installSkillGuard，A 提示词段 + B 收尾 steering）",
+      "whenToUse": "要改 host 组合根：能力装配顺序（skills / tasks / projects / sketches）、kernel 构造、路由挂载、能力构建与 webServer 解耦（R-88 起工具不依赖 GUI）、agent 工具注册（待办 + 技能回写，v0.99.0）、可选服务解析（含 workspaceRegistry）、teardown 时；R-111 起装配回写提示词段（installSkillGuard），落点解析经 projectSkillTarget 注入（R-110）",
       "entry": "src/index.js",
       "owns": [
         "src/index.js"
@@ -1603,7 +1646,8 @@
       "constraints": [
         "INV-3",
         "D26",
-        "D48"
+        "D48",
+        "D98"
       ],
       "keywords": [
         "组合根",
@@ -1612,7 +1656,7 @@
         "装配",
         "index"
       ],
-      "updatedIn": "0.101.0"
+      "updatedIn": "0.104.0"
     },
     {
       "id": "client-composition-root",
@@ -1714,10 +1758,12 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改页面 HTML / 旁注 / 尺寸的存储（目录 / 上限 / 原子写 / 符号链接 / digest）、目录清单 index.json 的只读解析（parents / statuses / indexError）、清单里的页面比例声明（<html data-vs-ratio>）、删页面（HTML + 同名旁注 / notes / size，带 htmlDigest）时，或清单里的场景计数（变体取值 / <dialog> 覆盖层）",
+      "whenToUse": "要改页面 HTML / 旁注 / 尺寸的存储（目录 / 上限 / 原子写 / 符号链接 / digest）、目录清单 index.json 的只读解析（parents / statuses / indexError）、清单里的页面比例声明（<html data-vs-ratio>）、删页面（HTML + 同名旁注 / notes / size，带 htmlDigest）时，或清单里的场景计数（变体取值 / <dialog> 覆盖层）；或要改读面（旁注 / 说明 / 尺寸解析、目录清单容错）与写面（保存 / 删除的摘要与符号链接守卫）各自那一份时",
       "entry": "src/host/capabilities/sketches/model/sketch.js",
       "owns": [
-        "src/host/capabilities/sketches/model/sketch.js"
+        "src/host/capabilities/sketches/model/sketch.js",
+        "src/host/capabilities/sketches/model/sketch-read.js",
+        "src/host/capabilities/sketches/model/sketch-write.js"
       ],
       "dependsOn": [
         "kernel-contract",
@@ -1797,7 +1843,7 @@
         "size.json",
         "SKETCH_SIZE_STALE"
       ],
-      "updatedIn": "0.94.0"
+      "updatedIn": "0.106.0"
     },
     {
       "id": "sketches-operations",
@@ -2331,7 +2377,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 状态筛选与平铺视图 / 状态徽标 / 页面比例胶囊 / 展开收起 / 删除二次确认 / 目录树层级色，ui-home.js + ui-status.js）或页态画布（四态 S / T / S2 / P、自适应页的「排版」菜单、页面框与尺寸浮层、元素树、iframe 预览、双击浮出标注、选中元素编辑器、标注列表、组件库、顶栏、底部三 tab）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时",
+      "whenToUse": "要改右栏 UI/UX 的主页（项目头 / 入口 → 子页目录树 / 状态筛选与平铺视图 / 状态徽标 / 页面比例胶囊 / 展开收起 / 删除二次确认 / 目录树层级色，ui-home.js + ui-status.js）或页态画布（四态 S / T / S2 / P、自适应页的「排版」菜单、页面框与尺寸浮层、元素树、iframe 预览、双击浮出标注、选中元素编辑器、标注列表、组件库、顶栏、底部三 tab）时；或要改瞬时提示浮层（toast）、检索浮层（贴光标位置、两处输入框共用）与「未保存」提示时；或要改预览的量测口径（元素框 / 整页高 / 固有外框）与运行时注入（高亮 / 跳转提示 / 场景应用）时",
       "entry": "src/client/capabilities/sketches/view/ui-canvas.js",
       "owns": [
         "src/client/capabilities/sketches/view/*.js"
@@ -2425,9 +2471,12 @@
         "N 态 M 层",
         "页面尺寸",
         "尺寸浮层",
-        "size.json"
+        "size.json",
+        "预览量测",
+        "运行时注入",
+        "固有外框"
       ],
-      "updatedIn": "0.94.0"
+      "updatedIn": "0.106.0"
     },
     {
       "id": "ui-canvas-session",
@@ -2436,10 +2485,12 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "stub",
-      "whenToUse": "要改「右栏画布绑定哪个项目（= 会话的实际工作目录，工作树派单时 = 工作树检出）、项目名取自路径尾段、四态摆放（右栏内宽 + 页面形状）、手动排版内存、页面框内接、页面尺寸换算、聚焦换算」时",
+      "whenToUse": "要改「右栏画布绑定哪个项目（= 会话的实际工作目录，工作树派单时 = 工作树检出）、项目名取自路径尾段、四态摆放（右栏内宽 + 页面形状）、手动排版内存、页面框内接、页面尺寸换算、聚焦换算」时；或画布的场景状态（变体轴 / 覆盖层切换、逐页记忆）与运行态迁移（交互预览 / 沉浸工作区 / 演示运行时）",
       "entry": "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js",
       "owns": [
-        "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js"
+        "src/client/capabilities/sketches/viewmodel/use-ui-canvas.js",
+        "src/client/capabilities/sketches/viewmodel/use-ui-canvas-scene.js",
+        "src/client/capabilities/sketches/viewmodel/use-ui-canvas-mode.js"
       ],
       "dependsOn": [],
       "exports": [
@@ -2489,9 +2540,11 @@
         "Esc 分层",
         "页面尺寸",
         "尺寸浮层",
-        "size.json"
+        "size.json",
+        "场景状态",
+        "运行态迁移"
       ],
-      "updatedIn": "0.94.0"
+      "updatedIn": "0.106.0"
     },
     {
       "id": "sketches-constants",
@@ -3072,7 +3125,7 @@
       "kind": "controller",
       "role": "entry",
       "level": "stub",
-      "whenToUse": "要给技能库加 / 改 HTTP 端点、错误码表或能力描述符时（读 6 条 + 写 11 条；R-107）",
+      "whenToUse": "要给技能库加 / 改 HTTP 端点、错误码表或能力描述符时（读 6 条 + 写 13 条；R-107 / R-110）",
       "entry": "src/host/capabilities/skills/index.js",
       "owns": [
         "src/host/capabilities/skills/index.js"
@@ -3082,10 +3135,11 @@
         "skills-operations",
         "skills-handlers"
       ],
-      "guard": "只注册描述符：路由路径相对 <routeBase>/skills；错误码表随能力走（registerErrorStatus）；页面与 agent 工具共用同一份 operations（INV-7）；M2 加 /operations/migrate（写面 12 条）；M2 加 /operations/migrate（写面 12 条），新错误码 SKILL_SYMLINK_UNSUPPORTED（迁移前探测不通过）",
+      "guard": "只注册描述符：路由路径相对 <routeBase>/skills；错误码表随能力走（registerErrorStatus）；页面与 agent 工具共用同一份 operations（INV-7）；错误码含 SKILL_TARGET_NOT_FOUND（R-110 落点放开）与 SKILL_SYMLINK_UNSUPPORTED（迁移探测）",
       "constraints": [
         "INV-2",
-        "INV-7"
+        "INV-7",
+        "D98"
       ],
       "keywords": [
         "skills",
@@ -3095,7 +3149,7 @@
         "描述符",
         "错误码"
       ],
-      "updatedIn": "0.100.0"
+      "updatedIn": "0.104.0"
     },
     {
       "id": "skills-operations",
@@ -3104,7 +3158,7 @@
       "kind": "controller",
       "role": "service",
       "level": "full",
-      "whenToUse": "要给技能库加 / 改库作用域（列表 / 详情 / 文件 / 版本 / 新建 / 保存 / 目录 / 重命名 / 删除 / 归属 / 恢复）、项目作用域（四态 / 安装 / 移除 / 转换）或 agent 作用域（列 / 读 / 写，带 reason 门控）的 operation 时；批量迁移（projectMigrate：apply 缺省只出计划）也在这里",
+      "whenToUse": "要给技能库加 / 改库作用域（列表 / 详情 / 文件 / 版本 / 新建 / 保存 / 目录 / 重命名 / 删除 / 归属 / 恢复）、项目作用域（四态 / 安装 / 移除 / 转换，落点可以是任意目录）或 agent 作用域（列 / 读 / 写，带 reason 门控）的 operation 时；批量迁移（projectMigrate：apply 缺省只出计划）也在这里",
       "entry": "src/host/capabilities/skills/controller/operations.js",
       "owns": [
         "src/host/capabilities/skills/controller/operations.js"
@@ -3123,14 +3177,15 @@
         "projectMigrate",
         "projectModes"
       ],
-      "guard": "参数校验 / 原因长度 / 摘要必填只在这里一份（INV-7）；agent 写入三重门控（agentSkillWrite 开关 + 被管理项目 + 已链接技能），reason ≥ 8 字符；项目清单与落点由组合根注入（能力之间零 import）；所有错误用 modelError 稳定码",
+      "guard": "参数校验 / 原因长度 / 摘要必填只在这里一份（INV-7）；agent 写入三重门控（agentSkillWrite 开关 + cwd 解析出技能落点 + 已链接技能），reason ≥ 8 字符；工具可见性要求落点里至少一个 linked（copy-only 不出工具，R-110）；项目清单与落点由组合根注入（能力之间零 import）；所有错误用 modelError 稳定码（落点缺失给 SKILL_TARGET_NOT_FOUND）",
       "constraints": [
         "INV-1",
         "INV-3",
         "INV-5",
         "INV-7",
         "D38",
-        "D93"
+        "D93",
+        "D98"
       ],
       "keywords": [
         "skills",
@@ -3140,7 +3195,7 @@
         "原因门控",
         "项目技能"
       ],
-      "updatedIn": "0.100.0"
+      "updatedIn": "0.104.0"
     },
     {
       "id": "skills-handlers",
@@ -3182,11 +3237,12 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改中央库整目录读写（文件树 / 文本 / base64 二进制 / 新建 / 保存 / 追加 / 目录 / 重命名 / 删除 / 技能新建 / 从种子导入 / catalog 归属）或路径安全时；从种子导入（importSeed）只挡「中央库已有」，不被同名种子挡住（M2 迁移要用）",
+      "whenToUse": "要改中央库整目录读写（文件树 / 文本 / base64 二进制 / 新建 / 保存 / 追加 / 目录 / 重命名 / 删除 / 技能新建 / 从种子导入 / catalog 归属）或路径安全时；从种子导入（importSeed）只挡「中央库已有」，不被同名种子挡住（M2 迁移要用）；或要改写面（文件 / 目录 / 技能的新建、重命名、删除、导入种子、模板归属、版本恢复与摘要守卫）那一份时",
       "entry": "src/host/capabilities/skills/model/library.js",
       "owns": [
         "src/host/capabilities/skills/model/library.js",
-        "src/host/capabilities/skills/model/library-paths.js"
+        "src/host/capabilities/skills/model/library-paths.js",
+        "src/host/capabilities/skills/model/library-write.js"
       ],
       "dependsOn": [
         "skill-files",
@@ -3224,7 +3280,7 @@
         "SKILL.md",
         "catalog"
       ],
-      "updatedIn": "0.100.0"
+      "updatedIn": "0.106.0"
     },
     {
       "id": "skills-versions",
@@ -3277,7 +3333,7 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改项目技能四态（linked / copy / missing / broken）、软链接安装 / 移除 / 副本↔链接转换、断链修复、平台降级、存量副本批量迁移（计划 / 探测 / 备份）时",
+      "whenToUse": "要改项目技能四态（linked / copy / missing / broken）、软链接安装 / 移除 / 副本↔链接转换、断链修复、平台降级、存量副本批量迁移（计划 / 探测 / 备份）、或四态读面字段（skillsDir / managed / exists，R-110）时",
       "entry": "src/host/capabilities/skills/model/project-links.js",
       "owns": [
         "src/host/capabilities/skills/model/project-links.js"
@@ -3298,13 +3354,14 @@
         "planProjectMigration",
         "migrateProjectSkills"
       ],
-      "guard": "链接用相对目标（项目整体移动不悬空）；符号链接失败（EPERM / EACCES / ENOSYS / EXDEV）降级 copy，不 500；副本→链接先比摘要，有定制必须显式 force 且先备份到 .history/project-backups/；断链只降级标记 broken，不阻断会话；批量迁移 apply 缺省 false（只出计划）、先探测再执行、孤儿副本永不迁移、单条失败不中断整批",
+      "guard": "链接用相对目标（落点整体移动不悬空）；符号链接失败（EPERM / EACCES / ENOSYS / EXDEV）降级 copy，不 500；副本→链接先比摘要，有定制必须显式 force 且先备份到 .history/project-backups/；断链只降级标记 broken，不阻断会话；批量迁移 apply 缺省 false（只出计划）、先探测再执行、孤儿副本永不迁移、单条失败不中断整批；落点可以是任意目录（R-110），读面带 skillsDir / managed / exists",
       "constraints": [
         "INV-3",
         "INV-5",
         "D78",
         "D93",
-        "D94"
+        "D94",
+        "D98"
       ],
       "keywords": [
         "技能",
@@ -3317,7 +3374,7 @@
         "平台探测",
         "孤儿副本"
       ],
-      "updatedIn": "0.100.0"
+      "updatedIn": "0.104.0"
     },
     {
       "id": "skills-agent-tools",
@@ -3339,7 +3396,7 @@
         "PITFALLS_REL",
         "createSkillTools"
       ],
-      "guard": "只在被管理项目会话可见（when 走 agentSkillWrite + cwd）；只写已链接技能；reason 必填 ≥ 8 字符且不写进正文；不做恢复；不得写技能目录外 / 项目正文 / 删除技能根或 SKILL.md；踩坑记录默认落 references/pitfalls.md",
+      "guard": "只在被管理项目会话可见（when 走 agentSkillWrite + cwd）；回执必须严格落在各自 output.schema 声明内（project 只给 path/id/name/template，不外露 managed/dir）；只写已链接技能；reason 必填 ≥ 8 字符且不写进正文；不做恢复；不得写技能目录外 / 项目正文 / 删除技能根或 SKILL.md；踩坑记录默认落 references/pitfalls.md",
       "constraints": [
         "INV-3",
         "INV-5",
@@ -3354,7 +3411,7 @@
         "原因",
         "门控"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.104.2"
     },
     {
       "id": "skills-client-constants",
@@ -3363,7 +3420,7 @@
       "kind": "view",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要加技能页路由 / 页面 id / 错误提示 / 四态或来源文案时；批量迁移的错误码（SKILL_SYMLINK_UNSUPPORTED）也在这份提示表里；批量迁移的错误码（SKILL_SYMLINK_UNSUPPORTED）也在这份提示表里",
+      "whenToUse": "要加技能页路由 / 页面 id / 错误提示 / 四态或来源文案时；迁移探测（SKILL_SYMLINK_UNSUPPORTED）与落点不可用（SKILL_TARGET_NOT_FOUND）的提示也在这份表里",
       "entry": "src/client/capabilities/skills/constants.js",
       "owns": [
         "src/client/capabilities/skills/constants.js"
@@ -3383,7 +3440,7 @@
         "错误提示",
         "四态"
       ],
-      "updatedIn": "0.100.0"
+      "updatedIn": "0.104.0"
     },
     {
       "id": "skills-client-api",
@@ -3466,7 +3523,7 @@
       "kind": "viewmodel",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改技能页状态机（列表 / 选中 / 详情 / 文件草稿 / Tab / 版本 / 项目动作 / 忙碌与错误 / 二次确认 / 技能根重命名）时",
+      "whenToUse": "要改技能页状态机（列表 / 选中 / 详情 / 文件草稿 / Tab / 版本 / 项目动作 / 任意目录查询与发放 / 忙碌与错误 / 二次确认 / 技能根重命名）时",
       "entry": "src/client/capabilities/skills/viewmodel/use-skills.js",
       "owns": [
         "src/client/capabilities/skills/viewmodel/use-skills.js"
@@ -3479,11 +3536,12 @@
         "useSkills",
         "renameSkill"
       ],
-      "guard": "写失败保留草稿（不丢用户输入）；成功后刷新库 / 详情 / 当前文件；二次确认由 pending 持有；错误只翻成 { message, hint, code }，不拼 HTTP；技能根重命名走 rename 的 from 空串（host 会清旧 id 的版本历史与 catalog 条目），成功后切到新 id",
+      "guard": "写失败保留草稿（不丢用户输入）；成功后刷新库 / 详情 / 当前文件（任意目录动作后再重查该目录）；二次确认由 pending 持有；错误只翻成 { message, hint, code }，不拼 HTTP；技能根重命名走 rename 的 from 空串（host 会清旧 id 的版本历史与 catalog 条目），成功后切到新 id",
       "constraints": [
         "INV-2",
         "INV-3",
-        "INV-5"
+        "INV-5",
+        "D98"
       ],
       "keywords": [
         "skills",
@@ -3494,7 +3552,7 @@
         "项目动作",
         "二次确认"
       ],
-      "updatedIn": "0.100.0"
+      "updatedIn": "0.104.0"
     },
     {
       "id": "skills-client-view",
@@ -3503,7 +3561,7 @@
       "kind": "view",
       "role": "ui",
       "level": "full",
-      "whenToUse": "要改技能页布局 / 文件树 / 编辑器 / 版本 diff / 项目与归属面板 / 样式块时",
+      "whenToUse": "要改技能页布局 / 文件树 / 编辑器 / 版本 diff / 项目与归属面板 / 「任意目录」区块 / 样式块时",
       "entry": "src/client/capabilities/skills/view/skills-page.js",
       "owns": [
         "src/client/capabilities/skills/view/*.js"
@@ -3518,13 +3576,15 @@
         "SkillFilesPanel",
         "SkillVersionsPanel",
         "SkillProjectsPanel",
-        "SkillAssignPanel"
+        "SkillAssignPanel",
+        "SkillAnyDirPanel"
       ],
       "guard": "只画：写动作全部经 ViewModel；颜色 / 圆角 / 字体只消费宿主令牌（INV-4 / D22）；二进制不给内联编辑，只上传 / 下载；文件与技能删除都要二次确认；`SKILL.md` 的重命名 / 删除按钮禁用",
       "constraints": [
         "INV-4",
         "INV-5",
-        "D22"
+        "D22",
+        "D98"
       ],
       "keywords": [
         "skills",
@@ -3536,7 +3596,7 @@
         "归属",
         "样式"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.104.0"
     },
     {
       "id": "skills-client-pages",
@@ -3575,46 +3635,35 @@
       "kind": "controller",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改「解决完问题回写技能」的触发时：常驻提示词段（A）与回合收尾 steering（B）、工具归类（work / write）、每回合一次的限额、生效条件与缓存",
+      "whenToUse": "要改「解决完问题回写技能」的提示词时：常驻提示词段、生效判定与 30s 缓存（技能落点里至少一个已链接技能就注入，落点含任意目录）",
       "entry": "src/host/capabilities/skills/controller/skill-guard.js",
       "owns": [
         "src/host/capabilities/skills/controller/skill-guard.js"
       ],
       "dependsOn": [
-        "skills-project-links",
-        "session-bridge"
+        "skills-project-links"
       ],
       "exports": [
         "installSkillGuard",
         "WRITEBACK_SECTION_NAME",
         "WRITEBACK_SECTION_ORDER",
-        "WRITEBACK_SECTION_TEXT",
-        "NUDGE_TEXT",
-        "WORK_TOOL_NAMES",
-        "SKILL_WRITE_TOOL_NAMES",
-        "sessionIdOf",
-        "createGuardState",
-        "needsNudge",
-        "toolKindOf",
-        "guardDecisionOf"
+        "WRITEBACK_SECTION_TEXT"
       ],
-      "guard": "只在「agentSkillGuard 开 + agentSkillWrite 开 + 被管理项目 + 至少一个 linked 技能」时生效；`agent/turn-stopping` 是 serial 收尾钩子，整条链路 try/catch、失败只 warn（抛错会破坏收尾）；每回合最多 steer 一次，模型可回「无需记录」；不写任何文件、不新增路由 / operation；提示词段是同步组装，只能吃 30s 缓存（首次未命中先不注入）",
+      "guard": "只在「agentSkillGuard 开 + agentSkillWrite 开 + cwd 解析出技能落点 + 落点里至少一个 linked 技能」时注入提示词段（R-110 起落点含任意目录）；不监听工具调用、不写 `.git/` 标记、不在提交时拦截（R-111）；提示词段是同步组装，只能吃 30s 缓存（首次未命中先不注入），判定失败静默不注入",
       "constraints": [
-        "INV-1",
         "INV-3",
-        "INV-5",
-        "INV-7",
-        "D95"
+        "D97",
+        "D98"
       ],
       "keywords": [
         "技能",
         "回写",
-        "闸门",
         "提示词段",
-        "steer",
-        "回合收尾"
+        "生效判定",
+        "缓存",
+        "收尾自检"
       ],
-      "updatedIn": "0.101.0"
+      "updatedIn": "0.104.0"
     }
   ]
 }

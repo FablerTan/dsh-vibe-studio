@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.105.0**（文档闸门补两条活文档事实检查：`mainline` / `roadmap` 头部版本基线 = `package.json`、活文档里的 `capabilities/{...}` 枚举 = 源码目录）
+> **当前版本 v0.106.0**（存量大文件拆分：7 个 >800 行的源码按职责切分，行为不变；补三条跨半身枚举同值断言）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -489,6 +489,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.106.0**（2026-12-01）：存量 **7 个大文件按职责拆分**（纯搬运，行为不变）：sketches 样式块 2062 → 6 份分节（最大 513）、画布 1869 → 771 + 页态头 / 状态件 / 沉浸 chrome（场景与运行态抽成两个 hook）、预览 998 → 748 + 量测 / 注入两份、projects 样式块 963 → 3 份、host 页面存储 1171 → 常量 361 + 读 562 + 写 335、任务 operation 950 → 627 + 校验 69 + 工作树子工厂 336、技能库 806 → 读面 335 + 写面 501。另补三条**跨半身枚举同值断言**（状态组 / 优先级 / 工作台状态组：取值 + 顺序一致），反向自测三处都变红；`src/**` 已无 >800 行文件
 - **v0.105.0**（2026-12-01）：文档闸门补两条**活文档事实**检查（`R-114` / 提案 0113 / D100）：mainline 的「版本基线」与 roadmap 的「当前版本」必须等于 `package.json`（取不到该行也报错）；活文档的 `capabilities/{...}` 枚举必须等于 `src/{host,client}/capabilities/` 且两半身相等（历史枚举加 `<!-- gate:skip-live-facts -->`）。两条不接受 `--allow` 豁免
 - **v0.104.2**（2026-12-01）：踩坑记录默认日期改用**本地时区**（`R-113` / 提案 0111）：`vibe_skill_record` 不传 `date` 时原来取 UTC 日期（`toISOString`），东八区 00:00–08:00 写记录会标成前一天；`today()` 改成本机年月日拼串，探针断言默认日期 = 本地当天且实现不回退到 UTC
 - **v0.104.1**（2026-12-01）：修技能 agent 工具回执（`R-112` / 提案 0110 / D99）：v0.104.0 给项目对象加了 `managed` / `dir` 却没同步 `output.schema`，宿主按 `additionalProperties: false` 校验后抛 `INVALID_TOOL_OUTPUT`——写入已落盘、回执却报失败；四个工具返回前统一裁到声明字段（`project` 恒为 `path / id / name / template`），探针新增零依赖 schema 校验，回执漂移即红
@@ -498,4 +499,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.101.0**（2026-11-30）：技能回写闸门首版（`R-108` / 提案 0106 / D95）：常驻提示词段 + 回合收尾发现「动过手没回写」就 steer 一次，共用 `agentSkillGuard`；B 层已在 v0.102.0 撤销
 - **v0.100.0**（2026-11-29）：技能库 **M2**：存量副本批量迁移——`POST /skills/operations/migrate` 默认只出计划（可安全转 / 有定制 / 断链 / 孤儿），执行前先探测符号链接能力（不支持整批中止），有定制的副本要 `force` 且先备份，单个失败不中断整批；项目 `skillsState` 改由技能库轻量四态给 `mode` 与逐条 `mode`；设置页显示发放模式 + 「批量转为链接」；技能页补「重命名技能」；`copy` 保留为兼容模式（D94）
 - **v0.99.0**（2026-11-29）：新增**技能库**（`R-107` / 提案 0105 / D93）：中央库 `<contentRoot>/skills/` 按**整个文件夹**管理（文件树 / 子目录 / 文本内联编辑 / 二进制上传下载），每次写入生成版本快照（原因 / 文件 / diff，每技能 50 MB 淘汰最旧），页面「版本」可看差异并恢复（恢复生成新版本）；项目 `.agents/skills/<id>` 改为**相对软链接**中央库（新项目对中央库已有技能自动用链接，存量副本可显式转换），四态 `linked / copy / missing / broken`；新增 `skills` 能力（读 6 + 写 11 条 canonical 路由）与四个 agent 工具 `vibe_skill_list / get / write / record`——agent 可回写已链接技能目录内任意文件，但 **`reason` 必填 ≥ 8 字符**，受 `agentSkillWrite`（默认开）控制；`SKILL.md` 不可删除 / 改名，恢复只放页面
-- **v0.98.0**（2026-11-29）：工作台动作区新增**「配置会话」**：读本插件配置目录（R-104 用户资源根，默认 `<DSH_HOME>/vibe-studio/`，`assetsRoot` 可改）里的 `session.json`（`label` / `prompt`），点一下就在该目录建一条 DSH 会话并投递提示词，成功后自动打开；项目根恒为资源根、不接受自定义路径，提示词不回给 client；专属技能放 `<contentRoot>/.agents/skills/`，插件不复制（技能管理仍归 R-105）；没配置时按钮不出现、声明坏时给一行告警，缺会话服务时按钮禁用（R-106 / 提案 0104 / D92）
