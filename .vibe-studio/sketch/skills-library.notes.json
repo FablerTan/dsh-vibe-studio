@@ -21,7 +21,7 @@
     {
       "id": "annotations",
       "heading": "画布标注落地（a-1 / a-2）",
-      "body": "a-1 文件图标：改用宿主官方库的几何。markdown / image 取 @deepseek-ai/dsh-client-ui-primitives 的 FileTypeIcon（28 viewBox：正文 currentColor，折角与字形白色，markdown 字形 1.22 倍、image 1.12 倍），文件夹与折叠箭头取同库 IconFolderOpen/Close、IconChevronDown/Right（16 viewBox，1px 描边）。全部内联成 sprite（symbol + use），不引外部资源。\n\na-2 页边距：.vibe-skills 改为上下 28px / 24px、左右 clamp(20px, 4vw, 40px)，与宿主 .vibe-root 的横向内边距同档，标题行不再贴边。\n\n两条都只落在页面稿。正式代码仍是 skill-files.js 的 ▢/▤/▸/▾ 字符与 theme.js .vibe-skills 的 2px 内边距；等实现阶段再按这张稿落。"
+      "body": "a-1 文件图标：改用宿主官方库的几何。markdown / image 取 @deepseek-ai/dsh-client-ui-primitives 的 FileTypeIcon（28 viewBox：正文 currentColor，折角与字形白色，markdown 字形 1.22 倍、image 1.12 倍），文件夹与折叠箭头取同库 IconFolderOpen/Close、IconChevronDown/Right（16 viewBox，1px 描边）。页面稿内联成 sprite；正式代码在 src/client/capabilities/skills/view/skill-icons.js 内联成 React 元素（不引第三方依赖）。\n\na-2 页边距：.vibe-skills 不再贴边。页面稿用 28px 上下 / 左右 clamp(20px, 4vw, 40px)；正式代码在窄面板里用固定的 28px 20px 24px（vw 量的是窗口、不是面板，取 clamp 下限）。"
     },
     {
       "id": "unpainted",

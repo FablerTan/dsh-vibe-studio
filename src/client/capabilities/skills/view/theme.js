@@ -12,9 +12,11 @@ const SKILLS_STYLES = `
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-sizing: border-box;
   min-height: 0;
   height: 100%;
-  padding: 2px 2px 8px;
+  /* 画布标注 a-2：不再贴边。左右 20px 与工作台页的 .vibe-root 同档（面板窄，取 clamp 的下限）。 */
+  padding: 28px 20px 24px;
 }
 .vibe-skills-head {
   display: flex;
@@ -197,6 +199,29 @@ const SKILLS_STYLES = `
 .vibe-file-row-size {
   color: var(--dsw-alias-label-tertiary, #8b8d93);
   font-size: 10px;
+}
+/* 文件树图标（画布标注 a-1）：几何来自宿主官方库，颜色只消费令牌（INV-4 / D22）。 */
+.vibe-skill-file-chevron {
+  display: block;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  color: var(--dsw-alias-label-tertiary, #8b8d93);
+}
+.vibe-skill-file-spacer {
+  flex: 0 0 14px;
+  width: 14px;
+}
+.vibe-skill-file-icon {
+  display: block;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  color: var(--dsw-alias-label-tertiary, #8b8d93);
+}
+.vibe-file-row[data-active="true"] .vibe-skill-file-icon,
+.vibe-file-row[data-active="true"] .vibe-skill-file-chevron {
+  color: var(--dsw-alias-label-secondary, #b9bcc2);
 }
 .vibe-file-editor {
   display: flex;

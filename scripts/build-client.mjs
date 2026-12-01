@@ -90,6 +90,7 @@ export const SOURCES = [
   'capabilities/skills/model/skill-view.js',
   'capabilities/skills/viewmodel/use-skills.js',
   'capabilities/skills/view/theme.js',
+  'capabilities/skills/view/skill-icons.js',
   'capabilities/skills/view/skill-files.js',
   'capabilities/skills/view/skill-versions.js',
   'capabilities/skills/view/skill-projects.js',

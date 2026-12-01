@@ -9202,6 +9202,22 @@ console.log('36. 技能库页面（R-107 / 提案 0105）')
   assert.deepEqual(fileRows.map((node) => node.props['data-vibe-file-row']), ['SKILL.md', 'references', 'references/pitfalls.md'])
   ok('技能页：列表两行 + 默认选中 + 文件树（目录 / 文件）')
 
+  // 画布标注 a-1 / a-2：文件树图标改用官方库几何，页边距不再贴边。
+  const fileIcons = nodes.filter((node) => node.props?.className === 'vibe-skill-file-icon')
+  assert.equal(fileIcons.length, fileRows.length, '文件树每行都有类型图标')
+  assert.deepEqual(fileIcons.map((node) => node.props.viewBox), ['0 0 28 28', '0 0 16 16', '0 0 28 28'])
+  const fileChevrons = nodes.filter((node) => node.props?.className === 'vibe-skill-file-chevron')
+  assert.equal(fileChevrons.length, 1, '目录行有折叠箭头')
+  assert.equal(I.skillFileIconKindOf('references/pitfalls.md', 'file'), 'markdown')
+  assert.equal(I.skillFileIconKindOf('assets/example.PNG', 'file'), 'image')
+  assert.equal(I.skillFileIconKindOf('references', 'dir'), 'folder')
+  assert.equal(I.skillFileIconKindOf('scripts/run.sh', 'file'), 'other')
+  assert.equal(I.SkillFileIcon({ kind: 'folder', collapsed: true }).props.viewBox, '0 0 16 16')
+  assert.equal(I.SkillFileIcon({ kind: 'markdown' }).props.viewBox, '0 0 28 28')
+  assert.ok(I.SKILLS_STYLES.includes('.vibe-skill-file-icon'), '图标样式随技能样式块注册')
+  assert.ok(I.SKILLS_STYLES.includes('padding: 28px 20px 24px'), '技能页页边距不再贴边')
+  ok('技能页图标与页边距（标注 a-1 / a-2）：markdown / 图片 / 文件夹 / 箭头 + 20px 左右内边距')
+
   // R-107 / M2：技能根重命名（host renameEntry 的 `from: ''` 分支终于在页面上有入口）。
   const renameSkillEntry = nodes.find((node) => node.props?.['data-vibe-skill-rename'] !== undefined)
   assert.ok(renameSkillEntry !== undefined && renameSkillEntry.type === 'button', '文件工具栏应有「重命名技能」')
