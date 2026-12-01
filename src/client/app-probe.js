@@ -187,6 +187,8 @@ function probeInternalsOf(assembly) {
     startConfigSession,
     workbenchRelativeText,
     workbenchDirNameOf,
+    // v0.106.0：跨半身枚举（工作台六状态组）在本文件里与 host 同值断言
+    WORKBENCH_GROUPS,
     WorkspacePanel,
     ModulesPanel,
     WorkspaceSettingsPanel,

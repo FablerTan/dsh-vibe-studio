@@ -60,6 +60,10 @@ import { ANNOTATIONS_FORMAT as HOST_ANNOTATIONS_FORMAT, SIZE_FORMAT as HOST_SIZE
 import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
 import { PROJECT_ERROR_STATUS } from '../src/host/capabilities/projects/index.js'
 import { TASK_ERROR_STATUS } from '../src/host/capabilities/tasks/index.js'
+// v0.106.0（批次 4）：三个跨半身枚举必须同序同值 —— 两半身各写一份，漂移只在运行时表现成
+// 「某一列消失 / 某个优先级排错位」，不报错。顺序也断言：视图按数组顺序铺列。
+import { PRIORITIES as HOST_PRIORITIES, STATUS_GROUPS as HOST_STATUS_GROUPS } from '../src/host/capabilities/tasks/model/task.js'
+import { WORKBENCH_GROUPS as HOST_WORKBENCH_GROUPS } from '../src/host/capabilities/projects/model/workbench.js'
 import { REMOTE_ERROR_STATUS } from '../src/host/capabilities/remote/model/protocol.js'
 import { SKILL_ERROR_STATUS } from '../src/host/capabilities/skills/index.js'
 import { GENERIC_STATUS_BY_CODE } from '../src/host/kernel/http.js'
@@ -7962,6 +7966,13 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
     assert.equal(GENERIC_STATUS_BY_CODE[code], undefined, code + ' 属能力词表，不应留在 kernel 通用表')
   }
   ok('跨半身同值断言：能力码只在能力自述表里，client 提示码集与 host 状态码集对齐（A3）')
+
+  // 28.5 跨半身枚举同值（v0.106.0 / 0112 批次 4）：两侧各有一份字面量，谁都可能只改一边。
+  // 与 A3 的区别：A3 比的是「码集」，这里比的是**取值 + 顺序**——视图直接按数组顺序铺列 / 排序。
+  assert.deepEqual(HOST_STATUS_GROUPS, internals.TASK_STATUS_GROUPS, '任务状态组：host STATUS_GROUPS 与 client TASK_STATUS_GROUPS 必须同序同值（漂移 = 看板少一列 / 待办归错组）')
+  assert.deepEqual(HOST_PRIORITIES, internals.TASK_PRIORITIES, '优先级：host PRIORITIES 与 client TASK_PRIORITIES 必须同序同值（漂移 = 下拉少一项 / 排序错位）')
+  assert.deepEqual(HOST_WORKBENCH_GROUPS, internals.WORKBENCH_GROUPS, '工作台状态组：host WORKBENCH_GROUPS 与 client WORKBENCH_GROUPS 必须同序同值（漂移 = 主页少一组待办）')
+  ok('跨半身枚举同值：状态组 / 优先级 / 工作台状态的取值与顺序两侧一致')
 }
 
 console.log('29. 字号基线：稿子 vibe-studio-workbench 的四档字号（标注 a-4）')
