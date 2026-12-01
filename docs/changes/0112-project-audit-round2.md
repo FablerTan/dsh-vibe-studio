@@ -129,7 +129,7 @@ issue: 第二轮 `project-diagnose` 只读体检记录：结构 / 源码与文�
 | 命令 | 退出码 | 摘要（尾部原样） |
 |---|---|---|
 | `pnpm check` | **0** | `✔ 文档校验通过（集成态，变更 0 个文件，版本 0.104.2）`；`✔ 台账校验通过（91 条单元 / 171 个源码文件全覆盖；full 47 / stub 44）`；`✔ 台账检索自测通过：hit@1 35/38、hit@3 38/38（基线 28/28）`；`✔ client probe 通过`；`✔ workflow probe 通过` |
-| `node scripts/check-docs.mjs` | （含在上行，0） | 体量接近预算的提示：`AGENTS.md 19.9KB/20.0KB`、`README.md 61.3KB/62.0KB`、`docs/changes/README.md 25.2KB/26.0KB`、`docs/mainline.md 25.5KB/26.0KB`（均 97%+，**下次加内容前先移档**） |
+| `node scripts/check-docs.mjs` | （含在上行，0） | 体量接近预算的提示：`AGENTS.md 19.9KB/20.0KB`、`README.md 61.3KB/62.0KB`、`docs/changes/README.md 25.4KB/26.0KB`（加入本报告索引行之后；体检时为 25.2KB）、`docs/mainline.md 25.5KB/26.0KB`（均 97%+，**下次加内容前先移档**） |
 | `node scripts/build-modules.mjs --check` | （含在上行，0） | 全覆盖，无未归属文件 |
 | `node scripts/build-client.mjs --check` | （含在上行，0） | 产物与源码一致 |
 
