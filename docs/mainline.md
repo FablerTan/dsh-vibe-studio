@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.43.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
+> 版本基线：v0.104.2（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
 > 走过的路（每次的用户原话、选路与偏差）记在各提案正文里，本文只保留**仍然生效的硬约束与决策**（§2 / §4）。
 
 ## 1. 当前状态与目标
@@ -14,7 +14,7 @@
 都是弹层，左栏只剩一个「工作台」入口；任务面板已并入主页，D53）；v0.55.0 起完整任务看板以「任务管理」弹层回归
 （不占座位，D54）、宿主右栏的 UI/UX 画布 tab（D47：伴随视图不占左栏座位；v0.56.0 起可一键把标注发给当前会话）均已落地；
 本次变更起项目详情弹层去掉待办栏（用户「暂时不需要」，只剩状态块单列；host 读面保留 `todos`，恢复只补视图）；
-工程形态是 host / client 双半身、按能力纵切（`kernel` + `capabilities/{projects,tasks,sketches}`，
+工程形态是 host / client 双半身、按能力纵切（`kernel` + `capabilities/{projects,tasks,sketches,remote,skills}`，
 见 [structure.md](structure.md)）；v0.78.0 起新增 AI 发布待办工具（`vibe_todo_publish` / `vibe_todo_list`，R-88 / D75）。**逐版本变化见 [README 版本历史](../README.md#版本历史)，
 需求状态见 [roadmap.md](roadmap.md)（已完成的老需求在 [roadmap-archive.md](roadmap-archive.md)）**——
 本文不复述这两者。

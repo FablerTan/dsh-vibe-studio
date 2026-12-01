@@ -21,7 +21,7 @@ dsh-vibe-studio/
 ├── package.json          # 包元数据；main / exports 指向 src/（接构建后改指 lib/）
 ├── cordis.patch.yml      # bundle patch：把插件行插入 profile roster
 ├── vibe-studio.json      # 项目锚点：本仓自己也被插件管理（演示项目，v0.23.2 起）
-├── .vibe-studio/         # 项目内数据：status.json（AI 判断，只读）+ modules.json（功能台账，派生，只读）+ mcp.json（MCP 分配，v0.26.0 起可写）+ sketch/<kebab>.html（页面真源，只读）+ sketch/<kebab>.annotations.json（旁注，v0.44.0 起可写，D46）
+├── .vibe-studio/         # 项目内数据：status.json（AI 判断，只读）+ modules.json（功能台账，派生，只读）+ mcp.json（MCP 分配，v0.26.0 起可写）+ sketch/<kebab>.html（页面真源，只读）+ sketch/<kebab>.annotations.json（旁注，v0.44.0 起可写，D46）+ sketch/<kebab>.size.json（页面尺寸，v0.94.0 起可写，D90）
 ├── src/                  # 手写源码（唯一源码位置）
 │   ├── index.js          # host 组合根：export name + apply(ctx) + Config（projectParent / autoDispatch / maxRunningSessions，D21 / D28）
 │   ├── assets/           # 内容资产（非代码）：模板与技能，随插件分发（D12）
@@ -37,7 +37,7 @@ dsh-vibe-studio/
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：index.js（canonical 路由 + 调度器装配）+ controller（handlers · operations · dispatcher · tracker · agent-tool（v0.78.0））+ model（task · task-brief · task-store · activity · todo-publish（v0.78.0））
 │   │       ├── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 HTML 真源；v0.60.0 可删页面）：index.js（4 条 canonical 路由 + SKETCH_ERROR_STATUS）+ controller（handlers · operations）+ model（sketch：页面 HTML 只读 + 旁注原子写 / 删除页面（HTML + 旁注，带 htmlDigest）/ 两个 digest / 上限 / 符号链接拒绝；index.json 只读；host 只存不解释语义）
 │   │       ├── remote/   # 局域网只读网关（v0.79.0 / R-25）：index.js（5 条 admin 路由）+ controller（gateway · pairing · operations · handlers）+ model（protocol · state-store · devices-store）；默认关闭，只白名单透传读面
-│   │       └── skills/   # 技能库（v0.99.0 / R-107）：index.js（读 6 + 写 11 条 canonical 路由）+ controller（handlers · operations：库 / 项目 / agent 三作用域）+ model（library-paths · library（整目录读写 + 路径安全）· versions（快照 / diff / 50MB 保留）· project-links（四态 + 软链接）· agent-tools（vibe_skill_* / reason 门控））
+│   │       └── skills/   # 技能库（v0.99.0 / R-107）：index.js（读 6 + 写 12 条 canonical 路由）+ controller（handlers · operations：库 / 项目 / agent 三作用域）+ model（library-paths · library（整目录读写 + 路径安全）· versions（快照 / diff / 50MB 保留）· project-links（四态 + 软链接）· agent-tools（vibe_skill_* / reason 门控））
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.55.0 起只剩工作台一块面板，任务看板改弹层；由 scripts/build-client.mjs 拼装）
 │       ├── kernel/       # 插件身份常量 · api（信封 / 请求 / 错误提示）· skills（技能条目归一化）· mention（`/` `@` 检索：纯函数 / 状态机 / 菜单，v0.66.0）· pages（页面注册表）
 │       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
@@ -66,7 +66,7 @@ dsh-vibe-studio/
 │   ├── product-vision.md # 产品愿景（初步设想，可删减）：四页结构 / 执行模型 / 数据锚点
 │   └── changes/          # 变更提案：README（索引 / 状态机）+ template.md + NNNN-*.md
 ├── scripts/              # 自检 / 工具脚本
-│   ├── check-docs.mjs    # 文档闸门九件事：配对 / 索引 / 链接 / 版本 / 流水棘轮 / 提案状态 / 能力配对 / 计数 / 豁免留痕
+│   ├── check-docs.mjs    # 文档闸门十件事：配对 / 索引 / 链接 / 版本 / 流水棘轮 / 提案状态 / 能力配对 / 计数 / 豁免留痕 / 体量棘轮
 │   ├── build-modules.mjs # 功能台账校验：文件全覆盖 + entry / constraints / detail / full 完备性（--json 展开）
 │   ├── eval-modules.mjs  # 台账检索自测：retrieval.json 用例的 hit@1 / hit@3 对比基线（--verbose 看 top3）
 │   ├── build-client.mjs  # 把 src/client/** 拼装成 lib/client.js（零依赖；--check 校验产物一致）
@@ -119,10 +119,10 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | `src/host/capabilities/`、`src/client/capabilities/` | 能力纵切模块 | 一个能力一个目录（`<id>/`）；能力之间零 import、只经 kernel；新增能力 = 新目录 + 注册描述符 |
 | `lib/` | 构建产物 | **不手写**；接构建后由 `scripts/` 生成并随源码提交（插件从仓库 `link:` 加载） |
 | `docs/` | 长期文档 | 一文档一主题；索引在 `docs/README.md`；新增文档在同一次变更里登记到索引；需求状态只写 `roadmap.md`（活跃）与 `roadmap-archive.md`（已交付存档），提案状态只写 `changes/`；**活文档**（README / AGENTS / roadmap / changes 索引 / mainline / structure）受 `check-docs` 体量棘轮约束（只许持平或下降），**只追加档案**（`changelog.md` / `decisions.md` / `roadmap-archive.md`）不设预算 |
-| `.vibe-studio/` | 项目内数据（随项目进 git；`mcp.json` / `sketch/*.annotations.json` 两处可写，其余只读） | `status.json`（AI 判断，技能 `project-status`）+ `modules.json`（功能台账，技能 `project-modules`；**本仓这份由 `build-modules.mjs --emit-project` 派生**，事实源仍是 `docs/modules/index.json`）+ `mcp.json`（MCP 分配，D39 可写）+ `sketch/<kebab>.html`（页面真源，只读）+ `sketch/<kebab>.annotations.json`（旁注，D46 可写）；缺文件 = 未初始化，坏文件只给 `*Error` |
+| `.vibe-studio/` | 项目内数据（随项目进 git；`mcp.json` / `sketch/*.annotations.json` / `sketch/*.size.json` 三处可写，其余只读） | `status.json`（AI 判断，技能 `project-status`）+ `modules.json`（功能台账，技能 `project-modules`；**本仓这份由 `build-modules.mjs --emit-project` 派生**，事实源仍是 `docs/modules/index.json`）+ `mcp.json`（MCP 分配，D39 可写）+ `sketch/<kebab>.html`（页面真源，只读）+ `sketch/<kebab>.annotations.json`（旁注，D46 可写）+ `sketch/<kebab>.size.json`（页面尺寸，D90 可写）；缺文件 = 未初始化，坏文件只给 `*Error` |
 | `vibe-studio.json` | 项目锚点（`schema: 1`：id / displayName / template / skills / git / createdAt） | 「被插件管理」的**唯一**判定依据（INV-10）；本仓这份是**演示用**，让工作台能打开自己（v0.23.2 起） |
 | `docs/modules/` | 功能台账与条目详解 | `index.json`（`schema: 1`）是**唯一语义源**，`owns` 覆盖由 `scripts/build-modules.mjs --check` 校验；`retrieval.json` 的用例由 `scripts/eval-modules.mjs` 跑分（hit@1 基线棘轮）；不落第二份生成物；详解只写"怎么用 / 红线"，规则链接回 mainline / 本文件 |
-| `.agents/skills/` | **项目技能副本**（v0.82.0 / R-91 / D78） | 创建 / 纳管时复制，之后由「设置 → 技能」安装 / 更新 / 删除；宿主 provider 按项目根读取；旧 `skills/` 与 `.dsh/skills` 链接只读提示清理 |
+| `.agents/skills/` | **技能落点**（v0.82.0 / R-91 / D78；v0.99.0 / R-107 / D93 起优先相对软链接到中央库；R-110 / D98 放宽到任意目录） | 四态 `linked / copy / missing / broken`：新项目对中央库已有技能用相对链接，存量副本可在「设置 → 技能」转链接（先出计划、有定制先备份）；`copy` 仍是平台不支持符号链接时的兼容模式；`SKILL.md` 正文只在中央库改；旧 `skills/` 与 `.dsh/skills` 链接只读提示清理 |
 | `scripts/` | 自检、构建、探针 | 零第三方依赖优先；脚本自身改动也要同步 AGENTS.md 的验收说明 |
 
 ## 5. 命名与文件约定

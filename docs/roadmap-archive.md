@@ -43,6 +43,7 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-29 | 项目功能台账（B 阶段：项目内台账 + 功能图） | v0.23.0 / v0.23.1 · [0028](changes/0028-project-module-graph.md) |
 | R-30 | 纳管预览与执行同口径（显示名称） | v0.23.8 · [0030](changes/0030-adopt-preview-display-name.md) |
 | R-31 | 内容冲突提示与覆盖授权 | v0.24.0 · [0031](changes/0031-conflict-overwrite.md) |
+| R-32 | forge 套装接入 B 段：worktree 派单 + 手动合并 + 回收（冲突停待复核，合并后才回写任务库） | v0.63.0 · [0032](changes/0032-forge-integration.md) |
 | R-33 | 待办快捷录入（绑定当前项目） | v0.25.0 · [0033](changes/0033-todo-quick-add.md) |
 | R-34 | 按项目分配 MCP（会话级可见性过滤） | v0.26.0 · [0034](changes/0034-mcp-management.md) |
 | R-35 | 工作台待办改为任务投影（单一事实源） | v0.27.0 · [0035](changes/0035-todo-task-projection.md) |
@@ -93,7 +94,7 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-78 | 标注检索菜单改悬浮层：贴触发符号弹出（v0.65.2 起默认朝上） | v0.65.0（v0.65.2 默认朝上）· [0074](changes/0074-mention-popover.md) |
 | R-79 | 检索交互抽成 kernel 模块，任务详情正文接入 `/` 技能检索（`@` 暂不接） | v0.66.0 · [0075](changes/0075-mention-reuse-task-body.md) |
 
-> 编号连续、不删号：R-13 / R-14 / R-23 / R-24 / R-25 / R-32 / R-67 仍未开工，不在这里，见
+> 编号连续、不删号：R-13 / R-14 / R-23 / R-24 / R-25 / R-67 仍未开工，不在这里，见
 > [roadmap.md](roadmap.md) §3。更早的逐版本叙事（用户原话、选路、偏差）在各提案正文与
 > [README 版本历史](../README.md#版本历史) 里。
 | R-80 | 工作台运行中会话行：显示会话名 + 官方状态点 + 时间线进度条（无时间线不显示） | v0.67.0 · [0076](changes/0076-workbench-session-row.md) |

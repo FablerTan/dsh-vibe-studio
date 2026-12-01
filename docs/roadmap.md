@@ -21,7 +21,7 @@
 
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
-  当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches}`。
+  当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches,remote,skills}`。
 - **刚完成**：`R-113`（v0.104.2 / [提案 0111](changes/0111-skill-record-local-date.md)）踩坑记录默认日期改用**本地时区**
   （`today()` 不再用 UTC 的 `toISOString()`，东八区凌晨不再标前一天）；探针断言默认日期 = 本地当天。
   `R-112`（v0.104.1 / [提案 0110](changes/0110-skill-tool-output-schema.md)）技能 agent 工具回执裁到 `output.schema` 声明内
@@ -65,7 +65,6 @@
 | R-23 | 外部监测 → 提案 | 待提案 | R-22 | GitHub issues / PR 先行；连接器 / 去重 / 重试 / 投递审计 |
 | R-24 | 素材库与图片加工 | 待提案 | R-21 | 内容寻址账本 / recipe 缓存 / 加工 seam / 安全限制 |
 | R-25 | 局域网 / 手机网关 | **实施中** · [0083](changes/0083-remote-mobile-gateway.md) `approved`（M1 协议 → M2 网关 → M3 桌面弹层 → M4 iOS） | R-21 | 独立信任域 / 设备配对 / 窄 API / 薄 UI；协议见 [remote-protocol.md](remote-protocol.md) |
-| R-32 | forge 套装接入（B 段：worktree 派单 + 手动合并） | **已交付 v0.63.0** | R-28 / R-22 | [提案 0032](changes/0032-forge-integration.md) `approved`：同项目 3 / 全局 8、任务会话提交、冲突停待复核、人工开复核会话、合并到源检出当前分支、手动回收 |
 | R-67 | 用升级后的 `project-ui` 重画插件自身界面（自举） | 提案 [0064](changes/0064-vibe-studio-ui-redraw.md) `draft`（等你选路） | R-66 / R-68 | 6 份页面稿 → 画布标注 → 按标注改 `projects` 主题块与组件；分两批，主路径先行 |
 | R-103 | 桌面宠物（独立插件 + 开发循环阶段投影） | 提案 [0102](changes/0102-desk-pet.md) `draft`（等你选路） | — | 宠物独立包只读会话标准数据；本插件发布阶段投影（调研 / 规划 / 执行 / 测试 / 文档同步）；零 import、零自定义通道 |
 | R-105 | 内容资源技能管理页：资源根写动作（复制种子 / 同步基线 / 冲突提示）与技能库浏览 | **并入 R-107** | R-104 | 0103 遗留；页面部分由 [0105](changes/0105-skills-library.md) 承接，编号保留、不再单独开工 |
