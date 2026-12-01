@@ -3225,11 +3225,12 @@
       "kind": "model",
       "role": "service",
       "level": "full",
-      "whenToUse": "要改中央库整目录读写（文件树 / 文本 / base64 二进制 / 新建 / 保存 / 追加 / 目录 / 重命名 / 删除 / 技能新建 / 从种子导入 / catalog 归属）或路径安全时；从种子导入（importSeed）只挡「中央库已有」，不被同名种子挡住（M2 迁移要用）",
+      "whenToUse": "要改中央库整目录读写（文件树 / 文本 / base64 二进制 / 新建 / 保存 / 追加 / 目录 / 重命名 / 删除 / 技能新建 / 从种子导入 / catalog 归属）或路径安全时；从种子导入（importSeed）只挡「中央库已有」，不被同名种子挡住（M2 迁移要用）；或要改写面（文件 / 目录 / 技能的新建、重命名、删除、导入种子、模板归属、版本恢复与摘要守卫）那一份时",
       "entry": "src/host/capabilities/skills/model/library.js",
       "owns": [
         "src/host/capabilities/skills/model/library.js",
-        "src/host/capabilities/skills/model/library-paths.js"
+        "src/host/capabilities/skills/model/library-paths.js",
+        "src/host/capabilities/skills/model/library-write.js"
       ],
       "exports": [
         "listLibrary",
@@ -3267,7 +3268,7 @@
         "SKILL.md",
         "catalog"
       ],
-      "updatedIn": "0.100.0"
+      "updatedIn": "0.106.0"
     },
     {
       "id": "skills-versions",

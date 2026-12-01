@@ -13,20 +13,22 @@
 import { modelError } from '../../../kernel/errors.js'
 import { agentCwdOf } from '../../../kernel/session.js'
 import {
+  listLibrary,
+  readSkillDetail,
+  readSkillFile,
+  readCatalog,
+  resolveSkillDir,
+} from '../model/library.js'
+import {
   assignTemplates,
   createDirectory,
   createSkill,
   deleteEntry,
   importSeed,
-  listLibrary,
-  readSkillDetail,
-  readSkillFile,
-  readCatalog,
   renameEntry,
-  resolveSkillDir,
   restoreVersion,
   writeSkillFile,
-} from '../model/library.js'
+} from '../model/library-write.js'
 import {
   readProjectSkills,
   readSkillProjects,

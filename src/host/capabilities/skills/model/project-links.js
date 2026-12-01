@@ -22,7 +22,8 @@ import { modelError } from '../../../kernel/errors.js'
 import { digestOfSkillFiles, listSkillFiles, pathInfo } from '../../../kernel/skill-files.js'
 import { libraryRootOf, safeSkillIdOf, seedsRootOf, skillDirOf } from './library-paths.js'
 import { versionIdOf } from './versions.js'
-import { importSeed, readSkillMeta } from './library.js'
+import { readSkillMeta } from './library.js'
+import { importSeed } from './library-write.js'
 
 /** 项目技能四态。 */
 export const PROJECT_SKILL_STATES = ['linked', 'copy', 'missing', 'broken']
