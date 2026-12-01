@@ -138,6 +138,9 @@ export const SOURCES = [
   'capabilities/sketches/model/ui-api.js',
   'capabilities/sketches/model/session-message.js',
   'capabilities/sketches/viewmodel/use-ui-canvas.js',
+  // v0.106.0：画布的场景状态 / 运行态从 UiCanvas 抽成两个 hook（行为不变，只是把正交状态分层）
+  'capabilities/sketches/viewmodel/use-ui-canvas-scene.js',
+  'capabilities/sketches/viewmodel/use-ui-canvas-mode.js',
   'capabilities/sketches/viewmodel/use-ui-panel.js',
   // v0.106.0 起 sketches 样式块按分节拆成 6 份（之子必须在 theme.js 之前：汇总靠它们各自的 const）
   'capabilities/sketches/view/theme-canvas.js',
@@ -156,6 +159,10 @@ export const SOURCES = [
   'capabilities/sketches/view/ui-status.js',
   // R-76 / v0.60.0：主页（项目头 + 全部页面 + 删除），ui-canvas 只留页态壳与摆放
   'capabilities/sketches/view/ui-home.js',
+  // v0.106.0：画布的页态头 / 状态件 / 沉浸 chrome 各自成文件，ui-canvas.js 只留装配与摆放
+  'capabilities/sketches/view/ui-canvas-head.js',
+  'capabilities/sketches/view/ui-canvas-chrome.js',
+  'capabilities/sketches/view/ui-canvas-immersive.js',
   'capabilities/sketches/view/ui-canvas.js',
   'capabilities/sketches/seats.js',
   // 探针契约面（测试面，非运行行为）→ 组合根：座位注册 + 面板外壳（能力导航 + 页面渲染交给注册表）
