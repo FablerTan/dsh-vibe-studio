@@ -124,3 +124,4 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 | R-106 | 工作台「配置会话」：一条按钮，在本插件配置目录（R-104 资源根）按 `session.json` 开会话并投递提示词 | ✅ v0.98.0 · [0104](changes/0104-config-sessions.md) |
 | R-107 | 技能库管理模块：中央库整目录读写 + 项目软链接 + 插件内接口 + agent 全量回写（原因必填）+ 版本快照 / 恢复；M2 存量副本批量迁移与设置页模式入口 | ✅ v0.99.0 / v0.100.0 · [0105](changes/0105-skills-library.md) |
 | R-108 | 技能回写闸门：常驻提示词段 + 回合收尾 steer（后续 v0.102.0 换提交钩子、v0.103.0 回到纯提示词） | ✅ v0.101.0 · [0106](changes/0106-skill-writeback-gate.md) |
+| R-109 | 技能回写校验改挂提交钩子：宿主落待回写标记（`edit` / `write` / `apply_patch`）+ `pre-commit` 硬拦 + `post-commit` 清标记，撤掉回合收尾 steering（v0.103.0 已撤销，改回纯提示词） | ✅ v0.102.0 · [0107](changes/0107-skill-writeback-git-hook.md) |

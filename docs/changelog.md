@@ -6,13 +6,14 @@
 
 ## 索引
 
+- [v0.107.0](changelog/v0.107.0-content-root-webdav-sync.md)（2026-12-01）
 - [v0.106.0](changelog/v0.106.0-file-split-and-cross-half-enums.md)（2026-12-01）
 - [v0.105.0](changelog/v0.105.0-doc-gate-live-facts.md)（2026-12-01）
 - [v0.104.2](changelog/v0.104.2-skill-record-local-date.md)（2026-12-01）
 - [v0.104.1](changelog/v0.104.1-skill-tool-output-schema.md)（2026-12-01）
-- [v0.104.0](changelog/v0.104.0-skill-target-any-dir.md)（2026-11-30）
-- [v0.103.0](changelog/v0.103.0-prompt-only-skill-writeback.md)（2026-11-30）
-- [v0.102.0](changelog/v0.102.0-skill-writeback-hook.md)（2026-11-30）
+- [v0.104.0](changelog/v0.104.0-skill-target-any-dir.md)（日期缺）
+- [v0.103.0](changelog/v0.103.0-prompt-only-skill-writeback.md)（日期缺）
+- [v0.102.0](changelog/v0.102.0-skill-writeback-hook.md)（日期缺）
 - [v0.101.0](changelog/v0.101.0-skill-writeback-gate.md)（2026-11-30）
 - [v0.100.0](changelog/v0.100.0-skill-migration.md)（2026-11-29）
 - [v0.99.0](changelog/v0.99.0-skills-library.md)（2026-11-29）

@@ -66,6 +66,7 @@ import { PRIORITIES as HOST_PRIORITIES, STATUS_GROUPS as HOST_STATUS_GROUPS } fr
 import { WORKBENCH_GROUPS as HOST_WORKBENCH_GROUPS } from '../src/host/capabilities/projects/model/workbench.js'
 import { REMOTE_ERROR_STATUS } from '../src/host/capabilities/remote/model/protocol.js'
 import { SKILL_ERROR_STATUS } from '../src/host/capabilities/skills/index.js'
+import { SYNC_ERROR_STATUS } from '../src/host/capabilities/sync/index.js'
 import { GENERIC_STATUS_BY_CODE } from '../src/host/kernel/http.js'
 
 const built = buildClient()
@@ -4856,12 +4857,13 @@ console.log('22.5 client kernel 页面注册表（R-21 / 路径 B）')
 
   // R-70（提案 0066）：工作台只剩一个主页；创建 / 纳管 / 项目详情 / 功能图 / 设置改由弹层承载。
   // R-107（提案 0105）：技能页挂同一面板（壳内导航「项目 / 技能」），不新增左栏座位。
-  assert.deepEqual([...internals.pageIds()].sort(), ['home', 'skills'])
-  assert.deepEqual(internals.capabilitiesForPanel(internals.PANEL_KEY).map((capability) => capability.id), ['projects', 'skills'])
+  assert.deepEqual([...internals.pageIds()].sort(), ['home', 'skills', 'sync'])
+  assert.deepEqual(internals.capabilitiesForPanel(internals.PANEL_KEY).map((capability) => capability.id), ['projects', 'skills', 'sync'])
   assert.equal(internals.capabilityOfPage('skills').id, 'skills')
+  assert.equal(internals.capabilityOfPage('sync').id, 'sync')
   assert.equal([...internals.pageIds()].includes('sketches'), false, 'UI/UX 搬进右栏 tab 后不再注册页面（R-60）')
   assert.equal([...internals.pageIds()].includes('tasks'), false, '任务面板并入主页后不再注册页面')
-  ok('kernel 页面表 = 工作台主页（home）+ 技能页（skills）；壳内能力导航「项目 / 技能」')
+  ok('kernel 页面表 = 工作台主页（home）+ 技能页（skills）+ 同步页（sync）；壳内能力导航「项目 / 技能 / 同步」')
 
   internals.registerPage({ id: 'probe-page', render: () => 'probe-render' })
   internals.setDefaultPage('probe-page')
@@ -7949,7 +7951,7 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
   // A3（R-54）：跨半身同值断言 —— client 能力自述的提示码集必须与 host 能力自述的状态码集对得上，
   // 且任何能力码都不许再出现在 kernel 通用表里。加码只改一侧 → 这里直接红。
   const snapshot = internals.errorHintsSnapshot()
-  assert.deepEqual(Object.keys(snapshot).sort(), ['projects', 'remote', 'sketches', 'skills', 'tasks'], '能力提示表按能力分组注册')
+  assert.deepEqual(Object.keys(snapshot).sort(), ['projects', 'remote', 'sketches', 'skills', 'sync', 'tasks'], '能力提示表按能力分组注册')
   // client 独有的合成码（host 不产出）：目标目录无法生成补齐计划时由 ViewModel 造。
   const CLIENT_ONLY_PROJECT_CODES = ['PLAN_UNAVAILABLE']
   // host 有状态码、但不需要专门用户提示（走通用兜底）的项目码。
@@ -7961,7 +7963,8 @@ console.log('28. 错误码文案契约（A3 先行安全网，R-54 / 提案 0050
   assert.deepEqual(Object.keys(snapshot.sketches).sort(), Object.keys(SKETCH_ERROR_STATUS).sort(), 'sketches 的 client 提示码集 == host 状态码集')
   assert.deepEqual(Object.keys(snapshot.remote).sort(), Object.keys(REMOTE_ERROR_STATUS).sort(), 'remote 的 client 提示码集 == host 状态码集（R-25）')
   assert.deepEqual(Object.keys(snapshot.skills).sort(), Object.keys(SKILL_ERROR_STATUS).sort(), 'skills 的 client 提示码集 == host 状态码集（R-107）')
-  const capabilityCodes = [...Object.keys(snapshot.projects), ...Object.keys(snapshot.tasks), ...Object.keys(snapshot.sketches), ...Object.keys(snapshot.remote), ...Object.keys(snapshot.skills)].filter((code) => !CLIENT_ONLY_PROJECT_CODES.includes(code))
+  assert.deepEqual(Object.keys(snapshot.sync).sort(), Object.keys(SYNC_ERROR_STATUS).sort(), 'sync 的 client 提示码集 == host 状态码集（R-115）')
+  const capabilityCodes = [...Object.keys(snapshot.projects), ...Object.keys(snapshot.tasks), ...Object.keys(snapshot.sketches), ...Object.keys(snapshot.remote), ...Object.keys(snapshot.skills), ...Object.keys(snapshot.sync)].filter((code) => !CLIENT_ONLY_PROJECT_CODES.includes(code))
   for (const code of capabilityCodes) {
     assert.equal(GENERIC_STATUS_BY_CODE[code], undefined, code + ' 属能力词表，不应留在 kernel 通用表')
   }
@@ -9332,9 +9335,183 @@ console.log('36. 技能库页面（R-107 / 提案 0105）')
     const pageNodes = flatten(rendered)
     assert.ok(pageNodes.some((node) => node.props?.['data-vibe-skills-page'] !== undefined), 'renderPage("skills") 渲染技能页')
     assert.equal(pageHarness.view.__internals.capabilityOfPage('skills').id, 'skills')
-    assert.deepEqual(pageHarness.view.__internals.capabilitiesForPanel(pageHarness.view.__internals.PANEL_KEY).map((capability) => capability.id), ['projects', 'skills'])
+    assert.deepEqual(pageHarness.view.__internals.capabilitiesForPanel(pageHarness.view.__internals.PANEL_KEY).map((capability) => capability.id), ['projects', 'skills', 'sync'])
     ok('页面注册表：技能页按 page id 渲染；同面板能力「项目 / 技能」顺序稳定')
   }
+}
+
+
+console.log('31. 资源根跨设备同步（R-115 / 提案 0114）')
+{
+  // 1) 纯函数：差异归一 / 默认选择 / 冲突未选完 / 提交信封按方向拆分。
+  const planPayload = {
+    format: 'vibe-sync-plan/v1',
+    planDigest: 'digest-plan-1',
+    checkedAt: '2026-12-02T00:00:00.000Z',
+    remote: { url: 'https://nas.lan:5006/vibe-studio', username: 'fabler', exists: true },
+    local: { files: 3, bytes: 2048, dirs: 1 },
+    baseline: { files: 3, syncedAt: '2026-12-01T10:00:00.000Z', stale: false },
+    groups: {
+      push: [{ rel: 'skills/a/SKILL.md', kind: 'update', size: 100 }],
+      pull: [{ rel: 'skills/b/SKILL.md', kind: 'add', size: 200 }],
+      removeRemote: [{ rel: 'templates/old/template.json', size: 10 }],
+      removeLocal: [{ rel: 'skills/c/SKILL.md', size: 10 }],
+      conflicts: [{ rel: 'skills/d/SKILL.md', reason: 'both-changed', local: { size: 11 }, remote: { size: 22 } }],
+      identical: [{ rel: 'skills/e/SKILL.md', size: 1 }],
+    },
+    summary: { push: 1, pull: 1, removeRemote: 1, removeLocal: 1, conflicts: 1, identical: 1 },
+    notes: ['.history 只增不删：1 个版本文件按并集直接补齐'],
+    skipped: [],
+    baselineError: '',
+  }
+  const normalizedPlan = internals.normalizeSyncPlan(planPayload)
+  assert.equal(normalizedPlan.data.planDigest, 'digest-plan-1')
+  assert.equal(normalizedPlan.data.groups.conflicts[0].reason, 'both-changed')
+  assert.equal(normalizedPlan.data.notes.length, 1)
+  const initial = internals.initialSyncSelectionOf(normalizedPlan.data)
+  assert.equal(initial.push['skills/a/SKILL.md'], true, '新增 / 修改默认勾选')
+  assert.equal(initial.pull['skills/b/SKILL.md'], true)
+  assert.equal(initial.removeRemote['templates/old/template.json'] === undefined, true, '删除默认不勾选')
+  assert.equal(initial.removeLocal['skills/c/SKILL.md'] === undefined, true)
+  assert.equal(initial.conflicts['skills/d/SKILL.md'], '', '冲突没有默认侧')
+  assert.deepEqual(internals.unresolvedSyncConflictsOf(normalizedPlan, initial), ['skills/d/SKILL.md'])
+  const pushBlocked = internals.syncApplyPayloadOf(normalizedPlan, initial, 'push')
+  const pullBlocked = internals.syncApplyPayloadOf(normalizedPlan, initial, 'pull')
+  assert.equal(pushBlocked.conflicts.length, 0)
+  assert.equal(pushBlocked.total, 1, '推送方向 = 已勾选的 push（删除默认不勾、冲突未选侧不算）')
+  assert.equal(pullBlocked.total, 1, '拉取方向 = 已勾选的 pull（本地删除默认不勾）')
+  const chosen = internals.chooseSyncConflict(initial, 'skills/d/SKILL.md', 'remote')
+  assert.deepEqual(internals.unresolvedSyncConflictsOf(normalizedPlan, chosen), [])
+  const pullPayload = internals.syncApplyPayloadOf(normalizedPlan, chosen, 'pull')
+  assert.deepEqual(pullPayload.conflicts, [{ rel: 'skills/d/SKILL.md', choose: 'remote' }])
+  assert.equal(pullPayload.total, 2, '拉取方向把「用远端」的冲突算进来')
+  const pushPayload = internals.syncApplyPayloadOf(normalizedPlan, internals.chooseSyncConflict(initial, 'skills/d/SKILL.md', 'local'), 'push')
+  assert.deepEqual(pushPayload.conflicts, [{ rel: 'skills/d/SKILL.md', choose: 'local' }])
+  assert.equal(internals.formatSyncBytes(0), '0 B')
+  assert.equal(internals.formatSyncBytes(2048), '2.0 KB')
+  assert.equal(internals.formatSyncBytes(4.6 * 1024 * 1024), '4.6 MB')
+  // 状态读面归一：未知字段（例如 secret 若被误传）不进入视图状态。
+  const normalizedState = internals.normalizeSyncState({
+    enabled: true,
+    remote: { url: 'https://nas.lan/x', username: 'u', hasSecret: true, configured: true, secret: 'SHOULD-NOT-APPEAR' },
+    baseline: { files: 3, syncedAt: '2026-12-01T10:00:00.000Z', stale: false },
+    lastRun: { syncedAt: '', counts: null, failed: 0 },
+    backupsRoot: '/tmp/backups',
+  })
+  assert.equal(JSON.stringify(normalizedState).includes('SHOULD-NOT-APPEAR'), false, '状态归一不携带凭据')
+  assert.equal(normalizedState.remote.hasSecret, true)
+  // 配置卡片第三块：syncEnabled 的取值与写操作（R-115）
+  assert.deepEqual(internals.syncSettingsOf({ value: { syncEnabled: true } }), { enabled: true })
+  assert.deepEqual(internals.syncSettingsOf({ value: {} }), { enabled: false })
+  assert.deepEqual(internals.saveSyncOpsOf({ enabled: true }), [{ op: 'set', path: ['syncEnabled'], value: true }])
+  assert.deepEqual(internals.saveSyncOpsOf({}), [{ op: 'set', path: ['syncEnabled'], value: false }])
+  ok('配置卡片：syncEnabled 取值与写操作形状（只写开关；远端地址 / 凭据不进 profile）')
+
+  ok('同步视图纯函数：默认选择 / 冲突未选完 / 按方向拆信封 / 归一不带凭据')
+
+  // 2) 页面：状态 + 差异渲染；冲突未选完时动作按钮禁用；选完之后 POST 按方向带 conflicts。
+  const syncCalls = []
+  const syncStub = async (url, init) => {
+    const parsed = new URL(String(url), 'http://localhost')
+    const method = (init ?? {}).method ?? 'GET'
+    syncCalls.push({ path: parsed.pathname, method, body: (init ?? {}).body })
+    if (parsed.pathname === '/dsh-vibe-studio/sync') {
+      return responseOf({
+        enabled: true,
+        remote: { url: 'https://nas.lan:5006/vibe-studio', username: 'fabler', hasSecret: true, configured: true, updatedAt: '', fallback: '' },
+        baseline: { files: 3, syncedAt: '2026-12-01T10:00:00.000Z', stale: false },
+        lastRun: { syncedAt: '', counts: null, failed: 0 },
+        backupsRoot: '/tmp/backups',
+      })
+    }
+    if (parsed.pathname === '/dsh-vibe-studio/sync/plan') return responseOf(planPayload)
+    if (parsed.pathname === '/dsh-vibe-studio/sync/operations/apply') return responseOf({ jobId: 'sync:apply-1' })
+    if (parsed.pathname === '/dsh-vibe-studio/sync/jobs') {
+      return responseOf({ jobId: 'sync:apply-1', status: 'done', next: 1, lines: ['拉取 skills/b/SKILL.md'], result: { counts: { pull: 1 }, failed: [], snapshot: '/tmp/backups/1' } })
+    }
+    return failureResponse('NOT_FOUND', '未桩的路由：' + parsed.pathname)
+  }
+  const originalFetchSync = globalThis.fetch
+  globalThis.fetch = syncStub
+  const harness = createRuntime()
+  const view = definition.factory(() => harness.runtime)
+  const h = harness.runtime.createElement
+  const renderSync = () => harness.render(h(view.__internals.SyncPage))
+  let nodes = flatten(await settle(harness, renderSync))
+  assert.ok(nodes.some((node) => node.props?.['data-vibe-sync-page'] !== undefined), '渲染同步页')
+  assert.equal(nodes.some((node) => node.props?.['data-vibe-sync-card'] !== undefined), true, '远端卡片')
+  const conflictRow = nodes.find((node) => node.props?.['data-vibe-sync-rel'] === 'skills/d/SKILL.md')
+  assert.ok(conflictRow !== undefined, '冲突行按 rel 渲染')
+  const pushButton = nodes.find((node) => node.props?.['data-vibe-sync-push'] !== undefined)
+  const pullButton = nodes.find((node) => node.props?.['data-vibe-sync-pull'] !== undefined)
+  assert.equal(pushButton.props.disabled, true, '冲突未选完：推送按钮禁用')
+  assert.equal(pullButton.props.disabled, true, '冲突未选完：拉取按钮禁用')
+  assert.ok(textOf(nodes).includes('还有 1 个冲突没选一侧'), '按钮禁用时给出原因')
+  ok('同步页：状态 + 差异 + 冲突行；冲突未选完时两个动作按钮禁用并给原因')
+
+  // 3) 选「用远端」→ 按钮可用 → 点拉取 → POST 信封带 planDigest + 勾选的 pull + 冲突选择。
+  const radios = nodes.filter((node) => node.props?.type === 'radio' && node.props?.name === 'sync-conflict-skills/d/SKILL.md')
+  assert.equal(radios.length, 2, '冲突行有「用本地 / 用远端」两个单选')
+  radios[1].props.onChange()
+  nodes = flatten(await settle(harness, renderSync))
+  const pullAfter = nodes.find((node) => node.props?.['data-vibe-sync-pull'] !== undefined)
+  assert.equal(pullAfter.props.disabled, false, '选完一侧后拉取按钮可用')
+  const pushAfter = nodes.find((node) => node.props?.['data-vibe-sync-push'] !== undefined)
+  assert.equal(pushAfter.props.disabled, false, '「用远端」只影响拉取方向；推送方向仍有默认勾选的 push 条目 → 可用')
+  pullAfter.props.onClick()
+  await settle(harness, renderSync)
+  const applyCall = syncCalls.find((call) => call.path === '/dsh-vibe-studio/sync/operations/apply')
+  assert.ok(applyCall !== undefined, '点拉取会 POST apply')
+  const applyBody = JSON.parse(String(applyCall.body))
+  assert.equal(applyBody.planDigest, 'digest-plan-1')
+  assert.deepEqual(applyBody.conflicts, [{ rel: 'skills/d/SKILL.md', choose: 'remote' }])
+  assert.deepEqual(applyBody.push, [], '拉取方向不带推送条目')
+  assert.equal(Array.isArray(applyBody.pull), true)
+  ok('同步页动作：选边后按钮可用；POST apply 带 planDigest + 冲突选择 + 该方向的条目')
+
+  // 4) 关闭 / 未配置两种空态；未配置时不发计划请求。
+  {
+    globalThis.fetch = async (url, init) => {
+      const parsed = new URL(String(url), 'http://localhost')
+      syncCalls.push({ path: parsed.pathname, method: (init ?? {}).method ?? 'GET', body: (init ?? {}).body })
+      return responseOf({
+        enabled: false,
+        remote: { url: '', username: '', hasSecret: false, configured: false, updatedAt: '', fallback: '' },
+        baseline: { files: 0, syncedAt: '', stale: false },
+        lastRun: { syncedAt: '', counts: null, failed: 0 },
+        backupsRoot: '',
+      })
+    }
+    const disabledCalls = syncCalls.length
+    const disabledHarness = createRuntime()
+    const disabledView = definition.factory(() => disabledHarness.runtime)
+    const renderDisabled = () => disabledHarness.render(disabledHarness.runtime.createElement(disabledView.__internals.SyncPage))
+    const disabledNodes = flatten(await settle(disabledHarness, renderDisabled))
+    assert.ok(disabledNodes.some((node) => node.props?.['data-vibe-sync-disabled'] !== undefined), '关闭态给出说明')
+    assert.equal(syncCalls.slice(disabledCalls).some((call) => call.path === '/dsh-vibe-studio/sync/plan'), false, '关闭态不读差异')
+    ok('同步页关闭态：说明 + 不读差异（回滚杠杆）')
+  }
+  {
+    globalThis.fetch = async (url) => {
+      const parsed = new URL(String(url), 'http://localhost')
+      syncCalls.push({ path: parsed.pathname, method: 'GET', body: undefined })
+      return responseOf({
+        enabled: true,
+        remote: { url: '', username: '', hasSecret: false, configured: false, updatedAt: '', fallback: '' },
+        baseline: { files: 0, syncedAt: '', stale: false },
+        lastRun: { syncedAt: '', counts: null, failed: 0 },
+        backupsRoot: '',
+      })
+    }
+    const unconfiguredHarness = createRuntime()
+    const unconfiguredView = definition.factory(() => unconfiguredHarness.runtime)
+    const renderUnconfigured = () => unconfiguredHarness.render(unconfiguredHarness.runtime.createElement(unconfiguredView.__internals.SyncPage))
+    const nodesUnconfigured = flatten(await settle(unconfiguredHarness, renderUnconfigured))
+    assert.ok(nodesUnconfigured.some((node) => node.props?.['data-vibe-sync-unconfigured'] !== undefined), '未配置态给配置入口')
+    assert.ok(nodesUnconfigured.some((node) => node.props?.['data-vibe-sync-configure'] !== undefined))
+    ok('同步页未配置态：给「配置远端」入口')
+  }
+  globalThis.fetch = originalFetchSync
 }
 
 console.log('✔ client probe 通过：' + passed + ' 项断言')

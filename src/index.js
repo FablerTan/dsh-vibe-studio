@@ -7,7 +7,7 @@
  *
  * 一个子 fiber，按服务门控：
  *  - ctx.inject(['webServer']) → 注册能力路由：projects canonical 8 条 + 旧插件级 alias 4 条，
- *    tasks canonical 15 条、sketches 4 条、remote 5 条（后三者无 alias）；缺 webServer 时不注册，
+ *    tasks canonical 15 条、sketches 4 条、remote 5 条、sync 8 条（后四者无 alias）；缺 webServer 时不注册，
  *    插件照常加载。
  *  - subprocess 是**可选**服务（只有 git 步骤需要）：拿不到就降级（任务标 degraded），
  *    不因此不注册路由，也不等待一个可能永远不出现的服务。
@@ -21,6 +21,7 @@ import { createSkillsCapability } from './host/capabilities/skills/index.js'
 import { installSkillGuard } from './host/capabilities/skills/controller/skill-guard.js'
 import { createSkillTools } from './host/capabilities/skills/model/agent-tools.js'
 import { createSketchesCapability } from './host/capabilities/sketches/index.js'
+import { createSyncCapability } from './host/capabilities/sync/index.js'
 import { createTasksCapability } from './host/capabilities/tasks/index.js'
 import { createTodoTools } from './host/capabilities/tasks/controller/agent-tool.js'
 import { projectContextOf } from './host/capabilities/projects/model/related.js'
@@ -116,6 +117,8 @@ export function apply(ctx, config) {
   configureSettingsPresentation(ctx)
   // kernel：任务命名空间 / 本机存储路径 / 资产根。
   const jobs = createJobRunner({ capabilityId: CAPABILITY_ID })
+  // R-115（提案 0114）：同步有自己的 job 命名空间，不占 projects 的写入串行位（INV-6）。
+  const syncJobs = createJobRunner({ capabilityId: 'sync' })
   const storage = createStoragePaths({ pluginName: name })
   const templatesRoot = templatesRootOf()
   // 最近创建 / 纳管项目缓存：只补充发现范围，清单判定仍只看 manifest（INV-10）。
@@ -147,6 +150,8 @@ export function apply(ctx, config) {
     // R-88：工具也不依赖 GUI——没有 webServer 时 tasks / projects 能力与工具照常可用。
     let projectsCapability = null
     let skillsCapability = null
+    /** R-115：资源根跨设备同步（syncEnabled 关闭时 operations 全部回 SYNC_DISABLED）。 */
+    let syncCapability = null
     /** R-108：技能回写闸门的释放器（teardown 时退订事件 + 撤提示词段）。 */
     let disposeSkillGuard = () => {}
     let tasksCapability = null
@@ -262,6 +267,20 @@ export function apply(ctx, config) {
       remoteCapability = null
       warn('create remote capability failed', error)
     }
+    // R-115（提案 0114）：资源根 ↔ WebDAV 集合的双向同步。构造失败只 warn，其余能力照常（INV-3）。
+    try {
+      syncCapability = createSyncCapability({
+        syncRootOf: () => storage.domainPathOf('sync'),
+        contentRootOf: contentRootOfLive,
+        enabledOf: () => pluginConfig.syncEnabled === true,
+        jobs: syncJobs,
+        warn,
+      })
+      capabilities.push(syncCapability)
+    } catch (error) {
+      syncCapability = null
+      warn('create sync capability failed', error)
+    }
     // R-111（提案 0109 / D97）：技能回写只靠提示词段——cwd 解析出的技能落点里至少一个已链接技能时注入
     // （R-110 起落点含任意目录）；0107 的标记与提交钩子校验已撤销；开关关闭 / 缺 systemPrompt 时静默不装。
     try {
@@ -367,6 +386,7 @@ export function apply(ctx, config) {
         /* 幂等清理 */
       }
       jobs.dispose()
+      syncJobs.dispose()
     }
   }, 'dsh-vibe-studio: project routes')
 }

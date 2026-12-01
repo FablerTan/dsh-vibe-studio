@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.106.0**（存量大文件拆分：7 个 >800 行的源码按职责切分，行为不变；补三条跨半身枚举同值断言）
+> **当前版本 v0.107.0**（资源根跨设备同步（WebDAV）：整个 `<contentRoot>` 与 NAS 双向对齐——手动看差异 → 推送 / 拉取，冲突逐项选，`.history` 只增不删；新能力 `sync`（页面 + 8 条路由）与配置键 `syncEnabled`）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -375,6 +375,10 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 `<DSH_HOME>/vibe-studio/skills/<id>/` 是整目录正文（可编辑，种子在 `src/assets/skills/` 兜底），项目优先用**相对软链接**指向它，
 改一次所有链接项目下一次会话生效；存量副本可在「技能」页逐个转换，或在项目「设置 → 技能」批量转（v0.100.0，先计划 + 先备份，D94）。机制见 [`docs/skills-library.md`](./docs/skills-library.md)。技能本身：
 
+**「同步」页**（v0.107.0 / `R-115` / [提案 0114](docs/changes/0114-content-root-webdav-sync.md)）：壳内导航第三项。
+填 NAS 的 WebDAV 集合地址 + 应用密码，「重新读取差异」后按冲突 / 推送 / 拉取 / 删除分组；
+勾选后点「推送 / 拉取」，冲突逐项选一侧，拉取前整树快照，`.history` 只增不删。机制见 [`docs/content-sync.md`](./docs/content-sync.md)。
+
 - [`vibe-studio-plan`](./src/assets/skills/vibe-studio-plan/SKILL.md)：计划模式（v0.50.0 起含三阶段：需求对齐 → 成文），只讨论 / 调研 / 写文档，不写实现；
 - [`vibe-studio-modules`](./src/assets/skills/vibe-studio-modules/SKILL.md)：复用 → 升级 → 新建 + 台账；
 - [`vibe-studio-ship`](./src/assets/skills/vibe-studio-ship/SKILL.md)：断言 → 闸门 → 提交 → 交付；
@@ -403,14 +407,16 @@ dsh-vibe-studio/
 │   │       ├── projects/ # 项目能力：index.js（描述符）+ controller（handlers / operations / session-handover / agent-mcp（v0.26.0 会话级 MCP 收窄））+ model（manifest / discover / recent-store / template / template-variables / skills / handover / plan / apply / git / status（v0.19.0 状态库只读）/ todos（v0.27.0 任务投影；v0.28.0 条目带 revision）/ modules（v0.23.0 功能台账 + 只读覆盖率）/ mcp（v0.26.0 项目 MCP 分配：白名单 + 全局行脱敏 + 过滤计划））
 │   │       ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单；v0.78.0 起含 AI 发布待办工具）：index.js（canonical 路由）+ controller（handlers / operations / dispatcher / tracker / worktree / agent-tool）+ model（task / task-brief / task-store / activity / todo-publish）
 │   │       ├── sketches/ # 界面示意图能力（v0.29.0 / R-37）：index.js + controller + model（项目内 `.vibe-studio/sketch/**` 原子写 / digest / 上限 / 符号链接拒绝）
-│   │       └── skills/   # 技能库（v0.99.0 / R-107）：index.js（读 6 + 写 12 条路由）+ controller（handlers / operations：库 / 项目 / agent 三作用域）+ model（library 整目录读写 · versions 快照/diff/50MB · project-links 四态与批量迁移 · agent-tools vibe_skill_*）
+│   │       ├── skills/   # 技能库（v0.99.0 / R-107）：index.js（读 6 + 写 12 条路由）+ controller（handlers / operations：库 / 项目 / agent 三作用域）+ model（library 整目录读写 · versions 快照/diff/50MB · project-links 四态与批量迁移 · agent-tools vibe_skill_*）
+│   │       └── sync/     # 资源根跨设备同步（v0.107.0 / R-115）：index.js（8 条路由）+ controller（handlers / operations）+ model（webdav / local-tree / plan / apply / baseline / remote-config）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板；v0.37.0 起加 UI/UX 第三面板）
 │   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
 │   │   ├── capabilities/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
 │   │   │   ├── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model · viewmodel · view · seats（两阶段注册 tab 类型 + body + 会话头部入口）
-│   │   │   └── skills/   # 技能页（v0.99.0 / R-107）：constants · model（skill-api / skill-view）· viewmodel（use-skills）· view（skills-page / skill-files 含重命名技能 / skill-versions / skill-projects / theme）· pages（panel = 工作台）
+│   │   │   ├── skills/   # 技能页（v0.99.0 / R-107）：constants · model（skill-api / skill-view）· viewmodel（use-skills）· view（skills-page / skill-files 含重命名技能 / skill-versions / skill-projects / theme）· pages（panel = 工作台）
+│   │   │   └── sync/     # 同步页（v0.107.0 / R-115）：constants · model（sync-api / sync-view）· viewmodel（use-sync）· view（sync-page / theme）· pages（panel = 工作台）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
 │   │   └── app.js        # 组合根：座位注册（工作台 / 任务 / UI/UX 三个面板）+ 面板外壳 + 能力导航（单能力时隐藏）+ 页面注册表渲染 + 契约导出
 │   └── assets/           # 内容资产（非代码）：templates/<template-id>/（DSH 插件 / Obsidian 插件 / Xcode App 模板 + template.json）· skills/（可复制技能 + catalog.json；v0.19.0 起含内置 project-status、v0.23.0 起含 project-modules、v0.44.0 起含 project-ui（界面页面技能）、v0.38.0 起含 project-diagnose（项目诊断技能）、v0.43.0 起含开发循环五件套（plan / proposal / modules / ship / docs）、2026-11-16 起含 hci-design（人机交互设计与评审）与 xcode-dev-loop（Xcode 构建 / 测试 / 截图 / AX 快照））
@@ -456,6 +462,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/sketches.md`](./docs/sketches.md) | **界面页面（ui-html/v1 + ui-html-annotations/v1）**：AI 写的单文件 HTML 页面规范（`data-vs-id` / 不执行脚本 / 内联样式 / CSP 加固）、旁注（提示词 / 占位 / 悬空 / 冲突）、面板交互、错误码与旧 `ui-sketch/v3` 迁移口径 |
 | [`docs/ui-artifact-model.md`](./docs/ui-artifact-model.md) | **UI 页面稿的对象模型（调研稿）**：弹窗 / 状态 / 聚焦视图为什么混在一起；Figma / Penpot / Storybook 的屏幕 / 变体 / 覆盖层 / 查看方式分离法；五轴模型与三条落地路径对比 |
 | [`docs/config-sessions.md`](./docs/config-sessions.md) | **配置会话**：工作台「配置会话」按钮 → 资源根 `session.json` → 在配置目录开会话并投递提示词（资源层与实现层分离） |
+| [`docs/content-sync.md`](./docs/content-sync.md) | **资源根跨设备同步（WebDAV）**：远端配置 / 路由 / 三方判定表 / 执行与快照 / `.history` 只增不删 / 错误码与已知限制（v0.107.0 / `R-115`） |
 | [`docs/project-settings.md`](./docs/project-settings.md) | **项目设置弹层**：项目详情 → 设置的四个 Tab、默认落点与状态归属、ARIA 与写盘边界 |
 | [`docs/product-vision.md`](./docs/product-vision.md) | 产品愿景（初步设想）：主页 / 创建 / 纳管 / 详情四页、执行模型、数据锚点、术语与限制 |
 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 多能力架构规划：能力纵切 / 内核契约 / 拆分阈值 / 迁移阶段（第一个新能力 = 任务看板） |
@@ -489,7 +496,8 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
-- **v0.106.0**（2026-12-01）：存量 **7 个大文件按职责拆分**（纯搬运，行为不变）：sketches 样式块 2062 → 6 份分节（最大 513）、画布 1869 → 771 + 页态头 / 状态件 / 沉浸 chrome（场景与运行态抽成两个 hook）、预览 998 → 748 + 量测 / 注入两份、projects 样式块 963 → 3 份、host 页面存储 1171 → 常量 361 + 读 562 + 写 335、任务 operation 950 → 627 + 校验 69 + 工作树子工厂 336、技能库 806 → 读面 335 + 写面 501。另补三条**跨半身枚举同值断言**（状态组 / 优先级 / 工作台状态组：取值 + 顺序一致），反向自测三处都变红；`src/**` 已无 >800 行文件
+- **v0.107.0**（2026-12-01）：资源根跨设备同步（WebDAV）：整个 `<contentRoot>` 与 NAS 双向对齐——手动看差异 → 推送 / 拉取，冲突逐项选，`.history` 只增不删；新能力 `sync`（页面 + 8 条路由）与配置键 `syncEnabled`
+- **v0.106.0**（2026-12-01）：存量 **7 个大文件按职责拆分**（纯搬运，行为不变；清单见 [changelog](docs/changelog.md)），并按文件补跨半身枚举同值断言
 - **v0.105.0**（2026-12-01）：文档闸门补两条**活文档事实**检查（`R-114` / 提案 0113 / D100）：mainline 的「版本基线」与 roadmap 的「当前版本」必须等于 `package.json`（取不到该行也报错）；活文档的 `capabilities/{...}` 枚举必须等于 `src/{host,client}/capabilities/` 且两半身相等（历史枚举加 `<!-- gate:skip-live-facts -->`）。两条不接受 `--allow` 豁免
 - **v0.104.2**（2026-12-01）：踩坑记录默认日期改用**本地时区**（`R-113` / 提案 0111）：`vibe_skill_record` 不传 `date` 时原来取 UTC 日期（`toISOString`），东八区 00:00–08:00 写记录会标成前一天；`today()` 改成本机年月日拼串，探针断言默认日期 = 本地当天且实现不回退到 UTC
 - **v0.104.1**（2026-12-01）：修技能 agent 工具回执（`R-112` / 提案 0110 / D99）：v0.104.0 给项目对象加了 `managed` / `dir` 却没同步 `output.schema`，宿主按 `additionalProperties: false` 校验后抛 `INVALID_TOOL_OUTPUT`——写入已落盘、回执却报失败；四个工具返回前统一裁到声明字段（`project` 恒为 `path / id / name / template`），探针新增零依赖 schema 校验，回执漂移即红
@@ -497,5 +505,4 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.103.0**（2026-11-30）：技能回写回到**纯提示词**（`R-111` / 提案 0109 / D97）：撤掉 v0.102.0 的待回写标记、`tool/call` 订阅与模板 `pre-commit` 里的技能校验块，`post-commit` 整个退役（`install-hooks.sh` 只同步 `pre-commit`）；`plan` / `apply` / 交接的 `postHook` 字段移除；只保留系统提示词段（收尾自检口径，去掉 `--no-verify` 表述），`agentSkillGuard` 收窄为只控提示词；`git commit` 不再被回写拦截
 - **v0.102.0**（2026-11-30）：技能回写校验改挂**提交钩子**（`R-109` / 提案 0107 / D96）：会话里用 `edit` / `write` / `apply_patch` 改过项目文件却没回写技能时，宿主在 `<git-common-dir>/vibe-studio-skill-writeback` 落标记，模板 `pre-commit` 拒绝提交并给两条出路（先 `vibe_skill_record` / `git commit --no-verify` 并说明），新增 `post-commit` 提交落地后清标记；`bash` 不记（只读命令不误伤）；撤掉回合收尾 steering 与 `steerSession`，`agentSkillGuard` 关掉即不注入、不落标记
 - **v0.101.0**（2026-11-30）：技能回写闸门首版（`R-108` / 提案 0106 / D95）：常驻提示词段 + 回合收尾发现「动过手没回写」就 steer 一次，共用 `agentSkillGuard`；B 层已在 v0.102.0 撤销
-- **v0.100.0**（2026-11-29）：技能库 **M2**：存量副本批量迁移——`POST /skills/operations/migrate` 默认只出计划（可安全转 / 有定制 / 断链 / 孤儿），执行前先探测符号链接能力（不支持整批中止），有定制的副本要 `force` 且先备份，单个失败不中断整批；项目 `skillsState` 改由技能库轻量四态给 `mode` 与逐条 `mode`；设置页显示发放模式 + 「批量转为链接」；技能页补「重命名技能」；`copy` 保留为兼容模式（D94）
-- **v0.99.0**（2026-11-29）：新增**技能库**（`R-107` / 提案 0105 / D93）：中央库 `<contentRoot>/skills/` 按**整个文件夹**管理（文件树 / 子目录 / 文本内联编辑 / 二进制上传下载），每次写入生成版本快照（原因 / 文件 / diff，每技能 50 MB 淘汰最旧），页面「版本」可看差异并恢复（恢复生成新版本）；项目 `.agents/skills/<id>` 改为**相对软链接**中央库（新项目对中央库已有技能自动用链接，存量副本可显式转换），四态 `linked / copy / missing / broken`；新增 `skills` 能力（读 6 + 写 11 条 canonical 路由）与四个 agent 工具 `vibe_skill_list / get / write / record`——agent 可回写已链接技能目录内任意文件，但 **`reason` 必填 ≥ 8 字符**，受 `agentSkillWrite`（默认开）控制；`SKILL.md` 不可删除 / 改名，恢复只放页面
+- **v0.100.0**（2026-11-29）：技能库 **M2**：存量副本批量迁移（计划 → 探测符号链接 → `force` 先备份 → 执行，单个失败不中断；`copy` 保留兼容，D94）

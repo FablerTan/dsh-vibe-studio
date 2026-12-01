@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.106.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
+> 版本基线：v0.107.0（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
 > 走过的路（每次的用户原话、选路与偏差）记在各提案正文里，本文只保留**仍然生效的硬约束与决策**（§2 / §4）。
 
 ## 1. 当前状态与目标
@@ -13,9 +13,9 @@
 **当前状态**：v0.54.0 起工作台是**跨项目单页**（待办 + 运行中会话 + 全部项目，创建 / 项目详情 / 设置 / 功能图
 都是弹层，左栏只剩一个「工作台」入口；任务面板已并入主页，D53）；v0.55.0 起完整任务看板以「任务管理」弹层回归
 （不占座位，D54）、宿主右栏的 UI/UX 画布 tab（D47：伴随视图不占左栏座位；v0.56.0 起可一键把标注发给当前会话）均已落地；
-本次变更起项目详情弹层去掉待办栏（用户「暂时不需要」，只剩状态块单列；host 读面保留 `todos`，恢复只补视图）；
-工程形态是 host / client 双半身、按能力纵切（`kernel` + `capabilities/{projects,tasks,sketches,remote,skills}`，
-见 [structure.md](structure.md)）；v0.78.0 起新增 AI 发布待办工具（`vibe_todo_publish` / `vibe_todo_list`，R-88 / D75）。**逐版本变化见 [README 版本历史](../README.md#版本历史)，
+
+工程形态是 host / client 双半身、按能力纵切（`kernel` + `capabilities/{projects,tasks,sketches,remote,skills,sync}`，
+见 [structure.md](structure.md)）；v0.107.0 起资源根可经 WebDAV 跨设备同步（`sync` 能力，R-115，见 [content-sync.md](content-sync.md)）；v0.78.0 起新增 AI 发布待办工具（`vibe_todo_publish` / `vibe_todo_list`，R-88 / D75）。**逐版本变化见 [README 版本历史](../README.md#版本历史)，
 需求状态见 [roadmap.md](roadmap.md)（已完成的老需求在 [roadmap-archive.md](roadmap-archive.md)）**——
 本文不复述这两者。
 
@@ -79,6 +79,9 @@ host 只用 `node:` 内置模块；`lib/` 必须自包含；确需新增依赖�
 可通过 `vibe_skill_write` 写**已链接**技能目录内任意文件（文本 / base64），但**必须带 ≥ 8 字符的 `reason`**与 `baseDigest`，
 每次写入生成版本快照（原因 / 文件 / diff），页面可恢复且恢复本身也生成新版本（恢复只放页面）；
 **不得写技能目录之外或项目正文，不得删除 / 改名技能根或 `SKILL.md`**。
+**R-115 例外（2026-12-02，[提案 0114](changes/0114-content-root-webdav-sync.md)）**：用户点「推送 / 拉取」后，插件可写 `<contentRoot>`（拉取 / 本地删除 = 移进本机快照目录）与 NAS 上的 WebDAV 集合（PUT / MKCOL / DELETE）；
+计划阶段只 `PROPFIND`（本地与远端都零写入），执行前重算差异并在 `planDigest` 不符时整批拒绝；冲突必须逐项选「用本地 / 用远端」，不自动合并；
+`syncEnabled` 关闭时该能力每个 operation 回 `SYNC_DISABLED`。
 **M2（v0.100.0，D94）**：用户在项目「设置 → 技能」点「批量转为链接」时，插件可改写技能落点（删副本 / 建相对软链接 / 修断链）——
 先出计划再执行（`apply` 缺省 false），有本项目定制的副本必须二次确认且先备份到 `.history/project-backups/`；
 平台不支持符号链接时整批中止，`copy` 仍是可用的兼容模式。
@@ -154,16 +157,12 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
 4. **agent 工具 + 打磨**：`project_init`（与面板共用 operation 层）、locale 双语、错误分级、
    禁用 / 卸载零残留（L3）；项目详情页元信息 ✅ v0.13.0（R-12，复用只读 `GET /project`，见 D24）；
    结构可视化、最近一次检查结果与状态记忆属于候选，不占号。
-5. **后续能力（v1 之后）**：任务看板 ✅ v0.16.0（R-22，[提案 0017](changes/0017-task-board-p1.md)，见 D27）；
-   任务自动派单与复核回流（R-26）✅ v0.17.0（[提案 0020](changes/0020-task-auto-dispatch.md) 路径 A；见 D28）；
-   项目工作台（R-28）✅ v0.19.0（[提案 0022](changes/0022-project-workspace.md) 路径 A；见 D30）；
-    按项目分配 MCP（R-34）✅ v0.26.0（[提案 0034](changes/0034-mcp-management.md) 路径 A；见 D39）；
-   待办改为任务投影（R-35）✅ v0.27.0（[提案 0035](changes/0035-todo-task-projection.md) 路径 A；见 D30 修订）；
-   工作台待办行内动作：改任务内容 + 转就绪（R-36）✅ v0.28.0（[提案 0036](changes/0036-workspace-task-actions.md) 路径 A；见 D30 增量）；
-   诊断 → 解耦（R-53 首跑 → R-54）✅ v0.39.0（[提案 0050](changes/0050-decoupling.md) 路径 A1 + B1 + A3 先行断言：kernel 词表外置、组合根业务下沉，行为零变化，诊断复跑 0 分）；
+5. **后续能力（v1 之后，早期条目见 [roadmap-archive.md](roadmap-archive.md)）**：
+   任务看板 / 自动派单与复核回流 / 项目工作台 / 按项目 MCP / 待办任务投影与行内动作 / 诊断解耦 ✅ v0.16.0 ~ v0.39.0（见 archive 与 D27 / D28 / D30 / D39 / D42）；
    任务工作树并行编辑与手动合并（R-32）✅ v0.63.0（[提案 0032](changes/0032-forge-integration.md) 路径 B；见 D61）；
    AI 发布待办（R-88）✅ v0.78.0（[提案 0086](changes/0086-agent-todo-tools.md) 路径 A；见 D75）；
    局域网只读网关 + 桌面配对（R-25 / 提案 [0083](changes/0083-remote-mobile-gateway.md) 路径 A）✅ v0.79.0（协议 [remote-protocol.md](remote-protocol.md)；见 D76；iOS 客户端在独立仓）；
+   资源根跨设备同步（R-115 / 提案 [0114](changes/0114-content-root-webdav-sync.md) 路径 A）✅ v0.107.0（WebDAV 推送 / 拉取 + 冲突逐项选；机制见 [content-sync.md](content-sync.md)）；
    外部监测 → 提案（R-23）、素材库与图片加工（R-24）待提案。
 
 完成定义（每个能力都适用）：功能可用 + 缺服务可降级 + 自动化与实机验收通过 +

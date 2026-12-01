@@ -1,0 +1,42 @@
+{
+  "id": "sync-host-controller",
+  "side": "host",
+  "capability": "sync",
+  "kind": "controller",
+  "role": "adapter",
+  "level": "full",
+  "whenToUse": "要加 / 改同步的 HTTP 路由（状态 / 计划 / 保存远端 / 清空 / 测试连接 / 执行 / job 进度 / 取消），或调整开关门控、计划摘要校验、job 命名空间与结果信封时",
+  "entry": "src/host/capabilities/sync/controller/operations.js",
+  "owns": [
+    "src/host/capabilities/sync/index.js",
+    "src/host/capabilities/sync/controller/operations.js",
+    "src/host/capabilities/sync/controller/handlers.js"
+  ],
+  "exports": [
+    "createSyncCapability",
+    "SYNC_ERROR_STATUS",
+    "createOperations",
+    "planDigestOf"
+  ],
+  "dependsOn": [
+    "sync-host-engine",
+    "job-runner",
+    "config"
+  ],
+  "guard": "`syncEnabled` 关闭时全部 operation 回 SYNC_DISABLED（状态读面照常给开关）；执行前重算差异，planDigest 对不上整批 SYNC_STALE；选择条目走 assertSafeRel；同步有自己的 job 命名空间（不占 projects 的写入串行位）；错误码表随能力自述",
+  "constraints": [
+    "INV-3",
+    "INV-5",
+    "INV-6",
+    "INV-7"
+  ],
+  "keywords": [
+    "同步路由",
+    "planDigest",
+    "job",
+    "SYNC_DISABLED",
+    "错误码"
+  ],
+  "updatedIn": "0.107.0",
+  "order": 94
+}

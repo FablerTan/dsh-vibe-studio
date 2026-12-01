@@ -45,6 +45,9 @@ import { expandSkillFiles, loadSkillCatalog, skillsRootOf } from '../src/host/ca
 import { dirUnder, safeIdOf } from '../src/host/capabilities/projects/model/content.js'
 import { contentRootOf, defaultContentRootOf } from '../src/host/kernel/paths.js'
 import { createJobRunner } from '../src/host/kernel/jobs.js'
+import { createOperations } from '../src/host/capabilities/sync/controller/operations.js'
+import { parsePropfind, relOfHref, assertSafeRel } from '../src/host/capabilities/sync/model/webdav.js'
+import { scanLocalTree } from '../src/host/capabilities/sync/model/local-tree.js'
 import { TASK_ERROR_STATUS, createTasksCapability } from '../src/host/capabilities/tasks/index.js'
 import { taskBriefTextOf } from '../src/host/capabilities/tasks/model/task-brief.js'
 import { SKETCH_ERROR_STATUS } from '../src/host/capabilities/sketches/index.js'
@@ -374,8 +377,9 @@ console.log('1. 路由注册与降级')
   // R-106 的 /operations/session 是写路由，R-70 的 /workbench 是读路由）
   // + 旧插件级 alias 4 条 + tasks canonical 15 条（R-32 加工作树 / 合并 / 回收 / 复核 5 条、R-79 加技能读面）
   // + sketches canonical 5 条 + remote canonical 5 条（R-25 手机访问）
-  // + skills canonical 18 条（R-107：读 6 + 写 12；M2 加 /operations/migrate）= 57 条。
-  assert.equal(routes.length, 57)
+  // + skills canonical 18 条（R-107：读 6 + 写 12；M2 加 /operations/migrate）
+  // + sync canonical 8 条（R-115：读 3 + 写 3 + job 2）= 65 条。
+  assert.equal(routes.length, 65)
   assert.deepEqual(
     routes.map((route) => route.path).sort(),
     [
@@ -421,6 +425,14 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/skills/project',
       '/dsh-vibe-studio/skills/version',
       '/dsh-vibe-studio/state',
+      '/dsh-vibe-studio/sync',
+      '/dsh-vibe-studio/sync/jobs',
+      '/dsh-vibe-studio/sync/jobs/cancel',
+      '/dsh-vibe-studio/sync/operations/apply',
+      '/dsh-vibe-studio/sync/operations/connect',
+      '/dsh-vibe-studio/sync/operations/remote',
+      '/dsh-vibe-studio/sync/operations/remote/clear',
+      '/dsh-vibe-studio/sync/plan',
       '/dsh-vibe-studio/tasks',
       '/dsh-vibe-studio/tasks/item',
       '/dsh-vibe-studio/tasks/operations/create',
@@ -438,10 +450,10 @@ console.log('1. 路由注册与降级')
       '/dsh-vibe-studio/tasks/worktree/status',
     ],
   )
-  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 57)
+  assert.equal(new Set(routes.map((route) => route.kind + ' ' + route.path)).size, 65)
   assert.ok(routes.every((route) => route.path.startsWith('/dsh-vibe-studio/')))
   assert.ok(routes.every((route) => route.kind === 'exact'))
-  ok('canonical 10 + alias 4 + tasks 15 + sketches 5 + remote 5 + skills 18 条 exact 路由，前缀正确、(kind, path) 唯一')
+  ok('canonical 10 + alias 4 + tasks 15 + sketches 5 + remote 5 + skills 18 + sync 8 条 exact 路由，前缀正确、(kind, path) 唯一')
 
   const bare = fakeCtx({})
   apply(bare, {})
@@ -472,7 +484,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(strictCtx, {})
-  assert.equal(strictRoutes.length, 57)
+  assert.equal(strictRoutes.length, 65)
   ok('可选服务查找抛错（strict get）时仍注册全部路由')
 
   // 回归二：Cordis 的 Proxy 上读未 provide 的服务属性本身也可能抛（实机同一现象）。
@@ -502,7 +514,7 @@ console.log('1. 路由注册与降级')
     },
   }
   apply(proxyCtx, {})
-  assert.equal(proxyRoutes.length, 57)
+  assert.equal(proxyRoutes.length, 65)
   ok('未 provide 的服务属性访问抛错时仍注册全部路由')
 
   const noop = {}
@@ -2592,14 +2604,14 @@ console.log('14. 任务看板（R-22 / v0.16.0）')
     },
   }
   apply(guardedCtx, {})
-  assert.equal(guardedRoutes.length, 42)
+  assert.equal(guardedRoutes.length, 50)
   const guardedList = await call(routeAt(guardedRoutes, '/dsh-vibe-studio/projects'), {
     url: '/dsh-vibe-studio/projects',
   })
   assert.equal(guardedList.status, 200)
   const bareTasks = fakeCtx({})
   apply(bareTasks, {})
-  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 5 条 + remote 5 条 + skills 18 条路由与读面照常')
+  ok('缺 webServer / tasks 路由注册失败：boot 不崩，projects 12 条 + sketches 5 条 + remote 5 条 + skills 18 条 + sync 8 条路由与读面照常')
 }
 
 console.log('15. 任务自动派单（R-26 / v0.17.0 / 提案 0020）')
@@ -6090,6 +6102,297 @@ console.log('26. 技能落点放开到任意目录（R-110 / 提案 0108 / D98�
   assert.equal(offManaged.body.value.managed, true)
   offBoot.ctx.dispose?.()
   ok('skillTargetAnyDir 关闭：回到只认被管理项目（回滚杠杆），被管理项目不受影响')
+}
+
+
+console.log('27. 资源根跨设备同步（R-115 / 提案 0114）')
+{
+  // 假 WebDAV 服务端：内存文件树 + PROPFIND / GET / PUT / MKCOL / DELETE（零联网）。
+  function fakeWebdav(options) {
+    const settings = options !== null && typeof options === 'object' ? options : {}
+    const base = 'http://nas.test/dav/vibe-studio'
+    const files = new Map()
+    const dirs = new Set([''])
+    const calls = []
+    const etagOf = (buffer) => '"' + createHash('sha1').update(buffer).digest('hex').slice(0, 16) + '"'
+    const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const basePath = new URL(base).pathname.replace(/\/+$/, '')
+    function relOf(url) {
+      const path = new URL(url).pathname
+      if (path === basePath || path === basePath + '/') return ''
+      return decodeURIComponent(path.slice(basePath.length + 1))
+    }
+    function allDirs() {
+      const out = new Set(dirs)
+      for (const file of files.keys()) {
+        const segments = file.split('/')
+        for (let i = 1; i < segments.length; i += 1) out.add(segments.slice(0, i).join('/'))
+      }
+      return out
+    }
+    function entryXml(rel, isCollection) {
+      const href = basePath + (rel === '' ? '/' : '/' + rel.split('/').map((segment) => encodeURIComponent(segment)).join('/'))
+      const body = isCollection
+        ? '<d:resourcetype><d:collection/></d:resourcetype>'
+        : '<d:resourcetype/><d:getcontentlength>' + files.get(rel).length + '</d:getcontentlength><d:getetag>' + escape(etagOf(files.get(rel))) + '</d:getetag>'
+      return '<d:response><d:href>' + escape(href) + '</d:href><d:propstat><d:prop>' + body + '</d:prop></d:propstat></d:response>'
+    }
+    async function request(input) {
+      const url = String(input.url)
+      const method = String(input.method)
+      const headers = input.headers ?? {}
+      const rel = relOf(url)
+      calls.push(method + ' ' + rel)
+      if (settings.deny === true) return { status: 401, headers: {}, body: Buffer.alloc(0) }
+      if (settings.methods !== undefined && settings.methods[method] === false) {
+        return { status: 405, headers: {}, body: Buffer.alloc(0) }
+      }
+      if (method === 'PROPFIND') {
+        const knownDirs = allDirs()
+        if (rel !== '' && !files.has(rel) && !knownDirs.has(rel)) return { status: 404, headers: {}, body: Buffer.alloc(0) }
+        const items = [entryXml(rel, rel === '' || knownDirs.has(rel))]
+        if (settings.evil === true && rel === '') {
+          items.push('<d:response><d:href>/dav/other/leak.txt</d:href><d:propstat><d:prop><d:resourcetype/></d:prop></d:propstat></d:response>')
+        }
+        if (String(headers.depth) === '1') {
+          const prefix = rel === '' ? '' : rel + '/'
+          for (const dir of [...knownDirs].sort()) {
+            if (dir === rel || !dir.startsWith(prefix) || dir.slice(prefix.length).includes('/')) continue
+            items.push(entryXml(dir, true))
+          }
+          for (const file of [...files.keys()].sort()) {
+            if (!file.startsWith(prefix) || file.slice(prefix.length).includes('/')) continue
+            items.push(entryXml(file, false))
+          }
+        }
+        return { status: 207, headers: {}, body: Buffer.from('<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">' + items.join('') + '</d:multistatus>') }
+      }
+      if (method === 'GET') {
+        if (!files.has(rel)) return { status: 404, headers: {}, body: Buffer.alloc(0) }
+        return { status: 200, headers: { etag: etagOf(files.get(rel)) }, body: files.get(rel) }
+      }
+      if (method === 'PUT') {
+        if (headers['if-none-match'] === '*' && files.has(rel)) return { status: 412, headers: {}, body: Buffer.alloc(0) }
+        if (headers['if-match'] !== undefined && (!files.has(rel) || etagOf(files.get(rel)) !== headers['if-match'])) {
+          return { status: 412, headers: {}, body: Buffer.alloc(0) }
+        }
+        const existed = files.has(rel)
+        files.set(rel, Buffer.from(input.body))
+        return { status: existed ? 204 : 201, headers: { etag: etagOf(files.get(rel)) }, body: Buffer.alloc(0) }
+      }
+      if (method === 'MKCOL') {
+        if (allDirs().has(rel)) return { status: 405, headers: {}, body: Buffer.alloc(0) }
+        dirs.add(rel)
+        return { status: 201, headers: {}, body: Buffer.alloc(0) }
+      }
+      if (method === 'DELETE') {
+        if (!files.has(rel)) return { status: 404, headers: {}, body: Buffer.alloc(0) }
+        files.delete(rel)
+        return { status: 204, headers: {}, body: Buffer.alloc(0) }
+      }
+      return { status: 405, headers: {}, body: Buffer.alloc(0) }
+    }
+    return { request, files, dirs, calls, base }
+  }
+
+  function syncFixture(home, content, request) {
+    const syncRoot = join(home, 'storages', 'dsh-vibe-studio', 'sync')
+    const jobs = createJobRunner({ capabilityId: 'sync' })
+    const operations = createOperations({
+      syncRootOf: () => syncRoot,
+      contentRootOf: () => content,
+      enabledOf: () => true,
+      jobs,
+      webdavRequest: request,
+    })
+    return { syncRoot, jobs, operations }
+  }
+
+  async function waitJob(operations, jobId) {
+    let state = operations.jobState(jobId)
+    for (let i = 0; i < 200 && state.status === 'running'; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      state = operations.jobState(jobId)
+    }
+    return state
+  }
+
+  // 0) 纯函数：PROPFIND 解析（命名空间前缀 / CDATA）与 href 越界。
+  const parsed = parsePropfind('<D:multistatus xmlns:D="DAV:"><D:response><D:href>/dav/vibe-studio/a%20b/c.md</D:href><D:propstat><D:prop><D:resourcetype/><D:getcontentlength>12</D:getcontentlength><D:getetag><![CDATA["abc"]]></D:getetag></D:prop></D:propstat></D:response><D:response><D:href>/dav/vibe-studio/dir/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response></D:multistatus>')
+  assert.equal(parsed.length, 2)
+  assert.equal(parsed[0].size, 12)
+  assert.equal(parsed[0].etag, '"abc"')
+  assert.equal(parsed[1].isCollection, true)
+  assert.equal(relOfHref('/dav/vibe-studio/a%20b/c.md', '/dav/vibe-studio'), 'a b/c.md')
+  assert.equal(relOfHref('http://nas.test/dav/vibe-studio/x/y.md', '/dav/vibe-studio'), 'x/y.md')
+  assert.throws(() => relOfHref('/dav/other/leak.txt', '/dav/vibe-studio'), (error) => error.code === 'SYNC_PATH_INVALID')
+  assert.throws(() => assertSafeRel('../etc/passwd'), (error) => error.code === 'SYNC_PATH_INVALID')
+  ok('WebDAV 解析与路径安全：命名空间 / CDATA / 百分号编码 / 集合外 href 一律中止')
+
+  // 1) 计划只读：不写本地、不建远端目录。
+  const homeA = await mkdtemp(join(tmpdir(), 'sync-a-'))
+  const contentA = join(homeA, 'vibe-studio')
+  await mkdir(join(contentA, 'skills', 'a'), { recursive: true })
+  await mkdir(join(contentA, '.agents', 'skills', 'x'), { recursive: true })
+  await writeFile(join(contentA, 'skills', 'a', 'SKILL.md'), '---\nname: a\n---\nhello\n')
+  await writeFile(join(contentA, '.agents', 'skills', 'x', 'SKILL.md'), 'x\n')
+  await writeFile(join(contentA, 'session.json'), '{"schema":1,"prompt":"p"}\n')
+  const server = fakeWebdav()
+  const fixtureA = syncFixture(homeA, contentA, server.request)
+  const operationsA = fixtureA.operations
+  await operationsA.remoteSave({ url: server.base, username: 'u', secret: 's3cret' })
+  const stateA = await operationsA.state()
+  assert.equal(stateA.enabled, true)
+  assert.equal(stateA.remote.configured, true)
+  assert.equal(stateA.remote.hasSecret, true)
+  assert.equal(JSON.stringify(stateA).includes('s3cret'), false, '读面不回凭据明文')
+  const modeA = (await stat(join(fixtureA.syncRoot, 'remote.v1.json'))).mode & 0o777
+  assert.equal(modeA, 0o600, '凭据文件 0600')
+  const beforeMtime = (await stat(join(contentA, 'session.json'))).mtimeMs
+  const planA = await operationsA.plan()
+  assert.equal(planA.groups.push.length, 3)
+  assert.equal(planA.groups.conflicts.length, 0)
+  assert.equal(server.files.size, 0, '计划阶段不写远端')
+  assert.equal((await stat(join(contentA, 'session.json'))).mtimeMs, beforeMtime, '计划阶段不写本地')
+  assert.ok(server.calls.every((call) => call.startsWith('PROPFIND')), '计划只用 PROPFIND：' + server.calls.join(', '))
+  ok('计划只读：本地零写入、远端零写入，只发 PROPFIND')
+
+  // 2) 推送：建目录链 + PUT + 基线落盘。
+  const pushJob = await operationsA.apply({ planDigest: planA.planDigest, push: planA.groups.push.map((item) => item.rel) })
+  const pushed = await waitJob(operationsA, pushJob.jobId)
+  assert.equal(pushed.status, 'done')
+  assert.equal(server.files.size, 3)
+  assert.ok(server.dirs.has('skills') || server.dirs.has('skills/a'), '推送前自动建目录')
+  assert.ok((await stat(join(fixtureA.syncRoot, 'baseline.v1.json'))).isFile())
+  const planB = await operationsA.plan()
+  assert.equal(planB.groups.push.length + planB.groups.pull.length + planB.groups.conflicts.length, 0)
+  assert.equal(planB.groups.identical.length, 3)
+  ok('推送：MKCOL 建链 + PUT + 基线落盘；第二次计划全部 identical')
+
+  // 3) 另一台设备（新的 DSH_HOME / 空内容根）拉取全量。
+  const homeB = await mkdtemp(join(tmpdir(), 'sync-b-'))
+  const contentB = join(homeB, 'vibe-studio')
+  await mkdir(contentB, { recursive: true })
+  const fixtureB = syncFixture(homeB, contentB, server.request)
+  await fixtureB.operations.remoteSave({ url: server.base, username: 'u', secret: 's3cret' })
+  const planB2 = await fixtureB.operations.plan()
+  assert.equal(planB2.groups.pull.length, 3)
+  const pullJob = await fixtureB.operations.apply({ planDigest: planB2.planDigest, pull: planB2.groups.pull.map((item) => item.rel) })
+  const pulled = await waitJob(fixtureB.operations, pullJob.jobId)
+  assert.equal(pulled.status, 'done')
+  assert.equal(await readFile(join(contentB, 'skills', 'a', 'SKILL.md'), 'utf8'), '---\nname: a\n---\nhello\n')
+  assert.equal(await readFile(join(contentB, 'session.json'), 'utf8'), '{"schema":1,"prompt":"p"}\n')
+  assert.equal(pulled.result.snapshot !== '', true, '拉取前整树快照')
+  ok('新设备首同步：全量拉取 + 落盘 + 整树快照（路径与 A 一致）')
+
+  // 4) 冲突：两边都改 → both-changed；未选边拒绝、摘要过期拒绝、选远端后覆盖。
+  await writeFile(join(contentA, 'skills', 'a', 'SKILL.md'), 'local edit\n')
+  server.files.set('skills/a/SKILL.md', Buffer.from('remote edit\n'))
+  const planConflict = await operationsA.plan()
+  assert.equal(planConflict.groups.conflicts.length, 1)
+  assert.equal(planConflict.groups.conflicts[0].reason, 'both-changed')
+  await assert.rejects(
+    () => operationsA.apply({ planDigest: planConflict.planDigest, conflicts: [{ rel: 'skills/a/SKILL.md' }] }),
+    (error) => error.code === 'SYNC_CONFLICT',
+  )
+  await assert.rejects(
+    () => operationsA.apply({ planDigest: 'stale', push: ['skills/a/SKILL.md'] }),
+    (error) => error.code === 'SYNC_STALE',
+  )
+  const conflictJob = await operationsA.apply({ planDigest: planConflict.planDigest, conflicts: [{ rel: 'skills/a/SKILL.md', choose: 'remote' }] })
+  const conflictDone = await waitJob(operationsA, conflictJob.jobId)
+  assert.equal(conflictDone.status, 'done')
+  assert.equal(await readFile(join(contentA, 'skills', 'a', 'SKILL.md'), 'utf8'), 'remote edit\n')
+  ok('冲突：两边都改 → 停下列冲突；未选边 SYNC_CONFLICT、摘要过期 SYNC_STALE；选远端即覆盖')
+
+  // 5) 删除语义：远端删、本地未改 → removeLocal（移到快照目录，不物理删）。
+  server.files.delete('skills/a/SKILL.md')
+  const planRemove = await operationsA.plan()
+  assert.equal(planRemove.groups.removeLocal.length, 1)
+  const removeJob = await operationsA.apply({ planDigest: planRemove.planDigest, removeLocal: ['skills/a/SKILL.md'] })
+  const removed = await waitJob(operationsA, removeJob.jobId)
+  assert.equal(removed.status, 'done')
+  await assert.rejects(() => readFile(join(contentA, 'skills', 'a', 'SKILL.md')), /ENOENT/)
+  assert.ok((await readdir(join(fixtureA.syncRoot, 'backups'))).length >= 1, '快照目录里有本次副本')
+  ok('删除：本地删除=移进快照目录（可回滚），不物理删除')
+
+  // 6) .history 只增不删：远端独有 → pull；本地独有 → push；永不产生删除方向。
+  server.files.set('skills/.history/a/20260101T000000000Z-abc/digest', Buffer.from('v1'))
+  const planHistory = await operationsA.plan()
+  assert.equal(planHistory.groups.pull.filter((item) => item.rel.includes('/.history/')).length, 1)
+  assert.equal(planHistory.groups.removeRemote.length + planHistory.groups.removeLocal.length, 0)
+  await mkdir(join(contentA, 'skills', '.history', 'a'), { recursive: true })
+  await writeFile(join(contentA, 'skills', '.history', 'a', 'x.json'), '{"v":1}\n')
+  const planHistory2 = await operationsA.plan()
+  assert.equal(planHistory2.groups.push.filter((item) => item.rel.includes('/.history/')).length, 1)
+  assert.equal(planHistory2.groups.removeRemote.length + planHistory2.groups.removeLocal.length, 0)
+  ok('.history 只增不删：两边独有直接按方向补齐，永不产生删除方向')
+
+  // 7) 失败与降级：认证失败 / 方法不支持 / 越界 / 关闭开关 / 上限跳过。
+  {
+    const denied = syncFixture(await mkdtemp(join(tmpdir(), 'sync-d-')), contentB)
+    await denied.operations.remoteSave({ url: server.base, username: 'u', secret: 's' })
+    const original = server.request
+    server.request = fakeWebdav({ deny: true }).request
+    const deniedOps = createOperations({
+      syncRootOf: () => denied.syncRoot,
+      contentRootOf: () => contentB,
+      enabledOf: () => true,
+      jobs: createJobRunner({ capabilityId: 'sync-deny' }),
+      webdavRequest: server.request,
+    })
+    await assert.rejects(() => deniedOps.plan(), (error) => error.code === 'SYNC_AUTH_FAILED')
+    server.request = original
+    ok('远端 401：稳定 SYNC_AUTH_FAILED（不回底层码）')
+  }
+  {
+    const limited = syncFixture(await mkdtemp(join(tmpdir(), 'sync-l-')), contentB)
+    const jobs = createJobRunner({ capabilityId: 'sync-limit' })
+    const ops = createOperations({
+      syncRootOf: () => limited.syncRoot,
+      contentRootOf: () => contentB,
+      enabledOf: () => true,
+      jobs,
+      webdavRequest: fakeWebdav({ evil: true }).request,
+    })
+    await ops.remoteSave({ url: server.base, username: 'u', secret: 's' })
+    await assert.rejects(() => ops.plan(), (error) => error.code === 'SYNC_PATH_INVALID')
+    ok('远端返回集合之外的 href：整次中止（SYNC_PATH_INVALID），不跟随')
+  }
+  {
+    const off = createOperations({
+      syncRootOf: () => join(homeA, 'off-sync'),
+      contentRootOf: () => contentA,
+      enabledOf: () => false,
+      jobs: createJobRunner({ capabilityId: 'sync-off' }),
+    })
+    await assert.rejects(() => off.plan(), (error) => error.code === 'SYNC_DISABLED')
+    await assert.rejects(() => off.connect(), (error) => error.code === 'SYNC_DISABLED')
+    assert.equal((await off.state()).enabled, false, '关闭时读面照常（页面判断开关）')
+    ok('syncEnabled 关闭：计划 / 连接一律 SYNC_DISABLED，状态读面照常')
+  }
+  {
+    const limitsHome = await mkdtemp(join(tmpdir(), 'sync-max-'))
+    const limitsContent = join(limitsHome, 'vibe-studio')
+    await mkdir(limitsContent, { recursive: true })
+    await writeFile(join(limitsContent, 'big.bin'), Buffer.alloc(32, 1))
+    await writeFile(join(limitsContent, 'ok.txt'), 'ok\n')
+    const scanned = await scanLocalTree({ root: limitsContent, maxFileBytes: 16 })
+    assert.equal(scanned.files.size, 1)
+    assert.equal(scanned.skipped[0].code, 'SYNC_FILE_TOO_LARGE')
+    ok('单文件超限：进 skipped（SYNC_FILE_TOO_LARGE），不静默截断')
+  }
+
+  // 8) 远端地址变更 → 基线作废。
+  const changed = await operationsA.remoteSave({ url: server.base + '-2', username: 'u', secret: 's3cret' })
+  assert.equal(changed.baselineReset, true)
+  assert.equal((await operationsA.state()).baseline.files, 0)
+  ok('远端地址变更：基线整体作废（不同集合不能拿来比）')
+
+  fixtureA.jobs.dispose?.()
+  fixtureB.jobs.dispose?.()
+  await rm(homeA, { recursive: true, force: true })
+  await rm(homeB, { recursive: true, force: true })
 }
 
 console.log('')

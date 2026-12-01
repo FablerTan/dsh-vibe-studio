@@ -1,0 +1,57 @@
+{
+  "id": "sync-client",
+  "side": "client",
+  "capability": "sync",
+  "kind": "view",
+  "role": "ui",
+  "level": "full",
+  "whenToUse": "要改「同步」页（状态条 / 远端卡片 / 四个差异分组 / 冲突逐项选边 / 动作条 / 进度日志 / 远端设置弹层），或改同步的选择状态与提交信封、错误提示、样式块时",
+  "entry": "src/client/capabilities/sync/view/sync-page.js",
+  "owns": [
+    "src/client/capabilities/sync/constants.js",
+    "src/client/capabilities/sync/model/sync-api.js",
+    "src/client/capabilities/sync/model/sync-view.js",
+    "src/client/capabilities/sync/viewmodel/use-sync.js",
+    "src/client/capabilities/sync/view/theme.js",
+    "src/client/capabilities/sync/view/sync-page.js",
+    "src/client/capabilities/sync/pages.js"
+  ],
+  "exports": [
+    "SyncPage",
+    "syncApi",
+    "normalizeSyncState",
+    "normalizeSyncPlan",
+    "initialSyncSelectionOf",
+    "toggleSyncSelection",
+    "chooseSyncConflict",
+    "unresolvedSyncConflictsOf",
+    "syncSelectionCountsOf",
+    "syncApplyPayloadOf",
+    "formatSyncBytes",
+    "isSyncJobTerminal",
+    "normalizeSyncJob",
+    "useSync"
+  ],
+  "dependsOn": [
+    "client-api",
+    "page-registry",
+    "client-capability-registry",
+    "ui-components",
+    "theme-tokens"
+  ],
+  "guard": "只经 `<base>/sync/...` 与 job 轮询取数（INV-2）；判定「该推 / 该拉」在 host，本层只记录用户选择；冲突没有默认侧，未选完时两个动作按钮禁用并给原因；删除默认不勾；不渲染、不请求任何凭据明文（只 hasSecret）",
+  "constraints": [
+    "INV-2",
+    "INV-7"
+  ],
+  "keywords": [
+    "同步页",
+    "差异分组",
+    "冲突选边",
+    "推送",
+    "拉取",
+    "进度日志"
+  ],
+  "updatedIn": "0.107.0",
+  "order": 95
+}

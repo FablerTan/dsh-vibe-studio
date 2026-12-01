@@ -75,6 +75,21 @@ function saveWorktreeOpsOf(settings) {
   ]
 }
 
+/** 资源根同步开关（R-115）：同一个 config form 快照里的 `syncEnabled`（缺省关闭）。 */
+function syncSettingsOf(snapshot) {
+  const value = snapshot !== null && snapshot !== undefined && typeof snapshot === 'object' && snapshot.value !== null
+    && typeof snapshot.value === 'object' && !Array.isArray(snapshot.value)
+    ? snapshot.value
+    : {}
+  return { enabled: value.syncEnabled === true }
+}
+
+/** 保存资源根同步开关的设置写操作（与远端地址 / 凭据分开：那两样在本机 storage，不进 profile）。 */
+function saveSyncOpsOf(settings) {
+  const record = settings !== null && typeof settings === 'object' ? settings : {}
+  return [{ op: 'set', path: ['syncEnabled'], value: record.enabled === true }]
+}
+
 /** 工作树运行时状态（host 的 /tasks/worktree/status；只读）。 */
 async function fetchWorktreeStatus(options) {
   const settings = options !== null && typeof options === 'object' ? options : {}

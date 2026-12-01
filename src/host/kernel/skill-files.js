@@ -10,9 +10,9 @@
  * 纪律：只读、不建目录、不写盘；隐藏文件（`.` 开头，含 `.history`）与缓存 / 依赖一律排除；
  * 不跟随符号链接（避免把技能目录之外的内容读进摘要）。
  */
-import { createHash } from 'node:crypto'
 import { lstat, readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { sha256Of, sha256OfParts } from './hash-file.js'
 
 /** 遍历时跳过的目录名（缓存 / 依赖，可再生）。 */
 export const EXCLUDED_SEGMENTS = ['node_modules']
@@ -91,20 +91,17 @@ export function withVersion(text, version) {
  * @returns {string}
  */
 export function digestOfSkillFiles(files) {
-  const hash = createHash('sha256')
   const ordered = [...(Array.isArray(files) ? files : [])].sort((left, right) => left.rel.localeCompare(right.rel))
+  const parts = []
   for (const file of ordered) {
-    hash.update(file.rel)
-    hash.update('\0')
-    hash.update(file.content)
-    hash.update('\0')
+    parts.push(file.rel, '\0', file.content, '\0')
   }
-  return hash.digest('hex')
+  return sha256OfParts(parts)
 }
 
 /** 单文件 sha256（版本清单用）。 */
 export function digestOfContent(content) {
-  return createHash('sha256').update(content).digest('hex')
+  return sha256Of(content)
 }
 
 /** 扩展名（小写，不含点）。 */

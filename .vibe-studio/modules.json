@@ -214,6 +214,43 @@
       "updatedIn": "0.39.0"
     },
     {
+      "id": "kernel-file-io",
+      "side": "host",
+      "capability": "kernel",
+      "kind": "kernel",
+      "role": "pure",
+      "level": "full",
+      "whenToUse": "要在 host 侧算文件 / 字节的 sha256 摘要（技能整目录摘要、同步本地清单与基线），或读写本机一个 JSON 数据文件（原子写、可选 0600 权限、坏文件降级成默认值）时",
+      "entry": "src/host/kernel/hash-file.js",
+      "owns": [
+        "src/host/kernel/hash-file.js",
+        "src/host/kernel/json-file.js"
+      ],
+      "dependsOn": [],
+      "exports": [
+        "sha256Of",
+        "sha256OfParts",
+        "fileDigestOf",
+        "readJsonFile",
+        "writeJsonFile"
+      ],
+      "guard": "只读写调用方给的路径；读失败返回 fallback + error（不抛，INV-3）；写走同目录 tmp + rename 原子落盘；摘要口径全仓唯一——技能版本 / 乐观并发（skill-files）与同步基线共用，不另写第二套哈希",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-4"
+      ],
+      "keywords": [
+        "sha256",
+        "摘要",
+        "JSON 文件",
+        "原子写",
+        "0600",
+        "降级"
+      ],
+      "updatedIn": "0.107.0"
+    },
+    {
       "id": "projects-controller",
       "side": "host",
       "capability": "projects",
@@ -1204,12 +1241,16 @@
       "kind": "model",
       "role": "pure",
       "level": "stub",
-      "whenToUse": "要在「插件」页读写本 bundle 配置（项目父目录 / 自动派单 / 并发上限）时；R-83 起沿用同一快照读写「合并后自动提交集成」开关",
+      "whenToUse": "要在「插件」页读写本 bundle 配置（项目父目录 / 自动派单 / 并发上限）时；R-83 起沿用同一快照读写「合并后自动提交集成」开关；或要加 / 改配置卡片上的第三块「资源根同步（WebDAV）」（`syncEnabled`）时",
       "entry": "src/client/capabilities/projects/model/settings-form.js",
       "owns": [
         "src/client/capabilities/projects/model/settings-form.js"
       ],
       "dependsOn": [],
+      "exports": [
+        "saveSyncOpsOf",
+        "syncSettingsOf"
+      ],
       "guard": "只做纯函数：取值 / 校验 / 写操作形状；写盘与重载交给宿主设置服务（INV-2）",
       "constraints": [
         "INV-2",
@@ -1222,7 +1263,7 @@
         "configForms",
         "配置"
       ],
-      "updatedIn": "0.71.0"
+      "updatedIn": "0.107.0"
     },
     {
       "id": "projects-client-views",
@@ -3664,6 +3705,163 @@
         "收尾自检"
       ],
       "updatedIn": "0.104.0"
+    },
+    {
+      "id": "sync-host-engine",
+      "side": "host",
+      "capability": "sync",
+      "kind": "model",
+      "role": "service",
+      "level": "full",
+      "whenToUse": "要改资源根与 WebDAV 集合的同步引擎（最小 WebDAV 客户端 / 本地清单 / 三方比较 / 推送与拉取 / 快照 / 基线 / 远端配置）时；或排查「计划只读却不读」「冲突判定错了」「拉取没备份」「.history 被删了」这一类问题时",
+      "entry": "src/host/capabilities/sync/model/webdav.js",
+      "owns": [
+        "src/host/capabilities/sync/model/webdav.js",
+        "src/host/capabilities/sync/model/local-tree.js",
+        "src/host/capabilities/sync/model/plan.js",
+        "src/host/capabilities/sync/model/apply.js",
+        "src/host/capabilities/sync/model/baseline.js",
+        "src/host/capabilities/sync/model/remote-config.js"
+      ],
+      "dependsOn": [
+        "kernel-file-io"
+      ],
+      "exports": [
+        "createWebdavClient",
+        "parsePropfind",
+        "relOfHref",
+        "assertSafeRel",
+        "defaultWebdavRequest",
+        "scanLocalTree",
+        "buildPlan",
+        "isHistoryRel",
+        "runApply",
+        "createSnapshot",
+        "pruneSnapshots",
+        "readBaseline",
+        "writeBaseline",
+        "baselineMatches",
+        "readRemote",
+        "writeRemote",
+        "clearRemote",
+        "publicRemoteOf"
+      ],
+      "guard": "计划只发 PROPFIND（不写本地、不建远端目录）；远端 href 必须落在配置集合内（越界即中止）；推送带 If-Match / If-None-Match（412 → SYNC_STALE）；拉取与本地删除前先整树快照（失败即整批中止）；本地删除=移进快照目录不物理删；`.history/**` 只增不删；单文件 16 MB、整树 256 MB；凭据只落 0600 文件、读面只回 hasSecret",
+      "constraints": [
+        "INV-1",
+        "INV-3",
+        "INV-4",
+        "INV-5",
+        "INV-6"
+      ],
+      "keywords": [
+        "WebDAV",
+        "同步",
+        "PROPFIND",
+        "三方比较",
+        "基线",
+        "冲突",
+        "快照",
+        "ETag"
+      ],
+      "updatedIn": "0.107.0"
+    },
+    {
+      "id": "sync-host-controller",
+      "side": "host",
+      "capability": "sync",
+      "kind": "controller",
+      "role": "adapter",
+      "level": "full",
+      "whenToUse": "要加 / 改同步的 HTTP 路由（状态 / 计划 / 保存远端 / 清空 / 测试连接 / 执行 / job 进度 / 取消），或调整开关门控、计划摘要校验、job 命名空间与结果信封时",
+      "entry": "src/host/capabilities/sync/controller/operations.js",
+      "owns": [
+        "src/host/capabilities/sync/index.js",
+        "src/host/capabilities/sync/controller/operations.js",
+        "src/host/capabilities/sync/controller/handlers.js"
+      ],
+      "dependsOn": [
+        "sync-host-engine",
+        "job-runner",
+        "config"
+      ],
+      "exports": [
+        "createSyncCapability",
+        "SYNC_ERROR_STATUS",
+        "createOperations",
+        "planDigestOf"
+      ],
+      "guard": "`syncEnabled` 关闭时全部 operation 回 SYNC_DISABLED（状态读面照常给开关）；执行前重算差异，planDigest 对不上整批 SYNC_STALE；选择条目走 assertSafeRel；同步有自己的 job 命名空间（不占 projects 的写入串行位）；错误码表随能力自述",
+      "constraints": [
+        "INV-3",
+        "INV-5",
+        "INV-6",
+        "INV-7"
+      ],
+      "keywords": [
+        "同步路由",
+        "planDigest",
+        "job",
+        "SYNC_DISABLED",
+        "错误码"
+      ],
+      "updatedIn": "0.107.0"
+    },
+    {
+      "id": "sync-client",
+      "side": "client",
+      "capability": "sync",
+      "kind": "view",
+      "role": "ui",
+      "level": "full",
+      "whenToUse": "要改「同步」页（状态条 / 远端卡片 / 四个差异分组 / 冲突逐项选边 / 动作条 / 进度日志 / 远端设置弹层），或改同步的选择状态与提交信封、错误提示、样式块时",
+      "entry": "src/client/capabilities/sync/view/sync-page.js",
+      "owns": [
+        "src/client/capabilities/sync/constants.js",
+        "src/client/capabilities/sync/model/sync-api.js",
+        "src/client/capabilities/sync/model/sync-view.js",
+        "src/client/capabilities/sync/viewmodel/use-sync.js",
+        "src/client/capabilities/sync/view/theme.js",
+        "src/client/capabilities/sync/view/sync-page.js",
+        "src/client/capabilities/sync/pages.js"
+      ],
+      "dependsOn": [
+        "client-api",
+        "page-registry",
+        "client-capability-registry",
+        "ui-components",
+        "theme-tokens"
+      ],
+      "exports": [
+        "SyncPage",
+        "syncApi",
+        "normalizeSyncState",
+        "normalizeSyncPlan",
+        "initialSyncSelectionOf",
+        "toggleSyncSelection",
+        "chooseSyncConflict",
+        "unresolvedSyncConflictsOf",
+        "syncSelectionCountsOf",
+        "syncApplyPayloadOf",
+        "formatSyncBytes",
+        "isSyncJobTerminal",
+        "normalizeSyncJob",
+        "useSync"
+      ],
+      "guard": "只经 `<base>/sync/...` 与 job 轮询取数（INV-2）；判定「该推 / 该拉」在 host，本层只记录用户选择；冲突没有默认侧，未选完时两个动作按钮禁用并给原因；删除默认不勾；不渲染、不请求任何凭据明文（只 hasSecret）",
+      "constraints": [
+        "INV-2",
+        "INV-7"
+      ],
+      "keywords": [
+        "同步页",
+        "差异分组",
+        "冲突选边",
+        "推送",
+        "拉取",
+        "进度日志"
+      ],
+      "updatedIn": "0.107.0"
     }
   ]
 }

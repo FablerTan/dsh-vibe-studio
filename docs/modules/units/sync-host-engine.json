@@ -1,0 +1,61 @@
+{
+  "id": "sync-host-engine",
+  "side": "host",
+  "capability": "sync",
+  "kind": "model",
+  "role": "service",
+  "level": "full",
+  "whenToUse": "要改资源根与 WebDAV 集合的同步引擎（最小 WebDAV 客户端 / 本地清单 / 三方比较 / 推送与拉取 / 快照 / 基线 / 远端配置）时；或排查「计划只读却不读」「冲突判定错了」「拉取没备份」「.history 被删了」这一类问题时",
+  "entry": "src/host/capabilities/sync/model/webdav.js",
+  "owns": [
+    "src/host/capabilities/sync/model/webdav.js",
+    "src/host/capabilities/sync/model/local-tree.js",
+    "src/host/capabilities/sync/model/plan.js",
+    "src/host/capabilities/sync/model/apply.js",
+    "src/host/capabilities/sync/model/baseline.js",
+    "src/host/capabilities/sync/model/remote-config.js"
+  ],
+  "exports": [
+    "createWebdavClient",
+    "parsePropfind",
+    "relOfHref",
+    "assertSafeRel",
+    "defaultWebdavRequest",
+    "scanLocalTree",
+    "buildPlan",
+    "isHistoryRel",
+    "runApply",
+    "createSnapshot",
+    "pruneSnapshots",
+    "readBaseline",
+    "writeBaseline",
+    "baselineMatches",
+    "readRemote",
+    "writeRemote",
+    "clearRemote",
+    "publicRemoteOf"
+  ],
+  "dependsOn": [
+    "kernel-file-io"
+  ],
+  "guard": "计划只发 PROPFIND（不写本地、不建远端目录）；远端 href 必须落在配置集合内（越界即中止）；推送带 If-Match / If-None-Match（412 → SYNC_STALE）；拉取与本地删除前先整树快照（失败即整批中止）；本地删除=移进快照目录不物理删；`.history/**` 只增不删；单文件 16 MB、整树 256 MB；凭据只落 0600 文件、读面只回 hasSecret",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "INV-4",
+    "INV-5",
+    "INV-6"
+  ],
+  "keywords": [
+    "WebDAV",
+    "同步",
+    "PROPFIND",
+    "三方比较",
+    "基线",
+    "冲突",
+    "快照",
+    "ETag"
+  ],
+  "updatedIn": "0.107.0",
+  "order": 93
+}

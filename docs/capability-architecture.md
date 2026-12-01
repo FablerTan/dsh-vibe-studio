@@ -252,7 +252,8 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 **数据归属**：任务 / 活动 / 看板视图落工作台本机库（可重建），不写进项目 manifest；
 项目侧只保留 `vibe-studio.json` 作为「被管理项目」唯一锚点（INV-10）。
 
-**非目标**：不做多人实时协同 / 不做富文本编辑器 / 不做跨设备同步；先做单机单用户闭环。
+**非目标**：不做多人实时协同 / 不做富文本编辑器；**跨设备同步**已由 R-115（能力 `sync`，v0.107.0）以 WebDAV 手工推送 / 拉取落地，
+仍不做实时协同与多用户（见 [content-sync.md](content-sync.md)）。
 
 ### 5.3 watch（外部信息 → 提案 → 确认，R-23）
 
@@ -269,6 +270,13 @@ client: capabilities/<id>  -->  client kernel  -->  shell  -->  宿主 client �
 - 加工 seam：client Canvas / WebCodecs（简单裁剪缩放）→ host subprocess（`sips` / `ffmpeg`，能力探测 + 降级）→ 可选 WASM；**不默认引入 sharp**。
 - 后台 job：缩略图 / 批量转换排队执行，保留原图，失败可重试；限制像素 / 字节 / 并发 / 超时。
 - 安全：子进程禁 shell、参数白名单、路径 resolve 后校验前缀、派生物剥离 EXIF GPS。
+
+### 5.6 sync（资源根跨设备同步，R-115 · 已落地 v0.107.0）
+
+- 一个 WebDAV 集合 = 一个远端；配置与基线只在本机 `storages/dsh-vibe-studio/sync/`（凭据 0600、读面只回 `hasSecret`）。
+- 计划 = 本地清单 + `PROPFIND` 远端清单 + 上次同步基线**三方比较**；只读，不写本地、不建远端目录。
+- 执行 = 用户勾选后逐项 `PUT` / `GET` / `DELETE`（`If-Match` 乐观并发），冲突逐项选「用本地 / 用远端」，`.history` 只增不删。
+- 非目标：自动 / 定时同步、服务端锁、远端版本管理、Digest 认证。机制见 [content-sync.md](content-sync.md)。
 
 ### 5.5 mobile（局域网 / 手机网关，R-25）
 

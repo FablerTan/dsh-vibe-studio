@@ -95,6 +95,14 @@ export const SOURCES = [
   'capabilities/skills/view/skill-projects.js',
   'capabilities/skills/view/skills-page.js',
   'capabilities/skills/pages.js',
+  // sync 能力（R-115 / 提案 0114）：常量 → HTTP → 视图纯函数 → ViewModel → 样式块 → 视图 → 页面注册
+  'capabilities/sync/constants.js',
+  'capabilities/sync/model/sync-api.js',
+  'capabilities/sync/model/sync-view.js',
+  'capabilities/sync/viewmodel/use-sync.js',
+  'capabilities/sync/view/theme.js',
+  'capabilities/sync/view/sync-page.js',
+  'capabilities/sync/pages.js',
   // tasks 能力：常量 → Model → ViewModel → 样式块 → 视图组件 → 看板面板
   // （R-70 起没有独立面板 / 页面；v0.55.0 / R-71 起看板由工作台「任务管理」弹层承载）
   'capabilities/tasks/constants.js',

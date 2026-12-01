@@ -1,6 +1,6 @@
 # 插件配置指南（安装后帮助）
 
-> **安装后的配置 / 上手 / 排错帮助**：六个配置键怎么填、怎么组合、配完怎么用、没生效先查哪里。
+> **安装后的配置 / 上手 / 排错帮助**：七个配置键怎么填、怎么组合、配完怎么用、没生效先查哪里。
 >
 > 面向**已经装好 dsh-vibe-studio、准备开始用**的人：先配什么、每个开关改了什么、配完怎么用、
 > 没按预期生效时先查哪里。功能全貌与版本历史看根 [README.md](../README.md)，结构 / 决策 / 协议
@@ -38,7 +38,8 @@ GUI；安装 / 卸载命令也写在那里。
   该 profile，volatile 字段原地生效。配置卡片分成两组：
   - 「项目父目录」→ `projectParent`；
   - 「任务派单 / 工作树」→ `autoDispatch` / `maxRunningSessions` / `maxRunningPerProject` /
-    `worktreeMode` / `integrateCommit`（一次「保存派单设置」写入这五项）。
+    `worktreeMode` / `integrateCommit`（一次「保存派单设置」写入这五项）；
+  - 「资源根同步（WebDAV）」→ `syncEnabled`（一次「保存同步设置」写入这一项；远端地址 / 凭据在「同步」页里填，不进 profile）。
   `assetsRoot`（内容资源根，§3.7）目前**只在 profile 里手填**，卡片暂不渲染。
 - **界面入口不可用时**（宿主没有配置表单，或你在无 GUI 的环境）：可以手改 profile 的
   `cordis.patch.yml`，但必须先备份、只改本插件那一行、保留同文件里的其他行 / 注释 / `!!js` 表达式；
@@ -63,6 +64,7 @@ GUI；安装 / 卸载命令也写在那里。
 | `agentSkillWrite` | 布尔，默认 `true` | 允许 agent 通过 `vibe_skill_write` 回写已链接技能（原因必填） | volatile，保存即生效；关掉后会话里不再出现技能工具 |
 | `agentSkillGuard` | 布尔，默认 `true` | 技能回写提示词：常驻提示词段（只在技能落点 + 有已链接技能的会话注入） | volatile，保存即生效；关掉后不注入（见 §3.6c） |
 | `skillTargetAnyDir` | 布尔，默认 `true` | 技能落点放开到任意目录（没有 `vibe-studio.json` 也认 `.agents/skills`） | volatile，保存即生效；关掉后只有被管理项目能收发技能（见 §3.6d） |
+| `syncEnabled` | 布尔，默认 `false` | 资源根跨设备同步：工作台壳内「同步」页 + 全部 `/sync` 路由是否可用（卡片第三块） | volatile，保存即生效；关掉后每个 operation 回 `SYNC_DISABLED`（不发网络请求）。远端地址 / 凭据在「同步」页里配，不进 profile（见 `docs/content-sync.md`） |
 
 > volatile 的含义：值由配置编辑器就地更新，插件读取的是实时 getter；不需要重启 profile。
 > 上表九个键里界面提供七项（`assetsRoot` 需手填 profile，理由见 §3.7）；键之外的值不会改变插件行为；
@@ -266,7 +268,7 @@ GUI；安装 / 卸载命令也写在那里。
 
 ## 9. 安全与边界
 
-- **配置里不要放密钥 / token**：本插件的六个键都不是凭据。手机访问的设备 token 由插件自己生成并
+- **配置里不要放密钥 / token**：本插件的七个键都不是凭据。手机访问的设备 token 由插件自己生成并
   只存摘要，不需要你填。
 - **`projectParent` 不是隐私边界**：它只决定扫描与创建范围；真正的隔离靠目录权限和项目自身的
   `.gitignore` / 凭据管理。
@@ -279,13 +281,13 @@ GUI；安装 / 卸载命令也写在那里。
 
 > 用户让你「看看 / 改改插件配置」时，按下面顺序做，不要凭记忆猜字段。
 
-1. **确认对象**：是**插件**配置（profile 级，六个键），还是**项目**数据（`.vibe-studio/`、`vibe-studio.json`）？
+1. **确认对象**：是**插件**配置（profile 级，七个键），还是**项目**数据（`.vibe-studio/`、`vibe-studio.json`）？
    后者不是本文的范围，见 §6。
 2. **读 schema 与当前值**：有 `cordis_inspect_query` 时用 Host 的 `Config` provider 查
    `name: dsh-vibe-studio` / 对应 entry，拿到权威 JSON Schema；没有 inspect 时读
    `src/host/kernel/config.js`，当前值读 profile 的 `cordis.patch.yml` 或界面快照。
-3. **只动这六个键**：`projectParent` / `autoDispatch` / `maxRunningSessions` /
-   `maxRunningPerProject` / `worktreeMode` / `integrateCommit`。未知键不要发明；数值用整数并落在
+3. **只动这七个键**：`projectParent` / `autoDispatch` / `maxRunningSessions` /
+   `maxRunningPerProject` / `worktreeMode` / `integrateCommit` / `syncEnabled`（+ 资源根的 `assetsRoot` 与两个技能开关；远端 WebDAV 地址与凭据**不在配置里**）。未知键不要发明；数值用整数并落在
    `1..10`；`worktreeMode` 先确认宿主工作树与 subprocess 可用（`/tasks/worktree/status`）。
 4. **写**：优先让用户在「插件」页保存（配置编辑器会校验 revision、保留文件其余内容、volatile 就地
    生效）。当前会话没有配置写入工具时，**不要绕过用户直接改 profile 文件**；用户明确授权手改时，

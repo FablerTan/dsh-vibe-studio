@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="16:9">
+<head>
+<meta charset="utf-8">
+<title>Vibe Studio · 同步</title>
+<style>
+/* 设计视图 1280 宽（16:9）。本文件按 ui-html/v1「单文件多场景」写：
+   屏幕本体 = 同步页默认态（已配远端、有差异）；
+   未配置 / 读取中 / 连接失败三种状态用 data-vs-variant 条件区域（场景根属性 = data-vibe-ui-scene-state）；
+   「远端设置」用同一文件里的原生 dialog 覆盖层。没有脚本，也没有外部资源。 */
+:root { --surface-canvas: #17181a; --surface-raised: #1f2022; --surface-sunken: #131416; --border-subtle: #ffffff1f; --border-strong: #6f747c; --label-primary: #f1f2f4; --label-secondary: #b6bcc5; --label-caption: #90969f; --accent: #eceef2; --on-accent: #101114; --danger: #f25a5a; --success: #4ed17e; --warn: #f7ad31; --focus-ring: #7aaaff; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --text-caption: 11px; --text-body: 13px; --text-title: 15px; --text-display: 20px; --line-caption: 16px; --line-body: 20px; --line-title: 22px; --line-display: 28px; --radius-sm: 8px; --radius-md: 12px; --duration-fast: 160ms; --design-width: 1280px; --design-height: 720px; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--surface-canvas); color: var(--label-primary); font: var(--text-body) / var(--line-body) system-ui, -apple-system, "PingFang SC", sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, p, dl, dd, dt, figure { margin: 0; }
+h3, h4 { font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+ul { margin: 0; padding: 0; list-style: none; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); }
+.page { display: flex; flex-direction: column; max-width: var(--design-width); min-height: var(--design-height); margin: 0 auto; padding: var(--space-5); gap: var(--space-4); }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.heading { flex: 1 1 320px; min-width: 0; }
+h1 { font-size: var(--text-display); line-height: var(--line-display); font-weight: 500; }
+.sub { margin-top: var(--space-1); color: var(--label-secondary); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.btn { display: inline-flex; align-items: center; gap: var(--space-1); height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--label-primary); font: inherit; cursor: pointer; box-shadow: inset 0 0 0 0.5px var(--border-strong); transition: background var(--duration-fast) ease; }
+.btn:hover { background: #ffffff14; } .btn:active { background: #ffffff24; }
+.btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.btn--primary { background: var(--accent); color: var(--on-accent); box-shadow: none; } .btn--primary:hover { background: #ffffff; }
+.btn--quiet { box-shadow: none; color: var(--label-secondary); } .btn--quiet:hover { color: var(--label-primary); }
+.btn--sm { height: 24px; padding: 0 var(--space-2); font-size: var(--text-caption); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 var(--space-2); border-radius: 999px; background: #ffffff14; color: var(--label-secondary); font-size: var(--text-caption); line-height: var(--line-caption); white-space: nowrap; }
+.badge--ok { background: #4ed17e1f; color: var(--success); }
+.badge--warn { background: #f7ad311f; color: var(--warn); }
+.badge--danger { background: #f25a5a1f; color: var(--danger); }
+.meta { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); overflow-wrap: anywhere; }
+/* 远端状态卡 */
+.card { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-raised); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.card-head h2 { font-size: var(--text-title); line-height: var(--line-title); font-weight: 500; }
+.card-head .actions { margin-left: auto; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }
+.fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fact dt { color: var(--label-caption); font-size: var(--text-caption); }
+.fact dd { overflow-wrap: anywhere; }
+/* 差异区 */
+.sections { display: flex; flex-direction: column; gap: var(--space-3); }
+.section { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-raised); overflow: hidden; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.section-head h3 { font-size: var(--text-body); line-height: var(--line-body); font-weight: 500; }
+.count { color: var(--label-caption); font-size: var(--text-caption); }
+.section-note { margin-left: auto; }
+.rows > li + li { border-top: 1px solid var(--border-subtle); }
+.row { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-2) var(--space-4); }
+.row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); overflow-wrap: anywhere; }
+.row-side { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-2); }
+.chk { width: 14px; height: 14px; accent-color: var(--accent); margin-top: 3px; }
+.choose { display: flex; gap: var(--space-3); align-items: center; color: var(--label-secondary); font-size: var(--text-caption); }
+.choose label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.choose input { accent-color: var(--accent); }
+.kind { color: var(--label-caption); font-size: var(--text-caption); }
+/* 动作条 + 日志 */
+.foot { margin-top: auto; display: flex; flex-direction: column; gap: var(--space-3); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.foot-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.foot-bar .count-hint { color: var(--label-caption); font-size: var(--text-caption); }
+.foot-bar .grow { flex: 1 1 auto; }
+.log { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-sunken); padding: var(--space-2) var(--space-3); max-height: 132px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.log-line { display: flex; gap: var(--space-2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-caption); color: var(--label-secondary); }
+.log-line .ok { color: var(--success); } .log-line .warn { color: var(--warn); } .log-line .bad { color: var(--danger); }
+/* 空态 / 错误态 / 载入态 */
+.notice { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--surface-raised); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; }
+.notice--error { border-color: #f25a5a66; }
+.skeleton { display: flex; flex-direction: column; gap: var(--space-2); }
+.sk-line { height: 12px; border-radius: 999px; background: linear-gradient(90deg, #ffffff10, #ffffff1f, #ffffff10); }
+/* 弹层 */
+dialog[data-vs-overlay] { margin: auto; padding: 0; border: 0; border-radius: var(--radius-md); background: var(--surface-raised); color: var(--label-primary); width: min(560px, 94vw); max-width: 94vw; max-height: 88vh; overflow: hidden; box-shadow: 0 24px 64px #00000099; }
+dialog[data-vs-overlay]::backdrop { background: rgba(10, 11, 12, .62); }
+.dlg { display: flex; flex-direction: column; max-height: 88vh; min-height: 0; }
+.dlg-head { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+.dlg-head .heading { flex: 1; }
+.dlg-body { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-5); overflow: auto; }
+.dlg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border-subtle); }
+.dlg-foot .grow { flex: 1 1 auto; }
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.field-label { color: var(--label-secondary); font-size: var(--text-caption); font-weight: 500; }
+.input { width: 100%; padding: 6px var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--label-primary); font: inherit; }
+.hint { color: var(--label-caption); font-size: var(--text-caption); line-height: var(--line-caption); }
+/* 场景切换：备用场景默认隐藏（画布也会隐藏不匹配的变体；这条保证直接打开文件时就是默认场景） */
+[data-vs-variant] { display: none; }
+html[data-vibe-ui-scene-state="empty"] .sync-main, html[data-vibe-ui-scene-state="error"] .sync-main, html[data-vibe-ui-scene-state="loading"] .sync-main { display: none; }
+html[data-vibe-ui-scene-state="empty"] [data-vs-variant="state=empty"] { display: flex; }
+html[data-vibe-ui-scene-state="error"] [data-vs-variant="state=error"] { display: flex; }
+html[data-vibe-ui-scene-state="loading"] [data-vs-variant="state=loading"] { display: flex; }
+html[data-vibe-ui-scene-state="empty"] .sync-remote { display: none; }
+html[data-vibe-ui-scene-state="loading"] .sync-remote { display: none; }
+</style>
+</head>
+<body>
+<div class="page" data-vs-id="sync-page">
+  <header class="head" data-vs-id="sync-header">
+    <div class="heading">
+      <h1>同步</h1>
+      <p class="sub">把资源根（技能库 · 模板 · 配置会话）经 WebDAV 与 NAS 对齐。先看差异，再决定推还是拉。</p>
+    </div>
+    <div class="actions" data-vs-id="sync-header-actions">
+      <span class="badge badge--ok" data-vs-id="sync-badge-safety">拉取前自动快照 · 冲突不自动覆盖</span>
+      <button class="btn" type="button" data-vs-id="sync-refresh">重新读取差异</button>
+      <button class="btn" type="button" data-vs-opens="sync-remote" data-vs-id="sync-remote-open">远端设置</button>
+    </div>
+  </header>
+
+  <section class="card sync-remote" aria-label="远端状态" data-vs-id="sync-remote-card">
+    <div class="card-head">
+      <h2>远端</h2>
+      <span class="badge badge--ok" data-vs-id="sync-remote-online">已连接</span>
+      <span class="badge badge--warn" data-vs-id="sync-remote-plaintext" title="http:// 明文传输，仅建议内网">明文传输（仅内网）</span>
+      <div class="actions">
+        <button class="btn btn--sm" type="button" data-vs-id="sync-remote-test">测试连接</button>
+      </div>
+    </div>
+    <dl class="facts">
+      <div class="fact" data-vs-id="sync-fact-url"><dt>集合地址</dt><dd class="mono">https://nas.lan:5006/vibe-studio</dd></div>
+      <div class="fact" data-vs-id="sync-fact-lastsync"><dt>上次同步</dt><dd>2026-12-01 21:40（本机推送 3 项）</dd></div>
+      <div class="fact" data-vs-id="sync-fact-baseline"><dt>同步基线</dt><dd>251 个文件 · 4.6 MB</dd></div>
+      <div class="fact" data-vs-id="sync-fact-history"><dt>版本历史</dt><dd>并集处理：只增不删</dd></div>
+    </dl>
+  </section>
+
+  <main class="sync-main sections" data-vs-id="sync-diff">
+    <section class="section" aria-label="冲突" data-vs-id="sync-conflicts">
+      <div class="section-head">
+        <h3>冲突</h3>
+        <span class="count" data-vs-id="sync-conflicts-count">2 项 · 两边都改过，逐项选一侧</span>
+        <span class="meta section-note" data-vs-id="sync-conflicts-note">不选完不能执行这两项</span>
+      </div>
+      <ul class="rows" data-vs-id="sync-conflict-list">
+        <li class="row" data-vs-id="sync-conflict-row-pitfalls">
+          <span class="row-main">
+            <span class="path">skills/project-diagnose/references/pitfalls.md</span>
+            <span class="kind">本地 1 分钟前改过 · 远端 26 分钟前改过 · 本地 6.2 KB / 远端 5.9 KB</span>
+          </span>
+          <span class="row-side">
+            <span class="choose" role="radiogroup" aria-label="本地改过 用哪一侧">
+              <label><input type="radio" name="sync-conflict-1" checked data-vs-id="sync-conflict-1-local"> 用本地</label>
+              <label><input type="radio" name="sync-conflict-1" data-vs-id="sync-conflict-1-remote"> 用远端</label>
+            </span>
+          </span>
+        </li>
+        <li class="row" data-vs-id="sync-conflict-row-catalog">
+          <span class="row-main">
+            <span class="path">skills/catalog.json</span>
+            <span class="kind">两边都新增了归属条目 · 本地 1.1 KB / 远端 1.1 KB</span>
+          </span>
+          <span class="row-side">
+            <span class="choose" role="radiogroup" aria-label="catalog 用哪一侧">
+              <label><input type="radio" name="sync-conflict-2" data-vs-id="sync-conflict-2-local"> 用本地</label>
+              <label><input type="radio" name="sync-conflict-2" checked data-vs-id="sync-conflict-2-remote"> 用远端</label>
+            </span>
+          </span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="section" aria-label="待推送" data-vs-id="sync-push">
+      <div class="section-head">
+        <h3>待推送</h3>
+        <span class="count" data-vs-id="sync-push-count">3 项 · 本机新改、远端未动</span>
+        <span class="meta section-note" data-vs-id="sync-push-note">写入远端；本机文件不动</span>
+      </div>
+      <ul class="rows" data-vs-id="sync-push-list">
+        <li class="row" data-vs-id="sync-push-row-1">
+          <input class="chk" type="checkbox" checked data-vs-id="sync-push-check-1" aria-label="推送 skills/project-ui/SKILL.md">
+          <span class="row-main">
+            <span class="path">skills/project-ui/SKILL.md</span>
+            <span class="kind">修改 · 6.5 KB · 3 分钟前</span>
+          </span>
+        </li>
+        <li class="row" data-vs-id="sync-push-row-2">
+          <input class="chk" type="checkbox" checked data-vs-id="sync-push-check-2" aria-label="推送 skills/hci-design/references/visual-baseline.md">
+          <span class="row-main">
+            <span class="path">skills/hci-design/references/visual-baseline.md</span>
+            <span class="kind">修改 · 9.1 KB · 12 分钟前</span>
+          </span>
+        </li>
+        <li class="row" data-vs-id="sync-push-row-3">
+          <input class="chk" type="checkbox" data-vs-id="sync-push-check-3" aria-label="推送 session.json">
+          <span class="row-main">
+            <span class="path">session.json</span>
+            <span class="kind">修改 · 545 B · 昨天</span>
+          </span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="section" aria-label="待拉取" data-vs-id="sync-pull">
+      <div class="section-head">
+        <h3>待拉取</h3>
+        <span class="count" data-vs-id="sync-pull-count">2 项 · 远端新改、本机未动</span>
+        <span class="meta section-note" data-vs-id="sync-pull-note">写入本机资源根，先整树快照</span>
+      </div>
+      <ul class="rows" data-vs-id="sync-pull-list">
+        <li class="row" data-vs-id="sync-pull-row-1">
+          <input class="chk" type="checkbox" checked data-vs-id="sync-pull-check-1" aria-label="拉取 skills/xcode-dev-loop/SKILL.md">
+          <span class="row-main">
+            <span class="path">skills/xcode-dev-loop/SKILL.md</span>
+            <span class="kind">修改 · 8.4 KB · 远端 2 小时前</span>
+          </span>
+        </li>
+        <li class="row" data-vs-id="sync-pull-row-2">
+          <input class="chk" type="checkbox" checked data-vs-id="sync-pull-check-2" aria-label="拉取 templates/dsh-plugin/template.json">
+          <span class="row-main">
+            <span class="path">templates/dsh-plugin/template.json</span>
+            <span class="kind">新增 · 1.2 KB · 远端 2 小时前</span>
+          </span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="section" aria-label="删除" data-vs-id="sync-remove">
+      <div class="section-head">
+        <h3>删除</h3>
+        <span class="count" data-vs-id="sync-remove-count">1 项 · 默认不勾选</span>
+        <span class="meta section-note" data-vs-id="sync-remove-note">本机删掉的移到快照目录，不物理删除</span>
+      </div>
+      <ul class="rows" data-vs-id="sync-remove-list">
+        <li class="row" data-vs-id="sync-remove-row-1">
+          <input class="chk" type="checkbox" data-vs-id="sync-remove-check-1" aria-label="删除远端 templates/old/template.json">
+          <span class="row-main">
+            <span class="path">templates/old/template.json</span>
+            <span class="kind">远端此文件已不在 · 本机还存在 → 推送删除</span>
+          </span>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <section class="notice" data-vs-variant="state=empty" data-vs-variant-label="同步 · 未配置远端" data-vs-id="sync-empty">
+    <h2>还没有配置远端</h2>
+    <p class="sub">填一个 NAS 上的 WebDAV 集合地址与应用密码，就能把资源根同步过去；另一台设备填同一个地址即可拉取。</p>
+    <div class="actions">
+      <button class="btn btn--primary" type="button" data-vs-opens="sync-remote" data-vs-id="sync-empty-configure">配置远端</button>
+      <button class="btn btn--quiet" type="button" data-vs-id="sync-empty-help">看 WebDAV 地址怎么写</button>
+    </div>
+    <p class="hint">提示：集合（目录）不存在也能先填地址，首次推送会自动创建。</p>
+  </section>
+
+  <section class="notice notice--error" data-vs-variant="state=error" data-vs-variant-label="同步 · 连接失败" data-vs-id="sync-error">
+    <h2>连不上远端</h2>
+    <p class="sub">无法访问 <span class="mono">https://nas.lan:5006/vibe-studio</span>：连接超时（15 秒）。本地资源根没有被改动。</p>
+    <div class="actions">
+      <button class="btn" type="button" data-vs-id="sync-error-retry">重试</button>
+      <button class="btn btn--quiet" type="button" data-vs-opens="sync-remote" data-vs-id="sync-error-settings">检查远端设置</button>
+    </div>
+    <p class="hint">常见原因：NAS 没开机 / WebDAV 服务没启用 / 端口写错 / 证书过期 / 账号没有该目录权限。</p>
+  </section>
+
+  <section class="notice" data-vs-variant="state=loading" data-vs-variant-label="同步 · 读取差异" data-vs-id="sync-loading" aria-busy="true">
+    <h2>正在读取差异</h2>
+    <p class="sub">逐个目录比对远端与本地清单，不写任何文件。</p>
+    <div class="skeleton" aria-hidden="true">
+      <div class="sk-line" style="width: 72%"></div>
+      <div class="sk-line" style="width: 54%"></div>
+      <div class="sk-line" style="width: 63%"></div>
+    </div>
+  </section>
+
+  <footer class="foot" data-vs-id="sync-foot">
+    <div class="log" aria-label="执行日志" data-vs-id="sync-log">
+      <div class="log-line" data-vs-id="sync-log-line-1"><span class="ok">✓</span><span>比较完成：251 个本地文件 / 254 个远端条目（178 个目录）</span></div>
+      <div class="log-line" data-vs-id="sync-log-line-2"><span class="warn">!</span><span>2 个文件两边都改过，等你选一侧</span></div>
+      <div class="log-line" data-vs-id="sync-log-line-3"><span>·</span><span>.history 按并集处理：远端独有 12 个版本目录会直接拉取</span></div>
+    </div>
+    <div class="foot-bar" data-vs-id="sync-foot-bar">
+      <span class="count-hint" data-vs-id="sync-selected-hint">已选：推送 2 · 拉取 2 · 删除 0</span>
+      <span class="grow"></span>
+      <button class="btn" type="button" data-vs-id="sync-cancel">取消</button>
+      <button class="btn" type="button" data-vs-id="sync-push-run">推送选中（2）</button>
+      <button class="btn btn--primary" type="button" data-vs-id="sync-pull-run">拉取选中（2）</button>
+    </div>
+  </footer>
+</div>
+
+<dialog data-vs-overlay="sync-remote" data-vs-overlay-title="远端设置" data-vs-id="sync-remote-dialog">
+  <div class="dlg" data-vs-id="sync-remote-form">
+    <header class="dlg-head">
+      <div class="heading">
+        <h2>远端设置</h2>
+        <p class="sub">凭据只存本机（0600），不会随同步写出去。</p>
+      </div>
+      <button class="btn btn--sm btn--quiet" type="button" data-vs-id="sync-remote-close">关闭</button>
+    </header>
+    <div class="dlg-body">
+      <div class="field">
+        <label class="field-label" for="sync-remote-url">WebDAV 集合地址</label>
+        <input class="input" id="sync-remote-url" type="url" value="https://nas.lan:5006/vibe-studio" data-vs-id="sync-remote-url">
+        <span class="hint">指向一个目录（集合）；不存在时首次推送会创建。推荐 https。</span>
+      </div>
+      <div class="field">
+        <label class="field-label" for="sync-remote-user">用户名</label>
+        <input class="input" id="sync-remote-user" type="text" value="fabler" data-vs-id="sync-remote-user">
+      </div>
+      <div class="field">
+        <label class="field-label" for="sync-remote-secret">应用密码</label>
+        <input class="input" id="sync-remote-secret" type="password" value="" placeholder="已保存（留空表示沿用原值）" data-vs-id="sync-remote-secret">
+        <span class="hint">建议在 NAS 上单独生成一个应用专用密码，随时可吊销。</span>
+      </div>
+      <div class="field">
+        <label class="field-label" for="sync-remote-enabled">启用同步</label>
+        <select class="input" id="sync-remote-enabled" data-vs-id="sync-remote-enabled">
+          <option selected>开启（壳内导航出现「同步」）</option>
+          <option>关闭（不注册路由，页面不出现）</option>
+        </select>
+      </div>
+    </div>
+    <footer class="dlg-foot">
+      <button class="btn btn--quiet" type="button" data-vs-id="sync-remote-clear">清空远端配置</button>
+      <span class="grow"></span>
+      <button class="btn" type="button" data-vs-id="sync-remote-test-dialog">测试连接</button>
+      <button class="btn btn--primary" type="button" data-vs-id="sync-remote-save">保存</button>
+    </footer>
+  </div>
+</dialog>
+</body>
+</html>

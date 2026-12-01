@@ -32,6 +32,10 @@ function ProjectParentCard(props) {
   const [taskBusy, setTaskBusy] = useState(false)
   const [worktreeStatus, setWorktreeStatus] = useState(null)
   const [statusError, setStatusError] = useState('')
+  // R-115（提案 0114）：资源根同步开关（第三块；远端地址 / 凭据在「同步」页里配，不进 profile）。
+  const [syncDraft, setSyncDraft] = useState(null)
+  const [syncBusy, setSyncBusy] = useState(false)
+  const [syncMessage, setSyncMessage] = useState('')
   useEffect(() => {
     let live = true
     const run = async () => {
@@ -60,6 +64,7 @@ function ProjectParentCard(props) {
   const writable = snapshot !== null && snapshot !== undefined && snapshot.writable === true
   const disabled = busy || !writable
   const effectiveTaskSettings = taskDraft === null ? worktreeSettingsOf(snapshot) : taskDraft
+  const effectiveSyncSettings = syncDraft === null ? syncSettingsOf(snapshot) : syncDraft
   const worktreeReady = worktreeStatus !== null && worktreeStatus.available === true
 
   const finish = (accepted, shownValue) => {
@@ -206,7 +211,60 @@ function ProjectParentCard(props) {
         taskMessage === '' ? null : h('div', { className: 'vibe-field-hint', role: 'status', 'data-vibe-config-message': 'tasks' }, taskMessage),
       ),
     ),
+    h('hr', { className: 'vibe-settings-divider' }),
+    h('div', { className: 'vibe-settings', 'data-vibe-config': 'sync' },
+      h('span', { className: 'vibe-field-label' }, '资源根同步（WebDAV）'),
+      h('p', { className: 'vibe-field-hint' },
+        '打开后工作台壳内出现「同步」页：把整个资源根（技能库 / 模板 / catalog / 配置会话）经 WebDAV 与 NAS 对齐。'
+        + '远端地址、用户名与应用密码在「同步」页里填，只存本机（0600），不进 profile 配置。'),
+      h(Toggle, {
+        field: 'syncEnabled',
+        checked: effectiveSyncSettings.enabled,
+        label: '启用「同步」页',
+        hint: '关闭后所有 /sync 接口回 SYNC_DISABLED，插件不发任何网络请求；本地内容根不受影响。',
+        onChange: (on) => {
+          setSyncMessage('')
+          setSyncDraft({ enabled: on === true })
+        },
+      }),
+      h('div', { className: 'vibe-settings-actions' },
+        h('button', {
+          type: 'button',
+          'data-vibe-config-save': 'sync',
+          className: buttonClass('primary'),
+          disabled: syncBusy || !writable,
+          onClick: saveSyncSettings,
+        }, syncBusy ? '保存中…' : '保存同步设置'),
+      ),
+      syncMessage === '' ? null : h('div', { className: 'vibe-field-hint', role: 'status', 'data-vibe-config-message': 'sync' }, syncMessage),
+    ),
   )
+
+  function saveSyncSettings() {
+    const next = { enabled: effectiveSyncSettings.enabled === true }
+    setSyncBusy(true)
+    setSyncMessage('')
+    let pending
+    try {
+      pending = form.mutate(saveSyncOpsOf(next), snapshot.revision)
+    } catch (error) {
+      setSyncBusy(false)
+      setSyncMessage('保存失败：' + configErrorTextOf(error))
+      return
+    }
+    Promise.resolve(pending)
+      .then((accepted) => {
+        setSyncBusy(false)
+        setSyncMessage(accepted === true
+          ? (next.enabled ? '已开启同步：工作台壳内出现「同步」页。' : '已关闭同步：/sync 接口一律 SYNC_DISABLED（不发网络请求）。')
+          : '保存未生效：配置可能刚被其他地方改过，请重试。')
+        if (accepted === true) setSyncDraft(null)
+      })
+      .catch((error) => {
+        setSyncBusy(false)
+        setSyncMessage('保存失败：' + configErrorTextOf(error))
+      })
+  }
 
   function taskTargetOf(event) {
     const target = event !== null && typeof event === 'object' ? event.target : undefined

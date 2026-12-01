@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.106.0（以 `package.json` 为准）· 最后更新 2026-12-01 · 已完成的老需求在
+> 当前版本 0.107.0（以 `package.json` 为准）· 最后更新 2026-12-01 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -21,17 +21,11 @@
 
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
-  当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches,remote,skills}`。
-- **刚完成**：`R-113`（v0.104.2 / [提案 0111](changes/0111-skill-record-local-date.md)）踩坑记录默认日期改用**本地时区**
-  （`today()` 不再用 UTC 的 `toISOString()`，东八区凌晨不再标前一天）；探针断言默认日期 = 本地当天。
-  `R-112`（v0.104.1 / [提案 0110](changes/0110-skill-tool-output-schema.md)）技能 agent 工具回执裁到 `output.schema` 声明内
-  （`project` 不再外露 `managed` / `dir`），修掉「写入成功、回执被判非法」的假失败；探针改为按 schema 校验工具输出。
-  `R-110`（v0.104.0 / [0108](changes/0108-skill-target-any-dir.md)）技能能力脱离「被管理项目」——落点放宽到**任意目录**
-  （有 manifest 走模板落点，没有用 `.agents/skills`；cwd 上溯 32 层、遇 git 根停），四态 / agent 工具 / 回写提示词段按落点判定；
-  `skillTargetAnyDir` 默认开，INV-10 不变。`R-111`（v0.103.0 / [0109](changes/0109-prompt-only-skill-writeback.md)）技能回写回到**纯提示词**
-  （撤掉提交钩子校验与待回写标记）；`R-107`（v0.99.0 ~ v0.100.0 / [0105](changes/0105-skills-library.md)）技能库：中央库整目录读写 + 项目软链接
-  + agent 全量回写（原因必填）+ 版本快照 / 恢复，M2 存量副本批量迁移；`R-106`（v0.98.0）配置会话、`R-104`（v0.97.0）内容资源根见存档。
-  更早的已交付项见 [roadmap-archive.md](roadmap-archive.md)。
+  当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches,remote,skills,sync}`。
+- **刚完成**：`R-115`（v0.107.0 / [提案 0114](changes/0114-content-root-webdav-sync.md)）资源根跨设备同步：整个 `<contentRoot>`
+  经 WebDAV 与 NAS 双向同步（手动看差异 → 推送 / 拉取，冲突逐项人工选，`.history` 只增不删；机制见
+  [content-sync.md](content-sync.md)）。`R-114` 文档闸门活文档事实、`R-113` 踩坑记录本地日期、`R-112` 工具回执裁到 schema、
+  `R-110` 技能落点任意目录、`R-111` 回写纯提示词、`R-107` 技能库见 §2 与 [roadmap-archive.md](roadmap-archive.md)。
 - **顺带收口（不占号）**：v0.61.0 ~ v0.85.3 的一批「用户当轮指定具体项」小收口——画布分块样式、「发送给会话」提示词边界、
   悬空判定只算 `open`、主页新建任务改弹层、派单会话进宿主 Workspace、合并冲突复核会话只建一次、分支并行账本治理
   （[0077](changes/0077-parallel-branch-workflow.md)）、项目详情去待办栏、手机网关取宿主 origin、主页条目压成一行、
@@ -49,12 +43,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
-| R-109 | 技能回写校验改挂提交钩子：宿主落待回写标记（`edit` / `write` / `apply_patch`）+ `pre-commit` 硬拦 + `post-commit` 清标记，撤掉回合收尾 steering | ✅ v0.102.0 · [0107](changes/0107-skill-writeback-git-hook.md) |
 | R-111 | 技能回写回到纯提示词：撤掉提交钩子校验与待回写标记（含 post-commit），只保留系统提示词段 | ✅ v0.103.0 · [0109](changes/0109-prompt-only-skill-writeback.md) |
 | R-110 | 技能能力脱离「被管理项目」：落点放宽到任意目录（manifest 可选、默认 `.agents/skills`、cwd 上溯），四态 / 工具 / 回写提示词段按落点判定 | ✅ v0.104.0 · [0108](changes/0108-skill-target-any-dir.md) |
 | R-112 | 技能 agent 工具回执裁到 `output.schema` 声明内（`project` 去掉 `managed` / `dir`），探针按 schema 校验工具输出 | ✅ v0.104.1 · [0110](changes/0110-skill-tool-output-schema.md) |
 | R-113 | 踩坑记录默认日期改用本地时区（不再用 UTC 的 `toISOString`），探针断言默认日期 = 本地当天 | ✅ v0.104.2 · [0111](changes/0111-skill-record-local-date.md) |
 | R-114 | 文档闸门补两条活文档事实检查：mainline / roadmap 头部版本基线 = `package.json`、活文档 `capabilities/{...}` 枚举 = 源码目录 | ✅ v0.105.0 · [0113](changes/0113-doc-gate-live-facts.md) |
+| R-115 | 资源根跨设备同步（WebDAV 推送 / 拉取）：整个 `<contentRoot>` 与 NAS 双向对齐，冲突逐项人工选，`.history` 只增不删 | ✅ v0.107.0 · [0114](changes/0114-content-root-webdav-sync.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 

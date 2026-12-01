@@ -9,6 +9,7 @@
     "vibe-studio-uiux-home": "aligned",
     "rightbar-ui": "aligned",
     "rightbar-ui--page-size": "obsolete",
-    "skills-library": "draft"
+    "skills-library": "draft",
+    "vibe-studio-sync": "aligned"
   }
 }

@@ -68,6 +68,11 @@ export function configSchemaOf() {
        * 只影响技能落点，不改变「被管理项目」的判定（INV-10）。
        */
       skillTargetAnyDir: volatileOf(z.boolean().default(true)),
+      /**
+       * R-115（提案 0114）：资源根跨设备同步（WebDAV）。默认关；关掉后 `sync` 能力的每个 operation
+       * 都回 `SYNC_DISABLED`（路由仍注册：volatile 配置保存后不重启也能开，回滚杠杆是「关掉即不可用」）。
+       */
+      syncEnabled: volatileOf(z.boolean().default(false)),
     })
   } catch {
     return undefined
@@ -150,6 +155,10 @@ export function normalizeConfig(config) {
     get skillTargetAnyDir() {
       const value = rawOf('skillTargetAnyDir')
       return value === undefined || value === null ? true : value !== false
+    },
+    /** 资源根跨设备同步（R-115）：缺省关闭；只有显式 true 才开启（关着时 sync 的全部 operation 回 SYNC_DISABLED）。 */
+    get syncEnabled() {
+      return rawOf('syncEnabled') === true
     },
   }
 }

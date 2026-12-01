@@ -1,0 +1,38 @@
+{
+  "id": "kernel-file-io",
+  "side": "host",
+  "capability": "kernel",
+  "kind": "kernel",
+  "role": "pure",
+  "level": "full",
+  "whenToUse": "要在 host 侧算文件 / 字节的 sha256 摘要（技能整目录摘要、同步本地清单与基线），或读写本机一个 JSON 数据文件（原子写、可选 0600 权限、坏文件降级成默认值）时",
+  "entry": "src/host/kernel/hash-file.js",
+  "owns": [
+    "src/host/kernel/hash-file.js",
+    "src/host/kernel/json-file.js"
+  ],
+  "exports": [
+    "sha256Of",
+    "sha256OfParts",
+    "fileDigestOf",
+    "readJsonFile",
+    "writeJsonFile"
+  ],
+  "dependsOn": [],
+  "guard": "只读写调用方给的路径；读失败返回 fallback + error（不抛，INV-3）；写走同目录 tmp + rename 原子落盘；摘要口径全仓唯一——技能版本 / 乐观并发（skill-files）与同步基线共用，不另写第二套哈希",
+  "constraints": [
+    "INV-1",
+    "INV-3",
+    "INV-4"
+  ],
+  "keywords": [
+    "sha256",
+    "摘要",
+    "JSON 文件",
+    "原子写",
+    "0600",
+    "降级"
+  ],
+  "updatedIn": "0.107.0",
+  "order": 5
+}
