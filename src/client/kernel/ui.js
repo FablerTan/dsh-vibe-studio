@@ -87,9 +87,35 @@ function SketchesPanelIcon(props) {
   )
 }
 
-/** 小图标：加号 / 刷新 / 文件夹 / 齿轮 / 功能图 / 收起展开（与 DSH 工具栏按钮同一笔触，避免引图标包）。 */
+/**
+ * 「技能」字形（v0.109.1 / 画布标注 a-3）：几何逐字取自宿主官方图标集
+ * `@deepseek-ai/dsh-client-ui-primitives` 的 `skill-outline`（17 viewBox、stroke 1，
+ * 正文与折线用 fill / stroke，星芒表示「能力」）。插件不引第三方依赖（INV-4），内联成 React 元素。
+ */
+const ICON_SKILL_DOC = 'M12.1404 1.19446C12.9442 1.19446 13.6404 1.81999 13.6404 2.64465V8.89856H12.6404V2.64465C12.6404 2.42015 12.4411 2.19446 12.1404 2.19446H3.14038C2.83968 2.19446 2.64038 2.42015 2.64038 2.64465V13.0929C2.64082 13.3172 2.84001 13.5421 3.14038 13.5421H8.88159V14.5421H3.14038C2.33675 14.5421 1.6408 13.9172 1.64038 13.0929V2.64465C1.64038 1.81999 2.33651 1.19446 3.14038 1.19446H12.1404Z'
+const ICON_SKILL_SPARKLE = 'M12.0051 15.1056C12.0051 13.6395 10.8166 12.451 9.35059 12.451C10.8166 12.451 12.0051 11.2626 12.0051 9.79651C12.0051 11.2626 13.1936 12.451 14.6597 12.451C13.1936 12.451 12.0051 13.6395 12.0051 15.1056Z'
+
+/** 小图标：加号 / 刷新 / 文件夹 / 齿轮 / 功能图 / 收起展开 / 技能（与 DSH 工具栏按钮同一笔触，避免引图标包）。 */
 function Icon(props) {
   const name = asString(props.name)
+  const size = typeof props.size === 'number' && props.size > 0 ? props.size : 14
+  const stroke = typeof props.stroke === 'number' && props.stroke > 0 ? props.stroke : 1.5
+  if (name === 'skill') {
+    return h('svg', {
+      width: size,
+      height: size,
+      viewBox: '0 0 17 17',
+      fill: 'none',
+      'data-vibe-studio-icon': 'skill',
+      'aria-hidden': 'true',
+      focusable: 'false',
+    },
+      h('path', { d: 'M4.57788 5.77124H10.7029', stroke: 'currentColor', strokeWidth: 1 }),
+      h('path', { d: 'M4.57788 8.89819H7.91879', stroke: 'currentColor', strokeWidth: 1 }),
+      h('path', { d: ICON_SKILL_DOC, fill: 'currentColor' }),
+      h('path', { d: ICON_SKILL_SPARKLE, stroke: 'currentColor', strokeWidth: 1 }),
+    )
+  }
   const paths = name === 'plus'
     ? ['M8 3.5v9', 'M3.5 8h9']
     : name === 'refresh'
@@ -120,12 +146,12 @@ function Icon(props) {
               ? ['M4 9.8l4-4 4 4']
               : ['M2.2 4.6a1.2 1.2 0 0 1 1.2-1.2h2.4l1.3 1.6h5.5a1.2 1.2 0 0 1 1.2 1.2v5.6a1.2 1.2 0 0 1-1.2 1.2H3.4a1.2 1.2 0 0 1-1.2-1.2z', 'M8 7.2v3.6', 'M6.2 9h3.6']
   return h('svg', {
-    width: 14,
-    height: 14,
+    width: size,
+    height: size,
     viewBox: '0 0 16 16',
     fill: 'none',
     stroke: 'currentColor',
-    strokeWidth: 1.5,
+    strokeWidth: stroke,
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
     'aria-hidden': 'true',

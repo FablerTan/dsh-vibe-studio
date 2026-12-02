@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.109.0**（会话视图「项目」（R-117 / 提案 0116 / D103 / D104）：宿主 conversation.view 多一页，绑定当前会话的实际工作目录，做本项目待办（只读）+ 技能管理弹窗（任意目录都能管））
+> **当前版本 v0.109.1**（会话视图技能行图标换成宿主官方 skill-outline（画布标注 a-3）：行首不再是字符 ◆，图标随四态着色）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -497,6 +497,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.109.1**（2026-12-02）：会话视图技能行图标换成宿主官方 skill-outline（画布标注 a-3）：行首不再是字符 ◆，图标随四态着色
 - **v0.109.0**（2026-12-02）：会话视图「项目」（R-117 / 提案 0116 / D103 / D104）：宿主 conversation.view 多一页，绑定当前会话的实际工作目录，做本项目待办（只读）+ 技能管理弹窗（任意目录都能管）
 - **v0.108.0**（2026-12-02）：前端主题层（`R-116` / 提案 0115 / D102）：14 份样式片段 + iframe 检查器 + SVG 图标改为只消费语义令牌 `--vibe-*`，默认主题映射宿主 `--dsw-*` / `--dsh-*`，浅 / 深色自动跟随；新增主题注册表（`registerTheme` / `listThemes` / `applyTheme` / `resolvedTokenOf`），主题 = 一份覆盖表，切换只改 `body.dataset.vibeTheme`；构建期闸门拒绝未定义令牌 / 宿主直引 / 裸色 / 非 `body` 选择器。字号 / 间距档位仍留给 R-67
 - **v0.107.3**（2026-12-02）：技能页文件树图标改用宿主官方库几何（markdown / 图片 / 文件夹 / 折叠箭头，不再用 `▢/▤/▸/▾` 字符），技能页四周留出 28/20/24px 内边距、不再贴左侧边缘（画布标注 a-1 / a-2）
@@ -506,4 +507,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.106.0**（2026-12-01）：存量 **7 个大文件按职责拆分**（纯搬运，行为不变；清单见 [changelog](docs/changelog.md)），并按文件补跨半身枚举同值断言
 - **v0.105.0**（2026-12-01）：文档闸门补两条**活文档事实**检查（`R-114` / 提案 0113 / D100）：mainline 的「版本基线」与 roadmap 的「当前版本」必须等于 `package.json`（取不到该行也报错）；活文档的 `capabilities/{...}` 枚举必须等于 `src/{host,client}/capabilities/` 且两半身相等（历史枚举加 `<!-- gate:skip-live-facts -->`）。两条不接受 `--allow` 豁免
 - **v0.104.2**（2026-12-01）：踩坑记录默认日期改用**本地时区**（`R-113` / 提案 0111）：`vibe_skill_record` 不传 `date` 时原来取 UTC 日期（`toISOString`），东八区 00:00–08:00 写记录会标成前一天；`today()` 改成本机年月日拼串，探针断言默认日期 = 本地当天且实现不回退到 UTC
-- **v0.104.1**（2026-12-01）：修技能 agent 工具回执（`R-112` / 提案 0110 / D99）：v0.104.0 给项目对象加了 `managed` / `dir` 却没同步 `output.schema`，宿主按 `additionalProperties: false` 校验后抛 `INVALID_TOOL_OUTPUT`——写入已落盘、回执却报失败；四个工具返回前统一裁到声明字段（`project` 恒为 `path / id / name / template`），探针新增零依赖 schema 校验，回执漂移即红

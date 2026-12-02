@@ -24,12 +24,12 @@
     "PanelSettingsButton",
     "SketchesPanelIcon"
   ],
-  "guard": "只负责画出来：不取数、不发请求、不读宿主服务；颜色走 theme 的 vibe-* 类名",
+  "guard": "只负责画出来：不取数、不发请求、不读宿主服务；颜色走 theme 的 vibe-* 类名; v0.109.1 起 Icon 多一个 skill 字形（宿主官方 skill-outline 几何内联，17 viewBox / stroke 1）与可选 size / stroke 参数，默认 14 / 1.5 不变",
   "constraints": [
     "INV-4",
     "D22"
   ],
-  "updatedIn": "0.59.0",
+  "updatedIn": "0.109.1",
   "keywords": [
     "组件",
     "按钮",
@@ -40,7 +40,9 @@
     "图标",
     "graph",
     "收起",
-    "chevron"
+    "chevron",
+    "skill",
+    "技能"
   ],
   "dependsOn": [],
   "order": 19

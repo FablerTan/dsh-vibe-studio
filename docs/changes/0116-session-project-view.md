@@ -170,7 +170,12 @@ issue: 在会话里想看这个项目的待办、想管这个目录的技能，�
   - `src/client/app.js`：`sessionSkillsClientOf()`（复用 skills 能力的 API + 归一）+ `workbenchOpenerOf()`（面板切换探测）
     + 座位注册；`app-probe.js` 导出新符号；`scripts/build-client.mjs` 登记 6 个新文件。
   - 文档：D103 / D104、roadmap R-117、README / changelog、台账单元 `session-project`、页面稿 v3。
-- 验证：`pnpm check` 全绿（client 探针 315 项）；实机需用户重启该 profile 的 GUI 后按 §8 手动验收。
+- 标注 a-3（v0.109.1，图标）：技能弹窗行首的字符 `◆` / `◇` 换成宿主官方 `skill-outline` 字形——几何逐字取自
+  `@deepseek-ai/dsh-client-ui-primitives` 的 `artwork.ts`（17 viewBox、stroke 1），内联进 `kernel/ui.js` 的 `Icon`
+  （新增 `skill` 字形 + 可选 `size` / `stroke` 参数），与 R-107 技能文件树图标同一套做法；断链行转警告色、未安装行降到 60%。
+  官方集里的备选（`plugin-pinwheel-outline` / `sparkle` / `agent-preset-outline` / `list-pen-outline` / `deliver-doc` 等）
+  已画成候选对比图交用户挑；换选只动 `Icon` 的 name。页面稿五行同步换图标（`sp-*-icon`）。
+- 验证：`pnpm check` 全绿（client 探针全绿；a-3 另补行首图标与状态着色断言）；实机需用户重启该 profile 的 GUI 后按 §8 手动验收。
 - 偏差：页面稿里的工具条「进行中」计数没有实现——host 的待办投影只含 `backlog / ready / review` 三组
   （`todos.js` 口径），页面稿已同步改成三组计数；「打开任务」落成「打开工作台」（跨面板深链不做，用户选定只切主页）。
 - 遗留：「切到工作台」按 `ctx.layout` 的服务名探测（`openPanel / selectPanel / activatePanel / switchPanel`），

@@ -14,7 +14,8 @@ function SessionSkillsRow(props) {
   const actions = sessionSkillActionsOf(row.state)
   const busy = props.busy !== ''
   return h('li', { className: 'vibe-sp-skill', 'data-vibe-sp-skill': row.id, 'data-vibe-sp-skill-state': row.state },
-    h('span', { className: 'vibe-sp-skill-mark', 'aria-hidden': 'true' }, row.state === 'missing' ? '◇' : '◆'),
+    h('span', { className: 'vibe-sp-skill-mark', 'data-vibe-sp-skill-mark': '', 'aria-hidden': 'true' },
+      h(Icon, { name: 'skill', size: 16 })),
     h('span', { className: 'vibe-sp-skill-main' },
       h('span', { className: 'vibe-sp-skill-name' },
         row.name,

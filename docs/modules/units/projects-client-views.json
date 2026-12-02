@@ -20,7 +20,7 @@
     "INV-4",
     "D22"
   ],
-  "updatedIn": "0.108.0",
+  "updatedIn": "0.109.1",
   "keywords": [
     "界面",
     "页面",
@@ -44,7 +44,9 @@
     "投放区",
     "项目卡",
     "tab",
-    "分栏"
+    "分栏",
+    "技能行图标",
+    "session-project-view"
   ],
   "order": 28
 }

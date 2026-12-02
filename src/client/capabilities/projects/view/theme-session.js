@@ -208,8 +208,11 @@ const PROJECTS_SESSION_STYLES = `
   border: 0.5px solid var(--vibe-border-subtle);
   border-radius: var(--vibe-radius-sm);
   color: var(--vibe-text-tertiary);
-  font-size: 11px;
+  line-height: 0;
 }
+.vibe-sp-skill-mark svg { display: block; }
+.vibe-sp-skill[data-vibe-sp-skill-state="broken"] .vibe-sp-skill-mark { color: var(--vibe-warn); }
+.vibe-sp-skill[data-vibe-sp-skill-state="missing"] .vibe-sp-skill-mark { color: var(--vibe-text-caption); opacity: .6; }
 .vibe-sp-skill-main { display: flex; flex: 1 1 180px; flex-direction: column; gap: 1px; min-width: 0; }
 .vibe-sp-skill-name {
   display: flex;

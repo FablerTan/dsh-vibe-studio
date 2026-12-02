@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.109.1](changelog/v0.109.1-session-skill-icon.md)（2026-12-02）
 - [v0.109.0](changelog/v0.109.0-session-project-view.md)（2026-12-02）
 - [v0.108.0](changelog/v0.108.0-client-theme-layer.md)（2026-12-02）
 - [v0.107.3](changelog/v0.107.3-skill-icons-page-padding.md)（2026-12-02）

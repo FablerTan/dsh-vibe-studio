@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 143,
-  "updatedAt": "2026-12-02T13:19:36+08:00",
+  "revision": 145,
+  "updatedAt": "2026-12-02T21:20:05+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -939,7 +939,7 @@
         "PanelSettingsButton",
         "SketchesPanelIcon"
       ],
-      "guard": "只负责画出来：不取数、不发请求、不读宿主服务；颜色走 theme 的 vibe-* 类名",
+      "guard": "只负责画出来：不取数、不发请求、不读宿主服务；颜色走 theme 的 vibe-* 类名; v0.109.1 起 Icon 多一个 skill 字形（宿主官方 skill-outline 几何内联，17 viewBox / stroke 1）与可选 size / stroke 参数，默认 14 / 1.5 不变",
       "constraints": [
         "INV-4",
         "D22"
@@ -954,9 +954,11 @@
         "图标",
         "graph",
         "收起",
-        "chevron"
+        "chevron",
+        "skill",
+        "技能"
       ],
-      "updatedIn": "0.59.0"
+      "updatedIn": "0.109.1"
     },
     {
       "id": "theme-tokens",
@@ -1322,9 +1324,11 @@
         "投放区",
         "项目卡",
         "tab",
-        "分栏"
+        "分栏",
+        "技能行图标",
+        "session-project-view"
       ],
-      "updatedIn": "0.108.0"
+      "updatedIn": "0.109.1"
     },
     {
       "id": "tasks-client-constants",
@@ -3922,7 +3926,7 @@
         "bindSessionProjectSkills",
         "bindSessionProjectWorkbench"
       ],
-      "guard": "会话视图「项目」只做两块：本项目待办（只读，读 /projects/item 的 todos）与技能管理（弹窗，走 skills 能力的项目作用域读写面）。项目 = 当前会话的实际工作目录（R-85），解析只在 kernel/session-project.js 一处（INV-1，画布共用）；技能四态与写盘规则全在 host（project-links.js），客户端只拼 body；HTTP 封装由组合根注入（sessionSkillsClientOf），能力之间零 import；缺 slots / sessions 只 warn 不注册（INV-3）；写动作只在点击后发生（INV-5），删除与「覆盖转链接」要二次确认；样式只消费 --vibe-* 令牌。",
+      "guard": "会话视图「项目」只做两块：本项目待办（只读，读 /projects/item 的 todos）与技能管理（弹窗，走 skills 能力的项目作用域读写面）。项目 = 当前会话的实际工作目录（R-85），解析只在 kernel/session-project.js 一处（INV-1，画布共用）；技能四态与写盘规则全在 host（project-links.js），客户端只拼 body；HTTP 封装由组合根注入（sessionSkillsClientOf），能力之间零 import；缺 slots / sessions 只 warn 不注册（INV-3）；注册走 `slots.inject('conversation.view')` 等槽出现（与 ui-chat 同口径），槽没到不抢注册；写动作只在点击后发生（INV-5），删除与「覆盖转链接」要二次确认；样式只消费 --vibe-* 令牌。",
       "constraints": [
         "INV-1",
         "INV-2",
