@@ -35,6 +35,7 @@
 | [config-sessions.md](config-sessions.md) | **配置会话**：工作台「配置会话」按钮、`<contentRoot>/session.json` 字段与默认值、专属技能落点、错误码，以及资源层 / 实现层分离的口径 |
 | [content-sync.md](content-sync.md) | **资源根跨设备同步（WebDAV）**：远端配置（凭据 0600、只回 hasSecret）、路由、三方判定表、执行与快照规则、`.history` 只增不删、错误码与已知限制（[R-115](roadmap.md) / [0114](changes/0114-content-root-webdav-sync.md)） |
 | [plugin-config.md](plugin-config.md) | **安装后的配置 / 上手 / 排错帮助**：七个配置键怎么填、怎么组合、配完怎么用、没生效先查哪里。 |
+| [client-theme.md](client-theme.md) | **客户端主题层**：三层令牌模型、`--vibe-*` 契约、主题注册表接口、新增主题步骤、iframe / SVG 取值方式、构建期闸门与验收（[R-116](roadmap.md) / [0115](changes/0115-client-theme-layer.md) / D102） |
 
 > 结构图：当前以 [structure.md](structure.md) §2 的目录树与 §3 的依赖方向为准，**不另维护图形文件**；
 > 需要给外部读者画分层图时再补 `architecture.canvas`，并在同一次变更里与 structure.md 对齐。

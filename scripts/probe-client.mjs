@@ -9781,4 +9781,90 @@ console.log('31. 资源根跨设备同步（R-115 / 提案 0114）')
   globalThis.fetch = originalFetchSync
 }
 
+console.log('37. 主题令牌与注册表（R-116 / 提案 0115）')
+{
+  const css = internals.themeCssText()
+  assert.ok(css.startsWith('body {'), '默认令牌块必须挂在 body 上，实际开头：' + css.slice(0, 40))
+  assert.equal(css.includes(':root'), false, '令牌块不能写到 :root（宿主令牌在 body，变量只向下继承）')
+  assert.equal(css.includes('html {'), false, '令牌块不能写到 html')
+  for (const name of internals.VIBE_THEME_TOKEN_NAMES) {
+    assert.ok(css.includes(name + ':'), '主题 CSS 缺少契约令牌：' + name)
+  }
+  assert.ok(internals.VIBE_THEME_TOKEN_NAMES.length >= 60, '令牌契约至少覆盖 60 个语义值')
+  ok('themeCssText：默认块用 body 选择器，包含全部 ' + internals.VIBE_THEME_TOKEN_NAMES.length + ' 个契约令牌')
+
+  const initialThemes = internals.listThemes()
+  assert.equal(initialThemes[0].id, 'dsh')
+  assert.equal(initialThemes[0].label, '跟随 DSH')
+  assert.equal(typeof initialThemes[0].description, 'string')
+  ok('listThemes：默认主题 dsh 永远在第一位')
+
+  assert.equal(
+    internals.registerTheme({
+      id: 'probe',
+      label: '探针主题',
+      description: '只用于 client 探针',
+      tokens: { '--vibe-accent': 'rgb(1 2 3)', '--vibe-nope': 'red', '--vibe-danger': 'red; }' },
+    }),
+    true,
+  )
+  const themeCss = internals.themeCssText()
+  const probeBlock = themeCss.slice(themeCss.indexOf("body[data-vibe-theme='probe']"))
+  assert.ok(probeBlock.includes('--vibe-accent: rgb(1 2 3);'), '主题覆盖块应包含覆盖值')
+  assert.equal(probeBlock.includes('--vibe-nope'), false, '未知令牌键必须被忽略')
+  assert.equal(probeBlock.includes('--vibe-danger'), false, '非法令牌值必须被忽略')
+  assert.equal(probeBlock.includes('--vibe-surface-1:'), false, '主题只生成覆盖项，不重复整份契约')
+  assert.ok(internals.listThemes().some((theme) => theme.id === 'probe' && theme.label === '探针主题'))
+  ok('registerTheme：合法覆盖生成 body[data-vibe-theme] 块，未知键 / 非法值被忽略')
+
+  assert.equal(internals.registerTheme({ id: 'Bad_ID', tokens: {} }), false)
+  assert.equal(internals.registerTheme({ id: 'dsh', tokens: {} }), false)
+  assert.equal(internals.registerTheme(null), false)
+  assert.equal(
+    internals.registerTheme({ id: 'probe-bad', label: '坏的', tokens: { '--vibe-danger': 'rgb(1 2 3)' } }),
+    true,
+  )
+  assert.ok(internals.themeCssText().includes("body[data-vibe-theme='probe-bad']"))
+  ok('registerTheme：非法 id / 保留 id dsh / 非对象被拒，空覆盖主题也不报错')
+
+  const realDocument = globalThis.document
+  const realGetComputedStyle = globalThis.getComputedStyle
+  const realLocalStorage = globalThis.localStorage
+  const body = { dataset: {} }
+  globalThis.document = { body }
+  globalThis.getComputedStyle = () => ({
+    getPropertyValue(name) {
+      return name === '--vibe-accent' ? 'rgb(1, 2, 3)' : ''
+    },
+  })
+  const storage = {
+    value: '',
+    getItem() { return this.value },
+    setItem(key, next) { this.value = key + '=' + next },
+  }
+  globalThis.localStorage = storage
+
+  assert.equal(internals.applyTheme('nope'), 'dsh', '未知 id 回退 dsh')
+  assert.equal(body.dataset.vibeTheme, 'dsh')
+  assert.equal(internals.applyTheme('probe'), 'probe')
+  assert.equal(body.dataset.vibeTheme, 'probe')
+  assert.equal(internals.activeThemeId(), 'probe')
+  assert.equal(internals.resolvedTokenOf('--vibe-accent'), 'rgb(1, 2, 3)')
+  assert.equal(internals.resolvedTokenOf('--vibe-unknown'), '')
+  assert.equal(storage.value, '', '默认 persist=false 不写 localStorage')
+  internals.applyTheme('probe', { persist: true })
+  assert.equal(storage.value, 'dsh-vibe-studio/theme=probe', 'persist=true 才写持久化键')
+  ok('applyTheme / activeThemeId / resolvedTokenOf：只改 body.dataset，未知 id 回退，持久化显式开启')
+
+  globalThis.document = realDocument
+  globalThis.getComputedStyle = realGetComputedStyle
+  globalThis.localStorage = realLocalStorage
+  if (realDocument === undefined) delete globalThis.document
+  if (realGetComputedStyle === undefined) delete globalThis.getComputedStyle
+  if (realLocalStorage === undefined) delete globalThis.localStorage
+  assert.equal(internals.resolvedTokenOf('--vibe-accent'), '', '没有 document 时返回空串（调用方只丢高亮）')
+  internals.applyTheme('dsh')
+  ok('resolvedTokenOf：没有 document 时返回空串，不抛')
+}
+
 console.log('✔ client probe 通过：' + passed + ' 项断言')

@@ -961,18 +961,29 @@
       "whenToUse": "要加样式、改视觉或排查主题 / 深色模式不生效时",
       "entry": "src/client/kernel/theme.js",
       "owns": [
-        "src/client/kernel/theme.js"
+        "src/client/kernel/theme.js",
+        "src/client/kernel/theme-tokens.js",
+        "src/client/kernel/theme-registry.js"
       ],
       "exports": [
         "registerStyleBlock",
-        "ensureTheme"
+        "ensureTheme",
+        "VIBE_THEME_TOKENS",
+        "VIBE_THEME_TOKEN_NAMES",
+        "VIBE_DEFAULT_THEME",
+        "registerTheme",
+        "listThemes",
+        "applyTheme",
+        "activeThemeId",
+        "themeCssText",
+        "resolvedTokenOf"
       ],
       "guard": "幂等注入单张 <style data-dsh-vibe-studio-style>；document 缺失 / 注入失败静默跳过；macOS 桌面端 `.vibe-shell` 按宿主发布的 `--dsh-frame-top-clearance` 让出窗口顶带（v0.37.1 / R-52，不写死 48px）；字号四档 11 / 13 / 15 / 20 是设计基线（v0.57.2 起 meta 行 / 小节标题 / 空态提示归位，稿子 vibe-studio-workbench.html 为真源）",
       "constraints": [
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.59.0",
+      "updatedIn": "0.108.0",
       "keywords": [
         "样式",
         "主题",

@@ -42,6 +42,9 @@ export const SOURCES = [
   'kernel/mention-view.js',
   'kernel/pages.js',
   'kernel/capabilities.js',
+  // R-116 / 提案 0115：主题令牌契约 + 注册表必须先于注入器（theme.js 拼令牌块、挂刷新钩子）
+  'kernel/theme-tokens.js',
+  'kernel/theme-registry.js',
   'kernel/theme.js',
   'kernel/ui.js',
   // projects 能力：常量 → Model → ViewModel → View（theme 先于 components / 面板）→ 页面注册
@@ -182,6 +185,81 @@ export const SOURCES = [
   'app.js',
 ]
 
+/** 主题令牌契约（唯一允许出现宿主 --dsw-* / --dsh-* / --ds-* 的文件）。 */
+const THEME_CONTRACT_FILE = 'kernel/theme-tokens.js'
+
+/** 组件样式面：基础块 + 各能力样式块 + 两个跨文档 / SVG 取值面。 */
+const THEME_COMPONENT_FILES = SOURCES.filter(
+  (rel) =>
+    rel === 'kernel/theme.js' ||
+    /^capabilities\/[^/]+\/view\/theme[^/]*\.js$/.test(rel) ||
+    rel === 'capabilities/sketches/view/ui-preview.js' ||
+    rel === 'capabilities/skills/view/skill-icons.js',
+)
+
+/**
+ * 过渡期白名单（A0 全量 → A1 缩到其余能力 → A4 清空）。
+ * 名单内的文件允许暂时保留宿主令牌 / 裸色值；名单外立即红。
+ */
+const THEME_LEGACY_FILES = new Set([
+  'kernel/theme.js',
+  'capabilities/projects/view/theme-cards.js',
+  'capabilities/projects/view/theme-workbench.js',
+  'capabilities/projects/view/theme-home.js',
+  'capabilities/tasks/view/theme.js',
+  'capabilities/skills/view/theme.js',
+  'capabilities/sync/view/theme.js',
+  'capabilities/remote/view/theme.js',
+  'capabilities/sketches/view/theme-canvas.js',
+  'capabilities/sketches/view/theme-immersive.js',
+  'capabilities/sketches/view/theme-size.js',
+  'capabilities/sketches/view/theme-home.js',
+  'capabilities/sketches/view/theme-pages.js',
+  'capabilities/sketches/view/theme-notices.js',
+  'capabilities/sketches/view/ui-preview.js',
+  'capabilities/skills/view/skill-icons.js',
+])
+
+/**
+ * 主题闸门（提案 0115 §8）：组件样式块只能消费契约里的 --vibe-*；
+ * 非过渡文件不得再出现宿主令牌、裸色值或 var(--vibe-*, fallback)。
+ */
+function assertThemeContract() {
+  const contractText = readFileSync(join(CLIENT_DIR, THEME_CONTRACT_FILE), 'utf8')
+  const contract = new Set([...contractText.matchAll(/'(--vibe-[a-z0-9-]+)':/g)].map((match) => match[1]))
+  if (contract.size === 0) throw new Error('主题令牌契约为空：' + THEME_CONTRACT_FILE)
+  const registryText = readFileSync(join(CLIENT_DIR, 'kernel/theme-registry.js'), 'utf8')
+  const registryCode = registryText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  if (!registryCode.includes('body {')) {
+    throw new Error('主题令牌块必须生成 body 选择器（不能是 :root / html）：kernel/theme-registry.js')
+  }
+  if (/:root|(^|\n)\s*html\s*\{/.test(registryCode)) {
+    throw new Error('主题令牌块出现了 :root / html 选择器：kernel/theme-registry.js')
+  }
+  const problems = []
+  for (const rel of THEME_COMPONENT_FILES) {
+    const text = readFileSync(join(CLIENT_DIR, rel), 'utf8')
+    for (const match of text.matchAll(/var\(\s*(--vibe-[a-z0-9-]+)/g)) {
+      const name = match[1]
+      if (name.startsWith('--vibe-ui-')) continue
+      if (!contract.has(name)) problems.push(rel + ' 用了契约外的令牌 ' + name)
+    }
+    if (THEME_LEGACY_FILES.has(rel)) continue
+    if (/var\(\s*--(?:dsw|dsh|ds)-/.test(text)) {
+      problems.push(rel + ' 仍直接消费宿主令牌（应改走 --vibe-*）')
+    }
+    if (/var\(\s*--vibe-(?!ui-)[a-z0-9-]+\s*,/.test(text)) {
+      problems.push(rel + ' 的 --vibe-* 仍写 fallback（兜底只在 theme-tokens.js 一份）')
+    }
+    if (/(?:#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\()/.test(text)) {
+      problems.push(rel + ' 仍有裸色值（应改走 --vibe-* 或 color-mix）')
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error('主题闸门失败：\n  - ' + problems.join('\n  - '))
+  }
+}
+
 /** factory 开头注入的宿主侧 require：整个 client 只有这一处 require。 */
 const PREAMBLE = [
   '    const React = require("react")',
@@ -244,6 +322,7 @@ function assertNoShadowedDeclarations(parts) {
 /** 生成产物文本（纯函数，探针与 --check 都复用它）。 */
 export function renderBundle() {
   assertSourcesCovered()
+  assertThemeContract()
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
   const parts = []
   for (const rel of SOURCES) {

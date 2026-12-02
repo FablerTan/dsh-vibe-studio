@@ -509,13 +509,28 @@ html[data-platform='darwin'] .vibe-shell {
 /** 当前注入的 <style> 节点（document 变化时按 data 属性重新查找，不缓存跨文档节点）。 */
 let styleElement = null
 
-/** 组装完整样式文本：基础块 + 各能力块（注册顺序）。 */
+/** 组装完整样式文本：主题令牌块 + 基础块 + 各能力块（注册顺序）。 */
 function styleTextOf() {
-  const parts = [BASE_STYLES]
+  const parts = [themeCssText(), BASE_STYLES]
   for (const css of STYLE_BLOCKS.values()) {
     if (typeof css === 'string' && css.trim() !== '') parts.push(css)
   }
   return parts.join('\n')
+}
+
+/** 重建唯一 <style> 的内容；没有 document 时返回 false（Node 探针）。 */
+function refreshStyleElement() {
+  const tag = ensureStyleElement()
+  if (tag === null) return false
+  try {
+    // body 上的 data-vibe-theme 是主题生效开关；启动早于 body 时就地补一次。
+    applyTheme(activeThemeId())
+    tag.textContent = styleTextOf()
+    return true
+  } catch {
+    /* 写 textContent 失败也静默（不 crash boot） */
+    return false
+  }
 }
 
 /** 找到（或创建）插件唯一的样式标签；拿不到 document 时返回 null。 */
@@ -554,18 +569,13 @@ function registerStyleBlock(id, css) {
   const blockId = asString(id).trim()
   if (blockId === '' || typeof css !== 'string') return false
   STYLE_BLOCKS.set(blockId, css)
-  const tag = ensureStyleElement()
-  if (tag === null) return false
-  try {
-    tag.textContent = styleTextOf()
-    return true
-  } catch {
-    /* 写 textContent 失败也静默（不 crash boot） */
-    return false
-  }
+  return refreshStyleElement()
 }
 
 /** 按钮类名（主按钮 / 次要按钮；hover / focus / disabled 由样式表负责）。 */
 function buttonClass(variant) {
   return variant === 'primary' ? 'vibe-btn vibe-btn--primary' : 'vibe-btn vibe-btn--secondary'
 }
+
+// 注册表在加载顺序上先于本文件；这里把「注册新主题后重建样式」的钩子挂上。
+setThemeStyleSink(refreshStyleElement)
