@@ -41,7 +41,7 @@ dsh-vibe-studio/
 │   │       └── sync/     # 资源根跨设备同步（v0.107.0 / R-115）：index.js（8 条 canonical 路由）+ controller（handlers · operations）+ model（webdav · local-tree · plan · apply · baseline · remote-config）
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.55.0 起只剩工作台一块面板，任务看板改弹层；由 scripts/build-client.mjs 拼装）
 │       ├── kernel/       # 插件身份 · api · skills · mention（`/` `@` 检索）· pages · theme（token / registry / 注入）
-│       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
+│       │                 # · capabilities（能力注册表 + panel 归属）· ui（通用组件）
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（mcp · config-session）· viewmodel（use-project-mcp）· view（theme-cards / theme-workbench / theme-home · mcp-section）· pages（注册进 kernel）
 │       │   ├── tasks/    # 任务能力（v0.16.0；v0.17.0 起含派单）：constants（含 `OVERLAY_TASKS` / `OVERLAY_TASK` / `OVERLAY_TASK_CREATE`）· model · viewmodel（use-tasks：加载 / 轮询 / 写动作）· view（看板 / 卡片 / 列 / 列内新建 / 筛选 / 详情抽屉 task-detail / 弹层宿主 task-detail-panel / 样式块）；R-70 起不注册页面；R-71 起由工作台弹层承载（R-74 详情 / v0.62.0 新建模式）

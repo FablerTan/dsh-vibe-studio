@@ -382,7 +382,7 @@ resolvedTokenOf('--vibe-accent') // → 'rgb(122, 170, 255)' 或 ''
 4. iframe 拿不到父级变量，`uiPreviewCss()` 在取不到令牌时退回 `transparent` / 通用等宽字体，
    只丢高亮、不阻断预览（与 §5.4 第 5 条一致）。
 
-**验证**：`pnpm check` 全绿（client 探针 300 项）；静态复核
+**验证**：`pnpm check` 全绿（client 探针新增的主题一节通过）；静态复核
 `grep -rn 'var(--dsw-' src/client/capabilities src/client/kernel/theme.js` 为 0、
 组件样式里裸 hex / rgb / hsl 为 0。**实机浅 / 深色与键盘焦点环待用户按 §8 复核**。
 
