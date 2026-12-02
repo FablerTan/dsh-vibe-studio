@@ -146,7 +146,7 @@
 | [0112](0112-project-audit-round2.md) | 项目诊断报告：第二轮（结构健康 0 分 + 活文档腐化清单） | **done**（纯文档，2026-12-01） |
 | [0113](0113-doc-gate-live-facts.md) | 文档闸门补两条活文档事实检查：mainline / roadmap 头部版本基线 = `package.json`、能力枚举 = `src/{host,client}/capabilities/` 实际目录（`R-114`） | **done**（v0.105.0；路径 A + 五步反向自测） |
 | [0114](0114-content-root-webdav-sync.md) | 资源根跨设备同步：整个 `<contentRoot>` 经 WebDAV 与 NAS 双向同步（手动差异 → 推送 / 拉取，冲突逐项人工选，`.history` 只增不删；`R-115`） | **done**（v0.107.0） |
-| [0115](0115-client-theme-layer.md) | 前端主题层：语义令牌（`--vibe-*`）+ 主题注册表 + 全量样式迁移；默认跟随 DSH，多主题只换令牌（`R-116`） | **approved**（2026-12-02 选 A；待实施） |
+| [0115](0115-client-theme-layer.md) | 前端主题层：语义令牌（`--vibe-*`）+ 主题注册表 + 全量样式迁移；默认跟随 DSH，多主题只换令牌（`R-116`） | **done**（v0.108.0；A0–A4） |
 
 > 索引只登记提案，不登记 [模板](template.md)。
 

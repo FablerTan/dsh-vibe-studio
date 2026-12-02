@@ -113,10 +113,10 @@
    用户选路（提案 `approved`）→ 再按提案执行；「顺手一起做」视为违规。
    只改文档 / 注释 / 格式，或用户当轮已明确指定具体项，不在此列。
    分支任务只写分片、不写共享账本；合并后跑 `pnpm integrate`。
-10. **View 样式统一走 DSH 设计令牌**：样式注入器与基础块在 `src/client/kernel/theme.js`，
-    各能力只 `registerStyleBlock('<id>', css)` 注册片段；类名统一 `vibe-*`，
-    颜色 / 圆角 / 字体消费宿主 `--dsw-*` / `--dsh-*` 变量；
-    **不写死颜色值与内联主题色**，不引第三方 CSS / 图标包 / UI 组件包（INV-4 / `decisions.md` D22 / D27）。
+10. **View 样式统一走主题令牌**：注入器 / 基础块在 `kernel/theme.js`，令牌契约与注册表在
+    `kernel/theme-tokens.js` / `theme-registry.js`；各能力只 `registerStyleBlock('<id>', css)`，
+    颜色 / 圆角 / 字体只消费 `--vibe-*`，不写 fallback / 不写死颜色；
+    宿主令牌只在令牌文件出现，不引第三方 CSS / 图标包 / UI 组件包（INV-4 / D22 / D27；R-116）。
 11. **前端界面不用 ASCII 画**：页面 / 弹层 / 状态稿写成 `.vibe-studio/sketch/*.html`（`ui-html/v1`）
     并在画布标注；ASCII 只用于非界面的结构 / 流程。
 

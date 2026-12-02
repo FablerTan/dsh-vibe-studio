@@ -1,5 +1,5 @@
 ---
-status: approved         # draft | approved | done | rejected
+status: done             # draft | approved | done | rejected
 created: 2026-12-02
 approved: 2026-12-02     # 用户批准后填写（日期）
 scope: src/client/kernel, src/client/capabilities/**, scripts, docs
@@ -357,4 +357,33 @@ resolvedTokenOf('--vibe-accent') // → 'rgb(122, 170, 255)' 或 ''
 
 ## 11. 实施记录
 
-（方案已批准，尚未开始实施；实施后填写实际改动、验证结果、与提案的偏差、遗留项，并在 `docs/decisions.md` 追加 D102。）
+**实际改动**（v0.108.0，A0–A4 五个提交）：
+
+- 新增 `src/client/kernel/theme-tokens.js`（74 个语义令牌 + `dsh` 默认主题）与 `theme-registry.js`
+  （`registerTheme` / `listThemes` / `applyTheme` / `activeThemeId` / `themeCssText` / `resolvedTokenOf`，
+  持久化只留 `persist` 接口，启动只读不写）。
+- `kernel/theme.js` 注入令牌块（`body` / `body[data-vibe-theme='id']`）+ 挂注册表刷新钩子；基础块全部换 `--vibe-*`。
+- 14 份能力样式片段（projects 3 / tasks / skills / sync / remote / sketches 6 / kernel 1）全部迁移；
+  iframe 检查器 CSS 改成 `uiPreviewCss()`，用 `resolvedTokenOf` 取 `--vibe-annotation-*`；SVG 图标改用 `--vibe-icon-contrast`。
+- `scripts/build-client.mjs` 新增主题闸门：未定义 `--vibe-*`、宿主令牌直引、`var(--vibe-*, fallback)`、裸色值、
+  `:root` / `html` 选择器都直接红；`THEME_LEGACY_FILES` 过渡白名单在 A4 清空。
+- `src/client/app-probe.js` 导出令牌 / 注册表面；`scripts/probe-client.mjs` 新增第 37 节（CSS 生成 / 注册 / 切换 / 持久化 / 解析）。
+- 文档：新建 `docs/client-theme.md`，更新 `AGENTS.md` §2.10、`docs/structure.md`、`docs/decisions.md` D102、README 版本历史。
+
+**与提案的偏差**：
+
+1. 令牌表比 §5.2 多出几项，都是为了「视觉零回归」：`--vibe-surface-paper`（预览页纸面固定白）、
+   `--vibe-on-solid` / `--vibe-on-warn`（饱和色上的文字）、`--vibe-shadow-soft/float/raised/dialog/toast/tip/drawer`
+   （原 7 种散落阴影各归一个语义档）、`--vibe-radius-3xs/2xs/compact`（2 / 6 / 7px 既有圆角）、
+   `--vibe-scrollbar-size`（5px）。
+2. 下拉箭头原来是带 `%2381858C` 的 SVG data URI，没法消费 `var()`；改成两条 CSS 渐变画箭头，
+   颜色才能跟随 `--vibe-text-caption`。
+3. `remote` 样式在 A2 一并迁移（§4 的 A2 只写了 tasks / skills / sync，remote 文件数少、同类，随批处理）。
+4. iframe 拿不到父级变量，`uiPreviewCss()` 在取不到令牌时退回 `transparent` / 通用等宽字体，
+   只丢高亮、不阻断预览（与 §5.4 第 5 条一致）。
+
+**验证**：`pnpm check` 全绿（client 探针 300 项）；静态复核
+`grep -rn 'var(--dsw-' src/client/capabilities src/client/kernel/theme.js` 为 0、
+组件样式里裸 hex / rgb / hsl 为 0。**实机浅 / 深色与键盘焦点环待用户按 §8 复核**。
+
+**遗留**：主题选择 UI（下拉 / 设置行）留后续需求；字号 / 行高 / 间距档位仍归 R-67；本轮 `persist` 只留接口，不写 localStorage。

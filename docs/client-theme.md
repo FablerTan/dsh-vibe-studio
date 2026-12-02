@@ -1,7 +1,7 @@
 # 客户端主题层（`--vibe-*`）
 
 > 关联需求：[R-116](roadmap.md) · 提案：[0115](changes/0115-client-theme-layer.md) · 决策：[D102](decisions.md)
-> 实施状态：A0 底座已落（令牌契约 + 注册表 + 注入）；A1–A3 分批迁移组件；A4 收口闸门与文档。
+> 实施状态：已交付（v0.108.0）。令牌契约 / 注册表 / 注入器 + 全部 14 份样式片段 + iframe 检查器 + SVG 图标都已迁移；构建期闸门全量拒绝，见 §5。
 
 ## 1. 三层结构
 
@@ -37,13 +37,13 @@
 | 组 | 令牌 |
 |---|---|
 | 表面 | `--vibe-surface-canvas` / `-1` / `-2` / `-3` / `-settings` / `-code` / `-paper`、`--vibe-scrim` |
-| 文字 / 图标 | `--vibe-text-primary` / `-secondary` / `-tertiary` / `-caption` / `-inverse` / `-link`、`--vibe-icon-contrast`、`--vibe-on-solid` / `-warn` |
+| 文字 / 图标 | `--vibe-text-primary` / `-secondary` / `-tertiary` / `-caption` / `-inverse` / `-link`、`--vibe-icon-contrast`、`--vibe-on-solid` / `-accent-strong` |
 | 描边 | `--vibe-border-subtle` / `-default` / `-strong` / `-input` |
 | 交互 | `--vibe-bg-hover` / `-active`、`--vibe-focus-ring`、`--vibe-focus-ring-width` |
 | 强调 | `--vibe-accent`、`--vibe-brand`、`--vibe-accent-fill` / `-hover`、`--vibe-on-accent` |
 | 状态 | `--vibe-success` / `-strong` / `-bg`、`--vibe-warn` / `-strong` / `-bg` / `-label`、`--vibe-danger`、`--vibe-done`、`--vibe-idle` |
 | 其他 | `--vibe-hairline`、`--vibe-scrollbar-thumb` / `-hover` / `-size`、`--vibe-shadow-*`、`--vibe-toast-*`、`--vibe-frame-top-clearance` |
-| 圆角 | `--vibe-radius-2xs` / `-xs` / `-sm` / `-md` / `-lg` / `-xl` / `-pill` |
+| 圆角 | `--vibe-radius-3xs` / `-2xs` / `-compact` / `-xs` / `-sm` / `-md` / `-lg` / `-xl` / `-pill` |
 | 字体 / 动效 | `--vibe-font-family` / `-mono`、`--vibe-duration` / `-fast` / `-ease` |
 | 画布标注 | `--vibe-annotation-accent` / `-danger` / `-ink`（叠在任意 AI 页面上，固定色） |
 

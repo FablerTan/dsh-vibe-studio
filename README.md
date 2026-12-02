@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.107.3**（技能库文件树改用宿主官方图标（markdown / 图片 / 文件夹 / 折叠箭头），页边距不再贴左侧边缘——画布标注 a-1 / a-2 落到正式代码；只需重载页面）
+> **当前版本 v0.108.0**（前端主题层：14 份样式统一收口到 `--vibe-*` 语义令牌 + 主题注册表，默认跟随 DSH 浅 / 深色，多主题只写覆盖表；字号 / 间距仍留给 R-67；只需重载页面）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -411,7 +411,7 @@ dsh-vibe-studio/
 │   │       ├── skills/   # 技能库（v0.99.0 / R-107）：index.js（读 6 + 写 12 条路由）+ controller（handlers / operations：库 / 项目 / agent 三作用域）+ model（library 整目录读写 · versions 快照/diff/50MB · project-links 四态与批量迁移 · agent-tools vibe_skill_*）
 │   │       └── sync/     # 资源根跨设备同步（v0.107.0 / R-115）：index.js（8 条路由）+ controller（handlers / operations）+ model（webdav / local-tree / plan / apply / baseline / remote-config）
 │   ├── client/           # client 半身（v0.15.0 起按能力纵切；v0.16.0 起 kernel 含共享层；v0.18.0 起工作台 / 任务双面板；v0.37.0 起加 UI/UX 第三面板）
-│   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 样式注入 / 基础块（theme）· 通用组件（ui）
+│   │   ├── kernel/       # 身份常量 · 信封 / 请求 · 页面注册表 · 能力导航（capabilities）· 主题令牌 / 注册表 / 样式注入（theme-tokens / theme-registry / theme）· 通用组件（ui）
 │   │   ├── capabilities/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
@@ -497,6 +497,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.108.0**（2026-12-02）：前端主题层（`R-116` / 提案 0115 / D102）：14 份样式片段 + iframe 检查器 + SVG 图标改为只消费语义令牌 `--vibe-*`，默认主题映射宿主 `--dsw-*` / `--dsh-*`，浅 / 深色自动跟随；新增主题注册表（`registerTheme` / `listThemes` / `applyTheme` / `resolvedTokenOf`），主题 = 一份覆盖表，切换只改 `body.dataset.vibeTheme`；构建期闸门拒绝未定义令牌 / 宿主直引 / 裸色 / 非 `body` 选择器。字号 / 间距档位仍留给 R-67
 - **v0.107.3**（2026-12-02）：技能页文件树图标改用宿主官方库几何（markdown / 图片 / 文件夹 / 折叠箭头，不再用 `▢/▤/▸/▾` 字符），技能页四周留出 28/20/24px 内边距、不再贴左侧边缘（画布标注 a-1 / a-2）
 - **v0.107.2**（2026-12-01）：修「推送卡住、一直显示（还没有执行日志）」——集合根没人建导致逐项 409，同时客户端把 {n,text} 日志行全丢、轮询首轮空日志后停摆；现在先建集合根 / 建不了就一次说清，日志与失败原因都看得见
 - **v0.107.1**（2026-12-02）：修「同步」页不能上下滚动（页根补 `.vibe-root` 滚动层）+ 远端地址 / 账号 / 密码 / 测试 / 清空收进页头「设置」弹窗，页面只留一行状态事实
@@ -506,4 +507,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.104.2**（2026-12-01）：踩坑记录默认日期改用**本地时区**（`R-113` / 提案 0111）：`vibe_skill_record` 不传 `date` 时原来取 UTC 日期（`toISOString`），东八区 00:00–08:00 写记录会标成前一天；`today()` 改成本机年月日拼串，探针断言默认日期 = 本地当天且实现不回退到 UTC
 - **v0.104.1**（2026-12-01）：修技能 agent 工具回执（`R-112` / 提案 0110 / D99）：v0.104.0 给项目对象加了 `managed` / `dir` 却没同步 `output.schema`，宿主按 `additionalProperties: false` 校验后抛 `INVALID_TOOL_OUTPUT`——写入已落盘、回执却报失败；四个工具返回前统一裁到声明字段（`project` 恒为 `path / id / name / template`），探针新增零依赖 schema 校验，回执漂移即红
 - **v0.104.0**（2026-11-30）：技能能力脱离「被管理项目」（`R-110` / 提案 0108 / D98）：技能落点 = **任意目录**——有 `vibe-studio.json` 走模板 `skills.dir`，没有就用 `<落点根>/.agents/skills`；传入路径可以是子目录（向上找 manifest，最多 32 层、遇 git 根停）；四态 / 链接 / 转换 / 迁移 / agent 工具 / 回写提示词段都按落点判定，技能页「项目」tab 新增「任意目录」区块（查路径 → 四态 → 安装 / 移除 / 转换）；agent 工具收紧为「落点里至少一个 `linked` 技能」（只有 copy 不再出现工具）；新增 `skillTargetAnyDir` 开关（默认开，关掉回到只认被管理项目）与错误码 `SKILL_TARGET_NOT_FOUND`；INV-10（纳管判定）不变，任意目录只是技能落点
-- **v0.103.0**（2026-11-30）：技能回写回到**纯提示词**（`R-111` / 提案 0109 / D97）：撤掉 v0.102.0 的待回写标记、`tool/call` 订阅与模板 `pre-commit` 里的技能校验块，`post-commit` 整个退役（`install-hooks.sh` 只同步 `pre-commit`）；`plan` / `apply` / 交接的 `postHook` 字段移除；只保留系统提示词段（收尾自检口径，去掉 `--no-verify` 表述），`agentSkillGuard` 收窄为只控提示词；`git commit` 不再被回写拦截

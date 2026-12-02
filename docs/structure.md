@@ -40,7 +40,7 @@ dsh-vibe-studio/
 │   │       ├── skills/   # 技能库（v0.99.0 / R-107）：index.js（读 6 + 写 12 条 canonical 路由）+ controller（handlers · operations：库 / 项目 / agent 三作用域）+ model（library-paths · library（常量 / 路径安全 / 读面）· library-write（写面 + 版本快照）· versions（快照 / diff / 50MB 保留）· project-links（四态 + 软链接）· agent-tools（vibe_skill_* / reason 门控））
 │   │       └── sync/     # 资源根跨设备同步（v0.107.0 / R-115）：index.js（8 条 canonical 路由）+ controller（handlers · operations）+ model（webdav · local-tree · plan · apply · baseline · remote-config）
 │   └── client/           # client 半身（v0.6.0 起 MVVM；v0.15.0 按能力纵切；v0.55.0 起只剩工作台一块面板，任务看板改弹层；由 scripts/build-client.mjs 拼装）
-│       ├── kernel/       # 插件身份常量 · api（信封 / 请求 / 错误提示）· skills（技能条目归一化）· mention（`/` `@` 检索：纯函数 / 状态机 / 菜单，v0.66.0）· pages（页面注册表）
+│       ├── kernel/       # 插件身份 · api · skills · mention（`/` `@` 检索）· pages · theme（token / registry / 注入）
 │       │                 # · capabilities（能力注册表 + panel 归属）· theme（样式注入 + 基础样式块）· ui（通用组件）
 │       ├── capabilities/
 │       │   ├── projects/ # 项目能力：constants（页面 id / canonical 路径）· model（mcp · config-session）· viewmodel（use-project-mcp）· view（theme-cards / theme-workbench / theme-home · mcp-section）· pages（注册进 kernel）
@@ -99,7 +99,7 @@ View ──▶ ViewModel ──▶ Model            (client, MVVM)
 | View | React 组件、样式、可访问性 | 业务逻辑、网络请求、直接读写宿主服务 |
 | Controller（host） | 工具 schema、入参校验、错误信封、调用 Model | 把脚手架细节写进工具定义、把业务逻辑塞进 `execute` |
 | 组合根 | 插件契约（`name` / `apply`）、注册与销毁、依赖装配 | 承载任何业务逻辑 |
-| kernel（host / client） | 跨能力契约：能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表；client kernel 另含能力注册表（`capabilities`，含 panel 归属）、样式注入与基础样式块（`theme`）、通用组件（`ui`）、检索交互（`mention`） | import 任何 `capabilities/**`；写业务规则；错误码 / 用户文案词表由能力自述、kernel 只留通用码与兜底（v0.39.0 / D42） |
+| kernel（host / client） | 跨能力契约：能力 / operation / 路由 / 任务 / 存储 / 配置 / 信封 / 页面注册表；client kernel 另含能力注册表（`capabilities`）、主题令牌 / 注册表 / 样式注入（`theme-tokens` / `theme-registry` / `theme`）、通用组件（`ui`）、检索交互（`mention`） | import 任何 `capabilities/**`；写业务规则；错误码 / 用户文案词表由能力自述、kernel 只留通用码与兜底（v0.39.0 / D42） |
 
 - **落位四问**：与 UI 无关且可单测 → Model；描述界面呈现态 / 用户能做什么 → ViewModel；
   只负责画出来 → View；模型可见的工具入口 / 校验 / 错误信封 → host Controller；启动装配 → 组合根。
