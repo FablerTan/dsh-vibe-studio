@@ -158,7 +158,8 @@ issue: 在会话里想看这个项目的待办、想管这个目录的技能，�
     `sessionProjectWorkingDirectoryOf` / `sessionProjectProjectedCwdOf` / `sessionProjectCwdOf` / `useSessionProject`；
     `useUiCanvasCwd` 改为一行包装，画布行为零变化（探针原断言保留）。
   - `src/client/capabilities/projects/seats.js`（新）：`registerSessionProjectView` + `bindSessionProjectSkills` /
-    `bindSessionProjectWorkbench` + `SessionProjectSeat`。
+    `bindSessionProjectWorkbench` + `SessionProjectSeat`；注册前先 `slots.inject('conversation.view', …)` 等槽出现
+    （与宿主 ui-chat 同口径），槽没到不抢注册，老宿主没有 `slots.inject` 时直接注册。
   - `src/client/capabilities/projects/model/session-project.js`（新）：五态判定、待办截断（6）、四态动作集、
     动作 → 请求体、技能行 / 库空判定（纯函数，探针直接测）。
   - `src/client/capabilities/projects/viewmodel/use-session-skills.js`（新）：读四态、执行写动作、二次确认、

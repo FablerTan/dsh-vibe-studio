@@ -3896,7 +3896,7 @@
         "projects-client-views",
         "skill-entries"
       ],
-      "guard": "会话视图「项目」只做两块：本项目待办（只读，读 /projects/item 的 todos）与技能管理（弹窗，走 skills 能力的项目作用域读写面）。项目 = 当前会话的实际工作目录（R-85），解析只在 kernel/session-project.js 一处（INV-1，画布共用）；技能四态与写盘规则全在 host（project-links.js），客户端只拼 body；HTTP 封装由组合根注入（sessionSkillsClientOf），能力之间零 import；缺 slots / sessions 只 warn 不注册（INV-3）；写动作只在点击后发生（INV-5），删除与「覆盖转链接」要二次确认；样式只消费 --vibe-* 令牌。",
+      "guard": "会话视图「项目」只做两块：本项目待办（只读，读 /projects/item 的 todos）与技能管理（弹窗，走 skills 能力的项目作用域读写面）。项目 = 当前会话的实际工作目录（R-85），解析只在 kernel/session-project.js 一处（INV-1，画布共用）；技能四态与写盘规则全在 host（project-links.js），客户端只拼 body；HTTP 封装由组合根注入（sessionSkillsClientOf），能力之间零 import；缺 slots / sessions 只 warn 不注册（INV-3）；注册走 `slots.inject('conversation.view')` 等槽出现（与 ui-chat 同口径），槽没到不抢注册；写动作只在点击后发生（INV-5），删除与「覆盖转链接」要二次确认；样式只消费 --vibe-* 令牌。",
       "constraints": [
         "INV-1",
         "INV-2",

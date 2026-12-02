@@ -10000,6 +10000,23 @@ console.log('会话视图「项目」：座位 / 场景 / 待办 / 技能动作 
   assert.equal(internals.registerSessionProjectView({ inject: (list, callback) => callback({ slots: { register: () => { throw new Error('不该注册') } } }) }, { warn: (message) => { warned = message } }), true)
   assert.equal(internals.sessionProjectSeats.registered, false, '没有 sessions 不注册（绝不半注册）')
   assert.ok(warned.includes('sessions'), '缺会话服务只 warn')
+  // 宿主口径：先等槽出现（slots.inject），槽到了才 register
+  const deferred = []
+  let deferredRegistrations = 0
+  internals.sessionProjectSeats.registered = false
+  internals.registerSessionProjectView({
+    inject: (list, callback) => callback({
+      slots: {
+        register: () => { deferredRegistrations += 1 },
+        inject: (name, cb) => { deferred.push({ name, cb }) },
+      },
+      sessions: { list: {} },
+    }),
+  }, {})
+  assert.equal(deferredRegistrations, 0, '先等 conversation.view 槽出现，不抢注册')
+  assert.equal(deferred[0].name, 'conversation.view')
+  deferred[0].cb()
+  assert.equal(deferredRegistrations, 1, '槽出现后注册 body')
   assert.equal(internals.registerSessionProjectView({}, {}), false, '老宿主没有 inject → 返回 false，不抛')
   assert.equal(internals.registerSessionProjectView(null, {}), false)
   ok('座位注册：name/id/order/两字标签/inject 会话；缺 sessions 只 warn 不注册；缺服务不抛')

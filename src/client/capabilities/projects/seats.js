@@ -77,7 +77,7 @@ function registerSessionProjectView(ctx, options) {
       return
     }
     sessionProjectSeats.sessions = sessions
-    try {
+    const registerSlot = () => {
       slots.register({
         name: SESSION_PROJECT_SLOT,
         id: SESSION_PROJECT_VIEW_ID,
@@ -87,6 +87,12 @@ function registerSessionProjectView(ctx, options) {
         inject: (sessionId) => ({ sessionId }),
       }, SessionProjectSeat)
       sessionProjectSeats.registered = true
+    }
+    try {
+      // 宿主的口径：座位由占用者声明，注册方先等槽出现（`slots.inject(name, cb)`，与 ui-chat 一致）；
+      // 老宿主没有 slots.inject 时直接注册（注册失败只 warn）。
+      if (typeof slots.inject === 'function') slots.inject(SESSION_PROJECT_SLOT, registerSlot)
+      else registerSlot()
     } catch (error) {
       sessionProjectSeats.registered = false
       warn('注册会话视图「项目」失败（降级，不致命）:', error)
