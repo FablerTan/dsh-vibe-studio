@@ -105,5 +105,5 @@ pnpm check
 grep -rn 'var(--dsw-' src/client/capabilities src/client/kernel/theme.js   # 应为空
 ```
 
-实机：浅色 / 深色各看一遍工作台、任务看板、技能页、同步页、右栏 UI/UX 画布；
-控制台执行 `applyTheme('dsh')` 与临时注册主题，确认只换颜色、不破布局、刷新后回默认。
+实机：浅色 / 深色各看一遍工作台、任务看板、技能页、同步页、右栏 UI/UX 画布，刷新后默认主题继续跟随宿主。
+本轮没有主题选择 UI / 全局调试入口，`applyTheme` 只在插件代码内可调用；切换验收等后续设置行接上再做。

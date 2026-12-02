@@ -381,6 +381,8 @@ resolvedTokenOf('--vibe-accent') // → 'rgb(122, 170, 255)' 或 ''
 3. `remote` 样式在 A2 一并迁移（§4 的 A2 只写了 tasks / skills / sync，remote 文件数少、同类，随批处理）。
 4. iframe 拿不到父级变量，`uiPreviewCss()` 在取不到令牌时退回 `transparent` / 通用等宽字体，
    只丢高亮、不阻断预览（与 §5.4 第 5 条一致）。
+5. 没有暴露全局调试入口，控制台不能直接调 `applyTheme`；本轮只留代码内接口，主题切换验收等设置行接入后再做
+   （§8 第 3 步的「控制台执行」相应推迟）。
 
 **验证**：`pnpm check` 全绿（client 探针新增的主题一节通过）；静态复核
 `grep -rn 'var(--dsw-' src/client/capabilities src/client/kernel/theme.js` 为 0、
