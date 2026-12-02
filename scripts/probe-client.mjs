@@ -8181,7 +8181,7 @@ console.log('31. `/` 检索菜单的预选与定位（v0.69.0 / R-82）')
   }
   const active = ruleOf(internals.BASE_STYLES, ".vibe-ui-mention-option[data-active='true']")
   assert.ok(active.includes('color-mix'), '预选行给品牌色混色底（不再只换 bg-layer-3，深色主题里看不出来），实际：' + active.trim())
-  assert.ok(active.includes('--dsw-alias-state-business-primary'), '预选配色走宿主令牌（不写死颜色），实际：' + active.trim())
+  assert.ok(active.includes('var(--vibe-accent)'), '预选配色走主题令牌（不写死颜色），实际：' + active.trim())
   assert.ok(active.includes('box-shadow') && active.includes('inset'), '预选行带左侧指示条（inset 阴影），实际：' + active.trim())
   const shell = ruleOf(internals.TASKS_STYLES, '.vibe-task-mention')
   assert.equal(shell.includes('top:'), false, '定位壳不再钉死 top（位置由 kernel 量测后写内联样式），实际：' + shell.trim())

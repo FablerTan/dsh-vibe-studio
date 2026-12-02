@@ -36,7 +36,7 @@ const PROJECTS_HOME_STYLES = `
 .vibe-wb-block-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .vibe-wb-block-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .vibe-wb-count {
-  color: var(--dsw-alias-label-caption, #8b8f96);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
 }
@@ -46,7 +46,7 @@ const PROJECTS_HOME_STYLES = `
   align-items: baseline;
   gap: 8px;
   margin-bottom: 4px;
-  color: var(--dsw-alias-label-caption, #8b8f96);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
   font-weight: 500;
@@ -55,12 +55,12 @@ const PROJECTS_HOME_STYLES = `
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-md, 12px);
-  background: var(--dsw-alias-bg-layer-2, #202124);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-md);
+  background: var(--vibe-surface-2);
   overflow: hidden;
 }
-.vibe-wb-rows > li + li { border-top: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f); }
+.vibe-wb-rows > li + li { border-top: 0.5px solid var(--vibe-border-subtle); }
 .vibe-wb-row {
   display: flex;
   align-items: center;
@@ -83,11 +83,11 @@ const PROJECTS_HOME_STYLES = `
   transition: background 0.16s ease;
 }
 @media (hover: hover) {
-  .vibe-wb-row--button:hover { background: var(--dsw-alias-interactive-bg-hover, #ffffff14); }
+  .vibe-wb-row--button:hover { background: var(--vibe-bg-hover); }
 }
-.vibe-wb-row--button:active { background: var(--dsw-alias-interactive-bg-active, #ffffff24); }
+.vibe-wb-row--button:active { background: var(--vibe-bg-active); }
 .vibe-wb-row--button:focus-visible {
-  outline: 2px solid var(--dsw-focus-ring-color, #7aaaff);
+  outline: var(--vibe-focus-ring-width) solid var(--vibe-focus-ring);
   outline-offset: -2px;
 }
 /* v0.58.0（R-74 / 提案 0070）：待办行的标题区本身就是「打开任务详情」的按钮。
@@ -109,7 +109,7 @@ const PROJECTS_HOME_STYLES = `
   min-width: 0;
   padding: 8px 12px;
   border: 0;
-  border-radius: var(--dsw-radius-md, 12px);
+  border-radius: var(--vibe-radius-md);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -118,14 +118,14 @@ const PROJECTS_HOME_STYLES = `
   transition: background 0.16s ease;
 }
 @media (hover: hover) {
-  .vibe-wb-row-main:hover { background: var(--dsw-alias-interactive-bg-hover, #ffffff14); }
+  .vibe-wb-row-main:hover { background: var(--vibe-bg-hover); }
 }
-.vibe-wb-row-main:active { background: var(--dsw-alias-interactive-bg-active, #ffffff24); }
+.vibe-wb-row-main:active { background: var(--vibe-bg-active); }
 .vibe-wb-row-main:focus-visible {
-  outline: 2px solid var(--dsw-focus-ring-color, #7aaaff);
+  outline: var(--vibe-focus-ring-width) solid var(--vibe-focus-ring);
   outline-offset: -2px;
 }
-.vibe-wb-row--quiet { color: var(--dsw-alias-label-secondary, #b6bcc5); }
+.vibe-wb-row--quiet { color: var(--vibe-text-secondary); }
 .vibe-wb-row-title {
   flex: 1 1 160px;
   min-width: 0;
@@ -140,33 +140,33 @@ const PROJECTS_HOME_STYLES = `
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--dsw-alias-label-caption, #8b8f96);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
   white-space: nowrap;
 }
 .vibe-wb-row-time {
-  color: var(--dsw-alias-label-caption, #8b8f96);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
   white-space: nowrap;
 }
 .vibe-wb-row-path {
   flex: 1 1 100%;
-  color: var(--dsw-alias-label-caption, #8b8f96);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
   overflow-wrap: anywhere;
 }
 .vibe-wb-go {
   margin-left: auto;
-  color: var(--dsw-alias-label-secondary, #b6bcc5);
+  color: var(--vibe-text-secondary);
   font-size: 11px;
   line-height: 16px;
   white-space: nowrap;
 }
 @media (hover: hover) {
-  .vibe-wb-row--button:hover .vibe-wb-go { color: var(--dsw-alias-label-primary, #f1f2f4); }
+  .vibe-wb-row--button:hover .vibe-wb-go { color: var(--vibe-text-primary); }
 }
 /* v0.67.0（R-80 / 提案 0076）：行首状态点沿用 DSH 官方会话列表语义——
    ongoing 是旋转环（label-tertiary），warning / done / error / idle 是实心点；
@@ -179,12 +179,12 @@ const PROJECTS_HOME_STYLES = `
   flex: 0 0 auto;
   width: 14px;
   height: 14px;
-  color: var(--dsw-alias-label-tertiary, #8b8f96);
+  color: var(--vibe-text-tertiary);
 }
-.vibe-wb-state[data-state='warning'] { color: var(--dsw-alias-state-warn-primary, #f5b83d); }
-.vibe-wb-state[data-state='done'] { color: var(--dsw-alias-state-success-primary, #4ed17e); }
-.vibe-wb-state[data-state='error'] { color: var(--dsw-alias-state-error-primary, #f06a6a); }
-.vibe-wb-state[data-state='idle'] { color: var(--dsw-alias-state-idle-primary, #8b8f96); }
+.vibe-wb-state[data-state='warning'] { color: var(--vibe-warn); }
+.vibe-wb-state[data-state='done'] { color: var(--vibe-success); }
+.vibe-wb-state[data-state='error'] { color: var(--vibe-danger); }
+.vibe-wb-state[data-state='idle'] { color: var(--vibe-idle); }
 .vibe-wb-state-core {
   display: block;
   width: 6px;
@@ -209,9 +209,9 @@ const PROJECTS_HOME_STYLES = `
   flex: 0 1 clamp(56px, 22%, 112px);
   min-width: 56px;
   height: 6px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border: 0.5px solid var(--vibe-border-subtle);
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1, #17181a);
+  background: var(--vibe-surface-1);
   overflow: hidden;
   isolation: isolate;
 }
@@ -221,23 +221,23 @@ const PROJECTS_HOME_STYLES = `
   height: 100%;
   transition: width 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.vibe-wb-progress > [data-part='done'] { background: var(--dsw-alias-state-success-primary, #4ed17e); }
+.vibe-wb-progress > [data-part='done'] { background: var(--vibe-success); }
 .vibe-wb-progress > [data-part='active'] {
-  background: var(--dsw-alias-state-business-primary, var(--dsw-alias-link, #7aaaff));
+  background: var(--vibe-accent);
 }
-.vibe-wb-progress > [data-part='pending'] { background: var(--dsw-alias-bg-base, #121316); }
+.vibe-wb-progress > [data-part='pending'] { background: var(--vibe-surface-canvas); }
 .vibe-wb-progress > [data-part='blocked'] {
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in srgb, var(--dsw-alias-label-secondary, #b6bcc5) 22%, var(--dsw-alias-bg-base, #121316)) 0 3px,
-    var(--dsw-alias-bg-base, #121316) 3px 6px
+    color-mix(in srgb, var(--vibe-text-secondary) 22%, var(--vibe-surface-canvas)) 0 3px,
+    var(--vibe-surface-canvas) 3px 6px
   );
 }
-.vibe-wb-progress-fill { background: var(--dsw-alias-link, #7aaaff); }
+.vibe-wb-progress-fill { background: var(--vibe-text-link); }
 .vibe-wb-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--vibe-font-mono);
   font-size: 11px;
-  color: var(--dsw-alias-label-caption, #8b8f96);
+  color: var(--vibe-text-caption);
 }
 .vibe-wb-toggle {
   display: flex;
@@ -248,38 +248,38 @@ const PROJECTS_HOME_STYLES = `
   height: 36px;
   margin-top: 12px;
   padding: 0 12px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-sm, 8px);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-sm);
   background: transparent;
-  color: var(--dsw-alias-label-secondary, #b6bcc5);
+  color: var(--vibe-text-secondary);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
   transition: background 0.16s ease, color 0.16s ease;
 }
 @media (hover: hover) {
-  .vibe-wb-toggle:hover { background: var(--dsw-alias-interactive-bg-hover, #ffffff14); color: var(--dsw-alias-label-primary, #f1f2f4); }
+  .vibe-wb-toggle:hover { background: var(--vibe-bg-hover); color: var(--vibe-text-primary); }
 }
-.vibe-wb-toggle:active { background: var(--dsw-alias-interactive-bg-active, #ffffff24); }
+.vibe-wb-toggle:active { background: var(--vibe-bg-active); }
 .vibe-wb-toggle:focus-visible {
-  outline: 2px solid var(--dsw-focus-ring-color, #7aaaff);
+  outline: var(--vibe-focus-ring-width) solid var(--vibe-focus-ring);
   outline-offset: 2px;
 }
-.vibe-wb-toggle-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--dsw-alias-label-caption, #8b8f96); font-size: 11px; }
+.vibe-wb-toggle-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--vibe-text-caption); font-size: 11px; }
 /* ---------- 拖动态（R-85 / 提案 0081，稿子 vibe-studio-workbench--task-drag.html） ----------
    ① 拖动中的项目行：整行变淡 + 虚线内框 + grabbing（行高不变，列表不抖）；
    ② 待办块在拖动期间换成居中投放区（A1「替换」）：板内容整块不渲染，投放区在流内用 min-height 撑住，
       松手取消后板原样回来。指针进入待办区 → 虚线变实线 + 底色加深。
-   颜色全走宿主令牌（D22），底色用带透明度的 currentColor 近似稿子的 #ffffff05 / #7aaaff14。 */
+   颜色全走主题令牌（--vibe-*），底色用带透明度的 currentColor 近似稿子的浅色微染。 */
 .vibe-wb-row--project[data-dragging='true'] {
   opacity: 0.55;
-  box-shadow: inset 0 0 0 1px var(--dsw-alias-link, #7aaaff);
+  box-shadow: inset 0 0 0 1px var(--vibe-text-link);
   cursor: grabbing;
 }
 /* 拖动中徽标：只是提示「这一行正在被拖」，不改行高（.vibe-badge 自带 18px 高度）。 */
 .vibe-wb-drag-badge {
-  background: color-mix(in srgb, var(--dsw-alias-link, #7aaaff) 22%, transparent);
-  color: var(--dsw-alias-link, #7aaaff);
+  background: color-mix(in srgb, var(--vibe-text-link) 22%, transparent);
+  color: var(--vibe-text-link);
 }
 .vibe-wb-dropzone {
   display: flex;
@@ -290,35 +290,35 @@ const PROJECTS_HOME_STYLES = `
   min-height: 360px;
   margin-top: 12px;
   padding: 24px;
-  border: 1px dashed var(--dsw-alias-link, #7aaaff);
-  border-radius: var(--dsw-radius-l, 12px);
-  background: color-mix(in srgb, var(--dsw-alias-link, #7aaaff) 6%, transparent);
-  color: var(--dsw-alias-link, #7aaaff);
+  border: 1px dashed var(--vibe-text-link);
+  border-radius: var(--vibe-radius-lg);
+  background: color-mix(in srgb, var(--vibe-text-link) 6%, transparent);
+  color: var(--vibe-text-link);
   text-align: center;
   transition: background 160ms ease, border-color 160ms ease;
 }
 .vibe-wb-dropzone[data-vibe-wb-dropzone='over'] {
   border-style: solid;
-  background: color-mix(in srgb, var(--dsw-alias-link, #7aaaff) 14%, transparent);
+  background: color-mix(in srgb, var(--vibe-text-link) 14%, transparent);
 }
 .vibe-wb-dropzone-illustration { width: 96px; height: 72px; }
 .vibe-wb-dropzone-title {
   margin: 0;
-  color: var(--dsw-alias-label-primary, #f1f2f4);
+  color: var(--vibe-text-primary);
   font-size: 15px;
   line-height: 22px;
   font-weight: 500;
 }
 .vibe-wb-dropzone-desc {
   margin: 0;
-  color: var(--dsw-alias-label-secondary, #b6bcc5);
+  color: var(--vibe-text-secondary);
   font-size: 13px;
   line-height: 20px;
 }
-.vibe-wb-dropzone-project { color: var(--dsw-alias-label-primary, #f1f2f4); font-weight: 500; }
+.vibe-wb-dropzone-project { color: var(--vibe-text-primary); font-weight: 500; }
 .vibe-wb-dropzone-hint {
   margin: 4px 0 0;
-  color: var(--dsw-alias-label-caption, #8b8f96);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
 }
@@ -342,7 +342,7 @@ const PROJECTS_HOME_STYLES = `
   justify-content: center;
   padding: 24px;
 }
-.vibe-overlay-scrim { position: absolute; inset: 0; background: #000000a6; }
+.vibe-overlay-scrim { position: absolute; inset: 0; background: var(--vibe-scrim); }
 .vibe-overlay-card {
   position: relative;
   width: 880px;
@@ -350,11 +350,11 @@ const PROJECTS_HOME_STYLES = `
   max-height: 100%;
   overflow: auto;
   padding: 16px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-xl, 20px);
-  background: var(--dsw-alias-settings-card-fill, #2c2c2e);
-  color: var(--dsw-alias-label-primary, #f1f2f4);
-  box-shadow: 0 24px 64px #00000080;
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-xl);
+  background: var(--vibe-surface-settings);
+  color: var(--vibe-text-primary);
+  box-shadow: var(--vibe-shadow-overlay);
 }
 .vibe-overlay-card--narrow { width: 560px; }
 .vibe-overlay-card--page { width: 960px; }
@@ -389,13 +389,13 @@ const PROJECTS_HOME_STYLES = `
   z-index: 60;
   transform: translateX(-50%);
   padding: 8px 16px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: 999px;
-  background: rgba(32, 33, 36, 0.96);
-  color: var(--dsw-alias-label-primary, #f1f2f4);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-pill);
+  background: color-mix(in srgb, var(--vibe-surface-2) 96%, transparent);
+  color: var(--vibe-text-primary);
   font-size: 13px;
   line-height: 20px;
-  box-shadow: 0 8px 24px #00000080;
+  box-shadow: var(--vibe-shadow-float);
 }
 @media (prefers-reduced-motion: reduce) {
   .vibe-wb-row--button, .vibe-wb-row-main, .vibe-wb-toggle { transition: none; }

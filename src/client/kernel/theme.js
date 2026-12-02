@@ -31,6 +31,8 @@ const BASE_STYLES = `
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  /* 主题可以整体换字体；默认映射宿主 --dsw-font-family。 */
+  font-family: var(--vibe-font-family);
 }
 /* macOS 桌面端（DSH 桌面 preload 在 html 上设 data-platform='darwin'，窗口用 hiddenInset
    标题栏）：主面板顶部要让出窗口 chrome 的顶带——DSH 在根元素发布
@@ -40,7 +42,7 @@ const BASE_STYLES = `
    变量只在桌面端存在：Web / Windows 不生效（Windows 由框架的 caption 行让位），探针里也没有。 */
 html[data-platform='darwin'] .vibe-shell {
   box-sizing: border-box;
-  padding-top: var(--dsh-frame-top-clearance, 0px);
+  padding-top: var(--vibe-frame-top-clearance);
 }
 .vibe-root {
   box-sizing: border-box;
@@ -48,7 +50,7 @@ html[data-platform='darwin'] .vibe-shell {
   min-height: 0;
   padding: 0 clamp(20px, 4vw, 48px) 56px;
   overflow: hidden auto;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-size: 13px;
   line-height: 20px;
   -webkit-font-smoothing: antialiased;
@@ -70,14 +72,14 @@ html[data-platform='darwin'] .vibe-shell {
 .vibe-heading { flex: 1 1 260px; min-width: 0; }
 .vibe-title {
   margin: 0;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-size: 20px;
   font-weight: 500;
   line-height: 28px;
 }
 .vibe-subtitle {
   margin: 4px 0 0;
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  color: var(--vibe-text-secondary);
   font-size: 13px;
   line-height: 20px;
 }
@@ -87,7 +89,7 @@ html[data-platform='darwin'] .vibe-shell {
    title 15 / display 20。下面的 meta / section-title / field-hint 从 12 / 14 / 12 归到基线。 */
 .vibe-meta {
   margin-top: 12px;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
   word-break: break-all;
@@ -96,7 +98,7 @@ html[data-platform='darwin'] .vibe-shell {
 .vibe-section { margin-top: 24px; }
 .vibe-section-title {
   margin: 0 0 8px;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-size: 15px;
   font-weight: 500;
   line-height: 22px;
@@ -113,8 +115,8 @@ html[data-platform='darwin'] .vibe-shell {
   gap: 2px;
   margin: 12px clamp(20px, 4vw, 48px) 0;
   padding: 2px;
-  border-radius: var(--dsw-radius-md, 12px);
-  background: var(--dsw-alias-bg-layer-1, #232324);
+  border-radius: var(--vibe-radius-md);
+  background: var(--vibe-surface-1);
 }
 .vibe-capnav-btn {
   box-sizing: border-box;
@@ -123,23 +125,23 @@ html[data-platform='darwin'] .vibe-shell {
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: var(--dsw-radius-sm, 8px);
+  border-radius: var(--vibe-radius-sm);
   background: transparent;
-  color: var(--dsw-alias-label-tertiary, #adb2b8);
+  color: var(--vibe-text-tertiary);
   font: inherit;
   font-size: 12px;
   line-height: 18px;
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
+  transition: color var(--vibe-duration) var(--vibe-ease);
 }
 @media (hover: hover) {
-  .vibe-capnav-btn:hover[data-active="false"] { color: var(--dsw-alias-label-primary, #f9fafb); }
+  .vibe-capnav-btn:hover[data-active="false"] { color: var(--vibe-text-primary); }
 }
 .vibe-capnav-btn[data-active="true"] {
-  background: var(--dsw-alias-bg-layer-3, #353638);
-  box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l3, #ffffff29);
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  background: var(--vibe-surface-3);
+  box-shadow: inset 0 0 0 0.5px var(--vibe-border-strong);
+  color: var(--vibe-text-primary);
   cursor: default;
 }
 
@@ -153,39 +155,39 @@ html[data-platform='darwin'] .vibe-shell {
   height: 32px;
   padding: 0 12px;
   border: 0;
-  border-radius: var(--dsw-radius-md, 12px);
+  border-radius: var(--vibe-radius-md);
   background: transparent;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font: inherit;
   font-size: 13px;
   line-height: 20px;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
+  transition: background var(--vibe-duration) var(--vibe-ease);
 }
 .vibe-btn svg { display: block; flex: 0 0 auto; }
 .vibe-btn--primary {
-  background: var(--dsw-alias-button-primary-fill, #f9fafb);
-  color: var(--dsw-alias-label-primary-foreground, #0f1115);
+  background: var(--vibe-accent-fill);
+  color: var(--vibe-on-accent);
   font-weight: 500;
 }
 @media (hover: hover) {
-  .vibe-btn--primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, #ebeef2); }
-  .vibe-btn--secondary:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, #ffffff14); }
+  .vibe-btn--primary:hover:not(:disabled) { background: var(--vibe-accent-fill-hover); }
+  .vibe-btn--secondary:hover:not(:disabled) { background: var(--vibe-bg-hover); }
 }
 .vibe-btn--secondary {
   background: transparent;
-  box-shadow: inset 0 0 0 var(--dsh-hairline-width, 0.5px) var(--dsw-alias-border-l3, #ffffff29);
+  box-shadow: inset 0 0 0 var(--vibe-hairline) var(--vibe-border-strong);
 }
-.vibe-btn--secondary:active:not(:disabled) { background: var(--dsw-alias-interactive-bg-active, #ffffff24); }
+.vibe-btn--secondary:active:not(:disabled) { background: var(--vibe-bg-active); }
 .vibe-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .vibe-btn:focus-visible,
 .vibe-capnav-btn:focus-visible,
 .vibe-input:focus-visible,
 .vibe-select:focus-visible {
-  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary, #7aaaff));
+  outline: var(--vibe-focus-ring-width) solid var(--vibe-focus-ring);
   outline-offset: 2px;
 }
 
@@ -197,55 +199,55 @@ html[data-platform='darwin'] .vibe-shell {
   align-items: center;
   height: 18px;
   padding: 0 7px;
-  border-radius: 999px;
+  border-radius: var(--vibe-radius-pill);
   font-size: 10px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
 }
 .vibe-badge[data-tone="ok"] {
-  background: var(--dsw-alias-state-success-tertiary, #233c2c);
-  color: var(--dsw-alias-state-success-secondary, #4ed17e);
+  background: var(--vibe-success-bg);
+  color: var(--vibe-success-strong);
 }
 .vibe-badge[data-tone="warn"] {
-  background: var(--dsw-alias-state-warn-tertiary, #27241f);
-  color: var(--dsw-alias-state-warn-secondary, #f7ad31);
+  background: var(--vibe-warn-bg);
+  color: var(--vibe-warn-strong);
 }
 .vibe-badge[data-tone="muted"] {
-  background: var(--dsw-alias-bg-layer-3, #353638);
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  background: var(--vibe-surface-3);
+  color: var(--vibe-text-secondary);
 }
 
 /* ---------- 提示条 / 空态 / 错误态（状态色用 color-mix 叠在页面上） ---------- */
 .vibe-notice {
   margin-top: 12px;
   padding: 10px 12px;
-  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 32%, transparent);
-  border-radius: var(--dsw-radius-md, 12px);
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 10%, transparent);
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  border: 0.5px solid color-mix(in srgb, var(--vibe-accent) 32%, transparent);
+  border-radius: var(--vibe-radius-md);
+  background: color-mix(in srgb, var(--vibe-accent) 10%, transparent);
+  color: var(--vibe-text-primary);
   font-size: 13px;
   line-height: 20px;
 }
 .vibe-notice--ok {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #22c55e) 32%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #22c55e) 10%, transparent);
+  border-color: color-mix(in srgb, var(--vibe-success) 32%, transparent);
+  background: color-mix(in srgb, var(--vibe-success) 10%, transparent);
 }
 .vibe-notice--warn {
-  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 32%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 10%, transparent);
+  border-color: color-mix(in srgb, var(--vibe-warn) 32%, transparent);
+  background: color-mix(in srgb, var(--vibe-warn) 10%, transparent);
 }
 .vibe-notice > div + div { margin-top: 4px; }
 .vibe-empty {
   margin-top: 16px;
   padding: 40px 24px;
-  border: 0.5px dashed var(--dsw-alias-border-l3, #ffffff29);
-  border-radius: var(--dsw-radius-xl, 20px);
+  border: 0.5px dashed var(--vibe-border-strong);
+  border-radius: var(--vibe-radius-xl);
   text-align: center;
 }
 .vibe-empty-title {
   margin: 0;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-size: 15px;
   font-weight: 500;
   line-height: 22px;
@@ -253,46 +255,46 @@ html[data-platform='darwin'] .vibe-shell {
 .vibe-empty-body {
   max-width: 560px;
   margin: 8px auto 0;
-  color: var(--dsw-alias-label-tertiary, #adb2b8);
+  color: var(--vibe-text-tertiary);
   font-size: 13px;
   line-height: 20px;
 }
 .vibe-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 .vibe-loading {
   padding: 28px 4px;
-  color: var(--dsw-alias-label-tertiary, #adb2b8);
+  color: var(--vibe-text-tertiary);
   font-size: 13px;
   line-height: 20px;
 }
 .vibe-error {
   margin-top: 14px;
   padding: 16px;
-  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #f25a5a) 35%, transparent);
-  border-radius: var(--dsw-radius-lg, 16px);
-  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #f25a5a) 8%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--vibe-danger) 35%, transparent);
+  border-radius: var(--vibe-radius-lg);
+  background: color-mix(in srgb, var(--vibe-danger) 8%, transparent);
 }
 .vibe-error-title {
   margin: 0;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
 }
 .vibe-error-body {
   margin: 6px 0 0;
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  color: var(--vibe-text-secondary);
   font-size: 13px;
   line-height: 20px;
 }
 .vibe-error-hint {
   margin: 6px 0 0;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 12px;
   line-height: 18px;
 }
 .vibe-stale {
   margin-top: 12px;
-  color: var(--dsw-alias-state-error-primary, #f25a5a);
+  color: var(--vibe-danger);
   font-size: 12px;
   line-height: 18px;
 }
@@ -301,13 +303,13 @@ html[data-platform='darwin'] .vibe-shell {
 .vibe-form { display: flex; flex-direction: column; gap: 14px; max-width: 640px; margin-top: 20px; }
 .vibe-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .vibe-field-label {
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  color: var(--vibe-text-secondary);
   font-size: 12px;
   font-weight: 500;
   line-height: 18px;
 }
 .vibe-field-hint {
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
 }
@@ -317,26 +319,30 @@ html[data-platform='darwin'] .vibe-shell {
   width: 100%;
   height: 32px;
   padding: 0 10px;
-  border: 0.5px solid var(--dsw-alias-border-l4, #fff3);
-  border-radius: var(--dsw-radius-md, 12px);
+  border: 0.5px solid var(--vibe-border-input);
+  border-radius: var(--vibe-radius-md);
   outline: none;
-  background: var(--dsw-alias-bg-layer-1, #232324);
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  background: var(--vibe-surface-1);
+  color: var(--vibe-text-primary);
   font: inherit;
   font-size: 13px;
   line-height: 20px;
-  transition: border-color var(--ds-transition-duration, 0.2s) var(--ds-ease-in-out, cubic-bezier(0.4, 0, 0.2, 1));
+  transition: border-color var(--vibe-duration) var(--vibe-ease);
 }
-.vibe-input::placeholder { color: var(--dsw-alias-label-caption, #81858c); }
+.vibe-input::placeholder { color: var(--vibe-text-caption); }
 .vibe-input:focus,
-.vibe-select:focus { border-color: var(--dsw-alias-label-caption, #81858c); }
+.vibe-select:focus { border-color: var(--vibe-text-caption); }
 .vibe-input:disabled,
 .vibe-select:disabled { opacity: 0.5; cursor: not-allowed; }
 .vibe-select {
   appearance: none;
   padding-right: 30px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2381858C' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: right 10px center;
+  /* 下拉箭头用两条渐变画，颜色才能消费主题令牌（SVG data URI 里没法用 var()）。 */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--vibe-text-caption) 50%),
+    linear-gradient(135deg, var(--vibe-text-caption) 50%, transparent 50%);
+  background-position: calc(100% - 15px) calc(50% + 2px), calc(100% - 10px) calc(50% + 2px);
+  background-size: 5px 5px, 5px 5px;
   background-repeat: no-repeat;
   cursor: pointer;
 }
@@ -346,57 +352,57 @@ html[data-platform='darwin'] .vibe-shell {
   gap: 8px;
   margin: 0 -6px;
   padding: 4px 6px;
-  border-radius: var(--dsw-radius-sm, 8px);
+  border-radius: var(--vibe-radius-sm);
   cursor: pointer;
 }
 @media (hover: hover) {
-  .vibe-check-row:hover { background: var(--dsw-alias-interactive-bg-hover, #ffffff14); }
+  .vibe-check-row:hover { background: var(--vibe-bg-hover); }
 }
 .vibe-check {
   flex: 0 0 auto;
   width: 16px;
   height: 16px;
   margin: 2px 0 0;
-  accent-color: var(--dsw-alias-brand-primary, #f9fafb);
+  accent-color: var(--vibe-brand);
   cursor: pointer;
 }
-.vibe-check-label { color: var(--dsw-alias-label-primary, #f9fafb); font-size: 13px; font-weight: 500; line-height: 20px; }
+.vibe-check-label { color: var(--vibe-text-primary); font-size: 13px; font-weight: 500; line-height: 20px; }
 .vibe-text {
   overflow-wrap: anywhere;
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
-  font-family: var(--dsh-font-family-code-default, "SF Mono", "JetBrains Mono", Menlo, monospace);
+  color: var(--vibe-text-secondary);
+  font-family: var(--vibe-font-mono);
   font-size: 12px;
   line-height: 18px;
 }
 .vibe-issues {
   margin: 0;
   padding: 0 0 0 18px;
-  color: var(--dsw-alias-state-error-primary, #f25a5a);
+  color: var(--vibe-danger);
   font-size: 12px;
   line-height: 18px;
 }
 
 /* ---------- 行内代码 / 等宽文本 ---------- */
 .vibe-mono {
-  color: var(--dsw-alias-label-tertiary, #adb2b8);
-  font-family: var(--dsh-font-family-code-default, "SF Mono", "JetBrains Mono", Menlo, monospace);
+  color: var(--vibe-text-tertiary);
+  font-family: var(--vibe-font-mono);
   font-size: 12px;
   line-height: 18px;
 }
 .vibe-code {
   padding: 1px 5px;
-  border-radius: var(--dsw-radius-xs, 4px);
-  background: var(--dsw-alias-bg-layer-3, #353638);
-  color: var(--dsw-alias-label-primary, #f9fafb);
-  font-family: var(--dsh-font-family-code-default, "SF Mono", "JetBrains Mono", Menlo, monospace);
+  border-radius: var(--vibe-radius-xs);
+  background: var(--vibe-surface-3);
+  color: var(--vibe-text-primary);
+  font-family: var(--vibe-font-mono);
   font-size: 0.94em;
 }
 
 /* ---------- 滚动条（跟随 DSH 细滚动条；能力块可自行追加自己的滚动容器） ---------- */
-.vibe-root { scrollbar-width: thin; scrollbar-color: var(--dsw-alias-scrollbar-bg-l2, #545557) transparent; }
-.vibe-root::-webkit-scrollbar { width: 5px; height: 5px; }
-.vibe-root::-webkit-scrollbar-thumb { border-radius: 999px; background: var(--dsw-alias-scrollbar-bg-l2, #545557); }
-.vibe-root::-webkit-scrollbar-thumb:hover { background: var(--dsw-alias-scrollbar-hover-l2, #65676b); }
+.vibe-root { scrollbar-width: thin; scrollbar-color: var(--vibe-scrollbar-thumb) transparent; }
+.vibe-root:::-webkit-scrollbar { width: var(--vibe-scrollbar-size); height: var(--vibe-scrollbar-size); }
+.vibe-root::-webkit-scrollbar-thumb { border-radius: var(--vibe-radius-pill); background: var(--vibe-scrollbar-thumb); }
+.vibe-root::-webkit-scrollbar-thumb:hover { background: var(--vibe-scrollbar-hover); }
 .vibe-root::-webkit-scrollbar-track { background: transparent; }
 
 /* ---------- 检索下拉菜单（R-79：kernel 共享；sketches 画布浮层与 tasks 正文都用它） ----------
@@ -408,10 +414,10 @@ html[data-platform='darwin'] .vibe-shell {
   min-height: 0;
   /* 高度上限由外部浮层 / 下拉壳的内联 max-height 决定，列表在里面自己滚 */
   max-height: inherit;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-sm, 8px);
-  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
-  box-shadow: var(--dsw-shadow-lv3, 0 8px 24px #00000059);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-sm);
+  background: var(--vibe-surface-2);
+  box-shadow: var(--vibe-shadow-popover);
   overflow: hidden;
 }
 .vibe-ui-mention-head {
@@ -419,20 +425,20 @@ html[data-platform='darwin'] .vibe-shell {
   align-items: baseline;
   gap: 6px;
   padding: 6px 8px 4px;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
+  border-bottom: 0.5px solid var(--vibe-border-subtle);
 }
 .vibe-ui-mention-title {
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  color: var(--vibe-text-secondary);
   font-size: 11px;
   font-weight: 500;
 }
 .vibe-ui-mention-count {
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
 }
 .vibe-ui-mention-keys {
   margin-left: auto;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 15px;
 }
@@ -453,9 +459,9 @@ html[data-platform='darwin'] .vibe-shell {
   box-sizing: border-box;
   padding: 5px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--vibe-radius-2xs);
   background: transparent;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font: inherit;
   font-size: 12px;
   line-height: 16px;
@@ -465,8 +471,8 @@ html[data-platform='darwin'] .vibe-shell {
 .vibe-ui-mention-option[data-active='true'] {
   /* 预选必须一眼可辨（v0.69.0 / R-82）：只换 bg-layer-3 在深色主题里几乎看不出来，
      现在给品牌色 16% 底 + 左侧 2px 指示条，两处输入的菜单共用这一条口径。 */
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #7aaaff) 16%, transparent);
-  box-shadow: inset 2px 0 0 var(--dsw-alias-state-business-primary, #7aaaff);
+  background: color-mix(in srgb, var(--vibe-accent) 16%, transparent);
+  box-shadow: inset 2px 0 0 var(--vibe-accent);
 }
 .vibe-ui-mention-label {
   flex: 1 1 auto;
@@ -477,8 +483,8 @@ html[data-platform='darwin'] .vibe-shell {
 }
 .vibe-ui-mention-id {
   flex: 0 0 auto;
-  color: var(--dsw-alias-state-business-primary, #4c8dff);
-  font-family: var(--dsh-font-family-code-default, ui-monospace, monospace);
+  color: var(--vibe-accent);
+  font-family: var(--vibe-font-mono);
   font-size: 11px;
 }
 .vibe-ui-mention-hint {
@@ -486,21 +492,21 @@ html[data-platform='darwin'] .vibe-shell {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 15px;
 }
 .vibe-ui-mention-empty {
   margin: 0;
   padding: 8px;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
 }
 .vibe-ui-mention-foot {
   margin: 0;
   padding: 4px 8px 6px;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 15px;
 }
