@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.109.2**（技能行去掉链接目标路径（`→ ../../..` 一栏）：行里只留名称 / id / 版本 / 状态 / 动作，断链由徽标表达）
+> **当前版本 v0.109.3**（会话头部去掉「UI/UX」按钮：画布只从右栏 tab / 引导卡进入，头部不再多一个按钮）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -22,7 +22,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 > v0.71.0 再补一步：集成通过闸门后**自动提交**这条集成提交（插件页「变更请求与工作树」有开关），源检出保持干净、能连着合并下一个任务。
 > v0.72.0 任务详情的「合并」改成两段式：第一次点只合并，成功后同一位置的按钮变**「跳转会话」**，第二次点才打开这条任务的会话（合并那一下不再自动跳走）。
 > v0.73.0 项目详情弹层去掉待办栏（用户「暂时不需要」），状态块单列占满；宿主读面仍返回 `todos`。
-> **v0.71.0 / v0.72.0 / v0.78.0 / v0.79.0 / v0.79.1 / v0.94.0 / v0.104.1 / v0.104.2 改了 host 或 client，需要重启该 profile 的 GUI**；**v0.68.0 只动仓库工具链与文档、v0.96.0 只动模板内容资产，不需要重启**。
+> **v0.71.0 / v0.72.0 / v0.78.0 / v0.79.0 / v0.79.1 / v0.94.0 / v0.104.1 / v0.104.2 / v0.109.3 改了 host 或 client，需要重启该 profile 的 GUI**；**v0.68.0 只动仓库工具链与文档、v0.96.0 只动模板内容资产，不需要重启**。
 
 ## 这个插件要做什么（规划）
 
@@ -415,7 +415,7 @@ dsh-vibe-studio/
 │   │   ├── capabilities/
 │   │   │   ├── projects/ # 项目能力：constants · model · viewmodel · view（含 v0.23.1 modules-panel 功能图、v0.26.0 mcp-section MCP 区块）· pages（注册：home / create / adopt / workspace / modules / settings）
 │   │   │   ├── tasks/    # 任务能力（v0.16.0）：constants · model · viewmodel · view（看板 / 卡片 / 抽屉 / 筛选）· pages
-│   │   │   ├── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model · viewmodel · view · seats（两阶段注册 tab 类型 + body + 会话头部入口）
+│   │   │   ├── sketches/ # 界面页面能力（v0.29.0 起；v0.44.0 起 HTML 真源；v0.45.0 起进宿主右栏 tab）：constants · model · viewmodel · view · seats（两阶段注册 tab 类型 + body）
 │   │   │   ├── skills/   # 技能页（v0.99.0 / R-107）：constants · model（skill-api / skill-view）· viewmodel（use-skills）· view（skills-page / skill-files 含重命名技能 / skill-versions / skill-projects / theme）· pages（panel = 工作台）
 │   │   │   └── sync/     # 同步页（v0.107.0 / R-115）：constants · model（sync-api / sync-view）· viewmodel（use-sync）· view（sync-page / theme）· pages（panel = 工作台）
 │   │   ├── app-probe.js  # v0.39.0：探针导出面（测试面，与装配分离）
@@ -497,6 +497,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.109.3**（2026-12-02）：会话头部去掉「UI/UX」按钮：画布只从右栏 tab / 引导卡进入，头部不再多一个按钮
 - **v0.109.2**（2026-12-02）：技能行去掉链接目标路径（`→ ../../..` 一栏）：行里只留名称 / id / 版本 / 状态 / 动作，断链由徽标表达
 - **v0.109.1**（2026-12-02）：会话视图技能行图标换成宿主官方 skill-outline（画布标注 a-3）：行首不再是字符 ◆，图标随四态着色
 - **v0.109.0**（2026-12-02）：会话视图「项目」（R-117 / 提案 0116 / D103 / D104）：宿主 conversation.view 多一页，绑定当前会话的实际工作目录，做本项目待办（只读）+ 技能管理弹窗（任意目录都能管）
@@ -506,4 +507,3 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 - **v0.107.1**（2026-12-02）：修「同步」页不能上下滚动（页根补 `.vibe-root` 滚动层）+ 远端地址 / 账号 / 密码 / 测试 / 清空收进页头「设置」弹窗，页面只留一行状态事实
 - **v0.107.0**（2026-12-01）：资源根跨设备同步（WebDAV）：整个 `<contentRoot>` 与 NAS 双向对齐——手动看差异 → 推送 / 拉取，冲突逐项选，`.history` 只增不删；新能力 `sync`（页面 + 8 条路由）与配置键 `syncEnabled`
 - **v0.106.0**（2026-12-01）：存量 **7 个大文件按职责拆分**（纯搬运，行为不变；清单见 [changelog](docs/changelog.md)），并按文件补跨半身枚举同值断言
-- **v0.105.0**（2026-12-01）：文档闸门补两条**活文档事实**检查（`R-114` / 提案 0113 / D100）：mainline 的「版本基线」与 roadmap 的「当前版本」必须等于 `package.json`（取不到该行也报错）；活文档的 `capabilities/{...}` 枚举必须等于 `src/{host,client}/capabilities/` 且两半身相等（历史枚举加 `<!-- gate:skip-live-facts -->`）。两条不接受 `--allow` 豁免

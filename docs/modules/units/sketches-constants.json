@@ -31,8 +31,6 @@
     "UI_CANVAS_TAB_ID",
     "UI_CANVAS_TAB_KIND",
     "UI_CANVAS_TAB_SLOT",
-    "UI_SESSION_ACTION_SLOT",
-    "UI_SESSION_ACTION_ID",
     "SKETCH_ERROR_HINTS",
     "UI_LAYOUT",
     "UI_CANVAS_PADDING_X",
@@ -80,6 +78,6 @@
     "尺寸浮层",
     "size.json"
   ],
-  "updatedIn": "0.94.0",
+  "updatedIn": "0.109.3",
   "order": 59
 }

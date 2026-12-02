@@ -253,7 +253,6 @@ console.log('1. 模块契约')
 console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
 {
   const registered = []
-  const openedTabs = []
   const tabTypes = []
   const slots = {
     register(options, component) {
@@ -267,11 +266,12 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
       }
     },
   }
-  // 右栏宿主服务（形状照 ui-sidebar-right / sessions 的真实契约裁剪）：类型注册 + 会话头部开卡。
-  // 宿主仍提供 float / dock（v0.47.0 起本插件不再用它们出按钮，但能力本身还在）。
+  // 右栏宿主服务（形状照 ui-sidebar-right / sessions 的真实契约裁剪）。
+  // 宿主仍提供 commandTarget / openTabFromTarget / float / dock（v0.47.0 起本插件不再用它们出按钮，
+  // v0.109.3 起连会话头部入口也退役了，但能力本身还在）。
   const sidebarRight = {
     commandTarget: () => ({ sessionId: 's1', paneId: 'p1' }),
-    openTabFromTarget: (kind, target) => openedTabs.push({ kind, target }),
+    openTabFromTarget: () => {},
     float: () => {},
     dock: () => {},
   }
@@ -312,7 +312,7 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
   assert.equal(workbench.component, internals.PanelIcon)
   ok('工作台 main 面板渲染 StudioPanel，label 是可调用 thunk')
 
-  // 右栏画布：两阶段注册（类型 + body）+ 会话头部入口，三处身份必须同值。
+  // 右栏画布：两阶段注册（类型 + body），两处身份必须同值；会话头部入口 v0.109.3 起退役。
   assert.equal(tabTypes.length, 1, '应注册一个右栏 tab 类型')
   const type = tabTypes[0]
   assert.equal(type.id, internals.UI_CANVAS_TAB_ID)
@@ -327,11 +327,12 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
   assert.ok(body !== undefined, '右栏 tab 必须有 body（否则宿主开出空白页）')
   assert.equal(body.options.key, internals.UI_CANVAS_TAB_ID, 'body 座位的 key = 类型 id')
   assert.equal(body.component, internals.UiCanvasSeat)
-  const action = registered.find((item) => item.options.name === internals.UI_SESSION_ACTION_SLOT)
-  assert.ok(action !== undefined, '会话头部应有一键入口')
-  assert.equal(action.options.id, internals.UI_SESSION_ACTION_ID)
-  assert.equal(action.component, internals.UiCanvasHeaderAction)
-  ok('右栏 tab：类型（id/kind/guide/keepMounted）+ body（key=id）+ 会话头部入口三处身份同值')
+  assert.equal(
+    registered.some((item) => item.options.name === 'conversation.session.header.actions'),
+    false,
+    '会话头部不再注册 UI/UX 一键入口（v0.109.3）',
+  )
+  ok('右栏 tab：类型（id/kind/guide/keepMounted）+ body（key=id）两处身份同值；会话头部无按钮')
 
   // body 座位的接线：sessionId 原样透传，宿主服务（sessions）随闭包进画布。
   const seatVNode = internals.UiCanvasSeat({ sessionId: 's1' })
@@ -375,14 +376,6 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
   assert.equal(typeof sidebarRight.float, 'function', '宿主 float 能力仍在（只是本插件不用）')
   ok('座位契约：只透传 sessionId / sessions / sendToSession；浮窗按钮与项目读面都已移除')
 
-  // 会话头部按钮：从自身 DOM 位置反推 target 再开卡（不需要额外知道 sessionId）。
-  const actionNodes = flatten(internals.UiCanvasHeaderAction({}))
-  const openButton = actionNodes.find((node) => node.props?.['data-vibe-ui-open'] !== undefined)
-  assert.ok(openButton !== undefined, '头部入口应渲染成按钮')
-  openButton.props.onClick({ currentTarget: { id: 'btn' } })
-  assert.deepEqual(openedTabs, [{ kind: 'vibe-ui', target: { sessionId: 's1', paneId: 'p1' } }])
-  ok('会话头部入口：点按钮 → commandTarget → openTabFromTarget(vibe-ui)')
-
   // 降级一：宿主没有 sidebarRight / sidebarRightTabs（老宿主）→ 只注册两块面板，不半注册 tab。
   const legacyRegistered = []
   const legacyTabs = []
@@ -396,7 +389,7 @@ console.log('2. 座位注册（两块左栏面板 + 右栏画布 tab）')
   })
   assert.equal(legacyTabs.length, 0)
   assert.equal(legacyRegistered.filter((item) => item.options.name === internals.UI_CANVAS_TAB_SLOT).length, 0)
-  assert.equal(legacyRegistered.filter((item) => item.options.name === internals.UI_SESSION_ACTION_SLOT).length, 0)
+  assert.equal(legacyRegistered.filter((item) => item.options.name === 'conversation.session.header.actions').length, 0)
   assert.equal(legacyRegistered.filter((item) => item.options.name === 'main').length, 1, '面板不受影响')
   ok('缺 sidebarRightTabs：不注册 tab 类型 / body / 头部入口，两块面板照常（降级不致命）')
 

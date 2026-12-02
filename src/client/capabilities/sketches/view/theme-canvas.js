@@ -43,31 +43,6 @@ const SKETCHES_CANVAS_STYLES = `
   white-space: nowrap;
 }
 .vibe-ui-back { flex: 0 0 auto; }
-/* 「会话头部」一键入口按钮（list 座位，纯文字 + 小图标） */
-.vibe-ui-seat-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 8px;
-  border: 0.5px solid var(--vibe-border-subtle);
-  border-radius: var(--vibe-radius-sm);
-  background: transparent;
-  color: var(--vibe-text-secondary);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-.vibe-ui-seat-action:hover {
-  background: var(--vibe-surface-2);
-  color: var(--vibe-text-primary);
-}
-.vibe-ui-seat-action-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* ---------- 画布主体：四态共用一份 DOM（S / T / S2 / P 见下方摆放段） ---------- */
 .vibe-ui-stage {
   display: flex;

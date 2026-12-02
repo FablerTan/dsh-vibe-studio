@@ -7,7 +7,8 @@
  *   1. `ctx.sidebarRightTabs.register({ id, kind, guide })` —— 声明 tab 类型 + 空右栏引导页里的入口卡；
  *   2. `ctx.slots.inject('sidebar.right.pane.tab', …register({ key: id }))` —— 注册 body（keyed/session，risk=none）。
  *
- * 另外在会话头部动作条（`conversation.session.header.actions`，list/session）加一个一键入口。
+ * v0.109.3 起会话头部动作条的「UI/UX」一键入口退役：画布只从右栏 tab / 引导卡进入，
+ * 会话头部不再多一个按钮（入口唯一的代价是少一个快捷方式，换头部干净）。
  * v0.47.0（R-62）起不再透传 `sidebarRight.float/dock`：画布按页面比例自适应摆放后，顶栏的
  * 「浮窗 / 回右栏」按钮已去掉；宿主自己「把 tab 拖出右栏」的能力不受影响。
  * 三个宿主服务（`sidebarRight` / `sidebarRightTabs` / `sessions`）都走 `ctx.inject`：
@@ -17,7 +18,7 @@
  * 座位只接宿主的 `sidebarRight` / `sidebarRightTabs` / `sessions` 三个服务（与 `/projects` 彻底解耦）。
  */
 
-/** 宿主服务句柄（画布 body / 头部按钮共用；缺服务时全是 undefined，视图侧照常降级）。 */
+/** 宿主服务句柄（画布 body 共用；缺服务时全是 undefined，视图侧照常降级）。 */
 const uiCanvasSeats = {
   sidebarRight: undefined,
   sessions: undefined,
@@ -111,37 +112,7 @@ function UiCanvasSeat(props) {
 }
 
 /**
- * 会话头部一键入口：点它把画布开在当前会话的右栏。
- * target 从按钮自己的 DOM 位置反推（`commandTarget`），所以不需要额外知道 sessionId。
- */
-function UiCanvasHeaderAction() {
-  const onClick = (event) => {
-    const sidebarRight = uiCanvasSeats.sidebarRight
-    if (sidebarRight === undefined || sidebarRight === null) return
-    try {
-      const element = event?.currentTarget ?? event?.target
-      const target = typeof sidebarRight.commandTarget === 'function' ? sidebarRight.commandTarget(element) : undefined
-      if (target === undefined || target === null) return
-      if (typeof sidebarRight.openTabFromTarget === 'function') sidebarRight.openTabFromTarget(UI_CANVAS_TAB_KIND, target)
-      else if (typeof sidebarRight.openTab === 'function') sidebarRight.openTab(UI_CANVAS_TAB_KIND, {})
-    } catch {
-      /* 宿主服务形状漂移：按钮点了没反应，不影响会话（降级不致命） */
-    }
-  }
-  return h('button', {
-    type: 'button',
-    className: 'vibe-ui-seat-action',
-    'data-vibe-ui-open': '',
-    title: '打开 UI/UX 画布（右栏，与当前会话同屏）',
-    onClick,
-  },
-  h(SketchesPanelIcon, { size: 16 }),
-  h('span', { className: 'vibe-ui-seat-action-label' }, UI_TEXT.title),
-  )
-}
-
-/**
- * 注册右栏画布（tab 类型 + body + 会话头部入口）。
+ * 注册右栏画布（tab 类型 + body）。
  * @param {any} ctx client 组合根 context（Cordis）
  * @returns {boolean} 是否发起了注册（服务缺失 / 形状不对时返回 false，不抛）
  */
@@ -190,11 +161,6 @@ function registerUiCanvas(ctx) {
       }
     }
     registerSlot(UI_CANVAS_TAB_SLOT, () => ({ name: UI_CANVAS_TAB_SLOT, key: UI_CANVAS_TAB_ID }), UiCanvasSeat)
-    registerSlot(
-      UI_SESSION_ACTION_SLOT,
-      () => ({ name: UI_SESSION_ACTION_SLOT, id: UI_SESSION_ACTION_ID, order: 40 }),
-      UiCanvasHeaderAction,
-    )
   }
 
   try {

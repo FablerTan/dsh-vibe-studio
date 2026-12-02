@@ -5,7 +5,7 @@
   "kind": "view",
   "role": "entry",
   "level": "stub",
-  "whenToUse": "要改 UI/UX 右栏 tab 的类型声明 / body 座位 / 会话头部入口 / 把标注投递到当前会话，或问「为什么画布没出现 / 发送没反应」时",
+  "whenToUse": "要改 UI/UX 右栏 tab 的类型声明 / body 座位 / 把标注投递到当前会话，或问「为什么画布没出现 / 发送没反应」时",
   "entry": "src/client/capabilities/sketches/seats.js",
   "owns": [
     "src/client/capabilities/sketches/seats.js"
@@ -25,20 +25,16 @@
     "右栏 tab",
     "sidebar.right.pane.tab",
     "座位装配",
-    "会话头部入口",
     "UI/UX"
   ],
-  "updatedIn": "0.60.0",
+  "updatedIn": "0.109.3",
   "exports": [
     "registerUiCanvas",
     "UiCanvasSeat",
-    "UiCanvasHeaderAction",
     "uiCanvasSeats",
     "UI_CANVAS_TAB_ID",
     "UI_CANVAS_TAB_KIND",
     "UI_CANVAS_TAB_SLOT",
-    "UI_SESSION_ACTION_SLOT",
-    "UI_SESSION_ACTION_ID",
     "UI_TEXT",
     "UI_STORE_DIR",
     "UI_COMPONENT_LIST",

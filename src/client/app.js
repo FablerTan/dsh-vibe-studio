@@ -608,7 +608,7 @@ const exportsObject = {
       } catch (error) {
         warnOf(ctx, '注册工作台失败（降级，不致命）:', error)
       }
-      // v0.45.0（R-60）：UI/UX 画布进宿主右栏 tab（类型 + body + 会话头部入口）。
+      // v0.45.0（R-60）：UI/UX 画布进宿主右栏 tab（类型 + body；v0.109.3 起会话头部入口退役）。
       // v0.60.0（R-76）：项目 = 会话 cwd，不再注入项目读面（与 projects 能力彻底解耦）；失败只降级。
       try {
         registerUiCanvas(ctx)
@@ -675,7 +675,6 @@ if (globalThis.__DSH_VIBE_STUDIO_PROBE__ === true) {
     registerUiCanvas,
     UiCanvas,
     UiCanvasSeat,
-    UiCanvasHeaderAction,
     uiCanvasSeats,
     uiCanvasSendToSession,
     uiServices,

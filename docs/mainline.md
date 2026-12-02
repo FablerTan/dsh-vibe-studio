@@ -5,7 +5,7 @@
 > 提案在 [changes/](changes/README.md)。三者与本文冲突时，以本文的硬约束为准；
 > 要改硬约束，必须先改本文并写明理由与日期。
 >
-> 版本基线：v0.109.2（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
+> 版本基线：v0.109.3（逐版本变化见 [README 版本历史](../README.md#版本历史)；当前需求状态见 [roadmap.md](roadmap.md)）。
 > 走过的路（每次的用户原话、选路与偏差）记在各提案正文里，本文只保留**仍然生效的硬约束与决策**（§2 / §4）。
 
 ## 1. 当前状态与目标
@@ -214,7 +214,7 @@ operation 层。禁止维护两套校验或两套「成功 / 失败」文案。
   项目工作台（点卡进项目详情、只剩项目状态块（本次起待办栏按用户要求移除，host 读面仍返回 todos）、状态库三态、技能补齐预填、
   设置页插件事实与只读差异预览、刷新 / 转纳管、plan=null 与读取失败的降级）与缺服务降级，
   以及左栏「工作台 / 任务」两个入口与任务面板独立（单能力面板隐藏导航、任务面板不带设置占位）、
-  v0.45.0 起 UI/UX 改为宿主右栏 tab（类型 / body / 会话头部入口三处身份同值、缺服务不半注册、会话 cwd 绑定项目、
+  v0.45.0 起 UI/UX 改为宿主右栏 tab（类型 / body 两处身份同值、缺服务不半注册、会话 cwd 绑定项目、
   窄 / 宽两态渲染）由 `scripts/probe-client.mjs` 断言（含假 React 渲染），纳入 `pnpm check`；host 侧 canonical / alias 双入口与 operation 注册表、任务能力与派单调度、
   项目工作台读面（状态库只读解析 / 坏文件降级 / 待办任务投影（backlog 排序与上限 / hidden / 只收 kind task）与缺任务读面降级）由 `scripts/probe-host.mjs` 覆盖；
   client 源码分层与产物一致性由 `scripts/build-client.mjs`（含 `--check`）保证。

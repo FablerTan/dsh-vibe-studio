@@ -23,12 +23,6 @@ const UI_CANVAS_TAB_KIND = 'vibe-ui'
 /** 宿主座位名：右栏 tab body（keyed/session，key = 类型 id）。 */
 const UI_CANVAS_TAB_SLOT = 'sidebar.right.pane.tab'
 
-/** 宿主座位名：会话头部动作条（list/session）——一键打开画布。 */
-const UI_SESSION_ACTION_SLOT = 'conversation.session.header.actions'
-
-/** 会话头部按钮的注册 id。 */
-const UI_SESSION_ACTION_ID = 'ui-canvas'
-
 /** canonical 路由（相对 <base>/sketches）：读面两条 + 写面三条（旁注 / 尺寸 / 删除页面）。 */
 const UI_API_SUFFIX = {
   list: '',
