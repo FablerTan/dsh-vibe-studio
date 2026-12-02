@@ -9,7 +9,7 @@ const SKETCHES_IMMERSIVE_STYLES = `
  * 同一份 DOM 的第三种视图（data-vibe-ui-view='immersive'）：页面 iframe 铺满整块画布，
  * 工具条 / 滑出面板 / 状态条**全部绝对定位**（不占 iframe 像素；验收：iframe clientWidth/Height = 舱尺寸）。
  * 演示态（data-vibe-ui-runtime='demo'）只留底部状态条——顶部零浮层，工具条用 JS 直接不渲染。
- * 令牌一律带 fallback（INV-4 / D22），颜色不写死主题色。
+ * 令牌只消费 --vibe-*、不写 fallback（INV-4 / D22；R-116），颜色不写死主题色。
  */
 .vibe-ui-canvas[data-vibe-ui-view='immersive'] {
   position: relative;
@@ -28,7 +28,7 @@ const SKETCHES_IMMERSIVE_STYLES = `
   display: flex;
   border: 0;
   border-radius: 0;
-  background: #fff;
+  background: var(--vibe-surface-paper);
 }
 .vibe-ui-im-screen > .vibe-ui-preview {
   width: 100%;
@@ -49,34 +49,34 @@ const SKETCHES_IMMERSIVE_STYLES = `
   border-radius: var(--vibe-ui-card-radius);
   background: color-mix(in srgb, var(--vibe-ui-card-bg) 92%, transparent);
   transform: translateY(-50%);
-  box-shadow: 0 8px 24px #00000040;
+  box-shadow: var(--vibe-shadow-soft);
 }
 .vibe-ui-im-tool {
   min-width: 48px;
   padding: 6px 4px;
   border: 0;
-  border-radius: var(--dsw-radius-sm, 8px);
+  border-radius: var(--vibe-radius-sm);
   background: transparent;
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  color: var(--vibe-text-secondary);
   font: inherit;
   font-size: 11px;
   line-height: 16px;
   cursor: pointer;
 }
 .vibe-ui-im-tool:hover {
-  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  background: var(--vibe-surface-2);
+  color: var(--vibe-text-primary);
 }
 .vibe-ui-im-tool[data-active='true'] {
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 18%, transparent);
-  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  background: color-mix(in srgb, var(--vibe-accent) 18%, transparent);
+  color: var(--vibe-accent);
 }
 .vibe-ui-im-rail-sep {
   height: 1px;
   margin: 3px 2px;
   background: var(--vibe-ui-card-line);
 }
-.vibe-ui-im-rail-action { color: var(--dsw-alias-label-caption, #81858c); }
+.vibe-ui-im-rail-action { color: var(--vibe-text-caption); }
 /* 页态头的沉浸入口（R-98）：与「▶ 交互」同排，不抢标题宽度。 */
 .vibe-ui-immersive-enter { flex: 0 0 auto; }
 /* 状态条里的演示开关与退出：固定宽，不让文案把状态条挤成两行。 */
@@ -98,7 +98,7 @@ const SKETCHES_IMMERSIVE_STYLES = `
   border: 0.5px solid var(--vibe-ui-card-line);
   border-radius: var(--vibe-ui-card-radius);
   background: var(--vibe-ui-card-bg);
-  box-shadow: 0 12px 32px #00000059;
+  box-shadow: var(--vibe-shadow-raised);
 }
 .vibe-ui-im-panel-head {
   display: flex;
@@ -108,23 +108,23 @@ const SKETCHES_IMMERSIVE_STYLES = `
   gap: 8px;
   padding: 8px 10px;
   border-bottom: 0.5px solid var(--vibe-ui-card-line);
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  color: var(--vibe-text-secondary);
   font-size: 12px;
 }
 .vibe-ui-im-panel-close {
   width: 22px;
   height: 22px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--vibe-radius-pill);
   background: transparent;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 .vibe-ui-im-panel-close:hover {
-  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  background: var(--vibe-surface-2);
+  color: var(--vibe-text-primary);
 }
 .vibe-ui-im-panel-body {
   display: flex;
@@ -138,7 +138,7 @@ const SKETCHES_IMMERSIVE_STYLES = `
 .vibe-ui-im-block { display: flex; flex-direction: column; gap: 6px; }
 .vibe-ui-im-hint {
   margin: 0;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
 }
@@ -148,12 +148,12 @@ const SKETCHES_IMMERSIVE_STYLES = `
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
 }
 .vibe-ui-im-size-row code {
-  color: var(--dsw-alias-label-primary, #f9fafb);
-  font-family: ui-monospace, monospace;
+  color: var(--vibe-text-primary);
+  font-family: var(--vibe-font-mono);
   font-size: 11px;
 }
 .vibe-ui-im-focus {
@@ -161,10 +161,10 @@ const SKETCHES_IMMERSIVE_STYLES = `
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  color: var(--vibe-text-secondary);
   font-size: 11px;
 }
-.vibe-ui-im-focus code { color: var(--dsw-alias-state-business-primary, #4c8dff); font-family: ui-monospace, monospace; }
+.vibe-ui-im-focus code { color: var(--vibe-accent); font-family: var(--vibe-font-mono); }
 
 /* 底部状态条：页面 / 视口 / 待处理 / 保存 / 演示 / 全屏 / 退出。演示态在这条上说清「不联网 + 工具不可用」。 */
 .vibe-ui-im-status {
@@ -184,7 +184,7 @@ const SKETCHES_IMMERSIVE_STYLES = `
   font-size: 11px;
   line-height: 20px;
 }
-.vibe-ui-im-status[data-vibe-ui-runtime='demo'] { border-top-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 60%, transparent); }
+.vibe-ui-im-status[data-vibe-ui-runtime='demo'] { border-top-color: color-mix(in srgb, var(--vibe-accent) 60%, transparent); }
 .vibe-ui-im-status-left,
 .vibe-ui-im-status-right {
   display: flex;
@@ -196,7 +196,7 @@ const SKETCHES_IMMERSIVE_STYLES = `
 .vibe-ui-im-status-title {
   overflow: hidden;
   max-width: 40ch;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -204,18 +204,18 @@ const SKETCHES_IMMERSIVE_STYLES = `
 .vibe-ui-im-status-note,
 .vibe-ui-im-status-blocked,
 .vibe-ui-im-count {
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   white-space: nowrap;
 }
 .vibe-ui-im-badge {
   padding: 0 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #4c8dff) 18%, transparent);
-  color: var(--dsw-alias-state-business-primary, #4c8dff);
+  border-radius: var(--vibe-radius-pill);
+  background: color-mix(in srgb, var(--vibe-accent) 18%, transparent);
+  color: var(--vibe-accent);
   font-weight: 500;
   white-space: nowrap;
 }
-.vibe-ui-im-status-blocked { color: var(--dsw-alias-state-warn-primary, #d9a441); }
+.vibe-ui-im-status-blocked { color: var(--vibe-warn); }
 
 /* 交互态**不覆盖任何布局**（R-97 / 提案 0096）：进入交互只切预览里页面的点击语义，
  * 页态头 / 四态摆放 / 页面框像素 / 元素树与标注面板一律不动。

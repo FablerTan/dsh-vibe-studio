@@ -3,7 +3,7 @@
  *
  * 经 kernel registerStyleBlock('remote', CSS) 追加进插件唯一的样式标签；
  * 基础骨架 / 按钮 / 提示条在 kernel/theme.js，本文件只放手机访问专属类。
- * 颜色 / 圆角 / 字体消费宿主 `--dsw-*` / `--dsh-*` 令牌并带 fallback（INV-4 / D22）。
+ * 颜色 / 圆角 / 字体只消费 --vibe-* 主题令牌，不写 fallback（INV-4 / D22；R-116）。
  */
 
 const REMOTE_STYLES = `

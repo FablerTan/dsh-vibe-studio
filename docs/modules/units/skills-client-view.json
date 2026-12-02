@@ -23,7 +23,7 @@
     "skills-client-view-model",
     "ui-components"
   ],
-  "guard": "只画：写动作全部经 ViewModel；颜色 / 圆角 / 字体只消费宿主令牌（INV-4 / D22）；二进制不给内联编辑，只上传 / 下载；文件与技能删除都要二次确认；`SKILL.md` 的重命名 / 删除按钮禁用",
+  "guard": "只画：写动作全部经 ViewModel；颜色 / 圆角 / 字体只消费宿主令牌（INV-4 / D22）；二进制不给内联编辑，只上传 / 下载；文件与技能删除都要二次确认；`SKILL.md` 的重命名 / 删除按钮禁用；R-116 主题层迁移：样式只消费 --vibe-*，不再直接引宿主令牌",
   "constraints": [
     "INV-4",
     "INV-5",

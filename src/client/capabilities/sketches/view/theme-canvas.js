@@ -36,7 +36,7 @@ const SKETCHES_CANVAS_STYLES = `
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-size: 12px;
   font-weight: 500;
   text-overflow: ellipsis;
@@ -50,17 +50,17 @@ const SKETCHES_CANVAS_STYLES = `
   gap: 4px;
   height: 26px;
   padding: 0 8px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-sm, 8px);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-sm);
   background: transparent;
-  color: var(--dsw-alias-label-secondary, #cfd3d6);
+  color: var(--vibe-text-secondary);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
 }
 .vibe-ui-seat-action:hover {
-  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  background: var(--vibe-surface-2);
+  color: var(--vibe-text-primary);
 }
 .vibe-ui-seat-action-label {
   overflow: hidden;
@@ -121,10 +121,10 @@ const SKETCHES_CANVAS_STYLES = `
   justify-content: space-between;
   gap: 8px;
   padding: 2px 2px 4px;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
 }
-.vibe-ui-pane-head strong { color: var(--dsw-alias-label-secondary, #cfd3d6); font-weight: 500; }
+.vibe-ui-pane-head strong { color: var(--vibe-text-secondary); font-weight: 500; }
 /* 选中卡：并进「标注」面板（选中时出现）；面板自己滚，卡片不单独占一列。 */
 .vibe-ui-selection-card {
   flex: 0 0 auto;
@@ -140,21 +140,21 @@ const SKETCHES_CANVAS_STYLES = `
 .vibe-ui-tab {
   flex: 1 1 0;
   padding: 6px 0;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff1f);
-  border-radius: var(--dsw-radius-sm, 8px);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-sm);
   background: transparent;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
 }
 .vibe-ui-tab[data-active='true'] {
-  background: var(--dsw-alias-bg-layer-2, #2a2b2d);
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  background: var(--vibe-surface-2);
+  color: var(--vibe-text-primary);
 }
 .vibe-ui-tab[data-warn='true'] {
-  border-color: var(--dsw-alias-state-warn-primary, #d9a441);
-  color: var(--dsw-alias-state-warn-primary, #d9a441);
+  border-color: var(--vibe-warn);
+  color: var(--vibe-warn);
 }
 /* 悬空的非颜色信号：标注 tab 上一个小「!」（收起态也不能只靠颜色）。 */
 .vibe-ui-tab-warn {
@@ -167,11 +167,11 @@ const SKETCHES_CANVAS_STYLES = `
  * 以前宽栏只靠 8px 间隙分隔：预览是白页、面板是透底，元素树 / 检查器 / 选中卡与宿主底糊成一片。
  * 现在每个模块都是**一块卡面**——背景 bg-layer-1 + 外框 border-l3 + 圆角 md，块间留 8px 缝露出宿主底，
  * 「顶栏 | 预览 | 元素树 | 检查器（分段内容 / 选中卡）」一眼可见。三种摆放共用这套面（同一份 DOM）。
- * 令牌一律带 fallback（INV-4 / D22）：拿不到宿主令牌时仍是深色卡面，不写死主题色。 */
+ * 组件令牌由 --vibe-* 派生、不写 fallback（INV-4 / D22；R-116），不写死主题色。 */
 .vibe-ui-canvas {
-  --vibe-ui-card-bg: var(--dsw-alias-bg-layer-1, #232324);
-  --vibe-ui-card-line: var(--dsw-alias-border-l3, #ffffff29);
-  --vibe-ui-card-radius: var(--dsw-radius-md, 12px);
+  --vibe-ui-card-bg: var(--vibe-surface-1);
+  --vibe-ui-card-line: var(--vibe-border-strong);
+  --vibe-ui-card-radius: var(--vibe-radius-md);
 }
 .vibe-ui-canvas-head {
   position: relative; /* 「排版」菜单的定位包含块（R-96） */

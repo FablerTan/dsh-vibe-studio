@@ -36,7 +36,7 @@ const VIBE_THEME_TOKENS = {
   '--vibe-icon-contrast': 'var(--dsw-static-neutral-00, #f9fafb)',
   /* 叠在饱和状态色 / 强调色上的文字（红 / 绿 / 蓝底），不跟随主题明暗。 */
   '--vibe-on-solid': '#ffffff',
-  '--vibe-on-warn': '#0b0c0e',
+  '--vibe-on-accent-strong': '#0b0c0e',
 
   /* ---------- 描边 ---------- */
   '--vibe-border-subtle': 'var(--dsw-alias-border-l1, #ffffff1f)',
@@ -76,6 +76,7 @@ const VIBE_THEME_TOKENS = {
   '--vibe-scrollbar-size': '5px',
   '--vibe-shadow-popover': 'var(--dsw-shadow-lv3, 0 8px 24px #00000059)',
   '--vibe-shadow-overlay': '0 24px 64px #00000080',
+  '--vibe-shadow-soft': '0 8px 24px #00000040',
   '--vibe-shadow-float': '0 8px 24px #00000066',
   '--vibe-shadow-raised': '0 12px 32px #00000059',
   '--vibe-shadow-dialog': '0 14px 36px #00000080',
@@ -88,7 +89,9 @@ const VIBE_THEME_TOKENS = {
   '--vibe-frame-top-clearance': 'var(--dsh-frame-top-clearance, 0px)',
 
   /* ---------- 圆角 ---------- */
+  '--vibe-radius-3xs': '2px',
   '--vibe-radius-2xs': '6px',
+  '--vibe-radius-compact': '7px',
   '--vibe-radius-xs': 'var(--dsw-radius-xs, 4px)',
   '--vibe-radius-sm': 'var(--dsw-radius-sm, 8px)',
   '--vibe-radius-md': 'var(--dsw-radius-md, 12px)',

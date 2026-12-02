@@ -5861,12 +5861,12 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
   ok('标注列表：改占位提示词 / 标记完成 / 删除 / 选中元素 / 悬空标记 / 空态')
 
   // v0.85.2 / 画布标注 a-anno-1：未完成（open）的标注卡带淡警告底色，一人一眼看出「这条还没做」；
-  //                    标记完成后回中性卡（只淡出，不染色），底色 / 描边都从宿主警告令牌混出来。
+  //                    标记完成后回中性卡（只淡出，不染色），底色 / 描边都从主题警告令牌混出来。
   assert.equal(attrOf(annotationNodes, 'data-vibe-ui-annotation', 'a-1').props['data-status'], 'open', '未完成标注带 open 状态')
   const annotationStyles = viewInternals.SKETCHES_STYLES
   assert.ok(
-    /\.vibe-ui-annotation\[data-status='open'\]\s*\{[^}]*border-color:\s*color-mix\(in srgb, var\(--dsw-alias-state-warn-primary, #d9a441\) 55%[^}]*background:\s*color-mix\(in srgb, var\(--dsw-alias-state-warn-primary, #d9a441\) 12%/.test(annotationStyles),
-    '未完成标注的描边与底色取自宿主警告令牌',
+    /\.vibe-ui-annotation\[data-status='open'\]\s*\{[^}]*border-color:\s*color-mix\(in srgb, var\(--vibe-warn\) 55%[^}]*background:\s*color-mix\(in srgb, var\(--vibe-warn\) 12%/.test(annotationStyles),
+    '未完成标注的描边与底色取自主题警告令牌',
   )
   assert.equal(
     /\.vibe-ui-annotation\[data-status='done'\][^{]*\{[^}]*background:/.test(annotationStyles),
@@ -5874,7 +5874,7 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
     '已完成的标注只淡出、不染色',
   )
   assert.ok(
-    /\.vibe-ui-annotation\[data-dangling='true'\]\s*\{[^}]*border-color:\s*var\(--dsw-alias-state-warn-primary, #d9a441\)/.test(annotationStyles),
+    /\.vibe-ui-annotation\[data-dangling='true'\]\s*\{[^}]*border-color:\s*var\(--vibe-warn\)/.test(annotationStyles),
     '悬空标注的警告描边仍在（与未完成底色叠加）',
   )
   ok('标注卡状态底色：未完成走警告令牌微染 / 完成只淡出 / 悬空描边优先')
@@ -6110,15 +6110,15 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
       '平铺状态卡不套层级色',
     )
     assert.ok(
-      /\.vibe-ui-card\[data-vibe-ui-tree-card\]\s*\{[^}]*--vibe-ui-depth-line:\s*var\(--dsw-alias-state-business-primary, #4c8dff\)[^}]*background:\s*color-mix\(in srgb, var\(--vibe-ui-depth-line\) 7%/.test(homeStyles),
-      '树卡默认层级色与微染底色都走宿主令牌',
+      /\.vibe-ui-card\[data-vibe-ui-tree-card\]\s*\{[^}]*--vibe-ui-depth-line:\s*var\(--vibe-accent\)[^}]*background:\s*color-mix\(in srgb, var\(--vibe-ui-depth-line\) 7%/.test(homeStyles),
+      '树卡默认层级色与微染底色都走主题令牌',
     )
     assert.ok(
-      /\[data-depth='1'\][^{]*\{[^}]*--vibe-ui-depth-line:\s*color-mix\(in srgb, var\(--dsw-alias-state-business-primary, #4c8dff\) 40%, var\(--dsw-alias-state-success-primary, #4fc3a1\) 60%\)/.test(homeStyles),
+      /\[data-depth='1'\][^{]*\{[^}]*--vibe-ui-depth-line:\s*color-mix\(in srgb, var\(--vibe-accent\) 40%, var\(--vibe-success\) 60%\)/.test(homeStyles),
       '子页层级色 = 业务蓝与成功绿混出的青',
     )
     assert.ok(
-      /\[data-depth='2'\][^{]*\{[^}]*--vibe-ui-depth-line:\s*var\(--dsw-alias-state-done-primary, #9b8cff\)/.test(homeStyles),
+      /\[data-depth='2'\][^{]*\{[^}]*--vibe-ui-depth-line:\s*var\(--vibe-done\)/.test(homeStyles),
       '孙页层级色 = 完成紫',
     )
     assert.ok(
@@ -6127,7 +6127,7 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
     )
     assert.equal(/\.vibe-ui-card\[data-depth='1'\]::before/.test(homeStyles), false, '旧的统一灰条退役')
     ok('主页：项目头 / 卡片进页 / 删除两步（先确认再发请求）/ 单行数字计数（0 不占位）/ 无下拉 / 卡片不收缩 / 空态加载错误态 / 目录树折叠与坏目录提示 / 状态 chip 与平铺视图')
-    ok('目录树层级色：树卡带标记 / 平铺不套色 / 三档色相取自宿主令牌 / 左侧色条与微染底色 / 旧统一灰条退役')
+    ok('目录树层级色：树卡带标记 / 平铺不套色 / 三档色相取自主题令牌 / 左侧色条与微染底色 / 旧统一灰条退役')
   }
 
   // 27.9.1 发送给会话按钮（R-72 / 提案 0068）：页态才有，文案随 dirty / 数量变，禁用态可判定。
@@ -7387,7 +7387,7 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
     assert.ok(/\.vibe-ui-focus-bar\s*\{[^}]*flex:\s*0 0 auto/.test(styles), '聚焦条是舱里的第一行（flex 项）')
     assert.ok(/\.vibe-ui-preview\[data-vibe-ui-focusing='true'\]\s*\{[^}]*flex-direction:\s*column/.test(styles), '聚焦舱竖排：条在上、舞台在下')
     assert.ok(/\.vibe-ui-preview\[data-vibe-ui-focusing='true'\]\s*\{[^}]*overflow:\s*hidden/.test(styles), '聚焦舱不滚动（居中靠空白，不靠滚动）')
-    assert.ok(/\.vibe-ui-preview\[data-vibe-ui-focusing='true'\]\s*\{[^}]*background:\s*var\(--dsw-alias-bg-base/.test(styles), '窗户外底色跟主题（夜间近黑 / 白天白）')
+    assert.ok(/\.vibe-ui-preview\[data-vibe-ui-focusing='true'\]\s*\{[^}]*background:\s*var\(--vibe-surface-canvas\)/.test(styles), '窗户外底色跟主题（夜间近黑 / 白天白）')
     assert.ok(/\.vibe-ui-preview\[data-vibe-ui-focusing='true'\] \.vibe-ui-zoom-center\s*\{[^}]*margin:\s*auto/.test(styles), '窗口在舱里上下左右居中')
     assert.ok(/\.vibe-ui-focus-scale\s*\{/.test(styles), '比例读数有样式')
     assert.ok(/\.vibe-ui-focus-ratio-btn\[data-active='true'\]/.test(styles), '比例档有选中态样式')
@@ -7438,18 +7438,18 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
     const cardInternals = definition.factory(() => cardRuntime.runtime).__internals
     const styles = cardInternals.SKETCHES_STYLES
 
-    // ① 令牌只有一份来源，且都带 fallback（拿不到宿主令牌时仍是深色卡面，INV-4 / D22 不许写死主题色）。
+    // ① 令牌只有一份来源：组件令牌由主题令牌派生，组件不写 fallback（R-116）。
     assert.ok(
-      styles.includes('--vibe-ui-card-bg: var(--dsw-alias-bg-layer-1, #232324)'),
-      '卡面底色令牌用 bg-layer-1 并带 fallback',
+      styles.includes('--vibe-ui-card-bg: var(--vibe-surface-1)'),
+      '卡面底色令牌由 --vibe-surface-1 派生',
     )
     assert.ok(
-      styles.includes('--vibe-ui-card-line: var(--dsw-alias-border-l3, #ffffff29)'),
-      '卡面外框令牌用 border-l3 并带 fallback',
+      styles.includes('--vibe-ui-card-line: var(--vibe-border-strong)'),
+      '卡面外框令牌由 --vibe-border-strong 派生',
     )
     assert.ok(
-      styles.includes('--vibe-ui-card-radius: var(--dsw-radius-md, 12px)'),
-      '卡面圆角令牌用 radius-md 并带 fallback',
+      styles.includes('--vibe-ui-card-radius: var(--vibe-radius-md)'),
+      '卡面圆角令牌由 --vibe-radius-md 派生',
     )
 
     // ② 三块各一组外框规则（顶栏 / 预览 / 下方面板各块）—— 少一组就退回「只靠间距分块」。
@@ -7473,7 +7473,7 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
       /\.vibe-ui-canvas\[data-vibe-ui-layout='t'\]\s+\.vibe-ui-stage-below\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\)/.test(styles),
       'T 态：下方左右两列（树 | 标注）',
     )
-    ok('模块卡面：三令牌带 fallback / 四块外框 / pane 保底高度 / 下方面板不撑破')
+    ok('模块卡面：组件令牌由主题令牌派生 / 四块外框 / pane 保底高度 / 下方面板不撑破')
   }
 
   // 27.18 标注输入检索（R-77 / v0.64.0）：`/` 技能 / `@` 页面 —— 触发判据 / 候选 / 写回 / 视图 / VM。

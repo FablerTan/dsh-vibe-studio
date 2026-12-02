@@ -4,7 +4,7 @@
  * 几何逐字取自宿主官方库 @deepseek-ai/dsh-client-ui-primitives：
  *   - FileTypeIcon 的 markdown / image 图形（28 viewBox，正文 currentColor、折角与字形白色）；
  *   - IconFolderOpen / IconFolderClose / IconChevronDown / IconChevronRight（16 viewBox、1px 描边）。
- * 插件不引第三方依赖（INV-4），所以这里内联成 React 元素；颜色仍只消费宿主令牌（D22）。
+ * 插件不引第三方依赖（INV-4），所以这里内联成 React 元素；颜色只消费主题令牌（D22 / R-116）。
  */
 
 /** 文件类型图标：官方 FileTypeIcon 的文件正文与折角。 */
@@ -33,8 +33,8 @@ const SKILL_ICON_FOLDER_CLOSE = [
 const SKILL_ICON_CHEVRON_DOWN = 'M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6'
 const SKILL_ICON_CHEVRON_RIGHT = 'M6 12L9.29289 8.70711C9.68342 8.31658 9.68342 7.68342 9.29289 7.29289L6 4'
 
-/** 折角 / 字形用宿主静态白色（官方组件同款令牌；取不到时回落前景白）。 */
-const SKILL_ICON_MARK_COLOR = 'var(--dsw-static-neutral-00, #f9fafb)'
+/** 折角 / 字形用主题的对比色（默认映射宿主静态白色）。 */
+const SKILL_ICON_MARK_COLOR = 'var(--vibe-icon-contrast)'
 
 /** 图片扩展名（与宿主 FileTypeIcon 的 image 分类同一组；树里只按扩展名判）。 */
 const SKILL_ICON_IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'bmp', 'ico', 'tif', 'tiff', 'heic', 'heif']

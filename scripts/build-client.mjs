@@ -201,16 +201,7 @@ const THEME_COMPONENT_FILES = SOURCES.filter(
  * 过渡期白名单（A0 全量 → A1 缩到其余能力 → A4 清空）。
  * 名单内的文件允许暂时保留宿主令牌 / 裸色值；名单外立即红。
  */
-const THEME_LEGACY_FILES = new Set([
-  'capabilities/sketches/view/theme-canvas.js',
-  'capabilities/sketches/view/theme-immersive.js',
-  'capabilities/sketches/view/theme-size.js',
-  'capabilities/sketches/view/theme-home.js',
-  'capabilities/sketches/view/theme-pages.js',
-  'capabilities/sketches/view/theme-notices.js',
-  'capabilities/sketches/view/ui-preview.js',
-  'capabilities/skills/view/skill-icons.js',
-])
+const THEME_LEGACY_FILES = new Set([])
 
 /**
  * 主题闸门（提案 0115 §8）：组件样式块只能消费契约里的 --vibe-*；

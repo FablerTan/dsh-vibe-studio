@@ -14,7 +14,7 @@
     "client-api",
     "remote-gateway"
   ],
-  "guard": "只经 kernel requestEnvelope 调 /remote 路由；写动作只在用户点击后发（INV-5）；不占座位、不注册页面（弹层由组合根分派）",
+  "guard": "只经 kernel requestEnvelope 调 /remote 路由；写动作只在用户点击后发（INV-5）；不占座位、不注册页面（弹层由组合根分派）；R-116 主题层迁移：样式只消费 --vibe-*，不再直接引宿主令牌",
   "constraints": [
     "INV-2",
     "INV-5"

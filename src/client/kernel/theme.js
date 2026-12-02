@@ -1,13 +1,14 @@
 /**
  * dsh-vibe-studio — client kernel：样式注入器 + 基础样式块
  *
- * 目标：面板和宿主 DSH GUI 看起来是同一套 UI——字号 / 行高 / 圆角 / 间距 / 深浅色都跟随
- * 宿主的 `--dsw-*` / `--dsh-*` 设计令牌（hero 截图里的「插件」页即这套规格）。
+ * 目标：面板和宿主 DSH GUI 看起来是同一套 UI——字号 / 行高 / 圆角 / 间距 / 深浅色都跟随主题；
+ * 颜色 / 表面 / 描边 / 状态 / 阴影 / 动效等只消费 `--vibe-*`（R-116 / 提案 0115），
+ * 默认主题在 kernel/theme-tokens.js 里映射宿主 `--dsw-*` / `--dsh-*` 令牌。
  *
  * 为什么是「注入一张样式表」而不是内联样式：
  * - 宿主按钮 / 卡片 / 输入框的 hover、active、focus-visible、disabled 都是伪类状态，
  *   内联 style 表达不了；插件私有样式表可以，且不引第三方 CSS / 图标包（INV-4 零依赖）。
- * - 每个 `var()` 都带中性 fallback，拿不到宿主令牌时仍可读（深色主题的取值作兜底）。
+ * - 组件的 `var(--vibe-*)` 不写 fallback；兜底只在令牌定义处一份，换主题时一起变。
  *
  * 能力纵切（v0.16.0）：本文件只放**跨能力的基础块**（页面骨架 / 按钮 / 徽标 / 提示条 / 表单 /
  * 行内代码 / 滚动条 / 外壳与能力导航）。各能力用 registerStyleBlock(id, css) 追加自己的片段，
@@ -36,7 +37,7 @@ const BASE_STYLES = `
 }
 /* macOS 桌面端（DSH 桌面 preload 在 html 上设 data-platform='darwin'，窗口用 hiddenInset
    标题栏）：主面板顶部要让出窗口 chrome 的顶带——DSH 在根元素发布
-   --dsh-frame-top-clearance（48px，全屏也不收回），左栏收起时这条带左边还有红绿灯与
+   --vibe-frame-top-clearance（默认映射宿主的 --dsh-frame-top-clearance，48px，全屏也不收回），左栏收起时这条带左边还有红绿灯与
    「重新打开 / 新建会话」原生按钮。入口型主面板（插件管理器等）都按它做顶部内边距；
    本插件三个入口（工作台 / 任务 / UI/UX）同样整体下移，标题行不再压到原生按钮下面。
    变量只在桌面端存在：Web / Windows 不生效（Windows 由框架的 caption 行让位），探针里也没有。 */

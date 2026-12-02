@@ -170,7 +170,7 @@ const PROJECTS_HOME_STYLES = `
 }
 /* v0.67.0（R-80 / 提案 0076）：行首状态点沿用 DSH 官方会话列表语义——
    ongoing 是旋转环（label-tertiary），warning / done / error / idle 是实心点；
-   颜色只消费宿主令牌并带 fallback，不写死主题色（D22 / INV-4）。 */
+   颜色只消费主题令牌，不写 fallback，不写死主题色（D22 / INV-4；R-116）。 */
 .vibe-wb-state {
   position: relative;
   display: inline-flex;

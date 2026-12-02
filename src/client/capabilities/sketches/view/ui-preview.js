@@ -21,10 +21,20 @@
  * 比例读数 `86%` 与算式挂在条上（尺寸怎么来的不再靠猜）。
  */
 
-/** 注入 iframe 的检查器样式（只影响预览，不影响真源）。 */
-const UI_PREVIEW_CSS = `
+/** 注入 iframe 的检查器样式（只影响预览，不影响真源）。
+ *  跨文档拿不到父级 CSS 变量，所以用 resolvedTokenOf 取当前主题的解析值；
+ *  取不到时退回 transparent / 通用等宽字体，只丢高亮，不阻断预览。 */
+function uiPreviewCss() {
+  const accent = resolvedTokenOf('--vibe-annotation-accent') || 'transparent'
+  const danger = resolvedTokenOf('--vibe-annotation-danger') || 'transparent'
+  const ink = resolvedTokenOf('--vibe-annotation-ink') || 'transparent'
+  const mono = resolvedTokenOf('--vibe-font-mono') || 'ui-monospace, monospace'
+  const radius = resolvedTokenOf('--vibe-radius-2xs') || '6px'
+  const accentHover = 'color-mix(in srgb, ' + accent + ' 10%, transparent)'
+  const accentGhost = 'color-mix(in srgb, ' + accent + ' 8%, transparent)'
+  return `
 [data-vs-selected] {
-  outline: 2px solid #4c8dff !important;
+  outline: 2px solid ${accent} !important;
   outline-offset: -2px !important;
   cursor: default !important;
 }
@@ -32,15 +42,15 @@ const UI_PREVIEW_CSS = `
   cursor: pointer !important;
 }
 [data-vibe-ui-nav="ok"]:hover {
-  outline: 2px solid #4c8dff !important;
+  outline: 2px solid ${accent} !important;
   outline-offset: -2px !important;
-  background-image: linear-gradient(rgba(76, 141, 255, 0.1), rgba(76, 141, 255, 0.1));
+  background-image: linear-gradient(${accentHover}, ${accentHover});
 }
 [data-vibe-ui-nav="missing"] {
   cursor: not-allowed !important;
 }
 [data-vibe-ui-nav="missing"]:hover {
-  outline: 2px dashed #f25a5a !important;
+  outline: 2px dashed ${danger} !important;
   outline-offset: -2px !important;
 }
 [data-vibe-ui-scene-hidden] {
@@ -50,16 +60,17 @@ const UI_PREVIEW_CSS = `
   box-sizing: border-box;
   margin: 2px;
   padding: 6px 8px;
-  border: 1px dashed #4c8dff;
-  border-radius: 6px;
-  background: rgba(76, 141, 255, 0.08);
-  color: #2c62c9;
-  font-family: ui-monospace, monospace;
+  border: 1px dashed ${accent};
+  border-radius: ${radius};
+  background: ${accentGhost};
+  color: ${ink};
+  font-family: ${mono};
   font-size: 11px;
   line-height: 16px;
   pointer-events: none;
 }
 `
+}
 
 /**
  * 聚焦条（提案 0069 / R-73）：**在流里**坐在预览舱顶部，常驻说明「现在只看这一个元素」，并给出出口。
@@ -299,7 +310,7 @@ function UiPreview(props) {
     if (head !== null && head !== undefined && doc.querySelector('style[data-vibe-ui-inspector]') === null) {
       const style = doc.createElement('style')
       style.setAttribute('data-vibe-ui-inspector', '')
-      style.textContent = UI_PREVIEW_CSS
+      style.textContent = uiPreviewCss()
       head.appendChild(style)
     }
     const closestOf = (selector) => (event !== null && event !== undefined && typeof event.target?.closest === 'function'
