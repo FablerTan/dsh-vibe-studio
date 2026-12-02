@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN" data-vs-ratio="auto">
+<head>
+<meta charset="utf-8">
+<title>会话视图「项目」· 待办 + 技能管理（任意目录）</title>
+<style>
+  /* 会话中栏 View 区（conversation.view）的一屏。v3（2026-12-02，用户选 A）：
+     技能管理改走 skills 能力的项目作用域契约（/skills/project + link / unlink / convert / migrate），
+     因此**任意目录**都能管技能；待办仍走 projects 读面，未纳管目录没有待办（只影响待办区，不再整页空态）。
+     本页只画 View 区内容：宿主会话头部（标题 / View tab 行 / 工具条）不在本页内。 */
+  :root {
+    --card: #1c1d1f; --panel: #232426; --line: #ffffff24; --line-1: #ffffff14;
+    --fg: #f7f8f9; --muted: #c9ced3; --dim: #82868d;
+    --accent: #4c8dff; --ok: #58cf8a; --warn: #d9a441; --danger: #f25a5a; --violet: #b58cf0;
+    --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100%; padding: 10px; background: #08090a; color: var(--fg);
+    font: 13px/20px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .view { display: flex; flex-direction: column; gap: 10px; max-width: 860px; margin: 0 auto; }
+
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 2px 0; }
+  .bar .spacer { flex: 1 1 auto; }
+  .bar .groups { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px;
+    border: 1px solid var(--line); border-radius: var(--radius-md); background: transparent;
+    color: var(--muted); font-size: 12px; white-space: nowrap;
+  }
+  .btn:hover { background: var(--panel); color: var(--fg); }
+  .btn.ghost { border-color: transparent; color: var(--dim); }
+  .btn.ghost:hover { color: var(--fg); }
+  .btn.primary { border-color: #4c8dff8c; background: #4c8dff1f; color: #bcd4ff; }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+  .badge {
+    flex: 0 0 auto; padding: 0 7px; border: 0.5px solid var(--line-1); border-radius: 999px;
+    background: transparent; color: var(--dim); font-size: 11px; line-height: 17px; white-space: nowrap;
+  }
+  .badge.ok { border-color: #58cf8a8c; background: #58cf8a14; color: var(--ok); }
+  .badge.warn { border-color: #d9a4418c; background: #d9a44114; color: var(--warn); }
+  .badge.danger { border-color: #f25a5a8c; background: #f25a5a14; color: var(--danger); }
+  .badge.violet { border-color: #b58cf08c; background: #b58cf014; color: var(--violet); }
+  .badge.num { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .card {
+    display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 13px 14px;
+    border: 1px solid var(--line-1); border-radius: var(--radius-lg); background: var(--card);
+  }
+  .chead { display: flex; align-items: center; gap: 8px; }
+  .chead h2 { flex: 1 1 auto; margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+  .chead .note { color: var(--dim); font-size: 11px; }
+
+  .tlist { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+  .tlist li { display: flex; align-items: center; gap: 9px; padding: 8px 0; border-top: 1px solid var(--line-1); }
+  .tlist li:first-child { border-top: 0; }
+  .dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+  .dot.ready { background: var(--accent); }
+  .dot.progress { background: var(--warn); }
+  .dot.review { background: var(--violet); }
+  .tlist .t { flex: 1 1 auto; overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+  .tlist .g { flex: 0 0 auto; color: var(--dim); font-size: 11px; }
+
+  .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--dim); font-size: 11px; }
+  .foot .spacer { flex: 1 1 auto; }
+  .codepath { padding: 3px 7px; border: 1px solid var(--line-1); border-radius: 6px; background: #00000033; color: var(--muted); font-family: var(--mono); font-size: 11px; }
+
+  .sk { border-radius: var(--radius-sm); background: linear-gradient(90deg, #ffffff0d, #ffffff1a, #ffffff0d); }
+  .sk.line { width: 100%; height: 12px; }
+  .sk.box { width: 100%; height: 140px; }
+  .skeleton { display: flex; flex-direction: column; gap: 9px; }
+
+  .blank { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 6px 2px 4px; }
+  .blank .icon { display: grid; place-items: center; width: 34px; height: 34px; border: 1px dashed var(--line); border-radius: 10px; color: var(--dim); }
+  .blank h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .blank p { max-width: 62ch; margin: 0; color: var(--dim); font-size: 12.5px; line-height: 20px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* ---------- 覆盖层：技能（任意目录） ---------- */
+  dialog.skills {
+    width: min(640px, 100%); max-height: min(80vh, 680px); padding: 0; overflow: hidden;
+    border: 1px solid var(--line); border-radius: var(--radius-lg); background: #0e0f11;
+    color: var(--fg); box-shadow: 0 24px 64px #000000b3;
+  }
+  dialog.skills::backdrop { background: #00000099; }
+  .dwrap { display: flex; flex-direction: column; max-height: inherit; }
+  .dhead {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 13px 15px;
+    border-bottom: 1px solid var(--line-1); background: var(--card);
+  }
+  .dhead h3 { flex: 1 1 auto; margin: 0; font-size: 14px; font-weight: 600; }
+  .dbody { display: flex; flex-direction: column; gap: 10px; overflow: auto; padding: 13px 15px; }
+  .dhint { margin: 0; color: var(--dim); font-size: 11.5px; line-height: 18px; }
+  .landing {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px;
+    border: 1px solid var(--line-1); border-radius: var(--radius-md); background: #ffffff08;
+  }
+  .landing .p { overflow: hidden; max-width: 100%; color: var(--muted); font-family: var(--mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .dlist { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+  .dlist > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line-1); }
+  .dlist > li:first-child { border-top: 0; }
+  .dmark {
+    flex: 0 0 auto; display: grid; place-items: center; width: 26px; height: 26px;
+    border: 1px solid var(--line-1); border-radius: 8px; background: var(--panel); color: var(--dim); font-size: 12px;
+  }
+  .dmain { display: flex; flex: 1 1 200px; flex-direction: column; gap: 1px; min-width: 0; }
+  .dmain .name { display: flex; align-items: center; gap: 6px; color: var(--fg); font-size: 12.5px; font-weight: 500; }
+  .dmain .name code { padding: 0 4px; border-radius: 4px; background: var(--panel); color: var(--dim); font-family: var(--mono); font-size: 10.5px; font-weight: 400; }
+  .dmain .desc { overflow: hidden; color: var(--dim); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+  .dact { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .dact .btn { height: 26px; padding: 0 9px; font-size: 11.5px; }
+  .ssub { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 11px; }
+  .ssub .sep { opacity: .5; }
+  .dfoot {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 11px 15px;
+    border-top: 1px solid var(--line-1); background: var(--card);
+  }
+  .dfoot .spacer { flex: 1 1 auto; }
+  .notice {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 7px 9px; border-radius: var(--radius-sm);
+    background: #ffffff0a; color: var(--muted); font-size: 11.5px; line-height: 18px;
+  }
+  .notice.warn { border: 1px solid #d9a44159; background: #d9a44110; color: #e8c67f; }
+  .notice.ok { border: 1px solid #58cf8a4d; background: #58cf8a10; color: #9fe3bb; }
+</style>
+</head>
+<body>
+<main class="view" data-vs-id="session-project-view" data-vs-hint="会话中栏 View 区的一屏；宿主 View tab 行与聊天输入区不在本页内。">
+
+  <!-- ========== state=default：被管理项目，读到待办 ========== -->
+  <div data-vs-variant="state=default" data-vs-variant-label="默认（被管理项目）">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="bar" data-vs-id="sp-bar">
+        <div class="groups" data-vs-id="sp-groups">
+          <span class="badge num">待办 3</span>
+          <span class="badge num">就绪 2</span>
+          <span class="badge num">待复核 1</span>
+        </div>
+        <span class="spacer"></span>
+        <button class="btn" data-vs-id="sp-skills-open" data-vs-opens="skills" title="管理这个目录的技能落点">
+          技能<span class="badge ok">链接 3</span>
+        </button>
+        <button class="btn ghost" data-vs-id="sp-refresh" title="重新读取">刷新</button>
+      </div>
+
+      <section class="card" data-vs-id="sp-todos" aria-labelledby="sp-todos-t">
+        <div class="chead">
+          <h2 id="sp-todos-t">本项目待办</h2>
+          <span class="note" data-vs-id="sp-todos-note">按状态组排 · 最近 6 条</span>
+          <button class="btn ghost" data-vs-id="sp-todos-open">打开工作台</button>
+        </div>
+        <ul class="tlist" data-vs-id="sp-todos-list">
+          <li><span class="dot review" aria-hidden="true"></span><span class="t">会话视图「项目」提案与页面稿</span><span class="g">待复核</span></li>
+          <li><span class="dot ready" aria-hidden="true"></span><span class="t">kernel 抽会话 cwd 解析</span><span class="g">就绪</span></li>
+          <li><span class="dot ready" aria-hidden="true"></span><span class="t">技能弹窗接 /skills/project</span><span class="g">就绪</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span class="t">主题令牌补 view 样式块</span><span class="g">待办</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span class="t">D47 修订：读面型会话视图</span><span class="g">待办</span></li>
+          <li><span class="dot" aria-hidden="true"></span><span class="t">任意目录的落点边界说明</span><span class="g">待办</span></li>
+        </ul>
+        <div class="foot" data-vs-id="sp-foot">
+          <span>只读 · 数据来自 GET /projects/item</span>
+          <span class="spacer"></span>
+          <span>项目 = 当前会话的工作目录</span>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ========== state=loading ========== -->
+  <div data-vs-variant="state=loading" data-vs-variant-label="加载中">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="bar"><div class="skeleton" style="width:220px"><span class="sk line" style="height:16px"></span></div></div>
+      <section class="card"><div class="skeleton"><span class="sk line" style="width:96px"></span><span class="sk box"></span></div></section>
+      <div class="foot"><span>正在读取当前会话工作目录…</span></div>
+    </div>
+  </div>
+
+  <!-- ========== state=unmanaged：任意目录（技能照常，待办为空） ========== -->
+  <div data-vs-variant="state=unmanaged" data-vs-variant-label="任意目录（未纳管）">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="bar" data-vs-id="sp-unmanaged-bar">
+        <span class="badge">未纳管 · 非被管理项目</span>
+        <span class="spacer"></span>
+        <button class="btn" data-vs-id="sp-unmanaged-skills" data-vs-opens="skills">技能<span class="badge ok">链接 2</span></button>
+        <button class="btn ghost" data-vs-id="sp-unmanaged-refresh">刷新</button>
+      </div>
+      <section class="card" data-vs-id="sp-unmanaged-todos">
+        <div class="chead"><h2>本项目待办</h2><span class="note">未纳管目录没有待办</span></div>
+        <div class="blank">
+          <p>待办按被管理项目归属；这个目录（<span class="codepath">/Users/fabler/projects/docs-site</span>）里没有
+             <span class="codepath">vibe-studio.json</span>，所以这里是空的。</p>
+          <div class="actions">
+            <button class="btn" data-vs-id="sp-unmanaged-adopt">去纳管这个目录</button>
+          </div>
+        </div>
+      </section>
+      <div class="foot" data-vs-id="sp-unmanaged-foot">
+        <span>技能管理不受纳管状态影响：落点是这个目录的 .agents/skills</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== state=no-cwd：会话还没有工作目录 ========== -->
+  <div data-vs-variant="state=no-cwd" data-vs-variant-label="还没有工作目录">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="bar">
+        <span class="badge">没有工作目录</span>
+        <span class="spacer"></span>
+        <button class="btn" data-vs-opens="skills">技能</button>
+        <button class="btn ghost" data-vs-id="sp-nocwd-refresh">刷新</button>
+      </div>
+      <section class="card" data-vs-id="sp-nocwd">
+        <div class="blank">
+          <h3>这个会话还没有工作目录</h3>
+          <p>会话建立后宿主会给它一个工作目录；目录确认后打开这一页就能看到待办与技能。技能弹窗仍可先查任意路径。</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ========== state=unavailable：读面失败 ========== -->
+  <div data-vs-variant="state=unavailable" data-vs-variant-label="读面失败">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="bar">
+        <span class="badge danger">读面失败</span>
+        <span class="spacer"></span>
+        <button class="btn" data-vs-opens="skills">技能</button>
+        <button class="btn ghost" data-vs-id="sp-error-retry">重试</button>
+      </div>
+      <section class="card" data-vs-id="sp-error">
+        <div class="blank">
+          <span class="icon" aria-hidden="true">!</span>
+          <h3>读不到这个目录的项目详情</h3>
+          <p>插件 host 半身不可达（NETWORK）。会话与聊天不受影响，只影响本页的只读数据。</p>
+          <div class="actions"><button class="btn primary" data-vs-id="sp-error-retry-2">重试</button></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+</main>
+
+<!-- ========== 覆盖层：技能（任意目录都可用） ========== -->
+<dialog class="skills" data-vs-overlay="skills" data-vs-overlay-title="技能（这个目录）" aria-labelledby="sp-skills-title">
+  <div class="dwrap">
+    <div class="dhead">
+      <h3 id="sp-skills-title">技能 · 当前目录</h3>
+      <span class="badge ok" data-vs-id="sp-skills-mode">链接模式</span>
+      <button class="btn ghost" data-vs-id="sp-skills-close" aria-label="关闭">✕</button>
+    </div>
+    <div class="dbody">
+      <div class="landing" data-vs-id="sp-skills-landing">
+        <span class="badge" data-vs-id="sp-skills-managed">任意目录（默认落点）</span>
+        <span class="p" data-vs-id="sp-skills-dir">/Users/fabler/projects/docs-site/.agents/skills</span>
+        <span class="badge" data-vs-id="sp-skills-exists">目录已存在</span>
+      </div>
+      <p class="dhint" data-vs-id="sp-skills-hint">
+        链接 = 指向中央库（改一次，所有链接目录下次会话都看到）；副本 = 内容落在本目录、随仓库入库。
+        从传入目录向上找 vibe-studio.json（最多 32 层，遇 git 根停），都没有就用最近的 git 根或该目录本身。
+      </p>
+
+      <!-- 已装 / 可装（library=default） -->
+      <div data-vs-variant="library=default" data-vs-variant-label="中央库有技能">
+        <ul class="dlist" data-vs-id="sp-skills-list">
+          <li data-vs-id="sp-skill-project-ui">
+            <span class="dmark" aria-hidden="true">◆</span>
+            <span class="dmain">
+              <span class="name">project-ui <code>v1.4.0</code></span>
+              <span class="desc">UI/UX 页面稿契约：单文件 HTML + data-vs-id + 旁注</span>
+            </span>
+            <span class="badge ok">链接</span>
+            <span class="dact">
+              <button class="btn ghost" data-vs-id="sp-skill-project-ui-copy">转为副本</button>
+              <button class="btn ghost" data-vs-id="sp-skill-project-ui-remove">移除</button>
+            </span>
+          </li>
+          <li data-vs-id="sp-skill-project-status">
+            <span class="dmark" aria-hidden="true">◆</span>
+            <span class="dmain">
+              <span class="name">project-status <code>v1.2.0</code></span>
+              <span class="desc">维护项目状态库：阶段 / 健康度 / 摘要 / 焦点 / 风险</span>
+            </span>
+            <span class="badge ok">链接</span>
+            <span class="dact">
+              <button class="btn ghost" data-vs-id="sp-skill-project-status-copy">转为副本</button>
+              <button class="btn ghost" data-vs-id="sp-skill-project-status-remove">移除</button>
+            </span>
+          </li>
+          <li data-vs-id="sp-skill-project-modules">
+            <span class="dmark" aria-hidden="true">◆</span>
+            <span class="dmain">
+              <span class="name">project-modules <code>v1.2.0</code></span>
+              <span class="desc">功能台账：单元清单 / 依赖关系 / 未归属文件</span>
+            </span>
+            <span class="badge">副本</span>
+            <span class="dact">
+              <button class="btn ghost" data-vs-id="sp-skill-project-modules-link">转为链接</button>
+              <button class="btn ghost" data-vs-id="sp-skill-project-modules-link-force">覆盖转链接（先备份）</button>
+              <button class="btn ghost" data-vs-id="sp-skill-project-modules-remove">移除</button>
+            </span>
+          </li>
+          <li data-vs-id="sp-skill-ship">
+            <span class="dmark" aria-hidden="true">◆</span>
+            <span class="dmain">
+              <span class="name">vibe-studio-ship <code>v1.1.0</code></span>
+              <span class="desc">收尾：断言 / 闸门 / 拆分提交 / 交付说明</span>
+            </span>
+            <span class="badge">未安装</span>
+            <span class="dact">
+              <button class="btn primary" data-vs-id="sp-skill-ship-link">安装为链接</button>
+              <button class="btn ghost" data-vs-id="sp-skill-ship-copy">安装为副本</button>
+            </span>
+          </li>
+          <li data-vs-id="sp-skill-broken">
+            <span class="dmark" aria-hidden="true">◆</span>
+            <span class="dmain">
+              <span class="name">obsidian-docs <code>v2.0.0</code></span>
+              <span class="desc">链接指向的不是中央库（疑似整目录迁移过）</span>
+            </span>
+            <span class="badge warn">断链</span>
+            <span class="dact">
+              <button class="btn ghost" data-vs-id="sp-skill-broken-fix">修复链接</button>
+              <button class="btn ghost" data-vs-id="sp-skill-broken-remove">移除</button>
+            </span>
+          </li>
+        </ul>
+        <div class="notice ok" data-vs-id="sp-skills-notice">链接 3 · 副本 1 · 断链 1；模板默认技能（若目录是被管理项目）可在技能页补齐。</div>
+      </div>
+
+      <!-- 中央库为空（library=empty）：只给导入引导 -->
+      <div data-vs-variant="library=empty" data-vs-variant-label="中央库为空">
+        <div class="blank" data-vs-id="sp-skills-empty">
+          <span class="icon" aria-hidden="true">◇</span>
+          <h3>中央库里还没有技能</h3>
+          <p>这个弹窗按「中央库 ↔ 本目录」发放：库里没有技能，就没有可安装的东西。
+             去技能页把插件内置技能导入中央库（一次），再回来安装即可。</p>
+          <div class="actions">
+            <button class="btn primary" data-vs-id="sp-skills-empty-library">去技能页导入</button>
+            <button class="btn ghost" data-vs-id="sp-skills-empty-refresh">重新读取</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="dfoot">
+      <button class="btn ghost" data-vs-id="sp-skills-migrate" title="把本目录的副本转成指向中央库的软链接（先计划、有定制需确认）">批量转为链接</button>
+      <span class="spacer"></span>
+      <button class="btn ghost" data-vs-id="sp-skills-refresh">刷新</button>
+      <button class="btn primary" data-vs-id="sp-skills-done">完成</button>
+    </div>
+  </div>
+</dialog>
+</body>
+</html>

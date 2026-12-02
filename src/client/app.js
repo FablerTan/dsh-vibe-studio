@@ -21,6 +21,45 @@ function projectLabelOf(plan) {
 }
 
 /**
+ * 会话视图「项目」用的 skills 客户端封装（R-117 / 提案 0116）：**复用 skills 能力的同一份** HTTP 适配与
+ * 读面归一，不复制一份（INV-1）。`readProject` 在这里顺手归一，视图层不用认识 host 的原始形状。
+ */
+function sessionSkillsClientOf() {
+  return {
+    readProject: (path) => skillApi.readProject(path).then((raw) => normalizeProjectView(raw)),
+    link: (input) => skillApi.link(input),
+    unlink: (input) => skillApi.unlink(input),
+    convert: (input) => skillApi.convert(input),
+    migrate: (input) => skillApi.migrate(input),
+  }
+}
+
+/**
+ * 「切到左栏工作台」动作（R-117）：宿主的面板几何服务叫法在不同版本里不一样，
+ * 所以按名字探测（openPanel / selectPanel / activatePanel / switchPanel）——探测不到就返回 false，
+ * 会话视图只给文字引导，绝不假装切过去了（用户 2026-12-02：「只切主页」）。
+ * @param {any} ctx
+ * @returns {() => boolean}
+ */
+function workbenchOpenerOf(ctx) {
+  return () => {
+    const layout = ctx !== null && typeof ctx === 'object' ? ctx.layout : undefined
+    if (layout === null || layout === undefined || typeof layout !== 'object') return false
+    for (const name of ['openPanel', 'selectPanel', 'activatePanel', 'switchPanel']) {
+      const method = layout[name]
+      if (typeof method !== 'function') continue
+      try {
+        method.call(layout, PANEL_KEY)
+        return true
+      } catch {
+        return false
+      }
+    }
+    return false
+  }
+}
+
+/**
  * 面板内能力导航（v0.16.0；v0.18.0 起按面板过滤）：只列当前面板拥有的能力，
  * 当前页属于哪个能力就点亮哪个；单能力面板（工作台 / 任务）不出导航，
  * 能力切换改由左栏各自的面板入口承担。
@@ -575,6 +614,16 @@ const exportsObject = {
         registerUiCanvas(ctx)
       } catch (error) {
         warnOf(ctx, '注册右栏画布失败（降级，不致命）:', error)
+      }
+      // R-117（提案 0116）：会话视图「项目」——宿主 conversation.view 的一页（待办 + 技能管理）。
+      // 技能面用 skills 能力的同一份客户端封装（D104），在这里注入、不经能力间 import（INV-1）；
+      // 缺 slots / sessions 只 warn、不注册（INV-3）。
+      bindSessionProjectSkills(sessionSkillsClientOf())
+      bindSessionProjectWorkbench(workbenchOpenerOf(ctx))
+      try {
+        registerSessionProjectView(ctx, { warn: (message, error) => warnOf(ctx, message, error) })
+      } catch (error) {
+        warnOf(ctx, '注册会话视图「项目」失败（降级，不致命）:', error)
       }
       registerConfigCard(ctx, slots)
     } catch (error) {

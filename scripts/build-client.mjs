@@ -32,6 +32,8 @@ export const SOURCES = [
   // client kernel：插件身份 / HTTP 信封 / 页面注册表 / 能力导航 / 样式注入 / 通用组件
   'kernel/constants.js',
   'kernel/api.js',
+  // R-117 / 提案 0116：会话 → 项目（实际工作目录）的唯一解析，画布与会话视图共用（INV-1）
+  'kernel/session-project.js',
   // R-79 / v0.66.0：跨能力共用的技能条目归一化 + `/` `@` 检索（纯函数 / 状态机 / 菜单）
   // R-82 / v0.69.0：光标点量测（镜像 div + 可视裁剪盒）上移 kernel，画布与任务正文共用
   'kernel/skills.js',
@@ -55,6 +57,8 @@ export const SOURCES = [
   'capabilities/projects/model/adopt-form.js',
   'capabilities/projects/model/mcp.js',
   'capabilities/projects/model/project-detail.js',
+  // R-117：会话视图「项目」的状态 / 待办 / 技能行动作表（纯函数）
+  'capabilities/projects/model/session-project.js',
   'capabilities/projects/model/skill-state.js',
   'capabilities/projects/model/skill-sync.js',
   'capabilities/projects/model/project-status.js',
@@ -70,23 +74,32 @@ export const SOURCES = [
   'capabilities/projects/viewmodel/use-project-detail.js',
   'capabilities/projects/viewmodel/use-project-mcp.js',
   'capabilities/projects/viewmodel/use-project-skills.js',
+  // R-117：会话视图的技能弹窗状态（skills 客户端由组合根注入）
+  'capabilities/projects/viewmodel/use-session-skills.js',
   'capabilities/projects/viewmodel/use-create-wizard.js',
   'capabilities/projects/viewmodel/use-adopt-wizard.js',
   // v0.106.0 起 projects 样式块按分节拆成 3 份（之子必须在 theme.js 之前：汇总靠它们各自的 const）
   'capabilities/projects/view/theme-cards.js',
   'capabilities/projects/view/theme-workbench.js',
   'capabilities/projects/view/theme-home.js',
+  // R-117：会话视图「项目」样式块（在 theme.js 之前：汇总靠这个 const）
+  'capabilities/projects/view/theme-session.js',
   'capabilities/projects/view/theme.js',
   'capabilities/projects/view/components.js',
   'capabilities/projects/view/settings-card.js',
   'capabilities/projects/view/workbench-panel.js',
   'capabilities/projects/view/mcp-section.js',
   'capabilities/projects/view/skills-section.js',
+  // R-117：会话视图（待办卡 + 技能弹窗）
+  'capabilities/projects/view/session-project.js',
+  'capabilities/projects/view/session-project-skills.js',
   'capabilities/projects/view/workspace-panel.js',
   'capabilities/projects/view/modules-panel.js',
   'capabilities/projects/view/create-panel.js',
   'capabilities/projects/view/adopt-panel.js',
   'capabilities/projects/pages.js',
+  // R-117：会话视图座位（宿主的 conversation.view）
+  'capabilities/projects/seats.js',
   // skills 能力（R-107 / 提案 0105）：常量 → HTTP → 归一 → ViewModel → 样式块 → 视图 → 页面注册
   'capabilities/skills/constants.js',
   'capabilities/skills/model/skill-api.js',

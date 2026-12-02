@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 136,
-  "updatedAt": "2026-12-02T01:10:31+08:00",
+  "revision": 143,
+  "updatedAt": "2026-12-02T13:19:36+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -968,14 +968,25 @@
       "whenToUse": "要加样式、改视觉或排查主题 / 深色模式不生效时",
       "entry": "src/client/kernel/theme.js",
       "owns": [
-        "src/client/kernel/theme.js"
+        "src/client/kernel/theme.js",
+        "src/client/kernel/theme-tokens.js",
+        "src/client/kernel/theme-registry.js"
       ],
       "dependsOn": [],
       "exports": [
         "registerStyleBlock",
-        "ensureTheme"
+        "ensureTheme",
+        "VIBE_THEME_TOKENS",
+        "VIBE_THEME_TOKEN_NAMES",
+        "VIBE_DEFAULT_THEME",
+        "registerTheme",
+        "listThemes",
+        "applyTheme",
+        "activeThemeId",
+        "themeCssText",
+        "resolvedTokenOf"
       ],
-      "guard": "幂等注入单张 <style data-dsh-vibe-studio-style>；document 缺失 / 注入失败静默跳过；macOS 桌面端 `.vibe-shell` 按宿主发布的 `--dsh-frame-top-clearance` 让出窗口顶带（v0.37.1 / R-52，不写死 48px）；字号四档 11 / 13 / 15 / 20 是设计基线（v0.57.2 起 meta 行 / 小节标题 / 空态提示归位，稿子 vibe-studio-workbench.html 为真源）",
+      "guard": "幂等注入单张 <style data-dsh-vibe-studio-style>；令牌块只生成 body / body[data-vibe-theme] 选择器（R-116 / 提案 0115），组件 CSS 只消费 --vibe-* 且不写 fallback，宿主令牌只在 theme-tokens.js 出现；document 缺失 / 注入失败静默跳过；macOS 桌面端 `.vibe-shell` 按主题令牌 `--vibe-frame-top-clearance`（默认映射宿主 `--dsh-frame-top-clearance`）让出窗口顶带（v0.37.1 / R-52，不写死 48px）；字号四档 11 / 13 / 15 / 20 是设计基线（v0.57.2 起 meta 行 / 小节标题 / 空态提示归位，稿子 vibe-studio-workbench.html 为真源）",
       "constraints": [
         "INV-4",
         "D22"
@@ -989,7 +1000,7 @@
         "css",
         "vibe-"
       ],
-      "updatedIn": "0.59.0"
+      "updatedIn": "0.108.0"
     },
     {
       "id": "client-api",
@@ -1282,7 +1293,7 @@
         "ui-components",
         "theme-tokens"
       ],
-      "guard": "项目详情弹层（WorkspacePanel）只剩项目状态块：本次起不再渲染待办块 / 待办行 / 「＋ 新建待办」/ 行内编辑 / 转就绪，组合根的 createTodo / readTodo / saveTodo 与 .vibe-ws-todos* / .vibe-workspace-grid / .vibe-ws-block-sub 样式随之退役；host 读面的 todos / todosError 仍返回，恢复只动视图（用户明确「暂时不需要」）；工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）；v0.62.1 起工作台页同时是尺寸容器（`container-type: inline-size`，`@container (max-width: 900px)` 堆叠成待办在上），待办列 440，待办行三层（标题 / 项目名 / 快动作按钮）不折行、标题与项目名过长省略，瞬时提示挪到页容器外（contain: layout 会改 fixed 定位）；v0.67.0 / R-80 起「正在运行」行首是官方语义状态点（`.vibe-wb-state`，ongoing 旋转环 / warning 琥珀点），行标题优先会话名，会话名与项目名之间是时间线分段进度条（`.vibe-wb-progress`，progress=null 时不渲染）；「运行中」徽标样式退役；R-85（提案 0081）：工作台「全部项目」的每一行 draggable（原生 HTML5 DnD，写法与任务看板同构），起拖写 `application/x-vibe-studio-project` MIME + effectAllowed=copy，落点是整块待办 `[data-vibe-wb-todos]`（含块头与下方空白）；拖动期间板内容整块不渲染（A1 替换）、换成 `.vibe-wb-dropzone` 居中投放区（`data-vibe-wb-dropzone` = ready / over，写明「拖到这里创建新待办」+ 将关联的项目名 + Esc 取消说明），块头两个按钮同时禁用；松手只发 `onNewTask({ projectPath })`（弹层仍归组合根），dragend / Esc / 松手在别处一律取消（不弹层、不写盘、零请求）；外来拖动（桌面文件等 MIME）不 preventDefault、不激活投放区；无 dataTransfer 时不抛错（防御式写法同 TaskColumn）；v0.85.0（画布标注 settings-page）：项目设置弹层改成 Tab 分栏（插件事实 / MCP / 技能 / 补齐差异），一次只渲染当前模块、默认插件事实，状态块「去设置安装」直达技能 tab，底部「去纳管子页补齐」仍是页面级动作；样式 .vibe-ws-tabs / .vibe-ws-tab / .vibe-ws-panel 同在本单元",
+      "guard": "项目详情弹层（WorkspacePanel）只剩项目状态块：本次起不再渲染待办块 / 待办行 / 「＋ 新建待办」/ 行内编辑 / 转就绪，组合根的 createTodo / readTodo / saveTodo 与 .vibe-ws-todos* / .vibe-workspace-grid / .vibe-ws-block-sub 样式随之退役；host 读面的 todos / todosError 仍返回，恢复只动视图（用户明确「暂时不需要」）；工作台待办块只发 onOpenTasks / onOpenTaskDetail / onNewTask 回调，不自己渲染看板、任务详情或新建表单；v0.58.0（R-74）起待办行标题区是「打开任务详情」的按钮（data-vibe-wb-open-task），快动作按钮与它并列不嵌套；v0.62.0（标注 a-6）起「＋ 新建任务」只发 onNewTask（弹层新建模式），WorkbenchComposer 就地输入行及其草稿状态退役，主页零任务草稿；瞬时提示走浮层（坑库 P-1），颜色 / 圆角走 theme 令牌（D22）；v0.57.2 按画布标注 a-4 把工作台页宽放宽到 1280（`.vibe-page.vibe-wb`），其他页仍 960；工作台页根是 `.vibe-root` > `.vibe-page.vibe-wb`（v0.57.3）；v0.62.1 起工作台页同时是尺寸容器（`container-type: inline-size`，`@container (max-width: 900px)` 堆叠成待办在上），待办列 440，待办行三层（标题 / 项目名 / 快动作按钮）不折行、标题与项目名过长省略，瞬时提示挪到页容器外（contain: layout 会改 fixed 定位）；v0.67.0 / R-80 起「正在运行」行首是官方语义状态点（`.vibe-wb-state`，ongoing 旋转环 / warning 琥珀点），行标题优先会话名，会话名与项目名之间是时间线分段进度条（`.vibe-wb-progress`，progress=null 时不渲染）；「运行中」徽标样式退役；R-85（提案 0081）：工作台「全部项目」的每一行 draggable（原生 HTML5 DnD，写法与任务看板同构），起拖写 `application/x-vibe-studio-project` MIME + effectAllowed=copy，落点是整块待办 `[data-vibe-wb-todos]`（含块头与下方空白）；拖动期间板内容整块不渲染（A1 替换）、换成 `.vibe-wb-dropzone` 居中投放区（`data-vibe-wb-dropzone` = ready / over，写明「拖到这里创建新待办」+ 将关联的项目名 + Esc 取消说明），块头两个按钮同时禁用；松手只发 `onNewTask({ projectPath })`（弹层仍归组合根），dragend / Esc / 松手在别处一律取消（不弹层、不写盘、零请求）；外来拖动（桌面文件等 MIME）不 preventDefault、不激活投放区；无 dataTransfer 时不抛错（防御式写法同 TaskColumn）；v0.85.0（画布标注 settings-page）：项目设置弹层改成 Tab 分栏（插件事实 / MCP / 技能 / 补齐差异），一次只渲染当前模块、默认插件事实，状态块「去设置安装」直达技能 tab，底部「去纳管子页补齐」仍是页面级动作；样式 .vibe-ws-tabs / .vibe-ws-tab / .vibe-ws-panel 同在本单元；R-116 起样式改为消费 --vibe-* 主题令牌；R-116 主题层迁移：样式只消费 --vibe-*，不再直接引宿主令牌",
       "constraints": [
         "INV-2",
         "INV-4",
@@ -1313,7 +1324,7 @@
         "tab",
         "分栏"
       ],
-      "updatedIn": "0.106.0"
+      "updatedIn": "0.108.0"
     },
     {
       "id": "tasks-client-constants",
@@ -1661,12 +1672,12 @@
         "src/client/capabilities/tasks/view/theme.js"
       ],
       "dependsOn": [],
-      "guard": "经 registerStyleBlock(\"tasks\") 进插件唯一样式标签；颜色 / 圆角消费宿主 --dsw-* / --dsh-* 令牌并带 fallback；v0.66.0 起 `.vibe-task-mention` 只负责定位，v0.69.0 起位置由 kernel 量测写内联样式（只剩定位壳 + data-vibe-task-mention-place=\"none\" 的兜底规则），菜单本体样式在 kernel 基础块",
+      "guard": "经 registerStyleBlock(\"tasks\") 进插件唯一样式标签；颜色 / 圆角消费 --vibe-* 主题令牌（R-116 起不再直接引宿主令牌、不写 fallback）；v0.66.0 起 `.vibe-task-mention` 只负责定位，v0.69.0 起位置由 kernel 量测写内联样式（只剩定位壳 + data-vibe-task-mention-place=\"none\" 的兜底规则），菜单本体样式在 kernel 基础块；R-116 主题层迁移：样式只消费 --vibe-*，不再直接引宿主令牌",
       "constraints": [
         "INV-4",
         "D22"
       ],
-      "updatedIn": "0.69.0"
+      "updatedIn": "0.108.0"
     },
     {
       "id": "host-composition-root",
@@ -2518,7 +2529,7 @@
         "运行时注入",
         "固有外框"
       ],
-      "updatedIn": "0.106.0"
+      "updatedIn": "0.108.0"
     },
     {
       "id": "ui-canvas-session",
@@ -2536,10 +2547,10 @@
       ],
       "dependsOn": [],
       "exports": [
-        "uiSessionCwdOf",
-        "uiSessionWorkingDirectoryOf",
-        "uiSessionProjectPathOf",
-        "uiProjectNameOf",
+        "sessionProjectCwdOf",
+        "sessionProjectWorkingDirectoryOf",
+        "sessionProjectPathOf",
+        "sessionProjectNameOf",
         "useUiCanvasCwd",
         "uiCanvasMemory",
         "uiAspectOf",
@@ -2558,7 +2569,7 @@
         "uiClearSceneMemory",
         "uiSizeViewportOf"
       ],
-      "guard": "项目 = 当前会话的实际工作目录（`workingDirectory` 投影；工作树派单时 = 工作树检出，缺失 / 旧宿主回退会话 header cwd；双缺给空态）。订阅该投影：进入 / 移出工作树时画布自动换项目，订阅失败只退化为不跟随。R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；不读写项目文件（INV-2 / INV-5）；v0.87.0（R-95）起四态摆放（S/T/S2/P）由「右栏内宽 + 页面比例」判定，另提供页面框内接（uiFrameOf）与页面尺寸换算（uiSizeViewportOf：声明页只取高、宽按当前比例推导；尺寸本身在 item / size.json）；v0.89.0（R-96）起多一张手动排版内存（uiManualLayoutOf / uiSetManualLayout：只认四态、空 = 自动、按页面 id、切页 / 重开 tab 清空）与「双击浮出只认 P」的判据（uiQuickAnnotateOf）；v0.93.0（R-100）起多一张场景内存（uiSceneMemoryOf / uiSetSceneMemory / uiClearSceneMemory：页面 id → { axes, overlay }，只写内存、切页 / 换项目清空），Esc 分层在演示之后插入「覆盖层」一层（uiEscapeLayerOf）；v0.94.0（R-101）起页面尺寸不再记 GUI 内存（uiFreeSizeOf / uiSetFreeSize 退役），Esc 分层在交互之后插入「尺寸浮层」",
+      "guard": "项目 = 当前会话的实际工作目录（`workingDirectory` 投影；工作树派单时 = 工作树检出，缺失 / 旧宿主回退会话 header cwd；双缺给空态）。订阅该投影：进入 / 移出工作树时画布自动换项目，订阅失败只退化为不跟随。R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；不读写项目文件（INV-2 / INV-5）；v0.87.0（R-95）起四态摆放（S/T/S2/P）由「右栏内宽 + 页面比例」判定，另提供页面框内接（uiFrameOf）与页面尺寸换算（uiSizeViewportOf：声明页只取高、宽按当前比例推导；尺寸本身在 item / size.json）；v0.89.0（R-96）起多一张手动排版内存（uiManualLayoutOf / uiSetManualLayout：只认四态、空 = 自动、按页面 id、切页 / 重开 tab 清空）与「双击浮出只认 P」的判据（uiQuickAnnotateOf）；v0.93.0（R-100）起多一张场景内存（uiSceneMemoryOf / uiSetSceneMemory / uiClearSceneMemory：页面 id → { axes, overlay }，只写内存、切页 / 换项目清空），Esc 分层在演示之后插入「覆盖层」一层（uiEscapeLayerOf）；v0.94.0（R-101）起页面尺寸不再记 GUI 内存（uiFreeSizeOf / uiSetFreeSize 退役），Esc 分层在交互之后插入「尺寸浮层」 R-117 起会话 → 项目的解析上移 kernel/session-project.js（画布与会话视图共用一份），本单元只保留 useUiCanvasCwd 的形状包装。",
       "constraints": [
         "INV-3",
         "D47",
@@ -2586,7 +2597,7 @@
         "场景状态",
         "运行态迁移"
       ],
-      "updatedIn": "0.106.0"
+      "updatedIn": "0.109.0"
     },
     {
       "id": "sketches-constants",
@@ -2838,7 +2849,7 @@
         "REMOTE_TEXT",
         "REMOTE_STYLES"
       ],
-      "guard": "只经 kernel requestEnvelope 调 /remote 路由；写动作只在用户点击后发（INV-5）；不占座位、不注册页面（弹层由组合根分派）",
+      "guard": "只经 kernel requestEnvelope 调 /remote 路由；写动作只在用户点击后发（INV-5）；不占座位、不注册页面（弹层由组合根分派）；R-116 主题层迁移：样式只消费 --vibe-*，不再直接引宿主令牌",
       "constraints": [
         "INV-2",
         "INV-5"
@@ -2850,7 +2861,7 @@
         "弹层",
         "局域网地址"
       ],
-      "updatedIn": "0.79.0"
+      "updatedIn": "0.108.0"
     },
     {
       "id": "skill-copies",
@@ -3512,9 +3523,10 @@
         "api",
         "请求",
         "信封",
-        "技能库"
+        "技能库",
+        "migrate"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.109.0"
     },
     {
       "id": "skills-client-view-model",
@@ -3621,7 +3633,7 @@
         "SkillAssignPanel",
         "SkillAnyDirPanel"
       ],
-      "guard": "只画：写动作全部经 ViewModel；颜色 / 圆角 / 字体只消费宿主令牌（INV-4 / D22）；二进制不给内联编辑，只上传 / 下载；文件与技能删除都要二次确认；`SKILL.md` 的重命名 / 删除按钮禁用",
+      "guard": "只画：写动作全部经 ViewModel；颜色 / 圆角 / 字体只消费宿主令牌（INV-4 / D22）；二进制不给内联编辑，只上传 / 下载；文件与技能删除都要二次确认；`SKILL.md` 的重命名 / 删除按钮禁用；R-116 主题层迁移：样式只消费 --vibe-*，不再直接引宿主令牌",
       "constraints": [
         "INV-4",
         "INV-5",
@@ -3636,9 +3648,10 @@
         "版本",
         "项目",
         "归属",
-        "样式"
+        "样式",
+        "图标"
       ],
-      "updatedIn": "0.104.0"
+      "updatedIn": "0.108.0"
     },
     {
       "id": "skills-client-pages",
@@ -3853,7 +3866,7 @@
         "normalizeSyncJob",
         "useSync"
       ],
-      "guard": "只经 `<base>/sync/...` 与 job 轮询取数（INV-2）；判定「该推 / 该拉」在 host，本层只记录用户选择；冲突没有默认侧，未选完时两个动作按钮禁用并给原因；删除默认不勾；不渲染、不请求任何凭据明文（只 hasSecret）",
+      "guard": "只经 `<base>/sync/...` 与 job 轮询取数（INV-2）；判定「该推 / 该拉」在 host，本层只记录用户选择；冲突没有默认侧，未选完时两个动作按钮禁用并给原因；删除默认不勾；不渲染、不请求任何凭据明文（只 hasSecret）；R-116 主题层迁移：样式只消费 --vibe-*，不再直接引宿主令牌",
       "constraints": [
         "INV-2",
         "INV-7"
@@ -3870,7 +3883,69 @@
         "自驱轮询",
         "日志行"
       ],
-      "updatedIn": "0.107.2"
+      "updatedIn": "0.108.0"
+    },
+    {
+      "id": "session-project",
+      "side": "client",
+      "capability": "projects",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要在会话中栏加一页「项目」（宿主 conversation.view）——看本项目待办、管当前目录的技能；或要改「会话 → 项目」的 cwd 解析（workingDirectory 投影 → 列表快照 → header cwd）时",
+      "entry": "src/client/capabilities/projects/seats.js",
+      "owns": [
+        "src/client/kernel/session-project.js",
+        "src/client/capabilities/projects/model/session-project.js",
+        "src/client/capabilities/projects/viewmodel/use-session-skills.js",
+        "src/client/capabilities/projects/seats.js"
+      ],
+      "dependsOn": [
+        "client-api",
+        "ui-components",
+        "projects-client-views",
+        "skill-entries"
+      ],
+      "exports": [
+        "useSessionProject",
+        "sessionProjectPathOf",
+        "sessionProjectNameOf",
+        "sessionProjectStateOf",
+        "sessionTodoRowsOf",
+        "sessionSkillsRowsOf",
+        "sessionSkillActionsOf",
+        "sessionSkillRequestOf",
+        "useSessionSkills",
+        "SessionProjectView",
+        "SessionSkillsDialog",
+        "registerSessionProjectView",
+        "bindSessionProjectSkills",
+        "bindSessionProjectWorkbench"
+      ],
+      "guard": "会话视图「项目」只做两块：本项目待办（只读，读 /projects/item 的 todos）与技能管理（弹窗，走 skills 能力的项目作用域读写面）。项目 = 当前会话的实际工作目录（R-85），解析只在 kernel/session-project.js 一处（INV-1，画布共用）；技能四态与写盘规则全在 host（project-links.js），客户端只拼 body；HTTP 封装由组合根注入（sessionSkillsClientOf），能力之间零 import；缺 slots / sessions 只 warn 不注册（INV-3）；写动作只在点击后发生（INV-5），删除与「覆盖转链接」要二次确认；样式只消费 --vibe-* 令牌。",
+      "constraints": [
+        "INV-1",
+        "INV-2",
+        "INV-3",
+        "INV-5",
+        "D103",
+        "D104"
+      ],
+      "keywords": [
+        "会话视图",
+        "conversation.view",
+        "项目",
+        "待办",
+        "技能",
+        "任意目录",
+        "cwd",
+        "工作目录",
+        "workingDirectory",
+        "链接",
+        "副本",
+        "迁移"
+      ],
+      "updatedIn": "0.109.0"
     }
   ]
 }

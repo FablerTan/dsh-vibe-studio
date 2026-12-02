@@ -36,6 +36,8 @@ const SKILLS_PATHS = {
   link: '/skills/operations/link',
   unlink: '/skills/operations/unlink',
   convert: '/skills/operations/convert',
+  // R-117 / 提案 0116：存量副本批量转为链接（先计划、apply 才真正写）
+  migrate: '/skills/operations/migrate',
 }
 
 /** 「错误码 → 用户提示」表（含 host 技能侧码 + 通用输入码的补充）。 */

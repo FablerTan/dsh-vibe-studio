@@ -6694,10 +6694,10 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
         : undefined),
     }
     const pureOnly = { list: sessions.list }
-    assert.equal(internals.uiSessionProjectPathOf(sessions, 's1'), worktreePath, '项目 = 工作目录投影（工作树），不是 header cwd（源检出）')
-    assert.equal(internals.uiSessionProjectPathOf(pureOnly, 's1'), '/tmp/proj', '旧宿主没有 binding → 回退 header cwd（与 v0.60.0 一致）')
+    assert.equal(internals.sessionProjectPathOf(sessions, 's1'), worktreePath, '项目 = 工作目录投影（工作树），不是 header cwd（源检出）')
+    assert.equal(internals.sessionProjectPathOf(pureOnly, 's1'), '/tmp/proj', '旧宿主没有 binding → 回退 header cwd（与 v0.60.0 一致）')
     assert.equal(
-      internals.uiSessionProjectPathOf({
+      internals.sessionProjectPathOf({
         list: {
           getSnapshot: () => ({
             byId: { s1: { id: 's1', cwd: '/tmp/proj' } },
@@ -6709,14 +6709,14 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
       '没有 binding 时从列表快照的 workingDirectory 投影拿到工作树（第二来源）',
     )
     assert.equal(
-      internals.uiSessionProjectedCwdOf({
+      internals.sessionProjectProjectedCwdOf({
         list: { getSnapshot: () => ({ byId: {}, projectionsBySession: { s1: { values: { workingDirectory: '/w' } } } }) },
       }, 's1'),
       '/w',
       '列表快照里的投影值可读',
     )
     assert.equal(
-      internals.uiSessionProjectPathOf({
+      internals.sessionProjectPathOf({
         list: sessions.list,
         binding: () => ({ session: { projections: { faceOf: () => ({ getSnapshot: () => null }) } } }),
       }, 's1'),
@@ -6724,7 +6724,7 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
       '投影为空（还没同步 / 读坏）也回退 header cwd',
     )
     assert.equal(
-      internals.uiSessionProjectPathOf({ list: sessions.list, binding: () => { throw new Error('boom') } }, 's1'),
+      internals.sessionProjectPathOf({ list: sessions.list, binding: () => { throw new Error('boom') } }, 's1'),
       '/tmp/proj',
       'binding 抛错只降级、不炸',
     )
@@ -9891,6 +9891,296 @@ console.log('37. 主题令牌与注册表（R-116 / 提案 0115）')
   assert.equal(internals.resolvedTokenOf('--vibe-accent'), '', '没有 document 时返回空串（调用方只丢高亮）')
   internals.applyTheme('dsh')
   ok('resolvedTokenOf：没有 document 时返回空串，不抛')
+}
+
+
+// —— 会话视图「项目」（R-117 / 提案 0116）——
+console.log('会话视图「项目」：座位 / 场景 / 待办 / 技能动作 / 渲染')
+{
+  const deepEqual = (left, right, message) => assert.deepEqual(left, right, message)
+  assert.equal(internals.SESSION_PROJECT_SLOT, 'conversation.view', '座位 = 宿主 conversation.view')
+  assert.equal(internals.SESSION_PROJECT_VIEW_ID, 'vibe-project')
+  assert.equal(internals.SESSION_PROJECT_VIEW_ORDER, 50)
+  assert.equal(internals.SESSION_PROJECT_VIEW_LABEL, '项目', '标签固定两字（88px tab 单元）')
+  assert.equal(internals.SESSION_TODO_LIMIT, 6, '待办一屏 6 条（用户拍板）')
+  assert.equal(internals.sessionProjectNameOf('/tmp/a/b/'), 'b', '项目名 = 路径尾段')
+  assert.equal(internals.sessionProjectNameOf(''), '')
+  deepEqual(internals.SESSION_PROJECT_STATES, ['no-cwd', 'loading', 'unavailable', 'unmanaged', 'default'])
+  ok('常量：座位身份 / 标签 / 一屏条数 / 项目名尾段')
+
+  assert.equal(internals.sessionProjectStateOf({ path: '', phase: 'idle', detail: null }), 'no-cwd', '没有 cwd → 空态')
+  assert.equal(internals.sessionProjectStateOf({ path: '/p', phase: 'loading', detail: null }), 'loading')
+  assert.equal(internals.sessionProjectStateOf({ path: '/p', phase: 'error', detail: null }), 'unavailable')
+  assert.equal(internals.sessionProjectStateOf({ path: '/p', phase: 'ready', detail: null }), 'unavailable', 'ready 但没详情 = 读面不可用')
+  assert.equal(internals.sessionProjectStateOf({ path: '/p', phase: 'ready', detail: { managed: true } }), 'default')
+  assert.equal(internals.sessionProjectStateOf({ path: '/p', phase: 'ready', detail: { managed: false } }), 'unmanaged', '任意目录只影响待办区')
+  assert.equal(internals.sessionProjectStateOf({ path: '/p', phase: 'refreshing', detail: { managed: true } }), 'default', '刷新时保留旧数据可见')
+  ok('场景判定：no-cwd / loading / unavailable / unmanaged / default 五态')
+
+  const items = []
+  for (let index = 0; index < 10; index += 1) {
+    items.push({ id: 'task:' + String(index), kind: 'task', taskId: String(index), title: 'T' + String(index), statusGroup: index < 4 ? 'backlog' : (index < 7 ? 'review' : 'ready'), revision: 1 })
+  }
+  const todos = internals.sessionTodoRowsOf({ items, counts: { todo: 4, review: 3, ready: 3 }, hidden: 0 }, internals.SESSION_TODO_LIMIT)
+  assert.equal(todos.rows.length, 6, '一屏只画 6 条（host 已排好序，前端只截断）')
+  assert.equal(todos.rows[0].title, 'T0', '顺序原样保留：待办 → 待复核 → 就绪')
+  assert.equal(todos.hidden, 4, '被截断的条数进 hidden（去工作台看全部）')
+  deepEqual(todos.counts, { todo: 4, review: 3, ready: 3 })
+  assert.equal(internals.sessionTodoRowsOf({ items, counts: { todo: 4 }, hidden: 2 }, 6).hidden, 6, 'host 的 hidden 与前端截断合并计数')
+  assert.equal(internals.sessionTodoRowsOf(null, 6).rows.length, 0, '没有待办字段 → 空列表（不 throw）')
+  assert.equal(internals.sessionStatusTextOf('review'), '待复核')
+  assert.equal(internals.sessionStatusTextOf('weird'), 'weird')
+  ok('待办：截断到 6 条 / hidden 合并 / 空形状安全 / 状态组文案')
+
+  deepEqual(internals.sessionSkillActionsOf('linked').map((item) => item.action), ['to-copy', 'unlink'])
+  deepEqual(internals.sessionSkillActionsOf('copy').map((item) => item.action), ['to-link', 'to-link-force', 'unlink'])
+  deepEqual(internals.sessionSkillActionsOf('broken').map((item) => item.action), ['to-link', 'unlink'])
+  deepEqual(internals.sessionSkillActionsOf('missing').map((item) => item.action), ['link', 'copy'])
+  assert.equal(internals.sessionSkillActionsOf('copy')[1].label, '覆盖转链接（先备份）', '覆盖要显式说出来')
+  assert.equal(internals.sessionSkillsModeTextOf('link'), '链接模式')
+  assert.equal(internals.sessionSkillsModeTextOf('mixed'), '混合模式')
+  assert.equal(internals.sessionSkillsModeTextOf(''), '还没装技能')
+  ok('技能动作集：四态各一组（与技能页「项目」区块同口径）')
+
+  deepEqual(internals.sessionSkillRequestOf('link', '/p', 'x'), { kind: 'link', body: { path: '/p', id: 'x', mode: 'link' } })
+  deepEqual(internals.sessionSkillRequestOf('copy', '/p', 'x'), { kind: 'link', body: { path: '/p', id: 'x', mode: 'copy' } })
+  deepEqual(internals.sessionSkillRequestOf('unlink', '/p', 'x'), { kind: 'unlink', body: { path: '/p', id: 'x' } })
+  deepEqual(internals.sessionSkillRequestOf('to-link', '/p', 'x'), { kind: 'convert', body: { path: '/p', id: 'x', to: 'link', force: false } })
+  deepEqual(internals.sessionSkillRequestOf('to-link-force', '/p', 'x'), { kind: 'convert', body: { path: '/p', id: 'x', to: 'link', force: true } }, '覆盖转链接带 force')
+  deepEqual(internals.sessionSkillRequestOf('to-copy', '/p', 'x'), { kind: 'convert', body: { path: '/p', id: 'x', to: 'copy' } })
+  assert.equal(internals.sessionSkillRequestOf('nope', '/p', 'x'), null)
+  assert.equal(internals.sessionSkillRequestOf('link', '', 'x'), null, '缺路径不发请求')
+  ok('动作 → 请求体：link / unlink / convert 三种 kind（HTTP 由注入的客户端发）')
+
+  const view = {
+    path: '/p',
+    managed: true,
+    skillsDir: '/p/.agents/skills',
+    exists: true,
+    mode: 'mixed',
+    entries: [
+      { id: 'a', name: 'A', state: 'linked', version: '1.0.0', linkTarget: '/lib/a' },
+      { id: 'b', name: 'B', state: 'copy', version: '2', linkTarget: '' },
+    ],
+    available: ['b', 'c'],
+  }
+  const rows = internals.sessionSkillsRowsOf(view)
+  deepEqual(rows.map((row) => row.id), ['a', 'b', 'c'], '已装在前、可装补后、同 id 不重复')
+  assert.equal(rows[2].state, 'missing', '中央库有、本目录没装 → missing')
+  assert.equal(internals.sessionSkillsRowsOf(null).length, 0, '空视图给空列表')
+  assert.equal(internals.sessionSkillsLibraryEmptyOf({ entries: [], available: [] }), true, '库里没技能')
+  assert.equal(internals.sessionSkillsLibraryEmptyOf({ entries: [{ state: 'linked' }], available: [] }), false, '有链接就不是空库')
+  assert.equal(internals.sessionSkillsLibraryEmptyOf({ entries: [], available: ['x'] }), false, '有可装条目就不是空库')
+  assert.equal(internals.sessionSkillsLibraryEmptyOf(null), false, 'null 视图不当空库（走别的降级分支）')
+  ok('技能行与库空判定：四态行 / available 补齐 / 库空只在真没有可装时出现')
+
+  // —— 座位注册契约 ——
+  const registrations = []
+  const services = []
+  const makeCtx = (scope) => ({
+    inject(list, callback) {
+      services.push(list)
+      callback(scope)
+    },
+  })
+  internals.sessionProjectSeats.registered = false
+  let warned = ''
+  assert.equal(internals.registerSessionProjectView(makeCtx({ slots: { register: (options, component) => registrations.push({ options, component }) }, sessions: { list: {} } }), { warn: (message) => { warned = message } }), true)
+  deepEqual(services[0], ['slots', 'sessions'], '只等这两个宿主服务')
+  assert.equal(registrations.length, 1)
+  assert.equal(registrations[0].options.name, 'conversation.view')
+  assert.equal(registrations[0].options.id, 'vibe-project')
+  assert.equal(registrations[0].options.order, 50)
+  assert.equal(registrations[0].options.label(), '项目')
+  assert.equal(registrations[0].options.inject('s1').sessionId, 's1', '座位自带会话身份')
+  assert.equal(typeof registrations[0].component, 'function')
+  assert.equal(internals.sessionProjectSeats.registered, true)
+
+  internals.sessionProjectSeats.registered = false
+  assert.equal(internals.registerSessionProjectView({ inject: (list, callback) => callback({ slots: { register: () => { throw new Error('不该注册') } } }) }, { warn: (message) => { warned = message } }), true)
+  assert.equal(internals.sessionProjectSeats.registered, false, '没有 sessions 不注册（绝不半注册）')
+  assert.ok(warned.includes('sessions'), '缺会话服务只 warn')
+  assert.equal(internals.registerSessionProjectView({}, {}), false, '老宿主没有 inject → 返回 false，不抛')
+  assert.equal(internals.registerSessionProjectView(null, {}), false)
+  ok('座位注册：name/id/order/两字标签/inject 会话；缺 sessions 只 warn 不注册；缺服务不抛')
+
+  // —— 渲染：三态 + 技能弹窗 ——
+  const runtime = createRuntime()
+  const viewDefinition = definition.factory(() => runtime.runtime)
+  const vInternals = viewDefinition.__internals
+  const h = runtime.runtime.createElement
+  const byAttr = (tree, attr) => flatten(tree).filter((node) => node.props !== undefined && node.props !== null && node.props[attr] !== undefined)
+  const firstByAttr = (tree, attr) => byAttr(tree, attr)[0]
+  const sessions = {
+    list: { getSnapshot: () => ({ byId: { s1: { id: 's1', cwd: '/tmp/proj' } }, projectionsBySession: {} }) },
+    binding: () => undefined,
+  }
+  const savedStub = fetchStub
+  let itemPayload = {
+    path: '/tmp/proj',
+    dirName: 'proj',
+    managed: true,
+    todos: {
+      items: [
+        { id: 'task:1', kind: 'task', taskId: '1', title: '写提案', statusGroup: 'review', revision: 1 },
+        { id: 'task:2', kind: 'task', taskId: '2', title: '接技能弹窗', statusGroup: 'ready', revision: 1 },
+      ],
+      counts: { todo: 0, review: 1, ready: 1 },
+      hidden: 0,
+    },
+    skillsState: {
+      mode: 'mixed',
+      entries: [{ id: 'project-ui', mode: 'linked' }, { id: 'project-status', mode: 'linked' }, { id: 'project-modules', mode: 'copy' }],
+      installed: ['project-ui'],
+    },
+  }
+  let itemFails = false
+  const skillCalls = []
+  let skillView = {
+    path: '/tmp/proj',
+    managed: true,
+    skillsDir: '/tmp/proj/.agents/skills',
+    exists: true,
+    mode: 'link',
+    entries: [{ id: 'project-ui', name: 'project-ui', state: 'linked', version: '1.4.0', linkTarget: '/lib/project-ui' }],
+    available: ['vibe-studio-ship'],
+  }
+  const skillsClient = {
+    readProject: (path) => {
+      skillCalls.push({ kind: 'read', path })
+      return Promise.resolve(skillView)
+    },
+    link: (body) => {
+      skillCalls.push({ kind: 'link', body })
+      return Promise.resolve({})
+    },
+    unlink: (body) => {
+      skillCalls.push({ kind: 'unlink', body })
+      return Promise.resolve({})
+    },
+    convert: (body) => {
+      skillCalls.push({ kind: 'convert', body })
+      return Promise.resolve({})
+    },
+    migrate: (body) => {
+      skillCalls.push({ kind: 'migrate', body })
+      return Promise.resolve(body.apply === true
+        ? { applied: [{ id: 'project-modules' }], failed: [], changed: true }
+        : { planned: 1, needsForce: 0, broken: [], importable: [], customized: [] })
+    },
+  }
+  fetchStub = async (url) => {
+    if (String(url).includes(ITEM_URL)) {
+      if (itemFails) return failureResponse('NETWORK', 'host 不可达')
+      return responseOf(itemPayload)
+    }
+    throw new Error('会话视图不该请求：' + url)
+  }
+  let opened = 0
+  vInternals.bindSessionProjectSkills(skillsClient)
+  vInternals.bindSessionProjectWorkbench(() => { opened += 1; return false })
+  vInternals.sessionProjectSeats.sessions = sessions
+
+  const renderSeat = () => runtime.render(h(vInternals.SessionProjectSeat, { sessionId: 's1' }))
+  let tree = await settle(runtime, renderSeat)
+  const root = firstByAttr(tree, 'data-vibe-sp-view')
+  assert.equal(root.props['data-vibe-sp-state'], 'default', '被管理项目 → default')
+  assert.ok(textOf(flatten(tree)).includes('待办 0'), '工具条给分组计数')
+  assert.ok(textOf(flatten(tree)).includes('写提案'), '待办行来自 /projects/item 的 todos')
+  assert.equal(byAttr(tree, 'data-vibe-sp-todo').length, 2)
+  assert.ok(textOf(flatten(tree)).includes('链接 2'), '技能按钮带已链接条数')
+  ok('渲染 default：分组计数 / 待办行 / 技能入口带链接条数')
+
+  // 打开技能弹窗
+  const openButton = firstByAttr(tree, 'data-vibe-sp-skills-open')
+  assert.ok(openButton !== undefined, '工具条有技能按钮')
+  openButton.props.onClick({})
+  tree = await settle(runtime, renderSeat)
+  assert.ok(firstByAttr(tree, 'data-vibe-sp-skills-dialog') !== undefined, '点了技能按钮 → 弹窗出现（同页覆盖层）')
+  assert.equal(byAttr(tree, 'data-vibe-sp-skill').length, 2, '一行已装 + 一行可装')
+  assert.ok(textOf(flatten(tree)).includes('/tmp/proj/.agents/skills'), '落点行显示将写入的绝对路径（写盘前可见）')
+  const installButton = flatten(tree).find((node) => node.props !== undefined && node.props !== null && node.props['data-vibe-sp-skill-action'] === 'link:vibe-studio-ship')
+  assert.ok(installButton !== undefined, '可装行给「安装为链接」')
+  installButton.props.onClick({})
+  tree = await settle(runtime, renderSeat)
+  const linkCall = skillCalls.find((call) => call.kind === 'link')
+  assert.ok(linkCall !== undefined, '安装为链接 → 注入的 client.link')
+  assert.equal(linkCall.body.path, '/tmp/proj')
+  assert.equal(linkCall.body.mode, 'link')
+  ok('技能弹窗：打开即读 /skills/project、显示落点、动作接到注入的客户端')
+
+  const migrateButton = firstByAttr(tree, 'data-vibe-sp-migrate')
+  migrateButton.props.onClick({})
+  tree = await settle(runtime, renderSeat)
+  const planCall = skillCalls.find((call) => call.kind === 'migrate' && call.body.apply !== true)
+  assert.ok(planCall !== undefined, '批量转为链接先要计划（apply=false，不写盘）')
+  assert.ok(firstByAttr(tree, 'data-vibe-sp-migrate-plan') !== undefined, '计划摊在弹窗里等确认')
+  const applyButton = firstByAttr(tree, 'data-vibe-sp-migrate-apply')
+  assert.ok(applyButton !== undefined)
+  applyButton.props.onClick({})
+  tree = await settle(runtime, renderSeat)
+  const applyCall = skillCalls.filter((call) => call.kind === 'migrate' && call.body.apply === true)
+  assert.equal(applyCall.length, 1, '确认后 apply=true 真正写盘')
+  ok('批量迁移：先计划（apply=false）→ 确认 → apply=true')
+
+  // 库空分支：中央库没有可装条目
+  skillView = { path: '/tmp/proj', managed: true, skillsDir: '/tmp/proj/.agents/skills', exists: true, mode: 'none', entries: [], available: [] }
+  const emptyHarness = createRuntime()
+  const emptyDefinition = definition.factory(() => emptyHarness.runtime)
+  const emptyH = emptyHarness.runtime.createElement
+  let skillsPageOpened = 0
+  const emptyTree = await settle(emptyHarness, () => emptyHarness.render(emptyH(emptyDefinition.__internals.SessionSkillsDialog, {
+    path: '/tmp/proj',
+    client: skillsClient,
+    onOpenSkillsPage() { skillsPageOpened += 1 },
+    onClose() {},
+  })))
+  assert.ok(textOf(flatten(emptyTree)).includes('中央库里还没有技能'), '库空时给一句引导，不列空行')
+  const libraryButton = flatten(emptyTree).find((node) => node.props !== undefined && node.props !== null && node.props['data-vibe-sp-skills-library-open'] !== undefined)
+  assert.ok(libraryButton !== undefined)
+  libraryButton.props.onClick({})
+  assert.equal(skillsPageOpened, 1, '「去技能页导入」接到组合根给的跳转')
+  ok('库空分支：中央库里没有技能时只给「去技能页导入」引导')
+
+  // —— 渲染：未纳管 / 读面失败 / 没有 cwd ——
+  // 每个场景一个独立 factory 实例：模块作用域里的 hooks / 座位句柄属于各自的 harness。
+  const sceneOf = () => {
+    const harness = createRuntime()
+    const sceneDefinition = definition.factory(() => harness.runtime)
+    return { harness, sceneInternals: sceneDefinition.__internals, h: harness.runtime.createElement }
+  }
+  itemPayload = { path: '/tmp/proj', dirName: 'proj', managed: false, todos: { items: [], counts: {}, hidden: 0 }, skillsState: { mode: 'link', entries: [], installed: [] } }
+
+  const unmanagedScene = sceneOf()
+  const renderUnmanaged = () => unmanagedScene.harness.render(unmanagedScene.h(unmanagedScene.sceneInternals.SessionProjectView, { sessionId: 's1', sessions, skillsClient, onOpenWorkbench: () => { opened += 1; return false } }))
+  const unmanagedTree = await settle(unmanagedScene.harness, renderUnmanaged)
+  assert.equal(firstByAttr(unmanagedTree, 'data-vibe-sp-view').props['data-vibe-sp-state'], 'unmanaged', '没有 manifest → unmanaged（只影响待办区）')
+  assert.ok(textOf(flatten(unmanagedTree)).includes('未纳管 · 非被管理项目'))
+  const adoptButton = firstByAttr(unmanagedTree, 'data-vibe-sp-adopt')
+  assert.ok(adoptButton !== undefined, '未纳管给「去纳管这个目录」')
+  adoptButton.props.onClick({})
+  const afterAdopt = await settle(unmanagedScene.harness, renderUnmanaged)
+  assert.equal(opened, 1, '点了去纳管 → 走组合根注入的「切主页」动作')
+  assert.ok(textOf(flatten(afterAdopt)).includes('工作台面板暂时打不开'), '切不过去时说清楚，不假装切了')
+  ok('渲染 unmanaged：待办区说明 + 去纳管（切主页 / 拿不到就文字引导）')
+
+  itemFails = true
+  const failScene = sceneOf()
+  const renderFail = () => failScene.harness.render(failScene.h(failScene.sceneInternals.SessionProjectView, { sessionId: 's1', sessions, skillsClient, onOpenWorkbench: () => false }))
+  const failTree = await settle(failScene.harness, renderFail)
+  assert.equal(firstByAttr(failTree, 'data-vibe-sp-view').props['data-vibe-sp-state'], 'unavailable', '读面失败 → unavailable')
+  assert.ok(flatten(failTree).some((node) => node.props !== undefined && node.props !== null && node.props['data-vibe-error'] !== undefined), '错误框带 code（NETWORK）')
+  ok('渲染 unavailable：读面失败给错误框 + 重试，聊天不受影响')
+
+  const noCwdSessions = { list: { getSnapshot: () => ({ byId: {}, projectionsBySession: {} }) }, binding: () => undefined }
+  const noCwdScene = sceneOf()
+  const renderNoCwd = () => noCwdScene.harness.render(noCwdScene.h(noCwdScene.sceneInternals.SessionProjectView, { sessionId: 's1', sessions: noCwdSessions, skillsClient, onOpenWorkbench: () => false }))
+  const noCwdTree = await settle(noCwdScene.harness, renderNoCwd)
+  assert.equal(firstByAttr(noCwdTree, 'data-vibe-sp-view').props['data-vibe-sp-state'], 'no-cwd')
+  assert.ok(textOf(flatten(noCwdTree)).includes('这个会话还没有工作目录'))
+  ok('渲染 no-cwd：没有工作目录给空态，不白屏、不抛')
+
+  fetchStub = savedStub
 }
 
 console.log('✔ client probe 通过：' + passed + ' 项断言')

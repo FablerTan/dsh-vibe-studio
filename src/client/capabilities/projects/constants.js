@@ -17,6 +17,18 @@ const PAGE_SETTINGS = 'settings'
 /** 功能图页（v0.23.0 / R-29 段二）：只读渲染项目内 `.vibe-studio/modules.json`。 */
 const PAGE_MODULES = 'modules'
 
+/**
+ * 会话视图「项目」（R-117 / 提案 0116）：宿主 `conversation.view` 座位（list / session，
+ * 同时只渲染激活的那个，与自带 chat / trajectory 并列）。标签固定两字：宿主 tab 单元约 88px。
+ */
+const SESSION_PROJECT_SLOT = 'conversation.view'
+const SESSION_PROJECT_VIEW_ID = 'vibe-project'
+const SESSION_PROJECT_VIEW_ORDER = 50
+const SESSION_PROJECT_VIEW_LABEL = '项目'
+
+/** 待办一屏条数（用户 2026-12-02 拍板 6）：超出的记成 hidden，去工作台任务弹层看全部。 */
+const SESSION_TODO_LIMIT = 6
+
 /** 项目状态库技能 id（内容资产；工作台据此判断「技能未安装」并给出补齐入口）。 */
 const STATUS_SKILL_ID = 'project-status'
 

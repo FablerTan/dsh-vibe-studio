@@ -72,4 +72,8 @@ const skillApi = {
   convert(input) {
     return requestEnvelope(SKILLS_PATHS.convert, { method: 'POST', body: input })
   },
+  /** 存量副本批量转为链接（R-117）：`apply !== true` 只出计划，不写盘。 */
+  migrate(input) {
+    return requestEnvelope(SKILLS_PATHS.migrate, { method: 'POST', body: input })
+  },
 }

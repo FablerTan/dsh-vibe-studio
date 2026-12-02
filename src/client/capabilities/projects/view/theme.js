@@ -8,14 +8,15 @@
  * 类名统一 `vibe-` 前缀；颜色 / 圆角 / 字体只消费 --vibe-* 主题令牌，不写 fallback（R-116），
  * 不写死颜色值、不引第三方 CSS / 图标包（INV-4 / D22）。
  *
- * v0.106.0 起按分节拆成 3 份（本文件只做汇总与注册）：卡片与表单件 / 工作台详情 / 主页与拖动态，
- * 拼接顺序 = 下面的数组顺序（同 id 追加，不覆盖别的能力）。
+ * v0.106.0 起按分节拆成 4 份（本文件只做汇总与注册）：卡片与表单件 / 工作台详情 / 主页与拖动态 /
+ * 会话视图「项目」（R-117），拼接顺序 = 下面的数组顺序（同 id 追加，不覆盖别的能力）。
  */
 
 const PROJECTS_STYLES = [
   PROJECTS_CARDS_STYLES,
   PROJECTS_WORKBENCH_STYLES,
   PROJECTS_HOME_STYLES,
+  PROJECTS_SESSION_STYLES,
 ].join('\n')
 
 registerStyleBlock('projects', PROJECTS_STYLES)

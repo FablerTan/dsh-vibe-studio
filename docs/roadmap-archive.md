@@ -17,6 +17,7 @@ v0.20.0 / v0.21.0 / v0.22.0 文档闸门三级 · v0.40.0 文档结构重整（[
 
 | 编号 | 需求 | 落地（版本 · 提案） |
 |---|---|---|
+| R-110 | 技能能力脱离「被管理项目」：落点放宽到任意目录（manifest 可选、默认 `.agents/skills`、cwd 上溯），四态 / 工具 / 回写提示词段按落点判定 | v0.104.0 · [0108](changes/0108-skill-target-any-dir.md) |
 | R-1 | host 四端点 + 任务运行器（旧数据面） | ⏸ 暂缓 · [0001](changes/0001-host-endpoints-and-job-runner.md) `rejected`（数据面由 0002 取代） |
 | R-2 | 内容资产：DSH 插件模板 | v0.4.0 · [0002](changes/0002-project-anchor-and-scaffold-engine.md) |
 | R-3 | 内容资产：Obsidian 插件模板 + 模板元数据 | v0.8.0 · [0007](changes/0007-multi-template-engine.md) |

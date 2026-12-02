@@ -2536,7 +2536,7 @@
         "src/client/capabilities/sketches/viewmodel/use-ui-canvas-mode.js"
       ],
       "dependsOn": [],
-      "guard": "项目 = 当前会话的实际工作目录（`workingDirectory` 投影；工作树派单时 = 工作树检出，缺失 / 旧宿主回退会话 header cwd；双缺给空态）。订阅该投影：进入 / 移出工作树时画布自动换项目，订阅失败只退化为不跟随。R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；不读写项目文件（INV-2 / INV-5）；v0.87.0（R-95）起四态摆放（S/T/S2/P）由「右栏内宽 + 页面比例」判定，另提供页面框内接（uiFrameOf）与页面尺寸换算（uiSizeViewportOf：声明页只取高、宽按当前比例推导；尺寸本身在 item / size.json）；v0.89.0（R-96）起多一张手动排版内存（uiManualLayoutOf / uiSetManualLayout：只认四态、空 = 自动、按页面 id、切页 / 重开 tab 清空）与「双击浮出只认 P」的判据（uiQuickAnnotateOf）；v0.93.0（R-100）起多一张场景内存（uiSceneMemoryOf / uiSetSceneMemory / uiClearSceneMemory：页面 id → { axes, overlay }，只写内存、切页 / 换项目清空），Esc 分层在演示之后插入「覆盖层」一层（uiEscapeLayerOf）；v0.94.0（R-101）起页面尺寸不再记 GUI 内存（uiFreeSizeOf / uiSetFreeSize 退役），Esc 分层在交互之后插入「尺寸浮层」",
+      "guard": "项目 = 当前会话的实际工作目录（`workingDirectory` 投影；工作树派单时 = 工作树检出，缺失 / 旧宿主回退会话 header cwd；双缺给空态）。订阅该投影：进入 / 移出工作树时画布自动换项目，订阅失败只退化为不跟随。R-76 起不再读 /projects、没有手选 / 未纳管判定 / 上次页面记忆；不读写项目文件（INV-2 / INV-5）；v0.87.0（R-95）起四态摆放（S/T/S2/P）由「右栏内宽 + 页面比例」判定，另提供页面框内接（uiFrameOf）与页面尺寸换算（uiSizeViewportOf：声明页只取高、宽按当前比例推导；尺寸本身在 item / size.json）；v0.89.0（R-96）起多一张手动排版内存（uiManualLayoutOf / uiSetManualLayout：只认四态、空 = 自动、按页面 id、切页 / 重开 tab 清空）与「双击浮出只认 P」的判据（uiQuickAnnotateOf）；v0.93.0（R-100）起多一张场景内存（uiSceneMemoryOf / uiSetSceneMemory / uiClearSceneMemory：页面 id → { axes, overlay }，只写内存、切页 / 换项目清空），Esc 分层在演示之后插入「覆盖层」一层（uiEscapeLayerOf）；v0.94.0（R-101）起页面尺寸不再记 GUI 内存（uiFreeSizeOf / uiSetFreeSize 退役），Esc 分层在交互之后插入「尺寸浮层」 R-117 起会话 → 项目的解析上移 kernel/session-project.js（画布与会话视图共用一份），本单元只保留 useUiCanvasCwd 的形状包装。",
       "constraints": [
         "INV-3",
         "D47",
@@ -2564,12 +2564,12 @@
         "场景状态",
         "运行态迁移"
       ],
-      "updatedIn": "0.106.0",
+      "updatedIn": "0.109.0",
       "exports": [
-        "uiSessionCwdOf",
-        "uiSessionWorkingDirectoryOf",
-        "uiSessionProjectPathOf",
-        "uiProjectNameOf",
+        "sessionProjectCwdOf",
+        "sessionProjectWorkingDirectoryOf",
+        "sessionProjectPathOf",
+        "sessionProjectNameOf",
         "useUiCanvasCwd",
         "uiCanvasMemory",
         "uiAspectOf",
@@ -3513,9 +3513,10 @@
         "api",
         "请求",
         "信封",
-        "技能库"
+        "技能库",
+        "migrate"
       ],
-      "updatedIn": "0.99.0"
+      "updatedIn": "0.109.0"
     },
     {
       "id": "skills-client-view-model",
@@ -3873,6 +3874,68 @@
         "日志行"
       ],
       "updatedIn": "0.108.0"
+    },
+    {
+      "id": "session-project",
+      "side": "client",
+      "capability": "projects",
+      "kind": "view",
+      "role": "ui",
+      "level": "stub",
+      "whenToUse": "要在会话中栏加一页「项目」（宿主 conversation.view）——看本项目待办、管当前目录的技能；或要改「会话 → 项目」的 cwd 解析（workingDirectory 投影 → 列表快照 → header cwd）时",
+      "entry": "src/client/capabilities/projects/seats.js",
+      "owns": [
+        "src/client/kernel/session-project.js",
+        "src/client/capabilities/projects/model/session-project.js",
+        "src/client/capabilities/projects/viewmodel/use-session-skills.js",
+        "src/client/capabilities/projects/seats.js"
+      ],
+      "dependsOn": [
+        "client-api",
+        "ui-components",
+        "projects-client-views",
+        "skill-entries"
+      ],
+      "guard": "会话视图「项目」只做两块：本项目待办（只读，读 /projects/item 的 todos）与技能管理（弹窗，走 skills 能力的项目作用域读写面）。项目 = 当前会话的实际工作目录（R-85），解析只在 kernel/session-project.js 一处（INV-1，画布共用）；技能四态与写盘规则全在 host（project-links.js），客户端只拼 body；HTTP 封装由组合根注入（sessionSkillsClientOf），能力之间零 import；缺 slots / sessions 只 warn 不注册（INV-3）；写动作只在点击后发生（INV-5），删除与「覆盖转链接」要二次确认；样式只消费 --vibe-* 令牌。",
+      "constraints": [
+        "INV-1",
+        "INV-2",
+        "INV-3",
+        "INV-5",
+        "D103",
+        "D104"
+      ],
+      "keywords": [
+        "会话视图",
+        "conversation.view",
+        "项目",
+        "待办",
+        "技能",
+        "任意目录",
+        "cwd",
+        "工作目录",
+        "workingDirectory",
+        "链接",
+        "副本",
+        "迁移"
+      ],
+      "updatedIn": "0.109.0",
+      "exports": [
+        "useSessionProject",
+        "sessionProjectPathOf",
+        "sessionProjectNameOf",
+        "sessionProjectStateOf",
+        "sessionTodoRowsOf",
+        "sessionSkillsRowsOf",
+        "sessionSkillActionsOf",
+        "sessionSkillRequestOf",
+        "useSessionSkills",
+        "SessionProjectView",
+        "SessionSkillsDialog",
+        "registerSessionProjectView",
+        "bindSessionProjectSkills",
+        "bindSessionProjectWorkbench"
+      ]
     }
   ]
 }

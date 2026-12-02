@@ -1,6 +1,6 @@
 # 路线图（活跃需求）
 
-> 当前版本 0.108.0（以 `package.json` 为准）· 最后更新 2026-12-02 · 已完成的老需求在
+> 当前版本 0.109.0（以 `package.json` 为准）· 最后更新 2026-12-02 · 已完成的老需求在
 > [roadmap-archive.md](roadmap-archive.md)（历史快照，**平时不必读**）；逐版本变化只看
 > 根 [README.md](../README.md#版本历史)「版本历史」。
 
@@ -22,9 +22,9 @@
 - **已完成**：v1 三项闭环（创建 / 纳管 / 会话交接）+ 宿主右栏 UI/UX 画布 tab；v0.54.0 起工作台是**跨项目单页**
   （待办 + 运行中会话 + 全部项目，弹层承载创建 / 项目详情 / 设置 / 功能图 / 任务管理），左栏只剩一个入口。
   当前形态 = host / client 双半身、`kernel` + `capabilities/{projects,tasks,sketches,remote,skills,sync}`。
-- **刚完成**：`R-116`（v0.108.0 / [提案 0115](changes/0115-client-theme-layer.md)）客户端主题层：14 份样式片段 + iframe 检查器 +
-  SVG 图标收口到 `--vibe-*` 语义令牌，默认主题跟随 DSH 浅 / 深色；多主题只写覆盖表，构建期闸门拒绝宿主直引 / 裸色 /
-  未定义令牌（机制见 [client-theme.md](client-theme.md)）。前一项 `R-115`（v0.107.0）资源根 WebDAV 双向同步见
+- **刚完成**：`R-117`（v0.109.0 / [提案 0116](changes/0116-session-project-view.md)）会话视图「项目」：宿主 `conversation.view`
+  多一页，绑定当前会话的实际工作目录，做本项目待办（只读）+ 技能管理弹窗（技能对**任意目录**可用，D103 / D104）。
+  前一项 `R-116`（v0.108.0）客户端主题层见 [client-theme.md](client-theme.md)；`R-115`（v0.107.0）资源根 WebDAV 同步见
   [content-sync.md](content-sync.md)；`R-114` / `R-113` / `R-112` / `R-110` / `R-107` 见 §2 与 [roadmap-archive.md](roadmap-archive.md)。
 - **顺带收口（不占号）**：v0.61.0 ~ v0.85.3 的一批「用户当轮指定具体项」小收口——画布分块样式、「发送给会话」提示词边界、
   悬空判定只算 `open`、主页新建任务改弹层、派单会话进宿主 Workspace、合并冲突复核会话只建一次、分支并行账本治理
@@ -45,12 +45,12 @@
 
 | 编号 | 需求 | 状态 |
 |---|---|---|
-| R-110 | 技能能力脱离「被管理项目」：落点放宽到任意目录（manifest 可选、默认 `.agents/skills`、cwd 上溯），四态 / 工具 / 回写提示词段按落点判定 | ✅ v0.104.0 · [0108](changes/0108-skill-target-any-dir.md) |
 | R-112 | 技能 agent 工具回执裁到 `output.schema` 声明内（`project` 去掉 `managed` / `dir`），探针按 schema 校验工具输出 | ✅ v0.104.1 · [0110](changes/0110-skill-tool-output-schema.md) |
 | R-113 | 踩坑记录默认日期改用本地时区（不再用 UTC 的 `toISOString`），探针断言默认日期 = 本地当天 | ✅ v0.104.2 · [0111](changes/0111-skill-record-local-date.md) |
 | R-114 | 文档闸门补两条活文档事实检查：mainline / roadmap 头部版本基线 = `package.json`、活文档 `capabilities/{...}` 枚举 = 源码目录 | ✅ v0.105.0 · [0113](changes/0113-doc-gate-live-facts.md) |
 | R-115 | 资源根跨设备同步（WebDAV 推送 / 拉取）：整个 `<contentRoot>` 与 NAS 双向对齐，冲突逐项人工选，`.history` 只增不删 | ✅ v0.107.0 · [0114](changes/0114-content-root-webdav-sync.md) |
 | R-116 | 前端主题层：语义令牌（`--vibe-*`）+ 主题注册表 + 全量样式迁移；默认跟随 DSH，多主题只换令牌 | ✅ v0.108.0 · [0115](changes/0115-client-theme-layer.md) |
+| R-117 | 会话视图「项目」：会话内 `conversation.view` 页，做当前会话所属目录的待办与技能管理（技能对**任意目录**可用） | ✅ v0.109.0 · [0116](changes/0116-session-project-view.md) |
 
 ## 3. 未开工（按依赖顺序；开工前必须先写提案并等你选路）
 

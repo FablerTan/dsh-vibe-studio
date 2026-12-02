@@ -1,0 +1,53 @@
+{
+  "format": "ui-html-notes/v1",
+  "page": "session-project-view",
+  "baseHtmlDigest": "777d49433e68ce0eba6f0233a1c326db864ded3e8c8acecb7578bf893a15004b",
+  "summary": "会话视图「项目」v3：会话中栏 conversation.view 的一屏，做「本项目待办」（只读）与「技能管理」（按钮 + 弹窗，任意目录可用，链接 / 副本契约）。",
+  "blocks": [
+    {
+      "id": "seat",
+      "heading": "座位与边界",
+      "body": "挂宿主 conversation.view（list / session，同一时刻只渲染激活的那个），与自带 chat / trajectory 并列，标签固定「项目」。本页只占 View 区内容：会话头部、View tab 行、聊天输入区都是宿主的。"
+    },
+    {
+      "id": "scope",
+      "heading": "这一版只做两块",
+      "body": "按标注 a-1 / a-2 删掉项目身份头与状态块；功能图以后再说。剩下：顶部工具条（待办分组计数 + 技能入口 + 刷新）、一张待办卡、一个技能弹窗。项目身份由宿主会话头承担。"
+    },
+    {
+      "id": "project",
+      "heading": "项目从哪来",
+      "body": "项目 = 当前会话的实际工作目录（workingDirectory 投影 → 列表快照投影 → header cwd，与右栏 UI/UX 画布同一份解析）。页面里没有项目选择器：换项目就换会话（R-85 口径）。"
+    },
+    {
+      "id": "todos",
+      "heading": "待办（只读）",
+      "body": "数据来自 GET /projects/item 的 todos 增量字段（host 已按「待办 → 待复核 → 就绪」算好并排序，前端不重排、只截断）。一屏 6 条，行内只有状态点 + 标题 + 状态组；点行不做编辑，编辑与派单在任务弹层。工具条的三组计数与行同源（backlog / ready / review，任务库没有「进行中」这一组）。"
+    },
+    {
+      "id": "skills",
+      "heading": "技能弹窗（任意目录）",
+      "body": "2026-12-02 用户选 A：走 skills 能力的项目作用域契约——GET /skills/project?path= 读四态，POST link（link/copy）、unlink、convert、migrate 写。因此**没有 vibe-studio.json 的目录也能管技能**，落点默认 .agents/skills（从传入目录上溯 32 层找 manifest，遇 git 根停）。动作按状态给：链接→转为副本/移除；副本→转为链接/覆盖转链接（先备份）/移除；断链→修复链接/移除；未安装→安装为链接/安装为副本。没有「更新 / 重置为插件版本 / 标记定制」——链接模式内容自动跟中央库，副本改链接即可。"
+    },
+    {
+      "id": "library",
+      "heading": "中央库为空",
+      "body": "第二个轴 library=empty：中央库里还没有技能时，弹窗只剩一句引导 —— 去技能页把插件内置技能导入中央库（一次），再回来安装。这个场景不做「直接装插件内种子」，避免同一件事有两个入口。"
+    },
+    {
+      "id": "unmanaged",
+      "heading": "未纳管目录",
+      "body": "不再整页空态：工具条显示「未纳管」，待办区说明「待办按被管理项目归属，这个目录没有待办」，给一颗「去纳管这个目录」；技能入口照常可用。这是本次「技能管理扩展到所有项目」的直接体现。"
+    },
+    {
+      "id": "states",
+      "heading": "场景",
+      "body": "state 轴：default（被管理项目）/ loading / unmanaged（任意目录）/ unavailable（读面失败）/ no-cwd（会话还没有工作目录）；library 轴（只在弹窗里）：default / empty。空态与错误态都带目录路径，方便确认「是哪个目录」。"
+    },
+    {
+      "id": "pending",
+      "heading": "待你定的",
+      "body": "2026-12-02 已拍板：① 「去纳管这个目录」只切左栏工作台主页（探测不到面板切换服务时只给文字引导）；② 待办一屏 6 条；③ 弹窗底部保留「批量转为链接」；④ 「去技能页导入」同样落在工作台主页。"
+    }
+  ]
+}
