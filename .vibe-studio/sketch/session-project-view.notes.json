@@ -1,7 +1,7 @@
 {
   "format": "ui-html-notes/v1",
   "page": "session-project-view",
-  "baseHtmlDigest": "777d49433e68ce0eba6f0233a1c326db864ded3e8c8acecb7578bf893a15004b",
+  "baseHtmlDigest": "8afad1637f3c5f3817cb42b58b1d02c022e88fc2af3997b7e0a99db6c20963ce",
   "summary": "会话视图「项目」v3：会话中栏 conversation.view 的一屏，做「本项目待办」（只读）与「技能管理」（按钮 + 弹窗，任意目录可用，链接 / 副本契约）。",
   "blocks": [
     {
@@ -27,7 +27,7 @@
     {
       "id": "skills",
       "heading": "技能弹窗（任意目录）",
-      "body": "2026-12-02 用户选 A：走 skills 能力的项目作用域契约——GET /skills/project?path= 读四态，POST link（link/copy）、unlink、convert、migrate 写。因此**没有 vibe-studio.json 的目录也能管技能**，落点默认 .agents/skills（从传入目录上溯 32 层找 manifest，遇 git 根停）。动作按状态给：链接→转为副本/移除；副本→转为链接/覆盖转链接（先备份）/移除；断链→修复链接/移除；未安装→安装为链接/安装为副本。没有「更新 / 重置为插件版本 / 标记定制」——链接模式内容自动跟中央库，副本改链接即可。"
+      "body": "2026-12-02 用户选 A：走 skills 能力的项目作用域契约——GET /skills/project?path= 读四态，POST link（link/copy）、unlink、convert、migrate 写。因此**没有 vibe-studio.json 的目录也能管技能**，落点默认 .agents/skills（从传入目录上溯 32 层找 manifest，遇 git 根停）。动作按状态给：链接→转为副本/移除；副本→转为链接/覆盖转链接（先备份）/移除；断链→修复链接/移除；未安装→安装为链接/安装为副本。没有「更新 / 重置为插件版本 / 标记定制」——链接模式内容自动跟中央库，副本改链接即可。 行首图标 2026-12-02（标注 a-3）换成宿主官方 skill-outline 字形（17 viewBox / stroke 1，内联自 ui-primitives 的 artwork.ts）；断链行转警告色、未安装行降到 60%。"
     },
     {
       "id": "library",

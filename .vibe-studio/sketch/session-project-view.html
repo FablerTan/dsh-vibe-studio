@@ -109,8 +109,11 @@
   .dlist > li:first-child { border-top: 0; }
   .dmark {
     flex: 0 0 auto; display: grid; place-items: center; width: 26px; height: 26px;
-    border: 1px solid var(--line-1); border-radius: 8px; background: var(--panel); color: var(--dim); font-size: 12px;
+    border: 1px solid var(--line-1); border-radius: 8px; background: var(--panel); color: var(--muted); line-height: 0;
   }
+  .dmark svg { display: block; width: 16px; height: 16px; }
+  .dmark.dim { opacity: .55; }
+  .dmark.warn { color: var(--warn); }
   .dmain { display: flex; flex: 1 1 200px; flex-direction: column; gap: 1px; min-width: 0; }
   .dmain .name { display: flex; align-items: center; gap: 6px; color: var(--fg); font-size: 12.5px; font-weight: 500; }
   .dmain .name code { padding: 0 4px; border-radius: 4px; background: var(--panel); color: var(--dim); font-family: var(--mono); font-size: 10.5px; font-weight: 400; }
@@ -271,7 +274,7 @@
       <div data-vs-variant="library=default" data-vs-variant-label="中央库有技能">
         <ul class="dlist" data-vs-id="sp-skills-list">
           <li data-vs-id="sp-skill-project-ui">
-            <span class="dmark" aria-hidden="true">◆</span>
+            <span class="dmark" aria-hidden="true" data-vs-id="sp-skill-project-ui-icon"><svg width="16" height="16" viewBox="0 0 17 17" fill="none"><path d="M4.57788 5.77124H10.7029" stroke="currentColor" stroke-width="1"/><path d="M4.57788 8.89819H7.91879" stroke="currentColor" stroke-width="1"/><path d="M12.1404 1.19446C12.9442 1.19446 13.6404 1.81999 13.6404 2.64465V8.89856H12.6404V2.64465C12.6404 2.42015 12.4411 2.19446 12.1404 2.19446H3.14038C2.83968 2.19446 2.64038 2.42015 2.64038 2.64465V13.0929C2.64082 13.3172 2.84001 13.5421 3.14038 13.5421H8.88159V14.5421H3.14038C2.33675 14.5421 1.6408 13.9172 1.64038 13.0929V2.64465C1.64038 1.81999 2.33651 1.19446 3.14038 1.19446H12.1404Z" fill="currentColor"/><path d="M12.0051 15.1056C12.0051 13.6395 10.8166 12.451 9.35059 12.451C10.8166 12.451 12.0051 11.2626 12.0051 9.79651C12.0051 11.2626 13.1936 12.451 14.6597 12.451C13.1936 12.451 12.0051 13.6395 12.0051 15.1056Z" stroke="currentColor" stroke-width="1"/></svg></span>
             <span class="dmain">
               <span class="name">project-ui <code>v1.4.0</code></span>
               <span class="desc">UI/UX 页面稿契约：单文件 HTML + data-vs-id + 旁注</span>
@@ -283,7 +286,7 @@
             </span>
           </li>
           <li data-vs-id="sp-skill-project-status">
-            <span class="dmark" aria-hidden="true">◆</span>
+            <span class="dmark" aria-hidden="true" data-vs-id="sp-skill-project-status-icon"><svg width="16" height="16" viewBox="0 0 17 17" fill="none"><path d="M4.57788 5.77124H10.7029" stroke="currentColor" stroke-width="1"/><path d="M4.57788 8.89819H7.91879" stroke="currentColor" stroke-width="1"/><path d="M12.1404 1.19446C12.9442 1.19446 13.6404 1.81999 13.6404 2.64465V8.89856H12.6404V2.64465C12.6404 2.42015 12.4411 2.19446 12.1404 2.19446H3.14038C2.83968 2.19446 2.64038 2.42015 2.64038 2.64465V13.0929C2.64082 13.3172 2.84001 13.5421 3.14038 13.5421H8.88159V14.5421H3.14038C2.33675 14.5421 1.6408 13.9172 1.64038 13.0929V2.64465C1.64038 1.81999 2.33651 1.19446 3.14038 1.19446H12.1404Z" fill="currentColor"/><path d="M12.0051 15.1056C12.0051 13.6395 10.8166 12.451 9.35059 12.451C10.8166 12.451 12.0051 11.2626 12.0051 9.79651C12.0051 11.2626 13.1936 12.451 14.6597 12.451C13.1936 12.451 12.0051 13.6395 12.0051 15.1056Z" stroke="currentColor" stroke-width="1"/></svg></span>
             <span class="dmain">
               <span class="name">project-status <code>v1.2.0</code></span>
               <span class="desc">维护项目状态库：阶段 / 健康度 / 摘要 / 焦点 / 风险</span>
@@ -295,7 +298,7 @@
             </span>
           </li>
           <li data-vs-id="sp-skill-project-modules">
-            <span class="dmark" aria-hidden="true">◆</span>
+            <span class="dmark" aria-hidden="true" data-vs-id="sp-skill-project-modules-icon"><svg width="16" height="16" viewBox="0 0 17 17" fill="none"><path d="M4.57788 5.77124H10.7029" stroke="currentColor" stroke-width="1"/><path d="M4.57788 8.89819H7.91879" stroke="currentColor" stroke-width="1"/><path d="M12.1404 1.19446C12.9442 1.19446 13.6404 1.81999 13.6404 2.64465V8.89856H12.6404V2.64465C12.6404 2.42015 12.4411 2.19446 12.1404 2.19446H3.14038C2.83968 2.19446 2.64038 2.42015 2.64038 2.64465V13.0929C2.64082 13.3172 2.84001 13.5421 3.14038 13.5421H8.88159V14.5421H3.14038C2.33675 14.5421 1.6408 13.9172 1.64038 13.0929V2.64465C1.64038 1.81999 2.33651 1.19446 3.14038 1.19446H12.1404Z" fill="currentColor"/><path d="M12.0051 15.1056C12.0051 13.6395 10.8166 12.451 9.35059 12.451C10.8166 12.451 12.0051 11.2626 12.0051 9.79651C12.0051 11.2626 13.1936 12.451 14.6597 12.451C13.1936 12.451 12.0051 13.6395 12.0051 15.1056Z" stroke="currentColor" stroke-width="1"/></svg></span>
             <span class="dmain">
               <span class="name">project-modules <code>v1.2.0</code></span>
               <span class="desc">功能台账：单元清单 / 依赖关系 / 未归属文件</span>
@@ -308,7 +311,7 @@
             </span>
           </li>
           <li data-vs-id="sp-skill-ship">
-            <span class="dmark" aria-hidden="true">◆</span>
+            <span class="dmark dim" aria-hidden="true" data-vs-id="sp-skill-ship-icon"><svg width="16" height="16" viewBox="0 0 17 17" fill="none"><path d="M4.57788 5.77124H10.7029" stroke="currentColor" stroke-width="1"/><path d="M4.57788 8.89819H7.91879" stroke="currentColor" stroke-width="1"/><path d="M12.1404 1.19446C12.9442 1.19446 13.6404 1.81999 13.6404 2.64465V8.89856H12.6404V2.64465C12.6404 2.42015 12.4411 2.19446 12.1404 2.19446H3.14038C2.83968 2.19446 2.64038 2.42015 2.64038 2.64465V13.0929C2.64082 13.3172 2.84001 13.5421 3.14038 13.5421H8.88159V14.5421H3.14038C2.33675 14.5421 1.6408 13.9172 1.64038 13.0929V2.64465C1.64038 1.81999 2.33651 1.19446 3.14038 1.19446H12.1404Z" fill="currentColor"/><path d="M12.0051 15.1056C12.0051 13.6395 10.8166 12.451 9.35059 12.451C10.8166 12.451 12.0051 11.2626 12.0051 9.79651C12.0051 11.2626 13.1936 12.451 14.6597 12.451C13.1936 12.451 12.0051 13.6395 12.0051 15.1056Z" stroke="currentColor" stroke-width="1"/></svg></span>
             <span class="dmain">
               <span class="name">vibe-studio-ship <code>v1.1.0</code></span>
               <span class="desc">收尾：断言 / 闸门 / 拆分提交 / 交付说明</span>
@@ -320,7 +323,7 @@
             </span>
           </li>
           <li data-vs-id="sp-skill-broken">
-            <span class="dmark" aria-hidden="true">◆</span>
+            <span class="dmark warn" aria-hidden="true" data-vs-id="sp-skill-broken-icon"><svg width="16" height="16" viewBox="0 0 17 17" fill="none"><path d="M4.57788 5.77124H10.7029" stroke="currentColor" stroke-width="1"/><path d="M4.57788 8.89819H7.91879" stroke="currentColor" stroke-width="1"/><path d="M12.1404 1.19446C12.9442 1.19446 13.6404 1.81999 13.6404 2.64465V8.89856H12.6404V2.64465C12.6404 2.42015 12.4411 2.19446 12.1404 2.19446H3.14038C2.83968 2.19446 2.64038 2.42015 2.64038 2.64465V13.0929C2.64082 13.3172 2.84001 13.5421 3.14038 13.5421H8.88159V14.5421H3.14038C2.33675 14.5421 1.6408 13.9172 1.64038 13.0929V2.64465C1.64038 1.81999 2.33651 1.19446 3.14038 1.19446H12.1404Z" fill="currentColor"/><path d="M12.0051 15.1056C12.0051 13.6395 10.8166 12.451 9.35059 12.451C10.8166 12.451 12.0051 11.2626 12.0051 9.79651C12.0051 11.2626 13.1936 12.451 14.6597 12.451C13.1936 12.451 12.0051 13.6395 12.0051 15.1056Z" stroke="currentColor" stroke-width="1"/></svg></span>
             <span class="dmain">
               <span class="name">obsidian-docs <code>v2.0.0</code></span>
               <span class="desc">链接指向的不是中央库（疑似整目录迁移过）</span>
