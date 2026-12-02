@@ -6,6 +6,9 @@
  *
  * 为什么是弹窗而不是独立页：这一页的主人公是「这个目录」，技能是它的一个可数集合；
  * 弹窗让用户在同一屏里看落点、看四态、点动作，还能随时退回待办（页面稿 Overlay「技能」）。
+ * 行里只给名称 / id / 版本 / 状态 / 动作：链接目标（`readlink` 的 `../../..` 相对路径）不铺在行里，
+ * 断链与否由状态徽标表达（v0.109.2，用户当轮收口：那一栏去掉）。
+ *
  * 合成根注入的 `client` 缺一半（老宿主 / 能力被裁掉）时整段只说「技能库不可用」，不白屏（INV-3）。
  */
 function SessionSkillsRow(props) {
@@ -22,7 +25,6 @@ function SessionSkillsRow(props) {
         h('code', { className: 'vibe-sp-code' }, row.id),
         row.version === '' ? null : h('span', { className: 'vibe-sp-skill-version' }, 'v' + row.version),
       ),
-      row.linkTarget === '' ? null : h('span', { className: 'vibe-sp-skill-desc' }, '→ ' + row.linkTarget),
     ),
     h(Badge, { tone: meta.tone }, meta.label),
     h('span', { className: 'vibe-sp-skill-actions' },

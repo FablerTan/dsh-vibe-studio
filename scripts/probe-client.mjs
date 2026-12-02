@@ -10122,6 +10122,8 @@ console.log('会话视图「项目」：座位 / 场景 / 待办 / 技能动作 
   assert.equal(skillGlyph.props.viewBox, '0 0 17 17', '几何按官方 17 viewBox')
   assert.ok(internals.PROJECTS_SESSION_STYLES.includes('.vibe-sp-skill-mark svg'), '图标槽有 svg 尺寸规则')
   assert.ok(internals.PROJECTS_SESSION_STYLES.includes('[data-vibe-sp-skill-state="broken"] .vibe-sp-skill-mark'), '断链行图标转警告色')
+  assert.ok(!textOf(flatten(tree)).includes('/lib/project-ui'), '行里不再铺链接目标路径（v0.109.2）')
+  ok('技能行只给名称 / id / 版本 / 状态 / 动作：相对链接路径不再铺在行里')
   ok('技能行图标：官方 skill-outline 字形（17 viewBox），断链 / 未安装按状态着色')
   assert.ok(textOf(flatten(tree)).includes('/tmp/proj/.agents/skills'), '落点行显示将写入的绝对路径（写盘前可见）')
   const installButton = flatten(tree).find((node) => node.props !== undefined && node.props !== null && node.props['data-vibe-sp-skill-action'] === 'link:vibe-studio-ship')

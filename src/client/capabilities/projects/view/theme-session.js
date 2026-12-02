@@ -224,13 +224,7 @@ const PROJECTS_SESSION_STYLES = `
   font-weight: 500;
 }
 .vibe-sp-skill-version { color: var(--vibe-text-tertiary); font-size: 10.5px; }
-.vibe-sp-skill-desc {
-  overflow: hidden;
-  color: var(--vibe-text-tertiary);
-  font-size: 11.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 .vibe-sp-skill-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px; }
 .vibe-sp-skill-actions .vibe-btn { height: 26px; padding: 0 9px; font-size: 11.5px; }
 .vibe-sp-plan {
