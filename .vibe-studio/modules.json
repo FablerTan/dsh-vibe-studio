@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 145,
-  "updatedAt": "2026-12-02T21:20:05+08:00",
+  "revision": 146,
+  "updatedAt": "2026-12-02T22:03:08+08:00",
   "source": "docs/modules/index.json",
   "note": "本文件由 node scripts/build-modules.mjs --emit-project 派生，别手改（事实源是 source 指向的那份）。",
   "exclude": [
@@ -1328,7 +1328,7 @@
         "技能行图标",
         "session-project-view"
       ],
-      "updatedIn": "0.109.1"
+      "updatedIn": "0.109.2"
     },
     {
       "id": "tasks-client-constants",
