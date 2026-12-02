@@ -9793,6 +9793,32 @@ console.log('37. 主题令牌与注册表（R-116 / 提案 0115）')
   assert.ok(internals.VIBE_THEME_TOKEN_NAMES.length >= 60, '令牌契约至少覆盖 60 个语义值')
   ok('themeCssText：默认块用 body 选择器，包含全部 ' + internals.VIBE_THEME_TOKEN_NAMES.length + ' 个契约令牌')
 
+  const styleFaces = {
+    BASE_STYLES: internals.BASE_STYLES,
+    PROJECTS_STYLES: internals.PROJECTS_STYLES,
+    TASKS_STYLES: internals.TASKS_STYLES,
+    SKILLS_STYLES: internals.SKILLS_STYLES,
+    SYNC_STYLES: internals.SYNC_STYLES,
+    REMOTE_STYLES: internals.REMOTE_STYLES,
+    SKETCHES_STYLES: internals.SKETCHES_STYLES,
+  }
+  for (const [name, css] of Object.entries(styleFaces)) {
+    const text = String(css)
+    assert.equal(text.includes('var(--dsw-'), false, name + ' 仍直接消费宿主 --dsw-*')
+    assert.equal(text.includes('var(--dsh-'), false, name + ' 仍直接消费宿主 --dsh-*')
+    assert.equal(
+      /var\(--vibe-(?!ui-)[a-z0-9-]+\s*,/.test(text),
+      false,
+      name + ' 仍给 --vibe-* 写 fallback',
+    )
+    assert.equal(
+      /(?:#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\()/.test(text),
+      false,
+      name + ' 仍有裸色值',
+    )
+  }
+  ok('全部样式面：不直引宿主令牌 / 主题令牌不写 fallback / 无裸色值')
+
   const initialThemes = internals.listThemes()
   assert.equal(initialThemes[0].id, 'dsh')
   assert.equal(initialThemes[0].label, '跟随 DSH')
