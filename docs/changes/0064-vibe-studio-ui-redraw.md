@@ -117,9 +117,12 @@ issue: 工作台 6 页的视觉与交互细节偏离 hci-design 视觉基线（�
 
 ### 5.2 代码（分两批）
 
+> 令牌层由 [0115](0115-client-theme-layer.md)（R-116）承接；本提案的令牌相关改动只做**消费与视觉归位**，
+> 避免两套 `--vibe-*` 实现。
+
 | 批次 | 文件 | 改动 |
 |---|---|---|
-| 批 1 | `src/client/kernel/theme.js` | 立 `--vibe-*` 角色令牌层（映射 `--dsw-*` + fallback）；基础块字号 / 间距 / 圆角 / 动效归位；补五态、焦点环、`prefers-reduced-motion` |
+| 批 1 | `src/client/kernel/theme.js` | 消费 0115（R-116）交付的 `--vibe-*` 令牌层（映射 `--dsw-*` + fallback），**本提案不自建令牌层**；基础块字号 / 间距 / 圆角 / 动效归位；补五态、焦点环、`prefers-reduced-motion` |
 | 批 1 | `src/client/kernel/ui.js` | 新增 `Toast`（`role="status"`，定位于内容区顶部，不占文档流）与 `.vibe-toast-layer`；`NoticeBar` 保留给**状态类**横幅 |
 | 批 1 | `src/client/capabilities/projects/view/theme.js` | 看板 / 创建 / 工作台三段归位；P-2 选中态改背景色 / `inset box-shadow` |
 | 批 1 | `dashboard-panel.js` / `create-panel.js` / `workspace-panel.js` | 瞬时提示改 `Toast`（看板 homeNotice、待办 notice / error）；其余横幅保持 |

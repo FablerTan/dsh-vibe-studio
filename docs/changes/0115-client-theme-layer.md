@@ -1,7 +1,7 @@
 ---
-status: draft            # draft | approved | done | rejected
+status: approved         # draft | approved | done | rejected
 created: 2026-12-02
-approved:                # 用户批准后填写（日期）
+approved: 2026-12-02     # 用户批准后填写（日期）
 scope: src/client/kernel, src/client/capabilities/**, scripts, docs
 requires: R-116
 summary: 把 client 前端样式收口为语义主题令牌（--vibe-*）+ 主题注册表；默认主题映射 DSH 令牌，组件只消费 --vibe-*，为多主题留接口（视觉档位归一留给 R-67）
@@ -346,17 +346,15 @@ resolvedTokenOf('--vibe-accent') // → 'rgb(122, 170, 255)' 或 ''
 | 0064 与本提案两套 `--vibe-*` | 令牌重复 / 漂移 | 批准 A 后把 0064 §5.2 批 1 改为「消费 0115 的令牌层」，0064 不再自建 |
 | AGENTS / structure 超预算 | `check-docs` 红 | 等量替换旧叙述；预算只降不升 |
 
-## 10. 需要你拍板
+## 10. 拍板记录（2026-12-02）
 
-- [ ] **路径**：A（推荐：主题底座，字号 / 间距留给 R-67）/ B（连字号 / 间距一起归一）/ C（只做宿主令牌覆盖壳）。
-- [ ] **0064 的令牌层**：选 A 后，是否同意把 0064 §5.2 批 1 的「立 --vibe-* 层」改为「消费 0115」，
-      让 0064 只做页面稿与视觉归位？
-- [ ] **令牌前缀 / 命名**：`--vibe-*`（推荐，和 `vibe-` 类名一致）/ `--vibe-color-*` 这类更长的分组前缀。
-- [ ] **持久化**：本轮只在接口里留 `persist` 选项、不写 localStorage（推荐）/ 现在就写 localStorage /
-      等设置行一起做时再加。
-- [ ] **闸门位置**：放进 `scripts/build-client.mjs`（推荐，零新命令）/ 独立 `scripts/check-theme.mjs`。
-- [ ] 是否现在就规划主题选择 UI（默认不：本提案只留接口，UI 另立 R）。
+- **路径 A**：主题底座 + 全量令牌化；字号 / 间距档位归一留给 R-67（0064）。
+- **0064 的令牌层**：同意把 0064 §5.2 批 1 的「立 --vibe-* 层」改为「消费 0115」，0064 不再自建。
+- **令牌前缀**：`--vibe-*`。
+- **持久化**：本轮只留 `persist` 接口，不写 localStorage。
+- **闸门位置**：放进 `scripts/build-client.mjs`。
+- **主题选择 UI**：本轮不做，后续另立 R。
 
 ## 11. 实施记录
 
-（批准后填写：实际改动、验证结果、与提案的偏差、遗留项；并在 `docs/decisions.md` 追加 D102。）
+（方案已批准，尚未开始实施；实施后填写实际改动、验证结果、与提案的偏差、遗留项，并在 `docs/decisions.md` 追加 D102。）
