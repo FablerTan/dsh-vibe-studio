@@ -978,7 +978,7 @@
         "themeCssText",
         "resolvedTokenOf"
       ],
-      "guard": "幂等注入单张 <style data-dsh-vibe-studio-style>；document 缺失 / 注入失败静默跳过；macOS 桌面端 `.vibe-shell` 按宿主发布的 `--dsh-frame-top-clearance` 让出窗口顶带（v0.37.1 / R-52，不写死 48px）；字号四档 11 / 13 / 15 / 20 是设计基线（v0.57.2 起 meta 行 / 小节标题 / 空态提示归位，稿子 vibe-studio-workbench.html 为真源）",
+      "guard": "幂等注入单张 <style data-dsh-vibe-studio-style>；令牌块只生成 body / body[data-vibe-theme] 选择器（R-116 / 提案 0115），组件 CSS 只消费 --vibe-* 且不写 fallback，宿主令牌只在 theme-tokens.js 出现；document 缺失 / 注入失败静默跳过；macOS 桌面端 `.vibe-shell` 按主题令牌 `--vibe-frame-top-clearance`（默认映射宿主 `--dsh-frame-top-clearance`）让出窗口顶带（v0.37.1 / R-52，不写死 48px）；字号四档 11 / 13 / 15 / 20 是设计基线（v0.57.2 起 meta 行 / 小节标题 / 空态提示归位，稿子 vibe-studio-workbench.html 为真源）",
       "constraints": [
         "INV-4",
         "D22"
