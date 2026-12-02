@@ -10,11 +10,11 @@
   "owns": [
     "src/client/capabilities/tasks/view/theme.js"
   ],
-  "guard": "经 registerStyleBlock(\"tasks\") 进插件唯一样式标签；颜色 / 圆角消费宿主 --dsw-* / --dsh-* 令牌并带 fallback；v0.66.0 起 `.vibe-task-mention` 只负责定位，v0.69.0 起位置由 kernel 量测写内联样式（只剩定位壳 + data-vibe-task-mention-place=\"none\" 的兜底规则），菜单本体样式在 kernel 基础块",
+  "guard": "经 registerStyleBlock(\"tasks\") 进插件唯一样式标签；颜色 / 圆角消费 --vibe-* 主题令牌（R-116 起不再直接引宿主令牌、不写 fallback）；v0.66.0 起 `.vibe-task-mention` 只负责定位，v0.69.0 起位置由 kernel 量测写内联样式（只剩定位壳 + data-vibe-task-mention-place=\"none\" 的兜底规则），菜单本体样式在 kernel 基础块",
   "constraints": [
     "INV-4",
     "D22"
   ],
-  "updatedIn": "0.69.0",
+  "updatedIn": "0.108.0",
   "order": 41
 }

@@ -26,7 +26,7 @@
     "弹层",
     "局域网地址"
   ],
-  "updatedIn": "0.79.0",
+  "updatedIn": "0.108.0",
   "exports": [
     "useRemote",
     "RemotePanel",

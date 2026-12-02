@@ -202,10 +202,6 @@ const THEME_COMPONENT_FILES = SOURCES.filter(
  * 名单内的文件允许暂时保留宿主令牌 / 裸色值；名单外立即红。
  */
 const THEME_LEGACY_FILES = new Set([
-  'capabilities/tasks/view/theme.js',
-  'capabilities/skills/view/theme.js',
-  'capabilities/sync/view/theme.js',
-  'capabilities/remote/view/theme.js',
   'capabilities/sketches/view/theme-canvas.js',
   'capabilities/sketches/view/theme-immersive.js',
   'capabilities/sketches/view/theme-size.js',

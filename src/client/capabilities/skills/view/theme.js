@@ -26,13 +26,13 @@ const SKILLS_STYLES = `
 }
 .vibe-skills-title {
   margin: 0;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-size: 15px;
   font-weight: 600;
 }
 .vibe-skills-sub {
   margin: 0;
-  color: var(--dsw-alias-label-secondary, #b9bcc2);
+  color: var(--vibe-text-secondary);
   font-size: 12px;
 }
 .vibe-skills-head-actions {
@@ -55,16 +55,16 @@ const SKILLS_STYLES = `
   min-height: 0;
   overflow: auto;
   padding: 6px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
-  border-radius: var(--dsw-radius-lg, 16px);
-  background: var(--dsw-alias-bg-layer-1, #232324);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-lg);
+  background: var(--vibe-surface-1);
 }
 .vibe-skill-item {
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding: 8px 10px;
-  border-radius: var(--dsw-radius-md, 12px);
+  border-radius: var(--vibe-radius-md);
   border: 0.5px solid transparent;
   background: transparent;
   color: inherit;
@@ -72,11 +72,11 @@ const SKILLS_STYLES = `
   cursor: pointer;
 }
 .vibe-skill-item:hover {
-  background: var(--dsw-alias-bg-layer-2, #2b2b2d);
+  background: var(--vibe-surface-2);
 }
 .vibe-skill-item[data-active="true"] {
-  border-color: var(--dsw-alias-brand-primary, #4d8dff);
-  background: var(--dsw-alias-bg-layer-2, #2b2b2d);
+  border-color: var(--vibe-brand);
+  background: var(--vibe-surface-2);
 }
 .vibe-skill-item-top {
   display: flex;
@@ -93,7 +93,7 @@ const SKILLS_STYLES = `
   font-weight: 500;
 }
 .vibe-skill-item-meta {
-  color: var(--dsw-alias-label-tertiary, #8b8d93);
+  color: var(--vibe-text-tertiary);
   font-size: 11px;
 }
 .vibe-skills-detail {
@@ -103,9 +103,9 @@ const SKILLS_STYLES = `
   min-width: 0;
   min-height: 0;
   padding: 12px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
-  border-radius: var(--dsw-radius-lg, 16px);
-  background: var(--dsw-alias-bg-layer-1, #232324);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-lg);
+  background: var(--vibe-surface-1);
 }
 .vibe-skill-title-row {
   display: flex;
@@ -115,7 +115,7 @@ const SKILLS_STYLES = `
 }
 .vibe-skill-desc {
   margin: 0;
-  color: var(--dsw-alias-label-secondary, #b9bcc2);
+  color: var(--vibe-text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -124,20 +124,20 @@ const SKILLS_STYLES = `
   align-items: center;
   gap: 4px;
   padding-bottom: 6px;
-  border-bottom: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
+  border-bottom: 0.5px solid var(--vibe-border-subtle);
 }
 .vibe-tab {
   padding: 4px 10px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--vibe-radius-pill);
   background: transparent;
-  color: var(--dsw-alias-label-secondary, #b9bcc2);
+  color: var(--vibe-text-secondary);
   font-size: 12px;
   cursor: pointer;
 }
 .vibe-tab[data-active="true"] {
-  background: var(--dsw-alias-bg-layer-2, #2b2b2d);
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  background: var(--vibe-surface-2);
+  color: var(--vibe-text-primary);
 }
 .vibe-skill-panel {
   display: flex;
@@ -166,8 +166,8 @@ const SKILLS_STYLES = `
   min-height: 0;
   overflow: auto;
   padding: 4px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
-  border-radius: var(--dsw-radius-md, 12px);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-md);
 }
 .vibe-file-row {
   display: flex;
@@ -175,7 +175,7 @@ const SKILLS_STYLES = `
   gap: 6px;
   padding: 4px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--vibe-radius-2xs);
   background: transparent;
   color: inherit;
   font-size: 12px;
@@ -183,11 +183,11 @@ const SKILLS_STYLES = `
   cursor: pointer;
 }
 .vibe-file-row:hover {
-  background: var(--dsw-alias-bg-layer-2, #2b2b2d);
+  background: var(--vibe-surface-2);
 }
 .vibe-file-row[data-active="true"] {
-  background: var(--dsw-alias-bg-layer-2, #2b2b2d);
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  background: var(--vibe-surface-2);
+  color: var(--vibe-text-primary);
 }
 .vibe-file-row-name {
   flex: 1 1 auto;
@@ -197,7 +197,7 @@ const SKILLS_STYLES = `
   white-space: nowrap;
 }
 .vibe-file-row-size {
-  color: var(--dsw-alias-label-tertiary, #8b8d93);
+  color: var(--vibe-text-tertiary);
   font-size: 10px;
 }
 /* 文件树图标（画布标注 a-1）：几何来自宿主官方库，颜色只消费令牌（INV-4 / D22）。 */
@@ -206,7 +206,7 @@ const SKILLS_STYLES = `
   flex: 0 0 14px;
   width: 14px;
   height: 14px;
-  color: var(--dsw-alias-label-tertiary, #8b8d93);
+  color: var(--vibe-text-tertiary);
 }
 .vibe-skill-file-spacer {
   flex: 0 0 14px;
@@ -217,11 +217,11 @@ const SKILLS_STYLES = `
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
-  color: var(--dsw-alias-label-tertiary, #8b8d93);
+  color: var(--vibe-text-tertiary);
 }
 .vibe-file-row[data-active="true"] .vibe-skill-file-icon,
 .vibe-file-row[data-active="true"] .vibe-skill-file-chevron {
-  color: var(--dsw-alias-label-secondary, #b9bcc2);
+  color: var(--vibe-text-secondary);
 }
 .vibe-file-editor {
   display: flex;
@@ -235,11 +235,11 @@ const SKILLS_STYLES = `
   min-height: 260px;
   flex: 1 1 auto;
   padding: 10px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
-  border-radius: var(--dsw-radius-md, 12px);
-  background: var(--dsw-alias-bg-base, #1b1b1c);
-  color: var(--dsw-alias-label-primary, #f9fafb);
-  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-md);
+  background: var(--vibe-surface-canvas);
+  color: var(--vibe-text-primary);
+  font-family: var(--vibe-font-mono);
   font-size: 12px;
   line-height: 18px;
   resize: vertical;
@@ -266,15 +266,15 @@ const SKILLS_STYLES = `
   align-items: flex-start;
   gap: 10px;
   padding: 8px 10px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
-  border-radius: var(--dsw-radius-md, 12px);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-md);
   background: transparent;
   color: inherit;
   text-align: left;
   cursor: pointer;
 }
 .vibe-version-row[data-active="true"] {
-  border-color: var(--dsw-alias-brand-primary, #4d8dff);
+  border-color: var(--vibe-brand);
 }
 .vibe-version-main {
   display: flex;
@@ -285,12 +285,12 @@ const SKILLS_STYLES = `
 }
 .vibe-version-reason {
   font-size: 12px;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   overflow-wrap: anywhere;
 }
 .vibe-version-meta {
   font-size: 11px;
-  color: var(--dsw-alias-label-tertiary, #8b8d93);
+  color: var(--vibe-text-tertiary);
 }
 .vibe-version-detail {
   display: flex;
@@ -305,20 +305,20 @@ const SKILLS_STYLES = `
   flex-direction: column;
   gap: 2px;
   padding: 8px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
-  border-radius: var(--dsw-radius-md, 12px);
-  background: var(--dsw-alias-bg-base, #1b1b1c);
-  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-md);
+  background: var(--vibe-surface-canvas);
+  font-family: var(--vibe-font-mono);
   font-size: 11px;
   line-height: 16px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .vibe-diff-line[data-op="+"] {
-  color: var(--dsw-alias-state-success, #57c07a);
+  color: var(--vibe-success-strong);
 }
 .vibe-diff-line[data-op="-"] {
-  color: var(--dsw-alias-state-error, #ff6b6b);
+  color: var(--vibe-danger);
 }
 .vibe-project-row {
   display: flex;
@@ -326,8 +326,8 @@ const SKILLS_STYLES = `
   gap: 8px;
   flex-wrap: wrap;
   padding: 8px 10px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
-  border-radius: var(--dsw-radius-md, 12px);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-md);
 }
 .vibe-project-main {
   display: flex;
@@ -338,11 +338,11 @@ const SKILLS_STYLES = `
 }
 .vibe-project-name {
   font-size: 12px;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
 }
 .vibe-project-path {
   font-size: 10px;
-  color: var(--dsw-alias-label-tertiary, #8b8d93);
+  color: var(--vibe-text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -360,8 +360,8 @@ const SKILLS_STYLES = `
   gap: 8px;
   flex-wrap: wrap;
   padding: 10px;
-  border: 0.5px dashed var(--dsw-alias-border-l2, #ffffff26);
-  border-radius: var(--dsw-radius-md, 12px);
+  border: 0.5px dashed var(--vibe-border-default);
+  border-radius: var(--vibe-radius-md);
 }
 .vibe-skills-inline-form .vibe-field {
   margin: 0;

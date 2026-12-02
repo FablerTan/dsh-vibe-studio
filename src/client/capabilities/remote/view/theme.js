@@ -16,7 +16,7 @@ const REMOTE_STYLES = `
 }
 .vibe-remote-sub {
   margin: 0;
-  color: var(--dsw-alias-label-secondary, #b9bcc2);
+  color: var(--vibe-text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -25,13 +25,13 @@ const REMOTE_STYLES = `
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
-  border-radius: var(--dsw-radius-lg, 16px);
-  background: var(--dsw-alias-bg-layer-1, #232324);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-lg);
+  background: var(--vibe-surface-1);
 }
 .vibe-remote-title {
   margin: 0;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;
@@ -49,25 +49,25 @@ const REMOTE_STYLES = `
   min-width: 0;
 }
 .vibe-remote-label {
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-size: 13px;
   font-weight: 500;
   line-height: 20px;
 }
 .vibe-remote-hint {
   margin: 0;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
 }
 .vibe-remote-url {
   display: block;
   padding: 8px 10px;
-  border: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
-  border-radius: var(--dsw-radius-md, 10px);
-  background: var(--dsw-alias-bg-layer-2, #1b1b1c);
-  color: var(--dsw-alias-label-primary, #f9fafb);
-  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  border: 0.5px solid var(--vibe-border-subtle);
+  border-radius: var(--vibe-radius-md);
+  background: var(--vibe-surface-2);
+  color: var(--vibe-text-primary);
+  font-family: var(--vibe-font-mono);
   font-size: 13px;
   line-height: 18px;
   overflow-wrap: anywhere;
@@ -79,8 +79,8 @@ const REMOTE_STYLES = `
   gap: 10px;
 }
 .vibe-remote-code-value {
-  color: var(--dsw-alias-label-primary, #f9fafb);
-  font-family: var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: var(--vibe-text-primary);
+  font-family: var(--vibe-font-mono);
   font-size: 28px;
   font-weight: 600;
   letter-spacing: 0.18em;
@@ -88,7 +88,7 @@ const REMOTE_STYLES = `
   user-select: all;
 }
 .vibe-remote-code-remaining {
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 12px;
   line-height: 18px;
 }
@@ -102,7 +102,7 @@ const REMOTE_STYLES = `
   align-items: flex-start;
   gap: 10px;
   padding: 8px 0;
-  border-top: 0.5px solid var(--dsw-alias-border-l1, #ffffff0f);
+  border-top: 0.5px solid var(--vibe-border-subtle);
 }
 .vibe-remote-device:first-of-type {
   border-top: 0;
@@ -119,25 +119,25 @@ const REMOTE_STYLES = `
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--dsw-alias-label-primary, #f9fafb);
+  color: var(--vibe-text-primary);
   font-size: 12px;
   font-weight: 500;
   line-height: 18px;
   overflow-wrap: anywhere;
 }
 .vibe-remote-device[data-revoked="true"] .vibe-remote-device-name {
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   text-decoration: line-through;
 }
 .vibe-remote-device-meta {
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
   overflow-wrap: anywhere;
 }
 .vibe-remote-foot {
   margin: 0;
-  color: var(--dsw-alias-label-caption, #81858c);
+  color: var(--vibe-text-caption);
   font-size: 11px;
   line-height: 16px;
 }
