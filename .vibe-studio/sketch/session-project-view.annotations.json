@@ -1,8 +1,8 @@
 {
   "format": "ui-html-annotations/v1",
   "page": "session-project-view",
-  "baseHtmlDigest": "ea2f1e60946663494fd32856b0b847353055abda570f4076ef9a33bd93c7fbc4",
-  "updatedAt": "2026-12-02T12:09:54.474Z",
+  "baseHtmlDigest": "777d49433e68ce0eba6f0233a1c326db864ded3e8c8acecb7578bf893a15004b",
+  "updatedAt": "2026-12-02T13:31:02.474Z",
   "items": [
     {
       "id": "a-1",
@@ -19,6 +19,14 @@
       "prompt": "这个先不要，后续再详细讨论添加",
       "status": "done",
       "createdAt": "2026-12-02T11:29:07.658Z"
+    },
+    {
+      "id": "a-3",
+      "kind": "prompt",
+      "target": "sp-skill-project-ui",
+      "prompt": "优化一下前面这个图标，你先找找dsh官方包里有什么可用的图标，选出一些来给我挑选",
+      "status": "open",
+      "createdAt": "2026-12-02T13:30:16.377Z"
     }
   ]
 }

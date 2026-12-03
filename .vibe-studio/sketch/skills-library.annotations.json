@@ -1,15 +1,15 @@
 {
   "format": "ui-html-annotations/v1",
   "page": "skills-library",
-  "baseHtmlDigest": "6ef6bffaf25415b5d63381d39c73e8eb49462d0459f28132e794f4a09b484e6b",
-  "updatedAt": "2026-12-01T18:46:04.107Z",
+  "baseHtmlDigest": "02028b8326e251e39a9b23781f89f3a57dc0d4d70efd0fb7553562d5795a3f3a",
+  "updatedAt": "2026-12-02T10:24:41.822Z",
   "items": [
     {
       "id": "a-1",
       "kind": "prompt",
       "target": "file-skill-md",
       "prompt": "md文件、文件夹、图片等图标需要修改，先看看官方库有没有可以使用的",
-      "status": "open",
+      "status": "done",
       "createdAt": "2026-12-01T18:43:39.444Z"
     },
     {
@@ -17,7 +17,7 @@
       "kind": "prompt",
       "target": "skills-page",
       "prompt": "当前页边距太靠近边缘了，技能库这个基本上就是贴着左侧边缘的",
-      "status": "open",
+      "status": "done",
       "createdAt": "2026-12-01T18:45:16.545Z"
     }
   ]
