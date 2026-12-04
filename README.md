@@ -4,7 +4,7 @@ DSH 的 **vibe coding 工作台**插件（自制，独立 git 仓；host + clien
 **看见、创建、纳管** DSH 插件、Obsidian 插件与 Xcode App 项目，把「新项目落地」从命令行搬进图形界面。
 **项目初始化是它落地的第一个能力**，后续辅助能力在同一工作台里扩展。
 
-> **当前版本 v0.109.3**（会话头部去掉「UI/UX」按钮：画布只从右栏 tab / 引导卡进入，头部不再多一个按钮）
+> **当前版本 v0.110.0**（调研技能独立成 `research`：只读、零项目耦合、对话出结论；`vibe-studio-proposal` 只管落文档）
 > 版本历史见下（README 只留最近十条）；以下是仍然生效的近期改动：
 > v0.77.0 给 `xcode-app` 补 `docs/README.md` / `docs/roadmap.md` / `docs/changes/template.md`；`vibe-studio-plan` / `ship` / `docs` 挂 `xcode-app`；
 > 新增 `xcode-dev-loop`（scheme 发现 / build / test + xcresult 摘要 / simctl 截图 / XCUITest AX → 透明热点 HTML）；`vibe-studio-modules` 仍只挂 dsh。
@@ -380,7 +380,7 @@ dsh plugin --profile <name> remove dsh-vibe-studio
 「重新读取差异」后按冲突 / 推送 / 拉取 / 删除分组；
 勾选后点「推送 / 拉取」，冲突逐项选一侧，拉取前整树快照，`.history` 只增不删。机制见 [`docs/content-sync.md`](./docs/content-sync.md)。
 
-- [`vibe-studio-plan`](./src/assets/skills/vibe-studio-plan/SKILL.md)：计划模式（v0.50.0 起含三阶段：需求对齐 → 成文），只讨论 / 调研 / 写文档，不写实现；
+- [`research`](./src/assets/skills/research/SKILL.md)：调研（只读、零项目耦合），在对话输出调研总结 + 方案选项 + 推荐 + 待决问题，不写文件；成文用 `vibe-studio-proposal`；
 - [`vibe-studio-modules`](./src/assets/skills/vibe-studio-modules/SKILL.md)：复用 → 升级 → 新建 + 台账；
 - [`vibe-studio-ship`](./src/assets/skills/vibe-studio-ship/SKILL.md)：断言 → 闸门 → 提交 → 交付；
 - [`vibe-studio-docs`](./src/assets/skills/vibe-studio-docs/SKILL.md)：事实归属与退役。
@@ -475,7 +475,7 @@ Vite + TSX 构建链（当前零依赖拼接即可；需要 JSX / TS 时再接�
 | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) | **开发循环技能体系（设计定稿）**：5 个技能的边界与分工、功能台账 `schema: 1`、事实归属与退役、闸门升级清单（`D31` / `R-29`） |
 | [`docs/project-diagnose.md`](./docs/project-diagnose.md) | **项目诊断技能（`project-diagnose`，内容资产，v0.38.0 / `R-53`）**：结构 / 源码与文档一致性 / 功能耦合三维检查、计分阈值、与既有闸门及 `project-review` 的分工；设计稿 + 本仓校准记录（提案 [0048](./docs/changes/0048-project-diagnose-skill.md)） |
 | [`docs/modules/`](./docs/modules/index.json) | **功能台账**（`schema: 1`，插件自用；项目侧的台账是 `.vibe-studio/modules.json`，见技能 `project-modules`）：落功能前先查「有没有现成的、能不能升级、用它的红线是什么」；条数以 `node scripts/build-modules.mjs --check` 输出为准 |
-| [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 计划模式技能（内容资产；v0.82.0 起复制进项目 `.agents/skills`；v0.50.0 起含三阶段 + `references/`）：只讨论 / 调研 / 写文档，不写实现 |
+| [`src/assets/skills/research/SKILL.md`](./src/assets/skills/research/SKILL.md) | 调研技能（内容资产；三模板默认）：只读、零项目耦合；澄清 → 检索与证据 → 对话输出四段；成文转 `vibe-studio-proposal` |
 | [`src/assets/skills/vibe-studio-modules/SKILL.md`](./src/assets/skills/vibe-studio-modules/SKILL.md) · [`ship`](./src/assets/skills/vibe-studio-ship/SKILL.md) · [`docs`](./src/assets/skills/vibe-studio-docs/SKILL.md) | 开发循环三技能（同上）：复用 → 升级 → 新建（含台账）/ 断言 → 闸门 → 提交 → 交付 / 事实归属与退役 |
 | [`src/assets/skills/project-ui/`](./src/assets/skills/project-ui/SKILL.md) | **界面页面技能（`project-ui`，v0.44.0 起）**：随项目分发，只给项目内 AI 讲 UI/UX 工具的契约（`ui-html/v1`、`data-vs-id`、旁注协作、画布问题码、上限；细则 `references/format.md`）；设计与评审交给 `hci-design` |
 | [`src/assets/skills/hci-design/`](./src/assets/skills/hci-design/SKILL.md) | **人机交互设计技能（`hci-design`，内容资产）**：把 Apple HIG 提炼成可执行的界面设计与评审判断（五问 / 八原则 / 五条硬门槛 / 三步评审），细则八份 `references/`（含视觉基线、坑库）；与 `project-ui` 按「设计判断 vs 工具契约」分工，三个模板都挂 |
@@ -497,6 +497,7 @@ node scripts/probe-client.mjs   # 只跑 client 探针（假 ModuleLoader / 假 
 > **只留最近十条**；更早的完整记录见 [`docs/changelog.md`](./docs/changelog.md)（历史快照，需要时再翻）。
 > 逐版本变化只写在这两处——其它文档不复制版本流水。
 
+- **v0.110.0**（2026-12-05）：调研与成文拆成两个技能（`R-118` / 提案 0117 / D105）：通用只读 `research`（四段结论、零项目耦合）+ `vibe-studio-proposal`（按项目约定落文档）；种子与中央库同步改名
 - **v0.109.3**（2026-12-02）：会话头部去掉「UI/UX」按钮：画布只从右栏 tab / 引导卡进入，头部不再多一个按钮
 - **v0.109.2**（2026-12-02）：技能行去掉链接目标路径（`→ ../../..` 一栏）：行里只留名称 / id / 版本 / 状态 / 动作，断链由徽标表达
 - **v0.109.1**（2026-12-02）：会话视图技能行图标换成宿主官方 skill-outline（画布标注 a-3）：行首不再是字符 ◆，图标随四态着色

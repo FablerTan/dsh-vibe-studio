@@ -6,6 +6,7 @@
 
 ## 索引
 
+- [v0.110.0](changelog/v0.110.0-research-skill-split.md)（2026-12-05）
 - [v0.109.3](changelog/v0.109.3-session-header-button.md)（2026-12-02）
 - [v0.109.2](changelog/v0.109.2-session-skill-row-path.md)（2026-12-02）
 - [v0.109.1](changelog/v0.109.1-session-skill-icon.md)（2026-12-02）

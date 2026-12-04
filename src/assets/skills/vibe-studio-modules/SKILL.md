@@ -70,7 +70,7 @@ whenToUse: 方案已定、开始落代码前（任何要动 `src/` 的功能实�
 |---|---|---|
 | **reuse** | 一行 `复用 <id>` | 否 |
 | **extend** | `升级 <id>` + 受影响调用点 + 是否动对外契约 | 否；**动了路由 / schema / 默认值 → 先提案** |
-| **new** | `新增 <id>` + 为什么现成的不能用 + 台账条目 | 否；**形成新能力面（新面板 / 新能力）→ 先立项提案**，模式级 vs 功能级按 `vibe-studio-plan` 的「能力落位」判据 |
+| **new** | `新增 <id>` + 为什么现成的不能用 + 台账条目 | 否；**形成新能力面（新面板 / 新能力）→ 先立项提案**，模式级 vs 功能级按 `vibe-studio-proposal` 的 `references/placement.md` 判据 |
 
 判定结论**不写进交付说明 = 没做过**。用户抓不到「偷偷新建了一堆模块」的唯一口子就是这句。
 
@@ -105,6 +105,6 @@ whenToUse: 方案已定、开始落代码前（任何要动 `src/` 的功能实�
 
 ## 8. 相关
 
-- 计划模式与落位判断：`vibe-studio-plan`
+- 调研与落位判断：`research` / `vibe-studio-proposal` 的 `references/placement.md`
 - 落地后自检与提交：`vibe-studio-ship`
 - 文档归属与退役：`vibe-studio-docs`

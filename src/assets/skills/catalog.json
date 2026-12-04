@@ -77,9 +77,10 @@
       ]
     },
     {
-      "id": "vibe-studio-plan",
+      "id": "research",
       "templates": [
         "dsh-plugin",
+        "obsidian-plugin",
         "xcode-app"
       ]
     },

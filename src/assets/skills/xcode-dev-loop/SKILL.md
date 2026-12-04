@@ -98,4 +98,4 @@ xcrun simctl io <UDID> screenshot .build/shot.png --type=png
   用户可执行的下一步。不要把「命令跑过」当成「验证通过」。
 ## 8. 相关
 - 页面格式与标注：`project-ui` · 设计判断：`hci-design`
-- 计划 / 收尾 / 文档：`vibe-studio-plan` · `vibe-studio-ship` · `vibe-studio-docs`
+- 调研 / 收尾 / 文档：`research` · `vibe-studio-ship` · `vibe-studio-docs`

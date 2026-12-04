@@ -57,7 +57,7 @@
 | 改运行行为的提案流程与模板 | [`docs/changes/`](./docs/changes/README.md) | 动手改功能 / BUG 前 |
 | 目录布局 / 分层与依赖方向 / 迁移路线 | [`docs/structure.md`](./docs/structure.md) | 新增文件、拆目录、接构建链前 |
 | 多能力架构规划 / 拆分阈值 / 迁移阶段 | [`docs/capability-architecture.md`](./docs/capability-architecture.md) | 新增能力、拆包、定接口前 |
-| 计划模式（只讨论 / 调研 / 写文档） | [`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md) | 需求讨论、方案对比、写提案前；**加工具 / 新能力先判模式级 vs 功能级**（D38；技能 `references/placement.md`） |
+| 调研（只读、对话出结论与方案） | [`src/assets/skills/research/SKILL.md`](./src/assets/skills/research/SKILL.md) | 需求讨论、方案对比、写提案前；**加工具 / 新能力先判模式级 vs 功能级**（D38；proposal 的 `references/placement.md`） |
 | 开发循环（复用判断 / 收尾 / 文档归属） | [`docs/dev-loop-skills.md`](./docs/dev-loop-skills.md) + [`src/assets/skills/`](./src/assets/skills/vibe-studio-modules/SKILL.md) | 落功能前（modules）、提交前（ship / docs） |
 | 功能台账：有什么可复用的 / 能不能升级 / 用它的红线 | [`docs/modules/index.json`](./docs/modules/index.json) | 落功能前先查（复用优先，D31） |
 | 机制细节 / 设计取舍 / 已知问题 | `docs/`（一文档一主题，kebab-case） | 读写机制、改行为前 |
@@ -155,7 +155,7 @@ grep -rnE "from '.*(view|viewmodel)" src/client/capabilities/*/model/ 2>/dev/nul
 - 需求账本：[`docs/roadmap.md`](./docs/roadmap.md)（活文档）· [`docs/roadmap-archive.md`](./docs/roadmap-archive.md)（存档）
 - 提案流程与模板：[`docs/changes/README.md`](./docs/changes/README.md)、[`docs/changes/template.md`](./docs/changes/template.md)
 - 本插件结构约束：[`docs/structure.md`](./docs/structure.md)
-- 计划模式技能：[`src/assets/skills/vibe-studio-plan/SKILL.md`](./src/assets/skills/vibe-studio-plan/SKILL.md)
+- 调研技能：[`src/assets/skills/research/SKILL.md`](./src/assets/skills/research/SKILL.md)
 - 分层 / 构建链活样例：`self-made/dsh-image-studio/`（MVVM + MVC）、
   `self-made/dsh-live-preview/`（Vite + wrap-client）、`self-made/dsh-web-client/`（工程形态基线）
 - 渲染树 / 选座：`../../docs/dsh-ui-render-tree.md`

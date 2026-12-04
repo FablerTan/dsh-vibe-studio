@@ -25,7 +25,7 @@ dsh plugin --profile <name> add link:<本目录绝对路径>
   `pnpm hooks:install` 把它同步到 `.git/hooks/`（幂等，`.git/hooks` 下的副本不入库）
 - `vibe-studio.json`：dsh-vibe-studio 的项目锚点（不要删）
 - `.agents/skills/`：**项目技能副本**（真实目录）——由插件基础库复制，安装 / 更新 / 删除走工作台「设置 → 技能」；
-  推荐五件套 `vibe-studio-plan` / `vibe-studio-proposal` / `vibe-studio-modules` / `vibe-studio-ship` / `vibe-studio-docs`
+  推荐五件套 `research` / `vibe-studio-proposal` / `vibe-studio-modules` / `vibe-studio-ship` / `vibe-studio-docs`
 - `.vibe-studio/`：技能维护的项目数据（若存在）
 - `cordis.patch.yml`：bundle patch（把插件行插入 profile roster）
 - `AGENTS.md`：给 agent / 人的入口与纪律

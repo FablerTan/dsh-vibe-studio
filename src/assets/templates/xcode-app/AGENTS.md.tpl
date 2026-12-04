@@ -28,7 +28,7 @@
   （已完成项随「最近六项」窗口搬进 `docs/roadmap-archive.md`，活账本只写「现在」），
   `docs/changes/` 放会改运行行为的提案（模板 `docs/changes/template.md`）。已有 `docs/` 就沿用，
   不要另建一套平行账本。
-- **计划 / 提案**：计划用 `vibe-studio-plan`，成文用 `vibe-studio-proposal`；产物写 `docs/`，不要写到 `.vibe-studio/plan/`。
+- **调研 / 提案**：调研用 `research`，成文用 `vibe-studio-proposal`；产物写 `docs/`，不要写到 `.vibe-studio/plan/`。
   已有项目若没有 `docs/`，先按本段补最小骨架，再开始计划。
 - **验证闸门**：构建 `xcodebuild ... build`，测试 `xcodebuild ... test`；提交前至少跑 build +
   相关测试。命令口径与失败处理用 `xcode-dev-loop`，不在本文件重复。
@@ -40,7 +40,7 @@
 
 1. 在工作台确认项目卡已经出现，并且模板是 **Xcode App**。
 2. 让 AI 依次跑 `project-status`、`project-modules`、`project-ui`：先写一份真实状态，再登记已有功能单元，
-   最后画第一张关键页面（没有页面就从首页 / 主流程开始）。要改运行行为时先用 `vibe-studio-plan`
+   最后画第一张关键页面（没有页面就从首页 / 主流程开始）。要改运行行为时先用 `research`
    在 `docs/changes/` 出提案，批准后再动手。
 3. 跑一次 `xcodebuild` 与测试，把结果写进状态库的「下一步」或「风险」；不要只写「已完成」。
    构建 / 测试 / 截图 / AX 快照的步骤见 `xcode-dev-loop`。

@@ -2114,7 +2114,7 @@ console.log('11.8 任务正文的 `/` 技能检索（R-79 / 提案 0075）')
           path: '/tmp/vibe-projects/demo',
           skills: [
             { id: 'project-ui', name: 'project-ui', description: '维护 HTML 页面' },
-            { id: 'vibe-studio-plan', name: '计划模式', description: '只做讨论' },
+            { id: 'research', name: '调研', description: '只读调研' },
             { nope: true },
           ],
           skillsError: '',
@@ -2126,7 +2126,7 @@ console.log('11.8 任务正文的 `/` 技能检索（R-79 / 提案 0075）')
     // ① Model：按项目读技能（坏条目跳过、名称回落 id），空项目不发请求。
     const fetched = await internals.fetchTaskSkills({ projectPath: '/tmp/vibe-projects/demo' })
     assert.equal(fetched.skills.length, 2)
-    assert.deepEqual(fetched.skills.map((skill) => skill.id), ['project-ui', 'vibe-studio-plan'])
+    assert.deepEqual(fetched.skills.map((skill) => skill.id), ['project-ui', 'research'])
     assert.equal(fetched.skillsError, '')
     assert.ok(requests.some((url) => url.startsWith('/dsh-vibe-studio/tasks/skills?project=')), '按项目读技能走 GET /tasks/skills')
     await assert.rejects(() => internals.fetchTaskSkills({ projectPath: '' }), /缺少项目目录/)
@@ -2166,7 +2166,7 @@ console.log('11.8 任务正文的 `/` 技能检索（R-79 / 提案 0075）')
     assert.equal(taskMentionShell.props.style, null, '兜底分支不写内联定位（交给样式块的 top/left/right）')
     assert.deepEqual(
       nodes.filter((node) => node.props?.['data-vibe-ui-mention-option'] !== undefined).map((node) => node.props['data-vibe-ui-mention-option']),
-      ['project-ui', 'vibe-studio-plan'],
+      ['project-ui', 'research'],
       '候选来自任务所属项目的技能',
     )
     assert.equal(nodes.some((node) => node.props?.['data-vibe-ui-mention'] === 'page'), false, '任务正文不弹 @ 页面菜单')
@@ -3814,10 +3814,10 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
       installed: ['project-status'],
       entries: [
         { id: 'project-status', name: 'project-status', description: '状态库', version: 'demo-plugin+1.0.0', baseVersion: '1.0.0', status: 'modified', digest: 'abc', installed: true },
-        { id: 'vibe-studio-plan', name: 'vibe-studio-plan', status: 'bogus' },
+        { id: 'research', name: 'research', status: 'bogus' },
         { id: '' },
       ],
-      defaults: ['project-status', 'vibe-studio-plan'],
+      defaults: ['project-status', 'research'],
       legacy: { links: ['project-status'], copies: ['project-guide'] },
       error: '',
     },
@@ -3828,7 +3828,7 @@ console.log('21. 项目工作台（R-28；v0.19.1 单页 + v0.19.2 差异移入�
   assert.equal(providerSkills.skillsState.entries[0].status, 'modified')
   assert.equal(providerSkills.skillsState.entries[0].version, 'demo-plugin+1.0.0')
   assert.equal(providerSkills.skillsState.entries[1].status, 'unverified', '坏状态值按未确认降级，不猜成已同步')
-  assert.deepEqual(providerSkills.skillsState.defaults, ['project-status', 'vibe-studio-plan'])
+  assert.deepEqual(providerSkills.skillsState.defaults, ['project-status', 'research'])
   assert.deepEqual(providerSkills.skillsState.legacy, { links: ['project-status'], copies: ['project-guide'] })
 
   // R-107 / M2：发放模式（host 技能库四态给）+ 迁移回执归一化 / 文案（纯函数，不联网）。
@@ -7509,7 +7509,7 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
     // ② 候选：技能按 id / 名称 / 说明匹配并排序；页面只看同级「其他页面」。
     const mentionSkills = [
       { id: 'project-ui', name: 'project-ui', description: '维护 HTML 页面', whenToUse: '' },
-      { id: 'vibe-studio-plan', name: '计划模式', description: '只做讨论', whenToUse: '' },
+      { id: 'research', name: '调研', description: '只读调研', whenToUse: '' },
       { id: 'project-status', name: '状态库', description: '写项目状态', whenToUse: '' },
     ]
     const mentionPages = [
@@ -7523,8 +7523,8 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
       'id 前缀命中的排在前面（原有顺序稳定）',
     )
     assert.deepEqual(
-      internals.uiMentionOptionsOf({ kind: 'skill', query: '计划' }, { skills: mentionSkills }).map((option) => option.id),
-      ['vibe-studio-plan'],
+      internals.uiMentionOptionsOf({ kind: 'skill', query: '调研' }, { skills: mentionSkills }).map((option) => option.id),
+      ['research'],
       '名称也能检索（中文）',
     )
     assert.deepEqual(
@@ -7654,7 +7654,7 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
       mention: { field: 'prompt', id: '', kind: 'skill', query: '', start: 2, end: 3 },
       mentionOptions: [
         { id: 'project-ui', label: 'project-ui', hint: '维护页面' },
-        { id: 'vibe-studio-plan', label: '计划模式', hint: '' },
+        { id: 'research', label: '调研', hint: '' },
       ],
       mentionIndex: 0,
       mentionInput: (field, id, text, caret, anchor) => mentionCalls.push(['mentionInput', field, id, text, caret, anchor]),
@@ -7709,7 +7709,7 @@ assert.equal(HOST_SIZE_FORMAT, internals.UI_SIZE_FORMAT, 'host / client 的页�
     assert.equal(skillMenu.props.role, 'listbox')
     assert.deepEqual(
       skillLayer.nodes.filter((node) => node.props?.['data-vibe-ui-mention-option'] !== undefined).map((node) => node.props['data-vibe-ui-mention-option']),
-      ['project-ui', 'vibe-studio-plan'],
+      ['project-ui', 'research'],
       '候选按顺序渲染成可点行',
     )
     assert.equal(skillLayer.nodes.find((node) => node.props?.['data-vibe-ui-mention-option'] === 'project-ui').props['aria-selected'], 'true', '高亮项随 mentionIndex')

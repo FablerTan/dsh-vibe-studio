@@ -56,11 +56,11 @@
   只读诊断 DSH 插件项目的结构 / 源码与文档一致性 / 功能耦合，耦合偏高时产出解耦提案（≥ 2 条路径）；
   含零依赖扫描器 `scripts/diagnose.mjs`（只补既有闸门盲区：依赖方向 / 契约双写 / 组合根 / 文档事实对账 / 涟漪半径）。
   **仅挂 `dsh-plugin` 模板**；Obsidian 项目的同类审阅用 vendor 的 `project-review`（两者按模板分工、互不 import）。
-- 开发循环五件套（2026-11-12 通用化；2026-11-17 拆出 `proposal`，提案 0089）：
-  `vibe-studio-plan`（计划模式姿态 / 门禁 / 读法，≤ 60 行）/ `vibe-studio-proposal`（规模判定 → 对齐 → 提案成文）/
+- 开发循环五件套（2026-11-12 通用化；2026-11-17 拆出 `proposal`（0089）；2026-12-05 `plan` 改为通用 `research`（0117））：
+  `research`（只读调研 → 对话输出四段，≤ 40 行、零项目耦合）/ `vibe-studio-proposal`（选路 → 对齐 → 提案成文）/
   `vibe-studio-modules`（复用 → 升级 → 新建 + 台账）/ `vibe-studio-ship`（断言 → 闸门 → 提交 → 交付）/
   `vibe-studio-docs`（事实归属与退役）。技能正文只保留通用步骤与判断点，项目特指内容由目标项目的
-  `AGENTS.md` 与 `docs/` 承载；**plan / proposal / ship / docs 挂 `dsh-plugin` 与 `xcode-app`，modules 仅挂 `dsh-plugin`**。
+  `AGENTS.md` 与 `docs/` 承载；**research 挂三个模板，proposal / ship / docs 挂 `dsh-plugin` 与 `xcode-app`，modules 仅挂 `dsh-plugin`**。
 - `xcode-dev-loop`（2026-11-16，v0.77.0 / 提案 0085）：Xcode 工程的开发循环——scheme / destination 发现、
   `xcodebuild` build / test + `.xcresult` 摘要、`simctl` 启动与截图、XCUITest AX frame → 透明热点 HTML、
   `data-vs-id` = `.accessibilityIdentifier`；主文件 ≤ 100 行，命令与快照细节在 `references/`。**仅挂 `xcode-app`**。

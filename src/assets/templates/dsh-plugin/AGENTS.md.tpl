@@ -21,7 +21,7 @@
 - 总览与用法：`README.md`
 - 长期文档：`docs/`（索引 `docs/README.md`；需求活账本 `docs/roadmap.md` + 存档 `docs/roadmap-archive.md`；提案 `docs/changes/`；结构 `docs/structure.md`）
 - 技能：副本在 `.agents/skills/`，由插件基础库复制（工作台「设置 → 技能」安装 / 更新 / 删除）；可用 `/技能名` 或按描述触发。
-  开发循环推荐五件套（创建时勾选）：`vibe-studio-plan`（计划姿态）→ `vibe-studio-proposal`（提案成文）→
+  开发循环推荐五件套（创建时勾选）：`research`（调研）→ `vibe-studio-proposal`（提案成文）→
   `vibe-studio-modules`（复用判断）→ `vibe-studio-ship`（收尾）→ `vibe-studio-docs`（文档归属）
 
 ## 2. 硬性纪律

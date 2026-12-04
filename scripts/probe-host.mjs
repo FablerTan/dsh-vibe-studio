@@ -682,7 +682,7 @@ console.log('3. 执行落盘与幂等')
   assert.ok(agentsText.includes('.agents/skills'), 'AGENTS 应写明技能落点')
   assert.ok(agentsText.includes('工作台「设置 → 技能」'), 'AGENTS 应写明技能副本由工作台技能区块管理（0090 / R-91）')
   assert.ok(agentsText.includes('.vibe-studio'), 'AGENTS 应写明技能维护的项目数据目录')
-  for (const skillId of ['vibe-studio-plan', 'vibe-studio-proposal', 'vibe-studio-modules', 'vibe-studio-ship', 'vibe-studio-docs']) {
+  for (const skillId of ['research', 'vibe-studio-proposal', 'vibe-studio-modules', 'vibe-studio-ship', 'vibe-studio-docs']) {
     assert.ok(agentsText.includes(skillId), `AGENTS 应推荐开发循环技能 ${skillId}`)
   }
   ok('dsh-plugin AGENTS：不含已废弃的 openspec，写明锚点 / 技能落点 / 项目数据目录 / 开发循环五件套')
@@ -993,8 +993,8 @@ console.log('3.5 多模板与模板元数据（R-3）')
     'project-modules',
     'project-status',
     'project-ui',
+    'research',
     'vibe-studio-docs',
-    'vibe-studio-plan',
     'vibe-studio-proposal',
     'vibe-studio-ship',
     'xcode-dev-loop',
@@ -1100,11 +1100,11 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   }
   ok('project-diagnose 复制进项目 .agents/skills（正文 / references / 脚本），基础库仍随插件资产分发')
 
-  const devSkillIds = ['vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-proposal', 'vibe-studio-ship']
+  const devSkillIds = ['vibe-studio-docs', 'vibe-studio-modules', 'research', 'vibe-studio-proposal', 'vibe-studio-ship']
   const devTemplates = {
     'vibe-studio-docs': ['dsh-plugin', 'xcode-app'],
     'vibe-studio-modules': ['dsh-plugin'],
-    'vibe-studio-plan': ['dsh-plugin', 'xcode-app'],
+    'research': ['dsh-plugin', 'obsidian-plugin', 'xcode-app'],
     'vibe-studio-proposal': ['dsh-plugin', 'xcode-app'],
     'vibe-studio-ship': ['dsh-plugin', 'xcode-app'],
     'xcode-dev-loop': ['xcode-app'],
@@ -1136,24 +1136,22 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
       `xcode-dev-loop 的 ${rel} 应随技能分发`,
     )
   }
-  // 0061 / R-65 + 0089 / R-90：plan 主文件只留姿态 / 门禁 / 读法（≤ 60 行），落位细则进 references；
-  // 三阶段对齐与成文归 vibe-studio-proposal（references 随它分发）。
-  const planSkillPath = new URL('../src/assets/skills/vibe-studio-plan/SKILL.md', import.meta.url)
-  const planText = await readFile(planSkillPath, 'utf8')
-  const planLines = skillBodyLineCount(planText)
-  assert.ok(planLines <= 60, `vibe-studio-plan/SKILL.md 应 ≤ 60 行（实际 ${planLines}）`)
-  assert.ok(planText.includes('references/placement.md'), '主文件应指路 references/placement.md')
-  assert.ok(planText.includes('vibe-studio-proposal'), '成文应指路 vibe-studio-proposal')
-  assert.equal(
-    existsSync(new URL('../src/assets/skills/vibe-studio-plan/references/placement.md', import.meta.url)),
-    true,
-    'references/placement.md 应随技能分发',
-  )
+  // 2026-12-05 / R-118：调研技能零项目耦合（≤ 40 行、无 references、只读），成文归 vibe-studio-proposal；
+  // 落位判据 references/placement.md 随 proposal 分发。
+  const researchSkillPath = new URL('../src/assets/skills/research/SKILL.md', import.meta.url)
+  const researchText = await readFile(researchSkillPath, 'utf8')
+  const researchLines = skillBodyLineCount(researchText)
+  assert.ok(researchLines <= 40, `research/SKILL.md 应 ≤ 40 行（实际 ${researchLines}）`)
+  assert.ok(researchText.includes('vibe-studio-proposal'), '调研有结论应指路 vibe-studio-proposal')
+  assert.equal(/references\//.test(researchText), false, 'research 不挂 references（零项目耦合）')
+  assert.equal(/docs\//.test(researchText), false, 'research 不应写死项目文档目录')
+  assert.equal(/(?:dsh-vibe-studio|本插件|\bINV-\d+\b|\bD\d+\b)/.test(researchText), false, 'research 不应含本项目特指内容')
   const proposalSkillPath = new URL('../src/assets/skills/vibe-studio-proposal/SKILL.md', import.meta.url)
   const proposalText = await readFile(proposalSkillPath, 'utf8')
   const proposalLines = skillBodyLineCount(proposalText)
   assert.ok(proposalLines <= 100, `vibe-studio-proposal/SKILL.md 应 ≤ 100 行（实际 ${proposalLines}）`)
-  for (const rel of ['alignment.md', 'change-brief.md']) {
+  assert.ok(proposalText.includes('research'), '成文入口应指向 research')
+  for (const rel of ['alignment.md', 'change-brief.md', 'placement.md']) {
     assert.ok(proposalText.includes(`references/${rel}`), `proposal 主文件应指路 references/${rel}`)
     assert.equal(
       existsSync(new URL(`../src/assets/skills/vibe-studio-proposal/references/${rel}`, import.meta.url)),
@@ -1161,7 +1159,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
       `references/${rel} 应随技能分发`,
     )
   }
-  ok(`计划模式拆分：plan ≤ 60 行只留姿态 / 门禁 / 读法（${planLines} 行）并指路 proposal，proposal ≤ 100 行承接对齐与成文`)
+  ok(`调研 / 成文拆分：research ≤ 40 行、零 references 且只读（${researchLines} 行），proposal ≤ 100 行承接成文并分发落位判据`)
 
   // 2026-11-16：project-ui 收敛为 UI/UX 工具契约——设计 / 评审 / 坑库迁到 hci-design，主文件只指路 format.md。
   const uiSkillDir = new URL('../src/assets/skills/project-ui/', import.meta.url)
@@ -1224,7 +1222,7 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   assert.ok(/画布.*不执行脚本|不执行脚本/.test(hciReviewText), 'review.md 应说明画布评审不了行为与时序')
   ok(`hci-design 是设计 / 评审 / 视觉基线 / 坑库的唯一来源：主文件 ≤ 100 行、八份 references 随包分发（坑库 ${pitfallEntries.length} 条）`)
 
-  ok('开发循环技能：plan / ship / docs 挂 dsh 与 xcode，modules 只挂 dsh，xcode-dev-loop 只挂 xcode；正文无本项目特指内容')
+  ok('开发循环技能：research / ship / docs 挂 dsh 与 xcode（research 另挂 obsidian），modules 只挂 dsh，xcode-dev-loop 只挂 xcode；正文无本项目特指内容')
 
   const devPlan = await call(run, {
     method: 'POST',
@@ -1235,9 +1233,9 @@ console.log('3.6 技能目录与落点（R-4 / R-64）')
   const devPlanValue = devJob.result.plan
   const devRels = devPlanValue.files.map((file) => file.rel)
   assert.deepEqual([...devPlanValue.skills].sort(), [...devSkillIds].sort())
-  assert.ok(devRels.includes('.agents/skills/vibe-studio-plan/SKILL.md'), '开发循环技能也要复制成副本')
-  assert.ok(devRels.includes('.agents/skills/vibe-studio-plan/references/placement.md'), 'references 一并复制')
-  ok('开发循环四件套复制进 .agents/skills（副本即事实，references 一并复制）')
+  assert.ok(devRels.includes('.agents/skills/research/SKILL.md'), '开发循环技能也要复制成副本')
+  assert.ok(devRels.includes('.agents/skills/vibe-studio-proposal/references/placement.md'), '落位判据随 proposal 一并复制')
+  ok('开发循环五件套复制进 .agents/skills（副本即事实，references 一并复制）')
 
   const target = join(parent, 'demo-skills')
   const planned = await call(run, {
@@ -3558,7 +3556,7 @@ console.log('16. 项目工作台读面（R-28 / v0.19.0）')
   ok('任务读面抛错：待办为空、状态库照常（INV-3）')
 
   // 9) 技能状态（0090 / R-91）：项目副本即发放事实；没有副本 → missing，defaults = 模板映射全集。
-  const dshSkillIds = ['hci-design', 'project-diagnose', 'project-modules', 'project-status', 'project-ui', 'vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-plan', 'vibe-studio-proposal', 'vibe-studio-ship']
+  const dshSkillIds = ['hci-design', 'project-diagnose', 'project-modules', 'project-status', 'project-ui', 'research', 'vibe-studio-docs', 'vibe-studio-modules', 'vibe-studio-proposal', 'vibe-studio-ship']
   const noSkills = await call(itemRoute, { url: itemUrlOf(target) })
   const noSkillsState = noSkills.body.value.skillsState
   assert.equal(noSkillsState.dir, '.agents/skills')

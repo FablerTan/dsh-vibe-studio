@@ -97,5 +97,5 @@ whenToUse: 一次变更的实现已完成、准备 commit 时；改了行为 / �
 ## 9. 相关
 - 收尾与提交：`vibe-studio-ship`
 - 复用判定：`vibe-studio-modules`
-- 计划模式与提案：`vibe-studio-plan`
+- 调研与提案：`research` / `vibe-studio-proposal`
 - Xcode 构建 / 测试 / 模拟器 / 快照：`xcode-dev-loop`

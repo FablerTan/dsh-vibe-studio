@@ -97,5 +97,5 @@ pnpm check        # 项目闸门；没有 pnpm 时用 node scripts/check.mjs
 ## 8. 相关
 - 复用判定：`vibe-studio-modules`
 - 文档收尾（本技能的最后一环）：`vibe-studio-docs`
-- 计划模式与提案：`vibe-studio-plan`
+- 调研与提案：`research` / `vibe-studio-proposal`
 - Xcode 构建 / 测试 / 模拟器 / 快照：`xcode-dev-loop`

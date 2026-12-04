@@ -75,7 +75,7 @@
 
 - **只读**：不写 `src/`、不改运行行为、不跑构建产物更新；脚本本身也只读。
 - **不代替既有闸门**：`check-docs` / `build-modules --check` / `build-client --check` / `eval-modules` 的结果**只引用不重写**（INV-1）。
-- **不代替既有技能**：不做复用判断（`vibe-studio-modules`）、不做提交收尾（`vibe-studio-ship` / `docs`）、不做提案流程本身（`vibe-studio-plan`）。
+- **不代替既有技能**：不做复用判断（`vibe-studio-modules`）、不做提交收尾（`vibe-studio-ship` / `docs`）、不做提案流程本身（`vibe-studio-proposal`）。
 - **不自动修**：报告里可以给处理方式，但不能「顺手改掉」；要改先走项目自己的提案流程。
 
 ## 3. 三个维度、八类检查

@@ -62,7 +62,7 @@ agent 按 data-vs-id 找到 SwiftUI 的 .accessibilityIdentifier(...) → 改代
   → 一个**未纳管**的 Xcode 仓，只要开一条 cwd 指向它的会话，就能用右栏 UI/UX 画布。
 - **技能副本按模板落点**：三个模板统一 `.agents/skills/`，catalog 的 `templates` 只决定默认集合；
   v0.77.0 起 `xcode-app` 映射 `project-status` / `project-modules` / `project-ui` / `hci-design`，
-  以及通用 `vibe-studio-plan` / `ship` / `docs` 与 `xcode-dev-loop`；仍不含 `project-diagnose` 与
+  以及通用 `research` / `ship` / `docs` 与 `xcode-dev-loop`；仍不含 `project-diagnose` 与
   `vibe-studio-modules`（前者只做 dsh 诊断，后者是 JS 模块台账）。
 - **纳管会带模板文件**：adopt 的 plan 会把模板所有文件列进写入清单（`plan.js:332`）；
   v0.76.0 起纳管 Xcode 仓选「Xcode App」模板；**不要**再用 `dsh-plugin` 模板，否则会往 iOS 仓加
